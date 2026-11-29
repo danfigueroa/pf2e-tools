@@ -1,0 +1,29 @@
+import { runChainedPrompt } from '../api/_lib/aon.js'
+
+/** Os números de um texto, em ordem, para conferir que a tradução não perdeu nem trocou nenhum. */
+export const numbersOf = (text) => (text.match(/\d+/g) ?? []).sort().join(',')
+
+// O nome da classe fica em inglês ou no termo das páginas de classe já gravadas. O preâmbulo do tradutor não fixa esses
+// nomes e mudá-lo trocaria a chave de todo o cache `translations`; por isso o glossário mora só nesta carga.
+const CLASS_PT = {
+    alchemist: 'alquimist', animist: 'animist', barbarian: 'bárbar', bard: 'bard', champion: 'campe', cleric: 'clérig',
+    commander: 'comandante', druid: 'druid', exemplar: 'exemplar', fighter: 'guerreir|combatente', guardian: 'guardi',
+    gunslinger: 'pistoleir', inventor: 'inventor', investigator: 'investigador', kineticist: 'cineticista', magus: 'magus',
+    monk: 'monge', oracle: 'oráculo', psychic: 'psíquic', ranger: 'patrulheir', rogue: 'ladin', sorcerer: 'feiticeir',
+    summoner: 'invocador', swashbuckler: 'espadachi', thaumaturge: 'taumaturg', witch: 'brux', wizard: 'mag[oa]s?\\b',
+}
+const count = (text, re) => text.match(re)?.length ?? 0
+export const classTermsKept = (english, pt) => Object.entries(CLASS_PT).every(([name, stem]) =>
+    count(pt, new RegExp(`\\b(?:${name}|${stem})`, 'gi')) >= count(english, new RegExp(`\\b${name}(?:e?s)?\\b`, 'gi')))
+const GLOSSARY = Object.keys(CLASS_PT).join(', ')
+
+/** Retradução direta com o glossário, para o trecho que o tradutor em lote entregou com número ou classe errados. */
+export async function retranslateBlock(source) {
+    const prompt = 'Traduza para português brasileiro o trecho de RPG Pathfinder 2e abaixo. Traduza toda a prosa e mantenha '
+        + 'todos os números. Mantenha em inglês os nomes próprios de magias, talentos, itens, criaturas, livros e ações do '
+        + `sistema. Nomes de classe (${GLOSSARY}) ficam com o termo usual: patrulheiro (ranger), ladino (rogue), guerreiro `
+        + '(fighter), espadachim (swashbuckler), feiticeiro (sorcerer), mago (wizard), bruxa (witch), clérigo, campeão, bárbaro, '
+        + 'bardo, druida, monge, oráculo, alquimista, pistoleiro, investigador, invocador, taumaturgo, psíquico, cineticista. '
+        + `Texto puro, sem markdown. Retorne APENAS a tradução:\n\n${source}`
+    return (await runChainedPrompt(prompt, { validate: (t) => t.length >= source.length * 0.6 }))?.trim() || null
+}

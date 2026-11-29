@@ -1450,6 +1450,8 @@ ok(spellstrike.spellstrikeIssue({ name: 'X', actions: 'Two Actions to Three Acti
     eq(splitCategoryTag('Apocalypse Riders [deity-category-38]')?.category, 'deity-category', 'grupo divino mantém categoria')
     ok(server.catalogPageBlocks('<table><tr><td>Armor</td><td>+5</td><td>-2</td></tr></table>', true).includes('Armor · +5 · -2'),
         'tabela de inovação mantém os valores separados')
+    const archetypePage = server.catalogPageBlocks(server.archetypePageMarkdown('<title level="1" right="Archetype 2">X</title>\n\nIntro &amp; more.\n\n<title level="3" right="7th">Breakthrough</title> Choose:\n\n[Click here for more rules on using this archetype.](/Rules.aspx?ID=3320)\n<ul><li>**A** one</li><li>**B** two</li></ul>\n\n<title level="3">Additional Feats</title>\n\nMarked with a \\*.\n\n<document level="2" id="feat-1" />'), true)
+    eq(archetypePage.join(' | '), 'Intro & more. | Breakthrough (7th) | Choose: | A one | B two', 'arquétipo: nível no título, itens separados e sem a lista de talentos')
     const hit = (name, extra = {}) => ({ _source: { name, ...extra } })
     eq(server.pickBestHit([hit('Feast', { category: 'feat' }), hit('Master Strike', { category: 'class-feature' })], 'Reincarnation Feat'), null, 'sem nome compatível: nenhum acerto (antes, o primeiro)')
     eq(server.pickBestHit([hit('Ray of Frost', { category: 'spell' }), hit('Frostbite', { category: 'spell' })], 'Frostbite (Amped)')?._source.name, 'Frostbite', 'o acerto compatível vale mesmo atrás de outro')

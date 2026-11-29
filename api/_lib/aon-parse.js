@@ -193,6 +193,25 @@ export function catalogPageBlocks(markdown, includeLevels = false) {
   return prose.split(/\n\s*\n/).map(markdownToProse).filter(Boolean)
 }
 
+/**
+ * Página de arquétipo sem a lista de talentos: a lista publicada já traz os talentos com o nível ajustado, e o
+ * asterisco de "Additional Feats" não aparece no app. Linha que é só um link "Click here" sai, porque o app tira o
+ * link e a frase fica sem destino. O nível de cada característica ("7th") vai para o título.
+ */
+export function archetypePageMarkdown(markdown) {
+  return String(markdown)
+    .replace(/<title\b[^>]*>\s*Additional Feats\s*<\/title>[\s\S]*?(?=<title\b|<aside\b|$)/gi, '')
+    .replace(/<document\b[\s\S]*?\/>/gi, '')
+    .replace(/<spoilers\b[^>]*>[\s\S]*?<\/spoilers>/gi, '')
+    .replace(/^\s*\[Click here\b[^\]]*\]\([^)]*\)\.?\s*$/gim, '')
+    .replace(/^\s*---\s*$/gm, '')
+    .replace(/%%&gt;\s*/g, '')
+    .replace(/&(amp|quot|#39);/g, (_, entity) => ({ amp: '&', quot: '"', '#39': "'" })[entity])
+    .replace(/<ul\b[^>]*>|<li\b[^>]*>/gi, '\n\n')
+    .replace(/<title\b([^>]*?)\s*\bright="(\d+(?:st|nd|rd|th))"([^>]*)>([^<]*)<\/title>/gi,
+      (_, before, level, after, title) => `<title${before}${after}>${title.trim()} (${level})</title>`)
+}
+
 function parseAonMarkdown(markdown) {
   const sections = String(markdown).split(/\n\s*---\s*\n/)
   const metaBlock = markdownToProse(sections[0])
