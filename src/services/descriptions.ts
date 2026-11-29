@@ -134,10 +134,13 @@ export function namesCompatible(requested: string, found: string, category?: str
     return true
 }
 
+/** A categoria ou o ID da AON desambigua a consulta e não faz parte do nome mostrado. */
+export const descriptionName = (name: string) => name.replace(/ \[[a-z][a-z-]*(?:-\d+(?:-\d+)?)?\]$/, '')
+
 function isForeign(requested: string, value: unknown, item: boolean): boolean {
     const v = value as { name?: unknown; category?: unknown } | null
     const found = v?.name
-    return typeof found === 'string' && found !== '' && !namesCompatible(requested, found, typeof v?.category === 'string' ? v.category : null, item)
+    return typeof found === 'string' && found !== '' && !namesCompatible(descriptionName(requested), found, typeof v?.category === 'string' ? v.category : null, item)
 }
 
 // Quem desenha a partir do cache (as linhas da aba de Magias) precisa saber

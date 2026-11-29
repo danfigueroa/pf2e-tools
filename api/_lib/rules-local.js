@@ -5,7 +5,7 @@
 //
 // `RULES_LOCAL=0` desliga (tudo volta para a AON ao vivo), sem mexer no código.
 
-import { searchAon } from './aon.js'
+import { searchAon, searchAonRaw } from './aon.js'
 import { pickBestHit } from './aon-parse.js'
 import { supabase } from './supabase.js'
 
@@ -21,6 +21,21 @@ export function localEnabled() {
 const hitOf = (row) => ({ _source: { ...row.aon_source, ...(row.markdown ? { markdown: row.markdown } : {}) }, _local: true })
 const sameName = (hit, name) => hit?._source?.name?.trim().toLowerCase() === String(name).trim().toLowerCase()
 const escapeLike = (value) => String(value).replace(/[\\%_]/g, (c) => `\\${c}`)
+
+/** IDs da AON identificam a entrada sem depender do nome ou da classe. */
+export async function localHitsByIds(ids) {
+    const unique = [...new Set(ids)]
+    if (!localEnabled() || !unique.length) return []
+    const { data, error } = await supabase().from('rules_entries').select('aon_source, markdown')
+        .in('aon_id', unique).is('removed_at', null).not('aon_source', 'is', null)
+    if (error) throw new Error(error.message)
+    return (data ?? []).map(hitOf)
+}
+
+export async function aonHitById(id, category) {
+    const { hits } = await searchAonRaw({ category, limit: 1, filters: [{ ids: { values: [id] } }] })
+    return hits.find((hit) => hit._source?.id === id) ?? null
+}
 
 async function cached(key, load) {
     const hit = cache.get(key)

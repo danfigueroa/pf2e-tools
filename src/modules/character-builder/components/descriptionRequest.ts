@@ -4,6 +4,7 @@ import type { RuleEntry } from '../rules/types'
 export interface SpellCast { rank: number; auto?: boolean }
 
 const ITEM_TYPES = new Set(['equipment', 'weapon', 'armor', 'shield'])
+const ID_LOOKUP_TYPES = new Set(['class-feature', 'mystery', 'patron', 'background', 'deity'])
 
 /** A categoria da AON pelo id da entrada ("grim-fascination-1" → "grim-fascination"); nada para conteúdo da mesa. */
 const aonCategory = (e: RuleEntry) => /^([a-z][a-z-]*)-\d+(?:-\d+)?$/.exec(e.aon?.id ?? '')?.[1]
@@ -20,5 +21,6 @@ export function descriptionRequest(e: RuleEntry, cast?: SpellCast):
     if (e.type === 'feat') return { type: 'feat', name: e.name, level: e.level }
     if (ITEM_TYPES.has(e.type)) return { type: 'item', name: e.name }
     const cat = e.homebrew ? undefined : aonCategory(e)
-    return { type: 'special', name: cat ? `${e.name} [${cat}]` : e.name }
+    const tag = cat && ID_LOOKUP_TYPES.has(cat) ? e.aon.id : cat
+    return { type: 'special', name: tag ? `${e.name} [${tag}]` : e.name }
 }

@@ -174,6 +174,25 @@ export function markdownToProse(md) {
     .trim()
 }
 
+/** Texto integral das páginas do catálogo e das opções sem separador, com valores de tabela separados por coluna. */
+export function catalogPageBlocks(markdown, includeLevels = false) {
+  const fullPage = String(markdown)
+  const withTables = includeLevels ? fullPage.replace(/<table\b[^>]*>([\s\S]*?)<\/table>/gi, (_, table) => {
+    const caption = markdownToProse(/<caption\b[^>]*>([\s\S]*?)<\/caption>/i.exec(table)?.[1])
+    const rows = Array.from(table.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi), ([, row]) =>
+      Array.from(row.matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/gi), ([, cell]) => markdownToProse(cell) || '—').join(' · '))
+    return `\n\n${[caption, ...rows].filter(Boolean).join('\n\n')}\n\n`
+  }) : fullPage
+  const prose = withTables.replace(/<title\b[^>]*level="1"[^>]*>[\s\S]*?<\/title>/i, '')
+    .replace(/^\*\*Source\*\*.*$/gm, '')
+    .replace(/<title\b([^>]*)>([^<]*)<\/title>/gi, (_, attributes, title) => {
+      const level = includeLevels ? /\bright="(Level \d+)"/i.exec(attributes)?.[1] : null
+      return `\n\n${title}${level ? ` (${level})` : ''}\n\n`
+    })
+    .replace(/<\/li>|<\/tr>|<br\s*\/?>/gi, '\n\n')
+  return prose.split(/\n\s*\n/).map(markdownToProse).filter(Boolean)
+}
+
 function parseAonMarkdown(markdown) {
   const sections = String(markdown).split(/\n\s*---\s*\n/)
   const metaBlock = markdownToProse(sections[0])

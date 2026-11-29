@@ -15,8 +15,8 @@ import {
   translateSegments,
   generateFallbackDescription,
 } from './aon.js'
-import { parseAonText } from './aon-parse.js'
-import { bestAonHit } from './rules-local.js'
+import { catalogPageBlocks, parseAonText } from './aon-parse.js'
+import { aonHitById, bestAonHit, localHitsByIds } from './rules-local.js'
 import relicSupplement from '../../scripts/rules-data/relic-supplement.json' with { type: 'json' }
 import { staffForTier } from './staff-parse.js'
 
@@ -84,7 +84,8 @@ function emptyEntry(name, description, itemType) {
 /** Busca no AON e parseia em EN — a parte barata, sem LLM. Ver `resolveEntries`. */
 /** Categorias da AON que um nome pode trazer entre colchetes ("Bone [grim-fascination]"). */
 // `ritual`: o Criador pede o ritual com a etiqueta, e só a categoria dele casa ("Animate Object" também é magia).
-const TAGGABLE = new Set([...SPECIAL_CATEGORIES.filter(Boolean), 'ancestry', 'background', 'class', 'deity', 'archetype', 'ritual'])
+const TAGGABLE = new Set([...SPECIAL_CATEGORIES.filter(Boolean), 'ancestry', 'background', 'class', 'deity', 'domain', 'deity-category', 'archetype', 'ritual'])
+const FULL_CATALOG_CATEGORIES = new Set(['eidolon', 'heritage', 'background', 'deity', 'domain', 'deity-category'])
 
 /**
  * "Bone [grim-fascination]": o Criador pede a opção do catálogo com a categoria junto, porque só pelo nome a busca
@@ -92,11 +93,11 @@ const TAGGABLE = new Set([...SPECIAL_CATEGORIES.filter(Boolean), 'ancestry', 'ba
  * o nome com a etiqueta é a chave no banco, então não colide com o "Bone" da ficha do Pathbuilder.
  */
 export function splitCategoryTag(raw) {
-  const m = /^(.*\S) \[([a-z][a-z-]{1,30})\]$/.exec(String(raw || '').trim())
-  return m && TAGGABLE.has(m[2]) ? { name: m[1], category: m[2] } : null
+  const m = /^(.*\S) \[([a-z][a-z-]{1,30})(-\d+(?:-\d+)?)?\]$/.exec(String(raw || '').trim())
+  return m && TAGGABLE.has(m[2]) ? { name: m[1], category: m[2], ...(m[3] ? { aonId: `${m[2]}${m[3]}` } : {}) } : null
 }
 
-async function prepareEntry(rawInput, baseCategories, itemType, translationEnabled) {
+async function prepareEntry(rawInput, baseCategories, itemType, localById) {
   const tag = splitCategoryTag(rawInput)
   const rawName = tag ? tag.name : rawInput
   const categories = tag ? [tag.category] : baseCategories
@@ -114,13 +115,14 @@ async function prepareEntry(rawInput, baseCategories, itemType, translationEnabl
   // Livros ainda fora da carga de rules_entries: o recorte importado atende a descrição sem consulta ao vivo à AON.
   const supplemental = tag?.category === 'relic' && relicSupplement.find((row) => row.name === fullName)
   let best = supplemental ? { _source: supplemental } : null
-  if (!best && fullName && fullName !== searchName) {
-    best = await findBestEntry(fullName, categories, hint, itemType === 'item')
-  }
-  if (!isExact(best, fullName)) {
-    const alt = await findBestEntry(searchName, categories, hint, itemType === 'item')
-    if (isExact(alt, searchName)) best = alt
-    else if (!best) best = alt
+  if (tag?.aonId) {
+    best = localById.get(tag.aonId) ?? await aonHitById(tag.aonId, tag.category)
+  } else if (!best) {
+    if (fullName && fullName !== searchName) best = await findBestEntry(fullName, categories, hint, itemType === 'item')
+    if (!isExact(best, fullName)) {
+      const alt = await findBestEntry(searchName, categories, hint, itemType === 'item')
+      if (isExact(alt, searchName) || !best) best = alt
+    }
   }
 
   if (!best) {
@@ -131,6 +133,7 @@ async function prepareEntry(rawInput, baseCategories, itemType, translationEnabl
 
   const source = best._source
   const parsed = parseAonText(source.text || '', source.markdown)
+  const sourceBook = parsed.sourceBook || (tag?.aonId ? source.primary_source : undefined)
 
   // Bastão: o documento do AON guarda a FAMÍLIA inteira (base, Greater, Major,
   // True). O parse próprio isola o degrau que a ficha possui e acumula as
@@ -142,7 +145,12 @@ async function prepareEntry(rawInput, baseCategories, itemType, translationEnabl
   // Bastão é a exceção: `parseAonText` colaria os quatro degraus num parágrafo
   // único (com preços e magias de rank 7 no meio), então a prosa vem da seção
   // da família, sem degrau nenhum.
-  let proseEN = staff ? staff.intro : (parsed.structured ? parsed.proseEN : '')
+  // Nestas páginas os separadores também dividem partes da própria regra (tradição, dons, habilidades).
+  const fullEidolon = tag?.aonId && source.category === 'eidolon'
+  const catalogMarkdown = fullEidolon ? source.markdown?.replace(/^- (?:Str|Dex)[ \t]*$|^- +AC \( Dex cap\)$/gm, '') : source.markdown
+  const catalogProse = tag?.aonId && (!parsed.structured || FULL_CATALOG_CATEGORIES.has(source.category)) && catalogMarkdown
+    ? catalogPageBlocks(catalogMarkdown, true).filter((block) => block !== '---').join('\n\n') : ''
+  let proseEN = staff ? staff.intro : (catalogProse || (parsed.structured ? parsed.proseEN : ''))
   if (proseEN.includes('<')) proseEN = cleanAonText(proseEN)
   // Rodapé de navegação do AON ("Assurance leads to... Automatic Knowledge"):
   // não é descrição, e cortar antes da tradução ainda economiza tokens.
@@ -151,7 +159,7 @@ async function prepareEntry(rawInput, baseCategories, itemType, translationEnabl
   // Entradas sem separador (categoria 'rules', p.ex.) começam repetindo o nome.
   // Cortar aqui, em EN, é confiável — depois de traduzido o nome não casa mais.
   const aonName = String(source.name || '').trim()
-  if (aonName) {
+  if (aonName && !catalogProse) {
     proseEN = proseEN.replace(new RegExp(`^${aonName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[\\s.:—–-]*`, 'i'), '').trim()
   }
 
@@ -174,12 +182,12 @@ async function prepareEntry(rawInput, baseCategories, itemType, translationEnabl
   const staffEffectIdx = segmentsEN.length
   if (staff?.effect) segmentsEN.push(staff.effect)
 
-  return { rawName, searchName, itemType, source, parsed, staff, segmentsEN, staffEffectIdx }
+  return { rawName, searchName, itemType, source, sourceBook, staff, segmentsEN, staffEffectIdx }
 }
 
 /** Monta o payload a partir do que `prepareEntry` achou e das traduções (na ordem de `segmentsEN`). */
 async function finishEntry(prep, translated, translationEnabled) {
-  const { rawName, searchName, itemType, source, parsed, staff, segmentsEN, staffEffectIdx } = prep
+  const { rawName, searchName, itemType, source, sourceBook, staff, segmentsEN, staffEffectIdx } = prep
 
   let translationPending = false
   // Mantém o EN completo quando a tradução falhou — nunca truncar, nunca
@@ -233,7 +241,7 @@ async function finishEntry(prep, translated, translationEnabled) {
     category: source.category || 'unknown',
     className: joinField(source.class) || undefined,
     archetype: Array.isArray(source.archetype) && source.archetype.length > 0 ? source.archetype : undefined,
-    sourceBook: parsed.sourceBook || undefined,
+    sourceBook,
     prerequisites: take(1) || undefined,
     trigger: take(2) || undefined,
     requirements: take(3) || undefined,
@@ -256,7 +264,13 @@ async function finishEntry(prep, translated, translationEnabled) {
 async function resolveEntries(names, categories, itemType, translationEnabled, lang = 'pt') {
   // `lang = 'en'`: o texto da AON como está, sem LLM (nem para completar prosa curta).
   if (lang === 'en') translationEnabled = false
-  const preps = await Promise.all(names.map((n) => prepareEntry(n, categories, itemType, translationEnabled)))
+  const ids = names.map((name) => splitCategoryTag(name)?.aonId).filter(Boolean)
+  const local = await localHitsByIds(ids).catch((error) => {
+    console.error('[rules-local] busca por ID falhou, segue a AON:', error.message)
+    return []
+  })
+  const byId = new Map(local.map((hit) => [hit._source.id, hit]))
+  const preps = await Promise.all(names.map((n) => prepareEntry(n, categories, itemType, byId)))
   const owners = []
   const segments = []
   preps.forEach((prep, i) => {

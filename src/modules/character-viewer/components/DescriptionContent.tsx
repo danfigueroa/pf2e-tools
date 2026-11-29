@@ -30,6 +30,7 @@ import {
     fetchSpecialDescription,
     fetchSpellDescription,
     fetchItemDescription,
+    descriptionName,
 } from '../../../services/descriptions'
 import type { FeatDescription, HomebrewFeatRef, SpellDescription } from '../../../pathbuilder/types'
 import { actionSymbol, getAonSearchUrl, signed, traditionColor } from '../helpers'
@@ -65,9 +66,6 @@ export interface SpellCasterInfo {
     /** Conjuração de Psíquico: recebe o bônus da psique liberada (`psyche.ts`). */
     psychic?: boolean
 }
-
-/** O nome para mostrar: o Criador pede a opção do catálogo com a categoria junto ("Bone [grim-fascination]"), só para a busca. */
-const shownName = (name: string) => name.replace(/ \[[a-z][a-z-]*\]$/, '')
 
 export type DescriptionRequest =
     | { type: 'feat'; name: string; level?: number; homebrew?: HomebrewFeatRef }
@@ -197,7 +195,7 @@ export const DescriptionContent = ({ request, onClose, onNavigate, onRoll, onSha
         const raw = spell?.description ?? entry?.description ?? undefined
         // Tudo chega com prosa limpa do backend (v10+) — sem strip heurístico,
         // que comia a primeira oração de descrições começando por "Você …".
-        return parseDescription(raw, shownName(request.name), { stripMetadata: false })
+        return parseDescription(raw, descriptionName(request.name), { stripMetadata: false })
     }, [request, entry, spell])
 
     // Modo "nível-ciente": sabemos o rank conjurado (request.level) e o rank
@@ -291,7 +289,7 @@ export const DescriptionContent = ({ request, onClose, onNavigate, onRoll, onSha
                             }}
                         />
                         <Typography variant="h5" sx={{ fontWeight: 700, lineHeight: 1.2, wordBreak: 'break-word' }}>
-                            {shownName(request.name)}
+                            {descriptionName(request.name)}
                             {(spell?.actions || entry?.actions) && (
                                 <Box component="span" sx={{ ml: 1, color: accent, fontSize: '0.85em' }}>
                                     {actionSymbol(spell?.actions || entry?.actions)}
@@ -453,7 +451,7 @@ export const DescriptionContent = ({ request, onClose, onNavigate, onRoll, onSha
                     <>
                     {/* A AON não tem uma entrada com este nome: avisa de qual é o texto, em vez de passar por ele. */}
                     {/* A etiqueta de categoria do Criador ("Bone [grim-fascination]") não é parte do nome. */}
-                    {entry?.matchedName && entry.matchedName.toLowerCase() !== request.name.replace(/ \[[a-z-]+\]$/, '').toLowerCase() && (
+                    {entry?.matchedName && entry.matchedName.toLowerCase() !== descriptionName(request.name).toLowerCase() && (
                         <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1, fontStyle: 'italic' }}>
                             {tr('A AON não tem uma entrada chamada “', 'AON has no entry called “')}{request.name}{tr('”; esta é a descrição de “', '”; this is the description of “')}{entry.matchedName}”.
                         </Typography>
@@ -476,7 +474,7 @@ export const DescriptionContent = ({ request, onClose, onNavigate, onRoll, onSha
                 <Divider sx={{ my: 3 }} />
 
                 <Link
-                    href={getAonSearchUrl(request.name)}
+                    href={getAonSearchUrl(descriptionName(request.name))}
                     target="_blank"
                     rel="noopener noreferrer"
                     underline="hover"
