@@ -155,9 +155,12 @@ export function useFixesVersion(): number {
 }
 
 /** A correção vigente (com texto) de uma descrição, ou `null`. */
+// O Criador pede com o ID da AON ("Dragon Lore [feat-4023]"); a correção feita na Ficha está no nome simples.
+const plainName = (name: string) => name.replace(/ \[[a-z][a-z-]*-\d+(?:-\d+)?\]$/, '')
+
 export function getFix(kind: FixKind, name: string): TranslationFix | null {
     start()
-    const fix = fixes.get(fixKey(kind, name))
+    const fix = fixes.get(fixKey(kind, name)) ?? fixes.get(fixKey(kind, plainName(name)))
     return fix && Object.keys(fix.fields).length > 0 ? fix : null
 }
 
