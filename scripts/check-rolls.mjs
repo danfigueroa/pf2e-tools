@@ -1443,6 +1443,12 @@ ok(spellstrike.spellstrikeIssue({ name: 'X', actions: 'Two Actions to Three Acti
     eq(splitCategoryTag(expertise.name)?.aonId, 'class-feature-1069', 'servidor lê o mesmo ID da característica')
     eq(client.descriptionName(expertise.name), 'Weapon Expertise', 'ID da característica fica fora do nome exibido')
     eq(splitCategoryTag('Time [mystery-23]')?.category, 'mystery', 'mistérios homônimos mantêm a categoria')
+    const sprint = (id) => descriptionRequest({ name: 'Incredible Sprint', type: 'feat', level: 18, aon: { id } }).name
+    eq(sprint('feat-5338'), 'Incredible Sprint [feat-5338]', 'talento do Criador vai com o ID da AON')
+    ok(sprint('feat-5338') !== sprint('feat-9588'), 'talentos homônimos têm chaves distintas')
+    eq(splitCategoryTag(sprint('feat-9588'))?.aonId, 'feat-9588', 'servidor lê o ID do talento')
+    eq(client.descriptionName(sprint('feat-9588')), 'Incredible Sprint', 'ID do talento fica fora do nome exibido')
+    eq(descriptionRequest({ name: 'Mesa', type: 'feat', homebrew: true, aon: { id: 'feat-1' } }).name, 'Mesa', 'talento da mesa segue pelo nome')
     eq(splitCategoryTag('Bone [grim-fascination]')?.aonId, undefined, 'consulta antiga por categoria continua válida')
     const driver = (id) => descriptionRequest({ name: 'Driver', type: 'background', aon: { id } }).name
     ok(driver('background-254') !== driver('background-451'), 'antecedentes Driver têm chaves distintas')

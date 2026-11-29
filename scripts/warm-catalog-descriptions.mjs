@@ -8,6 +8,7 @@
 // - Português em grupos de 6 por chamada ao tradutor (o mesmo `resolveSpells`/`resolveEntries` da API); nunca grava
 //   inglês de tradução que falhou (`translationPending`): fica para a próxima passada.
 // - Inglês é o texto da AON como está, sem LLM.
+// - Talentos: `--list feats/general` ou um grupo pelo prefixo (`--list feats/class/`), pelo ID da AON.
 import { register } from 'node:module'
 register('./ts-loader.mjs', import.meta.url)
 
@@ -41,6 +42,23 @@ const { descriptionRequest } = await import('../src/modules/character-builder/co
 const version = await currentRulesVersion()
 const manifest = await readPublishedRuleFile(version, 'manifest.json')
 const names = { spell: new Set(), feat: new Set(), item: new Set(), special: new Set() }
+
+// Talentos por grupo (`--list feats/general` ou o prefixo `feats/ancestry/`): chave pelo ID da AON e o nome simples
+// quando é único no catálogo, conferidos contra a mesma edição do inglês.
+if (LIST?.startsWith('feats/')) {
+    const featPaths = Object.keys(manifest.files).filter((p) => p.startsWith('feats/'))
+    const selected = (p) => (LIST.endsWith('/') ? p.startsWith(LIST) : p === LIST)
+    if (!featPaths.some(selected)) throw new Error(`Lista não publicada: ${LIST}`)
+    const { catalogFeatTargets, warmCatalogFeats } = await import('./catalog-feat-descriptions.mjs')
+    const targets = await catalogFeatTargets((p) => readPublishedRuleFile(version, `${p}.json`), featPaths, selected)
+    console.log(`catálogo ${version} · descrições ${CACHE_VERSION} · ${targets.length} talentos em ${LIST}`)
+    for (const lang of LANGS) {
+        const translate = lang === 'pt' && hasTranslationKey()
+        if (lang === 'pt' && !translate && !COVERAGE) { console.error('Sem chave de tradução: o português fica para depois.'); continue }
+        await warmCatalogFeats(targets, { version: CACHE_VERSION, lang, list: LIST, coverage: COVERAGE, limit: LIMIT, translate })
+    }
+    process.exit(0)
+}
 
 if (LIST && !Object.hasOwn(manifest.files, LIST)) throw new Error(`Lista não publicada: ${LIST}`)
 const fullPages = ['core/ancestries', 'core/classes', 'core/archetypes'].includes(LIST)

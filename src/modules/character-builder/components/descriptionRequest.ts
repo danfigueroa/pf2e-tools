@@ -18,7 +18,8 @@ export function descriptionRequest(e: RuleEntry, cast?: SpellCast):
     | { type: 'spell'; name: string; level?: number; autoHeightened?: boolean } | { type: 'feat'; name: string; level?: number } | { type: 'item'; name: string } | { type: 'special'; name: string } {
     // Com o rank conjurado, a descrição já vem elevada: dados trocados e destacados (o mesmo cálculo da Ficha).
     if (e.type === 'spell') return cast ? { type: 'spell', name: e.name, level: cast.rank, ...(cast.auto ? { autoHeightened: true } : {}) } : { type: 'spell', name: e.name }
-    if (e.type === 'feat') return { type: 'feat', name: e.name, level: e.level }
+    // Talento vai com o ID da AON: o nome sozinho casa a versão legada ou um homônimo de outro arquétipo.
+    if (e.type === 'feat') return { type: 'feat', name: !e.homebrew && aonCategory(e) === 'feat' ? `${e.name} [${e.aon.id}]` : e.name, level: e.level }
     if (ITEM_TYPES.has(e.type)) return { type: 'item', name: e.name }
     const cat = e.homebrew ? undefined : aonCategory(e)
     const tag = cat && ID_LOOKUP_TYPES.has(cat) ? e.aon.id : cat
