@@ -170,6 +170,12 @@ histórico (`?diary=`) → `src/modules/session-diary/AGENTS.md`; rolagens e est
 - A carga do catálogo inteiro (pt e en) é `node --env-file=.env scripts/warm-catalog-descriptions.mjs`, retomável; rode de
   novo depois de subir a `CACHE_VERSION` ou importar um catálogo novo.
 - Confira a cobertura de magias com `node --env-file=.env scripts/warm-catalog-descriptions.mjs --lang pt --kind spell --coverage`. Retire `--coverage` para preparar as descrições faltantes, preservando as já gravadas na versão atual.
+- Aqueça as runas com `node --env-file=.env scripts/warm-catalog-descriptions.mjs --runes` e confira com `--coverage`, porque a bancada usa o nome simples e as dádivas usam o nome com `[equipment]`.
+- Restrinja a carga a um pacote publicado com `--list <caminho>` e confira com `--coverage`, porque cada etapa do catálogo precisa de cobertura verificável. Use `--list core/ancestries` e `--list core/classes` para aproveitar o markdown completo dos dois pacotes. Na classe, preserve a ordem, as colunas e os valores da AON nas tabelas de progressão e de espaços de magia.
+- Aqueça `core/archetypes` pela página completa (`archetypePageMarkdown`), sem a lista de talentos e sem linhas que são só "Click here", porque o app tira o link e a lista publicada já traz o nível ajustado. O português passa pelo portão de números e nomes de classe por bloco.
+- Aqueça `core/class-features`, `core/heritages`, `core/backgrounds` e `core/deities` por ID da AON. Copie a descrição para as chaves antigas apenas quando forem unívocas, porque homônimos podem ter regras e fontes diferentes.
+- Aqueça os talentos com `--list feats/<grupo>` (ou o prefixo `feats/`) pela chave `Nome [feat-N]`, primeiro em inglês. Grave o nome simples só quando ele é único no catálogo inteiro e com o mesmo payload do ID, porque a Ficha pede pelo nome e a chave antiga pode guardar a edição legada. Só reaproveite português da mesma fonte, nível e ações do inglês do ID.
+- Preserve os blocos de benefícios e intercessão nas divindades e as restrições das magias concedidas, porque os separadores da AON também dividem partes da mesma regra.
 - Nunca grave payload sem `description` ou com `translationPending` (regra 11).
 - Pré-carga em lote com `storedOnly: true` no corpo: devolve só o que está no banco (até 400 nomes), sem AON nem tradutor, porque o seletor pede a lista inteira e não pode disparar tradução de tudo.
 

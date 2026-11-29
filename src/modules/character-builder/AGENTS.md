@@ -44,6 +44,7 @@
 - Escolha a dedicação de Arquétipo Livre na aba Classe pela primeira vaga `archetype` (`archetype-feat-2`, que o `tabOf` manda para Classe). As vagas seguintes ficam em Talentos, com os talentos dos arquétipos já adotados e o atalho **Buscar dedicação**, porque o arquétipo é uma decisão de conceito tomada junto da classe (GM Core p. 84).
 - Derive os subtipos do catálogo da mochila só dos dados da AON em `catalogSubtypes` (`equipmentModel.ts`): categoria da armadura, grupo da arma, `subcategory` de consumíveis e runas. O subtipo se combina com o filtro mágico/mundano. Grupo novo da AON precisa de rótulo em `WEAPON_GROUPS`, senão aparece em inglês.
 - Mostre a descrição completa dentro do detalhe do seletor (`DescriptionContent` com `embedded`), porque abrir outra tela para ler o talento é navegação à toa.
+- Use `descriptionRequest` para consultar talentos, características, mistérios, patronos, antecedentes e divindades com o ID da AON na chave, porque nomes iguais podem ter regras e fontes diferentes e o nome sozinho casa a versão legada.
 - Calcule o "muda sozinho" do próximo nível compilando o estado com `level + 1` (`levelDiff.ts`), porque número previsto à mão seria regra inventada.
 - Abra a criação guiada só por `?guiado=1` (o "Novo personagem" já manda), porque um personagem existente entra direto em Talentos.
 - Use como imagem do personagem o token da Ficha (`<slug>/token` no estado da mesa, `HeroPortrait`) e guarde a mesma URL em `details.portrait`, porque a imagem é uma só no mapa, na Ficha e no Criador.

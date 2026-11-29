@@ -358,6 +358,20 @@ personagem no Criador sem divergência não explicada.
       Parcial: descrições e equipamento leem o catálogo primeiro (411 de 503 nomes do elenco); legado e páginas de regra
       seguem na AON até uma mesa liberar o livro.
 
+### Descrições bilíngues do catálogo
+
+1. **Ancestralidades** (`core/ancestries`). Carregar a página completa, incluindo idiomas, sentidos e outras características.
+2. **Classes e opções de classe**. Começar por `core/classes`, depois as características e as opções de cada classe.
+3. **Heranças, antecedentes e divindades**. Conferir heranças comuns e versáteis pelas chaves que o Criador consulta.
+4. **Arquétipos e talentos**. Avançar por grupo (ancestralidade, classe, arquétipo, gerais e de perícia).
+5. **Magias e rituais**. Avançar por tradição e tipo, incluindo foco, truques e os efeitos em ranks superiores.
+6. **Equipamento, relíquias, companheiros, ações e referências**. Completar por lista publicada e reaproveitar a carga de runas.
+
+Em cada etapa, contar o que falta nas duas línguas, usar a edição do catálogo publicado e reaproveitar as traduções válidas.
+Carregar em lotes retomáveis e revisar uma amostra contra a AON, incluindo números, requisitos e exceções. Fechar a etapa
+depois que a API de produção devolver todas as descrições pelas chaves usadas no app, em modo somente leitura. Registrar as
+pendências e a próxima etapa no [progresso](PROGRESSO.md).
+
 ---
 
 ## Riscos e mitigação

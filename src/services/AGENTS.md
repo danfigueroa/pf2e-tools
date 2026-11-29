@@ -78,6 +78,8 @@ PV, slots, foco, pontos míticos, condições… são **da mesa, não do navegad
   e no retorno das buscas), porque o texto chega por quatro caminhos. `applyFix` lembra o original (`originals`) para o
   desfazer devolver a tradução. Lista em `pf2e:fixes:v1`, relida uma vez por sessão e a cada reconexão; a releitura troca a
   lista local pela do servidor (só sobrevive o que chegou durante o pedido). Em inglês, `applyFix` devolve o original.
+- Procure a correção também pelo nome sem o ID (`getFix`), porque o Criador pede `Nome [feat-N]` e a correção feita na
+  Ficha fica no nome simples.
 
 ## Presença (`presence.ts`, `components/PresenceList.tsx`)
 
