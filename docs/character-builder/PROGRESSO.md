@@ -399,8 +399,8 @@
 - O português passa por um portão de nomes de classe, porque o tradutor gerou "Linos" para *rogues* e "Rastreadores" para *rangers*. Bloco reprovado é retraduzido com glossário só nesta carga, já que mudar o preâmbulo trocaria a chave de todo o cache `translations`.
 - **Talentos por ID (em andamento).** O Criador pede o talento como `Nome [feat-N]`, porque 42 nomes têm mais de um ID (por exemplo, `Firework Technician Dedication`, feat-3245 e feat-8528) e a chave antiga pelo nome podia guardar a edição legada. O nome simples continua gravado para a Ficha, mas só quando é único no catálogo e igual ao payload do ID.
   - O inglês está completo: 4.846/4.846 IDs e 4.762/4.762 nomes simples. A API de produção resolve os homônimos pelo ID, como Incredible Sprint de Howl of the Wild e de Feybound.
-  - O português cobre 1.531/4.846 IDs e 1.525/4.762 nomes simples. A carga parou porque a cota diária gratuita dos tradutores acabou (Groq 429 e 413). Continue com `node --env-file=.env scripts/warm-catalog-descriptions.mjs --list feats/ --lang pt`, que é retomável. Confira com `--coverage`.
-  - A conferência de produção não achou erros no português gravado. Os 19 nomes simples com números divergentes, como Reach Spell e Quick Jump, são traduções antigas de talentos que ainda faltam pelo ID, e a carga vai substituí-las.
+  - O português cobre 2.990/4.846 IDs e 2.960/4.762 nomes simples, depois de duas rodadas. A primeira gravou cerca de 1.500 talentos; a segunda, só com o Gemini 3.5 e o Groq (o 3.1 seguia esgotado), mais cerca de 1.460. As duas pararam quando a cota diária gratuita dos tradutores acabou (Groq 429 e 413). Faltam 1.856. Continue com `node --env-file=.env scripts/warm-catalog-descriptions.mjs --list feats/ --lang pt`, que é retomável. Confira com `--coverage`.
+  - A conferência de produção não achou erros no português gravado por ID. Os 17 nomes simples com números divergentes, como Reach Spell e Quick Jump, são traduções antigas de talentos que ainda faltam pelo ID, e a carga vai substituí-las.
   - As correções de tradução feitas na Ficha valem também no Criador.
   - Commits: `253fd75` (consulta por ID das opções de classe, origem e divindade), `a4c71d6` (carga por lista: runas, ancestralidades, classes, arquétipos e opções), `5780f06` (talentos por ID) e `b44ecb8` (correção da Ficha no talento com ID).
 - **Cadeia de tradução com o Gemini 3.5 Flash-Lite** (`00615f6`). Cada modelo do Gemini tem cota diária própria, e a carga dos talentos parou com a do 3.1 esgotada. No Groq não havia ganho: os três modelos de texto da conta têm o mesmo teto (1.000 pedidos por dia e 8.000 tokens por minuto).
@@ -414,11 +414,11 @@ Medido com `--coverage` no catálogo 2026.11.14 (descrições v13). Nas etapas 5
 | Etapa | Entradas | Inglês | Português |
 | --- | --- | --- | --- |
 | 1–3. Ancestralidades, classes, opções de classe, heranças, antecedentes, divindades | — | completo | completo |
-| 4. Arquétipos e talentos (em andamento) | 184 + 4.846 | completo | arquétipos completos; talentos 1.541/4.846 |
+| 4. Arquétipos e talentos (em andamento) | 184 + 4.846 | completo | arquétipos completos; talentos 2.990/4.846 |
 | 5. Magias e rituais | 1.374 magias + rituais entre os avulsos das listas de magia | completo | 98/1.374 no banco |
 | 6. Equipamento, relíquias, companheiros, ações e referências | 4.554 itens + avulsos (2.900 no total) | 786/4.554 itens; avulsos 2.487/2.900 | 181/4.554 itens; avulsos 2.865/2.900 |
 
-- **Talentos** são a maior parte do custo de tradução que resta: textos médios, cerca de 3.300 pendentes. No ritmo da primeira carga (cerca de 1.500 por dia), faltam de 2 a 3 dias de cota.
+- **Talentos** têm textos médios e 1.856 pendentes. No ritmo das cargas até aqui (cerca de 1.500 por rodada), falta cerca de 1 dia de cota com os dois Gemini livres.
 - **Magias** são menos, mas têm textos longos e efeitos em ranks superiores, e a conferência inclui dados, alcances e as mudanças de cada rank. Calculo cerca de dois terços do trabalho de tradução dos talentos, de 1 a 2 dias de cota.
 - **Equipamento** é a maior etapa em número de entradas. Os textos são curtos e muitos são variantes do mesmo item (+1, Greater, Major), que cabem várias por chamada. O inglês vem da AON sem tradutor e pode ser carregado antes. O português deve se aproximar do volume dos talentos, de 2 a 4 dias de cota.
 - Somadas as conferências e correções, o roteiro deve fechar em uma a duas semanas.
