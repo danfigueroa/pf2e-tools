@@ -234,9 +234,6 @@ const PROVIDERS = {
     envKey: 'GEMINI_API_KEY',
     // Free tier: 15 RPM, 500 RPD, 250k TPM. O gargalo é o RPM — daí o intervalo.
     minIntervalMs: 4200,
-    // Flash-Lite não precisa "pensar" para traduzir, e os tokens de raciocínio
-    // saem do mesmo orçamento de max_tokens.
-    extraBody: { reasoning_effort: 'none' },
   },
   groq: {
     url: 'https://api.groq.com/openai/v1/chat/completions',
@@ -279,7 +276,7 @@ function scheduleCall(providerName, fn) {
 
 // Uma chamada de chat completion. Já entra na fila do provedor — quem chama não
 // precisa (nem deve) agendar por fora.
-export async function callChat(prompt, { provider = 'groq', model, maxTokens = 4096, temperature = 0.3 } = {}) {
+export async function callChat(prompt, { provider = 'groq', model, maxTokens = 4096, temperature = 0.3, extraBody } = {}) {
   const cfg = PROVIDERS[provider]
   if (!cfg) {
     throw Object.assign(new Error(`Provedor desconhecido: ${provider}`), { badModel: true })
@@ -306,7 +303,7 @@ export async function callChat(prompt, { provider = 'groq', model, maxTokens = 4
         messages: [{ role: 'user', content: prompt }],
         max_tokens: maxTokens,
         temperature,
-        ...(cfg.extraBody || {}),
+        ...(extraBody || {}),
       })
     })
 
@@ -330,14 +327,17 @@ export async function callChat(prompt, { provider = 'groq', model, maxTokens = 4
 }
 
 // Cadeia de fallback: qualidade primeiro, capacidade depois.
-// O Gemini não se repete na 2ª posição de propósito — se ele falhar (RPD
-// esgotado, pico), é melhor ir direto para a capacidade do Groq do que esperar
-// outros 4,2s pelo mesmo modelo.
+// Nenhum modelo se repete: se um falhar (RPD esgotado, pico), o próximo é outro
+// modelo, com outra cota, em vez de esperar de novo pelo mesmo.
 // ATENÇÃO: provedores aposentam modelos sem aviso. Se TODOS os itens desta lista
 // devolverem 404, nada é traduzido e a ficha inteira volta em inglês. Confira em
 // https://ai.google.dev/gemini-api/docs/models e GET https://api.groq.com/openai/v1/models
+// Cada modelo do Gemini tem a própria cota diária: o 3.5 Flash-Lite dobra o que a carga em lote traduz por dia.
+// O 3.1 não precisa "pensar" para traduzir (os tokens de raciocínio saem do max_tokens); o 3.5 recusa o 'none'.
+// Testados e fora: Gemma 4 (lento, devolve o raciocínio, deixa "Will save") e Qwen no Groq (converte pés em metros).
 const TRANSLATION_CHAIN = [
-  { provider: 'gemini', model: 'gemini-3.1-flash-lite' },
+  { provider: 'gemini', model: 'gemini-3.1-flash-lite', extraBody: { reasoning_effort: 'none' } },
+  { provider: 'gemini', model: 'gemini-3.5-flash-lite' },
   { provider: 'groq', model: 'openai/gpt-oss-120b' },
   { provider: 'groq', model: 'openai/gpt-oss-20b' },
 ]
@@ -351,9 +351,9 @@ const TRANSLATION_CHAIN = [
 export async function runChainedPrompt(prompt, { maxTokens = 4096, validate, clean = true } = {}) {
   for (let i = 0; i < TRANSLATION_CHAIN.length; i++) {
     const isLast = i === TRANSLATION_CHAIN.length - 1
-    const { provider, model } = TRANSLATION_CHAIN[i]
+    const { provider, model, extraBody } = TRANSLATION_CHAIN[i]
     try {
-      const raw = await callChat(prompt, { provider, model, maxTokens })
+      const raw = await callChat(prompt, { provider, model, maxTokens, extraBody })
       if (!raw) throw Object.assign(new Error('Resposta vazia'), { transient: true })
       const out = clean ? cleanTranslation(raw) : raw
       if (validate && !validate(out) && !isLast) continue
