@@ -403,6 +403,25 @@
   - A conferência de produção não achou erros no português gravado. Os 19 nomes simples com números divergentes, como Reach Spell e Quick Jump, são traduções antigas de talentos que ainda faltam pelo ID, e a carga vai substituí-las.
   - As correções de tradução feitas na Ficha valem também no Criador.
   - Commits: `253fd75` (consulta por ID das opções de classe, origem e divindade), `a4c71d6` (carga por lista: runas, ancestralidades, classes, arquétipos e opções), `5780f06` (talentos por ID) e `b44ecb8` (correção da Ficha no talento com ID).
+- **Cadeia de tradução com o Gemini 3.5 Flash-Lite** (`00615f6`). Cada modelo do Gemini tem cota diária própria, e a carga dos talentos parou com a do 3.1 esgotada. No Groq não havia ganho: os três modelos de texto da conta têm o mesmo teto (1.000 pedidos por dia e 8.000 tokens por minuto).
+  - O 3.5 entrou em segundo lugar, antes do Groq. A estimativa é de 20% a 100% mais traduções por dia, provavelmente perto de 50%. Pedidos por dia passam de cerca de 2.500 para cerca de 3.000, e a capacidade do Gemini dobra. É o Gemini que atende os lotes grandes que o Groq recusa (413) e que traduz com menos termos em inglês. A cota gratuita de cada modelo não é publicada pelo Google, então o número final sai da próxima carga.
+  - Ficaram de fora, depois do teste com um talento real: o Gemma 4 (20 a 50 s por pedido, devolve o raciocínio, deixa "Will save" e sobrecarga frequente), o Qwen 3.8 do Groq (converte pés em metros) e o Gemini 2.5 Flash-Lite (indisponível para contas novas).
+
+#### Tamanho do que falta
+
+Medido com `--coverage` no catálogo 2026.11.14 (descrições v13). Nas etapas 5 e 6, "no banco" só conta presença: as entradas antigas podem estar cortadas, como estavam as de arquétipo, e precisam passar pelas conferências da etapa.
+
+| Etapa | Entradas | Inglês | Português |
+| --- | --- | --- | --- |
+| 1–3. Ancestralidades, classes, opções de classe, heranças, antecedentes, divindades | — | completo | completo |
+| 4. Arquétipos e talentos (em andamento) | 184 + 4.846 | completo | arquétipos completos; talentos 1.541/4.846 |
+| 5. Magias e rituais | 1.374 magias + rituais entre os avulsos das listas de magia | completo | 98/1.374 no banco |
+| 6. Equipamento, relíquias, companheiros, ações e referências | 4.554 itens + avulsos (2.900 no total) | 786/4.554 itens; avulsos 2.487/2.900 | 181/4.554 itens; avulsos 2.865/2.900 |
+
+- **Talentos** são a maior parte do custo de tradução que resta: textos médios, cerca de 3.300 pendentes. No ritmo da primeira carga (cerca de 1.500 por dia), faltam de 2 a 3 dias de cota.
+- **Magias** são menos, mas têm textos longos e efeitos em ranks superiores, e a conferência inclui dados, alcances e as mudanças de cada rank. Calculo cerca de dois terços do trabalho de tradução dos talentos, de 1 a 2 dias de cota.
+- **Equipamento** é a maior etapa em número de entradas. Os textos são curtos e muitos são variantes do mesmo item (+1, Greater, Major), que cabem várias por chamada. O inglês vem da AON sem tradutor e pode ser carregado antes. O português deve se aproximar do volume dos talentos, de 2 a 4 dias de cota.
+- Somadas as conferências e correções, o roteiro deve fechar em uma a duas semanas.
 
 ## O que falta (consolidado)
 

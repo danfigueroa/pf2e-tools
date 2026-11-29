@@ -79,9 +79,12 @@ histórico (`?diary=`) → `src/modules/session-diary/AGENTS.md`; rolagens e est
 
 ## Tradução (o ponto que mais quebra; só no caminho português)
 
-- **Cadeia** `TRANSLATION_CHAIN` (`aon.js`): Gemini `gemini-3.1-flash-lite` → Groq `gpt-oss-120b` → Groq `gpt-oss-20b`, todos
-  na API compatível com OpenAI (trocar = URL + chave em `PROVIDERS`). Cada provedor tem fila e intervalo (`scheduleCall`):
-  Gemini por RPM (15), Groq por TPM (8.000). 400/404/sem chave pulam sem esperar; 429 respeita `retry-after`.
+- **Cadeia** `TRANSLATION_CHAIN` (`aon.js`): Gemini `gemini-3.1-flash-lite` → Gemini `gemini-3.5-flash-lite` → Groq
+  `gpt-oss-120b` → Groq `gpt-oss-20b`, todos na API compatível com OpenAI (trocar = URL + chave em `PROVIDERS`; parâmetro
+  próprio do modelo, como `reasoning_effort`, vai no `extraBody` do item). Cada provedor tem fila e intervalo
+  (`scheduleCall`): Gemini por RPM (15), Groq por TPM (8.000). 400/404/sem chave pulam sem esperar; 429 respeita `retry-after`.
+- Modelo novo na cadeia precisa manter as distâncias em pés e os termos do preâmbulo, porque o portão de números da carga
+  reprova a conversão para metros. Cada modelo do Gemini tem cota diária própria; no Groq, todos têm o mesmo teto pequeno.
 - **Provedores aposentam modelos sem aviso**: ficha inteira em inglês = confira https://ai.google.dev/gemini-api/docs/models
   e `GET https://api.groq.com/openai/v1/models`.
 - Chaves (`GEMINI_API_KEY`, `GROQ_API_KEY`) lidas por provedor dentro de `callChat`; o que circula é só o gate
