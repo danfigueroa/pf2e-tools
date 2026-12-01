@@ -17,6 +17,12 @@ export const classTermsKept = (english, pt) => Object.entries(CLASS_PT).every(([
     count(pt, new RegExp(`\\b(?:${name}|${stem})`, 'gi')) >= count(english, new RegExp(`\\b${name}(?:e?s)?\\b`, 'gi')))
 const GLOSSARY = Object.keys(CLASS_PT).join(', ')
 
+// Tradução parcial ("até the next time você make…"): palavra funcional inglesa minúscula fora dos nomes próprios mantidos
+// em inglês (sequência de Maiúsculas, como "Arrest its Fall" e "Glance of the Divine") e do "Cast/Sustain this Spell".
+const PROPER = /\b(?:Cast|Sustain|Dismiss) (?:this|the|a) [Ss]pell\b|\b[A-Z][\w'’-]*(?: (?:(?:of|the|and|to|in|on|at|from|this|its|a|an|your)(?: |$))*[A-Z][\w'’-]*)+/g
+const EN_WORD = /(?<!\p{L})(?:the|your|you|and|with|that|which|can|if|when|must|into|their|they|its|it|on|at|by|from|be|has|have|this|is|are|an|or|to)(?!\p{L})/u
+export const englishLeft = (pt) => EN_WORD.test(pt.replace(PROPER, ''))
+
 /** Retradução direta com o glossário, para o trecho que o tradutor em lote entregou com número ou classe errados. */
 export async function retranslateBlock(source) {
     const prompt = 'Traduza para português brasileiro o trecho de RPG Pathfinder 2e abaixo. Traduza toda a prosa e mantenha '
@@ -27,5 +33,6 @@ export async function retranslateBlock(source) {
         + `Texto puro, sem markdown. Retorne APENAS a tradução:\n\n${source}`
     // Número trocado (o Gemini às vezes converte pés em metros) passa ao próximo modelo da cadeia.
     const validate = (t) => t.length >= source.length * 0.6 && numbersOf(t) === numbersOf(source) && classTermsKept(source, t)
+        && !englishLeft(t)
     return (await runChainedPrompt(prompt, { validate }))?.trim() || null
 }

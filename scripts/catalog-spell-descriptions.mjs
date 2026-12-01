@@ -1,7 +1,7 @@
 import { resolveSpecials } from '../api/_lib/feat-core.js'
 import { resolveSpells } from '../api/_lib/spells-core.js'
 import { readStoredDescriptions, writeStoredDescriptions } from '../api/_lib/description-store.js'
-import { classTermsKept, numbersOf, retranslateBlock } from './catalog-text-checks.mjs'
+import { classTermsKept, englishLeft, numbersOf, retranslateBlock } from './catalog-text-checks.mjs'
 
 // Magias (`kind` spell, pelo nome) e rituais (`kind` special, "Nome [ritual]"). A chave é o nome porque é o que a Ficha
 // e o Criador pedem; nos 24 nomes com dois IDs, a AON devolve a edição Remaster, a mesma do inglês gravado.
@@ -12,6 +12,7 @@ const textFields = (payload) => Object.keys(payload).filter((k) => typeof payloa
 // Prosa que voltou igual ao inglês (o cache `translations` às vezes guarda o inglês como tradução).
 const untranslated = (en, pt) => en === pt && en.length >= 40
 const textOk = (en, pt) => typeof pt === 'string' && numbersOf(en) === numbersOf(pt) && classTermsKept(en, pt) && !untranslated(en, pt)
+    && !englishLeft(pt)
 
 const RITUAL_FIELDS = ['secondaryCasters', 'primaryCheck', 'secondaryChecks', 'range', 'area', 'targets', 'duration']
 
