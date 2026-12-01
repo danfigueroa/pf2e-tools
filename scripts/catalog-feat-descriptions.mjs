@@ -41,15 +41,20 @@ export async function catalogFeatTargets(readList, paths, selected) {
     })
 }
 
-/** Português de um talento cuja tradução perdeu número ou nome de classe: refaz por parágrafo com o glossário. */
+// Prosa que voltou igual ao inglês: o cache `translations` guarda o inglês como tradução quando o lote devolve o trecho
+// sem traduzir, e toda nova consulta lê o mesmo texto. A retradução por parágrafo não passa pelo cache.
+const untranslated = (english, pt, field) => pt[field] === english[field] && english[field].length >= 40
+
+/** Português de um talento cuja tradução perdeu número ou nome de classe, ou ficou em inglês: refaz por parágrafo com o glossário. */
 async function repairPortuguese(english, pt) {
-    const fixed = { ...pt }
+    const { translationPending, ...fixed } = pt
     for (const field of textFields(english)) {
-        if (typeof pt[field] === 'string' && numbersOf(english[field]) === numbersOf(pt[field]) && classTermsKept(english[field], pt[field])) continue
+        if (typeof pt[field] === 'string' && numbersOf(english[field]) === numbersOf(pt[field]) && classTermsKept(english[field], pt[field])
+            && !untranslated(english, pt, field)) continue
         const parts = []
         for (const block of english[field].split('\n\n')) {
             const out = await retranslateBlock(block)
-            if (!out || numbersOf(out) !== numbersOf(block) || !classTermsKept(block, out)) return null
+            if (!out || numbersOf(out) !== numbersOf(block) || !classTermsKept(block, out) || (out === block.trim() && block.length >= 40)) return null
             parts.push(out)
         }
         fixed[field] = parts.join('\n\n')
@@ -98,7 +103,9 @@ export async function warmCatalogFeats(targets, { version, lang, list, coverage,
         for (const target of group) {
             const { entry, key, alias } = target
             let payload = good(target, stored[key]) ? stored[key] : reuse.get(key) ?? fresh.get(key)
-            if (english && payload && validCatalogDescription(entry, payload) && sameEdition(payload, english[key]) && !keptFrom(english[key], payload)) {
+            const stuck = payload?.translationPending && textFields(english?.[key] ?? {}).some((f) => untranslated(english[key], payload, f))
+            if (english && payload && (validCatalogDescription(entry, payload) || stuck) && sameEdition(payload, english[key])
+                && (stuck || !keptFrom(english[key], payload))) {
                 payload = await repairPortuguese(english[key], payload)
             }
             if (!acceptable(target, payload)) {
