@@ -57,6 +57,8 @@ export async function retranslateBlock(source, { field = false } = {}) {
         + `sistema. Nomes de classe (${GLOSSARY}) ficam com o termo usual: patrulheiro (ranger), ladino (rogue), guerreiro `
         + '(fighter), espadachim (swashbuckler), feiticeiro (sorcerer), mago (wizard), bruxa (witch), clérigo, campeão, bárbaro, '
         + 'bardo, druida, monge, oráculo, alquimista, pistoleiro, investigador, invocador, taumaturgo, psíquico, cineticista. '
+        + 'Perícias com o nome da ficha: Acrobacia, Arcanismo, Atletismo, Ofício, Engano, Diplomacia, Intimidação, Medicina, '
+        + 'Natureza, Ocultismo, Performance, Religião, Sociedade, Furtividade, Sobrevivência, Roubo, Saber (Lore). '
         + `Texto puro, sem markdown. Retorne APENAS a tradução:\n\n${source}`
     // Número trocado (o Gemini às vezes converte pés em metros) passa ao próximo modelo da cadeia.
     const validate = (t) => t.length >= source.length * 0.6 && numbersOf(t) === numbersOf(source) && classTermsKept(source, t)
