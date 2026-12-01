@@ -117,8 +117,8 @@ export function parseDescription(raw: string | undefined, itemName: string, opts
         '$1',
     )
 
-    // 3. Remover separadores leftover.
-    text = text.replace(/\s*(?:---+|[—–]+)\s*/g, ' ')
+    // 3. Remover separadores leftover. O traço colado num número é sinal ("–1 status penalty"), não separador.
+    text = text.replace(/\s*(?:---+|[—–]+(?!\d))\s*/g, ' ')
 
     // 4. Strip nome duplicado de novo (caso tenha vindo dentro do source removido).
     for (let i = 0; i < 3 && namePattern.test(text); i++) {
