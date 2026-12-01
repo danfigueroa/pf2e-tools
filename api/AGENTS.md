@@ -45,6 +45,10 @@ histórico (`?diary=`) → `src/modules/session-diary/AGENTS.md`; rolagens e est
   explícita**, senão embaralha), paginação (`from`) e `total`. Mesmo fetch e cache.
 - **O AON parou de mandar `---` no `text`**: `parseAonText(text, markdown)` usa o `markdown` quando o `text` não tem
   estrutura. Descrição com cabeçalho colado na prosa = suspeite da marcação do AON antes do parse.
+- **Campo `*_raw` pode trazer modelo de link** (`5-foot {{rules 2387 "emanation"}}`): passe por `cleanAonText` ou
+  `resolveAonTemplates`, senão o modelo aparece cru na tela e no tradutor.
+- **Ritual tem a regra fora da prosa** (conjuradores secundários, testes, alcance, área, alvos, duração e o "Heightened"
+  depois de outro `---`): `RITUAL_FIELDS` em `feat-core.js` leva tudo para o payload, na mesma chamada de tradução.
 - **Nome cru primeiro** (`resolveEntry`): o parêntese às vezes É o nome ("Staff of Healing (Greater)"); só sem casamento
   exato cai no `cleanSearchName` ("Assurance (Athletics)").
 - **Acerto aproximado só com nome compatível** (`namesCompatible`, igual em `descriptions.ts`): mesmas palavras; o pedido é

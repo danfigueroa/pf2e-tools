@@ -409,19 +409,27 @@
 - **Cadeia de tradução com o Gemini 3.5 Flash-Lite** (`00615f6`). Cada modelo do Gemini tem cota diária própria, e a carga dos talentos parou com a do 3.1 esgotada. No Groq não havia ganho: os três modelos de texto da conta têm o mesmo teto (1.000 pedidos por dia e 8.000 tokens por minuto).
   - O 3.5 entrou em segundo lugar, antes do Groq. A estimativa é de 20% a 100% mais traduções por dia, provavelmente perto de 50%. Pedidos por dia passam de cerca de 2.500 para cerca de 3.000, e a capacidade do Gemini dobra. É o Gemini que atende os lotes grandes que o Groq recusa (413) e que traduz com menos termos em inglês. A cota gratuita de cada modelo não é publicada pelo Google. A terceira rodada dos talentos passou de 1.800 sem esgotar o 3.5.
   - Ficaram de fora, depois do teste com um talento real: o Gemma 4 (20 a 50 s por pedido, devolve o raciocínio, deixa "Will save" e sobrecarga frequente), o Qwen 3.8 do Groq (converte pés em metros) e o Gemini 2.5 Flash-Lite (indisponível para contas novas).
+- **Magias e rituais (em andamento).** A chave continua sendo o nome, que é o que a Ficha e o Criador pedem. Os 24 nomes com dois IDs (15 magias e 9 rituais) são a edição antiga, ou da revista, e a errata ou reimpressão Remaster; os 24 resolvem para a edição Remaster, a mesma do inglês gravado.
+  - O inglês está completo: 1.374/1.374 magias e 133/133 rituais. Os rituais estavam com 0/133: o payload não trazia conjuradores secundários, testes primário e secundários, alcance, área, alvos, duração nem o efeito elevado (48 rituais), que a AON guarda fora da prosa. O servidor passou a levá-los, e a descrição os mostra (`0665972`).
+  - A AON passou a pôr modelos de link nos campos `*_raw` (`5-foot {{rules 2387 "emanation"}}`), que apareciam crus na área de 137 magias e 7 rituais. O texto do link substitui o modelo (`aca93e1`), e a carga refaz a entrada que ainda o tiver (`1aa6200`).
+  - A carga nova (`25ab7e4`) confere o português contra o inglês campo a campo: números da prosa, dos metadados e de cada efeito elevado, os campos do ritual, fonte, nível e ações. Das 98 traduções antigas do catálogo, 92 passaram; 6 estavam em metros e voltam para a fila.
+  - Português: rituais 128/133; magias 520/1.374. A primeira rodada gravou os 133 rituais e 449 magias e parou quando a cota acabou (os dois Gemini em 429, Groq 429 e 413). O Gemini 3.1 já vinha esgotado pela carga de talentos do mesmo dia. Depois, 21 magias e 5 rituais voltaram à fila porque a área sem o modelo precisa de tradução nova. Continue com `node --env-file=.env scripts/warm-catalog-descriptions.mjs --kind spell --lang pt` e `--list spells/rituals --lang pt`, que são retomáveis. Confira com `--coverage`.
+  - A conferência de produção, só leitura, aprovou os 133 rituais e 541 das 544 magias em português; as 3 reprovadas (Heal, Howling Blizzard, Imaginary Weapon) são traduções antigas em metros que a carga substitui. A amostra contra a AON (Acidic Burst, Animal Form, Control Weather, Clone) confere rank, ações, fonte, custo, conjuradores, testes, alcance, área, alvos, duração e os ranks 3 a 5 do Animal Form. O Control Weather tinha dois erros de digitação do tradutor, corrigidos à mão.
+  - Pendente: a tabela de formas de batalha do Animal Form ficou em inglês no meio do português. A conferência não pega tradução parcial, só texto igual ao inglês; as formas de batalha merecem uma revisão quando a carga terminar.
+  - Achados na conferência da tela: o detalhe do seletor do Criador não abria no celular desde o redesenho (`61e7833`), e o sinal de menos sumia das penalidades na Ficha e no Criador (`bb2415e`).
 
 #### Tamanho do que falta
 
-Medido com `--coverage` no catálogo 2026.11.14 (descrições v13). Nas etapas 5 e 6, "no banco" só conta presença: as entradas antigas podem estar cortadas, como estavam as de arquétipo, e precisam passar pelas conferências da etapa.
+Medido com `--coverage` no catálogo 2026.11.14 (descrições v13). Na etapa 6, "no banco" só conta presença: as entradas antigas podem estar cortadas, como estavam as de arquétipo, e precisam passar pelas conferências da etapa.
 
 | Etapa | Entradas | Inglês | Português |
 | --- | --- | --- | --- |
 | 1–3. Ancestralidades, classes, opções de classe, heranças, antecedentes, divindades | — | completo | completo |
 | 4. Arquétipos e talentos | 184 + 4.846 | completo | completo |
-| 5. Magias e rituais | 1.374 magias + rituais entre os avulsos das listas de magia | completo | 98/1.374 no banco |
+| 5. Magias e rituais (em andamento) | 1.374 magias + 133 rituais | completo | rituais 128/133; magias 520/1.374 |
 | 6. Equipamento, relíquias, companheiros, ações e referências | 4.554 itens + avulsos (2.900 no total) | 786/4.554 itens; avulsos 2.487/2.900 | 181/4.554 itens; avulsos 2.865/2.900 |
 
-- **Magias** são menos, mas têm textos longos e efeitos em ranks superiores, e a conferência inclui dados, alcances e as mudanças de cada rank. Calculo cerca de dois terços do trabalho de tradução dos talentos. Com os dois Gemini livres (mais de 1.800 talentos num dia), deve caber em 1 dia de cota, talvez 2.
+- **Magias**: faltam 854 e 5 rituais. A primeira rodada gravou 582 entradas só com o Gemini 3.5 e o Groq; com os dois Gemini livres, a próxima deve fechar a etapa em 1 dia de cota.
 - **Equipamento** é a maior etapa em número de entradas. Os textos são curtos e muitos são variantes do mesmo item (+1, Greater, Major), que cabem várias por chamada. O inglês vem da AON sem tradutor e pode ser carregado antes. O português deve se aproximar do volume dos talentos, de 2 a 4 dias de cota.
 - Somadas as conferências e correções, o roteiro deve fechar em uma a duas semanas.
 
@@ -455,7 +463,6 @@ desde então: progressão da doutrina do Cleric, conjuradores de arquétipo e "T
 - 3.10: nomes de conteúdo traduzidos (ancestralidades, classes); dependem do pipeline de descrições.
 - 1B.10 (opcional): pré-traduzir um livro pela fila de descrições.
 - Cache `translations` com traduções ruins: cerca de 820 linhas em metros, quase todas desde 2026-11-26, e trechos gravados em inglês pelo lote. As cargas do catálogo passam pelo portão, mas a consulta sob demanda da Ficha serve o que está no cache. Para limpar, é preciso escrever na tabela `translations`, o que depende de decisão do usuário.
-- Descrições em português das magias: a carga parou na cota dos tradutores, e a maioria ainda vem sob demanda. Medir e retomar com `warm-catalog-descriptions.mjs --lang pt --kind spell` (`api/AGENTS.md`).
 
 **Sob pedido de uma mesa (D8) ou com impacto fora do Criador**
 - 9.2 Dual Class; 9.11 Gradual Boosts e Stamina (Stamina mexe no dano da Ficha, da Iniciativa e do Mapa).
