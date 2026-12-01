@@ -98,6 +98,9 @@ histórico (`?diary=`) → `src/modules/session-diary/AGENTS.md`; rolagens e est
   Só grava o que passou na validação; o upsert **nunca sobrescreve** (`ignoreDuplicates`: correção `source = 'human'` vence o
   LLM). Mudou `cleanTranslation` ou o formato? Suba `TRANSLATION_CACHE_VERSION` (o `clear-cache` só limpa a memória).
 - Parse, heightening e números são refeitos a cada pedido; só o LLM é poupado.
+- **O cache aceita mais do que deveria**: o lote só confere o marcador e o tamanho, então o `translations` tem trechos em
+  inglês e distâncias em metros. Carga de catálogo confere números (`numbersOf`) e igualdade com o inglês antes de gravar,
+  e retraduz sem cache (`retranslateBlock`) o que reprovar: reler o cache devolve o mesmo erro.
 
 ## Idioma no servidor
 
