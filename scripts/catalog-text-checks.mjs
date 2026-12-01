@@ -29,16 +29,25 @@ export function englishLeft(pt, english = '') {
     return w.some((word, i) => EN_WORD.test(word) && !(i > 0 && i < w.length - 1 && source.includes(` ${w[i - 1]} ${word} ${w[i + 1]} `)))
 }
 
-// Campo de metadado curto (alvo, área, duração; não a prosa, que mantém ação e condição em inglês) vem do glossário palavra a palavra e sai misturado ("one item você’re holding"): toda
-// palavra do inglês que reaparece no português reprova, salvo as que as duas línguas escrevem igual.
+// Metadado curto (alvo, área, duração, testes; não a prosa, que mantém ação e condição em inglês) vem do glossário palavra a
+// palavra e sai misturado ("one item você’re holding"): palavra do inglês que reaparece no português reprova. Escapam as
+// escritas igual nas duas línguas, o nome próprio (maiúscula no inglês, salvo perícia, que o português traduz) e o nome que
+// a AON escreve em minúscula entre espaços duplos ("double the  bathe in blood  ritual's rank").
 const SAME_IN_PT = new Set(('total cone cones animal animais eidolon familiar rank status ritual humanoide humanoid gp minion '
-    + 'fortitude material mental planar natural similar horizontal elemental extra vigor mantis fey plus metal volume mythic interplanar '
-    + 'extraplanar altar geas locus faerie servitor runelord thrall thralls no se a e o as os em de por ver for item').split(' '))
+    + 'fortitude material mental planar natural similar horizontal elemental extra vigor mantis fey plus metal volume mythic '
+    + 'interplanar extraplanar altar geas locus faerie servitor runelord thrall thralls no se a e o as os em de por ver for '
+    + 'item').split(' '))
+const SKILLS = new Set(('acrobatics arcana athletics crafting deception diplomacy intimidation lore medicine nature occultism '
+    + 'religion society stealth survival thievery').split(' '))
 const plainWords = (text) => text.replace(PROPER, ' ').toLowerCase().match(/\p{L}[\p{L}’']+/gu) ?? []
 export function shortFieldEnglish(pt, english) {
     if (english.length > 150) return false
+    const names = new Set([
+        ...(english.match(/ {2}[^ ].*? {2}/g) ?? []).flatMap(plainWords),
+        ...(english.match(/\b[A-Z][\p{L}’']+/gu) ?? []).map((w) => w.toLowerCase()).filter((w) => !SKILLS.has(w)),
+    ])
     const kept = new Set(plainWords(pt))
-    return plainWords(english).some((w) => kept.has(w) && !SAME_IN_PT.has(w))
+    return plainWords(english).some((w) => kept.has(w) && !SAME_IN_PT.has(w) && !names.has(w))
 }
 
 /** Retradução direta com o glossário, para o trecho que o tradutor em lote entregou com número ou classe errados. */
