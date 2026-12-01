@@ -3,6 +3,7 @@
 // abrir qualquer entrada no Criador ou na Ficha lê do banco (`description-store.js`), sem AON nem tradutor.
 //
 //   node --env-file=.env scripts/warm-catalog-descriptions.mjs [--lang pt|en] [--kind spell|feat|item|special | --runes] [--list caminho] [--limit N] [--coverage]
+//   Magias: `--kind spell`; rituais: `--list spells/rituals`. O inglês primeiro (o português é conferido contra ele).
 //
 // - Retomável: o que já está no banco (na `CACHE_VERSION` atual) é pulado; pode parar e rodar de novo.
 // - Português em grupos de 6 por chamada ao tradutor (o mesmo `resolveSpells`/`resolveEntries` da API); nunca grava
@@ -291,6 +292,13 @@ for (const lang of LANGS) {
     for (const kind of KINDS) {
         const all = [...names[kind]].sort()
         if (LIST && !all.length) continue
+        // Magias e rituais: o português é conferido campo a campo contra o inglês (números, efeitos elevados, campos do
+        // ritual) e reparado por parágrafo; a presença no banco não basta, porque as traduções antigas têm metros.
+        if (kind === 'spell' || (kind === 'special' && LIST === 'spells/rituals')) {
+            const { warmCatalogSpells } = await import('./catalog-spell-descriptions.mjs')
+            await warmCatalogSpells(kind, all, { version: CACHE_VERSION, lang, list: LIST ?? 'spells', coverage: COVERAGE, limit: LIMIT, translate })
+            continue
+        }
         const have = await known(lang, kind, all)
         if (COVERAGE) {
             console.log(`[${lang}/${kind}] ${have.size}/${all.length} no banco, faltam ${all.length - have.size}`)
