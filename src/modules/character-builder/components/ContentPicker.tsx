@@ -1,6 +1,6 @@
 import { lazy, Suspense, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Box, Button, ButtonBase, Dialog, Drawer, IconButton, InputBase, useMediaQuery, useTheme,
+  Box, Button, ButtonBase, Dialog, Drawer, IconButton, InputBase, useMediaQuery, useTheme, type Theme,
 } from '@mui/material';
 import {
   Close as CloseIcon, ExpandMore as MoreIcon, HelpOutlineRounded as UnknownIcon, InfoOutlined as InfoIcon, Search as SearchIcon,
@@ -25,6 +25,9 @@ import { ActionGlyph, ContentBadge, LevelBox, Notice, PrereqMark, SectionHead } 
 import { rarityBadge, tint, warmShadow } from './uiTokens';
 
 const PAGE = 150;
+
+// Os painéis de baixo do celular abrem dentro do Dialog em tela cheia: com o z-index de drawer (1200) ficavam atrás dele (1300).
+const ABOVE_DIALOG = { zIndex: (t: Theme) => t.zIndex.modal + 1 };
 
 const DescriptionContent = lazy(() =>
   import('../../character-viewer/components/DescriptionContent').then((m) => ({ default: m.DescriptionContent })));
@@ -424,7 +427,7 @@ export function ContentPicker({ open, title, subtitle, entries, value, onPick, o
       ) : list}
 
       {!wide && (
-        <Drawer anchor="bottom" open={filtersOpen} onClose={() => setFiltersOpen(false)}
+        <Drawer anchor="bottom" open={filtersOpen} onClose={() => setFiltersOpen(false)} sx={ABOVE_DIALOG}
           slotProps={{ paper: { sx: { maxHeight: '88vh', bgcolor: parchment.paper, borderRadius: '16px 16px 0 0', borderTop: `2px solid ${gold.main}` } } }}>
           <Box aria-hidden sx={{ width: 40, height: 4, borderRadius: 2, bgcolor: rule, mx: 'auto', mt: 1, mb: 0.5, flex: 'none' }} />
           <Box sx={{ display: 'flex', alignItems: 'center', pl: 2.25, pr: 1 }}>
@@ -435,7 +438,7 @@ export function ContentPicker({ open, title, subtitle, entries, value, onPick, o
         </Drawer>
       )}
       {!wide && (
-        <Drawer anchor="bottom" open={detailOpen && !!focused} onClose={() => setDetailOpen(false)}
+        <Drawer anchor="bottom" open={detailOpen && !!focused} onClose={() => setDetailOpen(false)} sx={ABOVE_DIALOG}
           slotProps={{ paper: { sx: { maxHeight: '86vh', bgcolor: parchment.paper, borderRadius: '16px 16px 0 0', borderTop: `2px solid ${gold.main}`, boxShadow: warmShadow } } }}>
           {focused && (
             <Box role="dialog" aria-label={entryName(focused)} sx={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>
