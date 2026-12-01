@@ -182,12 +182,34 @@ async function prepareEntry(rawInput, baseCategories, itemType, localById) {
   const staffEffectIdx = segmentsEN.length
   if (staff?.effect) segmentsEN.push(staff.effect)
 
-  return { rawName, searchName, itemType, source, sourceBook, staff, segmentsEN, staffEffectIdx }
+  // Ritual: conjuradores secundários, testes, alcance, alvo, área e duração são a regra do ritual e vêm em campos
+  // próprios da AON, fora do texto. Entram na mesma chamada de tradução.
+  const ritualIdx = segmentsEN.length
+  if (source.category === 'ritual') {
+    for (const field of RITUAL_FIELDS) segmentsEN.push(joinField(source[`${field.aon}_raw`] ?? source[field.aon]))
+  }
+  // O "Heightened (7th)" do ritual vem depois de outro separador, fora da prosa.
+  const heightenedIdx = segmentsEN.length
+  const heightened = source.category === 'ritual' ? parsed.heightenedEntries : []
+  for (const entry of heightened) segmentsEN.push(entry.text)
+
+  return { rawName, searchName, itemType, source, sourceBook, staff, segmentsEN, staffEffectIdx, ritualIdx, heightened, heightenedIdx }
 }
+
+/** Campos de ritual da AON (o `_raw` quando existe) e o nome no payload, na ordem dos segmentos. */
+const RITUAL_FIELDS = [
+  { aon: 'secondary_casters', key: 'secondaryCasters' },
+  { aon: 'primary_check', key: 'primaryCheck' },
+  { aon: 'secondary_check', key: 'secondaryChecks' },
+  { aon: 'range', key: 'range' },
+  { aon: 'area', key: 'area' },
+  { aon: 'target', key: 'targets' },
+  { aon: 'duration', key: 'duration' },
+]
 
 /** Monta o payload a partir do que `prepareEntry` achou e das traduções (na ordem de `segmentsEN`). */
 async function finishEntry(prep, translated, translationEnabled) {
-  const { rawName, searchName, itemType, source, sourceBook, staff, segmentsEN, staffEffectIdx } = prep
+  const { rawName, searchName, itemType, source, sourceBook, staff, segmentsEN, staffEffectIdx, ritualIdx, heightened = [], heightenedIdx } = prep
 
   let translationPending = false
   // Mantém o EN completo quando a tradução falhou — nunca truncar, nunca
@@ -250,6 +272,8 @@ async function finishEntry(prep, translated, translationEnabled) {
     cost: take(6) || undefined,
     description: description || null,
     ...(staffPayload ? { staff: staffPayload } : {}),
+    ...(source.category === 'ritual' ? Object.fromEntries(RITUAL_FIELDS.map((field, i) => [field.key, take(ritualIdx + i) || undefined])) : {}),
+    ...(heightened.length ? { heightenedEntries: heightened.map((entry, i) => ({ level: entry.level, text: take(heightenedIdx + i) })) } : {}),
     ...(translationPending ? { translationPending: true } : {}),
   }
 }

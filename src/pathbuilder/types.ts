@@ -142,6 +142,16 @@ export interface FeatDescription {
   frequency?: string;
   access?: string;
   cost?: string;
+  /** Só rituais: os campos próprios da AON, fora do texto. */
+  secondaryCasters?: string;
+  primaryCheck?: string;
+  secondaryChecks?: string;
+  range?: string;
+  area?: string;
+  targets?: string;
+  duration?: string;
+  /** Só rituais: o efeito elevado ("7th"), que a AON separa da prosa. */
+  heightenedEntries?: { level: string; text: string }[];
   description: string | null;
   /** Só itens da categoria Staves (ver StaffInfo). */
   staff?: StaffInfo;

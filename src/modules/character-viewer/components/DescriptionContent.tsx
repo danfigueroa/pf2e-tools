@@ -205,14 +205,14 @@ export const DescriptionContent = ({ request, onClose, onNavigate, onRoll, onSha
 
     const heightenedEntries = useMemo<AppliedHeightened[]>(() => {
         const merged = spellHeightenedEntries(
-            spell,
+            spell ?? entry ?? undefined,
             mergeHeightened(spell?.heightened, parsed?.heightened),
         )
         if (request?.type === 'spell' && request.level != null) {
             return applyHeightening(merged, spell?.level, request.level)
         }
         return merged.map((e) => ({ ...e, applies: false, times: 0 }))
-    }, [request, spell, parsed])
+    }, [request, spell, entry, parsed])
 
     // Os números no rank conjurado, pelo `scaling` que o backend leu do EN.
     // Sem ele (cache antigo), o caminho antigo de um dado só.
@@ -337,7 +337,7 @@ export const DescriptionContent = ({ request, onClose, onNavigate, onRoll, onSha
                                     fontSize: '0.62rem',
                                 }}
                             >
-                                FONTE
+                                {tr('FONTE', 'SOURCE')}
                             </Typography>
                             <Typography variant="body2" sx={{ lineHeight: 1.3, mt: 0.25 }}>
                                 {spell?.sourceBook || entry?.sourceBook || parsed?.source}
@@ -531,6 +531,17 @@ const ShareButton = ({ onShare }: { onShare: () => Promise<boolean> }) => {
     )
 }
 
+// Tempo de conjuração do ritual ("7 days"): vem do campo de ações da AON, que não passa pelo tradutor.
+const CAST_UNITS: Record<string, [string, string]> = {
+    minute: [tr('minuto', 'minute'), tr('minutos', 'minutes')],
+    hour: [tr('hora', 'hour'), tr('horas', 'hours')],
+    day: [tr('dia', 'day'), tr('dias', 'days')],
+    week: [tr('semana', 'week'), tr('semanas', 'weeks')],
+    month: [tr('mês', 'month'), tr('meses', 'months')],
+}
+const ritualCastTime = (raw: string) => raw.replace(/\b(\d+)\s+(minute|hour|day|week|month)s?\b/gi,
+    (_, n: string, unit: string) => `${n} ${CAST_UNITS[unit.toLowerCase()][n === '1' ? 0 : 1]}`)
+
 // Metadata de talentos/habilidades/itens: traits, nível e os campos em prosa
 // (pré-requisitos, gatilho, requisitos…) que o backend extrai e traduz separado
 // da descrição — antes eles vinham colados no meio do texto ou eram perdidos
@@ -546,6 +557,14 @@ const EntryMetadata = ({ entry, accent }: { entry: FeatDescription; accent: stri
     if (entry.requirements) rows.push([tr('Requisitos', 'Requirements'), entry.requirements])
     if (entry.cost) rows.push([tr('Custo', 'Cost'), entry.cost])
     if (entry.access) rows.push([tr('Acesso', 'Access'), entry.access])
+    if (entry.category === 'ritual' && entry.actions) rows.push([tr('Conjuração', 'Cast'), ritualCastTime(entry.actions)])
+    if (entry.secondaryCasters) rows.push([tr('Conjuradores secundários', 'Secondary Casters'), entry.secondaryCasters])
+    if (entry.primaryCheck) rows.push([tr('Teste primário', 'Primary Check'), entry.primaryCheck])
+    if (entry.secondaryChecks) rows.push([tr('Testes secundários', 'Secondary Checks'), entry.secondaryChecks])
+    if (entry.range) rows.push([tr('Alcance', 'Range'), entry.range])
+    if (entry.area) rows.push([tr('Área', 'Area'), entry.area])
+    if (entry.targets) rows.push([tr('Alvos', 'Targets'), entry.targets])
+    if (entry.duration) rows.push([tr('Duração', 'Duration'), entry.duration])
 
     if (rows.length === 0 && !entry.traits?.length && entry.level == null) return null
 
