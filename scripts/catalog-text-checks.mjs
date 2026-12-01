@@ -18,8 +18,8 @@ export const classTermsKept = (english, pt) => Object.entries(CLASS_PT).every(([
 const GLOSSARY = Object.keys(CLASS_PT).join(', ')
 
 // Tradução parcial ("até the next time você make…"): palavra funcional inglesa minúscula fora dos nomes próprios mantidos
-// em inglês (sequência de Maiúsculas, como "Arrest its Fall" e "Glance of the Divine") e do "Cast/Sustain this Spell".
-const PROPER = /\b(?:Cast|Sustain|Dismiss) (?:this|the|a) [Ss]pell\b|\b[A-Z][\w'’-]*(?: (?:(?:of|the|and|to|in|on|at|from|this|its|a|an|your)(?: |$))*[A-Z][\w'’-]*)+/g
+// em inglês (sequência de Maiúsculas, como "Arrest its Fall" e "Glance of the Divine") e do "Cast/Sustain this Spell" ou "Sustain it".
+const PROPER = /\b(?:Cast|Sustain|Dismiss) (?:this|the|a) [Ss]pell\b|\b(?:Sustain|Dismiss) it\b|\b[A-Z][\w'’-]*(?: (?:(?:of|the|and|to|in|on|at|from|this|its|a|an|your)(?: |$))*[A-Z][\w'’-]*)+/g
 // A AON também escreve nome de magia em minúscula ("can cast know the way"): vale a palavra cujas três em volta estão no inglês.
 const EN_WORD = /^(?:the|your|you|and|with|that|which|can|if|when|must|into|their|they|its|it|on|at|by|from|be|has|have|this|is|are|an|or|to)$/
 const words = (text) => text.toLowerCase().replace(/[.,;:()“”"]/g, ' ').split(/\s+/).filter(Boolean)
