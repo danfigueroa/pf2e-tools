@@ -32,12 +32,38 @@ export function acceptable(kind, en, pt) {
     return he.length === hp.length && he.every((h, i) => hp[i].level === h.level && textOk(h.text, hp[i].text))
 }
 
+// Bloco gigante (o Avatar lista a forma de cada divindade num parágrafo de ~54 mil caracteres) estoura todos os modelos:
+// vai em trechos cortados no fim de frase ou de item.
+const CHUNK = 2500
+function chunks(block) {
+    if (block.length <= CHUNK) return [block]
+    const out = []
+    let rest = block
+    while (rest.length > CHUNK) {
+        const head = rest.slice(0, CHUNK)
+        const cut = Math.max(head.lastIndexOf('. '), head.lastIndexOf('; '))
+        const at = cut > CHUNK / 2 ? cut + 1 : head.lastIndexOf(' ')
+        out.push(rest.slice(0, at).trim())
+        rest = rest.slice(at).trim()
+    }
+    return rest ? [...out, rest] : out
+}
+
 async function retranslate(text) {
     const parts = []
-    for (const block of text.split('\n\n')) {
-        const out = await retranslateBlock(block)
-        if (!out || !textOk(block, out)) return null
-        parts.push(out)
+    for (const paragraph of text.split('\n\n')) {
+        const pieces = []
+        for (const piece of chunks(paragraph)) {
+            // A cadeia às vezes cai inteira por falha de rede ("fetch failed"); o trecho tenta de novo.
+            let out = null
+            for (let attempt = 0; attempt < 3 && !out; attempt++) {
+                const t = await retranslateBlock(piece)
+                if (t && textOk(piece, t)) out = t
+            }
+            if (!out) return null
+            pieces.push(out)
+        }
+        parts.push(pieces.join(' '))
     }
     return parts.join('\n\n')
 }
