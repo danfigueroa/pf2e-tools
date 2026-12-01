@@ -25,5 +25,7 @@ export async function retranslateBlock(source) {
         + '(fighter), espadachim (swashbuckler), feiticeiro (sorcerer), mago (wizard), bruxa (witch), clérigo, campeão, bárbaro, '
         + 'bardo, druida, monge, oráculo, alquimista, pistoleiro, investigador, invocador, taumaturgo, psíquico, cineticista. '
         + `Texto puro, sem markdown. Retorne APENAS a tradução:\n\n${source}`
-    return (await runChainedPrompt(prompt, { validate: (t) => t.length >= source.length * 0.6 }))?.trim() || null
+    // Número trocado (o Gemini às vezes converte pés em metros) passa ao próximo modelo da cadeia.
+    const validate = (t) => t.length >= source.length * 0.6 && numbersOf(t) === numbersOf(source) && classTermsKept(source, t)
+    return (await runChainedPrompt(prompt, { validate }))?.trim() || null
 }
