@@ -29,8 +29,20 @@ export function englishLeft(pt, english = '') {
     return w.some((word, i) => EN_WORD.test(word) && !(i > 0 && i < w.length - 1 && source.includes(` ${w[i - 1]} ${word} ${w[i + 1]} `)))
 }
 
+// Campo de metadado curto (alvo, área, duração; não a prosa, que mantém ação e condição em inglês) vem do glossário palavra a palavra e sai misturado ("one item você’re holding"): toda
+// palavra do inglês que reaparece no português reprova, salvo as que as duas línguas escrevem igual.
+const SAME_IN_PT = new Set(('total cone cones animal animais eidolon familiar rank status ritual humanoide humanoid gp minion '
+    + 'fortitude material mental planar natural similar horizontal elemental extra vigor mantis fey plus metal volume mythic interplanar '
+    + 'extraplanar altar geas locus faerie servitor runelord thrall thralls no se a e o as os em de por ver for item').split(' '))
+const plainWords = (text) => text.replace(PROPER, ' ').toLowerCase().match(/\p{L}[\p{L}’']+/gu) ?? []
+export function shortFieldEnglish(pt, english) {
+    if (english.length > 150) return false
+    const kept = new Set(plainWords(pt))
+    return plainWords(english).some((w) => kept.has(w) && !SAME_IN_PT.has(w))
+}
+
 /** Retradução direta com o glossário, para o trecho que o tradutor em lote entregou com número ou classe errados. */
-export async function retranslateBlock(source) {
+export async function retranslateBlock(source, { field = false } = {}) {
     const prompt = 'Traduza para português brasileiro o trecho de RPG Pathfinder 2e abaixo. Traduza toda a prosa e mantenha '
         + 'todos os números. Mantenha em inglês os nomes próprios de magias, talentos, itens, criaturas, livros e ações do '
         + `sistema. Nomes de classe (${GLOSSARY}) ficam com o termo usual: patrulheiro (ranger), ladino (rogue), guerreiro `
@@ -39,6 +51,6 @@ export async function retranslateBlock(source) {
         + `Texto puro, sem markdown. Retorne APENAS a tradução:\n\n${source}`
     // Número trocado (o Gemini às vezes converte pés em metros) passa ao próximo modelo da cadeia.
     const validate = (t) => t.length >= source.length * 0.6 && numbersOf(t) === numbersOf(source) && classTermsKept(source, t)
-        && !englishLeft(t, source)
+        && !englishLeft(t, source) && !(field && shortFieldEnglish(t, source))
     return (await runChainedPrompt(prompt, { validate }))?.trim() || null
 }
