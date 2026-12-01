@@ -15,14 +15,15 @@ const textOk = (en, pt) => typeof pt === 'string' && numbersOf(en) === numbersOf
 
 const RITUAL_FIELDS = ['secondaryCasters', 'primaryCheck', 'secondaryChecks', 'range', 'area', 'targets', 'duration']
 
-/** O inglês completo: descrição, e no ritual os campos próprios da AON (todo ritual tem teste primário). */
+/** O inglês completo: descrição, no ritual os campos próprios da AON (todo ritual tem teste primário) e nenhum modelo de link da AON. */
 function completeEnglish(kind, payload) {
     return typeof payload?.description === 'string' && payload.description.trim() && !payload.translationPending
         && !/(?:\.\.\.|…)\s*$/.test(payload.description) && (kind !== 'special' || typeof payload.primaryCheck === 'string')
+        && !JSON.stringify(payload).includes('{{')
 }
 
 /** O português do mesmo documento do inglês, com os mesmos números em cada campo e em cada efeito elevado. */
-function acceptable(kind, en, pt) {
+export function acceptable(kind, en, pt) {
     if (!completeEnglish(kind, pt) || !completeEnglish(kind, en)) return false
     if (pt.name !== en.name || pt.sourceBook !== en.sourceBook || pt.level !== en.level || (pt.actions || '') !== (en.actions || '')) return false
     if (kind === 'special' && RITUAL_FIELDS.some((f) => Boolean(en[f]) !== Boolean(pt[f]))) return false
