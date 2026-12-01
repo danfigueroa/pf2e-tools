@@ -11,6 +11,7 @@
 
 import {
   cleanAonText,
+  resolveAonTemplates,
   extractMainDescription,
   translateSegments,
   generateFallbackDescription,
@@ -66,8 +67,8 @@ export const LOOKUP_CATEGORIES = { feat: FEAT_CATEGORIES, special: SPECIAL_CATEG
 const findBestEntry = (name, categories, className = null, item = false) => bestAonHit(name, categories, { className, item, exactOnly: EXACT_ONLY })
 
 function joinField(value) {
-  if (Array.isArray(value)) return value.filter(Boolean).join(', ')
-  return value == null ? '' : String(value).trim()
+  if (Array.isArray(value)) return resolveAonTemplates(value.filter(Boolean).join(', '))
+  return value == null ? '' : resolveAonTemplates(String(value).trim())
 }
 
 function emptyEntry(name, description, itemType) {

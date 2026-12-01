@@ -8,10 +8,15 @@ export const AON_SEARCH_URL = 'https://elasticsearch.aonprd.com/aon/_search'
 // Cache em memória (nota: cada invocação serverless pode ter seu próprio cache)
 const cache = new Map()
 
+// Modelo de link da AON nos campos `*_raw` ("5-foot {{rules 2387 \"emanation\"}}"): fica só o texto do link.
+export function resolveAonTemplates(text) {
+  return String(text).replace(/\{\{[a-zA-Z]+ \d+ "([^"]*)"\}\}/g, '$1')
+}
+
 // Limpa texto do AON removendo tags e entidades HTML
 export function cleanAonText(text) {
   if (!text) return ''
-  return text
+  return resolveAonTemplates(text)
     // Inserir pontuação ao fechar blocos para que itens de lista/parágrafo não fiquem
     // colados (ex.: "<li>1</li><li>2</li>" não vire "1 2" sem separador semântico)
     .replace(/<\/(li|p|h[1-6]|tr|td|th|div)>/gi, '. ')
