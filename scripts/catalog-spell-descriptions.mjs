@@ -12,7 +12,7 @@ const textFields = (payload) => Object.keys(payload).filter((k) => typeof payloa
 // Prosa que voltou igual ao inglês (o cache `translations` às vezes guarda o inglês como tradução).
 const untranslated = (en, pt) => en === pt && en.length >= 40
 const textOk = (en, pt) => typeof pt === 'string' && numbersOf(en) === numbersOf(pt) && classTermsKept(en, pt) && !untranslated(en, pt)
-    && !englishLeft(pt)
+    && !englishLeft(pt, en)
 
 const RITUAL_FIELDS = ['secondaryCasters', 'primaryCheck', 'secondaryChecks', 'range', 'area', 'targets', 'duration']
 
