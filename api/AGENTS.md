@@ -105,6 +105,10 @@ histórico (`?diary=`) → `src/modules/session-diary/AGENTS.md`; rolagens e est
 - **O cache aceita mais do que deveria**: o lote só confere o marcador e o tamanho, então o `translations` tem trechos em
   inglês e distâncias em metros. Carga de catálogo confere números (`numbersOf`) e igualdade com o inglês antes de gravar,
   e retraduz sem cache (`retranslateBlock`) o que reprovar: reler o cache devolve o mesmo erro.
+- **Tradução parcial passa por inteira**: o lote deixa frases em inglês na prosa, e o `translateMetadata` troca palavra a
+  palavra e deixa o resto ("1 criatura, plus any number of additional criaturas"). Carga de catálogo também confere
+  `englishLeft` (palavra funcional inglesa na prosa) e `shortFieldEnglish` (palavra do inglês repetida no metadado curto),
+  em `scripts/catalog-text-checks.mjs`; texto igual ao inglês não é o único sinal de tradução falha.
 
 ## Idioma no servidor
 
