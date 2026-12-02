@@ -37,7 +37,7 @@ export function englishLeft(pt, english = '') {
 const SAME_IN_PT = new Set(('total cone cones animal animais eidolon familiar rank status ritual humanoide humanoid gp minion '
     + 'fortitude material mental planar natural similar horizontal elemental extra vigor mantis fey plus metal volume mythic '
     + 'interplanar extraplanar altar geas locus faerie servitor runelord thrall thralls no se a e o as os em de por ver for '
-    + 'item').split(' '))
+    + 'item perfume perfumes yuzu sakaki').split(' '))
 const SKILLS = new Set(('acrobatics arcana athletics crafting deception diplomacy intimidation lore medicine nature occultism '
     + 'religion society stealth survival thievery').split(' '))
 const plainWords = (text) => text.replace(PROPER, ' ').toLowerCase().match(/\p{L}[\p{L}’']+/gu) ?? []
