@@ -100,11 +100,23 @@ import { useFortune } from './useFortune'
 import { clearStratagem, peekStratagem, rollStratagem, useStratagemPending, withStratagemD20 } from '../stratagemPending'
 import type { DiceExpr } from '../../../dice/roll'
 
+/**
+ * O Golpe aberto pelo "Usar" de um talento (Hunter's Aim, Flurry…, ver `strikeRoutes.ts`): o chip dele já
+ * vem ligado. Só abre o diálogo: quem cobra as ações é o Golpe, ao rolar.
+ */
+export interface StrikePreset {
+    feat: string
+    /** Chips de situação ligados de saída (nunca gravados no `localStorage`). */
+    extrasOn?: Record<string, boolean>
+    /** Modo de ataque de saída (arremessar a arma, para o Hunter's Aim). */
+    mode?: AttackMode
+}
+
 /** O que tocar na ficha pede para rolar. */
 export type RollRequest =
     | { kind: 'check'; check: Check; note?: string }
-    | { kind: 'weapon'; weapon: Weapon; /** Apelido do jogador (`attackNames.ts`): só no título. */ nickname?: string }
-    | { kind: 'unarmed'; attack: UnarmedAttack; nickname?: string }
+    | { kind: 'weapon'; weapon: Weapon; /** Apelido do jogador (`attackNames.ts`): só no título. */ nickname?: string; preset?: StrikePreset }
+    | { kind: 'unarmed'; attack: UnarmedAttack; nickname?: string; preset?: StrikePreset }
     | {
         kind: 'spell'
         name: string
@@ -694,7 +706,8 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
     // Com um d20 de estratagema guardado (rolado e o diálogo fechado), o Golpe abre com o estratagema ligado.
     const [opts, setOpts] = useState<StrikeOptions>(() => ({
         ...DEFAULT_STRIKE_OPTIONS,
-        extrasOn: { ...loadExtras(storeKey), ...(hasDeviseAStratagem(build) && peekStratagem(who.slug) ? { [STRATAGEM_KEY]: true } : {}) },
+        ...(request.preset?.mode ? { mode: request.preset.mode } : {}),
+        extrasOn: { ...loadExtras(storeKey), ...(hasDeviseAStratagem(build) && peekStratagem(who.slug) ? { [STRATAGEM_KEY]: true } : {}), ...request.preset?.extrasOn },
     }))
     // Dados extras com texto inválido travam o rolar (rolaria sem eles, em silêncio).
     const [diceValid, setDiceValid] = useState(true)
@@ -743,7 +756,8 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
     // mesmo clique do Golpe (e a ação da aplicação entra na conta sozinha).
     const canApplyPoison = hasPoisonWeapon(build) && !!weapon && !rogue.stored.poison
     const po = usePoisonOptions(build, rogue, canApplyPoison)
-    const [applyNow, setApplyNow] = useState(false)
+    const presetFeat = request.preset?.feat.trim().toLowerCase()
+    const [applyNow, setApplyNow] = useState(presetFeat === 'poison weapon')
     const applying = canApplyPoison && applyNow && !!po.selected
     // O veneno desta rolagem: o que já está na lâmina, ou o que vai ser aplicado agora.
     const poisonName = weapon ? (rogue.stored.poison ?? (applying ? po.selected!.name : null)) : null
@@ -756,7 +770,7 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
     const canDebilitate = hasDebilitatingStrike(build)
     const [debil, setDebil] = useState<Debilitation | null>(null)
     // Guerreiro: Exacting Strike (anotação) e Fearsome Brute (entra na conta do dano, ver planStrike).
-    const [exacting, setExacting] = useState(false)
+    const [exacting, setExacting] = useState(presetFeat === 'exacting strike')
 
     // Ações do turno: um Golpe custa 1 (2 com Hunter's Aim ou Spellstrike). Reação (Reactive
     // Strike) não gasta ação — gasta a reação da rodada.
@@ -826,6 +840,9 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
                 {tr('Golpe — ', 'Strike — ')}{request.nickname ?? fullName}
                 {request.nickname && (
                     <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 400, lineHeight: 1.3 }}>{fullName}</Typography>
+                )}
+                {request.preset && (
+                    <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 400, lineHeight: 1.3 }}>{tr(`com ${request.preset.feat}`, `with ${request.preset.feat}`)}</Typography>
                 )}
             </DialogTitle>
             <DialogContent>
