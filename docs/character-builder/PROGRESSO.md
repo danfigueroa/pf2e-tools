@@ -422,6 +422,10 @@
   - Limites conhecidos da conferência: "for" é palavra portuguesa e só a forma "sustentada for até" foi procurada; a tradução de Dismiss varia entre "Dismiss", "Dispensar", "Dissipar" e "Encerrar".
   - Achados na conferência da tela: o detalhe do seletor do Criador não abria no celular desde o redesenho (`61e7833`), e o sinal de menos sumia das penalidades na Ficha e no Criador (`bb2415e`).
 - **Equipamento, relíquias, companheiros, ações e idiomas (em andamento).** A etiqueta de idioma, companheiro, familiar e relíquia de conjunto passou a ser reconhecida: sem ela, todo idioma abria a página "Languages" e "Antelope [animal-companion]" casava o talento Animal Companion (`8945856`). A carga conferida das magias virou a de toda lista da etapa: o inglês tem de ser o documento do nome pedido, os campos de ritual só valem no ritual, e em `core/actions` ficam de fora as ativações de item que a AON guarda com o custo no lugar do nome (`902d9ea`).
+  - Escopo: `items/*` (menos runas, já completas), relíquias, companheiros animais, familiares, as 343 ações de verdade de `core/actions` e os idiomas. Glossário, remaster e fontes ficam de fora: o app não os abre como descrição. Os idiomas não têm texto na AON além do nome, da raridade e da fonte.
+  - Inglês: completo nas 14 listas, 5.099 entradas.
+  - Português, primeira rodada (parada em 2026-12-02 com a cota do Gemini e do Groq esgotada): 1.031/5.099 passam nas conferências. Completos: idiomas 41/41, materiais 59/59, armaduras 185/185. Quase completos: companheiros animais 72/76 (Boar, Elk, Giant Wasp e Thorngrip Shuffler pendentes), familiares 109/110, relíquias 104/105, ações 330/343. Parciais: escudos 85/132, armas 29/511. Por começar: equipamento geral 2/493, itens empunhados 0/465, vestidos 7/607, cajados e varinhas 1/387, consumíveis 7/1.585.
+  - Ritmo: cerca de 1.000 entradas por dia de cota; faltam cerca de 4.000, ou 4 dias.
 
 #### Tamanho do que falta
 
@@ -432,10 +436,10 @@ Medido com `--coverage` no catálogo 2026.11.14 (descrições v13). Na etapa 6, 
 | 1–3. Ancestralidades, classes, opções de classe, heranças, antecedentes, divindades | — | completo | completo |
 | 4. Arquétipos e talentos | 184 + 4.846 | completo | completo |
 | 5. Magias e rituais | 1.374 magias + 133 rituais | completo | completo |
-| 6. Equipamento, relíquias, companheiros, ações e referências | 4.554 itens + avulsos (2.900 no total) | 786/4.554 itens; avulsos 2.487/2.900 | 181/4.554 itens; avulsos 2.865/2.900 |
+| 6. Equipamento, relíquias, companheiros, ações e referências | 5.099 nas 14 listas da etapa | completo | 1.031/5.099 |
 
 - **Magias e rituais**: completos. Somadas as três rodadas, a etapa levou 2 dias de cota.
-- **Equipamento** é a maior etapa em número de entradas. Os textos são curtos e muitos são variantes do mesmo item (+1, Greater, Major), que cabem várias por chamada. O inglês vem da AON sem tradutor e pode ser carregado antes. O português deve se aproximar do volume dos talentos, de 2 a 4 dias de cota.
+- **Equipamento** é a maior etapa em número de entradas. O inglês está completo; o português passa de 1.000 entradas por dia de cota e deve levar mais 4 dias.
 - Somadas as conferências e correções, o roteiro deve fechar em uma a duas semanas.
 
 ## O que falta (consolidado)
