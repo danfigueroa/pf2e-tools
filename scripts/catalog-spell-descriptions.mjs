@@ -12,7 +12,7 @@ const textFields = (payload) => Object.keys(payload).filter((k) => typeof payloa
 // Prosa que voltou igual ao inglês (o cache `translations` às vezes guarda o inglês como tradução).
 const untranslated = (en, pt) => en === pt && en.length >= 40
 const textOk = (en, pt, field = false) => typeof pt === 'string' && numbersOf(en) === numbersOf(pt) && classTermsKept(en, pt) && !untranslated(en, pt)
-    && !englishLeft(pt, en) && !(field && shortFieldEnglish(pt, en))
+    && !englishLeft(pt, en) && !(field && shortFieldEnglish(pt, en, typeof field === 'string' ? field : ''))
 
 const RITUAL_FIELDS = ['secondaryCasters', 'primaryCheck', 'secondaryChecks', 'range', 'area', 'targets', 'duration']
 
@@ -28,7 +28,7 @@ export function acceptable(kind, en, pt) {
     if (!completeEnglish(kind, pt) || !completeEnglish(kind, en)) return false
     if (pt.name !== en.name || pt.sourceBook !== en.sourceBook || pt.level !== en.level || (pt.actions || '') !== (en.actions || '')) return false
     if (kind === 'special' && RITUAL_FIELDS.some((f) => Boolean(en[f]) !== Boolean(pt[f]))) return false
-    if (!textFields(en).every((f) => textOk(en[f], pt[f], f !== 'description'))) return false
+    if (!textFields(en).every((f) => textOk(en[f], pt[f], f !== 'description' && en.name))) return false
     const he = en.heightenedEntries ?? [], hp = pt.heightenedEntries ?? []
     return he.length === hp.length && he.every((h, i) => hp[i].level === h.level && textOk(h.text, hp[i].text))
 }
@@ -73,7 +73,7 @@ async function retranslate(text, field = false) {
 async function repair(en, pt) {
     const { translationPending, ...fixed } = pt
     for (const field of textFields(en)) {
-        const meta = field !== 'description'
+        const meta = field !== 'description' && en.name
         if (textOk(en[field], pt[field], meta)) continue
         const out = await retranslate(en[field], meta)
         if (!out) return null

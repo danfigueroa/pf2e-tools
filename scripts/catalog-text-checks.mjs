@@ -32,7 +32,8 @@ export function englishLeft(pt, english = '') {
 // Metadado curto (alvo, área, duração, testes; não a prosa, que mantém ação e condição em inglês) vem do glossário palavra a
 // palavra e sai misturado ("one item você’re holding"): palavra do inglês que reaparece no português reprova. Escapam as
 // escritas igual nas duas línguas, o nome próprio (maiúscula no inglês, salvo perícia, que o português traduz) e o nome que
-// a AON escreve em minúscula entre espaços duplos ("double the  bathe in blood  ritual's rank").
+// a AON escreve em minúscula entre espaços duplos ("double the  bathe in blood  ritual's rank") ou sem eles (o da própria
+// entrada, "bind undead ’s spell rank").
 const SAME_IN_PT = new Set(('total cone cones animal animais eidolon familiar rank status ritual humanoide humanoid gp minion '
     + 'fortitude material mental planar natural similar horizontal elemental extra vigor mantis fey plus metal volume mythic '
     + 'interplanar extraplanar altar geas locus faerie servitor runelord thrall thralls no se a e o as os em de por ver for '
@@ -40,9 +41,10 @@ const SAME_IN_PT = new Set(('total cone cones animal animais eidolon familiar ra
 const SKILLS = new Set(('acrobatics arcana athletics crafting deception diplomacy intimidation lore medicine nature occultism '
     + 'religion society stealth survival thievery').split(' '))
 const plainWords = (text) => text.replace(PROPER, ' ').toLowerCase().match(/\p{L}[\p{L}’']+/gu) ?? []
-export function shortFieldEnglish(pt, english) {
+export function shortFieldEnglish(pt, english, entryName = '') {
     if (english.length > 150) return false
     const names = new Set([
+        ...plainWords(entryName.toLowerCase()),
         ...(english.match(/ {2}[^ ].*? {2}/g) ?? []).flatMap(plainWords),
         ...(english.match(/\b[A-Z][\p{L}’']+/gu) ?? []).map((w) => w.toLowerCase()).filter((w) => !SKILLS.has(w)),
     ])
@@ -62,6 +64,6 @@ export async function retranslateBlock(source, { field = false } = {}) {
         + `Texto puro, sem markdown. Retorne APENAS a tradução:\n\n${source}`
     // Número trocado (o Gemini às vezes converte pés em metros) passa ao próximo modelo da cadeia.
     const validate = (t) => t.length >= source.length * 0.6 && numbersOf(t) === numbersOf(source) && classTermsKept(source, t)
-        && !englishLeft(t, source) && !(field && shortFieldEnglish(t, source))
+        && !englishLeft(t, source) && !(field && shortFieldEnglish(t, source, typeof field === 'string' ? field : ''))
     return (await runChainedPrompt(prompt, { validate }))?.trim() || null
 }
