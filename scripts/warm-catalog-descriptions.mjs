@@ -3,7 +3,8 @@
 // abrir qualquer entrada no Criador ou na Ficha lê do banco (`description-store.js`), sem AON nem tradutor.
 //
 //   node --env-file=.env scripts/warm-catalog-descriptions.mjs [--lang pt|en] [--kind spell|feat|item|special | --runes] [--list caminho] [--limit N] [--coverage]
-//   Magias: `--kind spell`; rituais: `--list spells/rituals`. O inglês primeiro (o português é conferido contra ele).
+//   Magias: `--kind spell`; rituais: `--list spells/rituals`; etapa 6: `--list items/<lista>`, `companions/animal`,
+//   `companions/familiar`, `core/actions`, `core/languages`. O inglês primeiro (o português é conferido contra ele).
 //
 // - Retomável: o que já está no banco (na `CACHE_VERSION` atual) é pulado; pode parar e rodar de novo.
 // - Português em grupos de 6 por chamada ao tradutor (o mesmo `resolveSpells`/`resolveEntries` da API); nunca grava
@@ -277,6 +278,12 @@ async function warmPages(lang, pages) {
     }
 }
 
+// Listas com carga conferida (além das magias, que entram por `--kind spell`).
+const CHECKED_LISTS = /^(?:spells\/rituals|items\/(?!runes$)[a-z-]+|companions\/[a-z]+|core\/(?:actions|languages))$/
+// Em `core/actions`, a AON guarda as ativações de item como "ação" com o custo e os traços no lugar do nome ("1 minute
+// (concentrate)", "(arcane, concentrate)"). A Ficha e o Criador só abrem ações pelo nome de uma característica.
+const ACTIVATION = /\{\{|^\(|^[a-z]|^\d+ (?:minutes?|hours?|days?|weeks?|rounds?|months?)\b|^(?:Reaction|Free Action|Single Action|Two Actions|Three Actions|varies)\b|^Interact (?:\(|or\b)/
+
 const pages = fullPages ? await catalogPages() : null
 
 for (const lang of LANGS) {
@@ -292,11 +299,14 @@ for (const lang of LANGS) {
     for (const kind of KINDS) {
         const all = [...names[kind]].sort()
         if (LIST && !all.length) continue
-        // Magias e rituais: o português é conferido campo a campo contra o inglês (números, efeitos elevados, campos do
-        // ritual) e reparado por parágrafo; a presença no banco não basta, porque as traduções antigas têm metros.
-        if (kind === 'spell' || (kind === 'special' && LIST === 'spells/rituals')) {
-            const { warmCatalogSpells } = await import('./catalog-spell-descriptions.mjs')
-            await warmCatalogSpells(kind, all, { version: CACHE_VERSION, lang, list: LIST ?? 'spells', coverage: COVERAGE, limit: LIMIT, translate })
+        // Magias, rituais e as listas da etapa 6: o português é conferido campo a campo contra o inglês (números, efeitos
+        // elevados, campos do ritual, inglês que sobrou) e reparado por parágrafo; a presença no banco não basta, porque
+        // as traduções antigas têm metros e algumas foram feitas sobre o documento errado.
+        if (kind === 'spell' || CHECKED_LISTS.test(LIST ?? '')) {
+            const { warmCatalogChecked } = await import('./catalog-checked-descriptions.mjs')
+            const targets = LIST === 'core/actions' ? all.filter((n) => !ACTIVATION.test(n)) : all
+            await warmCatalogChecked(kind, targets, { version: CACHE_VERSION, lang, list: LIST ?? 'spells', coverage: COVERAGE,
+                limit: LIMIT, translate, ritual: LIST === 'spells/rituals' })
             continue
         }
         const have = await known(lang, kind, all)

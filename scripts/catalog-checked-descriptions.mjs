@@ -1,10 +1,13 @@
-import { resolveSpecials } from '../api/_lib/feat-core.js'
+import { resolveItems, resolveSpecials } from '../api/_lib/feat-core.js'
 import { resolveSpells } from '../api/_lib/spells-core.js'
 import { readStoredDescriptions, writeStoredDescriptions } from '../api/_lib/description-store.js'
 import { classTermsKept, englishLeft, numbersOf, retranslateBlock, shortFieldEnglish } from './catalog-text-checks.mjs'
 
-// Magias (`kind` spell, pelo nome) e rituais (`kind` special, "Nome [ritual]"). A chave é o nome porque é o que a Ficha
-// e o Criador pedem; nos 24 nomes com dois IDs, a AON devolve a edição Remaster, a mesma do inglês gravado.
+// Carga conferida contra o inglês: magias (`kind` spell, pelo nome), rituais (`kind` special, "Nome [ritual]"), itens
+// (`kind` item) e as entradas avulsas da etapa 6 (companheiros, relíquias, ações, idiomas; `kind` special com a
+// categoria). A chave é a do clique (`descriptionRequest`); nos nomes com dois IDs, a AON devolve a edição Remaster, a
+// mesma do inglês gravado.
+const RESOLVE = { spell: resolveSpells, item: resolveItems, special: resolveSpecials }
 
 // Metadado que não passa pelo tradutor ou é número: fica fora da conferência de texto.
 const META = new Set(['name', 'actions', 'category', 'sourceBook', 'className', 'matchedName', 'damage', 'damageType', 'castComponents'])
@@ -16,18 +19,25 @@ const textOk = (en, pt, field = false) => typeof pt === 'string' && numbersOf(en
 
 const RITUAL_FIELDS = ['secondaryCasters', 'primaryCheck', 'secondaryChecks', 'range', 'area', 'targets', 'duration']
 
-/** O inglês completo: descrição, no ritual os campos próprios da AON (todo ritual tem teste primário) e nenhum modelo de link da AON. */
-function completeEnglish(kind, payload) {
+// O nome sem a etiqueta de categoria: o documento resolvido tem de ser o pedido, não um homônimo de outra categoria.
+const baseName = (key) => key.replace(/ \[[a-z][a-z-]*(?:-\d+)*\]$/, '').toLowerCase()
+
+/**
+ * O inglês completo: o documento do nome pedido, com descrição, no ritual os campos próprios da AON (todo ritual tem
+ * teste primário) e nenhum modelo de link da AON.
+ */
+function completeEnglish(payload, { ritual = false, key = null } = {}) {
     return typeof payload?.description === 'string' && payload.description.trim() && !payload.translationPending
-        && !/(?:\.\.\.|…)\s*$/.test(payload.description) && (kind !== 'special' || typeof payload.primaryCheck === 'string')
-        && !JSON.stringify(payload).includes('{{')
+        && !/(?:\.\.\.|…)\s*$/.test(payload.description) && (!ritual || typeof payload.primaryCheck === 'string')
+        && !JSON.stringify(payload).includes('{{') && (!key || payload.name?.toLowerCase() === baseName(key))
 }
 
 /** O português do mesmo documento do inglês, com os mesmos números em cada campo e em cada efeito elevado. */
-export function acceptable(kind, en, pt) {
-    if (!completeEnglish(kind, pt) || !completeEnglish(kind, en)) return false
-    if (pt.name !== en.name || pt.sourceBook !== en.sourceBook || pt.level !== en.level || (pt.actions || '') !== (en.actions || '')) return false
-    if (kind === 'special' && RITUAL_FIELDS.some((f) => Boolean(en[f]) !== Boolean(pt[f]))) return false
+export function acceptable(en, pt, { ritual = false } = {}) {
+    if (!completeEnglish(pt, { ritual }) || !completeEnglish(en, { ritual })) return false
+    if (pt.name !== en.name || pt.sourceBook !== en.sourceBook || pt.level !== en.level || (pt.actions || '') !== (en.actions || '')
+        || (pt.category ?? null) !== (en.category ?? null)) return false
+    if (ritual && RITUAL_FIELDS.some((f) => Boolean(en[f]) !== Boolean(pt[f]))) return false
     if (!textFields(en).every((f) => textOk(en[f], pt[f], f !== 'description' && en.name))) return false
     const he = en.heightenedEntries ?? [], hp = pt.heightenedEntries ?? []
     return he.length === hp.length && he.every((h, i) => hp[i].level === h.level && textOk(h.text, hp[i].text))
@@ -93,15 +103,16 @@ async function repair(en, pt) {
     return fixed
 }
 
-export async function warmCatalogSpells(kind, names, { version, lang, list, coverage, limit, translate }) {
-    const resolve = kind === 'spell' ? resolveSpells : resolveSpecials
+export async function warmCatalogChecked(kind, names, { version, lang, list, coverage, limit, translate, ritual = false }) {
+    const resolve = RESOLVE[kind]
     const stored = await readStoredDescriptions(version, lang, kind, names)
     const english = lang === 'pt' ? await readStoredDescriptions(version, 'en', kind, names) : null
     if (english) {
-        const without = names.filter((n) => !completeEnglish(kind, english[n]))
+        const without = names.filter((n) => !completeEnglish(english[n], { ritual, key: n }))
         if (without.length && !coverage) throw new Error(`Grave o inglês antes: faltam ${without.length} em en (${without.slice(0, 5).join(' · ')})`)
     }
-    const good = (name) => (english ? acceptable(kind, english[name], stored[name]) : completeEnglish(kind, stored[name]))
+    const good = (name) => (english ? acceptable(english[name], stored[name], { ritual })
+        : completeEnglish(stored[name], { ritual, key: name }))
     const todo = names.filter((n) => !good(n))
     console.log(`[${lang}/${list}] ${names.length - todo.length}/${names.length} completas; ${todo.length} pendentes`)
     if (coverage) {
@@ -118,10 +129,10 @@ export async function warmCatalogSpells(kind, names, { version, lang, list, cove
         const bag = {}
         for (const [index, name] of group.entries()) {
             let payload = resolved[index]
-            if (english && payload && !acceptable(kind, english[name], payload) && payload.sourceBook === english[name].sourceBook) {
+            if (english && payload && !acceptable(english[name], payload, { ritual }) && payload.sourceBook === english[name].sourceBook) {
                 payload = await repair(english[name], payload)
             }
-            if (english ? !acceptable(kind, english[name], payload) : !completeEnglish(kind, payload)) {
+            if (english ? !acceptable(english[name], payload, { ritual }) : !completeEnglish(payload, { ritual, key: name })) {
                 pending.push(name)
                 continue
             }
