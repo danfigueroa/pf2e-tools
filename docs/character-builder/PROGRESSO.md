@@ -421,6 +421,7 @@
   - Estado: português completo, 1.374/1.374 magias e 133/133 rituais. A conferência de produção, só leitura, aprovou todos. A amostra contra a AON (False Nature, Chain Lightning, Bind Undead, Cloak of Light, Transmigrate, Geas, Rune Trap, e antes Avatar, Banishment, Dream Message, Glance of the Divine e Atone) confere rank, fonte, alcance, área, alvos, duração, defesa, testes e custo.
   - Limites conhecidos da conferência: "for" é palavra portuguesa e só a forma "sustentada for até" foi procurada; a tradução de Dismiss varia entre "Dismiss", "Dispensar", "Dissipar" e "Encerrar".
   - Achados na conferência da tela: o detalhe do seletor do Criador não abria no celular desde o redesenho (`61e7833`), e o sinal de menos sumia das penalidades na Ficha e no Criador (`bb2415e`).
+- **Equipamento, relíquias, companheiros, ações e idiomas (em andamento).** A etiqueta de idioma, companheiro, familiar e relíquia de conjunto passou a ser reconhecida: sem ela, todo idioma abria a página "Languages" e "Antelope [animal-companion]" casava o talento Animal Companion (`8945856`). A carga conferida das magias virou a de toda lista da etapa: o inglês tem de ser o documento do nome pedido, os campos de ritual só valem no ritual, e em `core/actions` ficam de fora as ativações de item que a AON guarda com o custo no lugar do nome (`902d9ea`).
 
 #### Tamanho do que falta
 
