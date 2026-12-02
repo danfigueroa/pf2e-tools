@@ -6,6 +6,8 @@ import type { DescriptionRequest } from '../components/DescriptionDrawer'
 import type { ConditionModifiers } from '../conditions'
 import type { MythicPointsApi } from '../components/useMythicPoints'
 import { ActivityButton } from '../components/ActivityButton'
+import type { RollRequest } from '../components/RollDialog'
+import type { AttackNamesApi } from '../components/useAttackNames'
 import { getCachedSpecial, useDescriptionCacheVersion } from '../../../services/descriptions'
 import { SPECIAL_GROUPS, specialGroup, type SpecialGroup } from '../featGroups'
 import { specialLookupName } from '../sharedClassFeatures'
@@ -16,9 +18,12 @@ interface Props {
     onSelect: (req: DescriptionRequest) => void
     mods: ConditionModifiers
     mythicPoints: MythicPointsApi
+    /** Abre o Golpe (habilidades que o Golpe cobra, como Flurry of Blows e Spellstrike). */
+    onRoll: (req: RollRequest) => void
+    attackNames: AttackNamesApi
 }
 
-const SpecialsSectionView = ({ build, onSelect, mods, mythicPoints }: Props) => {
+const SpecialsSectionView = ({ build, onSelect, mods, mythicPoints, onRoll, attackNames }: Props) => {
     // O grupo vem da descrição da AON (ver `featGroups.ts`): baixar uma repinta e a habilidade muda de grupo.
     const cacheVersion = useDescriptionCacheVersion()
     const specials = build.specials
@@ -79,7 +84,7 @@ const SpecialsSectionView = ({ build, onSelect, mods, mythicPoints }: Props) => 
                                 >
                                     <Typography sx={{ fontWeight: 500, minWidth: 0 }}>{name}</Typography>
                                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                                        <ActivityButton build={build} mods={mods} mythicPoints={mythicPoints} name={name} desc={getCachedSpecial(specialLookupName(build, name))} />
+                                        <ActivityButton build={build} mods={mods} mythicPoints={mythicPoints} name={name} desc={getCachedSpecial(specialLookupName(build, name))} onRoll={onRoll} attackNames={attackNames} />
                                         <ChevronIcon fontSize="small" sx={{ color: 'text.secondary' }} />
                                     </Box>
                                 </Box>

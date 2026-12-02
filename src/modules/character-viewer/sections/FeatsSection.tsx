@@ -6,6 +6,8 @@ import type { DescriptionRequest } from '../components/DescriptionDrawer'
 import type { ConditionModifiers } from '../conditions'
 import type { MythicPointsApi } from '../components/useMythicPoints'
 import { ActivityButton } from '../components/ActivityButton'
+import type { RollRequest } from '../components/RollDialog'
+import type { AttackNamesApi } from '../components/useAttackNames'
 import { getCachedFeat, useDescriptionCacheVersion } from '../../../services/descriptions'
 import { sheetHomebrewFeats } from '../homebrewFeats'
 import { featTypeLabel } from '../featGroups'
@@ -16,9 +18,12 @@ interface Props {
     onSelect: (req: DescriptionRequest) => void
     mods: ConditionModifiers
     mythicPoints: MythicPointsApi
+    /** Abre o Golpe (talentos que o Golpe cobra, como o Hunter's Aim). */
+    onRoll: (req: RollRequest) => void
+    attackNames: AttackNamesApi
 }
 
-const FeatsSectionView = ({ build, onSelect, mods, mythicPoints }: Props) => {
+const FeatsSectionView = ({ build, onSelect, mods, mythicPoints, onRoll, attackNames }: Props) => {
     // As linhas leem o cache no render (o custo do talento vem da descrição): baixar uma repinta.
     useDescriptionCacheVersion()
     const grouped = useMemo(() => {
@@ -67,7 +72,7 @@ const FeatsSectionView = ({ build, onSelect, mods, mythicPoints }: Props) => {
                                 name={f.name}
                                 level={f.level}
                                 onClick={() => onSelect({ type: 'feat', name: f.name, level: f.level, homebrew: f.homebrew })}
-                                action={!f.homebrew && <ActivityButton build={build} mods={mods} mythicPoints={mythicPoints} name={f.name} desc={getCachedFeat(f.name)} />}
+                                action={!f.homebrew && <ActivityButton build={build} mods={mods} mythicPoints={mythicPoints} name={f.name} desc={getCachedFeat(f.name)} onRoll={onRoll} attackNames={attackNames} />}
                             />
                         ))}
                     </CardContent>

@@ -151,13 +151,13 @@ const SECTIONS: SectionDef[] = [
         id: 'feats',
         label: tr('Talentos', 'Feats'),
         icon: <FeatsIcon />,
-        render: ({ build, onSelect, mods, mythicPoints }) => <FeatsSection build={build} onSelect={onSelect} mods={mods} mythicPoints={mythicPoints} />,
+        render: ({ build, onSelect, mods, mythicPoints, onRoll, attackNames }) => <FeatsSection build={build} onSelect={onSelect} mods={mods} mythicPoints={mythicPoints} onRoll={onRoll} attackNames={attackNames} />,
     },
     {
         id: 'specials',
         label: tr('Habilidades', 'Abilities'),
         icon: <SpecialsIcon />,
-        render: ({ build, onSelect, mods, mythicPoints }) => <SpecialsSection build={build} onSelect={onSelect} mods={mods} mythicPoints={mythicPoints} />,
+        render: ({ build, onSelect, mods, mythicPoints, onRoll, attackNames }) => <SpecialsSection build={build} onSelect={onSelect} mods={mods} mythicPoints={mythicPoints} onRoll={onRoll} attackNames={attackNames} />,
         visible: (b) => (b.specials?.length ?? 0) > 0,
     },
     {
@@ -425,7 +425,7 @@ const SheetBody = ({ build: source, publication, onReset, onRestore, compact = f
             const slot = req.type === 'feat' && covil?.buildId ? covil.slots?.[req.name] : undefined
             return (
                 <>
-                    <ActivityButton build={build} mods={mods} mythicPoints={mythicPoints} name={req.name} desc={entry} fullWidth />
+                    <ActivityButton build={build} mods={mods} mythicPoints={mythicPoints} name={req.name} desc={entry} fullWidth onRoll={setRollReq} attackNames={attackNames} onOpenRoll={closeDrawer} />
                     {slot && (
                         <Button component={RouterLink} to={`/personagens/${covil!.buildId}?trocar=${encodeURIComponent(slot)}`} variant="outlined" fullWidth sx={{ mt: 1 }}>
                             {tr('Trocar talento no Criador', 'Swap feat in the Builder')}</Button>
@@ -433,7 +433,7 @@ const SheetBody = ({ build: source, publication, onReset, onRestore, compact = f
                 </>
             )
         },
-        [build, mods, mythicPoints, readOnly],
+        [build, mods, mythicPoints, readOnly, attackNames, closeDrawer],
     )
     const shareDrawer = useCallback(
         (req: DescriptionRequest) => postShare(shareRule(rollerIdentity(build), req)),

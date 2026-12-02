@@ -8,6 +8,10 @@ import { featHeal } from '../healActivities'
 import { HealActivityButton } from './HealActivityButton'
 import { ORC_FEROCITY, OrcFerocityButton } from './OrcFerocityButton'
 import { useActivity } from './useActivity'
+import { StrikeRouteButton } from './StrikeRouteButton'
+import { strikeRouteOf } from '../strikeRoutes'
+import type { RollRequest } from './RollDialog'
+import type { AttackNamesApi } from './useAttackNames'
 import type { MythicPointsApi } from './useMythicPoints'
 import { postRoll } from '../../../services/rolls'
 import { rollerIdentity, powerUseRoll } from '../rolls'
@@ -22,13 +26,18 @@ interface Props {
     desc: FeatDescription | null | undefined
     /** Botão largo, como o "Rolar" do drawer de descrição. */
     fullWidth?: boolean
+    /** Abre o Golpe: talento que o Golpe cobra (Hunter's Aim…) leva até ele. Sem isto, nada para esses. */
+    onRoll?: (req: RollRequest) => void
+    attackNames?: AttackNamesApi
+    /** Antes de abrir o Golpe (o drawer se fecha). */
+    onOpenRoll?: () => void
 }
 
 /**
  * O botão para uma atividade cujo custo já é conhecido — a relíquia (`relics.ts`) declara o
  * dela à mão. `usedKey` é a chave do contador "uma vez por dia" (`uses`); por padrão, o nome.
  */
-export const ActivityBody = ({ build, mods, mythicPoints, name, info, fullWidth, usedKey = name, announce }: Omit<Props, 'desc'> & {
+export const ActivityBody = ({ build, mods, mythicPoints, name, info, fullWidth, usedKey = name, announce }: Omit<Props, 'desc' | 'onRoll' | 'attackNames' | 'onOpenRoll'> & {
     info: ActivityInfo
     usedKey?: string
     /** Posta um cartão na mesa ao usar (dádiva de relíquia): `title` é o poder, `sub` de onde vem. */
@@ -89,7 +98,10 @@ export const ActivityBody = ({ build, mods, mythicPoints, name, info, fullWidth,
 }
 
 /** O botão "Usar" de um talento/habilidade com custo no turno; nada quando é passivo ou tem caminho próprio. */
-export const ActivityButton = ({ desc, ...rest }: Props) => {
+export const ActivityButton = ({ desc, onRoll, attackNames, onOpenRoll, ...rest }: Props) => {
+    // Talento que o Golpe cobra (está em `DEDICATED`): o botão abre o Golpe com ele ligado, sem cobrar aqui.
+    const route = strikeRouteOf(rest.name, desc)
+    if (route) return onRoll ? <StrikeRouteButton build={rest.build} route={route} onRoll={onRoll} attackNames={attackNames} fullWidth={rest.fullWidth} onOpen={onOpenRoll} /> : null
     // Searing Restoration: cura com dado próprio (e o teste do Unstable), não só a cobrança da ação.
     if (rest.name.trim().toLowerCase() === ORC_FEROCITY.toLowerCase()) return <OrcFerocityButton build={rest.build} mods={rest.mods} fullWidth={rest.fullWidth} />
     const heal = featHeal(rest.build, rest.name)
