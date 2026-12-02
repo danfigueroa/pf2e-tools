@@ -85,7 +85,11 @@ function emptyEntry(name, description, itemType) {
 /** Busca no AON e parseia em EN — a parte barata, sem LLM. Ver `resolveEntries`. */
 /** Categorias da AON que um nome pode trazer entre colchetes ("Bone [grim-fascination]"). */
 // `ritual`: o Criador pede o ritual com a etiqueta, e só a categoria dele casa ("Animate Object" também é magia).
-const TAGGABLE = new Set([...SPECIAL_CATEGORIES.filter(Boolean), 'ancestry', 'background', 'class', 'deity', 'domain', 'deity-category', 'archetype', 'ritual'])
+// Idioma, companheiro e relíquia de conjunto também: sem a etiqueta, "Aklo [language]" casava a página "Languages" e
+// "Antelope [animal-companion]" o talento Animal Companion.
+const TAGGABLE = new Set([...SPECIAL_CATEGORIES.filter(Boolean), 'ancestry', 'background', 'class', 'deity', 'domain', 'deity-category',
+  'archetype', 'ritual', 'language', 'animal-companion', 'animal-companion-advanced', 'animal-companion-specialization',
+  'animal-companion-unique', 'familiar-ability', 'familiar-specific', 'set-relic'])
 const FULL_CATALOG_CATEGORIES = new Set(['eidolon', 'heritage', 'background', 'deity', 'domain', 'deity-category'])
 
 /**
