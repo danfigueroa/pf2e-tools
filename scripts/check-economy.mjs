@@ -25,6 +25,13 @@ const mf = await import('../src/modules/character-viewer/mythicFeats.ts')
 const mu = await import('../src/modules/character-viewer/mythicUse.ts')
 const relics = await import('../src/modules/character-viewer/relics.ts')
 const { specialLookupName } = await import('../src/modules/character-viewer/sharedClassFeatures.ts')
+const sr = await import('../src/modules/character-viewer/strikeRoutes.ts')
+
+// Rotas para o Golpe (`strikeRoutes.ts`): só para quem o Golpe cobra (está em `DEDICATED`), e o custo
+// declarado tem de ser o da AON quando o pacote o traz.
+for (const name of Object.keys(sr.STRIKE_ROUTES)) {
+    if (!/^diálogo do Golpe$/.test(act.DEDICATED[name] ?? '')) fail(`strikeRoutes: "${name}" não é 'diálogo do Golpe' em DEDICATED`)
+}
 
 /** Talentos que gastam ponto numa rolagem (✦) — o `mythicUse.ts` os oferece no diálogo. */
 const MYTHIC_ROLL_FEATS = new Set(['Ears that Hear the Truth', 'Feet that Stride the Sky', 'Arms that Cut the Waves', 'Unbelievably Believable', 'Prescience', "Sage's Calling"])
@@ -65,7 +72,14 @@ for (const file of readdirSync(new URL('characters/', dir)).filter((f) => f.ends
         const timed = sc.castTimeOf(desc.actions)
         const costs = timed.kind === 'actions' || timed.kind === 'reaction' || timed.kind === 'variable'
         const point = act.spendsMythicPoint(desc)
-        if (act.isDedicated(name)) { tally.dedicated++; continue }
+        if (act.isDedicated(name)) {
+            tally.dedicated++
+            // Dedicado do Golpe que custa ações precisa do botão que leva ao Golpe.
+            const route = sr.strikeRouteOf(name, desc)
+            if (act.DEDICATED[name.trim().toLowerCase()] === 'diálogo do Golpe' && timed.kind === 'actions' && !route) fail(`${build.name}: "${name}" custa ${desc.actions} no Golpe e não tem rota em strikeRoutes.ts`)
+            if (route && timed.kind === 'actions' && timed.n !== route.fallback) fail(`${build.name}: "${name}" custa ${timed.n} na AON e ${route.fallback} em strikeRoutes.ts`)
+            continue
+        }
         if (act.activityOf(name, desc)) { tally.generic++; continue }
         if (MYTHIC_ROLL_FEATS.has(name) || MYTHIC_INFO_ONLY.has(name)) { tally.roll++; continue }
         if (costs || point) fail(`${build.name}: "${name}" custa ${desc.actions || 'ponto mítico'} e nenhum caminho o contabiliza`)
