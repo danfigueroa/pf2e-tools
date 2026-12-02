@@ -125,7 +125,8 @@ export async function warmCatalogSpells(kind, names, { version, lang, list, cove
                 pending.push(name)
                 continue
             }
-            bag[name] = payload
+            // O tradutor às vezes devolve acento decomposto (c + cedilha combinante), que busca por texto não acha.
+            bag[name] = JSON.parse(JSON.stringify(payload).normalize('NFC'))
         }
         written += await writeStoredDescriptions(version, lang, kind, bag)
         console.log(`  ${Math.min(i + groupSize, selected.length)}/${selected.length} · ${written} gravadas · ${pending.length} pendentes`)
