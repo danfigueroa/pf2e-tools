@@ -51,3 +51,11 @@ CONTAS (`mesa_account_counts`). A mudança chega pelo `settings` do canal de eve
 
 A moldura vai no chunk principal: sem `Tooltip` do MUI (use `title`), lista do sino, busca e presença em chunks.
 `TrophyToastLayer`, `RollFeedLayer` e `SharedRuleLayer` são montados uma vez no `MainLayout`.
+
+## Telas de bastidor (`components/Backstage.tsx`)
+
+- Membros e convites, Configurações da mesa, Painel da plataforma e Base de regras usam o mesmo esqueleto: `BackstageHeader`
+  (contexto + título `h2` do tema), **uma** `Hero` escura com a ação principal da tela, e `Ledger` (seção sem caixa, título
+  e filete) com listas num `Panel` de `Row`s. Tela de gestão nova segue esse esqueleto em vez de empilhar `Paper` iguais.
+- Sobre a `Hero`, texto `chrome.*` e botões `HeroButton` (ouro = principal, contorno = secundário); uma faixa por página.
+- Cor de dado sobre a `Hero` (barra das contas): `ACCOUNT_MIX`, ordem fixa e validada; vencida é o trilho vazio, não uma cor.
