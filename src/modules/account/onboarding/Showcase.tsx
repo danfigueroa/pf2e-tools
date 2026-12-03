@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { keyframes } from '@emotion/react';
+import { PauseRounded, PlayArrowRounded } from '@mui/icons-material';
 import { Box, ButtonBase } from '@mui/material';
-import { chrome, gold } from '../../../theme';
+import { chrome, displayFont, gold } from '../../../theme';
 import { useReducedMotion } from '../../../motion/motion';
 import { SCENES } from './scenes';
 import { SceneFrame } from './SceneFrame';
@@ -36,6 +37,8 @@ export const Showcase = () => {
   const reduced = useReducedMotion();
   const [index, setIndex] = useState(0);
   const [leaving, setLeaving] = useState<number | null>(null);
+  const [paused, setPaused] = useState(false);
+  const [navFocused, setNavFocused] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [hidden, setHidden] = useState(() => typeof document !== 'undefined' && document.hidden);
   const [onScreen, setOnScreen] = useState(true);
@@ -51,7 +54,7 @@ export const Showcase = () => {
   useEffect(() => {
     const el = root.current;
     if (!el || typeof IntersectionObserver === 'undefined') return;
-    const io = new IntersectionObserver(([entry]) => setOnScreen(entry.isIntersecting), { threshold: 0.25 });
+    const io = new IntersectionObserver(([entry]) => setOnScreen(entry.isIntersecting && entry.intersectionRatio >= 0.25), { threshold: 0.25 });
     io.observe(el);
     return () => io.disconnect();
   }, []);
@@ -63,8 +66,8 @@ export const Showcase = () => {
   }, [leaving]);
 
   // A cena anima sempre que alguém pode vê-la; o mouse em cima só segura a troca.
-  const playing = !hidden && onScreen && !reduced;
-  const advancing = playing && !hovered;
+  const playing = !paused && !hidden && onScreen && !reduced;
+  const advancing = playing && !hovered && !navFocused;
 
   const go = (raw: number) => {
     const next = (raw + SCENES.length) % SCENES.length;
@@ -73,9 +76,14 @@ export const Showcase = () => {
     setIndex(next);
   };
 
-  const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key === 'ArrowRight') { e.preventDefault(); go(index + 1); }
-    if (e.key === 'ArrowLeft') { e.preventDefault(); go(index - 1); }
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    e.preventDefault();
+    const buttons = Array.from(e.currentTarget.querySelectorAll('button'));
+    const from = buttons.findIndex((button) => button === e.target);
+    const next = (from + (e.key === 'ArrowRight' ? 1 : -1) + buttons.length) % buttons.length;
+    go(next);
+    buttons[next].focus();
   };
   const onPointerDown = (e: PointerEvent) => { pointerX.current = e.clientX; };
   const onPointerUp = (e: PointerEvent) => {
@@ -91,12 +99,12 @@ export const Showcase = () => {
     return (
       <Box
         key={s.id}
-        aria-hidden={!entering}
+        aria-hidden
         sx={{
           gridArea: '1 / 1',
           minWidth: 0,
           pointerEvents: entering ? undefined : 'none',
-          animation: reduced ? 'none' : `${entering ? sceneIn : sceneOut} ${FADE_MS}ms cubic-bezier(.2,.8,.2,1) forwards`,
+          animation: reduced || leaving === null ? 'none' : `${entering ? sceneIn : sceneOut} ${FADE_MS}ms cubic-bezier(.2,.8,.2,1) forwards`,
           // A cena congela junto com a vitrine (as animações CSS de dentro também); com
           // movimento reduzido ela é só o quadro final, sem animação nenhuma.
           '& *': reduced
@@ -105,7 +113,7 @@ export const Showcase = () => {
         }}
       >
         <ScenePlaying.Provider value={entering && playing}>
-          <SceneFrame label={s.label} dark={s.dark}>
+          <SceneFrame label={s.fullLabel ?? s.label} dark={s.dark}>
             <s.Scene />
           </SceneFrame>
         </ScenePlaying.Provider>
@@ -116,14 +124,34 @@ export const Showcase = () => {
   return (
     <Box
       ref={root}
+      id="conheca-o-covil"
+      tabIndex={-1}
       role="region"
-      aria-roledescription="carrossel"
+      aria-roledescription={tr('carrossel', 'carousel')}
       aria-label={tr("O que dá para fazer no Covil de Dados", 'What you can do in the Covil de Dados')}
-      onKeyDown={onKeyDown}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      sx={{ width: '100%', maxWidth: 560, mx: { xs: 'auto', md: 0 }, minWidth: 0 }}
+      onPointerEnter={(e) => setHovered(e.pointerType === 'mouse')}
+      onPointerLeave={() => setHovered(false)}
+      sx={{ width: '100%', maxWidth: 600, scrollMarginTop: 16, mx: { xs: 'auto', md: 0 }, minWidth: 0 }}
     >
+      <Box sx={{ mb: 1, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1 }}>
+        <Box component="h2" sx={{ m: 0, color: chrome.text, fontFamily: displayFont, fontSize: '1rem' }}>
+          {tr('Conheça o Covil', 'Explore the Covil')}
+        </Box>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, color: chrome.textMuted, fontSize: '0.8rem', fontVariantNumeric: 'tabular-nums' }}>
+          <span aria-hidden>{index + 1} / {SCENES.length}</span>
+          {!reduced && (
+            <ButtonBase
+              onClick={() => setPaused(!paused)}
+              aria-label={paused ? tr('Continuar apresentação', 'Resume tour') : tr('Pausar apresentação', 'Pause tour')}
+              title={paused ? tr('Continuar apresentação', 'Resume tour') : tr('Pausar apresentação', 'Pause tour')}
+              sx={{ width: 40, height: 40, borderRadius: '50%', color: chrome.text, border: `1px solid ${chrome.lineStrong}`,
+                '&.Mui-focusVisible': { outline: `2px solid ${gold.bright}` } }}
+            >
+              {paused ? <PlayArrowRounded fontSize="small" /> : <PauseRounded fontSize="small" />}
+            </ButtonBase>
+          )}
+        </Box>
+      </Box>
       <Box
         onPointerDown={onPointerDown}
         onPointerUp={onPointerUp}
@@ -134,70 +162,36 @@ export const Showcase = () => {
         {stage(index, true)}
       </Box>
 
-      <Box key={scene.id} sx={{ mt: 2.5, minHeight: { xs: 104, sm: 92 }, animation: reduced ? 'none' : `${sceneIn} ${FADE_MS}ms ease-out` }}>
-        <Box
-          component="h2"
-          aria-live="polite"
-          sx={{ m: 0, fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: { xs: '1.1rem', sm: '1.25rem' }, color: chrome.text }}
-        >
+      <Box aria-live={advancing ? 'off' : 'polite'} aria-atomic="true" sx={{ mt: 2, minHeight: { xs: 112, sm: 92 } }}>
+        <Box component="h3" sx={{ m: 0, fontFamily: displayFont, fontWeight: 700, fontSize: { xs: '1.1rem', sm: '1.25rem' }, color: chrome.text }}>
           {scene.title}
         </Box>
-        <Box component="p" sx={{ m: 0, mt: 0.75, fontSize: '0.95rem', lineHeight: 1.5, color: chrome.textSoft }}>{scene.text}</Box>
+        <Box component="p" sx={{ m: 0, mt: 0.5, fontSize: '0.95rem', lineHeight: 1.5, color: chrome.textSoft }}>{scene.text}</Box>
       </Box>
 
-      <Box sx={{ mt: 1.5, display: 'flex', gap: { xs: 0.75, sm: 1 } }}>
+      <Box role="group" aria-label={tr('Escolher ferramenta', 'Choose a tool')}
+        onKeyDown={onKeyDown} onFocus={() => setNavFocused(true)} onBlur={(e) => setNavFocused(e.currentTarget.contains(e.relatedTarget))}
+        sx={{ mt: 1.5, display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 0.5 }}>
         {SCENES.map((s, i) => {
           const active = i === index;
           return (
-            <ButtonBase
-              key={s.id}
-              onClick={() => go(i)}
-              aria-label={s.label}
-              aria-current={active ? 'true' : undefined}
+            <ButtonBase key={s.id} onClick={() => go(i)} aria-current={active ? 'true' : undefined}
               sx={{
-                flex: 1,
-                minWidth: 0,
-                minHeight: 32,
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'stretch',
-                justifyContent: 'flex-end',
-                gap: 0.75,
-                borderRadius: 1,
-                fontFamily: 'inherit',
-                '&.Mui-focusVisible': { outline: `2px solid ${gold.bright}`, outlineOffset: 2 },
-              }}
-            >
-              <Box
-                sx={{
-                  display: { xs: 'none', sm: 'block' },
-                  fontSize: '0.72rem',
-                  textAlign: 'left',
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  color: active ? gold.bright : chrome.textMuted,
-                  fontWeight: active ? 700 : 400,
-                  transition: 'color 200ms',
-                }}
-              >
-                {s.label}
-              </Box>
-              <Box sx={{ height: 3, borderRadius: 2, backgroundColor: chrome.lineStrong, overflow: 'hidden' }}>
-                {active && (
-                  <Box
-                    key={index}
-                    onAnimationEnd={() => go(index + 1)}
-                    sx={{
-                      height: '100%',
-                      backgroundColor: gold.bright,
-                      transformOrigin: 'left',
-                      animation: reduced ? 'none' : `${fill} ${SCENE_MS}ms linear forwards`,
-                      animationPlayState: advancing ? 'running' : 'paused',
-                    }}
-                  />
-                )}
-              </Box>
+                position: 'relative', overflow: 'hidden', minHeight: 42, px: 0.5, py: 0.75, borderRadius: 1,
+                fontFamily: 'inherit', fontSize: { xs: '0.73rem', sm: '0.82rem' }, fontWeight: active ? 700 : 500,
+                color: active ? chrome.text : chrome.textSoft, backgroundColor: active ? chrome.active : chrome.raisedDeep,
+                border: `1px solid ${active ? gold.main : chrome.lineStrong}`,
+                '&:hover': { backgroundColor: chrome.active },
+                '&.Mui-focusVisible': { outline: `2px solid ${gold.bright}`, outlineOffset: 1 },
+              }}>
+              {s.label}
+              {active && (
+                <Box aria-hidden onAnimationEnd={() => go(index + 1)} sx={{
+                  position: 'absolute', inset: 'auto 0 0', height: 3, backgroundColor: gold.bright, transformOrigin: 'left',
+                  animation: reduced ? 'none' : `${fill} ${SCENE_MS}ms linear forwards`,
+                  animationPlayState: advancing ? 'running' : 'paused',
+                }} />
+              )}
             </ButtonBase>
           );
         })}

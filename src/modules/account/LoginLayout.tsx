@@ -1,8 +1,7 @@
 import type { ReactNode } from 'react';
-import { keyframes } from '@emotion/react';
-import { Box, Typography } from '@mui/material';
+import { Box, Link, Typography } from '@mui/material';
+import { ArrowDownward } from '@mui/icons-material';
 import { chrome, displayFont, gold, green, parchment } from '../../theme';
-import { useReducedMotion } from '../../motion/motion';
 import logoHorizontal from '../../assets/covil-logo-horizontal-fundo-escuro.svg';
 import logoStacked from '../../assets/covil-logo-empilhado-fundo-claro.svg';
 import { Showcase } from './onboarding/Showcase';
@@ -10,15 +9,8 @@ import { LanguageToggle } from '../../components/LanguageToggle';
 import { ThemeToggle } from '../../components/ThemeToggle';
 import { tr } from '../../i18n';
 
-const rise = keyframes`
-  0% { opacity: 0; transform: translateY(16px); }
-  100% { opacity: 1; transform: none; }
-`;
-
 // Pontinhos de latão bem apagados sobre o verde — textura sem imagem.
 const DOTS = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22'%3E%3Ccircle cx='1.5' cy='1.5' r='1' fill='%23C8A951' fill-opacity='0.09'/%3E%3C/svg%3E")`;
-
-const HIGHLIGHTS = [tr('Ao vivo para a mesa toda', 'Live for the whole table'), tr('Feito para o celular', 'Built for your phone'), 'Pathfinder 2e Remaster'];
 
 /**
  * A tela de entrada: vitrine à esquerda e o formulário num painel de pergaminho à direita;
@@ -26,9 +18,6 @@ const HIGHLIGHTS = [tr('Ao vivo para a mesa toda', 'Live for the whole table'), 
  * DOM — as áreas do grid é que mudam de lugar.
  */
 export const LoginLayout = ({ children }: { children: ReactNode }) => {
-  const reduced = useReducedMotion();
-  const enter = (delay: number) => (reduced ? undefined : `${rise} 520ms cubic-bezier(.2,.8,.2,1) ${delay}ms both`);
-
   return (
     <Box
       sx={{
@@ -44,7 +33,7 @@ export const LoginLayout = ({ children }: { children: ReactNode }) => {
         backgroundImage: `${DOTS}, radial-gradient(900px 520px at 15% -10%, ${green.mid}AA, transparent), radial-gradient(700px 520px at 70% 110%, ${green.deepest}, transparent)`,
       }}
     >
-      <Box sx={{ gridArea: 'intro', px: { xs: 2, sm: 4, lg: 8 }, pt: { xs: 4, md: 6 }, pb: { xs: 3, md: 2 }, animation: enter(0) }}>
+      <Box sx={{ gridArea: 'intro', px: { xs: 2, sm: 4, lg: 8 }, pt: { xs: 4, md: 6 }, pb: { xs: 3, md: 2 } }}>
         {/* No desktop o logo vai para o painel do formulário, que tem menos conteúdo. */}
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: { xs: 'space-between', md: 'flex-end' }, gap: 2 }}>
           <Box component="img" src={logoHorizontal} alt="Covil de Dados" sx={{ display: { xs: 'block', md: 'none' }, height: 40, minWidth: 0 }} />
@@ -71,10 +60,13 @@ export const LoginLayout = ({ children }: { children: ReactNode }) => {
         </Typography>
         <Typography sx={{ mt: 1.25, color: chrome.textSoft, maxWidth: 520, fontSize: { xs: '0.95rem', md: '1.05rem' } }}>
           {tr(
-            'Fichas, combate, mapa e rolagens num lugar só — sincronizados para o grupo inteiro, em qualquer aparelho.',
-            'Character sheets, combat, map and rolls in one place — synced for the whole group, on any device.',
+            'Crie seu personagem de Pathfinder 2e Remaster, abra a ficha e role os dados com o grupo.',
+            'Build your Pathfinder 2e Remaster character, open your sheet and roll with your group.',
           )}
         </Typography>
+        <Link href="#conheca-o-covil" sx={{ display: { xs: 'inline-flex', md: 'none' }, alignItems: 'center', gap: 0.6, minHeight: 40, mt: 0.75, color: chrome.text, fontSize: '0.85rem' }}>
+          {tr('Conheça as ferramentas', 'Explore the tools')} <ArrowDownward sx={{ fontSize: 16 }} />
+        </Link>
       </Box>
 
       <Box
@@ -83,7 +75,6 @@ export const LoginLayout = ({ children }: { children: ReactNode }) => {
           display: 'grid',
           alignItems: { xs: 'center', md: 'stretch' },
           px: { xs: 2, md: 0 },
-          animation: enter(80),
         }}
       >
         <Box
@@ -111,12 +102,7 @@ export const LoginLayout = ({ children }: { children: ReactNode }) => {
         </Box>
       </Box>
 
-      <Box sx={{ gridArea: 'show', minWidth: 0, px: { xs: 2, sm: 4, lg: 8 }, pt: { xs: 5, md: 2 }, pb: 3, display: 'grid', alignContent: 'center', animation: enter(200) }}>
-        <Typography
-          sx={{ display: { md: 'none' }, mb: 2, fontSize: '0.75rem', letterSpacing: '0.14em', fontWeight: 700, color: gold.bright, textAlign: 'center' }}
-        >
-          {tr('CONHEÇA O COVIL', 'MEET THE COVIL')}
-        </Typography>
+      <Box sx={{ gridArea: 'show', minWidth: 0, px: { xs: 2, sm: 4, lg: 8 }, pt: { xs: 5, md: 2 }, pb: 3, display: 'grid', alignContent: 'center' }}>
         <Showcase />
       </Box>
 
@@ -132,20 +118,8 @@ export const LoginLayout = ({ children }: { children: ReactNode }) => {
           gap: 1.5,
           alignItems: 'center',
           justifyContent: { xs: 'center', md: 'space-between' },
-          animation: enter(280),
         }}
       >
-        <Box component="ul" sx={{ m: 0, p: 0, listStyle: 'none', display: 'flex', flexWrap: 'wrap', gap: 1, justifyContent: 'center' }}>
-          {HIGHLIGHTS.map((h) => (
-            <Box
-              component="li"
-              key={h}
-              sx={{ px: 1.25, py: 0.4, borderRadius: 5, fontSize: '0.72rem', color: chrome.textSoft, border: `1px solid ${chrome.lineStrong}` }}
-            >
-              {h}
-            </Box>
-          ))}
-        </Box>
         <Typography sx={{ fontSize: '0.72rem', color: chrome.textMuted, textAlign: 'center' }}>
           {tr(
             'Ferramenta de fã, gratuita e não oficial. Pathfinder é marca registrada da Paizo Inc.',

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Box } from '@mui/material';
-import { HP_COLOR, chrome, gold, green, parchment } from '../../../theme';
+import { chrome, gold, green, parchment } from '../../../theme';
 
 /** A "janela" de app em miniatura onde cada cena é desenhada. */
 export const SceneFrame = ({ label, dark = false, children }: { label: string; dark?: boolean; children: ReactNode }) => (
@@ -26,10 +26,8 @@ export const SceneFrame = ({ label, dark = false, children }: { label: string; d
         borderBottom: `1px solid ${gold.main}44`,
       }}
     >
-      {[HP_COLOR, gold.bright, chrome.online].map((c) => (
-        <Box key={c} sx={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: c, opacity: 0.85 }} />
-      ))}
-      <Box sx={{ ml: 1, fontSize: '0.7rem', letterSpacing: '0.08em', color: chrome.textMuted, textTransform: 'uppercase' }}>
+      <Box sx={{ width: 7, height: 7, transform: 'rotate(45deg)', border: `1px solid ${gold.bright}` }} />
+      <Box sx={{ ml: 0.5, fontSize: '0.75rem', color: chrome.textSoft }}>
         {label}
       </Box>
     </Box>

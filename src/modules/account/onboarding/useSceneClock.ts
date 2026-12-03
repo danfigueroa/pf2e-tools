@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { useReducedMotion } from '../../../motion/motion';
 
-/** Se a vitrine está tocando: parada com o mouse em cima, com a aba oculta ou fora da tela. */
+/** Se a vitrine está tocando: parada pela pausa manual, com a aba oculta ou fora da tela. */
 export const ScenePlaying = createContext(true);
 
 /**
