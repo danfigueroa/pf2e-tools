@@ -2,6 +2,35 @@
 
 **Situação desta entrega.** O cadastro público e a integração Stripe começam desligados. O caminho de menor impacto é ensaiar com um segundo projeto Supabase e um deployment Preview da Vercel. O piloto pode permanecer gratuito. A integração aceita exclusivamente a sandbox Stripe e recusa o ambiente Production da Vercel. A cobrança comercial exige outra entrega e um plano de hospedagem compatível. O Hobby é destinado a uso pessoal e não comercial. [Plano Hobby](https://vercel.com/docs/plans/hobby)
 
+## Como funcionam as contas
+
+| Situação | Como a conta chega lá | Acesso |
+| --- | --- | --- |
+| **Vitalícia** | Contas existentes na migration de 2026-12-03 (`fundador`) ou concessão do admin | Sempre, acima de teste e assinatura |
+| **Em teste** | E-mail confirmado: 168 horas a partir da confirmação, uma única vez | Até o fim do teste |
+| **Assinante** | Checkout pago (mensal, trimestral ou anual); o webhook grava o fim do período | Até o fim do período pago |
+| **Vencida** | Teste ou assinatura terminou | Só a página da conta. Mesas, fichas e dados ficam guardados |
+
+- A identidade é o **UUID**. Fichas, mesas, troféus e acesso seguem o UUID, então trocar o e-mail de uma conta não muda nada disso.
+- Enquanto `saas_settings.billing_test` for falso (piloto gratuito), toda conta com registro tem acesso; o teste é contado, mas não bloqueia.
+- Papel é **por mesa** (`player` ou `gm`). Uma conta joga em uma mesa e mestra outra. Admin da plataforma (`platform_admins`) é outra coisa: não dá papel de GM em mesa nenhuma.
+- Contas antigas entram com usuário ou e-mail e senha. Contas novas entram por código enviado ao e-mail.
+- O nome mostrado para a mesa é o apelido na mesa, o nome de usuário (`app_metadata.username` ou o `@covil.local`) ou `#<início do id>`. O e-mail real nunca aparece para os outros membros.
+
+## Painel da plataforma
+
+Em **Painel da plataforma** (`/plataforma/admin`), visível só para quem está em `platform_admins`:
+
+- **Contas**: total, vitalícias (e fundadores), assinantes, em teste, vencidas, ativas em 7 e 30 dias e cadastros por dia.
+- **Assinaturas e receita**: assinantes por plano e, lidos da Stripe, receita mensal recorrente, últimos 30 dias, total
+  arrecadado e faturas pagas, por moeda. Sem Stripe configurada no ambiente, o painel diz que a receita está indisponível.
+- **Mesas e uso**: mesas (e quantas foram criadas por usuários), jogadores, GMs, rolagens e sessões em 30 dias, fichas,
+  personagens do Criador, páginas da wiki, mapas e a última atividade de cada mesa.
+- **Lista de contas**: busca por usuário, e-mail ou id, filtro por situação, as mesas e o papel de cada conta, e o botão
+  **Dar/Retirar vitalício** com motivo. O histórico registra `admin:<UUID>` como operador.
+
+Para tornar outra conta admin, insira o UUID em `public.platform_admins` pelo SQL Editor.
+
 ## 1. Escolher o ambiente e preservar as contas
 
 1. Anote o domínio público, o projeto Supabase e o deployment Vercel que atendem os amigos. Confirme quem pode administrar ambos e habilite MFA nos painéis. Guarde os segredos no gerenciador da equipe.
@@ -75,7 +104,7 @@ Mantenha `SUPABASE_DB_URL`, senha do banco e senha de backup restritas à opera�
 
 ## 5. Conceder ou retirar um vitalício
 
-Use o SQL Editor com acesso de operador. Localize a conta confirmada em **Authentication → Users**, confirme o UUID e execute a alteração com motivo e referência interna. Use uma sessão administrativa individual para rastreabilidade. A aplicação registra instante, UUID e motivos anterior e novo. O vitalício prevalece sobre datas de teste e assinatura e não promove o titular a GM ou admin.
+O caminho normal é o **Painel da plataforma** (seção acima). Pelo SQL Editor, use acesso de operador. Localize a conta confirmada em **Authentication → Users**, confirme o UUID e execute a alteração com motivo e referência interna. Use uma sessão administrativa individual para rastreabilidade. A aplicação registra instante, UUID e motivos anterior e novo. O vitalício prevalece sobre datas de teste e assinatura e não promove o titular a GM ou admin.
 
 ~~~sql
 update public.account_access
