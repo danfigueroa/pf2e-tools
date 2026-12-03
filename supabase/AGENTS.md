@@ -46,6 +46,8 @@ O Redis e o Vercel Blob saíram; os stores do servidor mantiveram as mesmas fun�
 - Bucket privado `table-images` (modo público): pasta `<tipo>/<mesa>/<arquivo>`, baixado com JWT por membro. O `images`
   público continua para as duas mesas originais (policy restritiva), para não quebrar URLs antigas.
 
+- Nome de usuário em SQL: `account_username(email, raw_app_meta_data)`, nunca `split_part(email, …)`.
+
 ## Operação
 
 - **Pausa por inatividade** (7 dias, plano gratuito): o cron do `vercel.json` chama `/api/health` diariamente.
