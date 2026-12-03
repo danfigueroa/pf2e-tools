@@ -14,6 +14,7 @@ import {
   AutoStories as WikiIcon,
   PersonAddAlt1 as BuilderIcon,
   LibraryBooks as RulesIcon,
+  Insights as PlatformIcon,
 } from '@mui/icons-material';
 import { tr } from '../i18n';
 
@@ -99,6 +100,10 @@ export const NAV_ITEMS: NavItem[] = [
   {
     text: tr('Configurações da mesa', 'Table settings'), icon: <SettingsIcon />, path: '/mesa', section: 'mesa',
     keywords: ['configuracoes', 'mesa', tr('nome', 'name'), tr('sessao', 'session'), tr('proxima sessao', 'next session')],
+  },
+  {
+    text: tr('Painel da plataforma', 'Platform dashboard'), icon: <PlatformIcon />, path: '/plataforma/admin', section: 'mesa', adminOnly: true,
+    keywords: ['admin', 'plataforma', tr('contas', 'accounts'), tr('assinaturas', 'subscriptions'), tr('receita', 'revenue'), tr('estatisticas', 'statistics'), tr('vitalicio', 'lifetime')],
   },
   {
     text: tr('Base de regras', 'Rules base'), icon: <RulesIcon />, path: '/plataforma/regras', section: 'mesa', adminOnly: true,

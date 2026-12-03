@@ -24,6 +24,7 @@ const CampaignJournalPage = lazy(() =>
 const WikiPage = lazy(() => import('./modules/wiki/WikiPage'));
 const CharactersPage = lazy(() => import('./modules/character-builder/CharactersPage'));
 const RulesAdminPage = lazy(() => import('./modules/platform-admin/RulesAdminPage'));
+const PlatformAdminPage = lazy(() => import('./modules/platform-admin/PlatformAdminPage'));
 
 const MembersPage = lazy(() =>
   import('./modules/account/MembersPage').then((m) => ({ default: m.MembersPage })));
@@ -60,6 +61,7 @@ function App() {
               <Route path="trofeus/:user?" element={page(<TrophiesPage />)} />
               <Route path="creditos" element={page(<CreditsPage />)} />
               <Route path="plataforma/regras" element={page(<RulesAdminPage />)} />
+              <Route path="plataforma/admin" element={page(<PlatformAdminPage />)} />
               {/* O nome antigo ("Diário da Sessão") parecia um diário escrito; o link salvo continua valendo. */}
               <Route path="diario" element={<Navigate to="/historico" replace />} />
             </Route>
