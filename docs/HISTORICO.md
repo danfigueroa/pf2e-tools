@@ -2,6 +2,15 @@
 
 Registro do que subiu nas áreas sem `PROGRESSO.md` próprio, com os commits.
 
+## Telas de bastidor
+
+- **2026-12-03 — Membros, Configurações da mesa, Painel da plataforma e Base de regras redesenhadas.** Seguindo a skill
+  `frontend-design`: o vocabulário da Início (título em Cinzel, uma faixa escura com a ação principal, seções sem caixa)
+  no lugar da pilha de cartões iguais. Faixas: convites ativos, controle da sessão, composição das contas e receita,
+  versão do catálogo e progresso da importação. Conferido a 375 e 1280 px e no tema escuro. Commits: `3054116` (cores),
+  `db1f96b` (esqueleto), `b50f728` (membros), `20cc140` (configurações), `a23976a` (painel), `f0a09a6` (regras),
+  `1274116` (regra).
+
 ## Contas e abertura pública
 
 - **2026-12-03 — Base para abrir o Covil a outras mesas (desligada).** Toda conta confirmada ganha registro de acesso; as
