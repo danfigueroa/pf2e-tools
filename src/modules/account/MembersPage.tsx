@@ -3,6 +3,7 @@ import {
   Alert, Box, Button, Chip, IconButton, MenuItem, Paper, Select, Stack, TextField, Tooltip, Typography,
 } from '@mui/material';
 import { ContentCopy as CopyIcon, Delete as DeleteIcon } from '@mui/icons-material';
+import { publicAccounts } from '../../services/mesa';
 import { useMesaInfo, useRole, type Role } from '../../services/auth';
 import {
   assignSheet, createInvite, fetchMembers, inviteLink, removeMember, resetPassword, revokeInvite, setMemberName, setMemberRole,
@@ -143,7 +144,7 @@ export const MembersPage = () => {
                   >
                     {tr('Renomear', 'Rename')}</Button>
                 </Tooltip>
-                <Tooltip title={tr("Para quem esqueceu a senha", 'For whoever forgot their password')}>
+                {!publicAccounts && <Tooltip title={tr("Para quem esqueceu a senha", 'For whoever forgot their password')}>
                   <Button
                     size="small"
                     onClick={async () => {
@@ -155,7 +156,7 @@ export const MembersPage = () => {
                     }}
                   >
                     {tr('Nova senha', 'New password')}</Button>
-                </Tooltip>
+                </Tooltip>}
                 <Select
                   size="small" value={m.role}
                   onChange={(e) => void act(() => setMemberRole(m.userId, e.target.value as Role))}

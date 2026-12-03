@@ -1,12 +1,13 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Alert, Box, Button, CircularProgress, Snackbar } from '@mui/material';
-import { currentMesa } from '../services/mesa';
+import { currentMesa, publicAccounts } from '../services/mesa';
 import { getAuthState, initAuth, refreshAuth, useAuth } from '../services/auth';
 import { green, gold } from '../theme';
 import { tr } from '../i18n';
 
 // A tela de entrada só é baixada por quem precisa dela: quem já está logado não paga o chunk.
 const LoginPage = lazy(() => import('../modules/account/LoginPage').then((m) => ({ default: m.LoginPage })));
+const PublicLogin = lazy(() => import('../modules/account/PublicLogin').then(m => ({ default: m.PublicLogin })));
 const JoinPage = lazy(() => import('../modules/account/JoinPage').then((m) => ({ default: m.JoinPage })));
 
 const Splash = ({ children }: { children?: ReactNode }) => (
@@ -56,13 +57,13 @@ export const AuthGate = ({ children }: { children: ReactNode }) => {
   }
 
   if (auth.status === 'out') {
-    return <Suspense fallback={<Splash />}><LoginPage /></Suspense>;
+    return <Suspense fallback={<Splash />}>{publicAccounts ? <PublicLogin /> : <LoginPage />}</Suspense>;
   }
 
-  if (auth.status === 'in' && !auth.mesas.some((m) => m.id === currentMesa.id)) {
+  if (auth.status === 'in' && (auth.user.account?.active === false || (publicAccounts && window.location.pathname === '/conta') || !auth.mesas.some((m) => m.id === currentMesa.id))) {
     return (
       <Suspense fallback={<Splash />}>
-        <JoinPage username={auth.user.username} mesas={auth.mesas} notice={auth.notice} />
+        <JoinPage account={auth.user.account} username={auth.user.username ?? auth.user.email} mesas={auth.mesas} notice={auth.notice} />
       </Suspense>
     );
   }

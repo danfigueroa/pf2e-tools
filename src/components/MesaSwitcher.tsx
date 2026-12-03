@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Divider, ListItemIcon, ListItemText, Menu, MenuItem } from '@mui/material';
 import { Check as CheckIcon, Link as LinkIcon } from '@mui/icons-material';
-import { currentMesa, MESAS, mesaLink, switchMesa } from '../services/mesa';
+import { currentMesa, publicAccounts, MESAS, mesaLink, switchMesa } from '../services/mesa';
 import { mesaName, useAuth } from '../services/auth';
 import { tr } from '../i18n';
 
@@ -28,7 +28,7 @@ export const MesaMenu = ({ anchor, onClose }: { anchor: HTMLElement | null; onCl
 
   return (
     <Menu anchorEl={anchor} open={!!anchor} onClose={onClose}>
-      {MESAS.map((mesa) => {
+      {(auth.status === 'in' && publicAccounts ? auth.mesas.map(m => ({ id: m.id, nome: m.name })) : MESAS).map((mesa) => {
         const active = mesa.id === currentMesa.id;
         return (
           <MenuItem key={mesa.id} selected={active} onClick={() => { onClose(); if (!active) switchMesa(mesa.id); }}>
@@ -38,6 +38,7 @@ export const MesaMenu = ({ anchor, onClose }: { anchor: HTMLElement | null; onCl
         );
       })}
       <Divider />
+      {publicAccounts && <MenuItem component="a" href="/conta">{tr('Minha conta e mesas', 'My account and tables')}</MenuItem>}
       <MenuItem onClick={copyLink}>
         <ListItemIcon><LinkIcon fontSize="small" /></ListItemIcon>
         <ListItemText primary={copied ? tr('Link copiado', 'Link copied') : tr('Copiar link da mesa', 'Copy table link')} />

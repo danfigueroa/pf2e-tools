@@ -15,6 +15,9 @@ Lado servidor de cada um: `api/AGENTS.md`. Banco e canais: `supabase/AGENTS.md`.
 - Estado, `useRole`, `canEditSheet`, e o wrapper de `fetch` (`installApiAuth`) que põe o JWT e o `lang` em **todo** `/api/*`.
 - Entrar, sair e resgatar convite recarregam a página. 403 de papel volta como `pf2e:forbidden` (aviso na tela); 401 relê o
   login. Sessão anônima antiga é descartada no boot. Sem Supabase: modo `local`, com todas as permissões.
+- `VITE_SAAS_ENABLED=1` (`publicAccounts` em `mesa.ts`): login por código de e-mail (`PublicLogin`, com "Já tenho
+  usuário e senha" para as contas antigas), mesas vêm de `auth.mesas` (id `m-…` aceito pelo `byId`) e `/conta` abre a
+  página da conta (`JoinPage`). 402 do servidor = acesso vencido, tratado como 401. Desligado, nada muda.
 - O `load()` adota o idioma da conta e recarrega uma vez (trava em `sessionStorage`).
 
 ## Foto da conta (`avatars.ts`, `components/UserAvatar.tsx`)

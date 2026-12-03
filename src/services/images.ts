@@ -16,6 +16,7 @@
 // (`useImageUrl` → `displayUrl`), sem tabela de tradução.
 
 import { useEffect, useState } from 'react'
+import { currentMesa, publicAccounts } from './mesa'
 import { deleteStoredImage } from './maps'
 import { getSupabase, isSupabaseConfigured } from './supabase'
 import { tr } from '../i18n'
@@ -126,6 +127,8 @@ export type ImageFolder = 'tokens' | 'maps' | 'monsters' | 'journal' | 'items' |
 const BUCKET = 'images'
 const SUPABASE_URL = ((import.meta.env ?? {}) as Partial<ImportMetaEnv>).VITE_SUPABASE_URL as string | undefined
 const PUBLIC_PREFIX = SUPABASE_URL ? `${SUPABASE_URL.replace(/\/$/, '')}/storage/v1/object/public/${BUCKET}/` : null
+const PRIVATE_BUCKET = 'table-images'
+const PRIVATE_PREFIX = SUPABASE_URL ? `${SUPABASE_URL.replace(/\/$/, '')}/storage/v1/object/authenticated/${PRIVATE_BUCKET}/` : null
 const BLOB_URL_RE = /^https:\/\/[a-z0-9]+\.public\.blob\.vercel-storage\.com\/(.+)$/
 
 /** A URL de uma imagem do Vercel Blob traduzida para a do Storage (o mesmo caminho); as outras, iguais. */
@@ -145,14 +148,17 @@ export async function uploadImage(blob: Blob, folder: ImageFolder, name: string)
     if (!isSupabaseConfigured) return saveLocal(blob)
     const client = await getSupabase()
     if (!client) throw new ImageError(tr('Sem conexão com o armazenamento de imagens. Tente de novo em instantes.', 'No connection to image storage. Try again in a moment.'))
-    const path = `${folder}/${slugify(name)}-${randomSuffix()}.${extOf(blob.type)}`
-    const { error } = await client.storage.from(BUCKET).upload(path, blob, {
+    const file = `${slugify(name)}-${randomSuffix()}.${extOf(blob.type)}`
+    const path = publicAccounts ? `${folder}/${currentMesa.id}/${file}` : `${folder}/${file}`
+    const bucket = publicAccounts ? PRIVATE_BUCKET : BUCKET
+    const { error } = await client.storage.from(bucket).upload(path, blob, {
         contentType: blob.type,
-        cacheControl: '31536000',
+        cacheControl: publicAccounts ? '0' : '31536000',
         upsert: false,
     })
     // A mensagem crua vai junto: é ela que diz se foi a rede, o tamanho ou o tipo do arquivo.
     if (error) throw new ImageError(tr(`O envio falhou: ${error.message}`, `Upload failed: ${error.message}`))
+    if (publicAccounts) return PRIVATE_PREFIX + path
     return client.storage.from(BUCKET).getPublicUrl(path).data.publicUrl
 }
 
@@ -224,16 +230,29 @@ function resolveLocal(key: string): Promise<string | null> {
  */
 export function useImageUrl(url: string | null | undefined): string | null {
     const local = url?.startsWith('idb:') ? url.slice(4) : null
+    const privatePath = PRIVATE_PREFIX && url?.startsWith(PRIVATE_PREFIX) ? url.slice(PRIVATE_PREFIX.length) : null
     const [resolved, setResolved] = useState<{ key: string; url: string | null } | null>(null)
 
     useEffect(() => {
+        if (privatePath) {
+            let alive = true
+            let objectUrl: string | null = null
+            void getSupabase().then(async client => {
+                const result = await client?.storage.from(PRIVATE_BUCKET).download(privatePath)
+                if (!alive || !result?.data) return
+                objectUrl = URL.createObjectURL(result.data)
+                setResolved({ key: privatePath, url: objectUrl })
+            }).catch(() => {})
+            return () => { alive = false; if (objectUrl) URL.revokeObjectURL(objectUrl) }
+        }
         if (!local) return
         let alive = true
         void resolveLocal(local).then((u) => { if (alive) setResolved({ key: local, url: u }) })
         return () => { alive = false }
-    }, [local])
+    }, [local, privatePath])
 
     if (!url) return null
+    if (privatePath) return resolved?.key === privatePath ? resolved.url : null
     if (!local) return displayUrl(url)
     return resolved?.key === local ? resolved.url : null
 }

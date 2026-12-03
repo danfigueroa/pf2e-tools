@@ -10,7 +10,7 @@
 // da mesa, presença) abrem no boot com a sessão que existir, como o `switchMesa` já faz.
 
 import { useSyncExternalStore } from 'react'
-import { currentMesa, stateApi, switchMesa } from './mesa'
+import { currentMesa, publicAccounts, stateApi, switchMesa } from './mesa'
 import { authHeaders, getAuthClient, isSupabaseConfigured } from './supabase'
 import { setRulesVersion } from './rulesVersion'
 import { isEn, lang, rememberLanguage, storedLanguage, type Lang, tr } from '../i18n'
@@ -45,7 +45,18 @@ export type AuthState =
           notice: string | null
       }
 
+export interface AccountAccess {
+    active: boolean
+    lifetime: boolean
+    trialUntil: string
+    paidUntil: string | null
+    billingTest: boolean
+    hasCustomer: boolean
+    plan: 'monthly' | 'quarterly' | 'annual' | null
+}
+
 export interface AuthUser {
+    account?: AccountAccess | null
     id: string
     email: string | null
     username: string | null
@@ -113,7 +124,8 @@ const emailOf = (username: string) => `${cleanUsername(username)}@${USER_DOMAIN}
 
 async function post(body: Record<string, unknown>): Promise<{ ok: boolean; data: Record<string, unknown> }> {
     try {
-        const res = await fetch(stateApi(), {
+        const accountAction = ['invite-accept', 'mesa-create', 'subscription-checkout', 'subscription-portal'].includes(String(body.action))
+        const res = await fetch(accountAction ? '/api/state' : stateApi(), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(body),
@@ -128,6 +140,21 @@ async function post(body: Record<string, unknown>): Promise<{ ok: boolean; data:
 const errorOf = (data: Record<string, unknown>, fallback: string) =>
     typeof data.error === 'string' ? data.error : fallback
 
+export async function createTable(name: string, requestId: string) {
+    const { ok, data } = await post({ action: 'mesa-create', name, requestId })
+    if (ok && typeof data.mesa === 'string') return { mesa: data.mesa }
+    return { error: errorOf(data, tr('Não foi possível criar a mesa', 'Could not create the table')) }
+}
+
+export async function openSubscription(plan?: string) {
+    const { ok, data } = await post(plan ? { action: 'subscription-checkout', plan } : { action: 'subscription-portal' })
+    if (ok && typeof data.url === 'string') {
+        window.location.assign(data.url)
+        return ''
+    }
+    return errorOf(data, tr('Não foi possível abrir a Stripe', 'Could not open Stripe'))
+}
+
 /** Resgata um convite. Em caso de sucesso devolve a mesa e o papel; senão, o motivo. */
 export async function acceptInvite(code: string): Promise<{ mesa: string; role: Role } | { error: string }> {
     const { ok, data } = await post({ action: 'invite-accept', code })
@@ -137,13 +164,13 @@ export async function acceptInvite(code: string): Promise<{ mesa: string; role: 
 
 async function fetchMe(): Promise<{ user: AuthUser; mesas: Membership[] } | null> {
     try {
-        const res = await fetch(stateApi('?me=1'))
+        const res = await fetch('/api/state?me=1')
         if (!res.ok) return null
         const data = await res.json()
         setRulesVersion(typeof data.rulesVersion === 'string' ? data.rulesVersion : null)
         const platformAdmin = data.platformAdmin === true
         return {
-            user: { ...data.user, platformAdmin, rulesNews: platformAdmin && typeof data.rulesNews === 'number' ? data.rulesNews : 0 },
+            user: { ...data.user, account: data.account, platformAdmin, rulesNews: platformAdmin && typeof data.rulesNews === 'number' ? data.rulesNews : 0 },
             mesas: data.mesas ?? [],
         }
     } catch {
@@ -167,7 +194,7 @@ export function refreshAuth(): Promise<void> {
 }
 
 async function load(): Promise<void> {
-    if (!isSupabaseConfigured) return setState({ status: 'local' })
+    if (!isSupabaseConfigured) return setState({ status: publicAccounts ? 'error' : 'local' })
     const client = await getAuthClient()
     if (!client) return setState({ status: 'out' })
 
@@ -189,7 +216,7 @@ async function load(): Promise<void> {
 
     let notice: string | null = null
     const code = pendingInvite()
-    if (code) {
+    if (code && me.user.account?.active !== false) {
         const result = await acceptInvite(code)
         setPendingInvite(null)
         if ('error' in result) {
@@ -451,7 +478,7 @@ export function installApiAuth() {
         const target = isEn && !(input instanceof Request) ? withLang(url) : input
         const response = await original(target, { ...init, headers })
 
-        if (response.status === 401) {
+        if (response.status === 402 || response.status === 401) {
             window.dispatchEvent(new Event('pf2e:unauthenticated'))
         } else if (response.status === 403) {
             const body = await response.clone().json().catch(() => null)

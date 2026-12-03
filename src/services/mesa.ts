@@ -25,7 +25,9 @@ export const MESAS: Mesa[] = [
 const LEGACY = MESAS.find((m) => m.legacy)!
 const STORAGE_KEY = 'pf2e:mesa'
 
-const byId = (id: string | null | undefined) => MESAS.find((m) => m.id === id) ?? null
+export const publicAccounts = (import.meta.env ?? {}).VITE_SAAS_ENABLED === '1'
+
+const byId = (id: string | null | undefined) => MESAS.find((m) => m.id === id) ?? (publicAccounts && id && /^m-[0-9a-f]{32}$/.test(id) ? { id, nome: id } as Mesa : null)
 
 function readStored(): string | null {
     try { return localStorage.getItem(STORAGE_KEY) } catch { return null }
@@ -62,7 +64,7 @@ export const currentMesa: Mesa = resolve()
 export function switchMesa(id: string, path?: string) {
     if (!byId(id) || id === currentMesa.id) return
     store(id)
-    if (path?.startsWith('/')) window.location.assign(path)
+    if (path?.startsWith('/') && !path.startsWith('//')) window.location.assign(path)
     else window.location.reload()
 }
 
