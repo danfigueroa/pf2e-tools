@@ -2,6 +2,16 @@
 
 Registro do que subiu nas áreas sem `PROGRESSO.md` próprio, com os commits.
 
+## Contas e abertura pública
+
+- **2026-12-03 — Base para abrir o Covil a outras mesas (desligada).** Toda conta confirmada ganha registro de acesso; as
+  11 contas existentes ficaram vitalícias (`fundador`) e contas novas teriam 7 dias de teste. Mesas criadas pelos usuários
+  (`m-<uuid>`), convites e papéis passam por funções transacionais no banco; o navegador não se inscreve mais sozinho em
+  `mesa_members` (parte do cutover). Login por código de e-mail, página `/conta` e ensaio de assinatura mensal,
+  trimestral e anual na sandbox da Stripe, tudo atrás de `SAAS_ENABLED`/`VITE_SAAS_ENABLED`. As sessões anônimas antigas
+  perdem o acesso. Passo a passo em `docs/saas/IMPLANTACAO.md`. Commits: `21717d3` (banco), `6513cb2` (servidor),
+  `f43ffa0` (tela), `6f2e8d9` (documentação).
+
 ## Ficha Virtual
 
 - **2026-12-02 — Botão "Usar" para talentos que o Golpe cobra.** Hunter's Aim, Flurry of Blows, Ki Strike, Inner Upheaval,
