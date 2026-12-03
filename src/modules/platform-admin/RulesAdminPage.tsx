@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Alert, Box, Button, Checkbox, Chip, LinearProgress, List, ListItemButton, ListItemText, MenuItem, Paper, Skeleton, Stack,
+  Alert, Box, Button, Checkbox, Chip, LinearProgress, List, ListItemButton, ListItemText, MenuItem, Skeleton, Stack,
   TextField, Typography,
 } from '@mui/material';
 import { Refresh as CheckIcon, CloudDownload as ImportIcon, Publish as PublishIcon } from '@mui/icons-material';
@@ -9,7 +9,8 @@ import {
   cancelImport, checkRuleNews, fetchEntryMechanics, fetchRulesOverview, publishCatalog, runImport, saveEntryMechanics,
   searchRuleEntries, startImport, type EntryMechanics, type ImportJob, type RuleSearchHit, type RuleSourceRow, type SourceState,
 } from '../../services/rulesAdmin';
-import { displayFont } from '../../theme';
+import { BackstageHeader, Hero, HeroButton, HeroTitle, Ledger, Panel, Row } from '../../components/Backstage';
+import { chrome, gold } from '../../theme';
 import { locale, tr } from '../../i18n';
 
 const STATE_LABEL: Record<SourceState, string> = {
@@ -36,12 +37,7 @@ const ago = (iso: string | null) => {
   return days <= 0 ? tr('hoje', 'today') : tr(`há ${days} dia${days > 1 ? 's' : ''}`, `${days} day${days > 1 ? 's' : ''} ago`);
 };
 
-const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
-  <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2.5 }, mb: 2.5 }}>
-    <Typography component="h2" sx={{ fontFamily: displayFont, fontWeight: 700, fontSize: '1.1rem', mb: 1.5 }}>{title}</Typography>
-    {children}
-  </Paper>
-);
+const Section = ({ title, children }: { title: string; children: React.ReactNode }) => <Ledger title={title}>{children}</Ledger>;
 
 /** "412 novas · 3 alteradas · 9 sem mecânica". */
 function countsLine(job: ImportJob) {
@@ -63,7 +59,7 @@ function JobReport({ job }: { job: ImportJob }) {
     running: tr('Em andamento', 'Running'), done: tr('Concluída', 'Done'), failed: tr('Falhou', 'Failed'), cancelled: tr('Cancelada', 'Cancelled'),
   };
   return (
-    <Box sx={{ py: 1, borderTop: 1, borderColor: 'divider' }}>
+    <Row>
       <Typography variant="body2" sx={{ fontWeight: 600 }}>
         {new Date(job.startedAt).toLocaleString(locale)} · {status[job.status]}
         {job.report?.catalog ? tr(` · versão ${job.report.catalog.version}`, ` · version ${job.report.catalog.version}`) : ''}
@@ -75,7 +71,7 @@ function JobReport({ job }: { job: ImportJob }) {
           {s.removed ? tr(`, ${n(s.removed)} removidas`, `, ${n(s.removed)} removed`) : ''}
         </Typography>
       ))}
-    </Box>
+    </Row>
   );
 }
 
@@ -229,6 +225,7 @@ export function RulesAdminPage() {
   const lastCheck = sources.reduce<string | null>((max, s) => (s.checked_at && (!max || s.checked_at > max) ? s.checked_at : max), null);
   const entries = sources.reduce((sum, s) => sum + (s.state === 'imported' || s.state === 'errata' ? s.our_count ?? 0 : 0), 0);
   const running = job?.status === 'running' ? job : null;
+  const news = sources.filter((s) => s.state === 'new' || s.state === 'errata').length;
   const names = new Map(sources.map((s) => [s.aon_id, s.name]));
 
   const check = async () => {
@@ -281,43 +278,57 @@ export function RulesAdminPage() {
   };
 
   return (
-    <Box sx={{ maxWidth: 960, mx: 'auto' }}>
-      <Typography component="h1" variant="h4" sx={{ mb: 0.5 }}>{tr('Base de regras', 'Rules base')}</Typography>
-      <Typography color="text.secondary" sx={{ mb: 2 }}>
-        {data
-          ? tr(`Versão ${data.version ?? '—'} · ${n(entries)} entradas · verificado ${ago(lastCheck)}`, `Version ${data.version ?? '—'} · ${n(entries)} entries · checked ${ago(lastCheck)}`)
-          : '…'}
-      </Typography>
+    <Box sx={{ maxWidth: 1080, mx: 'auto' }}>
+      <BackstageHeader context={tr('Plataforma', 'Platform')} title={tr('Base de regras', 'Rules base')} />
 
       {error && <Alert severity="error" onClose={() => setError(null)} sx={{ mb: 2 }}>{error}</Alert>}
       {notice && <Alert severity="success" onClose={() => setNotice(null)} sx={{ mb: 2 }}>{notice}</Alert>}
 
-      <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 1, mb: 2.5 }}>
-        <Button variant="outlined" startIcon={<CheckIcon />} onClick={() => void check()} disabled={busy || !!running}>{tr('Verificar novidades', 'Check for news')}</Button>
-        <Button variant="outlined" startIcon={<PublishIcon />} onClick={() => void publish()} disabled={busy || !!running}>{tr('Publicar versão nova', 'Publish new version')}</Button>
-      </Stack>
-
-      {running && (
-        <Section title={tr('Importação em andamento', 'Import in progress')}>
-          <LinearProgress variant="determinate" value={Math.min(100, (running.index / Math.max(1, running.sources.length)) * 100)} sx={{ mb: 1 }} />
-          <Typography variant="body2" sx={{ mb: 0.5 }}>
-            {running.phase === 'publish'
-              ? tr('Publicando a versão nova do catálogo…', 'Publishing the new catalog version…')
-              : tr(`Livro ${Math.min(running.index + 1, running.sources.length)} de ${running.sources.length}: ${names.get(running.sources[running.index]) ?? '…'}`,
-                `Book ${Math.min(running.index + 1, running.sources.length)} of ${running.sources.length}: ${names.get(running.sources[running.index]) ?? '…'}`)}
-          </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>{countsLine(running)}</Typography>
-          <Stack direction="row" spacing={1}>
-            {!driving && <Button variant="contained" onClick={() => drive(running.id)}>{tr('Continuar', 'Continue')}</Button>}
-            <Button color="error" onClick={() => void cancel()}>{tr('Cancelar', 'Cancel')}</Button>
-          </Stack>
-          {!driving && (
-            <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 1 }}>
-              {tr('A importação anda enquanto esta página está aberta. Fechar não perde nada: "Continuar" segue de onde parou.', 'The import runs while this page is open. Closing loses nothing: "Continue" resumes where it stopped.')}
-            </Typography>
-          )}
-        </Section>
-      )}
+      <Hero label={tr('Catálogo do Criador', 'Builder catalog')}>
+        {running ? (
+          <>
+            <Typography sx={{ fontSize: '0.875rem', fontWeight: 700, color: gold.bright }}>{tr('Importação em andamento', 'Import in progress')}</Typography>
+            <HeroTitle>
+              {running.phase === 'publish'
+                ? tr('Publicando a versão nova do catálogo…', 'Publishing the new catalog version…')
+                : tr(`Livro ${Math.min(running.index + 1, running.sources.length)} de ${running.sources.length}: ${names.get(running.sources[running.index]) ?? '…'}`,
+                  `Book ${Math.min(running.index + 1, running.sources.length)} of ${running.sources.length}: ${names.get(running.sources[running.index]) ?? '…'}`)}
+            </HeroTitle>
+            <LinearProgress
+              variant="determinate" value={Math.min(100, (running.index / Math.max(1, running.sources.length)) * 100)}
+              aria-label={tr('Progresso da importação', 'Import progress')}
+              sx={{ my: 2, height: 8, borderRadius: 4, bgcolor: chrome.line, '& .MuiLinearProgress-bar': { bgcolor: gold.bright, borderRadius: 4 } }}
+            />
+            <Typography sx={{ mb: 2 }}>{countsLine(running)}</Typography>
+            <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', gap: 1 }}>
+              {!driving && <HeroButton onClick={() => drive(running.id)}>{tr('Continuar', 'Continue')}</HeroButton>}
+              <HeroButton tone="secondary" onClick={() => void cancel()}>{tr('Cancelar importação', 'Cancel import')}</HeroButton>
+            </Stack>
+            {!driving && (
+              <Typography variant="body2" sx={{ mt: 1.5, color: chrome.textMuted }}>
+                {tr('A importação anda enquanto esta página está aberta. Fechar não perde nada: "Continuar" segue de onde parou.', 'The import runs while this page is open. Closing loses nothing: "Continue" resumes where it stopped.')}
+              </Typography>
+            )}
+          </>
+        ) : (
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: 2.5 }}>
+            <Box sx={{ minWidth: 0, flex: '1 1 300px' }}>
+              <Typography sx={{ fontSize: '0.875rem', fontWeight: 700 }}>{tr('Versão publicada no Criador', 'Version published to the Builder')}</Typography>
+              <HeroTitle>{data ? data.version ?? '—' : '…'}</HeroTitle>
+              <Typography sx={{ mt: 0.5 }}>
+                {data
+                  ? tr(`${n(entries)} entradas importadas. AON verificada ${ago(lastCheck)}${news ? `: ${news} livro${news > 1 ? 's' : ''} com novidade.` : ', sem novidades.'}`,
+                    `${n(entries)} entries imported. AON checked ${ago(lastCheck)}${news ? `: ${news} book${news > 1 ? 's' : ''} with news.` : ', nothing new.'}`)
+                  : tr('Carregando…', 'Loading…')}
+              </Typography>
+            </Box>
+            <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+              <HeroButton startIcon={<CheckIcon />} onClick={() => void check()} disabled={busy}>{tr('Verificar novidades', 'Check for news')}</HeroButton>
+              <HeroButton tone="secondary" startIcon={<PublishIcon />} onClick={() => void publish()} disabled={busy}>{tr('Publicar versão nova', 'Publish new version')}</HeroButton>
+            </Box>
+          </Box>
+        )}
+      </Hero>
 
       <Section title={tr('Livros', 'Books')}>
         <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 1.5, mb: 1.5 }}>
@@ -335,9 +346,9 @@ export function RulesAdminPage() {
             {filter === 'news' ? tr('Nenhum livro novo ou com errata. Use "Verificar novidades".', 'No new or updated books. Use "Check for news".') : tr('Nenhum livro neste filtro.', 'No books in this filter.')}
           </Typography>
         ) : (
-          <Box sx={{ maxHeight: 480, overflowY: 'auto', mx: -1 }}>
+          <Panel sx={{ maxHeight: 520, overflowY: 'auto' }}>
             {shown.map((s) => (
-              <Box key={s.aon_id} sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, px: 1, py: 0.75, borderTop: 1, borderColor: 'divider' }}>
+              <Row key={s.aon_id} sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, py: 1, pl: 1 }}>
                 <Checkbox size="small" sx={{ mt: -0.5 }} checked={selected.has(s.aon_id)} disabled={s.state === 'empty' || !!running}
                   onChange={(e) => toggle(s.aon_id, e.target.checked)} inputProps={{ 'aria-label': s.name }} />
                 <Box sx={{ flex: 1, minWidth: 0 }}>
@@ -349,9 +360,9 @@ export function RulesAdminPage() {
                   </Typography>
                 </Box>
                 <Chip size="small" variant="outlined" label={STATE_LABEL[s.state]} color={STATE_COLOR[s.state] ?? 'default'} />
-              </Box>
+              </Row>
             ))}
-          </Box>
+          </Panel>
         )}
         {sources.some((s) => selected.has(s.aon_id) && s.state === 'legacy') && (
           <Alert severity="info" sx={{ mt: 1.5 }}>
@@ -364,7 +375,7 @@ export function RulesAdminPage() {
 
       {data && data.jobs.length > 0 && (
         <Section title={tr('Últimas importações', 'Recent imports')}>
-          {data.jobs.map((j) => <JobReport key={j.id} job={j} />)}
+          <Panel>{data.jobs.map((j) => <JobReport key={j.id} job={j} />)}</Panel>
         </Section>
       )}
 
