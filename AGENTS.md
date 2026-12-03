@@ -159,9 +159,11 @@ padrão) e **Arton 1515** (`arton-1515`).
 Usuário + senha, sem e-mail (conta fictícia `<usuário>@covil.local`, decisão do usuário). Papéis por mesa em
 `mesa_members.role` (`player` | `gm`); entra-se por convite. **Ficha tem dono** (`sheets.owner_id`): só o dono e o GM
 publicam por cima, restauram e escrevem o estado do personagem; ler é de qualquer membro.
-- **Estado do rollout**: passos 1–4 feitos (contas criadas, as 10 fichas com dono em 2026-11-03). **Falta o cutover**:
-  `AUTH_REQUIRED=1`, apagar `mesa_members` anônimos, desligar `enable_anonymous_sign_ins` e a migration que tira o
-  `insert`/`update` direto de `mesa_members` do `authenticated` (hoje, qualquer logado ainda se auto-inscreve).
+- **Estado do rollout**: passos 1–4 feitos (contas criadas, as 10 fichas com dono em 2026-11-03). A migration
+  `contas_e_mesas_publicas` tira o `insert`/`update` direto de `mesa_members` do `authenticated`. **Falta o cutover**:
+  `AUTH_REQUIRED=1`, apagar `mesa_members` anônimos e desligar `enable_anonymous_sign_ins`.
+- **Abertura pública (SaaS)**: atrás de `SAAS_ENABLED`/`VITE_SAAS_ENABLED`, desligadas. Contas por e-mail, mesas criadas
+  pelos usuários, teste de 7 dias, vitalícios e Stripe só em sandbox. Ativação: `docs/saas/IMPLANTACAO.md`.
 - **Gestão de conta (membros, papéis, senhas, convites), Diário de Campanha e permissões da Wiki exigem o papel real
   SEMPRE**, mesmo com `AUTH_REQUIRED` desligado.
 - Os endpoints da AON (`feat`, `search`, `spell`…) seguem abertos (`gateLogin` existe em `access.js`, falta aplicar).

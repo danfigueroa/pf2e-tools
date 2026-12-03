@@ -31,6 +31,21 @@ O Redis e o Vercel Blob saíram; os stores do servidor mantiveram as mesmas fun�
   `monsters/`, `items/`, `wiki/` (qualquer membro) e `journal/` (só `gm`). Sem update nem delete: apagar é do servidor.
 - Até 8 MB, só WebP/PNG/JPEG. O upload vai direto do navegador (passar pela função esbarraria nos 4,5 MB do corpo).
 
+## Contas e acesso (`account_access`)
+
+- Toda conta confirmada ganha uma linha (trigger em `auth.users`): teste de 168 h a partir da confirmação. As contas
+  existentes na migration `contas_e_mesas_publicas` ficaram **vitalícias** (`lifetime_reason = 'fundador'`).
+- Vitalício novo = `update account_access set lifetime_reason = '<motivo>'`; o trigger grava em `lifetime_history`. Nunca
+  apague a linha nem o histórico.
+- `account_status` decide o acesso: vitalício, ou `saas_settings.billing_test` falso (piloto gratuito), ou teste/pago em dia.
+  Ligue `billing_test` **só no projeto de homologação**.
+- Policy **restritiva** em `mesa_members` exige conta ativa: Realtime e Storage, que consultam a participação, seguem
+  sozinhos. Sessão anônima não tem linha e não vê nada.
+- O navegador não insere nem altera `mesa_members` e não lê `mesas`: entrar, criar mesa e mudar papel são funções
+  chamadas pelo servidor (`accept_invite`, `create_owned_table`, `change_table_member`).
+- Bucket privado `table-images` (modo público): pasta `<tipo>/<mesa>/<arquivo>`, baixado com JWT por membro. O `images`
+  público continua para as duas mesas originais (policy restritiva), para não quebrar URLs antigas.
+
 ## Operação
 
 - **Pausa por inatividade** (7 dias, plano gratuito): o cron do `vercel.json` chama `/api/health` diariamente.
