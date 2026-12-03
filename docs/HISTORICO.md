@@ -12,6 +12,12 @@ Registro do que subiu nas áreas sem `PROGRESSO.md` próprio, com os commits.
   perdem o acesso. Passo a passo em `docs/saas/IMPLANTACAO.md`. Commits: `21717d3` (banco), `6513cb2` (servidor),
   `f43ffa0` (tela), `6f2e8d9` (documentação).
 
+- **2026-12-03 — Painel da plataforma (`/plataforma/admin`).** Só para o admin: contas por situação (vitalícia, assinante,
+  em teste, vencida), cadastros por dia, contas ativas, assinantes por plano, receita lida da Stripe (sandbox, por ora),
+  mesas e uso, e a lista de contas com busca para dar ou retirar vitalício (o histórico guarda qual admin mudou). O nome
+  de usuário deixou de sair do e-mail, e o login aceita usuário ou e-mail. Commits: `03b70bc` (banco), `c6f25b3`
+  (servidor e login), `e3e69a1` (tela), `f5dfe69` (regras).
+
 ## Ficha Virtual
 
 - **2026-12-02 — Botão "Usar" para talentos que o Golpe cobra.** Hunter's Aim, Flurry of Blows, Ki Strike, Inner Upheaval,
