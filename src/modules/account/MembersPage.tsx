@@ -1,31 +1,153 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  Alert, Box, Button, Chip, IconButton, MenuItem, Paper, Select, Stack, TextField, Tooltip, Typography,
+  Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, ListItemIcon, ListItemText, Menu, MenuItem,
+  Select, TextField, ToggleButton, ToggleButtonGroup, Typography,
 } from '@mui/material';
-import { ContentCopy as CopyIcon, Delete as DeleteIcon } from '@mui/icons-material';
+import {
+  Add as AddIcon, ContentCopy as CopyIcon, Delete as DeleteIcon, DriveFileRenameOutline as RenameIcon, Key as KeyIcon,
+  MoreVert as MoreIcon,
+} from '@mui/icons-material';
 import { publicAccounts } from '../../services/mesa';
 import { useMesaInfo, useRole, type Role } from '../../services/auth';
 import {
   assignSheet, createInvite, fetchMembers, inviteLink, removeMember, resetPassword, revokeInvite, setMemberName, setMemberRole,
-  type MembersData,
+  type InviteRow, type MemberRow, type MembersData,
 } from '../../services/members';
-import { displayFont, ink } from '../../theme';
+import { timeAgo } from '../../layouts/format';
+import { BackstageHeader, Hero, HeroButton, HeroTitle, Initials, Ledger, Panel, Row } from '../../components/Backstage';
+import { chrome, displayFont, gold, ink, status } from '../../theme';
 import { locale, tr } from '../../i18n';
-
-const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
-  <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2.5 }, mb: 2.5 }}>
-    <Typography component="h2" sx={{ fontFamily: displayFont, fontWeight: 700, fontSize: '1.1rem', mb: 1.5 }}>
-      {title}
-    </Typography>
-    {children}
-  </Paper>
-);
 
 const label = (m: { displayName: string | null; username: string | null; email: string | null }) =>
   m.displayName ?? m.username ?? m.email ?? tr('Sem nome', 'Unnamed');
+const roleName = (role: Role) => (role === 'gm' ? 'GM' : tr('Jogador', 'Player'));
+
+/** Gerar convite: papel, quantos usos e por quantos dias. O de GM avisa o que concede. */
+function InviteDialog({ open, onClose, onCreate }: { open: boolean; onClose: () => void; onCreate: (role: Role, uses: number, days: number) => Promise<void> }) {
+  const [role, setRole] = useState<Role>('player');
+  const [uses, setUses] = useState(1);
+  const [days, setDays] = useState(7);
+  const [busy, setBusy] = useState(false);
+  const create = async () => {
+    setBusy(true);
+    await onCreate(role, uses, days);
+    setBusy(false);
+  };
+  return (
+    <Dialog open={open} onClose={busy ? undefined : onClose} fullWidth maxWidth="xs">
+      <DialogTitle>{tr('Novo convite', 'New invite')}</DialogTitle>
+      <DialogContent sx={{ display: 'grid', gap: 2.25, pt: '8px !important' }}>
+        <Box>
+          <Typography variant="body2" sx={{ mb: 1, color: ink.secondary }}>{tr('Quem usar entra como', 'Whoever uses it joins as')}</Typography>
+          <ToggleButtonGroup exclusive fullWidth size="small" value={role} onChange={(_, v: Role | null) => v && setRole(v)}>
+            <ToggleButton value="player">{tr('Jogador', 'Player')}</ToggleButton>
+            <ToggleButton value="gm">GM</ToggleButton>
+          </ToggleButtonGroup>
+          {role === 'gm' && (
+            <Typography variant="body2" sx={{ mt: 1, color: gold.deep }}>
+              {tr('Quem usar este convite vira GM: vê os segredos e administra a mesa.', 'Whoever uses this invite becomes a GM: sees the secrets and runs the table.')}
+            </Typography>
+          )}
+        </Box>
+        <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.5 }}>
+          <TextField
+            size="small" type="number" label={tr('Usos', 'Uses')} value={uses}
+            onChange={(e) => setUses(Math.min(50, Math.max(1, Number(e.target.value) || 1)))}
+          />
+          <TextField
+            size="small" type="number" label={tr('Validade (dias)', 'Valid for (days)')} value={days}
+            onChange={(e) => setDays(Math.min(30, Math.max(1, Number(e.target.value) || 1)))}
+          />
+        </Box>
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose} disabled={busy}>{tr('Cancelar', 'Cancel')}</Button>
+        <Button variant="contained" disabled={busy} onClick={() => void create()}>{tr('Gerar convite', 'Generate invite')}</Button>
+      </DialogActions>
+    </Dialog>
+  );
+}
+
+/** Um convite ativo na faixa: o código grande (é ele que a pessoa digita) e as ações. */
+function InviteLine({ invite, copied, onCopy, onRevoke }: { invite: InviteRow; copied: boolean; onCopy: () => void; onRevoke: () => void }) {
+  const until = new Date(invite.expiresAt).toLocaleDateString(locale, { day: '2-digit', month: '2-digit' });
+  return (
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 1.25, sm: 2 }, flexWrap: 'wrap', py: 1.5, '& + &': { borderTop: `1px solid ${chrome.line}` } }}>
+      <Box sx={{ minWidth: 0, flex: '1 1 220px' }}>
+        <Typography sx={{ fontFamily: displayFont, fontWeight: 700, fontSize: { xs: '1.25rem', sm: '1.5rem' }, letterSpacing: '0.12em', color: chrome.text, overflowWrap: 'anywhere' }}>
+          {invite.code}
+        </Typography>
+        <Typography variant="body2" sx={{ color: chrome.textSoft }}>
+          <Box component="span" sx={{ color: invite.role === 'gm' ? gold.bright : chrome.text, fontWeight: 700 }}>{roleName(invite.role)}</Box>
+          {tr(`, ${invite.uses} de ${invite.maxUses} usos, vale até ${until}`, `, ${invite.uses} of ${invite.maxUses} uses, valid until ${until}`)}
+        </Typography>
+      </Box>
+      <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+        <HeroButton tone="secondary" startIcon={<CopyIcon />} onClick={onCopy}>
+          {copied ? tr('Link copiado', 'Link copied') : tr('Copiar link', 'Copy link')}
+        </HeroButton>
+        <HeroButton tone="secondary" onClick={onRevoke}>{tr('Revogar', 'Revoke')}</HeroButton>
+      </Box>
+    </Box>
+  );
+}
+
+/** Uma pessoa da mesa: rosto, nome, quando foi vista, papel e o menu do resto. */
+function MemberLine({ m, me, onAct, onReset }: {
+  m: MemberRow; me: boolean;
+  onAct: (run: () => Promise<{ ok: boolean } & Record<string, unknown>>) => Promise<void>;
+  onReset: (m: MemberRow) => void;
+}) {
+  const [menu, setMenu] = useState<HTMLElement | null>(null);
+  const seen = m.lastSeen ? timeAgo(Date.parse(m.lastSeen)) : null;
+  const sub = [m.displayName ? (m.username ?? m.email) : null, seen && tr(`visto ${seen}`, `seen ${seen}`)].filter(Boolean).join(', ');
+  return (
+    <Row sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+      <Initials name={label(m)} gm={m.role === 'gm'} />
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Typography sx={{ fontWeight: 600 }} noWrap>{label(m)}{me ? tr(' (você)', ' (you)') : ''}</Typography>
+        {sub && <Typography variant="body2" sx={{ color: ink.secondary, overflowWrap: 'anywhere' }}>{sub}</Typography>}
+      </Box>
+      <Select
+        size="small" value={m.role} aria-label={tr(`Papel de ${label(m)}`, `${label(m)}'s role`)}
+        onChange={(e) => void onAct(() => setMemberRole(m.userId, e.target.value as Role))}
+        sx={{ minWidth: 0 }}
+      >
+        <MenuItem value="player">{tr('Jogador', 'Player')}</MenuItem>
+        <MenuItem value="gm">GM</MenuItem>
+      </Select>
+      <IconButton aria-label={tr(`Mais ações para ${label(m)}`, `More actions for ${label(m)}`)} onClick={(e) => setMenu(e.currentTarget)}>
+        <MoreIcon />
+      </IconButton>
+      <Menu anchorEl={menu} open={!!menu} onClose={() => setMenu(null)}>
+        <MenuItem onClick={() => {
+          setMenu(null);
+          const name = window.prompt(tr('Nome na mesa', 'Name at the table'), m.displayName ?? '');
+          if (name?.trim()) void onAct(() => setMemberName(name.trim(), m.userId));
+        }}>
+          <ListItemIcon><RenameIcon fontSize="small" /></ListItemIcon>
+          <ListItemText primary={tr('Renomear na mesa', 'Rename at the table')} />
+        </MenuItem>
+        {!publicAccounts && (
+          <MenuItem onClick={() => { setMenu(null); onReset(m); }}>
+            <ListItemIcon><KeyIcon fontSize="small" /></ListItemIcon>
+            <ListItemText primary={tr('Gerar senha nova', 'Generate new password')} secondary={tr('Para quem esqueceu a senha', 'For whoever forgot their password')} />
+          </MenuItem>
+        )}
+        <MenuItem onClick={() => {
+          setMenu(null);
+          if (window.confirm(tr(`Tirar ${label(m)} da mesa?`, `Remove ${label(m)} from the table?`))) void onAct(() => removeMember(m.userId));
+        }} sx={{ color: status.error }}>
+          <ListItemIcon sx={{ color: 'inherit' }}><DeleteIcon fontSize="small" /></ListItemIcon>
+          <ListItemText primary={tr('Tirar da mesa', 'Remove from the table')} />
+        </MenuItem>
+      </Menu>
+    </Row>
+  );
+}
 
 /**
- * A tela do GM: quem está na mesa, convites e a quem pertence cada ficha. As fichas que já
+ * A tela do GM: convites (a faixa), quem está na mesa e a quem pertence cada ficha. As fichas que já
  * estavam publicadas antes do login nascem SEM dono — só o GM mexe nelas até ele atribuir.
  */
 export const MembersPage = () => {
@@ -34,9 +156,7 @@ export const MembersPage = () => {
   const [data, setData] = useState<MembersData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
-  const [inviteRole, setInviteRole] = useState<Role>('player');
-  const [uses, setUses] = useState(1);
-  const [days, setDays] = useState(7);
+  const [inviting, setInviting] = useState(false);
   // A senha provisória gerada agora: aparece uma vez, para o GM passar à pessoa.
   const [newPassword, setNewPassword] = useState<{ who: string; password: string } | null>(null);
 
@@ -65,16 +185,24 @@ export const MembersPage = () => {
     window.setTimeout(() => setCopied(null), 2000);
   };
 
+  const reset = async (m: MemberRow) => {
+    if (!window.confirm(tr(`Gerar uma senha nova para ${label(m)}? A atual deixa de valer.`, `Generate a new password for ${label(m)}? The current one stops working.`))) return;
+    setError(null);
+    const result = await resetPassword(m.userId);
+    if (result.ok) setNewPassword({ who: label(m), password: result.data.password });
+    else setError(result.error);
+  };
+
   const activeInvites = data?.invites.filter((i) => !i.revoked && new Date(i.expiresAt) > new Date() && i.uses < i.maxUses) ?? [];
   // Os aparelhos do app antigo (sessão anônima) ainda estão em `mesa_members` até o cutover: sem
   // nome nem conta, eram ~100 linhas em branco na lista e no seletor de dono, acima das contas.
   const accounts = data?.members.filter((m) => !m.anonymous) ?? [];
   const legacyDevices = (data?.members.length ?? 0) - accounts.length;
+  const unowned = data?.sheets.filter((s) => !s.ownerId).length ?? 0;
 
   return (
-    <Box sx={{ maxWidth: 820, mx: 'auto' }}>
-      <Typography component="h1" variant="h4" sx={{ mb: 0.5 }}>{tr('Membros', 'Members')}</Typography>
-      <Typography color="text.secondary" sx={{ mb: 2.5 }}>{tr('Mesa ', 'Table ')}{mesa.name}</Typography>
+    <Box sx={{ maxWidth: 880, mx: 'auto' }}>
+      <BackstageHeader context={mesa.name} title={tr('Membros e convites', 'Members and invites')} />
 
       {error && <Alert severity="error" onClose={() => setError(null)} sx={{ mb: 2 }}>{error}</Alert>}
       {newPassword && (
@@ -84,134 +212,77 @@ export const MembersPage = () => {
           {' '}{tr('— passe para a pessoa. Ela pode trocar depois, no menu da conta. Esta senha não aparece de novo.', '— hand it to the person. They can change it later, in the account menu. This password won\'t be shown again.')}</Alert>
       )}
 
-      <Section title={tr("Convidar", 'Invite')}>
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ mb: 2 }} alignItems={{ sm: 'center' }}>
-          <Select size="small" value={inviteRole} onChange={(e) => setInviteRole(e.target.value as Role)}>
-            <MenuItem value="player">{tr('Jogador', 'Player')}</MenuItem>
-            <MenuItem value="gm">GM</MenuItem>
-          </Select>
-          <TextField
-            size="small" type="number" label={tr("Usos", 'Uses')} value={uses} sx={{ width: 100 }}
-            onChange={(e) => setUses(Math.min(50, Math.max(1, Number(e.target.value) || 1)))}
+      <Hero label={tr('Convites', 'Invites')}>
+        <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap', mb: activeInvites.length ? 1 : 0 }}>
+          <Box sx={{ minWidth: 0, flex: '1 1 280px' }}>
+            <HeroTitle>{tr('Chame alguém para a mesa', 'Bring someone to the table')}</HeroTitle>
+            <Typography sx={{ mt: 0.5, maxWidth: '56ch' }}>
+              {activeInvites.length
+                ? tr('Mande o link no grupo. Ele abre a criação de conta já com o convite; quem tem conta só entra.', 'Send the link to the group. It opens sign-up with the invite filled in; people with an account just sign in.')
+                : tr('Nenhum convite ativo. Gere um e mande o link no grupo da mesa.', 'No active invite. Generate one and send the link to the table\'s group.')}
+            </Typography>
+          </Box>
+          <HeroButton startIcon={<AddIcon />} onClick={() => setInviting(true)}>{tr('Gerar convite', 'Generate invite')}</HeroButton>
+        </Box>
+        {activeInvites.map((invite) => (
+          <InviteLine
+            key={invite.code} invite={invite} copied={copied === invite.code}
+            onCopy={() => void copy(invite.code)} onRevoke={() => void act(() => revokeInvite(invite.code))}
           />
-          <TextField
-            size="small" type="number" label={tr("Validade (dias)", 'Valid for (days)')} value={days} sx={{ width: 140 }}
-            onChange={(e) => setDays(Math.min(30, Math.max(1, Number(e.target.value) || 1)))}
-          />
-          <Button variant="contained" onClick={() => void act(() => createInvite(inviteRole, uses, days))}>
-            {tr('Gerar convite', 'Generate invite')}</Button>
-        </Stack>
+        ))}
+      </Hero>
+      <InviteDialog
+        open={inviting} onClose={() => setInviting(false)}
+        onCreate={async (role, uses, days) => { await act(() => createInvite(role, uses, days)); setInviting(false); }}
+      />
 
-        {activeInvites.length === 0 ? (
-          <Typography variant="body2" color="text.secondary">{tr('Nenhum convite ativo.', 'No active invite.')}</Typography>
-        ) : (
-          <Stack spacing={1}>
-            {activeInvites.map((invite) => (
-              <Box key={invite.code} sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-                <Typography sx={{ fontFamily: 'monospace', letterSpacing: '0.1em' }}>{invite.code}</Typography>
-                <Chip size="small" label={invite.role === 'gm' ? 'GM' : tr('Jogador', 'Player')} />
-                <Typography variant="caption" color="text.secondary" sx={{ flex: 1, minWidth: 120 }}>
-                  {invite.uses}/{invite.maxUses} {tr(' usos · até ', ' uses · until ')}{new Date(invite.expiresAt).toLocaleDateString(locale)}
-                </Typography>
-                <Button size="small" startIcon={<CopyIcon />} onClick={() => void copy(invite.code)}>
-                  {copied === invite.code ? tr('Copiado!', 'Copied!') : tr('Copiar link', 'Copy link')}
-                </Button>
-                <Button size="small" color="error" onClick={() => void act(() => revokeInvite(invite.code))}>{tr('Revogar', 'Revoke')}</Button>
-              </Box>
-            ))}
-          </Stack>
-        )}
-      </Section>
-
-      <Section title={tr("Quem está na mesa", 'Who is at the table')}>
-        {!data ? <Typography color="text.secondary">{tr('Carregando…', 'Loading…')}</Typography> : (
-          <Stack spacing={1.25} divider={<Box sx={{ borderTop: `1px solid ${ink.disabled}33` }} />}>
-            {accounts.map((m) => (
-              <Box key={m.userId} sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-                <Box sx={{ flex: 1, minWidth: 160 }}>
-                  <Typography sx={{ fontWeight: 600 }} noWrap>{label(m)}{m.userId === userId ? tr(' (você)', ' (you)') : ''}</Typography>
-                  {m.displayName && (m.username || m.email) && (
-                    <Typography variant="caption" color="text.secondary" noWrap>{m.username ?? m.email}</Typography>
-                  )}
-                </Box>
-                <Tooltip title={tr("Nome exibido na mesa", 'Name shown at the table')}>
-                  <Button
-                    size="small"
-                    onClick={() => {
-                      const name = window.prompt(tr('Nome na mesa', 'Name at the table'), m.displayName ?? '');
-                      if (name?.trim()) void act(() => setMemberName(name.trim(), m.userId));
-                    }}
-                  >
-                    {tr('Renomear', 'Rename')}</Button>
-                </Tooltip>
-                {!publicAccounts && <Tooltip title={tr("Para quem esqueceu a senha", 'For whoever forgot their password')}>
-                  <Button
-                    size="small"
-                    onClick={async () => {
-                      if (!window.confirm(tr(`Gerar uma senha nova para ${label(m)}? A atual deixa de valer.`, `Generate a new password for ${label(m)}? The current one stops working.`))) return;
-                      setError(null);
-                      const result = await resetPassword(m.userId);
-                      if (result.ok) setNewPassword({ who: label(m), password: result.data.password });
-                      else setError(result.error);
-                    }}
-                  >
-                    {tr('Nova senha', 'New password')}</Button>
-                </Tooltip>}
-                <Select
-                  size="small" value={m.role}
-                  onChange={(e) => void act(() => setMemberRole(m.userId, e.target.value as Role))}
-                >
-                  <MenuItem value="player">{tr('Jogador', 'Player')}</MenuItem>
-                  <MenuItem value="gm">GM</MenuItem>
-                </Select>
-                <Tooltip title={tr("Tirar da mesa", 'Remove from the table')}>
-                  <IconButton
-                    aria-label={tr(`Tirar ${label(m)} da mesa`, `Remove ${label(m)} from the table`)}
-                    onClick={() => { if (window.confirm(tr(`Tirar ${label(m)} da mesa?`, `Remove ${label(m)} from the table?`))) void act(() => removeMember(m.userId)); }}
-                  >
-                    <DeleteIcon />
-                  </IconButton>
-                </Tooltip>
-              </Box>
-            ))}
-          </Stack>
+      <Ledger title={data ? tr(`Quem está na mesa (${accounts.length})`, `Who is at the table (${accounts.length})`) : tr('Quem está na mesa', 'Who is at the table')}>
+        {!data ? <Typography sx={{ color: ink.secondary }}>{tr('Carregando…', 'Loading…')}</Typography> : (
+          <Panel>
+            {accounts.map((m) => <MemberLine key={m.userId} m={m} me={m.userId === userId} onAct={act} onReset={(x) => void reset(x)} />)}
+          </Panel>
         )}
         {legacyDevices > 0 && (
-          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1.5 }}>
+          <Typography variant="caption" sx={{ display: 'block', mt: 1.25, color: ink.secondary }}>
             {tr('Mais ', 'Plus ')}{legacyDevices} {tr('aparelho', 'device')}{legacyDevices === 1 ? '' : 's'} {tr(' do app de antes do login, sem conta. Não entram em nada e somem quando o login passar a ser obrigatório.', ' from the app before sign-in, without an account. They don\'t get into anything and disappear once sign-in becomes mandatory.')}</Typography>
         )}
-      </Section>
+      </Ledger>
 
-      <Section title={tr("Dono de cada ficha", 'Owner of each sheet')}>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-          {tr('Só o dono e o GM alteram uma ficha. As publicadas antes do login estão sem dono até você atribuí-las.', 'Only the owner and the GM change a sheet. Those published before sign-in have no owner until you assign them.')}</Typography>
+      <Ledger
+        title={tr('Dono de cada ficha', 'Owner of each sheet')}
+        hint={unowned
+          ? tr(`Só o dono e o GM alteram uma ficha. ${unowned} sem dono: só você mexe nelas até atribuir.`, `Only the owner and the GM change a sheet. ${unowned} without an owner: only you can change them until you assign one.`)
+          : tr('Só o dono e o GM alteram uma ficha.', 'Only the owner and the GM change a sheet.')}
+      >
         {!data ? null : data.sheets.length === 0 ? (
-          <Typography variant="body2" color="text.secondary">{tr('Nenhuma ficha publicada.', 'No published sheet.')}</Typography>
+          <Typography variant="body2" sx={{ color: ink.secondary }}>{tr('Nenhuma ficha publicada.', 'No published sheet.')}</Typography>
         ) : (
-          <Stack spacing={1}>
+          <Panel>
             {data.sheets.map((sheet) => (
-              <Box key={sheet.slug} sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
-                <Typography sx={{ flex: 1, minWidth: 140, fontWeight: 600 }} noWrap>{sheet.name}</Typography>
+              <Row key={sheet.slug} sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'minmax(0, 1fr) 260px' }, alignItems: 'center', gap: 1 }}>
+                <Typography sx={{ fontWeight: 600, minWidth: 0 }} noWrap>{sheet.name}</Typography>
                 <Select
-                  size="small" displayEmpty sx={{ minWidth: 200 }}
+                  size="small" displayEmpty fullWidth
+                  aria-label={tr(`Dono de ${sheet.name}`, `Owner of ${sheet.name}`)}
                   value={sheet.ownerId ?? ''}
                   onChange={(e) => void act(() => assignSheet(sheet.slug, e.target.value || null))}
+                  sx={!sheet.ownerId ? { color: gold.deep } : undefined}
                 >
                   <MenuItem value=""><em>{tr('Sem dono (só o GM)', 'No owner (GM only)')}</em></MenuItem>
                   {accounts.map((m) => (
                     <MenuItem key={m.userId} value={m.userId}>
                       {label(m)}
                       {m.displayName && m.username && (
-                        <Typography component="span" variant="caption" color="text.secondary" sx={{ ml: 1 }}>{m.username}</Typography>
+                        <Typography component="span" variant="caption" sx={{ ml: 1, color: ink.secondary }}>{m.username}</Typography>
                       )}
                     </MenuItem>
                   ))}
                 </Select>
-              </Box>
+              </Row>
             ))}
-          </Stack>
+          </Panel>
         )}
-      </Section>
+      </Ledger>
     </Box>
   );
 };
