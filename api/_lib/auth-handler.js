@@ -152,6 +152,16 @@ async function gmCount(db, mesa) {
     return count ?? 0
 }
 
+/**
+ * "Visto por último" na mesa aberta (membros e painel da plataforma). Era o upsert do cliente, que o login cortou;
+ * agora o servidor marca ao abrir o app, no máximo a cada 10 min. Falha só vai para o log.
+ */
+async function markSeen(db, mesa, userId) {
+    const { error } = await db.from('mesa_members').update({ last_seen: new Date().toISOString() })
+        .eq('mesa', mesa).eq('user_id', userId).lt('last_seen', new Date(Date.now() - 600_000).toISOString())
+    if (error) console.error('[auth] last_seen:', error.message)
+}
+
 async function readMe(db, access) {
     const rows = check(
         await db
@@ -269,7 +279,10 @@ export async function handleAuthRequest(mesa, method, query, body, access) {
     if (method === 'POST' && body.action === 'register') return publicAccounts() ? forbidden() : register(db, body)
     if (!access.userId) return fail(401, 'Entre na sua conta para continuar')
     if (publicAccounts() && !access.account) return fail(403, 'Confirme seu e-mail para continuar')
-    if (method === 'GET' && query.me) return ok(await readMe(db, access))
+    if (method === 'GET' && query.me) {
+        if (typeof query.seen === 'string' && query.seen.length <= 64) await markSeen(db, query.seen, access.userId)
+        return ok(await readMe(db, access))
+    }
     if (method === 'POST' && ['subscription-checkout','subscription-portal'].includes(body?.action)) {
         if (!publicAccounts() || !access.account?.billingTest) return forbidden()
         const { billingLink } = await import('./stripe-test.js')

@@ -165,7 +165,7 @@ export async function acceptInvite(code: string): Promise<{ mesa: string; role: 
 
 async function fetchMe(): Promise<{ user: AuthUser; mesas: Membership[] } | null> {
     try {
-        const res = await fetch('/api/state?me=1')
+        const res = await fetch(`/api/state?me=1&seen=${encodeURIComponent(currentMesa.id)}`)
         if (!res.ok) return null
         const data = await res.json()
         setRulesVersion(typeof data.rulesVersion === 'string' ? data.rulesVersion : null)
