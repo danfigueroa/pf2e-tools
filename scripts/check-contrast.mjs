@@ -125,6 +125,8 @@ for (const name of ['RAGE_COLOR', 'PSYCHE_COLOR', 'RANGER_COLOR', 'MONK_COLOR', 
 for (const [k, v] of Object.entries(P.WIKI_KIND_COLORS)) check('chrome.onAccent', P.chrome.onAccent, `WIKI_KIND.${k}`, v, 4.5)
 // O link "criar" no cartão escuro da Wiki: o sublinhado tracejado sobre o herói (filete, 3:1).
 check('chrome.linkMissing', P.chrome.linkMissing, 'chrome.hero', P.chrome.hero, 3)
+// Os segmentos da composição das contas (Painel da plataforma) sobre o herói: marca, não texto (3:1).
+for (const [k, v] of Object.entries(P.ACCOUNT_MIX)) check(`ACCOUNT_MIX.${k}`, v, 'chrome.hero', P.chrome.hero, 3)
 // O botão do MUI com o primário: `contrastText` (o pergaminho) sobre o verde de tinta.
 check('primary.contrastText', P.parchment.paper, 'greenInk.main', P.greenInk.main)
 

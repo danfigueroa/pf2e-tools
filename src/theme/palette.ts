@@ -140,6 +140,13 @@ export const chrome = {
     linkMissing: '#E07A62',
 } as const
 
+/**
+ * Composição das contas no Painel da plataforma: barra sobre `chrome.hero` (moldura, igual nos dois temas). Ordem fixa
+ * vitalícia → assinante → em teste (o azul separa o dourado do verde para quem não distingue vermelho e verde); vencida
+ * é o trilho vazio (`chrome.line`). Validada no `validate_palette` da skill dataviz.
+ */
+export const ACCOUNT_MIX = { lifetime: '#B8912F', paying: '#5B8FD6', trial: '#3FA866' } as const
+
 /** Selo "N online" sobre o pergaminho. */
 export const ONLINE_BADGE = pick(
     { bg: '#E3F0E6', text: '#22603A', dot: '#2F8A52' },
