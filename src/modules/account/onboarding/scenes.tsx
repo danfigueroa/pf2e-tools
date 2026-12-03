@@ -1,4 +1,6 @@
 import type { ComponentType } from 'react';
+import { BuilderScene } from './scenes/BuilderScene';
+import { WikiScene } from './scenes/WikiScene';
 import { SheetScene } from './scenes/SheetScene';
 import { RollScene } from './scenes/RollScene';
 import { InitiativeScene } from './scenes/InitiativeScene';
@@ -11,6 +13,7 @@ export interface Scene {
   id: string;
   /** Rótulo curto da navegação da vitrine e da barra da janela. */
   label: string;
+  fullLabel?: string;
   title: string;
   text: string;
   /** A cena desenha num fundo escuro (a moldura) em vez do pergaminho. */
@@ -21,10 +24,18 @@ export interface Scene {
 // Dados fictícios de propósito: a tela de entrada é pública, e nenhuma cena vai à rede.
 export const SCENES: Scene[] = [
   {
+    id: 'criador',
+    label: tr('Criador', 'Builder'),
+    fullLabel: tr('Criador de Personagem', 'Character Builder'),
+    title: tr('Crie seu personagem', 'Build your character'),
+    text: tr('Escolha ancestralidade, classe e talentos. O Criador calcula a ficha. Quando o rascunho estiver pronto, use “Aplicar na mesa” para publicar.', 'Choose your ancestry, class and feats. The builder calculates your stats. When your draft is ready, choose “Apply to the table” to publish.'),
+    Scene: BuilderScene,
+  },
+  {
     id: 'ficha',
     label: tr('Ficha', 'Sheet'),
-    title: tr('Sua ficha do Pathbuilder, viva', 'Your Pathbuilder sheet, alive'),
-    text: tr('PV, condições, magias e Pontos Míticos compartilhados com a mesa. O dano que o mestre aplica aparece na sua ficha na hora.', 'HP, conditions, spells and Mythic Points shared with the table. Damage the GM applies shows up on your sheet right away.'),
+    title: tr('Sua ficha durante a sessão', 'Your sheet during play'),
+    text: tr('Abra a ficha do Criador ou importe a do Pathbuilder. O dano que o mestre aplica aparece nos seus PV, e você marca condições e gasta magias ali mesmo.', 'Open your sheet from the builder or import one from Pathbuilder. Damage from the GM updates your HP, and you can track conditions and spend spell slots right there.'),
     Scene: SheetScene,
   },
   {
@@ -63,5 +74,12 @@ export const SCENES: Scene[] = [
     title: tr('A preparação do mestre', 'The GM\'s prep'),
     text: tr('Sessões, NPCs, ganchos e encontros com XP num lugar só. Um toque mostra o trecho certo à mesa.', 'Sessions, NPCs, hooks and encounters with XP in one place. One tap shows the right passage to the table.'),
     Scene: JournalScene,
+  },
+  {
+    id: 'wiki',
+    label: tr('Wiki', 'Wiki'),
+    title: tr('Quem tinha a chave da torre?', 'Who had the tower key?'),
+    text: tr('Na Wiki da Mesa, jogadores e mestre registram o que descobriram. Siga o link de um lugar para reencontrar a pessoa que passou por lá.', 'In the table wiki, players and the GM record what they discover. Follow a link from a place to find the person who was there.'),
+    Scene: WikiScene,
   },
 ];
