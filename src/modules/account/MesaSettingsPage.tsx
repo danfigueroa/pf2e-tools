@@ -1,10 +1,11 @@
 import { lazy, Suspense, useState } from 'react';
-import { Alert, Box, Button, Paper, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Stack, TextField, Typography } from '@mui/material';
 import { PlayArrow as StartIcon, Stop as StopIcon } from '@mui/icons-material';
 import { useMesaInfo, useRole } from '../../services/auth';
 import { saveMesaSettings } from '../../services/members';
-import { sessionDate, sessionSince } from '../../layouts/format';
-import { displayFont } from '../../theme';
+import { sessionDate, sessionDay, sessionSince, sessionTime, untilSession } from '../../layouts/format';
+import { BackstageHeader, Hero, HeroButton, HeroTitle, Ledger } from '../../components/Backstage';
+import { chrome, ink } from '../../theme';
 import { tr } from '../../i18n';
 
 // Do Criador de Personagem, em chunk próprio (puxa o carregador do catálogo de regras).
@@ -12,14 +13,6 @@ const MesaRulesSection = lazy(() =>
   import('../character-builder/components/MesaRulesSection').then((m) => ({ default: m.MesaRulesSection })));
 const HomebrewSection = lazy(() =>
   import('../character-builder/components/HomebrewSection').then((m) => ({ default: m.HomebrewSection })));
-
-const Section = ({ title, hint, children }: { title: string; hint: string; children: React.ReactNode }) => (
-  <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2.5 }, mb: 2.5 }}>
-    <Typography component="h2" sx={{ fontFamily: displayFont, fontWeight: 700, fontSize: '1.1rem', mb: 0.5 }}>{title}</Typography>
-    <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>{hint}</Typography>
-    {children}
-  </Paper>
-);
 
 /** ISO → o valor do `<input type="datetime-local">` (hora local, sem fuso). */
 function toLocalInput(iso: string | null): string {
@@ -29,8 +22,19 @@ function toLocalInput(iso: string | null): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+/** O ponto de "ao vivo" da sessão. Pulsa só sem movimento reduzido. */
+const LiveDot = () => (
+  <Box component="span" aria-hidden sx={{
+    display: 'inline-block', width: 10, height: 10, borderRadius: '50%', bgcolor: chrome.online, mr: 1, verticalAlign: 'middle',
+    '@media (prefers-reduced-motion: no-preference)': {
+      animation: 'covilLive 2.4s ease-in-out infinite',
+      '@keyframes covilLive': { '0%, 100%': { opacity: 1 }, '50%': { opacity: 0.35 } },
+    },
+  }} />
+);
+
 /**
- * Configurações da mesa (só o GM): o nome, a sessão em andamento e a próxima sessão. Tudo aparece
+ * Configurações da mesa (só o GM): a sessão (a faixa), a próxima sessão, o nome e as regras do Criador. Tudo aparece
  * na sidebar e na Início de todo mundo na hora (o banco avisa pelo canal de eventos).
  */
 export const MesaSettingsPage = () => {
@@ -55,39 +59,62 @@ export const MesaSettingsPage = () => {
   };
 
   const trimmed = name.trim();
+  const live = mesa.sessionStartedAt;
+  const upcoming = mesa.nextSessionAt && Date.parse(mesa.nextSessionAt) > Date.now() ? mesa.nextSessionAt : null;
   return (
-    <Box sx={{ maxWidth: 720, mx: 'auto' }}>
-      <Typography component="h1" variant="h4" sx={{ mb: 0.5 }}>{tr('Configurações da mesa', 'Table settings')}</Typography>
-      <Typography color="text.secondary" sx={{ mb: 2.5 }}>{mesa.name}</Typography>
+    <Box sx={{ maxWidth: 880, mx: 'auto' }}>
+      <BackstageHeader context={mesa.name} title={tr('Configurações da mesa', 'Table settings')} />
 
       {error && <Alert severity="error" onClose={() => setError(null)} sx={{ mb: 2 }}>{error}</Alert>}
       {saved && <Alert severity="success" onClose={() => setSaved(null)} sx={{ mb: 2 }}>{saved}</Alert>}
 
-      <Section title={tr("Sessão", 'Session')} hint={tr("Só as rolagens feitas com a sessão iniciada contam nas Estatísticas da Mesa (médias, destaques e troféus); as de fora — testes da ficha — aparecem para a mesa, mas não entram. Com a sessão em andamento, a sidebar de todos mostra o selo verde.", 'Only rolls made with the session started count in the Table Stats (averages, highlights and trophies); the ones outside it — sheet tests — show up for the table, but don\'t count. With the session in progress, everyone\'s sidebar shows the green badge.')}>
-        {mesa.sessionStartedAt ? (
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ sm: 'center' }}>
-            <Typography sx={{ flex: 1, fontWeight: 600 }}>{tr('Sessão em andamento, ', 'Session in progress, ')}{sessionSince(mesa.sessionStartedAt)}</Typography>
-            <Button variant="outlined" color="error" startIcon={<StopIcon />} disabled={busy}
-              onClick={() => void run({ session: 'end' }, tr('Sessão encerrada.', 'Session ended.'))}>
-              {tr('Encerrar sessão', 'End session')}</Button>
-          </Stack>
-        ) : (
-          <Button variant="contained" startIcon={<StartIcon />} disabled={busy}
-            onClick={() => void run({ session: 'start' }, tr('Sessão iniciada.', 'Session started.'))}>
-            {tr('Iniciar sessão', 'Start session')}</Button>
-        )}
-      </Section>
+      <Hero label={tr('Sessão', 'Session')} sx={{ display: 'flex', flexWrap: 'wrap', gap: { xs: 2.5, sm: 4 } }}>
+        <Box sx={{ flex: '2 1 300px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 1.25 }}>
+          <Typography sx={{ fontSize: '0.875rem', fontWeight: 700, color: live ? chrome.online : chrome.textSoft }}>
+            {live ? <><LiveDot />{tr('Sessão em andamento', 'Session in progress')}</> : tr('Sessão', 'Session')}
+          </Typography>
+          <HeroTitle>{live ? tr(`Começou às ${sessionTime(live)}`, `Started at ${sessionTime(live)}`) : tr('Nenhuma sessão em andamento', 'No session in progress')}</HeroTitle>
+          <Typography sx={{ maxWidth: '56ch' }}>
+            {live
+              ? tr('As rolagens de agora entram nas Estatísticas da Mesa e valem troféus. Encerre quando o grupo levantar da mesa.', 'Rolls made now go into the Table Stats and count for trophies. End it when the group leaves the table.')
+              : tr('Inicie quando o grupo sentar à mesa: só as rolagens com a sessão iniciada entram nas Estatísticas da Mesa e nos troféus. Testes de ficha fora dela aparecem, mas não contam.', 'Start it when the group sits down: only rolls made with the session started go into the Table Stats and trophies. Sheet tests outside it show up, but don\'t count.')}
+          </Typography>
+          <Box sx={{ mt: 0.5 }}>
+            {live ? (
+              <HeroButton tone="secondary" startIcon={<StopIcon />} disabled={busy}
+                onClick={() => void run({ session: 'end' }, tr('Sessão encerrada.', 'Session ended.'))}>
+                {tr('Encerrar sessão', 'End session')}</HeroButton>
+            ) : (
+              <HeroButton startIcon={<StartIcon />} disabled={busy}
+                onClick={() => void run({ session: 'start' }, tr('Sessão iniciada.', 'Session started.'))}>
+                {tr('Iniciar sessão', 'Start session')}</HeroButton>
+            )}
+          </Box>
+        </Box>
+        <Box sx={{ flex: '1 1 200px', minWidth: 0, pl: { sm: 4 }, pt: { xs: 2.5, sm: 0 }, borderLeft: { sm: `1px solid ${chrome.line}` }, borderTop: { xs: `1px solid ${chrome.line}`, sm: 'none' } }}>
+          <Typography sx={{ fontSize: '0.875rem', fontWeight: 700 }}>{tr('Próxima sessão', 'Next session')}</Typography>
+          {upcoming ? (
+            <>
+              <Typography sx={{ color: chrome.text, fontWeight: 600, fontSize: '1.125rem', mt: 0.5 }}>{sessionDay(upcoming)}</Typography>
+              <Typography>{tr(`às ${sessionTime(upcoming)}, ${untilSession(upcoming)}`, `at ${sessionTime(upcoming)}, ${untilSession(upcoming)}`)}</Typography>
+            </>
+          ) : (
+            <Typography sx={{ mt: 0.5 }}>{tr('Sem data marcada. Marque abaixo para aparecer na Início de todos.', 'No date set. Set one below so it shows on everyone\'s Home.')}</Typography>
+          )}
+          {live && <Typography variant="body2" sx={{ mt: 1.5, color: chrome.textMuted }}>{sessionSince(live)}</Typography>}
+        </Box>
+      </Hero>
 
-      <Section title={tr("Próxima sessão", 'Next session')} hint={tr("Aparece para todos na Início e na sidebar enquanto não chega.", 'Shows up for everyone on Home and in the sidebar until it arrives.')}>
+      <Ledger title={tr('Próxima sessão', 'Next session')} hint={tr('Aparece para todos na Início e na sidebar enquanto não chega.', 'Shows up for everyone on Home and in the sidebar until it arrives.')}>
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ sm: 'center' }}>
           <TextField
             type="datetime-local"
-            label={tr("Data e hora", 'Date and time')}
+            label={tr('Data e hora', 'Date and time')}
             size="small"
             value={next}
             onChange={(e) => setNext(e.target.value)}
             slotProps={{ inputLabel: { shrink: true } }}
-            sx={{ minWidth: 0, flex: { sm: 1 } }}
+            sx={{ minWidth: 0, flex: { sm: 1 }, maxWidth: { sm: 320 } }}
           />
           <Button variant="contained" disabled={busy || !next}
             onClick={() => void run({ nextSessionAt: new Date(next).toISOString() }, tr(`Próxima sessão: ${sessionDate(new Date(next).toISOString())}.`, `Next session: ${sessionDate(new Date(next).toISOString())}.`))}>
@@ -96,27 +123,31 @@ export const MesaSettingsPage = () => {
             onClick={() => { setNext(''); void run({ nextSessionAt: null }, tr('Próxima sessão desmarcada.', 'Next session cleared.')); }}>
             {tr('Desmarcar', 'Clear')}</Button>
         </Stack>
-      </Section>
+      </Ledger>
 
-      <Section title={tr("Nome da mesa", 'Table name')} hint={tr("Como a mesa aparece para todos: na sidebar, no seletor de mesas e na Início.", 'How the table shows up for everyone: in the sidebar, the table picker and Home.')}>
+      <Ledger title={tr('Nome da mesa', 'Table name')} hint={tr('Como a mesa aparece para todos: na sidebar, no seletor de mesas e na Início.', 'How the table shows up for everyone: in the sidebar, the table picker and Home.')}>
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ sm: 'flex-start' }}>
           <TextField
             size="small"
-            label={tr("Nome", 'Name')}
+            label={tr('Nome', 'Name')}
             value={name}
             onChange={(e) => setName(e.target.value.slice(0, 40))}
             error={trimmed.length > 0 && trimmed.length < 2}
-            helperText={tr("De 2 a 40 caracteres", '2 to 40 characters')}
-            sx={{ flex: 1 }}
+            helperText={tr('De 2 a 40 caracteres', '2 to 40 characters')}
+            sx={{ flex: { sm: 1 }, maxWidth: { sm: 420 } }}
           />
           <Button variant="contained" disabled={busy || trimmed.length < 2 || trimmed === mesa.name}
             onClick={() => void run({ name: trimmed }, tr('Nome da mesa salvo.', 'Table name saved.'))}>
             {tr('Salvar nome', 'Save name')}</Button>
         </Stack>
-      </Section>
+      </Ledger>
 
-      <Suspense fallback={null}><MesaRulesSection /></Suspense>
-      <Suspense fallback={null}><HomebrewSection /></Suspense>
+      <Ledger title={tr('Criador de Personagem', 'Character Builder')} hint={tr('Que livros e regras valem na criação de personagens desta mesa, e as criações da casa.', 'Which books and rules apply when creating characters at this table, and the house creations.')}>
+        <Box sx={{ color: ink.primary }}>
+          <Suspense fallback={null}><MesaRulesSection /></Suspense>
+          <Suspense fallback={null}><HomebrewSection /></Suspense>
+        </Box>
+      </Ledger>
     </Box>
   );
 };
