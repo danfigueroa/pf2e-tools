@@ -94,3 +94,34 @@ export async function stripeWebhook(req) {
         return { status: 503, body: {} }
     }
 }
+
+/** Receita para o painel da plataforma, lida da Stripe (valores em centavos, por moeda). Só a sandbox, por ora. */
+export async function revenueSummary() {
+    const cfg = config()
+    if (!cfg) return { available: false }
+    const since = Math.floor(Date.now() / 1000) - 30 * 86400
+    const currencies = {}
+    const of = (c) => (currencies[c] ??= { total: 0, last30: 0, invoices: 0, mrr: 0 })
+    const LIMIT = 2000
+    let invoices = 0, subscriptions = 0
+    for await (const inv of cfg.stripe.invoices.list({ status: 'paid', limit: 100 })) {
+        if (inv.livemode) continue
+        const t = of(inv.currency)
+        t.total += inv.amount_paid
+        t.invoices += 1
+        if (inv.created >= since) t.last30 += inv.amount_paid
+        if (++invoices >= LIMIT) break
+    }
+    // Receita recorrente mensal: cada assinatura ativa vale o preço dividido pelos meses do intervalo.
+    for await (const sub of cfg.stripe.subscriptions.list({ status: 'active', limit: 100 })) {
+        if (sub.livemode) continue
+        for (const item of sub.items.data) {
+            const price = item.price
+            const months = price.recurring?.interval === 'year' ? 12 * price.recurring.interval_count
+                : price.recurring?.interval === 'month' ? price.recurring.interval_count : null
+            if (months && price.unit_amount != null) of(price.currency).mrr += (price.unit_amount * (item.quantity ?? 1)) / months
+        }
+        if (++subscriptions >= LIMIT) break
+    }
+    return { available: true, mode: 'test', currencies, activeSubscriptions: subscriptions, truncated: invoices >= LIMIT || subscriptions >= LIMIT }
+}

@@ -211,7 +211,7 @@ export const LoginPage = () => {
             </>
           )}
           <TextField
-            label={tr("Usuário", 'Username')}
+            label={mode === 'login' ? tr('Usuário ou e-mail', 'Username or email') : tr("Usuário", 'Username')}
             autoComplete="username"
             autoCapitalize="none"
             autoCorrect="off"

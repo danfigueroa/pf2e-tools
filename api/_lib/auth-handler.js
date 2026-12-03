@@ -170,7 +170,7 @@ async function readMe(db, access) {
         account: access.account ?? null,
         rulesVersion: await currentRulesVersion(),
         ...(platformAdmin ? { platformAdmin: true, rulesNews: await ruleNewsCount().catch(() => 0) } : {}),
-        user: { id: access.userId, email: access.email, username: usernameOf(access.email) },
+        user: { id: access.userId, email: access.email, username: access.username ?? usernameOf(access.email) },
         mesas: (rows ?? []).map((r) => ({
             id: r.mesa,
             name: r.mesas?.name ?? r.mesa,
@@ -240,7 +240,7 @@ async function readMembers(db, mesa) {
         members: (rows ?? []).map((r) => ({
             userId: r.user_id,
             email: users.get(r.user_id)?.email || null,
-            username: users.get(r.user_id)?.username ?? usernameOf(users.get(r.user_id)?.email),
+            username: users.get(r.user_id)?.username ?? users.get(r.user_id)?.app_metadata?.username ?? usernameOf(users.get(r.user_id)?.email),
             // Aparelho do app antigo (sessão anônima, sem conta): sai no cutover.
             anonymous: users.get(r.user_id)?.is_anonymous === true,
             role: r.role,

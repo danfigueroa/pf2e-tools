@@ -118,7 +118,8 @@ if (typeof window !== 'undefined') {
 export const USER_DOMAIN = 'covil.local'
 export const USERNAME_RE = /^[a-z0-9][a-z0-9._-]{2,29}$/
 export const cleanUsername = (raw: string) => raw.trim().toLowerCase()
-const emailOf = (username: string) => `${cleanUsername(username)}@${USER_DOMAIN}`
+// Aceita também o e-mail real (conta antiga que trocou o `@covil.local`, ou conta nova).
+const emailOf = (username: string) => cleanUsername(username).includes('@') ? cleanUsername(username) : `${cleanUsername(username)}@${USER_DOMAIN}`
 
 // --- Chamadas ao servidor --------------------------------------------------------
 

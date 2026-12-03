@@ -61,7 +61,7 @@ export async function resolveAccess(req, mesa) {
         enforce && user ? memberRole(mesa, user.userId) : null,
         publicAccounts() && user ? accountStatus(user.userId) : null,
     ])
-    return { enforce, account, userId: user?.userId ?? null, email: user?.email ?? null, role }
+    return { enforce, account, userId: user?.userId ?? null, email: user?.email ?? null, username: user?.username ?? null, role }
 }
 
 /** O portão geral: `null` deixa passar, senão `{ status, body }` pronto para responder. */

@@ -72,6 +72,8 @@ export async function requestIdentity(req) {
             userId: claims.sub,
             anonymous: claims.is_anonymous === true,
             email: typeof claims.email === 'string' ? claims.email : null,
+            // Conta antiga que trocou o `@covil.local` por e-mail real guarda o usuário aqui (só o servidor escreve).
+            username: typeof claims.app_metadata?.username === 'string' ? claims.app_metadata.username : null,
         }
     } catch {
         return null

@@ -151,6 +151,13 @@ histórico (`?diary=`) → `src/modules/session-diary/AGENTS.md`; rolagens e est
   vem das variáveis, nunca do cliente. O webhook mora em `/api/clear-cache?stripe=1` (limite de 12 funções, corpo bruto)
   e **relê as assinaturas na Stripe** a cada evento, gravando com `revision` otimista: evento fora de ordem não regride.
   Passo a passo de ativação: `docs/saas/IMPLANTACAO.md`.
+- **Painel da plataforma** (`platform-handler.js`, `/plataforma/admin`): `?platform=stats|accounts` e `platform-lifetime`.
+  Conta-nível (roteado antes do portão da mesa) e **sempre** só `platform_admins`. Vitalício pelo painel passa por
+  `admin_set_lifetime`, que grava o UUID do admin no `lifetime_history`. A receita vem da Stripe (`revenueSummary`), nunca
+  do banco: falha da Stripe esconde só a receita.
+- Nome de usuário vem do `app_metadata.username` (só o servidor escreve) e, na falta, do `@covil.local`. Nunca do
+  `user_metadata` (o usuário muda pelo SDK) nem do e-mail real (vazaria para os outros membros). O login aceita usuário
+  ou e-mail.
 
 ## Fichas publicadas (`sheet-handler.js`, `sheet-store.js`, `sheet-draft.js`)
 

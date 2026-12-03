@@ -47,7 +47,7 @@ export function PublicLogin() {
         <Typography>{step === 'code' ? tr(`Digite o código enviado para ${identity}.`, `Enter the code sent to ${identity}.`)
             : step === 'legacy' ? tr('Use o usuário e a senha da sua conta original.', 'Use your original account username and password.')
             : tr('Use seu e-mail para entrar ou criar sua conta. Depois você pode criar uma mesa ou aceitar um convite.', 'Use your email to sign in or create an account. Then create a table or accept an invite.')}</Typography>
-        {step !== 'code' && <TextField required label={step === 'legacy' ? tr('Usuário', 'Username') : tr('E-mail', 'Email')}
+        {step !== 'code' && <TextField required label={step === 'legacy' ? tr('Usuário ou e-mail', 'Username or email') : tr('E-mail', 'Email')}
             type={step === 'legacy' ? 'text' : 'email'} autoComplete={step === 'legacy' ? 'username' : 'email'}
             value={identity} onChange={e => setIdentity(e.target.value)} />}
         {step !== 'email' && <TextField required label={step === 'code' ? tr('Código do e-mail', 'Email code') : tr('Senha', 'Password')}

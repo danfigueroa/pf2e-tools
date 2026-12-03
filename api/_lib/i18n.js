@@ -12,6 +12,10 @@ export function langOf(query) {
 }
 
 const EXACT = new Map(Object.entries({
+  'O motivo precisa ter de 1 a 240 caracteres': 'The reason must be 1 to 240 characters long',
+  'Conta não encontrada': 'Account not found',
+  'Pedido inválido': 'Invalid request',
+  'Erro ao tratar o painel da plataforma': 'Error handling the platform dashboard',
   'Confirme seu e-mail para continuar': 'Confirm your email to continue',
   'Limite diário de criação de mesas atingido': 'Daily table creation limit reached',
   'O acesso desta conta expirou': 'Access for this account has expired',

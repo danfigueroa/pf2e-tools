@@ -4,7 +4,7 @@
 //
 // Devolve sempre `{ status, body }`; quem chama só escreve a resposta.
 //
-// Ordem das rotas (importa): conta → [portão] → notificações → troféus → mapa → rolagens → correções → diário
+// Ordem das rotas (importa): conta → plataforma → [portão] → notificações → troféus → mapa → rolagens → correções → diário
 // de campanha → wiki → anotações → encontro → base de regras → Criador → ficha → estado. A rota da ficha aceita qualquer POST com `action` e engoliria as
 // anteriores, e a da conta vem antes do portão porque quem ainda não é membro precisa
 // poder resgatar o convite que o torna um.
@@ -28,6 +28,7 @@ import { handleNotesRequest, isNotesRequest } from './notes-handler.js'
 import { handleWikiRequest, isWikiRequest } from './wiki-handler.js'
 import { handleFixRequest, isFixRequest } from './fix-handler.js'
 import { handleAuthRequest, isAuthRequest } from './auth-handler.js'
+import { handlePlatformRequest, isPlatformRequest } from './platform-handler.js'
 import { handleEventRequest, isEventRequest } from './event-handler.js'
 import { handleTrophyRequest, isTrophyRequest } from './trophy-handler.js'
 import { handleBuildRequest, isBuildRequest } from './build-handler.js'
@@ -74,6 +75,12 @@ async function route({ req, method, query, body }) {
 
     if (isAuthRequest(method, query, body)) {
         return run('Erro na conta', 'Erro ao tratar a conta', () => handleAuthRequest(mesa, method, query, body, access))
+    }
+
+    // Painel da plataforma: conta-nível, só admin (conferido no handler), sem depender da mesa.
+    if (isPlatformRequest(method, query, body)) {
+        return run('Erro no painel da plataforma', 'Erro ao tratar o painel da plataforma', () =>
+            handlePlatformRequest(method, query, body, access))
     }
 
     const denied = gate(access)
