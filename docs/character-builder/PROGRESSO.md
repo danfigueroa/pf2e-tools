@@ -426,6 +426,8 @@
   - Inglês: completo nas 14 listas, 5.099 entradas.
   - Português, primeira rodada (parada em 2026-12-02 com a cota do Gemini e do Groq esgotada): 1.031/5.099 passam nas conferências. Completos: idiomas 41/41, materiais 59/59, armaduras 185/185. Quase completos: companheiros animais 72/76 (Boar, Elk, Giant Wasp e Thorngrip Shuffler pendentes), familiares 109/110, relíquias 104/105, ações 330/343. Parciais: escudos 85/132, armas 29/511. Por começar: equipamento geral 2/493, itens empunhados 0/465, vestidos 7/607, cajados e varinhas 1/387, consumíveis 7/1.585.
   - Ritmo: cerca de 1.000 entradas por dia de cota; faltam cerca de 4.000, ou 4 dias.
+  - Português, segunda rodada (parada em 2026-12-03 com a cota no fim, a ~30 entradas por hora): 1.844/5.099. Completos também: armas 511/511, familiares 110/110, relíquias 105/105. Quase completos: companheiros animais 74/76 (Boar e Thorngrip Shuffler), escudos 131/132 (Sanguine Klar), ações 330/343 (as mesmas 13 falham nas duas rodadas: Arrow Splits Arrow, Destructive Vengeance, Drink of my Foes, Enlightenment in Adversity, Flash of Grandeur, Glimpse of Redemption, Iron Command, Liberating Step, Reap the Field, Retributive Strike, Selfish Shield, "Strike, Breathe, Rend", Tail Escape). Parcial: equipamento geral 282/493. Por começar: itens empunhados 1/465, vestidos 7/607, cajados e varinhas 1/387, consumíveis 7/1.585.
+  - Faltam 3.255, ou cerca de 4 dias de cota no ritmo das duas rodadas (~800 a 1.000 por dia).
 
 #### Tamanho do que falta
 
@@ -436,10 +438,10 @@ Medido com `--coverage` no catálogo 2026.11.14 (descrições v13). Na etapa 6, 
 | 1–3. Ancestralidades, classes, opções de classe, heranças, antecedentes, divindades | — | completo | completo |
 | 4. Arquétipos e talentos | 184 + 4.846 | completo | completo |
 | 5. Magias e rituais | 1.374 magias + 133 rituais | completo | completo |
-| 6. Equipamento, relíquias, companheiros, ações e referências | 5.099 nas 14 listas da etapa | completo | 1.031/5.099 |
+| 6. Equipamento, relíquias, companheiros, ações e referências | 5.099 nas 14 listas da etapa | completo | 1.844/5.099 |
 
 - **Magias e rituais**: completos. Somadas as três rodadas, a etapa levou 2 dias de cota.
-- **Equipamento** é a maior etapa em número de entradas. O inglês está completo; o português passa de 1.000 entradas por dia de cota e deve levar mais 4 dias.
+- **Equipamento** é a maior etapa em número de entradas. O inglês está completo; o português anda de 800 a 1.000 entradas por dia de cota e deve levar mais 4 dias.
 - Somadas as conferências e correções, o roteiro deve fechar em uma a duas semanas.
 
 ## O que falta (consolidado)
