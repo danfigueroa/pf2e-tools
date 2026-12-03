@@ -17,6 +17,8 @@ Registro do que subiu nas áreas sem `PROGRESSO.md` próprio, com os commits.
   mesas e uso, e a lista de contas com busca para dar ou retirar vitalício (o histórico guarda qual admin mudou). O nome
   de usuário deixou de sair do e-mail, e o login aceita usuário ou e-mail. Commits: `03b70bc` (banco), `c6f25b3`
   (servidor e login), `e3e69a1` (tela), `f5dfe69` (regras).
+- **2026-12-03 — "Visto por último" volta a funcionar.** Parado desde 2026-11-01 (o cliente perdeu o acesso direto a
+  `mesa_members` com o login); agora o servidor marca ao abrir o app. Commit: `4e4a486`.
 
 ## Ficha Virtual
 
