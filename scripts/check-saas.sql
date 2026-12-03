@@ -53,3 +53,35 @@ begin
     if not (public.account_status(gm)->>'active')::boolean then raise exception 'Piloto gratuito'; end if;
     raise notice 'OK: confirmação, 168 horas, GM, convites, tentativa repetida, vencimento, plano, vitalício, revogação e piloto.';
 end $$;
+
+-- Painel da plataforma (painel_da_plataforma).
+do $$
+declare
+    admin_id uuid := (select user_id from public.platform_admins limit 1);
+    target uuid := gen_random_uuid();
+    stats jsonb;
+    page jsonb;
+begin
+    insert into auth.users(id,email,is_anonymous,email_confirmed_at,raw_user_meta_data,raw_app_meta_data)
+        values (target,'teste-'||target||'@example.test',false,now(),'{"username":"falso"}'::jsonb,'{}'::jsonb);
+    if public.account_username('fulano@covil.local','{}') <> 'fulano' or public.account_username('a@b.com','{"username":"x"}') <> 'x'
+       or public.account_username('a@b.com','{}') is not null then raise exception 'Nome de usuário'; end if;
+    if public.admin_set_lifetime(target,target,'auto') then raise exception 'Não admin concedeu vitalício'; end if;
+    if admin_id is null or not public.admin_set_lifetime(admin_id,target,'  parceria  ') then raise exception 'Admin não concedeu'; end if;
+    if not exists(select from public.lifetime_history where user_id=target and reason='parceria' and operator='admin:'||admin_id) then
+        raise exception 'Histórico sem o admin'; end if;
+    perform public.admin_set_lifetime(admin_id,target,'');
+    if (select lifetime_reason from public.account_access where user_id=target) is not null then raise exception 'Revogação pelo painel'; end if;
+    stats := public.platform_stats();
+    if (stats->'accounts'->>'total')::int < 1 or jsonb_array_length(stats->'signups') <> 30
+       or (stats->'accounts'->>'trial')::int < 1 or jsonb_array_length(stats->'perTable') < 2 then raise exception 'Estatísticas: %', stats; end if;
+    if exists(select from public.table_identities('arton-1515') where username='falso') then raise exception 'user_metadata virou usuário'; end if;
+    page := public.platform_accounts(target::text,'all',0,50);
+    if page->'accounts'->0->>'username' is not null then raise exception 'Usuário do user_metadata'; end if;
+    if (page->>'total')::int <> 1 or page->'accounts'->0->>'email' is null or page->'accounts'->0->>'kind' <> 'trial' then raise exception 'Lista: %', page; end if;
+    if (public.platform_accounts('','lifetime',0,500)->>'total')::int < 11
+       or jsonb_array_length(public.platform_accounts('','all',0,500)->'accounts') > 100 then raise exception 'Filtro ou limite'; end if;
+    if exists(select from jsonb_array_elements(public.platform_accounts('','lifetime',0,100)->'accounts') e where e->>'email' like '%@covil.local')
+        then raise exception 'E-mail fictício exposto'; end if;
+    raise notice 'OK: painel, vitalício pelo admin com histórico, filtros e nomes.';
+end $$;
