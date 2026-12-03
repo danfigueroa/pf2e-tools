@@ -38,11 +38,13 @@ import { deleteImages, imagePath } from './images.js'
 import { endSession, safely, startSession } from './trophy-store.js'
 import { currentRulesVersion } from './rules-core.js'
 
+import { publicAccounts, expired } from './saas.js'
+
 const ok = (body = {}) => ({ status: 200, body: { ok: true, ...body, storeReady: isSupabaseConfigured() } })
 const fail = (status, error) => ({ status, body: { error } })
 
 const ACTIONS = new Set([
-    'register',
+    'register', 'mesa-create', 'subscription-checkout', 'subscription-portal',
     'member-reset-password',
     'invite-create',
     'invite-revoke',
@@ -165,6 +167,7 @@ async function readMe(db, access) {
     const platformAdmin = await isPlatformAdmin(access.userId)
     return {
         // Versão do catálogo do Criador: mudou, o cliente baixa só as listas que usar (BASE-DE-REGRAS §5).
+        account: access.account ?? null,
         rulesVersion: await currentRulesVersion(),
         ...(platformAdmin ? { platformAdmin: true, rulesNews: await ruleNewsCount().catch(() => 0) } : {}),
         user: { id: access.userId, email: access.email, username: usernameOf(access.email) },
@@ -214,7 +217,10 @@ async function readMembers(db, mesa) {
     // O e-mail mora no Auth, não em `mesa_members`. Paginado: as sessões anônimas de antes do
     // login são centenas, e a primeira página deixava de fora justamente as contas novas.
     const users = new Map()
-    for (let page = 1; page <= 20; page += 1) {
+    if (publicAccounts()) {
+        const identities = check(await db.rpc('table_identities', { p_mesa: mesa }))
+        for (const u of identities) users.set(u.id, { username: u.username, is_anonymous: u.anonymous })
+    } else for (let page = 1; page <= 20; page += 1) {
         const { data, error } = await db.auth.admin.listUsers({ page, perPage: 1000 })
         if (error) throw new Error(error.message)
         for (const u of data?.users ?? []) users.set(u.id, u)
@@ -234,7 +240,7 @@ async function readMembers(db, mesa) {
         members: (rows ?? []).map((r) => ({
             userId: r.user_id,
             email: users.get(r.user_id)?.email || null,
-            username: usernameOf(users.get(r.user_id)?.email),
+            username: users.get(r.user_id)?.username ?? usernameOf(users.get(r.user_id)?.email),
             // Aparelho do app antigo (sessão anônima, sem conta): sai no cutover.
             anonymous: users.get(r.user_id)?.is_anonymous === true,
             role: r.role,
@@ -260,15 +266,31 @@ export async function handleAuthRequest(mesa, method, query, body, access) {
     const db = supabase()
     if (!db) return fail(503, 'O login precisa do Supabase configurado no servidor')
     // Criar a conta é o único pedido sem sessão: o convite é a credencial.
-    if (method === 'POST' && body.action === 'register') return register(db, body)
+    if (method === 'POST' && body.action === 'register') return publicAccounts() ? forbidden() : register(db, body)
     if (!access.userId) return fail(401, 'Entre na sua conta para continuar')
+    if (publicAccounts() && !access.account) return fail(403, 'Confirme seu e-mail para continuar')
+    if (method === 'GET' && query.me) return ok(await readMe(db, access))
+    if (method === 'POST' && ['subscription-checkout','subscription-portal'].includes(body?.action)) {
+        if (!publicAccounts() || !access.account?.billingTest) return forbidden()
+        const { billingLink } = await import('./stripe-test.js')
+        return billingLink(access, body)
+    }
+    if (publicAccounts() && !access.account?.active) return expired()
+    if (method === 'POST' && body.action === 'mesa-create') {
+        if (!publicAccounts()) return forbidden()
+        const name = typeof body.name === 'string' ? body.name.trim() : ''
+        if (name.length < 2 || name.length > 40) return fail(400, 'O nome da mesa precisa ter de 2 a 40 caracteres')
+        if (!UUID.test(String(body.requestId))) return fail(400, 'Conta inválida')
+        const id = check(await db.rpc('create_owned_table', { p_user: access.userId, p_request: body.requestId, p_name: name }))
+        if (!id) return fail(429, 'Limite diário de criação de mesas atingido')
+        return ok({ mesa: id })
+    }
     // Gestão de conta exige GM DE VERDADE mesmo com a cobrança desligada: ali `access.role` vem
     // nulo, e liberar geral deixaria qualquer um se promover ou trocar a senha de um GM antes do
     // cutover. Por isso o papel é lido aqui, e não pelo `isGm(access, legado)` dos outros handlers.
     const gm = (access.role ?? (await memberRole(mesa, access.userId))) === 'gm'
 
     if (method === 'GET') {
-        if (query.me) return ok(await readMe(db, access))
         if (query.avatars) {
             if (!(access.role ?? (await memberRole(mesa, access.userId)))) return forbidden()
             return ok({ avatars: await readAvatars(db, mesa) })
@@ -303,7 +325,7 @@ export async function handleAuthRequest(mesa, method, query, body, access) {
         else delete next.avatar
         const upd = await db.auth.admin.updateUserById(access.userId, { user_metadata: next })
         if (upd.error) throw new Error(upd.error.message)
-        if (old && old !== url) await deleteImages([old])
+        if (old && old !== url) await deleteImages([old], access.userId)
         return ok()
     }
 
@@ -350,6 +372,15 @@ export async function handleAuthRequest(mesa, method, query, body, access) {
     if (action === 'member-set-role' || action === 'member-remove') {
         const user = String(body.user ?? '')
         if (!UUID.test(user)) return fail(400, 'Campo "user" inválido')
+        if (publicAccounts()) {
+            if (action === 'member-set-role' && !ROLES.has(body.role)) return fail(400, 'Campo "role" inválido')
+            const result = check(await db.rpc('change_table_member', { p_mesa: mesa, p_actor: access.userId, p_target: user, p_role: action === 'member-remove' ? null : body.role }))
+            if (result === 'last') return fail(409, 'A mesa precisa de pelo menos um GM — promova outra pessoa antes')
+            if (result === 'missing') return fail(404, 'Essa pessoa não está na mesa')
+            if (result !== 'ok') return forbidden()
+            forgetMember(mesa, user)
+            return ok()
+        }
         const current = await memberRole(mesa, user)
         if (!current) return fail(404, 'Essa pessoa não está na mesa')
 
@@ -369,6 +400,7 @@ export async function handleAuthRequest(mesa, method, query, body, access) {
     }
 
     if (action === 'member-reset-password') {
+        if (publicAccounts()) return forbidden()
         const user = String(body.user ?? '')
         if (!UUID.test(user)) return fail(400, 'Campo "user" inválido')
         if (!(await memberRole(mesa, user))) return fail(404, 'Essa pessoa não está na mesa')

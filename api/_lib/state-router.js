@@ -62,11 +62,10 @@ export async function routeState(input) {
 
 async function route({ req, method, query, body }) {
     // A mesa vale para tudo abaixo (ver mesas.js). Vai na query também no POST.
-    const mesa = mesaFrom(query)
-    if (!mesa) return fail(400, 'Parâmetro "mesa" inválido')
-
-    let access
+    let access, mesa
     try {
+        mesa = await mesaFrom(query)
+        if (!mesa) return fail(400, 'Parâmetro "mesa" inválido')
         access = await resolveAccess(req, mesa)
     } catch (error) {
         console.error('[/api/state] Erro ao conferir o acesso:', error)

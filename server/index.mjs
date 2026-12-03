@@ -15,6 +15,7 @@ import { resolveRule, resolveTraitRules } from '../api/_lib/rule-core.js'
 import { resolveItemTraits } from '../api/_lib/item-traits-core.js'
 import { hasTranslationKey } from '../api/_lib/aon.js'
 import { pingDatabase } from '../api/_lib/supabase.js'
+import { guardCatalog } from '../api/_lib/saas.js'
 import { routeState } from '../api/_lib/state-router.js'
 import { langOf, localizeBody } from '../api/_lib/i18n.js'
 import { resolveRulesRequest } from '../api/_lib/rules-core.js'
@@ -136,6 +137,20 @@ const server = http.createServer(async (req, res) => {
     return
   }
   
+  if (pathname === '/api/clear-cache' && parsedUrl.searchParams.get('stripe') === '1') {
+    const { stripeWebhook } = await import('../api/_lib/stripe-test.js')
+    const out = await stripeWebhook(req)
+    res.writeHead(out.status, { 'Content-Type': 'application/json' })
+    return res.end(JSON.stringify(out.body))
+  }
+  if (pathname.startsWith('/api/') && pathname !== '/api/state') {
+    const denied = await guardCatalog(req, pathname === '/api/clear-cache')
+    if (denied) {
+      res.writeHead(denied.status, { 'Content-Type': 'application/json' })
+      return res.end(JSON.stringify(denied.body))
+    }
+  }
+
   // Limpa cache
   if (pathname === '/api/clear-cache' && req.method === 'POST') {
     CACHE.clear()

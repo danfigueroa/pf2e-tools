@@ -1,3 +1,4 @@
+import { catalogAllowed } from './_lib/saas.js'
 // Batch endpoint: busca múltiplas magias em paralelo.
 // Toda a resolução (busca AON + parse estrutural + tradução) vive em
 // api/_lib/spells-core.js, compartilhado com api/spell.js e server/index.mjs.
@@ -9,9 +10,10 @@ import { withStoredDescriptions } from './_lib/description-store.js'
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*')
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS')
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization')
 
   if (req.method === 'OPTIONS') return res.status(200).end()
+  if (!await catalogAllowed(req, res)) return
   const lang = apiLang(req, res)
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' })
 

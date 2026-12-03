@@ -135,7 +135,7 @@ export async function handleMapRequest(mesa, method, query, body, ctx = {}) {
     }
 
     if (action === 'image-delete' || action === 'blob-delete') {
-        await deleteImages([body.url])
+        await deleteImages([body.url], ctx.userId)
         return ok({})
     }
 
@@ -163,7 +163,7 @@ export async function handleMapRequest(mesa, method, query, body, ctx = {}) {
 
     if (action === 'map-delete') {
         const urls = await deleteMap(mesa, id)
-        await deleteImages(urls.filter(isMapOwnedImage))
+        await deleteImages(urls.filter(isMapOwnedImage), ctx.userId)
         return ok({})
     }
 

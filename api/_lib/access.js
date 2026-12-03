@@ -10,7 +10,9 @@
 import { supabase, isSupabaseConfigured, requestIdentity } from './supabase.js'
 import { isPlatformAdminUser } from './rules-store.js'
 
-export const authRequired = () => process.env.AUTH_REQUIRED === '1' && isSupabaseConfigured()
+import { accountStatus, expired, publicAccounts } from './saas.js'
+
+export const authRequired = () => publicAccounts() || process.env.AUTH_REQUIRED === '1' && isSupabaseConfigured()
 
 const MEMBER_TTL_MS = 30_000
 const OWNER_TTL_MS = 15_000
@@ -32,7 +34,7 @@ export async function memberRole(mesa, userId) {
     if (!db || !userId) return null
     const key = `${mesa}:${userId}`
     const hit = members.get(key)
-    if (hit && Date.now() - hit.at < MEMBER_TTL_MS) return hit.role
+    if (!publicAccounts() && hit && Date.now() - hit.at < MEMBER_TTL_MS) return hit.role
     const { data, error } = await db
         .from('mesa_members')
         .select('role')
@@ -42,7 +44,7 @@ export async function memberRole(mesa, userId) {
     // Banco fora do ar não pode virar "não é membro" guardado por 30 s.
     if (error) throw new Error(`mesa_members: ${error.message}`)
     const role = data?.role ?? null
-    members.set(key, { role, at: Date.now() })
+    if (!publicAccounts()) members.set(key, { role, at: Date.now() })
     return role
 }
 
@@ -55,14 +57,18 @@ export async function resolveAccess(req, mesa) {
     const identity = await requestIdentity(req)
     // Sessão anônima é a de antes do login: com a cobrança ligada, não conta como usuário.
     const user = enforce && identity?.anonymous ? null : identity
-    const role = enforce && user ? await memberRole(mesa, user.userId) : null
-    return { enforce, userId: user?.userId ?? null, email: user?.email ?? null, role }
+    const [role, account] = await Promise.all([
+        enforce && user ? memberRole(mesa, user.userId) : null,
+        publicAccounts() && user ? accountStatus(user.userId) : null,
+    ])
+    return { enforce, account, userId: user?.userId ?? null, email: user?.email ?? null, role }
 }
 
 /** O portão geral: `null` deixa passar, senão `{ status, body }` pronto para responder. */
 export function gate(access) {
     if (!access.enforce) return null
     if (!access.userId) return { status: 401, body: { error: 'Entre na sua conta para continuar', code: 'unauthenticated' } }
+    if (publicAccounts() && !access.account?.active) return expired()
     if (!access.role) return { status: 403, body: { error: 'Você não faz parte desta mesa', code: 'not-member' } }
     return null
 }
@@ -87,7 +93,7 @@ export async function sheetOwner(mesa, slug) {
     if (!db) return { exists: false, owner: null }
     const key = `${mesa}:${slug}`
     const hit = owners.get(key)
-    if (hit && Date.now() - hit.at < OWNER_TTL_MS) return hit
+    if (!publicAccounts() && hit && Date.now() - hit.at < OWNER_TTL_MS) return hit
     const { data, error } = await db
         .from('sheets')
         .select('owner_id')
@@ -96,7 +102,7 @@ export async function sheetOwner(mesa, slug) {
         .maybeSingle()
     if (error) throw new Error(`sheets: ${error.message}`)
     const entry = { exists: !!data, owner: data?.owner_id ?? null, at: Date.now() }
-    owners.set(key, entry)
+    if (!publicAccounts()) owners.set(key, entry)
     return entry
 }
 

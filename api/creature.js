@@ -1,3 +1,4 @@
+import { catalogAllowed } from './_lib/saas.js'
 // Criaturas da AON. Dois modos no MESMO endpoint:
 //
 //   ?q= / ?minLevel= / ?maxLevel=  → busca (lista resumida, para a Iniciativa)
@@ -27,9 +28,10 @@ function parseLevel(value) {
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*')
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS')
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization')
 
   if (req.method === 'OPTIONS') return res.status(200).end()
+  if (!await catalogAllowed(req, res)) return
 
   // Modo ficha completa: nome exato, uma criatura só.
   const name = req.query?.name ? String(req.query.name).trim() : ''

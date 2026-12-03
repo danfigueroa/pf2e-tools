@@ -137,6 +137,20 @@ histórico (`?diary=`) → `src/modules/session-diary/AGENTS.md`; rolagens e est
   recém-criada). Usuário 3–30 de `[a-z0-9._-]`, senha ≥ 6. Senha esquecida: o GM gera provisória (`member-reset-password`).
   `accept_invite` é atômica, quem já é membro não consome. Convite vale para a mesa onde foi criado. A mesa nunca fica sem GM (409).
   Só o servidor escreve `role` (grant de coluna).
+- **Contas públicas (`saas.js`, `SAAS_ENABLED=1`)**: liga também a cobrança de login, e o `gate` responde 402
+  (`access-expired`) quando `account_status` não está ativo. Desligada, nada muda: é o modo das duas mesas de hoje.
+  Ligada, os caches de papel/dono ficam desligados (revogar tem que valer na hora), o `register` por convite fecha, o GM
+  não troca senha de ninguém e papel/remoção passam pela `change_table_member` (transacional, nunca tira o último GM).
+- Mesa criada por usuário tem id `m-<uuid sem hífens>` e só existe no banco: `mesaFrom` é **assíncrona** e consulta
+  `mesas` para esse formato. `mesa-create` usa `create_owned_table` (cria a mesa e o GM juntos, 5 por dia, repetir o
+  mesmo `requestId` devolve a mesma mesa). Ações da conta (`me`, `invite-accept`, `mesa-create`, `subscription-*`) vão
+  para `/api/state` sem `?mesa=`.
+- Endpoints da AON passam pelo `catalogAllowed` (sessão + conta ativa) só com `SAAS_ENABLED`; `clear-cache` e as
+  correções viram só de admin. `/api/health` exige `Bearer CRON_SECRET` nesse modo (o cron da Vercel manda sozinho).
+- **Stripe só em sandbox** (`stripe-test.js`): recusa `VERCEL_ENV=production` e chave que não seja `sk_test_`. O preço
+  vem das variáveis, nunca do cliente. O webhook mora em `/api/clear-cache?stripe=1` (limite de 12 funções, corpo bruto)
+  e **relê as assinaturas na Stripe** a cada evento, gravando com `revision` otimista: evento fora de ordem não regride.
+  Passo a passo de ativação: `docs/saas/IMPLANTACAO.md`.
 
 ## Fichas publicadas (`sheet-handler.js`, `sheet-store.js`, `sheet-draft.js`)
 

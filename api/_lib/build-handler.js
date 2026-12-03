@@ -30,7 +30,7 @@ import {
     assignBuild, createBuild, freeBuildSlug, listBuilds, listBuildVersions, memberNames, readBuild, readBuildVersion, readMesaRules, saveBuild, trashBuild, writeMesaRules,
 } from './build-store.js'
 import { currentRulesVersion } from './rules-core.js'
-import { MESA_IDS } from './mesas.js'
+import { mesaFrom } from './mesas.js'
 import { HOMEBREW_KINDS, deleteHomebrew, listHomebrew, saveHomebrew } from './homebrew-store.js'
 import { createSheetDraftFor } from './sheet-handler.js'
 import { recordFeat, safely } from './trophy-store.js'
@@ -207,7 +207,7 @@ export async function handleBuildRequest(mesa, method, query, body, ctx = {}) {
     // de origem (são de `mesa_rules`); o retrato e o estado da mesa não vão junto. O motor avisa o que a outra não libera.
     if (action === 'build-copy') {
         const toMesa = body.toMesa
-        if (typeof toMesa !== 'string' || !MESA_IDS.includes(toMesa) || toMesa === mesa) return fail(400, 'Mesa inválida')
+        if (typeof toMesa !== 'string' || !(await mesaFrom({ mesa: toMesa })) || !toMesa || toMesa === mesa) return fail(400, 'Mesa inválida')
         if (!localMode() && !(await memberRole(toMesa, access.userId))) return forbidden('Você não faz parte desta mesa')
         const state = sanitizeBuildState({ ...current.state, history: [] })
         if (!state) return fail(400, 'Personagem inválido')

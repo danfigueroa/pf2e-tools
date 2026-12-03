@@ -10,6 +10,9 @@
 // puro e não importa o TS) e na tabela `mesas` (as chaves estrangeiras). Mudou
 // uma, muda as outras — mesa nova também é uma migration.
 
+import { publicAccounts } from './saas.js'
+import { supabase } from './supabase.js'
+
 export const LEGACY_MESA = 'casa-do-gordo'
 export const MESA_IDS = [LEGACY_MESA, 'arton-1515']
 
@@ -18,8 +21,12 @@ export const MESA_IDS = [LEGACY_MESA, 'arton-1515']
  * legada; desconhecida é `null`, e quem chama responde 400 — um erro de
  * digitação no link não pode criar uma mesa fantasma.
  */
-export function mesaFrom(query) {
+export async function mesaFrom(query) {
     const id = query?.mesa
     if (id === undefined || id === '') return LEGACY_MESA
-    return MESA_IDS.includes(id) ? id : null
+    if (MESA_IDS.includes(id)) return id
+    if (!publicAccounts() || typeof id !== 'string' || !/^m-[0-9a-f]{32}$/.test(id)) return null
+    const { data, error } = await supabase().from('mesas').select('id').eq('id', id).maybeSingle()
+    if (error) throw error
+    return data?.id ?? null
 }

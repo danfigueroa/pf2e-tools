@@ -8,6 +8,7 @@
 // URL antiga do Blob (`https://<store>.public.blob.vercel-storage.com/tokens/…`)
 // ainda aponta para um arquivo daqui: `imagePath` aceita as duas.
 
+import { publicAccounts } from './saas.js'
 import { supabase } from './supabase.js'
 
 export const IMAGE_BUCKET = 'images'
@@ -25,6 +26,11 @@ export function imagePath(url) {
     let path = url.match(BLOB_URL_RE)?.[1] ?? null
     const base = process.env.SUPABASE_URL
     const prefix = base ? `${base.replace(/\/$/, '')}/storage/v1/object/public/${IMAGE_BUCKET}/` : null
+    const privatePrefix = base && base.replace(/\/$/, '') + '/storage/v1/object/authenticated/table-images/'
+    if (privatePrefix && url.startsWith(privatePrefix)) {
+        const scoped = url.slice(privatePrefix.length)
+        return /^(tokens|maps|monsters|journal|items|wiki)\/[a-z0-9-]{1,40}\/[a-z0-9-]{1,120}\.(webp|png|jpe?g)$/.test(scoped) ? scoped : null
+    }
     if (!path && prefix && url.startsWith(prefix)) path = url.slice(prefix.length)
     if (!path) return null
     path = decodeURIComponent(path.split('?')[0])
@@ -40,11 +46,21 @@ export function imagePath(url) {
 export const isMapOwnedImage = (url) => /^(maps|monsters)\//.test(imagePath(url) ?? '')
 
 /** Apaga do bucket as imagens destas URLs (as que forem nossas). Falha só vai para o log. */
-export async function deleteImages(urls) {
-    const paths = [...new Set(urls.map(imagePath).filter(Boolean))]
+export async function deleteImages(urls, actor) {
     const db = supabase()
-    if (paths.length === 0 || !db) return
-    const { error } = await db.storage.from(IMAGE_BUCKET).remove(paths)
-    // Imagem órfã no bucket não pode impedir o mapa de sumir da lista.
-    if (error) console.error('[images] Falha ao apagar:', error.message)
+    if (!db) return
+    const all = [...new Set(urls.map(imagePath).filter(Boolean))]
+    for (const bucket of [IMAGE_BUCKET, 'table-images']) {
+        let paths = all.filter(path => (path.split('/').length === 3) === (bucket === 'table-images'))
+        if (!paths.length) continue
+        if (publicAccounts() || bucket === 'table-images') {
+            if (!actor) continue
+            const owned = await db.rpc('owned_image_paths', { p_user: actor, p_bucket: bucket, p_paths: paths })
+            if (owned.error) { console.error('[images] Falha ao conferir o dono'); continue }
+            paths = owned.data ?? []
+        }
+        if (!paths.length) continue
+        const { error } = await db.storage.from(bucket).remove(paths)
+        if (error) console.error('[images] Falha ao apagar:', error.message)
+    }
 }

@@ -1,3 +1,4 @@
+import { catalogAllowed, publicAccounts } from './_lib/saas.js'
 // Busca genérica na AON. Dois modos:
 //
 //   ?name=       → descrição de item/habilidade, TRADUZIDA (comportamento legado)
@@ -33,11 +34,12 @@ export default async function handler(req, res) {
   // CORS
   res.setHeader('Access-Control-Allow-Origin', '*')
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS')
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization')
 
   if (req.method === 'OPTIONS') {
     return res.status(200).end()
   }
+  if (!await catalogAllowed(req, res)) return
   const lang = apiLang(req, res)
 
   // Modo catálogo do Criador: o pacote da lista (reserva do Storage) ou a busca pelo nome, do nosso banco.
@@ -46,7 +48,7 @@ export default async function handler(req, res) {
       const { status, body, cache } = await resolveRulesRequest({
         rules: String(req.query.rules), v: req.query.v, q: req.query.q, limit: req.query.limit,
       })
-      if (cache) res.setHeader('Cache-Control', cache)
+      if (cache && !publicAccounts()) res.setHeader('Cache-Control', cache)
       return res.status(status).json(body)
     } catch (error) {
       console.error('Rules API error:', error)

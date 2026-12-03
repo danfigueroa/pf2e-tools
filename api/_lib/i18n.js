@@ -12,6 +12,15 @@ export function langOf(query) {
 }
 
 const EXACT = new Map(Object.entries({
+  'Confirme seu e-mail para continuar': 'Confirm your email to continue',
+  'Limite diário de criação de mesas atingido': 'Daily table creation limit reached',
+  'O acesso desta conta expirou': 'Access for this account has expired',
+  'Cobrança de teste indisponível': 'Test billing is unavailable',
+  'Nenhuma assinatura para gerenciar': 'No subscription to manage',
+  'Plano inválido': 'Invalid plan',
+  'Sua conta já tem acesso': 'Your account already has access',
+  'Já existe uma tentativa de assinatura': 'There is already a checkout attempt in progress',
+  'Gerencie a assinatura existente no portal': 'Manage your existing subscription in the portal',
   'A ficha mudou enquanto o guia era gerado': 'The sheet changed while the guide was being generated',
   'A ficha foi publicada de novo enquanto você editava — reabra a ficha': 'The sheet was published again while you were editing — reopen the sheet',
   'O guia não pode ficar vazio': 'The guide can\'t be empty',
