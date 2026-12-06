@@ -32,12 +32,13 @@ export function englishLeft(pt, english = '') {
 // Metadado curto (alvo, área, duração, testes; não a prosa, que mantém ação e condição em inglês) vem do glossário palavra a
 // palavra e sai misturado ("one item você’re holding"): palavra do inglês que reaparece no português reprova. Escapam as
 // escritas igual nas duas línguas, o nome próprio (maiúscula no inglês, salvo perícia, que o português traduz) e o nome que
-// a AON escreve em minúscula entre espaços duplos ("double the  bathe in blood  ritual's rank") ou sem eles (o da própria
+// a AON escreve em minúscula entre espaços duplos ("double the  bathe in blood  ritual's rank"), depois deles até o fim
+// ("Strike with the  unfailing bow") ou sem eles (o da própria
 // entrada, "bind undead ’s spell rank").
 const SAME_IN_PT = new Set(('total cone cones animal animais eidolon familiar rank status ritual humanoide humanoid gp minion '
     + 'fortitude material mental planar natural similar horizontal elemental extra vigor mantis fey plus metal volume mythic '
     + 'interplanar extraplanar altar geas locus faerie servitor runelord thrall thralls no se a e o as os em de por ver for '
-    + 'item perfume perfumes yuzu sakaki').split(' '))
+    + 'item perfume perfumes yuzu sakaki aura auras celestial tuatara bugbear').split(' '))
 const SKILLS = new Set(('acrobatics arcana athletics crafting deception diplomacy intimidation lore medicine nature occultism '
     + 'religion society stealth survival thievery').split(' '))
 const plainWords = (text) => text.replace(PROPER, ' ').toLowerCase().match(/\p{L}[\p{L}’']+/gu) ?? []
@@ -45,7 +46,7 @@ export function shortFieldEnglish(pt, english, entryName = '') {
     if (english.length > 150) return false
     const names = new Set([
         ...plainWords(entryName.toLowerCase()),
-        ...(english.match(/ {2}[^ ].*? {2}/g) ?? []).flatMap(plainWords),
+        ...(english.match(/ {2}[^ ].*?(?: {2}|\s*$)/g) ?? []).flatMap(plainWords),
         ...(english.match(/\b[A-Z][\p{L}’']+/gu) ?? []).map((w) => w.toLowerCase()).filter((w) => !SKILLS.has(w)),
     ])
     const kept = new Set(plainWords(pt))
