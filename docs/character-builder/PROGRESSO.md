@@ -428,6 +428,9 @@
   - Ritmo: cerca de 1.000 entradas por dia de cota; faltam cerca de 4.000, ou 4 dias.
   - Português, segunda rodada (parada em 2026-12-03 com a cota no fim, a ~30 entradas por hora): 1.844/5.099. Completos também: armas 511/511, familiares 110/110, relíquias 105/105. Quase completos: companheiros animais 74/76 (Boar e Thorngrip Shuffler), escudos 131/132 (Sanguine Klar), ações 330/343 (as mesmas 13 falham nas duas rodadas: Arrow Splits Arrow, Destructive Vengeance, Drink of my Foes, Enlightenment in Adversity, Flash of Grandeur, Glimpse of Redemption, Iron Command, Liberating Step, Reap the Field, Retributive Strike, Selfish Shield, "Strike, Breathe, Rend", Tail Escape). Parcial: equipamento geral 282/493. Por começar: itens empunhados 1/465, vestidos 7/607, cajados e varinhas 1/387, consumíveis 7/1.585.
   - Faltam 3.255, ou cerca de 4 dias de cota no ritmo das duas rodadas (~800 a 1.000 por dia).
+  - Português, terceira rodada (parada em 2026-12-06 com o Groq em 429 e os Gemini esgotados): 3.245/5.099. Completos também: ações 343/343, companheiros animais 76/76, escudos 132/132, equipamento geral 493/493. Quase completos: itens empunhados 464/465, vestidos 601/607. Parciais: cajados e varinhas 86/387, consumíveis 39/1.585.
+  - As 13 ações que falhavam reprovavam no metadado curto por palavra escrita igual nas duas línguas (aura, celestial, tuatara, bugbear) e por nome de item em minúscula no fim do campo ("Strike with the  unfailing bow"); a conferência passou a aceitá-los (`4065d0c`). Correções à mão, aprovadas pela conferência antes de gravar: "aura do seu champion" virou "sua aura de campeão" em 5 gatilhos de campeão, "ovarem" virou "ousarem" no Iron Command, e o "(grabbed)" saiu do Tail Escape.
+  - Faltam 1.854, quase todas nos consumíveis: cerca de 2 dias de cota.
 
 #### Tamanho do que falta
 
