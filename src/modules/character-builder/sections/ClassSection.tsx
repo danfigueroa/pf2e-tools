@@ -5,6 +5,7 @@ import { greenInk, ink, parchment } from '../../../theme';
 import { tr } from '../../../i18n';
 import { ContentPicker } from '../components/ContentPicker';
 import { DeityField } from '../components/DeityField';
+import { optionFacts } from '../components/entryFacts';
 import { ContentBadge, Folio, Label, PendCount, Pill, ProfPill, SectionHead } from '../components/ui';
 import { cardSx, warmShadow } from '../components/uiTokens';
 import { attributeLabel } from '../engine/attributes';
@@ -162,7 +163,7 @@ export function ClassSection({ state, update, core, mesaRules, canEdit, index, c
         secondary={(e) => (e.class ? `${e.class.hp ?? '—'} ${tr('PV', 'HP')} · ${(e.class.keyAttribute ?? []).map(attributeLabel).join('/')}` : undefined)} />
       {subclasses.filter((sl) => sl.key === picker).map((sl) => (
         <ContentPicker key={sl.key} open title={sl.label} entries={sl.options} value={sl.chosen}
-          onPick={canEdit && !sl.fixed ? (id) => setChoice(update, sl.key, { id }) : undefined} onClose={() => setPicker(null)} mesaRules={mesaRules} />
+          onPick={canEdit && !sl.fixed ? (id) => setChoice(update, sl.key, { id }) : undefined} onClose={() => setPicker(null)} mesaRules={mesaRules} facts={optionFacts} />
       ))}
     </Stack>
   );

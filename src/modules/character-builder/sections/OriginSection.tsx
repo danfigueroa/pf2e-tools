@@ -7,6 +7,7 @@ import { ink } from '../../../theme';
 import { locale, tr } from '../../../i18n';
 import { ContentPicker } from '../components/ContentPicker';
 import { DeityField } from '../components/DeityField';
+import { entryGrants, heritageFacts } from '../components/entryFacts';
 import { TermLink } from '../components/TermLink';
 import { senseRule, SIZE_RULE } from '../components/ruleTerms';
 import { pickerEditions } from '../remaster';
@@ -130,7 +131,7 @@ export function OriginSection({ state, update, core, mesaRules, compiled, canEdi
         meta={ancestryMeta ?? tr('PV, tamanho, deslocamento, boosts e idiomas', 'HP, size, speed, boosts and languages')} trailing={ancestry ? chevron : undefined} />
       <Folio icon={<HeritageIcon />} label={tr('Herança', 'Heritage')} todo={!heritage} disabled={!canEdit} onClick={() => setPicker('heritage')}
         name={heritage?.name ?? tr('Escolher herança', 'Choose a heritage')}
-        meta={heritage ? (heritage.heritage?.ancestry ? heritage.summary?.slice(0, 90) : tr('Herança versátil', 'Versatile heritage')) : tr('Da ancestralidade ou versátil', 'From the ancestry or versatile')}
+        meta={heritage ? [heritage.heritage?.ancestry ? null : tr('Herança versátil', 'Versatile heritage'), ...entryGrants(heritage)].filter(Boolean).join(' · ') || tr('Toque para ler a descrição', 'Tap to read the description') : tr('Da ancestralidade ou versátil', 'From the ancestry or versatile')}
         trailing={heritage ? chevron : undefined} />
       <Folio icon={<BackgroundIcon />} label={tr('Background', 'Background')} todo={!background} disabled={!canEdit} onClick={() => setPicker('background')}
         name={background?.name ?? tr('Escolher background', 'Choose a background')}
@@ -195,7 +196,7 @@ export function OriginSection({ state, update, core, mesaRules, compiled, canEdi
         onPick={(id) => pick('ancestry', id)} onClose={() => setPicker(null)} mesaRules={mesaRules} facts={ancestryFacts}
         secondary={(e) => (e.ancestry ? `${e.ancestry.hp ?? '—'} ${tr('PV', 'HP')} · ${boostText(e.ancestry.boosts)}` : undefined)} />
       <ContentPicker open={picker === 'heritage'} title={tr('Herança', 'Heritage')} entries={heritages} value={state.origin.heritage}
-        onPick={(id) => pick('heritage', id)} onClose={() => setPicker(null)} mesaRules={mesaRules}
+        onPick={(id) => pick('heritage', id)} onClose={() => setPicker(null)} mesaRules={mesaRules} facts={heritageFacts}
         secondary={(e) => (e.heritage?.ancestry ? e.heritage.ancestry : tr('versátil', 'versatile'))} />
       <ContentPicker open={picker === 'background'} title={tr('Background', 'Background')} entries={core.backgrounds} value={state.origin.background}
         onPick={(id) => pick('background', id)} onClose={() => setPicker(null)} mesaRules={mesaRules} facts={backgroundFacts}
