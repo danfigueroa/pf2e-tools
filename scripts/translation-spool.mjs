@@ -189,18 +189,29 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const folder = join(dir, 'chunks')
     // Os chunks antigos ficam: o arquivo de prompts das pastas mais antigas vem deles.
     mkdirSync(folder, { recursive: true })
-    const chunks = []
-    let current = []
-    let size = 0
+    // Prompts de um trecho só com a mesma instrução: ela vai uma vez no topo do chunk, e cada item leva só o texto.
+    const headOf = (prompt) => (SINGLE_HEAD.exec(prompt) ?? FIX_HEAD.exec(prompt))?.[0] ?? null
+    const groups = new Map()
     for (const [key, prompt] of open) {
-        if (current.length && size + prompt.length > limit) { chunks.push(current); current = []; size = 0 }
-        current.push(`=== ${key}\n${prompt}\n`)
-        size += prompt.length
+        const head = headOf(prompt)
+        if (!groups.has(head)) groups.set(head, [])
+        groups.get(head).push([key, head ? prompt.slice(head.length) : prompt])
     }
-    if (current.length) chunks.push(current)
+    const chunks = []
+    for (const [head, items] of groups) {
+        const title = head ? `Instrução para TODOS os itens deste arquivo (cada item abaixo é só o texto a traduzir):\n${head.trim()}\n\n` : ''
+        let current = []
+        let size = 0
+        for (const [key, body] of items) {
+            if (current.length && size + body.length > limit) { chunks.push(title + current.join('\n')); current = []; size = 0 }
+            current.push(`=== ${key}\n${body}\n`)
+            size += body.length
+        }
+        if (current.length) chunks.push(title + current.join('\n'))
+    }
     // Numeração que não colide com respostas de rodadas anteriores.
     const used = existsSync(join(dir, 'answers')) ? readdirSync(join(dir, 'answers')).map((f) => parseInt(f, 10)).filter(Number.isFinite) : []
     const start = (used.length ? Math.max(...used) : 0) + 1
-    chunks.forEach((c, i) => writeFileSync(join(folder, `${String(start + i).padStart(3, '0')}.txt`), c.join('\n')))
+    chunks.forEach((c, i) => writeFileSync(join(folder, `${String(start + i).padStart(3, '0')}.txt`), c))
     console.log(`${open.length} prompts em ${chunks.length} chunks (${folder}), a partir de ${String(start).padStart(3, '0')}`)
 }
