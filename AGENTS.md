@@ -1,7 +1,8 @@
 # AGENTS.md
 
-**Covil de Dados** (antes "PF2e Toolkit"; repositório, pacote, rotas, chaves de storage e tabelas seguem `pf2e-tools`
-de propósito). SPA React 19 + TypeScript + Vite + MUI 7 com ferramentas para Pathfinder 2e **Remaster**, usada na mesa,
+**Dice Lair** (antes "Covil de Dados" e, antes disso, "PF2e Toolkit"; repositório, pacote, rotas, chaves de storage e tabelas
+seguem `pf2e-tools` de propósito, e os identificadores internos `covil` — `build.covil` das fichas, `covil.operator` e
+triggers do banco — também ficam). SPA React 19 + TypeScript + Vite + MUI 7 com ferramentas para Pathfinder 2e **Remaster**, usada na mesa,
 no celular. Produto e elenco: `README.md`.
 
 **O `.env` de desenvolvimento aponta para produção.** Para testes, use a mesa `arton-1515` com slugs `teste-*` e
@@ -28,7 +29,7 @@ ao alterar o handler da wiki em `api/_lib/` ou o `tableState.ts` a partir da fic
 | Estatísticas da Mesa (`/historico`) | `src/modules/session-diary/AGENTS.md` |
 | Diário de Campanha (`/diario-campanha/:id?`) e editor Markdown | `src/modules/campaign-journal/AGENTS.md` |
 | Wiki da Mesa (`/wiki/:id?`) | `src/modules/wiki/AGENTS.md` |
-| Troféus do Covil (`/trofeus/:user?`) | `src/modules/trophies/AGENTS.md` |
+| Troféus do Dice Lair (`/trofeus/:user?`) | `src/modules/trophies/AGENTS.md` |
 | Transformação (`/transformation`) | `src/modules/transformation-statblock/AGENTS.md` |
 | Escalar Monstro (`/escalar-monstro`) | `src/modules/monster-scaler/AGENTS.md` |
 
@@ -199,9 +200,11 @@ publicam por cima, restauram e escrevem o estado do personagem; ler é de qualqu
 
 ## Marca
 
-Kit em `brand/covil-de-dados/` (`LEIA-ME.md`: cores, fontes, qual arquivo usar). **Não recolora nem estique os SVGs**;
-sobre foto/textura, as versões `-1cor-`; abaixo de 48 px, `covil-simbolo-reduzido`. A `og:image` usa URL absoluta do
-domínio de produção (`index.html`). O aviso "Ferramenta de fã, não oficial" fica no rodapé da sidebar e da Início.
+Kit em `brand/dice-lair/` (`LEIA-ME.md`: cores, fontes, qual arquivo usar). **Não recolora nem estique os SVGs**;
+sobre foto/textura, as versões `-1cor-`; abaixo de 48 px, `dice-lair-simbolo-reduzido`. A `og:image` usa URL absoluta do
+domínio de produção (`index.html`). O nome é um só nos dois idiomas, e o `<head>` estático
+(título, `og:*`, manifest) é em inglês, porque a maior parte do público é dos EUA e a prévia do link não sabe o idioma de quem abre.
+Nome visível = "Dice Lair"; "covil" como substantivo comum (troféus "Alma do Covil" em português) pode ficar. O aviso "Ferramenta de fã, não oficial" fica no rodapé da sidebar e da Início.
 
 ## Git
 

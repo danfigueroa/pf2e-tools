@@ -3,7 +3,7 @@
 - `AuthGate`: login → convite → app. Toda a tela de entrada é um chunk lazy (`LoginPage`).
 - Formulário num painel de pergaminho (desktop: logo empilhado no topo; celular: logo horizontal no cabeçalho verde). Tem os
   seletores de idioma e tema.
-- **Vitrine "Conheça o Covil"**: cenas animadas **desenhadas em código** (decisão do usuário: nada de captura de tela),
+- **Vitrine "Conheça o Dice Lair"**: cenas animadas **desenhadas em código** (decisão do usuário: nada de captura de tela),
   com dados fictícios e **sem rede** — a tela é pública. Cena nova = um arquivo em `onboarding/scenes/` + entrada em `SCENES`.
   - Cada cena **imita a tela real** do módulo (mesmos cartões, rótulos, ícones e cores, em miniatura): a vitrine promete o
     que a pessoa vai encontrar. Mudou o visual de uma tela, revise a cena dela.

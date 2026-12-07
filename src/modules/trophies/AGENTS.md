@@ -1,4 +1,4 @@
-# Troféus do Covil (`/trofeus/:user?`, `src/modules/trophies/`; servidor em `api/_lib/trophies.js`, `trophy-store.js`, `trophy-handler.js`)
+# Troféus do Dice Lair (`/trofeus/:user?`, `src/modules/trophies/`; servidor em `api/_lib/trophies.js`, `trophy-store.js`, `trophy-handler.js`)
 
 Gamificação estilo PSN/Xbox. Decisões do usuário: **global por conta** (soma as mesas; o troféu guarda onde foi ganho), a
 mesa vê tudo + ranking, **todo mundo do zero** (nada retroativo), **o GM tem conjunto e ranking próprios**.

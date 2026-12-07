@@ -1,4 +1,4 @@
-# Covil de Dados 🎲
+# Dice Lair 🎲
 
 **Ferramentas para jogadores e mestres de Pathfinder 2e Remaster**
 
@@ -29,7 +29,7 @@ No ar em **https://pathfinder.danielfigueroa.dev**. Ferramenta de fã, não ofic
 
 ## 🎯 Sobre o Projeto
 
-O **Covil de Dados** (antes PF2e Toolkit; o repositório e o pacote seguem `pf2e-tools`) nasceu para tirar da mesa o
+O **Dice Lair** (antes Covil de Dados e, antes disso, PF2e Toolkit; o repositório e o pacote seguem `pf2e-tools`) nasceu para tirar da mesa o
 trabalho repetitivo de **Pathfinder 2nd Edition (Remaster)**: somar modificadores, lembrar condições, contar ações e
 slots, aplicar dano em área, procurar regra no meio do turno.
 
@@ -48,14 +48,14 @@ Princípios:
 | Ferramenta                       | Rota                    | O que faz                                                                          |
 | -------------------------------- | ----------------------- | ---------------------------------------------------------------------------------- |
 | **Início**                       | `/`                     | A mesa viva: próxima sessão, seu personagem, combate em andamento, grupo e última sessão |
-| **Personagens** (Criador)        | `/personagens/:id?`     | Cria e evolui personagens no próprio Covil (sem Pathbuilder) e aplica a ficha na mesa |
+| **Personagens** (Criador)        | `/personagens/:id?`     | Cria e evolui personagens no próprio Dice Lair (sem Pathbuilder) e aplica a ficha na mesa |
 | **Ficha Virtual**                | `/ficha-virtual`        | Ficha interativa que rola, gasta recursos e mostra as regras da AON (do Criador ou do Pathbuilder) |
 | **Iniciativa**                   | `/iniciativa`           | Ordem de turnos, dano em área, condições, aflições, dano persistente e escudos     |
 | **Mapa de Combate**              | `/mapa/:id?`            | VTT com grid de 5 ft, tokens com PV, régua, áreas de efeito, desenhos e dados      |
 | **Estatísticas da Mesa**         | `/historico`            | As rolagens de cada sessão: média do d20, destaques, ranking e "o d20 é justo?"   |
 | **Diário de Campanha** (GM)      | `/diario-campanha/:id?` | Preparação das sessões, catálogo, ganchos, encontros com XP e "Mostrar à mesa"    |
 | **Wiki da Mesa**                 | `/wiki/:id?`            | O mundo escrito por todos, com histórico, autoria e trechos que só o GM vê        |
-| **Troféus do Covil**             | `/trofeus/:user?`       | Troféus por conta (bronze a platina), perfil com nível e ranking da mesa          |
+| **Troféus do Dice Lair**         | `/trofeus/:user?`       | Troféus por conta (bronze a platina), perfil com nível e ranking da mesa          |
 | **Transformação**                | `/transformation`       | Stat block de qualquer _battle form_ do Remaster, exportável                      |
 | **Escalar Monstro**              | `/escalar-monstro`      | Adapta uma criatura da AON para outro nível pelas tabelas do GM Core               |
 | **Membros** e **Mesa** (GM)      | `/membros`, `/mesa`     | Convites, papéis, senhas provisórias e donos das fichas; nome e sessão da mesa    |
@@ -84,7 +84,7 @@ Princípios:
 
 ### 🧙 Criador de Personagem
 
-Cria e evolui personagens de PF2e Remaster dentro do Covil, no lugar do Pathbuilder. Detalhe em `docs/character-builder/`.
+Cria e evolui personagens de PF2e Remaster dentro do Dice Lair, no lugar do Pathbuilder. Detalhe em `docs/character-builder/`.
 
 -   **Escolhas, não números**: o personagem guarda só o que o jogador escolheu; o motor calcula tudo (atributos com boost
     parcial, perícias, proficiências por nível, talentos com pré-requisito, magias por dia, equipamento, golpes, CA).
@@ -217,7 +217,7 @@ métrica e **"O d20 é justo?"** — em textos para quem joga, não para quem pr
     escreve **trechos do mestre** (`:::mestre … :::`) que o servidor nunca entrega ao jogador.
 -   Ligada ao Diário: o Elenco aceita páginas da Wiki e o Resumo da sessão vira **crônica**.
 
-### 🏆 Troféus do Covil
+### 🏆 Troféus do Dice Lair
 
 92 troféus (76 de jogador, 16 de GM) por feitos na plataforma: escrever o background, anotar em sessões seguidas, tirar
 20 natural, o maior dano da noite… Todo troféu ainda não ganho é **secreto**. Perfil com nível e pontos, coleção, ranking
@@ -367,7 +367,7 @@ pf2e-tools/
 │   ├── characters/         # fichas dos presets (JSON do Pathbuilder)
 │   └── descriptions/       # descrições pré-traduzidas por personagem (pt e en/)
 ├── scripts/                # conferências e manutenção, rodados à mão (ver Testes)
-├── brand/covil-de-dados/   # logo, símbolo e o guia da marca
+├── brand/dice-lair/        # logo, símbolo e o guia da marca
 └── src/
     ├── App.tsx             # rotas (todo módulo é carregado sob demanda)
     ├── layouts/            # moldura: sidebar, barra de abas do celular, navegação
@@ -488,7 +488,7 @@ publicadas), `seed-presets.mjs`, `grant-gm.mjs`.
     das classes do elenco
 -   Iniciativa com dano em área, aflições, dano persistente, escudos e encontros na nuvem
 -   Mapa de Combate com tempo real, gestos ao vivo, áreas de efeito, mapas privados e a ficha ao lado
--   Estatísticas da Mesa, Diário de Campanha, Wiki da Mesa e Troféus do Covil
+-   Estatísticas da Mesa, Diário de Campanha, Wiki da Mesa e Troféus do Dice Lair
 -   Transformação e Escalar Monstro
 -   Contas com usuário e senha, convites, papéis e donos de ficha; várias mesas
 -   Plataforma em português e inglês; tema escuro; Início por papel; notificações; busca ⌘K
