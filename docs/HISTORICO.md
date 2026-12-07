@@ -18,6 +18,12 @@ Registro do que subiu nas áreas sem `PROGRESSO.md` próprio, com os commits.
 
 ## Tela de entrada
 
+- **2026-12-06 — Tela de entrada maior e com a vitrine em destaque.** No desktop a vitrine ocupa a coluna verde inteira: as
+  cenas seguem desenhadas em 560 × 260 px e o palco as amplia por escala (até 1,75×), e a partir de 1200 px as ferramentas
+  viram abas da janela. Título maior e sem a palavra em dourado; logo empilhado de 120 para 200 px no painel (versão para
+  fundo escuro no tema escuro, onde antes o "DICE" sumia) e seletores de tema e idioma no canto do painel; no celular, logo
+  de 60 px com os seletores numa linha acima. Conferido a 320, 375, 1024 e 1440 px, nos dois temas e em inglês. Commits:
+  `57ca4f3` (palco), `151116e` (abas), `9cb685e` (página), `26cad2e` (regras).
 - **2026-12-06 — Vitrine "Conheça o Dice Lair" redesenhada a partir das telas reais.** As 8 cenas continuam desenhadas em
   código, sem rede, mas agora copiam os cartões, rótulos e cores de cada módulo (capturados no Brave): cabeçalho e
   pílulas do Criador, cartões de Condições/Ações/PV da Ficha, o cartão real de rolagem, a barra do encontro da
