@@ -324,12 +324,12 @@ export function LevelDisc({ n, look, size = 40 }: { n: number; look: RibbonLook;
 }
 
 /** Linha de diferença: rótulo, antes (riscado), depois e o delta. */
-export function DiffRows({ rows }: { rows: { label: string; from?: string; to: string; delta?: string }[] }) {
+export function DiffRows({ rows }: { rows: { label: string; from?: string; to: string; delta?: string; why?: string }[] }) {
   return (
     <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto auto auto', gap: '8px 10px', alignItems: 'center', fontSize: 14 }}>
       {rows.map((r) => (
         <Box key={r.label} sx={{ display: 'contents' }}>
-          <span>{r.label}</span>
+          <Box component="span" sx={{ minWidth: 0 }}>{r.label}{r.why && <Box component="span" sx={{ display: 'block', fontSize: 12, color: ink.secondary }}>{r.why}</Box>}</Box>
           <Box component="span" sx={{ color: ink.disabled, textDecoration: r.from ? 'line-through' : 'none', fontVariantNumeric: 'tabular-nums' }}>{r.from ?? ''}</Box>
           <Box component="span" sx={{ fontWeight: 700, color: greenInk.main, fontVariantNumeric: 'tabular-nums' }}>{r.to}</Box>
           <Box component="span" sx={{ fontSize: 12, fontWeight: 700, color: status.success, bgcolor: r.delta ? tint.ok : 'transparent', borderRadius: 999, px: '7px', py: '1px', whiteSpace: 'nowrap' }}>{r.delta ?? ''}</Box>

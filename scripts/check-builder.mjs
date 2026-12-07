@@ -530,6 +530,14 @@ const knownOf = (className, level, keyAttribute) => {
 }
 expect('Cleric conhece a lista divina inteira (Player Core pg. 108)', knownOf('Cleric', 1, 'wis')?.kind, 'list')
 {
+    // Subir de nível diz por que cada número mudou, pelas parcelas.
+    const { changeWhy } = await import('../src/modules/character-builder/components/levelDiff.ts')
+    expect('motivo: grau que troca de nome e parcela que muda', changeWhy({ total: 5, parts: [{ label: 'Treinado', value: 3 }, { label: 'CON', value: 2 }] },
+        { total: 9, parts: [{ label: 'Especialista', value: 6 }, { label: 'CON', value: 3 }] }), 'Treinado → Especialista · CON +1')
+    expect('motivo: PV por nível sem o multiplicador', changeWhy({ total: 24, parts: [{ label: 'Classe × 3', value: 24 }, { label: 'CON × 3', value: 0 }] },
+        { total: 32, parts: [{ label: 'Classe × 4', value: 32 }, { label: 'CON × 4', value: 0 }] }), 'Classe +8')
+}
+{
     // Avisos legíveis: elemento de regra do Foundry vira frase; escolha sem lugar diz a vaga e o nome.
     const { effectMessage, orphanMessage } = await import('../src/modules/character-builder/engine/warnText.ts')
     expect('elemento de regra do Foundry não aparece cru', /ItemAlteration/.test(effectMessage('Poison Weapon', 'ItemAlteration')), false)

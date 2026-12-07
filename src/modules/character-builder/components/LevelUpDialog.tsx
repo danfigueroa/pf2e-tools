@@ -18,7 +18,8 @@ import { cardSx } from './uiTokens';
 export function LevelUpDialog({ open, onClose, onConfirm, current, next, name, className, portrait }: {
   open: boolean;
   onClose: () => void;
-  onConfirm: () => void;
+  /** Sobe; com `key`, vai depois à escolha que o cartão tocado pede. */
+  onConfirm: (key?: string) => void;
   current: Compiled;
   next: Compiled | null;
   name: string;
@@ -54,8 +55,8 @@ export function LevelUpDialog({ open, onClose, onConfirm, current, next, name, c
           </SectionHead>
           {asks.length === 0 && <Box sx={{ fontSize: 14, color: ink.secondary }}>{tr('Nenhuma escolha nova.', 'No new choice.')}</Box>}
           {asks.map((a) => (
-            <SlotCard key={a.key} look="todo" kicker={tr(`${a.label} · nível ${to}`, `${a.label} · level ${to}`)} name={tr('Escolher', 'Choose')}
-              trailing={<OpenIcon fontSize="small" sx={{ color: gold.deep }} />} />
+            <SlotCard key={a.key} look="todo" kicker={tr(`${a.label} · nível ${to}`, `${a.label} · level ${to}`)} name={tr('Subir e escolher', 'Level up and choose')}
+              onClick={() => onConfirm(a.key)} trailing={<OpenIcon fontSize="small" sx={{ color: gold.deep }} />} />
           ))}
         </Box>
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
@@ -77,7 +78,7 @@ export function LevelUpDialog({ open, onClose, onConfirm, current, next, name, c
       </Box>
       <Box sx={{ flex: 'none', px: 2, py: 1.25, pb: { xs: 'calc(10px + env(safe-area-inset-bottom))', sm: 1.25 }, bgcolor: parchment.paper, borderTop: `1px solid ${rule}`, display: 'flex', gap: 1.25 }}>
         <Button variant="outlined" sx={{ flex: 1 }} onClick={onClose}>{tr('Cancelar', 'Cancel')}</Button>
-        <Button variant="contained" sx={{ flex: 1.6 }} onClick={onConfirm}>{tr(`Subir para o nível ${to}`, `Level up to ${to}`)}</Button>
+        <Button variant="contained" sx={{ flex: 1.6 }} onClick={() => onConfirm()}>{tr(`Subir para o nível ${to}`, `Level up to ${to}`)}</Button>
       </Box>
     </Dialog>
   );

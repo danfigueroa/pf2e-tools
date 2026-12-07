@@ -687,11 +687,14 @@ export function BuilderMode({ buildId }: { buildId: string }) {
       {compiled && levelUpOpen && (
         <LevelUpDialog open onClose={() => setLevelUpOpen(false)} current={compiled} next={nextCompiled} name={state.name} className={clsName ?? undefined}
           portrait={state.details.portrait}
-          onConfirm={() => {
+          onConfirm={(key) => {
             setLevelUpOpen(false);
             update((s) => ({ ...s, level: Math.min(20, s.level + 1) }));
             setGuided(false);
-            setTab('progression');
+            // O cartão tocado leva à escolha dele (talento abre no slot; o resto, na aba).
+            const target = key ? tabOf(key) : 'progression';
+            setTab(target);
+            if (key && target === 'progression') setFocus((f) => ({ key, n: (f?.n ?? 0) + 1 }));
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }} />
       )}
