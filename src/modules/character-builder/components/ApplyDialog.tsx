@@ -120,7 +120,7 @@ export function ApplyDialog({ open, onClose, buildId, slug: buildSlug, compiled,
   );
 
   const compact = (
-    <CharacterSummary name={name} subtitle={subtitle} src={src ?? undefined} compiled={compiled}
+    <CharacterSummary name={name} subtitle={subtitle} portrait={portrait} compiled={compiled}
       head={{ title: tr('Ficha compacta', 'Compact sheet'), right: <Box component="span" sx={{ fontWeight: 500, color: chrome.textSoft }}>{tr('como a mesa vai ver', 'how the table will see it')}</Box> }} />
   );
 

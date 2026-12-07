@@ -21,6 +21,7 @@ import type { FeatSlot } from './engine/slots';
 import { ArchetypeDedicationPicker } from './components/ArchetypeDedicationPicker';
 import { CharacterHero, SaveIndicator } from './components/CharacterHero';
 import { heroSubtitle } from './components/heroText';
+import { CharacterSummary } from './components/CharacterSummary';
 import { PendingAside, PendingSheet } from './components/PendingPanel';
 import { OriginSection } from './sections/OriginSection';
 import { ClassSection } from './sections/ClassSection';
@@ -56,7 +57,7 @@ import { Label, PendDot, StateBadge, type PublishState } from './components/ui';
 import { cardSx, goldButtonSx, tint, warmShadow } from './components/uiTokens';
 
 /** Os passos da criação guiada: o começo, as seções na ordem do livro e a revisão. */
-type Step = 'start' | Exclude<BuilderTab, 'companions' | 'actions'> | 'review';
+type Step = 'start' | Exclude<BuilderTab, 'companions' | 'actions' | 'summary'> | 'review';
 const STEPS: Step[] = ['start', 'origin', 'class', 'attributes', 'progression', 'skills', 'spells', 'equipment', 'details', 'review'];
 const STEP_LABEL: Record<Step, string> = {
   start: tr('Começo', 'Start'), origin: TAB_LABEL.origin, class: TAB_LABEL.class, attributes: TAB_LABEL.attributes, skills: TAB_LABEL.skills,
@@ -398,6 +399,7 @@ export function BuilderMode({ buildId }: { buildId: string }) {
       case 'attributes': return <AttributesSection {...sectionProps} />;
       case 'skills': return <SkillsSection {...sectionProps} />;
       case 'actions': return <ActionsSection {...sectionProps} />;
+      case 'summary': return <CharacterSummary name={state.name} subtitle={subtitle} portrait={state.details.portrait} compiled={sectionProps.compiled} head={{ title: tr('Resumo', 'Summary') }} full />;
       case 'spells': return <SpellsSection {...sectionProps} spells={rules.feats.filter((e) => e.type === 'spell' || e.type === 'ritual')} />;
       case 'equipment':
         return <EquipmentSection {...sectionProps} entries={rules.feats} sheet={exportSheet}
@@ -414,7 +416,7 @@ export function BuilderMode({ buildId }: { buildId: string }) {
 
   // Marca de cada seção na navegação: pendências em ouro ou ✓.
   const mark = (key: BuilderTab) => {
-    if (key === 'actions') return null;
+    if (key === 'actions' || key === 'summary') return null;
     const n = tabPending(key);
     return n ? { text: String(n), color: gold.deep } : key === 'companions' && !state.companions.length ? { text: '—', color: ink.secondary } : { text: '✓', color: status.success };
   };

@@ -3,6 +3,7 @@ import { Box } from '@mui/material';
 import { displayFont, gold, ink, parchment, rule, TRADITION_COLORS } from '../../../theme';
 import { locale, tr } from '../../../i18n';
 import { SKILLS } from '../../character-viewer/checks';
+import { useImageUrl } from '../../../services/images';
 import { attributeLabel } from '../engine/attributes';
 import { ATTRIBUTES, SKILL_ATTRIBUTE, type Compiled, type Rank, type SkillKey, type Stat } from '../engine/types';
 import { BandHead, Medallion, ProfPill, SectionHead } from './ui';
@@ -45,15 +46,16 @@ const Fact = ({ label, children }: { label: string; children: ReactNode }) => (
  * CD de classe, deslocamentos, sentidos, idiomas, resistências, proficiências, todos os golpes e Volume, cada número
  * com a conta ao toque.
  */
-export function CharacterSummary({ name, subtitle, src, compiled, head, full }: {
+export function CharacterSummary({ name, subtitle, portrait, compiled, head, full }: {
   name: string;
   subtitle: string;
-  src?: string;
+  portrait?: string;
   compiled: Compiled;
   /** O título da faixa (padrão "Ficha compacta") e o que vai à direita dela. */
   head?: { title: string; right?: ReactNode };
   full?: boolean;
 }) {
+  const src = useImageUrl(portrait) ?? undefined;
   const mod = compiled.attributes.mod;
   const st = compiled.stats;
   const big = (label: string, stat: Stat, value: string) => (

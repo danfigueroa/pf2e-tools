@@ -2,9 +2,9 @@ import { tr } from '../../i18n'
 
 /* i18n-ignore-file */
 // Seções do editor e em qual delas cada pendência/aviso do motor se resolve (pela chave do slot).
-export type BuilderTab = 'progression' | 'origin' | 'class' | 'attributes' | 'skills' | 'actions' | 'spells' | 'equipment' | 'companions' | 'details'
+export type BuilderTab = 'progression' | 'origin' | 'class' | 'attributes' | 'skills' | 'actions' | 'spells' | 'equipment' | 'companions' | 'details' | 'summary'
 
-export const TABS: BuilderTab[] = ['origin', 'class', 'attributes', 'progression', 'skills', 'spells', 'equipment', 'companions', 'details', 'actions']
+export const TABS: BuilderTab[] = ['origin', 'class', 'attributes', 'progression', 'skills', 'spells', 'equipment', 'companions', 'details', 'actions', 'summary']
 
 export const TAB_LABEL: Record<BuilderTab, string> = {
     progression: tr('Talentos', 'Feats'),
@@ -17,6 +17,7 @@ export const TAB_LABEL: Record<BuilderTab, string> = {
     equipment: tr('Equipamento', 'Equipment'),
     companions: tr('Companheiros', 'Companions'),
     details: tr('Detalhes', 'Details'),
+    summary: tr('Resumo', 'Summary'),
 }
 
 export const TAB_HELP: Record<BuilderTab, string> = {
@@ -40,6 +41,8 @@ export const TAB_HELP: Record<BuilderTab, string> = {
         'Add a familiar or animal companion and choose its available abilities or advancements.'),
     details: tr('Preencha a identidade e a história do personagem. Registre ajustes manuais que sua mesa usa.',
         'Fill in your character’s identity and backstory. Record any manual adjustments your table uses.'),
+    summary: tr('O personagem inteiro numa página: defesas, perícias, sentidos, idiomas, proficiências e golpes. Toque num número para ver a conta.',
+        'The whole character on one page: defenses, skills, senses, languages, proficiencies and Strikes. Tap a number to see the math.'),
 }
 
 const ATTRS = new Set(['str', 'dex', 'con', 'int', 'wis', 'cha'])
