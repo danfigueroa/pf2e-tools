@@ -14,6 +14,7 @@ import {
   catalogItems, customItemId, formatBulk, formatGp, groupByKind, groupByPlace, ICON_PATH, inUse, isContainer, isRunic, itemDisplayName, itemLevel,
   itemTraits, itemKind, newInventoryKey, stacks, whereLabel, type ItemKind,
 } from '../components/equipmentModel';
+import { useItemNames } from '../components/itemText';
 import { ItemBench } from '../components/ItemBench';
 import { ItemCatalog, type BagLine } from '../components/ItemCatalog';
 import { RunePicker } from '../components/RunePicker';
@@ -61,6 +62,7 @@ function socketsOf(it: ResolvedItem, kind: ItemKind, level: number, index: Secti
  * (`engine/equipment.ts`) e os itens do catálogo importado; nada aqui consulta a AON.
  */
 export function EquipmentSection({ state, update, compiled, canEdit, mesaRules, entries, wealth, index, sheet }: EquipmentProps) {
+  useItemNames();
   const [view, setView] = useState<'kind' | 'place'>('kind');
   const [query, setQuery] = useState('');
   const [benchKey, setBenchKey] = useState<string | null>(null);
@@ -328,7 +330,7 @@ export function EquipmentSection({ state, update, compiled, canEdit, mesaRules, 
                           {!step && <StrokeIcon d={ICON_PATH.chevron} size={16} sx={{ color: ink.secondary }} />}
                         </Box>
                       </ButtonBase>
-                      {step && <Box sx={{ pr: 1.25 }}><Stepper label={tr(`Quantidade de ${it.name}`, `${it.name} quantity`)} value={it.qty} min={1} onChange={(n) => patch(it.key, { qty: n })} /></Box>}
+                      {step && <Box sx={{ pr: 1.25 }}><Stepper label={tr(`Quantidade de ${itemDisplayName(it)}`, `${it.name} quantity`)} value={it.qty} min={1} onChange={(n) => patch(it.key, { qty: n })} /></Box>}
                     </Box>
                   );
                 })}

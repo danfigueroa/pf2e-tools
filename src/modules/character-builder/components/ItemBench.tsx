@@ -18,6 +18,7 @@ import { Gem, ItemGlyph, Segmented, Stepper, StrokeIcon, TierPicker, type TierOp
 import {
   canUse, formatBulk, handsText, itemDisplayName, itemLevel, itemTraits, formatGp, ICON_PATH, inUse, isInvestable, isRunic, itemKind, USE_LABEL, patchForUse, type ItemKind,
 } from './equipmentModel';
+import { itemName, useItemNames } from './itemText';
 
 const TIER_LABEL: Record<FundamentalKind, string[]> = {
   potency: ['—', '+1', '+2', '+3'],
@@ -60,6 +61,7 @@ export interface ItemBenchProps {
  * hora e o custo com Comprado/Ganho. Acima do nível do personagem vira ⚠, nunca trava.
  */
 export function ItemBench({ item, compiled, index, materials, mesaRules, containers, transferTargets, canEdit, patch, onEtch, onRemoveRune, onTransfer, onDuplicate, onRemove, onClose, relic }: ItemBenchProps) {
+  useItemNames();
   const [tune, setTune] = useState(false);
   const [transferAnchor, setTransferAnchor] = useState<HTMLElement | null>(null);
   const inv = item.inv;
@@ -179,7 +181,7 @@ export function ItemBench({ item, compiled, index, materials, mesaRules, contain
                 <Box key={`${r.id}-${i}`} sx={{ display: 'flex', alignItems: 'center', gap: 1.5, p: '8px 6px 8px 10px', border: `1px solid ${i >= slots ? status.warning : rule}`, borderRadius: '8px', bgcolor: i >= slots ? tint.warn : parchment.paper, minHeight: 54 }}>
                   <Box sx={{ width: 28, display: 'flex', justifyContent: 'center' }}><Gem look={i >= slots ? 'x' : 'p'} size={16} /></Box>
                   <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-                    <Box component="b" sx={{ fontSize: 15 }}>{r.name}</Box>
+                    <Box component="b" sx={{ fontSize: 15 }}>{itemName(r.name)}</Box>
                     <Box component="span" sx={{ fontSize: 13, color: ink.secondary }}>
                       {runeMeta(r)}{r.level !== undefined && r.level > level ? <Box component="span" sx={{ color: status.warning, fontWeight: 700 }}>{tr(' · ⚠ acima do nível', ' · ⚠ above level')}</Box> : null}
                       {inv.relic && i >= activeEtched.length && i < slots ? <Box component="span" sx={{ color: status.warning, fontWeight: 700 }}>{tr(' · dormente até o GM permitir a gravação', ' · dormant until the GM allows etching')}</Box>
@@ -187,7 +189,7 @@ export function ItemBench({ item, compiled, index, materials, mesaRules, contain
                     </Box>
                   </Box>
                   {canEdit && (
-                    <IconButton aria-label={tr(`Tirar ${r.name}`, `Remove ${r.name}`)} title={tr('Tirar a runa', 'Remove the rune')} onClick={() => onRemoveRune(i)}>
+                    <IconButton aria-label={tr(`Tirar ${itemName(r.name)}`, `Remove ${r.name}`)} title={tr('Tirar a runa', 'Remove the rune')} onClick={() => onRemoveRune(i)}>
                       <StrokeIcon d={ICON_PATH.close} size={16} />
                     </IconButton>
                   )}
@@ -230,7 +232,7 @@ export function ItemBench({ item, compiled, index, materials, mesaRules, contain
               onChange={(e) => patch({ material: e.target.value ? { id: e.target.value, grade: inv.material?.grade ?? 'standard' } : undefined })}
               helperText={inv.material ? tr('custo do material não somado', 'material cost not added') : undefined}>
               <MenuItem value="">{tr('Nenhum', 'None')}</MenuItem>
-              {materials.map((m) => <MenuItem key={m.id} value={m.id}>{m.name}</MenuItem>)}
+              {materials.map((m) => <MenuItem key={m.id} value={m.id}>{itemName(m.name, m.homebrew)}</MenuItem>)}
             </TextField>
             {inv.material && (
               <TextField select size="small" label={tr('Grau', 'Grade')} value={inv.material.grade ?? 'standard'} disabled={!canEdit}
@@ -313,7 +315,7 @@ export function ItemBench({ item, compiled, index, materials, mesaRules, contain
             <TextField select size="small" label={tr('Guardar em', 'Store in')} value={inv.container ?? ''} disabled={!canEdit}
               onChange={(e) => patch({ container: e.target.value || undefined })}>
               <MenuItem value="">{tr('Carregado (solto)', 'Carried (loose)')}</MenuItem>
-              {containers.filter((c) => c.key !== item.key).map((c) => <MenuItem key={c.key} value={c.key}>{c.name}</MenuItem>)}
+              {containers.filter((c) => c.key !== item.key).map((c) => <MenuItem key={c.key} value={c.key}>{itemDisplayName(c)}</MenuItem>)}
             </TextField>
           )}
         </Box>

@@ -1,4 +1,5 @@
-import { locale, tr } from '../../../i18n'
+import { isEn, locale, tr } from '../../../i18n'
+import { itemName } from './itemText'
 import type { RuleEntry } from '../rules/types'
 import type { InventoryEntry } from '../types'
 import type { ResolvedItem } from '../engine/equipment'
@@ -377,10 +378,16 @@ export const ICON_PATH = {
   list: 'M4 6h16M4 12h16M4 18h16',
 }
 
-/** "+2 Striking Flaming Warhammer" para armas; "+1 Resilient Full Plate" para armaduras. */
+/**
+ * "+2 Striking Flaming Warhammer" para armas; "+1 Resilient Full Plate" para armaduras. Em português o nome vem
+ * primeiro e cada parte sai traduzida ("Martelo de Guerra +2 Impactante Flamejante"); a lista de nomes chega sob
+ * demanda, então quem mostra isto chama `useItemNames()` para redesenhar quando ela chegar.
+ */
 export function itemDisplayName(item: ResolvedItem): string {
-  const pre = item.runes.filter((r) => r.kind !== 'property').map((r) => (r.kind === 'potency' || r.kind === 'armorPotency' ? `+${r.tier}` : r.name.replace(/^Reinforcing Rune \((\w+)\)$/, '$1 Reinforcing').replace(/^(\w+) \((Greater|Major)\)$/, '$2 $1')))
-  const prop = item.runes.filter((r) => r.kind === 'property').map((r) => r.name)
+  const pre = item.runes.filter((r) => r.kind !== 'property').map((r) => (r.kind === 'potency' || r.kind === 'armorPotency' ? `+${r.tier}`
+    : isEn ? r.name.replace(/^Reinforcing Rune \((\w+)\)$/, '$1 Reinforcing').replace(/^(\w+) \((Greater|Major)\)$/, '$2 $1') : itemName(r.name)))
+  const prop = item.runes.filter((r) => r.kind === 'property').map((r) => itemName(r.name))
+  if (!isEn) return [itemName(item.name, item.entry?.homebrew), ...pre, ...prop].join(' ')
   return [...pre, ...prop, item.name].join(' ')
 }
 

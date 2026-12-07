@@ -10,6 +10,7 @@ import { BandHead, ContentBadge, LevelBox, Pill } from './ui';
 import { tint } from './uiTokens';
 import { Gem, StrokeIcon } from './equipUi';
 import { formatGp, ICON_PATH, itemDisplayName, runeFits, type Fit } from './equipmentModel';
+import { itemName, useItemNames } from './itemText';
 import { descriptionRequest } from './descriptionRequest';
 
 const DescriptionContent = lazy(() =>
@@ -32,6 +33,7 @@ export function RunePicker({ open, item, runes, level, mesaRules, onPick, onClos
   onPick: (id: string) => void;
   onClose: () => void;
 }) {
+  useItemNames();
   const theme = useTheme();
   const phone = useMediaQuery(theme.breakpoints.down('sm'));
   const wide = useMediaQuery(theme.breakpoints.up('md'));
@@ -50,7 +52,7 @@ export function RunePicker({ open, item, runes, level, mesaRules, onPick, onClos
     const term = q.trim().toLowerCase();
     return runes
       .map((e) => ({ e, fit: runeFits(e, item.base) }))
-      .filter(({ e, fit }) => (!term || e.name.toLowerCase().includes(term) || (e.summary ?? '').toLowerCase().includes(term))
+      .filter(({ e, fit }) => (!term || e.name.toLowerCase().includes(term) || itemName(e.name, e.homebrew).toLowerCase().includes(term) || (e.summary ?? '').toLowerCase().includes(term))
         && (!fitsOnly || fit.ok !== false) && (!capLevel || (e.level ?? 0) <= level))
       .sort((a, b) => (a.e.level ?? 0) - (b.e.level ?? 0) || a.e.name.localeCompare(b.e.name));
   }, [runes, item, q, fitsOnly, capLevel, level]);
@@ -120,7 +122,7 @@ export function RunePicker({ open, item, runes, level, mesaRules, onPick, onClos
                   <Gem look={fit.ok === false ? 'e' : 'p'} size={14} />
                   <Box component="span" sx={{ display: 'flex', flexDirection: 'column', gap: '2px', overflowWrap: 'anywhere' }}>
                     <Box component="span" sx={{ display: 'flex', gap: 0.75, alignItems: 'center', flexWrap: 'wrap' }}>
-                      <Box component="span" sx={{ fontWeight: 600, fontSize: 15, color: ink.primary }}>{e.name}</Box>
+                      <Box component="span" sx={{ fontWeight: 600, fontSize: 15, color: ink.primary }}>{itemName(e.name, e.homebrew)}</Box>
                       <RuneBadges entry={e} mesaRules={mesaRules} />
                     </Box>
                     {e.item?.price && <Box component="span" sx={{ fontSize: 13, color: ink.secondary }}>{formatGp(e.item.price.gp)}</Box>}
@@ -147,7 +149,7 @@ export function RunePicker({ open, item, runes, level, mesaRules, onPick, onClos
               <Button startIcon={<StrokeIcon d={ICON_PATH.back} size={16} />} onClick={back}>{tr('Voltar às runas', 'Back to runes')}</Button>
             </Box>}
             <Box key={pick.e.id} tabIndex={0} sx={{ overflowY: 'auto', overflowWrap: 'anywhere', px: { xs: 2, md: 3 }, py: 2, outlineOffset: -2 }}>
-              <Box component="h3" ref={heading} tabIndex={-1} id={detailId} sx={{ m: 0, mb: 1, fontFamily: displayFont }}>{pick.e.name}</Box>
+              <Box component="h3" ref={heading} tabIndex={-1} id={detailId} sx={{ m: 0, mb: 1, fontFamily: displayFont }}>{itemName(pick.e.name, pick.e.homebrew)}</Box>
               <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 0.75, mb: 1.5, fontSize: 13, color: ink.secondary }}>
                 {pick.e.homebrew && pick.e.level !== undefined && <span>{tr(`Nível ${pick.e.level}`, `Level ${pick.e.level}`)}</span>}
                 <RuneBadges entry={pick.e} mesaRules={mesaRules} />
@@ -162,7 +164,7 @@ export function RunePicker({ open, item, runes, level, mesaRules, onPick, onClos
                   ? tr(`${formatGp(pick.e.item?.price?.gp ?? 0)} saem do dinheiro (o item está como Comprado)`, `${formatGp(pick.e.item?.price?.gp ?? 0)} comes out of the money (item is Bought)`)
                   : tr('Sem custo: o item está como Ganho', 'No cost: the item is Given')}
               </Box>
-              <Button variant="contained" onClick={() => { onPick(pick.e.id); close(); }}>{tr(`Gravar ${pick.e.name}`, `Etch ${pick.e.name}`)}</Button>
+              <Button variant="contained" onClick={() => { onPick(pick.e.id); close(); }}>{tr(`Gravar ${itemName(pick.e.name, pick.e.homebrew)}`, `Etch ${pick.e.name}`)}</Button>
             </Box>
           </Box>
         ) : wide && (
