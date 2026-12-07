@@ -93,6 +93,9 @@ histórico (`?diary=`) → `src/modules/session-diary/AGENTS.md`; rolagens e est
   e `GET https://api.groq.com/openai/v1/models`.
 - Chaves (`GEMINI_API_KEY`, `GROQ_API_KEY`) lidas por provedor dentro de `callChat`; o que circula é só o gate
   `translationEnabled` (`hasTranslationKey()`).
+- **Carga sem provedor** (`--spool <pasta>` na `warm-catalog-descriptions`, `scripts/translation-spool.mjs`): o
+  `setPromptRunner` troca a cadeia por respostas em disco, escritas por subagentes. A resposta passa pela mesma validação e
+  pelas conferências da carga; a recusada volta à fila. Não instale o runner no servidor: ele não tem fila nem provedor.
 - Prompt que pede JSON: `runChainedPrompt(..., { clean: false })` (o `cleanTranslation` corromperia o JSON).
 - **Uma chamada por grupo**: metadados em prosa vão junto da descrição com marcadores `<<N>>` (`translateSegments`); magias,
   talentos, habilidades e itens são traduzidos em grupos de 6 (`resolveSpells`, `resolveEntries`; `PREFETCH_CHUNK_SIZE` no

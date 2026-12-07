@@ -82,7 +82,7 @@ npm run lint       # eslint + check-i18n
 Scripts de manutenção, à mão: `fetch-creature-tables.mjs` (confira o diff!), `build-description-bundle.mjs
 [--published <url>] [--all] [--lang en]`, `prepare-sheets.mjs [mesa] [slug] [--lang en] [--guides-pt|--guides-en]`,
 `seed-presets.mjs`, `grant-gm.mjs <mesa> [--user <usuário>]`, `fetch-shared-class-features.mjs`, `fetch-focus-grants.mjs`
-(confira o diff), `build-spell-names-pt.mjs`, `warm-catalog-descriptions.mjs [--coverage]`, `check-i18n.mjs --ui`
+(confira o diff), `build-spell-names-pt.mjs`, `warm-catalog-descriptions.mjs [--coverage] [--spool <pasta>]`, `translation-spool.mjs split|status <pasta>`, `check-i18n.mjs --ui`
 (rótulos de uma palavra, barulhento).
 
 ## Regras globais
