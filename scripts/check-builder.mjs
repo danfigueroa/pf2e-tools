@@ -977,5 +977,35 @@ console.log('Relíquias do GM Core e traços de equipamento')
     expect('traço parametrizado em equipamento que não é arma', itemTraits({ traits: ['Capacity', 'Invested'], item: { traitsRaw: ['Capacity 4'] } }), ['Capacity 4', 'Invested'])
 }
 
+{
+    console.log('Catálogo da mochila: abas, natureza e facetas')
+    const f = await import('../src/modules/character-builder/components/itemFacets.ts')
+    const it = (id, name, item, traits = []) => ({ id, name, type: 'equipment', traits, item })
+    const longsword = it('w1', 'Longsword', { category: 'Weapons', subcategory: 'Base Weapons', hands: '1', weapon: { category: 'Martial', group: 'Sword', damageType: 'Slashing' } })
+    const dagger = it('w2', 'Dagger', { category: 'Weapons', subcategory: 'Base Weapons', hands: '1', weapon: { category: 'Simple', group: 'Knife', damageType: 'Piercing', range: 10, traitsRaw: ['Agile', 'Thrown 10 ft.'] } })
+    const flaming = it('w3', 'Flame Tongue', { category: 'Weapons', subcategory: 'Specific Magic Weapons', baseItem: ['Longsword'] }, ['Magical'])
+    const leather = it('a1', 'Leather Armor', { category: 'Armor', subcategory: 'Base Armor', armor: { category: 'Light' } })
+    const plate = it('a2', 'Full Plate', { category: 'Armor', subcategory: 'Base Armor', armor: { category: 'Heavy' } })
+    const twoBases = it('a3', 'Twin Armor', { category: 'Armor', subcategory: 'Specific Magic Armor', baseItem: ['Leather Armor', 'Full Plate'] }, ['Invested', 'Magical'])
+    const adamantine = it('a4', 'Adamantine Armor', { category: 'Armor', subcategory: 'Precious Material Armor', usage: 'worn armor' }, ['Uncommon'])
+    const all = [longsword, dagger, flaming, leather, plate, twoBases, adamantine]
+    const idx = f.baseIndex(all)
+    const P = (e) => f.itemProfile(e, idx)
+    expect('aba por categoria da AON', ['Spellhearts', 'Grafts', 'Artifacts', 'Tattoos', 'Alchemical Items', 'Wands', 'Categoria Nova'].map((category) => f.tabOf(it('x', 'x', { category }))),
+        ['held', 'worn', 'gear', 'worn', 'consumables', 'staves', 'gear'])
+    expect('natureza: mágico, alquímico, material precioso é mundano',
+        [f.natureOf(flaming), f.natureOf(it('c', 'Bomb', { category: 'Alchemical Items' }, ['Alchemical', 'Bomb'])), f.natureOf(adamantine)], ['magical', 'alchemical', 'mundane'])
+    const fl = P(flaming).facets
+    expect('arma específica herda da base', [fl.kind, fl.proficiency, fl.reach, fl.hands, fl.damage, fl.group], [['specific'], ['martial'], ['melee'], ['1'], ['slashing'], ['sword']])
+    expect('arma de arremesso é corpo a corpo e arremesso', P(dagger).facets.reach, ['melee', 'thrown'])
+    expect('armadura com duas bases fica nas duas categorias', P(twoBases).facets.category, ['light', 'heavy'])
+    expect('material precioso sem categoria não entra em Leve', f.passesFacets(P(adamantine), '', { category: 'light' }), false)
+    const armor = all.filter((e) => f.tabOf(e) === 'armor').map(P)
+    expect('armaduras leves mundanas', armor.filter((p) => f.passesFacets(p, 'mundane', { category: 'light' })).length, 1)
+    const cat = f.facetOptions('armor', armor, 'magical', { category: 'light' }).find((x) => x.def.key === 'category').options
+    expect('contagem facetada ignora a própria faceta', cat.map((o) => [o.value, o.count]), [['light', 1], ['heavy', 1]])
+    expect('contagem por natureza com faceta', f.natureCounts(armor, { category: 'heavy' }), { mundane: 1, alchemical: 0, magical: 1 })
+}
+
 console.log(failures === 0 ? `\n${passed} conferências ok.` : `\n${failures} falha(s), ${passed} ok.`)
 process.exit(failures === 0 ? 0 : 1)
