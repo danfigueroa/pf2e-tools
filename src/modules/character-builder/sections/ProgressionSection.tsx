@@ -4,7 +4,7 @@ import {
   ArrowUpwardRounded as UpIcon, CheckRounded as DoneIcon, ChevronRight as OpenIcon, WarningAmberRounded as WarnIcon,
 } from '@mui/icons-material';
 import { displayFont, gold, greenInk, ink, status } from '../../../theme';
-import { tr } from '../../../i18n';
+import { locale, tr } from '../../../i18n';
 import { ContentPicker } from '../components/ContentPicker';
 import { evaluatePrereqs } from '../engine/prereqs';
 import { featKindLabel, fitsSlot, type FeatSlot } from '../engine/slots';
@@ -12,6 +12,7 @@ import type { ChildSlot } from '../engine/feats';
 import type { Compiled } from '../engine/types';
 import type { RuleEntry } from '../rules/types';
 import { ruleListSlug } from '../engine/catalog';
+import { WEAPON_GROUPS } from '../components/itemFacets';
 import { ChildRow, ContentBadge, LevelDisc, PendCount, RibbonCell, SlotCard, type RibbonLook } from '../components/ui';
 import { cardSx, goldButtonSx, tint } from '../components/uiTokens';
 import type { DiffRow } from '../components/levelDiff';
@@ -250,9 +251,15 @@ export function ProgressionSection(props: ProgressionProps) {
           </TextField>
         ))}
         {groupChoices.map((c) => (
-          <TextField key={c.key} size="small" label={`${c.label}: ${tr('grupo de arma', 'weapon group')}`} defaultValue={c.chosen ?? ''}
-            disabled={!canEdit} error={!c.chosen && !planned} helperText={tr('Em inglês, como na AON (ex.: hammer, sword, bow).', 'As on AON (e.g. hammer, sword, bow).')}
-            onBlur={(e) => setChoice(update, c.key, e.target.value.trim() ? { value: e.target.value.trim().toLowerCase() } : null)} />
+          // Os grupos de arma da AON (Player Core p. 280); um valor antigo fora da lista continua aparecendo.
+          <TextField key={c.key} select size="small" label={`${c.label}: ${tr('grupo de arma', 'weapon group')}`} value={c.chosen ?? ''}
+            disabled={!canEdit} error={!c.chosen && !planned}
+            onChange={(e) => setChoice(update, c.key, e.target.value ? { value: e.target.value } : null)}>
+            <MenuItem value="">{tr('Escolher…', 'Choose…')}</MenuItem>
+            {[...new Set([...Object.keys(WEAPON_GROUPS), ...(c.chosen ? [c.chosen] : [])])]
+              .map((g) => ({ g, label: WEAPON_GROUPS[g] ?? g })).sort((x, y) => x.label.localeCompare(y.label, locale))
+              .map(({ g, label }) => <MenuItem key={g} value={g}>{label}</MenuItem>)}
+          </TextField>
         ))}
         {children.map(childRow)}
       </Box>
