@@ -21,6 +21,8 @@ import {
 } from './equipmentModel';
 import { itemName, useItemNames } from './itemText';
 import { TraitBadge } from './TraitBadge';
+import { RuleDialog } from './RuleDialog';
+import { descriptionRequest } from './descriptionRequest';
 
 const TIER_LABEL: Record<FundamentalKind, string[]> = {
   potency: ['—', '+1', '+2', '+3'],
@@ -65,6 +67,7 @@ export interface ItemBenchProps {
 export function ItemBench({ item, compiled, index, materials, mesaRules, containers, transferTargets, canEdit, patch, onEtch, onRemoveRune, onTransfer, onDuplicate, onRemove, onClose, relic }: ItemBenchProps) {
   useItemNames();
   const [tune, setTune] = useState(false);
+  const [reading, setReading] = useState<RuleEntry | null>(null);
   const [transferAnchor, setTransferAnchor] = useState<HTMLElement | null>(null);
   const inv = item.inv;
   const entry = item.entry;
@@ -135,6 +138,16 @@ export function ItemBench({ item, compiled, index, materials, mesaRules, contain
               ? tr('Item caseiro com os números da Ficha (dado, tipo e categoria); preço e volume não entram.', 'Homebrew item with the Sheet numbers (die, type and category); price and bulk are not in.')
               : tr('Item caseiro: preço, volume e efeitos não entram nos números.', 'Homebrew item: price, bulk and effects are not in the numbers.')}</Box>
         )}
+
+        {entry && !entry.homebrew && (
+          <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+            <Button size="small" variant="outlined" onClick={() => setReading(entry)}>{tr('Ler a descrição do item', 'Read the item description')}</Button>
+            {inv.material && materials.find((m) => m.id === inv.material!.id) && (
+              <Button size="small" variant="outlined" onClick={() => setReading(materials.find((m) => m.id === inv.material!.id)!)}>{tr('Ler o material', 'Read the material')}</Button>
+            )}
+          </Box>
+        )}
+        <RuleDialog reading={reading ? { title: itemName(reading.name, reading.homebrew), request: descriptionRequest(reading) } : null} onClose={() => setReading(null)} />
 
         {relic && <RelicPanel view={relic} compact />}
         <PlayerRelicEditor preset={relic && RELICS.find((r) => r.id === relic.relic.id)} seed={inv.relic} level={level} kind={kind}
