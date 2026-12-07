@@ -5,6 +5,7 @@
 
 import { cleanAonText, translateSegments, generateFallbackDescription } from './aon.js'
 import { translateMetadata } from './metadata-i18n.js'
+import { numbersOf, shortFieldEnglish } from './text-checks.js'
 import { parseAonText } from './aon-parse.js'
 import { bestAonHit } from './rules-local.js'
 import { extractDamage, translateDamageType, translateHeightenedText } from './spell-parse.js'
@@ -55,21 +56,37 @@ async function prepareSpell(name, translationEnabled, lang) {
     text: lang === 'en' ? entry.text : translateHeightenedText(entry.text),
   }))
 
-  // Trechos que precisam do LLM, na ordem: prosa primeiro, depois heightening.
+  // Metadados curtos (prefere os campos *_raw do AON, "30 feet" em vez de só "30"). Em português, o dicionário
+  // determinístico; o campo que ele deixa misturado ("1 criatura, plus any number of additional criaturas") vai ao LLM.
+  const metaEN = {
+    range: cleanAonText(source.range_raw || (source.range != null ? String(source.range) : '')),
+    area: cleanAonText(source.area_raw || (Array.isArray(source.area) ? source.area.join(', ') : (source.area || ''))),
+    targets: cleanAonText(source.targets_raw || source.targets || source.target || ''),
+    duration: cleanAonText(source.duration_raw || (source.duration != null ? String(source.duration) : '')),
+    defense: cleanAonText(source.saving_throw || source.defense || ''),
+  }
+  const meta = {}
+  const metaLLM = []
+  for (const [field, en] of Object.entries(metaEN)) {
+    meta[field] = lang === 'en' ? en : translateMetadata(en)
+    if (lang !== 'en' && translationEnabled && en && shortFieldEnglish(meta[field], en, source.name || name)) metaLLM.push(field)
+  }
+
+  // Trechos que precisam do LLM, na ordem: prosa, heightening, metadados.
   const segments = []
   if (translationEnabled && proseEN) segments.push(proseEN)
   if (translationEnabled) for (const h of heightened) if (!h.text && h.en) segments.push(h.en)
+  for (const field of metaLLM) segments.push(metaEN[field])
 
-  return { name, source, parsed, proseEN, heightened, segments }
+  return { name, source, parsed, proseEN, heightened, segments, metaEN, meta, metaLLM }
 }
 
 /** Monta o payload a partir do que `prepareSpell` achou e das traduções (na ordem de `segments`). */
 async function finishSpell(prep, translated, translationEnabled, lang) {
   // Inglês: os metadados e o tipo de dano ficam como a AON os escreve ("30 feet",
   // "basic Reflex", "fire"); em português, o dicionário determinístico de sempre.
-  const meta = lang === 'en' ? (v) => v : translateMetadata
   const damageTypeOf = lang === 'en' ? (v) => String(v || '').toLowerCase() : translateDamageType
-  const { name, source, parsed, proseEN, heightened } = prep
+  const { name, source, parsed, proseEN, heightened, metaEN, meta, metaLLM } = prep
   const { damage, damageTypeEN } = extractDamage(proseEN)
   // Números da prosa e como o heightening mexe em cada um — sobre o EN, antes
   // da tradução. O cliente aplica no rank conjurado (heightening.ts).
@@ -101,12 +118,11 @@ async function finishSpell(prep, translated, translationEnabled, lang) {
     return { level: h.level, text: text || h.en }
   })
 
-  // Prefere os campos *_raw do AON (ex.: "30 feet" em vez de só "30").
-  const rangeStr = source.range_raw || (source.range != null ? String(source.range) : '')
-  const areaStr = source.area_raw || (Array.isArray(source.area) ? source.area.join(', ') : (source.area || ''))
-  const targetsStr = source.targets_raw || source.targets || source.target || ''
-  const durationStr = source.duration_raw || (source.duration != null ? String(source.duration) : '')
-  const defenseStr = source.saving_throw || source.defense || ''
+  // Metadado que o LLM não entregou limpo fica com o dicionário (não marca pendência: era o que se servia antes).
+  for (const field of metaLLM) {
+    const t = translated[next++]?.trim()
+    if (t && numbersOf(t) === numbersOf(metaEN[field]) && !shortFieldEnglish(t, metaEN[field], source.name || name)) meta[field] = t
+  }
 
   const allTraits = source.trait || []
   const traditions = source.tradition && source.tradition.length > 0
@@ -125,11 +141,11 @@ async function finishSpell(prep, translated, translationEnabled, lang) {
     traits: traits.length > 0 ? traits : (traditions.length === 0 ? allTraits : []),
     traditions: traditions.length > 0 ? traditions : undefined,
     castComponents: cleanAonText(source.cast_components || source.components || ''),
-    range: meta(cleanAonText(rangeStr)),
-    area: meta(cleanAonText(areaStr)),
-    targets: meta(cleanAonText(targetsStr)),
-    duration: meta(cleanAonText(durationStr)),
-    defense: meta(cleanAonText(defenseStr)),
+    range: meta.range,
+    area: meta.area,
+    targets: meta.targets,
+    duration: meta.duration,
+    defense: meta.defense,
     description: description || null,
     damage,
     damageType: damageTypeOf(damageTypeEN),
