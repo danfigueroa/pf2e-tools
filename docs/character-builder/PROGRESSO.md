@@ -380,6 +380,25 @@ Meta: montar a ficha sem abrir livro nem site. Análise de 2026-12-07 em quatro 
 - `6335448`, `2552227`: `CharacterSummary` extraído da ficha compacta e aba Resumo com o personagem inteiro.
 - Build, lint, `build-engine` e `check-builder` (454 conferências) passaram. Conferido no Brave a 320, 375 e 1440 px com o catálogo real: seletor de divindade (453 divindades), leitura da descrição, cabeçalho com salvaguardas, conta de perícia e Resumo.
 
+### 9.17 — Criador autossuficiente, ondas 3 e 4 (guiado, revisão e regras de consulta)
+
+- `f16153e`: no guiado do celular, o botão e a gaveta de pendências aparecem; tocar numa pendência leva ao passo dela sem sair do guiado; "Falta neste passo" abaixo da ajuda; o "Próximo" avisa uma vez antes de pular com pendência.
+- `56908d9`: a Revisão mostra a ficha inteira (`CharacterSummary full`) e a lista de pendências clicável.
+- `0368de2`: avisos legíveis (`engine/warnText.ts`): escolha órfã diz o nome da vaga e o que estava nela; efeito não calculado vira frase, sem nome de elemento de regra do Foundry.
+- `810f499`: no "Subir de nível", o cartão "O nível N pede" leva à escolha, e cada número que muda diz o motivo (`changeWhy`: "Treinado → Especialista · CON +1").
+- `8baf312`: o nome de cada perícia abre o que ela faz e as ações dela, separadas em "Qualquer um pode" e "Treinado" (`components/skillRules.ts`, IDs Remaster da AON, Player Core cap. 4), cada ação com a descrição traduzida.
+- `586824e`: aba Ações com "Todos podem fazer" (ações básicas, Player Core pp. 416-418) e "Quando a situação pede" (ações especiais).
+- `5f3e878`: na aba Atributos, recolhido, o que cada atributo soma e suas perícias, o atributo-chave e o de conjuração, e os graus de proficiência com o valor no nível atual (Player Core pp. 11 e 17).
+- `5e3433c`: o servidor aceita as etiquetas `[rules-…]` e `[condition-…]` (pelo nome, Darkvision casava a habilidade de monstro e Size a regra de familiar).
+- `47b4a6e`: sentidos e tamanho abrem a regra do Player Core (pp. 421, 432-433) nos fatos da ancestralidade e no Resumo (`TermLink`, `ruleTerms.ts`).
+- `80cb96a`: cada regra variante da mesa diz o que muda, com fonte e "Ler a regra"; Ancestry Paragon, Dual Class e Gradual Boosts marcadas Legado (só no Gamemastery Guide).
+- `7a21ae2`: herança e subclasse mostram no seletor o que concedem (sentido, escolha, talento concedido, ataque, resistência, treinos); o cartão da herança perde o resumo em inglês cortado.
+- `d02e0d1`: a bancada lê o item e o material escolhido.
+- `25d4c4c`: a sub-escolha de valor de um talento abre o talento que a pede (as opções quase nunca são entradas do catálogo: 12 de 192).
+- `8b29c28`, `0218bf1`: ficha do companheiro animal no Criador (PV, CA, ataques, perícias, sentidos), com o mesmo cálculo e bloco da Ficha.
+- Build, lint, `build-engine`, `check-builder` (463 conferências) e `check-rolls` passaram. Conferido no Brave a 320, 375 e 1440 px com o catálogo real.
+- Pendente: o texto de material da AON sai com a tabela de dureza achatada em prosa (parser de descrição); os dados da divindade (9.16) esperam a importação e publicação do catálogo.
+
 ## F10 — Endurecimento
 
 - **10.1 Compilar no servidor: adotado.** No "Aplicar na mesa", o servidor recompila o `BuildState` salvo e usa o próprio retrato.

@@ -63,6 +63,10 @@
 - Mostre o personagem inteiro pelo `CharacterSummary` (`full` no Resumo e na Revisão; compacto no "Aplicar na mesa"), porque a mesma ficha em dois desenhos diverge.
 - Peça a divindade na aba Classe quando a classe tem a característica "Deity" do 1º nível (Cleric, Champion) e na Origem para as outras, pelo `DeityField`, porque para elas é escolha de classe (pendência `class-deity`) e para as outras só serve a pré-requisitos.
 - Abra a descrição de característica de classe e de divindade pelo `RuleDialog` (gaveta no celular), e a regra de traço pelo `TraitBadge`, porque o jogador monta a ficha sem consultar o livro. `TraitBadge` não vai dentro de linha clicável.
+- Abra página de regra (sentido, tamanho, regra variante, ação) pelo ID da AON (`"Nome [rules-2410]"`, `TermLink` e `ruleTerms.ts`), nunca só pelo nome, porque o nome casa a versão de monstro, de familiar ou a legada. Regra que só existe em livro legado leva a etiqueta Legado.
+- Escreva aviso do motor por `engine/warnText.ts` (`effectMessage`, `orphanMessage`), porque chave de escolha e nome de elemento de regra do Foundry não dizem nada a quem monta a ficha.
+- No guiado, leve a pendência ao passo dela (`setStep`), nunca para fora do guiado, porque no celular o jogador perdia o fio da criação.
+- Mostre o companheiro animal pelo `CompanionStatBlock` (`companionPet` + `computeCompanion` da Ficha), porque o Criador e a Ficha precisam dar o mesmo número.
 - Mostre no detalhe do item a descrição completa do banco (`DescriptionContent` com `descriptionRequest`), nunca o `summary` do catálogo, que só existe em inglês.
 - Abra gaveta e menu de dentro de um Dialog com `sx={ABOVE_DIALOG}` (`uiTokens.ts`), porque o `zIndex.drawer` padrão fica atrás do Dialog e a gaveta abre invisível.
 - Trate os títulos em português como traduções da plataforma. A primeira carga usa o tradutor do projeto e [OPUS-MT](https://aclanthology.org/2020.eamt-1.61/) de Jörg Tiedemann e Santhosh Thottingal, via Argos `translate-en_pt-1_9` ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), com revisão por amostragem.
