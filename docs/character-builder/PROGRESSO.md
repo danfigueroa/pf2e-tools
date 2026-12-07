@@ -431,6 +431,9 @@
   - Português, terceira rodada (parada em 2026-12-06 com o Groq em 429 e os Gemini esgotados): 3.245/5.099. Completos também: ações 343/343, companheiros animais 76/76, escudos 132/132, equipamento geral 493/493. Quase completos: itens empunhados 464/465, vestidos 601/607. Parciais: cajados e varinhas 86/387, consumíveis 39/1.585.
   - As 13 ações que falhavam reprovavam no metadado curto por palavra escrita igual nas duas línguas (aura, celestial, tuatara, bugbear) e por nome de item em minúscula no fim do campo ("Strike with the  unfailing bow"); a conferência passou a aceitá-los (`4065d0c`). Correções à mão, aprovadas pela conferência antes de gravar: "aura do seu champion" virou "sua aura de campeão" em 5 gatilhos de campeão, "ovarem" virou "ousarem" no Iron Command, e o "(grabbed)" saiu do Tail Escape.
   - Faltam 1.854, quase todas nos consumíveis: cerca de 2 dias de cota.
+  - Português, quarta rodada (2026-12-06, sem cota de provedor): **5.099/5.099**. A carga ganhou o `--spool` (`4a39abb`, `6d9f4dc`): em vez de chamar Gemini/Groq, grava os prompts numa fila em disco; subagentes do Claude Code respondem, e a passada seguinte lê as respostas pelas mesmas validações e conferências antes de gravar. O Haiku respondeu os lotes de cajados e varinhas (301) e de consumíveis (1.546), e o Sonnet, os 25 prompts de reparo que o Haiku não passou (Beast Staff, Cythbikian Staff, Zealous Banner, Druid's Crown, Graverose Garland, Snarling Badger e outros 13, quase todos com nome próprio em minúscula).
+  - Ajustes do spool durante a rodada: lote sem resposta não vai ao reparo, que enfileirava o mesmo texto duas vezes, com o glossário longo em cada parágrafo (`fd97b19`); a resposta vale por trecho, porque a carga reagrupa as pendentes de 6 em 6 e o prompt do lote muda quando parte delas já foi gravada (`5393ec0`); o `split` não apaga os chunks antigos.
+  - Custo: 43 subagentes Haiku de ~90 a 150 mil tokens cada (cerca de 45 mil são fixos, por isso os chunks de 80 mil caracteres) e 2 Sonnet de ~55 mil. A amostra (Elixir of Life, Alchemist's Fire, Snarling Badger) confere termos, números e condições; o Haiku mantém "staff" em inglês, como o preâmbulo pede para nome de item.
 
 #### Tamanho do que falta
 
@@ -441,10 +444,10 @@ Medido com `--coverage` no catálogo 2026.11.14 (descrições v13). Na etapa 6, 
 | 1–3. Ancestralidades, classes, opções de classe, heranças, antecedentes, divindades | — | completo | completo |
 | 4. Arquétipos e talentos | 184 + 4.846 | completo | completo |
 | 5. Magias e rituais | 1.374 magias + 133 rituais | completo | completo |
-| 6. Equipamento, relíquias, companheiros, ações e referências | 5.099 nas 14 listas da etapa | completo | 1.844/5.099 |
+| 6. Equipamento, relíquias, companheiros, ações e referências | 5.099 nas 14 listas da etapa | completo | completo |
 
 - **Magias e rituais**: completos. Somadas as três rodadas, a etapa levou 2 dias de cota.
-- **Equipamento** é a maior etapa em número de entradas. O inglês está completo; o português anda de 800 a 1.000 entradas por dia de cota e deve levar mais 4 dias.
+- **Equipamento**: completo nas duas línguas. O português terminou pela fila em disco (`--spool`), respondida por subagentes, sem cota de provedor.
 - Somadas as conferências e correções, o roteiro deve fechar em uma a duas semanas.
 
 ## O que falta (consolidado)
