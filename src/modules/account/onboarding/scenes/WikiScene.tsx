@@ -1,35 +1,75 @@
+import type { ReactNode } from 'react';
+import { keyframes } from '@emotion/react';
 import { Box } from '@mui/material';
-import { CastleOutlined, Link as LinkIcon, PersonOutline } from '@mui/icons-material';
-import { displayFont, gold, greenInk, ink, parchment, rule } from '../../../../theme';
+import { ArrowBackIosNew as BackIcon, Person as NpcIcon, Place as LocationIcon } from '@mui/icons-material';
+import { WIKI_KIND_COLORS, bodySerif, chrome, displayFont, gold, green, greenInk, ink, parchment, rule } from '../../../../theme';
 import { tr } from '../../../../i18n';
 import { useSceneClock } from '../useSceneClock';
+import { Tap } from '../parts';
 
-const STEPS = [1900, 1400, 3700] as const;
+// Uma página da Wiki da Mesa no celular: o bloco verde com o tipo e o título, o texto com o link de
+// outra página (sublinhado em ouro) e "Páginas ligadas". A torre → toque em Mirela → a página dela,
+// que leva de volta à torre.
+const STEPS = [1700, 700, 3600] as const;
+const pageIn = keyframes`
+  0% { opacity: 0; transform: translateX(14px); }
+  100% { opacity: 1; transform: none; }
+`;
 const tower = tr('A Torre Afogada', 'The Drowned Tower');
 const captain = tr('Capitã Mirela', 'Captain Mirela');
 
+const Link = ({ children, tap }: { children: ReactNode; tap: boolean }) => (
+  <Box component="span" sx={{
+    position: 'relative', fontWeight: 700, color: gold.deep, textDecoration: 'underline', textDecorationColor: gold.bright,
+    textDecorationThickness: '2px', textUnderlineOffset: '3px', bgcolor: tap ? `${gold.bright}33` : 'transparent', transition: 'background-color 200ms',
+  }}>
+    {children}
+    {tap && <Tap id="link" />}
+  </Box>
+);
+
+const PAGES = [
+  {
+    kind: tr('Locais', 'Places'), role: tr('Farol em ruínas', 'Ruined lighthouse'), title: tower,
+    body: (tap: boolean) => <>{tr('Na maré baixa, os sinos voltam a tocar. Só ', 'At low tide the bells ring again. Only ')}<Link tap={tap}>{captain}</Link>{tr(' tem a chave.', ' has the key.')}</>,
+    linked: { title: captain, Icon: NpcIcon, color: WIKI_KIND_COLORS.npc, why: tr('NPC · citada aqui', 'NPC · mentioned here') },
+  },
+  {
+    kind: 'NPCs', role: tr('Guardiã do cais', 'Keeper of the quay'), title: captain,
+    body: (tap: boolean) => <>{tr('Guarda a chave da ', 'Keeps the key to ')}<Link tap={tap}>{tower}</Link>{tr('. Nas noites de neblina, leva uma lanterna até o cais.', '. On foggy nights she carries a lantern to the quay.')}</>,
+    linked: { title: tower, Icon: LocationIcon, color: WIKI_KIND_COLORS.location, why: tr(`Local · cita ${captain}`, `Place · mentions ${captain}`) },
+  },
+];
+
 export function WikiScene() {
   const step = useSceneClock(STEPS);
-  const linked = step === 2;
-  const Icon = linked ? PersonOutline : CastleOutlined;
+  const page = PAGES[step === 2 ? 1 : 0];
+  const { Icon } = page.linked;
   return (
-    <Box sx={{ height: '100%', display: 'grid', alignContent: 'center', px: { xs: 2, sm: 4 }, color: ink.primary }}>
-      <Box sx={{ display: 'flex', gap: 0.75, alignItems: 'center', fontSize: '0.75rem', color: greenInk.main }}>
-        <Icon fontSize="small" />{linked ? tr('Personagem', 'Character') : tr('Local', 'Location')}
+    <Box key={page.title} sx={{ p: { xs: 1.25, sm: 1.5 }, color: ink.primary, animation: `${pageIn} 320ms ease-out` }}>
+      <Box sx={{ bgcolor: green.deepest, color: chrome.text, borderRadius: '12px', px: 1.5, pt: 0.75, pb: 1.25 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', fontSize: '0.66rem' }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.4, fontWeight: 600 }}><BackIcon sx={{ fontSize: 10 }} />{tr('Wiki', 'Wiki')}</Box>
+          <Box sx={{ flex: 1, textAlign: 'center', color: chrome.textMuted, pr: 3 }}>{page.kind}</Box>
+        </Box>
+        <Box sx={{ mt: 0.5, fontFamily: displayFont, fontWeight: 700, fontSize: { xs: '1.1rem', sm: '1.3rem' }, lineHeight: 1.15 }}>{page.title}</Box>
+        <Box sx={{ mt: 0.25, fontSize: '0.58rem', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', color: gold.bright }}>{page.role}</Box>
       </Box>
-      <Box sx={{ fontFamily: displayFont, fontSize: { xs: '1.2rem', sm: '1.5rem' }, fontWeight: 700, my: 0.6 }}>{linked ? captain : tower}</Box>
-      <Box sx={{ minHeight: 52, fontSize: '0.88rem', lineHeight: 1.5 }}>
-        {linked ? tr('Mirela guarda a chave da torre. Nas noites de neblina, leva uma lanterna até o cais.', 'Mirela keeps the tower key. On foggy nights she carries a lantern down to the quay.')
-          : tr('Na maré baixa, os sinos da torre voltam a tocar. Só uma pessoa tem a chave.', 'At low tide the tower bells ring again. Only one person has the key.')}
+
+      <Box sx={{ mt: 1, px: 0.25, fontFamily: bodySerif, fontSize: { xs: '0.88rem', sm: '0.95rem' }, lineHeight: 1.45, minHeight: 44 }}>
+        {page.body(step === 1)}
       </Box>
-      <Box sx={{
-        mt: 1, p: 1.25, display: 'flex', alignItems: 'center', gap: 1, bgcolor: parchment.page,
-        borderLeft: `3px solid ${step === 1 ? gold.main : rule}`, transition: 'border-color 350ms',
-      }}>
-        <LinkIcon sx={{ color: gold.deep }} />
-        <Box>
-          <Box sx={{ fontSize: '0.7rem', color: ink.secondary }}>{linked ? tr('Página que cita Mirela', 'Page mentioning Mirela') : tr('Página vinculada', 'Linked page')}</Box>
-          <Box sx={{ fontSize: '0.88rem', fontWeight: 700, color: greenInk.main }}>{linked ? tower : captain}</Box>
+
+      <Box sx={{ mt: 1, pt: 0.75, borderTop: `1px solid ${rule}` }}>
+        <Box sx={{ fontSize: '0.58rem', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', color: gold.deep, mb: 0.6 }}>{tr('Páginas ligadas', 'Linked pages')}</Box>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, p: 0.9, maxWidth: 300, bgcolor: parchment.paper, border: `1px solid ${rule}`, borderRadius: '8px' }}>
+          <Box aria-hidden sx={{ width: 30, height: 30, flex: 'none', borderRadius: '8px', bgcolor: page.linked.color, display: 'grid', placeItems: 'center' }}>
+            <Icon sx={{ fontSize: 16, color: chrome.onAccent }} />
+          </Box>
+          <Box sx={{ minWidth: 0 }}>
+            <Box sx={{ fontWeight: 700, fontSize: '0.8rem', color: greenInk.main, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{page.linked.title}</Box>
+            <Box sx={{ fontSize: '0.66rem', color: ink.secondary, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{page.linked.why}</Box>
+          </Box>
         </Box>
       </Box>
     </Box>
