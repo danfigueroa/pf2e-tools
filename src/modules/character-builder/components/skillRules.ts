@@ -50,3 +50,18 @@ export const SKILL_INTRO: Record<SkillKey, { id: string; text: string }> = {
     survival: { id: 'skill-49', text: tr("Viver na natureza, achar comida e abrigo; com treino, rastrear e esconder o rastro.", "Live in the wilderness, forage and build shelter; with training, track and hide your trail.") },
     thievery: { id: 'skill-50', text: tr("O conjunto de habilidades de ladrões: bater carteira, furtar, desarmar armadilhas e abrir fechaduras.", "The skills favored by thieves: palming and stealing objects, disabling devices and picking locks.") },
 };
+
+const a = (name: string, n: number, actions: SkillAction['actions']): SkillAction => ({ name, id: `action-${n}`, actions });
+
+/** Ações básicas que qualquer personagem tem (Player Core pp. 416-418), IDs Remaster da AON. */
+export const BASIC_ACTIONS: SkillAction[] = [
+    a('Strike', 2306, '1'), a('Stride', 2305, '1'), a('Step', 2304, '1'), a('Interact', 2297, '1'), a('Seek', 2301, '1'),
+    a('Sense Motive', 2302, '1'), a('Take Cover', 2307, '1'), a('Drop Prone', 2295, '1'), a('Stand', 2303, '1'), a('Crawl', 2293, '1'),
+    a('Leap', 2298, '1'), a('Escape', 2296, '1'), a('Ready', 2299, '2'), a('Aid', 2292, 'reaction'), a('Delay', 2294, 'free'), a('Release', 2300, 'free'),
+];
+
+/** Ações básicas especiais, para quando a situação pede (Player Core pp. 418-419). */
+export const SPECIALTY_ACTIONS: SkillAction[] = [
+    a('Raise a Shield', 2316, '1'), a('Sustain', 2317, '1'), a('Dismiss', 2311, '1'), a('Point Out', 2315, '1'), a('Avert Gaze', 2309, '1'),
+    a('Mount', 2314, '1'), a('Fly', 2312, '1'), a('Burrow', 2310, '1'), a('Arrest a Fall', 2308, 'reaction'), a('Grab an Edge', 2313, 'reaction'),
+];

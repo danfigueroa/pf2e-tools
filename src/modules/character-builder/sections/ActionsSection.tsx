@@ -1,13 +1,16 @@
 import { lazy, Suspense, useEffect, useId, useMemo, useState } from 'react';
-import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, useMediaQuery, useTheme } from '@mui/material';
+import { Box, Button, ButtonBase, Dialog, DialogActions, DialogContent, DialogTitle, Stack, useMediaQuery, useTheme } from '@mui/material';
 import { ChevronRight as OpenIcon } from '@mui/icons-material';
 import { tr } from '../../../i18n';
-import { ink } from '../../../theme';
+import { ink, rule } from '../../../theme';
 import { ActionGlyph, SectionHead, SlotCard } from '../components/ui';
 import { descriptionRequest } from '../components/descriptionRequest';
 import { loadRuleList } from '../rules/loader';
 import type { RuleEntry } from '../rules/types';
 import { characterActions, type CharacterAction } from './characterActions';
+import { RuleDialog, type Reading } from '../components/RuleDialog';
+import { BASIC_ACTIONS, SPECIALTY_ACTIONS, type SkillAction } from '../components/skillRules';
+import { cardSx } from '../components/uiTokens';
 import type { SectionProps } from './types';
 
 const DescriptionContent = lazy(() => import('../../character-viewer/components/DescriptionContent')
@@ -38,6 +41,7 @@ export function ActionsSection(props: SectionProps) {
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
   const [selected, setSelected] = useState<string>();
+  const [basic, setBasic] = useState<Reading | null>(null);
   const titleId = useId();
   const theme = useTheme();
   const fullScreen = useMediaQuery(theme.breakpoints.down('sm'));
@@ -74,6 +78,23 @@ export function ActionsSection(props: SectionProps) {
           </Box>
         );
       })}
+      {/* Player Core pp. 416-419: o que qualquer personagem pode fazer, além do que a ficha concede. */}
+      {([[tr('Todos podem fazer', 'Anyone can do'), BASIC_ACTIONS], [tr('Quando a situação pede', 'When the situation calls for it'), SPECIALTY_ACTIONS]] as [string, SkillAction[]][]).map(([label, list]) => (
+        <Box component="section" key={label} aria-label={label} sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+          <SectionHead note={tr('Player Core pp. 416-419', 'Player Core pp. 416-419')}>{label}</SectionHead>
+          <Box sx={[cardSx, { overflow: 'hidden', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 200px), 1fr))' }]}>
+            {list.map((a) => (
+              <ButtonBase key={a.id} data-view="" onClick={() => setBasic({ title: a.name, request: { type: 'special', name: `${a.name} [${a.id}]` } })}
+                sx={{ display: 'flex', gap: 1, alignItems: 'center', justifyContent: 'flex-start', minHeight: 44, px: 1.5, textAlign: 'left', borderBottom: `1px solid ${rule}`, borderRight: `1px solid ${rule}`, mb: '-1px', mr: '-1px' }}>
+                <ActionGlyph actions={a.actions} size={13} />
+                <Box component="span" sx={{ flex: 1, fontWeight: 600, fontSize: 14 }}>{a.name}</Box>
+                <OpenIcon fontSize="small" sx={{ color: ink.secondary }} />
+              </ButtonBase>
+            ))}
+          </Box>
+        </Box>
+      ))}
+      <RuleDialog reading={basic} onClose={() => setBasic(null)} />
       {detail && (
         <Dialog open onClose={close} fullScreen={fullScreen} fullWidth maxWidth="sm" aria-labelledby={titleId}>
           <DialogTitle id={titleId} sx={{ display: 'flex', alignItems: 'baseline', gap: 1.25 }}>
