@@ -6,6 +6,7 @@ import { ATTRIBUTES, type AttributeKey } from '../engine/types';
 import { Pill } from '../components/ui';
 import { cardSx, signed, warmShadow } from '../components/uiTokens';
 import { setChoice, type SectionProps } from './types';
+import { AttributeGuide } from '../components/AttributeGuide';
 
 /** De onde vem cada +1: ancestralidade, background, classe, livres do 1º, boosts de nível e flaw. */
 type Source = { key: string; letter: string; label: string; color: string };
@@ -89,6 +90,7 @@ export function AttributesSection({ state, update, compiled, canEdit }: SectionP
           <Box key={s.key} component="span" sx={{ display: 'inline-flex', gap: 0.5, alignItems: 'center' }}><Square s={s} />{s.label}</Box>
         ))}
       </Box>
+      <AttributeGuide level={compiled.level} keyAttribute={compiled.keyAttribute} casting={compiled.casters[0]?.attribute} />
       {ATTRIBUTES.some((a) => partial[a]) && (
         <Box sx={{ fontSize: 12, color: ink.secondary }}>
           {tr('½ = boost parcial: o próximo boost sobe +1 (Player Core pg. 17).', '½ = partial boost: the next boost raises it by 1 (Player Core pg. 17).')}
