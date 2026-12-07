@@ -43,7 +43,7 @@ export function PublicLogin() {
     }
 
     return <LoginLayout><Stack component="form" spacing={2} onSubmit={e => { e.preventDefault(); if (!busy) void submit() }}>
-        <Typography variant="h4" component="h2">{tr('Entre no Covil', 'Enter the Covil')}</Typography>
+        <Typography variant="h4" component="h2">{tr('Entre no Dice Lair', 'Enter the Dice Lair')}</Typography>
         <Typography>{step === 'code' ? tr(`Digite o código enviado para ${identity}.`, `Enter the code sent to ${identity}.`)
             : step === 'legacy' ? tr('Use o usuário e a senha da sua conta original.', 'Use your original account username and password.')
             : tr('Use seu e-mail para entrar ou criar sua conta. Depois você pode criar uma mesa ou aceitar um convite.', 'Use your email to sign in or create an account. Then create a table or accept an invite.')}</Typography>

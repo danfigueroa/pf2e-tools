@@ -1,4 +1,4 @@
-// Troféus do Covil: o perfil (o meu ou o de um colega da mesa) e o ranking da mesa.
+// Troféus do Dice Lair: o perfil (o meu ou o de um colega da mesa) e o ranking da mesa.
 //
 // Quem decide o que desbloqueia é o servidor (`api/_lib/trophies.js`), que manda o catálogo
 // junto com o perfil: o cliente só desenha. O aviso de troféu novo chega pelo canal de eventos

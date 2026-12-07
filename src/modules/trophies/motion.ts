@@ -1,4 +1,4 @@
-// As animações dos Troféus do Covil. Mesma regra do resto do app (`src/motion/`): o troféu já
+// As animações dos Troféus. Mesma regra do resto do app (`src/motion/`): o troféu já
 // está gravado quando qualquer coisa daqui roda — a animação só apresenta — e só se anima
 // `transform`/`opacity`. Movimento reduzido: tudo direto, sem giro nem faísca.
 

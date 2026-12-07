@@ -20,7 +20,7 @@ import type { UnlockToast } from './TrophyUnlockCard';
 import { EASE_BACK, glowNew, grow, lockWiggle, reveal, shine, sweep } from './motion';
 import { locale, tr } from '../../i18n';
 
-// Troféus do Covil (`/trofeus`, `/trofeus/:user`): o perfil de troféus da conta — o meu ou o de
+// Troféus do Dice Lair (`/trofeus`, `/trofeus/:user`): o perfil de troféus da conta — o meu ou o de
 // um colega da mesa — e o ranking da mesa. O catálogo vem do servidor junto com o perfil.
 //
 // Animação (só apresenta; ver `motion.ts`): os cartões entram em cascata quando a grade aparece,
@@ -388,7 +388,7 @@ export default function TrophiesPage() {
           </ButtonBase>
         )}
         <TrophyIcon sx={{ color: gold.deep }} />
-        <Typography sx={{ fontFamily: displayFont, fontWeight: 600, fontSize: '1.25rem' }}>{tr('Troféus do Covil', 'Covil Trophies')}</Typography>
+        <Typography sx={{ fontFamily: displayFont, fontWeight: 600, fontSize: '1.25rem' }}>{tr('Troféus do Dice Lair', 'Dice Lair Trophies')}</Typography>
       </Box>
 
       {mine && (

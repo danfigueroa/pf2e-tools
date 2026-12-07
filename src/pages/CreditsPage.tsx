@@ -42,7 +42,7 @@ export const CreditsPage = () => {
     <Box sx={{ maxWidth: 760, mx: 'auto' }}>
       <Typography component="h1" variant="h4" sx={{ mb: 0.5 }}>{tr('Créditos e licenças', 'Credits and licenses')}</Typography>
       <Typography color="text.secondary" sx={{ mb: 2.5 }}>
-        {tr('O Covil de Dados é uma ferramenta de fã, gratuita e não oficial.', 'Covil de Dados is a free, unofficial fan tool.')}
+        {tr('O Dice Lair é uma ferramenta de fã, gratuita e não oficial.', 'Dice Lair is a free, unofficial fan tool.')}
       </Typography>
 
       <Section title={tr('Paizo Community Use Policy', 'Paizo Community Use Policy')}>
@@ -51,7 +51,7 @@ export const CreditsPage = () => {
         </Typography>
         <Notice>
           {/* i18n-ok: aviso legal exigido, citado literalmente */}
-          Covil de Dados uses trademarks and/or copyrights owned by Paizo Inc., used under Paizo&apos;s Community Use Policy (paizo.com/licenses/communityuse). We are expressly prohibited from charging you to use or access this content. Covil de Dados is not published, endorsed, or specifically approved by Paizo. For more information about Paizo Inc. and Paizo products, visit paizo.com.
+          Dice Lair uses trademarks and/or copyrights owned by Paizo Inc., used under Paizo&apos;s Community Use Policy (paizo.com/licenses/communityuse). We are expressly prohibited from charging you to use or access this content. Dice Lair is not published, endorsed, or specifically approved by Paizo. For more information about Paizo Inc. and Paizo products, visit paizo.com.
         </Notice>
       </Section>
 

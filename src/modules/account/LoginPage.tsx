@@ -169,7 +169,7 @@ export const LoginPage = () => {
         }}
       >
         <Typography component="h2" sx={{ fontFamily: displayFont, fontWeight: 700, fontSize: { xs: '1.3rem', sm: '1.5rem' }, lineHeight: 1.25, color: ink.primary }}>
-          {mode === 'login' ? tr('Bem-vindo de volta', 'Welcome back') : tr('Entre para o Covil', 'Enter the Covil')}
+          {mode === 'login' ? tr('Bem-vindo de volta', 'Welcome back') : tr('Entre no Dice Lair', 'Enter the Dice Lair')}
         </Typography>
         <Typography variant="body2" sx={{ mt: 0.5, mb: 2.5, color: ink.secondary }}>
           {mode === 'login'

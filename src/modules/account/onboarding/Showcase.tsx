@@ -128,14 +128,14 @@ export const Showcase = () => {
       tabIndex={-1}
       role="region"
       aria-roledescription={tr('carrossel', 'carousel')}
-      aria-label={tr("O que dá para fazer no Covil de Dados", 'What you can do in the Covil de Dados')}
+      aria-label={tr("O que dá para fazer no Dice Lair", 'What you can do in Dice Lair')}
       onPointerEnter={(e) => setHovered(e.pointerType === 'mouse')}
       onPointerLeave={() => setHovered(false)}
       sx={{ width: '100%', maxWidth: 600, scrollMarginTop: 16, mx: { xs: 'auto', md: 0 }, minWidth: 0 }}
     >
       <Box sx={{ mb: 1, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1 }}>
         <Box component="h2" sx={{ m: 0, color: chrome.text, fontFamily: displayFont, fontSize: '1rem' }}>
-          {tr('Conheça o Covil', 'Explore the Covil')}
+          {tr('Conheça o Dice Lair', 'Explore Dice Lair')}
         </Box>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, color: chrome.textMuted, fontSize: '0.8rem', fontVariantNumeric: 'tabular-nums' }}>
           <span aria-hidden>{index + 1} / {SCENES.length}</span>

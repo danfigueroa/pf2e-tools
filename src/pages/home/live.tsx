@@ -684,7 +684,7 @@ export function TrophyShowcase() {
     }}>
       <LevelRing level={lvl.level} fraction={lvl.into / lvl.next} shown={shown} size={56} track={parchment.sunken} />
       <Box sx={{ flex: '1 1 180px', minWidth: 0 }}>
-        <Typography sx={eyebrow}>{tr('Troféus do Covil', 'Covil Trophies')}</Typography>
+        <Typography sx={eyebrow}>{tr('Troféus do Dice Lair', 'Dice Lair Trophies')}</Typography>
         <Typography sx={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
           {points} {tr(' pontos · ', ' points · ')}{summary.count} {tr(' de ', ' of ')}{summary.total} {tr(' troféus', ' trophies')}</Typography>
         <Box sx={{ mt: 0.75, height: 5, borderRadius: 99, bgcolor: parchment.sunken, overflow: 'hidden', maxWidth: 260 }} aria-hidden>

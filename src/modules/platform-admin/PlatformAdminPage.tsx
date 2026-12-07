@@ -350,7 +350,7 @@ const PlatformAdminPage = () => {
   return (
     <Box sx={{ maxWidth: 1080, mx: 'auto' }}>
       <BackstageHeader
-        context={at ? tr(`Covil de Dados, atualizado ${timeAgo(at)}`, `Covil de Dados, updated ${timeAgo(at)}`) : 'Covil de Dados'}
+        context={at ? tr(`Dice Lair, atualizado ${timeAgo(at)}`, `Dice Lair, updated ${timeAgo(at)}`) : 'Dice Lair'}
         title={tr('Painel da plataforma', 'Platform dashboard')}
         actions={<Button variant="outlined" startIcon={<RefreshIcon />} disabled={loading} onClick={() => void load()}>{tr('Atualizar', 'Refresh')}</Button>}
       />

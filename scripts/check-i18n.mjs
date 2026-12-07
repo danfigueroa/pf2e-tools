@@ -80,7 +80,7 @@ const ENGLISH_FUNCTION = new Set(['the', 'and', 'you', 'your', 'of', 'with', 'wh
 const IGNORE_CALLEES = new Set(['console', 'RegExp', 'require', 'import', 'mesaKey', 'localStorage', 'sessionStorage', 'getItem', 'setItem', 'removeItem', 'matchMedia', 'querySelector', 'addEventListener', 'removeEventListener', 'dispatchEvent', 'CustomEvent', 'Event'])
 
 // Nomes próprios e textos que são o mesmo nos dois idiomas.
-const ALLOW = new Set(['Covil de Dados', 'Casa do Gordo Online', 'Português', 'Braço Sônico', 'Redenção Pelas Cinzas', 'Afinco do Artista', 'Brasão da Família'])
+const ALLOW = new Set(['Dice Lair', 'Casa do Gordo Online', 'Português', 'Braço Sônico', 'Redenção Pelas Cinzas', 'Afinco do Artista', 'Brasão da Família'])
 
 function looksPortuguese(text) {
     const t = text.trim()

@@ -216,7 +216,7 @@ export const SHIELD_COLOR = pick('#4A6572', '#9DB8C5')
  * acentos de texto, e o anel de quem está no turno é o ouro claro.
  */
 /**
- * Troféus do Covil, por grau: `medal` pinta a medalha (preenchimento), `ink` é o texto do grau
+ * Troféus, por grau: `medal` pinta a medalha (preenchimento), `ink` é o texto do grau
  * sobre o pergaminho (≥4,5:1) e `tint` é o fundo do cartão desbloqueado. `hi` e `lo` são a luz e a
  * sombra do relevo metálico, e `engrave` é o glifo gravado sobre o metal (≥3:1 sobre `medal`);
  * os quatro do metal são fixos — a medalha é a mesma nos dois temas.
