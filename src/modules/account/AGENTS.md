@@ -5,6 +5,11 @@
   seletores de idioma e tema.
 - **Vitrine "Conheça o Covil"**: cenas animadas **desenhadas em código** (decisão do usuário: nada de captura de tela),
   com dados fictícios e **sem rede** — a tela é pública. Cena nova = um arquivo em `onboarding/scenes/` + entrada em `SCENES`.
+  - Cada cena **imita a tela real** do módulo (mesmos cartões, rótulos, ícones e cores, em miniatura): a vitrine promete o
+    que a pessoa vai encontrar. Mudou o visual de uma tela, revise a cena dela.
+  - Copie só a aparência, com as peças de `onboarding/parts.tsx`; nunca importe o componente real, que puxaria serviços,
+    rede e chunks pesados para a tela de entrada.
+  - Toque simulado = `Tap` sobre o botão apertado. Texto sobre a moldura verde = `chrome.text`, nunca `onSolid` (some no escuro).
   - Cada cena é um loop de passos (`useSceneClock`, um `setTimeout` por passo; o movimento é CSS) e reusa o que existe
     (`DiceTray`, `pulseAnimation`, `floatUp`…).
   - **Só a cena da vez monta**; quem marca o tempo é a barra de progresso (fim dela = próxima cena), parada com o mouse em
