@@ -28,7 +28,7 @@ const Group = ({ label, children }: { label: string; children: ReactNode }) => (
  * O painel de filtros avançados do seletor: nível (faixa), ordenação, raridade, ações, elegibilidade, edição, tradição e
  * truque (magias), categoria e preço (itens) e traços (todos os marcados, com busca). Só aparece o que separa a lista.
  */
-export function PickerFilters({ facets, value, onChange, traitText, hasPrereq, shownCount, onDone }: {
+export function PickerFilters({ facets, value, onChange, traitText, hasPrereq, shownCount, onDone, hideSort }: {
   facets: Facets;
   value: PickerFilterState;
   onChange: (next: PickerFilterState) => void;
@@ -37,6 +37,8 @@ export function PickerFilters({ facets, value, onChange, traitText, hasPrereq, s
   shownCount: number;
   /** Celular: fecha a gaveta ("Ver N resultados"). */
   onDone?: () => void;
+  /** Sem "Ordenar por", para a tela que já tem a própria ordem (o catálogo da mochila ordena por preço). */
+  hideSort?: boolean;
 }) {
   const [traitQ, setTraitQ] = useState('');
   const [allTraits, setAllTraits] = useState(false);
@@ -76,9 +78,11 @@ export function PickerFilters({ facets, value, onChange, traitText, hasPrereq, s
             </Box>
           </Box>
         )}
-        <Group label={tr('Ordenar por', 'Sort by')}>
-          {(Object.keys(SORT_LABEL) as SortKey[]).map((k) => <Pill key={k} look={value.sort === k ? 'sel' : 'default'} onClick={() => set({ sort: k })}>{SORT_LABEL[k]}</Pill>)}
-        </Group>
+        {!hideSort && (
+          <Group label={tr('Ordenar por', 'Sort by')}>
+            {(Object.keys(SORT_LABEL) as SortKey[]).map((k) => <Pill key={k} look={value.sort === k ? 'sel' : 'default'} onClick={() => set({ sort: k })}>{SORT_LABEL[k]}</Pill>)}
+          </Group>
+        )}
         {hasPrereq && (
           <Group label={tr('Pré-requisitos', 'Prerequisites')}>
             {(Object.keys(ELIGIBLE) as Eligible[]).map((k) => <Pill key={k} look={value.eligible === k ? 'sel' : 'default'} onClick={() => set({ eligible: k })}>{ELIGIBLE[k]}</Pill>)}
