@@ -90,6 +90,9 @@ function Lists({ compiled, onGo, onDiscard, canEdit, onAllow, name, filter }: Pe
   );
 }
 
+/** As listas sem moldura (a Revisão do guiado no celular, onde o painel lateral não aparece). */
+export const PendingList = (props: PendingPanelProps) => <Lists {...props} filter="all" />;
+
 /** Painel lateral do desktop: cabeçalho verde com os dois contadores. */
 export function PendingAside(props: PendingPanelProps) {
   const { pending } = props.compiled;
@@ -108,8 +111,8 @@ export function PendingAside(props: PendingPanelProps) {
  * Celular: a pílula verde flutuante acima da barra de abas ("3 pendências · 4 avisos") e a gaveta com o filtro
  * Tudo / Pendências / Avisos.
  */
-export function PendingSheet(props: PendingPanelProps & { open: boolean; onOpen: () => void; onClose: () => void }) {
-  const { open, onOpen, onClose, ...panel } = props;
+export function PendingSheet(props: PendingPanelProps & { open: boolean; onOpen: () => void; onClose: () => void; /** Sem a pílula flutuante (o guiado abre a gaveta pelo cabeçalho do passo). */ bar?: boolean }) {
+  const { open, onOpen, onClose, bar = true, ...panel } = props;
   const { pending } = panel.compiled;
   const { warnings } = split(panel.compiled);
   const [filter, setFilter] = useState<Filter>('all');
@@ -126,7 +129,7 @@ export function PendingSheet(props: PendingPanelProps & { open: boolean; onOpen:
   );
   return (
     <>
-      <ButtonBase onClick={onOpen} data-view="" aria-label={tr('Abrir pendências e avisos', 'Open to do and warnings')} sx={{
+      {bar && <ButtonBase onClick={onOpen} data-view="" aria-label={tr('Abrir pendências e avisos', 'Open to do and warnings')} sx={{
         display: { xs: 'flex', md: 'none' }, position: 'fixed', left: 12, right: 12, bottom: 'calc(var(--tabbar-h) + 12px)', zIndex: 1050,
         minHeight: 48, borderRadius: 24, bgcolor: green.main, border: `1px solid ${gold.main}`, color: chrome.text, alignItems: 'center',
         gap: 1.25, pl: 2, pr: 0.75, boxShadow: '0 8px 20px #00000040', fontSize: 14, fontWeight: 600, justifyContent: 'flex-start',
@@ -134,7 +137,7 @@ export function PendingSheet(props: PendingPanelProps & { open: boolean; onOpen:
         {pending.length > 0 && <PendCount n={pending.length} />}
         <Box component="span" sx={{ flex: 1, textAlign: 'left' }}>{summary}</Box>
         <Box component="span" sx={{ width: 36, height: 36, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><OpenIcon /></Box>
-      </ButtonBase>
+      </ButtonBase>}
       <Drawer anchor="bottom" open={open} onClose={onClose}
         slotProps={{ paper: { sx: { maxHeight: '85vh', bgcolor: parchment.paper, borderRadius: '16px 16px 0 0', borderTop: `2px solid ${gold.main}`, pb: 'calc(12px + env(safe-area-inset-bottom))' } } }}>
         <Box aria-hidden sx={{ width: 40, height: 4, borderRadius: 2, bgcolor: rule, mx: 'auto', mt: 1, mb: 0.5 }} />

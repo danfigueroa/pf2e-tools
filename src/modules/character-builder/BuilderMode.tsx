@@ -53,7 +53,7 @@ import { copyBuildToMesa } from '../../services/builds';
 import { setWikiSeed } from '../../services/wiki';
 import { locale, tr } from '../../i18n';
 import type { BuildState } from './types';
-import { Label, PendDot, StateBadge, type PublishState } from './components/ui';
+import { Label, PendCount, PendDot, Pill, StateBadge, type PublishState } from './components/ui';
 import { cardSx, goldButtonSx, tint, warmShadow } from './components/uiTokens';
 
 /** Os passos da criação guiada: o começo, as seções na ordem do livro e a revisão. */
@@ -102,6 +102,7 @@ export function BuilderMode({ buildId }: { buildId: string }) {
   const [params, setParams] = useSearchParams();
   const [guided, setGuided] = useState(() => params.get('guiado') === '1'); // i18n-ok: chave da URL
   const [step, setStep] = useState<Step>('start');
+  const [warnNext, setWarnNext] = useState<Step | null>(null);
   const [skipped, setSkipped] = useState<Set<Step>>(new Set());
   const [tab, setTab] = useState<BuilderTab | null>(null);
   const [focus, setFocus] = useState<{ key: string; n: number } | null>(null);
@@ -216,7 +217,9 @@ export function BuilderMode({ buildId }: { buildId: string }) {
   const firstFreeArchetype = state.class.id ? compiled?.featSlots.find((slot) => slot.kind === 'archetype') : undefined;
   const open = (nextTab: BuilderTab, key?: string) => {
     if (nextTab === 'equipment') setItemsWanted(true);
-    if (guided) setGuided(false);
+    // No guiado, a pendência leva ao passo dela sem sair do passo a passo (Companheiros, Ações e Resumo não são passos).
+    if (guided && (STEPS as string[]).includes(nextTab)) setStep(nextTab as Step);
+    else if (guided) setGuided(false);
     setTab(nextTab);
     setPendingOpen(false);
     if (key && nextTab === 'progression') setFocus((f) => ({ key, n: (f?.n ?? 0) + 1 }));
@@ -463,13 +466,18 @@ export function BuilderMode({ buildId }: { buildId: string }) {
   const stepColor = (s: Step, i: number) => (i < stepIndex ? (skipped.has(s) ? gold.bright : greenInk.mid) : i === stepIndex ? ink.primary : rule);
   const goStep = (s: Step) => {
     if (s === 'equipment') setItemsWanted(true);
+    setWarnNext(null);
     setStep(s);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
   const stepHasPending = (s: Step) => s !== 'start' && s !== 'review' && tabPending(s) > 0;
+  const stepPending = step !== 'start' && step !== 'review' ? (compiled?.pending ?? []).filter((p) => tabOf(p.key) === step) : [];
   const advance = (skip: boolean) => {
     const nextStep = STEPS[stepIndex + 1];
     if (!nextStep) return;
+    // "Próximo" com escolha faltando avisa uma vez; o segundo toque segue (e o passo fica marcado em ouro).
+    if (!skip && stepHasPending(step) && warnNext !== step) { setWarnNext(step); return; }
+    setWarnNext(null);
     if (skip || stepHasPending(step)) setSkipped((prev) => new Set(prev).add(step));
     if (nextStep === 'spells' && compiled && !compiled.casters.length && !compiled.focus.points) { setSkipped((prev) => new Set(prev)); goStep('equipment'); return; }
     goStep(nextStep);
@@ -485,6 +493,10 @@ export function BuilderMode({ buildId }: { buildId: string }) {
           <Label>{tr(`Passo ${stepIndex + 1} de ${STEPS.length}`, `Step ${stepIndex + 1} of ${STEPS.length}`)}</Label>
           <Box component="b" sx={{ font: `700 16px ${displayFont}` }}>{STEP_LABEL[step]}</Box>
         </Box>
+        {(compiled?.pending.length ?? 0) > 0 && (
+          <Button size="small" onClick={() => setPendingOpen(true)} sx={{ display: { md: 'none' }, gap: 0.75 }}
+            aria-label={tr('Abrir pendências e avisos', 'Open to do and warnings')}><PendCount n={compiled!.pending.length} sx={{ minWidth: 20, height: 20 }} /></Button>
+        )}
         {step !== 'review' && <Button size="small" onClick={() => advance(true)}>{tr('Pular', 'Skip')}</Button>}
         <IconButton size="small" aria-label={tr('Sair do passo a passo', 'Leave the guided steps')} title={tr('Sair do passo a passo', 'Leave the guided steps')}
           onClick={() => { setGuided(false); setTab(step === 'start' || step === 'review' ? null : step); }}><CloseIcon fontSize="small" /></IconButton>
@@ -501,8 +513,14 @@ export function BuilderMode({ buildId }: { buildId: string }) {
   const stepBar = guided && (
     <Box sx={{
       position: 'sticky', bottom: { xs: 'var(--tabbar-h)', md: 0 }, zIndex: 5, mt: 2, mx: { xs: -1.5, sm: 0 }, px: 2, py: 1.25,
-      bgcolor: parchment.paper, borderTop: `1px solid ${rule}`, display: 'flex', gap: 1.25, boxShadow: '0 -4px 12px #23201A14', borderRadius: { sm: '6px 6px 0 0' },
+      bgcolor: parchment.paper, borderTop: `1px solid ${rule}`, display: 'flex', flexWrap: 'wrap', gap: 1.25, boxShadow: '0 -4px 12px #23201A14', borderRadius: { sm: '6px 6px 0 0' },
     }}>
+      {warnNext === step && (
+        <Box role="status" sx={{ width: 1, fontSize: 13, color: gold.deep, fontWeight: 600 }}>
+          {tr(`Falta${stepPending.length > 1 ? 'm' : ''} ${stepPending.length} escolha${stepPending.length > 1 ? 's' : ''} neste passo. Toque de novo para seguir assim; dá para voltar depois.`,
+            `${stepPending.length} choice${stepPending.length > 1 ? 's' : ''} left in this step. Tap again to move on anyway; you can come back later.`)}
+        </Box>
+      )}
       <Button variant="outlined" sx={{ flex: 1 }} disabled={stepIndex === 0} onClick={back} startIcon={<ChevronIcon />}>
         {stepIndex > 0 ? STEP_LABEL[STEPS[stepIndex - 1]] : tr('Voltar', 'Back')}</Button>
       {step === 'review'
@@ -534,6 +552,7 @@ export function BuilderMode({ buildId }: { buildId: string }) {
       </Box>
     </Box>
   );
+  const panelProps = compiled ? { compiled, onGo: open, onDiscard: discard, canEdit, onAllow: allow, name: state.name } : null;
   const reviewStep = compiled && (
     <Box sx={[cardSx, { p: 2, display: 'flex', flexDirection: 'column', gap: 1.5, alignItems: 'flex-start' }]}>
       <Box component="h2" sx={{ m: 0, font: `700 20px ${displayFont}` }}>{tr('Tudo pronto?', 'All set?')}</Box>
@@ -549,7 +568,6 @@ export function BuilderMode({ buildId }: { buildId: string }) {
     </Box>
   );
 
-  const panelProps = compiled ? { compiled, onGo: open, onDiscard: discard, canEdit, onAllow: allow, name: state.name } : null;
 
   return (
     <Box sx={{ maxWidth: 1400, mx: 'auto', pb: { xs: guided ? 0 : 9, md: 0 } }}>
@@ -613,6 +631,14 @@ export function BuilderMode({ buildId }: { buildId: string }) {
               {current !== 'start' && current !== 'review' && (
                 <Box component="p" sx={{ mt: 0, mb: 1.5, fontSize: 14, color: ink.secondary }}>{TAB_HELP[current]}</Box>
               )}
+              {guided && stepPending.length > 0 && (
+                <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 0.75, mb: 1.5 }}>
+                  <Label>{tr('Falta neste passo', 'Left in this step')}</Label>
+                  {stepPending.map((p) => (
+                    <Pill key={p.key} look="add" onClick={() => open(tabOf(p.key), p.key)}>{p.label}{p.missing > 1 ? ` · ${p.missing}` : ''}</Pill>
+                  ))}
+                </Box>
+              )}
               {guided ? (step === 'start' ? startStep : step === 'review' ? reviewStep : renderSection(step)) : renderSection(section)}
               {canEdit && sectionProps && dedicationSlot && (
                 <ArchetypeDedicationPicker {...sectionProps} slot={dedicationSlot} archetype={browseArchetype}
@@ -626,8 +652,8 @@ export function BuilderMode({ buildId }: { buildId: string }) {
           </Box>
         </Box>
 
-        {panelProps && !guided && (
-          <PendingSheet {...panelProps} open={pendingOpen} onOpen={() => setPendingOpen(true)} onClose={() => setPendingOpen(false)} />
+        {panelProps && (
+          <PendingSheet {...panelProps} bar={!guided} open={pendingOpen} onOpen={() => setPendingOpen(true)} onClose={() => setPendingOpen(false)} />
         )}
       </ReadOnlyTheme>
 
