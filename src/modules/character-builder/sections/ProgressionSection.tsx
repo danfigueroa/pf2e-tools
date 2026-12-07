@@ -184,13 +184,22 @@ export function ProgressionSection(props: ProgressionProps) {
         </ChildRow>
       );
     }
+    // A opção é um valor (perícia, tipo, elemento): o que ela significa está no texto do talento que pede a escolha.
+    const parent = compiled.taken.find((t) => t.slot === child.parent)?.entry;
     return (
       <ChildRow key={child.key}>
-        <TextField select size="small" fullWidth label={child.label} value={child.chosen ?? ''} disabled={!canEdit}
-          error={!child.chosen} onChange={(e) => setChoice(update, child.key, e.target.value ? { value: e.target.value } : null)}>
-          <MenuItem value="">{tr('Escolher…', 'Choose…')}</MenuItem>
-          {(child.options ?? []).map((o) => <MenuItem key={o.value} value={o.value}>{optionLabel(o)}</MenuItem>)}
-        </TextField>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+          <TextField select size="small" fullWidth label={child.label} value={child.chosen ?? ''} disabled={!canEdit}
+            error={!child.chosen} onChange={(e) => setChoice(update, child.key, e.target.value ? { value: e.target.value } : null)}>
+            <MenuItem value="">{tr('Escolher…', 'Choose…')}</MenuItem>
+            {(child.options ?? []).map((o) => <MenuItem key={o.value} value={o.value}>{optionLabel(o)}</MenuItem>)}
+          </TextField>
+          {parent && (
+            <Button size="small" sx={{ alignSelf: 'flex-start' }} onClick={() => setReading({ title: parent.name, request: descriptionRequest(parent) })}>
+              {tr(`O que cada opção faz: ler ${parent.name}`, `What each option does: read ${parent.name}`)}
+            </Button>
+          )}
+        </Box>
       </ChildRow>
     );
   };
