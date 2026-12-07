@@ -14,6 +14,7 @@ import type { BuildState } from '../types'
 import type { RuleEntry } from '../rules/types'
 import { evaluatePrereqs, type PrereqContext, type PrereqPart } from './prereqs'
 import { fitsSlot, type FeatKind, type FeatSlot } from './slots'
+import { effectMessage } from './warnText'
 import { SKILL_KEYS, type Rank, type RulesIndex, type SkillKey, type Warning } from './types'
 
 export interface ChildSlot {
@@ -274,7 +275,7 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
 
     for (const feat of taken) {
         for (const effect of feat.entry.unsupported ?? []) {
-            warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: feat.slot, message: tr(`Efeito não calculado: ${feat.entry.name} (${effect}).`, `Effect not calculated: ${feat.entry.name} (${effect}).`) })
+            warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: feat.slot, message: effectMessage(feat.entry.name, effect) })
         }
     }
     return { taken, children, mods, has }

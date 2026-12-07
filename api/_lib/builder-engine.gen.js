@@ -577,6 +577,44 @@ function fitsSlot(feat, kind, ctx) {
   }
 }
 
+// src/modules/character-builder/engine/warnText.ts
+var RULE_ELEMENTS = /* @__PURE__ */ new Set(["Aura", "Strike", "Resistance", "Weakness", "Immunity", "Note", "RollOption", "Sense", "Speed"]);
+var isRuleElement = (effect) => {
+  const head = effect.trim().split(/[:(\s]/)[0];
+  return RULE_ELEMENTS.has(head) || /^[A-Z][a-z]+(?:[A-Z][a-z]*)+$/.test(head);
+};
+function effectMessage(name, effect) {
+  if (isRuleElement(effect)) {
+    return tr(
+      `${name} tem um efeito que o app n\xE3o soma nos n\xFAmeros (situacional, de item ou de condi\xE7\xE3o). Leia a descri\xE7\xE3o para us\xE1-lo em jogo.`,
+      `${name} has an effect the app doesn't add to the numbers (situational, item or condition). Read its description to use it in play.`
+    );
+  }
+  return tr(
+    `${name}: o app n\xE3o calcula "${effect.trim()}". Confira na descri\xE7\xE3o e, se precisar, ajuste em Detalhes.`,
+    `${name}: the app doesn't calculate "${effect.trim()}". Check the description and, if needed, adjust it in Details.`
+  );
+}
+var KINDS = /* @__PURE__ */ new Set(["ancestry", "class", "general", "skill", "archetype", "mythic", "paragon"]);
+function choiceSlotLabel(key) {
+  const feat = /^([a-z]+)-feat-(\d+)$/.exec(key);
+  if (feat && KINDS.has(feat[1])) return tr(`${featKindLabel(feat[1])} do n\xEDvel ${feat[2]}`, `${featKindLabel(feat[1])} at level ${feat[2]}`);
+  if (key.startsWith("boosts")) return tr("Aumentos de atributo", "Attribute boosts");
+  if (key.startsWith("skills") || key.startsWith("class-skill") || key.startsWith("lore")) return tr("Escolha de per\xEDcia", "Skill choice");
+  if (key.startsWith("class-choice:")) return tr("Op\xE7\xE3o de classe", "Class option");
+  if (key.startsWith("companion")) return tr("Escolha do companheiro", "Companion choice");
+  if (key.includes("/choice:")) return tr("Op\xE7\xE3o de talento", "Feat option");
+  return tr(`Escolha "${key}"`, `Choice "${key}"`);
+}
+function orphanMessage(key, choice, rules) {
+  const value = !choice ? "" : "id" in choice ? rules.get(choice.id)?.name ?? choice.id : "skills" in choice ? choice.skills.join(", ") : "boosts" in choice ? choice.boosts.join(", ") : "lore" in choice ? choice.lore : "value" in choice ? String(choice.value) : "";
+  const slot = choiceSlotLabel(key);
+  return tr(
+    `${slot}${value ? ` (${value})` : ""} ficou sem vaga: o n\xEDvel, a classe ou uma regra mudou. Descarte, ou volte ao que era para recuperar.`,
+    `${slot}${value ? ` (${value})` : ""} no longer has a slot: the level, class or a rule changed. Discard it, or change back to recover it.`
+  );
+}
+
 // src/modules/character-builder/engine/feats.ts
 var BOUNTY_HUNTER_DEDICATION = "feat:feat-6281";
 var MONSTER_HUNTER = "feat:feat-4863";
@@ -749,7 +787,7 @@ function compileFeats(state, slots, rules, ctx, warnings) {
   }
   for (const feat of taken) {
     for (const effect of feat.entry.unsupported ?? []) {
-      warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref: feat.slot, message: tr(`Efeito n\xE3o calculado: ${feat.entry.name} (${effect}).`, `Effect not calculated: ${feat.entry.name} (${effect}).`) });
+      warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref: feat.slot, message: effectMessage(feat.entry.name, effect) });
     }
   }
   return { taken, children, mods, has };
@@ -4010,7 +4048,7 @@ function sourceWarnings(entry, ctx, ref, warnings) {
   for (const effect of entry.unsupported ?? []) {
     if (entry.background && backgroundLoreChoice(entry) && (/^Lore\b/i.test(effect.trim()) || /\bLore for\b/i.test(effect))) continue;
     if (entry.class && (/^attribute:/i.test(effect) || /skills? determined by your/i.test(effect))) continue;
-    warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref, message: tr(`Efeito n\xE3o calculado: ${entry.name} (${effect}).`, `Effect not calculated: ${entry.name} (${effect}).`) });
+    warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref, message: effectMessage(entry.name, effect) });
   }
 }
 function compileBuild(state, baseCtx) {
@@ -4094,7 +4132,7 @@ function compileBuild(state, baseCtx) {
     for (const p2 of entry.classFeature?.proficiencies ?? []) upgrade(p2.target, p2.rank);
     const handled = GROUP_FEATURES.some((g) => g.name.test(ref.name)) || SAVE_CHOICE_FEATURES.some((f) => f.name.test(ref.name));
     for (const note of handled ? [] : (entry.unsupported ?? []).filter((u) => u.startsWith("proficiency:"))) {
-      warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref: "class", message: tr(`Efeito n\xE3o calculado: ${entry.name} (${note.slice(13)}).`, `Effect not calculated: ${entry.name} (${note.slice(13)}).`) });
+      warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref: "class", message: effectMessage(entry.name, note.slice(13)) });
     }
     for (const rule of entry.rules ?? []) {
       const feat = grantedFeat(rule, rules, missingRefs);
@@ -4507,7 +4545,7 @@ function compileBuild(state, baseCtx) {
   const senses = [...ancestry?.ancestry?.senses ?? []];
   for (const sense of feats.mods.senses) if (!senses.some((x) => sense.toLowerCase().startsWith(x.toLowerCase()))) senses.push(sense);
   for (const key of Object.keys(state.choices)) {
-    if (!used.has(key)) warnings.push({ code: "ORPHAN_CHOICE", level: "info", ref: key, message: tr(`Escolha sem lugar: ${key}.`, `Choice without a slot: ${key}.`) });
+    if (!used.has(key)) warnings.push({ code: "ORPHAN_CHOICE", level: "info", ref: key, message: orphanMessage(key, state.choices[key], rules) });
   }
   return {
     level,

@@ -530,6 +530,16 @@ const knownOf = (className, level, keyAttribute) => {
 }
 expect('Cleric conhece a lista divina inteira (Player Core pg. 108)', knownOf('Cleric', 1, 'wis')?.kind, 'list')
 {
+    // Avisos legíveis: elemento de regra do Foundry vira frase; escolha sem lugar diz a vaga e o nome.
+    const { effectMessage, orphanMessage } = await import('../src/modules/character-builder/engine/warnText.ts')
+    expect('elemento de regra do Foundry não aparece cru', /ItemAlteration/.test(effectMessage('Poison Weapon', 'ItemAlteration')), false)
+    expect('texto de regra fica entre aspas', effectMessage('X', 'Trained in Crafting').includes('"Trained in Crafting"'), true)
+    const feat = fixture['feats/general'][0]
+    expect('escolha sem lugar diz a vaga e o talento', orphanMessage('class-feat-4', { id: feat.id }, rules).startsWith(`Talento de classe do nível 4 (${feat.name})`), true)
+    const orphan = compileBuild(base({ choices: { 'class-feat-4': { id: feat.id } } }), ctx).warnings.find((w) => w.code === 'ORPHAN_CHOICE')
+    expect('o motor usa a frase da escolha sem lugar', orphan?.message.includes('class-feat-4'), false)
+}
+{
     // Penalidade de armadura (Player Core pg. 271-272): FOR e DES; Flexible poupa Acrobacia e Atletismo; Noisy mantém Furtividade.
     expect('penalidade de armadura só nas perícias de FOR e DES', armorSkillPenalty({ checkPenalty: -2 }),
         { acrobatics: -2, athletics: -2, stealth: -2, thievery: -2 })

@@ -25,6 +25,7 @@ import { withCustom } from './custom'
 import { allowsBook } from '../mesaRules'
 import { abpAt, abpSkillBonus } from './abp'
 import { featSlots, variantFlags } from './slots'
+import { effectMessage, orphanMessage } from './warnText'
 import { classChoiceSlots, SAVE_CHOICE_FEATURES, UNCOUNTED_CHOICE_TYPES } from './classChoices'
 import { SKILL_ATTRIBUTE, type CompileContext, type Compiled, type Pending, type Rank, type SkillKey, type Stat, type Warning } from './types'
 
@@ -90,7 +91,7 @@ function sourceWarnings(entry: RuleEntry, ctx: CompileContext, ref: string, warn
         // Da classe, o que o Criador já resolve por escolha: o atributo-chave "other" (vem da subclasse e é escolhido na
         // aba Classe) e os treinos da subclasse (racket, instinto…), lidos das regras dela em `compileSkills`.
         if (entry.class && (/^attribute:/i.test(effect) || /skills? determined by your/i.test(effect))) continue
-        warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref, message: tr(`Efeito não calculado: ${entry.name} (${effect}).`, `Effect not calculated: ${entry.name} (${effect}).`) })
+        warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref, message: effectMessage(entry.name, effect) })
     }
 }
 
@@ -186,7 +187,7 @@ export function compileBuild(state: BuildState, baseCtx: CompileContext): Compil
         // Grupo de arma e salvaguarda escolhida viram escolha calculada abaixo: o aviso de "não calculado" não vale para elas.
         const handled = GROUP_FEATURES.some((g) => g.name.test(ref.name)) || SAVE_CHOICE_FEATURES.some((f) => f.name.test(ref.name))
         for (const note of handled ? [] : (entry.unsupported ?? []).filter((u) => u.startsWith('proficiency:'))) {
-            warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: 'class', message: tr(`Efeito não calculado: ${entry.name} (${note.slice(13)}).`, `Effect not calculated: ${entry.name} (${note.slice(13)}).`) })
+            warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: 'class', message: effectMessage(entry.name, note.slice(13)) })
         }
         for (const rule of entry.rules ?? []) {
             const feat = grantedFeat(rule, rules, missingRefs)
@@ -603,7 +604,7 @@ export function compileBuild(state: BuildState, baseCtx: CompileContext): Compil
 
     // Escolhas que nenhum slot usa: não some (o jogador não perde trabalho), vira aviso com "descartar".
     for (const key of Object.keys(state.choices)) {
-        if (!used.has(key)) warnings.push({ code: 'ORPHAN_CHOICE', level: 'info', ref: key, message: tr(`Escolha sem lugar: ${key}.`, `Choice without a slot: ${key}.`) })
+        if (!used.has(key)) warnings.push({ code: 'ORPHAN_CHOICE', level: 'info', ref: key, message: orphanMessage(key, state.choices[key], rules) })
     }
 
     return {
