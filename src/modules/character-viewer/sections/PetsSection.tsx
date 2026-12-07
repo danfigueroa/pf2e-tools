@@ -126,7 +126,7 @@ const PetCard = ({ pet, base, level, storageKey, legacyKey }: { pet: Pet; base?:
     )
 }
 
-const CompanionSheet = ({ stats }: { stats: ComputedCompanion }) => (
+export const CompanionSheet = ({ stats }: { stats: ComputedCompanion }) => (
     <Box sx={{ mt: 2 }}>
         {stats.summary && (
             <Typography variant="body2" color="text.secondary" sx={{ mb: 2, fontStyle: 'italic' }}>

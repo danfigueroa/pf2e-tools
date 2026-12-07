@@ -9,6 +9,7 @@ import { ContentPicker } from '../components/ContentPicker';
 import type { RuleEntry } from '../rules/types';
 import type { CompanionChoice } from '../types';
 import type { SectionProps } from './types';
+import { CompanionStatBlock } from '../components/CompanionStatBlock';
 
 let seq = 0;
 const newKey = () => `pet-${Date.now().toString(36)}${(seq++).toString(36)}`;
@@ -18,7 +19,7 @@ const newKey = () => `pet-${Date.now().toString(36)}${(seq++).toString(36)}`;
  * do companheiro a Ficha já calcula (`companionStats.ts`); aqui ficam as escolhas. Quantas habilidades o familiar tem
  * depende dos talentos e da classe: o Criador ainda não confere e mostra só a contagem.
  */
-export function CompanionsSection({ state, update, canEdit, mesaRules, entries }: SectionProps & { entries: RuleEntry[] }) {
+export function CompanionsSection({ state, update, canEdit, mesaRules, entries, compiled }: SectionProps & { entries: RuleEntry[] }) {
   const [picking, setPicking] = useState<{ key: string; field: 'type' | 'ability' | 'advance' } | null>(null);
   const byType = (t: string) => entries.filter((e) => e.type === t);
   const name = (id?: string) => entries.find((e) => e.id === id)?.name ?? id;
@@ -83,6 +84,7 @@ export function CompanionsSection({ state, update, canEdit, mesaRules, entries }
                   </Typography>
                 )}
               </Stack>
+              {c.kind === 'animal' && c.type && <CompanionStatBlock companion={c} level={compiled.level} get={(id) => entries.find((e) => e.id === id)} />}
               </Box>
             </Box>
           );
