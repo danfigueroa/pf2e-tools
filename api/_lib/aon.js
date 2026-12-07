@@ -1,5 +1,6 @@
 // Funções compartilhadas para busca no Archives of Nethys
 
+import { translationOk } from './text-checks.js'
 import { createHash } from 'node:crypto'
 import { supabase } from './supabase.js'
 
@@ -364,10 +365,8 @@ export async function runChainedPrompt(prompt, { maxTokens = 4096, validate, cle
   if (promptRunner) {
     const raw = await promptRunner(prompt)
     const out = raw && (clean ? cleanTranslation(raw) : raw)
-    if (out && validate && !validate(out)) {
-      promptRunner.reject?.(prompt, out)
-      return null
-    }
+    // Como o último modelo da cadeia: a resposta recusada volta mesmo assim, e quem chama confere trecho a trecho.
+    if (out && validate && !validate(out)) promptRunner.reject?.(prompt, out)
     return out || null
   }
   for (let i = 0; i < TRANSLATION_CHAIN.length; i++) {
@@ -413,10 +412,9 @@ export async function translateToPortuguese(text, translationEnabled) {
   if (!text || !translationEnabled) return text
 
   const prompt = `${TRANSLATION_PREAMBLE} Retorne APENAS a tradução, sem explicações:\n\n${text}`
-  // Validação básica — se devolver muito menos que o original é provável que
-  // tenha sido truncado/erro de tradução. Retentar antes de cair no original.
+  // Curta demais (truncada) ou reprovada nas conferências: o próximo modelo da cadeia tenta.
   const out = await runChainedPrompt(prompt, {
-    validate: t => t.length >= text.length * 0.3,
+    validate: t => t.length >= text.length * 0.3 && translationOk(text, t.trim()),
   })
   return out || text
 }
@@ -467,7 +465,7 @@ async function translateFresh(present) {
   if (present.length === 1) {
     const { en } = present[0]
     const translated = await translateToPortuguese(en, true)
-    if (translated && translated !== en && translated.trim().length >= en.length * 0.4) {
+    if (translated && translated !== en && translated.trim().length >= en.length * 0.4 && translationOk(en, translated.trim())) {
       out[0] = translated.trim()
     }
     return out
@@ -476,16 +474,19 @@ async function translateFresh(present) {
   const body = present.map((x, n) => `<<${n + 1}>>\n${x.en}`).join('\n\n')
   const prompt = `${TRANSLATION_PREAMBLE} O conteúdo está dividido em ${present.length} segmentos; cada um começa com um marcador <<N>> em linha própria. Devolva os ${present.length} segmentos na MESMA ordem, cada um precedido pelo seu marcador <<N>> idêntico, sem comentários ou explicações:\n\n${body}`
 
+  // Trecho com número trocado (pés em metros), inglês sobrando ou igual ao original reprova: o próximo modelo tenta, e o
+  // que seguir reprovado volta null (fica em inglês, `translationPending`, e não entra no cache).
+  const accepted = (t, x) => Boolean(t) && t.length >= x.en.length * 0.4 && translationOk(x.en, t)
   const raw = await runChainedPrompt(prompt, {
     maxTokens: 8192,
-    validate: t => countMarkers(t, present.length) === present.length,
+    validate: t => countMarkers(t, present.length) === present.length
+      && splitMarkers(t, present.length).every((p, n) => accepted(p, present[n])),
   })
   if (!raw) return out
 
   const parts = splitMarkers(raw, present.length)
   present.forEach((x, n) => {
-    const t = parts[n]
-    if (t && t.length >= x.en.length * 0.4) out[n] = t
+    if (accepted(parts[n], x)) out[n] = parts[n]
   })
   return out
 }
