@@ -188,7 +188,7 @@ expect('corta em 48 sem hífen no fim', serverStore.buildSlugFromName('a'.repeat
 expect('acentos saem', serverStore.buildSlugFromName('Ação Ágil'), 'acao-agil')
 
 // --- Motor (F3) contra o recorte fixo do catálogo ---------------------------------------------------------------------
-const { compileBuild, proficiencyBonus } = await import('../src/modules/character-builder/engine/compile.ts')
+const { compileBuild, proficiencyBonus, armorSkillPenalty } = await import('../src/modules/character-builder/engine/compile.ts')
 const { attributeScore } = await import('../src/modules/character-builder/engine/attributes.ts')
 const { readFileSync, readdirSync } = await import('node:fs')
 const fixture = JSON.parse(readFileSync(new URL('./rules-data/fixture.json', import.meta.url), 'utf8')).lists
@@ -529,6 +529,18 @@ const knownOf = (className, level, keyAttribute) => {
     return compileBuild(base({ level, class: { id: cls.id, keyAttribute } }), ctxSpells).casters[0]?.known
 }
 expect('Cleric conhece a lista divina inteira (Player Core pg. 108)', knownOf('Cleric', 1, 'wis')?.kind, 'list')
+{
+    // Penalidade de armadura (Player Core pg. 271-272): FOR e DES; Flexible poupa Acrobacia e Atletismo; Noisy mantém Furtividade.
+    expect('penalidade de armadura só nas perícias de FOR e DES', armorSkillPenalty({ checkPenalty: -2 }),
+        { acrobatics: -2, athletics: -2, stealth: -2, thievery: -2 })
+    expect('Flexible poupa Acrobacia e Atletismo', armorSkillPenalty({ checkPenalty: -1, traits: ['Flexible'] }), { stealth: -1, thievery: -1 })
+    expect('com a Força exigida não há penalidade', armorSkillPenalty({ checkPenalty: 0, rawCheckPenalty: -3 }), {})
+    expect('Noisy mantém a penalidade em Furtividade mesmo com a Força', armorSkillPenalty({ checkPenalty: 0, rawCheckPenalty: -3, traits: ['Noisy'] }), { stealth: -3 })
+    const plate = find('items/armor', 'Full Plate')
+    const fighter = find('core/classes', 'Fighter')
+    const armored = compileBuild(base({ level: 1, class: { id: fighter.id, keyAttribute: 'str' }, inventory: [{ key: 'a', item: plate.id, qty: 1, worn: true }] }), ctx)
+    expect('Full Plate sem a Força 4: −3 em Atletismo pelo motor', armored.skillPenalty.athletics, -3)
+}
 {
     // Divindade (Player Core pg. 108; Player Core 2 pg. 86): o Cleric pede a divindade e treina a perícia dela.
     const cleric = find('core/classes', 'Cleric')

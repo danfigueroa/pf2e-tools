@@ -26,7 +26,7 @@ import { allowsBook } from '../mesaRules'
 import { abpAt, abpSkillBonus } from './abp'
 import { featSlots, variantFlags } from './slots'
 import { classChoiceSlots, SAVE_CHOICE_FEATURES, UNCOUNTED_CHOICE_TYPES } from './classChoices'
-import type { CompileContext, Compiled, Pending, Rank, Stat, Warning } from './types'
+import { SKILL_ATTRIBUTE, type CompileContext, type Compiled, type Pending, type Rank, type SkillKey, type Stat, type Warning } from './types'
 
 /** As 29 classes Remaster da AON: "Trained in <classe> class DC" (conferido em 2026-11-25). */
 const CLASS_DC_RANK: Rank = 1
@@ -37,6 +37,25 @@ const RANK_NAME: Record<Rank, string> = {
 export const rankName = (rank: Rank) => RANK_NAME[rank]
 
 /** Bônus de proficiência (Player Core pg. 11). */
+/**
+ * Penalidade de armadura nas perícias (Player Core pg. 271-272): perícias de FOR e DES, a não ser com a Força exigida.
+ * Flexible a tira de Acrobacia e Atletismo; Noisy a mantém em Furtividade mesmo com a Força. Ação com o traço ataque
+ * não a sofre (o motor não sabe a ação: a Ficha avisa).
+ */
+export function armorSkillPenalty(armor: { checkPenalty: number; rawCheckPenalty?: number; traits?: string[] } | null | undefined): Partial<Record<SkillKey, number>> {
+    const out: Partial<Record<SkillKey, number>> = {}
+    if (!armor) return out
+    const traits = new Set((armor.traits ?? []).map((t) => t.toLowerCase()))
+    for (const [skill, attr] of Object.entries(SKILL_ATTRIBUTE) as [SkillKey, string][]) {
+        if (attr !== 'str' && attr !== 'dex') continue
+        let penalty = armor.checkPenalty
+        if (traits.has('flexible') && (skill === 'acrobatics' || skill === 'athletics')) penalty = 0
+        if (traits.has('noisy') && skill === 'stealth') penalty = armor.rawCheckPenalty ?? armor.checkPenalty
+        if (penalty < 0) out[skill] = penalty
+    }
+    return out
+}
+
 export const proficiencyBonus = (rank: Rank, level: number) => (rank > 0 ? level + 2 * rank : 0)
 
 const stat = (parts: { label: string; value: number }[], base = 0): Stat => ({
@@ -623,5 +642,6 @@ export function compileBuild(state: BuildState, baseCtx: CompileContext): Compil
         equipment,
         groupChoices,
         skillBonus: feats.mods.skill,
+        skillPenalty: armorSkillPenalty(equipment.armor),
     }
 }

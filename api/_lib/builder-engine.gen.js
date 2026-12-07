@@ -3660,7 +3660,9 @@ function compileEquipment(state, rules, ctx, warnings) {
       resilient: wornArmor.inv.runes?.resilient ?? 0,
       checkPenalty: strengthMet ? 0 : a.checkPenalty ?? 0,
       speedPenalty: strengthMet ? Math.min(0, rawSpeed + 5) : rawSpeed,
-      strengthMet
+      strengthMet,
+      rawCheckPenalty: a.checkPenalty ?? 0,
+      traits: [...wornArmor.base?.traits ?? [], ...wornArmor.entry?.traits ?? []]
     };
     const slots = propertyRuneSlots(armor.potency, wornArmor.inv.material?.id, rules);
     if (relicRuneCapacity(wornArmor.inv.relic, ctx.level, "armor", slots, wornArmor.inv.runes?.property ?? []).used > slots) {
@@ -3965,6 +3967,19 @@ var RANK_NAME = {
   4: tr("Lend\xE1rio", "Legendary")
 };
 var rankName = (rank) => RANK_NAME[rank];
+function armorSkillPenalty(armor) {
+  const out = {};
+  if (!armor) return out;
+  const traits = new Set((armor.traits ?? []).map((t) => t.toLowerCase()));
+  for (const [skill, attr] of Object.entries(SKILL_ATTRIBUTE)) {
+    if (attr !== "str" && attr !== "dex") continue;
+    let penalty = armor.checkPenalty;
+    if (traits.has("flexible") && (skill === "acrobatics" || skill === "athletics")) penalty = 0;
+    if (traits.has("noisy") && skill === "stealth") penalty = armor.rawCheckPenalty ?? armor.checkPenalty;
+    if (penalty < 0) out[skill] = penalty;
+  }
+  return out;
+}
 var proficiencyBonus = (rank, level) => rank > 0 ? level + 2 * rank : 0;
 var stat = (parts, base2 = 0) => ({
   total: base2 + parts.reduce((sum, p) => sum + p.value, 0),
@@ -4529,7 +4544,8 @@ function compileBuild(state, baseCtx) {
     focus,
     equipment,
     groupChoices,
-    skillBonus: feats.mods.skill
+    skillBonus: feats.mods.skill,
+    skillPenalty: armorSkillPenalty(equipment.armor)
   };
 }
 

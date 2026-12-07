@@ -176,7 +176,7 @@ export function ApplyDialog({ open, onClose, buildId, slug: buildSlug, compiled,
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
             <SectionHead>{tr('Perícias', 'Skills')}</SectionHead>
             {(Object.keys(SKILL_ATTRIBUTE) as SkillKey[]).filter((k) => (compiled.skills.rank[k] ?? 0) > 0)
-              .map((k) => ({ k, r: compiled.skills.rank[k], v: proficiencyBonus(compiled.skills.rank[k], lvl) + mod[SKILL_ATTRIBUTE[k]] + (compiled.skillBonus[k] ?? 0) }))
+              .map((k) => ({ k, r: compiled.skills.rank[k], v: proficiencyBonus(compiled.skills.rank[k], lvl) + mod[SKILL_ATTRIBUTE[k]] + (compiled.skillBonus[k] ?? 0) + (compiled.skillPenalty?.[k] ?? 0) }))
               .sort((a, b) => b.v - a.v)
               .map(({ k, r, v }) => <ProfLine key={k} name={SKILL_LABEL[k] ?? k} rank={r} value={signed(v)} />)}
           </Box>

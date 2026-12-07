@@ -86,7 +86,9 @@ export interface EquipmentResult {
     bulk: { total: number; encumberedAt: number; max: number; coins: number }
     invested: number
     money: { start: number; spent: number; remaining: number }
-    armor: { item: ResolvedItem; category: string; ac: number; dexCap: number; potency: number; resilient: number; checkPenalty: number; speedPenalty: number; strengthMet: boolean; saveLabel?: string } | null
+    armor: { item: ResolvedItem; category: string; ac: number; dexCap: number; potency: number; resilient: number; checkPenalty: number; speedPenalty: number; strengthMet: boolean; saveLabel?: string
+        /** A penalidade da tabela, mesmo com a Força exigida (o traço Noisy a mantém em Furtividade). */
+        rawCheckPenalty?: number; traits?: string[] } | null
     shield: { item: ResolvedItem; ac: number; hardness?: number; hp?: number } | null
     strikes: Strike[]
 }
@@ -250,6 +252,7 @@ export function compileEquipment(state: BuildState, rules: RulesIndex, ctx: {
             potency: wornArmor.inv.runes?.potency ?? 0, resilient: wornArmor.inv.runes?.resilient ?? 0,
             checkPenalty: strengthMet ? 0 : a.checkPenalty ?? 0,
             speedPenalty: strengthMet ? Math.min(0, rawSpeed + 5) : rawSpeed, strengthMet,
+            rawCheckPenalty: a.checkPenalty ?? 0, traits: [...(wornArmor.base?.traits ?? []), ...(wornArmor.entry?.traits ?? [])],
         }
         const slots = propertyRuneSlots(armor.potency, wornArmor.inv.material?.id, rules)
         if (relicRuneCapacity(wornArmor.inv.relic, ctx.level, 'armor', slots, wornArmor.inv.runes?.property ?? []).used > slots) {

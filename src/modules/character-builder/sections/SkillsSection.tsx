@@ -47,12 +47,14 @@ export function SkillsSection({ state, update, compiled, canEdit }: SectionProps
   const trainLeft = trainSlots.reduce((n, sl) => n + Math.max(0, sl.count - sl.chosen.length), 0);
   const trainTotal = trainSlots.reduce((n, sl) => n + sl.count, 0);
   // A conta da perícia (Player Core pg. 13): proficiência (nível + grau, ou 0 destreinado), atributo e bônus de itens/talentos.
-  const partsOf = (r: Rank, attr: string, attrMod: number, bonus: number): BreakdownPart[] => [
+  const partsOf = (r: Rank, attr: string, attrMod: number, bonus: number, penalty = 0): BreakdownPart[] => [
     { label: r ? tr(`${rankName(r)} (nível ${level} + ${r * 2})`, `${rankName(r)} (level ${level} + ${r * 2})`) : rankName(0), value: proficiencyBonus(r, level) },
     { label: attr, value: attrMod },
     ...(bonus ? [{ label: tr('Itens e talentos', 'Items and feats'), value: bonus }] : []),
+    ...(penalty ? [{ label: tr('Penalidade da armadura', 'Armor check penalty'), value: penalty }] : []),
   ];
-  const row = (key: string, name: string, attr: string, r: Rank, total: number, last: boolean, parts: BreakdownPart[]) => (
+  const armorNote = tr('Não vale em ação com o traço ataque (Agarrar, Empurrar…). Player Core pg. 271.', "Doesn't apply to actions with the attack trait (Grapple, Shove…). Player Core p. 271.");
+  const row = (key: string, name: string, attr: string, r: Rank, total: number, last: boolean, parts: BreakdownPart[], penalty = 0) => (
     <Box key={key} sx={{ display: 'flex', alignItems: 'center', gap: 1.25, minHeight: 48, py: 0.5, px: 1.5, borderBottom: last ? 0 : `1px solid ${rule}` }}>
       <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
         <Box component="span" sx={{ fontWeight: 600, fontSize: 15, overflowWrap: 'anywhere' }}>{name}</Box>
@@ -60,7 +62,7 @@ export function SkillsSection({ state, update, compiled, canEdit }: SectionProps
       </Box>
       <Pips rank={r} name={name} />
       <Box sx={{ minWidth: 40, textAlign: 'right', fontSize: 16, color: r ? ink.primary : ink.secondary }}>
-        <Breakdown value={signed(total)} label={name} parts={parts} sx={{ minHeight: 32, minWidth: 36, justifyContent: 'flex-end' }} />
+        <Breakdown value={signed(total)} label={name} parts={parts} note={penalty ? armorNote : undefined} sx={{ minHeight: 32, minWidth: 36, justifyContent: 'flex-end' }} />
       </Box>
     </Box>
   );
@@ -81,8 +83,9 @@ export function SkillsSection({ state, update, compiled, canEdit }: SectionProps
           const r = rank[sk.key as SkillKey] ?? 0;
           const attr = SKILL_ATTRIBUTE[sk.key as SkillKey];
           const bonus = compiled.skillBonus[sk.key as SkillKey] ?? 0;
-          const total = proficiencyBonus(r, level) + mod[attr] + bonus;
-          return row(`skill:${sk.key}`, sk.label, attributeLabel(attr), r, total, i === SKILLS.length - 1 && !lores.length, partsOf(r, attributeLabel(attr), mod[attr], bonus));
+          const penalty = compiled.skillPenalty?.[sk.key as SkillKey] ?? 0;
+          const total = proficiencyBonus(r, level) + mod[attr] + bonus + penalty;
+          return row(`skill:${sk.key}`, sk.label, attributeLabel(attr), r, total, i === SKILLS.length - 1 && !lores.length, partsOf(r, attributeLabel(attr), mod[attr], bonus, penalty), penalty);
         })}
         {lores.map((l, i) => row(l.key, tr(`Lore (${l.name})`, `${l.name} Lore`), attributeLabel('int'), l.rank, proficiencyBonus(l.rank, level) + mod.int, i === lores.length - 1,
           partsOf(l.rank, attributeLabel('int'), mod.int, 0)))}
