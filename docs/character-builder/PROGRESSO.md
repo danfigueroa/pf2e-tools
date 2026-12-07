@@ -357,6 +357,13 @@
 - `667f08c`: a runa selecionada abre a descrição completa no próprio seletor. No desktop, a lista e o texto ficam lado a lado. No celular, a tela de leitura preserva a busca e os filtros ao voltar. O custo e a confirmação ficam abaixo da área de rolagem.
 - Build, lint, `check-builder` e `check-economy` passaram. O teste local no navegador cobriu Energy Vulnerability, runa de armadura, descrição longa de runa da mesa e confirmação a 320 px.
 
+### 9.15 — Natureza e facetas no catálogo da mochila
+
+- `067264c`: modelo `components/itemFacets.ts`. A aba sai de uma tabela pela `item.category` da AON; os testes por regex deixavam ~700 itens (Spellhearts, Grimoires, Banners, Tattoos, Grafts, Artifacts, Cursed, Contracts…) só em "Tudo". Natureza mundano/alquímico/mágico pelos traços e pela subcategoria; arma e armadura específicas herdam as facetas da base (`baseItem`); contagem facetada. Casos no `check-builder`.
+- `bd595a7`: `PickerFilters` com `hideSort`, para o catálogo manter a própria ordem (nível/nome/preço).
+- `fe81ae9`: no "Adicionar à mochila", Mundanos · Alquímicos · Mágicos em toda aba (mantido ao trocar de aba) e facetas da aba com contagem: armaduras por categoria e tipo; armas por tipo, proficiência, alcance, mãos, dano e grupo; runas, consumíveis, vestíveis (espaço pelo `usage`), empunhados, cajados/varinhas e equipamento por tipo. "Mais filtros": raridade, nível, preço, traços e edição. No celular as facetas vão para a gaveta de filtros. Regras em `a4acec8`.
+- Build, lint e `check-builder` passaram. Conferido nas 11 listas reais (4.258 itens no catálogo; "Armaduras + Mundanos + Leve" = as 13 leves base) e no Brave a 320, 375 e 1440 px, em português e inglês.
+
 ## F10 — Endurecimento
 
 - **10.1 Compilar no servidor: adotado.** No "Aplicar na mesa", o servidor recompila o `BuildState` salvo e usa o próprio retrato.
