@@ -11,7 +11,7 @@
 // Formato de chunk e de resposta: cada item começa por uma linha `=== <chave>`; no chunk segue o prompt inteiro, na
 // resposta segue só o que o prompt pede.
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync, appendFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync, appendFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const ITEM_RE = /^=== ([0-9a-f]{16})[ \t]*$/m
@@ -187,7 +187,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     }
     const limit = cli.includes('--chars') ? Number(cli[cli.indexOf('--chars') + 1]) : 40000
     const folder = join(dir, 'chunks')
-    rmSync(folder, { recursive: true, force: true })
+    // Os chunks antigos ficam: o arquivo de prompts das pastas mais antigas vem deles.
     mkdirSync(folder, { recursive: true })
     const chunks = []
     let current = []
