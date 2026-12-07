@@ -43,7 +43,6 @@ export const SCENES: Scene[] = [
     label: tr('Rolagens', 'Rolls'),
     title: tr('Role e a mesa inteira vê', 'Roll and the whole table sees it'),
     text: tr('Toque num teste e os dados rolam na tela de todo mundo, com a conta completa para conferir.', 'Tap a check and the dice roll on everyone\'s screen, with the full math to check.'),
-    dark: true,
     Scene: RollScene,
   },
   {
