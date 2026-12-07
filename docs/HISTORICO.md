@@ -2,6 +2,30 @@
 
 Registro do que subiu nas áreas sem `PROGRESSO.md` próprio, com os commits.
 
+## Marca e nome
+
+- **2026-12-06 — Covil de Dados passa a se chamar Dice Lair.** Um nome só nos dois idiomas, porque a maior parte do
+  público esperado é dos EUA. O símbolo da caverna ficou igual; o wordmark foi refeito em Cinzel convertido em curvas
+  ("DICE" grande, "LAIR" entre os filetes), com a `og-image` ("Where your table keeps its dice"), o manifest e o
+  `<head>` em inglês. O kit foi para `brand/dice-lair/`. Os identificadores internos `covil` (`build.covil` das fichas,
+  `covil.operator`, triggers) ficaram de propósito; os troféus em português mantêm "covil" como substantivo comum.
+  Commits: `2e9c607` (kit), `122bcbe` (prévia), `b169cad` (logo, og-image e `<head>` no app), `672f67d` (textos),
+  `ea8b622` (troféus), `f081c22` (documentação).
+- **2026-12-06 — "Gratuito" sai dos textos de apresentação**, pensando em cobrar no futuro; o "não oficial" fica. O
+  aviso da Community Use Policy da Paizo continua, porque ainda é a base legal do site e proíbe cobrar. O plano para
+  trocar essa base (regras pela ORC, sem material reservado nem a marca) está em `docs/saas/LICENCIAMENTO.md`.
+  Commits: `d6bb80f` (textos), `027f143` (plano).
+
+## Tela de entrada
+
+- **2026-12-06 — Vitrine "Conheça o Dice Lair" redesenhada a partir das telas reais.** As 8 cenas continuam desenhadas em
+  código, sem rede, mas agora copiam os cartões, rótulos e cores de cada módulo (capturados no Brave): cabeçalho e
+  pílulas do Criador, cartões de Condições/Ações/PV da Ficha, o cartão real de rolagem, a barra do encontro da
+  Iniciativa, a barra de ferramentas e os tokens do Mapa, a faixa de números e o Hall da fama das Estatísticas, o trecho
+  "Para os jogadores" do Diário e a página da Wiki. Um anel dourado marca cada toque. Conferido a 330 e 560 px e no tema
+  escuro. Commits: `5866dd1` (peças), `c5ce666`, `6153d7d`, `58e3f90`, `3a808e4`, `63e7cf5`, `75e7206`, `2c1486b`,
+  `ad41c80` (uma por cena), `0be1222` (regra no `AGENTS.md`).
+
 ## Telas de bastidor
 
 - **2026-12-03 — Membros, Configurações da mesa, Painel da plataforma e Base de regras redesenhadas.** Seguindo a skill
