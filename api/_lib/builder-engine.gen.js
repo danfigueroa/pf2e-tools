@@ -4802,20 +4802,7 @@ function exportBuild(state, compiled, ctx) {
     focusCantrips: compiled.focus.cantrips.map((s) => s.name),
     focusSpells: compiled.focus.spells.map((s) => s.name)
   } } } : void 0;
-  const pets = state.companions.filter((c) => c.kind === "animal").map((c) => {
-    const chosen = Object.values(c.choices).flatMap((v) => "id" in v ? [rules.get(v.id)] : []).filter((e) => !!e);
-    const advanced = chosen.filter((e) => e.type === "animal-companion-advanced").map((e) => e.name);
-    return {
-      type: "Animal Companion",
-      name: c.name,
-      animal: c.type ? name(c.type) : void 0,
-      mature: advanced.length > 0,
-      incredible: advanced.length > 1,
-      incredibleType: advanced.slice(1).join(", ") || void 0,
-      specializations: chosen.filter((e) => e.type === "animal-companion-specialization").map((e) => e.name),
-      equipment: []
-    };
-  });
+  const pets = state.companions.filter((c) => c.kind === "animal").map((c) => companionPet(c, (id) => rules.get(id)));
   const familiars = state.companions.filter((c) => c.kind === "familiar").map((c) => ({
     name: c.name,
     type: c.type ? name(c.type) : "Familiar",
@@ -4909,6 +4896,20 @@ function exportBuild(state, compiled, ctx) {
     }
   };
   return { success: true, build };
+}
+function companionPet(c, get) {
+  const chosen = Object.values(c.choices).flatMap((v) => "id" in v ? [get(v.id)] : []).filter((e) => !!e);
+  const advanced = chosen.filter((e) => e.type === "animal-companion-advanced").map((e) => e.name);
+  return {
+    type: "Animal Companion",
+    name: c.name,
+    animal: c.type ? get(c.type)?.name ?? c.type : void 0,
+    mature: advanced.length > 0,
+    incredible: advanced.length > 1,
+    incredibleType: advanced.slice(1).join(", ") || void 0,
+    specializations: chosen.filter((e) => e.type === "animal-companion-specialization").map((e) => e.name),
+    equipment: []
+  };
 }
 
 // src/modules/character-builder/remaster.ts

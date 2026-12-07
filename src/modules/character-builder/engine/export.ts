@@ -202,15 +202,7 @@ export function exportBuild(state: BuildState, compiled: Compiled, ctx: ExportCo
         : undefined
 
     // Companheiros.
-    const pets: Pet[] = state.companions.filter((c) => c.kind === 'animal').map((c) => {
-        const chosen = Object.values(c.choices).flatMap((v) => ('id' in v ? [rules.get(v.id)] : [])).filter((e): e is RuleEntry => !!e)
-        const advanced = chosen.filter((e) => e.type === 'animal-companion-advanced').map((e) => e.name)
-        return {
-            type: 'Animal Companion', name: c.name, animal: c.type ? name(c.type) : undefined,
-            mature: advanced.length > 0, incredible: advanced.length > 1, incredibleType: advanced.slice(1).join(', ') || undefined,
-            specializations: chosen.filter((e) => e.type === 'animal-companion-specialization').map((e) => e.name), equipment: [],
-        }
-    })
+    const pets: Pet[] = state.companions.filter((c) => c.kind === 'animal').map((c) => companionPet(c, (id) => rules.get(id)))
     const familiars: Familiar[] = state.companions.filter((c) => c.kind === 'familiar').map((c) => ({
         name: c.name, type: c.type ? name(c.type) : 'Familiar',
         abilities: Object.values(c.choices).flatMap((v) => ('id' in v ? [name(v.id)] : [])),
@@ -279,4 +271,15 @@ export function exportBuild(state: BuildState, compiled: Compiled, ctx: ExportCo
         },
     }
     return { success: true, build }
+}
+
+/** O companheiro animal do Criador no formato da Ficha (`Pet`): o mesmo que a Ficha calcula com `computeCompanion`. */
+export function companionPet(c: BuildState['companions'][number], get: (id: string) => RuleEntry | undefined): Pet {
+    const chosen = Object.values(c.choices).flatMap((v) => ('id' in v ? [get(v.id)] : [])).filter((e): e is RuleEntry => !!e)
+    const advanced = chosen.filter((e) => e.type === 'animal-companion-advanced').map((e) => e.name)
+    return {
+        type: 'Animal Companion', name: c.name, animal: c.type ? get(c.type)?.name ?? c.type : undefined,
+        mature: advanced.length > 0, incredible: advanced.length > 1, incredibleType: advanced.slice(1).join(', ') || undefined,
+        specializations: chosen.filter((e) => e.type === 'animal-companion-specialization').map((e) => e.name), equipment: [],
+    }
 }
