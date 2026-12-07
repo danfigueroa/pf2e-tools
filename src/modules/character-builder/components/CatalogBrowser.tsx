@@ -12,7 +12,7 @@ import { pickerEditions } from '../remaster';
 import { ContentPicker } from './ContentPicker';
 import { spellKind, spellName } from './spellText';
 
-type Kind = 'ancestries' | 'heritages' | 'backgrounds' | 'classes' | 'archetypes'
+type Kind = 'ancestries' | 'heritages' | 'backgrounds' | 'classes' | 'archetypes' | 'deities'
   | 'feats-general' | 'feats-skill' | 'feats-mythic' | 'feats-class' | 'feats-ancestry' | 'feats-archetype'
   | 'spells' | 'spells-focus' | 'spells-rituals' | 'items';
 
@@ -22,6 +22,7 @@ const KINDS: { value: Kind; label: string }[] = [
   { value: 'backgrounds', label: tr('Backgrounds', 'Backgrounds') },
   { value: 'classes', label: tr('Classes', 'Classes') },
   { value: 'archetypes', label: tr('Arquétipos', 'Archetypes') },
+  { value: 'deities', label: tr('Divindades', 'Deities') },
   { value: 'feats-general', label: tr('Talentos gerais', 'General feats') },
   { value: 'feats-skill', label: tr('Talentos de perícia', 'Skill feats') },
   { value: 'feats-class', label: tr('Talentos de classe', 'Class feats') },
@@ -69,6 +70,7 @@ function listPath(kind: Kind, sub: string): string | null {
     case 'spells-focus': return 'spells/focus';
     case 'spells-rituals': return 'spells/rituals';
     case 'items': return sub ? `items/${sub}` : null;
+    case 'deities': return 'core/deities';
     default: return null;
   }
 }
@@ -95,7 +97,8 @@ export function CatalogBrowser({ open, onClose, core, mesaRules }: { open: boole
     if (!path) return;
     let alive = true;
     setEntries(null);
-    void loadRuleList<RuleEntry[]>(path).catch(() => [] as RuleEntry[]).then((list) => alive && setEntries(list));
+    // `core/deities` traz também os domínios e as categorias de divindade: só as divindades entram.
+    void loadRuleList<RuleEntry[]>(path).catch(() => [] as RuleEntry[]).then((list) => alive && setEntries(kind === 'deities' ? list.filter((e) => e.type === 'deity') : list));
     return () => { alive = false; };
   }, [browsing, core, kind, path]);
 

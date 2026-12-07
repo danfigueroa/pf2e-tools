@@ -4,6 +4,7 @@ import { CheckRounded as DoneIcon, ChevronRight as OpenIcon, ShieldOutlined as C
 import { greenInk, ink, parchment } from '../../../theme';
 import { tr } from '../../../i18n';
 import { ContentPicker } from '../components/ContentPicker';
+import { DeityField } from '../components/DeityField';
 import { ContentBadge, Folio, Label, PendCount, Pill, ProfPill, SectionHead } from '../components/ui';
 import { cardSx, warmShadow } from '../components/uiTokens';
 import { attributeLabel } from '../engine/attributes';
@@ -69,6 +70,7 @@ export function ClassSection({ state, update, core, mesaRules, canEdit, index, c
   const keys = cls?.class?.keyAttribute ?? [];
   const setClass = (patch: Partial<typeof state.class>) => update((s) => ({ ...s, class: { ...s.class, ...patch } }));
   const subclasses = compiled.classChoices.filter((c) => c.level === 1);
+  const deityRequired = compiled.classFeatures.some((f) => f.level === 1 && /^deity\b/i.test(f.name));
   const chevron = <OpenIcon sx={{ color: ink.secondary }} />;
   const c = cls?.class;
   const tradition = c?.casting?.traditions?.length ? c.casting.traditions.join('/') : null;
@@ -112,6 +114,17 @@ export function ClassSection({ state, update, core, mesaRules, canEdit, index, c
           </Box>
         );
       })}
+
+      {deityRequired && (
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, mt: 0.5 }}>
+          <SectionHead note={tr('Player Core pg. 108 · Player Core 2 pg. 86', 'Player Core p. 108 · Player Core 2 p. 86')}>{tr('Divindade', 'Deity')}</SectionHead>
+          <Box sx={{ fontSize: 13, color: ink.secondary }}>
+            {tr('Você serve a uma divindade: ela dá a perícia divina (treinada), a santificação, os éditos e anátemas e, ao Cleric, a arma favorecida, a fonte divina e as magias extras.',
+              'You serve a deity: it grants its divine skill (trained), sanctification, edicts and anathema and, for a Cleric, the favored weapon, divine font and extra spells.')}
+          </Box>
+          <DeityField state={state} update={update} index={index} mesaRules={mesaRules} canEdit={canEdit} required version={core.version} />
+        </Box>
+      )}
 
       {available.length > 0 && (
         <Folio label={tr('Arquétipo de classe · opcional', 'Class archetype · optional')} name={archetype?.name ?? tr('Nenhum', 'None')} disabled={!canEdit}

@@ -6,6 +6,7 @@ import {
 import { ink } from '../../../theme';
 import { locale, tr } from '../../../i18n';
 import { ContentPicker } from '../components/ContentPicker';
+import { DeityField } from '../components/DeityField';
 import { pickerEditions } from '../remaster';
 import { BuildExceptions } from '../hooks/buildExceptions';
 import { ContentBadge, Folio, Label, OptionRow, Pill } from '../components/ui';
@@ -59,6 +60,7 @@ export function OriginSection({ state, update, core, mesaRules, compiled, canEdi
   const ancestry = index.get(state.origin.ancestry);
   const heritage = index.get(state.origin.heritage);
   const background = index.get(state.origin.background);
+  const deityRequired = compiled.classFeatures.some((f) => f.level === 1 && /^deity\b/i.test(f.name));
 
   // Heranças da ancestralidade escolhida e as versáteis (sem ancestralidade), que servem para qualquer uma.
   const heritages = useMemo(() => core.heritages.filter((h) => !h.heritage?.ancestry
@@ -131,6 +133,8 @@ export function OriginSection({ state, update, core, mesaRules, compiled, canEdi
       <Folio icon={<BackgroundIcon />} label={tr('Background', 'Background')} todo={!background} disabled={!canEdit} onClick={() => setPicker('background')}
         name={background?.name ?? tr('Escolher background', 'Choose a background')}
         meta={backgroundMeta ?? tr('2 boosts, 1 perícia e 1 talento de perícia', '2 boosts, 1 skill and 1 skill feat')} trailing={background ? chevron : undefined} />
+      {/* Cleric e Champion escolhem na aba Classe (lá a divindade é obrigatória); aqui é opcional, para os pré-requisitos. */}
+      {!deityRequired && <DeityField state={state} update={update} index={index} mesaRules={mesaRules} canEdit={canEdit} version={core.version} />}
 
       {ancestry && (
         <Box sx={[cardSx, { px: 1.75, py: 1.5, display: 'flex', flexDirection: 'column', gap: 1 }]}>
