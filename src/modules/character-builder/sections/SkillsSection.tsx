@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Box, Button, Stack, TextField, Typography } from '@mui/material';
+import { Box, Button, ButtonBase, Stack, TextField, Typography } from '@mui/material';
 import { gold, ink, rule, status } from '../../../theme';
 import { tr } from '../../../i18n';
 import { SKILLS } from '../../character-viewer/checks';
@@ -14,6 +14,7 @@ import { Breakdown } from '../components/Breakdown';
 import { ARMOR_NOTE, skillCheck, skillParts } from '../components/skillMath';
 import type { BreakdownPart } from '../engine/types';
 import { setChoice, type SectionProps } from './types';
+import { SkillReference } from '../components/SkillReference';
 
 const LABEL = Object.fromEntries(SKILLS.map((s) => [s.key, s.label])) as Record<SkillKey, string>;
 
@@ -22,6 +23,7 @@ const refLabel = (ref: string) => (ref.startsWith('skill:') ? LABEL[ref.slice(6)
 /** Aba Perícias: treinos automáticos, escolhas da classe, perícias livres (com Lore), aumentos por nível. */
 export function SkillsSection({ state, update, compiled, canEdit }: SectionProps) {
   const [lore, setLore] = useState<Record<string, string>>({});
+  const [reading, setReading] = useState<{ skill: SkillKey | 'lore'; name: string; rank: Rank } | null>(null);
   const { rank, lores } = compiled.skills;
   const level = compiled.level;
   const mod = compiled.attributes.mod;
@@ -49,10 +51,13 @@ export function SkillsSection({ state, update, compiled, canEdit }: SectionProps
   const trainTotal = trainSlots.reduce((n, sl) => n + sl.count, 0);
   const row = (key: string, name: string, attr: string, r: Rank, total: number, last: boolean, parts: BreakdownPart[], penalty = 0) => (
     <Box key={key} sx={{ display: 'flex', alignItems: 'center', gap: 1.25, minHeight: 48, py: 0.5, px: 1.5, borderBottom: last ? 0 : `1px solid ${rule}` }}>
-      <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-        <Box component="span" sx={{ fontWeight: 600, fontSize: 15, overflowWrap: 'anywhere' }}>{name}</Box>
+      {/* O nome abre o que a perícia faz e as ações dela (Player Core cap. 4). */}
+      <ButtonBase data-view="" onClick={() => setReading({ skill: key.startsWith('skill:') ? key.slice(6) as SkillKey : 'lore', name, rank: r })}
+        aria-label={tr(`${name}: o que faz e ações`, `${name}: what it does and actions`)}
+        sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', textAlign: 'left', borderRadius: '4px' }}>
+        <Box component="span" sx={{ fontWeight: 600, fontSize: 15, overflowWrap: 'anywhere', textDecoration: 'underline dotted', textUnderlineOffset: '3px', textDecorationThickness: '1px' }}>{name}</Box>
         <Box component="span" sx={{ fontSize: 12, color: ink.secondary }}>{[attr, sourceOf.get(key)].filter(Boolean).join(' · ')}</Box>
-      </Box>
+      </ButtonBase>
       <Pips rank={r} name={name} />
       <Box sx={{ minWidth: 40, textAlign: 'right', fontSize: 16, color: r ? ink.primary : ink.secondary }}>
         <Breakdown value={signed(total)} label={name} parts={parts} note={penalty ? ARMOR_NOTE : undefined} sx={{ minHeight: 32, minWidth: 36, justifyContent: 'flex-end' }} />
@@ -62,6 +67,7 @@ export function SkillsSection({ state, update, compiled, canEdit }: SectionProps
 
   return (
     <Stack spacing={1.5}>
+      <SkillReference skill={reading?.skill ?? null} name={reading?.name ?? ''} rank={reading?.rank ?? 0} onClose={() => setReading(null)} />
       {trainLeft > 0 && (
         <Box sx={{ px: 1.75, py: 1.5, display: 'flex', alignItems: 'center', gap: 1.5, border: `1.5px dashed ${gold.main}`, bgcolor: tint.gold, borderRadius: '6px' }}>
           <PendCount n={trainLeft} />

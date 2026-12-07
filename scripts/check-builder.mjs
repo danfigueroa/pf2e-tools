@@ -530,6 +530,14 @@ const knownOf = (className, level, keyAttribute) => {
 }
 expect('Cleric conhece a lista divina inteira (Player Core pg. 108)', knownOf('Cleric', 1, 'wis')?.kind, 'list')
 {
+    // Ações por perícia (páginas Remaster da AON, Player Core cap. 4).
+    const { SKILL_ACTIONS, SKILL_INTRO } = await import('../src/modules/character-builder/components/skillRules.ts')
+    const { SKILL_ATTRIBUTE } = await import('../src/modules/character-builder/engine/types.ts')
+    expect('toda perícia tem ações e frase', Object.keys(SKILL_ATTRIBUTE).filter((k) => !SKILL_ACTIONS[k] || !SKILL_INTRO[k]), [])
+    expect('Intimidação: Demoralize sem treino', SKILL_ACTIONS.intimidation.untrained.map((a) => a.name), ['Coerce', 'Demoralize'])
+    expect('Ladroagem: abrir fechadura só treinado', SKILL_ACTIONS.thievery.trained.some((a) => a.name === 'Pick a Lock'), true)
+}
+{
     // Subir de nível diz por que cada número mudou, pelas parcelas.
     const { changeWhy } = await import('../src/modules/character-builder/components/levelDiff.ts')
     expect('motivo: grau que troca de nome e parcela que muda', changeWhy({ total: 5, parts: [{ label: 'Treinado', value: 3 }, { label: 'CON', value: 2 }] },

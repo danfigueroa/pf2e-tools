@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
 import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Drawer, IconButton, useMediaQuery, useTheme } from '@mui/material';
 import { Close as CloseIcon } from '@mui/icons-material';
 import { displayFont, gold, ink, parchment, rule } from '../../../theme';
@@ -15,6 +15,8 @@ export interface Reading {
   request?: DescriptionRequest;
   /** Texto próprio (conteúdo da mesa ou regra resumida), mostrado acima da descrição. */
   text?: string;
+  /** Conteúdo montado pela tela (as ações de uma perícia), abaixo do texto. */
+  extra?: ReactNode;
 }
 
 /**
@@ -28,6 +30,7 @@ export function RuleDialog({ reading, onClose }: { reading: Reading | null; onCl
   const body = (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, minWidth: 0 }}>
       {reading.text && <Box component="p" sx={{ m: 0, fontSize: 15, whiteSpace: 'pre-line' }}>{reading.text}</Box>}
+      {reading.extra}
       {reading.request && (
         <Suspense fallback={<Box sx={{ fontSize: 14, color: ink.secondary }}>{tr('Carregando…', 'Loading…')}</Box>}>
           <DescriptionContent key={reading.request.name} embedded request={reading.request} onClose={onClose} />
