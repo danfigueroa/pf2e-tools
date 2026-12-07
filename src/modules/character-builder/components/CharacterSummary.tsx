@@ -10,6 +10,8 @@ import { BandHead, Medallion, ProfPill, SectionHead } from './ui';
 import { cardSx, signed } from './uiTokens';
 import { Breakdown } from './Breakdown';
 import { ARMOR_NOTE, skillCheck } from './skillMath';
+import { TermLink } from './TermLink';
+import { senseRule, SIZE_RULE } from './ruleTerms';
 
 const TRADITION_LABEL: Record<string, string> = {
   arcane: tr('Arcana', 'Arcane'), divine: tr('Divina', 'Divine'), occult: tr('Oculta', 'Occult'), primal: tr('Primal', 'Primal'),
@@ -124,9 +126,11 @@ export function CharacterSummary({ name, subtitle, portrait, compiled, head, ful
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2.5 }}>
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
               <SectionHead>{tr('Corpo e sentidos', 'Body and senses')}</SectionHead>
-              {compiled.size && <Fact label={tr('Tamanho', 'Size')}>{compiled.size}</Fact>}
+              {compiled.size && <Fact label={tr('Tamanho', 'Size')}><TermLink term={SIZE_RULE}>{compiled.size}</TermLink></Fact>}
               <Fact label={tr('Deslocamento', 'Speed')}>{speeds.join(', ')}</Fact>
-              <Fact label={tr('Sentidos', 'Senses')}>{compiled.senses.join(', ') || tr('visão normal', 'normal vision')}</Fact>
+              <Fact label={tr('Sentidos', 'Senses')}>
+                {compiled.senses.length ? compiled.senses.map((s, i) => <span key={s}>{i ? ', ' : ''}<TermLink term={senseRule(s)}>{s}</TermLink></span>) : tr('visão normal', 'normal vision')}
+              </Fact>
               <Fact label={tr('Idiomas', 'Languages')}>{compiled.languages.join(', ') || '—'}</Fact>
               {compiled.resistances.length > 0 && <Fact label={tr('Resistências', 'Resistances')}>{compiled.resistances.join(', ')}</Fact>}
               {compiled.weaknesses.length > 0 && <Fact label={tr('Fraquezas', 'Weaknesses')}>{compiled.weaknesses.join(', ')}</Fact>}

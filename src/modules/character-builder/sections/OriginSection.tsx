@@ -7,6 +7,8 @@ import { ink } from '../../../theme';
 import { locale, tr } from '../../../i18n';
 import { ContentPicker } from '../components/ContentPicker';
 import { DeityField } from '../components/DeityField';
+import { TermLink } from '../components/TermLink';
+import { senseRule, SIZE_RULE } from '../components/ruleTerms';
 import { pickerEditions } from '../remaster';
 import { BuildExceptions } from '../hooks/buildExceptions';
 import { ContentBadge, Folio, Label, OptionRow, Pill } from '../components/ui';
@@ -36,12 +38,12 @@ export const Fact = ({ label, value }: { label: string; value: React.ReactNode }
 const ancestryFacts = (e: RuleEntry) => (
   <Stack spacing={0.25}>
     <Fact label={tr('PV', 'HP')} value={e.ancestry?.hp ?? '—'} />
-    <Fact label={tr('Tamanho', 'Size')} value={e.ancestry?.size ?? '—'} />
+    <Fact label={tr('Tamanho', 'Size')} value={e.ancestry?.size ? <TermLink term={SIZE_RULE}>{e.ancestry.size}</TermLink> : '—'} />
     <Fact label={tr('Deslocamento', 'Speed')} value={e.ancestry?.speed ? `${e.ancestry.speed} ft` : '—'} />
     <Fact label={tr('Boosts', 'Boosts')} value={boostText(e.ancestry?.boosts)} />
     {e.ancestry?.flaws?.length ? <Fact label={tr('Flaw', 'Flaw')} value={boostText(e.ancestry.flaws)} /> : null}
     <Fact label={tr('Idiomas', 'Languages')} value={(e.ancestry?.languages ?? []).join(', ') || '—'} />
-    {e.ancestry?.senses?.length ? <Fact label={tr('Sentidos', 'Senses')} value={e.ancestry.senses.join(', ')} /> : null}
+    {e.ancestry?.senses?.length ? <Fact label={tr('Sentidos', 'Senses')} value={e.ancestry.senses.map((s, i) => <span key={s}>{i ? ', ' : ''}<TermLink term={senseRule(s)}>{s}</TermLink></span>)} /> : null}
   </Stack>
 );
 
