@@ -529,6 +529,24 @@ const knownOf = (className, level, keyAttribute) => {
     return compileBuild(base({ level, class: { id: cls.id, keyAttribute } }), ctxSpells).casters[0]?.known
 }
 expect('Cleric conhece a lista divina inteira (Player Core pg. 108)', knownOf('Cleric', 1, 'wis')?.kind, 'list')
+{
+    // Divindade (Player Core pg. 108; Player Core 2 pg. 86): o Cleric pede a divindade e treina a perícia dela.
+    const cleric = find('core/classes', 'Cleric')
+    const god = { ...fixture['core/deities'][0], deity: { skill: 'deception', favoredWeapon: ['Whip'], sanctification: { options: ['unholy'], required: false } } }
+    const withGod = { ...rules, get: (id) => (id === god.id ? god : rules.get(id)) }
+    const clericOf = (origin) => compileBuild(base({ level: 1, class: { id: cleric.id, keyAttribute: 'wis' }, origin: { ...base().origin, ...origin } }), { ...ctxSpells, rules: withGod })
+    expect('Cleric sem divindade fica com a pendência', clericOf({}).pending.some((p) => p.key === 'class-deity'), true)
+    const chosen = clericOf({ deity: god.id })
+    expect('Cleric com divindade: sem pendência e treinado na perícia dela', [chosen.pending.some((p) => p.key === 'class-deity'), chosen.skills.rank.deception >= 1], [false, true])
+    expect('Cleric avisa que o treino na arma favorecida não entra no golpe', chosen.warnings.some((w) => w.ref === 'class-deity' && w.code === 'UNSUPPORTED_EFFECT'), true)
+    expect('santificação que a divindade não permite avisa', clericOf({ deity: god.id, sanctification: 'holy' }).warnings.some((w) => w.code === 'SANCTIFICATION'), true)
+    const { deriveRuleData } = await import('../api/_lib/rules-derived.js')
+    const iomedae = deriveRuleData('deity', { attribute: ['Strength', 'Constitution'], skill: ['Intimidation'], favored_weapon: ['Longsword'], divine_font: ['Heal'],
+        domain: ['Confidence', 'Duty', 'Might'], domain_primary: ['Confidence', 'Might'], domain_alternate: ['Duty'], sanctification: ['holy'], sanctification_raw: ' must choose holy' }, {})
+    expect('divindade da AON: perícia, arma, fonte, domínios e santificação', iomedae.deity,
+        { attributes: ['str', 'con'], skill: 'intimidation', favoredWeapon: ['Longsword'], font: ['heal'], domains: ['Confidence', 'Might'], alternateDomains: ['Duty'], sanctification: { options: ['holy'], required: true } })
+    expect('"can choose holy or unholy" não obriga', deriveRuleData('deity', { sanctification_raw: ' can choose holy or unholy' }, {}).deity.sanctification, { options: ['holy', 'unholy'], required: false })
+}
 expect('Wizard: grimório com 10 truques e 5 magias no 1º nível (Player Core pg. 192)', [knownOf('Wizard', 1, 'int')?.cantrips, knownOf('Wizard', 1, 'int')?.spells], [10, 5])
 expect('Wizard: duas magias a mais por nível (5 + 2 × 4 no 5º)', knownOf('Wizard', 5, 'int')?.spells, 13)
 if (find('core/classes', 'Witch')) expect('Witch: o familiar é o livro (Player Core pg. 178)', [knownOf('Witch', 1, 'int')?.kind, knownOf('Witch', 1, 'int')?.cantrips], ['book', 10])

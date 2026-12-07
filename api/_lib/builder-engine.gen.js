@@ -4201,6 +4201,19 @@ function compileBuild(state, baseCtx) {
       return r2.key === "ActiveEffectLike" && r2.mode === "upgrade" && r2.value === 1 && path && !r2.predicate && !r2.situational ? [{ ref: `skill:${path[1]}`, source: entry.name }] : [];
     });
   });
+  const deityFeature = (cls?.class?.features ?? []).some((f) => f.level <= level && /^deity\b/i.test(f.name));
+  const deity = rules.get(state.origin.deity);
+  if (state.origin.deity && !deity) warnings.push({ code: "ENTRY_NOT_FOUND", level: "error", ref: "class-deity", message: tr(`Divindade: n\xE3o est\xE1 no cat\xE1logo atual (${state.origin.deity}).`, `Deity: not in the current catalog (${state.origin.deity}).`) });
+  if (deityFeature) {
+    if (!state.origin.deity) pending.push({ key: "class-deity", label: tr("Divindade", "Deity"), level: 1, missing: 1 });
+    if (deity?.deity?.skill) subclassTrained.push({ ref: `skill:${deity.deity.skill}`, source: deity.name });
+    const weapon = deity?.deity?.favoredWeapon?.[0];
+    if (weapon && /^cleric$/i.test(cls?.name ?? "")) warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref: "class-deity", message: tr(`Treinado na arma favorecida (${weapon}): o app ainda n\xE3o soma esse treino no golpe.`, `Trained with the favored weapon (${weapon}): the app doesn't add it to the Strike yet.`) });
+  }
+  const sanctification = deity?.deity?.sanctification;
+  if (deity && state.origin.sanctification && !(sanctification?.options ?? []).includes(state.origin.sanctification)) {
+    warnings.push({ code: "SANCTIFICATION", level: "warn", ref: "class-deity", message: tr(`${deity.name} n\xE3o permite essa santifica\xE7\xE3o.`, `${deity.name} doesn't allow that sanctification.`) });
+  }
   const featTrained = Object.entries(state.choices).flatMap(([key, choice2]) => {
     const m = /-feat-(\d+)$/.exec(key);
     if (!m || !("id" in choice2)) return [];

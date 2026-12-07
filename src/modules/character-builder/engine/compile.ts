@@ -298,6 +298,22 @@ export function compileBuild(state: BuildState, baseCtx: CompileContext): Compil
                 ? [{ ref: `skill:${path[1]}`, source: entry!.name }] : []
         })
     })
+    // Divindade do Cleric e do Champion (Player Core pg. 108; Player Core 2 pg. 86): a característica "Deity" do 1º nível
+    // pede a divindade e treina a perícia dela, como o treino da subclasse (repetida vira outra perícia à escolha).
+    const deityFeature = (cls?.class?.features ?? []).some((f) => f.level <= level && /^deity\b/i.test(f.name))
+    const deity = rules.get(state.origin.deity)
+    if (state.origin.deity && !deity) warnings.push({ code: 'ENTRY_NOT_FOUND', level: 'error', ref: 'class-deity', message: tr(`Divindade: não está no catálogo atual (${state.origin.deity}).`, `Deity: not in the current catalog (${state.origin.deity}).`) })
+    if (deityFeature) {
+        if (!state.origin.deity) pending.push({ key: 'class-deity', label: tr('Divindade', 'Deity'), level: 1, missing: 1 })
+        if (deity?.deity?.skill) subclassTrained.push({ ref: `skill:${deity.deity.skill}`, source: deity.name })
+        // O Cleric também fica treinado na arma favorecida (Player Core pg. 108); o motor ainda não dá proficiência por arma.
+        const weapon = deity?.deity?.favoredWeapon?.[0]
+        if (weapon && /^cleric$/i.test(cls?.name ?? '')) warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: 'class-deity', message: tr(`Treinado na arma favorecida (${weapon}): o app ainda não soma esse treino no golpe.`, `Trained with the favored weapon (${weapon}): the app doesn't add it to the Strike yet.`) })
+    }
+    const sanctification = deity?.deity?.sanctification
+    if (deity && state.origin.sanctification && !(sanctification?.options ?? []).includes(state.origin.sanctification)) {
+        warnings.push({ code: 'SANCTIFICATION', level: 'warn', ref: 'class-deity', message: tr(`${deity.name} não permite essa santificação.`, `${deity.name} doesn't allow that sanctification.`) })
+    }
     // Treinos fixos ou à escolha dos talentos escolhidos ("ActiveEffectLike upgrade system.skills.X.rank 1"), no nível do slot.
     const featTrained = Object.entries(state.choices).flatMap(([key, choice]) => {
         const m = /-feat-(\d+)$/.exec(key)
