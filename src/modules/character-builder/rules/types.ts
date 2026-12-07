@@ -79,6 +79,20 @@ export interface RuleEntry {
     ancestry?: { hp?: number; size?: string; speed?: number; boosts?: (AttributeKey | 'free')[]; flaws?: AttributeKey[]; languages?: string[]; senses?: string[] }
     heritage?: { ancestry?: string }
     background?: { boosts?: (AttributeKey | 'free')[]; skills?: string[]; feats?: string[] }
+    /** Divindade: o que o Cleric e o Champion tiram dela (da AON; ausente no catálogo publicado antes desses campos). */
+    deity?: {
+        attributes?: AttributeKey[]
+        skill?: string
+        favoredWeapon?: string[]
+        /** 'heal' | 'harm' */
+        font?: string[]
+        domains?: string[]
+        alternateDomains?: string[]
+        clericSpells?: string[]
+        sanctification?: { options: ('holy' | 'unholy')[]; required: boolean }
+        edicts?: string
+        anathema?: string
+    }
     class?: ClassData
     classOption?: { class: string }
     /** Característica de classe: proficiências que ela sobe (lidas do texto da AON). */

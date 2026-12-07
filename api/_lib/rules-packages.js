@@ -104,6 +104,7 @@ export function ruleEntryView(entry, mechanics) {
     // Ancestralidade da herança: a AON não traz; vem do Foundry (`extra.ancestry`). Sem ela = versátil.
     if (entry.category === 'heritage') view.heritage = compact({ ancestry: data.ancestry ?? mechanics?.extra?.ancestry ?? undefined })
     if (entry.category === 'background') view.background = derived.background
+    if (entry.category === 'deity' && derived.deity) view.deity = derived.deity
     if (entry.category === 'class') view.class = classView(entry, mechanics)
     if (CLASS_OPTIONS.has(entry.category) && data.class) view.classOption = { class: data.class }
     if (entry.category === 'class-feature' && derived.classFeature) view.classFeature = derived.classFeature

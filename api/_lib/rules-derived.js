@@ -192,6 +192,30 @@ function ancestryBoosts(value, unsupported) {
 /** "A, B, and C" / "A and B" / "A or B" → ['A', 'B', 'C']. */
 const splitList = (value) => value.split(/\s*,\s*(?:and\s+|or\s+)?|\s+(?:and|or)\s+/).map((part) => part.trim()).filter(Boolean)
 
+/**
+ * Divindade (Player Core pp. 35-39 e Divine Mysteries): o que o Cleric e o Champion tiram dela. A santificação vem como
+ * a AON escreve ("must choose holy", "can choose holy or unholy", "none"): `required` diz se é obrigatória.
+ */
+function deityData(data, unsupported) {
+    const raw = (typeof data.sanctification_raw === 'string' ? data.sanctification_raw : '').toLowerCase()
+    const options = ['holy', 'unholy'].filter((s) => list(data.sanctification).some((v) => v.toLowerCase() === s) || new RegExp(`\\b${s}\\b`).test(raw))
+    const skills = list(data.skill).map((value) => skillName(value) ?? (unsupported.push(`skill: ${value}`), undefined)).filter(Boolean)
+    const primary = list(data.domain_primary)
+    const text = (value) => (typeof value === 'string' && value.trim() ? value.trim() : undefined)
+    return compact({
+        attributes: attributes(data.attribute),
+        skill: skills[0],
+        favoredWeapon: list(data.favored_weapon),
+        font: list(data.divine_font).map((f) => f.toLowerCase()),
+        domains: primary.length ? primary : list(data.domain),
+        alternateDomains: list(data.domain_alternate),
+        clericSpells: list(data.cleric_spell),
+        sanctification: options.length ? { options, required: /\bmust\b/.test(raw) } : undefined,
+        edicts: text(data.edict),
+        anathema: text(data.anathema),
+    })
+}
+
 /** Perícia ou Lore com o nome canônico; undefined quando não é uma perícia. */
 function skillName(value) {
     const name = value.trim().replace(/\.$/, '')
@@ -326,6 +350,8 @@ export function deriveRuleData(category, data, entry) {
         const casting = /dedication$/i.test(String(entry?.name ?? '')) ? dedicationCasting(entry?.markdown) : undefined
         return casting ? withNotes('feat', { casting }) : null
     }
+    case 'deity':
+        return withNotes('deity', deityData(data, unsupported))
     case 'class-feature': {
         const proficiencies = classFeatureProficiencies(entry?.markdown, unsupported)
         return proficiencies.length || unsupported.length ? withNotes('classFeature', compact({ proficiencies })) : null
