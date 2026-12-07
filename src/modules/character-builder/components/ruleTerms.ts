@@ -24,4 +24,7 @@ export const VARIANT_RULES = {
     freeArchetype: { name: 'Free Archetype', id: 'rules-2751' },
     abp: { name: 'Automatic Bonus Progression', id: 'rules-2741' },
     ancestralParagon: { name: 'Ancestry Paragon', id: 'rules-1336', legacy: true },
+    pwl: { name: 'Proficiency without Level', id: 'rules-2762' },
+    dualClass: { name: 'Dual-Class PCs', id: 'rules-1328', legacy: true },
+    gradualBoosts: { name: 'Gradual Ability Boosts', id: 'rules-1300', legacy: true },
 } satisfies Record<string, RuleTerm & { legacy?: boolean }>

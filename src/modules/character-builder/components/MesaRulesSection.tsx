@@ -1,3 +1,5 @@
+import { TermLink } from './TermLink';
+import { VARIANT_RULES } from './ruleTerms';
 import { useEffect, useMemo, useState } from 'react';
 import {
   Alert, Box, Button, Checkbox, FormControlLabel, MenuItem, Skeleton, Stack, Switch, TextField, Typography,
@@ -20,13 +22,19 @@ const RARITY_LABEL: Record<Rarity, string> = {
 type FlagVariant = Exclude<keyof MesaVariants, 'mythic'>;
 
 /** As variantes da mesa (REGRAS-OPCIONAIS). As sem `ready` ainda não são calculadas: o Criador avisa. */
-const VARIANTS: { key: FlagVariant; label: string; ready: boolean }[] = [
-  { key: 'freeArchetype', label: tr('Arquétipo Livre (Free Archetype)', 'Free Archetype'), ready: true },
-  { key: 'ancestralParagon', label: tr('Paragão Ancestral (Ancestral Paragon)', 'Ancestral Paragon'), ready: true },
-  { key: 'abp', label: tr('Progressão Automática de Bônus (ABP)', 'Automatic Bonus Progression'), ready: true },
-  { key: 'pwl', label: tr('Proficiência sem Nível (PwL)', 'Proficiency without Level'), ready: false },
-  { key: 'dualClass', label: tr('Classe Dupla (Dual Class)', 'Dual Class'), ready: false },
-  { key: 'gradualBoosts', label: tr('Aumentos Graduais (Gradual Boosts)', 'Gradual Ability Boosts'), ready: false },
+const VARIANTS: { key: FlagVariant; label: string; ready: boolean; what: string; source: string }[] = [
+  { key: 'freeArchetype', label: tr('Arquétipo Livre (Free Archetype)', 'Free Archetype'), ready: true, source: 'GM Core pg. 84',
+    what: tr('Um talento de classe extra no 2º nível e a cada nível par, só para talentos de arquétipo.', 'An extra class feat at 2nd level and every even level, usable only for archetype feats.') },
+  { key: 'ancestralParagon', label: tr('Paragão Ancestral (Ancestral Paragon)', 'Ancestral Paragon'), ready: true, source: tr('Gamemastery Guide pg. 194 · Legado', 'Gamemastery Guide p. 194 · Legacy'),
+    what: tr('Dois talentos de ancestralidade no 1º nível e mais um a cada nível ímpar (3, 5, 7…), 11 no total.', 'Two ancestry feats at 1st level and another at every odd level (3rd, 5th, 7th…), 11 in total.') },
+  { key: 'abp', label: tr('Progressão Automática de Bônus (ABP)', 'Automatic Bonus Progression'), ready: true, source: 'GM Core pg. 83',
+    what: tr('Os bônus de item de ataque, defesa, salvaguardas, perícias e Percepção vêm do nível (potência), não de runas; o item de armadura segue valendo.', 'Item bonuses to attacks, defenses, saves, skills and Perception come from level (potency), not runes; armor’s item bonus still applies.') },
+  { key: 'pwl', label: tr('Proficiência sem Nível (PwL)', 'Proficiency without Level'), ready: false, source: 'GM Core pg. 85',
+    what: tr('O nível sai do bônus de proficiência: um jogo mais duro, em que nível alto não garante vitória.', 'Level is removed from the proficiency bonus: a grittier game where high level doesn’t guarantee a win.') },
+  { key: 'dualClass', label: tr('Classe Dupla (Dual Class)', 'Dual Class'), ready: false, source: tr('Gamemastery Guide pg. 192 · Legado', 'Gamemastery Guide p. 192 · Legacy'),
+    what: tr('Cada personagem tem os benefícios completos de duas classes.', 'Each character has the full benefits of two classes.') },
+  { key: 'gradualBoosts', label: tr('Aumentos Graduais (Gradual Boosts)', 'Gradual Ability Boosts'), ready: false, source: tr('Gamemastery Guide pg. 182 · Legado', 'Gamemastery Guide p. 182 · Legacy'),
+    what: tr('Os quatro boosts de nível chegam um por nível (2º a 5º, 7º a 10º…), em vez de todos juntos no 5º, 10º, 15º e 20º.', 'The four level boosts arrive one per level (2nd–5th, 7th–10th…) instead of all at 5th, 10th, 15th and 20th.') },
 ];
 
 const LEVELS = Array.from({ length: 20 }, (_, i) => i + 1);
@@ -123,6 +131,9 @@ export function MesaRulesSection() {
           <Box key={v.key}>
             <FormControlLabel control={<Switch checked={rules.variants[v.key]} onChange={(e) => setVariant({ [v.key]: e.target.checked })} />}
               label={v.label} />
+            <Typography variant="caption" color="text.secondary" component="p" sx={{ ml: 6, mt: -0.5 }}>
+              {v.what} <TermLink term={VARIANT_RULES[v.key]}>{tr('Ler a regra', 'Read the rule')}</TermLink> · {v.source}
+            </Typography>
             {!v.ready && rules.variants[v.key] && (
               <Typography variant="caption" color="text.secondary" component="p" sx={{ ml: 6, mt: -0.5 }}>
                 {tr('O Criador ainda não calcula esta variante: os números saem sem ela, com aviso.', 'The Builder doesn\'t calculate this variant yet: numbers come out without it, with a warning.')}
