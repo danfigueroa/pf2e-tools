@@ -364,6 +364,22 @@
 - `fe81ae9`: no "Adicionar à mochila", Mundanos · Alquímicos · Mágicos em toda aba (mantido ao trocar de aba) e facetas da aba com contagem: armaduras por categoria e tipo; armas por tipo, proficiência, alcance, mãos, dano e grupo; runas, consumíveis, vestíveis (espaço pelo `usage`), empunhados, cajados/varinhas e equipamento por tipo. "Mais filtros": raridade, nível, preço, traços e edição. No celular as facetas vão para a gaveta de filtros. Regras em `a4acec8`.
 - Build, lint e `check-builder` passaram. Conferido nas 11 listas reais (4.258 itens no catálogo; "Armaduras + Mundanos + Leve" = as 13 leves base) e no Brave a 320, 375 e 1440 px, em português e inglês.
 
+### 9.16 — Criador autossuficiente, ondas 1 e 2 (bloqueios e a ficha dentro do Criador)
+
+Meta: montar a ficha sem abrir livro nem site. Análise de 2026-12-07 em quatro ondas; estas são as duas primeiras.
+
+- `9f9a20e`: grupo de arma (Weapon Mastery, Weapon Legend) escolhido numa lista com o nome em português, no lugar do texto livre em inglês.
+- `2e9f1a1`: características de classe automáticas, as do próximo nível e as do "Subir de nível" abrem a descrição (`RuleDialog`).
+- `0b59ab6`: traços tocáveis (`TraitBadge`) no detalhe do seletor, do catálogo e da bancada.
+- `7b2ba68`: dados da divindade no catálogo (perícia, arma favorecida, fonte, domínios, magias de clérigo, santificação). O campo da arma da AON é `favored_weapon`. **Valem a partir da próxima importação e publicação do catálogo**; até lá o seletor mostra nome e descrição.
+- `4ce26d2`: Cleric e Champion pedem a divindade (pendência `class-deity`) e treinam a perícia dela (Player Core pg. 108; Player Core 2 pg. 86); a arma favorecida do Cleric e santificação não permitida saem como aviso.
+- `5caf576`: `DeityField` na Classe (Cleric/Champion) e na Origem (opcional), com santificação; Divindades no navegador do catálogo.
+- `9252cd1`: a conta de perícias, golpe, dano, CA e CD/ataque de magia abre ao toque (`Breakdown`), no lugar do `title`.
+- `a682755`: Fortitude, Reflexos e Vontade no cabeçalho, com a conta.
+- `4333214`: penalidade de armadura nas perícias (Player Core pp. 271-272, Flexible e Noisy conferidos na AON), em `skillPenalty`.
+- `6335448`, `2552227`: `CharacterSummary` extraído da ficha compacta e aba Resumo com o personagem inteiro.
+- Build, lint, `build-engine` e `check-builder` (454 conferências) passaram. Conferido no Brave a 320, 375 e 1440 px com o catálogo real: seletor de divindade (453 divindades), leitura da descrição, cabeçalho com salvaguardas, conta de perícia e Resumo.
+
 ## F10 — Endurecimento
 
 - **10.1 Compilar no servidor: adotado.** No "Aplicar na mesa", o servidor recompila o `BuildState` salvo e usa o próprio retrato.
@@ -477,7 +493,7 @@ desde então: progressão da doutrina do Cleric, conjuradores de arquétipo e "T
 - 4.7: qualificador de talento ("Assurance (X)") e talentos repetíveis pela regra do próprio talento.
 - 4.8a: conferir o traço dos talentos de destino (o aviso do 12º nível não confere).
 - ABP: o apex de atributo do nível 17.
-- Equipamento: dano condicional de runa (Vitalizing, Wounding, Bane); preço do material e da transferência de runa; Comprado/Ganho por runa; materiais além do rótulo; capacidade de contêiner; penalidade de armadura nas perícias; Adventurer's Kit separado.
+- Equipamento: dano condicional de runa (Vitalizing, Wounding, Bane); preço do material e da transferência de runa; Comprado/Ganho por runa; materiais além do rótulo; capacidade de contêiner; Adventurer's Kit separado.
 - Arquétipos de classe, efeitos situacionais: fúria e Harvest Blood do Bloodrager; vínculo em polearm/spear e cajado da personal rune do Runelord; truques inatos e treino em magia da Esoterica.
 - Diferenças de paridade conhecidas, cada uma com o motivo: `scripts/rules-data/parity-known.json`.
 
