@@ -397,7 +397,8 @@ Meta: montar a ficha sem abrir livro nem site. Análise de 2026-12-07 em quatro 
 - `25d4c4c`: a sub-escolha de valor de um talento abre o talento que a pede (as opções quase nunca são entradas do catálogo: 12 de 192).
 - `8b29c28`, `0218bf1`: ficha do companheiro animal no Criador (PV, CA, ataques, perícias, sentidos), com o mesmo cálculo e bloco da Ficha.
 - Build, lint, `build-engine`, `check-builder` (463 conferências) e `check-rolls` passaram. Conferido no Brave a 320, 375 e 1440 px com o catálogo real.
-- Pendente: o texto de material da AON sai com a tabela de dureza achatada em prosa (parser de descrição); os dados da divindade (9.16) esperam a importação e publicação do catálogo.
+- `24e75fb`: descrição com tabela, título ou cabeçalho (materiais, itens com graus, runas) sai em parágrafos: linha de tabela com o nome das colunas e do grupo, variante com preço e volume. Antes vinha achatada numa linha. Afetava 2.937 entradas do catálogo (a maioria itens com variantes).
+- Catálogo `2026.12.1` importado e publicado (autorizado pelo usuário): 453 entradas alteradas, quase todas divindades com os dados de 9.16 (perícia, fonte divina, domínios, éditos, anátemas); nenhuma nova ou removida.
 
 ## F10 — Endurecimento
 
