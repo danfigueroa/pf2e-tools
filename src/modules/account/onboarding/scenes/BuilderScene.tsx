@@ -1,66 +1,123 @@
+import { keyframes } from '@emotion/react';
 import { Box } from '@mui/material';
-import { Check, EditOutlined, TaskAlt } from '@mui/icons-material';
-import { chrome, displayFont, gold, green, greenInk, ink, parchment, rule } from '../../../../theme';
+import { Check, ChevronRight, Done as DoneIcon } from '@mui/icons-material';
+import { chrome, displayFont, gold, green, ink, parchment, rule, status } from '../../../../theme';
+import { pop } from '../../../../motion/motion';
+
+const cardIn = keyframes`
+  0% { opacity: 0; transform: translateY(6px); }
+  100% { opacity: 1; transform: none; }
+`;
+import { useAnimatedNumber } from '../../../../motion/useAnimatedNumber';
 import { tr } from '../../../../i18n';
 import { useSceneClock } from '../useSceneClock';
+import { Portrait, Tap } from '../parts';
 
-const STEPS = [1000, 1050, 1000, 1100, 3200] as const;
-const CHOICES = [
-  [tr('Ancestralidade', 'Ancestry'), tr('Humana', 'Human')],
-  [tr('Background', 'Background'), tr('Acólita', 'Acolyte')],
-  [tr('Classe', 'Class'), tr('Clériga', 'Cleric')],
-];
+// O editor do Criador: o cabeçalho verde com a faixa de atributos, as pílulas das seções e os cartões
+// de escolha (rótulo em versalete, o escolhido embaixo; pendente é tracejado em ouro).
+// Origem → Classe → um talento pendente → escolhido → "Aplicar na mesa".
+const STEPS = [1200, 1200, 900, 1100, 2800] as const;
+const SECTIONS = [tr('Origem', 'Origin'), tr('Classe', 'Class'), tr('Atributos', 'Attributes'), tr('Talentos', 'Feats')];
+const SECTION_AT = [0, 1, 3, 3, 3] as const;
+const ATTRS = [tr('FOR', 'STR'), tr('DES', 'DEX'), 'CON', 'INT', tr('SAB', 'WIS'), tr('CAR', 'CHA')]; // i18n-ok
+const BASE = [0, 1, 0, 1, 1, 0];
+const BUILT = [0, 1, 1, 1, 4, 1];
 
-// Ex-líbris do fólio: o sol sobe por trás da cordilheira conforme a ficha toma forma.
-function SunEmblem({ step }: { step: number }) {
+const Stat = ({ label, value, sign = true, hot = false }: { label: string; value: number; sign?: boolean; hot?: boolean }) => {
+  const shown = useAnimatedNumber(value);
   return (
-    <svg viewBox="0 0 100 136" width="100%" height="100%" aria-hidden="true">
-      <g fill="none" stroke={gold.bright}>
-        <path d="M5 5H95V99L50 130 5 99Z M10 10H90V96L50 123 10 96Z" />
-        <g style={{ transform: `translateY(${(4 - step) * 4}px)`, transition: 'transform 850ms ease-out' }}>
-          <circle cx="50" cy="51" r="14" fill={gold.bright} />
-          {Array.from({ length: 16 }, (_, i) => <path key={i} d="M50 30v-7" transform={`rotate(${i * 22.5} 50 51)`} />)}
-        </g>
-        <path fill={green.deepest} d="M11 82 33 57 46 72 68 46 89 74V95L50 122 11 95Z" />
-        <path d="m18 82 15-18 6 9m14-5 15-16 11 17M20 89l15-8 19 10 19-15 10 5M25 96l15-6 13 7 20-10M40 104l11 6 13-9" opacity=".65" />
-      </g>
-    </svg>
+    <Box sx={{ py: 0.4, textAlign: 'center', minWidth: 0, bgcolor: hot ? chrome.active : 'transparent', borderBottom: `2px solid ${hot ? gold.bright : 'transparent'}`, transition: 'background-color 300ms, border-color 300ms' }}>
+      <Box sx={{ fontFamily: displayFont, fontSize: '0.55rem', letterSpacing: '0.08em', color: hot ? gold.bright : chrome.label }}>{label}</Box>
+      <Box sx={{ fontSize: '0.82rem', fontWeight: 700, color: hot ? gold.bright : chrome.text, fontVariantNumeric: 'tabular-nums' }}>
+        {sign ? (shown >= 0 ? `+${shown}` : `−${-shown}`) : shown || '—'}
+      </Box>
+    </Box>
   );
-}
+};
+
+const Choice = ({ label, value, pending = false }: { label: string; value: string; pending?: boolean }) => (
+  <Box sx={{
+    display: 'flex', alignItems: 'center', gap: 0.5, px: 1, py: 0.6, minWidth: 0, borderRadius: '6px',
+    border: pending ? `1px dashed ${gold.main}` : `1px solid ${rule}`, bgcolor: pending ? `${gold.main}14` : parchment.paper,
+    animation: `${cardIn} 300ms ease-out`,
+  }}>
+    <Box sx={{ flex: 1, minWidth: 0 }}>
+      <Box sx={{ fontSize: '0.55rem', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: ink.secondary, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</Box>
+      <Box sx={{ fontSize: '0.78rem', fontWeight: 600, color: pending ? gold.deep : ink.primary, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{value}</Box>
+    </Box>
+    {pending
+      ? <Box sx={{ width: 16, height: 16, borderRadius: '50%', display: 'grid', placeItems: 'center', fontSize: '0.6rem', fontWeight: 700, bgcolor: gold.bright, color: green.deepest }}>1</Box>
+      : <ChevronRight sx={{ fontSize: 16, color: ink.secondary }} />}
+  </Box>
+);
 
 export function BuilderScene() {
   const step = useSceneClock(STEPS);
-  const published = step === 4;
+  const classed = step >= 1;
+  const applied = step === 4;
+  const attrs = classed ? BUILT : BASE;
+  const section = SECTION_AT[step];
+
+  const cards = step === 0
+    ? [[tr('Ancestralidade', 'Ancestry'), tr('Humana', 'Human')], [tr('Background', 'Background'), tr('Acólita', 'Acolyte')]]
+    : step === 1
+      ? [[tr('Classe', 'Class'), tr('Clériga', 'Cleric')], [tr('Doutrina', 'Doctrine'), 'Cloistered Cleric']]
+      : [[tr('Talento de ancestralidade', 'Ancestry feat'), 'Natural Ambition'], [tr('Talento de classe', 'Class feat'), step === 2 ? tr('Escolher', 'Choose') : 'Domain Initiate']];
+
   return (
-    <Box sx={{ height: '100%', display: 'grid', gridTemplateColumns: '35% minmax(0, 1fr)', color: ink.primary }}>
-      <Box sx={{
-        display: 'grid', placeItems: 'center', px: { xs: 1, sm: 3 }, borderRight: `3px double ${gold.main}`,
-        background: `radial-gradient(ellipse at center, ${green.mid}, ${green.deepest})`,
-      }}>
-        <Box sx={{ width: '100%', maxWidth: 120 }}><SunEmblem step={step} /></Box>
-      </Box>
-      <Box sx={{ display: 'grid', alignContent: 'center', px: { xs: 1.5, sm: 3.5 }, gap: 0.6 }}>
-        <Box sx={{ fontSize: '0.75rem', color: gold.deep }}>{tr('Nível 1', 'Level 1')}</Box>
-        <Box sx={{ fontFamily: displayFont, fontWeight: 700, fontSize: { xs: '1.2rem', sm: '1.6rem' }, lineHeight: 1.2 }}>Seraphine</Box>
-        <Box component="dl" sx={{ m: 0, my: 0.35 }}>
-          {CHOICES.map(([label, value], i) => (
-            <Box key={label} sx={{ py: 0.6, borderBottom: `1px solid ${rule}`, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 0.5, flexWrap: 'wrap' }}>
-              <Box component="dt" sx={{ fontSize: '0.72rem', color: ink.secondary }}>{label}</Box>
-              <Box component="dd" sx={{ m: 0, display: 'flex', alignItems: 'center', gap: 0.35, fontWeight: 700, fontSize: '0.82rem' }}>
-                {step >= i ? value : '—'}
-                <Check sx={{ fontSize: 14, color: greenInk.main, opacity: step >= i ? 1 : 0, transition: 'opacity 300ms' }} />
-              </Box>
+    <Box sx={{ p: { xs: 1.25, sm: 1.5 }, color: ink.primary }}>
+      <Box sx={{ borderRadius: '6px', overflow: 'hidden', bgcolor: green.deepest, color: chrome.text, borderBottom: `2px solid ${gold.main}` }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, px: 1.25, py: 0.9 }}>
+          <Portrait text="SE" color={green.light} size={38} ring={gold.bright} />
+          <Box sx={{ flex: 1, minWidth: 0 }}>
+            <Box sx={{ fontFamily: displayFont, fontWeight: 700, fontSize: '1rem', lineHeight: 1.15 }}>Seraphine</Box>
+            <Box sx={{ fontSize: '0.68rem', color: chrome.textMuted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {classed ? tr('Clériga 1 · Humana · Acólita', 'Cleric 1 · Human · Acolyte') : tr('Humana · Acólita', 'Human · Acolyte')}
             </Box>
-          ))}
+          </Box>
+          {applied ? (
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, px: 1, py: 0.25, borderRadius: 4, fontSize: '0.64rem', fontWeight: 700, whiteSpace: 'nowrap', bgcolor: chrome.active, color: chrome.online, animation: `${pop} 320ms ease-out` }}>
+              <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: chrome.online }} />{tr('Aplicado na mesa', 'Applied to the table')}
+            </Box>
+          ) : (
+            <Box sx={{ px: 1, py: 0.25, borderRadius: 4, fontSize: '0.64rem', fontWeight: 700, border: `1px solid ${chrome.lineStrong}`, color: chrome.textSoft }}>{tr('Rascunho', 'Draft')}</Box>
+          )}
         </Box>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(6, minmax(0, 1fr))', sm: 'repeat(7, minmax(0, 1fr))' }, borderTop: `1px solid ${chrome.line}` }}>
+          {ATTRS.map((a, i) => <Stat key={a} label={a} value={attrs[i]} hot={classed && i === 4} />)}
+          <Box sx={{ display: { xs: 'none', sm: 'block' }, borderLeft: `1px solid ${chrome.line}` }}>
+            <Stat label={tr('PV', 'HP')} value={classed ? 17 : 8} sign={false} />
+          </Box>
+        </Box>
+      </Box>
+
+      <Box sx={{ display: 'flex', gap: 0.5, mt: 1, overflow: 'hidden' }}>
+        {SECTIONS.map((s, i) => {
+          const on = i === section;
+          const done = i < section || (applied && i === section);
+          return (
+            <Box key={s} sx={{
+              display: 'flex', alignItems: 'center', gap: 0.25, px: 1, py: 0.3, borderRadius: 4, fontSize: '0.7rem', whiteSpace: 'nowrap',
+              fontWeight: on ? 700 : 500, bgcolor: on ? green.main : parchment.paper, color: on ? chrome.text : ink.primary,
+              border: `1px solid ${on ? green.main : rule}`, transition: 'background-color 250ms, color 250ms',
+            }}>
+              {s}{done && <Check sx={{ fontSize: 12, color: on ? chrome.text : status.success }} />}
+            </Box>
+          );
+        })}
+      </Box>
+
+      <Box key={Math.min(step, 2)} sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 0.75, mt: 1 }}>
+        {cards.map(([label, value]) => <Choice key={label} label={label} value={value} pending={step === 2 && value === tr('Escolher', 'Choose')} />)}
+      </Box>
+
+      <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 1 }}>
         <Box sx={{
-          display: 'flex', gap: 0.7, alignItems: 'center', p: 0.7, fontSize: '0.74rem', lineHeight: 1.25, borderRadius: 1,
-          bgcolor: published ? green.main : parchment.sunken, color: published ? chrome.text : ink.secondary,
-          transition: 'background-color 350ms, color 350ms',
+          position: 'relative', display: 'flex', alignItems: 'center', gap: 0.5, px: 1.25, py: 0.5, borderRadius: '6px', fontSize: '0.72rem', fontWeight: 600,
+          bgcolor: step >= 3 ? green.main : parchment.sunken, color: step >= 3 ? chrome.text : ink.disabled, transition: 'background-color 300ms, color 300ms',
         }}>
-          {published ? <TaskAlt fontSize="small" /> : <EditOutlined fontSize="small" />}
-          {published ? tr('Ficha publicada na mesa', 'Sheet published to the table')
-            : step === 3 ? tr('Aplicar na mesa', 'Apply to the table') : tr('Rascunho', 'Draft')}
+          <DoneIcon sx={{ fontSize: 14 }} />{tr('Aplicar na mesa', 'Apply to the table')}
+          {applied && <Tap id="apply" />}
         </Box>
       </Box>
     </Box>
