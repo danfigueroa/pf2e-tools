@@ -22,7 +22,7 @@ import { ArchetypeDedicationPicker } from './components/ArchetypeDedicationPicke
 import { CharacterHero, SaveIndicator } from './components/CharacterHero';
 import { heroSubtitle } from './components/heroText';
 import { CharacterSummary } from './components/CharacterSummary';
-import { PendingAside, PendingSheet } from './components/PendingPanel';
+import { PendingAside, PendingList, PendingSheet } from './components/PendingPanel';
 import { OriginSection } from './sections/OriginSection';
 import { ClassSection } from './sections/ClassSection';
 import { AttributesSection } from './sections/AttributesSection';
@@ -554,6 +554,7 @@ export function BuilderMode({ buildId }: { buildId: string }) {
   );
   const panelProps = compiled ? { compiled, onGo: open, onDiscard: discard, canEdit, onAllow: allow, name: state.name } : null;
   const reviewStep = compiled && (
+    <Stack spacing={2}>
     <Box sx={[cardSx, { p: 2, display: 'flex', flexDirection: 'column', gap: 1.5, alignItems: 'flex-start' }]}>
       <Box component="h2" sx={{ m: 0, font: `700 20px ${displayFont}` }}>{tr('Tudo pronto?', 'All set?')}</Box>
       <Box sx={{ fontSize: 15, color: ink.secondary }}>
@@ -566,6 +567,12 @@ export function BuilderMode({ buildId }: { buildId: string }) {
         <Button variant="outlined" onClick={() => { setGuided(false); setTab('progression'); }}>{tr('Ir para Talentos', 'Go to Feats')}</Button>
       </Box>
     </Box>
+    {/* No desktop as pendências estão no painel ao lado; no celular, aqui, cada uma leva ao passo dela. */}
+    {panelProps && (compiled.pending.length > 0 || compiled.warnings.length > 0) && (
+      <Box sx={[cardSx, { p: 1.5, display: { xs: 'block', md: 'none' } }]}><PendingList {...panelProps} /></Box>
+    )}
+    <CharacterSummary name={state.name} subtitle={subtitle} portrait={state.details.portrait} compiled={compiled} head={{ title: tr('Ficha', 'Sheet') }} full />
+    </Stack>
   );
 
 
