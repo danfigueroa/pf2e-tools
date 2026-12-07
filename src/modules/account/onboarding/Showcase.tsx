@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } fr
 import { keyframes } from '@emotion/react';
 import { PauseRounded, PlayArrowRounded } from '@mui/icons-material';
 import { Box, ButtonBase } from '@mui/material';
-import { chrome, displayFont, gold } from '../../../theme';
+import { chrome, displayFont, gold, green, ink, parchment } from '../../../theme';
 import { useReducedMotion } from '../../../motion/motion';
 import { SCENES } from './scenes';
 import { SceneFrame } from './SceneFrame';
@@ -113,7 +113,7 @@ export const Showcase = () => {
         }}
       >
         <ScenePlaying.Provider value={entering && playing}>
-          <SceneFrame label={s.fullLabel ?? s.label} dark={s.dark}>
+          <SceneFrame label={s.fullLabel ?? s.label} dark={s.dark} tabbed>
             <s.Scene />
           </SceneFrame>
         </ScenePlaying.Provider>
@@ -131,63 +131,90 @@ export const Showcase = () => {
       aria-label={tr("O que dá para fazer no Dice Lair", 'What you can do in Dice Lair')}
       onPointerEnter={(e) => setHovered(e.pointerType === 'mouse')}
       onPointerLeave={() => setHovered(false)}
-      sx={{ width: '100%', maxWidth: 600, scrollMarginTop: 16, mx: { xs: 'auto', md: 0 }, minWidth: 0 }}
+      sx={{
+        width: '100%', maxWidth: { xs: 600, lg: 980 }, scrollMarginTop: 16, mx: { xs: 'auto', md: 0 }, minWidth: 0,
+        display: 'grid',
+        gridTemplateColumns: 'minmax(0, 1fr) auto',
+        // Uma ordem só no DOM: no celular a escolha da ferramenta fica embaixo, como grade; do `lg` para cima ela
+        // vira as abas da janela, encostadas no palco.
+        gridTemplateAreas: {
+          xs: '"head pause" "stage stage" "caption caption" "nav nav"',
+          lg: '"nav pause" "stage stage" "caption caption"',
+        },
+      }}
     >
-      <Box sx={{ mb: 1, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1 }}>
-        <Box component="h2" sx={{ m: 0, color: chrome.text, fontFamily: displayFont, fontSize: '1rem' }}>
+      <Box sx={{ gridArea: 'head', mb: 1, display: { xs: 'flex', lg: 'none' }, alignItems: 'center', gap: 1.5 }}>
+        <Box component="h2" sx={{ m: 0, color: chrome.text, fontFamily: displayFont, fontSize: '1.05rem' }}>
           {tr('Conheça o Dice Lair', 'Explore Dice Lair')}
         </Box>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, color: chrome.textMuted, fontSize: '0.8rem', fontVariantNumeric: 'tabular-nums' }}>
-          <span aria-hidden>{index + 1} / {SCENES.length}</span>
-          {!reduced && (
-            <ButtonBase
-              onClick={() => setPaused(!paused)}
-              aria-label={paused ? tr('Continuar apresentação', 'Resume tour') : tr('Pausar apresentação', 'Pause tour')}
-              title={paused ? tr('Continuar apresentação', 'Resume tour') : tr('Pausar apresentação', 'Pause tour')}
-              sx={{ width: 40, height: 40, borderRadius: '50%', color: chrome.text, border: `1px solid ${chrome.lineStrong}`,
-                '&.Mui-focusVisible': { outline: `2px solid ${gold.bright}` } }}
-            >
-              {paused ? <PlayArrowRounded fontSize="small" /> : <PauseRounded fontSize="small" />}
-            </ButtonBase>
-          )}
+        <Box component="span" aria-hidden sx={{ color: chrome.textMuted, fontSize: '0.8rem', fontVariantNumeric: 'tabular-nums' }}>
+          {index + 1} / {SCENES.length}
         </Box>
       </Box>
+      {!reduced && (
+        <Box sx={{
+          gridArea: 'pause', display: 'flex', alignItems: 'center', justifyContent: 'flex-end',
+          mb: { xs: 1, lg: 0 }, pl: { lg: 0.5 }, pr: { lg: 0.75 },
+          bgcolor: { lg: green.deepest }, borderTopRightRadius: { lg: 14 },
+        }}>
+          <ButtonBase
+            onClick={() => setPaused(!paused)}
+            aria-label={paused ? tr('Continuar apresentação', 'Resume tour') : tr('Pausar apresentação', 'Pause tour')}
+            title={paused ? tr('Continuar apresentação', 'Resume tour') : tr('Pausar apresentação', 'Pause tour')}
+            sx={{ width: 40, height: 40, borderRadius: '50%', color: chrome.text, border: `1px solid ${chrome.lineStrong}`,
+              '&.Mui-focusVisible': { outline: `2px solid ${gold.bright}` } }}
+          >
+            {paused ? <PlayArrowRounded fontSize="small" /> : <PauseRounded fontSize="small" />}
+          </ButtonBase>
+        </Box>
+      )}
       <Box
         onPointerDown={onPointerDown}
         onPointerUp={onPointerUp}
         onPointerCancel={() => { pointerX.current = null; }}
-        sx={{ display: 'grid', touchAction: 'pan-y', userSelect: 'none' }}
+        sx={{ gridArea: 'stage', display: 'grid', touchAction: 'pan-y', userSelect: 'none', minWidth: 0 }}
       >
         {leaving !== null && leaving !== index && stage(leaving, false)}
         {stage(index, true)}
       </Box>
 
-      <Box aria-live={advancing ? 'off' : 'polite'} aria-atomic="true" sx={{ mt: 2, minHeight: { xs: 112, sm: 92 } }}>
-        <Box component="h3" sx={{ m: 0, fontFamily: displayFont, fontWeight: 700, fontSize: { xs: '1.1rem', sm: '1.25rem' }, color: chrome.text }}>
+      <Box aria-live={advancing ? 'off' : 'polite'} aria-atomic="true" sx={{ gridArea: 'caption', mt: { xs: 2, lg: 3 }, minHeight: { xs: 112, sm: 92 }, maxWidth: 660 }}>
+        <Box component="h3" sx={{ m: 0, fontFamily: displayFont, fontWeight: 700, fontSize: { xs: '1.15rem', sm: '1.3rem', lg: '1.6rem' }, lineHeight: 1.2, color: chrome.text }}>
           {scene.title}
         </Box>
-        <Box component="p" sx={{ m: 0, mt: 0.5, fontSize: '0.95rem', lineHeight: 1.5, color: chrome.textSoft }}>{scene.text}</Box>
+        <Box component="p" sx={{ m: 0, mt: 0.75, fontSize: { xs: '0.95rem', lg: '1.08rem' }, lineHeight: 1.55, color: chrome.textSoft }}>{scene.text}</Box>
       </Box>
 
       <Box role="group" aria-label={tr('Escolher ferramenta', 'Choose a tool')}
         onKeyDown={onKeyDown} onFocus={() => setNavFocused(true)} onBlur={(e) => setNavFocused(e.currentTarget.contains(e.relatedTarget))}
-        sx={{ mt: 1.5, display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 0.5 }}>
+        sx={{
+          gridArea: 'nav', minWidth: 0,
+          display: 'grid', gridTemplateColumns: { xs: 'repeat(4, minmax(0, 1fr))', lg: `repeat(${SCENES.length}, minmax(0, 1fr))` },
+          gap: { xs: 0.5, lg: 0.25 }, mt: { xs: 1.5, lg: 0 },
+          px: { lg: 0.75 }, pt: { lg: 0.75 },
+          bgcolor: { lg: green.deepest }, borderTopLeftRadius: { lg: 14 },
+        }}>
         {SCENES.map((s, i) => {
           const active = i === index;
+          // A aba ativa tem a cor da tela da cena, para parecer parte da janela.
+          const tabBg = s.dark ? chrome.raised : parchment.paper;
           return (
             <ButtonBase key={s.id} onClick={() => go(i)} aria-current={active ? 'true' : undefined}
               sx={{
-                position: 'relative', overflow: 'hidden', minHeight: 42, px: 0.5, py: 0.75, borderRadius: 1,
-                fontFamily: 'inherit', fontSize: { xs: '0.73rem', sm: '0.82rem' }, fontWeight: active ? 700 : 500,
-                color: active ? chrome.text : chrome.textSoft, backgroundColor: active ? chrome.active : chrome.raisedDeep,
-                border: `1px solid ${active ? gold.main : chrome.lineStrong}`,
-                '&:hover': { backgroundColor: chrome.active },
-                '&.Mui-focusVisible': { outline: `2px solid ${gold.bright}`, outlineOffset: 1 },
+                position: 'relative', overflow: 'hidden', minHeight: { xs: 42, lg: 46 }, px: 0.5, py: 0.75,
+                fontFamily: 'inherit', fontSize: { xs: '0.73rem', sm: '0.82rem', lg: '0.86rem' }, fontWeight: active ? 700 : 500,
+                whiteSpace: { lg: 'nowrap' },
+                borderRadius: { xs: 1, lg: '10px 10px 0 0' },
+                color: { xs: active ? chrome.text : chrome.textSoft, lg: active ? (s.dark ? chrome.text : ink.primary) : chrome.textSoft },
+                backgroundColor: { xs: active ? chrome.active : chrome.raisedDeep, lg: active ? tabBg : 'transparent' },
+                border: { xs: `1px solid ${active ? gold.main : chrome.lineStrong}`, lg: 'none' },
+                '&:hover': { backgroundColor: { xs: chrome.active, lg: active ? tabBg : chrome.active } },
+                '&.Mui-focusVisible': { outline: `2px solid ${gold.bright}`, outlineOffset: { xs: 1, lg: -2 } },
               }}>
               {s.label}
               {active && (
                 <Box aria-hidden onAnimationEnd={() => go(index + 1)} sx={{
-                  position: 'absolute', inset: 'auto 0 0', height: 3, backgroundColor: gold.bright, transformOrigin: 'left',
+                  position: 'absolute', inset: { xs: 'auto 0 0', lg: '0 0 auto' }, height: 3, backgroundColor: { xs: gold.bright, lg: gold.main }, transformOrigin: 'left',
                   animation: reduced ? 'none' : `${fill} ${SCENE_MS}ms linear forwards`,
                   animationPlayState: advancing ? 'running' : 'paused',
                 }} />
