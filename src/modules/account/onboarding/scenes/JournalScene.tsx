@@ -1,132 +1,84 @@
 import { keyframes } from '@emotion/react';
 import { Box } from '@mui/material';
-import { Visibility as RevealIcon } from '@mui/icons-material';
-import { chrome, gold, green, ink, parchment, rule, onFrame } from '../../../../theme';
-import { pulseAnimation } from '../../../../motion/motion';
+import { Close as CloseIcon, Share as ShareIcon } from '@mui/icons-material';
+import { displayFont, gold, green, greenInk, ink, onFrame, parchment, rule } from '../../../../theme';
 import { useSceneClock } from '../useSceneClock';
+import { Tap } from '../parts';
 import { tr } from '../../../../i18n';
 
-// As linhas "sendo escritas" são barras, não texto: a cena mostra o gesto, não um conteúdo.
-const LINES = [0.92, 0.7, 0.84, 0.55] as const;
-// Escrevendo → o trecho para a mesa → "Mostrar à mesa" → o cartão aparece na tela dos jogadores.
-const STEPS = [400, 1800, 1400, 2600] as const;
+// A preparação de uma sessão no Diário de Campanha (abas, texto com link da Wiki, o trecho "Para os
+// jogadores" com "Mostrar à mesa") e o cartão que chega à tela dos jogadores (o `HandoutCard`).
+// Lendo a preparação → toque em "Mostrar à mesa" → o cartão aparece para a mesa.
+const STEPS = [1700, 800, 3300] as const;
+const TABS = [
+  { label: tr('Preparação', 'Prep') },
+  { label: tr('Cenas', 'Scenes'), count: '1/3' },
+  { label: tr('Encontros', 'Encounters'), count: '2' },
+  { label: tr('Elenco', 'Cast'), count: '4' },
+];
+const letter = tr('A carta do capitão', 'The captain\'s letter');
+const letterText = tr('“Se a maré subir antes do sino, não abram o portão.”', '“If the tide rises before the bell, do not open the gate.”');
 
 const rise = keyframes`
-  0% { opacity: 0; transform: translateY(16px) scale(0.95); }
-  100% { opacity: 1; transform: translateY(0) scale(1); }
+  0% { opacity: 0; transform: translateY(24px) scale(0.97); }
+  100% { opacity: 1; transform: none; }
 `;
 
 export const JournalScene = () => {
   const step = useSceneClock(STEPS);
-  const written = step >= 1;
+  const shown = step === 2;
 
   return (
-    <Box sx={{ p: 2, color: ink.primary }}>
-      <Box sx={{ display: 'flex', gap: 0.75, mb: 1.25, flexWrap: 'wrap' }} aria-hidden>
-        {[tr('Preparação', 'Prep'), tr('Cenas', 'Scenes'), tr('Encontros', 'Encounters'), tr('Elenco', 'Cast')].map((t, i) => (
-          <Box
-            key={t}
-            sx={{
-              fontSize: '0.7rem',
-              pb: 0.25,
-              borderBottom: `2px solid ${i === 0 ? gold.main : 'transparent'}`,
-              color: i === 0 ? ink.primary : ink.secondary,
-              fontWeight: i === 0 ? 700 : 400,
-            }}
-          >
-            {t}
+    <Box sx={{ position: 'absolute', inset: 0, p: { xs: 1.25, sm: 1.5 }, color: ink.primary }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+        <Box sx={{ flex: 1, minWidth: 0, fontFamily: displayFont, fontWeight: 700, fontSize: '0.9rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          {tr('Sessão 12 — A Torre Afogada', 'Session 12 — The Drowned Tower')}
+        </Box>
+        <Box sx={{ px: 1, py: 0.2, borderRadius: 4, fontSize: '0.64rem', bgcolor: parchment.sunken, whiteSpace: 'nowrap' }}>{tr('Planejada', 'Planned')}</Box>
+      </Box>
+
+      <Box sx={{ display: 'flex', gap: 1.5, mt: 0.75, borderBottom: `1px solid ${rule}`, overflow: 'hidden' }}>
+        {TABS.map((t, i) => (
+          <Box key={t.label} sx={{ pb: 0.4, fontSize: '0.72rem', whiteSpace: 'nowrap', fontWeight: i === 0 ? 700 : 500, color: i === 0 ? greenInk.main : ink.secondary, borderBottom: `2px solid ${i === 0 ? gold.main : 'transparent'}` }}>
+            {t.label}
+            {t.count && <Box component="span" sx={{ ml: 0.5, color: gold.deep, fontWeight: 700, fontSize: '0.85em' }}>{t.count}</Box>}
           </Box>
         ))}
       </Box>
 
-      <Box sx={{ fontFamily: '"Cinzel", Georgia, serif', fontWeight: 700, fontSize: '0.9rem', mb: 1 }}>{tr('Sessão 12 — A Torre Afogada', 'Session 12 — The Drowned Tower')}</Box>
+      <Box sx={{ mt: 1, fontSize: '0.78rem', lineHeight: 1.45 }}>
+        {tr('Onde paramos: o grupo chegou ao cais ao anoitecer. ', 'Where we stopped: the party reached the quay at dusk. ')}
+        <Box component="span" sx={{ fontWeight: 600, color: greenInk.mid, textDecoration: 'underline' }}>{tr('Capitã Mirela', 'Captain Mirela')}</Box>
+        {tr(' espera com a lanterna.', ' waits with the lantern.')}
+      </Box>
 
-      <Box sx={{ display: 'grid', gap: 0.75, mb: 1.25 }}>
-        {LINES.map((w, i) => (
-          <Box key={i} sx={{ display: 'flex', alignItems: 'center', gap: 0.75, height: 10 }}>
-            <Box
-              sx={{
-                height: 7,
-                width: `${w * (i === 1 ? 55 : 100)}%`,
-                borderRadius: 4,
-                backgroundColor: `${ink.secondary}40`,
-                transformOrigin: 'left',
-                transform: `scaleX(${written ? 1 : 0})`,
-                transition: written ? `transform 380ms ease-out ${i * 320}ms` : 'transform 150ms',
-              }}
-            />
-            {i === 1 && (
-              <Box
-                sx={{
-                  fontSize: '0.72rem',
-                  fontWeight: 700,
-                  color: gold.deep,
-                  borderBottom: `1px dashed ${gold.main}`,
-                  whiteSpace: 'nowrap',
-                  opacity: written ? 1 : 0,
-                  transition: 'opacity 300ms ease-out 450ms',
-                }}
-              >
-                {tr('Capitã Mirela', 'Captain Mirela')}</Box>
-            )}
+      <Box sx={{ mt: 1, border: `1px solid ${gold.main}`, borderLeft: `4px solid ${gold.main}`, borderRadius: '6px', bgcolor: parchment.page, overflow: 'hidden' }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, px: 1, py: 0.4, borderBottom: `1px solid ${rule}`, bgcolor: parchment.sunken }}>
+          <Box sx={{ fontSize: '0.58rem', fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase', color: gold.deep, whiteSpace: 'nowrap' }}>{tr('Para os jogadores', 'For the players')}</Box>
+          <Box sx={{ display: { xs: 'none', sm: 'block' }, fontSize: '0.72rem', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{letter}</Box>
+          <Box sx={{ position: 'relative', ml: 'auto', display: 'flex', alignItems: 'center', gap: 0.4, px: 0.75, py: 0.25, borderRadius: '4px', fontSize: '0.68rem', fontWeight: 600, whiteSpace: 'nowrap', color: greenInk.mid, bgcolor: step === 1 ? `${greenInk.mid}1A` : 'transparent', transition: 'background-color 200ms' }}>
+            <ShareIcon sx={{ fontSize: 13 }} />{tr('Mostrar à mesa', 'Show the table')}
+            {step === 1 && <Tap id="show" />}
           </Box>
-        ))}
+        </Box>
+        <Box sx={{ px: 1.25, py: 0.75, fontSize: '0.75rem', fontStyle: 'italic' }}>{letterText}</Box>
       </Box>
 
-      <Box
-        sx={{
-          p: 1,
-          borderRadius: 1.5,
-          border: `1px dashed ${gold.main}`,
-          backgroundColor: parchment.page,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 1,
-          opacity: step >= 2 ? 1 : 0.35,
-          transition: 'opacity 300ms',
-        }}
-      >
-        <Box sx={{ flex: 1, minWidth: 0, fontSize: '0.72rem', color: ink.secondary }}>
-          <Box sx={{ fontWeight: 700, color: ink.primary }}>{tr('Para os jogadores', 'For the players')}</Box>
-          {tr('A carta encharcada na mesa do capitão…', 'The soaked letter on the captain\'s desk…')}</Box>
-        <Box
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 0.5,
-            px: 1,
-            py: 0.5,
-            borderRadius: 1,
-            fontSize: '0.7rem',
-            fontWeight: 700,
-            whiteSpace: 'nowrap',
-            color: onFrame.paper,
-            backgroundColor: green.main,
-            animation: step === 2 ? pulseAnimation({ kind: 'turn', id: 1 }) : undefined,
-          }}
-        >
-          <RevealIcon sx={{ fontSize: 14 }} /> {tr(' Mostrar à mesa', ' Show the table')}</Box>
-      </Box>
-
-      {step === 3 && (
-        <Box
-          sx={{
-            position: 'absolute',
-            right: 12,
-            bottom: 12,
-            width: 190,
-            p: 1.25,
-            borderRadius: 1.5,
-            backgroundColor: chrome.hero,
-            color: chrome.text,
-            border: `1px solid ${gold.main}`,
-            boxShadow: '0 12px 28px -10px #000000AA',
-            animation: `${rise} 420ms cubic-bezier(.2,.8,.2,1)`,
-          }}
-        >
-          <Box sx={{ fontSize: '0.65rem', letterSpacing: '0.08em', color: gold.bright, fontWeight: 700 }}>{tr('NA TELA DE TODOS', 'ON EVERYONE\'S SCREEN')}</Box>
-          <Box sx={{ fontSize: '0.78rem', mt: 0.25 }}>{tr('A carta encharcada na mesa do capitão…', 'The soaked letter on the captain\'s desk…')}</Box>
-          <Box sx={{ mt: 0.75, height: 1, backgroundColor: rule, opacity: 0.3 }} />
+      {shown && (
+        <Box sx={{
+          position: 'absolute', left: { xs: 8, sm: 24 }, right: { xs: 8, sm: 24 }, bottom: 8, zIndex: 2, overflow: 'hidden', borderRadius: 2,
+          bgcolor: parchment.paper, border: `1px solid ${gold.main}`, boxShadow: '0 10px 28px #00000059', animation: `${rise} 420ms cubic-bezier(.2,.8,.2,1)`,
+        }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, pl: 1.25, pr: 0.75, py: 0.4, bgcolor: green.main, borderBottom: `2px solid ${gold.main}` }}>
+            <Box sx={{ flex: 1, minWidth: 0, fontSize: '0.72rem', color: onFrame.paper }}>
+              <Box component="strong" sx={{ color: gold.bright }}>{tr('O GM', 'The GM')}</Box>{tr(' mostrou à mesa', ' showed the table')}
+            </Box>
+            <CloseIcon sx={{ fontSize: 15, color: onFrame.paper }} />
+          </Box>
+          <Box sx={{ px: 1.25, py: 0.9 }}>
+            <Box sx={{ fontFamily: displayFont, fontWeight: 700, fontSize: '0.9rem', color: greenInk.main, mb: 0.4 }}>{letter}</Box>
+            <Box sx={{ fontSize: '0.75rem', fontStyle: 'italic' }}>{letterText}</Box>
+          </Box>
         </Box>
       )}
     </Box>
