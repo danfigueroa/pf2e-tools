@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
 import { Box, Link, Typography } from '@mui/material';
 import { ArrowDownward } from '@mui/icons-material';
-import { chrome, displayFont, gold, green, parchment } from '../../theme';
+import { chrome, displayFont, gold, green, isDark, parchment } from '../../theme';
 import logoHorizontal from '../../assets/dice-lair-logo-horizontal-fundo-escuro.svg';
-import logoStacked from '../../assets/dice-lair-logo-empilhado-fundo-claro.svg';
+import logoStackedLight from '../../assets/dice-lair-logo-empilhado-fundo-claro.svg';
+import logoStackedDark from '../../assets/dice-lair-logo-empilhado-fundo-escuro.svg';
 import { Showcase } from './onboarding/Showcase';
 import { LanguageToggle } from '../../components/LanguageToggle';
 import { ThemeToggle } from '../../components/ThemeToggle';
@@ -17,13 +18,21 @@ const DOTS = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' 
  * no celular, a apresentação, o formulário e, abaixo, "Conheça o Dice Lair". Uma ordem só no
  * DOM — as áreas do grid é que mudam de lugar.
  */
+/** Tema e idioma: antes do login valem só neste aparelho; ao entrar, a conta herda a escolha. */
+const Toggles = () => (
+  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+    <ThemeToggle />
+    <LanguageToggle />
+  </Box>
+);
+
 export const LoginLayout = ({ children }: { children: ReactNode }) => {
   return (
     <Box
       sx={{
         minHeight: '100dvh',
         display: 'grid',
-        gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 1fr) minmax(400px, 480px)' },
+        gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 1fr) minmax(380px, 460px)' },
         gridTemplateRows: { md: 'auto 1fr auto' },
         gridTemplateAreas: {
           xs: '"intro" "form" "show" "foot"',
@@ -33,32 +42,30 @@ export const LoginLayout = ({ children }: { children: ReactNode }) => {
         backgroundImage: `${DOTS}, radial-gradient(900px 520px at 15% -10%, ${green.mid}AA, transparent), radial-gradient(700px 520px at 70% 110%, ${green.deepest}, transparent)`,
       }}
     >
-      <Box sx={{ gridArea: 'intro', px: { xs: 2, sm: 4, lg: 8 }, pt: { xs: 4, md: 6 }, pb: { xs: 3, md: 2 } }}>
-        {/* No desktop o logo vai para o painel do formulário, que tem menos conteúdo. */}
-        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: { xs: 'space-between', md: 'flex-end' }, gap: 2 }}>
-          <Box component="img" src={logoHorizontal} alt="Dice Lair" sx={{ display: { xs: 'block', md: 'none' }, height: 40, minWidth: 0 }} />
-          {/* Antes do login vale só neste aparelho; ao entrar, a conta herda a escolha. */}
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-            <ThemeToggle />
-            <LanguageToggle />
-          </Box>
+      <Box sx={{ gridArea: 'intro', px: { xs: 2, sm: 4, lg: 8 }, pt: { xs: 3, md: 7 }, pb: { xs: 3, md: 4 } }}>
+        {/* No desktop o logo e os seletores vão para o painel do formulário, que tem espaço sobrando. */}
+        {/* No celular estreito os seletores sobem para uma linha própria e o logo fica com a largura. */}
+        <Box sx={{ display: { xs: 'flex', md: 'none' }, flexDirection: { xs: 'column-reverse', sm: 'row' }, alignItems: { xs: 'flex-start', sm: 'center' }, justifyContent: 'space-between', gap: 2 }}>
+          <Box component="img" src={logoHorizontal} alt="Dice Lair" sx={{ height: 60, maxWidth: '100%' }} />
+          <Box sx={{ alignSelf: { xs: 'flex-end', sm: 'center' } }}><Toggles /></Box>
         </Box>
         <Typography
           component="h1"
           sx={{
-            mt: { xs: 3, md: 2 },
+            mt: { xs: 3.5, md: 0 },
             fontFamily: displayFont,
             fontWeight: 700,
-            lineHeight: 1.15,
-            fontSize: { xs: '1.6rem', sm: '2rem', lg: '2.4rem' },
+            lineHeight: 1.08,
+            letterSpacing: '-0.01em',
+            fontSize: { xs: '2rem', sm: '2.6rem', lg: '3.4rem' },
             color: chrome.text,
-            maxWidth: 640,
+            maxWidth: { xs: 560, lg: 760 },
+            textWrap: 'balance',
           }}
         >
-          {tr('Sua mesa de Pathfinder,', 'Your Pathfinder table,')}{' '}
-          <Box component="span" sx={{ color: gold.bright, whiteSpace: 'nowrap' }}>{tr('ao vivo', 'live')}</Box>
+          {tr('Sua mesa de Pathfinder, ao vivo', 'Your Pathfinder table, live')}
         </Typography>
-        <Typography sx={{ mt: 1.25, color: chrome.textSoft, maxWidth: 520, fontSize: { xs: '0.95rem', md: '1.05rem' } }}>
+        <Typography sx={{ mt: { xs: 1.5, lg: 2 }, color: chrome.textSoft, maxWidth: 560, lineHeight: 1.55, fontSize: { xs: '1rem', lg: '1.15rem' } }}>
           {tr(
             'Crie seu personagem de Pathfinder 2e Remaster, abra a ficha e role os dados com o grupo.',
             'Build your Pathfinder 2e Remaster character, open your sheet and roll with your group.',
@@ -79,6 +86,7 @@ export const LoginLayout = ({ children }: { children: ReactNode }) => {
       >
         <Box
           sx={{
+            position: 'relative',
             height: { md: '100%' },
             display: 'grid',
             alignItems: 'center',
@@ -90,19 +98,22 @@ export const LoginLayout = ({ children }: { children: ReactNode }) => {
             py: { xs: 3, md: 6 },
           }}
         >
+          <Box sx={{ display: { xs: 'none', md: 'block' }, position: 'absolute', top: 24, right: 24 }}>
+            <Toggles />
+          </Box>
           <Box sx={{ width: '100%', maxWidth: 380, mx: 'auto' }}>
             <Box
               component="img"
-              src={logoStacked}
+              src={isDark ? logoStackedDark : logoStackedLight}
               alt="Dice Lair"
-              sx={{ display: { xs: 'none', md: 'block' }, height: 120, mx: 'auto', mb: 4 }}
+              sx={{ display: { xs: 'none', md: 'block' }, height: { md: 160, lg: 200 }, mx: 'auto', mb: { md: 4, lg: 5 } }}
             />
             {children}
           </Box>
         </Box>
       </Box>
 
-      <Box sx={{ gridArea: 'show', minWidth: 0, px: { xs: 2, sm: 4, lg: 8 }, pt: { xs: 5, md: 2 }, pb: 3, display: 'grid', alignContent: 'center' }}>
+      <Box sx={{ gridArea: 'show', minWidth: 0, px: { xs: 2, sm: 4, lg: 8 }, pt: { xs: 5, md: 0 }, pb: 4, display: 'grid', alignContent: 'start' }}>
         <Showcase />
       </Box>
 
