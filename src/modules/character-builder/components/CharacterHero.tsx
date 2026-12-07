@@ -1,15 +1,16 @@
 import { useState, type ReactNode } from 'react';
-import { Box, ButtonBase, Popover } from '@mui/material';
+import { Box, ButtonBase } from '@mui/material';
 import {
   CheckRounded as SavedIcon, CloudOffOutlined as OfflineIcon, SyncRounded as SavingIcon, SyncProblemOutlined as ConflictIcon,
 } from '@mui/icons-material';
-import { chrome, displayFont, gold, green } from '../../../theme';
+import { chrome, displayFont, gold } from '../../../theme';
 import { tr } from '../../../i18n';
 import { useImageUrl } from '../../../services/images';
 import { attributeLabel } from '../engine/attributes';
 import { ATTRIBUTES, type AttributeKey, type Compiled, type Stat } from '../engine/types';
 import type { SaveStatus } from '../hooks/useBuild';
 import { Medallion } from './ui';
+import { BreakdownPopover } from './Breakdown';
 import { signed } from './uiTokens';
 import { SAVE_LABEL } from './heroText';
 
@@ -19,6 +20,9 @@ const STATS: { key: StatKey; label: string; long: string; flat?: boolean }[] = [
   { key: 'hp', label: tr('PV', 'HP'), long: tr('Pontos de vida', 'Hit points'), flat: true },
   { key: 'ac', label: tr('CA', 'AC'), long: tr('Classe de armadura', 'Armor class'), flat: true },
   { key: 'perception', label: tr('Perc', 'Perc'), long: tr('Percepção', 'Perception') },
+  { key: 'fortitude', label: tr('Fort', 'Fort'), long: tr('Fortitude', 'Fortitude') },
+  { key: 'reflex', label: tr('Ref', 'Ref'), long: tr('Reflexos', 'Reflex') },
+  { key: 'will', label: tr('Von', 'Will'), long: tr('Vontade', 'Will') },
   { key: 'classDC', label: tr('CD', 'DC'), long: tr('CD de classe', 'Class DC'), flat: true },
   { key: 'speed', label: tr('Desl', 'Speed'), long: tr('Deslocamento', 'Speed'), flat: true },
 ];
@@ -52,19 +56,7 @@ function StatCell({ label, long, value, stat, big }: { label: string; long: stri
         <Box component="b" sx={{ font: `700 ${big ? 22 : 18}px/1.1 "Source Sans 3", sans-serif`, color: chrome.text, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{value}</Box>
         <Box component="span" sx={{ fontSize: 10, fontWeight: 600, letterSpacing: '.1em', textTransform: 'uppercase', color: chrome.label, whiteSpace: 'nowrap' }}>{label}</Box>
       </ButtonBase>
-      <Popover open={!!anchor} anchorEl={anchor} onClose={() => setAnchor(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-        transformOrigin={{ vertical: 'top', horizontal: 'center' }}
-        slotProps={{ paper: { sx: { bgcolor: green.deepest, color: chrome.text, border: `1px solid ${gold.main}`, borderRadius: '6px', p: 1.5, maxWidth: 320 } } }}>
-        <Box sx={{ fontWeight: 700, mb: 0.75 }}>{long} {value}</Box>
-        <Box sx={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '3px 16px', color: chrome.textSoft, fontSize: 13 }}>
-          {parts.map((p, i) => (
-            <Box key={i} sx={{ display: 'contents' }}>
-              <span>{p.label}</span>
-              <Box component="b" sx={{ color: chrome.text, fontVariantNumeric: 'tabular-nums', textAlign: 'right' }}>{signed(p.value)}</Box>
-            </Box>
-          ))}
-        </Box>
-      </Popover>
+      <BreakdownPopover anchor={anchor} onClose={() => setAnchor(null)} title={`${long} ${value}`} parts={parts} />
     </>
   );
 }
@@ -132,12 +124,12 @@ export function CharacterHero({ name, subtitle, portrait, compiled, save, action
       {!compact && (
         <Box sx={{
           mt: { xs: 1.5, md: 2 }, display: 'grid', gap: '1px', bgcolor: chrome.line, borderTop: `1px solid ${chrome.line}`,
-          gridTemplateColumns: { xs: 'repeat(6, minmax(0, 1fr))', lg: 'repeat(11, minmax(0, 1fr))' },
+          gridTemplateColumns: { xs: 'repeat(6, minmax(0, 1fr))', lg: 'repeat(14, minmax(0, 1fr))' },
         }}>
           {ATTRIBUTES.map((a) => (
             <AttrCell key={a} attr={a} mod={mods?.[a] ?? 0} partial={!!compiled?.attributes.partial[a]} isKey={compiled?.keyAttribute === a} />
           ))}
-          <Box sx={{ gridColumn: { xs: '1 / -1', lg: 'span 5' }, display: 'grid', gap: '1px', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))' }}>
+          <Box sx={{ gridColumn: { xs: '1 / -1', lg: 'span 8' }, display: 'grid', gap: '1px', gridTemplateColumns: { xs: 'repeat(4, minmax(0, 1fr))', lg: 'repeat(8, minmax(0, 1fr))' } }}>
             {STATS.map((s) => {
               const stat = compiled ? compiled.stats[s.key] : null;
               return <StatCell key={s.key} label={s.label} long={s.long} value={compiled ? statValue(s.key, stat) : '—'} stat={stat} />;
