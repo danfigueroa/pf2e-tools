@@ -4,13 +4,14 @@ import { gold, ink, rule, status } from '../../../theme';
 import { tr } from '../../../i18n';
 import { SKILLS } from '../../character-viewer/checks';
 import { attributeLabel } from '../engine/attributes';
-import { proficiencyBonus, rankName } from '../engine/compile';
+import { proficiencyBonus } from '../engine/compile';
 import { loreName } from '../engine/skills';
 import { SKILL_ATTRIBUTE, type Rank, type SkillKey } from '../engine/types';
 import type { SkillSlot } from '../engine/skills';
 import { PendCount, Pill, Pips, SectionHead } from '../components/ui';
 import { cardSx, signed, tint } from '../components/uiTokens';
 import { Breakdown } from '../components/Breakdown';
+import { ARMOR_NOTE, skillCheck, skillParts } from '../components/skillMath';
 import type { BreakdownPart } from '../engine/types';
 import { setChoice, type SectionProps } from './types';
 
@@ -46,14 +47,6 @@ export function SkillsSection({ state, update, compiled, canEdit }: SectionProps
   const trainSlots = compiled.skillSlots.filter((sl) => sl.kind === 'train' && sl.count > 0);
   const trainLeft = trainSlots.reduce((n, sl) => n + Math.max(0, sl.count - sl.chosen.length), 0);
   const trainTotal = trainSlots.reduce((n, sl) => n + sl.count, 0);
-  // A conta da perícia (Player Core pg. 13): proficiência (nível + grau, ou 0 destreinado), atributo e bônus de itens/talentos.
-  const partsOf = (r: Rank, attr: string, attrMod: number, bonus: number, penalty = 0): BreakdownPart[] => [
-    { label: r ? tr(`${rankName(r)} (nível ${level} + ${r * 2})`, `${rankName(r)} (level ${level} + ${r * 2})`) : rankName(0), value: proficiencyBonus(r, level) },
-    { label: attr, value: attrMod },
-    ...(bonus ? [{ label: tr('Itens e talentos', 'Items and feats'), value: bonus }] : []),
-    ...(penalty ? [{ label: tr('Penalidade da armadura', 'Armor check penalty'), value: penalty }] : []),
-  ];
-  const armorNote = tr('Não vale em ação com o traço ataque (Agarrar, Empurrar…). Player Core pg. 271.', "Doesn't apply to actions with the attack trait (Grapple, Shove…). Player Core p. 271.");
   const row = (key: string, name: string, attr: string, r: Rank, total: number, last: boolean, parts: BreakdownPart[], penalty = 0) => (
     <Box key={key} sx={{ display: 'flex', alignItems: 'center', gap: 1.25, minHeight: 48, py: 0.5, px: 1.5, borderBottom: last ? 0 : `1px solid ${rule}` }}>
       <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
@@ -62,7 +55,7 @@ export function SkillsSection({ state, update, compiled, canEdit }: SectionProps
       </Box>
       <Pips rank={r} name={name} />
       <Box sx={{ minWidth: 40, textAlign: 'right', fontSize: 16, color: r ? ink.primary : ink.secondary }}>
-        <Breakdown value={signed(total)} label={name} parts={parts} note={penalty ? armorNote : undefined} sx={{ minHeight: 32, minWidth: 36, justifyContent: 'flex-end' }} />
+        <Breakdown value={signed(total)} label={name} parts={parts} note={penalty ? ARMOR_NOTE : undefined} sx={{ minHeight: 32, minWidth: 36, justifyContent: 'flex-end' }} />
       </Box>
     </Box>
   );
@@ -82,13 +75,11 @@ export function SkillsSection({ state, update, compiled, canEdit }: SectionProps
         {SKILLS.map((sk, i) => {
           const r = rank[sk.key as SkillKey] ?? 0;
           const attr = SKILL_ATTRIBUTE[sk.key as SkillKey];
-          const bonus = compiled.skillBonus[sk.key as SkillKey] ?? 0;
-          const penalty = compiled.skillPenalty?.[sk.key as SkillKey] ?? 0;
-          const total = proficiencyBonus(r, level) + mod[attr] + bonus + penalty;
-          return row(`skill:${sk.key}`, sk.label, attributeLabel(attr), r, total, i === SKILLS.length - 1 && !lores.length, partsOf(r, attributeLabel(attr), mod[attr], bonus, penalty), penalty);
+          const c = skillCheck(compiled, sk.key as SkillKey);
+          return row(`skill:${sk.key}`, sk.label, attributeLabel(attr), r, c.total, i === SKILLS.length - 1 && !lores.length, c.parts, c.penalty);
         })}
         {lores.map((l, i) => row(l.key, tr(`Lore (${l.name})`, `${l.name} Lore`), attributeLabel('int'), l.rank, proficiencyBonus(l.rank, level) + mod.int, i === lores.length - 1,
-          partsOf(l.rank, attributeLabel('int'), mod.int, 0)))}
+          skillParts(l.rank, level, attributeLabel('int'), mod.int)))}
       </Box>
 
       {compiled.pending.some((p) => p.key === 'abp-skills') || 'abp-skills' in state.choices ? (

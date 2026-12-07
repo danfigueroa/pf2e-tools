@@ -5,44 +5,23 @@ import {
   ArrowBack as BackIcon, CheckRounded as DoneIcon, Close as CloseIcon, ErrorOutline as ErrorIcon, InfoOutlined as InfoIcon,
   RefreshRounded as RetryIcon, WarningAmberRounded as WarnIcon, RadioButtonUnchecked as TodoIcon,
 } from '@mui/icons-material';
-import { chrome, displayFont, gold, green, greenInk, ink, parchment, rule, status, TRADITION_COLORS } from '../../../theme';
+import { chrome, displayFont, gold, green, greenInk, ink, parchment, rule, status } from '../../../theme';
 import { locale, tr } from '../../../i18n';
 import { applyBuild } from '../../../services/builds';
 import { CACHE_VERSION } from '../../../services/descriptions';
 import { startPreparation, usePreparation } from '../../../services/sheetPreparation';
 import { parseCharacterJson } from '../../../pathbuilder/types';
-import { SKILLS } from '../../character-viewer/checks';
 import { characterDescriptionNames, companionAnimalNames } from '../../character-viewer/descriptionNames';
 import { diffSheets, type SheetDiff } from '../../character-viewer/sheetDiff';
 import { fetchPublished } from '../../../services/sheets';
 import { useImageUrl } from '../../../services/images';
-import { attributeLabel } from '../engine/attributes';
-import { ATTRIBUTES, SKILL_ATTRIBUTE, type Compiled, type Rank, type SkillKey } from '../engine/types';
-import { proficiencyBonus } from '../engine/compile';
-import { BandHead, ContentBadge, DiffRows, Medallion, Notice, PendDot, PrereqMark, ProfPill, SectionHead } from './ui';
+import type { Compiled } from '../engine/types';
+import { BandHead, ContentBadge, DiffRows, Medallion, Notice, PendDot, PrereqMark, SectionHead } from './ui';
 import { cardSx, signed, tint } from './uiTokens';
-
-const TRADITION_LABEL: Record<string, string> = {
-  arcane: tr('Arcana', 'Arcane'), divine: tr('Divina', 'Divine'), occult: tr('Oculta', 'Occult'), primal: tr('Primal', 'Primal'),
-};
-const SKILL_LABEL = Object.fromEntries(SKILLS.map((s) => [s.key, s.label])) as Record<SkillKey, string>;
+import { CharacterSummary } from './CharacterSummary';
 
 type Stage = 'review' | 'saving' | 'sending' | 'preparing' | 'ready' | 'error';
 
-/** Uma linha de "como a mesa vai ver": nome, pílula do grau e o total. */
-const ProfLine = ({ name, rank, value }: { name: string; rank: Rank; value: string }) => (
-  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, fontSize: 14 }}>
-    <Box component="span" sx={{ flex: 1, minWidth: 0 }}>{name}</Box>
-    <ProfPill rank={rank} />
-    <Box component="b" sx={{ width: 34, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{value}</Box>
-  </Box>
-);
-
-/**
- * Revisar e aplicar na mesa (UX §1.5, D7, redesign): a ficha compacta como a mesa vai ver, o que muda em relação à ficha
- * de hoje, os avisos agrupados ("Aplicar mesmo assim") e o preparo com progresso (o servidor monta a ficha e as descrições
- * pt/en pelo mesmo preparo da publicação). Aplicar com aviso é permitido. No fim, o personagem está na mesa.
- */
 export function ApplyDialog({ open, onClose, buildId, slug: buildSlug, compiled, sheet, saveNow, name, subtitle, portrait, onVersions }: {
   open: boolean;
   onClose: () => void;
@@ -131,7 +110,6 @@ export function ApplyDialog({ open, onClose, buildId, slug: buildSlug, compiled,
   const progress = prep?.draft?.progress;
   const pct = stage === 'saving' ? 8 : stage === 'sending' ? 20 : progress && progress.total ? Math.round(20 + 75 * (progress.done / progress.total)) : stage === 'preparing' ? 25 : 0;
   const lvl = compiled.level;
-  const mod = compiled.attributes.mod;
 
   const appbar = (title: string, back?: boolean) => (
     <Box sx={{ bgcolor: green.main, color: chrome.text, borderBottom: `2px solid ${gold.main}`, display: 'flex', alignItems: 'center', gap: 0.5, px: 0.75, minHeight: 56, flex: 'none' }}>
@@ -142,84 +120,8 @@ export function ApplyDialog({ open, onClose, buildId, slug: buildSlug, compiled,
   );
 
   const compact = (
-    <Box sx={[cardSx, { overflow: 'hidden', display: 'flex', flexDirection: 'column' }]}>
-      <BandHead right={<Box component="span" sx={{ fontWeight: 500, color: chrome.textSoft }}>{tr('como a mesa vai ver', 'how the table will see it')}</Box>}>{tr('Ficha compacta', 'Compact sheet')}</BandHead>
-      <Box sx={{ p: { xs: 1.75, md: 2.5 }, display: 'flex', flexDirection: 'column', gap: 2 }}>
-        <Box sx={{ display: 'flex', gap: 1.75, alignItems: 'center', flexWrap: 'wrap' }}>
-          <Medallion name={name} src={src} size={60} />
-          <Box sx={{ flex: 1, minWidth: 160 }}>
-            <Box sx={{ font: `700 24px ${displayFont}`, overflowWrap: 'anywhere' }}>{name}</Box>
-            <Box sx={{ color: ink.secondary }}>{subtitle}</Box>
-          </Box>
-          <Box sx={{ display: 'flex', gap: 2.25, textAlign: 'center' }}>
-            {[[String(compiled.stats.hp.total), tr('PV', 'HP')], [String(compiled.stats.ac.total), tr('CA', 'AC')], [String(compiled.stats.speed.total), tr('pés', 'ft')]].map(([v, l]) => (
-              <Box key={l}><Box sx={{ fontSize: 24, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{v}</Box><Box sx={{ fontSize: 11, fontWeight: 700, letterSpacing: '.1em', textTransform: 'uppercase', color: ink.secondary }}>{l}</Box></Box>
-            ))}
-          </Box>
-        </Box>
-        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 1 }}>
-          {ATTRIBUTES.map((a) => (
-            <Box key={a} sx={{ bgcolor: parchment.paper, border: `1px solid ${rule}`, borderRadius: '6px', py: 1, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-              <Box component="span" sx={{ font: `700 12px ${displayFont}`, letterSpacing: '.08em', color: ink.secondary }}>{attributeLabel(a)}</Box>
-              <Box component="span" sx={{ fontSize: 22, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{signed(mod[a])}</Box>
-            </Box>
-          ))}
-        </Box>
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2.5 }}>
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
-            <SectionHead>{tr('Defesas e percepção', 'Defenses and perception')}</SectionHead>
-            <ProfLine name={tr('Fortitude', 'Fortitude')} rank={compiled.proficiency.fortitude} value={signed(compiled.stats.fortitude.total)} />
-            <ProfLine name={tr('Reflexos', 'Reflex')} rank={compiled.proficiency.reflex} value={signed(compiled.stats.reflex.total)} />
-            <ProfLine name={tr('Vontade', 'Will')} rank={compiled.proficiency.will} value={signed(compiled.stats.will.total)} />
-            <ProfLine name={tr('Percepção', 'Perception')} rank={compiled.proficiency.perception} value={signed(compiled.stats.perception.total)} />
-          </Box>
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
-            <SectionHead>{tr('Perícias', 'Skills')}</SectionHead>
-            {(Object.keys(SKILL_ATTRIBUTE) as SkillKey[]).filter((k) => (compiled.skills.rank[k] ?? 0) > 0)
-              .map((k) => ({ k, r: compiled.skills.rank[k], v: proficiencyBonus(compiled.skills.rank[k], lvl) + mod[SKILL_ATTRIBUTE[k]] + (compiled.skillBonus[k] ?? 0) + (compiled.skillPenalty?.[k] ?? 0) }))
-              .sort((a, b) => b.v - a.v)
-              .map(({ k, r, v }) => <ProfLine key={k} name={SKILL_LABEL[k] ?? k} rank={r} value={signed(v)} />)}
-          </Box>
-        </Box>
-        {(compiled.equipment.strikes.length > 0 || compiled.casters.length > 0) && (
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
-            <SectionHead>{tr('Golpes e magias', 'Strikes and spells')}</SectionHead>
-            {compiled.equipment.strikes.slice(0, 4).map((s) => (
-              <Box key={s.key} sx={{ display: 'flex', alignItems: 'center', gap: 1.25, fontSize: 14, flexWrap: 'wrap' }}>
-                <Box component="b" sx={{ flex: 1, minWidth: 140 }}>{s.display}</Box>
-                <Box component="span" sx={{ color: ink.secondary }}>{s.dice}{s.die}{s.damageBonus ? signed(s.damageBonus) : ''} {s.damageType}</Box>
-                <Box component="b" sx={{ fontVariantNumeric: 'tabular-nums' }}>{signed(s.attack)}</Box>
-              </Box>
-            ))}
-            {compiled.casters.map((c) => (
-              <Box key={c.key} sx={{ display: 'flex', alignItems: 'center', gap: 1.25, fontSize: 14, flexWrap: 'wrap' }}>
-                {c.tradition && (
-                  <Box component="span" sx={{ display: 'inline-flex', gap: 0.75, alignItems: 'center', color: TRADITION_COLORS[c.tradition], fontWeight: 700 }}>
-                    <Box component="span" aria-hidden sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: 'currentColor' }} />{TRADITION_LABEL[c.tradition]}
-                  </Box>
-                )}
-                <Box component="span" sx={{ flex: 1, minWidth: 140 }}>
-                  {[c.name, c.type === 'prepared' ? tr('preparado', 'prepared') : tr('espontâneo', 'spontaneous'), attributeLabel(c.attribute)].join(' · ')}
-                </Box>
-                <Box component="span" sx={{ color: ink.secondary }}>{tr(`CD ${c.dc} · ataque ${signed(c.attack)}`, `DC ${c.dc} · attack ${signed(c.attack)}`)}</Box>
-              </Box>
-            ))}
-          </Box>
-        )}
-        {compiled.taken.length > 0 && (
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-            <SectionHead>{tr('Talentos', 'Feats')}</SectionHead>
-            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
-              {[...compiled.taken].sort((a, b) => a.level - b.level).map((t) => (
-                <Box key={t.slot} component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, minHeight: 28, px: 1.25, borderRadius: 999, border: `1px solid ${rule}`, bgcolor: parchment.paper, fontSize: 13 }}>
-                  <Box component="b" sx={{ color: gold.deep, fontVariantNumeric: 'tabular-nums' }}>{t.level}</Box>{t.entry.name}
-                </Box>
-              ))}
-            </Box>
-          </Box>
-        )}
-      </Box>
-    </Box>
+    <CharacterSummary name={name} subtitle={subtitle} src={src ?? undefined} compiled={compiled}
+      head={{ title: tr('Ficha compacta', 'Compact sheet'), right: <Box component="span" sx={{ fontWeight: 500, color: chrome.textSoft }}>{tr('como a mesa vai ver', 'how the table will see it')}</Box> }} />
   );
 
   const changes = (
