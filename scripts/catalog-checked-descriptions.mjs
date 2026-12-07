@@ -136,7 +136,9 @@ export async function warmCatalogChecked(kind, names, { version, lang, list, cov
         const bag = {}
         for (const [index, name] of group.entries()) {
             let payload = resolved[index]
-            if (english && payload && !acceptable(english[name], payload, { ritual }) && payload.sourceBook === english[name].sourceBook) {
+            // No spool, lote ainda sem resposta não vai ao reparo: enfileiraria o mesmo texto duas vezes.
+            const unanswered = spooling() && payload?.translationPending
+            if (english && payload && !unanswered && !acceptable(english[name], payload, { ritual }) && payload.sourceBook === english[name].sourceBook) {
                 payload = await repair(english[name], payload)
             }
             if (english ? !acceptable(english[name], payload, { ritual }) : !completeEnglish(payload, { ritual, key: name })) {
