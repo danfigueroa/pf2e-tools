@@ -5,6 +5,7 @@
 //   node --env-file=.env scripts/warm-catalog-descriptions.mjs [--lang pt|en] [--kind spell|feat|item|special | --runes] [--list caminho] [--limit N] [--coverage]
 //   Magias: `--kind spell`; rituais: `--list spells/rituals`; etapa 6: `--list items/<lista>`, `companions/animal`,
 //   `companions/familiar`, `core/actions`, `core/languages`. O inglês primeiro (o português é conferido contra ele).
+//   `--spool <pasta>`: traduz pela fila em disco, sem provedor (scripts/translation-spool.mjs).
 //
 // - Retomável: o que já está no banco (na `CACHE_VERSION` atual) é pulado; pode parar e rodar de novo.
 // - Português em grupos de 6 por chamada ao tradutor (o mesmo `resolveSpells`/`resolveEntries` da API); nunca grava
@@ -33,6 +34,8 @@ const LIST = arg('--list')
 const KINDS = RUNES ? ['item'] : arg('--kind') ? [arg('--kind')] : ['spell', 'feat', 'special', 'item']
 const LIMIT = arg('--limit') ? Number(arg('--limit')) : Infinity
 const COVERAGE = cli.includes('--coverage')
+// `--spool <pasta>`: o português sai da fila em disco em vez de Gemini/Groq (ver scripts/translation-spool.mjs).
+if (arg('--spool')) await (await import('./translation-spool.mjs')).installSpool(arg('--spool'))
 if (cli.includes('--list') && (!LIST || LIST.startsWith('--') || RUNES)) {
     throw new Error('Informe um caminho publicado em --list ou use --runes.')
 }

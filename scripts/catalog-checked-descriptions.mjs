@@ -1,6 +1,7 @@
 import { resolveItems, resolveSpecials } from '../api/_lib/feat-core.js'
 import { resolveSpells } from '../api/_lib/spells-core.js'
 import { readStoredDescriptions, writeStoredDescriptions } from '../api/_lib/description-store.js'
+import { spooling } from './translation-spool.mjs'
 import { classTermsKept, englishLeft, numbersOf, retranslateBlock, shortFieldEnglish } from './catalog-text-checks.mjs'
 
 // Carga conferida contra o inglês: magias (`kind` spell, pelo nome), rituais (`kind` special, "Nome [ritual]"), itens
@@ -62,31 +63,36 @@ function chunks(block) {
 
 async function retranslate(text, field = false) {
     const parts = []
+    let missing = false
     for (const paragraph of text.split('\n\n')) {
         const pieces = []
         for (const piece of chunks(paragraph)) {
             // A cadeia às vezes cai inteira por falha de rede ("fetch failed"); o trecho tenta de novo.
             let out = null
-            for (let attempt = 0; attempt < 3 && !out; attempt++) {
+            for (let attempt = 0; attempt < (spooling() ? 1 : 3) && !out; attempt++) {
                 const t = await retranslateBlock(piece, { field })
                 if (t && textOk(piece, t, field)) out = t
             }
-            if (!out) return null
+            // No spool, o trecho sem resposta já foi para a fila: segue para enfileirar os outros na mesma passada.
+            if (!out && !spooling()) return null
+            if (!out) missing = true
             pieces.push(out)
         }
         parts.push(pieces.join(' '))
     }
-    return parts.join('\n\n')
+    return missing ? null : parts.join('\n\n')
 }
 
 /** Refaz por parágrafo, sem o cache de traduções, cada campo que perdeu número, classe ou ficou em inglês. */
 async function repair(en, pt) {
     const { translationPending, ...fixed } = pt
+    let missing = false
     for (const field of textFields(en)) {
         const meta = field !== 'description' && en.name
         if (textOk(en[field], pt[field], meta)) continue
         const out = await retranslate(en[field], meta)
-        if (!out) return null
+        if (!out && !spooling()) return null
+        if (!out) missing = true
         fixed[field] = out
     }
     const he = en.heightenedEntries ?? []
@@ -96,11 +102,12 @@ async function repair(en, pt) {
         for (const [i, h] of he.entries()) {
             const current = hp[i]?.level === h.level ? hp[i].text : null
             const text = textOk(h.text, current) ? current : await retranslate(h.text)
-            if (!text) return null
+            if (!text && !spooling()) return null
+            if (!text) missing = true
             fixed.heightenedEntries.push({ level: h.level, text })
         }
     }
-    return fixed
+    return missing ? null : fixed
 }
 
 export async function warmCatalogChecked(kind, names, { version, lang, list, coverage, limit, translate, ritual = false }) {
