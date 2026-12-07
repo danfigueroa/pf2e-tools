@@ -22,7 +22,7 @@ import { ThemeToggle } from '../components/ThemeToggle';
 import { UserAvatar } from '../components/UserAvatar';
 import { tr } from '../i18n';
 import { isCurrent, MOBILE_HEADER_HEIGHT, openSearch, TAB_BAR_HEIGHT } from './navigation';
-import logoSymbol from '../assets/covil-simbolo.svg';
+import logoSymbol from '../assets/dice-lair-simbolo.svg';
 
 const squareButton = {
   width: 44, height: 44, borderRadius: 1.5, flexShrink: 0,

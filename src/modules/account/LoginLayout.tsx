@@ -2,8 +2,8 @@ import type { ReactNode } from 'react';
 import { Box, Link, Typography } from '@mui/material';
 import { ArrowDownward } from '@mui/icons-material';
 import { chrome, displayFont, gold, green, parchment } from '../../theme';
-import logoHorizontal from '../../assets/covil-logo-horizontal-fundo-escuro.svg';
-import logoStacked from '../../assets/covil-logo-empilhado-fundo-claro.svg';
+import logoHorizontal from '../../assets/dice-lair-logo-horizontal-fundo-escuro.svg';
+import logoStacked from '../../assets/dice-lair-logo-empilhado-fundo-claro.svg';
 import { Showcase } from './onboarding/Showcase';
 import { LanguageToggle } from '../../components/LanguageToggle';
 import { ThemeToggle } from '../../components/ThemeToggle';
@@ -14,7 +14,7 @@ const DOTS = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' 
 
 /**
  * A tela de entrada: vitrine à esquerda e o formulário num painel de pergaminho à direita;
- * no celular, a apresentação, o formulário e, abaixo, "Conheça o Covil". Uma ordem só no
+ * no celular, a apresentação, o formulário e, abaixo, "Conheça o Dice Lair". Uma ordem só no
  * DOM — as áreas do grid é que mudam de lugar.
  */
 export const LoginLayout = ({ children }: { children: ReactNode }) => {
@@ -36,7 +36,7 @@ export const LoginLayout = ({ children }: { children: ReactNode }) => {
       <Box sx={{ gridArea: 'intro', px: { xs: 2, sm: 4, lg: 8 }, pt: { xs: 4, md: 6 }, pb: { xs: 3, md: 2 } }}>
         {/* No desktop o logo vai para o painel do formulário, que tem menos conteúdo. */}
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: { xs: 'space-between', md: 'flex-end' }, gap: 2 }}>
-          <Box component="img" src={logoHorizontal} alt="Covil de Dados" sx={{ display: { xs: 'block', md: 'none' }, height: 40, minWidth: 0 }} />
+          <Box component="img" src={logoHorizontal} alt="Dice Lair" sx={{ display: { xs: 'block', md: 'none' }, height: 40, minWidth: 0 }} />
           {/* Antes do login vale só neste aparelho; ao entrar, a conta herda a escolha. */}
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
             <ThemeToggle />
@@ -94,7 +94,7 @@ export const LoginLayout = ({ children }: { children: ReactNode }) => {
             <Box
               component="img"
               src={logoStacked}
-              alt="Covil de Dados"
+              alt="Dice Lair"
               sx={{ display: { xs: 'none', md: 'block' }, height: 120, mx: 'auto', mb: 4 }}
             />
             {children}

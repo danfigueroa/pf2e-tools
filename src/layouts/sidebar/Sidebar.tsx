@@ -24,8 +24,8 @@ import { ThemeToggle } from '../../components/ThemeToggle';
 import { UserAvatar } from '../../components/UserAvatar';
 import { initialsOf, isCurrent, SECTION_LABEL, visibleNav, type NavItem, type NavSection } from '../navigation';
 import { rollHeadline, sessionDate, sessionSince, timeAgo } from '../format';
-import logoHorizontal from '../../assets/covil-logo-horizontal-fundo-escuro.svg';
-import logoSymbol from '../../assets/covil-simbolo.svg';
+import logoHorizontal from '../../assets/dice-lair-logo-horizontal-fundo-escuro.svg';
+import logoSymbol from '../../assets/dice-lair-simbolo.svg';
 import { tr } from '../../i18n';
 
 // A lista detalhada de quem está na mesa (com o nome do aparelho editável): só baixa ao abrir.
@@ -119,9 +119,9 @@ export const Sidebar = ({ collapsed, onToggleCollapse, onNavigate, onOpenHistory
 const Brand = ({ collapsed, onToggleCollapse }: { collapsed: boolean; onToggleCollapse?: () => void }) => (
   <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: collapsed ? 'center' : 'space-between', gap: 1.5, pl: collapsed ? 0 : 1, pr: collapsed ? 0 : 0.5, flexDirection: collapsed ? 'column' : 'row' }}>
     {collapsed ? (
-      <Box component="img" src={logoSymbol} alt="Covil de Dados" sx={{ width: 40, height: 40 }} />
+      <Box component="img" src={logoSymbol} alt="Dice Lair" sx={{ width: 40, height: 40 }} />
     ) : (
-      <Box component="img" src={logoHorizontal} alt="Covil de Dados" sx={{ display: 'block', height: 42, width: 'auto', maxWidth: 180 }} />
+      <Box component="img" src={logoHorizontal} alt="Dice Lair" sx={{ display: 'block', height: 42, width: 'auto', maxWidth: 180 }} />
     )}
     {onToggleCollapse && (
       <IconButton
@@ -399,7 +399,7 @@ const Profile = ({ collapsed, onOpenPassword, onOpenPhoto }: { collapsed: boolea
   );
 };
 
-/** Nível e pontos dos Troféus do Covil: ao ganhar pontos, eles correm até o valor, o "+N" sobe e a linha pulsa. */
+/** Nível e pontos dos Troféus: ao ganhar pontos, eles correm até o valor, o "+N" sobe e a linha pulsa. */
 const TrophyLine = () => {
   const summary = useTrophySummary();
   const total = summary ? summary.points.player + summary.points.gm : 0;

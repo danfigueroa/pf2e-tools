@@ -1,8 +1,8 @@
 {
-  "name": "Covil de Dados",
-  "short_name": "Covil",
-  "description": "Ferramentas de mesa para PF2e: ficha, iniciativa, mapa, monstros e rolagens em tempo real.",
-  "lang": "pt-BR",
+  "name": "Dice Lair",
+  "short_name": "Dice Lair",
+  "description": "Table tools for PF2e: character sheet, initiative, battle map, monsters and real-time rolls.",
+  "lang": "en",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#F3E9D2",
