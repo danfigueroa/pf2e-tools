@@ -367,10 +367,10 @@ export function EquipmentSection({ state, update, compiled, canEdit, mesaRules, 
             <ActionGlyph actions="1" />
             <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
               <Box component="b" sx={{ overflowWrap: 'anywhere' }}>{s.display}</Box>
-              <Box component="span" sx={{ fontSize: 12, color: ink.secondary }} title={s.damageParts.map((p) => `${p.label} ${signed(p.value)}`).join(' · ')}>
+              <Box component="span" sx={{ fontSize: 12, color: ink.secondary }}>
                 {s.dice}{s.die}{s.damageBonus ? signed(s.damageBonus) : ''} {s.damageType}{(rv?.weapon?.extraDamage ?? s.extraDamage).length ? ` + ${(rv?.weapon?.extraDamage ?? s.extraDamage).join(' + ')}` : ''}{s.traits.length ? ` · ${s.traits.map(traitText).join(', ')}` : ''}</Box>
             </Box>
-            <Box component="b" sx={{ fontSize: 18, fontVariantNumeric: 'tabular-nums' }} title={s.attackParts.map((p) => `${p.label} ${signed(p.value)}`).join(' · ')}>{signed(s.attack)}</Box>
+            <Box component="b" sx={{ fontSize: 18, fontVariantNumeric: 'tabular-nums' }}>{signed(s.attack)}</Box>
             <Box component="span" sx={{ fontSize: 13, color: ink.secondary, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
               {(s.traits.some((t) => /^agile$/i.test(t)) ? [4, 8] : [5, 10]).map((m) => signed(s.attack - m)).join(' / ')}</Box>
           </ButtonBase>

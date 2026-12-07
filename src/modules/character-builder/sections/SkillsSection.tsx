@@ -10,6 +10,8 @@ import { SKILL_ATTRIBUTE, type Rank, type SkillKey } from '../engine/types';
 import type { SkillSlot } from '../engine/skills';
 import { PendCount, Pill, Pips, SectionHead } from '../components/ui';
 import { cardSx, signed, tint } from '../components/uiTokens';
+import { Breakdown } from '../components/Breakdown';
+import type { BreakdownPart } from '../engine/types';
 import { setChoice, type SectionProps } from './types';
 
 const LABEL = Object.fromEntries(SKILLS.map((s) => [s.key, s.label])) as Record<SkillKey, string>;
@@ -44,15 +46,22 @@ export function SkillsSection({ state, update, compiled, canEdit }: SectionProps
   const trainSlots = compiled.skillSlots.filter((sl) => sl.kind === 'train' && sl.count > 0);
   const trainLeft = trainSlots.reduce((n, sl) => n + Math.max(0, sl.count - sl.chosen.length), 0);
   const trainTotal = trainSlots.reduce((n, sl) => n + sl.count, 0);
-  const row = (key: string, name: string, attr: string, r: Rank, total: number, last: boolean) => (
+  // A conta da perícia (Player Core pg. 13): proficiência (nível + grau, ou 0 destreinado), atributo e bônus de itens/talentos.
+  const partsOf = (r: Rank, attr: string, attrMod: number, bonus: number): BreakdownPart[] => [
+    { label: r ? tr(`${rankName(r)} (nível ${level} + ${r * 2})`, `${rankName(r)} (level ${level} + ${r * 2})`) : rankName(0), value: proficiencyBonus(r, level) },
+    { label: attr, value: attrMod },
+    ...(bonus ? [{ label: tr('Itens e talentos', 'Items and feats'), value: bonus }] : []),
+  ];
+  const row = (key: string, name: string, attr: string, r: Rank, total: number, last: boolean, parts: BreakdownPart[]) => (
     <Box key={key} sx={{ display: 'flex', alignItems: 'center', gap: 1.25, minHeight: 48, py: 0.5, px: 1.5, borderBottom: last ? 0 : `1px solid ${rule}` }}>
       <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
         <Box component="span" sx={{ fontWeight: 600, fontSize: 15, overflowWrap: 'anywhere' }}>{name}</Box>
         <Box component="span" sx={{ fontSize: 12, color: ink.secondary }}>{[attr, sourceOf.get(key)].filter(Boolean).join(' · ')}</Box>
       </Box>
       <Pips rank={r} name={name} />
-      <Box component="b" sx={{ width: 36, textAlign: 'right', fontSize: 16, fontVariantNumeric: 'tabular-nums', color: r ? ink.primary : ink.secondary }}
-        title={`${rankName(r)} ${signed(proficiencyBonus(r, level))} · ${attr}`}>{signed(total)}</Box>
+      <Box sx={{ minWidth: 40, textAlign: 'right', fontSize: 16, color: r ? ink.primary : ink.secondary }}>
+        <Breakdown value={signed(total)} label={name} parts={parts} sx={{ minHeight: 32, minWidth: 36, justifyContent: 'flex-end' }} />
+      </Box>
     </Box>
   );
 
@@ -71,10 +80,12 @@ export function SkillsSection({ state, update, compiled, canEdit }: SectionProps
         {SKILLS.map((sk, i) => {
           const r = rank[sk.key as SkillKey] ?? 0;
           const attr = SKILL_ATTRIBUTE[sk.key as SkillKey];
-          const total = proficiencyBonus(r, level) + mod[attr] + (compiled.skillBonus[sk.key as SkillKey] ?? 0);
-          return row(`skill:${sk.key}`, sk.label, attributeLabel(attr), r, total, i === SKILLS.length - 1 && !lores.length);
+          const bonus = compiled.skillBonus[sk.key as SkillKey] ?? 0;
+          const total = proficiencyBonus(r, level) + mod[attr] + bonus;
+          return row(`skill:${sk.key}`, sk.label, attributeLabel(attr), r, total, i === SKILLS.length - 1 && !lores.length, partsOf(r, attributeLabel(attr), mod[attr], bonus));
         })}
-        {lores.map((l, i) => row(l.key, tr(`Lore (${l.name})`, `${l.name} Lore`), attributeLabel('int'), l.rank, proficiencyBonus(l.rank, level) + mod.int, i === lores.length - 1))}
+        {lores.map((l, i) => row(l.key, tr(`Lore (${l.name})`, `${l.name} Lore`), attributeLabel('int'), l.rank, proficiencyBonus(l.rank, level) + mod.int, i === lores.length - 1,
+          partsOf(l.rank, attributeLabel('int'), mod.int, 0)))}
       </Box>
 
       {compiled.pending.some((p) => p.key === 'abp-skills') || 'abp-skills' in state.choices ? (

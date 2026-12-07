@@ -14,6 +14,7 @@ import { ActionGlyph, BandHead, ContentBadge, Label } from './ui';
 import { RelicPanel } from './RelicPanel';
 import { relicRuneLabel, type RelicView } from './relicView';
 import { signed, tint } from './uiTokens';
+import { Breakdown } from './Breakdown';
 import { Gem, ItemGlyph, Segmented, Stepper, StrokeIcon, TierPicker, type TierOption } from './equipUi';
 import {
   canUse, formatBulk, handsText, itemDisplayName, itemLevel, itemTraits, formatGp, ICON_PATH, inUse, isInvestable, isRunic, itemKind, USE_LABEL, patchForUse, type ItemKind,
@@ -288,13 +289,13 @@ export function ItemBench({ item, compiled, index, materials, mesaRules, contain
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
               <ActionGlyph actions="1" />
               <Box component="b" sx={{ flex: 1 }}>{tr('Golpe', 'Strike')}</Box>
-              <Box component="b" sx={{ fontSize: 20, fontVariantNumeric: 'tabular-nums' }} title={strike.attackParts.map((p) => `${p.label} ${signed(p.value)}`).join(' · ')}>{signed(strike.attack)}</Box>
+              <Breakdown value={signed(strike.attack)} label={tr('Golpe', 'Strike')} parts={strike.attackParts} sx={{ fontSize: 20 }} />
               <Box component="span" sx={{ fontSize: 13, color: ink.secondary, fontVariantNumeric: 'tabular-nums' }}>
                 {(strike.traits.some((t) => /^agile$/i.test(t)) ? [4, 8] : [5, 10]).map((m) => signed(strike.attack - m)).join(' / ')}</Box>
             </Box>
             <Box sx={{ fontSize: 13, color: ink.secondary }}>
               {strike.attackParts.map((p) => `${p.label} ${signed(p.value)}`).join(' · ')} — {tr('dano', 'damage')}{' '}
-              <Box component="b" sx={{ color: ink.primary }}>{strike.dice}{strike.die}{strike.damageBonus ? signed(strike.damageBonus) : ''}</Box> {strike.damageType}
+              <Breakdown value={`${strike.dice}${strike.die}${strike.damageBonus ? signed(strike.damageBonus) : ''}`} label={tr('Dano', 'Damage')} parts={strike.damageParts} sx={{ color: ink.primary }} /> {strike.damageType}
               {strike.extraDamage.length > 0 && <Box component="span" sx={{ color: ink.primary, fontWeight: 600 }}>{` + ${strike.extraDamage.join(' + ')}`}</Box>}
             </Box>
           </Box>
@@ -302,7 +303,7 @@ export function ItemBench({ item, compiled, index, materials, mesaRules, contain
         {wornArmor && (
           <Box sx={{ bgcolor: parchment.sunken, borderRadius: '8px', p: '10px 12px', display: 'flex', alignItems: 'center', gap: 1.25 }}>
             <Box component="b" sx={{ flex: 1 }}>{tr('Classe de Armadura', 'Armor Class')}</Box>
-            <Box component="b" sx={{ fontSize: 20, fontVariantNumeric: 'tabular-nums' }} title={compiled.stats.ac.parts.map((p) => `${p.label} ${signed(p.value)}`).join(' · ')}>{compiled.stats.ac.total}</Box>
+            <Breakdown value={String(compiled.stats.ac.total)} label={tr('CA', 'AC')} parts={compiled.stats.ac.parts} sx={{ fontSize: 20 }} />
             {(runes.resilient ?? 0) > 0 && <Box component="span" sx={{ fontSize: 13, color: ink.secondary }}>{tr(`salvaguardas +${runes.resilient}`, `saves +${runes.resilient}`)}</Box>}
           </Box>
         )}

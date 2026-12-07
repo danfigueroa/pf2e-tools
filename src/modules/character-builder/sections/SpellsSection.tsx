@@ -8,12 +8,13 @@ import { SpellDetailDialog } from '../components/SpellDetailDialog';
 import { spellKind, spellName } from '../components/spellText';
 import type { SpellCast } from '../components/descriptionRequest';
 import { attributeLabel } from '../engine/attributes';
-import { rankName } from '../engine/compile';
+import { proficiencyBonus, rankName } from '../engine/compile';
 import { heightenGain, type Caster } from '../engine/spells';
 import type { RuleEntry } from '../rules/types';
 import type { CasterChoices } from '../types';
 import { ActionGlyph, BandHead, Label, PendCount, Pill, SectionHead, SlotCard } from '../components/ui';
 import { cardSx, signed, tint } from '../components/uiTokens';
+import { Breakdown } from '../components/Breakdown';
 import { setChoice, type SectionProps } from './types';
 
 const TRADITION_LABEL: Record<string, string> = {
@@ -316,6 +317,14 @@ export function SpellsSection({ state, update, compiled, canEdit, index, mesaRul
     );
   };
 
+  // CD e ataque de magia (Player Core pg. 298): proficiência de conjuração + atributo (+10 na CD); o resto vem de itens/talentos.
+  const spellParts = (caster: Caster, dc: boolean) => {
+    const prof = proficiencyBonus(caster.rank, compiled.level);
+    const mod = compiled.attributes.mod[caster.attribute];
+    const parts = [...(dc ? [{ label: tr('Base', 'Base'), value: 10 }] : []), { label: rankName(caster.rank), value: prof }, { label: attributeLabel(caster.attribute), value: mod }];
+    const rest = (dc ? caster.dc - 10 : caster.attack) - prof - mod;
+    return rest ? [...parts, { label: tr('Outros', 'Other'), value: rest }] : parts;
+  };
   const casterCard = (caster: Caster) => {
     const needsTradition = compiled.pending.some((p) => p.key === 'spell-tradition') || (index.get(state.class.id)?.class?.casting?.traditions.length ?? 0) > 1;
     const color = caster.tradition ? TRADITION_COLORS[caster.tradition] : ink.secondary;
@@ -323,10 +332,12 @@ export function SpellsSection({ state, update, compiled, canEdit, index, mesaRul
       <Box key={caster.key} sx={[cardSx, { overflow: 'hidden' }]}>
         <BandHead right={caster.tradition ? TRADITION_LABEL[caster.tradition] : tr('tradição a escolher', 'tradition to choose')}>{caster.name}</BandHead>
         <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', textAlign: 'center', py: 1.25, px: 0.5, borderBottom: `1px solid ${rule}` }}>
-          <Box title={`10 + ${rankName(caster.rank)} + ${attributeLabel(caster.attribute)}`}>
-            <Box sx={{ fontSize: 22, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{caster.dc}</Box><Label>{tr('CD', 'DC')}</Label>
+          <Box>
+            <Breakdown value={String(caster.dc)} label={tr('CD de magia', 'Spell DC')} parts={spellParts(caster, true)} sx={{ fontSize: 22 }} /><Label>{tr('CD', 'DC')}</Label>
           </Box>
-          <Box><Box sx={{ fontSize: 22, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{signed(caster.attack)}</Box><Label>{tr('Ataque', 'Attack')}</Label></Box>
+          <Box>
+            <Breakdown value={signed(caster.attack)} label={tr('Ataque de magia', 'Spell attack')} parts={spellParts(caster, false)} sx={{ fontSize: 22 }} /><Label>{tr('Ataque', 'Attack')}</Label>
+          </Box>
           <Box><Box sx={{ fontSize: 15, fontWeight: 700, pt: 0.5 }}>{caster.type === 'prepared' ? tr('Preparado', 'Prepared') : tr('Espontâneo', 'Spontaneous')}</Box><Label>{tr('Lista', 'List')}</Label></Box>
           <Box><Box sx={{ fontSize: 15, fontWeight: 700, pt: 0.5, color }}>{attributeLabel(caster.attribute)}</Box><Label>{tr('Atributo', 'Attribute')}</Label></Box>
         </Box>
