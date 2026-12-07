@@ -479,7 +479,7 @@ desde então: progressão da doutrina do Cleric, conjuradores de arquétipo e "T
 - 10.2: aposentar consertos do `normalizeBuild` só quando nenhuma ficha vier mais de upload do Pathbuilder.
 - 3.10: nomes de conteúdo traduzidos (ancestralidades, classes); dependem do pipeline de descrições.
 - 1B.10 (opcional): pré-traduzir um livro pela fila de descrições.
-- Cache `translations` com traduções ruins: cerca de 820 linhas em metros, quase todas desde 2026-11-26, e trechos gravados em inglês pelo lote; o glossário `translateMetadata` também mistura inglês nos metadados de magia servidos sob demanda. As cargas do catálogo passam pelo portão, mas a consulta sob demanda da Ficha serve o que está no cache. Para limpar, é preciso escrever na tabela `translations`, o que depende de decisão do usuário.
+- Cache `translations` consertado (2026-12-07, autorizado pelo usuário): das 16.733 traduções do LLM, 1.860 reprovavam nas conferências da carga (1.423 em metros, 252 com inglês na prosa, 159 iguais ao inglês). O `scripts/repair-translation-cache.mjs` as refez pela fila em disco (Haiku; o Sonnet nas 78 que o Haiku não passou) e regravou 1.833, só as de `source = 'llm'`, com backup das linhas antigas. Sobram 27, quase todas listas de nomes próprios iguais nas duas línguas. O glossário `translateMetadata` ainda mistura inglês nos metadados de magia servidos sob demanda.
 
 **Sob pedido de uma mesa (D8) ou com impacto fora do Criador**
 - 9.2 Dual Class; 9.11 Gradual Boosts e Stamina (Stamina mexe no dano da Ficha, da Iniciativa e do Mapa).
