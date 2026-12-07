@@ -19,6 +19,7 @@ import { activeCount, EMPTY_FILTERS, facetsOf, passes, type PickerFilterState } 
 import { PickerFilters } from './PickerFilters';
 import { descriptionRequest } from './descriptionRequest';
 import { itemCategoryLabel, itemName, useItemNames } from './itemText';
+import { TraitBadge } from './TraitBadge';
 
 const DescriptionContent = lazy(() =>
   import('../../character-viewer/components/DescriptionContent').then((m) => ({ default: m.DescriptionContent })));
@@ -467,7 +468,7 @@ function ItemDetail({ entry, base, level, draft, setDraft, containers, inBag, on
           </Box>
         </Box>
         {high && <Box sx={{ fontSize: 13, color: status.warning, fontWeight: 700 }}>{tr(`⚠ Acima do nível ${level}: dá para adicionar, a mesa decide.`, `⚠ Above level ${level}: you can add it, the table decides.`)}</Box>}
-        {traits.length > 0 && <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>{traits.map((t) => <ContentBadge key={t} kind="trait">{traitText(t)}</ContentBadge>)}</Box>}
+        {traits.length > 0 && <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>{traits.map((t) => <TraitBadge key={t} trait={t} label={traitText(t)} />)}</Box>}
         <Box component="dl" sx={{ m: 0, display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)', gap: '6px 14px', fontSize: 14 }}>
           {itemFacts(entry).map((f) => (
             <Box key={f.k} sx={{ display: 'contents' }}>

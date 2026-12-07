@@ -23,6 +23,7 @@ import { HeightenNote } from './HeightenNote';
 import { BuildExceptions } from '../hooks/buildExceptions';
 import { ActionGlyph, ContentBadge, LevelBox, Notice, PrereqMark, SectionHead } from './ui';
 import { ABOVE_DIALOG, rarityBadge, tint, warmShadow } from './uiTokens';
+import { TraitBadge } from './TraitBadge';
 
 const PAGE = 150;
 
@@ -333,7 +334,7 @@ export function ContentPicker({ open, title, subtitle, entries, value, onPick, o
             </Box>
             {traitsOf(e).length > 0 && (
               <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
-                {traitsOf(e).map((t) => <ContentBadge key={t} kind="trait">{traitText(t)}</ContentBadge>)}
+                {traitsOf(e).map((t) => <TraitBadge key={t} trait={t} label={traitText(t)} />)}
               </Box>
             )}
           </Box>

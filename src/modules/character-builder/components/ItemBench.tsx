@@ -19,6 +19,7 @@ import {
   canUse, formatBulk, handsText, itemDisplayName, itemLevel, itemTraits, formatGp, ICON_PATH, inUse, isInvestable, isRunic, itemKind, USE_LABEL, patchForUse, type ItemKind,
 } from './equipmentModel';
 import { itemName, useItemNames } from './itemText';
+import { TraitBadge } from './TraitBadge';
 
 const TIER_LABEL: Record<FundamentalKind, string[]> = {
   potency: ['—', '+1', '+2', '+3'],
@@ -124,7 +125,7 @@ export function ItemBench({ item, compiled, index, materials, mesaRules, contain
           <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
             {(entry?.rarity === 'uncommon' || entry?.rarity === 'rare' || entry?.rarity === 'unique') && <ContentBadge kind={entry.rarity} />}
             {entry?.homebrew && <ContentBadge kind="mesa" />}
-            {traits.map((t) => <ContentBadge key={t} kind="trait">{traitText(t)}</ContentBadge>)}
+            {traits.map((t) => <TraitBadge key={t} trait={t} label={traitText(t)} />)}
           </Box>
         )}
         {!entry && inv.item.startsWith('custom:') && (
