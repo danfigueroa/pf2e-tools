@@ -203,7 +203,7 @@ export const HomePage = () => {
 
       <Box component="footer" sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 1.5, pt: 2, borderTop: `1px solid ${rule}`, fontSize: '0.8125rem', color: ink.secondary }}>
         <span>{tr('Feito por fãs para a comunidade Pathfinder 2e', 'Made by fans for the Pathfinder 2e community')}</span>
-        <span>{tr('Gratuito e não oficial · Pathfinder é marca registrada da Paizo Inc.', 'Free and unofficial · Pathfinder is a registered trademark of Paizo Inc.')}</span>
+        <span>{tr('Não oficial · Pathfinder é marca registrada da Paizo Inc.', 'Unofficial · Pathfinder is a registered trademark of Paizo Inc.')}</span>
       </Box>
     </Box>
   );

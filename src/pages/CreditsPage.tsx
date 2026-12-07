@@ -42,7 +42,7 @@ export const CreditsPage = () => {
     <Box sx={{ maxWidth: 760, mx: 'auto' }}>
       <Typography component="h1" variant="h4" sx={{ mb: 0.5 }}>{tr('Créditos e licenças', 'Credits and licenses')}</Typography>
       <Typography color="text.secondary" sx={{ mb: 2.5 }}>
-        {tr('O Dice Lair é uma ferramenta de fã, gratuita e não oficial.', 'Dice Lair is a free, unofficial fan tool.')}
+        {tr('O Dice Lair é uma ferramenta de fã, não oficial.', 'Dice Lair is an unofficial fan tool.')}
       </Typography>
 
       <Section title={tr('Paizo Community Use Policy', 'Paizo Community Use Policy')}>

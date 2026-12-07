@@ -122,8 +122,8 @@ export const LoginLayout = ({ children }: { children: ReactNode }) => {
       >
         <Typography sx={{ fontSize: '0.72rem', color: chrome.textMuted, textAlign: 'center' }}>
           {tr(
-            'Ferramenta de fã, gratuita e não oficial. Pathfinder é marca registrada da Paizo Inc.',
-            'Free, unofficial fan tool. Pathfinder is a registered trademark of Paizo Inc.',
+            'Ferramenta de fã, não oficial. Pathfinder é marca registrada da Paizo Inc.',
+            'Unofficial fan tool. Pathfinder is a registered trademark of Paizo Inc.',
           )}
         </Typography>
       </Box>

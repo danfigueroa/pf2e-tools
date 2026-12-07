@@ -53,6 +53,6 @@ A versão em uma cor é de fato uma cor só: o que era dourado e pergaminho vira
 
 ## Aviso sugerido no rodapé
 
-> Free, unofficial fan tool. Pathfinder is a registered trademark of Paizo Inc.
+> Unofficial fan tool. Pathfinder is a registered trademark of Paizo Inc.
 
 Antes de divulgar fora do grupo, vale ler a Community Use Policy da Paizo e a licença ORC (as regras do Remaster).
