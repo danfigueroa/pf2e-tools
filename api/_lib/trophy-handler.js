@@ -1,4 +1,4 @@
-// Rotas dos Troféus do Covil, compartilhadas por `api/state.js` (Vercel) e `server/index.mjs`
+// Rotas dos Troféus do Dice Lair, compartilhadas por `api/state.js` (Vercel) e `server/index.mjs`
 // (dev). Moram no endpoint `state` pelo limite de 12 funções serverless (ver AGENTS.md).
 //
 //   GET ?trophies=me        → o meu perfil (avalia antes: o que ficou pendente desbloqueia aqui)

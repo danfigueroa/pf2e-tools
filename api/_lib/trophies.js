@@ -1,4 +1,4 @@
-// O catálogo dos Troféus do Covil e as regras puras (sem banco): o que cada troféu mede, a
+// O catálogo dos Troféus do Dice Lair e as regras puras (sem banco): o que cada troféu mede, a
 // partir dos fatos de uma conta (`trophy_facts`, migration `trofeus`). Uma fonte só — o GET
 // devolve o catálogo junto, e o cliente não repete a lista.
 //
@@ -42,7 +42,7 @@ export const TROPHIES = [
     t('nivel-10', 'player', 'ficha', 'prata', 'Herói consagrado', 'Publique um personagem de nível 10 ou mais.', 10, (f) => f.maxLevel),
     t('nivel-15', 'player', 'ficha', 'ouro', 'Lenda viva', 'Publique um personagem de nível 15 ou mais.', 15, (f) => f.maxLevel),
     t('nivel-20', 'player', 'ficha', 'ouro', 'Ápice', 'Publique um personagem de nível 20.', 20, (f) => f.maxLevel),
-    t('arquiteto', 'player', 'ficha', 'bronze', 'Arquiteto', 'Crie um personagem no Criador do Covil.', 1, (f) => f.builds),
+    t('arquiteto', 'player', 'ficha', 'bronze', 'Arquiteto', 'Crie um personagem no Criador de Personagem.', 1, (f) => f.builds),
     t('obra-entregue', 'player', 'ficha', 'prata', 'Obra entregue', 'Aplique na mesa um personagem feito no Criador.', 1, (f) => f.buildsApplied),
     // --- Jogador: background
     t('background', 'player', 'historia', 'bronze', 'Uma vida antes da aventura', `Escreva o background do personagem (${BACKGROUND_MIN}+ caracteres).`, 1, (f) => (f.backgroundMax >= BACKGROUND_MIN ? 1 : 0)),

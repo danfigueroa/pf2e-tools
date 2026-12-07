@@ -1,4 +1,4 @@
-// Os títulos e descrições dos Troféus do Covil em INGLÊS, por id (o catálogo em
+// Os títulos e descrições dos Troféus do Dice Lair em INGLÊS, por id (o catálogo em
 // `trophies.js` é o português). `scripts/check-trophies.mjs` falha se faltar algum.
 // Os números das descrições são os das constantes de `trophies.js` (BACKGROUND_MIN e
 // BACKGROUND_LONG) escritos à mão: importar de lá faria um ciclo de módulos. O
@@ -12,7 +12,7 @@ export const TROPHIES_EN = {
   'nivel-10': ['Renowned hero', 'Publish a character of level 10 or higher.'],
   'nivel-15': ['Living legend', 'Publish a character of level 15 or higher.'],
   'nivel-20': ['Apex', 'Publish a level 20 character.'],
-  arquiteto: ['Architect', 'Create a character in the Covil Builder.'],
+  arquiteto: ['Architect', 'Create a character in the Character Builder.'],
   'obra-entregue': ['Delivered', 'Apply a character made in the Builder to the table.'],
   background: ['A life before the adventure', "Write your character's background (300+ characters)."],
   'background-longo': ['Biographer', 'Have a background with 3000+ characters.'],
@@ -31,7 +31,7 @@ export const TROPHIES_EN = {
   'cinco-sessoes': ['Regular', 'Take part in 5 sessions.'],
   'quinze-sessoes': ['Pillar of the table', 'Take part in 15 sessions.'],
   'quatro-seguidas': ['Never misses', 'Take part in 4 sessions in a row.'],
-  'trinta-sessoes': ['Soul of the Covil', 'Take part in 30 sessions.'],
+  'trinta-sessoes': ['Soul of the Lair', 'Take part in 30 sessions.'],
   'oito-seguidas': ['Unshakable', 'Take part in 8 sessions in a row.'],
   maratona: ['Marathoner', 'Roll the dice in a session of 4 hours or more.'],
   'pe-quente': ['Lucky charm', "Make the session's first roll 3 times."],
@@ -80,7 +80,7 @@ export const TROPHIES_EN = {
   'revisor-10': ['Official translator', 'Correct 10 translations.'],
   'wiki-primeira': ['First page', 'Create a page on the Table Wiki.'],
   'wiki-10': ['Encyclopedist', 'Create 10 pages on the Table Wiki.'],
-  'wiki-30': ['Librarian of the Covil', 'Create 30 pages on the Table Wiki.'],
+  'wiki-30': ['Librarian of the Lair', 'Create 30 pages on the Table Wiki.'],
   'wiki-colaborador': ['Hands-on', 'Edit pages on the Table Wiki created by other people 10 times.'],
   'wiki-segunda-opiniao': ['Second opinion', 'Edit a Table Wiki page created by someone else.'],
   'wiki-revisor-30': ['Library reviewer', 'Edit pages on the Table Wiki created by other people 30 times.'],
@@ -100,9 +100,9 @@ export const TROPHIES_EN = {
   'wiki-tecelao': ['Web weaver', 'Create a Wiki page with 5+ links to other pages.'],
   'wiki-leitor': ['Flipping through', 'Read 5 Wiki pages written by other people.'],
   'wiki-leitor-25': ['Bookworm', 'Read 25 Wiki pages written by other people.'],
-  'wiki-leitor-60': ['Sage of the Covil', 'Read 60 Wiki pages written by other people.'],
+  'wiki-leitor-60': ['Sage of the Lair', 'Read 60 Wiki pages written by other people.'],
   'wiki-leitor-tipos': ['Curious', 'Read Wiki pages of 6 different types.'],
-  'platina-jogador': ['Legend of the Covil', 'Earn every other player trophy.'],
+  'platina-jogador': ['Legend of the Lair', 'Earn every other player trophy.'],
   'gm-sessao': ['Behind the screen', 'Run your first session.'],
   'gm-5-sessoes': ['Storyteller', 'Run 5 sessions.'],
   'gm-15-sessoes': ['Veteran GM', 'Run 15 sessions.'],

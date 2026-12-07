@@ -1,4 +1,4 @@
-// Os Troféus do Covil no banco (migration `trofeus`): registrar feitos, abrir e fechar
+// Os Troféus do Dice Lair no banco (migration `trofeus`): registrar feitos, abrir e fechar
 // sessões, avaliar o que uma conta desbloqueou e montar o perfil e o ranking. O catálogo e as
 // regras moram em `trophies.js`.
 //

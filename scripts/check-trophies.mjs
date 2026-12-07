@@ -1,4 +1,4 @@
-// Confere as regras puras dos Troféus do Covil (`api/_lib/trophies.js`): sequências de
+// Confere as regras puras dos Troféus do Dice Lair (`api/_lib/trophies.js`): sequências de
 // sessões seguidas, destaques da sessão (empate não elege), progresso limitado ao alvo e as
 // platinas. Sem banco.
 //
