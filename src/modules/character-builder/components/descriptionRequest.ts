@@ -25,3 +25,11 @@ export function descriptionRequest(e: RuleEntry, cast?: SpellCast):
     const tag = cat && ID_LOOKUP_TYPES.has(cat) ? e.aon.id : cat
     return { type: 'special', name: tag ? `${e.name} [${tag}]` : e.name }
 }
+
+export type DescriptionRequest = ReturnType<typeof descriptionRequest>
+
+/** Característica de classe do compilado (`class-feature:<aon_id>`): a mesma chave do clique no seletor. */
+export function featureRequest(f: { name: string; id?: string }): DescriptionRequest {
+    const aon = f.id?.replace(/^[a-z-]+:/, '')
+    return { type: 'special', name: aon ? `${f.name} [${aon}]` : f.name }
+}

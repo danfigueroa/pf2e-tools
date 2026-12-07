@@ -1,10 +1,13 @@
+import { useState } from 'react';
 import { Box, Button, Dialog, IconButton, useMediaQuery, useTheme } from '@mui/material';
 import { Close as CloseIcon, ChevronRight as OpenIcon, InfoOutlined as InfoIcon } from '@mui/icons-material';
 import { chrome, displayFont, gold, ink, parchment, rule } from '../../../theme';
 import { tr } from '../../../i18n';
 import type { Compiled } from '../engine/types';
 import { levelAsks, slotGains, statDiff } from './levelDiff';
-import { ContentBadge, DiffRows, Medallion, Notice, SectionHead, SlotCard } from './ui';
+import { ContentBadge, DiffRows, Medallion, Notice, Pill, SectionHead, SlotCard } from './ui';
+import { RuleDialog, type Reading } from './RuleDialog';
+import { featureRequest } from './descriptionRequest';
 import { cardSx } from './uiTokens';
 
 /**
@@ -24,6 +27,7 @@ export function LevelUpDialog({ open, onClose, onConfirm, current, next, name, c
 }) {
   const theme = useTheme();
   const wide = useMediaQuery(theme.breakpoints.up('sm'));
+  const [reading, setReading] = useState<Reading | null>(null);
   const to = current.level + 1;
   const asks = next ? levelAsks(next, to) : [];
   const diff = next ? statDiff(current, next).filter((d) => d.label !== tr('Nível', 'Level')) : [];
@@ -32,6 +36,7 @@ export function LevelUpDialog({ open, onClose, onConfirm, current, next, name, c
   return (
     <Dialog open={open} onClose={onClose} fullScreen={!wide} fullWidth maxWidth="sm"
       slotProps={{ paper: { sx: { bgcolor: parchment.page, borderRadius: { sm: '10px' }, overflow: 'hidden', display: 'flex', flexDirection: 'column' } } }}>
+      <RuleDialog reading={reading} onClose={() => setReading(null)} />
       <Box sx={{ bgcolor: chrome.hero, color: chrome.text, borderBottom: `2px solid ${gold.main}`, display: 'flex', alignItems: 'center', gap: 1.75, px: 2, py: 2.25, flex: 'none' }}>
         <Medallion name={name} src={portrait} size={56} />
         <Box sx={{ flex: 1, minWidth: 0 }}>
@@ -60,7 +65,10 @@ export function LevelUpDialog({ open, onClose, onConfirm, current, next, name, c
             {(gains.length > 0 || features.length > 0) && (
               <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap', pt: 1.25, borderTop: `1px solid ${rule}` }}>
                 {gains.map((g) => <ContentBadge key={g} kind="trait">{g}</ContentBadge>)}
-                {features.map((f) => <ContentBadge key={f.name} kind="trait">{f.name}</ContentBadge>)}
+                {features.map((f) => (
+                  <Pill key={f.name} title={tr('Ler a característica', 'Read the feature')} onClick={() => setReading({ title: f.name, request: featureRequest(f) })}
+                    sx={{ minHeight: 30, fontSize: 13 }}>{f.name}</Pill>
+                ))}
               </Box>
             )}
           </Box>

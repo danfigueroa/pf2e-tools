@@ -13,7 +13,9 @@ import type { Compiled } from '../engine/types';
 import type { RuleEntry } from '../rules/types';
 import { ruleListSlug } from '../engine/catalog';
 import { WEAPON_GROUPS } from '../components/itemFacets';
-import { ChildRow, ContentBadge, LevelDisc, PendCount, RibbonCell, SlotCard, type RibbonLook } from '../components/ui';
+import { ChildRow, ContentBadge, LevelDisc, PendCount, Pill, RibbonCell, SlotCard, type RibbonLook } from '../components/ui';
+import { RuleDialog, type Reading } from '../components/RuleDialog';
+import { descriptionRequest, featureRequest } from '../components/descriptionRequest';
 import { cardSx, goldButtonSx, tint } from '../components/uiTokens';
 import type { DiffRow } from '../components/levelDiff';
 import { setChoice, setFeatChoice, type SectionProps } from './types';
@@ -64,6 +66,12 @@ export function ProgressionSection(props: ProgressionProps) {
   const { state, update, compiled, mesaRules, canEdit, index, feats, core, onChooseDedication, initialSlot, focusNonce, next, onLevelUp, who } = props;
   const initial = initialSlot ? compiled.featSlots.find((s) => s.key === initialSlot) : undefined;
   const [picking, setPicking] = useState<Picking>(initial && canEdit ? { kind: 'feat', slot: initial } : null);
+  const [reading, setReading] = useState<Reading | null>(null);
+  // Com a entrada no índice, a chave é a mesma da carga do banco (`descriptionRequest`); sem ela, o id da AON basta.
+  const readFeature = (f: { name: string; id?: string }) => {
+    const entry = f.id ? index.get(f.id) : undefined;
+    setReading({ title: f.name, request: entry ? descriptionRequest(entry) : featureRequest(f) });
+  };
   const [showFuture, setShowFuture] = useState(!!initial && initial.level > compiled.level + 1);
 
   const takenBySlot = useMemo(() => new Map(compiled.taken.map((t) => [t.slot, t])), [compiled.taken]);
@@ -231,7 +239,8 @@ export function ProgressionSection(props: ProgressionProps) {
             );
           })}
           {features.map((f) => (
-            <SlotCard key={`${f.name}-${f.id ?? ''}`} look="auto" kicker={tr('Automático', 'Automatic')} name={<Box component="span" sx={{ fontSize: 14 }}>{f.name}</Box>} />
+            <SlotCard key={`${f.name}-${f.id ?? ''}`} look="auto" kicker={tr('Automático · ler', 'Automatic · read')} name={<Box component="span" sx={{ fontSize: 14 }}>{f.name}</Box>}
+              trailing={chevron} onClick={() => readFeature(f)} />
           ))}
         </Box>
         {slots.map((slot) => {
@@ -302,6 +311,7 @@ export function ProgressionSection(props: ProgressionProps) {
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+      <RuleDialog reading={reading} onClose={() => setReading(null)} />
       <Box sx={[cardSx, { p: { xs: 1.5, sm: 2 }, display: 'flex', flexDirection: 'column', gap: 1.25 }]}>
         <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1.5, flexWrap: 'wrap' }}>
           <Box component="h2" sx={{ m: 0, flex: 1, font: `700 17px ${displayFont}` }}>{tr('Trilha 1–20', 'Track 1–20')}</Box>
@@ -359,7 +369,7 @@ export function ProgressionSection(props: ProgressionProps) {
                   </Box>
                 ))}
                 {next?.compiled.classFeatures.filter((f) => f.level === nextLevel).map((f) => (
-                  <ContentBadge key={f.name} kind="trait">{f.name}</ContentBadge>
+                  <Pill key={f.name} title={tr('Ler a característica', 'Read the feature')} onClick={() => readFeature(f)} sx={{ minHeight: 30, fontSize: 13 }}>{f.name}</Pill>
                 ))}
                 {next && !next.diff.length && !next.compiled.classFeatures.some((f) => f.level === nextLevel) && (
                   <Box sx={{ fontSize: 14, color: ink.secondary }}>—</Box>
