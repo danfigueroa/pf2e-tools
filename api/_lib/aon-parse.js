@@ -212,6 +212,40 @@ export function archetypePageMarkdown(markdown) {
       (_, before, level, after, title) => `<title${before}${after}>${title.trim()} (${level})</title>`)
 }
 
+/** Seção com tabela, título ou cabeçalho (material, item com variantes): achatada numa linha, a tabela virava sopa de números. */
+// O título "X leads to..." é rodapé de navegação, cortado depois pelo `feat-core.js`: não conta.
+const hasBlocks = (section) => /<table\b|<title\b|^#{1,6}\s/im.test(section.replace(/<title\b[^>]*>[^<]*\bleads to\.{3}\s*<\/title>/gi, ''))
+
+/**
+ * A seção em parágrafos separados por linha em branco (a tela quebra neles). Tabela: a primeira linha dá o nome das
+ * colunas, linha com uma célula só é grupo, e cada linha de dados vira "Thin Items, Low-grade: Hardness 5 · HP 20 · BT
+ * 10". Título e cabeçalho ficam no próprio parágrafo; preço, volume e uso da variante, na linha do título dela.
+ */
+export function sectionBlocks(section) {
+  const withTables = String(section).replace(/<table\b[^>]*>([\s\S]*?)<\/table>/gi, (_, table) => {
+    const rows = Array.from(table.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi), ([, row]) =>
+      Array.from(row.matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/gi), ([, cell]) => markdownToProse(cell)))
+    const head = rows[0] ?? []
+    let group = ''
+    const lines = []
+    for (const cells of rows.slice(1)) {
+      if (cells[0] && !cells.slice(1).some(Boolean)) { group = cells[0]; continue }
+      const label = [group, cells[0]].filter(Boolean).join(', ')
+      const values = cells.slice(1).map((v, i) => (v ? `${head[i + 1] ?? ''} ${v}`.trim() : '')).filter(Boolean).join(' · ')
+      lines.push(values ? `${label}: ${values}` : label)
+    }
+    const caption = head.length > 1 && rows.length > 1 ? '' : head.join(' · ')
+    return `\n\n${[caption, ...lines].filter(Boolean).join('\n\n')}\n\n`
+  })
+  const blocks = catalogPageBlocks(withTables.replace(/^#{1,6}\s+/gm, ''))
+  const out = []
+  for (const block of blocks) {
+    if (out.length && /^(?:Price|Bulk|Usage|Hands|Access)\b/.test(block)) out[out.length - 1] += ` · ${block}`
+    else out.push(block)
+  }
+  return out.join('\n\n')
+}
+
 function parseAonMarkdown(markdown) {
   const sections = String(markdown).split(/\n\s*---\s*\n/)
   const metaBlock = markdownToProse(sections[0])
@@ -225,7 +259,7 @@ function parseAonMarkdown(markdown) {
         if (m) heightenedEntries.push({ level: m[1].trim(), text: m[2].trim() })
       }
     } else {
-      const prose = markdownToProse(trimmed)
+      const prose = hasBlocks(trimmed) ? sectionBlocks(trimmed) : markdownToProse(trimmed)
       if (prose) proseParts.push(prose)
     }
   }

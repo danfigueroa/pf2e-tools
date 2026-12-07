@@ -1464,6 +1464,13 @@ ok(spellstrike.spellstrikeIssue({ name: 'X', actions: 'Two Actions to Three Acti
     eq(splitCategoryTag('Apocalypse Riders [deity-category-38]')?.category, 'deity-category', 'grupo divino mantém categoria')
     ok(server.catalogPageBlocks('<table><tr><td>Armor</td><td>+5</td><td>-2</td></tr></table>', true).includes('Armor · +5 · -2'),
         'tabela de inovação mantém os valores separados')
+    {
+        // Material e item com variantes: tabela, cabeçalho e variantes em parágrafos, não numa linha só.
+        const md = '**Source** X pg. 1\n\n---\n\nCold iron is deadly.\n\n## Cold Iron Items\n\n<table> <tr><td>**Cold Iron Items**</td><td>**Hardness**</td><td>**HP**</td></tr> <tr><td>**Thin Items**</td><td colspan="2"></td></tr> <tr><td>Low-grade</td><td>5</td><td>20</td></tr> </table>\n\n<title level="2" right="Item 2">Cold Iron Chunk</title>\n\n**Source** X pg. 1\n\n**Price** 10 gp\n\n**Bulk** L'
+        eq(server.parseAonText('', md).proseEN.split('\n\n').join(' | '),
+            'Cold iron is deadly. | Cold Iron Items | Thin Items, Low-grade: Hardness 5 · HP 20 | Cold Iron Chunk · Price 10 gp · Bulk L', 'material: tabela por linha e variante com preço')
+        eq(server.parseAonText('', '**Source** X pg. 1\n\n---\n\nYou dodge.\n\n<title level="2">Dodge leads to...</title>\n[Roll](/x)').proseEN, 'You dodge. Dodge leads to... Roll', 'talento: o rodapé "leads to" não muda o parse')
+    }
     const archetypePage = server.catalogPageBlocks(server.archetypePageMarkdown('<title level="1" right="Archetype 2">X</title>\n\nIntro &amp; more.\n\n<title level="3" right="7th">Breakthrough</title> Choose:\n\n[Click here for more rules on using this archetype.](/Rules.aspx?ID=3320)\n<ul><li>**A** one</li><li>**B** two</li></ul>\n\n<title level="3">Additional Feats</title>\n\nMarked with a \\*.\n\n<document level="2" id="feat-1" />'), true)
     eq(archetypePage.join(' | '), 'Intro & more. | Breakthrough (7th) | Choose: | A one | B two', 'arquétipo: nível no título, itens separados e sem a lista de talentos')
     const hit = (name, extra = {}) => ({ _source: { name, ...extra } })

@@ -45,6 +45,10 @@ histórico (`?diary=`) → `src/modules/session-diary/AGENTS.md`; rolagens e est
   explícita**, senão embaralha), paginação (`from`) e `total`. Mesmo fetch e cache.
 - **O AON parou de mandar `---` no `text`**: `parseAonText(text, markdown)` usa o `markdown` quando o `text` não tem
   estrutura. Descrição com cabeçalho colado na prosa = suspeite da marcação do AON antes do parse.
+- **Seção com tabela, título ou cabeçalho sai em parágrafos** (`sectionBlocks` em `aon-parse.js`): cada linha de tabela
+  com o nome das colunas ("Thin Items, Low-grade: Hardness 5 · HP 20"), cada variante com preço e volume na linha dela.
+  Achatada numa linha, a tabela do material e as variantes do item viravam sopa de números. Mudou o parse? As linhas de
+  `descriptions` geradas antes ficam velhas: apague só as afetadas e recarregue (`warm-catalog-descriptions.mjs`).
 - **Campo `*_raw` pode trazer modelo de link** (`5-foot {{rules 2387 "emanation"}}`): passe por `cleanAonText` ou
   `resolveAonTemplates`, senão o modelo aparece cru na tela e no tradutor.
 - **Ritual tem a regra fora da prosa** (conjuradores secundários, testes, alcance, área, alvos, duração e o "Heightened"
