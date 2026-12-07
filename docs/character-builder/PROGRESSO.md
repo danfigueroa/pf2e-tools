@@ -398,6 +398,7 @@ Meta: montar a ficha sem abrir livro nem site. Análise de 2026-12-07 em quatro 
 - `8b29c28`, `0218bf1`: ficha do companheiro animal no Criador (PV, CA, ataques, perícias, sentidos), com o mesmo cálculo e bloco da Ficha.
 - Build, lint, `build-engine`, `check-builder` (463 conferências) e `check-rolls` passaram. Conferido no Brave a 320, 375 e 1440 px com o catálogo real.
 - `24e75fb`: descrição com tabela, título ou cabeçalho (materiais, itens com graus, runas) sai em parágrafos: linha de tabela com o nome das colunas e do grupo, variante com preço e volume. Antes vinha achatada numa linha. Afetava 2.937 entradas do catálogo (a maioria itens com variantes).
+- Descrições velhas recarregadas: 6.363 linhas de `descriptions` (pt e en) geradas com o texto achatado foram apagadas, com backup, depois do deploy do parser. O inglês voltou pela `warm-catalog-descriptions.mjs --lang en`; o português pela fila em disco (`--spool`), traduzida por subagentes Haiku em duas rodadas e aprovada pelas conferências da carga (2.716 itens, 5 talentos, 16 opções). Ficaram 5 itens, 1 opção e 1 magia, traduzidos no primeiro clique. As 88 entradas afetadas dos pacotes do elenco (`public/descriptions/`) foram refeitas; os 8 nomes que o pacote não acha já faltavam antes.
 - Catálogo `2026.12.1` importado e publicado (autorizado pelo usuário): 453 entradas alteradas, quase todas divindades com os dados de 9.16 (perícia, fonte divina, domínios, éditos, anátemas); nenhuma nova ou removida.
 
 ## F10 — Endurecimento
