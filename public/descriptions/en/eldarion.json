@@ -676,7 +676,7 @@
     ],
     "category": "equipment",
     "sourceBook": "GM Core, p. 226",
-    "description": "Magic wards deflect attacks. Increase the armor's item bonus to AC by 1. The armor can be etched with one property rune. You can upgrade the armor potency rune already etched on a suit of armor using the normal process for upgrading items and runes."
+    "description": "Magic wards deflect attacks. Increase the armor's item bonus to AC by 1. The armor can be etched with one property rune.\n\nYou can upgrade the armor potency rune already etched on a suit of armor using the normal process for upgrading items and runes.\n\nArmor Potency (+1) · Price 160 gp\n\nCraft Requirements You're an expert in Crafting.\n\nArmor Potency (+2) · Price 1,060 gp\n\nIncrease the armor's item bonus to AC by 2, and the armor can be etched with two property runes.\n\nCraft Requirements You're a master in Crafting.\n\nArmor Potency (+3) · Price 20,560 gp\n\nIncrease the armor's item bonus to AC by 3, and the armor can be etched with three property runes. Craft Requirements You're legendary in Crafting."
    },
    "Breath of the Mantis God": {
     "name": "Breath of the Mantis God",
@@ -729,7 +729,7 @@
     ],
     "category": "equipment",
     "sourceBook": "GM Core, p. 226",
-    "description": "Resilient runes imbue armor with additional protective magic. This grants the wearer a +1 item bonus to saving throws. You can upgrade the resilient rune already etched on a suit of armor using the normal process for upgrading items and runes."
+    "description": "runes imbue armor with additional protective magic. This grants the wearer a +1 item bonus to saving throws. You can upgrade the resilient rune already etched on a suit of armor using the normal process for upgrading items and runes.\n\nResilient · Price 340 gp\n\nResilient (Greater) · Price 3,440 gp\n\nThe armor grants a +2 item bonus to saving throws\n\nResilient (Major) · Price 49,440 gp\n\nThe armor grants a +3 item bonus to saving throws."
    },
    "Ring of Climbing": {
     "name": "Ring of Climbing",

@@ -676,7 +676,7 @@
     ],
     "category": "equipment",
     "sourceBook": "GM Core, p. 226",
-    "description": "Proteções mágicas desviam ataques. Aumente o bônus de item da armadura na CA em 1. A armadura pode ser gravada com uma runa de propriedade. Você pode aprimorar a runa de potência de armadura já gravada em um conjunto de armadura usando o processo normal para aprimorar itens e runas."
+    "description": "Proteções mágicas desviam ataques. Aumente o bônus de item na CA da armadura em 1. A armadura pode receber uma runa de propriedade gravada. Você pode aprimorar a runa de potência de armadura já gravada em uma armadura usando o processo normal de aprimoramento de itens e runas. Armor Potency (+1) · Preço 160 gp Requisitos de fabricação Você é perito em Ofício. Armor Potency (+2) · Preço 1,060 gp Aumente o bônus de item na CA da armadura em 2, e a armadura pode receber duas runas de propriedade gravadas. Requisitos de fabricação Você é mestre em Ofício. Armor Potency (+3) · Preço 20,560 gp Aumente o bônus de item na CA da armadura em 3, e a armadura pode receber três runas de propriedade gravadas. Requisitos de fabricação Você é lendário em Ofício."
    },
    "Breath of the Mantis God": {
     "name": "Breath of the Mantis God",
@@ -729,7 +729,7 @@
     ],
     "category": "equipment",
     "sourceBook": "GM Core, p. 226",
-    "description": "As runas resilient imbuem a armadura com magia protetora adicional. Isso concede ao usuário um bônus de item de +1 em testes de resistência. Você pode aprimorar a runa resilient já gravada em um conjunto de armadura usando o processo normal para aprimorar itens e runas."
+    "description": "Runas resilientes imbuem armaduras com magia protetora adicional. Isso concede ao usuário um bônus de item de +1 em salvaguardas. Você pode aprimorar a runa resiliente já gravada em uma armadura usando o processo normal de aprimoramento de itens e runas. Resilient · Preço 340 po Resilient (Greater) · Preço 3.440 po A armadura concede um bônus de item de +2 em salvaguardas Resilient (Major) · Preço 49.440 po A armadura concede um bônus de item de +3 em salvaguardas."
    },
    "Ring of Climbing": {
     "name": "Ring of Climbing",

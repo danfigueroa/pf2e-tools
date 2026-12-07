@@ -386,7 +386,7 @@
     "category": "feat",
     "sourceBook": "Player Core, p. 262",
     "prerequisites": "Trained in Crafting",
-    "description": "Your training focused on Crafting one particular kind of item. Select one of the specialties listed below; you gain a +1 circumstance bonus to Crafting checks to Craft items of that type. If you are a master in Crafting, this bonus increases to +2. If it's unclear whether the specialty applies, the GM decides. Some specialties might apply only partially. For example, if you were making a morningstar and had specialty in woodworking, the GM might give you half your bonus because the item requires both blacksmithing and woodworking. ## Specialty Crafting Specialty Applicable Items Alchemy* Alchemical items such as elixirs Artistry Fine art, including jewelry Blacksmithing Durable metal goods, including metal armor Bookmaking Books and paper Glassmaking Glass, including glassware and windows Leatherworking Leather goods, including leather armor Pottery Ceramic goods Shipbuilding Ships and boats Stonemasonry Stone goods and structures Tailoring Clothing Weaving Textiles, baskets, and rugs Woodworking Wooden goods and structures * Requires Alchemical Crafting to Craft."
+    "description": "Your training focused on Crafting one particular kind of item. Select one of the specialties listed below; you gain a +1 circumstance bonus to Crafting checks to Craft items of that type. If you are a master in Crafting, this bonus increases to +2. If it's unclear whether the specialty applies, the GM decides. Some specialties might apply only partially. For example, if you were making a morningstar and had specialty in woodworking, the GM might give you half your bonus because the item requires both blacksmithing and woodworking.\n\nSpecialty Crafting\n\nAlchemy*: Applicable Items Alchemical items such as elixirs\n\nArtistry: Applicable Items Fine art, including jewelry\n\nBlacksmithing: Applicable Items Durable metal goods, including metal armor\n\nBookmaking: Applicable Items Books and paper\n\nGlassmaking: Applicable Items Glass, including glassware and windows\n\nLeatherworking: Applicable Items Leather goods, including leather armor\n\nPottery: Applicable Items Ceramic goods\n\nShipbuilding: Applicable Items Ships and boats\n\nStonemasonry: Applicable Items Stone goods and structures\n\nTailoring: Applicable Items Clothing\n\nWeaving: Applicable Items Textiles, baskets, and rugs\n\nWoodworking: Applicable Items Wooden goods and structures\n\n* Requires Alchemical Crafting to Craft."
    },
    "Sudden Charge": {
     "name": "Sudden Charge",
@@ -636,7 +636,7 @@
     ],
     "category": "equipment",
     "sourceBook": "Player Core 2, p. 288",
-    "description": "Elixirs of life accelerate a living creature's natural healing processes and immune system. Upon drinking this elixir, you regain the listed number of Hit Points and gain an item bonus to saving throws against diseases and poisons for 10 minutes. Elixir of Life (Minor) Source Player Core 2 pg. 288, GM Core pg. 247, Core Rulebook pg. 548 Price 3 gp Bulk L\n\nThe elixir restores 1d6 Hit Points, and the bonus is +1. Elixir of Life (Lesser) Source Player Core 2 pg. 288, GM Core pg. 247, Core Rulebook pg. 548 Price 30 gp Bulk L\n\nThe elixir restores 3d6+6 Hit Points, and the bonus is +1. Elixir of Life (Moderate) Source Player Core 2 pg. 288, GM Core pg. 247, Core Rulebook pg. 548 Price 150 gp Bulk L\n\nThe elixir restores 5d6+12 Hit Points, and the bonus is +2. Elixir of Life (Greater) Source Player Core 2 pg. 288, GM Core pg. 247, Core Rulebook pg. 548 Price 600 gp Bulk L\n\nThe elixir restores 7d6+18 Hit Points, and the bonus is +2. Elixir of Life (Major) Source Player Core 2 pg. 288, GM Core pg. 247, Core Rulebook pg. 548 Price 1,300 gp Bulk L\n\nThe elixir restores 8d6+21 Hit Points, and the bonus is +3. Elixir of Life (True) Source Player Core 2 pg. 288, GM Core pg. 247, Core Rulebook pg. 548 Price 8,000 gp Bulk L\n\nThe elixir restores 10d6+27 Hit Points, and the bonus is +4."
+    "description": "Elixirs of life accelerate a living creature's natural healing processes and immune system. Upon drinking this elixir, you regain the listed number of Hit Points and gain an item bonus to saving throws against diseases and poisons for 10 minutes.\n\nElixir of Life (Minor) · Price 3 gp · Bulk L\n\nThe elixir restores 1d6 Hit Points, and the bonus is +1.\n\nElixir of Life (Lesser) · Price 30 gp · Bulk L\n\nThe elixir restores 3d6+6 Hit Points, and the bonus is +1.\n\nElixir of Life (Moderate) · Price 150 gp · Bulk L\n\nThe elixir restores 5d6+12 Hit Points, and the bonus is +2.\n\nElixir of Life (Greater) · Price 600 gp · Bulk L\n\nThe elixir restores 7d6+18 Hit Points, and the bonus is +2.\n\nElixir of Life (Major) · Price 1,300 gp · Bulk L\n\nThe elixir restores 8d6+21 Hit Points, and the bonus is +3.\n\nElixir of Life (True) · Price 8,000 gp · Bulk L\n\nThe elixir restores 10d6+27 Hit Points, and the bonus is +4."
    },
    "Flaming": {
     "name": "Flaming",
@@ -648,7 +648,7 @@
     ],
     "category": "equipment",
     "sourceBook": "GM Core, p. 237",
-    "description": "A weapon with this rune is empowered by flickering flame. The weapon deals an additional 1d6 fire damage on a successful Strike, plus 1d10 persistent fire damage on a critical hit. Flaming Source GM Core pg. 237, Core Rulebook pg. 584 Price 500 gp Flaming (Greater) Source GM Core pg. 237, Core Rulebook pg. 584 Price 6,500 gp\n\nIncrease the persistent damage on a critical hit to 2d10. Fire damage dealt by this weapon (including the persistent fire damage) ignores the target's fire resistance."
+    "description": "A weapon with this rune is empowered by flickering flame. The weapon deals an additional 1d6 fire damage on a successful Strike, plus 1d10 persistent fire damage on a critical hit.\n\nFlaming · Price 500 gp\n\nFlaming (Greater) · Price 6,500 gp\n\nIncrease the persistent damage on a critical hit to 2d10. Fire damage dealt by this weapon (including the persistent fire damage) ignores the target's fire resistance."
    },
    "Flaming (Greater)": {
     "name": "Flaming (Greater)",
@@ -660,7 +660,7 @@
     ],
     "category": "equipment",
     "sourceBook": "GM Core, p. 237",
-    "description": "A weapon with this rune is empowered by flickering flame. The weapon deals an additional 1d6 fire damage on a successful Strike, plus 1d10 persistent fire damage on a critical hit. Flaming Source GM Core pg. 237, Core Rulebook pg. 584 Price 500 gp Flaming (Greater) Source GM Core pg. 237, Core Rulebook pg. 584 Price 6,500 gp\n\nIncrease the persistent damage on a critical hit to 2d10. Fire damage dealt by this weapon (including the persistent fire damage) ignores the target's fire resistance."
+    "description": "A weapon with this rune is empowered by flickering flame. The weapon deals an additional 1d6 fire damage on a successful Strike, plus 1d10 persistent fire damage on a critical hit.\n\nFlaming · Price 500 gp\n\nFlaming (Greater) · Price 6,500 gp\n\nIncrease the persistent damage on a critical hit to 2d10. Fire damage dealt by this weapon (including the persistent fire damage) ignores the target's fire resistance."
    },
    "Greataxe": {
     "name": "Greataxe",
@@ -671,7 +671,7 @@
     ],
     "category": "weapon",
     "sourceBook": "Player Core, p. 278",
-    "description": "This large battle axe is too heavy to wield with only one hand. Many greataxes incorporate two blades, and they are often “bearded,” having a hook at the bottom to increase the strength of their chopping power. Critical Specialization Effects Source Core Rulebook pg. 283 Certain feats, class features, weapon runes, and other effects can grant you additional benefits when you make a Strike with certain weapons and get a critical success. This is called a critical specialization effect. The exact effect depends on which weapon group your weapon belongs to, as listed below. You can always decide not to add the critical specialization effect of your weapon. Click here for the full rules on Critical Specialization Effects. Specific Magic Weapons Blackaxe, Jorngarl's Harm, Kithrender, Retribution Axe"
+    "description": "This large battle axe is too heavy to wield with only one hand. Many greataxes incorporate two blades, and they are often “bearded,” having a hook at the bottom to increase the strength of their chopping power.\n\nCritical Specialization Effects\n\nCertain feats, class features, weapon runes, and other effects can grant you additional benefits when you make a Strike with certain weapons and get a critical success. This is called a critical specialization effect. The exact effect depends on which weapon group your weapon belongs to, as listed below. You can always decide not to add the critical specialization effect of your weapon.\n\nClick here for the full rules on Critical Specialization Effects.\n\nSpecific Magic Weapons\n\nBlackaxe, Jorngarl's Harm, Kithrender, Retribution Axe"
    },
    "Shifting": {
     "name": "Shifting",
@@ -691,7 +691,7 @@
     "traits": [],
     "category": "armor",
     "sourceBook": "Player Core, p. 273",
-    "description": "This leather armor is reinforced with metal studs and sometimes small metal plates, providing most of the flexibility of leather armor with more robust protection. Armor Specialization Effects Source Core Rulebook pg. 275 Certain class features can grant you additional benefits with certain armors. This is called an armor specialization effect. The exact effect depends on which armor group your armor belongs to, as listed below. Only medium and heavy armors have armor specialization effects. Click here for the full rules on Armor Specialization Effects. Specific Magic Armor Autoload Leathers, Devil's Bargain, Grisly Brigandine, Hodag Leather, Locust Leather, Umbral Armor, Wasp Guard, Winged Terror"
+    "description": "This leather armor is reinforced with metal studs and sometimes small metal plates, providing most of the flexibility of leather armor with more robust protection.\n\nArmor Specialization Effects\n\nCertain class features can grant you additional benefits with certain armors. This is called an armor specialization effect. The exact effect depends on which armor group your armor belongs to, as listed below. Only medium and heavy armors have armor specialization effects.\n\nClick here for the full rules on Armor Specialization Effects.\n\nSpecific Magic Armor\n\nAutoload Leathers, Devil's Bargain, Grisly Brigandine, Hodag Leather, Locust Leather, Percher's Jacket, Umbral Armor, Wasp Guard, Winged Terror"
    }
   }
  }

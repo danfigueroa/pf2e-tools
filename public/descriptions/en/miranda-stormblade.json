@@ -637,7 +637,7 @@
     ],
     "category": "equipment",
     "sourceBook": "Treasure Vault (Remastered), p. 14",
-    "description": "This +1 leather armor has four knobbed ribs that wrap around the torso. The armor grants you resistance 2 to poison damage. Activate Single Action: (concentrate) Frequency once per day; Effect The ribs from the armor spread into functional spider limbs. For 1 minute, you gain a climb Speed equal to half your land Speed and have your limbs free as you climb. If you use all your free limbs to help you Climb, your climb Speed equals your land Speed. Arachnid Harness Source Treasure Vault (Remastered) pg. 14 Price 360 gp Bulk 1 Craft Requirements The initial raw materials must include four intact legs from a giant tarantula. Arachnid Harness (Greater) Source Treasure Vault (Remastered) pg. 14 Price 700 gp Bulk 1\n\nThe armor is +1 resilient leather armor, the resistance is 5, and the harness can be activated once every 10 minutes. Craft Requirements The initial raw materials must include four intact legs from a goliath spider."
+    "description": "This +1 leather armor has four knobbed ribs that wrap around the torso. The armor grants you resistance 2 to poison damage.\n\nActivate Single Action: (concentrate) Frequency once per day; Effect The ribs from the armor spread into functional spider limbs. For 1 minute, you gain a climb Speed equal to half your land Speed and have your limbs free as you climb. If you use all your free limbs to help you Climb, your climb Speed equals your land Speed.\n\nArachnid Harness · Price 360 gp · Bulk 1\n\nCraft Requirements The initial raw materials must include four intact legs from a giant tarantula.\n\nArachnid Harness (Greater) · Price 700 gp · Bulk 1\n\nThe armor is +1 resilient leather armor, the resistance is 5, and the harness can be activated once every 10 minutes. Craft Requirements The initial raw materials must include four intact legs from a goliath spider."
    },
    "Braço Sônico": {
     "name": "Braço Sônico",
@@ -656,7 +656,7 @@
     ],
     "category": "equipment",
     "sourceBook": "GM Core, p. 290",
-    "description": "These clean, white gloves never show signs of blood, even after they're used to stitch up wounds or treat other ailments. They give you a +1 item bonus to Medicine checks. Activate—Healer's Touch Single Action: (manipulate) Frequency once per day; Effect You soothe the wounds of a willing, living, adjacent creature, restoring 2d6+7 Hit Points to that creature. This is a healing vitality effect. You can't harm undead with this healing. Healer's Gloves Source GM Core pg. 290, Core Rulebook pg. 612 Price 80 gp Healer's Gloves (Greater) Source GM Core pg. 290, Core Rulebook pg. 612 Price 700 gp\n\nThe gloves provide a +2 bonus and restore 4d6+15 Hit Points."
+    "description": "These clean, white gloves never show signs of blood, even after they're used to stitch up wounds or treat other ailments. They give you a +1 item bonus to Medicine checks.\n\nActivate—Healer's Touch Single Action: (manipulate) Frequency once per day; Effect You soothe the wounds of a willing, living, adjacent creature, restoring 2d6+7 Hit Points to that creature. This is a healing vitality effect. You can't harm undead with this healing.\n\nHealer's Gloves · Price 80 gp\n\nHealer's Gloves (Greater) · Price 700 gp\n\nThe gloves provide a +2 bonus and restore 4d6+15 Hit Points."
    },
    "Miranda's Arm": {
     "name": "Miranda's Arm",
@@ -675,7 +675,7 @@
     "traits": [],
     "category": "shield",
     "sourceBook": "Player Core, p. 274",
-    "description": "Like wooden shields, steel shields come in a variety of shapes and sizes. Though more expensive than wooden shields, they are much more durable. Specific Magic Shields Clockwork Shield, Coward's Shield, Dragon Shield, Dragonslayer's Shield, Emergency Escape Shield, Energized Shield, Force Shield, Forge Warden, Imposing Shield, Indestructible Shield, Lion's Shield, Magnetic Shield, Magnetic Shield, Martyr's Shield, Martyr's Shield, Medusa's Scream, Sensei's Parasol, Shield of Endurance, Shield of the Bear, Spellguard Shield, Spellshock Shield, Spined Shield, Stifling Shield, Sturdy Shield"
+    "description": "Like wooden shields, steel shields come in a variety of shapes and sizes. Though more expensive than wooden shields, they are much more durable.\n\nSpecific Magic Shields\n\nClockwork Shield, Coward's Shield, Dragon Shield, Dragonslayer's Shield, Emergency Escape Shield, Energized Shield, Force Shield, Forge Warden, Imposing Shield, Indestructible Shield, Lion's Shield, Magnetic Shield, Magnetic Shield, Martyr's Shield, Martyr's Shield, Medusa's Scream, Sensei's Parasol, Shield of Endurance, Shield of the Bear, Spellguard Shield, Spellshock Shield, Spined Shield, Stifling Shield, Sturdy Shield"
    },
    "Sword Cane": {
     "name": "Sword Cane",
@@ -688,7 +688,7 @@
     ],
     "category": "weapon",
     "sourceBook": "Tian Xia Character Guide, p. 127",
-    "description": "This slender, rapier-like sword is concealed within a wooden or metal cane that serves as a sheath, making it an inconspicuous weapon easy to slip past inspections or into high-society events. A sword cane is typically 4 feet long when sheathed, and its hilt is usually capped with a wooden or metal decoration. Critical Specialization Effects Source Core Rulebook pg. 283 Certain feats, class features, weapon runes, and other effects can grant you additional benefits when you make a Strike with certain weapons and get a critical success. This is called a critical specialization effect. The exact effect depends on which weapon group your weapon belongs to, as listed below. You can always decide not to add the critical specialization effect of your weapon. Click here for the full rules on Critical Specialization Effects. Specific Magic Weapons Infiltrator's Accessory"
+    "description": "This slender, rapier-like sword is concealed within a wooden or metal cane that serves as a sheath, making it an inconspicuous weapon easy to slip past inspections or into high-society events. A sword cane is typically 4 feet long when sheathed, and its hilt is usually capped with a wooden or metal decoration.\n\nCritical Specialization Effects\n\nCertain feats, class features, weapon runes, and other effects can grant you additional benefits when you make a Strike with certain weapons and get a critical success. This is called a critical specialization effect. The exact effect depends on which weapon group your weapon belongs to, as listed below. You can always decide not to add the critical specialization effect of your weapon.\n\nClick here for the full rules on Critical Specialization Effects.\n\nSpecific Magic Weapons\n\nInfiltrator's Accessory"
    }
   }
  }

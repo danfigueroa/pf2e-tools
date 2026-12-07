@@ -1437,7 +1437,7 @@
     ],
     "category": "equipment",
     "sourceBook": "GM Core, p. 286",
-    "description": "Decorated with clear gemstones, these thick metal bands spread an inflexible layer of force over your body. The force grants you a +1 item bonus to AC and saving throws, and a maximum Dexterity modifier of +5 as armor. You can affix talismans to the bands as though they were light armor. Activate—Return Force Reaction: (force, manipulate) Trigger A creature critically misses you with a melee Strike.; Effect You Shove the creature using the bands' Athletics modifier of +14. Bands of Force Source GM Core pg. 286 Price 500 gp Bands of Force (Greater) Source GM Core pg. 286 Price 4,500 gp\n\nThe item bonus to AC and saves is +2. The bands' Athletics modifier is +21. Bands of Force (Major) Source GM Core pg. 286 Price 70,000 gp\n\nThe item bonus to AC and saves is +3. The bands' Athletics modifier is +33."
+    "description": "Decorated with clear gemstones, these thick metal bands spread an inflexible layer of force over your body. The force grants you a +1 item bonus to AC and saving throws, and a maximum Dexterity modifier of +5 as armor. You can affix talismans to the bands as though they were light armor.\n\nActivate—Return Force Reaction: (force, manipulate) Trigger A creature critically misses you with a melee Strike.; Effect You Shove the creature using the bands' Athletics modifier of +14.\n\nBands of Force · Price 500 gp\n\nBands of Force (Greater) · Price 4,500 gp\n\nThe item bonus to AC and saves is +2. The bands' Athletics modifier is +21.\n\nBands of Force (Major) · Price 70,000 gp\n\nThe item bonus to AC and saves is +3. The bands' Athletics modifier is +33."
    },
    "Cloak of Illusions (Greater)": {
     "name": "Cloak of Illusions (Greater)",
@@ -1449,7 +1449,7 @@
     ],
     "category": "equipment",
     "sourceBook": "GM Core, p. 287",
-    "description": "This cloak flows, covering and concealing the wearer's body. The cloak allows you to cast figment as an occult innate cantrip. Although naturally a dull gray, while invested the cloak picks up colors and patterns from its surroundings, granting a +1 item bonus to Stealth checks. Activate—Draw Hood Two Actions: (manipulate) Frequency once per day; Effect You draw the hood up and gain the effects of invisibility, with the spell's normal duration or until you pull the hood back down, whichever comes first. Cloak of Illusions Source GM Core pg. 287 Price 360 gp Cloak of Illusions (Greater) Source GM Core pg. 287 Price 1,750 gp\n\nThe cloak grants a +2 item bonus and the effects of 4th-rank invisibility."
+    "description": "This cloak flows, covering and concealing the wearer's body. The cloak allows you to cast figment as an occult innate cantrip. Although naturally a dull gray, while invested the cloak picks up colors and patterns from its surroundings, granting a +1 item bonus to Stealth checks.\n\nActivate—Draw Hood Two Actions: (manipulate) Frequency once per day; Effect You draw the hood up and gain the effects of invisibility, with the spell's normal duration or until you pull the hood back down, whichever comes first.\n\nCloak of Illusions · Price 360 gp\n\nCloak of Illusions (Greater) · Price 1,750 gp\n\nThe cloak grants a +2 item bonus and the effects of 4th-rank invisibility."
    },
    "Composite Longbow": {
     "name": "Composite Longbow",
@@ -1462,7 +1462,7 @@
     ],
     "category": "weapon",
     "sourceBook": "Tian Xia Character Guide, p. 128",
-    "description": "This projectile weapon is made from horn, wood, and sinew laminated together to increase the power of its pull and the force of its projectile. Like all longbows, its great size also increases the bow's range and power. You must use two hands to fire it, and it cannot be used while mounted. Any time an ability is specifically restricted to a longbow, such as Erastil's favored weapon, it also applies to composite longbows unless otherwise stated. Critical Specialization Effects Source Core Rulebook pg. 283 Certain feats, class features, weapon runes, and other effects can grant you additional benefits when you make a Strike with certain weapons and get a critical success. This is called a critical specialization effect. The exact effect depends on which weapon group your weapon belongs to, as listed below. You can always decide not to add the critical specialization effect of your weapon. Click here for the full rules on Critical Specialization Effects."
+    "description": "This projectile weapon is made from horn, wood, and sinew laminated together to increase the power of its pull and the force of its projectile. Like all longbows, its great size also increases the bow's range and power. You must use two hands to fire it, and it cannot be used while mounted. Any time an ability is specifically restricted to a longbow, such as Erastil's favored weapon, it also applies to composite longbows unless otherwise stated.\n\nCritical Specialization Effects\n\nCertain feats, class features, weapon runes, and other effects can grant you additional benefits when you make a Strike with certain weapons and get a critical success. This is called a critical specialization effect. The exact effect depends on which weapon group your weapon belongs to, as listed below. You can always decide not to add the critical specialization effect of your weapon.\n\nClick here for the full rules on Critical Specialization Effects."
    },
    "Corrosive": {
     "name": "Corrosive",
@@ -1474,7 +1474,7 @@
     ],
     "category": "equipment",
     "sourceBook": "GM Core, p. 237",
-    "description": "Acid sizzles across the surface of the weapon etched with this rune. When you hit with the weapon, add 1d6 acid damage to the damage dealt. In addition, on a critical hit, the target's armor (if any) takes 3d6 acid damage (before applying Hardness); if the target has a shield raised, the shield takes this damage instead. Corrosive Source GM Core pg. 237, Core Rulebook pg. 583 Price 500 gp Corrosive (Greater) Source GM Core pg. 237, Core Rulebook pg. 583 Price 6,500 gp\n\nThe acid damage dealt by this weapon ignores the target's acid resistance. Increase the acid damage dealt to armor or a shield on a critical hit to 6d6."
+    "description": "Acid sizzles across the surface of the weapon etched with this rune. When you hit with the weapon, add 1d6 acid damage to the damage dealt. In addition, on a critical hit, the target's armor (if any) takes 3d6 acid damage (before applying Hardness); if the target has a shield raised, the shield takes this damage instead.\n\nCorrosive · Price 500 gp\n\nCorrosive (Greater) · Price 6,500 gp\n\nThe acid damage dealt by this weapon ignores the target's acid resistance. Increase the acid damage dealt to armor or a shield on a critical hit to 6d6."
    },
    "Dagger": {
     "name": "Dagger",
@@ -1488,7 +1488,7 @@
     ],
     "category": "weapon",
     "sourceBook": "Player Core, p. 277",
-    "description": "This small, bladed weapon is held in one hand and used to stab a creature in close combat. It can also be thrown. Critical Specialization Effects Source Core Rulebook pg. 283 Certain feats, class features, weapon runes, and other effects can grant you additional benefits when you make a Strike with certain weapons and get a critical success. This is called a critical specialization effect. The exact effect depends on which weapon group your weapon belongs to, as listed below. You can always decide not to add the critical specialization effect of your weapon. Click here for the full rules on Critical Specialization Effects. Specific Magic Weapons Apotheosis Knife, Bloody Fang, Dog-Bone Knife, Fiend's Hunger, Ghast Stiletto, Gloaming Shard, Poisonous Dagger, Serpent Dagger, Shadefield Knife, Shard of Self-Destruction, Undead Scourge"
+    "description": "This small, bladed weapon is held in one hand and used to stab a creature in close combat. It can also be thrown.\n\nCritical Specialization Effects\n\nCertain feats, class features, weapon runes, and other effects can grant you additional benefits when you make a Strike with certain weapons and get a critical success. This is called a critical specialization effect. The exact effect depends on which weapon group your weapon belongs to, as listed below. You can always decide not to add the critical specialization effect of your weapon.\n\nClick here for the full rules on Critical Specialization Effects.\n\nSpecific Magic Weapons\n\nApotheosis Knife, Bloody Fang, Dog-Bone Knife, Fiend's Hunger, Ghast Stiletto, Gloaming Shard, Poisonous Dagger, Serpent Dagger, Shadefield Knife, Shard of Self-Destruction, Undead Scourge"
    },
    "Ring of Sustenance": {
     "name": "Ring of Sustenance",
@@ -1514,7 +1514,7 @@
     ],
     "category": "weapon",
     "sourceBook": "Player Core, p. 278",
-    "description": "These blades come in a variety of shapes and styles, but they are typically 2 feet long. Critical Specialization Effects Source Core Rulebook pg. 283 Certain feats, class features, weapon runes, and other effects can grant you additional benefits when you make a Strike with certain weapons and get a critical success. This is called a critical specialization effect. The exact effect depends on which weapon group your weapon belongs to, as listed below. You can always decide not to add the critical specialization effect of your weapon. Click here for the full rules on Critical Specialization Effects. Specific Magic Weapons Blade of Four Energies, Celestial Peachwood Sword, Gloom Blade, Radiant Victory"
+    "description": "These blades come in a variety of shapes and styles, but they are typically 2 feet long.\n\nCritical Specialization Effects\n\nCertain feats, class features, weapon runes, and other effects can grant you additional benefits when you make a Strike with certain weapons and get a critical success. This is called a critical specialization effect. The exact effect depends on which weapon group your weapon belongs to, as listed below. You can always decide not to add the critical specialization effect of your weapon.\n\nClick here for the full rules on Critical Specialization Effects.\n\nSpecific Magic Weapons\n\nBlade of Four Energies, Celestial Peachwood Sword, Gloom Blade, Radiant Victory"
    }
   }
  }
