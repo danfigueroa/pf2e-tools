@@ -58,6 +58,10 @@ Registro do que subiu nas áreas sem `PROGRESSO.md` próprio, com os commits.
   (servidor e login), `e3e69a1` (tela), `f5dfe69` (regras).
 - **2026-12-03 — "Visto por último" volta a funcionar.** Parado desde 2026-11-01 (o cliente perdeu o acesso direto a
   `mesa_members` com o login); agora o servidor marca ao abrir o app. Commit: `4e4a486`.
+- **2026-12-07 — Plano do login para o público.** `docs/saas/PLANO-LOGIN.md`: e-mail e senha no lugar do código por
+  e-mail, Google, CAPTCHA (Turnstile), excluir a própria conta e páginas de privacidade e termos. Cada fase lista arquivos,
+  passos e critério de pronto; envio de e-mail pelo Resend; ensaio num Supabase de homologação. Ainda sem código.
+  Commit: `e4e3e65`.
 
 ## Ficha Virtual
 
