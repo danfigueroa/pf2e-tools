@@ -8,9 +8,11 @@ import type { ResolvedItem } from '../engine/equipment';
 import { allowedAtTable } from '../mesaRules';
 import { useTraitLabels } from '../../character-viewer/components/useTraitLabels';
 import { ActionGlyph, ContentBadge, Label, LevelBox, Pill } from './ui';
-import { goldButtonSx, tint } from './uiTokens';
+import { ABOVE_DIALOG, goldButtonSx, tint } from './uiTokens';
 import { ItemGlyph, PlusButton, Segmented, Stepper, StrokeIcon } from './equipUi';
 import { CATALOG_CATEGORIES, catalogSubtypes, formatBulk, formatGp, ICON_PATH, isMagicalItem, itemFacts, itemTraits, itemKind } from './equipmentModel';
+import { descriptionRequest } from './descriptionRequest';
+import { itemCategoryLabel, itemName, useItemNames } from './itemText';
 
 const DescriptionContent = lazy(() =>
   import('../../character-viewer/components/DescriptionContent').then((m) => ({ default: m.DescriptionContent })));
@@ -51,6 +53,8 @@ export function ItemCatalog({ open, entries, level, remaining, mesaRules, contai
 }) {
   const theme = useTheme();
   const phone = useMediaQuery(theme.breakpoints.down('md'));
+  const ptNames = useItemNames();
+  const nameOf = (e: RuleEntry) => itemName(e.name, e.homebrew);
   const [tab, setTab] = useState<'catalog' | 'custom'>(startTab);
   const [q, setQ] = useState('');
   const [category, setCategory] = useState(CATALOG_CATEGORIES[0]);
@@ -73,8 +77,10 @@ export function ItemCatalog({ open, entries, level, remaining, mesaRules, contai
   const term = q.trim().toLowerCase();
   const matched = useMemo(() => entries.filter((e) => (
     (!capLevel || (e.level ?? 0) <= level) && (!tableOnly || allowedAtTable(e, mesaRules) !== false) &&
-    (!term || e.name.toLowerCase().includes(term) || (e.previousNames ?? []).some((n) => n.toLowerCase().includes(term)))
-  )), [entries, capLevel, level, tableOnly, mesaRules, term]);
+    (!term || [itemName(e.name, e.homebrew), e.name, ...(e.previousNames ?? [])].some((n) => n.toLowerCase().includes(term)))
+  // `ptNames`: a busca e a ordem usam o nome em português, que chega depois (`itemName` lê a lista carregada).
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  )), [entries, capLevel, level, tableOnly, mesaRules, term, ptNames]);
   const counts = useMemo(() => new Map(CATALOG_CATEGORIES.map((c) => [c.key, matched.filter(c.test).length])), [matched]);
   const subtypes = useMemo(() => catalogSubtypes(category.key, entries.filter(category.test)), [category, entries]);
   const typeFilter = subtypes.find((c) => c.key === subtype);
@@ -82,12 +88,16 @@ export function ItemCatalog({ open, entries, level, remaining, mesaRules, contai
   const results = useMemo(() => {
     const list = matched.filter((e) => category.test(e) && (!typeFilter || typeFilter.test(e)) &&
       (!magic || isMagicalItem(e) === (magic === 'magical')));
-    const starts = (e: RuleEntry) => (term && e.name.toLowerCase().startsWith(term) ? 0 : 1);
-    const cmp = sort === 'name' ? (a: RuleEntry, b: RuleEntry) => a.name.localeCompare(b.name)
-      : sort === 'price' ? (a: RuleEntry, b: RuleEntry) => (a.item?.price?.gp ?? 0) - (b.item?.price?.gp ?? 0) || a.name.localeCompare(b.name)
-        : (a: RuleEntry, b: RuleEntry) => (a.level ?? 0) - (b.level ?? 0) || a.name.localeCompare(b.name);
+    const shown = (e: RuleEntry) => itemName(e.name, e.homebrew);
+    const starts = (e: RuleEntry) => (term && [shown(e), e.name].some((n) => n.toLowerCase().startsWith(term)) ? 0 : 1);
+    const byName = (a: RuleEntry, b: RuleEntry) => shown(a).localeCompare(shown(b), locale);
+    const cmp = sort === 'name' ? byName
+      : sort === 'price' ? (a: RuleEntry, b: RuleEntry) => (a.item?.price?.gp ?? 0) - (b.item?.price?.gp ?? 0) || byName(a, b)
+        : (a: RuleEntry, b: RuleEntry) => (a.level ?? 0) - (b.level ?? 0) || byName(a, b);
     return list.sort((a, b) => starts(a) - starts(b) || cmp(a, b));
-  }, [matched, category, typeFilter, magic, sort, term]);
+  // `ptNames`: a busca e a ordem usam o nome em português, que chega depois (`itemName` lê a lista carregada).
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [matched, category, typeFilter, magic, sort, term, ptNames]);
 
   const resetResults = () => {
     setLimit(PAGE);
@@ -151,7 +161,9 @@ export function ItemCatalog({ open, entries, level, remaining, mesaRules, contai
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: { xs: 1.5, sm: 2.5 }, pt: 1.5, pb: 1.25, flexWrap: 'wrap' }}>
         <Box sx={{ flex: '1 1 200px', minWidth: 0 }}>
           <Box component="h2" sx={{ m: 0, font: `700 20px ${displayFont}` }}>{tr('Adicionar à mochila', 'Add to the pack')}</Box>
-          <Box sx={{ fontSize: 13, color: ink.secondary }}>{tr(`Nível ${level} · ${formatGp(remaining)} livres`, `Level ${level} · ${formatGp(remaining)} free`)}</Box>
+          <Box sx={{ fontSize: 13, color: remaining < 0 ? status.warning : ink.secondary, fontWeight: remaining < 0 ? 700 : 400 }}>
+            {remaining < 0 ? tr(`Nível ${level} · ⚠ ${formatGp(-remaining)} acima do dinheiro`, `Level ${level} · ⚠ ${formatGp(-remaining)} over budget`)
+              : tr(`Nível ${level} · ${formatGp(remaining)} livres`, `Level ${level} · ${formatGp(remaining)} free`)}</Box>
         </Box>
         <Box sx={{ flex: '0 1 280px', minWidth: 200, order: { xs: 3, sm: 0 }, width: { xs: 1, sm: 'auto' } }}>
           <Segmented label={tr('Origem do item', 'Item source')} value={tab} onChange={setTab}
@@ -260,7 +272,7 @@ export function ItemCatalog({ open, entries, level, remaining, mesaRules, contai
                     <ItemGlyph kind={kind} />
                     <ButtonBase onClick={() => choose(e.id)} data-view="" sx={{ minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', textAlign: 'left', py: 0.5 }}>
                       <Box sx={{ display: 'flex', gap: 0.75, alignItems: 'center', flexWrap: 'wrap' }}>
-                        <Box component="span" sx={{ fontWeight: 600, fontSize: 15, lineHeight: 1.25 }}>{e.name}</Box>
+                        <Box component="span" sx={{ fontWeight: 600, fontSize: 15, lineHeight: 1.25 }}>{nameOf(e)}</Box>
                         {e.homebrew && <ContentBadge kind="mesa" />}
                         {allowedAtTable(e, mesaRules) === false && <ContentBadge kind="out" />}
                       </Box>
@@ -271,8 +283,8 @@ export function ItemCatalog({ open, entries, level, remaining, mesaRules, contai
                       </Box>
                     </ButtonBase>
                     {line
-                      ? <Stepper label={tr(`Quantidade de ${e.name} na sacola`, `${e.name} in the bag`)} value={line.qty} onChange={(n) => setLine(e.id, { qty: n })} />
-                      : <PlusButton label={tr(`Pôr ${e.name} na sacola`, `Put ${e.name} in the bag`)} onClick={() => setLine(e.id, { qty: 1 })} />}
+                      ? <Stepper label={tr(`Quantidade de ${nameOf(e)} na sacola`, `${e.name} in the bag`)} value={line.qty} onChange={(n) => setLine(e.id, { qty: n })} />
+                      : <PlusButton label={tr(`Pôr ${nameOf(e)} na sacola`, `Put ${e.name} in the bag`)} onClick={() => setLine(e.id, { qty: 1 })} />}
                   </Box>
                 );
               })}
@@ -286,8 +298,8 @@ export function ItemCatalog({ open, entries, level, remaining, mesaRules, contai
             </Box>
 
             {!phone && (
-              <Box component="aside" sx={{ borderLeft: `1px solid ${rule}`, overflowY: 'auto', p: 2 }}>
-                {detail ?? <Box sx={{ color: ink.secondary, fontSize: 14, pt: 4, textAlign: 'center' }}>{tr('Escolha um item para ver os detalhes.', 'Pick an item to see the details.')}</Box>}
+              <Box component="aside" sx={{ borderLeft: `1px solid ${rule}`, minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+                {detail ?? <Box sx={{ color: ink.secondary, fontSize: 14, p: 2, pt: 6, textAlign: 'center' }}>{tr('Escolha um item para ver os detalhes.', 'Pick an item to see the details.')}</Box>}
               </Box>
             )}
           </Box>
@@ -298,16 +310,16 @@ export function ItemCatalog({ open, entries, level, remaining, mesaRules, contai
               {bag.length === 0 && <Box component="span" sx={{ fontSize: 13, color: chrome.textSoft }}>{tr('A sacola está vazia: use o + para juntar vários itens.', 'The bag is empty: use + to gather several items.')}</Box>}
               {bag.map((l) => (
                 <ButtonBase key={l.id} onClick={() => choose(l.id)} title={tr('Ver o item', 'See the item')} sx={{ display: 'inline-flex', gap: 0.5, alignItems: 'center', flex: 'none', height: 30, px: 1.25, borderRadius: 999, bgcolor: chrome.active, border: `1px solid ${chrome.lineStrong}`, color: chrome.text, fontSize: 13 }}>
-                  <Box component="b" sx={{ color: gold.bright, fontVariantNumeric: 'tabular-nums' }}>{l.qty}×</Box>{byId.get(l.id)?.name ?? l.id}
+                  <Box component="b" sx={{ color: gold.bright, fontVariantNumeric: 'tabular-nums' }}>{l.qty}×</Box>{byId.has(l.id) ? nameOf(byId.get(l.id)!) : l.id}
                   {l.acquired === 'given' && <Box component="span" sx={{ color: chrome.textSoft }}>{tr(' (ganho)', ' (given)')}</Box>}
                 </ButtonBase>
               ))}
             </Box>
             <Box sx={{ display: 'flex', flexDirection: 'column', flex: { xs: 1, md: 'none' }, minWidth: 0, textAlign: { md: 'right' } }}>
               <Box component="b" sx={{ fontSize: 15, fontVariantNumeric: 'tabular-nums' }}>
-                {phone ? tr(`Sacola · ${count} ite${count === 1 ? 'm' : 'ns'}`, `Bag · ${count} item${count === 1 ? '' : 's'}`) : `−${formatGp(cost)}`}</Box>
+                {phone ? tr(`Sacola · ${count} ite${count === 1 ? 'm' : 'ns'}`, `Bag · ${count} item${count === 1 ? '' : 's'}`) : `${cost ? '−' : ''}${formatGp(cost)}`}</Box>
               <Box component="span" sx={{ fontSize: 12, color: after < 0 ? status.warning : chrome.textSoft, fontWeight: after < 0 ? 700 : 400 }}>
-                {phone ? `−${formatGp(cost)} · ` : ''}{after < 0 ? tr(`⚠ passa em ${formatGp(-after)}`, `⚠ over by ${formatGp(-after)}`) : tr(`sobra ${formatGp(after)}`, `${formatGp(after)} left`)}</Box>
+                {phone ? `${cost ? '−' : ''}${formatGp(cost)} · ` : ''}{after < 0 ? tr(`⚠ passa em ${formatGp(-after)}`, `⚠ over by ${formatGp(-after)}`) : tr(`sobra ${formatGp(after)}`, `${formatGp(after)} left`)}</Box>
             </Box>
             {bag.length > 0 && !phone && (
               <Button size="small" onClick={() => setBag([])} sx={{ color: chrome.text, borderColor: chrome.lineStrong }} variant="outlined">{tr('Esvaziar', 'Empty')}</Button>
@@ -319,9 +331,10 @@ export function ItemCatalog({ open, entries, level, remaining, mesaRules, contai
       )}
 
       {phone && (
-        <Drawer anchor="bottom" open={sheetOpen && !!sel} onClose={() => setSheetOpen(false)}
-          slotProps={{ paper: { sx: { maxHeight: '88vh', bgcolor: parchment.paper, borderRadius: '16px 16px 0 0', borderTop: `2px solid ${gold.main}`, p: 2, pb: 'calc(16px + env(safe-area-inset-bottom))' } } }}>
-          <Box aria-hidden sx={{ width: 40, height: 4, borderRadius: 2, bgcolor: rule, mx: 'auto', mt: -1, mb: 1.5 }} />
+        // Acima do diálogo: a gaveta é outro modal, e o padrão dela (`zIndex.drawer`) fica atrás do Dialog.
+        <Drawer anchor="bottom" open={sheetOpen && !!sel} onClose={() => setSheetOpen(false)} sx={ABOVE_DIALOG}
+          slotProps={{ paper: { sx: { maxHeight: '88vh', bgcolor: parchment.paper, borderRadius: '16px 16px 0 0', borderTop: `2px solid ${gold.main}`, pt: 2, pb: 'env(safe-area-inset-bottom)', display: 'flex', flexDirection: 'column' } } }}>
+          <Box aria-hidden sx={{ width: 40, height: 4, borderRadius: 2, bgcolor: rule, mx: 'auto', mt: -1, mb: 1.5, flex: 'none' }} />
           {detail}
         </Drawer>
       )}
@@ -339,64 +352,70 @@ function ItemDetail({ entry, base, level, draft, setDraft, containers, inBag, on
   inBag: boolean;
   onCommit: () => void;
 }) {
-  const [fullText, setFullText] = useState(false);
   const traits = itemTraits(entry, base);
   const traitText = useTraitLabels(traits);
   const price = entry.item?.price?.gp ?? 0;
   const high = (entry.level ?? 0) > level;
+  const name = itemName(entry.name, entry.homebrew);
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-      <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'center' }}>
-        <ItemGlyph kind={itemKind(entry, entry)} size={52} />
-        <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Box component="h3" sx={{ m: 0, font: `700 19px/1.2 ${displayFont}`, overflowWrap: 'anywhere' }}>{entry.name}</Box>
-          <Box sx={{ fontSize: 13, color: ink.secondary }}>{[tr(`Item ${entry.level ?? 0}`, `Item ${entry.level ?? 0}`), entry.item?.category, entry.item?.subcategory].filter(Boolean).join(' · ')}</Box>
+    // O corpo rola; quantidade, custo e o botão ficam fixos embaixo, para a descrição longa nunca escondê-los.
+    <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
+      <Box sx={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', p: 2, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+        <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'center' }}>
+          <ItemGlyph kind={itemKind(entry, entry)} size={52} />
+          <Box sx={{ flex: 1, minWidth: 0 }}>
+            <Box component="h3" sx={{ m: 0, font: `700 19px/1.2 ${displayFont}`, overflowWrap: 'anywhere' }}>{name}</Box>
+            {name !== entry.name && <Box sx={{ fontSize: 13, color: ink.secondary, overflowWrap: 'anywhere' }}>{entry.name}</Box>}
+            <Box sx={{ fontSize: 13, color: ink.secondary }}>{[tr(`Item ${entry.level ?? 0}`, `Item ${entry.level ?? 0}`), itemCategoryLabel(entry.item?.category), itemCategoryLabel(entry.item?.subcategory)].filter(Boolean).join(' · ')}</Box>
+          </Box>
         </Box>
-      </Box>
-      {high && <Box sx={{ fontSize: 13, color: status.warning, fontWeight: 700 }}>{tr(`⚠ Acima do nível ${level}: dá para adicionar, a mesa decide.`, `⚠ Above level ${level}: you can add it, the table decides.`)}</Box>}
-      {traits.length > 0 && <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>{traits.map((t) => <ContentBadge key={t} kind="trait">{traitText(t)}</ContentBadge>)}</Box>}
-      <Box component="dl" sx={{ m: 0, display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)', gap: '6px 14px', fontSize: 14 }}>
-        {itemFacts(entry).map((f) => (
-          <Box key={f.k} sx={{ display: 'contents' }}>
-            <Box component="dt" sx={{ color: ink.secondary }}>{f.k}</Box>
-            <Box component="dd" sx={{ m: 0, fontWeight: 600, overflowWrap: 'anywhere' }}>{f.v}</Box>
-          </Box>
-        ))}
-        {entry.actions && (
-          <Box sx={{ display: 'contents' }}>
-            <Box component="dt" sx={{ color: ink.secondary }}>{tr('Ativar', 'Activate')}</Box>
-            <Box component="dd" sx={{ m: 0 }}><ActionGlyph actions={entry.actions} /></Box>
-          </Box>
+        {high && <Box sx={{ fontSize: 13, color: status.warning, fontWeight: 700 }}>{tr(`⚠ Acima do nível ${level}: dá para adicionar, a mesa decide.`, `⚠ Above level ${level}: you can add it, the table decides.`)}</Box>}
+        {traits.length > 0 && <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>{traits.map((t) => <ContentBadge key={t} kind="trait">{traitText(t)}</ContentBadge>)}</Box>}
+        <Box component="dl" sx={{ m: 0, display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)', gap: '6px 14px', fontSize: 14 }}>
+          {itemFacts(entry).map((f) => (
+            <Box key={f.k} sx={{ display: 'contents' }}>
+              <Box component="dt" sx={{ color: ink.secondary }}>{f.k}</Box>
+              <Box component="dd" sx={{ m: 0, fontWeight: 600, overflowWrap: 'anywhere' }}>{f.v}</Box>
+            </Box>
+          ))}
+          {entry.actions && (
+            <Box sx={{ display: 'contents' }}>
+              <Box component="dt" sx={{ color: ink.secondary }}>{tr('Ativar', 'Activate')}</Box>
+              <Box component="dd" sx={{ m: 0 }}><ActionGlyph actions={entry.actions} /></Box>
+            </Box>
+          )}
+        </Box>
+        {/* A descrição completa, na língua da tela, do banco (a mesma da Ficha); o resumo do catálogo é só em inglês. */}
+        {entry.homebrew ? (entry.summary && <Box sx={{ fontSize: 14, whiteSpace: 'pre-line' }}>{entry.summary}</Box>) : (
+          <Suspense fallback={<Box sx={{ fontSize: 14, color: ink.secondary }}>{tr('Carregando…', 'Loading…')}</Box>}>
+            <DescriptionContent key={entry.id} embedded request={descriptionRequest(entry)} onClose={() => {}} />
+          </Suspense>
         )}
       </Box>
-      {entry.summary && <Box sx={{ fontSize: 14 }}>{entry.summary}</Box>}
-      <Box>
-        <Button size="small" sx={{ px: 0 }} onClick={() => setFullText((v) => !v)}>{fullText ? tr('Esconder texto completo', 'Hide full text') : tr('Ver texto completo ›', 'See full text ›')}</Button>
+      <Box sx={{ flex: 'none', borderTop: `1px solid ${rule}`, p: 2, pt: 1.5, display: 'flex', flexDirection: 'column', gap: 1.5, bgcolor: parchment.paper }}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)', gap: '12px 14px', alignItems: 'center' }}>
+          <Label>{tr('Quantidade', 'Quantity')}</Label>
+          <Box><Stepper large label={tr('Quantidade', 'Quantity')} value={draft.qty} min={1} onChange={(n) => setDraft({ ...draft, qty: n })} /></Box>
+          <Label>{tr('Como entra', 'How it comes')}</Label>
+          <Segmented label={tr('Como entra', 'How it comes')} height={36} value={draft.acquired} onChange={(v) => setDraft({ ...draft, acquired: v })}
+            options={[{ value: 'bought', label: tr('Comprar', 'Buy') }, { value: 'given', label: tr('Ganhei', 'Given') }]} />
+          <Label>{tr('Custo', 'Cost')}</Label>
+          <Box sx={{ fontSize: 15, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
+            {draft.acquired === 'given' ? tr('grátis (ganho)', 'free (given)') : entry.item?.price ? formatGp(price * draft.qty) : tr('sem preço', 'no price')}</Box>
+          {containers.length > 0 && (
+            <>
+              <Label>{tr('Guardar em', 'Store in')}</Label>
+              <TextField select size="small" value={draft.container} onChange={(e) => setDraft({ ...draft, container: e.target.value })}
+                slotProps={{ htmlInput: { 'aria-label': tr('Guardar em', 'Store in') } }}>
+                <MenuItem value="">{tr('Carregado (solto)', 'Carried (loose)')}</MenuItem>
+                {containers.map((c) => <MenuItem key={c.key} value={c.key}>{itemName(c.name, c.entry?.homebrew)}</MenuItem>)}
+              </TextField>
+            </>
+          )}
+        </Box>
+        <Button variant="contained" fullWidth onClick={onCommit}>
+          {inBag ? tr(`Atualizar na sacola · ${draft.qty}×`, `Update in the bag · ${draft.qty}×`) : tr(`Pôr ${draft.qty} na sacola`, `Put ${draft.qty} in the bag`)}</Button>
       </Box>
-      {fullText && (
-        <Suspense fallback={null}>
-          <DescriptionContent key={entry.id} embedded request={{ type: 'item', name: entry.name }} onClose={() => setFullText(false)} />
-        </Suspense>
-      )}
-      <Box sx={{ borderTop: `1px solid ${rule}`, pt: 1.5, display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)', gap: '12px 14px', alignItems: 'center' }}>
-        <Label>{tr('Quantidade', 'Quantity')}</Label>
-        <Box><Stepper large label={tr('Quantidade', 'Quantity')} value={draft.qty} min={1} onChange={(n) => setDraft({ ...draft, qty: n })} /></Box>
-        <Label>{tr('Como entra', 'How it comes')}</Label>
-        <Segmented label={tr('Como entra', 'How it comes')} height={36} value={draft.acquired} onChange={(v) => setDraft({ ...draft, acquired: v })}
-          options={[{ value: 'bought', label: tr(`Comprar · ${formatGp(price * draft.qty)}`, `Buy · ${formatGp(price * draft.qty)}`) }, { value: 'given', label: tr('Ganhei', 'Given') }]} />
-        {containers.length > 0 && (
-          <>
-            <Label>{tr('Guardar em', 'Store in')}</Label>
-            <TextField select size="small" value={draft.container} onChange={(e) => setDraft({ ...draft, container: e.target.value })}
-              slotProps={{ htmlInput: { 'aria-label': tr('Guardar em', 'Store in') } }}>
-              <MenuItem value="">{tr('Carregado (solto)', 'Carried (loose)')}</MenuItem>
-              {containers.map((c) => <MenuItem key={c.key} value={c.key}>{c.name}</MenuItem>)}
-            </TextField>
-          </>
-        )}
-      </Box>
-      <Button variant="contained" fullWidth onClick={onCommit}>
-        {inBag ? tr(`Atualizar na sacola · ${draft.qty}×`, `Update in the bag · ${draft.qty}×`) : tr(`Pôr ${draft.qty} na sacola`, `Put ${draft.qty} in the bag`)}</Button>
     </Box>
   );
 }

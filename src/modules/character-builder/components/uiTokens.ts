@@ -1,3 +1,4 @@
+import type { Theme } from '@mui/material';
 import { gold, green, greenInk, ink, isDark, parchment, rule, status, TRADITION_COLORS } from '../../../theme';
 import { tr } from '../../../i18n';
 
@@ -42,3 +43,6 @@ export const rarityBadge = (rarity?: string): ContentBadgeKind | null =>
 export const RANK_LABEL = [tr('Destreinado', 'Untrained'), tr('Treinado', 'Trained'), tr('Perito', 'Expert'), tr('Mestre', 'Master'), tr('Lendário', 'Legendary')];
 
 export type ContentBadgeKind = 'mesa' | 'legacy' | 'out' | 'uncommon' | 'rare' | 'unique' | 'trait';
+
+/** Gaveta ou menu aberto de dentro de um Dialog: o `zIndex.drawer` padrão fica atrás dele. */
+export const ABOVE_DIALOG = { zIndex: (t: Theme) => t.zIndex.modal + 1 };

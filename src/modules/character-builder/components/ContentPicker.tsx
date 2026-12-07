@@ -1,6 +1,6 @@
 import { lazy, Suspense, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Box, Button, ButtonBase, Dialog, Drawer, IconButton, InputBase, useMediaQuery, useTheme, type Theme,
+  Box, Button, ButtonBase, Dialog, Drawer, IconButton, InputBase, useMediaQuery, useTheme,
 } from '@mui/material';
 import {
   Close as CloseIcon, ExpandMore as MoreIcon, HelpOutlineRounded as UnknownIcon, InfoOutlined as InfoIcon, Search as SearchIcon,
@@ -22,12 +22,11 @@ import { descriptionRequest, type SpellCast } from './descriptionRequest';
 import { HeightenNote } from './HeightenNote';
 import { BuildExceptions } from '../hooks/buildExceptions';
 import { ActionGlyph, ContentBadge, LevelBox, Notice, PrereqMark, SectionHead } from './ui';
-import { rarityBadge, tint, warmShadow } from './uiTokens';
+import { ABOVE_DIALOG, rarityBadge, tint, warmShadow } from './uiTokens';
 
 const PAGE = 150;
 
 // Os painéis de baixo do celular abrem dentro do Dialog em tela cheia: com o z-index de drawer (1200) ficavam atrás dele (1300).
-const ABOVE_DIALOG = { zIndex: (t: Theme) => t.zIndex.modal + 1 };
 
 const DescriptionContent = lazy(() =>
   import('../../character-viewer/components/DescriptionContent').then((m) => ({ default: m.DescriptionContent })));
