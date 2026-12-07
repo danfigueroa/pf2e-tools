@@ -252,7 +252,14 @@ const PROVIDERS = {
 // Há alguma credencial configurada? Usado pelos handlers como gate: sem chave
 // nenhuma, o texto volta em inglês em vez de ficar tentando traduzir.
 export function hasTranslationKey() {
-  return Object.values(PROVIDERS).some(p => Boolean(process.env[p.envKey]))
+  return Boolean(promptRunner) || Object.values(PROVIDERS).some(p => Boolean(process.env[p.envKey]))
+}
+
+// Responde os prompts no lugar dos provedores; só os scripts de carga instalam (`scripts/translation-spool.mjs`).
+// `fn(prompt)` devolve o texto ou null; `fn.reject(prompt)`, se existir, ouve a resposta que a validação recusou.
+let promptRunner = null
+export function setPromptRunner(fn) {
+  promptRunner = fn
 }
 
 // ---- Fila de chamadas, POR PROVEDOR -----------------------------------------
@@ -354,6 +361,15 @@ const TRANSLATION_CHAIN = [
 // `clean: false` desliga o cleanTranslation — obrigatório para prompts que
 // pedem JSON, que a limpeza de prosa (aspas, repetições, espaços) corromperia.
 export async function runChainedPrompt(prompt, { maxTokens = 4096, validate, clean = true } = {}) {
+  if (promptRunner) {
+    const raw = await promptRunner(prompt)
+    const out = raw && (clean ? cleanTranslation(raw) : raw)
+    if (out && validate && !validate(out)) {
+      promptRunner.reject?.(prompt, out)
+      return null
+    }
+    return out || null
+  }
   for (let i = 0; i < TRANSLATION_CHAIN.length; i++) {
     const isLast = i === TRANSLATION_CHAIN.length - 1
     const { provider, model, extraBody } = TRANSLATION_CHAIN[i]
