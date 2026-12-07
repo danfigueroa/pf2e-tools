@@ -62,6 +62,64 @@ function writeQueue(dir, queue) {
     writeFileSync(join(dir, 'queue.jsonl'), [...queue].map(([key, prompt]) => JSON.stringify({ key, prompt })).join('\n') + (queue.size ? '\n' : ''))
 }
 
+// Todo prompt já enfileirado, para reaproveitar as respostas por trecho (ver `segmentAnswers`).
+function readArchive(dir) {
+    const archive = new Map()
+    const file = join(dir, 'prompts.jsonl')
+    if (existsSync(file)) {
+        for (const line of readFileSync(file, 'utf8').split('\n')) if (line.trim()) {
+            const { key, prompt } = JSON.parse(line)
+            archive.set(key, prompt)
+        }
+    }
+    // Pastas de antes do arquivo: os prompts estão nos chunks.
+    const chunks = join(dir, 'chunks')
+    if (existsSync(chunks)) for (const f of readdirSync(chunks)) for (const [k, v] of parseItems(readFileSync(join(chunks, f), 'utf8'))) if (!archive.has(k)) archive.set(k, v)
+    return archive
+}
+
+// A carga agrupa as entradas pendentes de 6 em 6: quando uma passada grava parte delas, os grupos seguintes mudam e o
+// prompt do lote deixa de bater. Por isso a resposta também vale por trecho: o inglês de cada segmento → a tradução.
+const BATCH_HEAD = /^[\s\S]*?sem comentários ou explicações:\n\n/
+const SINGLE_HEAD = /^[\s\S]*? Retorne APENAS a tradução, sem explicações:\n\n/
+const FIX_HEAD = /^[\s\S]*? Retorne APENAS a tradução:\n\n/
+
+/** O prompt em trechos: `{ kind, parts: [inglês…] }`, ou null se não for de tradução. */
+function promptSegments(prompt) {
+    if (prompt.includes('segmentos; cada um começa com um marcador')) {
+        const body = prompt.replace(BATCH_HEAD, '')
+        const parts = body.split(/^<<\d+>>\n/m).slice(1).map((t) => t.trim())
+        return parts.length ? { kind: 'main', parts } : null
+    }
+    if (SINGLE_HEAD.test(prompt)) return { kind: 'main', parts: [prompt.replace(SINGLE_HEAD, '').trim()] }
+    if (FIX_HEAD.test(prompt)) return { kind: 'fix', parts: [prompt.replace(FIX_HEAD, '').trim()] }
+    return null
+}
+
+/** A resposta em trechos, na ordem dos marcadores (sem marcador, a resposta inteira é o único trecho). */
+function answerSegments(answer, count) {
+    if (count === 1 && !/<<\s*1\s*>>/.test(answer)) return [answer.trim()]
+    const out = new Array(count).fill(null)
+    const re = /<<\s*(\d+)\s*>>/g
+    const hits = [...answer.matchAll(re)]
+    hits.forEach((m, i) => {
+        const n = Number(m[1])
+        if (n >= 1 && n <= count) out[n - 1] = answer.slice(m.index + m[0].length, i + 1 < hits.length ? hits[i + 1].index : answer.length).trim()
+    })
+    return out
+}
+
+function segmentAnswers(archive, answers) {
+    const map = new Map()
+    for (const [key, answer] of answers) {
+        const prompt = archive.get(key)
+        const seg = prompt && promptSegments(prompt)
+        if (!seg) continue
+        answerSegments(answer, seg.parts.length).forEach((pt, i) => { if (pt) map.set(`${seg.kind}\n${seg.parts[i]}`, pt) })
+    }
+    return map
+}
+
 let active = false
 /** O spool está respondendo no lugar dos provedores? (a carga não insiste em trecho sem resposta) */
 export const spooling = () => active
@@ -72,14 +130,26 @@ export async function installSpool(dir) {
     mkdirSync(join(dir, 'answers'), { recursive: true })
     const answers = readAnswers(dir)
     const queue = readQueue(dir)
+    const archive = readArchive(dir)
     for (const k of answers.keys()) queue.delete(k)
+    const bySegment = segmentAnswers(archive, answers)
     const stats = { answered: 0, queued: 0, rejected: 0 }
     const given = new Map()
     const runner = async (prompt) => {
         const key = promptKey(prompt)
-        const answer = answers.get(key)
+        let answer = answers.get(key)
+        if (!answer) {
+            const seg = promptSegments(prompt)
+            const pts = seg?.parts.map((en) => bySegment.get(`${seg.kind}\n${en}`))
+            if (pts?.every(Boolean)) answer = pts.length === 1 && seg.kind === 'fix' || !prompt.includes('<<1>>') ? pts[0]
+                : pts.map((pt, i) => `<<${i + 1}>>\n${pt}`).join('\n\n')
+        }
         if (answer) { stats.answered++; given.set(key, answer); return answer }
         if (!queue.has(key)) stats.queued++
+        if (!archive.has(key)) {
+            archive.set(key, prompt)
+            appendFileSync(join(dir, 'prompts.jsonl'), JSON.stringify({ key, prompt }) + '\n')
+        }
         queue.set(key, prompt)
         return null
     }
