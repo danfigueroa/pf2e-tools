@@ -389,16 +389,25 @@ export function compileArchetypeCasters(state: BuildState, taken: { entry: RuleE
         if (bloodrager && takenIds.has(bloodMagic.master)) {
             for (let r = 1; r < perDay.length; r++) if (perDay[r]) perDay[r]++
         }
-        // Arcane Breadth e afins (Player Core pg. 223): +1 em cada rank de espaço, menos os dois mais altos.
-        if (taken.some((t) => t.entry.feat?.breadth?.className.toLowerCase() === cls.toLowerCase())) {
+        // Repertório de arquétipo (Basic Bard Spellcasting, Player Core pg. 216): os truques da dedicação e uma magia por
+        // rank em que o arquétipo dá espaço.
+        const repertoire = casting.type === 'spontaneous' ? perDay.map((n, r) => (r === 0 ? n : n > 0 ? 1 : 0)) : undefined
+        // Arcane Breadth e afins (Player Core pg. 223): +1 em cada rank de espaço, menos os dois mais altos; o Breadth
+        // de repertório (Occult, Bloodline, Mysterious) também soma uma magia ao repertório nesses ranks.
+        const breadth = taken.find((t) => t.entry.feat?.breadth?.className.toLowerCase() === cls.toLowerCase())?.entry.feat?.breadth
+        if (breadth) {
             const ranks = perDay.map((n, r) => (r > 0 && n > 0 ? r : 0)).filter(Boolean)
-            for (const r of ranks.slice(0, -2)) perDay[r]++
+            for (const r of ranks.slice(0, -2)) {
+                perDay[r]++
+                if (repertoire && breadth.repertoire) repertoire[r]++
+            }
         }
         const prof = ctx.level + 2 * rank
         out.push({
             key, name: `Archetype ${cls}`, tradition, type: casting.type, attribute, rank, perDay,
             dc: 10 + prof + ctx.mod[attribute], attack: prof + ctx.mod[attribute],
             spellbook: casting.type === 'prepared' && SPELLBOOK_CLASSES.has(cls.toLowerCase()), source: 'Player Core pg. 215',
+            ...(repertoire && !bloodrager ? { known: { kind: 'repertoire' as const, name: tr('Repertório', 'Repertoire'), source: 'Player Core pg. 215', perRank: repertoire } } : {}),
         })
     }
     return out

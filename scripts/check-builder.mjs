@@ -300,6 +300,10 @@ console.log('Arcane Breadth e afins (Player Core pg. 223)')
     const before = at(taken), after = at([...taken, breadth])
     const ranks = before.map((n, r) => (r > 0 && n > 0 ? r : 0)).filter(Boolean)
     expect('Breadth: +1 em cada rank, menos os dois mais altos', after.map((n, r) => n - before[r]), before.map((_, r) => (ranks.slice(0, -2).includes(r) ? 1 : 0)))
+    const sorc = [feat('Sorcerer Dedication', { feat: { casting: { className: 'Sorcerer', type: 'spontaneous', attribute: 'cha', tradition: 'arcane', cantrips: 2 } } }), feat('Basic Sorcerer Spellcasting'), feat('Expert Sorcerer Spellcasting')].map((entry) => ({ entry, slot: entry.name }))
+    const rep = (list) => compileArchetypeCasters({ choices: {} }, list, { level: 14, mod: { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 4 }, keyAttribute: 'cha', table: fixture['core/tables'].spellSlots.archetype, classByName: () => undefined }, [], [], new Set())[0]?.known?.perRank
+    expect('repertório de arquétipo: 2 truques e 1 magia por rank com espaço (Player Core pg. 216)', rep(sorc), [2, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0])
+    expect('Bloodline Breadth também soma ao repertório, menos nos dois ranks mais altos', rep([...sorc, { entry: feat('Bloodline Breadth', { feat: { breadth: { className: 'Sorcerer', repertoire: true } } }), slot: 'b' }]), [2, 2, 2, 2, 1, 1, 0, 0, 0, 0, 0])
 }
 
 console.log('Predicado de posse do Foundry (Ranger Expertise, Player Core pg. 152)')

@@ -3378,9 +3378,14 @@ function compileArchetypeCasters(state, taken, ctx, pending, warnings, used) {
     if (bloodrager && takenIds.has(bloodMagic.master)) {
       for (let r = 1; r < perDay.length; r++) if (perDay[r]) perDay[r]++;
     }
-    if (taken.some((t) => t.entry.feat?.breadth?.className.toLowerCase() === cls.toLowerCase())) {
+    const repertoire = casting.type === "spontaneous" ? perDay.map((n, r) => r === 0 ? n : n > 0 ? 1 : 0) : void 0;
+    const breadth = taken.find((t) => t.entry.feat?.breadth?.className.toLowerCase() === cls.toLowerCase())?.entry.feat?.breadth;
+    if (breadth) {
       const ranks = perDay.map((n, r) => r > 0 && n > 0 ? r : 0).filter(Boolean);
-      for (const r of ranks.slice(0, -2)) perDay[r]++;
+      for (const r of ranks.slice(0, -2)) {
+        perDay[r]++;
+        if (repertoire && breadth.repertoire) repertoire[r]++;
+      }
     }
     const prof = ctx.level + 2 * rank;
     out.push({
@@ -3394,7 +3399,8 @@ function compileArchetypeCasters(state, taken, ctx, pending, warnings, used) {
       dc: 10 + prof + ctx.mod[attribute],
       attack: prof + ctx.mod[attribute],
       spellbook: casting.type === "prepared" && SPELLBOOK_CLASSES.has(cls.toLowerCase()),
-      source: "Player Core pg. 215"
+      source: "Player Core pg. 215",
+      ...repertoire && !bloodrager ? { known: { kind: "repertoire", name: tr("Repert\xF3rio", "Repertoire"), source: "Player Core pg. 215", perRank: repertoire } } : {}
     });
   }
   return out;
