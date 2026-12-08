@@ -147,6 +147,11 @@ export function doctrineProgression(markdown, unsupported) {
                 if (re.test(phrase) && !(armorless && ['light', 'medium', 'heavy'].includes(target))) proficiencies.push({ target, rank })
             }
         }
+        // "You gain expert proficiency with your deity's favored weapon, …" (Player Core pg. 112): o motor aplica na arma da divindade.
+        for (const sentence of body.split(/\.\s*/)) {
+            const fav = /\b(trained|expert|master|legendary)\b[^.]*?\byour deity['’]s favored weapon\b/i.exec(sentence)
+            if (fav && !/\bif\b/i.test(sentence)) proficiencies.push({ target: 'deity-weapon', rank: RANKS[fav[1].toLowerCase()] })
+        }
         unsupported.push(...own.map((u) => `${level}: ${u}`))
         steps.push({ level, proficiencies })
     }
@@ -377,6 +382,10 @@ function skillList(value) {
 function attackProficiencies(values, unsupported) {
     const result = {}
     for (const value of list(values)) {
+        // Cleric (Player Core pg. 108): "Trained in the favored weapon of your deity. If … uncommon, you also gain access":
+        // o motor treina a arma da divindade escolhida (`deity`).
+        const deity = /^(\w+) in the favored weapon of your deity\b/i.exec(value.trim())
+        if (deity && rank(deity[1]) !== undefined) { result.deity = rank(deity[1]); continue }
         const match = /^(\w+) in (.+?) (?:weapons|attacks?)\.?$/i.exec(value.trim())
         const proficiency = match && rank(match[1])
         const categories = match && splitList(match[2].toLowerCase())
@@ -401,7 +410,8 @@ function defenseProficiencies(values, unsupported) {
             continue
         }
         for (const category of categories) for (const key of ARMOR_CATEGORIES[category]) result[key] = proficiency
-        if (match[3]) unsupported.push(value)
+        // "…, though your doctrine might alter this": a doutrina sobe a armadura (`doctrineProgression`).
+        if (match[3] && !/^though your doctrine might alter this$/i.test(match[3].trim())) unsupported.push(value)
     }
     return result
 }
