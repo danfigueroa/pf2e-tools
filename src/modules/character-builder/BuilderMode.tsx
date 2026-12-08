@@ -134,7 +134,7 @@ export function BuilderMode({ buildId }: { buildId: string }) {
     ? { rules: rules.index, mesaRules: rules.mesaRules ?? undefined, classOptions: core.classFeatures, tables: rules.tables ?? undefined, buildId }
     : null), [rules.index, rules.mesaRules, core, rules.tables, buildId]);
   const compiled = useMemo(() => (state && ctx ? compileBuild(state, ctx) : null), [state, ctx]);
-  const traditionsKey = compiled ? [...new Set(compiled.casters.map((c) => c.tradition).filter(Boolean))].sort().join(',') : '';
+  const traditionsKey = compiled ? [...new Set([...compiled.casters, ...compiled.innate].map((c) => c.tradition).filter(Boolean))].sort().join(',') : '';
   useEffect(() => setCasterTraditions(traditionsKey), [traditionsKey]);
   const grantKey = compiled ? compiled.missingRefs.join(',') : '';
   useEffect(() => { if (grantKey) setGrantRefs((prev) => [...new Set([...prev.split(','), ...grantKey.split(',')].filter(Boolean))].sort().join(',')); }, [grantKey]);

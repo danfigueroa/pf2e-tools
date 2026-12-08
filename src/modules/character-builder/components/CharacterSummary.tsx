@@ -151,7 +151,7 @@ export function CharacterSummary({ name, subtitle, portrait, compiled, head, ful
             </Box>
           </Box>
         )}
-        {(strikes.length > 0 || compiled.casters.length > 0) && (
+        {(strikes.length > 0 || compiled.casters.length > 0 || compiled.innate.length > 0) && (
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
             <SectionHead>{tr('Golpes e magias', 'Strikes and spells')}</SectionHead>
             {strikes.map((s) => (
@@ -164,7 +164,7 @@ export function CharacterSummary({ name, subtitle, portrait, compiled, head, ful
                 {full ? <Breakdown value={signed(s.attack)} label={s.display} parts={s.attackParts} /> : <Box component="b" sx={{ fontVariantNumeric: 'tabular-nums' }}>{signed(s.attack)}</Box>}
               </Box>
             ))}
-            {compiled.casters.map((c) => (
+            {[...compiled.casters, ...compiled.innate].map((c) => (
               <Box key={c.key} sx={{ display: 'flex', alignItems: 'center', gap: 1.25, fontSize: 14, flexWrap: 'wrap' }}>
                 {c.tradition && (
                   <Box component="span" sx={{ display: 'inline-flex', gap: 0.75, alignItems: 'center', color: TRADITION_COLORS[c.tradition], fontWeight: 700 }}>
@@ -172,7 +172,7 @@ export function CharacterSummary({ name, subtitle, portrait, compiled, head, ful
                   </Box>
                 )}
                 <Box component="span" sx={{ flex: 1, minWidth: 140 }}>
-                  {[c.name, c.type === 'prepared' ? tr('preparado', 'prepared') : tr('espontâneo', 'spontaneous'), attributeLabel(c.attribute)].join(' · ')}
+                  {[c.name, !('type' in c) ? tr('inatas', 'innate') : c.type === 'prepared' ? tr('preparado', 'prepared') : tr('espontâneo', 'spontaneous'), attributeLabel(c.attribute)].join(' · ')}
                 </Box>
                 <Box component="span" sx={{ color: ink.secondary }}>{tr(`CD ${c.dc} · ataque ${signed(c.attack)}`, `DC ${c.dc} · attack ${signed(c.attack)}`)}</Box>
               </Box>

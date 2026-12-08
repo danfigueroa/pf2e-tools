@@ -9,7 +9,7 @@ import { spellKind, spellName } from '../components/spellText';
 import type { SpellCast } from '../components/descriptionRequest';
 import { attributeLabel } from '../engine/attributes';
 import { proficiencyBonus, rankName } from '../engine/compile';
-import { heightenGain, type Caster } from '../engine/spells';
+import { heightenGain, type Caster, type InnateCaster, type InnateChoice } from '../engine/spells';
 import type { RuleEntry } from '../rules/types';
 import type { CasterChoices } from '../types';
 import { ActionGlyph, BandHead, Label, PendCount, Pill, SectionHead, SlotCard } from '../components/ui';
@@ -21,9 +21,9 @@ const TRADITION_LABEL: Record<string, string> = {
   arcane: tr('Arcana', 'Arcane'), divine: tr('Divina', 'Divine'), occult: tr('Oculta', 'Occult'), primal: tr('Primal', 'Primal'),
 };
 
-type Field = 'repertoire' | 'prepared' | 'spellbook' | 'focus0' | 'focus1' | 'rituals' | 'browse' | 'focusChoice';
+type Field = 'repertoire' | 'prepared' | 'spellbook' | 'focus0' | 'focus1' | 'rituals' | 'browse' | 'focusChoice' | 'innate';
 type SlotField = 'repertoire' | 'prepared';
-/** `choice`: a chave `focus-choice:<aon_id>` quando a escolha é de uma concessão com opções. */
+/** `choice`: a chave `focus-choice:<aon_id>` (foco) ou `innate:<id>:<n>` (magia inata) da concessão com opções. */
 type Picking = { caster: string; field: Field; rank: number; choice?: string } | null;
 type Viewing = { id: string; cast?: SpellCast; onRemove?: () => void; removeLabel?: string } | null;
 
@@ -139,6 +139,15 @@ export function SpellsSection({ state, update, compiled, canEdit, index, mesaRul
       if (p.choice) setChoice(update, p.choice, { id });
       return;
     }
+    if (p.field === 'innate') {
+      const choice = innateChoice(p.choice);
+      if (!choice || choice.chosen.includes(id)) return;
+      // A primeira vaga livre da concessão (`<chave>:<n>`).
+      for (let n = 0; n < choice.count; n++) {
+        if (!state.choices[`${choice.key}:${n}`]) return setChoice(update, `${choice.key}:${n}`, { id });
+      }
+      return;
+    }
     if (p.field === 'rituals') return toggleBook('rituals', id);
     if (p.field === 'spellbook') return toggleBook(p.caster, id);
     if (p.field === 'focus0' || p.field === 'focus1') {
@@ -168,6 +177,16 @@ export function SpellsSection({ state, update, compiled, canEdit, index, mesaRul
     if (p.field === 'focusChoice') {
       const options = compiled.focus.choices.find((c) => c.key === p.choice)?.options ?? [];
       return options.map(entryOf).filter((e): e is RuleEntry => !!e);
+    }
+    if (p.field === 'innate') {
+      const choice = innateChoice(p.choice);
+      if (!choice) return [];
+      const free = (e: RuleEntry) => !choice.chosen.includes(e.id);
+      if (choice.options) return choice.options.map(entryOf).filter((e): e is RuleEntry => !!e && free(e));
+      const list = choice.list;
+      return spells.filter((s) => s.type === 'spell' && !s.spell?.focus && !isRitual(s) && free(s)
+        && (list?.cantrip ? isCantrip(s) : !isCantrip(s) && (list?.rank === undefined || rankOf(s) === list.rank))
+        && (!list?.tradition || (s.spell?.traditions ?? []).some((t) => t.toLowerCase() === list.tradition)));
     }
     if (p.field === 'focus0' || p.field === 'focus1') {
       const wantCantrip = p.field === 'focus0';
@@ -318,7 +337,7 @@ export function SpellsSection({ state, update, compiled, canEdit, index, mesaRul
   };
 
   // CD e ataque de magia (Player Core pg. 298): proficiência de conjuração + atributo (+10 na CD); o resto vem de itens/talentos.
-  const spellParts = (caster: Caster, dc: boolean) => {
+  const spellParts = (caster: Pick<Caster, 'rank' | 'attribute' | 'dc' | 'attack'>, dc: boolean) => {
     const prof = proficiencyBonus(caster.rank, compiled.level);
     const mod = compiled.attributes.mod[caster.attribute];
     const parts = [...(dc ? [{ label: tr('Base', 'Base'), value: 10 }] : []), { label: rankName(caster.rank), value: prof }, { label: attributeLabel(caster.attribute), value: mod }];
@@ -358,6 +377,65 @@ export function SpellsSection({ state, update, compiled, canEdit, index, mesaRul
     );
   };
 
+  // Magias inatas (Player Core pg. 298): uma fonte por cartão, com as fixas, as escolhas e a tradição quando é do jogador.
+  const innateChoice = (key?: string): InnateChoice | undefined =>
+    key ? compiled.innate.flatMap((c) => c.choices).find((c) => c.key === key) : undefined;
+  const usesLabel = (uses: number) => uses === 0 ? tr('à vontade', 'at will') : uses === 1 ? tr('1×/dia', '1/day') : tr(`${uses}×/dia`, `${uses}/day`);
+  const innateCard = (c: InnateCaster) => {
+    const color = c.tradition ? TRADITION_COLORS[c.tradition] : ink.secondary;
+    const traditionChoice = c.choices.find((x) => x.tradition)?.tradition;
+    return (
+      <Box key={c.key} sx={[cardSx, { overflow: 'hidden' }]}>
+        <BandHead right={c.tradition ? TRADITION_LABEL[c.tradition] : tr('tradição a conferir', 'tradition to check')}>{tr(`Inatas · ${c.name}`, `Innate · ${c.name}`)}</BandHead>
+        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', textAlign: 'center', py: 1.25, px: 0.5, borderBottom: `1px solid ${rule}` }}>
+          <Box><Breakdown value={String(c.dc)} label={tr('CD de magia', 'Spell DC')} parts={spellParts(c, true)} sx={{ fontSize: 22 }} /><Label>{tr('CD', 'DC')}</Label></Box>
+          <Box><Breakdown value={signed(c.attack)} label={tr('Ataque de magia', 'Spell attack')} parts={spellParts(c, false)} sx={{ fontSize: 22 }} /><Label>{tr('Ataque', 'Attack')}</Label></Box>
+          <Box><Box sx={{ fontSize: 15, fontWeight: 700, pt: 0.5, color }}>{attributeLabel(c.attribute)}</Box><Label>{tr('Atributo', 'Attribute')}</Label></Box>
+        </Box>
+        <Box sx={{ p: 1.5, display: 'flex', flexDirection: 'column', gap: 1.25 }}>
+          {traditionChoice && (
+            <TextField select size="small" label={tr('Tradição', 'Tradition')} sx={{ minWidth: 200, alignSelf: 'flex-start' }}
+              value={traditionChoice.chosen ?? ''} disabled={!canEdit}
+              onChange={(e) => setChoice(update, traditionChoice.key, e.target.value ? { value: e.target.value } : null)}>
+              <MenuItem value="">{tr('Escolher…', 'Choose…')}</MenuItem>
+              {traditionChoice.options.map((t) => <MenuItem key={t} value={t}>{TRADITION_LABEL[t] ?? t}</MenuItem>)}
+            </TextField>
+          )}
+          {c.spells.length > 0 && (
+            <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
+              {c.spells.map((sp, i) => {
+                const e = entryOf(sp.id);
+                const choice = c.choices.find((x) => x.chosen.includes(sp.id));
+                const slot = choice && Object.keys(state.choices).find((k) => k.startsWith(`${choice.key}:`) && (state.choices[k] as { id?: string }).id === sp.id);
+                const clear = slot ? () => setChoice(update, slot, null) : undefined;
+                const cantrip = e ? isCantrip(e) : false;
+                return (
+                  <SpellChip key={`${sp.id}-${i}`} name={name(sp.id)} from={`${cantrip ? tr(`truque ${sp.rank}`, `cantrip ${sp.rank}`) : tr(`rank ${sp.rank}`, `rank ${sp.rank}`)} · ${usesLabel(sp.uses)}`}
+                    onOpen={() => setViewing({ id: sp.id, cast: { rank: sp.rank, auto: cantrip }, onRemove: canEdit ? clear : undefined, removeLabel: tr('Trocar a escolha', 'Change the choice') })}
+                    onRemove={canEdit && clear ? clear : undefined} />
+                );
+              })}
+            </Box>
+          )}
+          {c.choices.filter((x) => x.chosen.length < x.count).map((x) => (
+            <SlotCard key={x.key} look="todo" kicker={tr(`Nível ${x.level || 1} · ${x.label}`, `Level ${x.level || 1} · ${x.label}`)}
+              name={x.options
+                ? tr(`Escolher ${x.count - x.chosen.length} entre ${x.options.length} magias`, `Choose ${x.count - x.chosen.length} of ${x.options.length} spells`)
+                : x.list?.cantrip
+                  ? tr(`Escolher um truque${x.list.tradition ? ` da lista ${TRADITION_LABEL[x.list.tradition].toLowerCase()}` : ''}`, `Choose a cantrip${x.list.tradition ? ` from the ${TRADITION_LABEL[x.list.tradition].toLowerCase()} list` : ''}`)
+                  : tr(`Escolher uma magia${x.list?.rank ? ` de rank ${x.list.rank}` : ''}${x.list?.tradition ? ` da lista ${TRADITION_LABEL[x.list.tradition].toLowerCase()}` : ''}`, `Choose a${x.list?.rank ? ` rank ${x.list.rank}` : ''} spell${x.list?.tradition ? ` from the ${TRADITION_LABEL[x.list.tradition].toLowerCase()} list` : ''}`)}
+              trailing={<PendCount n={x.count - x.chosen.length} />}
+              onClick={canEdit ? () => setPicking({ caster: c.key, field: 'innate', rank: 0, choice: x.key }) : undefined} />
+          ))}
+          <Box sx={{ fontSize: 12, color: ink.secondary }}>
+            {tr(`Treinado em ataque e CD de magia inatos (especialista no 12º nível); ${attributeLabel(c.attribute)}${c.attribute === 'cha' ? ', salvo o texto dizer outro atributo' : ', pelo texto'}. Truques sobem à metade do nível; as outras não se elevam. Player Core pg. 298.`,
+              `Trained in innate spell attack and DC (expert at 12th level); ${attributeLabel(c.attribute)}${c.attribute === 'cha' ? ' unless the text says otherwise' : ', per the text'}. Cantrips are heightened to half your level; other spells aren't heightened. Player Core pg. 298.`)}
+          </Box>
+        </Box>
+      </Box>
+    );
+  };
+
   const focus = compiled.focus;
   const focusChoices = lists('focus').repertoire ?? {};
   const learned = lists('rituals').spellbook ?? [];
@@ -369,6 +447,7 @@ export function SpellsSection({ state, update, compiled, canEdit, index, mesaRul
     if (p.field === 'spellbook') return pickingCaster?.known?.name ?? tr('Grimório', 'Spellbook');
     if (p.field === 'focusChoice') return tr(`Magia de foco — ${compiled.focus.choices.find((c) => c.key === p.choice)?.from ?? ''}`, `Focus spell — ${compiled.focus.choices.find((c) => c.key === p.choice)?.from ?? ''}`);
     if (p.field.startsWith('focus')) return tr('Magias de foco', 'Focus spells');
+    if (p.field === 'innate') return tr(`Magia inata — ${innateChoice(p.choice)?.label ?? ''}`, `Innate spell — ${innateChoice(p.choice)?.label ?? ''}`);
     if (p.field === 'repertoire') return p.rank === 0 ? tr('Repertório — truques', 'Repertoire — cantrips') : tr(`Repertório — rank ${p.rank}`, `Repertoire — rank ${p.rank}`);
     return p.rank === 0 ? tr('Preparar — truques', 'Prepare — cantrips') : tr(`Preparar — rank ${p.rank}`, `Prepare — rank ${p.rank}`);
   };
@@ -395,6 +474,7 @@ export function SpellsSection({ state, update, compiled, canEdit, index, mesaRul
         <Typography color="text.secondary">{tr('Esta classe não conjura magias por espaço. Magias de foco ficam abaixo.', 'This class has no spell slots. Focus spells are below.')}</Typography>
       )}
       {compiled.casters.map(casterCard)}
+      {compiled.innate.map(innateCard)}
 
       <Box sx={[cardSx, { p: 1.5, display: 'flex', flexDirection: 'column', gap: 1.25 }]}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
