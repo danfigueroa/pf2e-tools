@@ -223,6 +223,12 @@ export function exportBuild(state: BuildState, compiled: Compiled, ctx: ExportCo
         ? { [focusTradition]: { [focusAttr]: { abilityBonus: mod[focusAttr], proficiency: (compiled.casters[0]?.rank ?? pr.spell) * 2, itemBonus: 0,
             focusCantrips: compiled.focus.cantrips.map((s) => s.name), focusSpells: compiled.focus.spells.map((s) => s.name) } } }
         : undefined
+    // Magias de foco de classe sem conjuração (warden spells do Ranger, Player Core pg. 152): o rank de magia da classe
+    // também é o da tradição delas.
+    if (focus && focusTradition) {
+        const k = `casting${focusTradition.charAt(0).toUpperCase()}${focusTradition.slice(1)}`
+        proficiencies[k] = Math.max(proficiencies[k] ?? 0, pr.spell * 2)
+    }
 
     // Companheiros.
     const pets: Pet[] = state.companions.filter((c) => c.kind === 'animal').map((c) => companionPet(c, (id) => rules.get(id)))
