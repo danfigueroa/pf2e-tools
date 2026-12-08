@@ -97,8 +97,8 @@ export function MoneyCard({ money }: { money: MoneyApi }) {
                     )}
                     <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>
                         {tr(
-                            `Na ficha do Pathbuilder: ${sheet.pp} pl, ${sheet.gp} po, ${sheet.sp} pp, ${sheet.cp} pc. Se uma versão nova da ficha for publicada com outro dinheiro, vale o da ficha nova.`,
-                            `On the Pathbuilder sheet: ${sheet.pp} pp, ${sheet.gp} gp, ${sheet.sp} sp, ${sheet.cp} cp. If a new version of the sheet is published with different money, the new sheet's wins.`,
+                            `Na ficha publicada: ${sheet.pp} pl, ${sheet.gp} po, ${sheet.sp} pp, ${sheet.cp} pc. Se uma versão nova da ficha for publicada com outro dinheiro, vale o da ficha nova.`,
+                            `On the published sheet: ${sheet.pp} pp, ${sheet.gp} gp, ${sheet.sp} sp, ${sheet.cp} cp. If a new version of the sheet is published with different money, the new sheet's wins.`,
                         )}
                     </Typography>
                 </DialogContent>

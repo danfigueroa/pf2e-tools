@@ -654,7 +654,7 @@ const ByAbilityHint = ({ str, dex, damage }: { str: number; dex: number; damage:
     ].filter(Boolean) as string[]
     if (bits.length === 0) return null
     return (
-        <Tooltip title={tr("Penalidade extra conforme o atributo que a arma usa — a ficha do Pathbuilder não registra isso.", 'Extra penalty depending on the attribute the weapon uses — the Pathbuilder sheet doesn\'t record that.')}>
+        <Tooltip title={tr("Penalidade extra conforme o atributo que a arma usa — a ficha publicada não registra isso.", 'Extra penalty depending on the attribute the weapon uses — the published sheet doesn\'t record that.')}>
             <Typography
                 component="span"
                 sx={{ display: 'block', fontSize: '0.68rem', fontWeight: 700, color: CONDITION_COLOR, cursor: 'help' }}

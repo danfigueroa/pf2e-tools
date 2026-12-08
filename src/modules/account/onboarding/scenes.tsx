@@ -35,7 +35,7 @@ export const SCENES: Scene[] = [
     id: 'ficha',
     label: tr('Ficha', 'Sheet'),
     title: tr('Sua ficha durante a sessão', 'Your sheet during play'),
-    text: tr('Abra a ficha do Criador ou importe a do Pathbuilder. O dano que o mestre aplica aparece nos seus PV, e você marca condições e gasta magias ali mesmo.', 'Open your sheet from the builder or import one from Pathbuilder. Damage from the GM updates your HP, and you can track conditions and spend spell slots right there.'),
+    text: tr('Monte o personagem no Criador e aplique na mesa: a ficha fica aqui. O dano que o mestre aplica aparece nos seus PV, e você marca condições e gasta magias ali mesmo.', 'Build your character in the Builder and apply it to the table: the sheet lives here. Damage from the GM updates your HP, and you can track conditions and spend spell slots right there.'),
     Scene: SheetScene,
   },
   {
