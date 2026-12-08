@@ -17,11 +17,13 @@ export function buildRulesIndex(lists: RuleEntry[][], languages: RuleEntry[]): R
         }
     }
     // O texto da AON às vezes aponta para o id legado (a Seer Elf cita o detect magic `spell-66`): a entrada Remaster que o
-    // substitui (`replaces`) responde por ele, sem tomar o lugar de uma entrada que exista com aquele id.
+    // substitui (`replaces`) responde por ele. A legada continua no catálogo só para ler fichas antigas; quem a cita recebe
+    // o sucessor, porque o Remaster vale quando existe. Entrada Remaster com aquele id nunca é trocada.
     for (const entry of [...byId.values()]) {
-        if (!entry.replaces) continue
+        if (!entry.replaces || !entry.remaster) continue
         const legacy = `${entry.id.split(':')[0]}:${entry.replaces}`
-        if (!byId.has(legacy)) byId.set(legacy, entry)
+        const old = byId.get(legacy)
+        if (!old || (!old.remaster && old.type === entry.type)) byId.set(legacy, entry)
     }
     return {
         get: (id) => (id ? byId.get(id) : undefined),

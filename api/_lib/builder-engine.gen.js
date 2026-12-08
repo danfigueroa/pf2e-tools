@@ -16,9 +16,10 @@ function buildRulesIndex(lists, languages) {
     }
   }
   for (const entry of [...byId2.values()]) {
-    if (!entry.replaces) continue;
+    if (!entry.replaces || !entry.remaster) continue;
     const legacy = `${entry.id.split(":")[0]}:${entry.replaces}`;
-    if (!byId2.has(legacy)) byId2.set(legacy, entry);
+    const old = byId2.get(legacy);
+    if (!old || !old.remaster && old.type === entry.type) byId2.set(legacy, entry);
   }
   return {
     get: (id) => id ? byId2.get(id) : void 0,
