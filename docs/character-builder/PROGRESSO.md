@@ -45,7 +45,7 @@
   - **Idempotência.** Reimportar o Player Core deu 0 alteradas. As 45 inválidas são subações sem nome dentro de itens.
   - **Progressão.** Os níveis de talento e de perícia batem com a AON nas 29 classes. As características das nove classes do elenco estão todas casadas.
   - **Aliases novos em `corrections.json`.** Ranger Weapon Mastery, Rogue Debilitating Strikes, Witch Hexes e Magus Studious Spells. Eles eram necessários porque, sem os livros legados, o caminho pelo `replaced_by` não existe.
-  - **Sem par na AON, fora do elenco.** Inventor (Churning Mind, Perception Expertise, Anvil's Hardness), Oracle (Oracular Curse, Revelation Spells), Sorcerer (Bloodline Spells) e Thaumaturge (Exploit Vulnerability, Reflex Expertise). O motor avisa; os aliases entram conforme essas classes forem conferidas.
+  - **Sem par na AON, fora do elenco.** Inventor (Churning Mind, Perception Expertise, Anvil's Hardness), Kineticist legado (Second, Third e Fourth Gate's Threshold, que a AON publica como um só Gate's Threshold), Oracle (Oracular Curse, Revelation Spells), Sorcerer (Bloodline Spells) e Thaumaturge (Exploit Vulnerability, Reflex Expertise). O motor avisa; os aliases entram conforme essas classes forem conferidas.
 - **1.9 concluída.**
   - **Pacotes da versão `2026.11.2` no bucket `rules`.** 322 arquivos e 10,2 MB no total. Os maiores: `items/consumables` com 1 MB e `core/actions` com 756 KB; os de classe têm dezenas de KB com gzip.
   - **Conferido pelo CDN.** `core/classes` traz as 28 classes, com `featLevels`, `skillIncreaseLevels` e as características ligadas a `class-feature:<aon_id>`.
@@ -422,6 +422,20 @@ Meta: montar a ficha sem abrir livro nem site. Análise de 2026-12-07 em quatro 
 - Build, lint, `build-engine`, `check-builder` (485 conferências) e `check-local-aon` passaram. Não conferido no navegador.
 - Ainda aberto do 5.4: currículo do Wizard, elemento da Elemental, tamanho do repertório além das concedidas e o truque a mais do Loki (talento fora do catálogo Remaster).
 
+### 9.20 — Criador como caminho principal, sem depender do Pathbuilder
+
+Pedido do usuário: o Criador substitui o Pathbuilder por completo, e o legado vale enquanto não houver versão Remaster.
+
+- **Legado vale por padrão.** `8087b27`: `allowsLegacyBook` permite todo livro legado salvo veto (`sources.deny`); o seletor esconde o legado que tem sucessor Remaster. `8375738`: a tela de regras da mesa vira uma lista única de livros, e desmarcar veta. `04a0dd7`: regra 8 do `AGENTS.md` raiz, BASE-DE-REGRAS §8 e REQUISITOS RN-14/RN-20.
+- **Telas.** `f7e826f`, `02b3ad8`, `a27e3cc`: a Ficha, a Iniciativa e a Transformação listam toda ficha publicada da mesa (`usePublishedSheets().characters`), não só os presets; o JSON vira botão secundário. `82dd7c4`: a Início troca "Reimportar do Pathbuilder" por "Editar no Criador". `6372797`: na Ficha Virtual, o principal é "Criar ou editar no Criador" e o upload fica recolhido em "Trazer uma ficha do Pathbuilder". `96caf74`, `ead2905`: textos. Conferido no Brave headless em 320, 375 e 1440 px, em português e inglês, sem barra horizontal.
+- **Regras que o elenco usa.** `7ef944e`, `28b1756`: arma favorecida da divindade do Cleric, pela classe e pela doutrina (Player Core pg. 112), exportada em `specificProficiencies`. `5c8b327`: upgrade que depende de ter um talento (`ownedPredicate`, Ranger Expertise com warden spells, Player Core pg. 152). `6214ea5`: magias de foco no rank da tradição delas. `3b35a84`: a importação deduz a salvaguarda do Path to Perfection pelo export. `c1d73ac`, `a613aae`: Breadth de arquétipo (Player Core pg. 223). `bb2fb0d`: armas de fogo e bestas do Gunslinger pelo `MartialProficiency`. `985a1b2`, `8c80941`: ikons, epítetos, táticas, runas, aparições e tese arcana com a contagem de cada classe (War of Immortals pg. 28 e 10, Battlecry! pg. 21, Impossible Magic pg. 43, Player Core pg. 192). `d46d7e9`: tamanho do repertório de arquétipo. `35c63c4`, `f3c4f01`: currículo da escola do Wizard (espaço a mais por rank e magias no grimório). `1a7d871`, `548e4d2`: Mythic Magic com proficiência mítica (War of Immortals pg. 83).
+- **Importação do legado.** `5389dd2`: `import-rules.mjs --legacy`. Catálogo `2026.12.4` importado e publicado (autorizado pelo usuário ao aprovar o plano): 16.462 entradas novas, 3 alteradas; as 67 inválidas são registros da AON sem ID ou nome. O download do pacote do Foundry estourou os 15 min; a retomada usou `FOUNDRY_TARBALL` com o arquivo baixado pelo `curl` (sha256 `6fedef2efed69560`). Catálogo `2026.12.5`: a segunda passada levou o currículo (19 escolas), o Breadth (18 talentos) e o Mythic Magic.
+- **Legado no motor e nos testes.** `3258623`: o id legado que tem sucessor Remaster responde pelo sucessor. `ac34d67`: recorte da 2026.12.5 com o legado; o `find` do teste prefere o Remaster, como o `byName`; 10 diferenças do elenco passaram a bater (atributos do Brukuthur e do Loki, Advanced Targeting System, Pinch Time, foco do Hearts Folly, Arcane Breadth do Nathaniel). `851817c`, `e075b61`: o "Aeromancer" do Pathbuilder é o Shory Aeromancer (Character Guide pg. 14); a proficiência inata dele no Nathaniel fica como "Pathbuilder fora da regra".
+- **Avisos do elenco com o legado (C6).** Os efeitos não calculados das entradas legadas que o elenco usa não mudam número: Fleshwarp e Automaton escolhem tamanho, o voo do Arcane Propulsion é condicional e o Fighter Dedication só define o atributo da CD de classe.
+- `check-local-aon`: 0 diferentes; do elenco, 450 descrições vêm do catálogo (eram 411) e 39 ainda da AON (eram 78).
+- **Gabarito.** `39a07cf`: a regra da AON é o gabarito do motor; o export do Pathbuilder só testa a importação, e a divergência dele fica como "Pathbuilder fora da regra". `cf9dcd0`, `da9cd95`: regras novas no `AGENTS.md` do Criador e da Ficha; README.
+- Build, lint, `build-engine` e `check-builder` (509 conferências) passaram.
+
 ## F10 — Endurecimento
 
 - **10.1 Compilar no servidor: adotado.** No "Aplicar na mesa", o servidor recompila o `BuildState` salvo e usa o próprio retrato.
@@ -522,16 +536,15 @@ A lista única do que segue aberto. Os "Pendente" de cada fase acima são o regi
 desde então: progressão da doutrina do Cleric, conjuradores de arquétipo e "Trocar talento" a partir da Ficha.
 
 **Depende de pessoas**
-- M1: criar um nível 1 de cada classe do elenco no Pathbuilder e comparar PV, CA, salvaguardas, Percepção e perícias.
+- M1: conferir um nível 1 de cada classe do elenco contra a regra da AON (PV, CA, salvaguardas, Percepção e perícias); o Pathbuilder deixou de ser o gabarito (9.20).
 - M3: aceite com o GM e um jogador de cada mesa.
 - M4: um personagem novo por mesa criado do zero no celular; subir de nível em menos de 5 minutos; CA-02 e CA-06.
 
 **Motor: hoje sai como aviso, não como número**
-- 5.1: Mythic Magic e Arcane Breadth (os inatos de talento e herança saíram na 9.18); frases de magia inata que o leitor não entende seguem como aviso.
-- 5.4: currículo do Wizard, elemento da linhagem Elemental e tamanho do repertório espontâneo além das concedidas (as concedidas de linhagem, mistério e mente consciente saíram na 9.19); o truque a mais do Loki, que vem de talento fora do catálogo Remaster.
-- Ranger Expertise "if you have warden spells" (Player Core pg. 152).
-- 4.2: `MartialProficiency` (armas de fogo do Gunslinger).
-- 4.3: contagem de ikons, táticas, runas, aparições e lições.
+- 5.1: frases de magia inata que o leitor não entende seguem como aviso (Mythic Magic e Breadth saíram na 9.20).
+- 5.4: elemento da linhagem Elemental (currículo e repertório de arquétipo saíram na 9.20).
+- 4.3: lições da Witch (vêm de talentos; as outras contagens saíram na 9.20).
+- Importação, D.5 do plano do Criador como caminho principal: os aumentos de perícia do export que vêm de antecedente ou talento sem regra estruturada (Additional Lore, Reborn Soul) ocupam as vagas da classe, e as perícias de verdade ficam um degrau abaixo (as `prof.*` do `parity-known.json`). O Reborn Soul (Dark Archive Remastered pg. 176) dá aumentos só para os dois Lores no 3º, 7º e 15º sem dizer se é um por nível ou por Lore; o Pathbuilder o modela como dois Additional Lore. Pede decisão da mesa antes de virar regra.
 - 4.7: qualificador de talento ("Assurance (X)") e talentos repetíveis pela regra do próprio talento.
 - 4.8a: conferir o traço dos talentos de destino (o aviso do 12º nível não confere).
 - ABP: o apex de atributo do nível 17.
@@ -541,7 +554,7 @@ desde então: progressão da doutrina do Cleric, conjuradores de arquétipo e "T
 
 **Ficha e plataforma**
 - 9.1: migrar `customRunes.ts` e `homebrewGear.ts` para o conteúdo da mesa (a Ficha ainda não lê caseiro do banco além do talento).
-- 10.4: livros legados e páginas de regra seguem vindo da AON. Pela BASE-DE-REGRAS §8, o livro legado só se importa quando uma mesa o libera (`import-rules.mjs --source "<livro>"`, conferido com `check-local-aon.mjs`).
+- 10.4: páginas de regra seguem vindo da AON (os livros legados entraram no catálogo na 9.20).
 - 10.2: aposentar consertos do `normalizeBuild` só quando nenhuma ficha vier mais de upload do Pathbuilder.
 - 3.10: nomes de conteúdo traduzidos (ancestralidades, classes); dependem do pipeline de descrições.
 - 1B.10 (opcional): pré-traduzir um livro pela fila de descrições.
