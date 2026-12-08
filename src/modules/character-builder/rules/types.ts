@@ -119,6 +119,11 @@ export interface RuleEntry {
     feat?: { archetype?: string[]; skill?: string[]
         /** Dedicação de arquétipo conjurador (Player Core pg. 215), lida do texto da AON. */
         casting?: { className?: string; attribute?: AttributeKey; tradition?: string; type?: 'prepared' | 'spontaneous'; cantrips?: number } }
+    /**
+     * Magias que a subclasse põe no repertório (Sorcerous Gifts da linhagem, Granted Spells do mistério e da mente
+     * consciente): rank 0 = truque; `tradition` quando depende da tradição escolhida (exemplar dracônico).
+     */
+    grantedSpells?: { rank: number; spell: string; tradition?: string }[]
     /** Magias inatas que o talento ou a herança concede (Player Core pg. 298), lidas do texto da AON. */
     innate?: InnateGrant[]
     spell?: { rank?: number; traditions?: string[]; cantrip?: boolean; focus?: boolean; ritual?: boolean; heighten?: string[] }

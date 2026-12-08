@@ -278,6 +278,48 @@ export function innateSpells(markdown, unsupported = []) {
 }
 
 /**
+ * Magias que a subclasse põe no repertório: "Sorcerous Gifts" da linhagem (Player Core 2 pg. 149), "Granted Spells" do
+ * mistério (Player Core 2 pg. 134) e da mente consciente (Dark Archive). Cada linha "- **Cantrip|1st…** [magia](/Spells…)"
+ * vira `{ rank, spell }` (rank 0 = truque). Linha sem magia ("see Draconic Exemplars below") vai para `unsupported`.
+ */
+export function grantedRepertoire(markdown, unsupported = []) {
+    const md = String(markdown ?? '')
+    const head = /\*\*(?:Sorcerous Gifts|Granted Spells)\*\*\s*\n/.exec(md)
+    if (!head) return []
+    const out = []
+    for (const line of md.slice(head.index + head[0].length).split('\n')) {
+        const m = /^-\s*\*\*(Cantrip|(\d+)(?:st|nd|rd|th))\*\*\s*(.*)$/i.exec(line.trim())
+        if (!m) break
+        const rank = m[2] ? Number(m[2]) : 0
+        const ids = [...m[3].matchAll(/\(\/Spells\.aspx\?ID=(\d+)\)/g)].map((x) => `spell-${x[1]}`)
+        if (ids.length === 1) out.push({ rank, spell: ids[0] })
+        else if (!byTradition(md).some((g) => g.rank === rank)) unsupported.push(`${m[1]}: ${m[3].replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').trim()}`.slice(0, 160))
+    }
+    return [...out, ...byTradition(md)]
+}
+
+/**
+ * Tabela de exemplar com coluna "Tradition" (Draconic Exemplars, Player Core 2 pg. 150): a magia do rank depende da
+ * tradição escolhida. Só vale se cada tradição tem uma linha (Elemental Influences é por elemento: fica de fora).
+ */
+function byTradition(md) {
+    const table = /<table>[\s\S]*?<\/table>/.exec(md.slice(md.search(/Exemplar/i)))?.[0]
+    if (!table || !/<th>\s*Tradition\s*<\/th>/.test(table) || !/Sorcerous Gifts/.test(table)) return []
+    const out = []
+    const seen = new Set()
+    for (const row of table.split(/<tr>/).slice(2)) {
+        const cells = [...row.matchAll(/<td>([\s\S]*?)<\/td>/g)].map((c) => c[1].trim())
+        const tradition = cells[1]?.toLowerCase()
+        if (!/^(arcane|divine|occult|primal)$/.test(tradition ?? '') || seen.has(tradition)) return []
+        seen.add(tradition)
+        for (const g of (cells[cells.length - 1] ?? '').matchAll(/(\d+)(?:st|nd|rd|th): \[[^\]]*\]\(\/Spells\.aspx\?ID=(\d+)\)/g)) {
+            out.push({ rank: Number(g[1]), spell: `spell-${g[2]}`, tradition })
+        }
+    }
+    return out
+}
+
+/**
  * Boosts da ancestralidade. A AON escreve o Humano (e afins) como "Two free ability boosts" (Player Core pg. 62:
  * "Attribute Boosts: Two free ability boosts"); o resto vem como nomes de atributo e "Free". Texto desconhecido vai para
  * `unsupported`, nunca some.
@@ -458,6 +500,12 @@ export function deriveRuleData(category, data, entry) {
     case 'heritage': {
         const innate = innateSpells(entry?.markdown, unsupported)
         return innate.length || unsupported.length ? withNotes('innate', innate) : null
+    }
+    case 'bloodline':
+    case 'mystery':
+    case 'conscious-mind': {
+        const granted = grantedRepertoire(entry?.markdown, unsupported)
+        return granted.length || unsupported.length ? withNotes('grantedSpells', granted) : null
     }
     case 'deity':
         return withNotes('deity', deityData(data, unsupported))
