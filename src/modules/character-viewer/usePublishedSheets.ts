@@ -40,7 +40,7 @@ export function usePublishedSheets() {
     }, [])
 
     const find = useCallback(
-        (preset: CharacterPreset) => published.find((p) => p.slug === charSlugFromName(preset.sheetName)) ?? null,
+        (preset: CharacterPreset) => published.find((p) => p.slug === (preset.slug ?? charSlugFromName(preset.sheetName))) ?? null,
         [published],
     )
 
@@ -49,6 +49,15 @@ export function usePublishedSheets() {
 
     /** Publicadas que não são presets da campanha (personagem novo na mesa). */
     const extras = published.filter((p) => !CAMPAIGN_SLUGS.has(p.slug))
+
+    /**
+     * Todos os personagens da mesa: os fixos e toda ficha publicada (pelo Criador ou importada), para a Iniciativa, a
+     * Transformação e o mapa não dependerem de arquivo do Pathbuilder.
+     */
+    const characters: CharacterPreset[] = [
+        ...CAMPAIGN_PRESETS,
+        ...extras.map((p) => ({ name: p.name, sheetName: p.name, class: p.className, level: p.level, filename: '', slug: p.slug })),
+    ]
 
     /** Dono da ficha publicada (`null` = sem dono ou não publicada): quem, além do GM, pode mexer nela. */
     const ownerOf = useCallback(
@@ -59,5 +68,5 @@ export function usePublishedSheets() {
     /** O rascunho em preparo deste personagem, ou `null`. */
     const draftOf = useCallback((slug: string) => drafts.find((d) => d.slug === slug) ?? null, [drafts])
 
-    return { published, find, levelOf, extras, ownerOf, drafts, draftOf }
+    return { published, find, levelOf, extras, characters, ownerOf, drafts, draftOf }
 }

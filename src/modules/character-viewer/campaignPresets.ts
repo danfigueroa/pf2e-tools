@@ -14,8 +14,14 @@ export interface CharacterPreset {
     sheetName: string
     class: string
     level: number
+    /** Arquivo fixo de `public/characters/`; vazio na ficha que só existe publicada (Criador ou importação). */
     filename: string
+    /** Slug da ficha publicada, quando não sai do nome (fichas do Criador). */
+    slug?: string
 }
+
+/** Chave estável do personagem nas listas (arquivo fixo ou slug publicado). */
+export const presetKey = (p: CharacterPreset) => p.filename || `slug:${p.slug ?? charSlugFromName(p.sheetName)}`
 
 /**
  * Os personagens fixos de cada mesa (`services/mesa.ts`). Trocar de mesa
@@ -50,8 +56,9 @@ export const CAMPAIGN_PRESETS: CharacterPreset[] = PRESETS_BY_MESA[currentMesa.i
  * ficar mostrando o personagem do nível anterior.
  */
 export async function loadPresetJson(preset: CharacterPreset): Promise<{ json: unknown; published: PublishedSheet | null }> {
-    const published = await fetchPublished(charSlugFromName(preset.sheetName))
+    const published = await fetchPublished(preset.slug ?? charSlugFromName(preset.sheetName))
     if (published) return { json: published.json, published }
+    if (!preset.filename) throw new Error(tr(`Ficha de ${preset.name} não publicada`, `${preset.name}'s sheet isn't published`))
     const res = await fetch(`/characters/${preset.filename}`)
     if (!res.ok) throw new Error(tr(`Falha ao carregar ${preset.filename}`, `Failed to load ${preset.filename}`))
     return { json: await res.json(), published: null }
