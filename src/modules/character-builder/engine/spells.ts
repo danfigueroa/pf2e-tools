@@ -442,7 +442,7 @@ export interface InnateChoice {
     level: number
     count: number
     options?: string[]
-    list?: { tradition: Tradition | null; cantrip?: boolean; rank?: number }
+    list?: { tradition: Tradition | null; cantrip?: boolean; rank?: number; maxRank?: number }
     chosen: string[]
     /** A tradição é do jogador ("Choose arcane, divine, or occult"). */
     tradition?: { key: string; options: Tradition[]; chosen?: Tradition }
@@ -472,6 +472,8 @@ export function compileInnate(sources: { entry: RuleEntry; level: number }[], st
     mod: Record<AttributeKey, number>
     skillRank: (skill: string) => number
     spells: (id: string) => RuleEntry | undefined
+    /** Atributo da classe conjuradora (Mythic Magic usa ele; sem classe conjuradora, Carisma). */
+    castingAttribute?: AttributeKey | null
 }, pending: Pending[], warnings: Warning[], used: Set<string>, missing: Set<string>): InnateCaster[] {
     const rank: Rank = ctx.level >= 12 ? 2 : 1
     const out: InnateCaster[] = []
@@ -482,6 +484,7 @@ export function compileInnate(sources: { entry: RuleEntry; level: number }[], st
         // Uma fonte pode dar duas tradições (Undead Hunter: divina e arcana): um conjurador por tradição.
         const byTradition = new Map<string, InnateCaster>()
         entry.innate.forEach((grant, g) => {
+            if (grant.minLevel !== undefined && ctx.level < grant.minLevel) return
             const base = `${entry.id}:${g}`
             // Tradição: a do texto, a da lista, ou a escolhida pelo jogador.
             let tradition = (grant.tradition ?? grant.list?.tradition ?? null) as Tradition | null
@@ -496,11 +499,12 @@ export function compileInnate(sources: { entry: RuleEntry; level: number }[], st
                 traditionChoice = { key, options, chosen }
                 if (!chosen) pending.push({ key, label: tr(`${entry.name}: tradição da magia inata`, `${entry.name}: innate spell tradition`), level: at, missing: 1 })
             }
-            const attribute = grant.attribute ?? 'cha'
-            const tKey = `${tradition ?? '-'}:${attribute}`
+            // Mythic Magic (War of Immortals pg. 83): proficiência mítica, nível + 10.
+            const attribute = grant.attribute ?? (grant.mythic ? ctx.castingAttribute ?? 'cha' : 'cha')
+            const tKey = `${tradition ?? '-'}:${attribute}${grant.mythic ? ':mythic' : ''}`
             let caster = byTradition.get(tKey)
             if (!caster) {
-                const prof = ctx.level + 2 * rank
+                const prof = grant.mythic ? ctx.level + 10 : ctx.level + 2 * rank
                 caster = {
                     key: `innate:${entry.id}${byTradition.size ? `:${byTradition.size}` : ''}`, name: entry.name, from: entry.id, tradition, attribute, rank,
                     dc: 10 + prof + ctx.mod[attribute], attack: prof + ctx.mod[attribute], spells: [], choices: [],
@@ -522,7 +526,7 @@ export function compileInnate(sources: { entry: RuleEntry; level: number }[], st
                 }
                 const choice: InnateChoice = {
                     key: `innate:${base}`, label: entry.name, level: at, count, chosen, tradition: traditionChoice,
-                    ...(grant.spells?.length ? { options: grant.spells.map((s) => `spell:${s}`) } : { list: { tradition, cantrip: grant.list?.cantrip, rank: grant.list?.rank } }),
+                    ...(grant.spells?.length ? { options: grant.spells.map((s) => `spell:${s}`) } : { list: { tradition, cantrip: grant.list?.cantrip, rank: grant.list?.rank, maxRank: grant.list?.maxRank } }),
                 }
                 caster.choices.push(choice)
                 if (chosen.length < count) pending.push({ key: choice.key, label: tr(`${entry.name}: magia inata`, `${entry.name}: innate spell`), level: at, missing: count - chosen.length })
@@ -535,12 +539,13 @@ export function compileInnate(sources: { entry: RuleEntry; level: number }[], st
                     if (choice.list) {
                         const cantrip = spell.spell?.cantrip ?? false
                         const wrongKind = choice.list.cantrip ? !cantrip : cantrip
-                        const wrongRank = choice.list.rank !== undefined && (spell.spell?.rank ?? spell.level) !== choice.list.rank
+                        const base = spell.spell?.rank ?? spell.level ?? 0
+                        const wrongRank = (choice.list.rank !== undefined && base !== choice.list.rank) || (choice.list.maxRank !== undefined && base > choice.list.maxRank)
                         const wrongList = tradition && !(spell.spell?.traditions ?? []).some((t) => t.toLowerCase() === tradition)
                         if (wrongKind || wrongRank || wrongList) {
                             warnings.push({ code: 'INNATE_CHOICE', level: 'warn', ref: choice.key, message: tr(
-                                `${spell.name} não cabe em ${entry.name} (${choice.list.cantrip ? 'um truque' : choice.list.rank ? `uma magia de rank ${choice.list.rank}` : 'uma magia'}${tradition ? ` da lista ${tradition}` : ''}).`,
-                                `${spell.name} doesn't fit ${entry.name} (${choice.list.cantrip ? 'a cantrip' : choice.list.rank ? `a rank ${choice.list.rank} spell` : 'a spell'}${tradition ? ` from the ${tradition} list` : ''}).`) })
+                                `${spell.name} não cabe em ${entry.name} (${choice.list.cantrip ? 'um truque' : choice.list.rank ? `uma magia de rank ${choice.list.rank}` : choice.list.maxRank ? `uma magia de rank até ${choice.list.maxRank}` : 'uma magia'}${tradition ? ` da lista ${tradition}` : ''}).`,
+                                `${spell.name} doesn't fit ${entry.name} (${choice.list.cantrip ? 'a cantrip' : choice.list.rank ? `a rank ${choice.list.rank} spell` : choice.list.maxRank ? `a spell of rank ${choice.list.maxRank} or lower` : 'a spell'}${tradition ? ` from the ${tradition} list` : ''}).`) })
                         }
                     }
                 }
@@ -551,7 +556,7 @@ export function compileInnate(sources: { entry: RuleEntry; level: number }[], st
                 if (!spell) { missing.add(id); continue }
                 const cantrip = spell.spell?.cantrip ?? false
                 // Rank: o do texto; sem ele, truque na metade do nível e o resto no rank base. Elevações por nível ou perícia.
-                let r = grant.rank ?? (cantrip ? Math.ceil(ctx.level / 2) : spell.spell?.rank ?? spell.level ?? 1)
+                let r = grant.rank ?? (cantrip || grant.mythic ? Math.ceil(ctx.level / 2) : spell.spell?.rank ?? spell.level ?? 1)
                 for (const h of grant.heighten ?? []) {
                     if (h.level !== undefined && ctx.level >= h.level) r = Math.max(r, h.rank)
                     if (h.skill && h.skillRank !== undefined && ctx.skillRank(h.skill) >= h.skillRank) r = Math.max(r, h.rank)

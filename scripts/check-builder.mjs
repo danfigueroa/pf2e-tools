@@ -286,6 +286,20 @@ console.log('Escolhas contadas de classe (ikons, epítetos, táticas, runas, apa
     expect('Wizard: uma tese arcana no 1º (Player Core pg. 192)', count(cls('Wizard', [[1, 'Arcane Thesis']]), [opt('arcane-thesis', 1)], 'arcane-thesis'), [1])
 }
 
+console.log('Mythic Magic (War of Immortals pg. 83)')
+{
+    const { mythicMagic } = await import('../api/_lib/rules-derived.js')
+    const text = 'When you gain this feat, choose up to three spells of 1st or 2nd rank that take no more than 3 actions to cast. You can spend a [Mythic Point](/Rules.aspx?ID=3320) to cast any of those spells and use mythic proficiency to determine your spell attack rolls and spell DCs. **Special** At 14th level, add one spell of 3rd rank for you to cast using this ability. At 20th level, add one 4th-rank spell.'
+    const grants = mythicMagic(text)
+    expect('texto da AON: três de rank até 2, uma de rank 3 no 14º e uma de rank 4 no 20º', grants.map((g) => [g.choose, g.list.maxRank ?? g.list.rank, g.minLevel ?? 1]), [[3, 2, 1], [1, 3, 14], [1, 4, 20]])
+    const { compileInnate } = await import('../src/modules/character-builder/engine/spells.ts')
+    const entry = { id: 'feat:feat-7292', name: 'Mythic Magic', type: 'feat', innate: grants }
+    const spell = { id: 'spell:spell-1', name: 'Scorching Ray', type: 'spell', level: 1, spell: { rank: 1, traditions: ['arcane'] } }
+    const pend = []
+    const [c] = compileInnate([{ entry, level: 8 }], { choices: { 'innate:feat:feat-7292:0:0': { id: spell.id } } }, { level: 10, mod: { str: 0, dex: 0, con: 0, int: 0, wis: 4, cha: 1 }, skillRank: () => 0, spells: (id) => (id === spell.id ? spell : undefined), castingAttribute: 'wis' }, pend, [], new Set(), new Set())
+    expect('nível 10: CD 10 + 20 (nível + 10) + Sab, magia no rank 5, faltam duas', [c.dc, c.attribute, c.spells[0].rank, pend.map((p) => p.missing)], [34, 'wis', 5, [2]])
+}
+
 console.log('Currículo da escola arcana (Player Core pg. 192)')
 {
     const { schoolCurriculum } = await import('../api/_lib/rules-derived.js')

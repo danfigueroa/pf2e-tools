@@ -636,7 +636,8 @@ export function compileBuild(state: BuildState, baseCtx: CompileContext): Compil
     // Magias inatas (Player Core pg. 298) da herança e dos talentos, lidas do texto da AON; a elevação por perícia usa os
     // ranks finais.
     const innate = compileInnate([...(heritage ? [{ entry: heritage, level: 1 }] : []), ...feats.taken.map((t) => ({ entry: t.entry, level: t.level }))],
-        state, { level, mod, skillRank: (s) => skills.result.rank[s as keyof typeof skills.result.rank] ?? 0, spells: (id) => rules.get(id) },
+        state, { level, mod, skillRank: (s) => skills.result.rank[s as keyof typeof skills.result.rank] ?? 0, spells: (id) => rules.get(id),
+            castingAttribute: casters[0]?.attribute ?? null },
         pending, warnings, used, missingRefs)
     // Pré-requisitos com os ranks finais (os de talentos, características e ajustes já entraram acima).
     prereqWarnings(feats.taken, { ...prereqContext(), focusPool: focus.points > 0,

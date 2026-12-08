@@ -62,13 +62,17 @@ export interface ItemData {
 export interface InnateGrant {
     spells?: string[]
     choose?: number
-    list?: { tradition?: string; traditions?: string[]; cantrip?: boolean; rank?: number }
+    list?: { tradition?: string; traditions?: string[]; cantrip?: boolean; rank?: number; maxRank?: number }
     tradition?: string
     rank?: number
     uses: number
     cantrip?: boolean
     attribute?: AttributeKey
     heighten?: { level?: number; skill?: string; skillRank?: number; rank: number }[]
+    /** Mythic Magic: proficiência mítica, magias elevadas à metade do nível, atributo da classe conjuradora. */
+    mythic?: boolean
+    /** A concessão só vale a partir deste nível ("At 14th level, add one spell"). */
+    minLevel?: number
 }
 
 export interface RuleEntry {
