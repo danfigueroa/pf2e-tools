@@ -174,6 +174,109 @@ export function dedicationCasting(markdown) {
     return compact({ className: key[1].charAt(0).toUpperCase() + key[1].slice(1).toLowerCase(), attribute: attr, tradition, type, cantrips: count })
 }
 
+const USES = [[/\bat will\b/, 0], [/\bonce (?:per|a|each) day\b|\bonce before your next daily preparations\b|^once per day\b/, 1],
+    [/\btwice (?:per|a|each) day\b/, 2], [/\bthree times (?:per|a|each) day\b/, 3]]
+const ORDINAL = '(\\d+)(?:st|nd|rd|th)'
+
+/**
+ * Magias inatas (Player Core pg. 298), lidas do texto da AON de talentos e heranças. Formas reconhecidas:
+ * "You can cast [x](/Spells…) [and|or|your choice of] … as an? <tradição> innate spell/cantrip <frequência>", com rank
+ * ("2nd-rank", "1st-rank x"); "Choose one cantrip/one 2nd-rank spell from the <tradição> spell list" seguida de "You can
+ * cast this … as an innate spell"; elevação "At 9th level, … heightened to 3rd rank" e "If you're a master in Arcana, the
+ * spell is heightened to 3rd rank"; atributo "your spellcasting attribute for these spells is Wisdom". Texto com
+ * benefício a escolher ("Select one of the following") ou frase de concessão sem magia reconhecida vai para `unsupported`.
+ */
+export function innateSpells(markdown, unsupported = []) {
+    const md = String(markdown ?? '')
+    // Talento: o corpo vem depois do "---"; herança não tem o separador, e o corpo vem depois da linha do livro.
+    const head = /^---$/m.test(md) ? md.split(/^---$/m).slice(1).join('\n') : md.replace(/^[\s\S]*?\*\*Source\*\*[^\n]*\n/, '')
+    const body = head
+        .split(/\n\*\*Special\*\*|\n[^\n]* leads to\.\.\./)[0]
+        .replace(/<[^>]+>/g, ' ')
+    const plain = (s) => s.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[_*]/g, '').replace(/\s+/g, ' ').trim()
+    if (!/\binnate\b/i.test(plain(body))) return []
+    const benefit = /[^.]*\b(?:select|choose) one of the following\b[^.]*\./i.exec(plain(body))
+    if (benefit) {
+        unsupported.push(benefit[0].trim().slice(0, 160))
+        return []
+    }
+    const grants = []
+    let list = null
+    let traditions
+    let attribute
+    const sentences = body.replace(/\s+/g, ' ').split(/(?<=[.;])\s+(?=[A-Z_[])/)
+    for (const raw of sentences) {
+        const text = plain(raw)
+        const lower = text.toLowerCase()
+        const attr = /spellcasting (?:attribute|ability)(?: modifier)? for (?:these|this|the) (?:spells?|cantrips?) is (\w+)/i.exec(text)
+        if (attr) attribute = ATTRIBUTES[attr[1].charAt(0).toUpperCase() + attr[1].slice(1).toLowerCase()]
+        const among = /^choose (one|two|three) of the following (?:spells|cantrips)\b/i.exec(text)
+        if (among) {
+            const spells = [...raw.matchAll(/\(\/Spells\.aspx\?ID=(\d+)\)/g)].map((m) => `spell-${m[1]}`)
+            if (spells.length) {
+                list = { spells, choose: NUMBER_WORDS[among[1].toLowerCase()] }
+                continue
+            }
+        }
+        // "Choose arcane, divine, or occult." / "Select divine or primal.": a tradição é do jogador.
+        const traditionPick = /^(?:choose|select) ((?:arcane|divine|occult|primal)(?:,? (?:or )?(?:arcane|divine|occult|primal))+)\.?$/i.exec(text)
+        if (traditionPick) {
+            traditions = [...traditionPick[1].toLowerCase().matchAll(/arcane|divine|occult|primal/g)].map((m) => m[0])
+            continue
+        }
+        const pick = new RegExp(`\\b(?:choose|gain) (?:one|a) (?:common )?(?:${ORDINAL}-rank )?(cantrip|spell)s? from (?:the )?(arcane|divine|occult|primal|chosen|that magical tradition['’]s) (?:spell )?list`, 'i').exec(text)
+        if (pick) {
+            const named = /^(arcane|divine|occult|primal)$/i.test(pick[3]) ? pick[3].toLowerCase() : undefined
+            list = compact({ tradition: named, traditions: named ? undefined : traditions, cantrip: pick[2].toLowerCase() === 'cantrip' || undefined, rank: pick[1] ? Number(pick[1]) : undefined })
+            continue
+        }
+        const last = grants[grants.length - 1]
+        const atLevel = new RegExp(`^at ${ORDINAL} level, (?:these|this|the) (?:spells?|cantrips?) (?:is|are) heightened to ${ORDINAL} rank`, 'i').exec(text)
+        if (atLevel && last) {
+            last.heighten = [...(last.heighten ?? []), { level: Number(atLevel[1]), rank: Number(atLevel[2]) }]
+            continue
+        }
+        // "If you're a master in Arcana, …heightened to 3rd rank; if you're legendary, …4th rank": a perícia vale da cláusula anterior.
+        let skill
+        for (const m of lower.matchAll(new RegExp(`you(?:'re|’re| are) (?:an? )?(master|legendary)(?: in (\\w+))?[^;.]*?heightened to ${ORDINAL} rank`, 'g'))) {
+            skill = m[2] ?? skill
+            if (last && SKILLS.has(skill)) last.heighten = [...(last.heighten ?? []), { skill, skillRank: RANK_WORDS[m[1]], rank: Number(m[3]) }]
+        }
+        if (!/\binnate\b/.test(lower) || !/\b(cast|gain|learn|use)\b/.test(lower) || /^(if|when|while|whenever)\b/.test(lower)) continue
+        const spells = [...raw.matchAll(/\(\/Spells\.aspx\?ID=(\d+)\)/g)].map((m) => `spell-${m[1]}`)
+        const tradition = /\b(arcane|divine|occult|primal)\b/.exec(lower)?.[1]
+        const rankMatch = new RegExp(`${ORDINAL}[- ]rank`).exec(lower)
+        const uses = USES.find(([re]) => re.test(lower))?.[1] ?? (/\bcantrips?\b/.test(lower) ? 0 : 1)
+        const grant = compact({
+            text, tradition, rank: rankMatch ? Number(rankMatch[1]) : undefined, uses,
+            cantrip: /\bcantrips?\b/.test(lower) || undefined,
+        })
+        if (spells.length) {
+            const choose = spells.length > 1 && /\b(your choice of|either|choose)\b/.test(lower) ? 1 : undefined
+            grants.push(compact({ spells: [...new Set(spells)], choose, ...grant }))
+        } else if (list?.spells && /\b(the chosen|these|each of the chosen) (spells?|cantrips?)\b/.test(lower)) {
+            grants.push(compact({ spells: list.spells, choose: list.choose, ...grant }))
+            list = null
+        } else if (list && !list.spells && /\b(this|that|the chosen) (spell|cantrip)\b/.test(lower)) {
+            grants.push(compact({ list, ...grant, tradition: grant.tradition ?? list.tradition, cantrip: list.cantrip ?? grant.cantrip }))
+            list = null
+        } else if (last && /\b(each of these|these|this|the) (?:\w+ )?(?:innate )?(spells?|cantrips?)\b/.test(lower)) {
+            // "You can cast each of these primal innate spells once per day": volta à concessão anterior.
+            const explicit = USES.find(([re]) => re.test(lower))
+            if (explicit) last.uses = explicit[1]
+        } else if (/\b(cast|gain|learn)\b[^.]*\binnate\b/.test(lower)) {
+            unsupported.push(text.slice(0, 160))
+        }
+    }
+    for (const g of grants) {
+        if (attribute) g.attribute = attribute
+        // Sem tradição no texto (a do patrono, a do benfeitor dracônico): a frase vira aviso, e a magia aparece sem tradição.
+        if (!g.tradition && !g.list?.tradition && !g.list?.traditions) unsupported.push(g.text.slice(0, 160))
+        delete g.text
+    }
+    return grants
+}
+
 /**
  * Boosts da ancestralidade. A AON escreve o Humano (e afins) como "Two free ability boosts" (Player Core pg. 62:
  * "Attribute Boosts: Two free ability boosts"); o resto vem como nomes de atributo e "Free". Texto desconhecido vai para
@@ -348,7 +451,13 @@ export function deriveRuleData(category, data, entry) {
     }
     case 'feat': {
         const casting = /dedication$/i.test(String(entry?.name ?? '')) ? dedicationCasting(entry?.markdown) : undefined
-        return casting ? withNotes('feat', { casting }) : null
+        const innate = innateSpells(entry?.markdown, unsupported)
+        if (!casting && !innate.length && !unsupported.length) return null
+        return { ...withNotes('feat', compact({ casting })), ...(innate.length ? { innate } : {}) }
+    }
+    case 'heritage': {
+        const innate = innateSpells(entry?.markdown, unsupported)
+        return innate.length || unsupported.length ? withNotes('innate', innate) : null
     }
     case 'deity':
         return withNotes('deity', deityData(data, unsupported))

@@ -53,6 +53,23 @@ export interface ItemData {
     shield?: { ac?: number; hardness?: number; hp?: number; bt?: number }
 }
 
+/**
+ * Uma concessão de magia inata. `spells` são ids da AON (`spell-1485`); com `choose`, o jogador escolhe N delas. Sem
+ * `spells`, `list` diz de que lista escolher (tradição fixa ou à escolha, truque ou rank). `rank` fixa o rank (sem ele, a
+ * magia sai no rank base; truque, na metade do nível). `uses` = vezes por dia (0 = à vontade).
+ */
+export interface InnateGrant {
+    spells?: string[]
+    choose?: number
+    list?: { tradition?: string; traditions?: string[]; cantrip?: boolean; rank?: number }
+    tradition?: string
+    rank?: number
+    uses: number
+    cantrip?: boolean
+    attribute?: AttributeKey
+    heighten?: { level?: number; skill?: string; skillRank?: number; rank: number }[]
+}
+
 export interface RuleEntry {
     /** `tipo:aon_id`, estável entre renomeações. */
     id: string
@@ -102,6 +119,8 @@ export interface RuleEntry {
     feat?: { archetype?: string[]; skill?: string[]
         /** Dedicação de arquétipo conjurador (Player Core pg. 215), lida do texto da AON. */
         casting?: { className?: string; attribute?: AttributeKey; tradition?: string; type?: 'prepared' | 'spontaneous'; cantrips?: number } }
+    /** Magias inatas que o talento ou a herança concede (Player Core pg. 298), lidas do texto da AON. */
+    innate?: InnateGrant[]
     spell?: { rank?: number; traditions?: string[]; cantrip?: boolean; focus?: boolean; ritual?: boolean; heighten?: string[] }
     item?: ItemData
     /** Conteúdo da mesa (9.1, id `mesa:<uuid>`): o tipo de conteúdo caseiro. */
