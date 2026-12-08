@@ -161,6 +161,24 @@ export function doctrineProgression(markdown, unsupported) {
 const NUMBER_WORDS = { one: 1, two: 2, three: 3, four: 4 }
 
 /**
+ * Currículo da escola arcana (Player Core pg. 192 e 197-199): "**Curriculum** - Cantrips: [x](/Spells.aspx?ID=n), … - 1st:
+ * …". Cada linha vira `{ rank, spells }` (rank 0 = truques), com os IDs da AON.
+ */
+export function schoolCurriculum(markdown) {
+    const text = String(markdown ?? '')
+    const start = text.search(/\*\*Curriculum\*\*/)
+    if (start < 0) return []
+    const body = text.slice(start + 14).split(/\*\*(?!Curriculum)[A-Z][^*]*\*\*/)[0]
+    const out = []
+    for (const m of body.matchAll(/-\s*(Cantrips|(\d+)(?:st|nd|rd|th)):\s*([^\n-]*(?:-(?![^\n]*:)[^\n-]*)*)/g)) {
+        const rank = m[1] === 'Cantrips' ? 0 : Number(m[2])
+        const spells = [...m[3].matchAll(/\/Spells\.aspx\?ID=(\d+)/g)].map((x) => `spell-${x[1]}`)
+        if (spells.length) out.push({ rank, spells })
+    }
+    return out
+}
+
+/**
  * Talentos "Breadth" de arquétipo (Arcane Breadth, Player Core pg. 223, e os de cada classe): "Increase [the number of
  * spells in your repertoire and] the spell slots you gain from <classe> archetype feats by 1 for each spell rank other than
  * your two highest <classe> spell slots".
@@ -524,6 +542,10 @@ export function deriveRuleData(category, data, entry) {
     case 'heritage': {
         const innate = innateSpells(entry?.markdown, unsupported)
         return innate.length || unsupported.length ? withNotes('innate', innate) : null
+    }
+    case 'arcane-school': {
+        const curriculum = schoolCurriculum(entry?.markdown)
+        return curriculum.length ? { curriculum } : null
     }
     case 'bloodline':
     case 'mystery':

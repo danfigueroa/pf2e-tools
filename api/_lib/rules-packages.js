@@ -109,6 +109,7 @@ export function ruleEntryView(entry, mechanics) {
     if (CLASS_OPTIONS.has(entry.category) && data.class) view.classOption = { class: data.class }
     // Magias que a subclasse põe no repertório (Sorcerous Gifts, Granted Spells), lidas do texto da AON.
     if (CLASS_OPTIONS.has(entry.category) && derived.grantedSpells?.length) view.grantedSpells = derived.grantedSpells
+    if (entry.category === 'arcane-school' && derived.curriculum?.length) view.curriculum = derived.curriculum
     if (entry.category === 'class-feature' && derived.classFeature) view.classFeature = derived.classFeature
     if (entry.category === 'doctrine' && derived.doctrine) view.doctrine = derived.doctrine
     if (entry.category === 'feat') view.feat = compact({ archetype: data.archetype, skill: data.skill, casting: derived.feat?.casting, breadth: derived.feat?.breadth })
