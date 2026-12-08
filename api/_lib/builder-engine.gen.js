@@ -4030,7 +4030,7 @@ var DEFAULT_MESA_RULES = Object.freeze({
 });
 var restrictsSources = (rules) => rules.sources.allow.length > 0;
 function allowsLegacyBook(rules, source) {
-  return !(rules.sources.deny ?? []).includes(source) && (rules.sources.legacy !== void 0 ? rules.sources.legacy.includes(source) : rules.legacy && (!restrictsSources(rules) || rules.sources.allow.includes(source)));
+  return !(rules.sources.deny ?? []).includes(source);
 }
 function allowsBook(entry, rules) {
   if (!entry.remaster) return allowsLegacyBook(rules, entry.source.id);

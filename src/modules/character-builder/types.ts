@@ -161,7 +161,9 @@ export interface MesaVariants {
 }
 
 export interface MesaRules {
+    /** `allow` restringe os livros Remaster (vazio = todos); `deny` veta qualquer livro. `legacy` é de regras antigas e não restringe mais. */
     sources: { allow: string[]; deny?: string[]; legacy?: string[] }
+    /** Regras antigas: não restringe mais (o legado vale salvo veto, `allowsLegacyBook`). */
     legacy: boolean
     rarity: { uncommon: Rarity; rare: Rarity }
     variants: MesaVariants

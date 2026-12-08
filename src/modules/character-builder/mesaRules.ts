@@ -78,11 +78,12 @@ export function sanitizeMesaRules(input: unknown): MesaRules {
 /** A mesa escolheu livros? Lista vazia = o GM ainda não restringiu: nada é filtrado nem avisado por livro. */
 export const restrictsSources = (rules: MesaRules) => rules.sources.allow.length > 0
 
-/** Em regras antigas, o interruptor de legado usava a mesma lista de livros do Remaster. */
+/**
+ * O legado vale enquanto não houver versão Remaster (o Remaster é compatível com ele): todo livro legado é permitido,
+ * salvo veto do GM. `legacy` e `sources.legacy` gravados por mesas antigas não restringem mais.
+ */
 export function allowsLegacyBook(rules: MesaRules, source: string): boolean {
-    return !(rules.sources.deny ?? []).includes(source) && (rules.sources.legacy !== undefined
-        ? rules.sources.legacy.includes(source)
-        : rules.legacy && (!restrictsSources(rules) || rules.sources.allow.includes(source)))
+    return !(rules.sources.deny ?? []).includes(source)
 }
 
 export function allowsBook(entry: Pick<RuleEntry, 'remaster' | 'source'>, rules: MesaRules): boolean {

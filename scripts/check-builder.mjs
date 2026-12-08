@@ -277,14 +277,17 @@ console.log('F9.10: permissão de legado por livro')
     const settings = { ...serverStore.DEFAULT_MESA_RULES, sources: { allow: [remasterBook], legacy: [legacyBook] } }
     R('lista de legado valida e remove duplicatas', { sources: { allow: [remasterBook], legacy: [legacyBook, 'errado', legacyBook] } }, settings)
     const old = { id: 'spell:spell-1', name: 'Teste', type: 'spell', remaster: false, source: { id: legacyBook } }
-    expect('liberação independente do Remaster', clientRules.allowedAtTable(old, settings), true)
-    expect('negação explícita prevalece', clientRules.allowedAtTable(old, { ...settings, sources: { ...settings.sources, deny: [legacyBook] } }), false)
-    expect('regras antigas respeitam interruptor e lista', [clientRules.allowedAtTable(old, { ...noBooks, legacy: true }),
-        clientRules.allowedAtTable(old, { ...settings, legacy: true, sources: { allow: [remasterBook] } })], [true, false])
+    expect('legado vale por padrão, sem lista nem interruptor', [clientRules.allowedAtTable(old, noBooks), clientRules.allowedAtTable(old, { ...noBooks, legacy: false, sources: { allow: [remasterBook] } })], [true, true])
+    expect('mesa antiga com lista de legado não restringe outro livro', clientRules.allowedAtTable({ ...old, source: { id: 'source:source-3' } }, settings), true)
+    expect('veto do GM vence', clientRules.allowedAtTable(old, { ...settings, sources: { ...settings.sources, deny: [legacyBook] } }), false)
+    const sup = { ...old, id: 'spell:spell-9', superseded: true }
+    const succ = { id: 'spell:spell-10', name: 'Teste R', type: 'spell', remaster: true, replaces: 'spell-1', aon: { id: 'spell-10' }, source: { id: remasterBook } }
+    const { pickerEditions } = await import('../src/modules/character-builder/remaster.ts')
+    expect('seletor: legado sem sucessor entra, substituído some (também sem regras da mesa)', [pickerEditions([old, sup, succ], noBooks).map((e) => e.id), pickerEditions([{ ...old, id: 'spell:spell-2' }, sup], null).map((e) => e.id)], [['spell:spell-10'], ['spell:spell-2']])
     const spell = { ...hf, spellcasting: { class: { prepared: { 1: [old.id, old.id] } } } }
     const spellRules = { ...rules, get: (id) => id === old.id ? old : rules.get(id) }
     const count = (mesaRules) => compileBuild(spell, { rules: spellRules, mesaRules }).warnings.filter((w) => w.code === 'LEGACY_NOT_ALLOWED' && w.entryId === old.id).length
-    expect('magia preparada duas vezes avisa uma vez e o livro liberado resolve', [count(noBooks), count(settings)], [1, 0])
+    expect('magia preparada duas vezes de livro vetado avisa uma vez; sem veto não avisa', [count({ ...noBooks, sources: { allow: [], deny: [legacyBook] } }), count(settings)], [1, 0])
 }
 
 console.log('F9.10: vínculos da AON nos pacotes')
@@ -312,8 +315,8 @@ console.log('F9.10: vínculos da AON nos pacotes')
     expect('busca pelo nome legado alcança o sucessor com vínculo só de ida', list.find((e) => e.aon.id === 'feat-4').previousNames, ['Teste 1'])
     const offer = (rules, exceptions) => pickerEditions(list, rules, exceptions).map((e) => e.id)
     expect('seletor omite o legado substituído e mantém homônimo sem vínculo', [offer(settings).includes('feat:feat-1'), offer(settings).includes(old.id)], [false, true])
-    expect('legado só no livro liberado, inclusive sem as regras carregadas', [offer(noBooks).includes(old.id), offer(null).includes(old.id)], [false, false])
-    expect('exceção do personagem libera o livro para esta escolha', offer(noBooks, new Set([old.id])).includes(old.id), true)
+    expect('legado sem sucessor vale por padrão, inclusive sem as regras carregadas; o veto o tira', [offer(noBooks).includes(old.id), offer(null).includes(old.id), offer({ ...noBooks, sources: { allow: [], deny: [old.source.id] } }).includes(old.id)], [true, true, false])
+    expect('exceção do personagem libera o livro vetado para esta escolha', offer({ ...noBooks, sources: { allow: [], deny: [old.source.id] } }, new Set([old.id])).includes(old.id), true)
     expect('pacote anterior usa legacy_id e rejeita referência a outra categoria', legacyLinks([revised, { ...revised, id: 'feat:feat-12', replaces: 'class-1' }]).map((l) => l.id), ['feat:feat-1'])
 
     const legacy = 'spell:spell-1', next = 'spell:spell-2'

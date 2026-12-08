@@ -40,10 +40,11 @@ export function legacyLinks(entries: RuleEntry[]): RemasterLink[] {
     return [...links.values()]
 }
 
+/** O seletor: Remaster, conteúdo da mesa e o legado sem sucessor Remaster de livro não vetado (o legado vale enquanto o Remaster não o substituir). */
 export function pickerEditions(entries: RuleEntry[], rules: MesaRules | null, exceptions?: ReadonlySet<string>): RuleEntry[] {
     const replaced = new Set(legacyLinks(entries).map((row) => row.id))
     return entries.filter((e) => e.remaster || e.source.id === 'mesa' ||
-        (!e.superseded && !replaced.has(e.id) && (exceptions?.has(e.id) || (rules && allowsLegacyBook(rules, e.source.id)))))
+        (!e.superseded && !replaced.has(e.id) && (exceptions?.has(e.id) || !rules || allowsLegacyBook(rules, e.source.id))))
 }
 
 /** Percorra só campos de referência. Chaves de instância, qualificadores, texto livre e histórico são do jogador. */
