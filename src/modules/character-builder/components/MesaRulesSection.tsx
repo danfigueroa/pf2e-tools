@@ -8,7 +8,7 @@ import { fetchMesaRules, saveMesaRules } from '../../../services/builds';
 import { displayFont } from '../../../theme';
 import { locale, tr } from '../../../i18n';
 import { sources, type RuleSource } from '../rules';
-import { allowsLegacyBook, sanitizeMesaRules } from '../mesaRules';
+import { allowsBook, sanitizeMesaRules } from '../mesaRules';
 import type { MesaRules, MesaVariants, Rarity } from '../types';
 import { SectionHead } from './ui';
 import { cardSx } from './uiTokens';
@@ -46,7 +46,6 @@ const LEVELS = Array.from({ length: 20 }, (_, i) => i + 1);
 export function MesaRulesSection() {
   const [rules, setRules] = useState<MesaRules | null>(null);
   const [books, setBooks] = useState<RuleSource[] | null>(null);
-  const [edition, setEdition] = useState<'allow' | 'legacy'>('allow');
   const [filter, setFilter] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -89,18 +88,22 @@ export function MesaRulesSection() {
     setRules({ ...rules, ...patch });
   };
   const setVariant = (patch: Partial<MesaVariants>) => change({ variants: { ...rules.variants, ...patch } });
-  const previousBooks = rules.sources.allow.length ? rules.sources.allow : (books ?? []).map((b) => b.id);
-  const legacyBooks = rules.sources.legacy ?? (rules.legacy ? previousBooks : []);
-  const allowed = new Set(edition === 'allow' ? rules.sources.allow : legacyBooks);
-  const markBooks = (ids: string[], on: boolean) => {
-    const next = new Set(allowed);
-    for (const id of ids) {
-      if (rules.sources.deny?.includes(id)) continue;
-      if (on) next.add(id);
-      else next.delete(id);
+  // Remaster e legado na mesma lista: desmarcar veta o livro (`deny`); o legado vale salvo veto (`allowsLegacyBook`).
+  const isOn = (b: RuleSource) => allowsBook({ remaster: b.remaster, source: { id: b.id } }, rules);
+  const allowedCount = (books ?? []).filter(isOn).length;
+  const markBooks = (list: RuleSource[], on: boolean) => {
+    const allow = new Set(rules.sources.allow);
+    const deny = new Set(rules.sources.deny ?? []);
+    for (const b of list) {
+      if (on) {
+        deny.delete(b.id);
+        if (b.remaster && allow.size) allow.add(b.id);
+      } else {
+        deny.add(b.id);
+        allow.delete(b.id);
+      }
     }
-    // Fixe o legado antigo antes de mudar a lista Remaster compartilhada pelas mesas anteriores.
-    change({ sources: { ...rules.sources, legacy: legacyBooks, [edition]: [...next].sort() } });
+    change({ sources: { allow: [...allow].sort(), ...(deny.size ? { deny: [...deny].sort() } : {}) } });
   };
 
   const save = async () => {
@@ -174,21 +177,17 @@ export function MesaRulesSection() {
         </TextField>
       </Box>
 
-      <SectionHead note={tr(`${allowed.size} marcados`, `${allowed.size} selected`)}>{tr('Livros liberados', 'Allowed books')}</SectionHead>
-      <TextField select size="small" label={tr('Edição', 'Edition')} value={edition} sx={{ mt: 1, mb: 1, minWidth: 160 }}
-        onChange={(e) => setEdition(e.target.value === 'legacy' ? 'legacy' : 'allow')}>
-        <MenuItem value="allow">{tr('Remaster', 'Remaster')}</MenuItem>
-        <MenuItem value="legacy">{tr('Legado', 'Legacy')}</MenuItem>
-      </TextField>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-        {edition === 'allow' && allowed.size === 0 ? tr('Sem seleção, o Remaster usa todos os livros permitidos.', 'An empty selection includes all permitted books for Remaster content.')
-          : tr(`${allowed.size} de ${books?.length ?? '…'} livros do catálogo.`, `${allowed.size} of ${books?.length ?? '…'} catalog books.`)}
+      <SectionHead note={tr(`${allowedCount} marcados`, `${allowedCount} selected`)}>{tr('Livros liberados', 'Allowed books')}</SectionHead>
+      <Typography variant="body2" color="text.secondary" sx={{ mt: 1, mb: 1 }}>
+        {tr('O Remaster é compatível com o legado: enquanto um talento, classe ou item não tiver versão Remaster, vale a versão legada, com a etiqueta Legado. Desmarque um livro para vetá-lo nesta mesa.',
+          'Remaster is compatible with legacy: until a feat, class or item gets a Remaster version, the legacy version applies, tagged Legacy. Uncheck a book to ban it at this table.')}
+        {' '}{tr(`${allowedCount} de ${books?.length ?? '…'} livros do catálogo.`, `${allowedCount} of ${books?.length ?? '…'} catalog books.`)}
       </Typography>
       <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ my: 1, alignItems: { sm: 'center' } }}>
         <TextField size="small" label={tr('Filtrar livros', 'Filter books')} value={filter} onChange={(e) => setFilter(e.target.value)} sx={{ flex: 1 }} />
         <Stack direction="row" spacing={1}>
-          <Button size="small" disabled={!shown.length} onClick={() => markBooks(shown.map((b) => b.id), true)}>{tr('Marcar todos', 'Select all')}</Button>
-          <Button size="small" disabled={!shown.length} onClick={() => markBooks(shown.map((b) => b.id), false)}>{tr('Desmarcar', 'Clear')}</Button>
+          <Button size="small" disabled={!shown.length} onClick={() => markBooks(shown, true)}>{tr('Marcar todos', 'Select all')}</Button>
+          <Button size="small" disabled={!shown.length} onClick={() => markBooks(shown, false)}>{tr('Desmarcar', 'Clear')}</Button>
         </Stack>
       </Stack>
       {!books ? <Skeleton variant="rounded" height={120} /> : (
@@ -196,7 +195,7 @@ export function MesaRulesSection() {
           display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>
           {shown.map((b) => (
             <FormControlLabel key={b.id} sx={{ mr: 0, minWidth: 0, '& .MuiFormControlLabel-label': { overflowWrap: 'anywhere' } }}
-              control={<Checkbox size="small" disabled={rules.sources.deny?.includes(b.id)} checked={edition === 'legacy' ? allowsLegacyBook(rules, b.id) : allowed.has(b.id)} onChange={(e) => markBooks([b.id], e.target.checked)} />}
+              control={<Checkbox size="small" checked={isOn(b)} onChange={(e) => markBooks([b], e.target.checked)} />}
               label={<Typography variant="body2">{b.name}{b.remaster ? '' : tr(' (legado)', ' (legacy)')}</Typography>} />
           ))}
         </Box>
