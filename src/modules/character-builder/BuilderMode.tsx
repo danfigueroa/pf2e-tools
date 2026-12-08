@@ -259,7 +259,7 @@ export function BuilderMode({ buildId }: { buildId: string }) {
   } : undefined;
 
   const name = (id?: string) => (id ? rules.index?.get(id)?.name : undefined);
-  const subclass = compiled?.classChoices.find((c) => c.level === 1 && c.chosen);
+  const subclass = compiled?.classChoices.find((c) => c.level === 1 && c.chosen && !c.counted);
   const subclassName = subclass ? subclass.options.find((o) => o.id === subclass.chosen)?.name ?? name(subclass.chosen) : undefined;
   const subtitle = heroSubtitle({ className: clsName, level: state.level, ancestry: name(state.origin.ancestry), subclass: subclassName });
   const publish = canEdit ? publishOf(build) : 'readonly';

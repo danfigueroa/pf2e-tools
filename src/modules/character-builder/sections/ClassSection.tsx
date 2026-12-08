@@ -104,7 +104,7 @@ export function ClassSection({ state, update, core, mesaRules, canEdit, index, c
         // Como a classe: o campo mostra a escolha e abre o seletor completo (lista, descrição e fatos de cada opção).
         return (
           <Box key={slot.key} sx={{ display: 'flex', flexDirection: 'column', gap: 1, mt: 0.5 }}>
-            <SectionHead note={tr('subclasse · nível 1', 'subclass · level 1')}>{slot.label}</SectionHead>
+            <SectionHead note={slot.counted ? tr('escolha de classe · nível 1', 'class choice · level 1') : tr('subclasse · nível 1', 'subclass · level 1')}>{slot.label}</SectionHead>
             <Folio icon={<SubclassIcon />} label={slot.label} todo={!chosen && canEdit} disabled={!!slot.fixed && !chosen}
               onClick={() => setPicker(slot.key)}
               name={chosen?.name ?? tr(`Escolher ${slot.label.toLowerCase()}`, `Choose ${slot.label.toLowerCase()}`)}
