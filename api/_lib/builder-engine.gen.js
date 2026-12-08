@@ -5567,13 +5567,17 @@ function slotKeyFromLabel(label2, className, level) {
   if (m) return `ancestry-feat-${m[2]}`;
   return null;
 }
+var PATHBUILDER_NAMES = {
+  // Character Guide pg. 14: talento humano de 9º, fly de 4º rank inato uma vez por dia (o export traz o mesmo inato).
+  aeromancer: "Shory Aeromancer"
+};
 function importPathbuilder(b, ctx, opts = {}) {
   const { rules } = ctx;
   const notFound = [];
   const guesses = [];
   const find = (name, type) => {
     if (!name || name === "Not set" || name === "None selected") return void 0;
-    const e = rules.byName(name, type);
+    const e = rules.byName(name, type) ?? (PATHBUILDER_NAMES[name.toLowerCase()] ? rules.byName(PATHBUILDER_NAMES[name.toLowerCase()], type) : void 0);
     if (!e) notFound.push(name);
     return e;
   };

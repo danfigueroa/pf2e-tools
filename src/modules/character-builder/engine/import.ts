@@ -51,13 +51,22 @@ export function slotKeyFromLabel(label: string, className: string, level: number
     return null
 }
 
+/**
+ * Nomes que o Pathbuilder encurta e que a AON publica com outro nome, conferidos pelo efeito no export. Só entra par
+ * com a mesma regra dos dois lados.
+ */
+export const PATHBUILDER_NAMES: Record<string, string> = {
+    // Character Guide pg. 14: talento humano de 9º, fly de 4º rank inato uma vez por dia (o export traz o mesmo inato).
+    aeromancer: 'Shory Aeromancer',
+}
+
 export function importPathbuilder(b: BuildInfo, ctx: CompileContext, opts: { reconcile?: boolean } = {}): { state: BuildState; report: ImportReport } {
     const { rules } = ctx
     const notFound: string[] = []
     const guesses: string[] = []
     const find = (name: string | undefined | null, type?: string): RuleEntry | undefined => {
         if (!name || name === 'Not set' || name === 'None selected') return undefined
-        const e = rules.byName(name, type)
+        const e = rules.byName(name, type) ?? (PATHBUILDER_NAMES[name.toLowerCase()] ? rules.byName(PATHBUILDER_NAMES[name.toLowerCase()], type) : undefined)
         if (!e) notFound.push(name)
         return e
     }
