@@ -11,7 +11,8 @@ import {
     Typography,
     Alert,
 } from '@mui/material'
-import { CloudUpload as UploadIcon } from '@mui/icons-material'
+import { CloudUpload as UploadIcon, PersonAddAlt1 as BuilderIcon } from '@mui/icons-material'
+import { Link } from 'react-router-dom'
 import { CAMPAIGN_PRESETS, loadPresetJson, type CharacterPreset } from '../campaignPresets'
 import { usePublishedSheets } from '../usePublishedSheets'
 import { fetchPublished, type PublishedSheet, type SheetDraft } from '../../../services/sheets'
@@ -86,6 +87,7 @@ const DraftRow = ({ draft, canDrive, onResume }: { draft: SheetDraft; canDrive: 
 export const UploadCard = ({ onJson, error, onResume }: Props) => {
     const inputRef = useRef<HTMLInputElement>(null)
     const [loadingPreset, setLoadingPreset] = useState<string | null>(null)
+    const [showImport, setShowImport] = useState(false)
 
     const { levelOf, find, extras, drafts, draftOf, ownerOf } = usePublishedSheets()
     const role = useRole()
@@ -132,7 +134,7 @@ export const UploadCard = ({ onJson, error, onResume }: Props) => {
                 <Typography variant="h4" component="h2" sx={{ fontWeight: 700, mb: 1, textAlign: 'center' }}>
                     {tr('Ficha Virtual', 'Virtual Sheet')}</Typography>
                 <Typography color="text.secondary" sx={{ mb: 3, lineHeight: 1.6, textAlign: 'center' }}>
-                    {tr('Selecione um personagem da campanha ou carregue seu próprio arquivo JSON.', 'Select a campaign character or load your own JSON file.')}</Typography>
+                    {tr('Selecione um personagem da mesa. Personagem novo nasce no Criador e chega aqui ao aplicar na mesa.', 'Select a table character. New characters are made in the Builder and show up here once applied to the table.')}</Typography>
 
                 {drafts.length > 0 && (
                     <>
@@ -149,7 +151,7 @@ export const UploadCard = ({ onJson, error, onResume }: Props) => {
                 {/* Mesa nova, sem preset nem ficha publicada ainda: sem o título de uma lista vazia. */}
                 {CAMPAIGN_PRESETS.length + extras.length > 0 && (
                     <Typography variant="overline" sx={{ color: 'text.secondary', display: 'block', mb: 1.5 }}>
-                        {tr('Fichas da Campanha', 'Campaign Sheets')}</Typography>
+                        {tr('Personagens da mesa', 'Table characters')}</Typography>
                 )}
 
                 <Box
@@ -217,10 +219,11 @@ export const UploadCard = ({ onJson, error, onResume }: Props) => {
                     ))}
                 </Box>
 
-                <Divider sx={{ mb: 3 }}>
-                    <Typography variant="caption" color="text.secondary">
-                        {tr('atualizou no Pathbuilder? envie o JSON', 'updated in Pathbuilder? upload the JSON')}</Typography>
-                </Divider>
+                {/* O personagem nasce e muda no Criador; o arquivo do Pathbuilder é só a migração de quem já tem ficha lá. */}
+                <Box sx={{ textAlign: 'center', mb: 2 }}>
+                    <Button component={Link} to="/personagens" variant="contained" size="large" startIcon={<BuilderIcon />}>
+                        {tr('Criar ou editar no Criador', 'Create or edit in the Builder')}</Button>
+                </Box>
 
                 <input
                     ref={inputRef}
@@ -234,16 +237,25 @@ export const UploadCard = ({ onJson, error, onResume }: Props) => {
                     }}
                 />
 
+                <Divider sx={{ mb: 1.5 }} />
                 <Box sx={{ textAlign: 'center' }}>
-                    <Button
-                        variant="outlined"
-                        size="large"
-                        startIcon={<UploadIcon />}
-                        onClick={() => inputRef.current?.click()}
-                        disabled={loadingPreset !== null}
-                    >
-                        {tr('Escolher arquivo JSON', 'Choose JSON file')}</Button>
+                    <Button size="small" onClick={() => setShowImport((v) => !v)} aria-expanded={showImport}>
+                        {tr('Trazer uma ficha do Pathbuilder', 'Bring a sheet from Pathbuilder')}</Button>
                 </Box>
+                {showImport && (
+                    <Box sx={{ mt: 1.5, textAlign: 'center' }}>
+                        <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5, textAlign: 'left' }}>
+                            {tr('Para quem já tem o personagem no Pathbuilder: envie o export (JSON) uma vez. Ele vira um personagem do Criador, e daí em diante a ficha muda por lá.',
+                                'For a character you already have in Pathbuilder: upload its export (JSON) once. It becomes a Builder character, and from then on the sheet changes there.')}</Typography>
+                        <Button
+                            variant="outlined"
+                            startIcon={<UploadIcon />}
+                            onClick={() => inputRef.current?.click()}
+                            disabled={loadingPreset !== null}
+                        >
+                            {tr('Escolher arquivo JSON', 'Choose JSON file')}</Button>
+                    </Box>
+                )}
 
                 {error && (
                     <Alert severity="error" sx={{ mt: 3, textAlign: 'left' }}>
@@ -251,16 +263,6 @@ export const UploadCard = ({ onJson, error, onResume }: Props) => {
                     </Alert>
                 )}
 
-                <Box sx={{ mt: 3, fontSize: '0.78rem', color: 'text.secondary', textAlign: 'left' }}>
-                    <Typography variant="caption" sx={{ display: 'block', mb: 0.5 }}>
-                        {tr('Formatos suportados:', 'Supported formats:')}
-                    </Typography>
-                    <Typography variant="caption" sx={{ display: 'block', opacity: 0.85 }}>
-                        {tr('• Export do Pathbuilder 2e (campo ', '• Pathbuilder 2e export (field ')}<code>build</code>)
-                    </Typography>
-                    <Typography variant="caption" sx={{ display: 'block', opacity: 0.85 }}>
-                        {tr('• Enviar a ficha de um personagem da mesa permite publicar a versão nova para todos', '• Uploading the sheet of a character at the table lets you publish the new version for everyone')}</Typography>
-                </Box>
             </CardContent>
         </Card>
     )
