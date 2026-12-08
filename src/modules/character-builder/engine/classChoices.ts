@@ -1,7 +1,7 @@
 // Escolhas de classe (subclasse): doutrina, racket, metodologia, consciência… Cada tipo da AON pertence a uma classe e é
-// uma escolha só, no nível da característica que a abre (o texto de cada classe na AON: "choose a …"). Tipos com várias
-// escolhas ou contagem por nível (ikons, táticas, runas, aparições, lições, tese arcana) ficam fora até serem conferidos:
-// o motor avisa em vez de inventar a quantidade.
+// uma escolha só, no nível da característica que a abre (o texto de cada classe na AON: "choose a …"). Os tipos com
+// várias escolhas por nível (ikons, epítetos, táticas, runas, aparições) seguem a contagem do texto de cada classe
+// (`COUNTED_CHOICE_TYPES`); as lições da Witch vêm de talentos e continuam como aviso.
 import { tr } from '../../../i18n'
 import type { RuleEntry } from '../rules/types'
 
@@ -32,12 +32,37 @@ export const CLASS_CHOICE_TYPES: Record<string, ChoiceType> = {
     'research-field': { className: 'Alchemist', label: tr('Campo de pesquisa', 'Research field'), feature: /research field/i },
     style: { className: 'Swashbuckler', label: tr('Estilo', 'Style'), feature: /style/i },
     way: { className: 'Gunslinger', label: tr('Caminho', 'Way'), feature: /\bway\b/i },
+    // Player Core pg. 192: uma tese no 1º nível.
+    'arcane-thesis': { className: 'Wizard', label: tr('Tese arcana', 'Arcane thesis'), feature: /arcane thesis/i },
+}
+
+/**
+ * Escolhas contadas: cada degrau abre `count` vagas no nível da característica (ou em `level`, quando a contagem é
+ * de tabela). `sameLevel`: só opções do nível do degrau (epíteto raiz 3, domínio 7, soberania 15).
+ */
+interface CountStep { feature?: RegExp; level?: number; count: number; sameLevel?: boolean }
+export const COUNTED_CHOICE_TYPES: Record<string, { className: string; label: string; steps: CountStep[]; upToLevel?: boolean }> = {
+    // War of Immortals pg. 28: "Select three ikons".
+    ikon: { className: 'Exemplar', label: tr('Ikon', 'Ikon'), steps: [{ feature: /ikons/i, count: 3 }] },
+    // War of Immortals pg. 28: Root, Dominion e Sovereignty Epithet, uma de cada.
+    epithet: { className: 'Exemplar', label: tr('Epíteto', 'Epithet'), steps: [
+        { feature: /^root epithet$/i, count: 1, sameLevel: true }, { feature: /^dominion epithet$/i, count: 1, sameLevel: true },
+        { feature: /^sovereignty epithet$/i, count: 1, sameLevel: true }] },
+    // Battlecry! pg. 21: folio com cinco táticas; Expert, Master e Legendary Tactician somam duas cada.
+    tactic: { className: 'Commander', label: tr('Tática', 'Tactic'), steps: [
+        { feature: /^tactics$/i, count: 5 }, { feature: /^expert tactician$/i, count: 2 }, { feature: /^master tactician$/i, count: 2 },
+        { feature: /^legendary tactician$/i, count: 2 }] },
+    // Impossible Magic pg. 43 (Runic Repertoire): 4 runas no 1º, 6 no 5º, 8 no 9º, 10 no 13º e 12 no 17º; runa até o nível.
+    'runesmith-rune': { className: 'Runesmith', label: tr('Runa', 'Rune'), upToLevel: true, steps: [
+        { level: 1, count: 4 }, { level: 5, count: 2 }, { level: 9, count: 2 }, { level: 13, count: 2 }, { level: 17, count: 2 }] },
+    // War of Immortals pg. 10: duas aparições; Third e Fourth Apparition somam uma cada (escolha das preparações diárias).
+    apparition: { className: 'Animist', label: tr('Aparição', 'Apparition'), steps: [
+        { feature: /^apparition attunement$/i, count: 2 }, { feature: /^third apparition$/i, count: 1 }, { feature: /^fourth apparition$/i, count: 1 }] },
 }
 
 /** Tipos com contagem que o motor ainda não conhece: aviso, sem slot. */
 export const UNCOUNTED_CHOICE_TYPES: Record<string, string> = {
-    ikon: 'Exemplar', epithet: 'Exemplar', tactic: 'Commander', 'runesmith-rune': 'Runesmith', apparition: 'Animist',
-    lesson: 'Witch', 'arcane-thesis': 'Wizard',
+    lesson: 'Witch',
 }
 
 export interface ClassChoiceSlot {
@@ -46,6 +71,8 @@ export interface ClassChoiceSlot {
     level: number
     label: string
     options: RuleEntry[]
+    /** Uma de várias vagas do mesmo tipo (ikons, táticas…), não a subclasse. */
+    counted?: boolean
 }
 
 /** Slots de escolha de classe para a classe escolhida, com o nível da característica que os abre. */
@@ -58,6 +85,21 @@ export function classChoiceSlots(cls: RuleEntry | undefined, options: RuleEntry[
         const level = features.find((f) => spec.feature.test(f.name))?.level ?? 1
         const list = options.filter((o) => o.type === type)
         if (list.length) out.push({ key: `class-choice:${type}`, type, level, label: spec.label, options: list })
+    }
+    for (const [type, spec] of Object.entries(COUNTED_CHOICE_TYPES)) {
+        if (spec.className.toLowerCase() !== cls.name.toLowerCase()) continue
+        const list = options.filter((o) => o.type === type)
+        if (!list.length) continue
+        let n = 0
+        for (const step of spec.steps) {
+            const level = step.level ?? (step.feature ? features.find((f) => step.feature!.test(f.name))?.level : undefined)
+            if (level === undefined) continue
+            const opts = step.sameLevel ? list.filter((o) => o.level === level) : spec.upToLevel ? list.filter((o) => (o.level ?? 0) <= level) : list
+            for (let i = 0; i < step.count; i++) {
+                n++
+                out.push({ key: `class-choice:${type}:${n}`, type, level, label: `${spec.label} ${n}`, options: opts.length ? opts : list, counted: true })
+            }
+        }
     }
     return out
 }

@@ -270,6 +270,22 @@ expect('livro não liberado na mesa avisa', compileBuild(hf, { rules, mesaRules:
 const noBooks = { ...serverStore.DEFAULT_MESA_RULES, sources: { allow: [] } }
 expect('mesa sem livros escolhidos não avisa por livro', compileBuild(hf, { rules, mesaRules: noBooks }).warnings.some((w) => w.code === 'SOURCE_NOT_ALLOWED'), false)
 
+console.log('Escolhas contadas de classe (ikons, epítetos, táticas, runas, aparições)')
+{
+    const { classChoiceSlots } = await import('../src/modules/character-builder/engine/classChoices.ts')
+    const opt = (type, n, level) => ({ id: `${type}:t-${n}`, name: `${type} ${n}`, type, level, source: { id: 's' }, aon: { id: 'x' }, remaster: true })
+    const cls = (name, features) => ({ id: 'class:t', name, type: 'class', class: { features: features.map(([level, f]) => ({ level, name: f })) } })
+    const count = (c, opts, type) => classChoiceSlots(c, opts).filter((s) => s.type === type).map((s) => s.level)
+    const tactics = Array.from({ length: 12 }, (_, i) => opt('tactic', i))
+    expect('Commander: 5 táticas no 1º e +2 em cada Tactician (Battlecry! pg. 21)', count(cls('Commander', [[1, 'Tactics'], [7, 'Expert Tactician'], [15, 'Master Tactician'], [19, 'Legendary Tactician']]), tactics, 'tactic'), [1, 1, 1, 1, 1, 7, 7, 15, 15, 19, 19])
+    const epithets = [opt('epithet', 1, 3), opt('epithet', 2, 7), opt('epithet', 3, 15)]
+    const ex = classChoiceSlots(cls('Exemplar', [[1, 'Divine Spark and Ikons'], [3, 'Root Epithet'], [7, 'Dominion Epithet'], [15, 'Sovereignty Epithet']]), [...epithets, ...Array.from({ length: 4 }, (_, i) => opt('ikon', i))])
+    expect('Exemplar: 3 ikons no 1º; epíteto raiz, de domínio e de soberania só com opções do nível (War of Immortals pg. 28)',
+        [ex.filter((s) => s.type === 'ikon').length, ex.filter((s) => s.type === 'epithet').map((s) => [s.level, s.options.map((o) => o.level)])], [3, [[3, [3]], [7, [7]], [15, [15]]]])
+    expect('Runesmith: 4 runas no 1º e +2 a cada 4 níveis (Impossible Magic pg. 43)', count(cls('Runesmith', [[1, 'Runic Repertoire']]), [opt('runesmith-rune', 1, 1)], 'runesmith-rune').length, 12)
+    expect('Wizard: uma tese arcana no 1º (Player Core pg. 192)', count(cls('Wizard', [[1, 'Arcane Thesis']]), [opt('arcane-thesis', 1)], 'arcane-thesis'), [1])
+}
+
 console.log('Arcane Breadth e afins (Player Core pg. 223)')
 {
     const { archetypeBreadth } = await import('../api/_lib/rules-derived.js')

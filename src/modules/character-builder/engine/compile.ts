@@ -270,6 +270,13 @@ export function compileBuild(state: BuildState, baseCtx: CompileContext): Compil
         }
         return { ...slot, chosen, fixed: !!fixed }
     })
+    // Vagas contadas do mesmo tipo (ikons, táticas…): a opção já escolhida numa sai das outras.
+    for (const slot of classChoices) {
+        if (!slot.counted) continue
+        const others = new Set(classChoices.filter((o) => o.type === slot.type && o.key !== slot.key && o.chosen).map((o) => o.chosen))
+        slot.options = slot.options.filter((o) => !others.has(o.id))
+        if (slot.chosen && others.has(slot.chosen)) warnings.push({ code: 'DUPLICATE_FEAT', level: 'warn', ref: slot.key, message: tr(`${slot.label}: a mesma opção foi escolhida duas vezes.`, `${slot.label}: the same option was chosen twice.`) })
+    }
     // Mítico (War of Immortals pg. 77): o chamado vem quando o personagem ganha o poder mítico; no 12º, o talento mítico
     // extra é obrigatoriamente o de destino.
     const mythicOn = variantFlags(state, ctx.mesaRules).mythic

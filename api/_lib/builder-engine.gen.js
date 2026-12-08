@@ -4137,16 +4137,43 @@ var CLASS_CHOICE_TYPES = {
   racket: { className: "Rogue", label: tr("Racket", "Racket"), feature: /racket/i },
   "research-field": { className: "Alchemist", label: tr("Campo de pesquisa", "Research field"), feature: /research field/i },
   style: { className: "Swashbuckler", label: tr("Estilo", "Style"), feature: /style/i },
-  way: { className: "Gunslinger", label: tr("Caminho", "Way"), feature: /\bway\b/i }
+  way: { className: "Gunslinger", label: tr("Caminho", "Way"), feature: /\bway\b/i },
+  // Player Core pg. 192: uma tese no 1º nível.
+  "arcane-thesis": { className: "Wizard", label: tr("Tese arcana", "Arcane thesis"), feature: /arcane thesis/i }
+};
+var COUNTED_CHOICE_TYPES = {
+  // War of Immortals pg. 28: "Select three ikons".
+  ikon: { className: "Exemplar", label: tr("Ikon", "Ikon"), steps: [{ feature: /ikons/i, count: 3 }] },
+  // War of Immortals pg. 28: Root, Dominion e Sovereignty Epithet, uma de cada.
+  epithet: { className: "Exemplar", label: tr("Ep\xEDteto", "Epithet"), steps: [
+    { feature: /^root epithet$/i, count: 1, sameLevel: true },
+    { feature: /^dominion epithet$/i, count: 1, sameLevel: true },
+    { feature: /^sovereignty epithet$/i, count: 1, sameLevel: true }
+  ] },
+  // Battlecry! pg. 21: folio com cinco táticas; Expert, Master e Legendary Tactician somam duas cada.
+  tactic: { className: "Commander", label: tr("T\xE1tica", "Tactic"), steps: [
+    { feature: /^tactics$/i, count: 5 },
+    { feature: /^expert tactician$/i, count: 2 },
+    { feature: /^master tactician$/i, count: 2 },
+    { feature: /^legendary tactician$/i, count: 2 }
+  ] },
+  // Impossible Magic pg. 43 (Runic Repertoire): 4 runas no 1º, 6 no 5º, 8 no 9º, 10 no 13º e 12 no 17º; runa até o nível.
+  "runesmith-rune": { className: "Runesmith", label: tr("Runa", "Rune"), upToLevel: true, steps: [
+    { level: 1, count: 4 },
+    { level: 5, count: 2 },
+    { level: 9, count: 2 },
+    { level: 13, count: 2 },
+    { level: 17, count: 2 }
+  ] },
+  // War of Immortals pg. 10: duas aparições; Third e Fourth Apparition somam uma cada (escolha das preparações diárias).
+  apparition: { className: "Animist", label: tr("Apari\xE7\xE3o", "Apparition"), steps: [
+    { feature: /^apparition attunement$/i, count: 2 },
+    { feature: /^third apparition$/i, count: 1 },
+    { feature: /^fourth apparition$/i, count: 1 }
+  ] }
 };
 var UNCOUNTED_CHOICE_TYPES = {
-  ikon: "Exemplar",
-  epithet: "Exemplar",
-  tactic: "Commander",
-  "runesmith-rune": "Runesmith",
-  apparition: "Animist",
-  lesson: "Witch",
-  "arcane-thesis": "Wizard"
+  lesson: "Witch"
 };
 function classChoiceSlots(cls, options) {
   if (!cls) return [];
@@ -4157,6 +4184,21 @@ function classChoiceSlots(cls, options) {
     const level = features.find((f) => spec.feature.test(f.name))?.level ?? 1;
     const list = options.filter((o) => o.type === type);
     if (list.length) out.push({ key: `class-choice:${type}`, type, level, label: spec.label, options: list });
+  }
+  for (const [type, spec] of Object.entries(COUNTED_CHOICE_TYPES)) {
+    if (spec.className.toLowerCase() !== cls.name.toLowerCase()) continue;
+    const list = options.filter((o) => o.type === type);
+    if (!list.length) continue;
+    let n = 0;
+    for (const step2 of spec.steps) {
+      const level = step2.level ?? (step2.feature ? features.find((f) => step2.feature.test(f.name))?.level : void 0);
+      if (level === void 0) continue;
+      const opts = step2.sameLevel ? list.filter((o) => o.level === level) : spec.upToLevel ? list.filter((o) => (o.level ?? 0) <= level) : list;
+      for (let i = 0; i < step2.count; i++) {
+        n++;
+        out.push({ key: `class-choice:${type}:${n}`, type, level, label: `${spec.label} ${n}`, options: opts.length ? opts : list, counted: true });
+      }
+    }
   }
   return out;
 }
@@ -4381,6 +4423,12 @@ function compileBuild(state, baseCtx) {
     }
     return { ...slot, chosen, fixed: !!fixed };
   });
+  for (const slot of classChoices) {
+    if (!slot.counted) continue;
+    const others = new Set(classChoices.filter((o) => o.type === slot.type && o.key !== slot.key && o.chosen).map((o) => o.chosen));
+    slot.options = slot.options.filter((o) => !others.has(o.id));
+    if (slot.chosen && others.has(slot.chosen)) warnings.push({ code: "DUPLICATE_FEAT", level: "warn", ref: slot.key, message: tr(`${slot.label}: a mesma op\xE7\xE3o foi escolhida duas vezes.`, `${slot.label}: the same option was chosen twice.`) });
+  }
   const mythicOn = variantFlags(state, ctx.mesaRules).mythic;
   if (mythicOn) {
     const callingLevel = state.options.mythic?.startLevel ?? 1;
