@@ -1,5 +1,5 @@
 {
- "version": "2026.12.2",
+ "version": "2026.12.3",
  "generatedFrom": "Storage rules/<versão>",
  "lists": {
   "core/classes": [
@@ -13435,7 +13435,49 @@
     },
     "remaster": true,
     "replaces": "bloodline-1",
-    "summary": "Something ancient and unknowable speaks to you from beyond the stars or below the earth."
+    "summary": "Something ancient and unknowable speaks to you from beyond the stars or below the earth.",
+    "grantedSpells": [
+     {
+      "rank": 0,
+      "spell": "spell-1482"
+     },
+     {
+      "rank": 1,
+      "spell": "spell-1632"
+     },
+     {
+      "rank": 2,
+      "spell": "spell-1691"
+     },
+     {
+      "rank": 3,
+      "spell": "spell-1736"
+     },
+     {
+      "rank": 4,
+      "spell": "spell-1471"
+     },
+     {
+      "rank": 5,
+      "spell": "spell-1676"
+     },
+     {
+      "rank": 6,
+      "spell": "spell-1614"
+     },
+     {
+      "rank": 7,
+      "spell": "spell-1754"
+     },
+     {
+      "rank": 8,
+      "spell": "spell-1730"
+     },
+     {
+      "rank": 9,
+      "spell": "spell-1731"
+     }
+    ]
    },
    {
     "id": "eidolon:eidolon-14",
@@ -13723,6 +13765,48 @@
     ],
     "unsupported": [
      "ItemAlteration"
+    ],
+    "grantedSpells": [
+     {
+      "rank": 0,
+      "spell": "spell-1671"
+     },
+     {
+      "rank": 1,
+      "spell": "spell-1611"
+     },
+     {
+      "rank": 2,
+      "spell": "spell-1687"
+     },
+     {
+      "rank": 3,
+      "spell": "spell-1555"
+     },
+     {
+      "rank": 4,
+      "spell": "spell-2024"
+     },
+     {
+      "rank": 5,
+      "spell": "spell-1578"
+     },
+     {
+      "rank": 6,
+      "spell": "spell-1968"
+     },
+     {
+      "rank": 7,
+      "spell": "spell-1519"
+     },
+     {
+      "rank": 8,
+      "spell": "spell-2029"
+     },
+     {
+      "rank": 9,
+      "spell": "spell-1596"
+     }
     ]
    },
    {
@@ -13967,6 +14051,24 @@
       "key": "GrantItem",
       "uuid": "Compendium.pf2e.classfeatures.Item.Curse of Ancestral Meddling"
      }
+    ],
+    "grantedSpells": [
+     {
+      "rank": 0,
+      "spell": "spell-1549"
+     },
+     {
+      "rank": 1,
+      "spell": "spell-1566"
+     },
+     {
+      "rank": 2,
+      "spell": "spell-1543"
+     },
+     {
+      "rank": 5,
+      "spell": "spell-1504"
+     }
     ]
    },
    {
@@ -14087,6 +14189,48 @@
     ],
     "unsupported": [
      "ItemAlteration"
+    ],
+    "grantedSpells": [
+     {
+      "rank": 0,
+      "spell": "spell-1585"
+     },
+     {
+      "rank": 1,
+      "spell": "spell-1554"
+     },
+     {
+      "rank": 2,
+      "spell": "spell-1687"
+     },
+     {
+      "rank": 3,
+      "spell": "spell-1557"
+     },
+     {
+      "rank": 4,
+      "spell": "spell-1499"
+     },
+     {
+      "rank": 5,
+      "spell": "spell-1496"
+     },
+     {
+      "rank": 6,
+      "spell": "spell-1452"
+     },
+     {
+      "rank": 7,
+      "spell": "spell-1495"
+     },
+     {
+      "rank": 8,
+      "spell": "spell-1607"
+     },
+     {
+      "rank": 9,
+      "spell": "spell-1537"
+     }
     ]
    },
    {
@@ -14472,7 +14616,25 @@
     },
     "remaster": true,
     "replaces": "mystery-10",
-    "summary": "You see all things in the world as fleeting and temporary, waiting to be purified into their base essence: the ash left behind after a burning fire."
+    "summary": "You see all things in the world as fleeting and temporary, waiting to be purified into their base essence: the ash left behind after a burning fire.",
+    "grantedSpells": [
+     {
+      "rank": 0,
+      "spell": "spell-1565"
+     },
+     {
+      "rank": 1,
+      "spell": "spell-1457"
+     },
+     {
+      "rank": 2,
+      "spell": "spell-1606"
+     },
+     {
+      "rank": 6,
+      "spell": "spell-1492"
+     }
+    ]
    },
    {
     "id": "runesmith-rune:runesmith-rune-25",
@@ -15052,6 +15214,24 @@
       "key": "GrantItem",
       "uuid": "Compendium.pf2e.classfeatures.Item.Curse of the Mortal Warrior"
      }
+    ],
+    "grantedSpells": [
+     {
+      "rank": 0,
+      "spell": "spell-1671"
+     },
+     {
+      "rank": 1,
+      "spell": "spell-1709"
+     },
+     {
+      "rank": 2,
+      "spell": "spell-1717"
+     },
+     {
+      "rank": 4,
+      "spell": "spell-1758"
+     }
     ]
    },
    {
@@ -15480,6 +15660,24 @@
       "key": "GrantItem",
       "uuid": "Compendium.pf2e.classfeatures.Item.Curse of Inevitable Rot"
      }
+    ],
+    "grantedSpells": [
+     {
+      "rank": 0,
+      "spell": "spell-1461"
+     },
+     {
+      "rank": 1,
+      "spell": "spell-2011"
+     },
+     {
+      "rank": 2,
+      "spell": "spell-1993"
+     },
+     {
+      "rank": 5,
+      "spell": "spell-1722"
+     }
     ]
    },
    {
@@ -15739,6 +15937,24 @@
      {
       "key": "GrantItem",
       "uuid": "Compendium.pf2e.classfeatures.Item.Curse of the Living Death"
+     }
+    ],
+    "grantedSpells": [
+     {
+      "rank": 0,
+      "spell": "spell-1745"
+     },
+     {
+      "rank": 1,
+      "spell": "spell-1548"
+     },
+     {
+      "rank": 2,
+      "spell": "spell-1523"
+     },
+     {
+      "rank": 3,
+      "spell": "spell-1544"
      }
     ]
    },
@@ -16650,6 +16866,24 @@
      {
       "key": "GrantItem",
       "uuid": "Compendium.pf2e.classfeatures.Item.Curse of the Sky's Call"
+     }
+    ],
+    "grantedSpells": [
+     {
+      "rank": 0,
+      "spell": "spell-1585"
+     },
+     {
+      "rank": 1,
+      "spell": "spell-1500"
+     },
+     {
+      "rank": 2,
+      "spell": "spell-1480"
+     },
+     {
+      "rank": 5,
+      "spell": "spell-1609"
      }
     ]
    },
@@ -17651,6 +17885,48 @@
     ],
     "unsupported": [
      "ItemAlteration"
+    ],
+    "grantedSpells": [
+     {
+      "rank": 0,
+      "spell": "spell-1461"
+     },
+     {
+      "rank": 1,
+      "spell": "spell-1524"
+     },
+     {
+      "rank": 2,
+      "spell": "spell-1514"
+     },
+     {
+      "rank": 3,
+      "spell": "spell-1677"
+     },
+     {
+      "rank": 4,
+      "spell": "spell-1499"
+     },
+     {
+      "rank": 5,
+      "spell": "spell-1969"
+     },
+     {
+      "rank": 6,
+      "spell": "spell-1492"
+     },
+     {
+      "rank": 7,
+      "spell": "spell-1495"
+     },
+     {
+      "rank": 8,
+      "spell": "spell-1459"
+     },
+     {
+      "rank": 9,
+      "spell": "spell-1572"
+     }
     ]
    },
    {
@@ -17880,7 +18156,49 @@
     },
     "remaster": true,
     "replaces": "bloodline-4",
-    "summary": "Devils are evil with a silver tongue, and one of your ancestors dallied in darkness or made an infernal pact."
+    "summary": "Devils are evil with a silver tongue, and one of your ancestors dallied in darkness or made an infernal pact.",
+    "grantedSpells": [
+     {
+      "rank": 0,
+      "spell": "spell-1565"
+     },
+     {
+      "rank": 1,
+      "spell": "spell-1463"
+     },
+     {
+      "rank": 2,
+      "spell": "spell-1533"
+     },
+     {
+      "rank": 3,
+      "spell": "spell-1516"
+     },
+     {
+      "rank": 4,
+      "spell": "spell-1693"
+     },
+     {
+      "rank": 5,
+      "spell": "spell-1757"
+     },
+     {
+      "rank": 6,
+      "spell": "spell-1727"
+     },
+     {
+      "rank": 7,
+      "spell": "spell-1495"
+     },
+     {
+      "rank": 8,
+      "spell": "spell-1497"
+     },
+     {
+      "rank": 9,
+      "spell": "spell-1521"
+     }
+    ]
    },
    {
     "id": "draconic-exemplar:draconic-exemplar-12",
@@ -19162,6 +19480,96 @@
     ],
     "unsupported": [
      "ItemAlteration"
+    ],
+    "grantedSpells": [
+     {
+      "rank": 0,
+      "spell": "spell-1671"
+     },
+     {
+      "rank": 1,
+      "spell": "spell-1524"
+     },
+     {
+      "rank": 3,
+      "spell": "spell-1553"
+     },
+     {
+      "rank": 4,
+      "spell": "spell-1534"
+     },
+     {
+      "rank": 6,
+      "spell": "spell-1502"
+     },
+     {
+      "rank": 7,
+      "spell": "spell-1595"
+     },
+     {
+      "rank": 9,
+      "spell": "spell-1621"
+     },
+     {
+      "rank": 2,
+      "spell": "spell-1450",
+      "tradition": "arcane"
+     },
+     {
+      "rank": 5,
+      "spell": "spell-1692",
+      "tradition": "arcane"
+     },
+     {
+      "rank": 8,
+      "spell": "spell-1644",
+      "tradition": "arcane"
+     },
+     {
+      "rank": 2,
+      "spell": "spell-1445",
+      "tradition": "divine"
+     },
+     {
+      "rank": 5,
+      "spell": "spell-1496",
+      "tradition": "divine"
+     },
+     {
+      "rank": 8,
+      "spell": "spell-1497",
+      "tradition": "divine"
+     },
+     {
+      "rank": 2,
+      "spell": "spell-1454",
+      "tradition": "occult"
+     },
+     {
+      "rank": 5,
+      "spell": "spell-1676",
+      "tradition": "occult"
+     },
+     {
+      "rank": 8,
+      "spell": "spell-1734",
+      "tradition": "occult"
+     },
+     {
+      "rank": 2,
+      "spell": "spell-1670",
+      "tradition": "primal"
+     },
+     {
+      "rank": 5,
+      "spell": "spell-1559",
+      "tradition": "primal"
+     },
+     {
+      "rank": 8,
+      "spell": "spell-1507",
+      "tradition": "primal"
+     }
     ]
    },
    {
@@ -19433,8 +19841,38 @@
      }
     ],
     "unsupported": [
+     "Cantrip: see Elemental Influences below",
+     "1st: see Elemental Influences below",
+     "3rd: see Elemental Influences below",
+     "6th: see Elemental Influences below",
      "DamageAlteration",
      "ItemAlteration"
+    ],
+    "grantedSpells": [
+     {
+      "rank": 2,
+      "spell": "spell-1651"
+     },
+     {
+      "rank": 4,
+      "spell": "spell-1732"
+     },
+     {
+      "rank": 5,
+      "spell": "spell-1510"
+     },
+     {
+      "rank": 7,
+      "spell": "spell-1512"
+     },
+     {
+      "rank": 8,
+      "spell": "spell-1507"
+     },
+     {
+      "rank": 9,
+      "spell": "spell-1759"
+     }
     ]
    },
    {
@@ -20360,7 +20798,49 @@
     },
     "remaster": true,
     "replaces": "bloodline-7",
-    "summary": "Fey whimsy or a tryst in a moonlit grove put the bewitching magic of the First World into your family's bloodline."
+    "summary": "Fey whimsy or a tryst in a moonlit grove put the bewitching magic of the First World into your family's bloodline.",
+    "grantedSpells": [
+     {
+      "rank": 0,
+      "spell": "spell-1528"
+     },
+     {
+      "rank": 1,
+      "spell": "spell-1463"
+     },
+     {
+      "rank": 2,
+      "spell": "spell-1583"
+     },
+     {
+      "rank": 3,
+      "spell": "spell-1516"
+     },
+     {
+      "rank": 4,
+      "spell": "spell-1693"
+     },
+     {
+      "rank": 5,
+      "spell": "spell-1551"
+     },
+     {
+      "rank": 6,
+      "spell": "spell-1605"
+     },
+     {
+      "rank": 7,
+      "spell": "spell-2040"
+     },
+     {
+      "rank": 8,
+      "spell": "spell-1730"
+     },
+     {
+      "rank": 9,
+      "spell": "spell-1599"
+     }
+    ]
    },
    {
     "id": "eidolon:eidolon-22",
@@ -20611,6 +21091,24 @@
      {
       "key": "GrantItem",
       "uuid": "Compendium.pf2e.classfeatures.Item.Curse of Engulfing Flames"
+     }
+    ],
+    "grantedSpells": [
+     {
+      "rank": 0,
+      "spell": "spell-1565"
+     },
+     {
+      "rank": 1,
+      "spell": "spell-1457"
+     },
+     {
+      "rank": 2,
+      "spell": "spell-1450"
+     },
+     {
+      "rank": 3,
+      "spell": "spell-1530"
      }
     ]
    },
@@ -22093,6 +22591,48 @@
     ],
     "unsupported": [
      "ItemAlteration"
+    ],
+    "grantedSpells": [
+     {
+      "rank": 0,
+      "spell": "spell-1482"
+     },
+     {
+      "rank": 1,
+      "spell": "spell-1568"
+     },
+     {
+      "rank": 2,
+      "spell": "spell-1691"
+     },
+     {
+      "rank": 3,
+      "spell": "spell-1453"
+     },
+     {
+      "rank": 4,
+      "spell": "spell-1620"
+     },
+     {
+      "rank": 5,
+      "spell": "spell-1593"
+     },
+     {
+      "rank": 6,
+      "spell": "spell-1479"
+     },
+     {
+      "rank": 7,
+      "spell": "spell-1754"
+     },
+     {
+      "rank": 8,
+      "spell": "spell-1644"
+     },
+     {
+      "rank": 9,
+      "spell": "spell-1629"
+     }
     ]
    },
    {
@@ -22708,6 +23248,48 @@
     ],
     "unsupported": [
      "ItemAlteration"
+    ],
+    "grantedSpells": [
+     {
+      "rank": 0,
+      "spell": "spell-1485"
+     },
+     {
+      "rank": 1,
+      "spell": "spell-1536"
+     },
+     {
+      "rank": 2,
+      "spell": "spell-1493"
+     },
+     {
+      "rank": 3,
+      "spell": "spell-1553"
+     },
+     {
+      "rank": 4,
+      "spell": "spell-1724"
+     },
+     {
+      "rank": 5,
+      "spell": "spell-1661"
+     },
+     {
+      "rank": 6,
+      "spell": "spell-1492"
+     },
+     {
+      "rank": 7,
+      "spell": "spell-1652"
+     },
+     {
+      "rank": 8,
+      "spell": "spell-1644"
+     },
+     {
+      "rank": 9,
+      "spell": "spell-1572"
+     }
     ]
    },
    {
@@ -23829,6 +24411,24 @@
       "key": "GrantItem",
       "uuid": "Compendium.pf2e.classfeatures.Item.Curse of Outpouring Life"
      }
+    ],
+    "grantedSpells": [
+     {
+      "rank": 0,
+      "spell": "spell-1744"
+     },
+     {
+      "rank": 1,
+      "spell": "spell-1678"
+     },
+     {
+      "rank": 2,
+      "spell": "spell-1523"
+     },
+     {
+      "rank": 5,
+      "spell": "spell-1998"
+     }
     ]
    },
    {
@@ -24052,6 +24652,24 @@
      {
       "key": "GrantItem",
       "uuid": "Compendium.pf2e.classfeatures.Item.Curse of Torrential Knowledge"
+     }
+    ],
+    "grantedSpells": [
+     {
+      "rank": 0,
+      "spell": "spell-1646"
+     },
+     {
+      "rank": 1,
+      "spell": "spell-1603"
+     },
+     {
+      "rank": 3,
+      "spell": "spell-1563"
+     },
+     {
+      "rank": 6,
+      "spell": "spell-1614"
      }
     ]
    },
@@ -31830,6 +32448,24 @@
       "key": "GrantItem",
       "uuid": "Compendium.pf2e.classfeatures.Item.Curse of Inclement Headwinds"
      }
+    ],
+    "grantedSpells": [
+     {
+      "rank": 0,
+      "spell": "spell-1509"
+     },
+     {
+      "rank": 1,
+      "spell": "spell-1721"
+     },
+     {
+      "rank": 4,
+      "spell": "spell-1562"
+     },
+     {
+      "rank": 6,
+      "spell": "spell-1462"
+     }
     ]
    },
    {
@@ -32066,6 +32702,44 @@
      "ActiveEffectLike:flags.system.psychic",
      "DamageAlteration",
      "ItemAlteration"
+    ],
+    "grantedSpells": [
+     {
+      "rank": 1,
+      "spell": "spell-2573"
+     },
+     {
+      "rank": 2,
+      "spell": "spell-1717"
+     },
+     {
+      "rank": 3,
+      "spell": "spell-1997"
+     },
+     {
+      "rank": 4,
+      "spell": "spell-1534"
+     },
+     {
+      "rank": 5,
+      "spell": "spell-1716"
+     },
+     {
+      "rank": 6,
+      "spell": "spell-2577"
+     },
+     {
+      "rank": 7,
+      "spell": "spell-2582"
+     },
+     {
+      "rank": 8,
+      "spell": "spell-2570"
+     },
+     {
+      "rank": 9,
+      "spell": "spell-1572"
+     }
     ]
    },
    {
@@ -32100,6 +32774,44 @@
     "unsupported": [
      "ActiveEffectLike:flags.system.psychic",
      "ItemAlteration"
+    ],
+    "grantedSpells": [
+     {
+      "rank": 1,
+      "spell": "spell-1709"
+     },
+     {
+      "rank": 2,
+      "spell": "spell-1445"
+     },
+     {
+      "rank": 3,
+      "spell": "spell-1588"
+     },
+     {
+      "rank": 4,
+      "spell": "spell-1466"
+     },
+     {
+      "rank": 5,
+      "spell": "spell-1661"
+     },
+     {
+      "rank": 6,
+      "spell": "spell-1727"
+     },
+     {
+      "rank": 7,
+      "spell": "spell-1726"
+     },
+     {
+      "rank": 8,
+      "spell": "spell-1734"
+     },
+     {
+      "rank": 9,
+      "spell": "spell-1537"
+     }
     ]
    },
    {
@@ -32317,6 +33029,44 @@
      "ActiveEffectLike:flags.system.psychic",
      "DamageAlteration",
      "ItemAlteration"
+    ],
+    "grantedSpells": [
+     {
+      "rank": 1,
+      "spell": "spell-1457"
+     },
+     {
+      "rank": 2,
+      "spell": "spell-1450"
+     },
+     {
+      "rank": 3,
+      "spell": "spell-1530"
+     },
+     {
+      "rank": 4,
+      "spell": "spell-2001"
+     },
+     {
+      "rank": 5,
+      "spell": "spell-1559"
+     },
+     {
+      "rank": 6,
+      "spell": "spell-2506"
+     },
+     {
+      "rank": 7,
+      "spell": "spell-1746"
+     },
+     {
+      "rank": 8,
+      "spell": "spell-1444"
+     },
+     {
+      "rank": 9,
+      "spell": "spell-1521"
+     }
     ]
    },
    {
@@ -32477,6 +33227,44 @@
      "ActiveEffectLike:flags.system.psychic",
      "DamageAlteration",
      "ItemAlteration"
+    ],
+    "grantedSpells": [
+     {
+      "rank": 1,
+      "spell": "spell-1603"
+     },
+     {
+      "rank": 2,
+      "spell": "spell-1691"
+     },
+     {
+      "rank": 3,
+      "spell": "spell-1555"
+     },
+     {
+      "rank": 4,
+      "spell": "spell-1719"
+     },
+     {
+      "rank": 5,
+      "spell": "spell-1710"
+     },
+     {
+      "rank": 5,
+      "spell": "spell-1665"
+     },
+     {
+      "rank": 7,
+      "spell": "spell-2040"
+     },
+     {
+      "rank": 8,
+      "spell": "spell-1730"
+     },
+     {
+      "rank": 9,
+      "spell": "spell-2036"
+     }
     ]
    },
    {
@@ -32525,6 +33313,44 @@
     "unsupported": [
      "ActiveEffectLike:flags.system.psychic",
      "ItemAlteration"
+    ],
+    "grantedSpells": [
+     {
+      "rank": 1,
+      "spell": "spell-1500"
+     },
+     {
+      "rank": 2,
+      "spell": "spell-1577"
+     },
+     {
+      "rank": 3,
+      "spell": "spell-2579"
+     },
+     {
+      "rank": 4,
+      "spell": "spell-1981"
+     },
+     {
+      "rank": 5,
+      "spell": "spell-2569"
+     },
+     {
+      "rank": 6,
+      "spell": "spell-2023"
+     },
+     {
+      "rank": 7,
+      "spell": "spell-1640"
+     },
+     {
+      "rank": 8,
+      "spell": "spell-1980"
+     },
+     {
+      "rank": 9,
+      "spell": "spell-2018"
+     }
     ]
    },
    {
@@ -32575,6 +33401,44 @@
     "unsupported": [
      "ActiveEffectLike:flags.system.psychic",
      "ItemAlteration"
+    ],
+    "grantedSpells": [
+     {
+      "rank": 1,
+      "spell": "spell-2037"
+     },
+     {
+      "rank": 2,
+      "spell": "spell-1514"
+     },
+     {
+      "rank": 3,
+      "spell": "spell-2578"
+     },
+     {
+      "rank": 4,
+      "spell": "spell-1724"
+     },
+     {
+      "rank": 5,
+      "spell": "spell-2032"
+     },
+     {
+      "rank": 6,
+      "spell": "spell-1978"
+     },
+     {
+      "rank": 7,
+      "spell": "spell-2574"
+     },
+     {
+      "rank": 8,
+      "spell": "spell-1644"
+     },
+     {
+      "rank": 9,
+      "spell": "spell-2566"
+     }
     ]
    },
    {
@@ -33063,7 +33927,25 @@
     },
     "remaster": true,
     "replaces": "mystery-9",
-    "summary": "Whether by accident, fate, or purposeful meddling, you exist slightly outside of time."
+    "summary": "Whether by accident, fate, or purposeful meddling, you exist slightly outside of time.",
+    "grantedSpells": [
+     {
+      "rank": 0,
+      "spell": "spell-1193"
+     },
+     {
+      "rank": 1,
+      "spell": "spell-1986"
+     },
+     {
+      "rank": 3,
+      "spell": "spell-1192"
+     },
+     {
+      "rank": 7,
+      "spell": "spell-2371"
+     }
+    ]
    },
    {
     "id": "mystery:mystery-23",
@@ -33099,6 +33981,24 @@
      {
       "key": "GrantItem",
       "uuid": "Compendium.pf2e.classfeatures.Item.Curse of Turbulent Moments"
+     }
+    ],
+    "grantedSpells": [
+     {
+      "rank": 0,
+      "spell": "spell-2611"
+     },
+     {
+      "rank": 1,
+      "spell": "spell-1986"
+     },
+     {
+      "rank": 3,
+      "spell": "spell-2610"
+     },
+     {
+      "rank": 7,
+      "spell": "spell-2371"
      }
     ]
    },
@@ -33543,7 +34443,49 @@
     },
     "remaster": true,
     "replaces": "bloodline-10",
-    "summary": "The touch of undeath runs through your blood. Your family tree might contain powerful undead, like a vampire."
+    "summary": "The touch of undeath runs through your blood. Your family tree might contain powerful undead, like a vampire.",
+    "grantedSpells": [
+     {
+      "rank": 0,
+      "spell": "spell-1745"
+     },
+     {
+      "rank": 1,
+      "spell": "spell-1552"
+     },
+     {
+      "rank": 2,
+      "spell": "spell-1663"
+     },
+     {
+      "rank": 3,
+      "spell": "spell-1449"
+     },
+     {
+      "rank": 4,
+      "spell": "spell-1712"
+     },
+     {
+      "rank": 5,
+      "spell": "spell-1578"
+     },
+     {
+      "rank": 6,
+      "spell": "spell-1735"
+     },
+     {
+      "rank": 7,
+      "spell": "spell-1519"
+     },
+     {
+      "rank": 8,
+      "spell": "spell-1459"
+     },
+     {
+      "rank": 9,
+      "spell": "spell-1747"
+     }
+    ]
    },
    {
     "id": "eidolon:eidolon-26",
