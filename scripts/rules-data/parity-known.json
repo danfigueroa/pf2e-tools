@@ -5,14 +5,16 @@
   "int": "atributos: ancestralidade/herança legada fora do catálogo Remaster ou atributos editados à mão no Pathbuilder",
   "prof.castingArcane": "conjurador inato ou de talento (ancestralidade, Mythic Magic…) ainda não calculado",
   "prof.athletics": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles",
-  "prof.crafting": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles"
+  "prof.crafting": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles",
+  "innate Advanced Targeting System": "fonte de magia inata fora do catálogo Remaster (legada, de item ou caseira): o motor não a acha para conceder"
  },
  "Cerosqualhanthallas": {
   "prof.castingArcane": "conjurador inato ou de talento (ancestralidade, Mythic Magic…) ainda não calculado",
   "prof.castingPrimal": "Ranger Expertise (Player Core pg. 152) sobe a perito \"if you have warden spells\": condição ainda não calculada",
   "prof.nature": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles",
   "prof.stealth": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles",
-  "prof.survival": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles"
+  "prof.survival": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles",
+  "innate Pinch Time": "fonte de magia inata fora do catálogo Remaster (legada, de item ou caseira): o motor não a acha para conceder"
  },
  "Eldarion": {},
  "Ghan Buri": {},
@@ -51,13 +53,16 @@
   "prof.arcana": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles",
   "prof.crafting": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles",
   "weapon Longsword": "arma legada/caseira fora do catálogo ou proficiência que depende de arquétipo/doutrina/atributo legado",
-  "arch Archetype Wizard": "o segundo espaço de rank 1 vem do Arcane Breadth (efeito de talento, não calculado)"
+  "arch Archetype Wizard": "o segundo espaço de rank 1 vem do Arcane Breadth (efeito de talento, não calculado)",
+  "innate Aeromancer": "fonte de magia inata fora do catálogo Remaster (legada, de item ou caseira): o motor não a acha para conceder",
+  "innate-prof Arcane Sense": "o Pathbuilder usa a proficiência de conjuração da classe (perito); pelo Player Core pg. 298 a inata é treinada e só vira especialista no 12º nível"
  },
  "Thalos Alba": {
   "prof.castingArcane": "conjurador inato ou de talento (ancestralidade, Mythic Magic…) ainda não calculado",
   "prof.nature": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles",
   "prof.occultism": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles",
-  "focusPoints": "magias de foco legadas/caseiras fora do catálogo Remaster"
+  "focusPoints": "magias de foco legadas/caseiras fora do catálogo Remaster",
+  "innate Aeromancer": "fonte de magia inata fora do catálogo Remaster (legada, de item ou caseira): o motor não a acha para conceder"
  },
  "Woyd": {
   "prof.medicine": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles",

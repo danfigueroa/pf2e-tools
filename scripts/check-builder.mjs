@@ -799,6 +799,14 @@ console.log('Paridade com o elenco (importar → recompilar → exportar) e inva
             const m = ex.spellCasters.find((c) => c.name === ac.name)
             cmp(`arch ${ac.name}`, m ? [m.magicTradition, m.spellcastingType, m.perDay] : null, [ac.magicTradition, ac.spellcastingType, ac.perDay])
         }
+        // Inatos (Player Core pg. 298): o do export tem o nome da fonte ("Caster Arcane Sense"); tradição, atributo e magias.
+        for (const ic of b.spellCasters.filter((c) => c.innate)) {
+            const label = ic.name.replace(/^Caster /, '')
+            const m = ex.spellCasters.find((c) => c.innate && c.name === label)
+            const spellsOf = (c) => c.spells.flatMap((l) => l.list.map((n) => `${l.spellLevel}:${n}`)).sort()
+            cmp(`innate ${label}`, m ? [m.magicTradition, m.ability, spellsOf(m)] : null, [ic.magicTradition, ic.ability, spellsOf(ic)])
+            if (m) cmp(`innate-prof ${label}`, m.proficiency, ic.proficiency)
+        }
         cmp('focusPoints', ex.focusPoints, b.focusPoints)
         const allowed = known[b.name] ?? {}
         expect(`${b.name}: nenhuma diferença nova (parity-known.json)`, diffs.filter((d) => !(d in allowed)), [])
