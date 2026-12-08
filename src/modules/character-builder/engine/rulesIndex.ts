@@ -16,6 +16,13 @@ export function buildRulesIndex(lists: RuleEntry[][], languages: RuleEntry[]): R
             }
         }
     }
+    // O texto da AON às vezes aponta para o id legado (a Seer Elf cita o detect magic `spell-66`): a entrada Remaster que o
+    // substitui (`replaces`) responde por ele, sem tomar o lugar de uma entrada que exista com aquele id.
+    for (const entry of [...byId.values()]) {
+        if (!entry.replaces) continue
+        const legacy = `${entry.id.split(':')[0]}:${entry.replaces}`
+        if (!byId.has(legacy)) byId.set(legacy, entry)
+    }
     return {
         get: (id) => (id ? byId.get(id) : undefined),
         byName: (name, type) => {
