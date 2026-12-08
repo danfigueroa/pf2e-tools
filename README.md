@@ -36,8 +36,8 @@ slots, aplicar dano em área, procurar regra no meio do turno.
 Princípios:
 
 1. **A mesa é uma só**: PV, condições, slots, mapa e rolagens são os mesmos em todos os aparelhos, na hora.
-2. **Regra conferida, nunca inventada**: os números vêm da ficha do Pathbuilder e da
-   [Archives of Nethys](https://2e.aonprd.com/) (AON). O que o app não sabe calcular com segurança vira aviso, não número.
+2. **Regra conferida, nunca inventada**: os números vêm das regras da
+   [Archives of Nethys](https://2e.aonprd.com/) (AON), calculadas pelo Criador. O legado vale enquanto não houver versão Remaster. O que o app não sabe calcular com segurança vira aviso, não número.
 3. **O app conta e avisa, não trava**: gastar uma ação a mais é permitido — a mesa decide.
 4. **Feito para o celular** (menos o mapa, que é de desktop).
 
@@ -98,8 +98,8 @@ Cria e evolui personagens de PF2e Remaster dentro do Dice Lair, no lugar do Path
 
 ### 📜 Ficha Virtual
 
-Ficha pensada para a mesa: **abas** no desktop, **acordeão** no celular. Vem do Criador ou do JSON do **Pathbuilder 2e**
-(o upload segue aceito; prefira o Criador, que já gera a ficha sem consertos).
+Ficha pensada para a mesa: **abas** no desktop, **acordeão** no celular. Vem do Criador; o JSON do **Pathbuilder 2e**
+entra só como migração de quem já tem a ficha lá.
 
 **Publicação**
 
@@ -415,7 +415,8 @@ completo das rotas do `state` está em `api/AGENTS.md`.
 
 ## 📋 Formato de Dados
 
-O app aceita o JSON exportado pelo **Pathbuilder 2e**:
+A ficha publicada tem a forma do JSON do **Pathbuilder 2e**: o Criador gera essa forma, e quem migra pode enviar o export
+do Pathbuilder, que vira personagem do Criador:
 
 ```json
 {
