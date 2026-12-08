@@ -4219,6 +4219,7 @@ function sourceWarnings(entry, ctx, ref, warnings) {
   for (const effect of entry.unsupported ?? []) {
     if (entry.background && backgroundLoreChoice(entry) && (/^Lore\b/i.test(effect.trim()) || /\bLore for\b/i.test(effect))) continue;
     if (entry.class && (/^attribute:/i.test(effect) || /skills? determined by your/i.test(effect))) continue;
+    if (entry.class && /\bfirearms and crossbows\b/i.test(effect) && (entry.rules ?? []).some((r) => r.key === "MartialProficiency")) continue;
     warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref, message: effectMessage(entry.name, effect) });
   }
 }
@@ -4298,6 +4299,7 @@ function compileBuild(state, baseCtx) {
     } else extraRanks[target] = Math.max(extraRanks[target] ?? 0, rank);
   };
   const featureOwned = [];
+  const customDefs = [...(cls?.rules ?? []).filter((r2) => r2.key === "MartialProficiency")];
   for (const ref of c?.features ?? []) {
     const entry = ref.id ? rules.get(ref.id) : void 0;
     features.push({ level: ref.level, name: ref.name, id: ref.id });
@@ -4307,6 +4309,14 @@ function compileBuild(state, baseCtx) {
     for (const p2 of entry.classFeature?.proficiencies ?? []) upgrade(p2.target, p2.rank);
     const ownedRules = (entry.rules ?? []).filter((r2) => r2.key === "ActiveEffectLike" && r2.mode === "upgrade" && typeof r2.path === "string" && r2.predicate && ownedPredicate(r2.predicate, /* @__PURE__ */ new Set()) !== null && rankTarget(r2.path));
     for (const r2 of ownedRules) featureOwned.push({ path: r2.path, value: r2.value, predicate: r2.predicate });
+    for (const r2 of entry.rules ?? []) {
+      if (r2.key === "MartialProficiency") customDefs.push(r2);
+      else if (r2.key === "ActiveEffectLike" && r2.mode === "upgrade" && !r2.predicate && typeof r2.path === "string") {
+        const slug = /^system\.proficiencies\.attacks\.([a-z-]+)\.rank$/.exec(r2.path)?.[1];
+        const v = typeof r2.value === "number" ? r2.value : Number(r2.value);
+        if (slug && !["simple", "martial", "advanced", "unarmed"].includes(slug) && Number.isFinite(v)) upgrade(slug, v);
+      }
+    }
     const handled = GROUP_FEATURES.some((g) => g.name.test(ref.name)) || SAVE_CHOICE_FEATURES.some((f) => f.name.test(ref.name)) || ownedRules.length > 0;
     for (const note of handled ? [] : (entry.unsupported ?? []).filter((u) => u.startsWith("proficiency:"))) {
       warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref: "class", message: effectMessage(entry.name, note.slice(13)) });
@@ -4567,6 +4577,35 @@ function compileBuild(state, baseCtx) {
     if (entry) sourceWarnings(entry, ctx, "languages", warnings);
   }
   const groupRanks = {};
+  for (const def of [...customDefs, ...feats.taken.flatMap((t) => (t.entry.rules ?? []).filter((r2) => r2.key === "MartialProficiency" && !r2.predicate))]) {
+    const parts = Array.isArray(def.definition) ? def.definition : [];
+    const cats = parts.flatMap((p2) => typeof p2 === "string" ? [/^item:category:(simple|martial|advanced|unarmed)$/.exec(p2)?.[1]] : []).filter(Boolean);
+    const groups = [];
+    let plain = cats.length === 1;
+    for (const p2 of parts) {
+      if (typeof p2 === "string") {
+        if (/^item:category:/.test(p2)) continue;
+        const g = /^item:group:([a-z-]+)$/.exec(p2)?.[1];
+        if (g) groups.push(g);
+        else plain = false;
+      } else if (p2 && typeof p2 === "object" && Array.isArray(p2.or)) {
+        for (const q of p2.or) {
+          const g = typeof q === "string" ? /^item:group:([a-z-]+)$/.exec(q)?.[1] : void 0;
+          if (g) groups.push(g);
+          else plain = false;
+        }
+      } else plain = false;
+    }
+    const slug = typeof def.slug === "string" ? def.slug : "";
+    const base2 = typeof def.value === "number" ? def.value : 0;
+    const rank = Math.max(base2, feats.mods.ranks[`attack:${slug}`] ?? 0, extraRanks[slug] ?? 0);
+    if (!plain || !groups.length || !rank) continue;
+    for (const g of groups) {
+      const cur = groupRanks[g] ?? {};
+      cur[cats[0]] = Math.max(cur[cats[0]] ?? 0, rank);
+      groupRanks[g] = cur;
+    }
+  }
   const groupChoices = [];
   for (const ref of c?.features ?? []) {
     const spec2 = GROUP_FEATURES.find((g) => g.name.test(ref.name));

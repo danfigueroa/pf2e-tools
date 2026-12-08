@@ -594,6 +594,23 @@ expect('Cleric conhece a lista divina inteira (Player Core pg. 108)', knownOf('C
     expect('Full Plate sem a Força 4: −3 em Atletismo pelo motor', armored.skillPenalty.athletics, -3)
 }
 {
+    // Gunslinger (Guns & Gears pg. 105): perito em armas de fogo e bestas simples e marciais pela MartialProficiency da
+    // classe; Gunslinger Weapon Mastery (5º) as sobe a mestre pelo ActiveEffectLike da característica.
+    const gun = find('core/classes', 'Gunslinger')
+    const xbow = { id: 'item:t-xbow', name: 'Test Crossbow', type: 'item', source: { id: 's' }, aon: { id: 'x' }, remaster: true, item: { category: 'Weapons', weapon: { die: '1d8', group: 'Crossbow', range: 120, category: 'Martial', damageType: 'Piercing', traitsRaw: [] } } }
+    const bow = { ...xbow, id: 'item:t-bow', name: 'Test Bow', item: { ...xbow.item, weapon: { ...xbow.item.weapon, group: 'Bow' } } }
+    const mastery = { id: 'class-feature:t-gwm', name: 'Gunslinger Weapon Mastery', type: 'class-feature', source: { id: 's' }, aon: { id: 'x' }, remaster: true,
+        rules: [{ key: 'ActiveEffectLike', mode: 'upgrade', path: 'system.proficiencies.attacks.martial-firearms-crossbows.rank', value: 3 }] }
+    const gunR = { ...gun, class: { ...gun.class, features: [...gun.class.features.filter((f) => f.name !== 'Gunslinger Weapon Mastery'), { level: 5, name: 'Gunslinger Weapon Mastery', id: mastery.id }] } }
+    const gunRules = { ...rules, get: (id) => ({ [xbow.id]: xbow, [bow.id]: bow, [mastery.id]: mastery, [gun.id]: gunR })[id] ?? rules.get(id) }
+    const rankOf = (level, item) => {
+        const out = compileBuild(base({ level, class: { id: gun.id, keyAttribute: 'dex' }, inventory: [{ key: 'w', item: item.id, qty: 1 }] }), { ...ctx, rules: gunRules })
+        const st = out.equipment.strikes.find((x) => x.name === item.name)
+        return Math.round(((st?.attackParts.find((p) => p.label === 'Proficiência' || p.label === 'Proficiency')?.value ?? 0) - level) / 2)
+    }
+    expect('Gunslinger: besta marcial perita no 1º e mestre no 5º; arco marcial só treinado', [rankOf(1, xbow), rankOf(5, xbow), rankOf(1, bow)], [2, 3, 1])
+}
+{
     // Divindade (Player Core pg. 108; Player Core 2 pg. 86): o Cleric pede a divindade e treina a perícia dela.
     const cleric = find('core/classes', 'Cleric')
     const god = { ...fixture['core/deities'][0], deity: { skill: 'deception', favoredWeapon: ['Whip'], sanctification: { options: ['unholy'], required: false } } }

@@ -91,6 +91,8 @@ function sourceWarnings(entry: RuleEntry, ctx: CompileContext, ref: string, warn
         // Da classe, o que o Criador já resolve por escolha: o atributo-chave "other" (vem da subclasse e é escolhido na
         // aba Classe) e os treinos da subclasse (racket, instinto…), lidos das regras dela em `compileSkills`.
         if (entry.class && (/^attribute:/i.test(effect) || /skills? determined by your/i.test(effect))) continue
+        // Armas de fogo e bestas do Gunslinger: o motor aplica pela MartialProficiency da classe (rank por grupo).
+        if (entry.class && /\bfirearms and crossbows\b/i.test(effect) && (entry.rules ?? []).some((r) => r.key === 'MartialProficiency')) continue
         warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref, message: effectMessage(entry.name, effect) })
     }
 }
@@ -182,6 +184,7 @@ export function compileBuild(state: BuildState, baseCtx: CompileContext): Compil
         } else extraRanks[target] = Math.max(extraRanks[target] ?? 0, rank) as Rank
     }
     const featureOwned: { path: string; value: unknown; predicate: unknown }[] = []
+    const customDefs: NonNullable<RuleEntry['rules']> = [...(cls?.rules ?? []).filter((r) => r.key === 'MartialProficiency')]
     for (const ref of c?.features ?? []) {
         const entry = ref.id ? rules.get(ref.id) : undefined
         features.push({ level: ref.level, name: ref.name, id: ref.id })
@@ -195,6 +198,16 @@ export function compileBuild(state: BuildState, baseCtx: CompileContext): Compil
         const ownedRules = (entry.rules ?? []).filter((r) => r.key === 'ActiveEffectLike' && r.mode === 'upgrade' && typeof r.path === 'string'
             && r.predicate && ownedPredicate(r.predicate, new Set()) !== null && rankTarget(r.path))
         for (const r of ownedRules) featureOwned.push({ path: r.path as string, value: r.value, predicate: r.predicate })
+        // Categorias próprias do Foundry ("simple-firearms-crossbows" do Gunslinger): as definições e as subidas das
+        // características (Gunslinger Weapon Mastery, Gunslinging Legend; Guns & Gears pg. 105-108).
+        for (const r of entry.rules ?? []) {
+            if (r.key === 'MartialProficiency') customDefs.push(r)
+            else if (r.key === 'ActiveEffectLike' && r.mode === 'upgrade' && !r.predicate && typeof r.path === 'string') {
+                const slug = /^system\.proficiencies\.attacks\.([a-z-]+)\.rank$/.exec(r.path)?.[1]
+                const v = typeof r.value === 'number' ? r.value : Number(r.value)
+                if (slug && !['simple', 'martial', 'advanced', 'unarmed'].includes(slug) && Number.isFinite(v)) upgrade(slug, v as Rank)
+            }
+        }
         const handled = GROUP_FEATURES.some((g) => g.name.test(ref.name)) || SAVE_CHOICE_FEATURES.some((f) => f.name.test(ref.name)) || ownedRules.length > 0
         for (const note of handled ? [] : (entry.unsupported ?? []).filter((u) => u.startsWith('proficiency:'))) {
             warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: 'class', message: effectMessage(entry.name, note.slice(13)) })
@@ -459,6 +472,37 @@ export function compileBuild(state: BuildState, baseCtx: CompileContext): Compil
     // 6. Equipamento: grupo de arma escolhido (Fighter Weapon Mastery e Weapon Legend, Player Core pg. 136), especialização
     // pelas características alcançadas, armadura, escudo e golpes.
     const groupRanks: Record<string, Partial<Record<'simple' | 'martial' | 'advanced' | 'unarmed', Rank>>> = {}
+    // MartialProficiency do Foundry com categoria e grupos fixos ("item:category:simple" + "item:group:firearm"): vira rank
+    // por grupo, como o grupo escolhido do Fighter. Definição por traço (Elven Weapon Familiarity) fica de fora.
+    for (const def of [...customDefs, ...feats.taken.flatMap((t) => (t.entry.rules ?? []).filter((r) => r.key === 'MartialProficiency' && !r.predicate))]) {
+        const parts = Array.isArray(def.definition) ? def.definition : []
+        const cats = parts.flatMap((p) => (typeof p === 'string' ? [/^item:category:(simple|martial|advanced|unarmed)$/.exec(p)?.[1]] : [])).filter(Boolean) as ('simple' | 'martial' | 'advanced' | 'unarmed')[]
+        const groups: string[] = []
+        let plain = cats.length === 1
+        for (const p of parts) {
+            if (typeof p === 'string') {
+                if (/^item:category:/.test(p)) continue
+                const g = /^item:group:([a-z-]+)$/.exec(p)?.[1]
+                if (g) groups.push(g)
+                else plain = false
+            } else if (p && typeof p === 'object' && Array.isArray((p as { or?: unknown[] }).or)) {
+                for (const q of (p as { or: unknown[] }).or) {
+                    const g = typeof q === 'string' ? /^item:group:([a-z-]+)$/.exec(q)?.[1] : undefined
+                    if (g) groups.push(g)
+                    else plain = false
+                }
+            } else plain = false
+        }
+        const slug = typeof def.slug === 'string' ? def.slug : ''
+        const base = typeof def.value === 'number' ? def.value : 0
+        const rank = Math.max(base, feats.mods.ranks[`attack:${slug}`] ?? 0, extraRanks[slug] ?? 0) as Rank
+        if (!plain || !groups.length || !rank) continue
+        for (const g of groups) {
+            const cur = groupRanks[g] ?? {}
+            cur[cats[0]] = Math.max(cur[cats[0]] ?? 0, rank) as Rank
+            groupRanks[g] = cur
+        }
+    }
     const groupChoices: Compiled['groupChoices'] = []
     for (const ref of c?.features ?? []) {
         const spec = GROUP_FEATURES.find((g) => g.name.test(ref.name))
