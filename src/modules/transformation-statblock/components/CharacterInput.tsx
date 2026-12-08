@@ -17,7 +17,7 @@ import {
 import type { PlayerCharacter, TransformationSpell } from '../../../types';
 import { transformationSpells } from '../data/spells';
 import { playerCharacterFromJson } from '../data/from-pathbuilder';
-import { CAMPAIGN_PRESETS, loadPresetJson, type CharacterPreset } from '../../character-viewer/campaignPresets';
+import { loadPresetJson, presetKey, type CharacterPreset } from '../../character-viewer/campaignPresets';
 import { usePublishedSheets } from '../../character-viewer/usePublishedSheets';
 import { translateName, translateSpellMeta, translateTrait } from '../i18n';
 import { tr } from '../../../i18n';
@@ -32,7 +32,7 @@ interface CharacterInputProps {
 }
 
 const CharacterInput: React.FC<CharacterInputProps> = ({ onCharacterInput, character, selectedSpell }) => {
-  const { levelOf } = usePublishedSheets();
+  const { levelOf, characters } = usePublishedSheets();
   const [formData, setFormData] = useState<Partial<PlayerCharacter>>({
     name: character?.name || tr('Aventureiro', 'Adventurer'),
     level: character?.level || 5,
@@ -91,7 +91,7 @@ const CharacterInput: React.FC<CharacterInputProps> = ({ onCharacterInput, chara
       applyImportedCharacter(json);
     } catch {
       setImported(false);
-      setErrors([tr('Não foi possível carregar o personagem da campanha', 'Couldn\'t load the campaign character')]);
+      setErrors([tr('Não foi possível carregar o personagem da mesa', 'Couldn\'t load the table character')]);
     }
   };
 
@@ -188,17 +188,17 @@ const CharacterInput: React.FC<CharacterInputProps> = ({ onCharacterInput, chara
         </Alert>
       )}
 
-      {/* Import from character sheet (Pathbuilder JSON) — fills real modifiers */}
+      {/* Personagem da mesa (ficha publicada) — preenche os modificadores reais */}
       <Card sx={{ mt: 2 }}>
         <CardContent>
           <Typography variant="h6" gutterBottom>
-            {tr('Importar Ficha', 'Import Sheet')}</Typography>
+            {tr('Personagem da mesa', 'Table character')}</Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            {tr('Carregue um JSON do Pathbuilder 2e para usar HP, salvamentos, percepção, atletismo e ataque reais. Depois de importar, basta escolher a magia — os campos manuais somem. Qualquer personagem da campanha pode se transformar, não só conjuradores: a forma pode vir de pergaminho, varinha ou poção.', 'Load a Pathbuilder 2e JSON to use the real HP, saves, Perception, Athletics and attack. After importing, just pick the spell — the manual fields go away. Any campaign character can transform, not only casters: the form can come from a scroll, wand or potion.')}</Typography>
+            {tr('Escolha um personagem da mesa para usar PV, salvaguardas, Percepção, Atletismo e ataque reais da ficha. Depois, basta escolher a magia — os campos manuais somem. Qualquer personagem pode se transformar, não só conjuradores: a forma pode vir de pergaminho, varinha ou poção.', 'Pick a table character to use the sheet’s real HP, saves, Perception, Athletics and attack. Then just pick the spell — the manual fields go away. Any character can transform, not only casters: the form can come from a scroll, wand or potion.')}</Typography>
           <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', gap: 1, alignItems: 'center' }}>
-            {CAMPAIGN_PRESETS.map((preset) => (
+            {characters.map((preset) => (
               <Button
-                key={preset.filename}
+                key={presetKey(preset)}
                 variant="outlined"
                 size="small"
                 onClick={() => handlePreset(preset)}
@@ -206,8 +206,8 @@ const CharacterInput: React.FC<CharacterInputProps> = ({ onCharacterInput, chara
                 {preset.name} (Nv {levelOf(preset)})
               </Button>
             ))}
-            <Button variant="contained" size="small" component="label">
-              {tr('Carregar JSON', 'Load JSON')}<input type="file" hidden accept="application/json,.json" onChange={handleFileUpload} />
+            <Button variant="text" size="small" component="label">
+              {tr('Carregar arquivo de ficha (JSON)', 'Load a sheet file (JSON)')}<input type="file" hidden accept="application/json,.json" onChange={handleFileUpload} />
             </Button>
             {imported && (
               <>
