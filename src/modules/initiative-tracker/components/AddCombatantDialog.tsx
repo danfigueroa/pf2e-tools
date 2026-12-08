@@ -21,7 +21,7 @@ import {
 } from '@mui/material'
 import { Check as CheckIcon, CloudUpload as UploadIcon, Person as PersonIcon } from '@mui/icons-material'
 import { gold, green, ink, parchment, greenInk, onFrame } from '../../../theme'
-import { CAMPAIGN_PRESETS, loadPresetJson, type CharacterPreset } from '../../character-viewer/campaignPresets'
+import { loadPresetJson, presetKey, type CharacterPreset } from '../../character-viewer/campaignPresets'
 import { usePublishedSheets } from '../../character-viewer/usePublishedSheets'
 import { charSlugFromName } from '../../character-viewer/charId'
 import { parseCharacterJson } from '../../../pathbuilder/types'
@@ -78,7 +78,7 @@ export const AddCombatantDialog = ({ open, onClose, onAdd, existingSlugs }: Prop
     )
 }
 
-// --- Aba 1: personagens da campanha ou JSON do Pathbuilder -------------------
+// --- Aba 1: personagens da mesa (fixos e publicados) ou arquivo de ficha -------------------
 
 const CharacterTab = ({
     onAdd,
@@ -88,7 +88,7 @@ const CharacterTab = ({
     existingSlugs: string[]
 }) => {
     const inputRef = useRef<HTMLInputElement>(null)
-    const { levelOf } = usePublishedSheets()
+    const { levelOf, characters } = usePublishedSheets()
     const [selected, setSelected] = useState<Set<string>>(new Set())
     const [loading, setLoading] = useState(false)
     const [error, setError] = useState<string | null>(null)
@@ -96,20 +96,20 @@ const CharacterTab = ({
     // Quem já está no combate não entra na seleção nem no "selecionar todos".
     // Pelo nome da FICHA, não pelo rótulo: "Ceros" e "Cerosqualhanthallas" dão slugs diferentes.
     const inCombat = (p: CharacterPreset) => existingSlugs.includes(charSlugFromName(p.sheetName))
-    const available = CAMPAIGN_PRESETS.filter((p) => !inCombat(p))
-    const allSelected = available.length > 0 && available.every((p) => selected.has(p.filename))
+    const available = characters.filter((p) => !inCombat(p))
+    const allSelected = available.length > 0 && available.every((p) => selected.has(presetKey(p)))
 
-    const toggle = (filename: string) => {
+    const toggle = (key: string) => {
         setSelected((prev) => {
             const next = new Set(prev)
-            if (next.has(filename)) next.delete(filename)
-            else next.add(filename)
+            if (next.has(key)) next.delete(key)
+            else next.add(key)
             return next
         })
     }
 
     const toggleAll = () => {
-        setSelected(allSelected ? new Set() : new Set(available.map((p) => p.filename)))
+        setSelected(allSelected ? new Set() : new Set(available.map(presetKey)))
     }
 
     const buildFrom = (json: unknown, preset?: { filename: string; klass: string; name: string }) =>
@@ -121,7 +121,7 @@ const CharacterTab = ({
      * seleção inteira por causa de um arquivo seria pior do que o problema.
      */
     const addSelected = async () => {
-        const chosen = CAMPAIGN_PRESETS.filter((p) => selected.has(p.filename))
+        const chosen = characters.filter((p) => selected.has(presetKey(p)))
         if (chosen.length === 0) return
         setLoading(true)
         setError(null)
@@ -152,7 +152,7 @@ const CharacterTab = ({
         }
         // Mantém o diálogo aberto para a mensagem não sumir junto com ele.
         onAdd(ok, false)
-        setSelected(new Set(failed.map((p) => p.filename)))
+        setSelected(new Set(failed.map(presetKey)))
         setError(
             failed.length === 1
                 ? tr(`Não foi possível carregar a ficha de ${failed[0].name}.`, `Couldn't load ${failed[0].name}'s sheet.`)
@@ -168,7 +168,7 @@ const CharacterTab = ({
 
             <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, flexWrap: 'wrap' }}>
                 <Typography variant="overline" sx={{ color: ink.secondary }}>
-                    {tr('Fichas da campanha', 'Campaign sheets')}</Typography>
+                    {tr('Personagens da mesa', 'Table characters')}</Typography>
                 <Button size="small" onClick={toggleAll} disabled={available.length === 0 || loading}>
                     {allSelected ? tr('Limpar seleção', 'Clear selection') : tr('Selecionar todos', 'Select all')}
                 </Button>
@@ -183,12 +183,12 @@ const CharacterTab = ({
                     mb: 1.5,
                 }}
             >
-                {CAMPAIGN_PRESETS.map((preset) => {
+                {characters.map((preset) => {
                     const already = inCombat(preset)
-                    const isSelected = selected.has(preset.filename)
+                    const isSelected = selected.has(presetKey(preset))
                     return (
                         <Card
-                            key={preset.filename}
+                            key={presetKey(preset)}
                             sx={{
                                 opacity: already ? 0.5 : 1,
                                 borderColor: isSelected ? gold.main : undefined,
@@ -197,7 +197,7 @@ const CharacterTab = ({
                         >
                             <CardActionArea
                                 disabled={already || loading}
-                                onClick={() => toggle(preset.filename)}
+                                onClick={() => toggle(presetKey(preset))}
                                 aria-pressed={isSelected}
                                 sx={{ backgroundColor: isSelected ? parchment.sunken : undefined }}
                             >
@@ -231,14 +231,21 @@ const CharacterTab = ({
                         : tr(`Adicionar ${count} ${count > 1 ? 'personagens' : 'personagem'}`, `Add ${count} ${count > 1 ? 'characters' : 'character'}`)}
             </Button>
 
+            {characters.length === 0 && (
+                <Typography variant="body2" sx={{ color: ink.secondary, mb: 2 }}>
+                    {tr('Nenhuma ficha publicada na mesa ainda. Crie o personagem no Criador e aplique na mesa.', 'No sheets published at this table yet. Build the character in the Builder and apply it to the table.')}</Typography>
+            )}
+
+            {/* Ficha fora da mesa (arquivo antigo do Pathbuilder): caminho secundário. */}
             <Button
                 fullWidth
-                variant="outlined"
+                variant="text"
+                size="small"
                 startIcon={<UploadIcon />}
                 onClick={() => inputRef.current?.click()}
                 disabled={loading}
             >
-                {tr('Carregar JSON do Pathbuilder', 'Load Pathbuilder JSON')}</Button>
+                {tr('Carregar arquivo de ficha (JSON)', 'Load a sheet file (JSON)')}</Button>
             <input
                 ref={inputRef}
                 type="file"
@@ -280,7 +287,7 @@ const CharacterTab = ({
                     onAdd(built, false)
                     setError([
                         bad.length > 0
-                            ? tr(`JSON de personagem inválido — exporte a ficha pelo Pathbuilder: ${bad.join(', ')}.`, `Invalid character JSON — export the sheet from Pathbuilder: ${bad.join(', ')}.`)
+                            ? tr(`Arquivo de ficha inválido (aceita o JSON do Criador ou do Pathbuilder): ${bad.join(', ')}.`, `Invalid sheet file (takes the Builder's or Pathbuilder's JSON): ${bad.join(', ')}.`)
                             : null,
                         repeated.length > 0 ? tr(`Já está no combate: ${repeated.join(', ')}.`, `Already in combat: ${repeated.join(', ')}.`) : null,
                     ].filter(Boolean).join(' '))
