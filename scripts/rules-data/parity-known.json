@@ -1,19 +1,14 @@
 {
  "_doc": "Diferenças conhecidas da paridade (PLANO-DE-TESTES §1.1): importar o export do Pathbuilder, recompilar e exportar. O gabarito é a regra da AON; onde o Pathbuilder diverge dela, o motivo começa por \"Pathbuilder fora da regra:\". O check-builder falha se aparecer diferença que não está aqui. Ao resolver uma, apague a linha.",
  "Brukuthur, The Barbarian Android": {
-  "dex": "atributos: ancestralidade/herança legada fora do catálogo Remaster ou atributos editados à mão no Pathbuilder",
-  "int": "atributos: ancestralidade/herança legada fora do catálogo Remaster ou atributos editados à mão no Pathbuilder",
   "prof.castingArcane": "conjurador inato ou de talento (ancestralidade, Mythic Magic…) ainda não calculado",
-  "prof.athletics": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles",
-  "prof.crafting": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles",
-  "innate Advanced Targeting System": "fonte de magia inata fora do catálogo Remaster (legada, de item ou caseira): o motor não a acha para conceder"
+  "prof.crafting": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles"
  },
  "Cerosqualhanthallas": {
   "prof.castingArcane": "conjurador inato ou de talento (ancestralidade, Mythic Magic…) ainda não calculado",
   "prof.nature": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles",
   "prof.stealth": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles",
-  "prof.survival": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles",
-  "innate Pinch Time": "fonte de magia inata fora do catálogo Remaster (legada, de item ou caseira): o motor não a acha para conceder"
+  "prof.survival": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles"
  },
  "Eldarion": {},
  "Ghan Buri": {},
@@ -29,13 +24,10 @@
   "prof.stealth": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles",
   "acTotal": "armadura específica, item ou ancestralidade legada/caseira (bônus não calculado)",
   "weapon Longbow": "arma legada/caseira fora do catálogo ou proficiência que depende de arquétipo/doutrina/atributo legado",
-  "weapon Special Unarmed (1d6)": "arma legada/caseira fora do catálogo ou proficiência que depende de arquétipo/doutrina/atributo legado",
-  "focusPoints": "magias de foco legadas/caseiras fora do catálogo Remaster"
+  "weapon Special Unarmed (1d6)": "arma legada/caseira fora do catálogo ou proficiência que depende de arquétipo/doutrina/atributo legado"
  },
  "Loki": {
-  "con": "atributos: ancestralidade/herança legada fora do catálogo Remaster ou atributos editados à mão no Pathbuilder",
   "prof.deception": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles",
-  "prof.performance": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles",
   "prof.thievery": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles",
   "perDay": "truque extra concedido por talento (não pela tabela da classe)",
   "focusPoints": "magias de foco legadas/caseiras fora do catálogo Remaster"
@@ -44,14 +36,12 @@
   "prof.fortitude": "proficiência de escolha não modelada (doutrina do Cleric, Path to Perfection sem escolha, talento legado)",
   "prof.castingArcane": "conjurador inato ou de talento (ancestralidade, Mythic Magic…) ainda não calculado",
   "prof.medicine": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles",
-  "prof.nature": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles",
   "prof.religion": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles"
  },
  "Nathaniel o Magus": {
   "prof.arcana": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles",
   "prof.crafting": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles",
   "weapon Longsword": "arma legada/caseira fora do catálogo ou proficiência que depende de arquétipo/doutrina/atributo legado",
-  "arch Archetype Wizard": "o segundo espaço de rank 1 vem do Arcane Breadth (efeito de talento, não calculado)",
   "innate Aeromancer": "fonte de magia inata fora do catálogo Remaster (legada, de item ou caseira): o motor não a acha para conceder",
   "innate-prof Arcane Sense": "Pathbuilder fora da regra: usa a proficiência de conjuração da classe (perito); pelo Player Core pg. 298 a inata é treinada e só vira especialista no 12º nível"
  },

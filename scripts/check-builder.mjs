@@ -194,7 +194,8 @@ const { readFileSync, readdirSync } = await import('node:fs')
 const fixture = JSON.parse(readFileSync(new URL('./rules-data/fixture.json', import.meta.url), 'utf8')).lists
 const { buildRulesIndex } = await import('../src/modules/character-builder/engine/rulesIndex.ts')
 const rules = buildRulesIndex(Object.values(fixture).filter(Array.isArray), fixture['core/languages'])
-const find = (list, name) => fixture[list].find((e) => e.name === name)
+// Como o `byName` do motor: o Remaster vence o legado homônimo.
+const find = (list, name) => fixture[list].find((e) => e.name === name && e.remaster) ?? fixture[list].find((e) => e.name === name)
 const ctx = { rules }
 const base = (over = {}) => ({ ...serverSanitize.emptyBuildState('Teste', fixture.version ?? ''), ...over })
 
@@ -592,7 +593,7 @@ const wizard = find('core/classes', 'Wizard') ?? find('core/classes', 'Magus')
 const alarmOut = compileBuild(base({ level: 1, class: { id: wizard.id, keyAttribute: 'int' }, spellcasting: { class: { prepared: { 1: [alarm.id] } } } }), ctxSpells)
 expect('magia da lista certa não avisa tradição (a AON grava "Arcane")', alarmOut.warnings.some((w) => w.code === 'SPELL_TRADITION'), false)
 const focusList = fixture['spells/focus']
-const focusSpells = focusList.filter((x) => !(x.traits ?? []).includes('Cantrip')).slice(0, 4).map((x) => x.id)
+const focusSpells = focusList.filter((x) => x.remaster && !(x.traits ?? []).includes('Cantrip')).slice(0, 4).map((x) => x.id)
 const fOut = compileBuild({ ...hf, spellcasting: { focus: { repertoire: { 1: focusSpells } } } }, ctxSpells)
 expect('pool de foco = magias de foco, até 3 (Player Core pg. 298)', fOut.focus.points, Math.min(3, focusSpells.length))
 // Magias conhecidas pela regra de cada classe (texto da AON de "Spellcasting", "Spellbook", "Familiar", "Dirge" e "Spell Repertoire").
@@ -881,7 +882,7 @@ console.log('Ajustes manuais (F8.3): entram nos números, sempre com aviso')
 
 console.log('Exceção do GM (F8.5): incomum avisa; liberado para o personagem, não')
 {
-    const uncommon = Object.values(fixture).filter(Array.isArray).flat().find((e) => e.type === 'feat' && e.rarity === 'uncommon' && (e.level ?? 0) <= 2 && (e.traits ?? []).includes('General'))
+    const uncommon = Object.values(fixture).filter(Array.isArray).flat().find((e) => e.type === 'feat' && e.remaster && e.rarity === 'uncommon' && (e.level ?? 0) <= 2 && (e.traits ?? []).includes('General'))
     if (uncommon) {
         const rulesAsk = { ...serverStore.DEFAULT_MESA_RULES, rarity: { uncommon: 'ask', rare: 'ask' } }
         const st = { ...hf, level: 3, choices: { ...hf.choices, 'general-feat-3': { id: uncommon.id } } }
@@ -1007,7 +1008,7 @@ console.log('Paridade com o elenco (importar → recompilar → exportar) e inva
 
     // Runelord (Rival Academies pg. 114): escola fixa, polearm/spear marciais no rank simples, Thassilonian, Personal Rune
     // no lugar da Arcane Thesis e Advanced School Spell no 8º.
-    const weapons = (fixture['items/weapons'] ?? []).filter((e) => ['Glaive', 'Trident'].includes(e.name))
+    const weapons = (fixture['items/weapons'] ?? []).filter((e) => e.remaster && ['Glaive', 'Trident'].includes(e.name))
     const armed = { inventory: weapons.map((w, i) => ({ key: `inv-${i}`, item: w.id, qty: 1, acquired: 'given', equipped: true })) }
     const rune = { ...draft(wizard, 'Runelord', 8, { 'class-feat-2': { id: 'feat:feat-7482' } }), ...armed }
     const runeOut = compile(rune)
