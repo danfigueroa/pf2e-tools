@@ -53,11 +53,13 @@ Três camadas: `useSharedState` não escreve; `RollTrigger` vira texto e o `Roll
 
 ## Presets e personagens
 
-- Ficha nova no dia a dia: o jogador **publica** pelo upload. Para virar preset fixo: JSON em `public/characters/`, entrada em
+- Ficha nova no dia a dia: o jogador cria no **Criador** e aplica na mesa; o upload do Pathbuilder é só migração. Para virar preset fixo: JSON em `public/characters/`, entrada em
   `PRESETS_BY_MESA` (`campaignPresets.ts`) com `sheetName` = `build.name`, guia curado opcional em `combatGuides.ts`,
   `build-description-bundle`, e `seed-presets.mjs`.
 - **Os presets alimentam três módulos** (Ficha, Iniciativa, Transformação), todos por `loadPresetJson` (publicada > arquivo).
   O nível vem de `usePublishedSheets().levelOf`, nunca do `level` do preset.
+- Liste personagens na Iniciativa e na Transformação por `usePublishedSheets().characters` (presets + toda ficha publicada,
+  com `slug`) e identifique por `presetKey`, porque o personagem feito no Criador não tem arquivo em `public/characters/`.
 - **Dois nomes**: `name` (rótulo curto) e `sheetName` (`build.name`, de onde sai o slug). **Compare por `sheetName`** (o "já no
   combate" da Iniciativa por `name` duplicava o personagem). Guias do Brukuthur e do Nathaniel casam por `startsWith`.
 - Elenco: Casa do Gordo (Brukuthur, Ceros, Eldarion, Ghan Buri, Nathaniel, Thalos — nível 10); Arton 1515 (Loki Magus 7,
