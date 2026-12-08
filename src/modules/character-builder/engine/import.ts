@@ -11,7 +11,7 @@ import { compileBuild } from './compile'
 import { skillRef } from './skills'
 import { SKILL_KEYS, type AttributeKey, type CompileContext, type SkillKey } from './types'
 import { BLOODRAGER, CLASS_ARCHETYPE, CLASS_ARCHETYPES, PALATINE_DETECTIVE, RUNELORD, WAR_MAGE } from './classArchetypes'
-import { CLASS_CHOICE_TYPES } from './classChoices'
+import { CLASS_CHOICE_TYPES, SAVE_CHOICE_FEATURES } from './classChoices'
 import { REINFORCING_NAME } from './equipment'
 
 const ATTR: Record<string, AttributeKey> = { Str: 'str', Dex: 'dex', Con: 'con', Int: 'int', Wis: 'wis', Cha: 'cha' }
@@ -161,6 +161,20 @@ export function importPathbuilder(b: BuildInfo, ctx: CompileContext, opts: { rec
         const m = /^(Path to Perfection|Second Path to Perfection|Third Path to Perfection) \((Fortitude|Reflex|Will)\)$/.exec(sp)
         const ref = m && cls?.class?.features?.find((x) => x.name === m[1])
         if (ref) choices[`class-choice:save-${ref.level}`] = { value: m![2].toLowerCase() }
+    }
+    // Sem o nome (o export traz só "Will" solto): a salvaguarda que a ficha tem no rank que a característica dá, sem repetir.
+    for (const spec of SAVE_CHOICE_FEATURES) {
+        for (const ref of (cls?.class?.features ?? []).filter((x) => spec.name.test(x.name) && x.level <= b.level)) {
+            const key = `class-choice:save-${ref.level}`
+            if (choices[key]) continue
+            const taken = new Set(Object.entries(choices).filter(([k]) => k.startsWith('class-choice:save-')).map(([, c]) => ('value' in c ? c.value : '')))
+            const pick = (['fortitude', 'reflex', 'will'] as const).filter((s) => !taken.has(s) && (b.proficiencies[s] ?? 0) >= spec.rank * 2)
+                .sort((x, y) => (b.proficiencies[y] ?? 0) - (b.proficiencies[x] ?? 0))[0]
+            if (pick) {
+                choices[key] = { value: pick }
+                guesses.push(`${ref.name}: salvaguarda deduzida da ficha (${pick})`)
+            }
+        }
     }
 
     // Grupo de arma (Fighter Weapon Mastery, Weapon Legend): a arma mestre/lendária do export diz o grupo.

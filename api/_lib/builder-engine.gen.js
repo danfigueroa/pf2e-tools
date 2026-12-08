@@ -5541,6 +5541,18 @@ function importPathbuilder(b, ctx, opts = {}) {
     const ref = m && cls?.class?.features?.find((x) => x.name === m[1]);
     if (ref) choices[`class-choice:save-${ref.level}`] = { value: m[2].toLowerCase() };
   }
+  for (const spec of SAVE_CHOICE_FEATURES) {
+    for (const ref of (cls?.class?.features ?? []).filter((x) => spec.name.test(x.name) && x.level <= b.level)) {
+      const key2 = `class-choice:save-${ref.level}`;
+      if (choices[key2]) continue;
+      const taken = new Set(Object.entries(choices).filter(([k]) => k.startsWith("class-choice:save-")).map(([, c]) => "value" in c ? c.value : ""));
+      const pick = ["fortitude", "reflex", "will"].filter((s) => !taken.has(s) && (b.proficiencies[s] ?? 0) >= spec.rank * 2).sort((x, y) => (b.proficiencies[y] ?? 0) - (b.proficiencies[x] ?? 0))[0];
+      if (pick) {
+        choices[key2] = { value: pick };
+        guesses.push(`${ref.name}: salvaguarda deduzida da ficha (${pick})`);
+      }
+    }
+  }
   const groupFeatures = (cls?.class?.features ?? []).filter((x) => /^(fighter weapon mastery|weapon legend)$/i.test(x.name) && x.level <= b.level);
   for (const [i, ref] of groupFeatures.entries()) {
     const names = i === 0 ? [...b.specificProficiencies?.master ?? [], ...b.specificProficiencies?.legendary ?? []] : b.specificProficiencies?.legendary ?? [];

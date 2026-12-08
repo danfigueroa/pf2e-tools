@@ -23,7 +23,6 @@
   "int": "atributos: ancestralidade/herança legada fora do catálogo Remaster ou atributos editados à mão no Pathbuilder",
   "wis": "atributos: ancestralidade/herança legada fora do catálogo Remaster ou atributos editados à mão no Pathbuilder",
   "cha": "atributos: ancestralidade/herança legada fora do catálogo Remaster ou atributos editados à mão no Pathbuilder",
-  "prof.will": "proficiência de escolha não modelada (doutrina do Cleric, Path to Perfection sem escolha, talento legado)",
   "prof.castingOccult": "conjurador inato ou de talento (ancestralidade, Mythic Magic…) ainda não calculado",
   "prof.castingPrimal": "conjurador inato ou de talento (ancestralidade, Mythic Magic…) ainda não calculado",
   "prof.athletics": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles",
