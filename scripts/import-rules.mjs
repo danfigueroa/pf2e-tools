@@ -1,6 +1,8 @@
 // Importa a base de regras da AON para o banco (BASE-DE-REGRAS §3) e a mecânica do Foundry (FONTES-DE-DADOS §4).
 //
 //   node --env-file=.env scripts/import-rules.mjs --remaster              # todos os livros Remaster
+//   node --env-file=.env scripts/import-rules.mjs --legacy                # todos os livros legados (valem sem versão Remaster)
+//   node --env-file=.env scripts/import-rules.mjs --remaster --legacy     # tudo
 //   node --env-file=.env scripts/import-rules.mjs --source "Player Core"  # um livro (repita para mais)
 //   node --env-file=.env scripts/import-rules.mjs --remaster --check      # só compara com a AON, não grava
 //   node --env-file=.env scripts/import-rules.mjs --mechanics-only        # refaz só a mecânica do Foundry (versão nova)
@@ -100,8 +102,8 @@ async function main() {
         const wanted = new Set(values('--source'))
         const unknown = [...wanted].filter((name) => !sources.some((source) => source.name === name))
         if (unknown.length) throw new Error(`Livro desconhecido na AON: ${unknown.join(', ')}`)
-        const targets = sources.filter((source) => (flag('--remaster') && source.remaster) || wanted.has(source.name))
-        if (!targets.length) throw new Error('Nada a importar: use --remaster, --source "<livro>" ou --resume <job>')
+        const targets = sources.filter((source) => (flag('--remaster') && source.remaster) || (flag('--legacy') && !source.remaster) || wanted.has(source.name))
+        if (!targets.length) throw new Error('Nada a importar: use --remaster, --legacy, --source "<livro>" ou --resume <job>')
         jobId = await startRuleImport(targets.map((source) => source.aon_id))
     } else {
         await updateRuleImportJob(jobId, { status: 'running', finished_at: null })
