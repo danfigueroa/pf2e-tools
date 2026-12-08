@@ -636,6 +636,34 @@ expect('Cleric conhece a lista divina inteira (Player Core pg. 108)', knownOf('C
     expect('Arcane Sense com Arcanismo mestre: rank 3', run([sense], 7, {}, 3).out[0].spells[0].rank, 3)
     expect('Seer Elf cita o id legado: vale o detect magic Remaster', run([seerElf], 3).out[0].spells, [{ id: 'spell:spell-1485', rank: 2, uses: 0 }])
 }
+{
+    // Magias da subclasse no repertório: Sorcerous Gifts (Player Core 2 pg. 147-149), dentro das vagas; Granted Spells do
+    // mistério (Player Core 2 pg. 134) e da mente consciente (Dark Archive pg. 9), por fora.
+    const { grantedRepertoire } = await import('../api/_lib/rules-derived.js')
+    const gifts = '**Sorcerous Gifts**\n- **Cantrip** [Shield](/Spells.aspx?ID=1671)\n- **1st** [Fear](/Spells.aspx?ID=1524)\n- **2nd** see Draconic Exemplars below\n\n**Bloodline Spells**\n\n<title level="2">Draconic Exemplars </title>\n<table> <tr> <th>Draconic Exemplar</th> <th>Tradition</th> <th>Bloodline Skill</th> <th>Sorcerous Gifts</th> </tr> <tr> <td>Arcane</td> <td>Arcane</td> <td>Arcana</td> <td>2nd: [_blazing bolt_](/Spells.aspx?ID=1450)</td> </tr> <tr> <td>Divine</td> <td>Divine</td> <td>Religion</td> <td>2nd: [_augury_](/Spells.aspx?ID=1445)</td> </tr> </table>'
+    const notes = []
+    expect('dons da linhagem, com o rank da tabela do exemplar por tradição', [grantedRepertoire(gifts, notes), notes], [[
+        { rank: 0, spell: 'spell-1671' }, { rank: 1, spell: 'spell-1524' },
+        { rank: 2, spell: 'spell-1450', tradition: 'arcane' }, { rank: 2, spell: 'spell-1445', tradition: 'divine' }], []])
+    const elemental = []
+    grantedRepertoire('**Sorcerous Gifts**\n- **Cantrip** see Elemental Influences below\n', elemental)
+    expect('linha sem magia e sem tabela por tradição vira aviso', elemental.length, 1)
+
+    const sorc = find('core/classes', 'Sorcerer')
+    const withGrants = (id, grantedSpells) => ({ ...rules, get: (x) => (x === id ? { ...rules.get(id), grantedSpells } : rules.get(x)) })
+    const aberrant = 'bloodline:bloodline-19'
+    const sRules = withGrants(aberrant, [{ rank: 0, spell: 'spell-1671' }, { rank: 1, spell: 'spell-1524' }, { rank: 2, spell: 'spell-1450' }, { rank: 3, spell: 'spell-1553' }])
+    const s3 = compileBuild(base({ level: 3, class: { id: sorc.id, keyAttribute: 'cha' }, choices: { 'class-choice:bloodline': { id: aberrant } } }), { ...ctxSpells, rules: sRules }).casters[0]
+    expect('Sorcerer 3: dons do truque ao rank 2 (o rank 3 ainda não)', s3?.granted?.map((g) => g.rank), [0, 1, 2])
+    expect('Sorcerer 3: o dom ocupa uma vaga do repertório', s3?.known?.perRank?.slice(0, 3), [s3.perDay[0] - 1, s3.perDay[1] - 1, s3.perDay[2] - 1])
+    const oracle = find('core/classes', 'Oracle')
+    if (oracle) {
+        const flames = 'mystery:mystery-16'
+        const oRules = withGrants(flames, [{ rank: 0, spell: 'spell-1565' }, { rank: 1, spell: 'spell-1457' }])
+        const o1 = compileBuild(base({ level: 1, class: { id: oracle.id, keyAttribute: 'cha' }, choices: { 'class-choice:mystery': { id: flames } } }), { ...ctxSpells, rules: oRules }).casters[0]
+        expect('Oracle: as magias do mistério somam por fora das vagas', [o1?.granted?.length, o1?.known?.perRank?.[1]], [2, o1?.perDay[1]])
+    }
+}
 expect('Wizard: grimório com 10 truques e 5 magias no 1º nível (Player Core pg. 192)', [knownOf('Wizard', 1, 'int')?.cantrips, knownOf('Wizard', 1, 'int')?.spells], [10, 5])
 expect('Wizard: duas magias a mais por nível (5 + 2 × 4 no 5º)', knownOf('Wizard', 5, 'int')?.spells, 13)
 if (find('core/classes', 'Witch')) expect('Witch: o familiar é o livro (Player Core pg. 178)', [knownOf('Witch', 1, 'int')?.kind, knownOf('Witch', 1, 'int')?.cantrips], ['book', 10])

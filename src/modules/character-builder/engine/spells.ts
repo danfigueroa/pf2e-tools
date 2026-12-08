@@ -35,6 +35,8 @@ export interface Caster {
     source?: string
     /** Como o conjurador conhece as magias que prepara ou lança (só a classe; arquétipo fica sem). */
     known?: KnownSpells
+    /** Magias que a subclasse põe no repertório sozinha (dons da linhagem, mistério, mente consciente). */
+    granted?: { id: string; rank: number; from: string }[]
 }
 
 /**
@@ -51,7 +53,7 @@ export interface KnownSpells {
     /** Livro: truques e magias com rank que a regra dá até o nível atual (sem os extras da subclasse). */
     cantrips?: number
     spells?: number
-    /** Repertório: quantas por rank (= espaços da tabela, sem bônus de item ou talento). */
+    /** Repertório: quantas o jogador escolhe por rank (espaços da tabela, menos o dom da linhagem do Sorcerer). */
     perRank?: number[]
     /** O que a regra soma por fora e o app não conta (currículo, linhagem, mente consciente). */
     note?: string
@@ -77,9 +79,17 @@ const WHOLE_LIST: Record<string, string> = { cleric: 'Player Core pg. 108', drui
 
 /** O que o repertório soma por fora da tabela (texto de "Spell Repertoire" de cada classe). */
 const REPERTOIRE_NOTE: Record<string, string> = {
-    sorcerer: tr('Em cada rank novo, a primeira magia é a da linhagem (Player Core 2 pg. 144).', 'At each new rank, the first spell is your bloodline\'s (Player Core 2 pg. 144).'),
+    sorcerer: tr('Em cada rank novo, a primeira magia é o dom da linhagem, que entra sozinho e ocupa uma das vagas (Player Core 2 pg. 147).', 'At each new rank, the first spell is your bloodline\'s gift, added automatically and filling one of the spaces (Player Core 2 pg. 147).'),
     psychic: tr('A mente consciente soma magias ao repertório, fora desta conta (Dark Archive pg. 9).', 'Your conscious mind adds spells to the repertoire, outside this count (Dark Archive pg. 9).'),
+    oracle: tr('O mistério soma magias ao repertório, fora desta conta (Player Core 2 pg. 134).', 'Your mystery adds spells to the repertoire, outside this count (Player Core 2 pg. 134).'),
 }
+
+/**
+ * Onde as magias da subclasse entram no repertório: no Sorcerer, "your first new spell is always the sorcerous gift
+ * spell for that rank" (Player Core 2 pg. 147), dentro das vagas da tabela; no Oracle (Player Core 2 pg. 134, "Granted
+ * Spells") e no Psychic (Dark Archive pg. 9, "Conscious Mind") elas somam por fora.
+ */
+const GIFTS_IN_TABLE = new Set(['sorcerer'])
 
 const TRADITION_LIST: Record<Tradition, string> = {
     arcane: tr('Lista arcana', 'Arcane list'), divine: tr('Lista divina', 'Divine list'), occult: tr('Lista oculta', 'Occult list'), primal: tr('Lista primal', 'Primal list'),
@@ -172,6 +182,8 @@ export function compileCasters(state: BuildState, cls: RuleEntry | undefined, ct
     mod: Record<AttributeKey, number>
     spellRank: Rank
     table?: SpellSlotTable
+    /** Subclasses escolhidas (linhagem, mistério, mente consciente): as magias que põem no repertório. */
+    subclasses?: RuleEntry[]
 }, pending: Pending[], warnings: Warning[], used: Set<string>): Caster[] {
     const casting = cls?.class?.casting
     if (!cls || !casting) return []
@@ -201,6 +213,20 @@ export function compileCasters(state: BuildState, cls: RuleEntry | undefined, ct
         return Array.isArray(n) ? n[0] : n
     })
     const known = knownSpells(cls, casting.type, tradition, perDay, ctx.level, row.source)
+    // Magias da subclasse no repertório, rank a rank, quando a classe já conjura aquele rank (Player Core 2 pg. 134 e 149).
+    const granted: NonNullable<Caster['granted']> = []
+    if (casting.type === 'spontaneous') {
+        for (const sub of ctx.subclasses ?? []) {
+            for (const g of sub.grantedSpells ?? []) {
+                if (g.tradition && g.tradition !== tradition) continue
+                if ((perDay[g.rank] ?? 0) <= 0) continue
+                granted.push({ id: `spell:${g.spell}`, rank: g.rank, from: sub.name })
+            }
+        }
+        if (known?.perRank && GIFTS_IN_TABLE.has(cls.name.toLowerCase())) {
+            for (const g of granted) known.perRank[g.rank] = Math.max(0, (known.perRank[g.rank] ?? 0) - 1)
+        }
+    }
     const bonus = state.spellcasting.class?.bonusSlots ?? {}
     for (const [rank, extra] of Object.entries(bonus)) perDay[Number(rank)] = (perDay[Number(rank)] ?? 0) + extra
     const prof = ctx.spellRank > 0 ? ctx.level + 2 * ctx.spellRank : 0
@@ -208,6 +234,7 @@ export function compileCasters(state: BuildState, cls: RuleEntry | undefined, ct
         key: 'class', name: cls.name, tradition, type: casting.type, attribute, rank: ctx.spellRank, perDay,
         dc: 10 + prof + ctx.mod[attribute], attack: prof + ctx.mod[attribute],
         spellbook: casting.type === 'prepared' && SPELLBOOK_CLASSES.has(cls.name.toLowerCase()), source: row.source, known,
+        ...(granted.length ? { granted } : {}),
     }]
 }
 
@@ -274,7 +301,8 @@ export function checkSpellChoices(state: BuildState, casters: Caster[], spells: 
             // talentos e a subclasse também somam magias ao repertório.
             for (let rank = 0; rank <= 10; rank++) {
                 const want = caster.known.perRank[rank] ?? 0
-                const have = (lists[String(rank)] ?? []).length
+                // A magia concedida que também está entre as escolhidas (importação do Pathbuilder) não conta duas vezes.
+                const have = (lists[String(rank)] ?? []).filter((id) => !caster.granted?.some((g) => g.id === id)).length
                 if (have > want) warnings.push({ code: 'REPERTOIRE_SIZE', level: 'info', ref: `spells:${caster.key}:${rank}`, message: tr(`${caster.name}: ${have} magias de rank ${rank} no repertório; a tabela dá ${want}. Confira se o resto vem de talento ou da subclasse.`, `${caster.name}: ${have} rank ${rank} spells in the repertoire; the table gives ${want}. Check that the rest come from a feat or the subclass.`) })
             }
         } else if (caster.type === 'spontaneous') {

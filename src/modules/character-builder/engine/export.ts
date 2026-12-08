@@ -188,7 +188,13 @@ export function exportBuild(state: BuildState, compiled: Compiled, ctx: ExportCo
             return out
         }
         const prepared = spellLists(choices.prepared, name)
-        const spells = c.type === 'spontaneous' ? spellLists(choices.repertoire, name) : c.spellbook ? spellLists(byRank(choices.spellbook ?? []), name) : prepared
+        // Repertório: as escolhidas mais as que a subclasse concede (dons, mistério, mente consciente), sem repetir.
+        const repertoire: Record<string, string[]> = { ...(choices.repertoire ?? {}) }
+        for (const g of c.granted ?? []) {
+            const list = repertoire[String(g.rank)] ?? []
+            if (!list.includes(g.id)) repertoire[String(g.rank)] = [...list, g.id]
+        }
+        const spells = c.type === 'spontaneous' ? spellLists(repertoire, name) : c.spellbook ? spellLists(byRank(choices.spellbook ?? []), name) : prepared
         return {
             name: c.name, magicTradition: c.tradition ?? '', spellcastingType: c.type, ability: c.attribute, proficiency: c.rank * 2,
             focusPoints: 0, innate: false, perDay: c.perDay, spells, prepared: c.spellbook ? prepared : [], blendedSpells: [],

@@ -526,7 +526,10 @@ export function compileBuild(state: BuildState, baseCtx: CompileContext): Compil
 
     // 7. Magias: o conjurador da classe e o foco (as magias de foco são escolha do jogador: o Foundry quase nunca as concede
     // por regra). Guardadas em `spellcasting.focus.repertoire` — "0" truques de foco, "1" magias de foco.
-    const casters = compileCasters(state, cls, { level, keyAttribute, mod, spellRank: proficiency.spell, table: ctx.tables?.spellSlots }, pending, warnings, used)
+    const subclasses = classChoices.filter((slot) => slot.chosen && slot.level <= level).map((slot) => rules.get(slot.chosen)).filter((e): e is RuleEntry => !!e)
+    const casters = compileCasters(state, cls, { level, keyAttribute, mod, spellRank: proficiency.spell, table: ctx.tables?.spellSlots, subclasses }, pending, warnings, used)
+    // Magia concedida de outra tradição (o Breathe Fire do mistério Flames) pode estar fora das listas carregadas.
+    for (const g of casters.flatMap((c) => c.granted ?? [])) if (!rules.get(g.id)) missingRefs.add(g.id)
     casters.push(...compileArchetypeCasters(state, feats.taken, {
         level, mod, keyAttribute, classArchetype: archetypeId, table: ctx.tables?.spellSlots?.archetype, classByName: (n) => rules.byName(n, 'class'),
     }, pending, warnings, used))

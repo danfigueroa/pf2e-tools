@@ -3093,9 +3093,11 @@ var BOOKS = {
 };
 var WHOLE_LIST = { cleric: "Player Core pg. 108", druid: "Player Core pg. 122" };
 var REPERTOIRE_NOTE = {
-  sorcerer: tr("Em cada rank novo, a primeira magia \xE9 a da linhagem (Player Core 2 pg. 144).", "At each new rank, the first spell is your bloodline's (Player Core 2 pg. 144)."),
-  psychic: tr("A mente consciente soma magias ao repert\xF3rio, fora desta conta (Dark Archive pg. 9).", "Your conscious mind adds spells to the repertoire, outside this count (Dark Archive pg. 9).")
+  sorcerer: tr("Em cada rank novo, a primeira magia \xE9 o dom da linhagem, que entra sozinho e ocupa uma das vagas (Player Core 2 pg. 147).", "At each new rank, the first spell is your bloodline's gift, added automatically and filling one of the spaces (Player Core 2 pg. 147)."),
+  psychic: tr("A mente consciente soma magias ao repert\xF3rio, fora desta conta (Dark Archive pg. 9).", "Your conscious mind adds spells to the repertoire, outside this count (Dark Archive pg. 9)."),
+  oracle: tr("O mist\xE9rio soma magias ao repert\xF3rio, fora desta conta (Player Core 2 pg. 134).", "Your mystery adds spells to the repertoire, outside this count (Player Core 2 pg. 134).")
 };
+var GIFTS_IN_TABLE = /* @__PURE__ */ new Set(["sorcerer"]);
 var TRADITION_LIST = {
   arcane: tr("Lista arcana", "Arcane list"),
   divine: tr("Lista divina", "Divine list"),
@@ -3176,6 +3178,19 @@ function compileCasters(state, cls, ctx, pending, warnings, used) {
     return Array.isArray(n) ? n[0] : n;
   });
   const known = knownSpells(cls, casting.type, tradition, perDay, ctx.level, row.source);
+  const granted = [];
+  if (casting.type === "spontaneous") {
+    for (const sub of ctx.subclasses ?? []) {
+      for (const g of sub.grantedSpells ?? []) {
+        if (g.tradition && g.tradition !== tradition) continue;
+        if ((perDay[g.rank] ?? 0) <= 0) continue;
+        granted.push({ id: `spell:${g.spell}`, rank: g.rank, from: sub.name });
+      }
+    }
+    if (known?.perRank && GIFTS_IN_TABLE.has(cls.name.toLowerCase())) {
+      for (const g of granted) known.perRank[g.rank] = Math.max(0, (known.perRank[g.rank] ?? 0) - 1);
+    }
+  }
   const bonus = state.spellcasting.class?.bonusSlots ?? {};
   for (const [rank, extra] of Object.entries(bonus)) perDay[Number(rank)] = (perDay[Number(rank)] ?? 0) + extra;
   const prof = ctx.spellRank > 0 ? ctx.level + 2 * ctx.spellRank : 0;
@@ -3191,7 +3206,8 @@ function compileCasters(state, cls, ctx, pending, warnings, used) {
     attack: prof + ctx.mod[attribute],
     spellbook: casting.type === "prepared" && SPELLBOOK_CLASSES.has(cls.name.toLowerCase()),
     source: row.source,
-    known
+    known,
+    ...granted.length ? { granted } : {}
   }];
 }
 function heightenGain(spell, rank) {
@@ -3252,7 +3268,7 @@ function checkSpellChoices(state, casters, spells, pending, warnings, level = 1)
     } else if (caster.type === "spontaneous" && caster.known?.perRank) {
       for (let rank = 0; rank <= 10; rank++) {
         const want = caster.known.perRank[rank] ?? 0;
-        const have = (lists[String(rank)] ?? []).length;
+        const have = (lists[String(rank)] ?? []).filter((id) => !caster.granted?.some((g) => g.id === id)).length;
         if (have > want) warnings.push({ code: "REPERTOIRE_SIZE", level: "info", ref: `spells:${caster.key}:${rank}`, message: tr(`${caster.name}: ${have} magias de rank ${rank} no repert\xF3rio; a tabela d\xE1 ${want}. Confira se o resto vem de talento ou da subclasse.`, `${caster.name}: ${have} rank ${rank} spells in the repertoire; the table gives ${want}. Check that the rest come from a feat or the subclass.`) });
       }
     } else if (caster.type === "spontaneous") {
@@ -4573,7 +4589,9 @@ function compileBuild(state, baseCtx) {
     ...Object.values(c2.repertoire ?? {}).flat(),
     ...Object.values(c2.prepared ?? {}).flat()
   ]), "spells");
-  const casters = compileCasters(state, cls, { level, keyAttribute, mod, spellRank: proficiency.spell, table: ctx.tables?.spellSlots }, pending, warnings, used);
+  const subclasses = classChoices.filter((slot) => slot.chosen && slot.level <= level).map((slot) => rules.get(slot.chosen)).filter((e) => !!e);
+  const casters = compileCasters(state, cls, { level, keyAttribute, mod, spellRank: proficiency.spell, table: ctx.tables?.spellSlots, subclasses }, pending, warnings, used);
+  for (const g of casters.flatMap((c2) => c2.granted ?? [])) if (!rules.get(g.id)) missingRefs.add(g.id);
   casters.push(...compileArchetypeCasters(state, feats.taken, {
     level,
     mod,
@@ -4897,7 +4915,12 @@ function exportBuild(state, compiled, ctx) {
       return out;
     };
     const prepared = spellLists(choices.prepared, name);
-    const spells = c.type === "spontaneous" ? spellLists(choices.repertoire, name) : c.spellbook ? spellLists(byRank(choices.spellbook ?? []), name) : prepared;
+    const repertoire = { ...choices.repertoire ?? {} };
+    for (const g of c.granted ?? []) {
+      const list = repertoire[String(g.rank)] ?? [];
+      if (!list.includes(g.id)) repertoire[String(g.rank)] = [...list, g.id];
+    }
+    const spells = c.type === "spontaneous" ? spellLists(repertoire, name) : c.spellbook ? spellLists(byRank(choices.spellbook ?? []), name) : prepared;
     return {
       name: c.name,
       magicTradition: c.tradition ?? "",
