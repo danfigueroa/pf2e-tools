@@ -412,6 +412,16 @@ Meta: montar a ficha sem abrir livro nem site. Análise de 2026-12-07 em quatro 
 - Build, lint, `build-engine`, `check-builder` (480 conferências), `check-rolls` e `check-local-aon` passaram. Não conferido no navegador.
 - Ainda aberto do 5.1: Mythic Magic (converte poder mítico, não é magia inata) e Arcane Breadth (espaço extra de arquétipo).
 
+### 9.19 — Magias que a subclasse põe no repertório (5.4)
+
+- `28d519f`: o catálogo lê da AON as magias que linhagem, mistério e mente consciente dão ao repertório (`grantedSpells`, de **Sorcerous Gifts** e **Granted Spells**). A Draconic tira a magia de cada tradição da tabela dos exemplares; os ranks da Elemental que dependem do elemento viram aviso, porque o app não pergunta o elemento.
+- `7882247`: o motor põe essas magias no repertório espontâneo a partir do rank que a classe conjura. No Sorcerer, o dom ocupa a primeira vaga nova do rank (Player Core 2 pg. 147); no Oracle (Player Core 2 pg. 134) e no Psychic (Dark Archive pg. 9), elas somam fora das vagas. O retrato leva o repertório com as concedidas, sem repetir.
+- `f3b43d4`: na aba Magias, as concedidas aparecem com o nome da subclasse e sem botão de tirar; contador e seletor contam só as escolhidas pelo jogador.
+- Catálogo `2026.12.3` importado e publicado (autorizado pelo usuário): 29 entradas alteradas, nenhuma nova ou removida.
+- `7491623`: recorte de testes da 2026.12.3; a paridade do elenco segue sem diferença nova.
+- Build, lint, `build-engine`, `check-builder` (485 conferências) e `check-local-aon` passaram. Não conferido no navegador.
+- Ainda aberto do 5.4: currículo do Wizard, elemento da Elemental, tamanho do repertório além das concedidas e o truque a mais do Loki (talento fora do catálogo Remaster).
+
 ## F10 — Endurecimento
 
 - **10.1 Compilar no servidor: adotado.** No "Aplicar na mesa", o servidor recompila o `BuildState` salvo e usa o próprio retrato.
@@ -518,7 +528,7 @@ desde então: progressão da doutrina do Cleric, conjuradores de arquétipo e "T
 
 **Motor: hoje sai como aviso, não como número**
 - 5.1: Mythic Magic e Arcane Breadth (os inatos de talento e herança saíram na 9.18); frases de magia inata que o leitor não entende seguem como aviso.
-- 5.4: magias concedidas por escolha (escola, domínio, mistério, consciência); tamanho do repertório espontâneo; o truque a mais do Loki, que vem de talento.
+- 5.4: currículo do Wizard, elemento da linhagem Elemental e tamanho do repertório espontâneo além das concedidas (as concedidas de linhagem, mistério e mente consciente saíram na 9.19); o truque a mais do Loki, que vem de talento fora do catálogo Remaster.
 - Ranger Expertise "if you have warden spells" (Player Core pg. 152).
 - 4.2: `MartialProficiency` (armas de fogo do Gunslinger).
 - 4.3: contagem de ikons, táticas, runas, aparições e lições.
