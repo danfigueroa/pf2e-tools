@@ -70,7 +70,7 @@ function numeric(value: unknown, level: number): number | null {
 }
 
 /** Caminho do ActiveEffectLike → alvo do motor (`skill:athletics`, `fortitude`, `attack:martial`…). */
-function rankTarget(path: string): string | null {
+export function rankTarget(path: string): string | null {
     let m = /^system\.skills\.([a-z-]+)\.rank$/.exec(path)
     if (m) return (SKILL_KEYS as string[]).includes(m[1]) ? `skill:${m[1]}` : `lore:${m[1].replace(/-lore$/, '')}`
     m = /^system\.saves\.(fortitude|reflex|will)\.rank$/.exec(path)
@@ -80,7 +80,33 @@ function rankTarget(path: string): string | null {
     if (m) return `${m[1] === 'attacks' ? 'attack' : 'defense'}:${m[2]}`
     m = /^system\.proficiencies\.classDCs?\.[a-z-]+\.rank$/.exec(path)
     if (m) return 'classDC'
+    if (path === 'system.proficiencies.spellcasting.rank') return 'spell'
     return null
+}
+
+export const slugOf = (name: string) => name.toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+
+/**
+ * Predicado do Foundry feito só de "feat:<slug>" e "feature:<slug>" (com `or`/`and`/`not`), avaliado pelo que o
+ * personagem tem; outro termo (condição, alvo, item) devolve `null` e a regra continua sem cálculo.
+ */
+export function ownedPredicate(predicate: unknown, owned: ReadonlySet<string>): boolean | null {
+    const atom = (p: unknown): boolean | null => {
+        if (typeof p === 'string') {
+            const m = /^(?:feat|feature):([a-z0-9-]+)$/.exec(p)
+            return m ? owned.has(m[1]) : null
+        }
+        if (Array.isArray(p)) return all(p)
+        if (p && typeof p === 'object') {
+            const o = p as Record<string, unknown>
+            if (Array.isArray(o.or)) { const r = o.or.map(atom); return r.includes(null) ? null : r.some(Boolean) }
+            if (Array.isArray(o.and)) return all(o.and)
+            if ('not' in o) { const r = atom(o.not); return r === null ? null : !r }
+        }
+        return null
+    }
+    const all = (list: unknown[]): boolean | null => { const r = list.map(atom); return r.includes(null) ? null : r.every(Boolean) }
+    return atom(predicate)
 }
 
 const choiceKey = (slot: string, flag: string) => `${slot}/choice:${flag}`
@@ -134,10 +160,18 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
      * Aplica os rule elements de uma entrada (o slot dá a chave dos filhos). `limited`: a opção de subclasse escolhida
      * numa dedicação multiclasse, que só dá o treino de perícia associado (ver `take`).
      */
+    // Upgrade que depende de ter um talento ou característica (Ranger Expertise: "feat:initiate-warden"): fica para o fim,
+    // quando tudo o que o personagem tem já entrou.
+    const owned: { path: string; value: unknown; predicate: unknown }[] = []
     const apply = (entry: RuleEntry, slot: string, slotLevel: number, depth: number, limited = false) => {
         const selections: Record<string, string> = {}
         const hadHuntPrey = hasHuntPrey
         for (const rule of entry.rules ?? []) {
+            if (rule.key === 'ActiveEffectLike' && rule.mode === 'upgrade' && typeof rule.path === 'string' && rule.predicate && !limited
+                && ownedPredicate(rule.predicate, new Set()) !== null) {
+                owned.push({ path: rule.path, value: rule.value, predicate: rule.predicate })
+                continue
+            }
             if (rule.situational) continue
             if (limited && !(rule.key === 'ActiveEffectLike' && typeof rule.path === 'string' && /^system\.skills\./.test(rule.path))) continue
             if (rule.key === 'ChoiceSet' && typeof rule.flag === 'string') {
@@ -276,6 +310,14 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
     for (const feat of taken) {
         for (const effect of feat.entry.unsupported ?? []) {
             warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: feat.slot, message: effectMessage(feat.entry.name, effect) })
+        }
+    }
+    if (owned.length) {
+        const slugs = new Set([...has].map(slugOf))
+        for (const o of owned) {
+            const target = rankTarget(o.path)
+            const value = numeric(o.value, level)
+            if (target && value !== null && ownedPredicate(o.predicate, slugs)) upgrade(target, value)
         }
     }
     return { taken, children, mods, has }

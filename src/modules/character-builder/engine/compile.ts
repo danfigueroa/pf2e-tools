@@ -13,7 +13,7 @@ import type { BuildState } from '../types'
 import type { RuleEntry } from '../rules/types'
 import { attributeLabel, compileAttributes } from './attributes'
 import { backgroundLoreChoice, compileSkills } from './skills'
-import { compileFeats, prereqWarnings } from './feats'
+import { compileFeats, ownedPredicate, prereqWarnings, rankTarget, slugOf } from './feats'
 import type { PrereqContext } from './prereqs'
 import { checkSpellChoices, compileArchetypeCasters, compileCasters, compileFocus, compileInnate, focusGrants } from './spells'
 import {
@@ -181,6 +181,7 @@ export function compileBuild(state: BuildState, baseCtx: CompileContext): Compil
             if (proficiency.spell < rank) proficiency.spell = rank
         } else extraRanks[target] = Math.max(extraRanks[target] ?? 0, rank) as Rank
     }
+    const featureOwned: { path: string; value: unknown; predicate: unknown }[] = []
     for (const ref of c?.features ?? []) {
         const entry = ref.id ? rules.get(ref.id) : undefined
         features.push({ level: ref.level, name: ref.name, id: ref.id })
@@ -189,7 +190,12 @@ export function compileBuild(state: BuildState, baseCtx: CompileContext): Compil
         if (!entry) continue
         for (const p of entry.classFeature?.proficiencies ?? []) upgrade(p.target, p.rank)
         // Grupo de arma e salvaguarda escolhida viram escolha calculada abaixo: o aviso de "não calculado" não vale para elas.
-        const handled = GROUP_FEATURES.some((g) => g.name.test(ref.name)) || SAVE_CHOICE_FEATURES.some((f) => f.name.test(ref.name))
+        // Upgrade que depende de ter um talento (Ranger Expertise, Player Core pg. 152: "If you have warden spells" =
+        // predicado "feat:initiate-warden" do Foundry): avaliado depois dos talentos.
+        const ownedRules = (entry.rules ?? []).filter((r) => r.key === 'ActiveEffectLike' && r.mode === 'upgrade' && typeof r.path === 'string'
+            && r.predicate && ownedPredicate(r.predicate, new Set()) !== null && rankTarget(r.path))
+        for (const r of ownedRules) featureOwned.push({ path: r.path as string, value: r.value, predicate: r.predicate })
+        const handled = GROUP_FEATURES.some((g) => g.name.test(ref.name)) || SAVE_CHOICE_FEATURES.some((f) => f.name.test(ref.name)) || ownedRules.length > 0
         for (const note of handled ? [] : (entry.unsupported ?? []).filter((u) => u.startsWith('proficiency:'))) {
             warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: 'class', message: effectMessage(entry.name, note.slice(13)) })
         }
@@ -409,6 +415,14 @@ export function compileBuild(state: BuildState, baseCtx: CompileContext): Compil
         warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: CLASS_ARCHETYPE, message: tr(
             'Aplique na mesa os efeitos de fúria e de Harvest Blood que dependem do alvo.',
             'Apply the target-dependent rage and Harvest Blood effects at the table.') })
+    }
+    if (featureOwned.length) {
+        const slugs = new Set([...has, ...feats.taken.map((t) => t.entry.name.toLowerCase())].map(slugOf))
+        for (const o of featureOwned) {
+            const target = rankTarget(o.path)
+            const value = typeof o.value === 'number' ? o.value : Number(o.value)
+            if (target && Number.isFinite(value) && ownedPredicate(o.predicate, slugs)) upgrade(target, value as Rank)
+        }
     }
     // Ranks concedidos por talentos e características (o maior vence).
     for (const [target, rank] of Object.entries({ ...extraRanks, ...feats.mods.ranks })) {

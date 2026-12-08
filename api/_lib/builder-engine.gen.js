@@ -640,7 +640,36 @@ function rankTarget(path) {
   if (m) return `${m[1] === "attacks" ? "attack" : "defense"}:${m[2]}`;
   m = /^system\.proficiencies\.classDCs?\.[a-z-]+\.rank$/.exec(path);
   if (m) return "classDC";
+  if (path === "system.proficiencies.spellcasting.rank") return "spell";
   return null;
+}
+var slugOf = (name) => name.toLowerCase().replace(/['’]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+function ownedPredicate(predicate, owned) {
+  const atom = (p) => {
+    if (typeof p === "string") {
+      const m = /^(?:feat|feature):([a-z0-9-]+)$/.exec(p);
+      return m ? owned.has(m[1]) : null;
+    }
+    if (Array.isArray(p)) return all(p);
+    if (p && typeof p === "object") {
+      const o = p;
+      if (Array.isArray(o.or)) {
+        const r = o.or.map(atom);
+        return r.includes(null) ? null : r.some(Boolean);
+      }
+      if (Array.isArray(o.and)) return all(o.and);
+      if ("not" in o) {
+        const r = atom(o.not);
+        return r === null ? null : !r;
+      }
+    }
+    return null;
+  };
+  const all = (list) => {
+    const r = list.map(atom);
+    return r.includes(null) ? null : r.every(Boolean);
+  };
+  return atom(predicate);
 }
 var choiceKey = (slot, flag) => `${slot}/choice:${flag}`;
 function parseFilter(filter) {
@@ -667,10 +696,15 @@ function compileFeats(state, slots, rules, ctx, warnings) {
     const rank = Math.max(0, Math.min(4, value));
     if ((mods.ranks[target] ?? 0) < rank) mods.ranks[target] = rank;
   };
+  const owned = [];
   const apply = (entry, slot, slotLevel, depth, limited = false) => {
     const selections = {};
     const hadHuntPrey = hasHuntPrey;
     for (const rule of entry.rules ?? []) {
+      if (rule.key === "ActiveEffectLike" && rule.mode === "upgrade" && typeof rule.path === "string" && rule.predicate && !limited && ownedPredicate(rule.predicate, /* @__PURE__ */ new Set()) !== null) {
+        owned.push({ path: rule.path, value: rule.value, predicate: rule.predicate });
+        continue;
+      }
       if (rule.situational) continue;
       if (limited && !(rule.key === "ActiveEffectLike" && typeof rule.path === "string" && /^system\.skills\./.test(rule.path))) continue;
       if (rule.key === "ChoiceSet" && typeof rule.flag === "string") {
@@ -794,6 +828,14 @@ function compileFeats(state, slots, rules, ctx, warnings) {
   for (const feat of taken) {
     for (const effect of feat.entry.unsupported ?? []) {
       warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref: feat.slot, message: effectMessage(feat.entry.name, effect) });
+    }
+  }
+  if (owned.length) {
+    const slugs = new Set([...has].map(slugOf));
+    for (const o of owned) {
+      const target = rankTarget(o.path);
+      const value = numeric(o.value, level);
+      if (target && value !== null && ownedPredicate(o.predicate, slugs)) upgrade(target, value);
     }
   }
   return { taken, children, mods, has };
@@ -4251,6 +4293,7 @@ function compileBuild(state, baseCtx) {
       if (proficiency.spell < rank) proficiency.spell = rank;
     } else extraRanks[target] = Math.max(extraRanks[target] ?? 0, rank);
   };
+  const featureOwned = [];
   for (const ref of c?.features ?? []) {
     const entry = ref.id ? rules.get(ref.id) : void 0;
     features.push({ level: ref.level, name: ref.name, id: ref.id });
@@ -4258,7 +4301,9 @@ function compileBuild(state, baseCtx) {
     has.add(ref.name.toLowerCase());
     if (!entry) continue;
     for (const p2 of entry.classFeature?.proficiencies ?? []) upgrade(p2.target, p2.rank);
-    const handled = GROUP_FEATURES.some((g) => g.name.test(ref.name)) || SAVE_CHOICE_FEATURES.some((f) => f.name.test(ref.name));
+    const ownedRules = (entry.rules ?? []).filter((r2) => r2.key === "ActiveEffectLike" && r2.mode === "upgrade" && typeof r2.path === "string" && r2.predicate && ownedPredicate(r2.predicate, /* @__PURE__ */ new Set()) !== null && rankTarget(r2.path));
+    for (const r2 of ownedRules) featureOwned.push({ path: r2.path, value: r2.value, predicate: r2.predicate });
+    const handled = GROUP_FEATURES.some((g) => g.name.test(ref.name)) || SAVE_CHOICE_FEATURES.some((f) => f.name.test(ref.name)) || ownedRules.length > 0;
     for (const note of handled ? [] : (entry.unsupported ?? []).filter((u) => u.startsWith("proficiency:"))) {
       warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref: "class", message: effectMessage(entry.name, note.slice(13)) });
     }
@@ -4480,6 +4525,14 @@ function compileBuild(state, baseCtx) {
       "Aplique na mesa os efeitos de f\xFAria e de Harvest Blood que dependem do alvo.",
       "Apply the target-dependent rage and Harvest Blood effects at the table."
     ) });
+  }
+  if (featureOwned.length) {
+    const slugs = new Set([...has, ...feats.taken.map((t) => t.entry.name.toLowerCase())].map(slugOf));
+    for (const o of featureOwned) {
+      const target = rankTarget(o.path);
+      const value = typeof o.value === "number" ? o.value : Number(o.value);
+      if (target && Number.isFinite(value) && ownedPredicate(o.predicate, slugs)) upgrade(target, value);
+    }
   }
   for (const [target, rank] of Object.entries({ ...extraRanks, ...feats.mods.ranks })) {
     const best = Math.max(rank, extraRanks[target] ?? 0, feats.mods.ranks[target] ?? 0);
@@ -4971,6 +5024,10 @@ function exportBuild(state, compiled, ctx) {
     focusCantrips: compiled.focus.cantrips.map((s) => s.name),
     focusSpells: compiled.focus.spells.map((s) => s.name)
   } } } : void 0;
+  if (focus && focusTradition) {
+    const k = `casting${focusTradition.charAt(0).toUpperCase()}${focusTradition.slice(1)}`;
+    proficiencies[k] = Math.max(proficiencies[k] ?? 0, pr.spell * 2);
+  }
   const pets = state.companions.filter((c) => c.kind === "animal").map((c) => companionPet(c, (id) => rules.get(id)));
   const familiars = state.companions.filter((c) => c.kind === "familiar").map((c) => ({
     name: c.name,

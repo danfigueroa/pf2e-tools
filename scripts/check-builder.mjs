@@ -270,6 +270,13 @@ expect('livro não liberado na mesa avisa', compileBuild(hf, { rules, mesaRules:
 const noBooks = { ...serverStore.DEFAULT_MESA_RULES, sources: { allow: [] } }
 expect('mesa sem livros escolhidos não avisa por livro', compileBuild(hf, { rules, mesaRules: noBooks }).warnings.some((w) => w.code === 'SOURCE_NOT_ALLOWED'), false)
 
+console.log('Predicado de posse do Foundry (Ranger Expertise, Player Core pg. 152)')
+{
+    const { ownedPredicate } = await import('../src/modules/character-builder/engine/feats.ts')
+    const pred = [{ or: ['feat:initiate-warden', 'feature:vindicator'] }]
+    expect('com o talento: vale; sem: não vale; termo desconhecido: não avalia', [ownedPredicate(pred, new Set(['initiate-warden'])), ownedPredicate(pred, new Set()), ownedPredicate(['target:enemy'], new Set())], [true, false, null])
+}
+
 console.log('F9.10: permissão de legado por livro')
 {
     const legacyBook = 'source:source-1'
