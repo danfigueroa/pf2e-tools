@@ -270,6 +270,22 @@ expect('livro não liberado na mesa avisa', compileBuild(hf, { rules, mesaRules:
 const noBooks = { ...serverStore.DEFAULT_MESA_RULES, sources: { allow: [] } }
 expect('mesa sem livros escolhidos não avisa por livro', compileBuild(hf, { rules, mesaRules: noBooks }).warnings.some((w) => w.code === 'SOURCE_NOT_ALLOWED'), false)
 
+console.log('Arcane Breadth e afins (Player Core pg. 223)')
+{
+    const { archetypeBreadth } = await import('../api/_lib/rules-derived.js')
+    expect('texto da AON: classe e repertório', [archetypeBreadth('Increase the spell slots you gain from wizard archetype feats by 1 for each spell rank other than your two highest wizard spell slots.'),
+        archetypeBreadth('Increase the number of spells in your repertoire and number of spell slots you gain from sorcerer archetype feats by 1 for each spell rank other than your two highest sorcerer spell slots.')],
+        [{ className: 'Wizard' }, { className: 'Sorcerer', repertoire: true }])
+    const { compileArchetypeCasters } = await import('../src/modules/character-builder/engine/spells.ts')
+    const feat = (name, extra = {}) => ({ id: `feat:t-${name}`, name, type: 'feat', source: { id: 's' }, aon: { id: 'x' }, remaster: true, ...extra })
+    const taken = [feat('Wizard Dedication', { feat: { casting: { className: 'Wizard', type: 'prepared', attribute: 'int', tradition: 'arcane', cantrips: 2 } } }), feat('Basic Wizard Spellcasting'), feat('Expert Wizard Spellcasting')].map((entry) => ({ entry, slot: entry.name }))
+    const breadth = { entry: feat('Arcane Breadth', { feat: { breadth: { className: 'Wizard' } } }), slot: 'b' }
+    const at = (list) => compileArchetypeCasters({ choices: {} }, list, { level: 14, mod: { str: 0, dex: 0, con: 0, int: 4, wis: 0, cha: 0 }, keyAttribute: 'int', table: fixture['core/tables'].spellSlots.archetype, classByName: () => undefined }, [], [], new Set())[0]?.perDay
+    const before = at(taken), after = at([...taken, breadth])
+    const ranks = before.map((n, r) => (r > 0 && n > 0 ? r : 0)).filter(Boolean)
+    expect('Breadth: +1 em cada rank, menos os dois mais altos', after.map((n, r) => n - before[r]), before.map((_, r) => (ranks.slice(0, -2).includes(r) ? 1 : 0)))
+}
+
 console.log('Predicado de posse do Foundry (Ranger Expertise, Player Core pg. 152)')
 {
     const { ownedPredicate } = await import('../src/modules/character-builder/engine/feats.ts')

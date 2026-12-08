@@ -3378,6 +3378,10 @@ function compileArchetypeCasters(state, taken, ctx, pending, warnings, used) {
     if (bloodrager && takenIds.has(bloodMagic.master)) {
       for (let r = 1; r < perDay.length; r++) if (perDay[r]) perDay[r]++;
     }
+    if (taken.some((t) => t.entry.feat?.breadth?.className.toLowerCase() === cls.toLowerCase())) {
+      const ranks = perDay.map((n, r) => r > 0 && n > 0 ? r : 0).filter(Boolean);
+      for (const r of ranks.slice(0, -2)) perDay[r]++;
+    }
     const prof = ctx.level + 2 * rank;
     out.push({
       key,

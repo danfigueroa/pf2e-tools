@@ -119,7 +119,9 @@ export interface RuleEntry {
     doctrine?: { steps: { level: number; proficiencies: { target: string; rank: Rank }[] }[] }
     feat?: { archetype?: string[]; skill?: string[]
         /** Dedicação de arquétipo conjurador (Player Core pg. 215), lida do texto da AON. */
-        casting?: { className?: string; attribute?: AttributeKey; tradition?: string; type?: 'prepared' | 'spontaneous'; cantrips?: number } }
+        casting?: { className?: string; attribute?: AttributeKey; tradition?: string; type?: 'prepared' | 'spontaneous'; cantrips?: number }
+        /** "<Classe> Breadth" (Player Core pg. 223): +1 espaço por rank do arquétipo, menos os dois mais altos. */
+        breadth?: { className: string; repertoire?: boolean } }
     /**
      * Magias que a subclasse põe no repertório (Sorcerous Gifts da linhagem, Granted Spells do mistério e da mente
      * consciente): rank 0 = truque; `tradition` quando depende da tradição escolhida (exemplar dracônico).

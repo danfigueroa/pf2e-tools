@@ -389,6 +389,11 @@ export function compileArchetypeCasters(state: BuildState, taken: { entry: RuleE
         if (bloodrager && takenIds.has(bloodMagic.master)) {
             for (let r = 1; r < perDay.length; r++) if (perDay[r]) perDay[r]++
         }
+        // Arcane Breadth e afins (Player Core pg. 223): +1 em cada rank de espaço, menos os dois mais altos.
+        if (taken.some((t) => t.entry.feat?.breadth?.className.toLowerCase() === cls.toLowerCase())) {
+            const ranks = perDay.map((n, r) => (r > 0 && n > 0 ? r : 0)).filter(Boolean)
+            for (const r of ranks.slice(0, -2)) perDay[r]++
+        }
         const prof = ctx.level + 2 * rank
         out.push({
             key, name: `Archetype ${cls}`, tradition, type: casting.type, attribute, rank, perDay,
