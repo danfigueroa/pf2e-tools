@@ -158,7 +158,7 @@ export const TransformationPage: React.FC = () => {
         {isPhone ? (
           <Box>
             <Typography variant="overline" color="text.secondary" sx={{ display: 'block' }}>
-              Passo {activeStep + 1} {tr('de ', 'of ')}{steps.length}
+              {tr(`Passo ${activeStep + 1} de ${steps.length}`, `Step ${activeStep + 1} of ${steps.length}`)}
             </Typography>
             <Typography variant="h6" sx={{ fontWeight: 700, mb: 1 }}>
               {steps[activeStep]}
