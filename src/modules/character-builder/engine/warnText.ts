@@ -34,6 +34,7 @@ export function choiceSlotLabel(key: string): string {
     if (key.startsWith('class-choice:')) return tr('Opção de classe', 'Class option')
     if (key.startsWith('companion')) return tr('Escolha do companheiro', 'Companion choice')
     if (key.includes('/choice:')) return tr('Opção de talento', 'Feat option')
+    if (key.startsWith('innate')) return tr('Magia inata', 'Innate spell')
     return tr(`Escolha "${key}"`, `Choice "${key}"`)
 }
 

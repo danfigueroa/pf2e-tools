@@ -8,7 +8,7 @@ import type { ChildSlot, TakenFeat } from './feats'
 import type { FeatSlot } from './slots'
 import type { ClassChoiceSlot } from './classChoices'
 import type { PrereqContext } from './prereqs'
-import type { Caster, FocusInfo, SpellSlotTable } from './spells'
+import type { Caster, FocusInfo, InnateCaster, SpellSlotTable } from './spells'
 import type { EquipmentResult } from './equipment'
 
 export type { AttributeKey } from '../rules/types'
@@ -162,6 +162,8 @@ export interface Compiled {
     ancestryTraits: string[]
     /** Conjuradores e foco (F5). */
     casters: Caster[]
+    /** Magias inatas de talento e herança, uma entrada por fonte (e tradição). */
+    innate: InnateCaster[]
     focus: FocusInfo
     /** Equipamento (F6): itens, volume, dinheiro, armadura, escudo e golpes. */
     equipment: EquipmentResult

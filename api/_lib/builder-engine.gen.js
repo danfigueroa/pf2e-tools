@@ -15,6 +15,11 @@ function buildRulesIndex(lists, languages) {
       }
     }
   }
+  for (const entry of [...byId2.values()]) {
+    if (!entry.replaces) continue;
+    const legacy = `${entry.id.split(":")[0]}:${entry.replaces}`;
+    if (!byId2.has(legacy)) byId2.set(legacy, entry);
+  }
   return {
     get: (id) => id ? byId2.get(id) : void 0,
     byName: (name, type) => {
@@ -604,6 +609,7 @@ function choiceSlotLabel(key) {
   if (key.startsWith("class-choice:")) return tr("Op\xE7\xE3o de classe", "Class option");
   if (key.startsWith("companion")) return tr("Escolha do companheiro", "Companion choice");
   if (key.includes("/choice:")) return tr("Op\xE7\xE3o de talento", "Feat option");
+  if (key.startsWith("innate")) return tr("Magia inata", "Innate spell");
   return tr(`Escolha "${key}"`, `Choice "${key}"`);
 }
 function orphanMessage(key, choice, rules) {
@@ -3331,6 +3337,109 @@ function compileArchetypeCasters(state, taken, ctx, pending, warnings, used) {
   }
   return out;
 }
+function compileInnate(sources, state, ctx, pending, warnings, used, missing) {
+  const rank = ctx.level >= 12 ? 2 : 1;
+  const out = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const { entry, level: at } of sources) {
+    if (!entry.innate?.length || seen.has(entry.id)) continue;
+    seen.add(entry.id);
+    const byTradition = /* @__PURE__ */ new Map();
+    entry.innate.forEach((grant, g) => {
+      const base2 = `${entry.id}:${g}`;
+      let tradition = grant.tradition ?? grant.list?.tradition ?? null;
+      let traditionChoice;
+      const options = (grant.list?.traditions ?? []).filter((t) => TRADITIONS.includes(t));
+      if (!tradition && options.length) {
+        const key = `innate-tradition:${base2}`;
+        used.add(key);
+        const raw = state.choices[key];
+        const chosen = raw && "value" in raw && options.includes(raw.value) ? raw.value : void 0;
+        tradition = chosen ?? null;
+        traditionChoice = { key, options, chosen };
+        if (!chosen) pending.push({ key, label: tr(`${entry.name}: tradi\xE7\xE3o da magia inata`, `${entry.name}: innate spell tradition`), level: at, missing: 1 });
+      }
+      const attribute = grant.attribute ?? "cha";
+      const tKey = `${tradition ?? "-"}:${attribute}`;
+      let caster = byTradition.get(tKey);
+      if (!caster) {
+        const prof = ctx.level + 2 * rank;
+        caster = {
+          key: `innate:${entry.id}${byTradition.size ? `:${byTradition.size}` : ""}`,
+          name: entry.name,
+          from: entry.id,
+          tradition,
+          attribute,
+          rank,
+          dc: 10 + prof + ctx.mod[attribute],
+          attack: prof + ctx.mod[attribute],
+          spells: [],
+          choices: []
+        };
+        byTradition.set(tKey, caster);
+        out.push(caster);
+      }
+      let ids = [];
+      const count = grant.choose ?? (grant.spells?.length ? 0 : 1);
+      if (grant.spells?.length && !grant.choose) ids = grant.spells.map((s) => `spell:${s}`);
+      else {
+        const chosen = [];
+        for (let n = 0; n < count; n++) {
+          const key = `innate:${base2}:${n}`;
+          used.add(key);
+          const raw = state.choices[key];
+          if (raw && "id" in raw) chosen.push(raw.id);
+        }
+        const choice = {
+          key: `innate:${base2}`,
+          label: entry.name,
+          level: at,
+          count,
+          chosen,
+          tradition: traditionChoice,
+          ...grant.spells?.length ? { options: grant.spells.map((s) => `spell:${s}`) } : { list: { tradition, cantrip: grant.list?.cantrip, rank: grant.list?.rank } }
+        };
+        caster.choices.push(choice);
+        if (chosen.length < count) pending.push({ key: choice.key, label: tr(`${entry.name}: magia inata`, `${entry.name}: innate spell`), level: at, missing: count - chosen.length });
+        for (const id of chosen) {
+          const spell = ctx.spells(id);
+          if (!spell) continue;
+          if (choice.options && !choice.options.some((o) => ctx.spells(o)?.id === spell.id)) {
+            warnings.push({ code: "INNATE_CHOICE", level: "warn", ref: choice.key, message: tr(`${spell.name} n\xE3o est\xE1 entre as op\xE7\xF5es de ${entry.name}.`, `${spell.name} is not one of ${entry.name}'s options.`) });
+          }
+          if (choice.list) {
+            const cantrip = spell.spell?.cantrip ?? false;
+            const wrongKind = choice.list.cantrip ? !cantrip : cantrip;
+            const wrongRank = choice.list.rank !== void 0 && (spell.spell?.rank ?? spell.level) !== choice.list.rank;
+            const wrongList = tradition && !(spell.spell?.traditions ?? []).some((t) => t.toLowerCase() === tradition);
+            if (wrongKind || wrongRank || wrongList) {
+              warnings.push({ code: "INNATE_CHOICE", level: "warn", ref: choice.key, message: tr(
+                `${spell.name} n\xE3o cabe em ${entry.name} (${choice.list.cantrip ? "um truque" : choice.list.rank ? `uma magia de rank ${choice.list.rank}` : "uma magia"}${tradition ? ` da lista ${tradition}` : ""}).`,
+                `${spell.name} doesn't fit ${entry.name} (${choice.list.cantrip ? "a cantrip" : choice.list.rank ? `a rank ${choice.list.rank} spell` : "a spell"}${tradition ? ` from the ${tradition} list` : ""}).`
+              ) });
+            }
+          }
+        }
+        ids = chosen;
+      }
+      for (const id of ids) {
+        const spell = ctx.spells(id);
+        if (!spell) {
+          missing.add(id);
+          continue;
+        }
+        const cantrip = spell.spell?.cantrip ?? false;
+        let r = grant.rank ?? (cantrip ? Math.ceil(ctx.level / 2) : spell.spell?.rank ?? spell.level ?? 1);
+        for (const h of grant.heighten ?? []) {
+          if (h.level !== void 0 && ctx.level >= h.level) r = Math.max(r, h.rank);
+          if (h.skill && h.skillRank !== void 0 && ctx.skillRank(h.skill) >= h.skillRank) r = Math.max(r, h.rank);
+        }
+        caster.spells.push({ id: spell.id, rank: r, uses: grant.uses });
+      }
+    });
+  }
+  return out;
+}
 
 // src/pathbuilder/relicOptions.ts
 var RELIC_BOOKS = {
@@ -4500,6 +4609,15 @@ function compileBuild(state, baseCtx) {
     const k = target.slice(6);
     if (k in skills.result.rank && skills.result.rank[k] < rank) skills.result.rank[k] = rank;
   }
+  const innate = compileInnate(
+    [...heritage ? [{ entry: heritage, level: 1 }] : [], ...feats.taken.map((t) => ({ entry: t.entry, level: t.level }))],
+    state,
+    { level, mod, skillRank: (s) => skills.result.rank[s] ?? 0, spells: (id) => rules.get(id) },
+    pending,
+    warnings,
+    used,
+    missingRefs
+  );
   prereqWarnings(feats.taken, {
     ...prereqContext(),
     focusPool: focus.points > 0,
@@ -4579,6 +4697,7 @@ function compileBuild(state, baseCtx) {
     prereq: prereqContext(),
     ancestryTraits,
     casters,
+    innate,
     focus,
     equipment,
     groupChoices,
@@ -4793,6 +4912,30 @@ function exportBuild(state, compiled, ctx) {
       blendedSpells: []
     };
   });
+  for (const c of compiled.innate) {
+    const lists = {};
+    const perDay = Array.from({ length: 11 }, () => 0);
+    for (const s of c.spells) {
+      const e = rules.get(s.id);
+      const r = e?.spell?.cantrip ? 0 : s.rank;
+      const copies = r === 0 ? 1 : Math.max(1, s.uses);
+      lists[String(r)] = [...lists[String(r)] ?? [], ...Array.from({ length: copies }, () => name(s.id))];
+      perDay[r] += copies;
+    }
+    spellCasters.push({
+      name: c.name,
+      magicTradition: c.tradition ?? "",
+      spellcastingType: "prepared",
+      ability: c.attribute,
+      proficiency: c.rank * 2,
+      focusPoints: 0,
+      innate: true,
+      perDay,
+      spells: spellLists(lists, (n) => n),
+      prepared: [],
+      blendedSpells: []
+    });
+  }
   const focusTradition = compiled.casters[0]?.tradition ?? cls?.class?.casting?.traditions?.[0] ?? null;
   const focusAttr = compiled.casters[0]?.attribute ?? compiled.keyAttribute ?? "cha";
   const focus = focusTradition && (compiled.focus.spells.length || compiled.focus.cantrips.length) ? { [focusTradition]: { [focusAttr]: {
@@ -5088,7 +5231,7 @@ async function compileFromCatalog(state, ctx) {
       }
     }
     result = { compiled, index, sheet: exportBuild(state, compiled, { rules: index, buildId: ctx.buildId }) };
-    const next = [.../* @__PURE__ */ new Set([...traditions, ...compiled.casters.map((c) => c.tradition).filter((t) => !!t)])].sort();
+    const next = [.../* @__PURE__ */ new Set([...traditions, ...[...compiled.casters, ...compiled.innate].map((c) => c.tradition).filter((t) => !!t)])].sort();
     if (next.length === traditions.length) break;
     traditions = next;
   }
@@ -5631,6 +5774,26 @@ function reconcileWithSheet(state, b, ctx, guesses) {
     state.choices = { ...state.choices, [g.key]: { boosts: picks } };
     guesses.push(`aumentos deduzidos dos atributos da ficha: ${g.key}`);
   }
+  for (const c of compileBuild(state, ctx).innate) {
+    const source = (b.spellCasters ?? []).find((x) => x.innate && x.name.replace(/^Caster /, "").toLowerCase() === c.name.toLowerCase());
+    if (!source) continue;
+    const names = source.spells.flatMap((l) => l.list);
+    for (const choice of c.choices) {
+      const t = choice.tradition;
+      if (t && !t.chosen && t.options.includes(source.magicTradition)) {
+        state.choices = { ...state.choices, [t.key]: { value: source.magicTradition } };
+        if (choice.list) choice.list.tradition = source.magicTradition;
+      }
+      for (let n = choice.chosen.length; n < choice.count; n++) {
+        const key = `${choice.key}:${n}`;
+        if (state.choices[key]) continue;
+        const pick = names.map((nm) => ctx.rules.byName(nm, "spell")).find((e) => e && !choice.chosen.includes(e.id) && (!choice.options || choice.options.some((o) => ctx.rules.get(o)?.id === e.id)) && (!choice.list?.tradition || (e.spell?.traditions ?? []).some((t2) => t2.toLowerCase() === choice.list?.tradition)));
+        if (!pick) break;
+        state.choices = { ...state.choices, [key]: { id: pick.id } };
+        choice.chosen.push(pick.id);
+      }
+    }
+  }
   let out = compileBuild(state, ctx);
   const override = {};
   for (const [short, a] of Object.entries(ATTR2)) {
@@ -5656,7 +5819,7 @@ function reconcileWithSheet(state, b, ctx, guesses) {
     if (want > have) add(k, label(k), "proficiency", k, want);
   }
   const casters = /* @__PURE__ */ new Map();
-  for (const c of out.casters) if (c.tradition) casters.set(c.tradition, Math.max(casters.get(c.tradition) ?? 0, c.rank));
+  for (const c of [...out.casters, ...out.innate]) if (c.tradition) casters.set(c.tradition, Math.max(casters.get(c.tradition) ?? 0, c.rank));
   for (const t of ["arcane", "divine", "occult", "primal"]) {
     const k = `casting${t[0].toUpperCase()}${t.slice(1)}`;
     const want = Math.round((prof[k] ?? 0) / 2);

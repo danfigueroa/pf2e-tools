@@ -194,6 +194,23 @@ export function exportBuild(state: BuildState, compiled: Compiled, ctx: ExportCo
             focusPoints: 0, innate: false, perDay: c.perDay, spells, prepared: c.spellbook ? prepared : [], blendedSpells: [],
         }
     })
+    // Inatas, no formato do Pathbuilder: um conjurador por fonte com `innate: true`; o truque fica no rank 0 (a Ficha o
+    // eleva sozinha, e o Arcane Sense tem o rank do texto lá) e a magia com usos aparece uma vez por uso, no rank dela.
+    for (const c of compiled.innate) {
+        const lists: Record<string, string[]> = {}
+        const perDay = Array.from({ length: 11 }, () => 0)
+        for (const s of c.spells) {
+            const e = rules.get(s.id)
+            const r = e?.spell?.cantrip ? 0 : s.rank
+            const copies = r === 0 ? 1 : Math.max(1, s.uses)
+            lists[String(r)] = [...(lists[String(r)] ?? []), ...Array.from({ length: copies }, () => name(s.id))]
+            perDay[r] += copies
+        }
+        spellCasters.push({
+            name: c.name, magicTradition: c.tradition ?? '', spellcastingType: 'prepared', ability: c.attribute, proficiency: c.rank * 2,
+            focusPoints: 0, innate: true, perDay, spells: spellLists(lists, (n) => n), prepared: [], blendedSpells: [],
+        })
+    }
     const focusTradition = compiled.casters[0]?.tradition ?? cls?.class?.casting?.traditions?.[0] ?? null
     const focusAttr = compiled.casters[0]?.attribute ?? compiled.keyAttribute ?? 'cha'
     const focus = focusTradition && (compiled.focus.spells.length || compiled.focus.cantrips.length)

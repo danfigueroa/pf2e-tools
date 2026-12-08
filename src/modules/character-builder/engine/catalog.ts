@@ -183,7 +183,7 @@ export async function compileFromCatalog(state: BuildState, ctx: {
             if (found.length) { supplement.push(...found); continue }
         }
         result = { compiled, index, sheet: exportBuild(state, compiled, { rules: index, buildId: ctx.buildId }) }
-        const next = [...new Set([...traditions, ...compiled.casters.map((c) => c.tradition).filter((t): t is NonNullable<typeof t> => !!t)])].sort()
+        const next = [...new Set([...traditions, ...[...compiled.casters, ...compiled.innate].map((c) => c.tradition).filter((t): t is NonNullable<typeof t> => !!t)])].sort()
         if (next.length === traditions.length) break
         traditions = next
     }

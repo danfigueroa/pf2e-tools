@@ -15,7 +15,7 @@ import { attributeLabel, compileAttributes } from './attributes'
 import { backgroundLoreChoice, compileSkills } from './skills'
 import { compileFeats, prereqWarnings } from './feats'
 import type { PrereqContext } from './prereqs'
-import { checkSpellChoices, compileArchetypeCasters, compileCasters, compileFocus, focusGrants } from './spells'
+import { checkSpellChoices, compileArchetypeCasters, compileCasters, compileFocus, compileInnate, focusGrants } from './spells'
 import {
     ADVANCED_SCHOOL_SPELL, adjustedClass, archetypeOfSubclass, BLOODRAGER, CLASS_ARCHETYPE, CLASS_ARCHETYPES, PALATINE_DETECTIVE,
     QUICK_IDENTIFICATION, RUNELORD, selectedClassArchetype, WAR_MAGE,
@@ -561,6 +561,11 @@ export function compileBuild(state: BuildState, baseCtx: CompileContext): Compil
         const k = target.slice(6) as keyof typeof skills.result.rank
         if (k in skills.result.rank && skills.result.rank[k] < rank) skills.result.rank[k] = rank
     }
+    // Magias inatas (Player Core pg. 298) da herança e dos talentos, lidas do texto da AON; a elevação por perícia usa os
+    // ranks finais.
+    const innate = compileInnate([...(heritage ? [{ entry: heritage, level: 1 }] : []), ...feats.taken.map((t) => ({ entry: t.entry, level: t.level }))],
+        state, { level, mod, skillRank: (s) => skills.result.rank[s as keyof typeof skills.result.rank] ?? 0, spells: (id) => rules.get(id) },
+        pending, warnings, used, missingRefs)
     // Pré-requisitos com os ranks finais (os de talentos, características e ajustes já entraram acima).
     prereqWarnings(feats.taken, { ...prereqContext(), focusPool: focus.points > 0,
         senses: [...(ancestry?.ancestry?.senses ?? []), ...(heritage?.ancestry?.senses ?? []), ...feats.mods.senses] }, warnings)
@@ -639,6 +644,7 @@ export function compileBuild(state: BuildState, baseCtx: CompileContext): Compil
         prereq: prereqContext(),
         ancestryTraits,
         casters,
+        innate,
         focus,
         equipment,
         groupChoices,

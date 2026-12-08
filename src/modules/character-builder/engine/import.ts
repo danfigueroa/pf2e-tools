@@ -477,6 +477,31 @@ function reconcileWithSheet(state: BuildState, b: BuildInfo, ctx: CompileContext
         guesses.push(`aumentos deduzidos dos atributos da ficha: ${g.key}`)
     }
 
+    // 0b. Escolhas de magia inata (o truque do First World Magic…): o conjurador inato do export tem o nome da fonte
+    // ("Caster Arcane Sense", "First World Magic"); as magias dele preenchem as escolhas, na ordem, se couberem.
+    for (const c of compileBuild(state, ctx).innate) {
+        const source = (b.spellCasters ?? []).find((x) => x.innate && x.name.replace(/^Caster /, '').toLowerCase() === c.name.toLowerCase())
+        if (!source) continue
+        const names = source.spells.flatMap((l) => l.list)
+        for (const choice of c.choices) {
+            const t = choice.tradition
+            if (t && !t.chosen && (t.options as string[]).includes(source.magicTradition)) {
+                state.choices = { ...state.choices, [t.key]: { value: source.magicTradition } }
+                if (choice.list) choice.list.tradition = source.magicTradition as typeof choice.list.tradition
+            }
+            for (let n = choice.chosen.length; n < choice.count; n++) {
+                const key = `${choice.key}:${n}`
+                if (state.choices[key]) continue
+                const pick = names.map((nm) => ctx.rules.byName(nm, 'spell')).find((e) => e && !choice.chosen.includes(e.id)
+                    && (!choice.options || choice.options.some((o) => ctx.rules.get(o)?.id === e.id))
+                    && (!choice.list?.tradition || (e.spell?.traditions ?? []).some((t) => t.toLowerCase() === choice.list?.tradition)))
+                if (!pick) break
+                state.choices = { ...state.choices, [key]: { id: pick.id } }
+                choice.chosen.push(pick.id)
+            }
+        }
+    }
+
     // 1. Atributos (o modificador da ficha).
     let out = compileBuild(state, ctx)
     const override: Partial<Record<AttributeKey, number>> = {}
@@ -507,7 +532,7 @@ function reconcileWithSheet(state: BuildState, b: BuildInfo, ctx: CompileContext
     }
     // Conjuração inata ou de talento (ancestralidade, Mythic Magic…): o retrato leva o rank da Ficha.
     const casters = new Map<string, number>()
-    for (const c of out.casters) if (c.tradition) casters.set(c.tradition, Math.max(casters.get(c.tradition) ?? 0, c.rank))
+    for (const c of [...out.casters, ...out.innate]) if (c.tradition) casters.set(c.tradition, Math.max(casters.get(c.tradition) ?? 0, c.rank))
     for (const t of ['arcane', 'divine', 'occult', 'primal']) {
         const k = `casting${t[0].toUpperCase()}${t.slice(1)}`
         const want = Math.round((prof[k] ?? 0) / 2)

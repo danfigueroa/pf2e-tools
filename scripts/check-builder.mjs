@@ -585,6 +585,57 @@ expect('Cleric conhece a lista divina inteira (Player Core pg. 108)', knownOf('C
         { attributes: ['str', 'con'], skill: 'intimidation', favoredWeapon: ['Longsword'], font: ['heal'], domains: ['Confidence', 'Might'], alternateDomains: ['Duty'], sanctification: { options: ['holy'], required: true } })
     expect('"can choose holy or unholy" não obriga', deriveRuleData('deity', { sanctification_raw: ' can choose holy or unholy' }, {}).deity.sanctification, { options: ['holy', 'unholy'], required: false })
 }
+{
+    // Magias inatas (Player Core pg. 298), lidas do texto da AON do talento ou da herança.
+    const { innateSpells } = await import('../api/_lib/rules-derived.js')
+    const feat = (body) => `<title level="1">[X](/Feats.aspx?ID=1)</title>\n\n**Source** [Player Core](/Sources.aspx?ID=216) pg. 1\n\n---\n\n${body}`
+    const firstWorld = feat('Your connection to the First World grants you a primal innate spell, much like those of the fey. Choose one cantrip from the [primal](/SpellLists.aspx?Tradition=4) spell list. You can cast this spell as a primal innate spell at will. A cantrip is heightened to a spell rank equal to half your level rounded up.')
+    expect('First World Magic: um truque da lista primal, à vontade', innateSpells(firstWorld), [{ list: { tradition: 'primal', cantrip: true }, tradition: 'primal', uses: 0, cantrip: true }])
+    const arcaneSense = feat('Your study of magic allows you to instinctively sense its presence. You can cast 1st-rank [detect magic](/Spells.aspx?ID=1485) at will as an arcane innate spell. If you\'re a master in [Arcana](/Skills.aspx?ID=35), the spell is heightened to 3rd rank; if you\'re legendary, it is heightened to 4th rank.')
+    expect('Arcane Sense: rank 1 à vontade, 3º com Arcanismo mestre e 4º com lendário', innateSpells(arcaneSense),
+        [{ spells: ['spell-1485'], tradition: 'arcane', rank: 1, uses: 0, heighten: [{ skill: 'arcana', skillRank: 3, rank: 3 }, { skill: 'arcana', skillRank: 4, rank: 4 }] }])
+    const seer = '<title level="1" right="Heritage">[Seer Elf](/Heritages.aspx?ID=242)</title>\n\n<traits>\n\n</traits>\n\n**Source** [Player Core](/Sources.aspx?ID=216) pg. 47\n\nYou have an inborn ability to detect and understand magical phenomena. You can cast the [_detect magic_](/Spells.aspx?ID=66) cantrip as an arcane innate spell at will. A cantrip is heightened to a spell rank equal to half your level rounded up.'
+    expect('herança sem "---": o corpo vem depois do livro', innateSpells(seer), [{ spells: ['spell-66'], tradition: 'arcane', uses: 0, cantrip: true }])
+    const celestial = feat('You possess celestial magic. Choose two of the following spells: [_clear mind_](/Spells.aspx?ID=1469), [_everlight_](/Spells.aspx?ID=1518), or [_sure footing_](/Spells.aspx?ID=1708). You can use each of the chosen spells once per day as 2nd-rank divine [innate spells](/Rules.aspx?ID=279).')
+    expect('Celestial Magic: duas entre as citadas, rank 2, 1×/dia', innateSpells(celestial),
+        [{ spells: ['spell-1469', 'spell-1518', 'spell-1708'], choose: 2, tradition: 'divine', rank: 2, uses: 1 }])
+    const colugo = feat('You can cast your choice of [_gentle landing_](/Spells.aspx?ID=1542) or [_jump_](/Spells.aspx?ID=1580) as a [primal](/Traits.aspx?ID=676) innate spell once per day. At 9th level, these spells are heightened to 3rd rank.')
+    expect('escolha entre duas e elevação no 9º nível', innateSpells(colugo), [{ spells: ['spell-1542', 'spell-1580'], choose: 1, tradition: 'primal', uses: 1, heighten: [{ level: 9, rank: 3 }] }])
+    const dream = feat('Choose [_dream message_](/Spells.aspx?ID=1503) or [_sleep_](/Spells.aspx?ID=1675) upon taking this feat; you learn this spell as a 4th-rank occult innate spell that you can cast once per day. You become trained in the spell attack modifier and spell DC statistics, and your spellcasting attribute for these spells is Wisdom.')
+    expect('atributo dito no texto (Sabedoria)', innateSpells(dream)[0]?.attribute, 'wis')
+    const wellspring = '**Source** [Player Core](/Sources.aspx?ID=216) pg. 51\n\nChoose [arcane](/SpellLists.aspx?Tradition=1), [divine](/SpellLists.aspx?Tradition=2), or [occult](/SpellLists.aspx?Tradition=3). You gain one cantrip from that magical tradition\'s spell list. You can cast this spell as an innate spell at will, as a spell of your chosen tradition.'
+    expect('tradição à escolha do jogador', innateSpells(wellspring), [{ list: { traditions: ['arcane', 'divine', 'occult'], cantrip: true }, uses: 0, cantrip: true }])
+    const notes = []
+    expect('benefício a escolher fica de fora e avisa', [innateSpells(feat('Select one of the following benefits when you gain this feat. You gain 2nd-rank [_enlarge_](/Spells.aspx?ID=1514) as a primal innate spell.'), notes), notes.length], [[], 1])
+
+    // Motor: conjurador inato por fonte, treinado (especialista no 12º), Carisma, truque na metade do nível.
+    const gnomeFeat = { id: 'feat:feat-4425', name: 'First World Magic', type: 'feat', level: 1, traits: ['Gnome'], source: { id: 'source:source-216' }, aon: { id: 'feat-4425' }, remaster: true,
+        innate: [{ list: { tradition: 'primal', cantrip: true }, tradition: 'primal', uses: 0, cantrip: true }] }
+    const sense = { id: 'feat:feat-5119', name: 'Arcane Sense', type: 'feat', level: 1, traits: ['General', 'Skill'], source: { id: 'source:source-216' }, aon: { id: 'feat-5119' }, remaster: true,
+        innate: [{ spells: ['spell-1485'], tradition: 'arcane', rank: 1, uses: 0, heighten: [{ skill: 'arcana', skillRank: 3, rank: 3 }, { skill: 'arcana', skillRank: 4, rank: 4 }] }] }
+    const seerElf = { id: 'heritage:heritage-242', name: 'Seer Elf', type: 'heritage', source: { id: 'source:source-216' }, aon: { id: 'heritage-242' }, remaster: true,
+        innate: [{ spells: ['spell-66'], tradition: 'arcane', uses: 0, cantrip: true }] }
+    const innateRules = buildRulesIndex([...Object.values(fixture).filter(Array.isArray), [gnomeFeat, sense, seerElf]], fixture['core/languages'])
+    const { compileInnate } = await import('../src/modules/character-builder/engine/spells.ts')
+    const mod = { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 3 }
+    const run = (sources, level, choices = {}, arcana = 1) => {
+        const pending = [], warnings = [], used = new Set(), missing = new Set()
+        const out = compileInnate(sources.map((entry) => ({ entry, level: 1 })), base({ level, choices }), { level, mod, skillRank: (s) => (s === 'arcana' ? arcana : 0), spells: (id) => innateRules.get(id) }, pending, warnings, used, missing)
+        return { out, pending, warnings, used, missing }
+    }
+    const pick = run([gnomeFeat], 1)
+    expect('First World Magic sem escolha: pendência do truque', pick.pending.map((p) => p.key), ['innate:feat:feat-4425:0'])
+    const chosen = run([gnomeFeat], 5, { 'innate:feat:feat-4425:0:0': { id: 'spell:spell-1565' } })
+    expect('truque inato escolhido: Ignition no rank 3 (metade do nível 5), à vontade', chosen.out[0].spells, [{ id: 'spell:spell-1565', rank: 3, uses: 0 }])
+    expect('CD inata = 10 + nível + treinado + CAR', [chosen.out[0].dc, chosen.out[0].attack, chosen.out[0].attribute], [10 + 5 + 2 + 3, 5 + 2 + 3, 'cha'])
+    expect('a escolha conta como usada (não vira órfã)', chosen.used.has('innate:feat:feat-4425:0:0'), true)
+    expect('no 12º nível, especialista', run([gnomeFeat], 12).out[0].rank, 2)
+    const wrong = run([gnomeFeat], 1, { 'innate:feat:feat-4425:0:0': { id: 'spell:spell-1554' } })
+    expect('Heal não é truque primal: avisa', wrong.warnings.some((w) => w.code === 'INNATE_CHOICE'), true)
+    expect('Arcane Sense treinado: detect magic no rank 1', run([sense], 7).out[0].spells[0].rank, 1)
+    expect('Arcane Sense com Arcanismo mestre: rank 3', run([sense], 7, {}, 3).out[0].spells[0].rank, 3)
+    expect('Seer Elf cita o id legado: vale o detect magic Remaster', run([seerElf], 3).out[0].spells, [{ id: 'spell:spell-1485', rank: 2, uses: 0 }])
+}
 expect('Wizard: grimório com 10 truques e 5 magias no 1º nível (Player Core pg. 192)', [knownOf('Wizard', 1, 'int')?.cantrips, knownOf('Wizard', 1, 'int')?.spells], [10, 5])
 expect('Wizard: duas magias a mais por nível (5 + 2 × 4 no 5º)', knownOf('Wizard', 5, 'int')?.spells, 13)
 if (find('core/classes', 'Witch')) expect('Witch: o familiar é o livro (Player Core pg. 178)', [knownOf('Witch', 1, 'int')?.kind, knownOf('Witch', 1, 'int')?.cantrips], ['book', 10])

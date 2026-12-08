@@ -370,3 +370,138 @@ export function compileArchetypeCasters(state: BuildState, taken: { entry: RuleE
     }
     return out
 }
+
+/** Uma magia inata na ficha: o rank em que sai e quantas vezes por dia (0 = à vontade). */
+export interface InnateSpell {
+    id: string
+    rank: number
+    uses: number
+}
+
+/** Escolha de uma concessão inata: N magias de uma lista fechada (`options`) ou da lista da tradição (`list`). */
+export interface InnateChoice {
+    key: string
+    label: string
+    level: number
+    count: number
+    options?: string[]
+    list?: { tradition: Tradition | null; cantrip?: boolean; rank?: number }
+    chosen: string[]
+    /** A tradição é do jogador ("Choose arcane, divine, or occult"). */
+    tradition?: { key: string; options: Tradition[]; chosen?: Tradition }
+}
+
+/**
+ * Conjuração inata de uma fonte (talento ou herança). Pela regra (Player Core pg. 298): treinado em ataque e CD de magia,
+ * especialista no 12º nível; Carisma, salvo o texto dizer outro atributo; truque elevado à metade do nível, o resto no
+ * rank que o texto der (sem elevar).
+ */
+export interface InnateCaster {
+    key: string
+    name: string
+    /** Id da entrada que concede. */
+    from: string
+    tradition: Tradition | null
+    attribute: AttributeKey
+    rank: Rank
+    dc: number
+    attack: number
+    spells: InnateSpell[]
+    choices: InnateChoice[]
+}
+
+export function compileInnate(sources: { entry: RuleEntry; level: number }[], state: BuildState, ctx: {
+    level: number
+    mod: Record<AttributeKey, number>
+    skillRank: (skill: string) => number
+    spells: (id: string) => RuleEntry | undefined
+}, pending: Pending[], warnings: Warning[], used: Set<string>, missing: Set<string>): InnateCaster[] {
+    const rank: Rank = ctx.level >= 12 ? 2 : 1
+    const out: InnateCaster[] = []
+    const seen = new Set<string>()
+    for (const { entry, level: at } of sources) {
+        if (!entry.innate?.length || seen.has(entry.id)) continue
+        seen.add(entry.id)
+        // Uma fonte pode dar duas tradições (Undead Hunter: divina e arcana): um conjurador por tradição.
+        const byTradition = new Map<string, InnateCaster>()
+        entry.innate.forEach((grant, g) => {
+            const base = `${entry.id}:${g}`
+            // Tradição: a do texto, a da lista, ou a escolhida pelo jogador.
+            let tradition = (grant.tradition ?? grant.list?.tradition ?? null) as Tradition | null
+            let traditionChoice: InnateChoice['tradition']
+            const options = (grant.list?.traditions ?? []).filter((t): t is Tradition => (TRADITIONS as string[]).includes(t))
+            if (!tradition && options.length) {
+                const key = `innate-tradition:${base}`
+                used.add(key)
+                const raw = state.choices[key]
+                const chosen = raw && 'value' in raw && (options as string[]).includes(raw.value) ? raw.value as Tradition : undefined
+                tradition = chosen ?? null
+                traditionChoice = { key, options, chosen }
+                if (!chosen) pending.push({ key, label: tr(`${entry.name}: tradição da magia inata`, `${entry.name}: innate spell tradition`), level: at, missing: 1 })
+            }
+            const attribute = grant.attribute ?? 'cha'
+            const tKey = `${tradition ?? '-'}:${attribute}`
+            let caster = byTradition.get(tKey)
+            if (!caster) {
+                const prof = ctx.level + 2 * rank
+                caster = {
+                    key: `innate:${entry.id}${byTradition.size ? `:${byTradition.size}` : ''}`, name: entry.name, from: entry.id, tradition, attribute, rank,
+                    dc: 10 + prof + ctx.mod[attribute], attack: prof + ctx.mod[attribute], spells: [], choices: [],
+                }
+                byTradition.set(tKey, caster)
+                out.push(caster)
+            }
+            // As magias: fixas, N entre as citadas, ou N da lista da tradição.
+            let ids: string[] = []
+            const count = grant.choose ?? (grant.spells?.length ? 0 : 1)
+            if (grant.spells?.length && !grant.choose) ids = grant.spells.map((s) => `spell:${s}`)
+            else {
+                const chosen: string[] = []
+                for (let n = 0; n < count; n++) {
+                    const key = `innate:${base}:${n}`
+                    used.add(key)
+                    const raw = state.choices[key]
+                    if (raw && 'id' in raw) chosen.push(raw.id)
+                }
+                const choice: InnateChoice = {
+                    key: `innate:${base}`, label: entry.name, level: at, count, chosen, tradition: traditionChoice,
+                    ...(grant.spells?.length ? { options: grant.spells.map((s) => `spell:${s}`) } : { list: { tradition, cantrip: grant.list?.cantrip, rank: grant.list?.rank } }),
+                }
+                caster.choices.push(choice)
+                if (chosen.length < count) pending.push({ key: choice.key, label: tr(`${entry.name}: magia inata`, `${entry.name}: innate spell`), level: at, missing: count - chosen.length })
+                for (const id of chosen) {
+                    const spell = ctx.spells(id)
+                    if (!spell) continue
+                    if (choice.options && !choice.options.some((o) => ctx.spells(o)?.id === spell.id)) {
+                        warnings.push({ code: 'INNATE_CHOICE', level: 'warn', ref: choice.key, message: tr(`${spell.name} não está entre as opções de ${entry.name}.`, `${spell.name} is not one of ${entry.name}'s options.`) })
+                    }
+                    if (choice.list) {
+                        const cantrip = spell.spell?.cantrip ?? false
+                        const wrongKind = choice.list.cantrip ? !cantrip : cantrip
+                        const wrongRank = choice.list.rank !== undefined && (spell.spell?.rank ?? spell.level) !== choice.list.rank
+                        const wrongList = tradition && !(spell.spell?.traditions ?? []).some((t) => t.toLowerCase() === tradition)
+                        if (wrongKind || wrongRank || wrongList) {
+                            warnings.push({ code: 'INNATE_CHOICE', level: 'warn', ref: choice.key, message: tr(
+                                `${spell.name} não cabe em ${entry.name} (${choice.list.cantrip ? 'um truque' : choice.list.rank ? `uma magia de rank ${choice.list.rank}` : 'uma magia'}${tradition ? ` da lista ${tradition}` : ''}).`,
+                                `${spell.name} doesn't fit ${entry.name} (${choice.list.cantrip ? 'a cantrip' : choice.list.rank ? `a rank ${choice.list.rank} spell` : 'a spell'}${tradition ? ` from the ${tradition} list` : ''}).`) })
+                        }
+                    }
+                }
+                ids = chosen
+            }
+            for (const id of ids) {
+                const spell = ctx.spells(id)
+                if (!spell) { missing.add(id); continue }
+                const cantrip = spell.spell?.cantrip ?? false
+                // Rank: o do texto; sem ele, truque na metade do nível e o resto no rank base. Elevações por nível ou perícia.
+                let r = grant.rank ?? (cantrip ? Math.ceil(ctx.level / 2) : spell.spell?.rank ?? spell.level ?? 1)
+                for (const h of grant.heighten ?? []) {
+                    if (h.level !== undefined && ctx.level >= h.level) r = Math.max(r, h.rank)
+                    if (h.skill && h.skillRank !== undefined && ctx.skillRank(h.skill) >= h.skillRank) r = Math.max(r, h.rank)
+                }
+                caster.spells.push({ id: spell.id, rank: r, uses: grant.uses })
+            }
+        })
+    }
+    return out
+}
