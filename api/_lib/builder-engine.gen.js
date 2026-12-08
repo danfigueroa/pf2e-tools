@@ -4228,15 +4228,18 @@ function compileBuild(state, baseCtx) {
     will: r(c?.saves?.will),
     classDC: cls ? CLASS_DC_RANK : 0,
     spell: c?.spellcasting ?? 0,
-    attacks: { ...c?.attacks ?? {} },
+    attacks: Object.fromEntries(Object.entries(c?.attacks ?? {}).filter(([k]) => k !== "deity")),
     defenses: { ...c?.defenses ?? {} }
   };
   const has = /* @__PURE__ */ new Set();
   const awarded = [];
   const features = [];
   const extraRanks = {};
+  let deityWeaponRank = c?.attacks?.deity ?? 0;
   const upgrade = (target, rank) => {
-    if (target === "perception" || target === "fortitude" || target === "reflex" || target === "will" || target === "classDC") {
+    if (target === "deity-weapon") {
+      if (deityWeaponRank < rank) deityWeaponRank = rank;
+    } else if (target === "perception" || target === "fortitude" || target === "reflex" || target === "will" || target === "classDC") {
       if (proficiency[target] < rank) proficiency[target] = rank;
     } else if (["simple", "martial", "advanced", "unarmed"].includes(target)) {
       const k = target;
@@ -4385,8 +4388,6 @@ function compileBuild(state, baseCtx) {
   if (deityFeature) {
     if (!state.origin.deity) pending.push({ key: "class-deity", label: tr("Divindade", "Deity"), level: 1, missing: 1 });
     if (deity?.deity?.skill) subclassTrained.push({ ref: `skill:${deity.deity.skill}`, source: deity.name });
-    const weapon = deity?.deity?.favoredWeapon?.[0];
-    if (weapon && /^cleric$/i.test(cls?.name ?? "")) warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref: "class-deity", message: tr(`Treinado na arma favorecida (${weapon}): o app ainda n\xE3o soma esse treino no golpe.`, `Trained with the favored weapon (${weapon}): the app doesn't add it to the Strike yet.`) });
   }
   const sanctification = deity?.deity?.sanctification;
   if (deity && state.origin.sanctification && !(sanctification?.options ?? []).includes(state.origin.sanctification)) {
@@ -4537,6 +4538,7 @@ function compileBuild(state, baseCtx) {
   const specialization = reached(/^greater weapon specialization$/i) ? 2 : reached(/^weapon specialization$/i) ? 1 : 0;
   const abp = flags.abp ? abpAt(level) : null;
   const weaponRanks = {};
+  if (deityWeaponRank > 0) for (const w of rules.get(state.origin.deity)?.deity?.favoredWeapon ?? []) weaponRanks[w.toLowerCase()] = deityWeaponRank;
   for (const a of state.manual.adjustments ?? []) {
     const v = typeof a.effect.value === "number" ? a.effect.value : Number(a.effect.value);
     const t = (a.effect.target ?? "").toLowerCase();
@@ -4549,6 +4551,7 @@ function compileBuild(state, baseCtx) {
     ...(c?.features ?? []).filter((f) => f.level <= level).map((f) => f.name.toLowerCase()),
     ...classChoices.filter((x) => x.chosen && x.level <= level).map((x) => (rules.get(x.chosen)?.name ?? "").toLowerCase())
   ];
+  if (Object.keys(weaponRanks).length) proficiency.weapons = { ...weaponRanks };
   const equipment = compileEquipment(state, rules, { level, mod, attacks: proficiency.attacks, groupRanks, specialization, abp, features: strikeFeatures, weaponRanks }, warnings);
   if (abp && equipment.armor) {
     equipment.armor.potency = abp.defense;
@@ -5021,7 +5024,12 @@ function exportBuild(state, compiled, ctx) {
     specials,
     lores: compiled.skills.lores.map((l) => [l.name, l.rank * 2]),
     equipment,
-    specificProficiencies: { trained: [], expert: [], master: [], legendary: [] },
+    specificProficiencies: (() => {
+      const out = { trained: [], expert: [], master: [], legendary: [] };
+      const names = ["", "trained", "expert", "master", "legendary"];
+      for (const [w, r] of Object.entries(compiled.proficiency.weapons ?? {})) if (r > 0) out[names[r]].push(w.replace(/\b\w/g, (ch) => ch.toUpperCase()));
+      return out;
+    })(),
     weapons,
     armor,
     money,

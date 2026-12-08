@@ -156,7 +156,7 @@ export function compileBuild(state: BuildState, baseCtx: CompileContext): Compil
         will: r(c?.saves?.will),
         classDC: cls ? CLASS_DC_RANK : 0,
         spell: (c?.spellcasting ?? 0) as Rank,
-        attacks: { ...(c?.attacks ?? {}) } as Compiled['proficiency']['attacks'],
+        attacks: Object.fromEntries(Object.entries(c?.attacks ?? {}).filter(([k]) => k !== 'deity')) as Compiled['proficiency']['attacks'],
         defenses: { ...(c?.defenses ?? {}) } as Compiled['proficiency']['defenses'],
     }
     // 4b. Características de classe até o nível atual: proficiências lidas da AON (rank maior vence) e o que concedem.
@@ -164,8 +164,12 @@ export function compileBuild(state: BuildState, baseCtx: CompileContext): Compil
     const awarded: { entry: RuleEntry; level: number; source: string }[] = []
     const features: Compiled['classFeatures'] = []
     const extraRanks: Record<string, Rank> = {}
+    // Arma favorecida da divindade (Cleric, Player Core pg. 108): treinada no 1º nível; as doutrinas a sobem (pg. 112).
+    let deityWeaponRank = (c?.attacks?.deity ?? 0) as Rank
     const upgrade = (target: string, rank: Rank) => {
-        if (target === 'perception' || target === 'fortitude' || target === 'reflex' || target === 'will' || target === 'classDC') {
+        if (target === 'deity-weapon') {
+            if (deityWeaponRank < rank) deityWeaponRank = rank
+        } else if (target === 'perception' || target === 'fortitude' || target === 'reflex' || target === 'will' || target === 'classDC') {
             if (proficiency[target] < rank) proficiency[target] = rank
         } else if (['simple', 'martial', 'advanced', 'unarmed'].includes(target)) {
             const k = target as keyof Compiled['proficiency']['attacks']
@@ -326,9 +330,6 @@ export function compileBuild(state: BuildState, baseCtx: CompileContext): Compil
     if (deityFeature) {
         if (!state.origin.deity) pending.push({ key: 'class-deity', label: tr('Divindade', 'Deity'), level: 1, missing: 1 })
         if (deity?.deity?.skill) subclassTrained.push({ ref: `skill:${deity.deity.skill}`, source: deity.name })
-        // O Cleric também fica treinado na arma favorecida (Player Core pg. 108); o motor ainda não dá proficiência por arma.
-        const weapon = deity?.deity?.favoredWeapon?.[0]
-        if (weapon && /^cleric$/i.test(cls?.name ?? '')) warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: 'class-deity', message: tr(`Treinado na arma favorecida (${weapon}): o app ainda não soma esse treino no golpe.`, `Trained with the favored weapon (${weapon}): the app doesn't add it to the Strike yet.`) })
     }
     const sanctification = deity?.deity?.sanctification
     if (deity && state.origin.sanctification && !(sanctification?.options ?? []).includes(state.origin.sanctification)) {
@@ -476,6 +477,8 @@ export function compileBuild(state: BuildState, baseCtx: CompileContext): Compil
     // Proficiências de ajuste à mão entram antes do equipamento (a arma usa o rank); `weapon:<nome>` é a proficiência de
     // uma arma só, como a `specificProficiencies` do Pathbuilder (arma da divindade, por exemplo).
     const weaponRanks: Record<string, Rank> = {}
+    // A arma favorecida da divindade (Player Core pg. 108 e 112): todas as que a divindade lista, no rank da classe/doutrina.
+    if (deityWeaponRank > 0) for (const w of rules.get(state.origin.deity)?.deity?.favoredWeapon ?? []) weaponRanks[w.toLowerCase()] = deityWeaponRank
     for (const a of state.manual.adjustments ?? []) {
         const v = typeof a.effect.value === 'number' ? a.effect.value : Number(a.effect.value)
         const t = (a.effect.target ?? '').toLowerCase()
@@ -489,6 +492,7 @@ export function compileBuild(state: BuildState, baseCtx: CompileContext): Compil
         ...(c?.features ?? []).filter((f) => f.level <= level).map((f) => f.name.toLowerCase()),
         ...classChoices.filter((x) => x.chosen && x.level <= level).map((x) => (rules.get(x.chosen)?.name ?? '').toLowerCase()),
     ]
+    if (Object.keys(weaponRanks).length) proficiency.weapons = { ...weaponRanks }
     const equipment = compileEquipment(state, rules, { level, mod, attacks: proficiency.attacks, groupRanks, specialization, abp, features: strikeFeatures, weaponRanks }, warnings)
     if (abp && equipment.armor) {
         equipment.armor.potency = abp.defense

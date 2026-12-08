@@ -26,7 +26,8 @@ export interface ClassData {
     keyAttribute?: AttributeKey[]
     perception?: Rank
     saves?: Partial<Record<'fortitude' | 'reflex' | 'will', Rank>>
-    attacks?: Partial<Record<'simple' | 'martial' | 'advanced' | 'unarmed', Rank>>
+    /** `deity`: a arma favorecida da divindade escolhida (Cleric, Player Core pg. 108). */
+    attacks?: Partial<Record<'simple' | 'martial' | 'advanced' | 'unarmed' | 'deity', Rank>>
     defenses?: Partial<Record<'light' | 'medium' | 'heavy' | 'unarmored', Rank>>
     trainedSkills?: { fixed?: string[]; choices?: string[][]; additional?: number }
     featLevels?: { ancestry: number[]; class: number[]; general: number[]; skill: number[] }

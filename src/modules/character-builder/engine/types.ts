@@ -126,6 +126,8 @@ export interface Compiled {
         spell: Rank
         attacks: Partial<Record<'simple' | 'martial' | 'advanced' | 'unarmed', Rank>>
         defenses: Partial<Record<'light' | 'medium' | 'heavy' | 'unarmored', Rank>>
+        /** Proficiência numa arma só, pelo nome em minúsculas (arma da divindade, ajuste `weapon:<nome>`). */
+        weapons?: Record<string, Rank>
     }
     size: string | null
     senses: string[]

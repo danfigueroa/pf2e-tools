@@ -261,7 +261,13 @@ export function exportBuild(state: BuildState, compiled: Compiled, ctx: ExportCo
         },
         proficiencies: proficiencies as unknown as BuildInfo['proficiencies'],
         feats, specials, lores: compiled.skills.lores.map((l) => [l.name, l.rank * 2] as [string, number]),
-        equipment, specificProficiencies: { trained: [], expert: [], master: [], legendary: [] },
+        equipment, specificProficiencies: (() => {
+            // Como o Pathbuilder: a arma favorecida da divindade e as proficiências de arma única, pelo nome.
+            const out: BuildInfo['specificProficiencies'] = { trained: [], expert: [], master: [], legendary: [] }
+            const names = ['', 'trained', 'expert', 'master', 'legendary'] as const
+            for (const [w, r] of Object.entries(compiled.proficiency.weapons ?? {})) if (r > 0) out[names[r] as Exclude<typeof names[number], ''>].push(w.replace(/\b\w/g, (ch) => ch.toUpperCase()))
+            return out
+        })(),
         weapons, armor, money, spellCasters,
         focusPoints: compiled.focus.points, ...(focus ? { focus } : {}),
         mods: (() => {

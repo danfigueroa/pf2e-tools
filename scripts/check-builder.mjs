@@ -579,7 +579,17 @@ expect('Cleric conhece a lista divina inteira (Player Core pg. 108)', knownOf('C
     expect('Cleric sem divindade fica com a pendência', clericOf({}).pending.some((p) => p.key === 'class-deity'), true)
     const chosen = clericOf({ deity: god.id })
     expect('Cleric com divindade: sem pendência e treinado na perícia dela', [chosen.pending.some((p) => p.key === 'class-deity'), chosen.skills.rank.deception >= 1], [false, true])
-    expect('Cleric avisa que o treino na arma favorecida não entra no golpe', chosen.warnings.some((w) => w.ref === 'class-deity' && w.code === 'UNSUPPORTED_EFFECT'), true)
+    // Arma favorecida (Player Core pg. 108 e 112): treinada no 1º nível; Warpriest especialista no 7º e mestre no 19º.
+    const clericR = { ...cleric, class: { ...cleric.class, attacks: { ...cleric.class.attacks, deity: 1 } } }
+    const warpriest = { ...fixture['core/class-features'].find((e) => e.name === 'Warpriest'), doctrine: { steps: [{ level: 7, proficiencies: [{ target: 'deity-weapon', rank: 2 }] }, { level: 19, proficiencies: [{ target: 'deity-weapon', rank: 3 }] }] } }
+    const godRules = { ...rules, get: (id) => (id === god.id ? god : id === clericR.id ? clericR : id === warpriest.id ? warpriest : rules.get(id)) }
+    const priestAt = (level) => compileBuild(base({ level, class: { id: cleric.id, keyAttribute: 'wis' }, origin: { ...base().origin, deity: god.id }, choices: { 'class-choice:doctrine': { id: warpriest.id } } }), { ...ctxSpells, rules: godRules, classOptions: [...fixture['core/class-features'].filter((e) => e.id !== warpriest.id), warpriest] })
+    expect('arma favorecida: treinada no 1º, especialista no 7º e mestre no 19º (Warpriest)', [1, 7, 19].map((l) => priestAt(l).proficiency.weapons?.whip ?? 0), [1, 2, 3])
+    expect('a arma favorecida não deixa aviso de efeito não calculado', chosen.warnings.some((w) => w.ref === 'class-deity' && w.code === 'UNSUPPORTED_EFFECT'), false)
+    const { deriveRuleData: derive } = await import('../api/_lib/rules-derived.js')
+    expect('classe da AON: arma da divindade e armadura que a doutrina muda sem aviso', derive('class', { attack_proficiency: ["Trained in the favored weapon of your deity. If your deity's favored weapon is uncommon, you also gain access to that weapon."], defense_proficiency: ['Untrained in all armor, though your doctrine might alter this'] }, {}),
+        { class: { attacks: { deity: 1 }, defenses: { light: 0, medium: 0, heavy: 0 } } })
+    expect('doutrina da AON: "expert proficiency with your deity\'s favored weapon"', derive('doctrine', {}, { markdown: "- **Fourth Doctrine (11th)** You gain expert proficiency with your deity's favored weapon, simple weapons, and unarmed attacks." }).doctrine.steps[0].proficiencies.find((p) => p.target === 'deity-weapon'), { target: 'deity-weapon', rank: 2 })
     expect('santificação que a divindade não permite avisa', clericOf({ deity: god.id, sanctification: 'holy' }).warnings.some((w) => w.code === 'SANCTIFICATION'), true)
     const { deriveRuleData } = await import('../api/_lib/rules-derived.js')
     const iomedae = deriveRuleData('deity', { attribute: ['Strength', 'Constitution'], skill: ['Intimidation'], favored_weapon: ['Longsword'], divine_font: ['Heal'],
