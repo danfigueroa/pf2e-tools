@@ -1,5 +1,5 @@
 {
- "version": "2026.11.13",
+ "version": "2026.12.2",
  "generatedFrom": "Storage rules/<versão>",
  "lists": {
   "core/classes": [
@@ -36808,7 +36808,41 @@
     },
     "remaster": true,
     "replaces": "deity-3",
-    "summary": "As symbolized by the three daggers of her religious symbol, Calistria has three aspects: lust, revenge, and trickery. Silver-tongued and charming, …"
+    "summary": "As symbolized by the three daggers of her religious symbol, Calistria has three aspects: lust, revenge, and trickery. Silver-tongued and charming, …",
+    "deity": {
+     "font": [
+      "harm",
+      "heal"
+     ],
+     "skill": "deception",
+     "edicts": "pursue your personal freedom, seek hedonistic thrills, take revenge",
+     "domains": [
+      "Pain",
+      "Passion",
+      "Secrecy",
+      "Trickery"
+     ],
+     "anathema": "become too consumed by love or a need for revenge, let a slight go unanswered",
+     "attributes": [
+      "dex",
+      "cha"
+     ],
+     "clericSpells": [
+      "Charm",
+      "Enthrall",
+      "Mislead"
+     ],
+     "favoredWeapon": [
+      "Whip"
+     ],
+     "sanctification": {
+      "options": [
+       "holy",
+       "unholy"
+      ],
+      "required": false
+     }
+    }
    }
   ],
   "core/archetypes": [
@@ -37672,7 +37706,29 @@
       "Arcana",
       "Arcana"
      ]
-    }
+    },
+    "innate": [
+     {
+      "rank": 1,
+      "uses": 0,
+      "spells": [
+       "spell-1485"
+      ],
+      "heighten": [
+       {
+        "rank": 3,
+        "skill": "arcana",
+        "skillRank": 3
+       },
+       {
+        "rank": 4,
+        "skill": "arcana",
+        "skillRank": 4
+       }
+      ],
+      "tradition": "arcane"
+     }
+    ]
    },
    {
     "id": "feat:feat-6461",
@@ -44593,6 +44649,9 @@
     "item": {
      "category": "Weapons",
      "subcategory": "Specific Magic Weapons",
+     "traitsRaw": [
+      "Magical"
+     ],
      "price": {
       "gp": 700
      },
@@ -44999,6 +45058,10 @@
     "item": {
      "category": "Armor",
      "subcategory": "Specific Magic Armor",
+     "traitsRaw": [
+      "Invested",
+      "Magical"
+     ],
      "bulk": 1,
      "usage": "worn armor",
      "baseItem": [
@@ -45037,6 +45100,10 @@
     "item": {
      "category": "Armor",
      "subcategory": "Specific Magic Armor",
+     "traitsRaw": [
+      "Invested",
+      "Magical"
+     ],
      "price": {
       "gp": 360
      },
@@ -45106,6 +45173,10 @@
     "item": {
      "category": "Armor",
      "subcategory": "Specific Magic Armor",
+     "traitsRaw": [
+      "Invested",
+      "Magical"
+     ],
      "price": {
       "gp": 1900
      },
@@ -45139,6 +45210,10 @@
     "item": {
      "category": "Armor",
      "subcategory": "Specific Magic Armor",
+     "traitsRaw": [
+      "Magical",
+      "Rare"
+     ],
      "bulk": 4,
      "usage": "worn armor",
      "baseItem": [
@@ -45169,6 +45244,9 @@
     "item": {
      "category": "Armor",
      "subcategory": "Base Armor",
+     "traitsRaw": [
+      "Inscribed"
+     ],
      "price": {
       "gp": 1.5
      },
@@ -45239,6 +45317,9 @@
     "item": {
      "category": "Armor",
      "subcategory": "Base Armor",
+     "traitsRaw": [
+      "Comfort"
+     ],
      "price": {
       "gp": 0.1
      },
@@ -45274,6 +45355,9 @@
     "item": {
      "category": "Armor",
      "subcategory": "Base Armor",
+     "traitsRaw": [
+      "Bulwark"
+     ],
      "price": {
       "gp": 30
      },
@@ -45348,6 +45432,9 @@
     "item": {
      "category": "Shields",
      "subcategory": "Specific Shields",
+     "traitsRaw": [
+      "Magical"
+     ],
      "bulk": 1,
      "usage": "held in 1 hand",
      "baseItem": [
@@ -45378,6 +45465,9 @@
     "item": {
      "category": "Shields",
      "subcategory": "Specific Shields",
+     "traitsRaw": [
+      "Magical"
+     ],
      "price": {
       "gp": 1300
      },
@@ -45412,6 +45502,9 @@
     "item": {
      "category": "Shields",
      "subcategory": "Base Shields",
+     "traitsRaw": [
+      "Hefty +2"
+     ],
      "price": {
       "gp": 20
      },
@@ -45484,6 +45577,11 @@
     "item": {
      "category": "Worn Items",
      "subcategory": "Other Worn Items",
+     "traitsRaw": [
+      "Force",
+      "Invested",
+      "Magical"
+     ],
      "bulk": "L",
      "usage": "worn armbands"
     }
@@ -45535,6 +45633,11 @@
     "item": {
      "category": "Worn Items",
      "subcategory": "Other Worn Items",
+     "traitsRaw": [
+      "Force",
+      "Invested",
+      "Magical"
+     ],
      "price": {
       "gp": 500
      },
@@ -45570,6 +45673,10 @@
     "item": {
      "category": "Worn Items",
      "subcategory": "Other Worn Items",
+     "traitsRaw": [
+      "Invested",
+      "Magical"
+     ],
      "bulk": "L",
      "usage": "worn cloak"
     }
@@ -45609,6 +45716,10 @@
     "item": {
      "category": "Worn Items",
      "subcategory": "Other Worn Items",
+     "traitsRaw": [
+      "Invested",
+      "Magical"
+     ],
      "price": {
       "gp": 360
      },
@@ -45653,6 +45764,10 @@
     "item": {
      "category": "Worn Items",
      "subcategory": "Other Worn Items",
+     "traitsRaw": [
+      "Invested",
+      "Magical"
+     ],
      "price": {
       "gp": 1750
      },
@@ -45685,6 +45800,10 @@
     "item": {
      "category": "Worn Items",
      "subcategory": "Other Worn Items",
+     "traitsRaw": [
+      "Invested",
+      "Magical"
+     ],
      "bulk": "L",
      "usage": "worn gloves"
     }
@@ -45721,6 +45840,10 @@
     "item": {
      "category": "Worn Items",
      "subcategory": "Other Worn Items",
+     "traitsRaw": [
+      "Invested",
+      "Magical"
+     ],
      "price": {
       "gp": 80
      },
@@ -45764,6 +45887,10 @@
     "item": {
      "category": "Worn Items",
      "subcategory": "Other Worn Items",
+     "traitsRaw": [
+      "Invested",
+      "Magical"
+     ],
      "price": {
       "gp": 700
      },
@@ -45797,6 +45924,11 @@
     "item": {
      "category": "Worn Items",
      "subcategory": "Other Worn Items",
+     "traitsRaw": [
+      "Invested",
+      "Magical",
+      "Uncommon"
+     ],
      "price": {
       "gp": 475
      },
@@ -45835,6 +45967,10 @@
     "item": {
      "category": "Worn Items",
      "subcategory": "Other Worn Items",
+     "traitsRaw": [
+      "Invested",
+      "Magical"
+     ],
      "price": {
       "gp": 1750
      },
@@ -45867,6 +46003,11 @@
     "item": {
      "category": "Worn Items",
      "subcategory": "Other Worn Items",
+     "traitsRaw": [
+      "Invested",
+      "Magical",
+      "Uncommon"
+     ],
      "price": {
       "gp": 325
      },
@@ -45905,6 +46046,14 @@
     "item": {
      "category": "Alchemical Items",
      "subcategory": "Alchemical Poisons",
+     "traitsRaw": [
+      "Alchemical",
+      "Consumable",
+      "Inhaled",
+      "Poison",
+      "Uncommon",
+      "Virulent"
+     ],
      "price": {
       "gp": 200
      },
@@ -45942,6 +46091,12 @@
     "item": {
      "category": "Alchemical Items",
      "subcategory": "Alchemical Elixirs",
+     "traitsRaw": [
+      "Alchemical",
+      "Consumable",
+      "Elixir",
+      "Healing"
+     ],
      "price": {
       "gp": 30
      },
@@ -45982,6 +46137,13 @@
     "item": {
      "category": "Consumables",
      "subcategory": "Potions",
+     "traitsRaw": [
+      "Consumable",
+      "Healing",
+      "Magical",
+      "Potion",
+      "Vitality"
+     ],
      "price": {
       "gp": 12
      },
@@ -46018,6 +46180,13 @@
     "item": {
      "category": "Consumables",
      "subcategory": "Potions",
+     "traitsRaw": [
+      "Consumable",
+      "Illusion",
+      "Magical",
+      "Potion",
+      "Uncommon"
+     ],
      "price": {
       "gp": 20
      },
@@ -46054,6 +46223,11 @@
     "item": {
      "category": "Consumables",
      "subcategory": "Potions",
+     "traitsRaw": [
+      "Consumable",
+      "Magical",
+      "Potion"
+     ],
      "price": {
       "gp": 180
      },
@@ -46088,6 +46262,10 @@
     "item": {
      "category": "Runes",
      "subcategory": "Weapon Property Runes",
+     "traitsRaw": [
+      "Holy",
+      "Magical"
+     ],
      "price": {
       "gp": 1400
      },
@@ -46119,6 +46297,10 @@
     "item": {
      "category": "Runes",
      "subcategory": "Armor Property Runes",
+     "traitsRaw": [
+      "Illusion",
+      "Magical"
+     ],
      "bulk": 0,
      "usage": "etched onto light armor"
     }
@@ -46147,6 +46329,10 @@
     "item": {
      "category": "Runes",
      "subcategory": "Armor Property Runes",
+     "traitsRaw": [
+      "Illusion",
+      "Magical"
+     ],
      "price": {
       "gp": 500
      },
@@ -46182,6 +46368,10 @@
     "item": {
      "category": "Runes",
      "subcategory": "Armor Property Runes",
+     "traitsRaw": [
+      "Illusion",
+      "Magical"
+     ],
      "price": {
       "gp": 1000
      },
