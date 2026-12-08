@@ -14,7 +14,12 @@ node scripts/check-builder.mjs --verbose
 Sai ≠ 0 se qualquer caso falhar. Entra na tabela "Mexeu em → Rode" do `AGENTS.md` raiz ("motor do Criador, catálogo de
 regras, export").
 
-### 1.1 Paridade com o elenco (o critério CA-01)
+### 1.1 Paridade com o elenco (regressão da importação, o critério CA-01)
+
+**O gabarito do motor é a regra da AON, não o Pathbuilder.** O export do elenco serve para conferir que a importação
+leva a ficha de quem migra sem perder nada. Onde o Pathbuilder diverge da AON, o motor segue a AON e a diferença fica
+no `parity-known.json` com o motivo começando por "Pathbuilder fora da regra:" e o livro e a página da regra. Caso novo
+nas unidades (§1.2) cita livro e página, nunca o número do Pathbuilder.
 
 Para cada `public/characters/*.json` (10 personagens) e `ardagar8.json`:
 
@@ -26,8 +31,8 @@ Para cada `public/characters/*.json` (10 personagens) e `ardagar8.json`:
    - `feats` (nome, qualificador, tipo, nível — conjunto, ordem livre), `specials` (conjunto);
    - `weapons[].attack/damageBonus/die/str/pot`, `armor[]`;
    - `spellCasters[].perDay/proficiency/spells/prepared`, `focus`.
-4. Diferença esperada = entrada em `scripts/rules-data/parity-known.json` com motivo ("export do Pathbuilder 1 abaixo —
-   `fixWeaponExports`"). Diferença não listada = falha.
+4. Diferença esperada = entrada em `scripts/rules-data/parity-known.json` com motivo ("Pathbuilder fora da regra: …",
+   ou o que o motor ainda não calcula). Diferença não listada = falha; diferença listada que passou a bater é apagada.
 
 ### 1.2 Unidades do motor (casos pequenos e nomeados)
 

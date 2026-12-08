@@ -1,5 +1,5 @@
 {
- "_doc": "Diferenças conhecidas da paridade (PLANO-DE-TESTES §1.1): importar o export do Pathbuilder, recompilar e exportar. O check-builder falha se aparecer diferença que não está aqui. Ao resolver uma, apague a linha.",
+ "_doc": "Diferenças conhecidas da paridade (PLANO-DE-TESTES §1.1): importar o export do Pathbuilder, recompilar e exportar. O gabarito é a regra da AON; onde o Pathbuilder diverge dela, o motivo começa por \"Pathbuilder fora da regra:\". O check-builder falha se aparecer diferença que não está aqui. Ao resolver uma, apague a linha.",
  "Brukuthur, The Barbarian Android": {
   "dex": "atributos: ancestralidade/herança legada fora do catálogo Remaster ou atributos editados à mão no Pathbuilder",
   "int": "atributos: ancestralidade/herança legada fora do catálogo Remaster ou atributos editados à mão no Pathbuilder",
@@ -53,7 +53,7 @@
   "weapon Longsword": "arma legada/caseira fora do catálogo ou proficiência que depende de arquétipo/doutrina/atributo legado",
   "arch Archetype Wizard": "o segundo espaço de rank 1 vem do Arcane Breadth (efeito de talento, não calculado)",
   "innate Aeromancer": "fonte de magia inata fora do catálogo Remaster (legada, de item ou caseira): o motor não a acha para conceder",
-  "innate-prof Arcane Sense": "o Pathbuilder usa a proficiência de conjuração da classe (perito); pelo Player Core pg. 298 a inata é treinada e só vira especialista no 12º nível"
+  "innate-prof Arcane Sense": "Pathbuilder fora da regra: usa a proficiência de conjuração da classe (perito); pelo Player Core pg. 298 a inata é treinada e só vira especialista no 12º nível"
  },
  "Thalos Alba": {
   "prof.castingArcane": "conjurador inato ou de talento (ancestralidade, Mythic Magic…) ainda não calculado",
