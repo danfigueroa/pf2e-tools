@@ -159,7 +159,8 @@ export function SpellsSection({ state, update, compiled, canEdit, index, mesaRul
     if (!caster) return;
     const limit = slotLimit(caster, p.field, p.rank);
     const unique = p.field === 'repertoire' || p.rank === 0;
-    changeList(p.caster, p.field, p.rank, (prev) => prev.length >= limit || (unique && prev.includes(id)) ? prev : [...prev, id]);
+    const isGranted = (x: string) => p.field === 'repertoire' && !!caster.granted?.some((g) => g.id === x && g.rank === p.rank);
+    changeList(p.caster, p.field, p.rank, (prev) => prev.filter((x) => !isGranted(x)).length >= limit || (unique && prev.includes(id)) || isGranted(id) ? prev : [...prev, id]);
   };
   const removeAt = (caster: string, field: SlotField | 'spellbook', rank: number, i: number) =>
     changeList(caster, field, rank, (prev) => prev.filter((_, j) => j !== i));
@@ -196,7 +197,8 @@ export function SpellsSection({ state, update, compiled, canEdit, index, mesaRul
     if (!caster) return [];
     const fits = (s: RuleEntry) => (p.rank === 0) === isCantrip(s) && rankOf(s) <= Math.max(p.rank, 1);
     const chosen = lists(caster.key)[p.field === 'repertoire' ? 'repertoire' : 'prepared']?.[String(p.rank)] ?? [];
-    const available = (s: RuleEntry) => fits(s) && (!(p.field === 'repertoire' || p.rank === 0) || !chosen.includes(s.id));
+    const available = (s: RuleEntry) => fits(s) && (!(p.field === 'repertoire' || p.rank === 0) || !chosen.includes(s.id))
+      && !(p.field === 'repertoire' && caster.granted?.some((g) => g.id === s.id && g.rank === p.rank));
     if (p.field === 'prepared' && fromBook(caster)) return bookEntries(caster).filter(available);
     if (p.field === 'spellbook' || p.field === 'browse') return ofTradition(caster).filter((s) => rankOf(s) <= topRank(caster));
     return ofTradition(caster).filter(available);
@@ -286,14 +288,28 @@ export function SpellsSection({ state, update, compiled, canEdit, index, mesaRul
         <Box sx={{ fontSize: 14 }}>{tr('Escolha as magias que você conhece em cada rank. Para trocar uma escolha, use × e preencha a vaga que abriu.',
           'Choose the spells you know at each rank. To replace a choice, use × and fill the space it leaves.')}</Box>
         {rows.map(({ n, r, want }) => {
-          const chosen = c.repertoire?.[String(r)] ?? [];
-          const left = want - chosen.length;
+          const all = c.repertoire?.[String(r)] ?? [];
+          // As concedidas pela subclasse entram sozinhas, sem ×; a mesma magia escolhida à mão (importação) não conta de novo.
+          const granted = (caster.granted ?? []).filter((g) => g.rank === r);
+          const own = all.map((id, i) => ({ id, i })).filter((x) => !granted.some((g) => g.id === x.id));
+          const left = want - own.length;
           return (
             <Box key={r} sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
               <RowHead title={r === 0 ? tr('Truques', 'Cantrips') : tr(`Rank ${r}`, `Rank ${r}`)}
                 note={r > 0 ? tr(`${n} espaço${n === 1 ? '' : 's'} por dia`, `${n} slot${n === 1 ? '' : 's'} per day`) : tr(`à vontade · elevados ao rank ${autoRank}`, `at will · heightened to rank ${autoRank}`)}
-                count={`${chosen.length}/${want}`} full={left === 0} over={left < 0} />
-              {spellChips(chosen, (i) => removeAt(caster.key, 'repertoire', r, i), () => setPicking({ caster: caster.key, field: 'repertoire', rank: r }), left, r || undefined)}
+                count={`${own.length}/${want}`} full={left === 0} over={left < 0} />
+              {granted.length > 0 && (
+                <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
+                  {granted.map((g) => <SpellChip key={g.id} name={name(g.id)} from={g.from} up={upOf(g.id, r || undefined)} onOpen={() => view(g.id, undefined, undefined, r || undefined)} />)}
+                </Box>
+              )}
+              <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
+                {own.map(({ id, i }) => (
+                  <SpellChip key={`${id}-${i}`} name={name(id)} up={upOf(id, r || undefined)} onOpen={() => view(id, () => removeAt(caster.key, 'repertoire', r, i), undefined, r || undefined)}
+                    onRemove={canEdit ? () => removeAt(caster.key, 'repertoire', r, i) : undefined} />
+                ))}
+                {canEdit && left > 0 && <Pill look="add" onClick={() => setPicking({ caster: caster.key, field: 'repertoire', rank: r })}>{tr('+ Escolher', '+ Choose')}</Pill>}
+              </Box>
             </Box>
           );
         })}
