@@ -42,15 +42,14 @@
   "prof.arcana": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles",
   "prof.crafting": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles",
   "weapon Longsword": "arma legada/caseira fora do catálogo ou proficiência que depende de arquétipo/doutrina/atributo legado",
-  "innate Aeromancer": "fonte de magia inata fora do catálogo Remaster (legada, de item ou caseira): o motor não a acha para conceder",
-  "innate-prof Arcane Sense": "Pathbuilder fora da regra: usa a proficiência de conjuração da classe (perito); pelo Player Core pg. 298 a inata é treinada e só vira especialista no 12º nível"
+  "innate-prof Arcane Sense": "Pathbuilder fora da regra: usa a proficiência de conjuração da classe (perito); pelo Player Core pg. 298 a inata é treinada e só vira especialista no 12º nível",
+  "innate-prof Aeromancer": "Pathbuilder fora da regra: usa a proficiência de conjuração da classe (perito); pelo Player Core pg. 298 a inata é treinada e só vira especialista no 12º nível"
  },
  "Thalos Alba": {
   "prof.castingArcane": "conjurador inato ou de talento (ancestralidade, Mythic Magic…) ainda não calculado",
   "prof.nature": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles",
   "prof.occultism": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles",
-  "focusPoints": "magias de foco legadas/caseiras fora do catálogo Remaster",
-  "innate Aeromancer": "fonte de magia inata fora do catálogo Remaster (legada, de item ou caseira): o motor não a acha para conceder"
+  "focusPoints": "magias de foco legadas/caseiras fora do catálogo Remaster"
  },
  "Woyd": {
   "prof.medicine": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles",

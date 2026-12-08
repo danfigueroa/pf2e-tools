@@ -896,7 +896,7 @@ console.log('Exceção do GM (F8.5): incomum avisa; liberado para o personagem, 
 console.log('Paridade com o elenco (importar → recompilar → exportar) e invariantes do contrato (CONTRATO-FICHA §8)')
 {
     const SKILLS = ['acrobatics', 'arcana', 'athletics', 'crafting', 'deception', 'diplomacy', 'intimidation', 'medicine', 'nature', 'occultism', 'performance', 'religion', 'society', 'stealth', 'survival', 'thievery']
-    const { importPathbuilder } = await import('../src/modules/character-builder/engine/import.ts')
+    const { importPathbuilder, PATHBUILDER_NAMES } = await import('../src/modules/character-builder/engine/import.ts')
     const { exportBuild } = await import('../src/modules/character-builder/engine/export.ts')
     const { parseCharacterJson } = await import('../src/pathbuilder/types.ts')
     const known = JSON.parse(readFileSync(new URL('./rules-data/parity-known.json', import.meta.url), 'utf8'))
@@ -931,7 +931,7 @@ console.log('Paridade com o elenco (importar → recompilar → exportar) e inva
         // Inatos (Player Core pg. 298): o do export tem o nome da fonte ("Caster Arcane Sense"); tradição, atributo e magias.
         for (const ic of b.spellCasters.filter((c) => c.innate)) {
             const label = ic.name.replace(/^Caster /, '')
-            const m = ex.spellCasters.find((c) => c.innate && c.name === label)
+            const m = ex.spellCasters.find((c) => c.innate && (c.name === label || c.name === PATHBUILDER_NAMES[label.toLowerCase()]))
             const spellsOf = (c) => c.spells.flatMap((l) => l.list.map((n) => `${l.spellLevel}:${n}`)).sort()
             cmp(`innate ${label}`, m ? [m.magicTradition, m.ability, spellsOf(m)] : null, [ic.magicTradition, ic.ability, spellsOf(ic)])
             if (m) cmp(`innate-prof ${label}`, m.proficiency, ic.proficiency)

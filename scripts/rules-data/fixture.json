@@ -72319,6 +72319,39 @@
     "superseded": true
    },
    {
+    "id": "feat:feat-955",
+    "name": "Shory Aeromancer",
+    "type": "feat",
+    "level": 9,
+    "rarity": "common",
+    "traits": [
+     "Human"
+    ],
+    "source": {
+     "id": "source:source-12",
+     "page": 14
+    },
+    "aon": {
+     "id": "feat-955",
+     "url": "/Feats.aspx?ID=955"
+    },
+    "remaster": false,
+    "summary": "Your ancestors hailed from the flying cities of the Shory, and a few simple tricks have come down through the ages to you.",
+    "prerequisites": {
+     "text": "Garundi ethnicity, Mauxi ethnicity, or Tian-Yae ethnicity"
+    },
+    "feat": {},
+    "innate": [
+     {
+      "uses": 1,
+      "spells": [
+       "spell-125"
+      ],
+      "tradition": "arcane"
+     }
+    ]
+   },
+   {
     "id": "feat:feat-952",
     "name": "Wavetouched Paragon",
     "type": "feat",
