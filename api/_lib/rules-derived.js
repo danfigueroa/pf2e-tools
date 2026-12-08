@@ -161,6 +161,19 @@ export function doctrineProgression(markdown, unsupported) {
 const NUMBER_WORDS = { one: 1, two: 2, three: 3, four: 4 }
 
 /**
+ * Talentos "Breadth" de arquétipo (Arcane Breadth, Player Core pg. 223, e os de cada classe): "Increase [the number of
+ * spells in your repertoire and] the spell slots you gain from <classe> archetype feats by 1 for each spell rank other than
+ * your two highest <classe> spell slots".
+ */
+export function archetypeBreadth(markdown) {
+    const text = String(markdown ?? '').replace(/<[^>]+>/g, ' ').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/[_*]/g, '').replace(/\s+/g, ' ')
+    const m = /Increase (the number of spells in your repertoire and )?(?:the )?(?:number of )?spell slots you gain from ([a-z ]+?) archetype feats by 1 for each spell (?:rank|level) other than your two highest/i.exec(text)
+    if (!m) return undefined
+    const className = m[2].trim().split(' ').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
+    return compact({ className, repertoire: m[1] ? true : undefined })
+}
+
+/**
  * Conjuração de arquétipo (Player Core pg. 215), lida do texto da dedicação: "Your key spellcasting attribute for X
  * archetype spells is Y, and they are <tradição> X spells"; "You can prepare two cantrips each day" (preparado) ou
  * "a spell repertoire with two … cantrips" (espontâneo). Psi cantrip não conta como truque de espaço.
@@ -503,9 +516,10 @@ export function deriveRuleData(category, data, entry) {
     }
     case 'feat': {
         const casting = /dedication$/i.test(String(entry?.name ?? '')) ? dedicationCasting(entry?.markdown) : undefined
+        const breadth = archetypeBreadth(entry?.markdown)
         const innate = innateSpells(entry?.markdown, unsupported)
-        if (!casting && !innate.length && !unsupported.length) return null
-        return { ...withNotes('feat', compact({ casting })), ...(innate.length ? { innate } : {}) }
+        if (!casting && !breadth && !innate.length && !unsupported.length) return null
+        return { ...withNotes('feat', compact({ casting, breadth })), ...(innate.length ? { innate } : {}) }
     }
     case 'heritage': {
         const innate = innateSpells(entry?.markdown, unsupported)

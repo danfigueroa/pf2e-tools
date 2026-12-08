@@ -111,7 +111,7 @@ export function ruleEntryView(entry, mechanics) {
     if (CLASS_OPTIONS.has(entry.category) && derived.grantedSpells?.length) view.grantedSpells = derived.grantedSpells
     if (entry.category === 'class-feature' && derived.classFeature) view.classFeature = derived.classFeature
     if (entry.category === 'doctrine' && derived.doctrine) view.doctrine = derived.doctrine
-    if (entry.category === 'feat') view.feat = compact({ archetype: data.archetype, skill: data.skill, casting: derived.feat?.casting })
+    if (entry.category === 'feat') view.feat = compact({ archetype: data.archetype, skill: data.skill, casting: derived.feat?.casting, breadth: derived.feat?.breadth })
     // Magias inatas lidas do texto (talento e herança; Player Core pg. 298).
     if ((entry.category === 'feat' || entry.category === 'heritage') && derived.innate?.length) view.innate = derived.innate
     if (entry.category === 'spell' || entry.category === 'ritual') {
