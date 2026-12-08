@@ -401,6 +401,17 @@ Meta: montar a ficha sem abrir livro nem site. Análise de 2026-12-07 em quatro 
 - Descrições velhas recarregadas: 6.363 linhas de `descriptions` (pt e en) geradas com o texto achatado foram apagadas, com backup, depois do deploy do parser. O inglês voltou pela `warm-catalog-descriptions.mjs --lang en`; o português pela fila em disco (`--spool`), traduzida por subagentes Haiku em duas rodadas e aprovada pelas conferências da carga (2.716 itens, 5 talentos, 16 opções). Ficaram 5 itens, 1 opção e 1 magia, traduzidos no primeiro clique. As 88 entradas afetadas dos pacotes do elenco (`public/descriptions/`) foram refeitas; os 8 nomes que o pacote não acha já faltavam antes.
 - Catálogo `2026.12.1` importado e publicado (autorizado pelo usuário): 453 entradas alteradas, quase todas divindades com os dados de 9.16 (perícia, fonte divina, domínios, éditos, anátemas); nenhuma nova ou removida.
 
+### 9.18 — Magias inatas de talento e herança (5.1)
+
+- `beb01b2`: o catálogo lê do texto da AON as magias inatas de talentos e heranças (`innateSpells`, campo `innate`): as citadas, a escolha entre elas ou de uma lista de tradição (fixa ou do jogador), rank, vezes por dia, atributo e elevação por nível ou por grau de perícia (Arcane Sense). Das 306 entradas que falam em magia inata, 234 viram concessão; 63 têm frase que o leitor não entende e viram aviso com a frase da AON; o resto não concede magia (eidolon, conjuração de outra criatura).
+- `29a5ef0`: o id legado citado no texto responde pela entrada Remaster que o substitui (a Seer Elf cita o detect magic `spell-66`).
+- `3e849fe`: o motor monta um conjurador inato por fonte (Player Core pg. 298): treinado em ataque e CD, especialista no 12º nível, Carisma salvo o texto dizer outro atributo, truque na metade do nível e o resto no rank do texto. Escolhas viram pendência (`innate:<fonte>:<n>`, `innate-tradition:`). O retrato leva cada fonte com `innate: true`, como o Pathbuilder; a importação preenche as escolhas pelo conjurador inato do export; as listas das tradições inatas passam a ser carregadas.
+- `f8b080b`: cartão por fonte na aba Magias (CD e ataque com a conta, atributo, magias com rank e vezes por dia, tradição à escolha, vagas que abrem o seletor filtrado) e no Resumo.
+- Catálogo `2026.12.2` importado e publicado (autorizado pelo usuário): 280 entradas alteradas, nenhuma nova ou removida.
+- `acb8a0c`, `8398283`: recorte de testes da 2026.12.2 e paridade dos inatos com o elenco. A Miranda bate; ficam registradas as fontes fora do catálogo Remaster (Aeromancer, Pinch Time, Advanced Targeting System) e a proficiência do Nathaniel, que o Pathbuilder tira da classe.
+- Build, lint, `build-engine`, `check-builder` (480 conferências), `check-rolls` e `check-local-aon` passaram. Não conferido no navegador.
+- Ainda aberto do 5.1: Mythic Magic (converte poder mítico, não é magia inata) e Arcane Breadth (espaço extra de arquétipo).
+
 ## F10 — Endurecimento
 
 - **10.1 Compilar no servidor: adotado.** No "Aplicar na mesa", o servidor recompila o `BuildState` salvo e usa o próprio retrato.
@@ -506,7 +517,7 @@ desde então: progressão da doutrina do Cleric, conjuradores de arquétipo e "T
 - M4: um personagem novo por mesa criado do zero no celular; subir de nível em menos de 5 minutos; CA-02 e CA-06.
 
 **Motor: hoje sai como aviso, não como número**
-- 5.1: conjuradores inatos e de talento (ancestralidade, Mythic Magic, Arcane Breadth, Aeromancer, Caster Arcane Sense).
+- 5.1: Mythic Magic e Arcane Breadth (os inatos de talento e herança saíram na 9.18); frases de magia inata que o leitor não entende seguem como aviso.
 - 5.4: magias concedidas por escolha (escola, domínio, mistério, consciência); tamanho do repertório espontâneo; o truque a mais do Loki, que vem de talento.
 - Ranger Expertise "if you have warden spells" (Player Core pg. 152).
 - 4.2: `MartialProficiency` (armas de fogo do Gunslinger).
