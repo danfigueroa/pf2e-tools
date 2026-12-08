@@ -121,8 +121,8 @@ Scripts de manutenção, à mão: `fetch-creature-tables.mjs` (confira o diff!),
    O `check-rolls` confere a maioria desses pares com os mesmos casos.
 8. **Pesquise a regra na AON antes de escrever código ou preencher dados.** Levante as opções do escopo em todas as fontes
    pertinentes, incluindo suplementos. Leia as tabelas, os pré-requisitos e as exceções que mudam o resultado.
-   Use a versão Remaster quando houver. Quando só houver material legado compatível, inclua-o com a etiqueta **Legado / Legacy**,
-   livro e página, respeitando os livros liberados pela mesa. Antes de concluir, compare as entradas entregues com as da
+   Use a versão Remaster quando houver. Quando só houver material legado compatível, ele vale (o Remaster é compatível com o legado):
+   inclua-o com a etiqueta **Legado / Legacy**, livro e página, salvo livro vetado pela mesa. Antes de concluir, compare as entradas entregues com as da
    fonte e teste a regra e suas exceções. O app permite escolhas além dos limites e avisa. Efeito que o motor não sabe
    calcular com segurança também vira aviso.
 9. **Tempo real vem do banco** (trigger → `realtime.send` no canal privado `mesa:<mesa>:<nome>`). O cliente não transmite,

@@ -32,7 +32,7 @@
 - Deixe o `customRunes.ts` e o `homebrewGear.ts` na Ficha até ela ler o conteúdo da mesa do banco, porque eles carregam ativações e traços casados pelo nome de personagens já publicados.
 - Guarde o arquétipo de classe em `choices["class-archetype"]` e derive a subclasse concedida no motor, para que remover o arquétipo recupere as escolhas anteriores.
 - Converta somente referências de catálogo ligadas por ID da AON e confirmadas pelo jogador em Detalhes, porque homônimos e textos livres podem pertencer a escolhas diferentes.
-- Leia `sources.legacy` como a lista de livros liberados para o legado. Se ela estiver ausente, use o interruptor e a lista de livros antigos para preservar as regras das mesas existentes.
+- Permita o legado sem sucessor Remaster em toda mesa, salvo livro em `sources.deny` (`allowsLegacyBook`), e esconda do seletor o legado que tem sucessor (`pickerEditions`), porque o Remaster é compatível com o legado e só a versão nova vale quando existe. `legacy` e `sources.legacy` de mesas antigas não restringem mais.
 - Decida as listas do catálogo só por `needsOf`/`featListPaths` e busque o que a carga habitual não resolve só por `locate` (`engine/catalog.ts`), porque o servidor compila o "Aplicar na mesa" com as mesmas funções e uma lista a mais de um lado mudaria o número.
 - Regere `api/_lib/builder-engine.gen.js` com `node scripts/build-engine.mjs` depois de mudar o motor, porque o servidor roda esse pacote e o `check-builder` falha com ele velho.
 - Monte a tela com as primitivas de `components/ui.tsx` (fólio, cartão de slot, selos, pips, trilha) e os tokens de `components/uiTokens.ts`, porque o redesign é um sistema só e cor solta foge do `palette.ts`.

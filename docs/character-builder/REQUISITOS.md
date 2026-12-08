@@ -187,9 +187,9 @@ A coluna "Fase" aponta o [ROADMAP](ROADMAP.md).
 - **RN-13 (regras versionadas)**: cada build guarda `rulesVersion`. Abrir um build com dados mais novos recompila e
   mostra o que mudou nos números antes de aplicar.
 - **RN-14 (edição do conteúdo)**: para novas escolhas, ofereça a versão Remaster quando houver sucessor. Inclua o legado
-  compatível sem sucessor conforme as regras da mesa, com etiqueta **Legado / Legacy**, livro e página na seleção e no detalhe.
-- **RN-20 (base global)**: a base de regras é da plataforma, não da mesa; só admin importa. Importar um livro não o
-  libera para nenhuma mesa — liberar continua com o GM (`mesa_rules.sources`).
+  compatível sem sucessor em toda mesa, salvo livro vetado, com etiqueta **Legado / Legacy**, livro e página na seleção e no detalhe.
+- **RN-20 (base global)**: a base de regras é da plataforma, não da mesa; só admin importa. O GM restringe os livros
+  Remaster (`mesa_rules.sources.allow`, vazio = todos) e veta qualquer livro (`sources.deny`); o legado vale salvo veto.
 - **RN-15 (mesa)**: build, regras da mesa e homebrew são por mesa (`mesa` como primeiro parâmetro de todo store). O
   catálogo de regras (conteúdo oficial) é global, como traduções e descrições.
 - **RN-16 (nível)**: nível atual 1–20; o plano aceita escolhas até o 20; o compilado só aplica até o atual.
