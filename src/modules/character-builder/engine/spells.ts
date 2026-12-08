@@ -57,6 +57,8 @@ export interface KnownSpells {
     perRank?: number[]
     /** O que a regra soma por fora e o app não conta (currículo, linhagem, mente consciente). */
     note?: string
+    /** Currículo da escola (Wizard): as magias que valem para as vagas a mais e quantas entram no grimório. */
+    curriculum?: { ids: string[]; spells: number }
 }
 
 /** Livros: truques e magias de 1º rank no 1º nível; depois, duas magias por nível de qualquer rank com espaço. */
@@ -227,6 +229,16 @@ export function compileCasters(state: BuildState, cls: RuleEntry | undefined, ct
             for (const g of granted) known.perRank[g.rank] = Math.max(0, (known.perRank[g.rank] ?? 0) - 1)
         }
     }
+    // Currículo da escola arcana (Player Core pg. 192, "Wizard Spellcasting" e "Spellbook"): um truque e uma magia a mais
+    // por rank que conjura, só do currículo; o grimório ganha duas magias de 1º rank dele e uma a cada rank novo.
+    const school = casting.type === 'prepared' ? (ctx.subclasses ?? []).find((s) => s.curriculum?.length) : undefined
+    if (school && known?.kind === 'book') {
+        const newRanks = perDay.filter((n, r) => r >= 2 && n > 0).length
+        for (let r = 0; r < perDay.length; r++) if (perDay[r] > 0) perDay[r]++
+        known.curriculum = { ids: school.curriculum!.flatMap((c) => c.spells.map((s) => `spell:${s}`)), spells: 2 + newRanks }
+        known.note = tr(`Mais ${2 + newRanks} magias do currículo de ${school.name} (duas no 1º nível e uma a cada rank novo); as vagas a mais de cada rank são só para o currículo.`,
+            `Plus ${2 + newRanks} spells from the ${school.name} curriculum (two at 1st level and one per new rank); the extra slot of each rank is for curriculum spells only.`)
+    }
     const bonus = state.spellcasting.class?.bonusSlots ?? {}
     for (const [rank, extra] of Object.entries(bonus)) perDay[Number(rank)] = (perDay[Number(rank)] ?? 0) + extra
     const prof = ctx.spellRank > 0 ? ctx.level + 2 * ctx.spellRank : 0
@@ -311,7 +323,10 @@ export function checkSpellChoices(state: BuildState, casters: Caster[], spells: 
         if (caster.known?.kind === 'book') {
             const book = choices.spellbook ?? []
             const cantrips = book.filter((id) => spells(id)?.spell?.cantrip).length
-            const leveled = book.length - cantrips
+            // As do currículo, até a conta dele, ficam fora da conta do grimório.
+            const fromCurriculum = Math.min(caster.known.curriculum?.spells ?? 0,
+                book.filter((id) => !spells(id)?.spell?.cantrip && caster.known?.curriculum?.ids.includes(id)).length)
+            const leveled = book.length - cantrips - fromCurriculum
             if (cantrips > (caster.known.cantrips ?? 0) || leveled > (caster.known.spells ?? 0)) {
                 warnings.push({ code: 'SPELLBOOK_SIZE', level: 'info', ref: `spells:${caster.key}`, message: tr(
                     `${caster.known.name}: ${cantrips} truques e ${leveled} magias; a regra dá ${caster.known.cantrips} e ${caster.known.spells}. O resto precisa vir de Aprender Magia, talento ou subclasse.`,

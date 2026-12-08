@@ -127,6 +127,8 @@ export interface RuleEntry {
      * consciente): rank 0 = truque; `tradition` quando depende da tradição escolhida (exemplar dracônico).
      */
     grantedSpells?: { rank: number; spell: string; tradition?: string }[]
+    /** Currículo da escola arcana (Player Core pg. 192): magias por rank (0 = truques), IDs da AON. */
+    curriculum?: { rank: number; spells: string[] }[]
     /** Magias inatas que o talento ou a herança concede (Player Core pg. 298), lidas do texto da AON. */
     innate?: InnateGrant[]
     spell?: { rank?: number; traditions?: string[]; cantrip?: boolean; focus?: boolean; ritual?: boolean; heighten?: string[] }

@@ -3233,6 +3233,16 @@ function compileCasters(state, cls, ctx, pending, warnings, used) {
       for (const g of granted) known.perRank[g.rank] = Math.max(0, (known.perRank[g.rank] ?? 0) - 1);
     }
   }
+  const school = casting.type === "prepared" ? (ctx.subclasses ?? []).find((s) => s.curriculum?.length) : void 0;
+  if (school && known?.kind === "book") {
+    const newRanks = perDay.filter((n, r) => r >= 2 && n > 0).length;
+    for (let r = 0; r < perDay.length; r++) if (perDay[r] > 0) perDay[r]++;
+    known.curriculum = { ids: school.curriculum.flatMap((c) => c.spells.map((s) => `spell:${s}`)), spells: 2 + newRanks };
+    known.note = tr(
+      `Mais ${2 + newRanks} magias do curr\xEDculo de ${school.name} (duas no 1\xBA n\xEDvel e uma a cada rank novo); as vagas a mais de cada rank s\xE3o s\xF3 para o curr\xEDculo.`,
+      `Plus ${2 + newRanks} spells from the ${school.name} curriculum (two at 1st level and one per new rank); the extra slot of each rank is for curriculum spells only.`
+    );
+  }
   const bonus = state.spellcasting.class?.bonusSlots ?? {};
   for (const [rank, extra] of Object.entries(bonus)) perDay[Number(rank)] = (perDay[Number(rank)] ?? 0) + extra;
   const prof = ctx.spellRank > 0 ? ctx.level + 2 * ctx.spellRank : 0;
@@ -3319,7 +3329,11 @@ function checkSpellChoices(state, casters, spells, pending, warnings, level = 1)
     if (caster.known?.kind === "book") {
       const book = choices.spellbook ?? [];
       const cantrips = book.filter((id) => spells(id)?.spell?.cantrip).length;
-      const leveled = book.length - cantrips;
+      const fromCurriculum = Math.min(
+        caster.known.curriculum?.spells ?? 0,
+        book.filter((id) => !spells(id)?.spell?.cantrip && caster.known?.curriculum?.ids.includes(id)).length
+      );
+      const leveled = book.length - cantrips - fromCurriculum;
       if (cantrips > (caster.known.cantrips ?? 0) || leveled > (caster.known.spells ?? 0)) {
         warnings.push({ code: "SPELLBOOK_SIZE", level: "info", ref: `spells:${caster.key}`, message: tr(
           `${caster.known.name}: ${cantrips} truques e ${leveled} magias; a regra d\xE1 ${caster.known.cantrips} e ${caster.known.spells}. O resto precisa vir de Aprender Magia, talento ou subclasse.`,

@@ -286,6 +286,19 @@ console.log('Escolhas contadas de classe (ikons, epítetos, táticas, runas, apa
     expect('Wizard: uma tese arcana no 1º (Player Core pg. 192)', count(cls('Wizard', [[1, 'Arcane Thesis']]), [opt('arcane-thesis', 1)], 'arcane-thesis'), [1])
 }
 
+console.log('Currículo da escola arcana (Player Core pg. 192)')
+{
+    const { schoolCurriculum } = await import('../api/_lib/rules-derived.js')
+    expect('texto da AON: truques e ranks do currículo', schoolCurriculum('**Curriculum**\n- Cantrips: [Shield](/Spells.aspx?ID=1671), [Telekinetic Projectile](/Spells.aspx?ID=1718)\n- 1st: [Breathe Fire](/Spells.aspx?ID=1457)\n**School Spells**\n- Initial: [Force Bolt](/Spells.aspx?ID=1896)'),
+        [{ rank: 0, spells: ['spell-1671', 'spell-1718'] }, { rank: 1, spells: ['spell-1457'] }])
+    const { compileCasters } = await import('../src/modules/character-builder/engine/spells.ts')
+    const wizard = find('core/classes', 'Wizard')
+    const school = { id: 'arcane-school:t', name: 'School of Battle Magic', type: 'arcane-school', curriculum: [{ rank: 0, spells: ['spell-1671'] }, { rank: 1, spells: ['spell-1457'] }] }
+    const at = (subclasses) => compileCasters(base({ level: 3 }), wizard, { level: 3, keyAttribute: 'int', mod: { str: 0, dex: 0, con: 0, int: 4, wis: 0, cha: 0 }, spellRank: 1, table: fixture['core/tables'].spellSlots, subclasses }, [], [], new Set())[0]
+    const plain = at([]), withSchool = at([school])
+    expect('Wizard 3º com escola: +1 truque e +1 vaga em cada rank; grimório +3 do currículo (2 + rank 2)', [withSchool.perDay.slice(0, 3).map((n, r) => n - plain.perDay[r]), withSchool.known.curriculum.spells], [[1, 1, 1], 3])
+}
+
 console.log('Arcane Breadth e afins (Player Core pg. 223)')
 {
     const { archetypeBreadth } = await import('../api/_lib/rules-derived.js')
