@@ -161,6 +161,22 @@ export function doctrineProgression(markdown, unsupported) {
 const NUMBER_WORDS = { one: 1, two: 2, three: 3, four: 4 }
 
 /**
+ * Mythic Magic (War of Immortals pg. 83): "choose up to three spells of 1st or 2nd rank", com proficiência mítica e
+ * elevadas à metade do nível; "At 14th level, add one spell of 3rd rank … At 20th level, add one 4th-rank spell". Vira
+ * concessão inata `mythic` (sem tradição: a AON não limita a lista).
+ */
+export function mythicMagic(markdown) {
+    const text = String(markdown ?? '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[_*]/g, '').replace(/\s+/g, ' ')
+    const m = /choose up to (one|two|three) spells of 1st or 2nd rank[^.]*\.[^.]*mythic proficiency/i.exec(text)
+    if (!m) return []
+    const grants = [{ choose: NUMBER_WORDS[m[1].toLowerCase()], list: { maxRank: 2 }, uses: 1, mythic: true }]
+    for (const x of text.matchAll(/at (\d+)th level, add one (?:spell of )?(\d)(?:st|nd|rd|th)[- ]rank(?: spell)?/gi)) {
+        grants.push({ choose: 1, list: { rank: Number(x[2]) }, uses: 1, mythic: true, minLevel: Number(x[1]) })
+    }
+    return grants
+}
+
+/**
  * Currículo da escola arcana (Player Core pg. 192 e 197-199): "**Curriculum** - Cantrips: [x](/Spells.aspx?ID=n), … - 1st:
  * …". Cada linha vira `{ rank, spells }` (rank 0 = truques), com os IDs da AON.
  */
@@ -535,7 +551,7 @@ export function deriveRuleData(category, data, entry) {
     case 'feat': {
         const casting = /dedication$/i.test(String(entry?.name ?? '')) ? dedicationCasting(entry?.markdown) : undefined
         const breadth = archetypeBreadth(entry?.markdown)
-        const innate = innateSpells(entry?.markdown, unsupported)
+        const innate = [...innateSpells(entry?.markdown, unsupported), ...mythicMagic(entry?.markdown)]
         if (!casting && !breadth && !innate.length && !unsupported.length) return null
         return { ...withNotes('feat', compact({ casting, breadth })), ...(innate.length ? { innate } : {}) }
     }
