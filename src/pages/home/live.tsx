@@ -246,8 +246,9 @@ export function PlayerCard() {
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: '4px 24px', fontWeight: 600 }}>
         <ButtonBase component={Link} to={sheetLink(mine.slug)} sx={{ minHeight: 44, gap: 1, color: gold.deep, fontWeight: 600 }}>
           <ViewerIcon fontSize="small" />{tr('Rolar uma perícia', 'Roll a skill')}</ButtonBase>
-        <ButtonBase component={Link} to="/ficha-virtual" sx={{ minHeight: 44, gap: 1, color: gold.deep, fontWeight: 600 }}>
-          {tr('Reimportar do Pathbuilder', 'Re-import from Pathbuilder')}</ButtonBase>
+        {/* O Criador abre o personagem desta ficha (o build tem o mesmo slug; a importada do Pathbuilder também). */}
+        <ButtonBase component={Link} to={`/personagens?importar=${encodeURIComponent(mine.slug)}`} sx={{ minHeight: 44, gap: 1, color: gold.deep, fontWeight: 600 }}>
+          {tr('Editar no Criador', 'Edit in the Builder')}</ButtonBase>
       </Box>
     </Box>
   );
@@ -728,8 +729,8 @@ export function TrophyShowcase() {
 }
 
 /**
- * Sem ficha na mesa (F8.1): o caminho principal é o Criador de Personagem; com rascunho, "Continuar rascunho". O upload
- * do Pathbuilder segue aceito, como alternativa.
+ * Sem ficha na mesa (F8.1): o caminho é o Criador de Personagem; com rascunho, "Continuar rascunho". Trazer uma ficha
+ * do Pathbuilder fica só como migração de quem já tem uma.
  */
 function NoSheetCard({ userId }: { userId: string | null }) {
   const [draft, setDraft] = useState<{ id: string; name: string } | null>(null);
@@ -756,7 +757,7 @@ function NoSheetCard({ userId }: { userId: string | null }) {
           {draft ? tr(`Continuar rascunho: ${draft.name}`, `Continue draft: ${draft.name}`) : tr('Criar meu personagem', 'Create my character')}<ArrowIcon sx={{ color: gold.bright }} fontSize="small" />
         </ButtonBase>
         <ButtonBase component={Link} to="/ficha-virtual" sx={{ height: 48, px: 2, borderRadius: 1.75, color: ink.secondary, fontWeight: 600 }}>
-          {tr('Ou importar do Pathbuilder', 'Or import from Pathbuilder')}
+          {tr('Já tem ficha no Pathbuilder? Traga para cá', 'Have a Pathbuilder sheet? Bring it over')}
         </ButtonBase>
       </Box>
     </Box>
