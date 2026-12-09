@@ -1,12 +1,16 @@
 // Atualiza os nomes de exibição em português com o catálogo publicado. Preserva as traduções já revisadas no arquivo.
 // node --env-file=.env scripts/build-spell-names-pt.mjs           (magias e rituais → spellNames.pt.json)
 // node --env-file=.env scripts/build-spell-names-pt.mjs --items   (itens → itemNames.pt.json)
+// `--spool <pasta>`: traduz pela fila em disco em vez de Gemini/Groq (scripts/translation-spool.mjs).
 import { readFile, writeFile } from 'node:fs/promises'
 import { runChainedPrompt, hasTranslationKey } from '../api/_lib/aon.js'
 import { currentRulesVersion } from '../api/_lib/rules-core.js'
 import { readPublishedRuleFile } from '../api/_lib/rules-store.js'
 
 const ITEMS = process.argv.includes('--items')
+const cli = process.argv.slice(2)
+const SPOOL = cli.includes('--spool') ? cli[cli.indexOf('--spool') + 1] : null
+if (SPOOL) await (await import('./translation-spool.mjs')).installSpool(SPOOL)
 const output = new URL(`../src/modules/character-builder/components/${ITEMS ? 'itemNames' : 'spellNames'}.pt.json`, import.meta.url)
 const previous = JSON.parse(await readFile(output, 'utf8').catch((e) => {
     if (e.code === 'ENOENT') return '{}'
@@ -37,7 +41,8 @@ async function translate(batch) {
     const translations = decode(response, batch.length)
     if (translations) {
         for (const [j, name] of batch.entries()) previous[name] = translations[j]
-    } else if (batch.length > 1) {
+    } else if (batch.length > 1 && (!SPOOL || response)) {
+        // Na fila, sem resposta ainda é só "esperando": dividir enfileiraria o mesmo lote em metades.
         const half = Math.ceil(batch.length / 2)
         await translate(batch.slice(0, half))
         await translate(batch.slice(half))
@@ -51,5 +56,9 @@ for (let i = 0; i < missing.length; i += 50) {
     console.log(`${names.filter((name) => Object.hasOwn(previous, name)).length}/${names.length} títulos disponíveis`)
 }
 const unresolved = names.filter((name) => !Object.hasOwn(previous, name))
+if (unresolved.length && SPOOL) {
+    console.log(`Faltam ${unresolved.length} títulos; responda a fila e rode de novo.`)
+    process.exit(0)
+}
 if (unresolved.length) throw new Error(`Faltam ${unresolved.length} títulos: ${unresolved.join(', ')}`)
 console.log(`${names.length} nomes cobertos no catálogo ${version}`)
