@@ -321,13 +321,16 @@ for (const lang of LANGS) {
         console.log(`\n[${lang}/${kind}] ${have.size} no banco, ${todo.length} a resolver`)
         const GROUP = lang === 'pt' ? 6 : 12
         let saved = 0, pending = 0, empty = 0
+        const pendingNames = []
         const started = Date.now()
         for (let i = 0; i < todo.length; i += GROUP) {
             const group = todo.slice(i, i + GROUP)
             try {
                 const out = await RESOLVE[kind](group, translate, lang)
                 const bag = Object.fromEntries(group.map((n, k) => [n, out[k]]))
-                for (const p of Object.values(bag)) { if (p?.translationPending) pending++; else if (!p?.description) empty++ }
+                for (const [n, p] of Object.entries(bag)) {
+                    if (p?.translationPending) { pending++; pendingNames.push(n) } else if (!p?.description) empty++
+                }
                 saved += await writeStoredDescriptions(CACHE_VERSION, lang, kind, bag)
             } catch (e) {
                 console.log(`  ! grupo ${i}: ${e instanceof Error ? e.message : e}`)
@@ -339,6 +342,8 @@ for (const lang of LANGS) {
             }
         }
         console.log(`[${lang}/${kind}] gravadas ${saved}, pendentes de tradução ${pending}, sem texto na AON ${empty}`)
+        // Poucas pendentes: o nome de cada uma, para achar a que a conferência sempre recusa.
+        if (pendingNames.length && pendingNames.length <= 30) console.log(`  pendentes: ${pendingNames.join(' · ')}`)
         const confirmed = await known(lang, kind, all)
         console.log(`[${lang}/${kind}] ${confirmed.size}/${all.length} no banco, faltam ${all.length - confirmed.size}`)
     }
