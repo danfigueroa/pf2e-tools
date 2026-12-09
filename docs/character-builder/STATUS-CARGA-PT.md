@@ -15,6 +15,11 @@ entrada abre em inglês.
 
 Para ver o número atual: `node --env-file=.env scripts/warm-catalog-descriptions.mjs --lang pt --coverage`.
 
+## Depois da passada do Gemini/Groq (2026-12-09)
+
+A cota do dia acabou (Groq 429). Faltam 1.495: talentos 35, magias 1 (Avatar), especiais 429, itens 980. Isso deu
+249 prompts em 58 blocos, que estão indo para o Haiku, 3 agentes por vez.
+
 ## Decisão do usuário
 
 1. Primeiro pelo tradutor do projeto (Gemini/Groq, sem `--spool`), até a cota do dia acabar.
