@@ -54,3 +54,16 @@ A aprovação visual é local. Antes de publicar, seguir [o roteiro de implanta�
 - Usar movimento para indicar troca, progresso ou resultado. Manter o estado imediato, a primeira pintura estável, a pausa das demonstrações e a alternativa com movimento reduzido.
 - Manter rotas, links salvos, carregamento sob demanda, regras de autorização e recursos atrás das respectivas configurações. Usar dados locais fictícios na prévia. Não expor dados da mesa em demonstrações.
 - Rodar build, lint e verificações da área. Revisar a cena correspondente na vitrine quando o módulo mudar. Indicar no pedido de aprovação o que foi testado e o que depende de integração real.
+
+## Mapa de Combate · etapa futura 7 — interações da ficha com o tabuleiro
+
+Escopo reservado para uma próxima aprovação. O painel de combate rápido funciona sem essas interações.
+
+| Ação na ficha | Resposta esperada no mapa | Validação |
+| --- | --- | --- |
+| Escolher uma magia com área conhecida | Abrir a prévia do molde com a forma e a dimensão do rank selecionado. Permitir ajuste manual em efeitos variáveis. | Cancelar sem gastar ações ou espaços. Manter a escolha manual se a descrição for ambígua. |
+| Selecionar um ataque | Destacar o alcance a partir do espaço do token, considerando tamanho e modificadores conhecidos. | Distinguir alcance corpo a corpo de incremento de distância. Não inferir cobertura ou linha de visão. |
+| Clicar no retrato | Centralizar a câmera local no token correspondente e preservar o zoom. | Não mover o token nem a câmera dos demais. Desativar o atalho quando o personagem estiver fora do encontro. |
+| Receber cura ou dano | Exibir um efeito breve sobre o token afetado após a mudança de PV. | Respeitar visibilidade dos números, movimento reduzido e primeira pintura. Não duplicar efeitos na reconexão. |
+
+Antes da implementação, conferir na AON as regras aplicáveis. Reutilizar os gestos e as prévias do mapa e validar com GM e jogador, em duas abas e com a ficha redimensionada.
