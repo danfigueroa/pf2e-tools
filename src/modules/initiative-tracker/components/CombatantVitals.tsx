@@ -79,7 +79,7 @@ export const CombatantVitals = ({ view, onBlocked, onEditShield }: {
         <Box sx={{ borderRadius: 1, animation: feedback.animation }}>
             <Stack direction="row" alignItems="baseline" spacing={0.5} sx={{ mb: 0.5 }}>
                 <HpIcon sx={{ fontSize: '1rem', color: HP_COLOR, alignSelf: 'center' }} />
-                <Typography sx={{ fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
+                <Typography sx={{ fontWeight: 700, fontSize: 19, fontVariantNumeric: 'tabular-nums' }}>
                     {feedback.shown}
                 </Typography>
                 <Typography variant="body2" sx={{ color: ink.secondary }}>/ {maxHp}</Typography>
@@ -109,13 +109,14 @@ export const CombatantVitals = ({ view, onBlocked, onEditShield }: {
                 variant="determinate"
                 value={Math.min(100, ratio * 100)}
                 sx={{
-                    height: 8,
+                    height: 10,
                     borderRadius: 4,
                     mb: 1,
                     backgroundColor: HP_COLOR + '22',
                     '& .MuiLinearProgress-bar': {
                         backgroundColor: hpBarColor(current, maxHp, theme.palette),
                         transition: 'transform 0.6s cubic-bezier(.2,.8,.2,1), background-color 0.6s',
+                        borderRadius: 4, '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
                     },
                 }}
             />
@@ -137,7 +138,7 @@ export const CombatantVitals = ({ view, onBlocked, onEditShield }: {
                     onClick={() => run(damage)}
                     aria-label={tr(`Causar dano em ${name}`, `Deal damage to ${name}`)}
                     sx={{
-                        flex: 1,
+                        flex: 1, borderRadius: 2.5, fontWeight: 700,
                         px: 1,
                         backgroundColor: HP_COLOR,
                         '&:hover': { backgroundColor: HP_HOVER },
@@ -150,7 +151,7 @@ export const CombatantVitals = ({ view, onBlocked, onEditShield }: {
                     onClick={() => run(applyHealing)}
                     aria-label={tr(`Curar ${name}`, `Heal ${name}`)}
                     sx={{
-                        flex: 1,
+                        flex: 1, borderRadius: 2.5, fontWeight: 700,
                         px: 1,
                         color: theme.palette.success.main,
                         borderColor: theme.palette.success.main,

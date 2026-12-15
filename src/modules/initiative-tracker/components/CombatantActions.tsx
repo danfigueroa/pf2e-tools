@@ -69,11 +69,15 @@ const ActionButton = ({ icon, label, count, attention, color, title, ariaLabel, 
                 // nada de `minWidth` fixo dentro de flex-wrap: a 320px ele
                 // estouraria o cartão em vez de dobrar a linha.
                 flex: '0 0 auto',
-                px: 1,
-                fontSize: '0.75rem',
+                px: 1.25, borderRadius: 6, minHeight: 34,
+                fontSize: 13,
+                '@media (prefers-reduced-motion: no-preference)': {
+                    transition: 'transform 180ms, background-color 180ms',
+                    '&:hover': { transform: 'translateY(-2px)' }, '&:active': { transform: 'scale(.97)' },
+                },
                 ...(attention
                     ? { backgroundColor: status.warning, '&:hover': { backgroundColor: WARNING_HOVER } }
-                    : { color, borderColor: color + '66', '&:hover': { borderColor: color } }),
+                    : { color, bgcolor: color + '0D', borderColor: color + '45', '&:hover': { borderColor: color } }),
             }}
         >
             {label}
@@ -121,7 +125,7 @@ export const CombatantActions = ({
     const checkDue = view.persistent.some((p) => p.checkDue)
 
     return (
-        <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 0.75, mt: 1 }}>
+        <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 0.75, mt: 1.5, '& button': { borderRadius: 6 } }}>
             <ActionButton
                 icon={<ConditionIcon sx={{ fontSize: '1rem' }} />}
                 label={tr("Condições", 'Conditions')}
