@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
     Alert,
+    ButtonBase,
     Box,
     Button,
     Chip,
@@ -21,7 +22,9 @@ import { HistoryRow } from '../../components/RollFeed'
 import { diaryDayOf, fetchDiaryDays, fetchDiaryRolls, fetchDiarySummary, type DiaryDay } from '../../services/diary'
 import { onFeedActivity } from '../../services/rolls'
 import type { TableRoll } from '../../dice/tableRoll'
-import { gold } from '../../theme'
+import { gold, chrome, green, greenInk, parchment, rule, displayFont } from '../../theme'
+import { AutoAwesome, BarChart, CalendarMonth, Casino, EmojiEvents, Groups, History, QueryStats, Search } from '@mui/icons-material'
+import { useReducedMotion } from '../../motion/motion'
 import { useMesaInfo, useRole } from '../../services/auth'
 import { sessionSince } from '../../layouts/format'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -61,6 +64,12 @@ export const SessionDiaryPage = () => {
     const [day, setDay] = useState<string | null>(linked)
     const [rolls, setRolls] = useState<TableRoll[] | null>(null)
     const [failed, setFailed] = useState(false)
+    const [summaryError, setSummaryError] = useState(false)
+    const [dayError, setDayError] = useState(false)
+    const sectionRef = useRef<HTMLDivElement>(null)
+    const [panel, setPanel] = useState<'highlights' | 'people' | 'dice' | 'history'>('highlights')
+    const reduced = useReducedMotion()
+    const [query, setQuery] = useState('')
     const [who, setWho] = useState<string | null>(null)
     const [visible, setVisible] = useState(PAGE)
 
@@ -74,7 +83,7 @@ export const SessionDiaryPage = () => {
             // Com rolagem hoje, a mesa está jogando: abre na sessão. Senão, no histórico da mesa.
             setScope((current) => current ?? (list[0]?.day === diaryDayOf(Date.now()) ? 'session' : 'table'))
         })
-        void fetchDiarySummary().then((rows) => { if (!cancelled) setSummary(rows ?? []) })
+        void fetchDiarySummary().then((rows) => { if (!cancelled) { setSummaryError(!rows); setSummary(rows ?? []) } })
         return () => { cancelled = true }
     }, [])
 
@@ -85,11 +94,12 @@ export const SessionDiaryPage = () => {
         if (!day || !sessionOpen) return
         let cancelled = false
         setRolls(null)
+        setQuery('')
         setWho(null)
         setVisible(PAGE)
         void fetchDiaryRolls(day).then((list) => {
             if (cancelled) return
-            if (!list) setFailed(true)
+            setDayError(!list)
             setRolls(list ?? [])
         })
         return () => { cancelled = true }
@@ -104,9 +114,9 @@ export const SessionDiaryPage = () => {
             timer = setTimeout(() => {
                 const today = diaryDayOf(Date.now())
                 void fetchDiaryDays().then((list) => { if (list) setDays(list) })
-                void fetchDiarySummary().then((rows) => { if (rows) setSummary(rows) })
+                void fetchDiarySummary().then((rows) => { if (rows) { setSummary(rows); setSummaryError(false) } })
                 if (dayRef.current === today) {
-                    void fetchDiaryRolls(today).then((list) => { if (list && dayRef.current === today) setRolls(list) })
+                    void fetchDiaryRolls(today).then((list) => { if (list && dayRef.current === today) { setRolls(list); setDayError(false) } })
                 } else if (dayRef.current === null) {
                     setDay(today)
                 }
@@ -130,44 +140,79 @@ export const SessionDiaryPage = () => {
         const list = rolls ?? []
         const mine = who ? list.filter((r) => keyOf(r) === who) : list
         // A mais recente primeiro: no meio da sessão, é a que se quer conferir.
-        return [...mine].reverse()
-    }, [rolls, who])
+        const term = query.trim().toLocaleLowerCase(locale)
+        return mine.filter(r => !term || r.title.toLocaleLowerCase(locale).includes(term)).reverse()
+    }, [rolls, who, query])
     const info = days?.find((d) => d.day === day) ?? null
 
     const openDay = useCallback((d: string) => {
         setDay(d)
         setScope('session')
-        window.scrollTo({ top: 0, behavior: 'smooth' })
-    }, [])
+        setPanel('highlights')
+        window.scrollTo({ top: 0, behavior: reduced ? 'instant' : 'smooth' })
+    }, [reduced])
+
+    const sections = [
+        { id: 'highlights', icon: EmojiEvents, label: tr('Destaques', 'Highlights') },
+        { id: 'people', icon: scope === 'table' ? BarChart : Groups, label: scope === 'table' ? 'Ranking' : tr('Personagens', 'Characters') },
+        { id: 'dice', icon: Casino, label: tr('Análise do d20', 'd20 analysis') },
+        { id: 'history', icon: scope === 'table' ? CalendarMonth : History, label: scope === 'table' ? tr('Sessões', 'Sessions') : tr('Rolagens', 'Rolls') },
+    ] as const
+    const navigation = (
+        <Box ref={sectionRef} role="group" aria-label={tr('Seções de estatísticas', 'Stats sections')} sx={{
+            display: 'grid', scrollMarginTop: { xs: 74, md: 12 }, gap: .5, p: .5, borderRadius: 2.5, bgcolor: parchment.sunken,
+            gridTemplateColumns: 'repeat(2, minmax(0,1fr))', '@container (min-width: 590px)': { gridTemplateColumns: 'repeat(4,minmax(0,1fr))' },
+        }}>
+            {sections.map(({ id, icon: Icon, label }) => (
+                <ButtonBase key={id} aria-pressed={panel === id} onClick={() => setPanel(id)}
+                    sx={{ px: .5, gap: .75, minHeight: 46, fontSize: '.9rem', fontWeight: 700, borderRadius: 2,
+                        bgcolor: panel === id ? green.main : 'transparent', color: panel === id ? chrome.text : greenInk.main,
+                        '&:focus-visible, &:hover': { outline: `2px solid ${gold.main}`, outlineOffset: -2 },
+                        '@media (prefers-reduced-motion: no-preference)': { transition: 'background-color 200ms', '&:hover svg': { transform: 'scale(1.1)' } },
+                    }}>
+                    <Icon sx={{ color: panel === id ? gold.bright : gold.deep, fontSize: 19 }} />{label}
+                </ButtonBase>
+            ))}
+        </Box>
+    )
 
     return (
-        <Container maxWidth="lg" disableGutters sx={{ pb: 4 }}>
-            <Typography variant="h3" component="h1" sx={{ fontWeight: 700, mb: 0.5 }}>
-                {tr('Estatísticas da Mesa', 'Table Stats')}</Typography>
-            <Box sx={{ height: 2, width: { xs: 120, sm: 180 }, backgroundColor: gold.main, mb: 2 }} />
+        <Container maxWidth="lg" disableGutters sx={{ pb: 4, containerType: 'inline-size' }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 1.5 }}>
+                <Box sx={{ display: 'grid', placeItems: 'center', borderRadius: 2, p: 1.25, bgcolor: green.main, color: gold.bright }}><QueryStats /></Box>
+                <Typography variant="h4" component="h1" sx={{ fontFamily: displayFont, fontWeight: 700 }}>
+                    {tr('Estatísticas da Mesa', 'Table Stats')}</Typography>
+            </Box>
             <SessionNotice />
 
             {days === null ? (
-                <Skeleton variant="rounded" height={40} sx={{ maxWidth: 420 }} />
+                <Skeleton variant="rounded" height={40} sx={{ minWidth: 0, maxWidth: 420 }} />
             ) : days.length === 0 ? (
                 <Typography color="text.secondary" sx={{ fontStyle: 'italic' }}>
                     {failed ? tr('Não deu para ler as estatísticas. Confira a conexão e recarregue.', 'Couldn\'t read the stats. Check the connection and reload.') : tr('Nenhuma rolagem na mesa ainda. As da próxima sessão aparecem aqui.', 'No rolls at the table yet. The next session\'s ones show up here.')}
                 </Typography>
             ) : (
-                <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'center', flexWrap: 'wrap', mb: 2.5 }}>
-                    <ToggleButtonGroup
+                <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'center', flexWrap: 'wrap', mb: 2 }}>
+                    <ToggleButtonGroup sx={{ p: .5, bgcolor: parchment.paper, borderRadius: 2.5, border: `1px solid ${rule}`,
+                        '& .MuiToggleButton-root': { border: 0, borderRadius: '12px !important', minHeight: 42, fontWeight: 700, px: 1.5, lineHeight: 1.25 },
+                        '&& .MuiToggleButton-root.Mui-selected, && .MuiToggleButton-root.Mui-selected:hover': { bgcolor: green.main, color: chrome.text } }}
                         exclusive size="small" color="primary" value={scope}
-                        onChange={(_, v: Scope | null) => { if (v) setScope(v) }}
+                        onChange={(_, v: Scope | null) => { if (v && v !== scope) { setScope(v); setPanel('highlights') } }}
                         aria-label={tr("O que ver", 'What to see')}
                     >
                         <ToggleButton value="table" sx={{ px: 2 }}>{tr('Todas as sessões', 'All sessions')}</ToggleButton>
                         <ToggleButton value="session" sx={{ px: 2 }}>{tr('Uma sessão', 'One session')}</ToggleButton>
                     </ToggleButtonGroup>
+                    {scope === 'table' && days[0] && (
+                        <Button startIcon={<CalendarMonth />} onClick={() => openDay(days[0].day)} sx={{ ml: 'auto', color: greenInk.main }}>
+                            {tr('Última sessão', 'Latest session')} · {dayLabel(days[0].day)}
+                        </Button>
+                    )}
                     {scope === 'session' && (
                         <>
-                            <FormControl size="small" sx={{ flex: '1 1 240px', maxWidth: 420 }}>
+                            <FormControl size="small" sx={{ flex: '1 1 240px', minWidth: 0, maxWidth: 420 }}>
                                 <InputLabel id="diary-day">{tr('Sessão', 'Session')}</InputLabel>
-                                <Select labelId="diary-day" label={tr("Sessão", 'Session')} value={day ?? ''} onChange={(e) => setDay(String(e.target.value))}>
+                                <Select labelId="diary-day" label={tr("Sessão", 'Session')} value={info ? day : ''} onChange={(e) => setDay(String(e.target.value))}>
                                     {days.map((d) => (
                                         <MenuItem key={d.day} value={d.day}>
                                             {dayLabel(d.day)} · {d.count} {d.count === 1 ? tr('rolagem', 'roll') : tr('rolagens', 'rolls')}
@@ -185,43 +230,66 @@ export const SessionDiaryPage = () => {
                 </Box>
             )}
 
+            {scope === 'table' && summaryError && !!days?.length && (
+                <Alert severity="warning">{tr('Não foi possível carregar o resumo. Escolha uma sessão para ver as rolagens.', 'Could not load the summary. Choose a session to view the rolls.')}</Alert>
+            )}
             {scope === 'table' && (summary === null ? <Skeleton variant="rounded" height={220} /> : summary.length > 0 && (
-                <Stack spacing={3.5}>
+                <Stack spacing={2}>
                     <StatCounters totals={tableSum} scope="table" />
-                    <Section title={tr("Hall da fama", 'Hall of fame')} hint={tr("Somando todas as sessões da mesa.", 'Adding up all of the table\'s sessions.')}>
+                    {navigation}
+                    {panel === 'highlights' && <Section title={tr("Hall da fama", 'Hall of fame')} hint={tr("Somando todas as sessões da mesa.", 'Adding up all of the table\'s sessions.')}>
                         <AwardGrid awards={tableAwards} onOpenDay={openDay} />
-                    </Section>
-                    <Section title="Ranking" hint={tr("Escolha o que comparar.", 'Choose what to compare.')}>
+                    </Section>}
+                    {panel === 'people' && <Section title="Ranking" hint={tr("Escolha o que comparar.", 'Choose what to compare.')}>
                         <Leaderboard people={tablePeople} scope="table" />
-                    </Section>
-                    <Section title={tr("O d20 é justo?", 'Is the d20 fair?')}>
+                    </Section>}
+                    {panel === 'dice' && <Section title={tr("O d20 é justo?", 'Is the d20 fair?')}>
                         <D20Histogram people={tablePeople} tableHist={tableSum.hist} />
-                    </Section>
-                    <Section title={tr("Sessão a sessão", 'Session by session')}>
+                    </Section>}
+                    {panel === 'history' && <Section hint={tr('Selecione uma barra para abrir a sessão.', 'Choose a bar to open the session.')} title={tr("Sessão a sessão", 'Session by session')}>
                         <SessionTimeline series={series} onOpenDay={openDay} />
-                    </Section>
+                    </Section>}
                     <DamageNote />
                 </Stack>
             ))}
 
             {scope === 'session' && day && rolls === null && <Skeleton variant="rounded" height={220} />}
 
+            {scope === 'session' && rolls?.length === 0 && !!days?.length && (
+                <Alert severity="info">{dayError ? tr('Falha ao carregar a sessão.', 'Could not load this session.') : tr('Nenhuma rolagem registrada nesta data.', 'No rolls recorded on this date.')}</Alert>
+            )}
             {scope === 'session' && rolls && rolls.length > 0 && (
-                <Stack spacing={3.5}>
+                <Stack spacing={2}>
                     <StatCounters totals={sessionSum} scope="session" />
-                    <Section title={tr("Destaques da noite", 'Highlights of the night')}>
+                    {navigation}
+                    {panel === 'highlights' && <Section title={tr("Destaques da noite", 'Highlights of the night')}>
                         <AwardGrid awards={sessionAwards} />
-                    </Section>
-                    <Section title={tr("Por personagem", 'By character')}>
+                    </Section>}
+                    {panel === 'people' && <Section title={tr("Por personagem", 'By character')}>
                         <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 1.5 }}>
-                            {people.map((p, i) => <PersonCard key={p.key} person={p} index={i} />)}
+                            {people.map((p, i) => <PersonCard key={p.key} person={p} index={i} onRolls={() => {
+                                setWho(p.key)
+                                setQuery('')
+                                setVisible(PAGE)
+                                setPanel('history')
+                                sectionRef.current?.scrollIntoView({ block: 'start', behavior: reduced ? 'instant' : 'smooth' })
+                            }} />)}
                         </Box>
-                    </Section>
-                    <Section title={tr("O d20 da noite", 'The night\'s d20')}>
+                    </Section>}
+                    {panel === 'dice' && <Section title={tr("O d20 da noite", 'The night\'s d20')}>
                         <D20Histogram people={people} tableHist={sessionSum.hist} />
-                    </Section>
-                    <Section title={tr("Rolagens", 'Rolls')}>
-                        <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 0.75, mb: 1 }}>
+                    </Section>}
+                    {panel === 'history' && <Section title={tr("Rolagens", 'Rolls')}>
+                        <Box component="label" sx={{ display: 'flex', alignItems: 'center', gap: 1, bgcolor: parchment.paper,
+                            borderRadius: 2, border: `1px solid ${rule}`, px: 1.25, mb: 1.5, '&:focus-within': { borderColor: greenInk.main } }}>
+                            <Search sx={{ color: greenInk.main }} />
+                            <Box component="input" type="search" value={query} onChange={e => { setQuery(e.target.value); setVisible(PAGE) }}
+                                placeholder={tr('Buscar pelo nome da rolagem', 'Search by roll name')} aria-label={tr('Buscar rolagens', 'Search rolls')}
+                                sx={{ flex: 1, minWidth: 0, py: 1.5, border: 0, outline: 0, font: 'inherit', color: 'inherit', bgcolor: 'transparent' }} />
+                            <Typography role="status" sx={{ fontWeight: 700 }}>{filtered.length}</Typography>
+                        </Box>
+                        {!filtered.length && <Typography sx={{ mb: 1 }}>{tr('Nenhuma rolagem encontrada.', 'No matching rolls.')}</Typography>}
+                        <Stack direction="row"  sx={{ flexWrap: 'wrap', gap: 0.75, mb: 1 }}>
                             <Chip label={tr(`Todos · ${rolls.length}`, `All · ${rolls.length}`)} onClick={() => { setWho(null); setVisible(PAGE) }} color={who === null ? 'primary' : 'default'} variant={who === null ? 'filled' : 'outlined'} />
                             {people.map((p) => (
                                 <Chip key={p.key} label={`${p.name} · ${p.rolls}`} onClick={() => { setWho(p.key); setVisible(PAGE) }}
@@ -235,10 +303,10 @@ export const SessionDiaryPage = () => {
                         </Paper>
                         {filtered.length > visible && (
                             <Button onClick={() => setVisible((v) => v + PAGE)} sx={{ mt: 1 }}>
-                                {tr('Mostrar mais (', 'Show more (')}{filtered.length - visible} restantes)
+                                {tr(`Mostrar mais (${filtered.length - visible} restantes)`, `Show more (${filtered.length - visible} left)`)}
                             </Button>
                         )}
-                    </Section>
+                    </Section>}
                     <DamageNote />
                 </Stack>
             )}
@@ -247,9 +315,9 @@ export const SessionDiaryPage = () => {
 }
 
 const Section = ({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) => (
-    <Box component="section">
+    <Box component="section" sx={{ minWidth: 0 }}>
         <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1, flexWrap: 'wrap', mb: 1.5 }}>
-            <Typography variant="h5" component="h2" sx={{ fontWeight: 700 }}>{title}</Typography>
+            <Typography variant="h5" component="h2" sx={{ fontWeight: 700, fontFamily: displayFont, color: greenInk.main, display: 'flex', alignItems: 'center', gap: 1 }}><AutoAwesome sx={{ color: gold.deep, fontSize: 18 }} />{title}</Typography>
             {hint && <Typography variant="caption" color="text.secondary">{hint}</Typography>}
         </Box>
         {children}
@@ -268,18 +336,14 @@ const DamageNote = () => (
 const SessionNotice = () => {
     const mesa = useMesaInfo()
     const { isGm } = useRole()
-    if (mesa.sessionStartedAt) {
-        return (
-            <Alert severity="success" sx={{ mb: 2.5, maxWidth: 720 }}>
-                {tr('Sessão em andamento, ', 'Session in progress, ')}{sessionSince(mesa.sessionStartedAt)}{tr(': as rolagens de agora entram nas estatísticas.', ': the rolls from now on count toward the stats.')}</Alert>
-        )
-    }
     return (
-        <Alert
-            severity="info"
-            sx={{ mb: 2.5, maxWidth: 720 }}
-            action={isGm ? <Button component={Link} to="/mesa" color="inherit" size="small" sx={{ whiteSpace: 'nowrap' }}>{tr('Iniciar sessão', 'Start session')}</Button> : undefined}
-        >
-            {tr('Só entram aqui as rolagens feitas com a sessão iniciada. Fora dela (testando a ficha, por exemplo), a rolagem aparece para a mesa, mas não conta nas estatísticas.', 'Only rolls made with the session started count here. Outside it (testing the sheet, for example), the roll shows up for the table, but doesn\'t count in the stats.')}</Alert>
+        <Box sx={{ mb: 2, display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, color: greenInk.main }}>
+            <Typography variant="body2" sx={{ flex: '1 1 270px' }}>
+                {mesa.sessionStartedAt
+                    ? tr(`Sessão em andamento, ${sessionSince(mesa.sessionStartedAt)}. As rolagens de agora contam.`, `Session in progress, ${sessionSince(mesa.sessionStartedAt)}. Rolls count now.`)
+                    : tr('Só contamos rolagens feitas durante uma sessão iniciada pelo GM.', 'Only rolls made during a session started by the GM count.')}
+            </Typography>
+            {isGm && !mesa.sessionStartedAt && <Button component={Link} to="/mesa" variant="outlined" size="small">{tr('Iniciar sessão', 'Start session')}</Button>}
+        </Box>
     )
 }

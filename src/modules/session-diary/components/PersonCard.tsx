@@ -1,5 +1,5 @@
 import { memo } from 'react'
-import { Box, Paper, Typography } from '@mui/material'
+import { Box, Button, Paper, Typography } from '@mui/material'
 import { useInView } from '../../../motion/useInView'
 import { gold, MYTHIC_COLOR, parchment, rule, status, greenInk } from '../../../theme'
 import { d20Average, type PersonStats } from '../stats'
@@ -37,10 +37,10 @@ const MiniHist = ({ hist, shown }: { hist: number[]; shown: boolean }) => {
 }
 
 /** O resumo de uma pessoa na sessão aberta. */
-export const PersonCard = memo(({ person: p, index }: { person: PersonStats; index: number }) => {
+export const PersonCard = memo(({ person: p, index, onRolls }: { person: PersonStats; index: number; onRolls: () => void }) => {
     const [ref, shown] = useInView<HTMLDivElement>()
     return (
-        <Paper ref={ref} variant="outlined" sx={{ ...reveal(shown, index), p: 1.5, backgroundColor: parchment.paper, minWidth: 0 }}>
+        <Paper ref={ref} variant="outlined" sx={{ ...reveal(shown, index), p: 2, borderRadius: 3, background: `linear-gradient(135deg,${p.color}14,transparent)`, backgroundColor: parchment.paper, minWidth: 0 }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.25, minWidth: 0 }}>
                 <PersonAvatar slug={p.slug} name={p.name} color={p.color} size={32} />
                 <Typography sx={{ fontWeight: 700, minWidth: 0 }} noWrap>{p.name}</Typography>
@@ -61,6 +61,7 @@ export const PersonCard = memo(({ person: p, index }: { person: PersonStats; ind
                 </Box>
             )}
             {p.checks > 0 && <MiniHist hist={p.hist} shown={shown} />}
+            <Button fullWidth variant="outlined" sx={{ mt: 1.5 }} onClick={onRolls}>{tr('Ver rolagens', 'View rolls')}</Button>
         </Paper>
     )
 })
