@@ -1,3 +1,5 @@
+import { ChapterIcon } from './Chapter';
+import { pressSx } from './uiTokens';
 import { lazy, Suspense, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Box, Button, ButtonBase, Dialog, Drawer, IconButton, InputBase, useMediaQuery, useTheme,
@@ -165,6 +167,13 @@ export function ContentPicker({ open, title, subtitle, entries, value, onPick, o
   const eligibleCount = prereq ? shown.filter((e) => eligibility.get(e.id)?.result === 'ok').length : null;
 
   const focused = shown.find((e) => e.id === focusId) ?? (wide ? shown[0] : undefined);
+  const emblem = (entry: RuleEntry) => {
+    const chapter = entry.spell ? 'spells' : ['ancestry', 'background', 'heritage'].includes(entry.type) ? 'origin'
+      : entry.type === 'class' ? 'class' : entry.type === 'equipment' ? 'equipment' : 'progression';
+    return <Box component="span" sx={{ display: 'inline-grid', placeItems: 'center', width: 32, height: 32, borderRadius: '50%', bgcolor: green.main, color: gold.bright }}>
+      <ChapterIcon chapter={chapter} size={18} />
+    </Box>;
+  };
   const columns = spellColumns ? '44px minmax(0, 1fr) auto' : '34px minmax(0, 1fr) auto';
 
   const move = (delta: number) => {
@@ -265,11 +274,11 @@ export function ContentPicker({ open, title, subtitle, entries, value, onPick, o
         onClick={() => { setFocusId(e.id); if (!wide) setDetailOpen(true); }} onDoubleClick={() => choose(e)}
         sx={{
           display: 'grid', gridTemplateColumns: columns, gap: 1.25, alignItems: 'start', py: 1.25, px: 1.75, width: 1, textAlign: 'left',
-          borderBottom: `1px solid ${rule}`, justifyContent: 'stretch', color: 'inherit',
+          border: `1px solid ${rule}`, my: .5, borderRadius: 3, ...pressSx, justifyContent: 'stretch', color: 'inherit',
           ...(sel && { bgcolor: tint.green, outline: `2px solid ${greenInk.mid}`, outlineOffset: '-2px' }),
           ...(note?.(e) && { opacity: 0.72 }),
         }}>
-        <Box component="span" sx={{ pt: '3px' }}><ActionGlyph actions={e.actions} /></Box>
+        <Box component="span" sx={{ pt: '3px' }}>{e.actions ? <ActionGlyph actions={e.actions} /> : emblem(e)}</Box>
         <Box component="span" sx={{ display: 'flex', flexDirection: 'column', gap: '3px', minWidth: 0 }}>
           <Box component="span" sx={{ fontWeight: 600, fontSize: 15, color: el && el.result !== 'ok' ? ink.secondary : ink.primary, overflowWrap: 'anywhere' }}>{entryName(e)}</Box>
           {meta && <Box component="span" sx={{ fontSize: 13, color: ink.secondary }}>{meta}</Box>}
@@ -322,6 +331,7 @@ export function ContentPicker({ open, title, subtitle, entries, value, onPick, o
         <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.75 }}>
           <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 0.75 }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
+              {emblem(e)}
               <Box component="h3" sx={{ m: 0, flex: 1, font: `700 24px/1.1 ${displayFont}`, fontSize: { md: 30 }, overflowWrap: 'anywhere' }}>{entryName(e)}</Box>
               {e.actions && <ActionGlyph actions={e.actions} size={16} />}
             </Box>
@@ -414,7 +424,7 @@ export function ContentPicker({ open, title, subtitle, entries, value, onPick, o
         <Box sx={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: 'minmax(320px, 460px) minmax(0, 1fr)' }}>
           <Box sx={{ borderRight: `1px solid ${rule}`, display: 'flex', minHeight: 0 }}>{list}</Box>
           <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-            <Box sx={{ flex: 1, overflowY: 'auto', px: 3.5, py: 2.75 }}>{focused ? detail(focused) : null}</Box>
+            <Box key={focused?.id} sx={{ flex: 1, overflowY: 'auto', px: 3.5, py: 2.75, bgcolor: parchment.paper }}>{focused ? detail(focused) : null}</Box>
             <Box sx={{ display: 'flex', gap: 1.25, alignItems: 'center', borderTop: `1px solid ${rule}`, px: 3.5, py: 1.75, flexWrap: 'wrap' }}>
               <Box sx={{ display: 'flex', gap: 0.75, alignItems: 'center', fontSize: 13, color: ink.secondary, flex: 1 }}>
                 {kbd('↑')}{kbd('↓')} {tr('navegar', 'move')} {onPick && <>{kbd('Enter')} {tr('escolher', 'choose')}</>} {kbd('Esc')} {tr('fechar', 'close')}
