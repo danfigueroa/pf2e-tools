@@ -542,6 +542,8 @@ export const BattleMapPage = () => {
         {sheetOpen && (
             <SheetPanel
                 slug={sheetSlug}
+                active={!!sheetSlug && !!data?.turn && data.tokens[data.turn]?.slug === sheetSlug}
+                mine={!!userId && !!sheetSlug && ownerOf(sheetSlug) === userId}
                 onSlugChange={setSheetSlug}
                 onCollapse={() => setSheetOpen(false)}
             />

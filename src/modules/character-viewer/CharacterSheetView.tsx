@@ -1,19 +1,17 @@
 import { SheetFavorites } from './components/SheetFavorites'
+import { MapSheet, type MapPanelState } from './components/MapSheet'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { announceSheet } from '../../services/presence'
 import {
     Alert,
     Box,
     Container,
-    Accordion,
-    AccordionSummary,
-    AccordionDetails,
     Typography,
     useTheme,
     useMediaQuery,
     Button,
 } from '@mui/material'
-import { ExpandMore as ExpandIcon, Lock as LockIcon } from '@mui/icons-material'
+import { Lock as LockIcon } from '@mui/icons-material'
 import { checkApiAvailable, fetchCompanionStats, loadDescriptionBundle, loadSheetDescriptionsBoth } from '../../services/descriptions'
 import { characterDescriptionNames, companionAnimalNames } from './descriptionNames'
 import {
@@ -28,7 +26,6 @@ import {
     Inventory2 as InventoryIcon,
 } from '@mui/icons-material'
 
-import { green, gold, displayFont, onFrame } from '../../theme'
 import type { BuildInfo, FeatDescription } from '../../pathbuilder/types'
 import { Link as RouterLink } from 'react-router-dom'
 import { PublishedBar } from './components/PublishedBar'
@@ -215,12 +212,8 @@ interface Props {
     onReset: () => void
     /** "Versão anterior" da faixa da ficha publicada; sem ele a faixa some. */
     onRestore?: () => void
-    /**
-     * Painel estreito (mapa): força o acordeão do celular e tira a moldura da
-     * página. Sem isto o layout segue a largura da JANELA, que num painel de
-     * 420px dentro de um monitor largo escolheria as abas.
-     */
-    compact?: boolean
+    /** A largura e o turno do painel são controlados pelo mapa. */
+    mapPanel?: MapPanelState
     /**
      * Abre a versão nova quando a mesa publica outra desta ficha (faixa "Nova versão publicada"). Sem ele a
      * faixa não aparece — quem hospeda é que sabe trocar a ficha aberta.
@@ -256,7 +249,7 @@ export const CharacterSheetView = (props: Props) => {
     )
 }
 
-const SheetBody = ({ build: source, publication, onReset, onRestore, compact = false, onOpenPublished, readOnly, ownerless }: Props & {
+const SheetBody = ({ build: source, publication, onReset, onRestore, mapPanel, onOpenPublished, readOnly, ownerless }: Props & {
     readOnly: boolean
     ownerless: boolean
 }) => {
@@ -264,6 +257,7 @@ const SheetBody = ({ build: source, publication, onReset, onRestore, compact = f
     // Acordeão só no celular. Do tablet para cima as abas roláveis cabem e
     // poupam a rolagem vertical enorme que 8 seções empilhadas produzem.
     const narrowWindow = useMediaQuery(theme.breakpoints.down('sm'))
+    const compact = !!mapPanel
     const isPhone = compact || narrowWindow
 
     // Stats dos companheiros animais chegam da AON depois: ficam por cima da
@@ -280,7 +274,6 @@ const SheetBody = ({ build: source, publication, onReset, onRestore, compact = f
 
     const [itemQuery, setItemQuery] = useState('')
     const [spellQuery, setSpellQuery] = useState('')
-    const [expanded, setExpanded] = useState<string | false>('overview')
     const [drawerReq, setDrawerReq] = useState<DescriptionRequest | null>(null)
     const [rollReq, setRollReq] = useState<RollRequest | null>(null)
     const [apiAvailable, setApiAvailable] = useState<boolean | null>(null)
@@ -498,10 +491,11 @@ const SheetBody = ({ build: source, publication, onReset, onRestore, compact = f
         </>
     )
 
+    const header = <CharacterHeader build={build} onReset={onReset} sizeEffect={sizeEffect.effect} compact={compact} builder={builderLink}
+                publication={published && onRestore ? <PublishedBar sheet={published} onRestore={onRestore} /> : null} />
     return (
         <Container maxWidth={compact ? false : 'lg'} disableGutters sx={{ pb: compact ? 2 : 6, containerType: 'inline-size' }}>
-            <CharacterHeader build={build} onReset={onReset} sizeEffect={sizeEffect.effect} compact={compact} builder={builderLink}
-                publication={published && onRestore ? <PublishedBar sheet={published} onRestore={onRestore} /> : null} />
+            {!compact && header}
             <GiftArrivalNotice build={build} />
             {onOpenPublished && (
                 <NewVersionBar slug={slug} published={published} onOpen={onOpenPublished} onGuide={attach} />
@@ -521,50 +515,9 @@ const SheetBody = ({ build: source, publication, onReset, onRestore, compact = f
                 </Alert>
             )}
 
-            {compact ? (
-                <Box>
-                    {resources}
-                    {visibleSections.map((s) => (
-                        <Accordion
-                            key={s.id}
-                            expanded={expanded === s.id}
-                            onChange={(_, isOpen) => setExpanded(isOpen ? s.id : false)}
-                            // O MUI monta o conteúdo recolhido por padrão: as oito
-                            // seções (hooks, buscas na AON) subiam juntas e cada
-                            // render da página repintava todas. Só o aberto existe.
-                            slotProps={{ transition: { unmountOnExit: true } }}
-                            sx={{
-                                '&:before': { display: 'none' },
-                                mb: 1,
-                                border: '1px solid',
-                                borderColor: 'divider',
-                                borderRadius: 1.5,
-                                overflow: 'hidden',
-                            }}
-                        >
-                            <AccordionSummary
-                                expandIcon={<ExpandIcon sx={{ color: gold.bright }} />}
-                                sx={{
-                                    backgroundColor: green.main,
-                                    color: onFrame.page,
-                                    borderBottom: `2px solid ${gold.main}`,
-                                }}
-                            >
-                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
-                                    <Box sx={{ color: gold.bright, display: 'flex' }}>{s.icon}</Box>
-                                    <Typography
-                                        sx={{ fontFamily: displayFont, fontWeight: 700, letterSpacing: '0.06em' }}
-                                    >
-                                        {s.label}
-                                    </Typography>
-                                </Box>
-                            </AccordionSummary>
-                            <AccordionDetails sx={{ pt: 2 }}>
-                                {s.render(ctx)}
-                            </AccordionDetails>
-                        </Accordion>
-                    ))}
-                </Box>
+            {mapPanel ? (
+                <MapSheet panel={mapPanel} ctx={ctx} maxHp={maxHp} actions={actions} resources={resources}
+                    sections={visibleSections} header={header} />
             ) : (
                 <SheetWorkspace build={build} maxHp={maxHp} left={actions.left.total} conditions={conditions.mods.active.length}
                     resources={resources} sections={visibleSections}

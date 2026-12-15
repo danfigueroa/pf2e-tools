@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { Box, ButtonBase, CircularProgress, IconButton, MenuItem, Select, Tooltip, Typography } from '@mui/material'
-import { ChevronRight as CollapseIcon } from '@mui/icons-material'
-import { green, gold, displayFont, onFrame } from '../../../theme'
+import { ChevronRight as CollapseIcon, ViewSidebar, ViewWeek, ViewAgenda } from '@mui/icons-material'
+import { green, gold, displayFont, onFrame, parchment, chrome } from '../../../theme'
 import { parseCharacterJson, type BuildInfo } from '../../../pathbuilder/types'
 import { CAMPAIGN_PRESETS, loadPresetJson } from '../../character-viewer/campaignPresets'
 import { charSlugFromName } from '../../character-viewer/charId'
@@ -12,15 +12,27 @@ import { fetchPublished } from '../../../services/sheets'
 import { writeSheetChoice } from '../sheetChoice'
 import { TokenBadge } from './TokenBadge'
 import { tr } from '../../../i18n'
+import { useArmed } from '../../../motion/motion'
 
 // A ficha é um chunk à parte: só baixa quando o painel abre.
 const CharacterSheetView = lazy(() =>
     import('../../character-viewer/CharacterSheetView').then((m) => ({ default: m.CharacterSheetView })),
 )
 
-const PANEL_WIDTH = 420
+const WIDTH_KEY = 'pf2e:map:sheet-width'
+const sizes = [
+    { width: 324, label: tr('Compacto', 'Compact'), icon: ViewSidebar },
+    { width: 440, label: tr('Normal', 'Normal'), icon: ViewWeek },
+    { width: 720, label: tr('Expandido', 'Expanded'), icon: ViewAgenda },
+]
+const bound = (px: number) => Math.round(Math.max(324, Math.min(900, px, window.innerWidth - 480)))
+function initialWidth() {
+    try { return bound(Number(localStorage.getItem(WIDTH_KEY)) || 440) } catch { return 440 }
+}
 
 interface Props {
+    active: boolean
+    mine: boolean
     /** Slug da ficha a mostrar; mudar de fora (token tocado) troca a ficha. */
     slug: string | null
     onSlugChange: (slug: string | null) => void
@@ -28,7 +40,20 @@ interface Props {
 }
 
 /** Ficha compacta ao lado do mapa: o jogador acompanha o mapa e rola sem trocar de aba. */
-export const SheetPanel = ({ slug, onSlugChange, onCollapse }: Props) => {
+export const SheetPanel = ({ slug, onSlugChange, onCollapse, active, mine }: Props) => {
+    const [width, setWidth] = useState(initialWidth)
+    const armed = useArmed()
+    const resize = (px: number) => {
+        const next = bound(px)
+        setWidth(next)
+        try { localStorage.setItem(WIDTH_KEY, String(next)) } catch { /* só nesta visita */ }
+    }
+    const mode = width < 380 ? 0 : width >= Math.max(460, bound(600)) ? 2 : 1
+    useEffect(() => {
+        const clamp = () => setWidth(initialWidth())
+        window.addEventListener('resize', clamp)
+        return () => window.removeEventListener('resize', clamp)
+    }, [])
     const publication = usePublication()
     const { attach } = publication
     const [build, setBuild] = useState<BuildInfo | null>(null)
@@ -77,23 +102,39 @@ export const SheetPanel = ({ slug, onSlugChange, onCollapse }: Props) => {
             ref={setHost}
             sx={{
                 position: 'relative',
-                width: PANEL_WIDTH,
-                maxWidth: '45vw',
+                width, maxWidth: '100vw',
                 flex: '0 0 auto',
                 display: 'flex',
                 flexDirection: 'column',
                 height: '100%',
                 overflow: 'hidden',
-                backgroundColor: 'background.default',
-                borderLeft: `2px solid ${gold.main}`,
+                backgroundColor: parchment.page,
+                borderLeft: `2px solid ${active ? gold.bright : gold.main}`,
+                boxShadow: active ? `-5px 0 22px ${gold.bright}77` : undefined,
+                zIndex: 3,
+                '@media (prefers-reduced-motion: no-preference)': armed ? { transition: 'box-shadow 350ms ease' } : {},
             }}
         >
+            <Box role="separator" aria-label={tr('Largura da ficha', 'Sheet width')} aria-orientation="vertical" tabIndex={0}
+                aria-valuenow={width} aria-valuemin={324} aria-valuemax={bound(900)}
+                onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); e.preventDefault() }}
+                onPointerMove={e => { if (e.currentTarget.hasPointerCapture(e.pointerId)) setWidth(bound(window.innerWidth - e.clientX)) }}
+                onPointerUp={e => resize(window.innerWidth - e.clientX)}
+                onPointerCancel={() => setWidth(initialWidth())}
+                onKeyDown={e => {
+                    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+                    e.preventDefault()
+                    resize(width + (e.key === 'ArrowLeft' ? 24 : -24))
+                }}
+                sx={{ position: 'absolute', left: 0, insetBlock: 0, width: 8, zIndex: 15, cursor: 'ew-resize', touchAction: 'none',
+                    '&:hover, &:focus-visible': { bgcolor: gold.bright + '55' }, '&:after': { content: '""', position: 'absolute',
+                        top: '45%', left: 1, width: 4, height: 60, borderRadius: 3, bgcolor: gold.main } }} />
             <Box
                 sx={{
                     display: 'flex',
                     alignItems: 'center',
-                    gap: 1,
-                    px: 1,
+                    gap: .5,
+                    px: 1.25,
                     py: 0.75,
                     backgroundColor: green.deepest,
                     borderBottom: `2px solid ${gold.main}`,
@@ -116,7 +157,14 @@ export const SheetPanel = ({ slug, onSlugChange, onCollapse }: Props) => {
                         if (!o) return <Typography sx={{ opacity: 0.8 }}>{tr('Escolha o personagem…', 'Choose the character…')}</Typography>
                         return (
                             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, minWidth: 0 }}>
-                                <TokenBadge slug={o.slug} name={o.label} size={32} />
+                                <Box sx={{ flexShrink: 0, borderRadius: '50%', outline: active ? `2px solid ${gold.bright}` : undefined,
+                                    boxShadow: active ? `0 0 12px ${gold.bright}99` : undefined,
+                                    transform: active ? 'scale(1.07)' : 'none',
+                                    '@media (prefers-reduced-motion: no-preference)': armed ? {
+                                        transition: 'transform 420ms cubic-bezier(.2,1.8,.5,1), box-shadow 400ms',
+                                    } : {} }}>
+                                    <TokenBadge slug={o.slug} name={o.label} size={32} />
+                                </Box>
                                 <Typography noWrap sx={{ fontWeight: 700, fontFamily: displayFont, letterSpacing: '0.04em' }}>
                                     {o.label}
                                 </Typography>
@@ -128,7 +176,7 @@ export const SheetPanel = ({ slug, onSlugChange, onCollapse }: Props) => {
                         minWidth: 0,
                         color: onFrame.page,
                         '& .MuiSelect-icon': { color: gold.bright },
-                        '& fieldset': { borderColor: 'rgba(200, 169, 81, 0.5)' },
+                        '& fieldset': { borderColor: gold.bright + '80' },
                         '& .MuiSelect-select': { py: 0.75 },
                     }}
                 >
@@ -142,9 +190,18 @@ export const SheetPanel = ({ slug, onSlugChange, onCollapse }: Props) => {
                         </MenuItem>
                     ))}
                 </Select>
+                {sizes.map(({ width: px, label, icon: Icon }, i) => (
+                    <Tooltip key={px} title={label}>
+                        <IconButton size="small" aria-label={label} aria-pressed={mode === i} onClick={() => resize(px)}
+                            sx={{ color: mode === i ? green.deepest : chrome.text, bgcolor: mode === i ? gold.bright : undefined,
+                                borderRadius: 1.5, '&:hover': { bgcolor: mode === i ? gold.bright : chrome.active } }}>
+                            <Icon fontSize="small" />
+                        </IconButton>
+                    </Tooltip>
+                ))}
             </Box>
 
-            <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', p: 1.5 }}>
+            <Box data-sheet-scroll sx={{ flex: 1, minHeight: 0, overflowY: 'auto', p: slug ? 0 : 1.5, containerType: 'inline-size' }}>
                 {!slug && (
                     <Box>
                         <Typography sx={{ color: 'text.secondary', textAlign: 'center', mt: 1, mb: 2 }}>
@@ -190,7 +247,7 @@ export const SheetPanel = ({ slug, onSlugChange, onCollapse }: Props) => {
                                 build={build}
                                 publication={publication}
                                 onReset={() => choose('')}
-                                compact
+                                mapPanel={{ mode, active, mine }}
                                 onOpenPublished={(sheet) => { setBuild(parseCharacterJson(sheet.json)); attach(sheet) }}
                             />
                         </Suspense>
