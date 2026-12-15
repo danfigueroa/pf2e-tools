@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { Box, Button, Chip, MenuItem, Stack, TextField, Typography } from '@mui/material';
-import { Add as AddIcon } from '@mui/icons-material';
+import { Add as AddIcon, BuildOutlined, ExpandMore, Stars, AutoAwesome, FitnessCenter } from '@mui/icons-material';
 import { tr } from '../../../i18n';
 import { attributeLabel } from '../engine/attributes';
 import { ATTRIBUTES, type AttributeKey } from '../engine/types';
 import type { Adjustment, BuildState } from '../types';
 import type { SectionProps } from './types';
-import { SectionHead } from '../components/ui';
-import { cardSx } from '../components/uiTokens';
+import { StatIcon } from '../components/Chapter';
+import { gold, greenInk, ink, rule } from '../../../theme';
+import { cardSx, tint } from '../components/uiTokens';
 
 const KINDS: { value: Adjustment['effect']['kind']; label: string; target?: string }[] = [
   { value: 'hp', label: tr('PV', 'HP') },
@@ -53,17 +54,30 @@ export function ManualSection({ state, update, canEdit }: SectionProps) {
     setLabel(''); setReason(''); setTarget(''); setValue('');
   };
 
+  const count = Object.keys(m.attributeOverride ?? {}).length + (m.extraFeatSlots?.length ?? 0) + (m.adjustments?.length ?? 0);
   return (
-    <Box sx={[cardSx, { p: { xs: 1.5, sm: 2 } }]}>
-      <SectionHead component="h2">{tr('Ajustes manuais', 'Manual adjustments')}</SectionHead>
+    <Box component="details" sx={[cardSx, {
+      '& summary': { display: 'flex', gap: 1, alignItems: 'center', p: 2, cursor: 'pointer', fontWeight: 700, color: greenInk.main },
+      '& summary::-webkit-details-marker': { display: 'none' },
+      '&[open] .toggle': { transform: 'rotate(180deg)' },
+      '@media (prefers-reduced-motion: no-preference)': { '& .toggle': { transition: 'transform 240ms' } },
+    }]}>
+      <summary>
+        <BuildOutlined sx={{ color: gold.deep }} />{tr('Ajustes manuais', 'Manual adjustments')}
+        <Box component="span" sx={{ ml: 'auto', bgcolor: tint.gold, py: .25, px: 1.25, borderRadius: 5, color: ink.primary }}>{count}</Box>
+        <ExpandMore className="toggle" />
+      </summary>
+      <Box sx={{ px: 2, pb: 2, '& h3': { pt: 1.5, borderTop: `1px solid ${rule}`, display: 'flex', gap: 1, alignItems: 'center', '& svg': { color: gold.deep } } }}>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
         {tr('Para o que a regra não cobre e a mesa combinou. Entra nos números, sempre com aviso.', 'For what the rules do not cover and the table agreed on. It goes into the numbers, always with a warning.')}
       </Typography>
 
-      <Typography sx={{ fontWeight: 600, mb: 1 }}>{tr('Atributo definido à mão (modificador final)', 'Attribute set by hand (final modifier)')}</Typography>
-      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(90px, 1fr))', gap: 1, mb: 2 }}>
+      <Typography component="h3" sx={{ fontWeight: 600, mb: 1.5 }}><FitnessCenter />{tr('Atributo definido à mão (modificador final)', 'Attribute set by hand (final modifier)')}</Typography>
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(3, minmax(0, 1fr))' }, gap: 1, mb: 2 }}>
         {ATTRIBUTES.map((a: AttributeKey) => (
           <TextField key={a} size="small" type="number" label={attributeLabel(a)} disabled={!canEdit}
+            slotProps={{ input: { startAdornment: <StatIcon mark={a} size={17} /> } }}
+            sx={{ '& input': { pl: 1 }, '& svg': { color: greenInk.main }, '& .MuiOutlinedInput-root': { bgcolor: m.attributeOverride?.[a] === undefined ? tint.green : tint.gold } }}
             value={m.attributeOverride?.[a] ?? ''}
             onChange={(e) => {
               const next = { ...(m.attributeOverride ?? {}) };
@@ -74,7 +88,7 @@ export function ManualSection({ state, update, canEdit }: SectionProps) {
         ))}
       </Box>
 
-      <Typography sx={{ fontWeight: 600, mb: 1 }}>{tr('Talento concedido (slot extra)', 'Granted feat (extra slot)')}</Typography>
+      <Typography component="h3" sx={{ fontWeight: 600, mb: 1.5 }}><Stars />{tr('Talento concedido (slot extra)', 'Granted feat (extra slot)')}</Typography>
       <Stack direction="row" sx={{ gap: 1, flexWrap: 'wrap', mb: 1 }}>
         {(m.extraFeatSlots ?? []).map((x, i) => (
           <Chip key={i} label={`${FEAT_KINDS.find((k) => k.value === x.kind)?.label} ${x.level}`}
@@ -94,7 +108,7 @@ export function ManualSection({ state, update, canEdit }: SectionProps) {
         </Stack>
       )}
 
-      <Typography sx={{ fontWeight: 600, mb: 1 }}>{tr('Ajustes permanentes', 'Permanent adjustments')}</Typography>
+      <Typography component="h3" sx={{ fontWeight: 600, mb: 1.5 }}><AutoAwesome />{tr('Ajustes permanentes', 'Permanent adjustments')}</Typography>
       <Stack spacing={0.5} sx={{ mb: 1 }}>
         {(m.adjustments ?? []).map((a) => (
           <Chip key={a.id} sx={{ justifyContent: 'space-between', height: 'auto', '& .MuiChip-label': { whiteSpace: 'normal', py: 0.5 } }}
@@ -114,6 +128,7 @@ export function ManualSection({ state, update, canEdit }: SectionProps) {
           <Button startIcon={<AddIcon />} onClick={addAdjustment} disabled={!label.trim() || !reason.trim()}>{tr('Adicionar ajuste', 'Add adjustment')}</Button>
         </Box>
       )}
+      </Box>
     </Box>
   );
 }
