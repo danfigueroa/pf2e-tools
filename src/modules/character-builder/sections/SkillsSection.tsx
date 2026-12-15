@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Box, Button, ButtonBase, Stack, TextField, Typography } from '@mui/material';
-import { gold, ink, rule, status } from '../../../theme';
+import { StatIcon } from '../components/Chapter';
+import { gold, ink, status } from '../../../theme';
 import { tr } from '../../../i18n';
 import { SKILLS } from '../../character-viewer/checks';
 import { attributeLabel } from '../engine/attributes';
@@ -49,17 +50,20 @@ export function SkillsSection({ state, update, compiled, canEdit }: SectionProps
   const trainSlots = compiled.skillSlots.filter((sl) => sl.kind === 'train' && sl.count > 0);
   const trainLeft = trainSlots.reduce((n, sl) => n + Math.max(0, sl.count - sl.chosen.length), 0);
   const trainTotal = trainSlots.reduce((n, sl) => n + sl.count, 0);
-  const row = (key: string, name: string, attr: string, r: Rank, total: number, last: boolean, parts: BreakdownPart[], penalty = 0) => (
-    <Box key={key} sx={{ display: 'flex', alignItems: 'center', gap: 1.25, minHeight: 48, py: 0.5, px: 1.5, borderBottom: last ? 0 : `1px solid ${rule}` }}>
+  const row = (key: string, name: string, attr: string, r: Rank, total: number, parts: BreakdownPart[], penalty = 0) => (
+    <Box key={key} sx={{ ...cardSx, display: 'grid', alignItems: 'center', gridTemplateColumns: 'auto 1fr auto', gap: .75, p: 1.5, '&:hover': { borderColor: gold.main } }}>
+      <Box sx={{ display: 'grid', placeItems: 'center', width: 36, height: 36, borderRadius: '50%', bgcolor: r ? tint.green : tint.gold }}>
+        <StatIcon mark={key.startsWith('skill:') ? SKILL_ATTRIBUTE[key.slice(6) as SkillKey] : 'int'} />
+      </Box>
       {/* O nome abre o que a perícia faz e as ações dela (Player Core cap. 4). */}
       <ButtonBase data-view="" onClick={() => setReading({ skill: key.startsWith('skill:') ? key.slice(6) as SkillKey : 'lore', name, rank: r })}
         aria-label={tr(`${name}: o que faz e ações`, `${name}: what it does and actions`)}
         sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', textAlign: 'left', borderRadius: '4px' }}>
-        <Box component="span" sx={{ fontWeight: 600, fontSize: 15, overflowWrap: 'anywhere', textDecoration: 'underline dotted', textUnderlineOffset: '3px', textDecorationThickness: '1px' }}>{name}</Box>
+        <Box component="span" sx={{ fontWeight: 600, fontSize: 15, overflowWrap: 'anywhere', lineHeight: 1.45 }}>{name}</Box>
         <Box component="span" sx={{ fontSize: 12, color: ink.secondary }}>{[attr, sourceOf.get(key)].filter(Boolean).join(' · ')}</Box>
       </ButtonBase>
-      <Pips rank={r} name={name} />
-      <Box sx={{ minWidth: 40, textAlign: 'right', fontSize: 16, color: r ? ink.primary : ink.secondary }}>
+      <Box sx={{ gridColumn: "2 / -1" }}><Pips rank={r} name={name} /></Box>
+      <Box sx={{ gridArea: '1 / 3', fontWeight: 700, minWidth: 40, textAlign: 'right', fontSize: 16, color: r ? ink.primary : ink.secondary }}>
         <Breakdown value={signed(total)} label={name} parts={parts} note={penalty ? ARMOR_NOTE : undefined} sx={{ minHeight: 32, minWidth: 36, justifyContent: 'flex-end' }} />
       </Box>
     </Box>
@@ -77,14 +81,14 @@ export function SkillsSection({ state, update, compiled, canEdit }: SectionProps
           </Box>
         </Box>
       )}
-      <Box sx={[cardSx, { overflow: 'hidden', display: 'grid', gridTemplateColumns: { xs: '1fr', lg: '1fr 1fr' }, columnGap: 0 }]}>
-        {SKILLS.map((sk, i) => {
+      <Box sx={{ display: 'grid', gap: 1, gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,225px),1fr))' }}>
+        {SKILLS.map((sk) => {
           const r = rank[sk.key as SkillKey] ?? 0;
           const attr = SKILL_ATTRIBUTE[sk.key as SkillKey];
           const c = skillCheck(compiled, sk.key as SkillKey);
-          return row(`skill:${sk.key}`, sk.label, attributeLabel(attr), r, c.total, i === SKILLS.length - 1 && !lores.length, c.parts, c.penalty);
+          return row(`skill:${sk.key}`, sk.label, attributeLabel(attr), r, c.total, c.parts, c.penalty);
         })}
-        {lores.map((l, i) => row(l.key, tr(`Lore (${l.name})`, `${l.name} Lore`), attributeLabel('int'), l.rank, proficiencyBonus(l.rank, level) + mod.int, i === lores.length - 1,
+        {lores.map((l) => row(l.key, tr(`Lore (${l.name})`, `${l.name} Lore`), attributeLabel('int'), l.rank, proficiencyBonus(l.rank, level) + mod.int,
           skillParts(l.rank, level, attributeLabel('int'), mod.int)))}
       </Box>
 

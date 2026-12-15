@@ -1,3 +1,4 @@
+import { StatIcon } from '../components/Chapter';
 import { Box, Stack } from '@mui/material';
 import { displayFont, gold, greenInk, ink, parchment, rule, status, TRADITION_COLORS } from '../../../theme';
 import { tr } from '../../../i18n';
@@ -68,9 +69,10 @@ export function AttributesSection({ state, update, compiled, canEdit }: SectionP
           const zero = mod[a] === 0;
           return (
             <Box key={a} title={tr(`Pontuação no export: ${attributeScore(mod[a], partial[a])}`, `Export score: ${attributeScore(mod[a], partial[a])}`)} sx={{
-              bgcolor: parchment.paper, border: `1px solid ${compiled.keyAttribute === a ? gold.main : rule}`, borderRadius: '6px', pt: 1.25, pb: 1, px: 0.75,
+              bgcolor: parchment.paper, border: `1px solid ${compiled.keyAttribute === a ? gold.main : rule}`, borderRadius: '14px', pt: 1.25, pb: 1, px: 0.75,
               display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0.5, boxShadow: warmShadow,
             }}>
+              <StatIcon mark={a} size={24} />
               <Box component="span" sx={{ font: `700 13px ${displayFont}`, letterSpacing: '.08em', color: compiled.keyAttribute === a ? gold.deep : ink.secondary }}>
                 {attributeLabel(a)}{compiled.keyAttribute === a ? ' ◆' : ''}
               </Box>
