@@ -103,3 +103,9 @@ Registro do que subiu nas áreas sem `PROGRESSO.md` próprio, com os commits.
 
 - Os recursos dividem espaço com atalhos para rolar um dado na cor do jogador (`7675110`). Os poderes aparecem em cartões com suas ações (`49b4602`).
 - O emblema de cada ataque abre a rolagem de golpe com os modificadores habituais (`5a0dd71`). O inventário destaca as dádivas da relíquia (`18d6d2b`) e reúne os companheiros de combate com seus tokens (`4690f77`).
+
+## Mapa de Combate e ficha lateral
+
+- A busca distingue o mapa ativo dos privados (`8299808`). O tabuleiro sem imagem ganhou uma grade mais legível (`2656e62`). A barra reúne as ferramentas, a ordem destaca o turno atual e Esc cancela o gesto em andamento (`8d10d92`).
+- A ficha guarda favoritos por conta, mesa e personagem no navegador (`ac6f056`). O painel redimensionável abre o combate rápido com acesso à ficha completa, aos recursos e às rolagens (`52fa50b`).
+- O [plano de UX](PLANO-UX.md) reserva para a etapa 7 os moldes de magia, o alcance dos ataques, a centralização da câmera e os efeitos de cura e dano nos tokens (`8cf1312`).
