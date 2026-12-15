@@ -102,6 +102,8 @@ export function SheetWorkspace({ build, maxHp, left, conditions, sections, resou
             <Box key={active.id} role="region" aria-label={active.label} sx={{
                 '@media (prefers-reduced-motion: no-preference)': {
                     '@keyframes sheetReveal': { from: { opacity: .6, transform: 'translateY(5px)' }, to: { opacity: 1, transform: 'none' } },
+                    '@keyframes crestReveal': { from: { transform: 'perspective(400px) rotateY(-65deg) scale(.8)' }, to: { transform: 'none' } },
+                    '& .attack-emblem': { animation: changed ? 'crestReveal 550ms ease-out' : 'none' },
                     animation: changed ? 'sheetReveal 170ms ease-out' : 'none',
                 },
             }}>{render(active.id)}</Box>

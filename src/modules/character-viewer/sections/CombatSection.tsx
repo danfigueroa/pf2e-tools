@@ -1,6 +1,7 @@
+import { AttackEmblem } from '../components/AttackEmblem'
 import { CollectionTitle } from '../components/SheetCollection'
 import { useMemo, memo, useState } from 'react'
-import { Box, Button, IconButton, Card, CardContent, Typography, Stack, Chip, Divider, Link, Tooltip } from '@mui/material'
+import { Box, Button, ButtonBase, IconButton, Card, CardContent, Typography, Stack, Chip, Divider, Link, Tooltip } from '@mui/material'
 import { Casino as DiceIcon, Edit as EditIcon } from '@mui/icons-material'
 import type { BuildInfo, Weapon } from '../../../pathbuilder/types'
 import { weaponDamageFormula } from '../../../pathbuilder/weapon'
@@ -27,7 +28,7 @@ import { AttackNameDialog } from '../components/AttackNameDialog'
 import { unarmedNameKey, weaponNameKey } from '../attackNames'
 import type { AttackNamesApi } from '../components/useAttackNames'
 import { TrackChanges, Bolt } from '@mui/icons-material'
-import { gold, greenInk, CONDITION_COLOR } from '../../../theme'
+import { chrome, gold, green, greenInk, CONDITION_COLOR } from '../../../theme'
 
 import { useCharacterShield } from '../components/useShield'
 import { useGear } from '../../../services/gear'
@@ -106,11 +107,15 @@ const CombatSectionView = ({ build, mods, onRoll, onSelect, sizeEffect, attackNa
                 const relicName = relicNameOfWeapon(build, w)
                 const nickname = attackNames.names[weaponNameKey(build, w)] ?? (relicName && relicName !== technical ? relicName : undefined)
                 return (
-                <Card key={`${w.name}-${idx}`} sx={{ borderRadius: 3, background: `linear-gradient(115deg, ${gold.main}16, transparent 60%)` }}>
+                <Card className="strike-entry" key={`${w.name}-${idx}`} sx={{ borderRadius: 3, background: `linear-gradient(115deg, ${gold.main}16, transparent 60%)` }}>
                     <CardContent>
                         {/* Quebra de linha em vez de espremer: no painel do mapa a janela é larga (breakpoint `sm`), mas a coluna tem ~420px. */}
                         <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="center" alignItems="center" spacing={1} useFlexGap sx={{ flexWrap: { sm: 'wrap' } }}>
-                            <Box sx={{ flex: { xs: '1 1 auto', sm: '1 1 200px' }, minWidth: 0, textAlign: 'center' }}>
+                            <StrikeButton name={w.name}
+                                rollLabel={nickname ?? (w.display || w.name)}
+                                onRoll={() => onRoll({ kind: 'weapon', weapon: w, nickname })}
+                            />
+                            <Box sx={{ flex: { xs: '1 1 auto', sm: '1 1 200px' }, minWidth: 0, maxWidth: '100%', overflowWrap: 'anywhere', textAlign: 'center' }}>
                                 <AttackTitle
                                     titleVariant="h6"
                                     nickname={nickname}
@@ -141,8 +146,6 @@ const CombatSectionView = ({ build, mods, onRoll, onSelect, sizeEffect, attackNa
                                 damage={`${weaponDamageFormula(w)} ${damageTypeLabel(w.damageType)}`.trim()}
                                 bonuses={strike.traits.ranged ? [] : meleeBonusParts(mods, { agile: strike.traits.agile, name: w.name })}
                                 extra={w.extraDamage?.length ? w.extraDamage.map((d) => `+ ${d}`).join(' ') : undefined}
-                                onRoll={() => onRoll({ kind: 'weapon', weapon: w, nickname })}
-                                rollLabel={nickname ?? (w.display || w.name)}
                             />
                         </Stack>
                         <WeaponProfiles weapon={w} conditionDelta={shown - w.attack} />
@@ -161,7 +164,7 @@ const CombatSectionView = ({ build, mods, onRoll, onSelect, sizeEffect, attackNa
                         <Stack spacing={0} sx={{ mt: 1 }} divider={<Divider flexItem />}>
                             {unarmed.map((u) => (
                                 <Stack
-                                    key={u.id}
+                                    className="strike-entry" key={u.id}
                                     direction={{ xs: 'column', sm: 'row' }}
                                     justifyContent="center"
                                     alignItems="center"
@@ -169,7 +172,11 @@ const CombatSectionView = ({ build, mods, onRoll, onSelect, sizeEffect, attackNa
                                     useFlexGap
                                     sx={{ py: 1.25, flexWrap: { sm: 'wrap' } }}
                                 >
-                                    <Box sx={{ flex: { xs: '1 1 auto', sm: '1 1 200px' }, minWidth: 0, textAlign: 'center' }}>
+                                    <StrikeButton name={u.en || u.name}
+                                        rollLabel={attackNames.names[unarmedNameKey(u.id)] ?? u.name}
+                                        onRoll={() => onRoll({ kind: 'unarmed', attack: u, nickname: attackNames.names[unarmedNameKey(u.id)] })}
+                                    />
+                                    <Box sx={{ flex: { xs: '1 1 auto', sm: '1 1 200px' }, minWidth: 0, maxWidth: '100%', overflowWrap: 'anywhere', textAlign: 'center' }}>
                                         <AttackTitle
                                             titleVariant="body1"
                                             nickname={attackNames.names[unarmedNameKey(u.id)]}
@@ -202,8 +209,6 @@ const CombatSectionView = ({ build, mods, onRoll, onSelect, sizeEffect, attackNa
                                         damageDelta={mods.total.damageStr}
                                         bonuses={meleeBonusParts(mods, { agile: u.agile, name: u.name })}
                                         extra={u.extraDamage?.length ? u.extraDamage.map((d) => `+ ${d}`).join(' ') : undefined}
-                                        onRoll={() => onRoll({ kind: 'unarmed', attack: u, nickname: attackNames.names[unarmedNameKey(u.id)] })}
-                                        rollLabel={attackNames.names[unarmedNameKey(u.id)] ?? u.name}
                                     />
                                 </Stack>
                             ))}
@@ -543,11 +548,34 @@ function profileRows(weapon: Weapon, rules: MagicWeaponRules, conditionDelta: nu
     ]
 }
 
+const StrikeButton = ({ name, rollLabel, onRoll }: { name: string; rollLabel: string; onRoll: () => void }) => (
+    <ButtonBase
+        onClick={onRoll}
+        aria-label={tr(`Rolar golpe com ${rollLabel}`, `Roll Strike with ${rollLabel}`)}
+        aria-haspopup="dialog"
+        sx={{
+            flexDirection: 'column', borderRadius: 4, p: .5,
+            '&:focus-visible': { outline: `3px solid ${greenInk.main}`, outlineOffset: 2 },
+            '&:hover .roll-label, &:focus-visible .roll-label': { bgcolor: green.deepest, color: gold.bright },
+            '@media (prefers-reduced-motion: no-preference)': {
+                transition: 'transform 180ms ease',
+                '&:hover, &:focus-visible': { transform: 'translateY(-2px)' },
+                '&:active': { transform: 'scale(.96)' },
+            },
+        }}
+    >
+        <AttackEmblem name={name} />
+        <Box component="span" className="roll-label" sx={{
+            position: 'relative', mt: -1, px: 1.75, py: .5, borderRadius: 5, display: 'flex', gap: .75, alignItems: 'center',
+            border: `1px solid ${gold.main}`, bgcolor: green.main, color: chrome.text, fontWeight: 700, fontSize: '.875rem',
+        }}>
+            <DiceIcon fontSize="small" />{tr('Rolar', 'Roll')}
+        </Box>
+    </ButtonBase>
+)
+
 /** Bloco ataque/dano à direita do card, igual para armas e desarmados. */
-const AttackStats = ({ attack, attackHint, attackDelta = 0, attackBase, mythicAttack, byAbility, damage, damageDelta = 0, bonuses = [], extra, onRoll, rollLabel }: {
-    /** Abre o diálogo de rolagem do golpe (ataque + dano). */
-    onRoll: () => void
-    rollLabel: string
+const AttackStats = ({ attack, attackHint, attackDelta = 0, attackBase, mythicAttack, byAbility, damage, damageDelta = 0, bonuses = [], extra }: {
     attack: string
     attackHint?: string
     attackDelta?: number
@@ -598,15 +626,6 @@ const AttackStats = ({ attack, attackHint, attackDelta = 0, attackBase, mythicAt
                     {signed(b.value)} {b.from}
                 </Typography>
             ))}
-            <Button
-                size="small"
-                variant="contained"
-                startIcon={<DiceIcon />}
-                onClick={onRoll}
-                aria-label={tr(`Rolar golpe com ${rollLabel}`, `Roll Strike with ${rollLabel}`)}
-                sx={{ mt: 1, minHeight: 36 }}
-            >
-                {tr('Rolar', 'Roll')}</Button>
         </Box>
     </Box>
 )
