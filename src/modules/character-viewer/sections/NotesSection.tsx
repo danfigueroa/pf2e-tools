@@ -1,3 +1,4 @@
+import { CollectionTitle } from '../components/SheetCollection'
 import { memo, useMemo, useState } from 'react'
 import {
     Alert, Box, Button, Card, CardContent, Chip, IconButton, InputAdornment, MenuItem, Stack, TextField, Typography,
@@ -6,7 +7,7 @@ import { Add as AddIcon, Delete as DeleteIcon, PushPin as PinIcon, Search as Sea
 import type { BuildInfo } from '../../../pathbuilder/types'
 import { Markdown } from '../../../components/markdown/Markdown'
 import { MarkdownEditor } from '../../../components/markdown/MarkdownEditor'
-import { rule, greenInk } from '../../../theme'
+import { rule, greenInk, gold } from '../../../theme'
 import { charSlug } from '../charId'
 import { useSheetReadOnly, VIEW_OK } from '../sheetAccess'
 import { useCharacterNotes, type NotesStatus } from '../components/useCharacterNotes'
@@ -42,7 +43,7 @@ function NoteCard({ note, readOnly, version, onChange, onDelete }: {
 }) {
     const [open, setOpen] = useState(!note.body && !note.title)
     return (
-        <Card variant="outlined" sx={{ borderColor: rule }}>
+        <Card variant="outlined" sx={{ borderColor: rule, borderRadius: 3, borderLeft: `4px solid ${note.pinned ? gold.main : greenInk.main}` }}>
             <CardContent sx={{ '&:last-child': { pb: 2 } }}>
                 <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
                     {open && !readOnly
@@ -174,12 +175,10 @@ const NotesSectionView = ({ build }: Props) => {
                 <Alert severity="info" icon={false}>{tr('Anotações de outro jogador: só leitura.', 'Another player\'s notes: read-only.')}</Alert>
             )}
 
-            <Card>
-                <CardContent>
-                    <Stack direction="row" alignItems="baseline" justifyContent="space-between" sx={{ mb: 1 }}>
-                        <Typography variant="h6">Background</Typography>
-                        <Typography variant="caption" color="text.secondary" aria-live="polite">{STATUS_TEXT[status]}</Typography>
-                    </Stack>
+            <Card sx={{ borderRadius: 3 }}>
+                <CollectionTitle mark="journal">{tr('História do personagem', 'Character background')}</CollectionTitle>
+                <CardContent sx={{ background: `linear-gradient(105deg, ${gold.main}12, transparent 50%)` }}>
+                    <Typography sx={{ display: 'block', textAlign: 'right', mb: 1 }} variant="caption" color="text.secondary" aria-live="polite">{STATUS_TEXT[status]}</Typography>
                     {readOnly
                         ? notes.background.trim()
                             ? <Markdown source={notes.background} />

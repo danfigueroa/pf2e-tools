@@ -1,6 +1,9 @@
+import { collectionGrid, collectionTile } from '../components/sheetStyles'
 import { memo } from 'react'
 import { Box, Card, CardContent, Typography, Chip } from '@mui/material'
-import { RANK_COLORS } from '../../../theme/palette'
+import { SportsGymnastics, AutoAwesome, FitnessCenter, Handyman, TheaterComedy, Forum, Whatshot, MedicalServices, Forest, Visibility, MusicNote, WbSunny, AccountBalance, VisibilityOff, Explore, Key } from '@mui/icons-material'
+import { ABILITY_LABELS } from '../helpers'
+import { ink, RANK_COLORS } from '../../../theme/palette'
 import type { BuildInfo } from '../../../pathbuilder/types'
 import {
     signed,
@@ -27,22 +30,25 @@ const ARMOR_NOTE = tr('A penalidade de armadura não vale em ação com o traço
 
 const RANK_COLOR: Record<number, string> = RANK_COLORS
 
+const symbols = {
+    acrobatics: SportsGymnastics, arcana: AutoAwesome, athletics: FitnessCenter, crafting: Handyman,
+    deception: TheaterComedy, diplomacy: Forum, intimidation: Whatshot, medicine: MedicalServices,
+    nature: Forest, occultism: Visibility, performance: MusicNote, religion: WbSunny,
+    society: AccountBalance, stealth: VisibilityOff, survival: Explore, thievery: Key,
+}
+
 const SkillsSectionView = ({ build, mods, onRoll }: Props) => {
     const mythic = isMythicCharacter(build)
     const armor = useArmorPenalty(build)
     return (
         <Card>
             <CardContent sx={{ p: 0, '&:last-child': { pb: 0 } }}>
-                <Box
-                    sx={{
-                        display: 'grid',
-                        gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)' },
-                    }}
-                >
-                    {SKILLS.map((s, idx) => {
+                <Box sx={{ ...collectionGrid, gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,250px),1fr))' }}>
+                    {SKILLS.map((s) => {
+                        const SymbolIcon = symbols[s.key]
                         const check = skillCheck(build, s.key, mods, armor)
                         const { rank } = check
-                        const color = RANK_COLOR[rank] || 'text.primary'
+                        const color = rank ? RANK_COLOR[rank] ?? ink.primary : ink.secondary
                         const armorHit = check.parts.some((p) => p.kind === 'armor')
                         return (
                             <RollTrigger
@@ -52,31 +58,18 @@ const SkillsSectionView = ({ build, mods, onRoll }: Props) => {
                                 sx={{
                                     display: 'flex',
                                     alignItems: 'center',
-                                    justifyContent: 'space-between',
-                                    px: 2,
-                                    py: 1.25,
-                                    borderRadius: 0,
-                                    borderBottom: '1px solid',
-                                    borderColor: 'divider',
-                                    borderRight: { xs: 'none', sm: idx % 2 === 0 ? '1px solid' : 'none' },
-                                    borderRightColor: { sm: 'divider' },
+                                    ...collectionTile, gap: 1.25, px: 1.5, py: 1.25,
                                 }}
                             >
-                                <Box>
-                                    <Typography sx={{ fontWeight: 500 }}>{s.label}</Typography>
-                                    <Chip
-                                        label={proficiencyLabel(rank)}
-                                        size="small"
-                                        sx={{
-                                            height: 18,
-                                            fontSize: '0.65rem',
-                                            mt: 0.25,
-                                            backgroundColor: rank > 0 ? (color as string) + '22' : 'transparent',
-                                            color,
-                                            border: '1px solid',
-                                            borderColor: rank > 0 ? (color as string) + '55' : 'divider',
-                                        }}
-                                    />
+                                <Box className="seal" sx={{ display: 'grid', placeItems: 'center', color,
+                                    width: 40, height: 40, borderRadius: '50%', border: `1px solid ${color}66`, bgcolor: color + '12' }}>
+                                    <SymbolIcon />
+                                </Box>
+                                <Box sx={{ flex: 1, minWidth: 0 }}>
+                                    <Typography sx={{ fontWeight: 700 }}>{s.label}</Typography>
+                                    <Typography sx={{ fontSize: '.8rem', color, fontWeight: 600 }}>
+                                        {ABILITY_LABELS[s.ability]} · {proficiencyLabel(rank)}
+                                    </Typography>
                                 </Box>
                                 <Box sx={{ minWidth: 44, textAlign: 'right' }}>
                                     <Typography variant="h6" sx={{ fontWeight: 700, color, lineHeight: 1.1 }}>
@@ -96,7 +89,7 @@ const SkillsSectionView = ({ build, mods, onRoll }: Props) => {
                 {build.lores?.length > 0 && (
                     <Box sx={{ p: 2, borderTop: '1px solid', borderColor: 'divider' }}>
                         <Typography variant="overline" color="text.secondary" sx={{ fontWeight: 700, letterSpacing: '0.06em' }}>
-                            Saberes (Lore)
+                            {tr('Saberes (Lore)', 'Lore')}
                         </Typography>
                         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, mt: 0.75 }}>
                             {build.lores.map((lore) => {

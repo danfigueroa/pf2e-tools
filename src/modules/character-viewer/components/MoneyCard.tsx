@@ -116,7 +116,13 @@ const Coin = ({ label, value, accent }: { label: string; value: number; accent: 
     <Box
         sx={{
             display: 'flex',
-            alignItems: 'baseline',
+            alignItems: 'center',
+            '&:before': { content: '"✦"', borderRadius: '50%', width: 23, height: 23, color: accent,
+                display: 'grid', placeItems: 'center', border: `3px double ${accent}`, bgcolor: accent + '1a' },
+            '@media (prefers-reduced-motion: no-preference)': {
+                '&:before': { transition: 'transform 520ms ease' },
+                '&:hover:before': { transform: 'rotateY(360deg)' },
+            },
             gap: 0.75,
             px: 1.5,
             py: 0.75,

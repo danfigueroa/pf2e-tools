@@ -1,3 +1,5 @@
+import { collectionGrid, collectionTile } from '../components/sheetStyles'
+import { CollectionTitle } from '../components/SheetCollection'
 import { memo, useMemo } from 'react'
 import { Box, Card, CardContent, Stack, Typography } from '@mui/material'
 import { ChevronRight as ChevronIcon } from '@mui/icons-material'
@@ -54,15 +56,8 @@ const SpecialsSectionView = ({ build, onSelect, mods, mythicPoints, onRoll, atta
             {groups.map((group) => (
                 <Card key={group.id}>
                     <CardContent sx={{ p: 0, '&:last-child': { pb: 0 } }}>
-                        <Box sx={{ px: 2, py: 1.25, borderBottom: '1px solid', borderColor: 'divider', backgroundColor: 'background.paper' }}>
-                            <Typography variant="overline" sx={{ fontWeight: 700, letterSpacing: '0.06em', color: 'primary.light' }}>
-                                {group.label}
-                            </Typography>
-                            <Typography variant="caption" color="text.secondary" sx={{ ml: 1 }}>
-                                ({group.names.length})
-                            </Typography>
-                        </Box>
-                        <Stack divider={<Box sx={{ borderBottom: '1px solid', borderColor: 'divider' }} />}>
+                        <CollectionTitle mark="ability" count={group.names.length}>{group.label}</CollectionTitle>
+                        <Stack sx={collectionGrid}>
                             {group.names.map((name, idx) => (
                                 <Box
                                     key={`${name}-${idx}`}
@@ -77,15 +72,13 @@ const SpecialsSectionView = ({ build, onSelect, mods, mythicPoints, onRoll, atta
                                         px: 2,
                                         py: 1.5,
                                         cursor: 'pointer',
-                                        transition: 'background-color 0.15s',
-                                        '&:hover': { backgroundColor: 'action.hover' },
-                                        '&:focus-visible': { backgroundColor: 'action.focus', outline: 'none' },
+                                        ...collectionTile, gap: 1,
                                     }}
                                 >
                                     <Typography sx={{ fontWeight: 500, minWidth: 0 }}>{name}</Typography>
                                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                                         <ActivityButton build={build} mods={mods} mythicPoints={mythicPoints} name={name} desc={getCachedSpecial(specialLookupName(build, name))} onRoll={onRoll} attackNames={attackNames} />
-                                        <ChevronIcon fontSize="small" sx={{ color: 'text.secondary' }} />
+                                        <ChevronIcon className="seal" fontSize="small" sx={{ color: 'text.secondary' }} />
                                     </Box>
                                 </Box>
                             ))}

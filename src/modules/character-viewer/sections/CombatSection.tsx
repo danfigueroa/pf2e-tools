@@ -1,3 +1,4 @@
+import { CollectionTitle } from '../components/SheetCollection'
 import { useMemo, memo, useState } from 'react'
 import { Box, Button, IconButton, Card, CardContent, Typography, Stack, Chip, Divider, Link, Tooltip } from '@mui/material'
 import { Casino as DiceIcon, Edit as EditIcon } from '@mui/icons-material'
@@ -25,7 +26,8 @@ import { TraitChips } from '../components/TraitChips'
 import { AttackNameDialog } from '../components/AttackNameDialog'
 import { unarmedNameKey, weaponNameKey } from '../attackNames'
 import type { AttackNamesApi } from '../components/useAttackNames'
-import { CONDITION_COLOR } from '../../../theme'
+import { TrackChanges, Bolt } from '@mui/icons-material'
+import { gold, greenInk, CONDITION_COLOR } from '../../../theme'
 
 import { useCharacterShield } from '../components/useShield'
 import { useGear } from '../../../services/gear'
@@ -104,10 +106,10 @@ const CombatSectionView = ({ build, mods, onRoll, onSelect, sizeEffect, attackNa
                 const relicName = relicNameOfWeapon(build, w)
                 const nickname = attackNames.names[weaponNameKey(build, w)] ?? (relicName && relicName !== technical ? relicName : undefined)
                 return (
-                <Card key={`${w.name}-${idx}`}>
+                <Card key={`${w.name}-${idx}`} sx={{ borderRadius: 3, background: `linear-gradient(115deg, ${gold.main}16, transparent 60%)` }}>
                     <CardContent>
                         {/* Quebra de linha em vez de espremer: no painel do mapa a janela é larga (breakpoint `sm`), mas a coluna tem ~420px. */}
-                        <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="center" alignItems={{ xs: 'center', sm: 'flex-start' }} spacing={1} useFlexGap sx={{ flexWrap: { sm: 'wrap' } }}>
+                        <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="center" alignItems="center" spacing={1} useFlexGap sx={{ flexWrap: { sm: 'wrap' } }}>
                             <Box sx={{ flex: { xs: '1 1 auto', sm: '1 1 200px' }, minWidth: 0, textAlign: 'center' }}>
                                 <AttackTitle
                                     titleVariant="h6"
@@ -153,17 +155,16 @@ const CombatSectionView = ({ build, mods, onRoll, onSelect, sizeEffect, attackNa
             })}
 
             {unarmed.length > 0 && (
-                <Card>
+                <Card sx={{ borderRadius: 3 }}>
+                    <CollectionTitle mark="strike">{tr('Ataques Desarmados', 'Unarmed Attacks')}</CollectionTitle>
                     <CardContent>
-                        <Typography variant="overline" color="text.secondary" sx={{ fontWeight: 700, letterSpacing: '0.06em' }}>
-                            {tr('Ataques Desarmados', 'Unarmed Attacks')}</Typography>
                         <Stack spacing={0} sx={{ mt: 1 }} divider={<Divider flexItem />}>
                             {unarmed.map((u) => (
                                 <Stack
                                     key={u.id}
                                     direction={{ xs: 'column', sm: 'row' }}
                                     justifyContent="center"
-                                    alignItems={{ xs: 'center', sm: 'flex-start' }}
+                                    alignItems="center"
                                     spacing={1}
                                     useFlexGap
                                     sx={{ py: 1.25, flexWrap: { sm: 'wrap' } }}
@@ -221,10 +222,9 @@ const CombatSectionView = ({ build, mods, onRoll, onSelect, sizeEffect, attackNa
             )}
 
             {(armor.length > 0 || build.acTotal) && (
-                <Card>
+                <Card sx={{ borderRadius: 3 }}>
+                    <CollectionTitle mark="armor">{tr('Armadura', 'Armor')}</CollectionTitle>
                     <CardContent>
-                        <Typography variant="overline" color="text.secondary" sx={{ fontWeight: 700, letterSpacing: '0.06em' }}>
-                            {tr('Armadura', 'Armor')}</Typography>
                         {armor.length > 0 ? (
                             <Stack spacing={1} sx={{ mt: 1 }}>
                                 {armor.map((a, idx) => (
@@ -564,12 +564,14 @@ const AttackStats = ({ attack, attackHint, attackDelta = 0, attackBase, mythicAt
 }) => (
     <Box
         sx={{
-            minWidth: { sm: 160 },
-            textAlign: 'center',
-            justifyContent: 'center',
-            display: 'flex',
-            flexDirection: { xs: 'row', sm: 'column' },
-            gap: { xs: 2, sm: 0 },
+            textAlign: 'center', display: 'flex', flexWrap: 'wrap', gap: 1, width: 'min(100%, 430px)', maxWidth: '100%',
+            '& > div': { flex: '1 1 92px', p: 1, minWidth: 0, overflowWrap: 'anywhere', borderRadius: 2,
+                bgcolor: greenInk.main + '0c', border: `1px solid ${greenInk.main}33` },
+            '& > div:last-child': { bgcolor: gold.main + '0e', borderColor: gold.main + '55' },
+            '@media (prefers-reduced-motion: no-preference)': {
+                '& .strike-icon': { transition: 'transform 260ms' },
+                '& > div:hover .strike-icon': { transform: 'scale(1.2) rotate(-12deg)' },
+            },
         }}
     >
         <Box sx={{ flex: 1 }}>
@@ -582,7 +584,6 @@ const AttackStats = ({ attack, attackHint, attackDelta = 0, attackBase, mythicAt
             )}
             {byAbility}
         </Box>
-        <Divider sx={{ display: { xs: 'none', sm: 'block' }, my: 0.5 }} flexItem />
         <Box sx={{ flex: 1 }}>
             <StatRow label={tr("Dano", 'Damage')} value={damage} extra={extra} />
             {damageDelta !== 0 && (
@@ -612,12 +613,14 @@ const AttackStats = ({ attack, attackHint, attackDelta = 0, attackBase, mythicAt
 
 const StatRow = ({ label, value, highlight, extra }: { label: string; value: string; highlight?: boolean; extra?: string }) => (
     <Box sx={{ flex: 1 }}>
+        {highlight ? <TrackChanges className="strike-icon" sx={{ color: greenInk.main }} /> : <Bolt className="strike-icon" sx={{ color: gold.deep }} />}
         <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>{label}</Typography>
         <Typography
             variant="h5"
             sx={{ fontWeight: 700, color: highlight ? 'primary.light' : 'text.primary', lineHeight: 1.2 }}
         >
-            {value}
+            {value.split(' ')[0]}
+            {value.includes(' ') && <Box component="span" sx={{ display: 'block', fontSize: '.9rem', fontWeight: 600 }}>{value.slice(value.indexOf(' ') + 1)}</Box>}
         </Typography>
         {extra && (
             <Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.3 }}>

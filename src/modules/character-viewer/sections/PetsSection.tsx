@@ -1,3 +1,6 @@
+import { emblemMotion } from '../components/sheetStyles'
+import { SheetEmblem } from '../components/SheetEmblem'
+import { CollectionTitle } from '../components/SheetCollection'
 import { memo } from 'react'
 import { Box, Card, CardContent, Typography, Stack, Chip, Divider } from '@mui/material'
 import { greenInk } from '../../../theme/palette'
@@ -50,10 +53,8 @@ const PetsSectionView = ({ build }: Props) => {
 
             {familiars.map((fam, idx) => (
                 <Card key={`fam-${fam.name}-${idx}`}>
+                    <CollectionTitle mark="pet">{tr('Familiar', 'Familiar')}</CollectionTitle>
                     <CardContent>
-                        <Typography variant="overline" color="text.secondary" sx={{ fontWeight: 700 }}>
-                            Familiar
-                        </Typography>
                         <Typography variant="h6" sx={{ fontWeight: 700, mt: 0.25 }}>
                             {fam.name}
                         </Typography>
@@ -86,11 +87,9 @@ const PetCard = ({ pet, base, level, storageKey, legacyKey }: { pet: Pet; base?:
     const stats = base?.abilities ? computeCompanion(base, pet, level) : null
 
     return (
-        <Card>
+        <Card sx={{ borderRadius: 3 }}>
+            <CollectionTitle mark="pet">{pet.type}</CollectionTitle>
             <CardContent>
-                <Typography variant="overline" color="text.secondary" sx={{ fontWeight: 700 }}>
-                    {pet.type}
-                </Typography>
                 <Stack direction="row" alignItems="baseline" spacing={1} sx={{ mt: 0.25, flexWrap: 'wrap' }}>
                     <Typography variant="h6" sx={{ fontWeight: 700 }}>
                         {pet.name}
@@ -138,7 +137,7 @@ export const CompanionSheet = ({ stats }: { stats: ComputedCompanion }) => (
         <Box
             sx={{
                 display: 'grid',
-                gridTemplateColumns: { xs: 'repeat(2, 1fr)', sm: 'repeat(3, 1fr)' },
+                gridTemplateColumns: 'repeat(3,minmax(0,1fr))', overflowWrap: 'anywhere',
                 gap: 1,
                 p: 1.5,
                 borderRadius: 1,
@@ -147,9 +146,18 @@ export const CompanionSheet = ({ stats }: { stats: ComputedCompanion }) => (
                 backgroundColor: ACCENT + '0a',
             }}
         >
-            <BigStat label={tr("CA", 'AC')} value={String(stats.ac)} />
-            <BigStat label={tr("Percepção", 'Perception')} value={signed(stats.perception.modifier)} hint={rankLabel(stats.perception.rank)} />
-            <BigStat label={tr("Deslocamento", 'Speed')} value={formatSpeeds(stats)} />
+            <Box sx={{ ...emblemMotion, textAlign: 'center' }}>
+                <SheetEmblem mark="armor" />
+                <BigStat label={tr("CA", 'AC')} value={String(stats.ac)} />
+            </Box>
+            <Box sx={{ ...emblemMotion, textAlign: 'center' }}>
+                <SheetEmblem mark="perception" />
+                <BigStat label={tr("Percepção", 'Perception')} value={signed(stats.perception.modifier)} hint={rankLabel(stats.perception.rank)} />
+            </Box>
+            <Box sx={{ ...emblemMotion, textAlign: 'center' }}>
+                <SheetEmblem mark="speed" />
+                <BigStat label={tr("Deslocamento", 'Speed')} value={formatSpeeds(stats)} />
+            </Box>
         </Box>
 
         {/* Atributos */}
