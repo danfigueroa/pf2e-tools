@@ -190,7 +190,7 @@ function Arena({ title, subtitle, role, list, me }: { title: string; subtitle: s
   return (
     <Box ref={ref} component="section" sx={{ borderRadius: 3, border: `1px solid ${rule}`, bgcolor: parchment.paper, overflow: 'hidden' }}>
       {/* O palco. */}
-      <Box sx={{ position: 'relative', overflow: 'hidden', bgcolor: green.deepest, color: chrome.text, px: { xs: 1.5, sm: 3 }, pt: { xs: 2, sm: 2.5 } }}>
+      <Box sx={{ position: 'relative', overflow: 'hidden', bgcolor: green.deepest, backgroundImage: `linear-gradient(125deg, ${green.mid}, transparent 65%)`, color: chrome.text, px: { xs: 1.5, sm: 3 }, pt: { xs: 2, sm: 2.5 } }}>
         {podium && scored.length > 0 && (
           <Box aria-hidden sx={{ position: 'absolute', left: '50%', top: { xs: 150, sm: 170 }, width: 900, height: 900, translate: '-50% -50%', pointerEvents: 'none' }}>
             <Box sx={{
