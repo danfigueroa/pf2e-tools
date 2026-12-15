@@ -92,3 +92,9 @@ Registro do que subiu nas áreas sem `PROGRESSO.md` próprio, com os commits.
 
 - **2026-12-15** — A Início reúne grupo e troféus junto ao resumo da sessão (`6f666e7`). O rolador usa as mesmas formas e cores na vitrine, na ficha e no mapa (`650f000`).
 - A seleção de personagens ganhou busca (`63666ed`). A ficha destaca atributos e ações em cartões (`bbcb971`), organiza as descrições de regras e itens (`1b5c080`) e preserva posição e buscas entre abas. O jogador escolhe a cor dos dados por conta no aparelho e confere os modificadores antes de rolar (`9855fc3`).
+
+## Navegação, Troféus e Estatísticas
+
+- **2026-12-15** — A entrada e a navegação compartilham a mesma marca (`c0ab64c`, `bf6327c`). O menu lateral dá acesso à busca e destaca a página aberta.
+- A coleção permite rever a última conquista e filtrar os troféus ganhos ou secretos (`07e1768`). A cerimônia e a subida de nível ganharam órbitas e cometas (`55c61b1`), e o pódio recebeu nova iluminação (`b5ca9f5`).
+- Estatísticas reúne os indicadores e destaques em cartões adaptáveis (`4463209`). O gráfico permite conferir a frequência de cada face no dado 3D (`dcd030d`). A navegação por seções leva da sessão às rolagens de cada personagem, com busca por nome (`f77cfc8`).
