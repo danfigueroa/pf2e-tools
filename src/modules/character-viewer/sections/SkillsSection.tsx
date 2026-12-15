@@ -1,3 +1,5 @@
+import { useFavorites } from '../components/favoriteContext'
+import { Pin } from '../components/SheetFavorites'
 import { collectionGrid, collectionTile } from '../components/sheetStyles'
 import { memo } from 'react'
 import { Box, Card, CardContent, Typography, Chip } from '@mui/material'
@@ -38,6 +40,8 @@ const symbols = {
 }
 
 const SkillsSectionView = ({ build, mods, onRoll }: Props) => {
+    const pins = useFavorites()
+    const lores = build.lores?.filter(([name]) => pins.show('skills', 'lore:' + name))
     const mythic = isMythicCharacter(build)
     const armor = useArmorPenalty(build)
     return (
@@ -45,20 +49,22 @@ const SkillsSectionView = ({ build, mods, onRoll }: Props) => {
             <CardContent sx={{ p: 0, '&:last-child': { pb: 0 } }}>
                 <Box sx={{ ...collectionGrid, gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,250px),1fr))' }}>
                     {SKILLS.map((s) => {
+                        if (!pins.show('skills', s.key)) return null
                         const SymbolIcon = symbols[s.key]
                         const check = skillCheck(build, s.key, mods, armor)
                         const { rank } = check
                         const color = rank ? RANK_COLOR[rank] ?? ink.primary : ink.secondary
                         const armorHit = check.parts.some((p) => p.kind === 'armor')
                         return (
+                            <Box key={s.key} sx={{ display: 'flex', alignItems: 'center' }}>
+                            <Pin group="skills" id={s.key} label={s.label} />
                             <RollTrigger
-                                key={s.key}
                                 label={s.label}
                                 onClick={() => onRoll({ kind: 'check', check, note: armorHit ? ARMOR_NOTE : undefined })}
                                 sx={{
                                     display: 'flex',
                                     alignItems: 'center',
-                                    ...collectionTile, gap: 1.25, px: 1.5, py: 1.25,
+                                    ...collectionTile, flex: 1, minWidth: 0, gap: 1.25, px: 1.5, py: 1.25,
                                 }}
                             >
                                 <Box className="seal" sx={{ display: 'grid', placeItems: 'center', color,
@@ -83,23 +89,25 @@ const SkillsSectionView = ({ build, mods, onRoll }: Props) => {
                                     )}
                                 </Box>
                             </RollTrigger>
+                            </Box>
                         )
                     })}
                 </Box>
-                {build.lores?.length > 0 && (
+                {!!lores?.length && (
                     <Box sx={{ p: 2, borderTop: '1px solid', borderColor: 'divider' }}>
                         <Typography variant="overline" color="text.secondary" sx={{ fontWeight: 700, letterSpacing: '0.06em' }}>
                             {tr('Saberes (Lore)', 'Lore')}
                         </Typography>
                         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, mt: 0.75 }}>
-                            {build.lores.map((lore) => {
+                            {lores.map((lore) => {
                                 const [loreName] = lore
                                 const check = loreCheck(build, lore, mods)
                                 const loreTotal = check.total
                                 const loreMythic = check.total + check.mythicDelta
                                 return (
+                                    <Box key={loreName} sx={{ display: 'flex', alignItems: 'center', maxWidth: '100%' }}>
+                                    <Pin group="skills" id={'lore:' + loreName} label={loreName} />
                                     <Chip
-                                        key={loreName}
                                         label={mythic
                                             ? `${loreName}: ${signed(loreTotal)} · ✦ ${signed(loreMythic)}`
                                             : `${loreName}: ${signed(loreTotal)}`}
@@ -108,6 +116,7 @@ const SkillsSectionView = ({ build, mods, onRoll }: Props) => {
                                         aria-label={tr(`Rolar ${check.label}`, `Roll ${check.label}`)}
                                         sx={{ minHeight: 32 }}
                                     />
+                                    </Box>
                                 )
                             })}
                         </Box>

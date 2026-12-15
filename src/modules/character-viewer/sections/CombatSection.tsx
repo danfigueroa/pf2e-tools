@@ -1,3 +1,6 @@
+import { useFavorites } from '../components/favoriteContext'
+import { Pin } from '../components/SheetFavorites'
+import { useSheetReadOnly } from '../sheetAccess'
 import { AttackEmblem } from '../components/AttackEmblem'
 import { CollectionTitle } from '../components/SheetCollection'
 import { useMemo, memo, useState } from 'react'
@@ -74,7 +77,9 @@ const CombatSectionView = ({ build, mods, onRoll, onSelect, sizeEffect, attackNa
     // Traços das armas (AON): dizem o atributo do ataque, o MAP e o crítico.
     // Arma caseira (o braço da relíquia): os traços vêm do catálogo, não da AON.
     const gear = useGear(useMemo(() => weapons.filter((w) => !homebrewGear(build, w.name)).map((w) => w.name), [weapons, build]))
-    const unarmed = unarmedAttacks(build)
+    const pins = useFavorites()
+    const quick = pins.mode !== 'all'
+    const unarmed = unarmedAttacks(build).filter(u => pins.mode !== 'favorites' || pins.show('combat', unarmedNameKey(u.id)))
     const armor = build.armor ?? []
     const shieldAc = useCharacterShield(build).view?.acBonus ?? 0
     // O Pathbuilder não diz se a arma é de FOR ou de DES, então no número entra
@@ -95,6 +100,8 @@ const CombatSectionView = ({ build, mods, onRoll, onSelect, sizeEffect, attackNa
     return (
         <Stack spacing={1.5}>
             {weapons.map((w, idx) => {
+                const key = weaponNameKey(build, w)
+                if (pins.mode === 'favorites' && !pins.show('combat', key)) return null
                 const g = homebrewGear(build, w.name) ?? gear[w.name]
                 const strike = weaponStrike(build, w, g && g.kind === 'weapon' ? g : null)
                 // Com os traços, o ataque é o exato (atributo certo, condição certa);
@@ -106,11 +113,14 @@ const CombatSectionView = ({ build, mods, onRoll, onSelect, sizeEffect, attackNa
                 const technical = itemDisplayName(build, w, 'weapon')
                 const relicName = relicNameOfWeapon(build, w)
                 const nickname = attackNames.names[weaponNameKey(build, w)] ?? (relicName && relicName !== technical ? relicName : undefined)
+                if (quick) return <QuickStrike key={key} id={key} name={w.name} label={nickname ?? technical} attack={shown}
+                    damage={weaponDamageFormula(w)} roll={() => onRoll({ kind: 'weapon', weapon: w, nickname })} />
                 return (
                 <Card className="strike-entry" key={`${w.name}-${idx}`} sx={{ borderRadius: 3, background: `linear-gradient(115deg, ${gold.main}16, transparent 60%)` }}>
                     <CardContent>
                         {/* Quebra de linha em vez de espremer: no painel do mapa a janela é larga (breakpoint `sm`), mas a coluna tem ~420px. */}
                         <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="center" alignItems="center" spacing={1} useFlexGap sx={{ flexWrap: { sm: 'wrap' } }}>
+                            <Pin group="combat" id={key} label={nickname ?? technical} />
                             <StrikeButton name={w.name}
                                 rollLabel={nickname ?? (w.display || w.name)}
                                 onRoll={() => onRoll({ kind: 'weapon', weapon: w, nickname })}
@@ -157,6 +167,14 @@ const CombatSectionView = ({ build, mods, onRoll, onSelect, sizeEffect, attackNa
                 )
             })}
 
+            {quick && unarmed.map(u => {
+                const key = unarmedNameKey(u.id)
+                const nickname = attackNames.names[key]
+                return <QuickStrike key={key} id={key} name={u.en || u.name} label={nickname ?? u.name}
+                    attack={u.attack + unarmedDelta(mods, u.usesDex)} damage={u.damage}
+                    roll={() => onRoll({ kind: 'unarmed', attack: u, nickname })} />
+            })}
+            {!quick && <>
             {unarmed.length > 0 && (
                 <Card sx={{ borderRadius: 3 }}>
                     <CollectionTitle mark="strike">{tr('Ataques Desarmados', 'Unarmed Attacks')}</CollectionTitle>
@@ -172,6 +190,7 @@ const CombatSectionView = ({ build, mods, onRoll, onSelect, sizeEffect, attackNa
                                     useFlexGap
                                     sx={{ py: 1.25, flexWrap: { sm: 'wrap' } }}
                                 >
+                                    <Pin group="combat" id={unarmedNameKey(u.id)} label={attackNames.names[unarmedNameKey(u.id)] ?? u.name} />
                                     <StrikeButton name={u.en || u.name}
                                         rollLabel={attackNames.names[unarmedNameKey(u.id)] ?? u.name}
                                         onRoll={() => onRoll({ kind: 'unarmed', attack: u, nickname: attackNames.names[unarmedNameKey(u.id)] })}
@@ -305,6 +324,7 @@ const CombatSectionView = ({ build, mods, onRoll, onSelect, sizeEffect, attackNa
                 onSave={(name) => { if (renaming) attackNames.setName(renaming.key, name) }}
                 onClose={() => setRenaming(null)}
             />
+            </>}
         </Stack>
     )
 }
@@ -548,8 +568,30 @@ function profileRows(weapon: Weapon, rules: MagicWeaponRules, conditionDelta: nu
     ]
 }
 
+function QuickStrike({ id, name, label, attack, damage, roll }: {
+    id: string; name: string; label: string; attack: number; damage: string; roll: () => void
+}) {
+    const readOnly = useSheetReadOnly()
+    return <Card className="strike-entry" sx={{ display: 'flex', alignItems: 'center', borderRadius: 3, pr: .5 }}>
+        <ButtonBase disabled={readOnly} onClick={roll} aria-label={tr(`Rolar golpe com ${label}`, `Roll Strike with ${label}`)}
+            sx={{ p: .875, gap: 1.25, textAlign: 'left', flex: 1, minWidth: 0,
+                '& .attack-emblem': { width: 52, height: 52 }, '&:hover, &:focus-visible': { bgcolor: gold.main + '22' } }}>
+            <AttackEmblem name={name} />
+            <Box component="span" sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere', fontWeight: 700 }}>
+                {label}
+                <Typography component="span" variant="body2" sx={{ display: 'block', color: greenInk.main }}>
+                    {tr('Ataque', 'Attack')} {signed(attack)} · {tr('Dano', 'Damage')} {damage}
+                </Typography>
+            </Box>
+            {!readOnly && <DiceIcon sx={{ color: greenInk.main }} />}
+        </ButtonBase>
+        <Pin group="combat" id={id} label={label} />
+    </Card>
+}
+
 const StrikeButton = ({ name, rollLabel, onRoll }: { name: string; rollLabel: string; onRoll: () => void }) => (
     <ButtonBase
+        disabled={useSheetReadOnly()}
         onClick={onRoll}
         aria-label={tr(`Rolar golpe com ${rollLabel}`, `Roll Strike with ${rollLabel}`)}
         aria-haspopup="dialog"

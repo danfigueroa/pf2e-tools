@@ -1,3 +1,5 @@
+import { useFavorites } from '../components/favoriteContext'
+import { Pin } from '../components/SheetFavorites'
 import { collectionGrid, collectionTile } from '../components/sheetStyles'
 import { CollectionTitle } from '../components/SheetCollection'
 import { useCallback, useMemo, useState, memo } from 'react'
@@ -47,8 +49,10 @@ interface Props {
 }
 
 const SpellsSectionView = ({ query, onQuery, build, onSelect, onRoll, mods, mythicPoints }: Props) => {
-    const needle = query.trim().toLowerCase()
-    const matches = (name: string) => name.toLowerCase().includes(needle)
+    const pins = useFavorites()
+    const full = pins.mode === 'all'
+    const needle = full ? query.trim().toLowerCase() : ''
+    const matches = (name: string) => pins.show('spells', name) && name.toLowerCase().includes(needle)
     const hasCasters = build.spellCasters?.some(c => c.spells.some(l => l.list.length > 0))
     const focusSpells = useMemo(() => collectFocusSpells(build), [build])
     const focusRank = castRankForSlot(0, build.level)
@@ -106,8 +110,8 @@ const SpellsSectionView = ({ query, onQuery, build, onSelect, onRoll, mods, myth
 
     return (
         <Stack spacing={2}>
-            <TextField fullWidth size="small" type="search" label={tr('Buscar magia pelo nome', 'Find a spell by name')}
-                value={query} onChange={event => onQuery(event.target.value)} />
+            {full && <TextField fullWidth size="small" type="search" label={tr('Buscar magia pelo nome', 'Find a spell by name')}
+                value={query} onChange={event => onQuery(event.target.value)} />}
             {needle && !allNames.some(matches) && <Typography role="status">{tr('Nenhuma magia encontrada.', 'No spells found.')}</Typography>}
             <EmbedDialog open={confirmNewDay} onClose={() => setConfirmNewDay(false)}>
                 <DialogTitle>{tr('Começar um novo dia?', 'Start a new day?')}</DialogTitle>
@@ -125,9 +129,9 @@ const SpellsSectionView = ({ query, onQuery, build, onSelect, onRoll, mods, myth
                 </DialogActions>
             </EmbedDialog>
 
-            <SlotsOverview build={build} slots={slots} focusMax={focusMax} hasFocusSpells={focusSpells.length > 0} mythicPoints={mythicPoints} />
+            {pins.mode !== 'favorites' && <SlotsOverview build={build} slots={slots} focusMax={focusMax} hasFocusSpells={focusSpells.length > 0} mythicPoints={mythicPoints} />}
 
-            {hasTrackable && (
+            {full && hasTrackable && (
                 <Card>
                     <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
                         <Stack direction="row" spacing={1.5} alignItems="center" justifyContent="space-between">
@@ -152,7 +156,7 @@ const SpellsSectionView = ({ query, onQuery, build, onSelect, onRoll, mods, myth
                 </Card>
             )}
 
-            {!allCached && (
+            {full && !allCached && (
                 <Card>
                     <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
                         {progress ? (
@@ -288,6 +292,7 @@ const CasterCard = ({ needle, caster, casterIdx, build, slots, mythicPoints, onS
     // A conta do ataque de magia, para a rolagem (mesmo total do "Atq" abaixo).
     const attackInfo = casterAttack(build, caster, mods)
     // Estupefato pesa em CD e ataque de magia (testes de INT/SAB/CAR).
+    const pins = useFavorites()
     const dc = base.dc + mods.total.spellDc
     const attack = base.attack + mods.total.attackSpell
     const accent = traditionColor(caster.magicTradition)
@@ -350,6 +355,7 @@ const CasterCard = ({ needle, caster, casterIdx, build, slots, mythicPoints, onS
         <Card sx={{ borderRadius: 3 }}>
             <CardContent sx={{ p: 0, '&:last-child': { pb: 0 } }}>
                 <CollectionTitle mark="spell">{caster.name}</CollectionTitle>
+                {pins.mode === 'all' && <>
                 <Box sx={{ px: 2, py: 1.5, background: `linear-gradient(120deg, ${accent}15, transparent)` }}>
                     <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={1}>
                         <Box sx={{ flex: 1, minWidth: 0 }}>
@@ -439,11 +445,12 @@ const CasterCard = ({ needle, caster, casterIdx, build, slots, mythicPoints, onS
                 )}
 
                 <Divider />
+                </>}
 
                 {levels.map(({ spellLevel, entries }) => {
                     // Filtre apenas as linhas. A contagem dos slots continua usando o rank inteiro.
-                    const shown = entries.filter(entry => entry.name.toLowerCase().includes(needle))
-                    if (needle && !shown.length) return null
+                    const shown = entries.filter(entry => pins.show('spells', entry.name) && entry.name.toLowerCase().includes(needle))
+                    if ((needle || pins.mode !== 'all') && !shown.length) return null
                     // Arcane Sense: o rank é o do texto do talento (1º, ou 3º/4º com Arcanismo mestre/lendário), não o automático do truque.
                     const fixedRank = spellLevel === 0 ? fixedInnateRank(build, caster) : null
                     const castRank = fixedRank ?? castRankForSlot(spellLevel, build.level)
@@ -583,10 +590,7 @@ const SpellRow = ({ name, count, accent, request, onSelect, pips, spend, dimmed,
 
     return (
         <Box
-            role="button"
-            tabIndex={0}
             onClick={() => onSelect(request)}
-            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') onSelect(request) }}
             sx={{
                 display: 'flex',
                 alignItems: 'center',
@@ -598,7 +602,11 @@ const SpellRow = ({ name, count, accent, request, onSelect, pips, spend, dimmed,
                 ...collectionTile, borderLeft: `3px solid ${accent}88`,
             }}
         >
-            <Box sx={{ minWidth: 0, opacity: dimmed ? 0.5 : 1 }}>
+            <Pin group="spells" id={name} />
+            <Box role="button"
+                tabIndex={0}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(request) } }}
+                sx={{ flex: 1, minWidth: 0, opacity: dimmed ? 0.5 : 1 }}>
                 <Typography sx={{ fontWeight: 500, textDecoration: dimmed ? 'line-through' : 'none' }}>
                     {name}
                     {actions && (

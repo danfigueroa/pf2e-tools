@@ -334,3 +334,7 @@ O custo vem da **própria AON** (`actions`, `traits`, `trigger`, `frequency`, e 
 - Mostre "Editar no Criador" quando houver `covil.buildId`, e "Importar para o Criador" na ficha publicada sem ele, só para o dono ou o GM e fora do painel do mapa, porque editar é do dono e a importação herda o slug da ficha.
 - Leia os desarmados da ficha do Criador de `covil.unarmed` (o motor já calculou) e caia no catálogo do `unarmed.ts` só sem ele, porque a ficha de upload do Pathbuilder não exporta desarmado nenhum.
 - Resolva talentos caseiros por ID na mesa atual e use a mesma identificação ao preparar as descrições, porque um talento oficial pode ter o mesmo nome.
+
+## Favoritos da ficha
+
+- Guarde favoritos em `SheetFavorites` por mesa, conta e personagem no aparelho. Filtre somente as linhas exibidas no mapa para preservar índices de conjuradores, totais de espaços e custos das ações.

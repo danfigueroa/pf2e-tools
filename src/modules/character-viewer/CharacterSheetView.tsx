@@ -1,3 +1,4 @@
+import { SheetFavorites } from './components/SheetFavorites'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { announceSheet } from '../../services/presence'
 import {
@@ -246,7 +247,9 @@ export const CharacterSheetView = (props: Props) => {
         <SheetReadOnlyProvider value={readOnly}>
             <ReadOnlyTheme on={readOnly}>
                 <PlayerDice.Provider value={dice}>
-                    <SheetBody {...props} readOnly={readOnly} ownerless={ownerId === null} />
+                    <SheetFavorites user={role.userId} slug={slug}>
+                        <SheetBody {...props} readOnly={readOnly} ownerless={ownerId === null} />
+                    </SheetFavorites>
                 </PlayerDice.Provider>
             </ReadOnlyTheme>
         </SheetReadOnlyProvider>

@@ -1,3 +1,5 @@
+import { useFavorites } from '../components/favoriteContext'
+import { Pin } from '../components/SheetFavorites'
 import { collectionGrid, collectionTile } from '../components/sheetStyles'
 import { CollectionTitle } from '../components/SheetCollection'
 import { useCallback, useEffect, useMemo, useRef, useState, memo } from 'react'
@@ -171,8 +173,12 @@ const InventorySectionView = ({ query, onQuery, build, onSelect, mods, mythicPoi
         if (n.healed > 0) hp.restoreHp({ current: Math.max(0, hp.current - n.healed), temp: hp.temp })
     }
 
-    const needle = query.trim().toLowerCase()
-    const matches = (row: typeof rows[number]) => [row.name, row.label, ...row.tags].some(label => label.toLowerCase().includes(needle))
+    const pins = useFavorites()
+    const full = pins.mode === 'all'
+    const needle = full ? query.trim().toLowerCase() : ''
+    const matches = (row: typeof rows[number]) =>
+        pins.mode === 'quick' ? row.equipment && isConsumable(row.name, traits[row.name])
+        : pins.show('inventory', row.name) && [row.name, row.label, ...row.tags].some(label => label.toLowerCase().includes(needle))
     if (!showMoney && !hasEquipment && !hasRelics) {
         return (
             <Card>
@@ -186,18 +192,19 @@ const InventorySectionView = ({ query, onQuery, build, onSelect, mods, mythicPoi
 
     return (
         <Stack spacing={2}>
-            {hasEquipment && <TextField size="small" type="search" label={tr('Buscar item por nome ou traço', 'Find an item by name or trait')}
+            {full && hasEquipment && <TextField size="small" type="search" label={tr('Buscar item por nome ou traço', 'Find an item by name or trait')}
                 value={query} onChange={e => onQuery(e.target.value)} />}
-            {showMoney && !needle && <MoneyCard money={money} />}
+            {full && showMoney && !needle && <MoneyCard money={money} />}
 
-            {hasEquipment && (
+            {(hasEquipment || !full) && (
                 <Card>
                     <CardContent sx={{ p: 0, '&:last-child': { pb: 0 } }}>
                         <CollectionTitle mark="bag" count={rows.filter(matches).length}>{tr('Itens', 'Items')}</CollectionTitle>
                         <Stack sx={{ ...collectionGrid, gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,440px),1fr))' }}>
+                            {!full && !rows.some(matches) && <Typography sx={{ p: 1.5 }}>{tr('Nenhum item disponível.', 'No items available.')}</Typography>}
                             {needle && !rows.some(matches) && <Typography role="status" sx={{ p: 2 }}>{tr('Nenhum item encontrado.', 'No items found.')}</Typography>}
                             {rows.map((row, idx) => {
-                                if (needle && !matches(row)) return null
+                                if (!matches(row)) return null
                                 const info = traits[row.name]
                                 const consumable = row.equipment && isConsumable(row.name, info)
                                 const remaining = consumable ? consumables.remaining(row.name, row.sheetQty, row.qty - row.sheetQty) : row.qty
@@ -224,7 +231,8 @@ const InventorySectionView = ({ query, onQuery, build, onSelect, mods, mythicPoi
                                             ...collectionTile,
                                         }}
                                     >
-                                        <ItemArt slug={me} name={row.name} label={row.label} art={art} reserve={anyArt} />
+                                        <Pin group="inventory" id={row.name} label={row.label} />
+                                        {full && <ItemArt slug={me} name={row.name} label={row.label} art={art} reserve={anyArt} />}
                                         <Box
                                             role="button"
                                             tabIndex={0}
@@ -399,9 +407,9 @@ const InventorySectionView = ({ query, onQuery, build, onSelect, mods, mythicPoi
                 ) : undefined}
             />
             {/* A relíquia (se tiver) fica fora do retorno antecipado do inventário vazio. */}
-            <RelicsCard build={build} mods={mods} mythicPoints={mythicPoints} onSelect={onSelect} art={art} />
+            {full && <RelicsCard build={build} mods={mods} mythicPoints={mythicPoints} onSelect={onSelect} art={art} />}
             {/* Criaturas que entram no combate junto com o personagem (Animated Armor…). */}
-            <CompanionsCard build={build} />
+            {full && <CompanionsCard build={build} />}
         </Stack>
     )
 }

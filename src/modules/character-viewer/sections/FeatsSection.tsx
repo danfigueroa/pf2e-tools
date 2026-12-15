@@ -1,3 +1,5 @@
+import { useFavorites } from '../components/favoriteContext'
+import { Pin } from '../components/SheetFavorites'
 import { chrome, green } from '../../../theme'
 import { collectionGrid, collectionTile } from '../components/sheetStyles'
 import { CollectionTitle } from '../components/SheetCollection'
@@ -29,18 +31,21 @@ interface Props {
 const FeatsSectionView = ({ build, onSelect, mods, mythicPoints, onRoll, attackNames }: Props) => {
     // As linhas leem o cache no render (o custo do talento vem da descrição): baixar uma repinta.
     useDescriptionCacheVersion()
+    const pins = useFavorites()
     const grouped = useMemo(() => {
         const map: Record<string, Array<{ name: string; level: number; homebrew?: HomebrewFeatRef }>> = Object.create(null)
         const homebrew = sheetHomebrewFeats(build)
         for (const [index, entry] of (build.feats ?? []).entries()) {
             const { name, type, level } = parseFeatEntry(entry)
+            if (!pins.show('feats', name)) continue
             if (!map[type]) map[type] = []
             map[type].push({ name, level, homebrew: homebrew.get(index) })
         }
         return map
-    }, [build])
+    }, [build, pins])
 
     if (Object.keys(grouped).length === 0) {
+        if (pins.mode !== 'all') return null
         return (
             <Card>
                 <CardContent>
@@ -77,10 +82,7 @@ const FeatsSectionView = ({ build, onSelect, mods, mythicPoints, onRoll, attackN
 
 const FeatRow = ({ name, level, onClick, action }: { name: string; level: number; onClick: () => void; action?: React.ReactNode }) => (
     <Box
-        role="button"
-        tabIndex={0}
         onClick={onClick}
-        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') onClick() }}
         sx={{
             display: 'flex',
             alignItems: 'center',
@@ -91,14 +93,18 @@ const FeatRow = ({ name, level, onClick, action }: { name: string; level: number
             ...collectionTile,
         }}
     >
-        <Stack direction="row" alignItems="center" spacing={1.5} sx={{ flex: 1, minWidth: 0 }}>
+        <Pin group="feats" id={name} />
+        <Stack direction="row" alignItems="center" spacing={1.5} role="button"
+            tabIndex={0}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick() } }}
+            sx={{ flex: 1, minWidth: 0 }}>
             <Box className="seal" sx={{ flexShrink: 0, textAlign: 'center', color: chrome.text, bgcolor: green.main,
                 clipPath: 'polygon(50% 0,100% 16%,100% 78%,50% 100%,0 78%,0 16%)', width: 38, py: .875, fontWeight: 700 }}>
                 {tr(`Nv ${level}`, `Lv ${level}`)}
             </Box>
             {/* Cortar com reticências escondia justamente o fim do nome do
                 talento no celular; melhor deixar quebrar em duas linhas. */}
-            <Typography sx={{ fontWeight: 500, minWidth: 0 }}>
+            <Typography sx={{ fontWeight: 500, minWidth: 0, overflowWrap: 'anywhere' }}>
                 {name}
             </Typography>
         </Stack>
