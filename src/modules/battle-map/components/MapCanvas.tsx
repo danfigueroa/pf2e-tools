@@ -23,7 +23,7 @@ import { AREA_LABELS, areaSquares, cellsPath, snapAngle45, tokensIn, type Area, 
 import type { TokenSpace } from './DrawingLayer'
 import type { TokenHp } from '../hp'
 import { useImageUrl } from '../../../services/images'
-import { MAP_BACKDROP, gold, mapChrome } from '../../../theme'
+import { MAP_BACKDROP, gold, green, mapChrome } from '../../../theme'
 import type { MapData } from '../../../services/maps'
 import { usePresence } from '../../../services/presence'
 import { sendLive, type LiveGesture } from '../../../services/mapLive'
@@ -829,7 +829,7 @@ export const MapCanvas = memo(function MapCanvas({
                 position: 'absolute',
                 inset: 0,
                 overflow: 'hidden',
-                background: MAP_BACKDROP,
+                background: imageUrl ? MAP_BACKDROP : `radial-gradient(ellipse at center, ${green.mid}, ${green.deepest} 85%)`,
                 touchAction: 'none',
                 userSelect: 'none',
                 WebkitUserSelect: 'none',
@@ -912,10 +912,11 @@ export const MapCanvas = memo(function MapCanvas({
                             <path
                                 d={`M ${CELL_PX} 0 L 0 0 0 ${CELL_PX}`}
                                 fill="none"
-                                stroke={mapChrome.grid}
-                                strokeOpacity={0.35}
+                                stroke={imageUrl ? mapChrome.grid : gold.bright}
+                                strokeOpacity={imageUrl ? 0.35 : 0.48}
                                 strokeWidth={1}
                             />
+                            {!imageUrl && <path d="M0 6V0H6" fill="none" stroke={gold.bright} strokeWidth={3} strokeOpacity={.55} />}
                         </pattern>
                     </defs>
                     <rect width="100%" height="100%" fill="url(#pf2e-grid)" />
@@ -923,7 +924,7 @@ export const MapCanvas = memo(function MapCanvas({
                         width="100%"
                         height="100%"
                         fill="none"
-                        stroke={mapChrome.grid}
+                        stroke={imageUrl ? mapChrome.grid : gold.bright}
                         strokeOpacity={0.5}
                         strokeWidth={2}
                     />
