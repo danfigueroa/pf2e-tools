@@ -6,7 +6,7 @@ import { tr } from '../../i18n';
 import { chrome, gold, green, greenInk, onFrame, parchment } from '../../theme';
 import { LanguageToggle } from '../../components/LanguageToggle';
 import { ThemeToggle } from '../../components/ThemeToggle';
-import { LairLogo } from './onboarding/LairLogo';
+import { LairLogo } from '../../components/LairLogo';
 import { TryRoll } from './onboarding/TryRoll';
 import { Landscape } from '../../components/Landscape';
 import { Showcase } from './onboarding/Showcase';
