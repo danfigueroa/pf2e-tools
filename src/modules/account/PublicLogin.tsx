@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { keyframes } from '@emotion/react'
 import { Alert, Box, Button, Dialog, IconButton, InputAdornment, Stack, TextField, Typography } from '@mui/material'
 import { ArrowForwardRounded, EditOutlined, MailOutlineRounded, ReplayRounded, Visibility, VisibilityOff } from '@mui/icons-material'
@@ -9,6 +9,10 @@ import { useReducedMotion } from '../../motion/motion'
 import { gold, greenInk, ink, parchment, rule } from '../../theme'
 import { AccessHeader } from './AccessHeader'
 import { PublicLanding } from './PublicLanding'
+
+import { publicAccounts } from '../../services/mesa'
+
+const InviteForm = lazy(() => import('./LoginPage').then(m => ({ default: m.InviteForm })))
 
 type Pending = { email: string; sentAt: number }
 type Step = 'email' | 'code' | 'legacy'
@@ -61,7 +65,7 @@ function Resend({ since, busy, onClick }: { since: number; busy: boolean; onClic
 }
 
 export function PublicLogin() {
-    const [pending, setPending] = useState(resume)
+    const [pending, setPending] = useState(() => publicAccounts ? resume() : null)
     const [invited] = useState(() => !!pendingInvite())
     const [open, setOpen] = useState(() => !!pending || invited || location.hash === '#criar-conta')
     const [creating, setCreating] = useState(true)
@@ -95,8 +99,12 @@ export function PublicLogin() {
         <PublicLanding open={open} show={create => { setCreating(create); setOpen(true) }} />
         <Dialog open={open} maxWidth="xs" onClose={close} aria-labelledby="access-title" transitionDuration={reduced ? 0 : undefined}
             slotProps={{ paper: { sx: { borderRadius: 3, border: `1px solid ${gold.main}`, bgcolor: parchment.paper } } }}>
-            <AccessForm creating={creating} invited={invited} pending={pending} save={save} close={close}
-                setBusy={setBusy} complete={() => { save(null); clearLink(); window.location.reload() }} />
+            {publicAccounts ? <AccessForm creating={creating} invited={invited} pending={pending} save={save} close={close}
+                setBusy={setBusy} complete={() => { save(null); clearLink(); window.location.reload() }} /> : (
+                <Suspense fallback={null}>
+                    <InviteForm creating={creating} close={close} busy={busy} setBusy={setBusy} />
+                </Suspense>
+            )}
         </Dialog>
     </>
 }

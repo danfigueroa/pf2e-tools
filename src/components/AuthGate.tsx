@@ -6,7 +6,6 @@ import { green, gold } from '../theme';
 import { tr } from '../i18n';
 
 // A tela de entrada só é baixada por quem precisa dela: quem já está logado não paga o chunk.
-const LoginPage = lazy(() => import('../modules/account/LoginPage').then((m) => ({ default: m.LoginPage })));
 const PublicLogin = lazy(() => import('../modules/account/PublicLogin').then(m => ({ default: m.PublicLogin })));
 const JoinPage = lazy(() => import('../modules/account/JoinPage').then((m) => ({ default: m.JoinPage })));
 
@@ -57,7 +56,7 @@ export const AuthGate = ({ children }: { children: ReactNode }) => {
   }
 
   if (auth.status === 'out') {
-    return <Suspense fallback={<Splash />}>{publicAccounts ? <PublicLogin /> : <LoginPage />}</Suspense>;
+    return <Suspense fallback={<Splash />}><PublicLogin /></Suspense>;
   }
 
   if (auth.status === 'in' && (auth.user.account?.active === false || (publicAccounts && window.location.pathname === '/conta') || !auth.mesas.some((m) => m.id === currentMesa.id))) {

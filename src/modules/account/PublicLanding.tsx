@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ArrowForward, GroupsOutlined, MailOutline, PlayCircleOutline, StyleOutlined } from '@mui/icons-material';
 import { Box, Button, Typography, useMediaQuery } from '@mui/material';
+import { publicAccounts } from '../../services/mesa';
 import { tr } from '../../i18n';
 import { chrome, gold, green, greenInk, onFrame, parchment } from '../../theme';
 import { LanguageToggle } from '../../components/LanguageToggle';
@@ -12,8 +13,13 @@ import { Showcase } from './onboarding/Showcase';
 
 const container = { maxWidth: 1280, mx: 'auto', px: { xs: 2.5, sm: 5, lg: 8 } };
 const steps = [
+  ...(publicAccounts ? [
   [MailOutline, tr('Confirme seu e-mail', 'Verify your email'), tr('Digite o código que enviamos para você. Não precisa criar senha.', 'Enter the code we send you. No password needed.')],
   [GroupsOutlined, tr('Escolha sua mesa', 'Choose your table'), tr('Crie uma campanha como mestre ou use um convite para jogar com seu grupo.', 'Start your own campaign as a GM or join your group with an invite.')],
+  ] as const : [
+    [MailOutline, tr('Receba um convite', 'Get an invite'), tr('Peça ao GM da mesa o link ou o código do convite.', 'Ask your GM for the invitation link or code.')],
+    [GroupsOutlined, tr('Entre na mesa', 'Join the table'), tr('Abra o convite e escolha um usuário e uma senha ou entre com sua conta.', 'Open the invite and choose a username and password or sign in with your account.')],
+  ] as const),
   [StyleOutlined, tr('Prepare a sessão', 'Get ready to play'), tr('Monte um personagem ou importe sua ficha do Pathbuilder. Se for mestrar, prepare o primeiro encontro.', 'Build a character or import your Pathbuilder sheet. As GM, prepare the first encounter.')],
 ] as const;
 

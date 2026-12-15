@@ -4,8 +4,8 @@ import { Alert, Box, Button, ButtonBase, CircularProgress, IconButton, InputAdor
 import { Check as CheckIcon, Visibility, VisibilityOff } from '@mui/icons-material';
 import { USERNAME_RE, cleanUsername, pendingInvite, register, signIn } from '../../services/auth';
 import { SHAKE, useReducedMotion } from '../../motion/motion';
-import { displayFont, gold, ink, parchment, rule, status, greenInk } from '../../theme';
-import { LoginLayout } from './LoginLayout';
+import { gold, ink, parchment, rule, status, greenInk } from '../../theme';
+import { AccessHeader } from './AccessHeader';
 import { tr } from '../../i18n';
 
 type Mode = 'login' | 'register';
@@ -104,16 +104,20 @@ const ModeSwitch = ({ mode, onChange }: { mode: Mode; onChange: (m: Mode) => voi
  * chega pelo link do convite (`/convite/<código>`) já cai em "criar conta" com o código
  * preenchido; quem já tem conta entra, e o convite é resgatado sozinho depois (`initAuth`).
  */
-export const LoginPage = () => {
+export const InviteForm = ({ creating, close, busy, setBusy }: {
+  creating: boolean;
+  close: () => void;
+  busy: boolean;
+  setBusy: (value: boolean) => void;
+}) => {
   const reduced = useReducedMotion();
   const invite = pendingInvite();
-  const [mode, setMode] = useState<Mode>(invite ? 'register' : 'login');
+  const [mode, setMode] = useState<Mode>(creating ? 'register' : 'login');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [code, setCode] = useState(invite ?? '');
   const [name, setName] = useState('');
-  const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Cada erro troca o gêmeo do tremor, para dois erros seguidos tremerem duas vezes.
@@ -160,17 +164,17 @@ export const LoginPage = () => {
   };
 
   return (
-    <LoginLayout>
+    <>
+      <AccessHeader step="legacy" busy={busy || done} close={close} animate={false}
+        title={mode === 'login' ? tr('Bem-vindo de volta', 'Welcome back') : tr('Entre no Dice Lair', 'Enter the Dice Lair')} />
       <Box
         sx={{
+          p: { xs: 2, sm: 3 },
           opacity: done ? 0.92 : 1,
           transition: 'opacity 300ms',
           animation: failures > 0 && !reduced ? `${SHAKE[failures % 2]} 420ms ease-in-out` : undefined,
         }}
       >
-        <Typography component="h2" sx={{ fontFamily: displayFont, fontWeight: 700, fontSize: { xs: '1.3rem', sm: '1.5rem' }, lineHeight: 1.25, color: ink.primary }}>
-          {mode === 'login' ? tr('Bem-vindo de volta', 'Welcome back') : tr('Entre no Dice Lair', 'Enter the Dice Lair')}
-        </Typography>
         <Typography variant="body2" sx={{ mt: 0.5, mb: 2.5, color: ink.secondary }}>
           {mode === 'login'
             ? tr('Entre com o usuário que você criou no convite da mesa.', 'Sign in with the username you created from the table\'s invite.')
@@ -278,6 +282,6 @@ export const LoginPage = () => {
           </Typography>
         </Box>
       </Box>
-    </LoginLayout>
+    </>
   );
 };
