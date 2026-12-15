@@ -18,6 +18,11 @@ Registro do que subiu nas áreas sem `PROGRESSO.md` próprio, com os commits.
 
 ## Tela de entrada
 
+- **2026-12-15 — Vitrine e acesso público.** As cenas guiadas mostram as ferramentas em uso e permitem pausar ou
+  escolher a demonstração (`a73e7ab`). A entrada pública ganhou identidade visual, paisagem e d20 interativo. O cadastro
+  por e-mail permite retomar a confirmação e preserva o convite opcional (`b1278fd`). A ativação do modo público continua
+  dependendo da configuração do ambiente.
+
 - **2026-12-06 — Tela de entrada maior e com a vitrine em destaque.** No desktop a vitrine ocupa a coluna verde inteira: as
   cenas seguem desenhadas em 560 × 260 px e o palco as amplia por escala (até 1,75×), e a partir de 1200 px as ferramentas
   viram abas da janela. Título maior e sem a palavra em dourado; logo empilhado de 120 para 200 px no painel (versão para
@@ -72,3 +77,10 @@ Registro do que subiu nas áreas sem `PROGRESSO.md` próprio, com os commits.
   vale. As ações saem ao rolar, sem cobrança em dobro. Perfect Strike (reação), Debilitating Strike (ação livre), Reactive
   Strike, Stand Still e Devise a Stratagem ficam de fora. Commits: `21db3fa` (preset no Golpe), `12d1b23` (botão e rotas),
   `67d64c8` (`check-economy` e `check-rolls`), `248ca7f` (regra no `AGENTS.md`).
+
+
+## Início pós-login
+
+- **2026-12-15 — Primeiros passos e sessão.** Mesas sem fichas saem do carregamento para exibir as opções de criação
+  e importação (`8d78738`). A Início prioriza a ficha para jogadores e a preparação da sessão para mestres. Em combate,
+  os dois perfis acompanham a ordem e as rolagens (`b6bbaf4`). O [plano de UX](PLANO-UX.md) registra a sequência dos módulos.

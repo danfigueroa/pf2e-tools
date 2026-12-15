@@ -7,6 +7,8 @@ A Início mostra a mesa VIVA, com **uma tela por papel**, sem herói de marketin
   `PrepareList` (encontro, mapa, Diário, cada um com o estado de agora).
 - **Jogador**: `PlayerCard` (PV, condições, última rolagem, "Abrir minha ficha"; sem ficha, o convite para publicar) +
   `PlayerSession`.
+- Use `ready` de `usePublishedSheets` para encerrar o carregamento mesmo sem personagens, pois uma mesa nova precisa dos primeiros passos.
+- Mantenha as ações principais fora de `FirstSteps` para que recolher o guia preserve os atalhos. Guarde essa preferência por mesa, conta e papel.
 - Para os dois: `QuickAccess` (cada atalho com uma linha viva; o GM ganha Fichas, Diário, Escalar Monstro e Convidar),
   `GroupSection` (online = alguém com a ficha aberta ou o dono no app), `LastSessionSection` (o jogador vê o troféu e as
   rolagens DELE; leitura única `readLastSession`) e `TrophyShowcase`. **Toda parte tem estado vazio.**
