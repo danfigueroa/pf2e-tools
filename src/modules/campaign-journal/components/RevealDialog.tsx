@@ -1,6 +1,7 @@
+import { CampaignDialogTitle } from '../../../components/CampaignCover'
 import { useState } from 'react'
 import {
-    Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, TextField, Typography,
+    Alert, Box, Button, Dialog, DialogActions, DialogContent, TextField, Typography,
 } from '@mui/material'
 import { Campaign as ShareIcon } from '@mui/icons-material'
 import { Markdown } from '../../../components/markdown/Markdown'
@@ -44,7 +45,7 @@ export function RevealDialog({ draft, onClose, onConfirm }: Props) {
 
     return (
         <Dialog open onClose={onClose} fullWidth maxWidth="sm">
-            <DialogTitle>{tr('Mostrar à mesa', 'Show the table')}</DialogTitle>
+            <CampaignDialogTitle volume="journal">{tr('Mostrar à mesa', 'Show the table')}</CampaignDialogTitle>
             <DialogContent>
                 <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
                     {tr('Aparece na tela de todos os jogadores, em qualquer página, até eles fecharem.', 'It shows up on every player\'s screen, on any page, until they close it.')}</Typography>

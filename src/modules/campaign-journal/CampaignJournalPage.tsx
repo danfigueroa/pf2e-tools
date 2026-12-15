@@ -1,7 +1,8 @@
+import { CampaignCover, CampaignEngraving, CampaignDialogTitle } from '../../components/CampaignCover'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import {
-    Alert, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, IconButton,
+    Alert, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, IconButton,
     Snackbar, TextField, Typography, useMediaQuery, useTheme,
 } from '@mui/material'
 import { ArrowBack, Delete as DeleteIcon, CloudDone, CloudOff, CloudUpload } from '@mui/icons-material'
@@ -152,10 +153,10 @@ function Journal() {
     const showList = wide || !id
     return (
         <Box sx={{ maxWidth: 1500, mx: 'auto' }}>
-            {showList && !id && <Typography component="h1" variant="h4" sx={{ mb: 2 }}>{tr('Diário de Campanha', 'Campaign Journal')}</Typography>}
-            <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: { xs: '1fr', md: '260px minmax(0, 1fr)' }, alignItems: 'start' }}>
+            {!id && <JournalCover docs={docs} onNew={() => void createAndOpen('session')} onOpen={open} />}
+            <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: id ? { xs: 'minmax(0, 1fr)', md: '240px minmax(0, 1fr)' } : 'minmax(0, 1fr)', alignItems: 'start' }}>
                 {showList && (
-                    <Box sx={{ position: { md: 'sticky' }, top: { md: 16 }, maxHeight: { md: 'calc(100vh - 32px)' }, overflowY: { md: 'auto' }, pr: { md: 0.5 } }}>
+                    <Box sx={id ? { position: { md: 'sticky' }, top: 16, maxHeight: { md: 'calc(100vh - 32px)' }, overflowY: 'auto' } : undefined}>
                         <JournalList docs={docs} selected={id} onOpen={open} onNew={(k) => void createAndOpen(k)} />
                     </Box>
                 )}
@@ -177,14 +178,14 @@ function Journal() {
                             onReveal={(draft) => setReveal({ ...draft, source: id })}
                         />
                     )
-                    : wide && <EmptyState docs={docs} onNew={(k) => void createAndOpen(k)} onOpen={open} />}
+                    : null}
             </Box>
 
             {reveal && <RevealDialog draft={reveal} onClose={() => setReveal(null)} onConfirm={confirmReveal} />}
 
             {wikiNew && (
                 <Dialog open onClose={() => setWikiNew(null)} fullWidth maxWidth="xs">
-                    <DialogTitle>{tr('Criar "', 'Create "')}{wikiNew.name}"</DialogTitle>
+                    <CampaignDialogTitle volume="journal">{tr('Criar "', 'Create "')}{wikiNew.name}"</CampaignDialogTitle>
                     <DialogContent>
                         <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>{tr('Ainda não há ficha com esse nome no catálogo nem página na Wiki da Mesa.', 'There\'s no entry with that name in the catalog nor a page on the Table Wiki yet.')}</Typography>
                         <TextField
@@ -228,18 +229,17 @@ function Journal() {
     )
 }
 
-function EmptyState({ docs, onNew, onOpen }: { docs: JournalSummary[]; onNew: (k: DocKind) => void; onOpen: (id: string) => void }) {
-    const latest = docs.filter((d) => d.kind === 'session').sort((a, b) => b.sort - a.sort)[0]
-    return (
-        <Box sx={{ p: { xs: 2, sm: 4 }, border: `1px dashed ${rule}`, borderRadius: 2, bgcolor: parchment.paper, textAlign: 'center' }}>
-            <Typography variant="h5" sx={{ mb: 1 }}>{latest ? tr('Continue a preparação', 'Continue the prep') : tr('Comece pela primeira sessão', 'Start with the first session')}</Typography>
-            <Typography color="text.secondary" sx={{ mb: 3, maxWidth: 520, mx: 'auto' }}>
-                {tr('Uma página por sessão (preparação, cenas, encontros, elenco, registro e resumo) e um catálogo de NPCs, locais e itens que servem à campanha inteira. Marque com ', 'One page per session (prep, scenes, encounters, cast, log and summary) and a catalog of NPCs, places and items that serve the whole campaign. Mark with ')}<code>{tr(':::jogadores', ':::players')}</code> {tr('o que pode ir para a tela da mesa.', 'what can go to the table\'s screen.')}</Typography>
-            {latest
-                ? <Button variant="contained" onClick={() => onOpen(latest.id)}>{tr('Abrir ', 'Open ')}{latest.title}</Button>
-                : <Button variant="contained" onClick={() => onNew('session')}>{tr('Nova sessão', 'New session')}</Button>}
-        </Box>
-    )
+function JournalCover({ docs, onNew, onOpen }: { docs: JournalSummary[]; onNew: () => void; onOpen: (id: string) => void }) {
+    const sessions = docs.filter((d) => d.kind === 'session').sort((a, b) => b.sort - a.sort)
+    const latest = sessions.find((d) => d.status !== 'played') ?? sessions[0]
+    return <Box sx={{ mb: 2.5 }}>
+        <CampaignCover volume="journal" label={tr('Só o mestre vê', 'GM only')} title={tr('Diário de Campanha', 'Campaign Journal')}>
+            {latest && <Typography sx={{ overflowWrap: 'anywhere' }}>{latest.title}</Typography>}
+            <Button className="campaign-cover-action" onClick={() => latest ? onOpen(latest.id) : onNew()}>
+                {latest ? tr('Retomar sessão', 'Resume session') : tr('Criar primeira sessão', 'Create first session')}
+            </Button>
+        </CampaignCover>
+    </Box>
 }
 
 interface DocPanelProps {
@@ -292,8 +292,9 @@ function DocPanel(props: DocPanelProps) {
     const chip = STATUS_CHIP[status]
     return (
         <JournalToolsContext.Provider value={tools}>
-            <Box sx={{ minWidth: 0 }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2, flexWrap: 'wrap' }}>
+            <Box sx={{ minWidth: 0, bgcolor: parchment.paper, border: `1px solid ${rule}`, borderTop: `3px solid ${gold.main}`, borderRadius: 3, p: { xs: 1.5, sm: 2.5 } }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2, flexWrap: 'wrap', position: 'relative', isolation: 'isolate', overflow: 'hidden', p: 1.5, borderRadius: 2, bgcolor: parchment.page, '& > img': { opacity: .12 } }}>
+                    <CampaignEngraving volume="journal" />
                     {!wide && <IconButton aria-label={tr("Voltar ao índice do diário", 'Back to the journal index')} onClick={onBack}><ArrowBack /></IconButton>}
                     <Chip size="small" label={KIND_LABEL[doc.kind].one} sx={{ bgcolor: green.main, color: onFrame.paper }} />
                     <TextField
@@ -350,7 +351,7 @@ function DocPanel(props: DocPanelProps) {
 
             {deleting && (
                 <Dialog open onClose={() => setDeleting(false)} maxWidth="xs" fullWidth>
-                    <DialogTitle>{tr('Apagar "', 'Delete "')}{doc.title}"?</DialogTitle>
+                    <CampaignDialogTitle volume="journal">{tr('Apagar "', 'Delete "')}{doc.title}"?</CampaignDialogTitle>
                     <DialogContent>
                         <Typography variant="body2">{tr('Não tem volta. As sessões que o citam ficam sem ele.', 'There\'s no undo. The sessions that cite it lose it.')}</Typography>
                     </DialogContent>

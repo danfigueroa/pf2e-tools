@@ -1,6 +1,7 @@
+import { CampaignDialogTitle } from '../../../components/CampaignCover'
 import { useEffect, useMemo, useState } from 'react'
 import {
-    Alert, Box, Button, Checkbox, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, Radio, RadioGroup,
+    Alert, Box, Button, Checkbox, CircularProgress, Dialog, DialogActions, DialogContent, FormControlLabel, Radio, RadioGroup,
     Stack, Typography,
 } from '@mui/material'
 import { fetchWikiPage, saveWikiPage, setWikiFlags, useWikiIndex, type WikiKind, type WikiPageView, type WikiSummary } from '../../../services/wiki'
@@ -124,7 +125,7 @@ export function WikiUpdateDialog({ doc, docs, pageId, onClose, onDone }: Props) 
 
     return (
         <Dialog open onClose={onClose} fullWidth maxWidth="md">
-            <DialogTitle>{tr('Atualizar a Wiki com esta ficha', 'Update the wiki from this entry')}</DialogTitle>
+            <CampaignDialogTitle volume="journal">{tr('Atualizar a Wiki com esta ficha', 'Update the wiki from this entry')}</CampaignDialogTitle>
             <DialogContent dividers>
                 {view === 'loading' && <Box sx={{ display: 'flex', justifyContent: 'center', py: 3 }}><CircularProgress size={24} /></Box>}
                 {view === null && <Alert severity="warning">{tr('A página ligada não existe mais na Wiki.', 'The linked page no longer exists on the wiki.')}</Alert>}

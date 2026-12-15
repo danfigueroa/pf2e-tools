@@ -1,7 +1,9 @@
+import { PageThumb } from '../../wiki/components/KindIcon'
+import { CampaignDialogTitle } from '../../../components/CampaignCover'
 import { memo, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
-    Alert, Autocomplete, Box, Button, Checkbox, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle,
+    Alert, Autocomplete, Box, Button, Checkbox, Chip, CircularProgress, Dialog, DialogActions, DialogContent,
     FormControlLabel, Radio, RadioGroup, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography,
 } from '@mui/material'
 import { Sync as SyncIcon, AddPhotoAlternate as PhotoIcon, AutoStories as WikiIcon, Campaign as ShareIcon, Delete as DeleteIcon } from '@mui/icons-material'
@@ -96,12 +98,12 @@ export const CatalogView = memo(function CatalogView({ doc, version, update, doc
             <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: '220px minmax(0, 1fr)' }, alignItems: 'start', mb: 2 }}>
                 <Box>
                     <Box sx={{
-                        aspectRatio: '1', borderRadius: 1, border: `1px dashed ${rule}`, bgcolor: parchment.page, overflow: 'hidden',
+                        aspectRatio: '1', borderRadius: 2, border: `1px solid ${rule}`, bgcolor: parchment.page, overflow: 'hidden',
                         display: 'flex', alignItems: 'center', justifyContent: 'center', maxWidth: { xs: 220, sm: 'none' },
                     }}>
                         {image
                             ? <Box component="img" src={image} alt={doc.title} sx={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                            : <Typography variant="body2" color="text.secondary">{tr('Sem imagem', 'No image')}</Typography>}
+                            : <PageThumb page={{ kind: doc.kind, image: null }} size={200} cover />}
                     </Box>
                     <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap sx={{ mt: 1 }}>
                         <Button size="small" startIcon={uploading ? <CircularProgress size={14} /> : <PhotoIcon />} disabled={uploading} onClick={() => file.current?.click()}>
@@ -273,7 +275,7 @@ function WikiLink({ doc, docs, onLink }: { doc: CatalogDoc; docs: JournalSummary
             )}
             {confirm && (
                 <Dialog open onClose={() => setConfirm(false)} fullWidth maxWidth="sm">
-                    <DialogTitle>{tr('Criar "', 'Create "')}{doc.title}{tr('" na Wiki', '" on the wiki')}</DialogTitle>
+                    <CampaignDialogTitle volume="journal">{tr('Criar "', 'Create "')}{doc.title}{tr('" na Wiki', '" on the wiki')}</CampaignDialogTitle>
                     <DialogContent dividers>
                         <Typography variant="subtitle2" sx={{ mb: 0.5 }}>{tr('Quem vê a página', 'Who sees the page')}</Typography>
                         <RadioGroup value={hidden ? 'gm' : 'public'} onChange={(e) => setHidden(e.target.value === 'gm')} sx={{ mb: 2 }}>

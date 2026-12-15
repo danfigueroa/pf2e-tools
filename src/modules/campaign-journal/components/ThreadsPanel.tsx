@@ -1,7 +1,7 @@
 import { memo, useState } from 'react'
 import { Box, Button, Chip, IconButton, Paper, Stack, TextField, Typography } from '@mui/material'
 import { Add as AddIcon, Check as CheckIcon, Visibility as RevealIcon, Link as LinkIcon } from '@mui/icons-material'
-import { displayFont, parchment, rule, greenInk } from '../../../theme'
+import { displayFont, parchment, greenInk } from '../../../theme'
 import type { JournalSummary, ThreadStatus } from '../doc'
 import { THREAD_COLOR, THREAD_STATUS_LABEL } from '../threadStyle'
 import { tr } from '../../../i18n'
@@ -26,8 +26,7 @@ function Row({ t, here, onOpen, onLink, onStatus }: {
 }) {
     const status = (t.status as ThreadStatus | null) ?? 'open'
     return (
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, py: 0.5, borderBottom: `1px solid ${rule}` }}>
-            <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: THREAD_COLOR[status], flexShrink: 0 }} />
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, p: 0.5, my: 0.75, borderRadius: 1.5, bgcolor: parchment.page, borderLeft: `3px solid ${THREAD_COLOR[status]}` }}>
             <Button
                 onClick={() => onOpen(t.id)}
                 sx={{
@@ -36,7 +35,7 @@ function Row({ t, here, onOpen, onLink, onStatus }: {
                     textDecoration: status === 'resolved' ? 'line-through' : 'none',
                 }}
             >
-                <Typography variant="body2" noWrap>{t.title}</Typography>
+                <Typography variant="body2" sx={{ textAlign: 'left', overflowWrap: 'anywhere' }}>{t.title}</Typography>
             </Button>
             {!here && (
                 <IconButton size="small" aria-label={tr(`Ligar "${t.title}" a esta sessão`, `Link "${t.title}" to this session`)} title={tr("Ligar a esta sessão", 'Link to this session')} onClick={() => onLink(t.id)}>

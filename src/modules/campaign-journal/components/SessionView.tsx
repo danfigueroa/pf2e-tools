@@ -6,7 +6,7 @@ import {
 } from '@mui/material'
 import {
     Add as AddIcon, ArrowUpward, ArrowDownward, Delete as DeleteIcon, PlayArrow as StartIcon, Stop as StopIcon,
-    Close as CloseIcon, History as HistoryIcon,
+    Close as CloseIcon, History as HistoryIcon, EditNote, MovieFilter, Shield, Groups, AutoStories, MenuBook,
 } from '@mui/icons-material'
 import { useMesaInfo } from '../../../services/auth'
 import { saveMesaSettings } from '../../../services/members'
@@ -33,6 +33,8 @@ import { tr } from '../../../i18n'
 // registro do que acontece na mesa e o resumo do fim.
 
 type TabKey = 'prep' | 'scenes' | 'encounters' | 'cast' | 'log' | 'recap'
+
+const tabIcons = { prep: <EditNote />, scenes: <MovieFilter />, encounters: <Shield />, cast: <Groups />, log: <MenuBook />, recap: <AutoStories /> }
 
 const NO_PAGES: WikiSummary[] = []
 
@@ -61,7 +63,7 @@ function SceneCard({ scene, version, first, last, onChange, onMove, onRemove }: 
     onChange: (s: Scene) => void; onMove: (d: -1 | 1) => void; onRemove: () => void
 }) {
     return (
-        <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, opacity: scene.status === 'skipped' ? 0.7 : 1 }}>
+        <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: 2, borderLeft: `3px solid ${scene.status === 'done' ? greenInk.mid : gold.main}`, opacity: scene.status === 'skipped' ? 0.7 : 1 }}>
             <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap sx={{ mb: 1.5 }}>
                 <TextField
                     size="small"
@@ -370,7 +372,7 @@ export const SessionView = memo(function SessionView({ doc, version, update, doc
             </Stack>
             {error && <Alert severity="error" onClose={() => setError(null)} sx={{ mb: 2 }}>{error}</Alert>}
 
-            <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', xl: 'minmax(0, 1fr) 300px' }, alignItems: 'start' }}>
+            <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: 'minmax(0, 1fr)', xl: 'minmax(0, 1fr) 260px' }, alignItems: 'start' }}>
                 <Box sx={{ minWidth: 0 }}>
                     <Tabs
                         value={tab}
@@ -378,13 +380,16 @@ export const SessionView = memo(function SessionView({ doc, version, update, doc
                         variant="scrollable"
                         scrollButtons="auto"
                         allowScrollButtonsMobile
-                        sx={{ mb: 2, borderBottom: `1px solid ${rule}` }}
+                        aria-label={tr('Seções da sessão', 'Session sections')}
+                        sx={{ mb: 2, bgcolor: parchment.sunken, borderRadius: 2, p: 0.5, '& .MuiTabs-indicator': { display: 'none' } }}
                     >
                         {tabs.map((t) => (
                             <Tab
                                 key={t.key}
                                 value={t.key}
-                                sx={{ textTransform: 'none', minWidth: 0, px: 1.5 }}
+                                icon={tabIcons[t.key]}
+                                iconPosition="top"
+                                sx={{ textTransform: 'none', minWidth: 0, minHeight: 58, px: 1.5, borderRadius: 1.5, '&.Mui-selected': { bgcolor: green.main, color: onFrame.paper }, '&.Mui-selected span': { color: 'inherit' } }}
                                 label={(
                                     <Box component="span">
                                         {t.label}

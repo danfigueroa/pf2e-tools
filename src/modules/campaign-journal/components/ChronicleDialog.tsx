@@ -1,7 +1,8 @@
+import { CampaignDialogTitle } from '../../../components/CampaignCover'
 import { useRef, useState } from 'react'
 import { Link as RouterLink } from 'react-router-dom'
 import {
-    Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, InputBase, Stack, TextField,
+    Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, InputBase, Stack, TextField,
     Typography, useMediaQuery, useTheme,
 } from '@mui/material'
 import { AutoStories as WikiIcon } from '@mui/icons-material'
@@ -78,7 +79,7 @@ function ChronicleDialog({ session, onClose, onPublished }: { session: SessionDo
 
     return (
         <Dialog open onClose={onClose} fullWidth maxWidth="md" fullScreen={full}>
-            <DialogTitle>{session.data.chronicle ? tr('Atualizar a crônica na Wiki', 'Update the chronicle on the wiki') : tr('Publicar crônica na Wiki', 'Publish chronicle on the wiki')}</DialogTitle>
+            <CampaignDialogTitle volume="journal">{session.data.chronicle ? tr('Atualizar a crônica na Wiki', 'Update the chronicle on the wiki') : tr('Publicar crônica na Wiki', 'Publish chronicle on the wiki')}</CampaignDialogTitle>
             <DialogContent dividers>
                 {done
                     ? (

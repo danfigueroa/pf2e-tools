@@ -136,7 +136,7 @@ export const EncounterPlanner = memo(function EncounterPlanner({ encounter, part
     const total = encounter.creatures.reduce((n, c) => n + c.count, 0)
 
     return (
-        <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, bgcolor: parchment.paper }}>
+        <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: 2, borderTop: `3px solid ${THREAT_COLOR[xp.threat]}`, bgcolor: parchment.paper }}>
             <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1.5 }}>
                 <TextField
                     size="small"
@@ -184,10 +184,10 @@ export const EncounterPlanner = memo(function EncounterPlanner({ encounter, part
                     const diff = lvl - party.level
                     return (
                         <Box key={`${c.creature.name}-${i}`} sx={{
-                            display: 'flex', alignItems: 'center', gap: 1, px: 1, py: 0.5,
+                            display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 0.5, px: 1.25, py: 1,
                             border: `1px solid ${rule}`, borderRadius: 1, bgcolor: parchment.page,
                         }}>
-                            <Box sx={{ flex: 1, minWidth: 0 }}>
+                            <Box sx={{ flex: '1 1 150px', minWidth: 0 }}>
                                 <Typography sx={{ fontWeight: 600 }} noWrap>{c.creature.name}</Typography>
                                 <Typography variant="caption" color="text.secondary">
                                     {tr('Nível ', 'Level ')}{lvl} ({diff >= 0 ? '+' : ''}{diff})

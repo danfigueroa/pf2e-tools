@@ -81,10 +81,10 @@ export const SessionLog = memo(function SessionLog({ log, onChange }: Props) {
                     {log.length ? tr('Nada com essa etiqueta.', 'Nothing with that tag.') : tr('Nada anotado ainda. Durante o jogo, anote aqui o que acontece.', 'Nothing noted yet. During the game, note down here what happens.')}
                 </Typography>
             )}
-            <Stack component="ol" spacing={0} sx={{ listStyle: 'none', p: 0, m: 0 }}>
+            <Stack component="ol" spacing={1} sx={{ listStyle: 'none', p: 0, m: 0 }}>
                 {shown.map((e) => (
                     <Box component="li" key={e.id} sx={{
-                        display: 'flex', gap: 1, alignItems: 'flex-start', py: 0.75, borderBottom: `1px solid ${rule}`,
+                        display: 'flex', gap: 1, alignItems: 'flex-start', p: 1.25, borderLeft: `3px solid ${gold.main}`, bgcolor: parchment.page, borderRadius: 1.5,
                     }}>
                         <Typography variant="caption" sx={{ color: gold.deep, fontWeight: 700, minWidth: 44, pt: 0.25, fontVariantNumeric: 'tabular-nums' }}>
                             {days.size > 1 ? `${dayOf(e.at)} ` : ''}{time(e.at)}
