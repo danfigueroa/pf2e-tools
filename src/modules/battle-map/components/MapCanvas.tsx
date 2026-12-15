@@ -727,13 +727,16 @@ export const MapCanvas = memo(function MapCanvas({
             const dx = (w.x - g.sx) / CELL_PX
             const dy = (w.y - g.sy) / CELL_PX
             g.rect = g.corner ? resizeFrom(g.start, g.corner, dx) : { ...g.start, x: g.start.x + dx, y: g.start.y + dy }
-            const el = imageRef.current
-            if (el) {
-                el.style.transform = `translate(${g.rect.x * CELL_PX}px, ${g.rect.y * CELL_PX}px)`
-                el.style.width = `${g.rect.w * CELL_PX}px`
-                el.style.height = `${g.rect.h * CELL_PX}px`
-            }
+            placeImage(g.rect)
         }
+    }
+
+    const placeImage = (r: ImageRect) => {
+        const el = imageRef.current
+        if (!el) return
+        el.style.transform = `translate(${r.x * CELL_PX}px, ${r.y * CELL_PX}px)`
+        el.style.width = `${r.w * CELL_PX}px`
+        el.style.height = `${r.h * CELL_PX}px`
     }
 
     const onPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -799,6 +802,13 @@ export const MapCanvas = memo(function MapCanvas({
     // reenquadra com folga: com a imagem ocupando a tela toda, as alças de
     // baixo caíam sob o painel e os botões de zoom.
     useEffect(() => {
+        // Esc pode trocar a ferramenta antes de soltar o ponteiro. Descarte a prévia sem gravar.
+        const g = gesture.current
+        if (g?.kind === 'image') placeImage(g.start)
+        if (g?.kind === 'draw' || g?.kind === 'image' || g?.kind === 'area' || g?.kind === 'ruler') {
+            gesture.current = null
+            pointers.current.clear()
+        }
         clearOverlay()
         if (tool === 'image' && dataRef.current.meta.imageRect) fit(0.6)
         else schedule()

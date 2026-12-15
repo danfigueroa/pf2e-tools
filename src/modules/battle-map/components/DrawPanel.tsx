@@ -8,7 +8,6 @@ import {
     DialogContent,
     DialogContentText,
     DialogTitle,
-    Paper,
     ToggleButton,
     ToggleButtonGroup,
     Typography,
@@ -39,22 +38,7 @@ export const DrawPanel = ({ style, onChange, onClearAll, count }: Props) => {
     const erasing = style.mode === 'erase'
 
     return (
-        <Paper
-            elevation={6}
-            onPointerDown={(e) => e.stopPropagation()}
-            sx={{
-                position: 'absolute',
-                left: 12,
-                bottom: 12,
-                p: 1.5,
-                width: 280,
-                maxWidth: 'calc(100% - 88px)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 1.25,
-                zIndex: 3,
-            }}
-        >
+        <>
             <ToggleButtonGroup
                 size="small"
                 exclusive
@@ -130,6 +114,6 @@ export const DrawPanel = ({ style, onChange, onClearAll, count }: Props) => {
                         {tr('Limpar', 'Clear')}</Button>
                 </DialogActions>
             </Dialog>
-        </Paper>
+        </>
     )
 }

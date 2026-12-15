@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Box, Chip, Paper, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material'
+import { Box, Chip, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material'
 import { AREA_FEET, AREA_LABELS, type AreaShape, type AreaStyle } from '../areas'
 import { ink } from '../../../theme'
 import { ColorSwatches } from './ColorSwatches'
@@ -24,7 +24,7 @@ const HOW_TO: Record<AreaShape, string> = {
  * Ferramenta Área: explosão, emanação, cone e linha medidos pela regra do
  * PF2e, com a contagem de criaturas atingidas.
  *
- * É uma CONSULTA, como a régua: a área aparece só para quem está medindo,
+ * É uma CONSULTA, como a régua: a área é compartilhada ao vivo,
  * fica até o próximo clique e nunca é gravada no mapa.
  */
 export const AreaPanel = ({ style, onChange }: Props) => {
@@ -38,21 +38,7 @@ export const AreaPanel = ({ style, onChange }: Props) => {
     }
 
     return (
-        <Paper
-            elevation={6}
-            onPointerDown={(e) => e.stopPropagation()}
-            sx={{
-                position: 'absolute',
-                left: 12,
-                bottom: 12,
-                p: 1.5,
-                width: 340,
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 1.25,
-                zIndex: 3,
-            }}
-        >
+        <>
             <ToggleButtonGroup
                 size="small"
                 exclusive
@@ -92,7 +78,7 @@ export const AreaPanel = ({ style, onChange }: Props) => {
             <ColorSwatches value={style.color} onChange={(color) => onChange({ ...style, color })} />
 
             <Typography variant="caption" sx={{ color: ink.secondary }}>
-                {HOW_TO[style.mode]} {tr('Ela some no próximo clique ou ao trocar de ferramenta, e só você a vê.', 'It goes away on the next click or when switching tools, and only you see it.')}</Typography>
-        </Paper>
+                {HOW_TO[style.mode]} {tr('A mesa vê a área ao vivo. Troque de ferramenta para removê-la.', 'The table sees the area live. Switch tools to clear it.')}</Typography>
+        </>
     )
 }

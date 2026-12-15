@@ -1,3 +1,4 @@
+import { MapToolPanel } from './components/MapToolPanel'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import {
@@ -9,27 +10,17 @@ import {
     CircularProgress,
     IconButton,
     Paper,
-    ToggleButton,
-    ToggleButtonGroup,
     Tooltip,
     Typography,
 } from '@mui/material'
 import {
     Add as ZoomInIcon,
     CenterFocusStrong as FitIcon,
-    Image as ImageIcon,
     Layers as MapsIcon,
-    PanTool as SelectIcon,
     Remove as ZoomOutIcon,
-    Straighten as RulerIcon,
-    Brush as DrawIcon,
-    BlurCircular as AreaIcon,
     Close as CloseIcon,
-    TouchApp as PingIcon,
-    Casino as DiceIcon,
     Description as SheetIcon,
     VisibilityOff as HiddenIcon,
-    Menu as MenuIcon,
 } from '@mui/icons-material'
 import { MapCanvas, type CanvasApi, type MapTool, type TokenView } from './components/MapCanvas'
 import { MapListDrawer } from './components/MapListDrawer'
@@ -43,7 +34,7 @@ import { DrawPanel } from './components/DrawPanel'
 import { AreaPanel } from './components/AreaPanel'
 import { DicePanel } from './components/DicePanel'
 import { TurnOrder } from './components/TurnOrder'
-import { useLayoutMenu } from '../../layouts/menuContext'
+import { MapToolbar } from './components/MapToolbar'
 import { postRoll } from '../../services/rolls'
 import type { TableRoll } from '../../dice/tableRoll'
 import { AREA_FEET, type AreaStyle } from './areas'
@@ -143,7 +134,6 @@ export const BattleMapPage = () => {
     const navigate = useNavigate()
     const id = routeId ?? null
 
-    const menu = useLayoutMenu()
     // Quem é GM vem da CONTA (o papel na mesa): o GM vê sempre todas as ferramentas do mapa e o
     // jogador nunca as vê. O interruptor "Modo GM" de antes do login saiu (decisão do usuário), e o
     // servidor decide pelo papel do mesmo jeito.
@@ -165,6 +155,18 @@ export const BattleMapPage = () => {
     // GM: o token cuja imagem está sendo enquadrada.
     const [fitFor, setFitFor] = useState<string | null>(null)
     const [tapped, setTapped] = useState<{ id: string; anchor: HTMLElement } | null>(null)
+    useEffect(() => {
+        if (tool === 'select' && !diceOpen) return
+        const escape = (e: KeyboardEvent) => {
+            if (e.key !== 'Escape' || e.repeat || e.defaultPrevented || document.querySelector('.MuiModal-root:not([aria-hidden="true"]), [role="dialog"]')) return
+            const target = e.target as HTMLElement | null
+            if (target?.isContentEditable || target?.matches('input, textarea, select')) return
+            if (diceOpen) setDiceOpen(false)
+            else setTool('select')
+        }
+        window.addEventListener('keydown', escape)
+        return () => window.removeEventListener('keydown', escape)
+    }, [tool, diceOpen])
     const [resolving, setResolving] = useState(!routeId)
     // O aviso "os tokens vêm da Iniciativa" cobre metade do mapa no celular:
     // fechado uma vez, fica fechado nesta aba.
@@ -314,6 +316,7 @@ export const BattleMapPage = () => {
                 // O MainLayout não põe moldura em /mapa (sem padding, sem
                 // AppBar): o mapa ocupa a tela inteira, menos o painel da ficha.
                 flex: 1,
+                containerType: 'inline-size',
                 minWidth: 0,
                 height: '100%',
                 position: 'relative',
@@ -357,123 +360,16 @@ export const BattleMapPage = () => {
                     '& > *': { pointerEvents: 'auto' },
                 }}
             >
-                <Paper
-                    elevation={4}
-                    sx={{
-                        alignSelf: 'stretch',
-                        px: 1,
-                        py: 0.5,
-                        display: 'flex',
-                        alignItems: 'center',
-                        flexWrap: 'wrap',
-                        gap: 1,
-                        backgroundColor: green.main,
-                        color: onFrame.page,
-                        borderBottom: `2px solid ${gold.main}`,
-                    }}
-                >
-                    {menu && (
-                        <Button
-                            variant="contained"
-                            onClick={menu.openMenu}
-                            startIcon={<MenuIcon />}
-                            aria-label={tr("Abrir o menu de navegação", 'Open the navigation menu')}
-                            sx={{
-                                flex: '0 0 auto',
-                                fontWeight: 700,
-                                color: green.deepest,
-                                backgroundColor: gold.bright,
-                                '&:hover': { backgroundColor: gold.main },
-                            }}
-                        >
-                            Menu
-                        </Button>
-                    )}
-                    <Button
-                        onClick={() => setDrawer(true)}
-                        startIcon={<MapsIcon />}
-                        sx={{ color: gold.bright, fontWeight: 700, minWidth: 0, maxWidth: { xs: 160, sm: 280 } }}
-                    >
-                        <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            {data?.meta.name ?? tr('Mapas', 'Maps')}
-                        </Box>
+                <MapToolbar gm={gm} name={data?.meta.name} tool={tool} select={setTool} openMaps={() => setDrawer(true)}
+                    diceOpen={diceOpen} toggleDice={() => setDiceOpen(o => !o)} />
+                {data && tool === 'ruler' && (
+                    <Button size="small" aria-label={tr('Voltar a mover', 'Back to move')} onClick={() => setTool('select')} startIcon={<CloseIcon />}
+                        sx={{ bgcolor: green.deepest, color: onFrame.page, border: `1px solid ${gold.main}`, borderRadius: 6, px: 1.5, '@container (max-width: 680px)': { alignSelf: 'flex-end' },
+                            '&:hover': { bgcolor: green.mid } }}>
+                        {tr('Arraste para medir', 'Drag to measure')}
+                        <Box component="kbd" sx={{ ml: 1, color: gold.bright }}>Esc</Box>
                     </Button>
-
-                    <ToggleButtonGroup
-                        size="small"
-                        exclusive
-                        value={tool}
-                        onChange={(_, v: MapTool | null) => { if (v) setTool(v) }}
-                        sx={{
-                            '& .MuiToggleButton-root': {
-                                color: onFrame.page,
-                                borderColor: `${gold.main}66`,
-                                px: { xs: 1, sm: 1.5 },
-                                '&.Mui-selected': { color: green.deepest, backgroundColor: gold.bright },
-                                '&.Mui-selected:hover': { backgroundColor: gold.bright },
-                            },
-                        }}
-                    >
-                        <ToggleButton value="select" aria-label={tr("Mover tokens", 'Move tokens')}>
-                            <SelectIcon fontSize="small" />
-                            <Box component="span" sx={{ ml: 0.75, display: { xs: 'none', sm: 'inline' } }}>Mover</Box>
-                        </ToggleButton>
-                        <ToggleButton value="ruler" aria-label={tr("Régua", 'Ruler')}>
-                            <RulerIcon fontSize="small" />
-                            <Box component="span" sx={{ ml: 0.75, display: { xs: 'none', sm: 'inline' } }}>{tr('Régua', 'Ruler')}</Box>
-                        </ToggleButton>
-                        <ToggleButton value="draw" aria-label={tr("Desenhar", 'Draw')}>
-                            <DrawIcon fontSize="small" />
-                            <Box component="span" sx={{ ml: 0.75, display: { xs: 'none', sm: 'inline' } }}>{tr('Desenhar', 'Draw')}</Box>
-                        </ToggleButton>
-                        <ToggleButton value="area" aria-label={tr("Área de efeito", 'Area of effect')}>
-                            <AreaIcon fontSize="small" />
-                            <Box component="span" sx={{ ml: 0.75, display: { xs: 'none', sm: 'inline' } }}>{tr('Área', 'Area')}</Box>
-                        </ToggleButton>
-                        {gm && (
-                            <ToggleButton value="image" aria-label={tr("Camada do mapa", 'Map layer')}>
-                                <ImageIcon fontSize="small" />
-                                <Box component="span" sx={{ ml: 0.75, display: { xs: 'none', sm: 'inline' } }}>{tr('Mapa', 'Map')}</Box>
-                            </ToggleButton>
-                        )}
-                    </ToggleButtonGroup>
-
-                    {/* Fora do seletor: abre um painel sem trocar a ferramenta ativa. */}
-                    <Button
-                        size="small"
-                        aria-pressed={diceOpen}
-                        onClick={() => setDiceOpen((o) => !o)}
-                        startIcon={<DiceIcon fontSize="small" />}
-                        sx={{
-                            color: diceOpen ? green.deepest : onFrame.page,
-                            backgroundColor: diceOpen ? gold.bright : 'transparent',
-                            border: `1px solid ${gold.main}66`,
-                            '&:hover': { backgroundColor: diceOpen ? gold.bright : `${gold.main}33` },
-                        }}
-                    >
-                        <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>{tr('Dados', 'Dice')}</Box>
-                    </Button>
-
-                    {/* Logo depois das ferramentas, onde o olho já está: no canto
-                        oposto da barra, ninguém achava. */}
-                    <Tooltip title={tr("Clique duas vezes em qualquer ponto do mapa: um anel dourado pisca ali na tela de todos da mesa por alguns segundos. Vale em qualquer ferramenta (menos em cima de um token). Com o mouse sobre um token seu, a tecla F vira a imagem dele na horizontal.", 'Double-click anywhere on the map: a golden ring flashes there on everyone\'s screen at the table for a few seconds. Works with any tool (except over a token). With the mouse over one of your tokens, the F key flips its image horizontally.')}>
-                        <Box
-                            sx={{
-                                display: { xs: 'none', md: 'flex' },
-                                alignItems: 'center',
-                                gap: 0.5,
-                                color: onFrame.page,
-                                fontSize: '0.8rem',
-                                cursor: 'help',
-                            }}
-                        >
-                            <PingIcon fontSize="small" sx={{ color: gold.bright }} />
-                            {tr('Clique duplo: ping · F: virar token', 'Double-click: ping · F: flip token')}</Box>
-                    </Tooltip>
-
-                    <Box sx={{ flex: 1 }} />
-
-                </Paper>
+                )}
 
                 {data?.private && gm && (
                     <Alert
@@ -491,7 +387,7 @@ export const BattleMapPage = () => {
                     <Alert
                         severity="info"
                         sx={{ width: 'min(520px, 100%)' }}
-                        action={<Button color="inherit" size="small" onClick={() => openMap(activeId)}>Ir</Button>}
+                        action={<Button color="inherit" size="small" onClick={() => openMap(activeId)}>{tr('Ir', 'Go')}</Button>}
                     >
                         {tr('A mesa está em outro mapa.', 'The table is on another map.')}</Alert>
                 )}
@@ -518,8 +414,6 @@ export const BattleMapPage = () => {
                 )}
             </Box>
 
-            {data && <TurnOrder tokens={data.tokens} turn={data.turn} />}
-
             {/* Zoom */}
             {data && (
                 <Paper
@@ -532,7 +426,8 @@ export const BattleMapPage = () => {
                         display: 'flex',
                         flexDirection: 'column',
                         alignItems: 'center',
-                        backgroundColor: green.main,
+                        backgroundColor: green.main, borderRadius: 3, border: `1px solid ${gold.main}77`,
+                        '& .MuiIconButton-root:hover': { color: gold.bright, bgcolor: green.mid },
                         '& .MuiIconButton-root': { color: onFrame.page, width: 44, height: 44 },
                     }}
                 >
@@ -547,17 +442,23 @@ export const BattleMapPage = () => {
                 </Paper>
             )}
 
-            {gm && tool === 'image' && data && <ImagePanel meta={data.meta} onChange={onMeta} />}
+            <Box sx={{ position: 'absolute', left: 12, top: 74, bottom: 12, width: 'calc(100% - 88px)', zIndex: 2,
+                display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 1.5,
+                pointerEvents: 'none', '& > *': { pointerEvents: 'auto' } }}>
+                {data && <TurnOrder views={views} tokens={data.tokens} turn={data.turn} />}
+                {data && id && (tool === 'draw' || tool === 'area' || (gm && tool === 'image')) && (
+                    <MapToolPanel key={tool} tool={tool} onClose={() => setTool('select')}>
+                        {tool === 'image' && <ImagePanel meta={data.meta} onChange={onMeta} />}
+                        {tool === 'area' && <AreaPanel style={areaStyle} onChange={changeAreaStyle} />}
+                        {tool === 'draw' && (
+                            <DrawPanel style={drawStyle} onChange={changeDrawStyle}
+                                count={Object.keys(data.drawings ?? {}).length}
+                                onClearAll={gm ? () => void clearDrawings(id) : undefined} />
+                        )}
+                    </MapToolPanel>
+                )}
+            </Box>
             {data && id && diceOpen && <DicePanel onRoll={onRoll} />}
-            {tool === 'area' && data && <AreaPanel style={areaStyle} onChange={changeAreaStyle} />}
-            {tool === 'draw' && data && id && (
-                <DrawPanel
-                    style={drawStyle}
-                    onChange={changeDrawStyle}
-                    count={Object.keys(data.drawings ?? {}).length}
-                    onClearAll={gm ? () => void clearDrawings(id) : undefined}
-                />
-            )}
 
             {/* Estados vazios */}
             {(resolving || (id && !data && !error && !hidden)) && (
@@ -567,8 +468,9 @@ export const BattleMapPage = () => {
             )}
             {!resolving && (!id || error || hidden) && (
                 <Box sx={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', p: 2 }}>
-                    <Card sx={{ maxWidth: 420 }}>
+                    <Card sx={{ maxWidth: 420, borderRadius: 4, borderTop: `4px solid ${gold.main}` }}>
                         <CardContent sx={{ textAlign: 'center' }}>
+                            <MapsIcon sx={{ color: gold.bright, bgcolor: green.main, p: 1.5, borderRadius: 3, fontSize: 56, mb: 1 }} />
                             <Typography variant="h5" component="h1" sx={{ fontWeight: 700, mb: 1 }}>
                                 {hidden ? tr('Mapa ainda não revelado', 'Map not revealed yet') : error ? tr('Mapa não encontrado', 'Map not found') : tr('Mapa de Combate', 'Battle Map')}
                             </Typography>
@@ -627,7 +529,7 @@ export const BattleMapPage = () => {
                             height: 64,
                             borderRadius: '8px 0 0 8px',
                             color: gold.bright,
-                            backgroundColor: 'rgba(14, 36, 25, 0.7)',
+                            backgroundColor: green.main,
                             '&:hover': { backgroundColor: green.deepest },
                         }}
                     >

@@ -3,10 +3,26 @@ import { Box, IconButton, Paper, Typography } from '@mui/material'
 import ExpandLessIcon from '@mui/icons-material/ExpandLess'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import type { TokenDescriptor } from '../../../services/maps'
-import { gold, green, mapChrome, onFrame } from '../../../theme'
+import { gold, green, chrome, TOKEN_PC, TOKEN_NPC, onFrame } from '../../../theme'
 import { tr } from '../../../i18n'
+import { useImageUrl } from '../../../services/images'
+import { initials } from '../geometry'
+import type { TokenView } from './MapCanvas'
+import { useArmed } from '../../../motion/motion'
+
+function Portrait({ token, image }: { token: TokenDescriptor; image?: string | null }) {
+    const url = useImageUrl(image)
+    return <Box component="span" aria-hidden sx={{
+        width: 30, height: 30, flexShrink: 0, display: 'grid', placeItems: 'center', overflow: 'hidden',
+        borderRadius: '50%', color: chrome.text, fontSize: '.72rem', fontWeight: 700, bgcolor: green.deepest,
+        border: `2px solid ${token.kind === 'pc' ? TOKEN_PC : TOKEN_NPC}`,
+    }}>
+        {url ? <Box component="img" src={url} alt="" sx={{ width: 1, height: 1, objectFit: 'cover' }} /> : initials(token.name)}
+    </Box>
+}
 
 interface Props {
+    views: Map<string, TokenView>
     tokens: Record<string, TokenDescriptor>
     /** Id do token que está no turno (`null` = encontro não iniciado). */
     turn: string | null
@@ -28,7 +44,8 @@ function ordered(tokens: Record<string, TokenDescriptor>): Array<{ id: string; t
  * da Iniciativa, com o turno ativo em destaque. Somente leitura — quem muda o
  * turno é a Iniciativa.
  */
-export const TurnOrder = ({ tokens, turn }: Props) => {
+export const TurnOrder = ({ tokens, turn, views }: Props) => {
+    const armed = useArmed()
     const [open, setOpen] = useState(() => {
         try { return localStorage.getItem(OPEN_KEY) !== '0' } catch { return true }
     })
@@ -52,16 +69,12 @@ export const TurnOrder = ({ tokens, turn }: Props) => {
             elevation={4}
             onPointerDown={(e) => e.stopPropagation()}
             sx={{
-                position: 'absolute',
-                left: 12,
-                top: 64,
-                zIndex: 2,
-                width: 190,
-                maxHeight: 'calc(100% - 200px)',
+                width: 210, borderRadius: 3, minHeight: 40,
+                maxHeight: 'calc(100% - 100px)',
                 display: 'flex',
                 flexDirection: 'column',
                 overflow: 'hidden',
-                backgroundColor: green.main,
+                backgroundColor: green.deepest,
                 color: onFrame.page,
                 borderTop: `2px solid ${gold.main}`,
             }}
@@ -70,9 +83,10 @@ export const TurnOrder = ({ tokens, turn }: Props) => {
                 <Typography
                     component="h2"
                     variant="overline"
-                    sx={{ flex: 1, color: gold.bright, fontWeight: 700, lineHeight: 2.2 }}
+                    noWrap sx={{ flex: 1, color: gold.bright, fontWeight: 700, lineHeight: 2.2 }}
                 >
-                    {tr('Turnos', 'Turns')}</Typography>
+                    {open ? tr('Turnos', 'Turns') : (turn && tokens[turn]?.name) || tr('Turnos', 'Turns')}</Typography>
+                {open && <Box component="span" sx={{ fontSize: '.75rem', px: 1, borderRadius: 3, bgcolor: chrome.active }}>{list.length}</Box>}
                 <IconButton
                     size="small"
                     aria-label={open ? tr('Recolher a ordem de turnos', 'Collapse the turn order') : tr('Mostrar a ordem de turnos', 'Show the turn order')}
@@ -101,10 +115,15 @@ export const TurnOrder = ({ tokens, turn }: Props) => {
                                     alignItems: 'center',
                                     gap: 0.75,
                                     px: 1.25,
-                                    py: 0.4,
+                                    py: .65,
                                     fontSize: '0.85rem',
                                     borderLeft: `3px solid ${active ? gold.bright : 'transparent'}`,
                                     backgroundColor: active ? green.mid : 'transparent',
+                                    color: active ? gold.bright : chrome.text,
+                                    '@media (prefers-reduced-motion: no-preference)': armed ? {
+                                        transition: 'background-color 300ms, color 300ms, border-color 300ms',
+                                        '& [aria-hidden]': { transition: 'transform 300ms', transform: active ? 'scale(1.1)' : 'none' },
+                                    } : {},
                                     opacity: token.defeated ? 0.5 : 1,
                                 }}
                             >
@@ -114,18 +133,7 @@ export const TurnOrder = ({ tokens, turn }: Props) => {
                                 >
                                     {i + 1}
                                 </Box>
-                                <Box
-                                    component="span"
-                                    aria-hidden
-                                    sx={{
-                                        width: 8,
-                                        height: 8,
-                                        flex: '0 0 auto',
-                                        borderRadius: '50%',
-                                        // PC em dourado, criatura em branco-pergaminho: distingue sem texto extra.
-                                        backgroundColor: token.kind === 'pc' ? gold.bright : mapChrome.text,
-                                    }}
-                                />
+                                <Portrait token={token} image={views.get(id)?.image} />
                                 <Box
                                     component="span"
                                     sx={{

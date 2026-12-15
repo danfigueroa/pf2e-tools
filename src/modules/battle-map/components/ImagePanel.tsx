@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Alert, Box, Button, CircularProgress, Paper, TextField, Typography } from '@mui/material'
+import { Alert, Box, Button, CircularProgress, TextField, Typography } from '@mui/material'
 import { Image as ImageIcon } from '@mui/icons-material'
 import { MAP_MAX_SIDE, deleteImage, imageErrorText, isLocalImage, shrinkImage, uploadImage } from '../../../services/images'
 import { ink } from '../../../theme'
@@ -73,23 +73,7 @@ export const ImagePanel = ({ meta, onChange }: Props) => {
     )
 
     return (
-        <Paper
-            elevation={6}
-            onPointerDown={(e) => e.stopPropagation()}
-            sx={{
-                position: 'absolute',
-                left: 12,
-                bottom: 12,
-                p: 1.5,
-                width: 280,
-                maxWidth: 'calc(100% - 88px)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 1,
-                zIndex: 3,
-            }}
-        >
-            <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>{tr('Imagem do mapa', 'Map image')}</Typography>
+        <>
             <input
                 ref={input}
                 type="file"
@@ -121,6 +105,6 @@ export const ImagePanel = ({ meta, onChange }: Props) => {
                     {tr('Imagem só neste aparelho: o servidor não tem armazenamento de imagens.', 'Image only on this device: the server has no image storage.')}</Alert>
             )}
             {error && <Alert severity="error" sx={{ py: 0 }}>{error}</Alert>}
-        </Paper>
+        </>
     )
 }
