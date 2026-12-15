@@ -98,3 +98,8 @@ Registro do que subiu nas áreas sem `PROGRESSO.md` próprio, com os commits.
 - **2026-12-15** — A entrada e a navegação compartilham a mesma marca (`c0ab64c`, `bf6327c`). O menu lateral dá acesso à busca e destaca a página aberta.
 - A coleção permite rever a última conquista e filtrar os troféus ganhos ou secretos (`07e1768`). A cerimônia e a subida de nível ganharam órbitas e cometas (`55c61b1`), e o pódio recebeu nova iluminação (`b5ca9f5`).
 - Estatísticas reúne os indicadores e destaques em cartões adaptáveis (`4463209`). O gráfico permite conferir a frequência de cada face no dado 3D (`dcd030d`). A navegação por seções leva da sessão às rolagens de cada personagem, com busca por nome (`f77cfc8`).
+
+## Ficha Virtual — recursos, combate e inventário
+
+- Os recursos dividem espaço com atalhos para rolar um dado na cor do jogador (`7675110`). Os poderes aparecem em cartões com suas ações (`49b4602`).
+- O emblema de cada ataque abre a rolagem de golpe com os modificadores habituais (`5a0dd71`). O inventário destaca as dádivas da relíquia (`18d6d2b`) e reúne os companheiros de combate com seus tokens (`4690f77`).
