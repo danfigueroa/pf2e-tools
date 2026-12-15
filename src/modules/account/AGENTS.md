@@ -1,14 +1,12 @@
-# Conta e tela de entrada (`LoginPage.tsx`, `LoginLayout.tsx`, `onboarding/`, `components/AuthGate.tsx`)
+# Conta e tela de entrada (`LoginPage.tsx`, `PublicLogin.tsx`, `onboarding/`, `components/AuthGate.tsx`)
 
 - Carregue cada entrada sob demanda pelo `AuthGate` para que a vitrine fique fora do bundle de quem já está logado.
 - No modo público (`VITE_SAAS_ENABLED=1`), use `PublicLanding` com a vitrine guiada e `PublicLogin` para cadastro por
   código de e-mail sem convite. Mantenha usuário e senha só no login de contas existentes para preservar suas fichas.
 - Na retomada por e-mail, guarde apenas o endereço e a hora de envio na aba. Limpe-os ao entrar. Nunca persista o código
   ou a senha. Mantenha um único campo com `one-time-code` para aceitar colagem e preenchimento automático.
-- No modo privado (`LoginPage`), mantenha o cadastro por convite e a disposição do painel abaixo.
-- Formulário num painel de pergaminho. Desktop: logo empilhado grande no topo (a versão `fundo-escuro` no tema escuro, onde
-  o painel é escuro) e os seletores de idioma e tema no canto do painel; celular: logo horizontal e seletores no cabeçalho
-  verde. A coluna verde fica só para o título e a vitrine, que é o destaque da página.
+- Use a mesma PublicLanding nos dois modos para que o visual publicado corresponda à prévia. Escolha os passos e o
+  formulário por publicAccounts. Sem cadastro público, carregue InviteForm no diálogo e preserve o convite.
 - **Vitrine "Conheça o Dice Lair"**: cenas animadas **desenhadas em código** (decisão do usuário: nada de captura de tela),
   com dados fictícios e **sem rede** — a tela é pública. Cena nova = um arquivo em `onboarding/scenes/` + entrada em `SCENES`.
   - Cada cena **imita a tela real** do módulo (mesmos cartões, rótulos, ícones e cores, em miniatura): a vitrine promete o
@@ -17,8 +15,6 @@
     rede e chunks pesados para a tela de entrada.
   - Desenhe a cena para **560 × 260 px** (248 no `xs`). Acima disso o `SceneFrame` a **amplia por escala** (até 1,75×), em
     vez de esticar: ela continua idêntica, só maior. Nunca dependa da largura real do palco dentro da cena.
-  - No modo privado, do `lg` para cima a escolha da ferramenta vira as abas da janela (a ativa tem a cor da tela da cena); abaixo, a grade
-    4 × 2 sob a legenda. É o mesmo DOM, reposicionado por `gridTemplateAreas`.
   - Toque simulado = `Tap` sobre o botão apertado. Texto sobre a moldura verde = `chrome.text`, nunca `onSolid` (some no escuro).
   - Defina duração e legenda de cada passo em `SCENES.beats`. Use o `step` da vitrine para sincronizar a ação, a legenda
     pública e a barra de progresso. Use CSS para movimento e desenhe o d20 em canvas só durante a rotação.

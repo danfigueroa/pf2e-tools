@@ -18,6 +18,9 @@ Registro do que subiu nas áreas sem `PROGRESSO.md` próprio, com os commits.
 
 ## Tela de entrada
 
+- **2026-12-15 — Mesma vitrine nos dois modos** (`96b5a5b`). A configuração de contas escolhe o formulário e os
+  primeiros passos. A página inicial, a marca e as animações são as mesmas mesmo com o cadastro público desligado.
+
 - **2026-12-15 — Vitrine e acesso público.** As cenas guiadas mostram as ferramentas em uso e permitem pausar ou
   escolher a demonstração (`a73e7ab`). A entrada pública ganhou identidade visual, paisagem e d20 interativo. O cadastro
   por e-mail permite retomar a confirmação e preserva o convite opcional (`b1278fd`). A ativação do modo público continua
