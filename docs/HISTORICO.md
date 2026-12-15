@@ -48,6 +48,13 @@ Registro do que subiu nas áreas sem `PROGRESSO.md` próprio, com os commits.
   versão do catálogo e progresso da importação. Conferido a 375 e 1280 px e no tema escuro. Commits: `3054116` (cores),
   `db1f96b` (esqueleto), `b50f728` (membros), `20cc140` (configurações), `a23976a` (painel), `f0a09a6` (regras),
   `1274116` (regra).
+- **2026-12-15 — As mesmas telas no visual da Wiki e do Diário.** O cabeçalho ganhou um medalhão gravado e o contexto em
+  ouro. A faixa escura tem a gravura ao fundo. As seções viraram cartões de pergaminho com cabeçalho escuro e placa gravada.
+  A situação de cada linha (papel, conta, livro, importação) aparece numa faixa colorida à esquerda, e os números do
+  painel ficam em ladrilhos com ícone. O convite novo escolhe o papel em cartões ilustrados, os convites ativos parecem
+  bilhetes e os diálogos usam o título gravado. Conferido a 360 e 1440 px no tema escuro. Commits: `e727590` (gravura
+  genérica), `d30cbb3` (esqueleto e regra), `20b6e2b` (membros), `2c4036e` (configurações), `58f814e` (painel),
+  `8156f84` (regras).
 
 ## Contas e abertura pública
 
