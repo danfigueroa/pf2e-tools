@@ -22,7 +22,7 @@ export const tint = {
 export const warmShadow = isDark ? '0 1px 2px #0000004D, 0 4px 12px #00000040' : '0 1px 2px #23201A0F, 0 4px 12px #23201A0D';
 
 export const cardSx = {
-  bgcolor: parchment.paper, border: `1px solid ${rule}`, borderRadius: '6px', boxShadow: warmShadow,
+  bgcolor: parchment.paper, border: `1px solid ${rule}`, borderRadius: '14px', minWidth: 0, boxShadow: warmShadow,
 };
 
 /** Botão cheio de ouro ("Subir de nível", "Revisar e aplicar"): tinta da moldura sobre o ouro vivo. */
@@ -46,3 +46,14 @@ export type ContentBadgeKind = 'mesa' | 'legacy' | 'out' | 'uncommon' | 'rare' |
 
 /** Gaveta ou menu aberto de dentro de um Dialog: o `zIndex.drawer` padrão fica atrás dele. */
 export const ABOVE_DIALOG = { zIndex: (t: Theme) => t.zIndex.modal + 1 };
+
+export const pressSx = {
+  '&:is(button,a,[role="button"]):not(:disabled)': {
+    '&:hover, &:focus-visible': { boxShadow: 'inset 0 0 0 1px ' + gold.main + ', ' + warmShadow },
+    '@media (prefers-reduced-motion: no-preference)': {
+      transition: 'transform 180ms ease-out, box-shadow 180ms, background-color 180ms',
+      '@media (hover: hover)': { '&:hover': { transform: 'translateY(-2px)' } },
+      '&:active': { transform: 'scale(.98)' },
+    },
+  },
+} as const;

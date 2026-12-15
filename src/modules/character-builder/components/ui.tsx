@@ -5,7 +5,7 @@ import {
 } from '../../../theme';
 import { tr } from '../../../i18n';
 import type { Rank } from '../engine/types';
-import { labelSx, RANK_LABEL, tint, warmShadow, type ContentBadgeKind } from './uiTokens';
+import { pressSx, labelSx, RANK_LABEL, tint, warmShadow, type ContentBadgeKind } from './uiTokens';
 
 /*
  * Primitivas do redesign do Criador ("livro, não formulário"): fólio de escolha, cartão de slot, pílula e pips de
@@ -27,6 +27,7 @@ export const Label = ({ children, sx }: { children: ReactNode; sx?: SxProps<Them
 export function SectionHead({ children, note, component = 'h3' }: { children: ReactNode; note?: ReactNode; component?: 'h2' | 'h3' | 'div' }) {
   return (
     <Box component={component} sx={{
+      '& > span:first-child::before': { content: '"◆"', fontSize: 11, mr: 1, color: gold.main },
       m: 0, fontFamily: displayFont, fontWeight: 600, fontSize: 14, letterSpacing: '.06em', color: ink.primary, pb: 0.75,
       borderBottom: `1px solid ${gold.main}`, display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 1, flexWrap: 'wrap',
     }}>
@@ -40,7 +41,7 @@ export function SectionHead({ children, note, component = 'h3' }: { children: Re
 export function BandHead({ children, right }: { children: ReactNode; right?: ReactNode }) {
   return (
     <Box sx={{
-      bgcolor: green.main, color: chrome.text, fontFamily: displayFont, fontWeight: 600, fontSize: 15, letterSpacing: '.04em',
+      background: `linear-gradient(120deg, ${green.mid}, ${green.deepest})`, color: chrome.text, fontFamily: displayFont, fontWeight: 600, fontSize: 15, letterSpacing: '.04em',
       px: 1.75, py: 1.25, borderBottom: `2px solid ${gold.main}`, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1,
     }}>
       <Box component="span" sx={{ minWidth: 0 }}>{children}</Box>
@@ -172,7 +173,7 @@ export function Pips({ rank, name }: { rank: Rank; name: string }) {
         const color = on ? RANK_COLORS[rank * 2] : undefined;
         return (
           <Box key={p} component="span" aria-hidden sx={{
-            width: { xs: 24, sm: 22 }, height: { xs: 24, sm: 22 }, borderRadius: '4px', fontSize: 10, fontWeight: 700,
+            width: { xs: 24, sm: 22 }, height: { xs: 24, sm: 22 }, borderRadius: '50%', fontSize: 10, fontWeight: 700,
             display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
             border: `1px solid ${color ?? rule}`, bgcolor: color ?? 'transparent', color: on ? parchment.paper : ink.disabled,
           }}>{p}</Box>
@@ -199,7 +200,7 @@ export function SlotCard({ kicker, name, look = 'filled', why, trailing, onClick
   sx?: SxProps<Theme>;
 }) {
   const border = {
-    filled: `1px solid ${rule}`, todo: `1.5px dashed ${gold.main}`, auto: '1px solid transparent', warn: `1px solid ${status.warning}`, plan: `1px dashed ${rule}`,
+    filled: `1px solid ${rule}`, todo: `1px solid ${gold.main}`, auto: '1px solid transparent', warn: `1px solid ${status.warning}`, plan: `1px dashed ${rule}`,
   }[look];
   const bg = { filled: parchment.paper, todo: tint.gold, auto: parchment.sunken, warn: tint.warn, plan: 'transparent' }[look];
   const nameColor = look === 'todo' ? gold.deep : look === 'plan' ? ink.secondary : ink.primary;
@@ -214,7 +215,7 @@ export function SlotCard({ kicker, name, look = 'filled', why, trailing, onClick
     </>
   );
   const base: SxProps<Theme> = {
-    display: 'flex', alignItems: 'center', gap: 1.25, py: 1.125, pl: 1.5, pr: 0.75, borderRadius: '6px', bgcolor: bg, border,
+    display: 'flex', alignItems: 'center', gap: 1.25, py: 1.125, pl: 1.5, pr: 0.75, borderRadius: '13px', bgcolor: bg, border, ...pressSx,
     minHeight: 52, textAlign: 'left', width: 1, justifyContent: 'flex-start', font: 'inherit', color: 'inherit',
   };
   if (!onClick) return <Box sx={[base, ...(Array.isArray(sx) ? sx : [sx])]}>{body}</Box>;
@@ -238,13 +239,13 @@ export function Folio({ label, name, meta, icon, todo, onClick, disabled, traili
   return (
     <ButtonBase onClick={onClick} disabled={disabled || !onClick} data-view="" sx={{
       display: 'flex', alignItems: 'center', gap: 1.5, py: 1.5, pl: 1.75, pr: 1, width: 1, minHeight: 64, textAlign: 'left',
-      justifyContent: 'flex-start', borderRadius: '6px', bgcolor: todo ? tint.gold : parchment.paper,
+      justifyContent: 'flex-start', borderRadius: '13px', bgcolor: parchment.paper, ...pressSx, backgroundImage: `linear-gradient(105deg, ${todo ? tint.gold : tint.green}, transparent 75%)`,
       border: todo ? `1.5px dashed ${gold.main}` : `1px solid ${rule}`, boxShadow: todo ? 'none' : warmShadow, color: 'inherit',
       '&.Mui-disabled': { opacity: 1 },
     }}>
       {icon && (
         <Box component="span" aria-hidden sx={{
-          width: 40, height: 40, borderRadius: '50%', bgcolor: todo ? tint.gold : tint.green, color: todo ? gold.deep : greenInk.main,
+          width: 40, height: 40, borderRadius: '50%', background: `radial-gradient(circle at top, ${green.mid}, ${green.deepest})`, color: gold.bright, outline: `1px solid ${gold.main}`, outlineOffset: 2,
           display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none', '& svg': { fontSize: 20 },
         }}>{icon}</Box>
       )}
@@ -276,7 +277,7 @@ export function Notice({ tone, icon, children, action }: { tone: NoticeTone; ico
   const bg = { warn: tint.warn, info: tint.info, error: tint.error, ok: tint.ok }[tone];
   const fg = { warn: status.warning, info: status.info, error: status.error, ok: status.success }[tone];
   return (
-    <Box role={tone === 'error' ? 'alert' : undefined} sx={{ display: 'flex', gap: 1.25, p: 1.5, borderRadius: '6px', bgcolor: bg, alignItems: 'flex-start' }}>
+    <Box role={tone === 'error' ? 'alert' : undefined} sx={{ display: 'flex', gap: 1.25, p: 1.5, borderRadius: '13px', bgcolor: bg, alignItems: 'flex-start' }}>
       {icon && <Box component="span" aria-hidden sx={{ color: fg, display: 'flex', flex: 'none', '& svg': { fontSize: 20 } }}>{icon}</Box>}
       <Box sx={{ flex: 1, minWidth: 0, fontSize: 14, display: 'flex', flexDirection: 'column', gap: 0.75, overflowWrap: 'anywhere' }}>
         {children}
@@ -291,7 +292,7 @@ export type RibbonLook = 'done' | 'cur' | 'next' | 'plan';
 /** Um quadrado da trilha 1–20: pronto (verde), atual (ouro), próximo (tracejado ouro), planejado (tracejado). */
 export function RibbonCell({ n, look, pending, onClick, height = 28 }: { n: number; look: RibbonLook; pending?: boolean; onClick?: () => void; height?: number }) {
   const sx: SxProps<Theme> = {
-    height, borderRadius: '4px', fontSize: height > 30 ? 13 : 11, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center',
+    ...pressSx, height, borderRadius: '9px', fontSize: height > 30 ? 13 : 11, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center',
     position: 'relative', fontVariantNumeric: 'tabular-nums', minWidth: 0, width: 1,
     ...(look === 'done' && { bgcolor: greenInk.mid, color: parchment.paper }),
     ...(look === 'cur' && { bgcolor: gold.bright, color: green.deepest, boxShadow: `0 0 0 2px ${parchment.page}, 0 0 0 4px ${gold.main}` }),
@@ -326,12 +327,12 @@ export function LevelDisc({ n, look, size = 40 }: { n: number; look: RibbonLook;
 /** Linha de diferença: rótulo, antes (riscado), depois e o delta. */
 export function DiffRows({ rows }: { rows: { label: string; from?: string; to: string; delta?: string; why?: string }[] }) {
   return (
-    <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto auto auto', gap: '8px 10px', alignItems: 'center', fontSize: 14 }}>
+    <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,200px),1fr))', gap: 1, fontSize: 14 }}>
       {rows.map((r) => (
-        <Box key={r.label} sx={{ display: 'contents' }}>
-          <Box component="span" sx={{ minWidth: 0 }}>{r.label}{r.why && <Box component="span" sx={{ display: 'block', fontSize: 12, color: ink.secondary }}>{r.why}</Box>}</Box>
-          <Box component="span" sx={{ color: ink.disabled, textDecoration: r.from ? 'line-through' : 'none', fontVariantNumeric: 'tabular-nums' }}>{r.from ?? ''}</Box>
-          <Box component="span" sx={{ fontWeight: 700, color: greenInk.main, fontVariantNumeric: 'tabular-nums' }}>{r.to}</Box>
+        <Box key={r.label} sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center', borderRadius: 3, p: 1.5, bgcolor: tint.green, overflowWrap: 'anywhere' }}>
+          <Box component="span" sx={{ width: 1 }}>{r.label}{r.why && <Box component="span" sx={{ display: 'block', fontSize: 12, color: ink.secondary }}>{r.why}</Box>}</Box>
+          <Box component="span" sx={{ color: ink.disabled, textDecoration: r.from ? 'line-through' : 'none', fontVariantNumeric: 'tabular-nums' }}>{r.from}</Box>
+          <Box component="span" sx={{ fontWeight: 700, fontSize: 18, color: greenInk.main, fontVariantNumeric: 'tabular-nums' }}>{r.to}</Box>
           <Box component="span" sx={{ fontSize: 12, fontWeight: 700, color: status.success, bgcolor: r.delta ? tint.ok : 'transparent', borderRadius: 999, px: '7px', py: '1px', whiteSpace: 'nowrap' }}>{r.delta ?? ''}</Box>
         </Box>
       ))}
@@ -367,7 +368,7 @@ export function Pill({ look = 'default', children, onClick, disabled, title, sx 
   sx?: SxProps<Theme>;
 }) {
   const base: SxProps<Theme> = {
-    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 0.75, minHeight: { xs: 40, sm: 32 }, px: 1.375, borderRadius: 999,
+    ...pressSx, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 0.75, minHeight: { xs: 40, sm: 32 }, px: 1.375, borderRadius: 999,
     fontSize: 14, whiteSpace: 'nowrap', border: `1px solid ${rule}`, bgcolor: parchment.paper, color: ink.primary, font: 'inherit', fontWeight: 400,
     ...(look === 'sel' && { bgcolor: greenInk.main, borderColor: greenInk.main, color: parchment.paper, fontWeight: 600 }),
     ...(look === 'lock' && { bgcolor: parchment.sunken, borderStyle: 'dashed', color: ink.secondary }),
@@ -383,7 +384,7 @@ export function Pill({ look = 'default', children, onClick, disabled, title, sx 
 export function OptionRow({ label, value, onClick, control, last }: { label: ReactNode; value?: ReactNode; onClick?: () => void; control?: ReactNode; last?: boolean }) {
   const sx: SxProps<Theme> = {
     display: 'flex', alignItems: 'center', gap: 1.25, minHeight: 48, px: 1.75, width: 1, textAlign: 'left', justifyContent: 'flex-start',
-    borderBottom: last ? 0 : `1px solid ${rule}`, bgcolor: 'transparent', color: 'inherit', font: 'inherit',
+    ...pressSx, borderRadius: 3, mb: last ? 0 : .75, bgcolor: tint.green, color: 'inherit', font: 'inherit',
   };
   const body = (
     <>
