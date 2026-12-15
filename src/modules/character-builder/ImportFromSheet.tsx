@@ -1,3 +1,4 @@
+import { BookTitle } from './components/Chapter';
 import { useEffect, useState } from 'react';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import { Alert, Box, Button, LinearProgress, Paper, Typography } from '@mui/material';
@@ -64,8 +65,8 @@ export function ImportFromSheet({ slug, levelUp }: { slug: string; levelUp?: boo
 
   return (
     <Box sx={{ maxWidth: 720, mx: 'auto' }}>
-      <Typography component="h1" variant="h4" sx={{ mb: 2 }}>{tr('Importar para o Criador', 'Import into the Builder')}</Typography>
-      <Paper variant="outlined" sx={{ p: 2 }}>
+      <BookTitle chapter="start">{tr('Importar para o Criador', 'Import into the Builder')}</BookTitle>
+      <Paper variant="outlined" sx={{ p: 2, borderRadius: 4 }}>
         {error ? (
           <>
             <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>
