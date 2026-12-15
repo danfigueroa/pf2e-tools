@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Skeleton, TextField, Typography,
+  Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, InputAdornment, Skeleton, TextField, Typography,
 } from '@mui/material';
-import { Refresh as RefreshIcon } from '@mui/icons-material';
+import {
+  AutoStories as WikiIcon, Casino as RollIcon, Description as SheetIcon, Groups as PeopleIcon, Refresh as RefreshIcon,
+  Search as SearchIcon, TableRestaurant as TableIcon,
+} from '@mui/icons-material';
 import { useRole } from '../../services/auth';
 import {
   fetchPlatformAccounts, fetchPlatformStats, setLifetime,
   type AccountKind, type PlatformAccount, type PlatformStats, type Plan, type Revenue,
 } from '../../services/platformAdmin';
 import { timeAgo } from '../../layouts/format';
-import { BackstageHeader, Figure, Figures, Hero, Initials, Ledger, Panel, Row } from '../../components/Backstage';
-import { ACCOUNT_MIX, chrome, displayFont, gold, greenInk, ink, rule } from '../../theme';
+import { BackstageDialogTitle, BackstageHeader, Figure, Figures, Hero, Initials, Ledger, Panel, Row } from '../../components/Backstage';
+import { ACCOUNT_MIX, chrome, displayFont, gold, greenInk, ink, parchment, rule } from '../../theme';
 import { locale, tr } from '../../i18n';
 
 const n = (value: number | null | undefined) => (value ?? 0).toLocaleString(locale);
@@ -50,7 +53,7 @@ function AccountsHero({ stats, revenue }: { stats: PlatformStats; revenue: Reven
   const total = Math.max(1, a.total);
   const currencies = Object.entries(revenue.currencies ?? {});
   return (
-    <Hero label={tr('Resumo das contas', 'Accounts summary')} sx={{ display: 'flex', flexWrap: 'wrap', gap: { xs: 3, md: 5 } }}>
+    <Hero art="faction" label={tr('Resumo das contas', 'Accounts summary')} sx={{ display: 'flex', flexWrap: 'wrap', gap: { xs: 3, md: 5 } }}>
       <Box sx={{ flex: '3 1 340px', minWidth: 0 }}>
         <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1.5, flexWrap: 'wrap' }}>
           <Typography sx={{ fontFamily: displayFont, fontWeight: 700, fontSize: { xs: '2.75rem', sm: '3.5rem' }, lineHeight: 1, color: chrome.text }}>
@@ -94,7 +97,7 @@ function AccountsHero({ stats, revenue }: { stats: PlatformStats; revenue: Reven
         )}
       </Box>
 
-      <Box sx={{ flex: '2 1 240px', minWidth: 0, pl: { md: 5 }, pt: { xs: 2.5, md: 0 }, borderLeft: { md: `1px solid ${chrome.line}` }, borderTop: { xs: `1px solid ${chrome.line}`, md: 'none' } }}>
+      <Box sx={{ flex: '2 1 240px', minWidth: 0, alignSelf: 'flex-start', p: 2, borderRadius: 2, bgcolor: `${chrome.raised}E6`, border: `1px solid ${chrome.lineStrong}`, borderTop: `3px solid ${gold.bright}` }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
           <Typography sx={{ fontSize: '0.875rem', fontWeight: 700 }}>{tr('Receita mensal recorrente', 'Monthly recurring revenue')}</Typography>
           {revenue.mode === 'test' && (
@@ -143,7 +146,7 @@ function SignupChart({ days }: { days: PlatformStats['signups'] }) {
       >
         {days.map((d) => (
           <Box key={d.day} title={`${short(d.day)}: ${n(d.n)}`} sx={{ flex: 1, height: 1, display: 'flex', alignItems: 'flex-end', minWidth: 0 }}>
-            <Box sx={{ width: 1, height: d.n ? `${Math.max(4, (d.n / max) * 100)}%` : '1px', bgcolor: d.n ? greenInk.mid : rule, borderRadius: '4px 4px 0 0' }} />
+            <Box sx={{ width: 1, height: d.n ? `${Math.max(4, (d.n / max) * 100)}%` : '1px', bgcolor: d.n ? greenInk.mid : rule, borderRadius: '4px 4px 0 0', borderTop: d.n ? `2px solid ${gold.main}` : 'none' }} />
           </Box>
         ))}
       </Box>
@@ -171,7 +174,7 @@ function LifetimeDialog({ account, onClose, onDone }: { account: PlatformAccount
   };
   return (
     <Dialog open onClose={busy ? undefined : onClose} fullWidth maxWidth="xs">
-      <DialogTitle>{revoking ? tr('Retirar acesso vitalício', 'Remove lifetime access') : tr('Dar acesso vitalício', 'Grant lifetime access')}</DialogTitle>
+      <BackstageDialogTitle art="deity">{revoking ? tr('Retirar acesso vitalício', 'Remove lifetime access') : tr('Dar acesso vitalício', 'Grant lifetime access')}</BackstageDialogTitle>
       <DialogContent>
         <Typography variant="body2" sx={{ mb: 2 }}>
           {accountName(account)}
@@ -210,7 +213,7 @@ function AccountRow({ account, onLifetime }: { account: PlatformAccount; onLifet
     : account.kind === 'trial' ? tr(`Em teste até ${date(account.trialUntil)}`, `On trial until ${date(account.trialUntil)}`)
     : tr(`Vencida desde ${date(account.paidUntil ?? account.trialUntil)}`, `Expired since ${date(account.paidUntil ?? account.trialUntil)}`);
   return (
-    <Row sx={{ display: 'grid', gridTemplateColumns: { xs: '40px minmax(0, 1fr)', sm: '40px minmax(0, 1fr) auto' }, alignItems: 'start', columnGap: 1.5, rowGap: 0.5 }}>
+    <Row accent={account.kind === 'expired' ? rule : ACCOUNT_MIX[account.kind]} sx={{ display: 'grid', gridTemplateColumns: { xs: '40px minmax(0, 1fr)', sm: '40px minmax(0, 1fr) auto' }, alignItems: 'start', columnGap: 1.5, rowGap: 0.5 }}>
       <Initials name={name} gm={account.admin} />
       <Box sx={{ flex: 1, minWidth: 0 }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
@@ -261,17 +264,20 @@ function AccountsSection() {
 
   const kinds: (AccountKind | 'all')[] = ['all', 'lifetime', 'paying', 'trial', 'expired'];
   return (
-    <Ledger title={total === null ? tr('Contas', 'Accounts') : tr(`Contas (${n(total)})`, `Accounts (${n(total)})`)}>
+    <Ledger art="npc" title={total === null ? tr('Contas', 'Accounts') : tr(`Contas (${n(total)})`, `Accounts (${n(total)})`)}>
       <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1fr) auto' }, alignItems: 'center', mb: 1.75 }}>
         <TextField
           fullWidth size="small"
-          label={tr('Buscar por usuário, e-mail ou id', 'Search by username, email or id')}
+          placeholder={tr('Buscar por usuário, e-mail ou id', 'Search by username, email or id')}
+          slotProps={{ input: { startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> }, htmlInput: { 'aria-label': tr('Buscar por usuário, e-mail ou id', 'Search by username, email or id') } }}
+          sx={{ '& .MuiInputBase-root': { bgcolor: parchment.page } }}
           value={query} onChange={(e) => setQuery(e.target.value.slice(0, 80))}
         />
         <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
           {kinds.map((k) => (
             <Chip
               key={k} clickable color={kind === k ? 'primary' : 'default'} variant={kind === k ? 'filled' : 'outlined'}
+              icon={k === 'all' ? undefined : <Box component="span" sx={{ display: 'flex', pl: 0.75 }}><KindMark kind={k} /></Box>}
               label={k === 'all' ? tr('Todas', 'All') : KIND_LABEL[k]} onClick={() => setKind(k)}
             />
           ))}
@@ -295,11 +301,11 @@ function AccountsSection() {
 
 /** As mesas, mais ativas primeiro. Tabela de verdade no desktop; no celular, cada linha empilha. */
 function TablesList({ tables }: { tables: PlatformStats['perTable'] }) {
-  const cols = { display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'minmax(0, 2fr) repeat(3, minmax(64px, 1fr)) minmax(90px, 1fr)' }, gap: { xs: 0.25, sm: 2 }, alignItems: 'baseline' } as const;
+  const cols = { display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'minmax(0, 2fr) repeat(3, minmax(64px, 1fr)) minmax(90px, 1fr)' }, gap: { xs: 0.5, sm: 2 }, alignItems: 'center' } as const;
   const num = { textAlign: { sm: 'right' }, fontVariantNumeric: 'tabular-nums' } as const;
   return (
     <Panel>
-      <Row sx={{ ...cols, display: { xs: 'none', sm: 'grid' }, py: 1, color: ink.secondary }}>
+      <Row sx={{ ...cols, display: { xs: 'none', sm: 'grid' }, py: 1, color: ink.secondary, bgcolor: parchment.sunken, '& p': { fontWeight: 700, fontSize: '0.75rem', letterSpacing: 0.6, textTransform: 'uppercase' } }}>
         <Typography variant="body2">{tr('Mesa', 'Table')}</Typography>
         <Typography variant="body2" sx={num}>{tr('Membros', 'Members')}</Typography>
         <Typography variant="body2" sx={num}>GM</Typography>
@@ -308,7 +314,10 @@ function TablesList({ tables }: { tables: PlatformStats['perTable'] }) {
       </Row>
       {tables.map((t) => (
         <Row key={t.id} sx={cols}>
-          <Typography sx={{ fontWeight: 600, minWidth: 0, overflowWrap: 'anywhere' }}>{t.name}</Typography>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, minWidth: 0 }}>
+            <Initials name={t.name} />
+            <Typography sx={{ fontWeight: 600, minWidth: 0, overflowWrap: 'anywhere' }}>{t.name}</Typography>
+          </Box>
           <Typography variant="body2" sx={{ display: { sm: 'none' }, color: ink.secondary }}>
             {tr(`${n(t.members)} membros, ${n(t.gms)} GM, ${n(t.rolls30)} rolagens em 30 dias. Atividade: ${seen(t.lastSeen)}`,
               `${n(t.members)} members, ${n(t.gms)} GM, ${n(t.rolls30)} rolls in 30 days. Activity: ${seen(t.lastSeen)}`)}
@@ -352,6 +361,7 @@ const PlatformAdminPage = () => {
       <BackstageHeader
         context={at ? tr(`Dice Lair, atualizado ${timeAgo(at)}`, `Dice Lair, updated ${timeAgo(at)}`) : 'Dice Lair'}
         title={tr('Painel da plataforma', 'Platform dashboard')}
+        art="atlas"
         actions={<Button variant="outlined" startIcon={<RefreshIcon />} disabled={loading} onClick={() => void load()}>{tr('Atualizar', 'Refresh')}</Button>}
       />
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
@@ -362,8 +372,8 @@ const PlatformAdminPage = () => {
         <>
           <AccountsHero stats={s} revenue={data.revenue} />
 
-          <Box sx={{ display: 'grid', gap: { xs: 0, md: 5 }, gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 3fr) minmax(0, 2fr)' } }}>
-            <Ledger title={tr('Contas novas por dia', 'New accounts per day')} hint={tr('Últimos 30 dias, pela data de criação da conta.', 'Last 30 days, by account creation date.')}>
+          <Box sx={{ display: 'grid', columnGap: 3, gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 3fr) minmax(0, 2fr)' } }}>
+            <Ledger art="event" title={tr('Contas novas por dia', 'New accounts per day')} hint={tr('Últimos 30 dias, pela data de criação da conta.', 'Last 30 days, by account creation date.')}>
               <SignupChart days={s.signups} />
               {(s.accounts.unconfirmed > 0 || s.accounts.anonymous > 0) && (
                 <Typography variant="body2" sx={{ mt: 1.5, color: ink.secondary }}>
@@ -373,7 +383,7 @@ const PlatformAdminPage = () => {
               )}
             </Ledger>
 
-            <Ledger title={tr('Assinaturas', 'Subscriptions')}>
+            <Ledger art="item" title={tr('Assinaturas', 'Subscriptions')}>
               <Box component="dl" sx={{ m: 0, display: 'grid', gap: 1.25 }}>
                 {plans.map(({ p, v }) => (
                   <Box key={p}>
@@ -401,13 +411,13 @@ const PlatformAdminPage = () => {
             </Ledger>
           </Box>
 
-          <Ledger title={tr('Mesas e uso', 'Tables and usage')}>
+          <Ledger art="location" title={tr('Mesas e uso', 'Tables and usage')}>
             <Figures sx={{ mb: 2.5 }}>
-              <Figure value={n(s.tables.total)} label={tr('mesas', 'tables')} hint={tr(`${n(s.tables.created)} criadas por usuários`, `${n(s.tables.created)} created by users`)} />
-              <Figure value={n(s.tables.members)} label={tr('pessoas em mesas', 'people at tables')} hint={tr(`${n(s.tables.gms)} mestram`, `${n(s.tables.gms)} run games`)} />
-              <Figure value={n(s.activity.rolls30)} label={tr('rolagens em 30 dias', 'rolls in 30 days')} hint={tr(`${n(s.activity.sessions30)} sessões`, `${n(s.activity.sessions30)} sessions`)} />
-              <Figure value={n(s.activity.sheets)} label={tr('fichas publicadas', 'published sheets')} hint={tr(`${n(s.activity.builds)} no Criador`, `${n(s.activity.builds)} in the Builder`)} />
-              <Figure value={n(s.activity.wikiPages)} label={tr('páginas da Wiki', 'wiki pages')} hint={tr(`${n(s.activity.maps)} mapas`, `${n(s.activity.maps)} maps`)} />
+              <Figure icon={<TableIcon />} value={n(s.tables.total)} label={tr('mesas', 'tables')} hint={tr(`${n(s.tables.created)} criadas por usuários`, `${n(s.tables.created)} created by users`)} />
+              <Figure icon={<PeopleIcon />} value={n(s.tables.members)} label={tr('pessoas em mesas', 'people at tables')} hint={tr(`${n(s.tables.gms)} mestram`, `${n(s.tables.gms)} run games`)} />
+              <Figure icon={<RollIcon />} value={n(s.activity.rolls30)} label={tr('rolagens em 30 dias', 'rolls in 30 days')} hint={tr(`${n(s.activity.sessions30)} sessões`, `${n(s.activity.sessions30)} sessions`)} />
+              <Figure icon={<SheetIcon />} value={n(s.activity.sheets)} label={tr('fichas publicadas', 'published sheets')} hint={tr(`${n(s.activity.builds)} no Criador`, `${n(s.activity.builds)} in the Builder`)} />
+              <Figure icon={<WikiIcon />} value={n(s.activity.wikiPages)} label={tr('páginas da Wiki', 'wiki pages')} hint={tr(`${n(s.activity.maps)} mapas`, `${n(s.activity.maps)} maps`)} />
             </Figures>
             <TablesList tables={s.perTable} />
           </Ledger>
