@@ -349,7 +349,7 @@ export function ItemCatalog({ open, entries, level, remaining, mesaRules, contai
                 return (
                   <Box key={e.id} sx={{
                     display: 'grid', gridTemplateColumns: '40px minmax(0, 1fr) auto', gap: 1.5, alignItems: 'center', pl: 2, pr: 1.5, py: 1, minHeight: 62,
-                    borderBottom: `1px solid ${rule}`, bgcolor: on ? tint.green : 'transparent', boxShadow: on ? `inset 3px 0 0 ${greenInk.mid}` : 'none',
+                    border: `1px solid ${on ? greenInk.mid : rule}`, borderRadius: 3, m: .75, '&:hover': { borderColor: gold.main }, bgcolor: on ? tint.green : 'transparent', boxShadow: on ? `inset 3px 0 0 ${greenInk.mid}` : 'none',
                   }}>
                     <ItemGlyph kind={kind} />
                     <ButtonBase onClick={() => choose(e.id)} data-view="" sx={{ minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', textAlign: 'left', py: 0.5 }}>

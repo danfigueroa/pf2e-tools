@@ -142,7 +142,7 @@ export function EquipmentSection({ state, update, compiled, canEdit, mesaRules, 
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, flexWrap: 'wrap' }}>
         <Box component="h2" sx={{ m: 0, font: `700 20px ${displayFont}`, flex: 1 }}>{tr('Equipamento', 'Equipment')}</Box>
         {eq.items.length > 0 && (
-          <Box sx={{ display: { xs: 'none', sm: 'flex' }, alignItems: 'center', gap: 1, height: 40, width: 220, px: 1.25, border: `1px solid ${rule}`, borderRadius: '6px', bgcolor: parchment.paper, '&:focus-within': { borderColor: greenInk.mid } }}>
+          <Box sx={{ display: { xs: 'none', sm: 'flex' }, alignItems: 'center', gap: 1, height: 40, width: 220, px: 1.25, border: `1px solid ${rule}`, borderRadius: '12px', bgcolor: parchment.paper, '&:focus-within': { borderColor: greenInk.mid } }}>
             <StrokeIcon d={ICON_PATH.search} size={16} sx={{ color: ink.secondary }} />
             <InputBase fullWidth value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr('Buscar na mochila', 'Search the pack')} inputProps={{ 'aria-label': tr('Buscar na mochila', 'Search the pack') }} sx={{ fontSize: 14 }} />
           </Box>
@@ -284,7 +284,7 @@ export function EquipmentSection({ state, update, compiled, canEdit, mesaRules, 
                 <Segmented label={tr('Agrupar', 'Group')} height={32} value={view} onChange={setView}
                   options={[{ value: 'kind', label: tr('Por tipo', 'By type') }, { value: 'place', label: tr('Onde está', 'Where it is') }]} />
               </Box>
-              <Box sx={{ display: { xs: 'flex', sm: 'none' }, alignItems: 'center', gap: 1, height: 40, width: 1, order: 3, px: 1.25, border: `1px solid ${rule}`, borderRadius: '6px' }}>
+              <Box sx={{ display: { xs: 'flex', sm: 'none' }, alignItems: 'center', gap: 1, height: 40, width: 1, order: 3, px: 1.25, border: `1px solid ${rule}`, borderRadius: '12px' }}>
                 <StrokeIcon d={ICON_PATH.search} size={16} sx={{ color: ink.secondary }} />
                 <InputBase fullWidth value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr('Buscar na mochila', 'Search the pack')} inputProps={{ 'aria-label': tr('Buscar na mochila', 'Search the pack') }} sx={{ fontSize: 14 }} />
               </Box>
@@ -308,7 +308,7 @@ export function EquipmentSection({ state, update, compiled, canEdit, mesaRules, 
                   ].filter(Boolean).join(' · ');
                   const on = benchKey === it.key;
                   return (
-                    <Box key={it.key} sx={{ display: 'flex', alignItems: 'center', borderBottom: `1px solid ${rule}`, bgcolor: on ? tint.green : 'transparent', boxShadow: on ? `inset 3px 0 0 ${greenInk.mid}` : 'none' }}>
+                    <Box key={it.key} sx={{ display: 'flex', alignItems: 'center', border: `1px solid ${on ? greenInk.mid : rule}`, borderRadius: 3, m: .75, '&:hover': { borderColor: gold.main }, bgcolor: on ? tint.green : 'transparent', boxShadow: on ? `inset 3px 0 0 ${greenInk.mid}` : 'none' }}>
                       <ButtonBase onClick={() => setBenchKey(it.key)} data-view="" aria-label={tr(`Abrir ${itemDisplayName(it)} na bancada`, `Open ${itemDisplayName(it)} on the workbench`)} sx={{
                         flex: 1, minWidth: 0, display: 'grid', gridTemplateColumns: '40px minmax(0, 1fr) auto', gap: 1.5, alignItems: 'center', textAlign: 'left',
                         pl: 1.5, pr: step ? 0.5 : 1, py: 1.125, minHeight: 62, justifyContent: 'stretch',
@@ -363,7 +363,7 @@ export function EquipmentSection({ state, update, compiled, canEdit, mesaRules, 
           // Arma de relíquia: o golpe como a Ficha mostra, com as runas das dádivas e da regra da mesa.
           const s = rv?.weapon ? { ...raw, display: rv.relic.name, attack: rv.weapon.attack, damageBonus: rv.weapon.damageBonus, dice: rv.weapon.dice } : raw;
           return (
-          <ButtonBase key={s.key} disabled={s.key === 'fist'} onClick={() => setBenchKey(s.key)} data-view="" sx={{ display: 'flex', gap: 1.25, alignItems: 'center', textAlign: 'left', justifyContent: 'flex-start', borderRadius: '6px', py: 0.5, '&.Mui-disabled': { opacity: 1 } }}>
+          <ButtonBase key={s.key} disabled={s.key === 'fist'} onClick={() => setBenchKey(s.key)} data-view="" sx={{ display: 'flex', gap: 1.25, alignItems: 'center', textAlign: 'left', justifyContent: 'flex-start', borderRadius: '12px', py: 0.5, '&.Mui-disabled': { opacity: 1 } }}>
             <ActionGlyph actions="1" />
             <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
               <Box component="b" sx={{ overflowWrap: 'anywhere' }}>{s.display}</Box>

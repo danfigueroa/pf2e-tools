@@ -113,7 +113,7 @@ export function RunePicker({ open, item, runes, level, mesaRules, onPick, onClos
                   setSelected(e.id);
                 }} data-view="" sx={{
                   display: 'grid', gridTemplateColumns: '16px minmax(0, 1fr) auto auto', gap: 1.25, alignItems: 'center', width: 1, textAlign: 'left',
-                  minHeight: 56, px: 1.75, py: 1.25, borderBottom: `1px solid ${rule}`, justifyContent: 'stretch',
+                  minHeight: 56, px: 1.75, py: 1.25, border: `1px solid ${rule}`, borderRadius: 3, my: .5, justifyContent: 'stretch',
                   bgcolor: sel ? tint.green : 'transparent', outlineOffset: -2, opacity: fit.ok === false ? 0.8 : 1,
                   '&:hover': { bgcolor: tint.green },
                   '&.Mui-focusVisible': { outline: `2px solid ${greenInk.mid}` },
