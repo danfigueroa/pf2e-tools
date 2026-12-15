@@ -67,18 +67,40 @@ export function Sparks({ colors, count, size = 220, delay = 0, bursts = 1, confe
     let raf = 0;
     let last = 0;
     const timers: number[] = [];
+    // Três cometas convergem na posição da medalha antes da explosão.
+    const approach = cover && confetti && delay >= 600;
+    const start = performance.now();
     const draw = (now: number) => {
       // O passo acompanha o tempo real: numa tela de 120 Hz a explosão não corre em dobro.
       const k = last ? Math.min(2.5, (now - last) / 16.67) : 1;
       last = now;
       ctx.clearRect(0, 0, w, h);
+      const phase = (now - start) / delay;
+      if (approach && phase < 1) {
+        ctx.save();
+        ctx.translate(w / 2, h * originY);
+        for (let i = 0; i < 3; i++) {
+          ctx.fillStyle = colors[i % colors.length];
+          for (let j = 0; j < 34; j++) {
+            const t = phase - j * .005;
+            if (t < 0) break;
+            const radius = (1 - t ** 2) * Math.min(w, h) * .55;
+            const angle = i * Math.PI * 2 / 3 + t * 4;
+            ctx.globalAlpha = Math.min(t * 6, 1) * (1 - j / 34);
+            ctx.beginPath();
+            ctx.arc(Math.cos(angle) * radius, Math.sin(angle) * radius, 4 - j * .11, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+      }
       for (const s of sparks) {
         if (s.life <= 0) continue;
         s.life -= k;
         const paper = s.kind === 'paper';
         s.vy += (paper ? 0.1 : 0.07) * k;
-        s.vx *= paper ? 0.975 : 0.985;
-        if (paper) s.vy *= 0.985;
+        s.vx *= (paper ? 0.975 : 0.985) ** k;
+        if (paper) s.vy *= 0.985 ** k;
         s.x += s.vx * k;
         s.y += s.vy * k;
         s.rot += s.spin * k;
@@ -111,6 +133,7 @@ export function Sparks({ colors, count, size = 220, delay = 0, bursts = 1, confe
       if (sparks.some((s) => s.life > 0) || timers.length > 0) raf = requestAnimationFrame(draw);
     };
 
+    if (approach) raf = requestAnimationFrame(draw);
     for (let b = 0; b < bursts; b += 1) {
       timers.push(window.setTimeout(() => {
         burst();

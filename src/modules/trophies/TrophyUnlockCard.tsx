@@ -1,3 +1,4 @@
+import { MedalOrbit } from './MedalOrbit';
 import { useEffect, useMemo, useState } from 'react';
 import { Box, ButtonBase, IconButton, Typography } from '@mui/material';
 import { Close as CloseIcon } from '@mui/icons-material';
@@ -76,6 +77,7 @@ export default function TrophyUnlockCard({ toast, leaving, duration, onOpen, onC
         <ButtonBase onClick={onOpen} sx={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 1.75, justifyContent: 'flex-start', textAlign: 'left', borderRadius: 1.5 }}>
           {/* A medalha, com o que acontece em volta dela. */}
           <Box sx={{ position: 'relative', width: MEDAL, height: MEDAL, flexShrink: 0 }}>
+            <MedalOrbit color={tier.hi} ceremony />
             {!reduced && <Sparks colors={colors} count={platinum ? 46 : toast.tier === 'ouro' ? 34 : 24} bursts={platinum ? 2 : 1} size={240} delay={620} />}
             <Box sx={{ width: '100%', height: '100%', willChange: 'transform, opacity', animation: motion(`${medalLand} 760ms ${EASE_BACK} 120ms both`) }}>
               <Box sx={{ position: 'relative', width: '100%', height: '100%', '& > svg': { width: '100%', height: '100%' }, '--persp': '240px', willChange: 'transform', animation: motion(`${medalTurn} 950ms ${EASE_SPIN} 120ms both`) }}>

@@ -1,3 +1,4 @@
+import { MedalOrbit } from './MedalOrbit';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Box, Button, Typography } from '@mui/material';
 import { chrome, displayFont, gold, green, TROPHY_TIERS } from '../../theme';
@@ -57,11 +58,13 @@ function LevelAct({ before, gained, reduced }: { before: number; gained: number;
   return (
     <Box sx={{ width: '100%', maxWidth: 340, display: 'flex', alignItems: 'center', gap: 1.5, mt: 0.5, animation: reduced ? 'none' : `${lineIn} 500ms ${EASE} 1500ms both` }}>
       <Box sx={{ position: 'relative', flexShrink: 0 }}>
+        {leveled && <MedalOrbit color={gold.bright} ceremony />}
         {leveled && !reduced && (
           <Box aria-hidden sx={{ position: 'absolute', inset: 0, borderRadius: '50%', border: `2px solid ${gold.bright}`, animation: `${ringOut} 900ms ${EASE} both` }} />
         )}
         <Box key={level} sx={{
-          position: 'relative', width: 52, height: 52, borderRadius: '50%', bgcolor: gold.bright, color: green.deepest, lineHeight: 1,
+          position: 'relative', width: 52, height: 52,
+          boxShadow: leveled ? `0 0 0 4px ${green.deepest}, 0 0 0 5px ${gold.bright}, 0 0 32px ${gold.bright}99` : undefined, borderRadius: '50%', bgcolor: gold.bright, color: green.deepest, lineHeight: 1,
           display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
           animation: leveled && !reduced ? `${pop} 520ms ${EASE}` : 'none',
         }}>
@@ -134,13 +137,13 @@ export default function TrophyCeremony({ toast, leaving, duration, waiting = 0, 
     : `${toast.who ? tr(`${toast.who} desbloqueou`, `${toast.who} unlocked`) : tr('Troféu desbloqueado', 'Trophy unlocked')}: ${toast.title} (${tier.label})${toast.description ? `. ${toast.description}` : ''}`;
 
   const line = (delay: number) => (reduced ? {} : { animation: `${lineIn} 520ms ${EASE} ${delay}ms both` });
-  const medal = { xs: 124, sm: 164 };
+  const medal = { xs: 124, sm: 180 };
   return (
     <Box role="dialog" aria-label={label} onClick={onClose} sx={{
       position: 'fixed', inset: 0, zIndex: 1400, overflow: 'hidden', cursor: 'pointer', color: chrome.text,
-      display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1.25,
+      display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'safe center', gap: 1.25, overflowY: 'auto', '& > *': { flexShrink: 0 },
       px: 2.5, py: 3, textAlign: 'center', boxSizing: 'border-box',
-      bgcolor: `${green.deepest}F2`,
+      bgcolor: `${green.deepest}FA`, backgroundImage: `radial-gradient(ellipse at 50% 32%, ${tier.medal}38, transparent 52%)`,
       animation: reduced ? 'none' : leaving ? `${veilOut} 260ms ease-in forwards` : `${veilIn} 320ms ease-out`,
     }}>
       <Box role="status" aria-live="polite" sx={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clipPath: 'inset(50%)' }}>{label}</Box>
@@ -150,7 +153,8 @@ export default function TrophyCeremony({ toast, leaving, duration, waiting = 0, 
       )}
 
       {/* O palco: raios, halo, anéis e a medalha. */}
-      <Box ref={stage} sx={{ position: 'relative', width: medal, height: medal, flexShrink: 0, mb: 1 }}>
+      <Box ref={stage} sx={{ position: 'relative', width: medal, height: medal, flexShrink: 0, mb: { xs: 4, sm: 5 }, mt: 3 }}>
+        {!bundle && <MedalOrbit color={tier.hi} ceremony />}
         {!reduced && (
           <>
             <Box aria-hidden sx={{ position: 'absolute', left: '50%', top: '50%', width: '84vmax', height: '84vmax', translate: '-50% -50%', pointerEvents: 'none' }}>
@@ -159,7 +163,7 @@ export default function TrophyCeremony({ toast, leaving, duration, waiting = 0, 
                 background: `repeating-conic-gradient(from 0deg, ${tier.hi}24 0deg 9deg, ${tier.hi}00 9deg 18deg)`,
                 maskImage: 'radial-gradient(circle closest-side, #000000 0%, #00000000 97%)', WebkitMaskImage: 'radial-gradient(circle closest-side, #000000 0%, #00000000 97%)',
                 willChange: 'transform',
-                animation: `${raysTurn} 38s linear infinite`,
+                opacity: .5, animation: `${raysTurn} 48s linear infinite`,
               }} />
             </Box>
             <Box aria-hidden sx={{
@@ -254,7 +258,7 @@ export default function TrophyCeremony({ toast, leaving, duration, waiting = 0, 
             {tr('Ver troféus', 'See trophies')}
           </Button>
         )}
-        <Button onClick={(e) => { e.stopPropagation(); onClose(); }} sx={{ color: chrome.text, fontWeight: 600 }}>
+        <Button onClick={(e) => { e.stopPropagation(); onClose(); }} sx={{ color: chrome.text, fontWeight: 600, px: 3, minHeight: 44, borderRadius: 5, border: `1px solid ${gold.bright}88`, bgcolor: chrome.active }}>
           {waiting > 0 ? tr(`Próximo (mais ${waiting})`, `Next (${waiting} more)`) : tr('Continuar', 'Continue')}
         </Button>
       </Box>
