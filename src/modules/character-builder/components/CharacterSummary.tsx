@@ -7,7 +7,8 @@ import { useImageUrl } from '../../../services/images';
 import { attributeLabel } from '../engine/attributes';
 import { ATTRIBUTES, SKILL_ATTRIBUTE, type Compiled, type Rank, type SkillKey, type Stat } from '../engine/types';
 import { BandHead, Medallion, ProfPill, SectionHead } from './ui';
-import { cardSx, signed } from './uiTokens';
+import { StatIcon } from './Chapter';
+import { cardSx, signed, tint } from './uiTokens';
 import { Breakdown } from './Breakdown';
 import { ARMOR_NOTE, skillCheck } from './skillMath';
 import { TermLink } from './TermLink';
@@ -30,7 +31,7 @@ const ft = (n: number) => tr(`${n.toLocaleString(locale)} pés`, `${n.toLocaleSt
 
 /** Uma linha com nome, pílula do grau e o total (com a conta, se houver). */
 const ProfLine = ({ name, rank, value, parts, note, muted }: { name: string; rank: Rank; value: string; parts?: Stat['parts']; note?: ReactNode; muted?: boolean }) => (
-  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, fontSize: 14, color: muted ? ink.secondary : undefined }}>
+  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, fontSize: 14, borderRadius: 2, px: 1, py: .5, bgcolor: tint.green, color: muted ? ink.secondary : undefined }}>
     <Box component="span" sx={{ flex: 1, minWidth: 0 }}>{name}</Box>
     <ProfPill rank={rank} />
     <Box sx={{ minWidth: 36, textAlign: 'right' }}>
@@ -61,7 +62,7 @@ export function CharacterSummary({ name, subtitle, portrait, compiled, head, ful
   const mod = compiled.attributes.mod;
   const st = compiled.stats;
   const big = (label: string, stat: Stat, value: string) => (
-    <Box key={label}>
+    <Box key={label} sx={{ bgcolor: tint.gold, px: 1, py: .75, borderRadius: 3, flex: 1 }}>
       <Box sx={{ fontSize: 24, fontWeight: 700 }}>{full ? <Breakdown value={value} label={label} parts={stat.parts} /> : <Box component="span" sx={{ fontVariantNumeric: 'tabular-nums' }}>{value}</Box>}</Box>
       <Box sx={{ fontSize: 11, fontWeight: 700, letterSpacing: '.1em', textTransform: 'uppercase', color: ink.secondary }}>{label}</Box>
     </Box>
@@ -86,15 +87,16 @@ export function CharacterSummary({ name, subtitle, portrait, compiled, head, ful
             <Box sx={{ font: `700 24px ${displayFont}`, overflowWrap: 'anywhere' }}>{name}</Box>
             <Box sx={{ color: ink.secondary }}>{subtitle}</Box>
           </Box>
-          <Box sx={{ display: 'flex', gap: 2.25, textAlign: 'center' }}>
+          <Box sx={{ display: 'flex', gap: .75, textAlign: 'center', flexWrap: 'wrap' }}>
             {big(tr('PV', 'HP'), st.hp, String(st.hp.total))}
             {big(tr('CA', 'AC'), st.ac, String(st.ac.total))}
             {big(tr('pés', 'ft'), st.speed, String(st.speed.total))}
           </Box>
         </Box>
-        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 1 }}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(3, minmax(0, 1fr))', sm: 'repeat(6, minmax(0, 1fr))' }, gap: 1 }}>
           {ATTRIBUTES.map((a) => (
-            <Box key={a} sx={{ bgcolor: parchment.paper, border: `1px solid ${rule}`, borderRadius: '6px', py: 1, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+            <Box key={a} sx={{ bgcolor: parchment.paper, border: `1px solid ${rule}`, borderRadius: '12px', gap: .5, py: 1, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+              <StatIcon mark={a} />
               <Box component="span" sx={{ font: `700 12px ${displayFont}`, letterSpacing: '.08em', color: ink.secondary }}>{attributeLabel(a)}</Box>
               <Box component="span" sx={{ fontSize: 22, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{signed(mod[a])}</Box>
             </Box>
