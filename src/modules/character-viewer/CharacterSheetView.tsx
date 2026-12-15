@@ -76,7 +76,7 @@ import { MagusBar } from './components/MagusBar'
 import { useMagus } from './components/useMagus'
 import { hasMagusFeatures, withCascade } from './magus'
 import { ActionsBar } from './components/ActionsBar'
-import { DiceBar } from './components/DiceBar'
+import { DiceBar, SheetDicePanel } from './components/DiceBar'
 import { useActions } from './components/useActions'
 import { RangerBar } from './components/RangerBar'
 import { InvestigatorBar } from './components/InvestigatorBar'
@@ -457,19 +457,25 @@ const SheetBody = ({ build: source, publication, onReset, onRestore, compact = f
     const ctx: SectionContext = { itemQuery, setItemQuery, spellQuery, setSpellQuery, build, onSelect: setDrawerReq, onRoll: openRoll, mods, mythicPoints, guide, sizeEffect, attackNames, compact: isPhone }
 
     const maxHp = characterMaxHp(build, mods.hpMaxDelta)
+    const [diceOpen, setDiceOpen] = useState(false)
     const resources = (
         <>
-            <Box sx={{ display: 'grid', gap: 1.5, mb: 1.5, alignItems: 'start', gridTemplateColumns: 'minmax(0,1fr)',
+            <Box sx={{ display: 'grid', gap: 1.5, mb: 1.5, alignItems: 'start', '& .MuiCard-root': { borderRadius: 3 }, gridTemplateColumns: 'minmax(0,1fr)',
                 ...(!compact && { '@container (min-width: 835px)': { gridTemplateColumns: 'minmax(340px, 2fr) minmax(0, 3fr)' } }),
             }}>
                 <HpTracker build={build} maxHp={maxHp} maxHpDelta={mods.hpMaxDelta} />
                 <Box sx={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 1.5, '& > .MuiCard-root': { mb: 0 } }}>
                     <ActionsBar actions={actions} shieldReaction={hasQuickShieldBlock(build)} />
                     <ConditionsBar conditions={conditions} />
-                    {!readOnly && <DiceBar build={build} />}
+                    {!readOnly && <DiceBar identity={roller} open={diceOpen} onToggle={() => setDiceOpen(o => !o)} />}
                 </Box>
             </Box>
-            {rage.spec && <RageBar build={build} rage={rage} conditions={conditions} />}
+            {!readOnly && diceOpen && <SheetDicePanel identity={roller} />}
+            <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 408px), 1fr))',
+                '& > .MuiCard-root': { mb: 1.5, borderRadius: 3 }, '&:has(> .MuiCard-root + .MuiCard-root)': { rowGap: 0 } }}>
+                {rage.spec && <RageBar build={build} rage={rage} conditions={conditions} />}
+                {isMythicCharacter(build) && <MythicPointsBar points={mythicPoints} onNewDay={uses.resetAll} dailyUsed={uses.count > 0} />}
+            </Box>
             {psyche.has && <PsycheBar psyche={psyche} />}
             {hasRangerFeatures(build) && <RangerBar build={build} ranger={ranger} mods={mods} />}
             {hasInvestigatorFeatures(build) && <InvestigatorBar build={build} investigator={investigator} mods={mods} />}
@@ -484,7 +490,7 @@ const SheetBody = ({ build: source, publication, onReset, onRestore, compact = f
                 onRemove={persistentDamage.remove}
             />
 
-            {isMythicCharacter(build) && <MythicPointsBar points={mythicPoints} onNewDay={uses.resetAll} dailyUsed={uses.count > 0} />}
+
 
         </>
     )

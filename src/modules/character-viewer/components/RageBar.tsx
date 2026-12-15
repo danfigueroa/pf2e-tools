@@ -75,10 +75,10 @@ export const RageBar = ({ build, rage, conditions }: Props) => {
     const coolingDown = !active && !rageGivesTempHp(stored, Date.now())
 
     return (
-        <Card sx={{ mb: 3, borderColor: active ? RAGE_COLOR + '99' : undefined, borderWidth: active ? 2 : undefined }}>
+        <Card sx={{ mb: 3, background: `linear-gradient(108deg, ${RAGE_COLOR}12, transparent 70%)`, borderColor: active ? RAGE_COLOR + '99' : undefined, borderWidth: active ? 2 : undefined }}>
             <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
-                <Stack direction="row" alignItems="center" spacing={1} sx={{ flexWrap: 'wrap', gap: 1 }}>
-                    <RageIcon sx={{ color: RAGE_COLOR }} />
+                <Stack direction="row" alignItems="center" useFlexGap sx={{ flexWrap: 'wrap', gap: 1 }}>
+                    <RageIcon sx={{ color: RAGE_COLOR, fontSize: 32, p: .5, borderRadius: 2, bgcolor: RAGE_COLOR + '1c' }} />
                     <Typography variant="h6" sx={{ fontWeight: 700, fontSize: '1rem' }}>
                         {tr('Fúria', 'Rage')}</Typography>
                     {active && (

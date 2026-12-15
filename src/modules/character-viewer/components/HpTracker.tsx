@@ -65,10 +65,16 @@ export const HpTracker = ({ build, maxHp, maxHpDelta = 0 }: Props) => {
     }
 
     return (
-        <Card sx={{ borderColor: HP_COLOR + '60', animation: feedback.animation }}>
-            <CardContent>
+        <Card sx={{ containerType: 'inline-size', alignSelf: 'stretch', background: `linear-gradient(135deg, ${barColor}11, transparent 75%)`,
+            '& input::-webkit-inner-spin-button, & input::-webkit-outer-spin-button': { WebkitAppearance: 'none' },
+            '& .MuiButton-root, & .MuiOutlinedInput-root': { borderRadius: 2 },
+            borderColor: HP_COLOR + '60', animation: feedback.animation }}>
+            <CardContent sx={{ '&:last-child': { pb: 2 }, height: '100%', display: 'flex', flexDirection: 'column',
+                justifyContent: 'space-evenly', '& > *': { flexShrink: 0 },
+                '@container (max-width: 345px)': { '& .MuiTextField-root': { width: 82 }, '& .MuiButton-root': { px: .5 },
+                    '& .MuiButton-startIcon': { display: 'none' } } }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5, flexWrap: 'wrap' }}>
-                    <HpIcon sx={{ color: HP_COLOR }} />
+                    <HpIcon sx={{ color: HP_COLOR, fontSize: 30, borderRadius: '50%', p: .5, bgcolor: HP_COLOR + '18' }} />
                     <Typography variant="h6" sx={{ fontWeight: 700 }}>
                         {tr('Pontos de Vida', 'Hit Points')}</Typography>
                     {current === 0 && (
@@ -122,7 +128,7 @@ export const HpTracker = ({ build, maxHp, maxHpDelta = 0 }: Props) => {
                     variant="determinate"
                     value={Math.min(100, ratio * 100)}
                     sx={{
-                        height: 10,
+                        height: 12,
                         borderRadius: 5,
                         mb: 2,
                         backgroundColor: theme.palette.action.hover,
@@ -132,7 +138,7 @@ export const HpTracker = ({ build, maxHp, maxHpDelta = 0 }: Props) => {
 
                 {/* Dano / Cura — empilhar em coluna no celular gastava cinco
                     linhas cheias de rolagem; campo e botões dividem a linha. */}
-                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, mb: 1.5 }}>
+                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mb: 1.5 }}>
                     <TextField
                         type="number"
                         size="small"
@@ -141,14 +147,14 @@ export const HpTracker = ({ build, maxHp, maxHpDelta = 0 }: Props) => {
                         onChange={(e) => setAmountInput(e.target.value)}
                         onKeyDown={(e) => { if (e.key === 'Enter') handleDamage() }}
                         inputProps={{ min: 0, inputMode: 'numeric' }}
-                        sx={{ width: 96, flexShrink: 0 }}
+                        sx={{ width: 100, flexShrink: 0 }}
                     />
                     <Button
                         variant="contained"
                         color="error"
                         disabled={!hasAmount}
                         onClick={handleDamage}
-                        sx={{ fontWeight: 700, flex: { xs: '1 1 0', sm: '0 0 auto' } }}
+                        sx={{ fontWeight: 700, flex: '1 1 60px' }}
                     >
                         {tr('Dano', 'Damage')}</Button>
                     <Button
@@ -156,13 +162,13 @@ export const HpTracker = ({ build, maxHp, maxHpDelta = 0 }: Props) => {
                         color="success"
                         disabled={!hasAmount}
                         onClick={handleHeal}
-                        sx={{ fontWeight: 700, flex: { xs: '1 1 0', sm: '0 0 auto' } }}
+                        sx={{ fontWeight: 700, flex: '1 1 60px' }}
                     >
                         {tr('Curar', 'Heal')}</Button>
                 </Box>
 
                 {/* PV temporários + Restaurar */}
-                <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.5 }}>
+                <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
                     <TextField
                         type="number"
                         size="small"
@@ -171,14 +177,14 @@ export const HpTracker = ({ build, maxHp, maxHpDelta = 0 }: Props) => {
                         onChange={(e) => setTempInput(e.target.value)}
                         onKeyDown={(e) => { if (e.key === 'Enter') handleSetTemp() }}
                         inputProps={{ min: 0, inputMode: 'numeric' }}
-                        sx={{ width: 96, flexShrink: 0 }}
+                        sx={{ width: 100, flexShrink: 0 }}
                     />
                     <Button
                         variant="outlined"
                         color="info"
                         disabled={!hasTemp}
                         onClick={handleSetTemp}
-                        sx={{ flex: { xs: '1 1 0', sm: '0 0 auto' } }}
+                        sx={{ flex: '1 1 60px' }}
                     >
                         {tr('Definir', 'Set')}</Button>
                     <Button
@@ -186,7 +192,7 @@ export const HpTracker = ({ build, maxHp, maxHpDelta = 0 }: Props) => {
                         color="inherit"
                         startIcon={<RestoreIcon />}
                         onClick={resetFull}
-                        sx={{ ml: 'auto' }}
+                        sx={{ flex: '1 1 60px', ml: 'auto' }}
                     >
                         {tr('Restaurar', 'Restore')}</Button>
                 </Box>

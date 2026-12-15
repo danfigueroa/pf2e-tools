@@ -136,6 +136,7 @@ export const ActionsBar = ({ actions, shieldReaction }: Props) => {
                     </Stack>
 
                     <Stack direction="row" sx={{ flexWrap: 'wrap', gap: .75,
+                        '& .MuiButton-root': { flexGrow: 1, minHeight: 34, borderRadius: 1.5 },
                         '@container (max-width: 440px)': {
                             display: 'grid', gridTemplateColumns: '1.3fr 1.5fr 1fr 1fr',
                             '& .MuiButton-root': { minWidth: 0, px: .5, minHeight: 40 },

@@ -38,10 +38,10 @@ export const MythicPointsBar = ({ points, onNewDay, dailyUsed = false }: Props) 
 
     return (
         <>
-            <Card sx={{ mb: 3, borderColor: points.used > 0 ? MYTHIC_COLOR + '80' : undefined }}>
+            <Card sx={{ mb: 3, background: `linear-gradient(108deg, ${MYTHIC_COLOR}12, transparent 70%)`, borderColor: points.used > 0 ? MYTHIC_COLOR + '80' : undefined }}>
                 <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
-                    <Stack direction="row" alignItems="center" spacing={1} sx={{ flexWrap: 'wrap', gap: 1 }}>
-                        <MythicIcon sx={{ color: MYTHIC_COLOR }} />
+                    <Stack direction="row" alignItems="center" useFlexGap sx={{ flexWrap: 'wrap', gap: 1 }}>
+                        <MythicIcon sx={{ color: MYTHIC_COLOR, fontSize: 32, p: .5, borderRadius: 2, bgcolor: MYTHIC_COLOR + '1c' }} />
                         <Typography variant="h6" sx={{ fontWeight: 700, fontSize: '1rem' }}>
                             {tr('Pontos Míticos', 'Mythic Points')}</Typography>
 

@@ -59,9 +59,9 @@ export const ConditionsBar = ({ conditions }: Props) => {
 
     return (
         <>
-            <Card sx={{ mb: 3, borderColor: mods.active.length > 0 ? CONDITION_COLOR + '80' : undefined }}>
+            <Card sx={{ mb: 3, background: `linear-gradient(108deg, ${CONDITION_COLOR}12, transparent 70%)`, borderColor: mods.active.length > 0 ? CONDITION_COLOR + '80' : undefined }}>
                 <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
-                    <Stack direction="row" alignItems="center" spacing={1} sx={{ flexWrap: 'wrap', gap: 1 }}>
+                    <Stack direction="row" alignItems="center" useFlexGap sx={{ flexWrap: 'wrap', gap: 1 }}>
                         <ConditionIcon sx={{ color: CONDITION_COLOR }} />
                         <Typography variant="h6" sx={{ fontWeight: 700, fontSize: '1rem' }}>
                             {tr('Condições', 'Conditions')}</Typography>
