@@ -5,7 +5,7 @@ import { ReplayRounded } from '@mui/icons-material';
 import { tr } from '../../../i18n';
 import { chrome, gold, green, onFrame } from '../../../theme';
 import { useArmed, useReducedMotion } from '../../../motion/motion';
-import { D20 } from './D20';
+import { D20 } from '../../../motion/D20';
 
 const toss = keyframes`
   0%, 100% { transform: none; }

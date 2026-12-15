@@ -2,10 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Box, Typography } from '@mui/material'
 import { keyframes } from '@emotion/react'
 import type { RollDie } from '../dice/tableRoll'
-import { gold } from '../theme/palette'
+import { Die3D } from './D20'
+import { chrome, gold } from '../theme/palette'
 import { DICE_SHAPE, inkOn } from './diceShapes'
 import { pop, tumble, useReducedMotion } from './motion'
-import { useAnimatedNumber } from './useAnimatedNumber'
 
 // Bandeja de dados das rolagens da mesa. Pensada para até 100 dados a 60 fps:
 //
@@ -22,7 +22,7 @@ import { useAnimatedNumber } from './useAnimatedNumber'
 
 /** Troca de face enquanto rola. */
 const FACE_MS = 80
-const FIRST_SETTLE = 550
+const FIRST_SETTLE = 700
 const MAX_STAGGER = 160
 /** Janela inteira do escalonamento — cem dados não podem levar cem vezes mais. */
 const STAGGER_BUDGET = 700
@@ -97,7 +97,6 @@ export const DiceTray = ({ dice: rolls, flat, total, color, compact = false, onD
     onDoneRef.current = onDone
     useEffect(() => { if (done) onDoneRef.current?.() }, [done])
 
-    const shownTotal = useAnimatedNumber(done ? total : 0, { duration: 450, instant: reduced })
     const size = dieSize(count, compact)
     const ink = inkOn(color)
     const single20 = count === 1 && rolls[0].faces === 20
@@ -113,7 +112,13 @@ export const DiceTray = ({ dice: rolls, flat, total, color, compact = false, onD
     return (
         <Box sx={{ textAlign: 'center' }}>
             <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: size > 30 ? 1 : 0.5, maxWidth: 'min(340px, 100%)', mx: 'auto' }} aria-hidden>
-                {dice.map((d, i) => (
+                {dice.map((d, i) => count <= 3 && [4,6,8,10,12,20,100].includes(d.faces) && Number.isInteger(d.value) && d.value >= 1 && d.value <= d.faces ? (
+                    <Box key={i} sx={{ width: (d.faces === 100 ? 2 : 1) * (compact ? 48 : count === 1 ? 88 : 58),
+                        height: compact ? 48 : count === 1 ? 88 : 58,
+                        animation: reduced ? 'none' : `${pop} 240ms ease-out ${d.at}ms` }}>
+                        <Die3D color={color} sides={d.faces} value={d.value} animate={!reduced} duration={d.at} />
+                    </Box>
+                ) : (
                     <Box
                         key={i}
                         sx={{
@@ -179,7 +184,7 @@ export const DiceTray = ({ dice: rolls, flat, total, color, compact = false, onD
                     fontSize: compact ? '1.5rem' : '2.2rem',
                     lineHeight: 1,
                     visibility: done ? 'visible' : 'hidden',
-                    color: nat === 20 ? gold.bright : nat === 1 ? '#FF6B6B' : 'inherit',
+                    color: nat === 20 ? gold.bright : nat === 1 ? chrome.linkMissing : 'inherit',
                     animation: !done || reduced
                         ? 'none'
                         : nat === 20 ? `${shine} 900ms ease-out forwards`
@@ -187,10 +192,10 @@ export const DiceTray = ({ dice: rolls, flat, total, color, compact = false, onD
                         : `${pop} 320ms ease-out`,
                 }}
             >
-                {shownTotal}
+                {total}
             </Typography>
             {done && nat === 20 && <Typography variant="caption" sx={{ color: gold.bright, fontWeight: 700 }}>Natural 20!</Typography>}
-            {done && nat === 1 && <Typography variant="caption" sx={{ color: '#FF6B6B', fontWeight: 700 }}>Natural 1</Typography>}
+            {done && nat === 1 && <Typography variant="caption" sx={{ color: chrome.linkMissing, fontWeight: 700 }}>Natural 1</Typography>}
         </Box>
     )
 }

@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Box, Button, IconButton, Paper, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material'
 import { Add as PlusIcon, Casino as DiceIcon, Remove as MinusIcon } from '@mui/icons-material'
-import { DRAW_COLORS, ink } from '../../../theme'
+import { Die3D } from '../../../motion/D20'
+import { chrome, gold, green, parchment, rule, DRAW_COLORS, ink } from '../../../theme'
 import {
     DICE,
     MAX_BONUS,
@@ -64,7 +65,7 @@ const Stepper = ({ label, value, min, max, onChange }: {
         setDraft(null)
     }
     return (
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, justifyContent: 'space-between', flex: '1 1 150px', '& .MuiIconButton-root': { width: 36, height: 36 } }}>
             <IconButton size="small" aria-label={tr(`Diminuir ${label}`, `Decrease ${label}`)} disabled={value <= min} onClick={() => onChange(value - 1)}>
                 <MinusIcon fontSize="small" />
             </IconButton>
@@ -76,7 +77,7 @@ const Stepper = ({ label, value, min, max, onChange }: {
                 onBlur={commit}
                 onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); commit() } }}
                 slotProps={{ htmlInput: { inputMode: 'numeric', style: { textAlign: 'center' } } }}
-                sx={{ width: 84 }}
+                sx={{ flex: 1, minWidth: 0 }}
             />
             <IconButton size="small" aria-label={tr(`Aumentar ${label}`, `Increase ${label}`)} disabled={value >= max} onClick={() => onChange(value + 1)}>
                 <PlusIcon fontSize="small" />
@@ -92,18 +93,26 @@ const Stepper = ({ label, value, min, max, onChange }: {
  */
 export const DicePanel = ({ onRoll, identity }: Props) => {
     const [prefs, setPrefs] = useState<Prefs>(loadPrefs)
+    const [last, setLast] = useState<TableRoll | null>(null)
     const patch = (p: Partial<Prefs>) => {
+        if ('color' in p || 'count' in p || 'bonus' in p || 'faces' in p) setLast(null)
         const next = { ...prefs, ...p }
         setPrefs(next)
         try { localStorage.setItem(KEY, JSON.stringify(next)) } catch { /* só nesta aba */ }
     }
-    const roll = () => onRoll(rollDice(
-        prefs.count,
-        prefs.faces,
-        prefs.bonus,
-        identity?.by ?? (prefs.name.trim() || tr('Jogador', 'Player')),
-        identity?.color ?? prefs.color,
-    ))
+    const roll = () => {
+        const result = rollDice(
+            prefs.count,
+            prefs.faces,
+            prefs.bonus,
+            identity?.by ?? (prefs.name.trim() || tr('Jogador', 'Player')),
+            identity?.color ?? prefs.color,
+        )
+        onRoll(result)
+        setLast(result)
+    }
+    const formula = formulaText(prefs.count, prefs.faces, prefs.bonus)
+    const result = last?.title === formula && last.color === (identity?.color ?? prefs.color) ? last.free : null
 
     return (
         <Paper
@@ -112,14 +121,29 @@ export const DicePanel = ({ onRoll, identity }: Props) => {
             onDoubleClick={(e) => e.stopPropagation()}
             sx={{
                 ...(identity
-                    ? { mb: 2, maxWidth: 340 }
-                    : { position: 'absolute', right: 76, bottom: 12, width: 340, zIndex: 3 }),
-                p: 1.5,
+                    ? { width: '100%' }
+                    : { position: 'absolute', right: 76, bottom: 12, width: 370, zIndex: 3, maxHeight: 'calc(100% - 24px)', overflowY: 'auto' }),
+                p: 1.5, borderRadius: 2.5, bgcolor: parchment.paper, border: `1px solid ${rule}`,
                 display: 'flex',
                 flexDirection: 'column',
                 gap: 1.25,
             }}
         >
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, p: 1.5, borderRadius: 2, color: chrome.text,
+                background: `radial-gradient(circle at 14% 45%, ${green.light}, ${green.main} 27%, ${chrome.hero} 76%)` }}>
+                <Box key={result ? last?.id : prefs.faces} sx={{ width: prefs.faces === 100 ? 118 : 80, height: 80, flexShrink: 0 }}>
+                    <Die3D color={identity?.color ?? prefs.color} value={result?.dice[0]?.value ?? prefs.faces} sides={prefs.faces} animate={!!result} duration={700} />
+                </Box>
+                <Box role="status" sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+                    <Typography sx={{ color: gold.bright, fontWeight: 700, letterSpacing: '.1em', fontSize: '.75rem', textTransform: 'uppercase' }}>
+                        {result ? tr('Total', 'Total') : tr('Rolagem livre', 'Free roll')}
+                    </Typography>
+                    <Typography variant="h3" component="p">{result ? result.total : formula}</Typography>
+                    <Typography variant="body2" sx={{ color: chrome.textSoft }}>
+                        {result ? formula + ' · ' + result.dice.slice(0, 8).map(d => d.value).join(', ') + (result.dice.length > 8 ? '…' : '') : tr('Visível para a mesa', 'Visible to the table')}
+                    </Typography>
+                </Box>
+            </Box>
             <ToggleButtonGroup
                 size="small"
                 exclusive
@@ -128,7 +152,8 @@ export const DicePanel = ({ onRoll, identity }: Props) => {
                 onChange={(_, v: DieFaces | null) => { if (v) patch({ faces: v }) }}
             >
                 {DICE.map((d) => (
-                    <ToggleButton key={d} value={d} aria-label={`d${d}`} sx={{ px: 0.25, fontWeight: 700 }}>
+                    <ToggleButton key={d} value={d} aria-label={`d${d}`} sx={{ px: .25, fontWeight: 700, minHeight: 42, flex: 1,
+                        '&.Mui-selected, &.Mui-selected:hover': { bgcolor: green.main, color: chrome.text } }}>
                         d{d}
                     </ToggleButton>
                 ))}
@@ -156,8 +181,8 @@ export const DicePanel = ({ onRoll, identity }: Props) => {
                 </>
             )}
 
-            <Button variant="contained" startIcon={<DiceIcon />} onClick={roll} sx={{ fontWeight: 700 }}>
-                {tr('Rolar ', 'Roll ')}{formulaText(prefs.count, prefs.faces, prefs.bonus)}
+            <Button variant="contained" startIcon={<DiceIcon />} onClick={roll} sx={{ fontWeight: 700, minHeight: 46 }}>
+                {tr('Rolar ', 'Roll ')}{formula}
             </Button>
         </Paper>
     )

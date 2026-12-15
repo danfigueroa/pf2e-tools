@@ -1,6 +1,6 @@
 import { keyframes } from '@emotion/react';
 import { Box } from '@mui/material';
-import { D20 } from '../D20';
+import { D20 } from '../../../../motion/D20';
 import { MAGUS_COLOR, RAGE_COLOR, gold, green, greenInk, ink, mapChrome, onFrame } from '../../../../theme';
 import { Kicker, MiniCard, Portrait, Tap, Glint } from '../parts';
 import { tr } from '../../../../i18n';
