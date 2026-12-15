@@ -1,11 +1,11 @@
 import { lazy, Suspense, useState } from 'react';
 import { Alert, Box, Button, Stack, TextField, Typography } from '@mui/material';
-import { PlayArrow as StartIcon, Stop as StopIcon } from '@mui/icons-material';
+import { Event as EventIcon, PlayArrow as StartIcon, Stop as StopIcon } from '@mui/icons-material';
 import { useMesaInfo, useRole } from '../../services/auth';
 import { saveMesaSettings } from '../../services/members';
 import { sessionDate, sessionDay, sessionSince, sessionTime, untilSession } from '../../layouts/format';
 import { BackstageHeader, Hero, HeroButton, HeroTitle, Ledger } from '../../components/Backstage';
-import { chrome, ink } from '../../theme';
+import { chrome, gold, ink, parchment } from '../../theme';
 import { tr } from '../../i18n';
 
 // Do Criador de Personagem, em chunk próprio (puxa o carregador do catálogo de regras).
@@ -63,12 +63,12 @@ export const MesaSettingsPage = () => {
   const upcoming = mesa.nextSessionAt && Date.parse(mesa.nextSessionAt) > Date.now() ? mesa.nextSessionAt : null;
   return (
     <Box sx={{ maxWidth: 880, mx: 'auto' }}>
-      <BackstageHeader context={mesa.name} title={tr('Configurações da mesa', 'Table settings')} />
+      <BackstageHeader art="atlas" context={mesa.name} title={tr('Configurações da mesa', 'Table settings')} />
 
       {error && <Alert severity="error" onClose={() => setError(null)} sx={{ mb: 2 }}>{error}</Alert>}
       {saved && <Alert severity="success" onClose={() => setSaved(null)} sx={{ mb: 2 }}>{saved}</Alert>}
 
-      <Hero label={tr('Sessão', 'Session')} sx={{ display: 'flex', flexWrap: 'wrap', gap: { xs: 2.5, sm: 4 } }}>
+      <Hero art="journal" label={tr('Sessão', 'Session')} sx={{ display: 'flex', flexWrap: 'wrap', gap: { xs: 2.5, sm: 4 } }}>
         <Box sx={{ flex: '2 1 300px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 1.25 }}>
           <Typography sx={{ fontSize: '0.875rem', fontWeight: 700, color: live ? chrome.online : chrome.textSoft }}>
             {live ? <><LiveDot />{tr('Sessão em andamento', 'Session in progress')}</> : tr('Sessão', 'Session')}
@@ -91,8 +91,8 @@ export const MesaSettingsPage = () => {
             )}
           </Box>
         </Box>
-        <Box sx={{ flex: '1 1 200px', minWidth: 0, pl: { sm: 4 }, pt: { xs: 2.5, sm: 0 }, borderLeft: { sm: `1px solid ${chrome.line}` }, borderTop: { xs: `1px solid ${chrome.line}`, sm: 'none' } }}>
-          <Typography sx={{ fontSize: '0.875rem', fontWeight: 700 }}>{tr('Próxima sessão', 'Next session')}</Typography>
+        <Box sx={{ flex: '1 1 200px', minWidth: 0, alignSelf: 'flex-start', p: 2, borderRadius: 2, bgcolor: `${chrome.raised}E6`, border: `1px solid ${chrome.lineStrong}`, borderTop: `3px solid ${gold.bright}` }}>
+          <Typography sx={{ fontSize: '0.875rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 0.75, color: gold.bright }}><EventIcon fontSize="small" />{tr('Próxima sessão', 'Next session')}</Typography>
           {upcoming ? (
             <>
               <Typography sx={{ color: chrome.text, fontWeight: 600, fontSize: '1.125rem', mt: 0.5 }}>{sessionDay(upcoming)}</Typography>
@@ -105,7 +105,7 @@ export const MesaSettingsPage = () => {
         </Box>
       </Hero>
 
-      <Ledger title={tr('Próxima sessão', 'Next session')} hint={tr('Aparece para todos na Início e na sidebar enquanto não chega.', 'Shows up for everyone on Home and in the sidebar until it arrives.')}>
+      <Ledger art="event" title={tr('Marcar a próxima sessão', 'Schedule the next session')} hint={tr('Aparece para todos na Início e na sidebar enquanto não chega.', 'Shows up for everyone on Home and in the sidebar until it arrives.')}>
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ sm: 'center' }}>
           <TextField
             type="datetime-local"
@@ -114,7 +114,7 @@ export const MesaSettingsPage = () => {
             value={next}
             onChange={(e) => setNext(e.target.value)}
             slotProps={{ inputLabel: { shrink: true } }}
-            sx={{ minWidth: 0, flex: { sm: 1 }, maxWidth: { sm: 320 } }}
+            sx={{ minWidth: 0, flex: { sm: 1 }, maxWidth: { sm: 320 }, '& .MuiInputBase-root': { bgcolor: parchment.page } }}
           />
           <Button variant="contained" disabled={busy || !next}
             onClick={() => void run({ nextSessionAt: new Date(next).toISOString() }, tr(`Próxima sessão: ${sessionDate(new Date(next).toISOString())}.`, `Next session: ${sessionDate(new Date(next).toISOString())}.`))}>
@@ -125,7 +125,7 @@ export const MesaSettingsPage = () => {
         </Stack>
       </Ledger>
 
-      <Ledger title={tr('Nome da mesa', 'Table name')} hint={tr('Como a mesa aparece para todos: na sidebar, no seletor de mesas e na Início.', 'How the table shows up for everyone: in the sidebar, the table picker and Home.')}>
+      <Ledger art="location" title={tr('Nome da mesa', 'Table name')} hint={tr('Como a mesa aparece para todos: na sidebar, no seletor de mesas e na Início.', 'How the table shows up for everyone: in the sidebar, the table picker and Home.')}>
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ sm: 'flex-start' }}>
           <TextField
             size="small"
@@ -134,7 +134,7 @@ export const MesaSettingsPage = () => {
             onChange={(e) => setName(e.target.value.slice(0, 40))}
             error={trimmed.length > 0 && trimmed.length < 2}
             helperText={tr('De 2 a 40 caracteres', '2 to 40 characters')}
-            sx={{ flex: { sm: 1 }, maxWidth: { sm: 420 } }}
+            sx={{ flex: { sm: 1 }, maxWidth: { sm: 420 }, '& .MuiInputBase-root': { bgcolor: parchment.page } }}
           />
           <Button variant="contained" disabled={busy || trimmed.length < 2 || trimmed === mesa.name}
             onClick={() => void run({ name: trimmed }, tr('Nome da mesa salvo.', 'Table name saved.'))}>
@@ -142,7 +142,7 @@ export const MesaSettingsPage = () => {
         </Stack>
       </Ledger>
 
-      <Ledger title={tr('Criador de Personagem', 'Character Builder')} hint={tr('Que livros e regras valem na criação de personagens desta mesa, e as criações da casa.', 'Which books and rules apply when creating characters at this table, and the house creations.')}>
+      <Ledger art="lore" title={tr('Criador de Personagem', 'Character Builder')} hint={tr('Que livros e regras valem na criação de personagens desta mesa, e as criações da casa.', 'Which books and rules apply when creating characters at this table, and the house creations.')}>
         <Box sx={{ color: ink.primary }}>
           <Suspense fallback={null}><MesaRulesSection /></Suspense>
           <Suspense fallback={null}><HomebrewSection /></Suspense>
