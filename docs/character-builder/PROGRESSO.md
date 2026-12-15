@@ -1,5 +1,12 @@
 # Progresso do Criador de Personagem
 
+## Detalhes e Companheiros
+
+- Em Detalhes, o brasão animado reúne retrato, nome e nível. O cabeçalho recolhe os atributos para abrir espaço para a identidade e a história (`77bed72`).
+- A história usa uma área de escrita em pergaminho ligada às Anotações da Ficha. Se a leitura falhar, a tela avisa o jogador (`6932304`).
+- O painel de ajustes manuais exibe a quantidade de ajustes ativos mesmo recolhido (`7fb15ed`).
+- Os cartões de animal e familiar criam o companheiro com o tipo escolhido, evitando uma troca de tipo após a criação (`776a8bc`).
+
 ## Atualização visual e criação guiada
 
 - O grimório animado identifica as etapas e os cartões compartilham estados de interação (`87aaa87`). A busca reúne personagens por nome, classe ou jogador. Novos rascunhos abrem em Origem para evitar repetir nome e nível (`0123d6c`). A importação ganhou cabeçalho ilustrado (`c97c001`).
