@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Alert, Box, Button, Checkbox, Chip, LinearProgress, List, ListItemButton, ListItemText, MenuItem, Skeleton, Stack,
+  Alert, Box, Button, Checkbox, Chip, InputAdornment, LinearProgress, List, ListItemButton, ListItemText, MenuItem, Skeleton, Stack,
   TextField, Typography,
 } from '@mui/material';
-import { Refresh as CheckIcon, CloudDownload as ImportIcon, Publish as PublishIcon } from '@mui/icons-material';
+import { Refresh as CheckIcon, CloudDownload as ImportIcon, Publish as PublishIcon, Search as SearchIcon } from '@mui/icons-material';
 import { useRole } from '../../services/auth';
 import {
   cancelImport, checkRuleNews, fetchEntryMechanics, fetchRulesOverview, publishCatalog, runImport, saveEntryMechanics,
   searchRuleEntries, startImport, type EntryMechanics, type ImportJob, type RuleSearchHit, type RuleSourceRow, type SourceState,
 } from '../../services/rulesAdmin';
-import { BackstageHeader, Hero, HeroButton, HeroTitle, Ledger, Panel, Row } from '../../components/Backstage';
-import { chrome, gold } from '../../theme';
+import { BackstageHeader, Hero, HeroButton, HeroTitle, Ledger, Panel, Row, type BackstageArt } from '../../components/Backstage';
+import { chrome, gold, greenInk, ink, parchment, rule, status } from '../../theme';
 import { locale, tr } from '../../i18n';
 
 const STATE_LABEL: Record<SourceState, string> = {
@@ -37,7 +37,12 @@ const ago = (iso: string | null) => {
   return days <= 0 ? tr('hoje', 'today') : tr(`há ${days} dia${days > 1 ? 's' : ''}`, `${days} day${days > 1 ? 's' : ''} ago`);
 };
 
-const Section = ({ title, children }: { title: string; children: React.ReactNode }) => <Ledger title={title}>{children}</Ledger>;
+const Section = ({ title, art, children }: { title: string; art: BackstageArt; children: React.ReactNode }) => <Ledger art={art} title={title}>{children}</Ledger>;
+
+/** A faixa da esquerda de cada livro: novidade em verde, errata em âmbar, o resto neutro. */
+const STATE_ACCENT: Record<SourceState, string> = { new: status.success, errata: status.warning, imported: greenInk.mid, legacy: gold.main, empty: rule };
+const JOB_ACCENT: Record<ImportJob['status'], string> = { running: gold.main, done: status.success, failed: status.error, cancelled: rule };
+const fieldSx = { '& .MuiInputBase-root': { bgcolor: parchment.page } } as const;
 
 /** "412 novas · 3 alteradas · 9 sem mecânica". */
 function countsLine(job: ImportJob) {
@@ -59,7 +64,7 @@ function JobReport({ job }: { job: ImportJob }) {
     running: tr('Em andamento', 'Running'), done: tr('Concluída', 'Done'), failed: tr('Falhou', 'Failed'), cancelled: tr('Cancelada', 'Cancelled'),
   };
   return (
-    <Row>
+    <Row accent={JOB_ACCENT[job.status]}>
       <Typography variant="body2" sx={{ fontWeight: 600 }}>
         {new Date(job.startedAt).toLocaleString(locale)} · {status[job.status]}
         {job.report?.catalog ? tr(` · versão ${job.report.catalog.version}`, ` · version ${job.report.catalog.version}`) : ''}
@@ -120,15 +125,16 @@ function MechanicsEditor() {
   };
 
   return (
-    <Section title={tr('Corrigir mecânica de uma entrada', 'Fix an entry\'s mechanics')}>
+    <Section art="hazard" title={tr('Corrigir mecânica de uma entrada', 'Fix an entry\'s mechanics')}>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
         {tr('A correção vira origem "manual" e a importação do Foundry não passa mais por cima. Para valer no Criador, publique uma versão nova.', 'The fix becomes "manual" origin and the Foundry import no longer overwrites it. To reach the Builder, publish a new version.')}
       </Typography>
-      <TextField size="small" fullWidth label={tr('Buscar entrada pelo nome', 'Search entry by name')} value={q} onChange={(e) => setQ(e.target.value)} />
+      <TextField size="small" fullWidth label={tr('Buscar entrada pelo nome', 'Search entry by name')} value={q} onChange={(e) => setQ(e.target.value)}
+        sx={fieldSx} slotProps={{ input: { startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> } }} />
       {hits.length > 0 && !current && (
-        <List dense sx={{ maxHeight: 240, overflowY: 'auto' }}>
+        <List dense sx={{ maxHeight: 240, overflowY: 'auto', mt: 1, display: 'grid', gap: 0.5 }}>
           {hits.map((hit) => (
-            <ListItemButton key={hit.id} onClick={() => void open(hit)}>
+            <ListItemButton key={hit.id} onClick={() => void open(hit)} sx={{ borderRadius: 1.5, bgcolor: parchment.page, borderLeft: `3px solid ${hit.remaster ? greenInk.mid : gold.main}` }}>
               <ListItemText primary={hit.name} secondary={`${hit.type}${hit.level !== null ? ` ${hit.level}` : ''} · ${hit.id}${hit.remaster ? '' : tr(' · legado', ' · legacy')}`} />
             </ListItemButton>
           ))}
@@ -137,7 +143,7 @@ function MechanicsEditor() {
       {error && <Alert severity="error" sx={{ mt: 1.5 }}>{error}</Alert>}
       {saved && <Alert severity="success" sx={{ mt: 1.5 }}>{tr('Correção salva. Publique uma versão nova para o Criador ver.', 'Fix saved. Publish a new version for the Builder to see it.')}</Alert>}
       {current && (
-        <Box sx={{ mt: 1.5 }}>
+        <Box sx={{ mt: 1.5, p: { xs: 1.5, sm: 2 }, borderRadius: 2, bgcolor: parchment.page, border: `1px solid ${rule}`, borderTop: `3px solid ${gold.main}` }}>
           <Typography sx={{ fontWeight: 600 }}>{current.entry.name} <Typography component="span" variant="body2" color="text.secondary">{current.entry.id}</Typography></Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
             {current.mechanics ? tr(`Origem: ${current.mechanics.origin}`, `Origin: ${current.mechanics.origin}`) : tr('Sem mecânica ainda.', 'No mechanics yet.')}
@@ -279,12 +285,12 @@ export function RulesAdminPage() {
 
   return (
     <Box sx={{ maxWidth: 1080, mx: 'auto' }}>
-      <BackstageHeader context={tr('Plataforma', 'Platform')} title={tr('Base de regras', 'Rules base')} />
+      <BackstageHeader art="lore" context={tr('Plataforma', 'Platform')} title={tr('Base de regras', 'Rules base')} />
 
       {error && <Alert severity="error" onClose={() => setError(null)} sx={{ mb: 2 }}>{error}</Alert>}
       {notice && <Alert severity="success" onClose={() => setNotice(null)} sx={{ mb: 2 }}>{notice}</Alert>}
 
-      <Hero label={tr('Catálogo do Criador', 'Builder catalog')}>
+      <Hero art="journal" label={tr('Catálogo do Criador', 'Builder catalog')}>
         {running ? (
           <>
             <Typography sx={{ fontSize: '0.875rem', fontWeight: 700, color: gold.bright }}>{tr('Importação em andamento', 'Import in progress')}</Typography>
@@ -330,16 +336,17 @@ export function RulesAdminPage() {
         )}
       </Hero>
 
-      <Section title={tr('Livros', 'Books')}>
+      <Section art="lore" title={tr('Livros', 'Books')}>
         <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 1.5, mb: 1.5 }}>
-          <TextField select size="small" label={tr('Mostrar', 'Show')} value={filter} onChange={(e) => setFilter(e.target.value as Filter)}>
+          <TextField select size="small" sx={fieldSx} label={tr('Mostrar', 'Show')} value={filter} onChange={(e) => setFilter(e.target.value as Filter)}>
             {(Object.keys(FILTER_LABEL) as Filter[]).map((f) => <MenuItem key={f} value={f}>{FILTER_LABEL[f]}</MenuItem>)}
           </TextField>
-          <TextField select size="small" label={tr('Linha de produto', 'Product line')} value={line} onChange={(e) => setLine(e.target.value)}>
+          <TextField select size="small" sx={fieldSx} label={tr('Linha de produto', 'Product line')} value={line} onChange={(e) => setLine(e.target.value)}>
             <MenuItem value="">{tr('Todas', 'All')}</MenuItem>
             {lines.map((l) => <MenuItem key={l} value={l}>{l}</MenuItem>)}
           </TextField>
-          <TextField size="small" label={tr('Buscar', 'Search')} value={q} onChange={(e) => setQ(e.target.value)} />
+          <TextField size="small" sx={fieldSx} label={tr('Buscar', 'Search')} value={q} onChange={(e) => setQ(e.target.value)}
+            slotProps={{ input: { startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> } }} />
         </Box>
         {!data ? <Skeleton variant="rounded" height={200} /> : shown.length === 0 ? (
           <Typography variant="body2" color="text.secondary" sx={{ py: 2 }}>
@@ -348,7 +355,7 @@ export function RulesAdminPage() {
         ) : (
           <Panel sx={{ maxHeight: 520, overflowY: 'auto' }}>
             {shown.map((s) => (
-              <Row key={s.aon_id} sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, py: 1, pl: 1 }}>
+              <Row key={s.aon_id} accent={STATE_ACCENT[s.state]} sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, py: 1, pl: 1, ...(selected.has(s.aon_id) ? { bgcolor: parchment.sunken } : {}) }}>
                 <Checkbox size="small" sx={{ mt: -0.5 }} checked={selected.has(s.aon_id)} disabled={s.state === 'empty' || !!running}
                   onChange={(e) => toggle(s.aon_id, e.target.checked)} inputProps={{ 'aria-label': s.name }} />
                 <Box sx={{ flex: 1, minWidth: 0 }}>
@@ -359,7 +366,7 @@ export function RulesAdminPage() {
                       s.errata].filter(Boolean).join(' · ')}
                   </Typography>
                 </Box>
-                <Chip size="small" variant="outlined" label={STATE_LABEL[s.state]} color={STATE_COLOR[s.state] ?? 'default'} />
+                <Chip size="small" variant="outlined" label={STATE_LABEL[s.state]} color={STATE_COLOR[s.state] ?? 'default'} sx={{ flexShrink: 0, color: STATE_COLOR[s.state] ? undefined : ink.secondary }} />
               </Row>
             ))}
           </Panel>
@@ -374,7 +381,7 @@ export function RulesAdminPage() {
       </Section>
 
       {data && data.jobs.length > 0 && (
-        <Section title={tr('Últimas importações', 'Recent imports')}>
+        <Section art="event" title={tr('Últimas importações', 'Recent imports')}>
           <Panel>{data.jobs.map((j) => <JobReport key={j.id} job={j} />)}</Panel>
         </Section>
       )}
