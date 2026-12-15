@@ -1,3 +1,7 @@
+import { CollectionTitle } from './SheetCollection'
+import { collectionTile } from './sheetStyles'
+import { Pets } from '@mui/icons-material'
+import { gold, greenInk } from '../../../theme'
 import { useRef, useState } from 'react'
 import { Alert, Box, Button, ButtonBase, Card, CardContent, Chip, CircularProgress, IconButton, Stack, TextField, Tooltip, Typography } from '@mui/material'
 import { Add as AddIcon, Close as RemoveIcon, Crop as CropIcon, PhotoCamera as CameraIcon } from '@mui/icons-material'
@@ -130,6 +134,7 @@ interface Props { build: BuildInfo }
  */
 export const CompanionsCard = ({ build }: Props) => {
     const slug = charSlug(build)
+    const readOnly = useSheetReadOnly()
     const companions = useCompanions(companionsKeyFor(build))
     const [name, setName] = useState('')
     const [busy, setBusy] = useState(false)
@@ -158,19 +163,42 @@ export const CompanionsCard = ({ build }: Props) => {
     }
 
     return (
-        <Card>
+        <Card sx={{ borderRadius: 3 }}>
+            <CollectionTitle mark="pet" count={companions.list.length}>{tr('Companheiros de combate', 'Combat companions')}</CollectionTitle>
             <CardContent>
-                <Typography variant="overline" color="text.secondary" sx={{ fontWeight: 700 }}>
-                    {tr('Companheiros de combate', 'Combat companions')}</Typography>
-                <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-                    {tr('Criaturas da AON que entram no encontro (e no mapa) sozinhas quando ', 'AON creatures that join the encounter (and the map) on their own when ')}{build.name} {tr('entra. O token e o enquadramento dele são feitos uma vez só.', 'joins. Their token and framing are set only once.')}</Typography>
-
-                <Stack spacing={1.25}>
+                <Box sx={{ display: 'grid', gap: 2, alignItems: 'center',
+                    '@container (min-width: 810px)': !readOnly ? { gridTemplateColumns: '1fr 1fr' } : {} }}>
+                    <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'center' }}>
+                        <Pets sx={{ color: gold.deep, bgcolor: gold.main + '1c', borderRadius: '50%', fontSize: 52, p: 1.25 }} />
+                        <Box sx={{ minWidth: 0 }}>
+                            {!companions.list.length && <Typography sx={{ fontWeight: 700, color: greenInk.main }}>
+                                {tr('Nenhum companheiro ainda', 'No companions yet')}
+                            </Typography>}
+                            <Typography variant="body2" color="text.secondary">
+                                {tr('Os companheiros entram no encontro e no mapa junto com ', 'Companions join the encounter and map alongside ')}{build.name}.
+                                {' '}{tr('O token e o enquadramento ficam salvos.', 'The token and crop are saved.')}
+                            </Typography>
+                        </Box>
+                    </Box>
+                    {!readOnly && <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
+                        <TextField
+                            size="small" sx={{ flex: '1 1 190px' }}
+                            label={tr('Nome na AON', 'AON name')} placeholder={tr('Ex. Animated Armor', 'E.g. Animated Armor')}
+                            value={name} disabled={full || busy}
+                            onChange={(e) => { setName(e.target.value); setError(null) }}
+                            onKeyDown={(e) => { if (e.key === 'Enter') void submit() }}
+                        />
+                        <Button variant="contained" startIcon={<AddIcon />} disabled={full || busy || name.trim().length < 2} onClick={() => void submit()} sx={{ flex: '1 1 108px', minHeight: 40 }}>
+                            {tr('Adicionar', 'Add')}</Button>
+                    </Box>}
+                </Box>
+                <Box sx={{ display: 'grid', gap: 1.25, mt: companions.list.length ? 2 : 0,
+                    gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,260px),1fr))' }}>
                     {companions.list.map((c) => (
-                        <Box key={c.id} sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                        <Box key={c.id} sx={{ ...collectionTile, p: 1.5, display: 'flex', alignItems: 'center', gap: 1.5 }}>
                             <CompanionToken slug={slug} companion={c} onChange={(url) => companions.setToken(c.id, url)} onFit={(f) => companions.setFit(c.id, f)} />
                             <Typography sx={{ flex: 1, fontWeight: 700, minWidth: 0 }}>{c.name}</Typography>
-                            <Tooltip title={tr("Remover", 'Remove')}>
+                            {!readOnly && <Tooltip title={tr("Remover", 'Remove')}>
                                 <IconButton
                                     size="small"
                                     aria-label={tr(`Remover ${c.name}`, `Remove ${c.name}`)}
@@ -178,27 +206,9 @@ export const CompanionsCard = ({ build }: Props) => {
                                 >
                                     <RemoveIcon fontSize="small" />
                                 </IconButton>
-                            </Tooltip>
+                            </Tooltip>}
                         </Box>
                     ))}
-                    {companions.list.length === 0 && (
-                        <Typography variant="body2" color="text.secondary" sx={{ fontStyle: 'italic' }}>
-                            {tr('Nenhum ainda.', 'None yet.')}</Typography>
-                    )}
-                </Stack>
-
-                <Box sx={{ display: 'flex', gap: 1, mt: 2, alignItems: 'flex-start' }}>
-                    <TextField
-                        size="small"
-                        fullWidth
-                        label={tr("Criatura (nome na AON, ex.: Animated Armor)", 'Creature (AON name, e.g. Animated Armor)')}
-                        value={name}
-                        disabled={full || busy}
-                        onChange={(e) => { setName(e.target.value); setError(null) }}
-                        onKeyDown={(e) => { if (e.key === 'Enter') void submit() }}
-                    />
-                    <Button variant="contained" startIcon={<AddIcon />} disabled={full || busy || name.trim().length < 2} onClick={() => void submit()} sx={{ flexShrink: 0, height: 40 }}>
-                        {tr('Adicionar', 'Add')}</Button>
                 </Box>
                 {error && (
                     <Alert severity="warning" sx={{ mt: 1, py: 0 }}>
