@@ -32,6 +32,8 @@ import type { Combatant } from '../types'
 import { tr } from '../../../i18n'
 
 interface Props {
+    tab: number
+    onTab: (tab: number) => void
     open: boolean
     onClose: () => void
     onAdd: (combatants: Combatant[]) => void
@@ -39,10 +41,9 @@ interface Props {
     existingSlugs: string[]
 }
 
-export const AddCombatantDialog = ({ open, onClose, onAdd, existingSlugs }: Props) => {
+export const AddCombatantDialog = ({ open, onClose, onAdd, existingSlugs, tab, onTab }: Props) => {
     const theme = useTheme()
     const fullScreen = useMediaQuery(theme.breakpoints.down('sm'))
-    const [tab, setTab] = useState(0)
 
     /**
      * `close: false` serve para adicionar mantendo o diálogo aberto — é o que a
@@ -60,7 +61,7 @@ export const AddCombatantDialog = ({ open, onClose, onAdd, existingSlugs }: Prop
 
             <Tabs
                 value={tab}
-                onChange={(_, v) => setTab(v)}
+                onChange={(_, v) => onTab(v)}
                 variant="fullWidth"
                 sx={{ borderBottom: `2px solid ${gold.main}`, mt: 1 }}
             >

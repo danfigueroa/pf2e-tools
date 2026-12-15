@@ -25,7 +25,13 @@ import { NO_SIZE_EFFECT, sanitizeSizeEffect, type SizeEffectStored } from '../ch
 import { NO_RAGE, sanitizeRage, type RageStored } from '../character-viewer/rage'
 import { newTurn } from '../character-viewer/actions'
 
+const portrait = (value: unknown) => {
+    const url = (value as { url?: unknown } | null)?.url
+    return typeof url === 'string' ? url : undefined
+}
+
 export interface PartySlice {
+    token?: string
     /** `null` = ninguém mexeu ainda; resolve para PV cheio no render. */
     hp: HpStored | null
     conditions: ConditionState
@@ -75,6 +81,7 @@ export function useEncounterParty(slugs: string[]) {
     partyRef.current = party
 
     const readSlice = useCallback((slug: string): PartySlice => ({
+        token: portrait(readLocal(slug, 'token')),
         hp: sanitizeHp(readLocal(slug, 'hp')),
         conditions: sanitizeConditions(readLocal(slug, 'conditions') ?? {}),
         afflictions: sanitizeAfflictions(readLocal(slug, 'afflictions') ?? []),
@@ -100,6 +107,7 @@ export function useEncounterParty(slugs: string[]) {
             setParty((prev) => ({
                 ...prev,
                 [slug]: {
+                    token: snapshot.token === undefined ? prev[slug]?.token : portrait(snapshot.token),
                     hp: snapshot.hp === undefined ? (prev[slug]?.hp ?? null) : sanitizeHp(snapshot.hp),
                     conditions: snapshot.conditions === undefined
                         ? (prev[slug]?.conditions ?? {})

@@ -56,8 +56,8 @@ export const EncounterMapPicker = ({ mapId, onChange, cloud }: Props) => {
     const { label, hint, tone, Icon } = CLOUD[cloud]
 
     return (
-        <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', mb: 2, flexWrap: 'wrap' }}>
-            <FormControl size="small" sx={{ flex: '1 1 220px', maxWidth: 420 }}>
+        <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flex: '1 1 370px', minWidth: 0, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+            <FormControl size="small" sx={{ flex: '1 1 190px', minWidth: 0, maxWidth: 350 }}>
                 <InputLabel id="encounter-map">{tr('Mapa de combate', 'Battle map')}</InputLabel>
                 <Select
                     labelId="encounter-map"

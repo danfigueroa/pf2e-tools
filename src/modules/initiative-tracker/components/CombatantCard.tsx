@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-    Box,
+    Box, ButtonBase, LinearProgress,
     Card,
     CardContent,
     Checkbox,
@@ -16,6 +16,7 @@ import {
     useTheme,
 } from '@mui/material'
 import {
+    ExpandMore,
     ArrowDownward as DownIcon,
     ArrowUpward as UpIcon,
     ContentCopy as DuplicateIcon,
@@ -28,7 +29,9 @@ import {
     Shield as AcIcon,
     Visibility as PerceptionIcon,
 } from '@mui/icons-material'
-import { RAGE_COLOR, gold, ink, parchment, rule, greenInk } from '../../../theme'
+import { EncounterPortrait } from './EncounterArt'
+import { chrome, green, RAGE_COLOR, gold, ink, parchment, rule, greenInk } from '../../../theme'
+import { hpBarColor } from '../../character-viewer/components/useHpTracker'
 import { signed } from '../../character-viewer/helpers'
 import { translateTrait } from '../../transformation-statblock/i18n'
 import { aonNameOf } from '../importCharacter'
@@ -48,6 +51,10 @@ import { tr } from '../../../i18n'
 
 interface Props {
     view: CombatantView
+    token?: string
+    compact: boolean
+    expanded: boolean
+    onExpand: () => void
     selected: boolean
     onToggleSelect: () => void
     onSetInitiative: (value: number) => void
@@ -75,7 +82,7 @@ interface Props {
 }
 
 export const CombatantCard = ({
-    view,
+    view, token, compact, expanded, onExpand,
     selected,
     onToggleSelect,
     onSetInitiative,
@@ -105,9 +112,9 @@ export const CombatantCard = ({
     const wasActive = useRef(isActive)
     const [turnPulse, setTurnPulse] = useState<Pulse | null>(null)
     useEffect(() => {
-        if (isActive && !wasActive.current && !reduced) setTurnPulse((p) => ({ kind: 'turn', id: (p?.id ?? 0) + 1 }))
+        if (armed && isActive && !wasActive.current && !reduced) setTurnPulse((p) => ({ kind: 'turn', id: (p?.id ?? 0) + 1 }))
         wasActive.current = isActive
-    }, [isActive, reduced])
+    }, [isActive, reduced, armed])
     const npc = combatant.kind === 'npc' ? combatant : null
     const theme = useTheme()
     // O bloco de controles muda de lugar conforme a largura. Renderizar nos dois
@@ -150,6 +157,8 @@ export const CombatantCard = ({
         onSetInitiative(Number.isFinite(parsed) ? parsed : 0)
     }
 
+    const folded = compact && !expanded
+    const due = view.afflictions.some(a => a.roundsLeft === 0) || view.persistent.some(p => p.checkDue)
     const dimmed = combatant.defeated || combatant.delayed
     const aonName = npc ? aonNameOf(npc) : null
 
@@ -179,24 +188,34 @@ export const CombatantCard = ({
 
     return (
         <Card
+            component="article"
+            id={'combatant-' + combatant.id}
+            tabIndex={-1}
+            aria-label={combatant.name}
             sx={{
+                borderRadius: 4, position: 'relative', scrollMarginBlock: '135px',
+                border: `1px solid ${rule}`, boxShadow: `0 3px 12px ${green.deepest}0D`,
+                '&:focus': { outline: `2px solid ${gold.main}`, outlineOffset: 2 },
+                '@media (prefers-reduced-motion: reduce)': { animation: 'none', transition: 'none' },
                 opacity: dimmed ? 0.6 : 1,
-                borderLeft: `4px solid ${isActive ? greenInk.main : 'transparent'}`,
-                backgroundColor: isActive ? gold.main + '18' : parchment.paper,
-                borderColor: isActive ? gold.main : rule,
+                borderLeftWidth: isActive || selected ? 5 : 1,
+                backgroundImage: `linear-gradient(112deg, ${isActive ? gold.main + '28' : selected ? greenInk.mid + '22' : 'transparent'}, transparent 60%)`,
+                backgroundColor: parchment.paper,
+                borderColor: selected ? greenInk.mid : isActive ? gold.main : rule,
                 transition: 'background-color 300ms, border-color 300ms, opacity 300ms',
                 animation: pulseAnimation(turnPulse),
             }}
         >
-            <CardContent sx={{ p: { xs: 1.25, sm: 1.5 }, '&:last-child': { pb: { xs: 1.25, sm: 1.5 } } }}>
-                <Stack
-                    direction={{ xs: 'column', sm: 'row' }}
-                    spacing={{ xs: 1, sm: 2 }}
-                    alignItems={{ xs: 'stretch', sm: 'center' }}
-                >
+            <CardContent sx={{ p: folded ? 1 : { xs: 1.25, sm: 1.75 }, '&:last-child': { pb: folded ? 1 : 1.5 } }}>
+                <Box sx={{
+                    display: 'grid', alignItems: 'center', gap: { xs: 1, sm: 1.5 }, rowGap: 0,
+                    gridTemplateColumns: { xs: 'minmax(0,1fr)', sm: 'minmax(0,1fr) 240px auto' },
+                    gridTemplateAreas: { xs: '"who" "hp" "actions"', sm: '"who hp controls" "actions actions actions"', lg: '"who hp controls" "actions hp controls"' },
+                }}>
                     {/* Identidade — no celular carrega os controles junto, para
                         eles não caírem no rodapé do cartão quando a faixa vira coluna. */}
-                    <Stack direction="row" spacing={1} alignItems="flex-start" sx={{ flex: 1, minWidth: 0 }}>
+                    <Box sx={{ display: 'grid', gridArea: 'who', minWidth: 0, alignItems: 'center', gap: { xs: .5, sm: 1 },
+                        gridTemplateColumns: { xs: 'auto auto 1fr auto', sm: 'auto auto auto minmax(0,1fr)' } }}>
                         <Checkbox
                             checked={selected}
                             onChange={onToggleSelect}
@@ -206,6 +225,7 @@ export const CombatantCard = ({
                         />
 
                         <TextField
+                            title={tr('Editar iniciativa', 'Edit initiative')}
                             size="small"
                             value={initiative}
                             onChange={(e) => setInitiative(e.target.value.replace(/[^\d-]/g, ''))}
@@ -214,21 +234,30 @@ export const CombatantCard = ({
                             inputProps={{ inputMode: 'numeric', 'aria-label': tr(`Iniciativa de ${combatant.name}`, `${combatant.name}'s initiative`) }}
                             sx={{
                                 width: 52,
-                                flexShrink: 0,
+                                '& .MuiOutlinedInput-root': { color: isActive ? green.deepest : greenInk.main, bgcolor: isActive ? gold.bright : greenInk.mid + '12',
+                                    fontSize: 19, height: 42, borderRadius: 3 },
+                                '& fieldset': { borderColor: isActive ? gold.main : rule },
                                 '& .MuiInputBase-input': { py: 0.4, textAlign: 'center', fontWeight: 700 },
                             }}
                         />
 
-                        <Box sx={{ flex: 1, minWidth: 0 }}>
+                        <Box sx={{ gridArea: { xs: '1 / 3', sm: 'auto' }, ml: .5 }}>
+                            <EncounterPortrait combatant={combatant} token={token} size={isPhone || folded ? 40 : 54} />
+                        </Box>
+                        <Box sx={{ minWidth: 0, gridColumn: { xs: '1 / -1', sm: 'auto' } }}>
                             <Stack direction="row" alignItems="center" spacing={0.75} sx={{ flexWrap: 'wrap' }}>
                                 <Typography
                                     sx={{
                                         fontWeight: 700,
+                                        fontSize: folded ? 16 : 18, overflowWrap: 'anywhere',
                                         textDecoration: combatant.defeated ? 'line-through' : undefined,
                                     }}
                                 >
                                     {combatant.name}
                                 </Typography>
+                                {isActive && <Chip size="small" label={tr('Turno atual', 'Acting now')}
+                                    sx={{ bgcolor: green.main, color: chrome.text, fontSize: 12, fontWeight: 700, height: 23 }} />}
+                                {folded && due && <Chip size="small" label={tr('Pendente', 'Pending')} sx={{ bgcolor: gold.bright, color: green.deepest }} />}
                                 {npc?.aonUrl && (
                                     <Tooltip title={tr("Abrir no Archives of Nethys", 'Open on Archives of Nethys')}>
                                         <IconButton
@@ -250,15 +279,16 @@ export const CombatantCard = ({
 
                             <Stack
                                 direction="row"
-                                spacing={1.25}
-                                sx={{ flexWrap: 'wrap', color: ink.secondary, mt: 0.25 }}
+                                sx={{ display: folded ? "none" : "flex", flexWrap: 'wrap', alignItems: 'center', gap: .75, color: ink.secondary, mt: .65,
+                                    '& > .MuiStack-root': { bgcolor: greenInk.mid + '14', px: .85, py: .25, borderRadius: 2, fontWeight: 700, color: greenInk.main },
+                                    '& .MuiTypography-caption': { fontSize: 13 } }}
                             >
                                 <Typography variant="caption">
                                     {combatant.kind === 'pc' ? combatant.klass ?? tr('Personagem', 'Character') : tr('Nível', 'Level')} {combatant.level}
                                 </Typography>
                                 {view.sizeEffect && (
                                     <Tooltip title={view.sizeEffect.summary}>
-                                        <Typography variant="caption" sx={{ fontWeight: 700, color: 'primary.main' }}>
+                                        <Typography variant="caption" sx={{ fontWeight: 700, color: greenInk.main }}>
                                             {sizeLabel(view.sizeEffect.size)} ({view.sizeEffect.spell})
                                         </Typography>
                                     </Tooltip>
@@ -294,22 +324,32 @@ export const CombatantCard = ({
                             </Stack>
                         </Box>
 
-                        {isPhone && controls}
-                    </Stack>
+                        {isPhone && <Box sx={{ gridArea: '1 / 4' }}>{controls}</Box>}
+                    </Box>
 
                     {/* PV: coluna própria a partir do tablet, para a faixa usar a
                         largura em vez de empilhar tudo e alongar a rolagem. */}
-                    <Box sx={{ width: { xs: '100%', sm: 240 }, flexShrink: 0 }}>
+                    <Box sx={{ gridArea: 'hp', minWidth: 0, mt: { xs: .75, sm: 0 } }}>
+                        {compact && <ButtonBase onClick={onExpand} aria-expanded={expanded}
+                            aria-label={expanded ? tr(`Recolher ${combatant.name}`, `Collapse ${combatant.name}`) : tr(`Expandir ${combatant.name}`, `Expand ${combatant.name}`)}
+                            sx={{ display: 'flex', width: 1, minHeight: 40, gap: 1, px: 1, borderRadius: 3, bgcolor: greenInk.main + '0C', fontWeight: 700 }}>
+                            {folded ? <>
+                                <LinearProgress variant="determinate" value={Math.min(100, 100 * view.current / Math.max(1,view.maxHp))} sx={{ height: 8, flex: 1, borderRadius: 3,
+                                    '& .MuiLinearProgress-bar': { bgcolor: hpBarColor(view.current, view.maxHp, theme.palette), transition: reduced ? 'none' : undefined } }} />
+                                {view.current}/{view.maxHp} {tr('PV', 'HP')}{view.temp > 0 && ` +${view.temp}`}
+                            </> : tr('Recolher', 'Collapse')}
+                            <ExpandMore sx={{ transform: expanded ? 'rotate(180deg)' : 'none' }} />
+                        </ButtonBase>}
+                        <Box sx={{ display: folded ? 'none' : 'block' }}>
                         <CombatantVitals
                             view={view}
                             onBlocked={onShieldBlocked}
                             onEditShield={npc ? () => setShieldDialog(true) : undefined}
                         />
+                        </Box>
                     </Box>
-
-                    {!isPhone && controls}
-                </Stack>
-
+                    {!isPhone && <Box sx={{ gridArea: 'controls' }}>{controls}</Box>}
+                    <Box sx={{ gridArea: 'actions', display: folded ? 'none' : 'block' }}>
                 <CombatantActions
                     view={view}
                     onOpenConditions={onOpenConditions}
@@ -321,10 +361,14 @@ export const CombatantCard = ({
                     onDefineShield={npc && !npc.shield ? () => setShieldDialog(true) : undefined}
                 />
 
+                    </Box>
+                </Box>
+
                 {/* As condições ativas descem para baixo dos botões: a fileira é
                     o que se OPERA, os chips são o que se LÊ. */}
                 <CombatantConditions view={view} />
 
+                <Box sx={{ display: folded ? 'none' : 'block' }}>
                 <CombatantAfflictions
                     afflictions={view.afflictions}
                     onSave={view.saveAffliction}
@@ -355,6 +399,7 @@ export const CombatantCard = ({
                         ))}
                     </Stack>
                 ) : null}
+                </Box>
             </CardContent>
 
             <Menu anchorEl={menuAnchor} open={!!menuAnchor} onClose={closeMenu}>

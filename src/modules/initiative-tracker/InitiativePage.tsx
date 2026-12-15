@@ -1,10 +1,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import {
-    Alert,
     Box,
     Button,
-    Card,
-    CardContent,
     Container,
     Dialog,
     DialogActions,
@@ -14,8 +11,8 @@ import {
     Snackbar,
     Typography,
 } from '@mui/material'
-import { PersonAdd as AddIcon } from '@mui/icons-material'
-import { gold, ink } from '../../theme'
+import { EncounterSkin } from './components/EncounterArt'
+import { displayFont, gold, ink } from '../../theme'
 import { ConditionsDialog } from '../character-viewer/components/ConditionsDialog'
 import { encounterReducer, activeOrder, peekNext } from './encounterReducer'
 import { currentMapId, loadEncounter, saveEncounter, setCurrentMapId } from './encounterStorage'
@@ -100,6 +97,9 @@ export const InitiativePage = () => {
     const views = useCombatantViews(state, party, dispatch, collectDowned, setAutoDamage, shieldCatalog)
 
     const [selected, setSelected] = useState<Set<string>>(new Set())
+    const [compact, setCompact] = useState(false)
+    const [expanded, setExpanded] = useState<Set<string>>(new Set())
+    const [addTab, setAddTab] = useState(0)
     const [dialog, setDialog] = useState<OpenDialog>(null)
     const [conditionsFor, setConditionsFor] = useState<string | null>(null)
     const [afflictionsFor, setAfflictionsFor] = useState<string | null>(null)
@@ -143,6 +143,7 @@ export const InitiativePage = () => {
         setMapId(next)
         dispatch({ type: 'hydrate', state: loadEncounter(next) })
         setSelected(new Set())
+        setExpanded(new Set())
     }
 
     /**
@@ -239,7 +240,7 @@ export const InitiativePage = () => {
     )
 
     const active = state.combatants.find((c) => c.id === state.activeId) ?? null
-    const { next } = peekNext(state)
+    const { next, wraps } = peekNext(state)
 
     // --- Turnos --------------------------------------------------------------
 
@@ -433,18 +434,28 @@ export const InitiativePage = () => {
     const persistentView = persistentFor ? viewsById.get(persistentFor) : null
 
     return (
+        <EncounterSkin>
         <Container maxWidth="lg" disableGutters sx={{ pb: 2 }}>
-            <Typography variant="h3" component="h1" sx={{ fontWeight: 700, mb: 0.5 }}>
-                {tr('Iniciativa', 'Initiative')}</Typography>
-            <Box sx={{ height: 2, width: { xs: 120, sm: 180 }, backgroundColor: gold.main, mb: 2 }} />
-
-            <EncounterMapPicker mapId={mapId} onChange={switchMap} cloud={cloud} />
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap', mb: 2 }}>
+                <Typography variant="h3" component="h1" sx={{ flex: '1 1 auto', fontFamily: displayFont, fontWeight: 700 }}>
+                    {tr('Iniciativa', 'Initiative')}
+                </Typography>
+                <EncounterMapPicker mapId={mapId} onChange={switchMap} cloud={cloud} />
+            </Box>
 
             <EncounterToolbar
                 round={state.round}
                 active={active}
                 next={next}
-                canStart={activeOrder(state).length > 0}
+                order={activeOrder(state)}
+                total={views.length}
+                compact={compact}
+                onCompact={() => { setExpanded(new Set()); setCompact(!compact) }}
+                pending={views.filter(v => v.afflictions.some(a => a.roundsLeft === 0) || v.persistent.some(p => p.checkDue))}
+                onReveal={id => setExpanded(prev => new Set(prev).add(id))}
+                wraps={wraps}
+                tokenOf={c => c.kind === 'pc' ? party.snapshot[c.slug]?.token : c.tokenImage}
+                onAdd={tab => { setAddTab(tab); setDialog('add') }}
                 onStart={() => {
                     dispatch({ type: 'start' })
                     // O primeiro da ordem começa o turno: se for personagem, as ações dele voltam.
@@ -458,25 +469,7 @@ export const InitiativePage = () => {
                 onEnd={() => setDialog('end')}
             />
 
-            <Button
-                fullWidth
-                variant="outlined"
-                startIcon={<AddIcon />}
-                onClick={() => setDialog('add')}
-                sx={{ mb: 2 }}
-            >
-                {tr('Adicionar combatente', 'Add combatant')}</Button>
-
-            {views.length === 0 ? (
-                <Card>
-                    <CardContent sx={{ textAlign: 'center', py: 5 }}>
-                        <Typography variant="h5" sx={{ fontWeight: 700, mb: 1 }}>
-                            {tr('Nenhum combatente', 'No combatants')}</Typography>
-                        <Typography sx={{ color: ink.secondary }}>
-                            {tr('Importe os personagens da campanha e acrescente os monstros do encontro.', 'Import the campaign characters and add the encounter\'s monsters.')}</Typography>
-                    </CardContent>
-                </Card>
-            ) : (
+            {views.length > 0 && (
                 <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
                     {/* Coluna única de propósito: a ordem de turnos É a lista, e
                         em várias colunas o olho perde quem age depois de quem.
@@ -485,6 +478,15 @@ export const InitiativePage = () => {
                         <CombatantCard
                             key={view.combatant.id}
                             view={view}
+                            token={view.combatant.kind === 'pc' ? party.snapshot[view.combatant.slug]?.token : view.combatant.tokenImage}
+                            compact={compact}
+                            expanded={expanded.has(view.combatant.id)}
+                            onExpand={() => setExpanded(prev => {
+                                const ids = new Set(prev)
+                                if (ids.has(view.combatant.id)) ids.delete(view.combatant.id)
+                                else ids.add(view.combatant.id)
+                                return ids
+                            })}
                             selected={selected.has(view.combatant.id)}
                             onToggleSelect={() => toggleSelect(view.combatant.id)}
                             onSetInitiative={(value) =>
@@ -519,8 +521,9 @@ export const InitiativePage = () => {
                 </Box>
             )}
 
-            <Alert severity="info" sx={{ mt: 2 }}>
-                {tr('Um encontro por mapa de combate, salvo na nuvem: abre igual em qualquer aparelho da mesa. Os PV e as condições dos personagens também são da mesa: aparecem na Ficha Virtual de quem estiver jogando, nos dois sentidos. Com um mapa escolhido, cada combatente vira um token nele.', 'One encounter per battle map, saved in the cloud: it opens the same on any device at the table. The characters\' HP and conditions also belong to the table: they show up on the Virtual Sheet of whoever is playing, both ways. With a map chosen, each combatant becomes a token on it.')}</Alert>
+            <Box component="details" sx={{ mt: 2, fontSize: 14, color: ink.secondary, '& summary': { cursor: 'pointer', fontWeight: 600, py: 1 } }}>
+                <summary>{tr('Como o encontro se conecta ao mapa e à ficha?', 'How does the encounter connect to the map and sheet?')}</summary>
+                {tr('Um encontro por mapa de combate, salvo na nuvem: abre igual em qualquer aparelho da mesa. Os PV e as condições dos personagens também são da mesa: aparecem na Ficha Virtual de quem estiver jogando, nos dois sentidos. Com um mapa escolhido, cada combatente vira um token nele.', 'One encounter per battle map, saved in the cloud: it opens the same on any device at the table. The characters\' HP and conditions also belong to the table: they show up on the Virtual Sheet of whoever is playing, both ways. With a map chosen, each combatant becomes a token on it.')}</Box>
 
             {selected.size > 0 && (
                 <BulkActionBar
@@ -546,7 +549,7 @@ export const InitiativePage = () => {
                 onApply={(entry) => persistentView?.setPersistent([...persistentView.persistent, entry])}
             />
 
-            <AddCombatantDialog
+            <AddCombatantDialog tab={addTab} onTab={setAddTab}
                 open={dialog === 'add'}
                 onClose={() => setDialog(null)}
                 onAdd={(combatants) => { void addWithCompanions(combatants) }}
@@ -598,6 +601,7 @@ export const InitiativePage = () => {
                         onClick={() => {
                             dispatch({ type: 'endEncounter' })
                             setSelected(new Set())
+                            setExpanded(new Set())
                             setDialog(null)
                         }}
                     >
@@ -641,5 +645,6 @@ export const InitiativePage = () => {
                 ) : undefined}
             />
         </Container>
+        </EncounterSkin>
     )
 }
