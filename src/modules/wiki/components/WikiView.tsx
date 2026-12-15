@@ -1,3 +1,4 @@
+import { CampaignEngraving } from '../../../components/CampaignCover'
 import { memo, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
@@ -272,7 +273,8 @@ export const WikiView = memo(function WikiView(props: Props) {
         // ── Celular ──
         return (
             <Box sx={{ minWidth: 0 }}>
-                <Box component="section" aria-labelledby="wiki-title" sx={{ bgcolor: green.deepest, color: chrome.text, borderRadius: 3.5, px: 2, pt: 1, pb: 2.75, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                <Box component="section" aria-labelledby="wiki-title" sx={{ position: 'relative', isolation: 'isolate', overflow: 'hidden', '& > img': { opacity: .25 }, bgcolor: green.deepest, color: chrome.text, borderRadius: 3.5, px: 2, pt: 1, pb: 2.75, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                    <CampaignEngraving volume="wiki" />
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minHeight: 48 }}>
                         <Button onClick={onHome} startIcon={<BackIcon sx={{ fontSize: '16px !important' }} />} sx={{ color: chrome.text, ml: -1, fontWeight: 600 }}>{tr('Wiki', 'Wiki')}</Button>
                         <Box sx={{ flex: 1, textAlign: 'center' }}>
@@ -356,7 +358,8 @@ export const WikiView = memo(function WikiView(props: Props) {
     // ── Desktop ──
     return (
         <Box sx={{ minWidth: 0 }}>
-            <Box component="header" sx={{ display: 'flex', flexDirection: 'column', gap: 1.75, pb: 3, mb: 4, borderBottom: `1px solid ${rule}` }}>
+            <Box component="header" sx={{ display: 'flex', flexDirection: 'column', gap: 1.75, p: 3, mb: 3, borderRadius: 3, bgcolor: parchment.paper, border: `1px solid ${rule}`, borderTop: `3px solid ${gold.main}`, position: 'relative', isolation: 'isolate', overflow: 'hidden', '& > img': { opacity: .12 } }}>
+                <CampaignEngraving volume="wiki" />
                 <Box component="nav" aria-label={tr('Trilha', 'Breadcrumb')} sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, fontSize: '0.875rem', color: ink.secondary }}>
                     <Link component="button" type="button" underline="hover" onClick={onHome} sx={{ font: 'inherit', color: ink.secondary }}>{tr('Wiki', 'Wiki')}</Link>
                     <span aria-hidden="true">›</span>

@@ -1,7 +1,8 @@
+import { CampaignDialogTitle } from '../../components/CampaignCover'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
-    Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, List,
+    Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, IconButton, List,
     ListItem, ListItemText, Snackbar, Stack, Typography, useMediaQuery, useTheme,
 } from '@mui/material'
 import { ArrowBack } from '@mui/icons-material'
@@ -351,7 +352,7 @@ function PagePanel(props: PanelProps) {
 
             {deleting && (
                 <Dialog open onClose={() => setDeleting(false)} maxWidth="xs" fullWidth>
-                    <DialogTitle>{tr('Apagar "', 'Delete "')}{view.page.title}"?</DialogTitle>
+                    <CampaignDialogTitle volume="wiki">{tr('Apagar "', 'Delete "')}{view.page.title}"?</CampaignDialogTitle>
                     <DialogContent>
                         <Typography variant="body2">{tr('A página sai da Wiki e vai para a lixeira do GM, que pode restaurá-la. Os links para ela ficam vermelhos.', 'The page leaves the wiki and goes to the GM\'s trash, who can restore it. Links to it turn red.')}</Typography>
                     </DialogContent>
@@ -383,7 +384,7 @@ function TrashDialog({ onClose, onNotice }: { onClose: () => void; onNotice: (te
 
     return (
         <Dialog open onClose={onClose} fullWidth maxWidth="sm">
-            <DialogTitle>{tr('Lixeira da Wiki', 'Wiki trash')}</DialogTitle>
+            <CampaignDialogTitle volume="wiki">{tr('Lixeira da Wiki', 'Wiki trash')}</CampaignDialogTitle>
             <DialogContent dividers>
                 {!pages
                     ? <CircularProgress size={20} />

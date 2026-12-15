@@ -1,6 +1,7 @@
+import { CampaignDialogTitle } from '../../../components/CampaignCover'
 import { useEffect, useState } from 'react'
 import {
-    Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, List, ListItemButton,
+    Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, List, ListItemButton,
     ListItemText, Typography, useMediaQuery, useTheme,
 } from '@mui/material'
 import { Markdown } from '../../../components/markdown/Markdown'
@@ -61,7 +62,7 @@ export function HistoryDialog({ page, canEdit, onClose, onRestored }: Props) {
     const current = picked === page.rev
     return (
         <Dialog open onClose={onClose} fullWidth maxWidth="md" fullScreen={full}>
-            <DialogTitle>{tr('Histórico de ', 'History of ')}{page.title}</DialogTitle>
+            <CampaignDialogTitle volume="wiki">{tr('Histórico de ', 'History of ')}{page.title}</CampaignDialogTitle>
             <DialogContent dividers sx={{ p: 0 }}>
                 {!revisions
                     ? <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}><CircularProgress /></Box>

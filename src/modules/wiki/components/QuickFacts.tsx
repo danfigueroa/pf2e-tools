@@ -1,6 +1,7 @@
+import { CampaignDialogTitle } from '../../../components/CampaignCover'
 import { useState } from 'react'
 import {
-    Autocomplete, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField, Typography,
+    Autocomplete, Box, Button, Chip, Dialog, DialogActions, DialogContent, Stack, TextField, Typography,
 } from '@mui/material'
 import { foldName } from '../../../components/markdown/blocks'
 import type { WikiAon, WikiKind } from '../../../services/wiki'
@@ -126,7 +127,7 @@ function AonPicker({ aon, onChange }: { aon: WikiAon | null; onChange: (aon: Wik
                 : <Button size="small" onClick={() => setOpen(true)}>{tr('Ligar à ficha da AON', 'Link to the AON sheet')}</Button>}
             {open && (
                 <Dialog open onClose={() => setOpen(false)} fullWidth maxWidth="sm">
-                    <DialogTitle>{tr('Criatura da AON', 'AON creature')}</DialogTitle>
+                    <CampaignDialogTitle volume="wiki">{tr('Criatura da AON', 'AON creature')}</CampaignDialogTitle>
                     <DialogContent>
                         <AonCreatureSearch onPick={(c) => {
                             onChange({ name: c.name, level: c.level, url: c.url || null, traits: c.traits.slice(0, 16) })

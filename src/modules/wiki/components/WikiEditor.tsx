@@ -1,7 +1,9 @@
+import { PageThumb } from './KindIcon'
+import { CampaignDialogTitle } from '../../../components/CampaignCover'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
     Alert, Autocomplete, Box, Button, Checkbox, CircularProgress, Dialog, DialogActions, DialogContent,
-    DialogTitle, FormControlLabel, Stack, TextField, Typography,
+    FormControlLabel, Stack, TextField, Typography,
 } from '@mui/material'
 import { AddPhotoAlternate as PhotoIcon, Delete as DeleteIcon } from '@mui/icons-material'
 import { MarkdownEditor } from '../../../components/markdown/MarkdownEditor'
@@ -128,7 +130,7 @@ export function WikiEditor({ initial, base: initialBase, pages, isGm, onSaved, o
 
     return (
         <JournalToolsContext.Provider value={tools}>
-            <Box sx={{ minWidth: 0 }}>
+            <Box sx={{ minWidth: 0, borderRadius: 3, border: `1px solid ${rule}`, bgcolor: parchment.paper, p: { xs: 1.5, sm: 2.5 } }}>
                 {restored && (
                     <Alert severity="info" sx={{ mb: 2 }} action={<Button size="small" onClick={discardDraft}>{tr('Descartar', 'Discard')}</Button>}>
                         {tr('Rascunho recuperado deste aparelho (ainda não salvo).', 'Draft recovered from this device (not saved yet).')}</Alert>
@@ -159,12 +161,12 @@ export function WikiEditor({ initial, base: initialBase, pages, isGm, onSaved, o
                 <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: '200px minmax(0, 1fr)' }, alignItems: 'start', mb: 2 }}>
                     <Box>
                         <Box sx={{
-                            aspectRatio: '1', borderRadius: 1, border: `1px dashed ${rule}`, bgcolor: parchment.page, overflow: 'hidden',
+                            aspectRatio: '1', borderRadius: 2, border: `1px solid ${rule}`, bgcolor: parchment.page, overflow: 'hidden',
                             display: 'flex', alignItems: 'center', justifyContent: 'center', maxWidth: { xs: 200, sm: 'none' },
                         }}>
                             {cover
                                 ? <Box component="img" src={cover} alt={page.title} sx={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                                : <Typography variant="body2" color="text.secondary">{tr('Sem imagem', 'No image')}</Typography>}
+                                : <PageThumb page={{ kind: page.kind, image: null }} size={200} cover />}
                         </Box>
                         <Stack direction="row" spacing={0.5} sx={{ mt: 1 }}>
                             <Button size="small" startIcon={uploading ? <CircularProgress size={14} /> : <PhotoIcon />} disabled={uploading} onClick={() => file.current?.click()}>
@@ -297,7 +299,7 @@ function LinkPicker({ titles, selection, onClose }: { titles: string[]; selectio
     }
     return (
         <Dialog open onClose={() => onClose(null)} fullWidth maxWidth="xs">
-            <DialogTitle>{tr('Link para outra página', 'Link to another page')}</DialogTitle>
+            <CampaignDialogTitle volume="wiki">{tr('Link para outra página', 'Link to another page')}</CampaignDialogTitle>
             <DialogContent>
                 <Autocomplete
                     freeSolo

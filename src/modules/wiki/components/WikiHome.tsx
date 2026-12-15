@@ -1,3 +1,4 @@
+import { CampaignCover } from '../../../components/CampaignCover'
 import { memo, useMemo, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Box, Button, Typography } from '@mui/material'
@@ -58,15 +59,6 @@ export const WikiHome = memo(function WikiHome(props: Props) {
             : true
     )), sort), [pages, view, kind, favorites, sort])
     const counts = useMemo(() => WIKI_KINDS.map((k) => [k, pages.filter((p) => p.kind === k).length] as const).filter(([, n]) => n > 0), [pages])
-    const countLine = [
-        pages.length === 1 ? tr('1 página', '1 page') : tr(`${pages.length} páginas`, `${pages.length} pages`),
-        ...counts.map(([k, n]) => {
-            const label = n === 1 ? KIND_LABEL[k].one : KIND_LABEL[k].many
-            // Sigla (NPC) fica como está; o resto vai em minúscula no meio da frase.
-            return `${n} ${/^[A-Z]{2,}/.test(label) ? label : label.toLowerCase()}`
-        }),
-    ].join(' · ')
-
     const sortButton = (
         <Button
             onClick={() => onSort(sort === 'title' ? 'recent' : 'title')}
@@ -86,16 +78,12 @@ export const WikiHome = memo(function WikiHome(props: Props) {
     if (!wide) return <MobileHome {...props} shown={shown} kind={kind} sortButton={sortButton} missingSection={missingSection} />
 
     return (
-        <Box sx={{ minWidth: 0, maxWidth: 1060, mx: 'auto', display: 'flex', flexDirection: 'column', gap: 4.5, pt: 1 }}>
-            <Box component="header" sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: 2.5 }}>
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75, minWidth: 0 }}>
-                    <Typography sx={{ fontSize: '0.75rem', fontWeight: 700, letterSpacing: 1.5, textTransform: 'uppercase', color: gold.deep }}>{tr('Wiki da campanha', 'Campaign wiki')}</Typography>
-                    <Typography component="h1" sx={{ m: 0, fontFamily: displayFont, fontWeight: 700, fontSize: '2.5rem', lineHeight: 1.1, color: greenInk.main, overflowWrap: 'anywhere' }}>{mesaName}</Typography>
-                    <Typography sx={{ color: ink.secondary }}>{countLine}</Typography>
-                </Box>
-                <Button startIcon={<AddIcon sx={{ color: gold.bright }} />} onClick={() => onNew(undefined, kind ?? undefined)} sx={{ height: 48, px: 2.5, borderRadius: 1.75, bgcolor: green.main, color: chrome.text, fontWeight: 600, '&:hover': { bgcolor: green.mid } }}>
+        <Box sx={{ minWidth: 0, maxWidth: 1060, mx: 'auto', display: 'flex', flexDirection: 'column', gap: 3, width: 1 }}>
+            <CampaignCover volume="wiki" label={tr('Wiki da campanha', 'Campaign wiki')} title={mesaName}>
+                <Typography variant="body2">{pages.length === 1 ? tr('1 página', '1 page') : tr(`${pages.length} páginas`, `${pages.length} pages`)}</Typography>
+                <Button startIcon={<AddIcon />} onClick={() => onNew(undefined, kind ?? undefined)} className="campaign-cover-action">
                     {tr('Nova página', 'New page')}</Button>
-            </Box>
+            </CampaignCover>
 
             <Box component="section" aria-labelledby="wiki-home-pages" sx={{ display: 'flex', flexDirection: 'column', gap: 2.25 }}>
                 <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 1.5 }}>
@@ -124,7 +112,7 @@ export const WikiHome = memo(function WikiHome(props: Props) {
                 {view === 'recent'
                     ? <Box sx={{ bgcolor: parchment.paper, border: `1px solid ${rule}`, borderRadius: 2.5, p: 1.5 }}><RecentChanges pages={pages} authors={authors} onOpen={onOpen} /></Box>
                     : (
-                        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 2 }}>
+                        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 220px), 1fr))', gap: 2 }}>
                             {shown.map((p) => <PageCard key={p.id} page={p} onOpen={onOpen} />)}
                             {(view === 'home' || kind) && (
                                 <Box component="button" type="button" onClick={() => onNew(undefined, kind ?? undefined)} sx={{
@@ -166,7 +154,8 @@ function PageCard({ page: p, onOpen }: { page: WikiSummary; onOpen: (id: string)
         <Box component="button" type="button" onClick={() => onOpen(p.id)} sx={{
             display: 'flex', flexDirection: 'column', p: 0, textAlign: 'left', font: 'inherit', cursor: 'pointer', color: ink.primary,
             borderRadius: 2.5, bgcolor: parchment.paper, border: `1px solid ${rule}`, overflow: 'hidden', boxShadow: `0 6px 18px ${core.fx.shadowSoft}`,
-            '&:hover': { borderColor: gold.main },
+            '&:hover, &:focus-visible': { borderColor: gold.main },
+            '@media (hover: hover) and (prefers-reduced-motion: no-preference)': { transition: 'transform 180ms ease', '&:hover': { transform: 'translateY(-3px)' } },
         }}>
             <Box sx={{ position: 'relative', width: 1, height: 210 }}>
                 <PageThumb page={p} size={220} height={210} cover />
@@ -250,20 +239,15 @@ function MobileHome(props: Props & { shown: WikiSummary[]; kind: WikiKind | null
 
     return (
         <Box sx={{ minWidth: 0 }}>
-            <Box component="header" sx={{ bgcolor: green.deepest, color: chrome.text, borderRadius: 3, px: 2, pt: 1.25, pb: 2.5, display: 'flex', flexDirection: 'column', gap: 1.75 }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
-                    <Box component="button" type="button" aria-label={tr('Voltar ao início', 'Back to home')} onClick={() => navigate('/')} sx={{ width: 44, height: 44, ml: -1, borderRadius: 1.5, border: 0, bgcolor: 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>
-                        <BackIcon sx={{ fontSize: 18, color: gold.bright }} /></Box>
-                    <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '1px' }}>
-                        <Typography component="h1" sx={{ m: 0, fontFamily: displayFont, fontWeight: 700, fontSize: '1.6rem', lineHeight: 1.1, color: chrome.text }}>{tr('Wiki', 'Wiki')}</Typography>
-                        <Typography sx={{ fontSize: '0.8125rem', color: chrome.textMuted, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            {mesaName} · {pages.length === 1 ? tr('1 página', '1 page') : tr(`${pages.length} páginas`, `${pages.length} pages`)}</Typography>
-                    </Box>
-                    <Box component="button" type="button" aria-label={tr('Nova página', 'New page')} onClick={() => onNew(undefined, kind ?? undefined)} sx={{ width: 44, height: 44, borderRadius: 1.5, border: 0, bgcolor: gold.bright, color: green.deepest, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>
-                        <AddIcon /></Box>
+            <CampaignCover volume="wiki" label={mesaName} title={tr('Wiki da campanha', 'Campaign wiki')}>
+                <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
+                    <Button aria-label={tr('Voltar ao início', 'Back to home')} onClick={() => navigate('/')} sx={{ color: chrome.text, minWidth: 40 }}><BackIcon fontSize="small" /></Button>
+                    <Button startIcon={<AddIcon />} className="campaign-cover-action" onClick={() => onNew(undefined, kind ?? undefined)}>{tr('Nova página', 'New page')}</Button>
                 </Box>
+            </CampaignCover>
+            <Box sx={{ mt: 1 }}>
                 <Box component="button" type="button" onClick={onSearch} sx={{
-                    display: 'flex', alignItems: 'center', gap: 1.25, height: 50, px: 1.75, borderRadius: 1.75, cursor: 'pointer', font: 'inherit', fontSize: 16, textAlign: 'left',
+                    display: 'flex', alignItems: 'center', gap: 1.25, width: 1, height: 50, px: 1.75, borderRadius: 1.75, cursor: 'pointer', font: 'inherit', fontSize: 16, textAlign: 'left',
                     bgcolor: chrome.raised, border: `1px solid ${chrome.line}`, color: chrome.textMuted,
                 }}>
                     <SearchIcon sx={{ fontSize: 18, color: gold.bright }} />{tr('Buscar NPC, local, item ou trecho…', 'Search NPC, place, item or passage…')}
