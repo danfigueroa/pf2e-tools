@@ -55,7 +55,11 @@ A moldura vai no chunk principal: sem `Tooltip` do MUI (use `title`), lista do s
 ## Telas de bastidor (`components/Backstage.tsx`)
 
 - Membros e convites, Configurações da mesa, Painel da plataforma e Base de regras usam o mesmo esqueleto: `BackstageHeader`
-  (contexto + título `h2` do tema), **uma** `Hero` escura com a ação principal da tela, e `Ledger` (seção sem caixa, título
-  e filete) com listas num `Panel` de `Row`s. Tela de gestão nova segue esse esqueleto em vez de empilhar `Paper` iguais.
+  (medalhão gravado, contexto em ouro e título `h2` do tema), **uma** `Hero` escura com a gravura ao fundo e a ação
+  principal da tela, e `Ledger` (cartão de pergaminho com cabeçalho escuro e placa gravada) com listas num `Panel` de
+  `Row`s. Tela de gestão nova segue esse esqueleto em vez de empilhar `Paper` iguais.
+- Gravura = `art` com uma chave de `ART` (as mesmas imagens da Wiki e do Diário), para as telas falarem a mesma língua.
+  Diálogo do bastidor usa `BackstageDialogTitle`; escolha entre poucas opções, `ArtChoice` em vez de `ToggleButton`.
+- Situação de uma linha vai na faixa `accent` da `Row`, não em pontinho colorido: a lista não pode parecer planilha.
 - Sobre a `Hero`, texto `chrome.*` e botões `HeroButton` (ouro = principal, contorno = secundário); uma faixa por página.
 - Cor de dado sobre a `Hero` (barra das contas): `ACCOUNT_MIX`, ordem fixa e validada; vencida é o trilho vazio, não uma cor.
