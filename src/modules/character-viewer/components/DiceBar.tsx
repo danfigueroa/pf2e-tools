@@ -1,11 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useRollerIdentity } from '../playerDice'
+import { useState } from 'react'
 import { Box, Button } from '@mui/material'
-import { Casino as DiceIcon } from '@mui/icons-material'
+import { Die3D } from '../../../motion/D20'
 import { gold, green } from '../../../theme'
 import type { BuildInfo } from '../../../pathbuilder/types'
 import { DicePanel } from '../../battle-map/components/DicePanel'
 import { postRoll } from '../../../services/rolls'
-import { rollerIdentity } from '../rolls'
 import type { TableRoll } from '../../../dice/tableRoll'
 import { tr } from '../../../i18n'
 
@@ -16,22 +16,19 @@ import { tr } from '../../../i18n'
  */
 export const DiceBar = ({ build }: { build: BuildInfo }) => {
     const [open, setOpen] = useState(false)
-    const identity = useMemo(() => {
-        const { by, color } = rollerIdentity(build)
-        return { by, color }
-    }, [build])
+    const identity = useRollerIdentity(build)
     return (
         <Box sx={{ mb: 2 }}>
             <Button
                 size="small"
                 variant={open ? 'contained' : 'outlined'}
-                aria-pressed={open}
+                aria-expanded={open}
                 onClick={() => setOpen((o) => !o)}
-                startIcon={<DiceIcon fontSize="small" />}
+                startIcon={<Box sx={{ width: 30, height: 30 }}><Die3D color={identity.color} value={20} animate={false} /></Box>}
                 sx={open ? { bgcolor: green.main, color: gold.bright, '&:hover': { bgcolor: green.main } } : undefined}
                 style={{ marginBottom: open ? 8 : 0 }}
             >
-                {tr('Dados', 'Dice')}</Button>
+                {open ? tr('Fechar rolador', 'Close roller') : tr('Rolar dados', 'Roll dice')}</Button>
             {open && <DicePanel identity={identity} onRoll={(roll: TableRoll) => { void postRoll(roll) }} />}
         </Box>
     )

@@ -1,5 +1,7 @@
+import { collectionGrid, collectionTile } from '../components/sheetStyles'
+import { CollectionTitle } from '../components/SheetCollection'
 import { useCallback, useEffect, useMemo, useRef, useState, memo } from 'react'
-import { Box, Button, Card, CardContent, Typography, Stack, Chip, IconButton, Snackbar, Tooltip } from '@mui/material'
+import { Box, Button, TextField, Card, CardContent, Typography, Stack, Chip, IconButton, Snackbar, Tooltip } from '@mui/material'
 import {
     Add as AddIcon,
     Send as SendIcon,
@@ -46,6 +48,8 @@ import { payTime } from '../components/useSpellCast'
 import { tr } from '../../../i18n'
 
 interface Props {
+    query: string
+    onQuery: (value: string) => void
     build: BuildInfo
     onSelect: (req: DescriptionRequest) => void
     mods: ConditionModifiers
@@ -72,7 +76,7 @@ interface GiveNotice {
     n: number
 }
 
-const InventorySectionView = ({ build, onSelect, mods, mythicPoints }: Props) => {
+const InventorySectionView = ({ query, onQuery, build, onSelect, mods, mythicPoints }: Props) => {
     // As linhas já levam o que foi passado entre os personagens (`gifts.ts`).
     const gifts = useGifts(build)
     const rows = gifts.rows
@@ -167,6 +171,8 @@ const InventorySectionView = ({ build, onSelect, mods, mythicPoints }: Props) =>
         if (n.healed > 0) hp.restoreHp({ current: Math.max(0, hp.current - n.healed), temp: hp.temp })
     }
 
+    const needle = query.trim().toLowerCase()
+    const matches = (row: typeof rows[number]) => [row.name, row.label, ...row.tags].some(label => label.toLowerCase().includes(needle))
     if (!showMoney && !hasEquipment && !hasRelics) {
         return (
             <Card>
@@ -180,17 +186,18 @@ const InventorySectionView = ({ build, onSelect, mods, mythicPoints }: Props) =>
 
     return (
         <Stack spacing={2}>
-            {showMoney && <MoneyCard money={money} />}
+            {hasEquipment && <TextField size="small" type="search" label={tr('Buscar item por nome ou traço', 'Find an item by name or trait')}
+                value={query} onChange={e => onQuery(e.target.value)} />}
+            {showMoney && !needle && <MoneyCard money={money} />}
 
             {hasEquipment && (
                 <Card>
                     <CardContent sx={{ p: 0, '&:last-child': { pb: 0 } }}>
-                        <Box sx={{ px: 2, py: 1.25, borderBottom: '1px solid', borderColor: 'divider' }}>
-                            <Typography variant="overline" color="text.secondary" sx={{ fontWeight: 700, letterSpacing: '0.06em' }}>
-                                {tr('Itens', 'Items')}</Typography>
-                        </Box>
-                        <Stack divider={<Box sx={{ borderBottom: '1px solid', borderColor: 'divider' }} />}>
+                        <CollectionTitle mark="bag" count={rows.filter(matches).length}>{tr('Itens', 'Items')}</CollectionTitle>
+                        <Stack sx={{ ...collectionGrid, gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,440px),1fr))' }}>
+                            {needle && !rows.some(matches) && <Typography role="status" sx={{ p: 2 }}>{tr('Nenhum item encontrado.', 'No items found.')}</Typography>}
                             {rows.map((row, idx) => {
+                                if (needle && !matches(row)) return null
                                 const info = traits[row.name]
                                 const consumable = row.equipment && isConsumable(row.name, info)
                                 const remaining = consumable ? consumables.remaining(row.name, row.sheetQty, row.qty - row.sheetQty) : row.qty
@@ -214,8 +221,7 @@ const InventorySectionView = ({ build, onSelect, mods, mythicPoints }: Props) =>
                                         sx={{
                                             display: 'flex',
                                             alignItems: 'center',
-                                            transition: 'background-color 0.15s',
-                                            '&:hover': { backgroundColor: 'action.hover' },
+                                            ...collectionTile,
                                         }}
                                     >
                                         <ItemArt slug={me} name={row.name} label={row.label} art={art} reserve={anyArt} />

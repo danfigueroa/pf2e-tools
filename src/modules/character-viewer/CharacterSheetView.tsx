@@ -4,8 +4,6 @@ import {
     Alert,
     Box,
     Container,
-    Tabs,
-    Tab,
     Accordion,
     AccordionSummary,
     AccordionDetails,
@@ -44,11 +42,14 @@ import { guideIn, type PublishedSheet } from '../../services/sheets'
 import { lang, tr } from '../../i18n'
 import type { GuideSlot, PublicationApi } from './components/usePublication'
 import { curatedBase } from './combatGuides'
+import { SheetWorkspace } from './components/SheetWorkspace'
+import { HpTracker } from './components/HpTracker'
 import { CharacterHeader } from './components/CharacterHeader'
 import { DescriptionDrawer, type DescriptionRequest } from './components/DescriptionDrawer'
 import { ActivityButton } from './components/ActivityButton'
 import { postShare } from '../../services/rolls'
-import { rollerIdentity, shareRule } from './rolls'
+import { PlayerDice, useDicePreference, useRollerIdentity } from './playerDice'
+import { shareRule } from './rolls'
 import { RollDialog, type RollRequest } from './components/RollDialog'
 import { ConditionsBar } from './components/ConditionsBar'
 import { AfflictionsBar } from './components/AfflictionsBar'
@@ -89,7 +90,7 @@ import { hasRangerFeatures, withRanger } from './ranger'
 import { hasQuickShieldBlock, reflexShieldBonus, withReflexShield } from './fighter'
 import { useCharacterShield } from './components/useShield'
 import { TITAN_SOURCE, withRage } from './rage'
-import { isMythicCharacter, MYTHIC_POINTS_MAX } from './helpers'
+import { characterMaxHp, isMythicCharacter, MYTHIC_POINTS_MAX } from './helpers'
 import type { ConditionModifiers } from './conditions'
 
 import { OverviewSection } from './sections/OverviewSection'
@@ -103,6 +104,10 @@ import { InventorySection } from './sections/InventorySection'
 
 /** O que toda seção recebe: a ficha, o abridor do drawer, as condições ativas e os Pontos Míticos. */
 export interface SectionContext {
+    itemQuery: string
+    setItemQuery: (value: string) => void
+    spellQuery: string
+    setSpellQuery: (value: string) => void
     build: BuildInfo
     onSelect: (req: DescriptionRequest) => void
     /** Abre o diálogo de rolagem — a rolagem vai para a mesa inteira. */
@@ -164,8 +169,8 @@ const SECTIONS: SectionDef[] = [
         id: 'spells',
         label: tr('Magias', 'Spells'),
         icon: <SpellsIcon />,
-        render: ({ build, onSelect, onRoll, mods, mythicPoints }) => (
-            <SpellsSection build={build} onSelect={onSelect} onRoll={onRoll} mods={mods} mythicPoints={mythicPoints} />
+        render: ({ build, onSelect, onRoll, mods, mythicPoints, spellQuery, setSpellQuery }) => (
+            <SpellsSection query={spellQuery} onQuery={setSpellQuery} build={build} onSelect={onSelect} onRoll={onRoll} mods={mods} mythicPoints={mythicPoints} />
         ),
         visible: (b) => {
             const hasCasters = b.spellCasters?.some(c => c.spells.some(l => l.list.length > 0))
@@ -184,7 +189,7 @@ const SECTIONS: SectionDef[] = [
         id: 'inventory',
         label: tr('Inventário', 'Inventory'),
         icon: <InventoryIcon />,
-        render: ({ build, onSelect, mods, mythicPoints }) => <InventorySection build={build} onSelect={onSelect} mods={mods} mythicPoints={mythicPoints} />,
+        render: ({ build, onSelect, mods, mythicPoints, itemQuery, setItemQuery }) => <InventorySection query={itemQuery} onQuery={setItemQuery} build={build} onSelect={onSelect} mods={mods} mythicPoints={mythicPoints} />,
     },
     {
         // Sempre visível (sem `visible`): é do jogador, não do `build`, e escondida vazia não haveria como escrever a primeira nota.
@@ -230,6 +235,7 @@ interface Props {
  */
 export const CharacterSheetView = (props: Props) => {
     const role = useRole()
+    const dice = useDicePreference(role.userId)
     const { ownerOf } = usePublishedSheets()
     const slug = charSlug(props.build)
     const published = props.publication.published
@@ -239,7 +245,9 @@ export const CharacterSheetView = (props: Props) => {
     return (
         <SheetReadOnlyProvider value={readOnly}>
             <ReadOnlyTheme on={readOnly}>
-                <SheetBody {...props} readOnly={readOnly} ownerless={ownerId === null} />
+                <PlayerDice.Provider value={dice}>
+                    <SheetBody {...props} readOnly={readOnly} ownerless={ownerId === null} />
+                </PlayerDice.Provider>
             </ReadOnlyTheme>
         </SheetReadOnlyProvider>
     )
@@ -267,7 +275,8 @@ const SheetBody = ({ build: source, publication, onReset, onRestore, compact = f
         [source, petStats],
     )
 
-    const [activeTab, setActiveTab] = useState(0)
+    const [itemQuery, setItemQuery] = useState('')
+    const [spellQuery, setSpellQuery] = useState('')
     const [expanded, setExpanded] = useState<string | false>('overview')
     const [drawerReq, setDrawerReq] = useState<DescriptionRequest | null>(null)
     const [rollReq, setRollReq] = useState<RollRequest | null>(null)
@@ -435,36 +444,31 @@ const SheetBody = ({ build: source, publication, onReset, onRestore, compact = f
         },
         [build, mods, mythicPoints, readOnly, attackNames, closeDrawer],
     )
+    const roller = useRollerIdentity(build)
     const shareDrawer = useCallback(
-        (req: DescriptionRequest) => postShare(shareRule(rollerIdentity(build), req)),
-        [build],
+        (req: DescriptionRequest) => postShare(shareRule(roller, req)),
+        [roller],
     )
     const closeRoll = useCallback(() => setRollReq(null), [])
     // Ficha alheia: nenhum caminho abre o diálogo de rolagem (número, drawer da magia, "Atq").
     const openRoll = useMemo(() => (readOnly ? () => {} : setRollReq), [readOnly])
 
     const visibleSections = SECTIONS.filter(s => !s.visible || s.visible(build))
-    const ctx: SectionContext = { build, onSelect: setDrawerReq, onRoll: openRoll, mods, mythicPoints, guide, sizeEffect, attackNames, compact: isPhone }
+    const ctx: SectionContext = { itemQuery, setItemQuery, spellQuery, setSpellQuery, build, onSelect: setDrawerReq, onRoll: openRoll, mods, mythicPoints, guide, sizeEffect, attackNames, compact: isPhone }
 
-    return (
-        <Container maxWidth={compact ? false : 'lg'} disableGutters sx={{ pb: compact ? 2 : 6 }}>
-            <CharacterHeader build={build} onReset={onReset} sizeEffect={sizeEffect.effect} compact={compact} builder={builderLink} />
-            <GiftArrivalNotice build={build} />
-            {onOpenPublished && (
-                <NewVersionBar slug={slug} published={published} onOpen={onOpenPublished} onGuide={attach} />
-            )}
-            {published && onRestore && <PublishedBar sheet={published} onRestore={onRestore} />}
-            {readOnly && (
-                <Alert severity="info" icon={<LockIcon fontSize="inherit" />} sx={{ mb: 2 }}>
-                    {ownerless
-                        ? tr('Esta ficha ainda não tem dono — só o GM mexe nela. Dá para ler tudo, mas rolar, gastar e marcar fica com o GM até ele atribuí-la.', 'This sheet has no owner yet — only the GM changes it. You can read everything, but rolling, spending and marking stay with the GM until they assign it.')
-                        : tr('Ficha de outra pessoa: dá para ler tudo, mas rolar, gastar e marcar é só do dono e do GM.', 'Someone else\'s sheet: you can read everything, but rolling, spending and marking are only for the owner and the GM.')}
-                </Alert>
-            )}
-
-            <ConditionsBar conditions={conditions} />
-            <ActionsBar actions={actions} shieldReaction={hasQuickShieldBlock(build)} />
-            <DiceBar build={build} />
+    const maxHp = characterMaxHp(build, mods.hpMaxDelta)
+    const resources = (
+        <>
+            <Box sx={{ display: 'grid', gap: 1.5, mb: 1.5, alignItems: 'start', gridTemplateColumns: 'minmax(0,1fr)',
+                ...(!compact && { '@container (min-width: 835px)': { gridTemplateColumns: 'minmax(340px, 2fr) minmax(0, 3fr)' } }),
+            }}>
+                <HpTracker build={build} maxHp={maxHp} maxHpDelta={mods.hpMaxDelta} />
+                <Box sx={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 1.5, '& > .MuiCard-root': { mb: 0 } }}>
+                    <ActionsBar actions={actions} shieldReaction={hasQuickShieldBlock(build)} />
+                    <ConditionsBar conditions={conditions} />
+                    {!readOnly && <DiceBar build={build} />}
+                </Box>
+            </Box>
             {rage.spec && <RageBar build={build} rage={rage} conditions={conditions} />}
             {psyche.has && <PsycheBar psyche={psyche} />}
             {hasRangerFeatures(build) && <RangerBar build={build} ranger={ranger} mods={mods} />}
@@ -482,6 +486,25 @@ const SheetBody = ({ build: source, publication, onReset, onRestore, compact = f
 
             {isMythicCharacter(build) && <MythicPointsBar points={mythicPoints} onNewDay={uses.resetAll} dailyUsed={uses.count > 0} />}
 
+        </>
+    )
+
+    return (
+        <Container maxWidth={compact ? false : 'lg'} disableGutters sx={{ pb: compact ? 2 : 6, containerType: 'inline-size' }}>
+            <CharacterHeader build={build} onReset={onReset} sizeEffect={sizeEffect.effect} compact={compact} builder={builderLink}
+                publication={published && onRestore ? <PublishedBar sheet={published} onRestore={onRestore} /> : null} />
+            <GiftArrivalNotice build={build} />
+            {onOpenPublished && (
+                <NewVersionBar slug={slug} published={published} onOpen={onOpenPublished} onGuide={attach} />
+            )}
+            {readOnly && (
+                <Alert severity="info" icon={<LockIcon fontSize="inherit" />} sx={{ mb: 2 }}>
+                    {ownerless
+                        ? tr('Esta ficha ainda não tem dono — só o GM mexe nela. Dá para ler tudo, mas rolar, gastar e marcar fica com o GM até ele atribuí-la.', 'This sheet has no owner yet — only the GM changes it. You can read everything, but rolling, spending and marking stay with the GM until they assign it.')
+                        : tr('Ficha de outra pessoa: dá para ler tudo, mas rolar, gastar e marcar é só do dono e do GM.', 'Someone else\'s sheet: you can read everything, but rolling, spending and marking are only for the owner and the GM.')}
+                </Alert>
+            )}
+
             {/* Dica só de quem desenvolve: na mesa as descrições vêm dos pacotes já traduzidos. */}
             {import.meta.env.DEV && apiAvailable === false && (
                 <Alert severity="warning" sx={{ mb: 2 }}>
@@ -489,8 +512,9 @@ const SheetBody = ({ build: source, publication, onReset, onRestore, compact = f
                 </Alert>
             )}
 
-            {isPhone ? (
+            {compact ? (
                 <Box>
+                    {resources}
                     {visibleSections.map((s) => (
                         <Accordion
                             key={s.id}
@@ -533,52 +557,9 @@ const SheetBody = ({ build: source, publication, onReset, onRestore, compact = f
                     ))}
                 </Box>
             ) : (
-                <Box>
-                    <Tabs
-                        value={Math.min(activeTab, visibleSections.length - 1)}
-                        onChange={(_, v) => setActiveTab(v)}
-                        variant="scrollable"
-                        scrollButtons="auto"
-                        allowScrollButtonsMobile
-                        sx={{
-                            backgroundColor: green.main,
-                            borderRadius: 1,
-                            borderBottom: `3px solid ${gold.bright}`,
-                            mb: 3,
-                            minHeight: 48,
-                            '& .MuiTab-root': {
-                                minHeight: 48,
-                                color: 'rgba(237, 227, 204, 0.75)',
-                                '&.Mui-selected': { color: gold.bright },
-                            },
-                            '& .MuiTabs-scrollButtons': {
-                                color: onFrame.page,
-                                // No tablet a faixa rola, mas sem seta ninguém
-                                // descobre que há aba depois de "Magias".
-                                '&.Mui-disabled': { opacity: 0.3 },
-                            },
-                        }}
-                    >
-                        {visibleSections.map((s) => (
-                            <Tab
-                                key={s.id}
-                                label={s.label}
-                                icon={s.icon}
-                                iconPosition="start"
-                                sx={{
-                                    minHeight: 48,
-                                    // Tablet: só o rótulo, senão sobram duas
-                                    // abas visíveis e o resto vira rolagem.
-                                    '& > .MuiTab-iconWrapper': {
-                                        display: { xs: 'none', md: 'inline-flex' },
-                                    },
-                                }}
-                            />
-                        ))}
-                    </Tabs>
-
-                    {visibleSections[Math.min(activeTab, visibleSections.length - 1)].render(ctx)}
-                </Box>
+                <SheetWorkspace build={build} maxHp={maxHp} left={actions.left.total} conditions={conditions.mods.active.length}
+                    resources={resources} sections={visibleSections}
+                    render={id => visibleSections.find(section => section.id === id)?.render(ctx)} />
             )}
 
             <DescriptionDrawer

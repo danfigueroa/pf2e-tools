@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useRollerIdentity } from '../playerDice'
+import { useState } from 'react'
 import {
-    Alert, Button, DialogActions, DialogContent, DialogTitle, FormControlLabel, Snackbar, Stack, Switch, Typography,
+    Alert, Button, DialogActions, DialogContent, FormControlLabel, Snackbar, Stack, Switch, Typography,
 } from '@mui/material'
 import { gold } from '../../../theme'
 import type { BuildInfo } from '../../../pathbuilder/types'
@@ -12,8 +13,8 @@ import { characterMaxHp } from '../helpers'
 import {
     UNSTABLE_BROKEN, unstableBurn, unstableDc, unstableOutcome, type HealActivity,
 } from '../healActivities'
-import { healRoll, rollerIdentity } from '../rolls'
-import { EmbedDialog } from './EmbedDialog'
+import { healRoll } from '../rolls'
+import { RollFrame, RollTitle } from './RollFrame'
 import { useActions } from './useActions'
 import { useHpTracker } from './useHpTracker'
 import { useUses } from './useUses'
@@ -45,7 +46,7 @@ export const HealActivityButton = ({ build, mods, activity, fullWidth }: Props) 
     const maxHp = characterMaxHp(build, mods.hpMaxDelta)
     const hp = useHpTracker(hpKeyFor(build), maxHp, legacyCharKey(build))
     const conditions = useConditions(conditionsKeyFor(build), build.level ?? 1, legacyCharKey(build))
-    const who = useMemo(() => rollerIdentity(build), [build])
+    const who = useRollerIdentity(build)
     const [open, setOpen] = useState(false)
     const [onSelf, setOnSelf] = useState(true)
     const [note, setNote] = useState<{ text: string; warn: boolean } | null>(null)
@@ -134,8 +135,8 @@ export const HealActivityButton = ({ build, mods, activity, fullWidth }: Props) 
             >
                 {usedToday ? tr('Usada ↺', 'Used ↺') : tr(`Curar · ${costLabel}`, `Heal · ${costLabel}`)}
             </Button>
-            <EmbedDialog open={open} onClose={() => setOpen(false)} fullWidth maxWidth="xs" onClick={(e) => e.stopPropagation()}>
-                <DialogTitle sx={{ pb: 1 }}>{activity.name}</DialogTitle>
+            <RollFrame open={open} onClose={() => setOpen(false)} onClick={(e) => e.stopPropagation()}>
+                <RollTitle color={who.color}>{activity.name}</RollTitle>
                 <DialogContent>
                     <Stack spacing={1.25} sx={{ pt: 0.5 }}>
                         <Typography variant="body2" sx={{ fontWeight: 600 }}>
@@ -167,7 +168,7 @@ export const HealActivityButton = ({ build, mods, activity, fullWidth }: Props) 
                     <Button onClick={() => setOpen(false)} sx={{ mr: 'auto' }}>{tr('Cancelar', 'Cancel')}</Button>
                     <Button variant="contained" onClick={roll}>{tr('Rolar ', 'Roll ')}{activity.formula}</Button>
                 </DialogActions>
-            </EmbedDialog>
+            </RollFrame>
             <Snackbar
                 open={!!note}
                 autoHideDuration={9000}

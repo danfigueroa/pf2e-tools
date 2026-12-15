@@ -1,15 +1,20 @@
-import { Box, Card, CardContent, Stack, Typography, Chip, Button, useTheme, useMediaQuery } from '@mui/material'
+import { useState, type ReactNode } from 'react'
+import { Box, Card, Typography, Button } from '@mui/material'
 import { SwapHoriz as SwapIcon, Edit as EditIcon } from '@mui/icons-material'
 import { Link as RouterLink } from 'react-router-dom'
+import { DieColorPicker } from './DieColorPicker'
 import { SyncStatus } from './SyncStatus'
 import { TokenAvatar } from './TokenAvatar'
 import { charSlug } from '../charId'
 import type { BuildInfo } from '../../../pathbuilder/types'
 import { sizeLabel, type SizeEffectDef } from '../sizeEffects'
-import { VIEW_OK } from '../sheetAccess'
+import { chrome, gold, green, parchment } from '../../../theme'
+import { Landscape } from '../../../components/Landscape'
+import { VIEW_OK, useSheetReadOnly } from '../sheetAccess'
 import { tr } from '../../../i18n'
 
 interface Props {
+    publication: ReactNode
     build: BuildInfo
     onReset: () => void
     /** Enlarge/Shrink ligado: o chip de tamanho mostra o tamanho de agora. */
@@ -20,108 +25,46 @@ interface Props {
     builder?: { href: string; label: string; levelUp?: string } | null
 }
 
-export const CharacterHeader = ({ build, onReset, sizeEffect, compact = false, builder }: Props) => {
-    const theme = useTheme()
-    const isMobile = useMediaQuery(theme.breakpoints.down('sm')) || compact
-
+export const CharacterHeader = ({ publication, build, onReset, sizeEffect, compact = false, builder }: Props) => {
+    const [open, setOpen] = useState(false)
+    const readOnly = useSheetReadOnly()
+    const details = [build.background, build.deity !== 'Not set' && build.deity, build.alignment,
+        sizeEffect ? sizeLabel(sizeEffect.size) + ' (' + sizeEffect.spell + ')' : build.sizeName]
     return (
-        <Card
-            sx={{
-                mb: 3,
-                background: `linear-gradient(135deg, ${theme.palette.primary.main}14 0%, transparent 60%)`,
-                borderColor: theme.palette.secondary.main,
-                borderTop: `4px solid ${theme.palette.primary.main}`,
-            }}
-        >
-            <CardContent sx={{ p: { xs: 2.5, md: 3 } }}>
-                <Stack
-                    direction={compact ? 'column' : { xs: 'column', sm: 'row' }}
-                    spacing={2}
-                    alignItems={compact ? 'flex-start' : { xs: 'flex-start', sm: 'center' }}
-                    justifyContent="space-between"
-                >
-                    <Box sx={{ flex: 1, minWidth: 0, display: 'flex', gap: 2, alignItems: 'center' }}>
-                        <TokenAvatar slug={charSlug(build)} name={build.name} />
-                        <Box sx={{ flex: 1, minWidth: 0 }}>
-                            <Typography
-                                variant={isMobile ? 'h4' : 'h3'}
-                                component="h1"
-                                sx={{
-                                    fontWeight: 700,
-                                    lineHeight: 1.1,
-                                    letterSpacing: '-0.02em',
-                                    mb: 0.5,
-                                    wordBreak: 'break-word',
-                                }}
-                            >
-                                {build.name}
-                            </Typography>
-                            <Typography
-                                variant="body1"
-                                color="text.secondary"
-                                sx={{ mb: 1.5 }}
-                            >
-                                {[build.ancestry, build.heritage].filter(Boolean).join(' · ')}
-                                {' · '}
-                                {build.class}
-                                {build.dualClass ? ` / ${build.dualClass}` : ''}
-                            </Typography>
-                            <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', gap: 0.75 }}>
-                                <Chip
-                                    label={tr(`Nível ${build.level}`, `Level ${build.level}`)}
-                                    color="primary"
-                                    size="small"
-                                    sx={{ fontWeight: 600 }}
-                                />
-                                {build.background && (
-                                    <Chip label={build.background} size="small" variant="outlined" />
-                                )}
-                                {build.deity && build.deity !== 'Not set' && (
-                                    <Chip label={build.deity} size="small" variant="outlined" />
-                                )}
-                                {build.alignment && (
-                                    <Chip label={build.alignment} size="small" variant="outlined" />
-                                )}
-                                {sizeEffect ? (
-                                    <Chip
-                                        label={`${sizeLabel(sizeEffect.size)} (${sizeEffect.spell})`}
-                                        size="small"
-                                        color="primary"
-                                    />
-                                ) : build.sizeName && (
-                                    <Chip label={build.sizeName} size="small" variant="outlined" />
-                                )}
-                            </Stack>
-                        </Box>
-                    </Box>
-                    <Stack
-                        direction="row"
-                        spacing={1}
-                        alignItems="center"
-                        useFlexGap
-                        sx={{ flexWrap: 'wrap', gap: 1, flexShrink: 0 }}
-                    >
-                        <SyncStatus build={build} />
-                        {builder && (
-                            <Button variant="contained" size="small" startIcon={<EditIcon />} component={RouterLink} to={builder.href} sx={{ flexShrink: 0 }}>
-                                {builder.label}</Button>
-                        )}
-                        {builder?.levelUp && (
-                            <Button variant="outlined" size="small" component={RouterLink} to={builder.levelUp} sx={{ flexShrink: 0 }}>
-                                {tr('Subir de nível', 'Level up')}</Button>
-                        )}
-                        <Button
-                            variant="outlined"
-                            size="small"
-                            startIcon={<SwapIcon />}
-                            onClick={onReset}
-                            sx={{ flexShrink: 0 }}
-                            {...VIEW_OK}
-                        >
-                            {tr('Trocar ficha', 'Switch sheet')}</Button>
-                    </Stack>
-                </Stack>
-            </CardContent>
+        <Card sx={{ mb: 1.5, borderRadius: 2.5 }}>
+            <Box sx={{ position: 'relative', isolation: 'isolate', overflow: 'hidden', bgcolor: chrome.hero,
+                color: chrome.text, p: compact ? 1.75 : { xs: 2, sm: 2.75 }, display: 'flex', gap: 2, alignItems: 'center', flexWrap: 'wrap' }}>
+                {!compact && <Box aria-hidden sx={{ position: 'absolute', inset: 0, zIndex: -1, opacity: { xs: .24, sm: .6 } }}>
+                    <Landscape compact />
+                    <Box sx={{ position: 'absolute', inset: 0, background: 'linear-gradient(90deg, ' + green.deepest + ' 25%, transparent)' }} />
+                </Box>}
+                <Box sx={{ flexShrink: 0 }}><TokenAvatar slug={charSlug(build)} name={build.name} /></Box>
+                <Box sx={{ flex: '1 1 140px', minWidth: 0, overflowWrap: 'anywhere' }}>
+                    <Typography sx={{ fontWeight: 700, fontSize: '.75rem', textTransform: 'uppercase', letterSpacing: '.1em', color: gold.bright }}>
+                        {tr(`Nível ${build.level}`, `Level ${build.level}`)} · {build.class}{build.dualClass && ' / ' + build.dualClass}
+                        {readOnly && tr(' · Só leitura', ' · Read only')}
+                    </Typography>
+                    <Typography variant={compact ? 'h3' : 'h2'} component="h1" sx={{ my: .4 }}>{build.name}</Typography>
+                    <Typography variant="body2">{[build.ancestry, build.heritage, ...details].filter(Boolean).join(' · ')}</Typography>
+                </Box>
+                {!readOnly && <DieColorPicker build={build} />}
+            </Box>
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, p: 1.25, bgcolor: parchment.paper }}>
+                <Button variant="contained" size="small" startIcon={<SwapIcon />} onClick={onReset} {...VIEW_OK}>
+                    {tr('Trocar ficha', 'Switch sheet')}</Button>
+                <Button size="small" aria-expanded={open} {...VIEW_OK} onClick={() => setOpen(value => !value)}
+                    sx={{ display: compact ? 'inline-flex' : { xs: 'inline-flex', sm: 'none' }, ml: 'auto' }}>
+                    {open ? tr('Fechar', 'Close') : tr('Detalhes', 'Details')}</Button>
+                <Box sx={{ display: open ? 'flex' : compact ? 'none' : { xs: 'none', sm: 'flex' }, gap: 1, flex: '1 1 auto',
+                    minWidth: 0, alignItems: 'center', flexWrap: 'wrap' }}>
+                    {builder && <Button size="small" startIcon={<EditIcon />} component={RouterLink} to={builder.href}>
+                        {builder.label}</Button>}
+                    {builder?.levelUp && <Button variant="outlined" size="small" component={RouterLink} to={builder.levelUp}>
+                        {tr('Subir de nível', 'Level up')}</Button>}
+                    <Box sx={{ ml: 'auto', maxWidth: '100%' }}><SyncStatus build={build} /></Box>
+                </Box>
+            </Box>
+            {publication && <Box sx={{ px: 1.75, pb: 1.25, display: open ? 'block' : compact ? 'none' : { xs: 'none', sm: 'block' } }}>{publication}</Box>}
         </Card>
     )
 }

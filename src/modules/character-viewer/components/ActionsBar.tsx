@@ -135,7 +135,13 @@ export const ActionsBar = ({ actions, shieldReaction }: Props) => {
                         {out && <Chip label={tr("Sem ações neste turno", 'No actions this turn')} color="error" size="small" sx={{ fontWeight: 700 }} />}
                     </Stack>
 
-                    <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 0.75 }} alignItems="center">
+                    <Stack direction="row" sx={{ flexWrap: 'wrap', gap: .75,
+                        '@container (max-width: 440px)': {
+                            display: 'grid', gridTemplateColumns: '1.3fr 1.5fr 1fr 1fr',
+                            '& .MuiButton-root': { minWidth: 0, px: .5, minHeight: 40 },
+                            '& .MuiButton-contained': { gridColumn: '1 / -1', width: '100%' },
+                        },
+                    }} alignItems="center">
                         <Tooltip title={budget.quick ? tr('Usa a ação extra do Acelerado primeiro', 'Uses Quickened\'s extra action first') : tr('Andar (Stride)', 'Stride')}>
                             <Button size="small" variant="outlined" onClick={() => actions.spend(1, 'move-attack')}>{tr('Andar', 'Stride')}</Button>
                         </Tooltip>

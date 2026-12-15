@@ -1,6 +1,7 @@
+import { useRollerIdentity } from '../playerDice'
 import { useMemo, useState } from 'react'
 import {
-    Alert, Button, Chip, DialogActions, DialogContent, DialogTitle, Stack, ToggleButton, ToggleButtonGroup, Typography,
+    Alert, Button, Chip, DialogActions, DialogContent, Stack, ToggleButton, ToggleButtonGroup, Typography,
 } from '@mui/material'
 import type { BuildInfo } from '../../../pathbuilder/types'
 import { postRoll } from '../../../services/rolls'
@@ -8,10 +9,10 @@ import { actionsKeyFor } from '../charId'
 import type { CheckPart } from '../checks'
 import type { ConditionModifiers } from '../conditions'
 import { signed } from '../helpers'
-import { casterAttack, rollerIdentity, scrapShotRoll } from '../rolls'
+import { casterAttack, scrapShotRoll } from '../rolls'
 import { relicWeaponName, scrapShotDice, relicLevel, type RelicEntry, type RelicGift } from '../relics'
 import { mapPenalty } from '../strikes'
-import { EmbedDialog } from './EmbedDialog'
+import { RollFrame, RollTitle } from './RollFrame'
 import { useActions } from './useActions'
 import { tr } from '../../../i18n'
 
@@ -30,7 +31,7 @@ interface Props {
  */
 export const ScrapShotButton = ({ build, mods, relic, gift }: Props) => {
     const actions = useActions(actionsKeyFor(build), mods)
-    const who = useMemo(() => rollerIdentity(build), [build])
+    const who = useRollerIdentity(build)
     const [open, setOpen] = useState(false)
     const [map, setMap] = useState<0 | 1 | 2>(0)
     const [metal, setMetal] = useState(false)
@@ -77,8 +78,8 @@ export const ScrapShotButton = ({ build, mods, relic, gift }: Props) => {
             >
                 {tr('Atacar · ', 'Attack · ')}{cost} {cost === 1 ? tr('ação', 'action') : tr('ações', 'actions')}
             </Button>
-            <EmbedDialog open={open} onClose={() => setOpen(false)} fullWidth maxWidth="xs">
-                <DialogTitle sx={{ pb: 1 }}>{relic.name}: {gift.name}</DialogTitle>
+            <RollFrame open={open} onClose={() => setOpen(false)}>
+                <RollTitle color={who.color}>{relic.name}: {gift.name}</RollTitle>
                 <DialogContent>
                     <Stack spacing={1.25} sx={{ pt: 0.5 }}>
                         {!attack ? (
@@ -117,7 +118,7 @@ export const ScrapShotButton = ({ build, mods, relic, gift }: Props) => {
                     <Button onClick={() => setOpen(false)} sx={{ mr: 'auto' }}>{tr('Cancelar', 'Cancel')}</Button>
                     <Button variant="contained" disabled={!attack} onClick={roll}>{attack ? tr(`Rolar ${signed(total)}`, `Roll ${signed(total)}`) : tr('Rolar', 'Roll')}</Button>
                 </DialogActions>
-            </EmbedDialog>
+            </RollFrame>
         </>
     )
 }

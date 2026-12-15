@@ -82,7 +82,7 @@ export const HpTracker = ({ build, maxHp, maxHpDelta = 0 }: Props) => {
                 </Box>
 
                 {/* Números grandes */}
-                <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1, mb: 1 }}>
+                <Box sx={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: 1, mb: 1 }}>
                     <Typography variant="h3" sx={{ fontWeight: 800, color: barColor, lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>
                         {feedback.shown}
                     </Typography>
@@ -126,7 +126,7 @@ export const HpTracker = ({ build, maxHp, maxHpDelta = 0 }: Props) => {
                         borderRadius: 5,
                         mb: 2,
                         backgroundColor: theme.palette.action.hover,
-                        '& .MuiLinearProgress-bar': { backgroundColor: barColor, borderRadius: 5, transition: 'transform 0.6s cubic-bezier(.2,.8,.2,1), background-color 0.6s' },
+                        '& .MuiLinearProgress-bar': { backgroundColor: barColor, borderRadius: 5, transition: 'none', '@media (prefers-reduced-motion: no-preference)': { transition: 'transform 0.6s cubic-bezier(.2,.8,.2,1), background-color 0.6s' } },
                     }}
                 />
 

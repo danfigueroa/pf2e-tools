@@ -1,5 +1,7 @@
+import { collectionGrid, collectionTile } from '../components/sheetStyles'
+import { CollectionTitle } from '../components/SheetCollection'
 import { useCallback, useMemo, useState, memo } from 'react'
-import { Alert, Box, Button, Card, CardContent, DialogActions, DialogContent, DialogContentText, DialogTitle, IconButton, Snackbar, Tooltip, Typography, Stack, Chip, Divider, LinearProgress } from '@mui/material'
+import { Alert, Box, Button, TextField, Card, CardContent, DialogActions, DialogContent, DialogContentText, DialogTitle, IconButton, Snackbar, Tooltip, Typography, Stack, Chip, Divider, LinearProgress } from '@mui/material'
 import {
     ChevronRight as ChevronIcon,
     CloudDownload as DownloadIcon,
@@ -35,6 +37,8 @@ import { SlotRecoverMenu, type RecoverOption } from '../components/SlotRecoverMe
 import { tr } from '../../../i18n'
 
 interface Props {
+    query: string
+    onQuery: (value: string) => void
     build: BuildInfo
     onSelect: (req: DescriptionRequest) => void
     onRoll: (req: RollRequest) => void
@@ -42,7 +46,9 @@ interface Props {
     mythicPoints: MythicPointsApi
 }
 
-const SpellsSectionView = ({ build, onSelect, onRoll, mods, mythicPoints }: Props) => {
+const SpellsSectionView = ({ query, onQuery, build, onSelect, onRoll, mods, mythicPoints }: Props) => {
+    const needle = query.trim().toLowerCase()
+    const matches = (name: string) => name.toLowerCase().includes(needle)
     const hasCasters = build.spellCasters?.some(c => c.spells.some(l => l.list.length > 0))
     const focusSpells = useMemo(() => collectFocusSpells(build), [build])
     const focusRank = castRankForSlot(0, build.level)
@@ -100,6 +106,9 @@ const SpellsSectionView = ({ build, onSelect, onRoll, mods, mythicPoints }: Prop
 
     return (
         <Stack spacing={2}>
+            <TextField fullWidth size="small" type="search" label={tr('Buscar magia pelo nome', 'Find a spell by name')}
+                value={query} onChange={event => onQuery(event.target.value)} />
+            {needle && !allNames.some(matches) && <Typography role="status">{tr('Nenhuma magia encontrada.', 'No spells found.')}</Typography>}
             <EmbedDialog open={confirmNewDay} onClose={() => setConfirmNewDay(false)}>
                 <DialogTitle>{tr('Começar um novo dia?', 'Start a new day?')}</DialogTitle>
                 <DialogContent>
@@ -171,11 +180,12 @@ const SpellsSectionView = ({ build, onSelect, onRoll, mods, mythicPoints }: Prop
 
             {build.spellCasters
                 ?.map((caster, idx) => ({ caster, idx }))
-                .filter(({ caster }) => caster.spells.some(l => l.list.length > 0))
+                .filter(({ caster }) => caster.spells.some(l => l.list.some(matches)))
                 .map(({ caster, idx }) => (
                     <CasterCard
                         key={`${caster.name}-${idx}`}
                         caster={caster}
+                        needle={needle}
                         casterIdx={idx}
                         build={build}
                         slots={slots}
@@ -187,7 +197,7 @@ const SpellsSectionView = ({ build, onSelect, onRoll, mods, mythicPoints }: Prop
                     />
                 ))}
 
-            {focusSpells.length > 0 && (
+            {focusSpells.some(s => matches(s.name)) && (
                 <Card>
                     <CardContent sx={{ p: 0, '&:last-child': { pb: 0 } }}>
                         <Box sx={{ px: 2, py: 1.5, borderBottom: '1px solid', borderColor: 'divider' }}>
@@ -211,7 +221,7 @@ const SpellsSectionView = ({ build, onSelect, onRoll, mods, mythicPoints }: Prop
                                 )}
                             </Stack>
                         </Box>
-                        {focusSpells.map((s, idx) => (
+                        {focusSpells.filter(s => matches(s.name)).map((s, idx) => (
                             <SpellRow
                                 key={`${s.name}-${idx}`}
                                 name={s.name}
@@ -261,6 +271,7 @@ const SpellsSectionView = ({ build, onSelect, onRoll, mods, mythicPoints }: Prop
 }
 
 interface CasterProps {
+    needle: string
     caster: SpellCaster
     casterIdx: number
     build: BuildInfo
@@ -272,7 +283,7 @@ interface CasterProps {
     markCast: (name: string, resource: CastResource) => CastReport
 }
 
-const CasterCard = ({ caster, casterIdx, build, slots, mythicPoints, onSelect, onRoll, mods, markCast }: CasterProps) => {
+const CasterCard = ({ needle, caster, casterIdx, build, slots, mythicPoints, onSelect, onRoll, mods, markCast }: CasterProps) => {
     const base = spellcasterStats(build, caster)
     // A conta do ataque de magia, para a rolagem (mesmo total do "Atq" abaixo).
     const attackInfo = casterAttack(build, caster, mods)
@@ -336,14 +347,12 @@ const CasterCard = ({ caster, casterIdx, build, slots, mythicPoints, onSelect, o
     }
 
     return (
-        <Card sx={{ borderLeft: `3px solid ${accent}` }}>
+        <Card sx={{ borderRadius: 3 }}>
             <CardContent sx={{ p: 0, '&:last-child': { pb: 0 } }}>
-                <Box sx={{ px: 2, py: 1.5 }}>
+                <CollectionTitle mark="spell">{caster.name}</CollectionTitle>
+                <Box sx={{ px: 2, py: 1.5, background: `linear-gradient(120deg, ${accent}15, transparent)` }}>
                     <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={1}>
                         <Box sx={{ flex: 1, minWidth: 0 }}>
-                            <Typography variant="h6" sx={{ fontWeight: 700, lineHeight: 1.2 }}>
-                                {caster.name}
-                            </Typography>
                             <Stack direction="row" spacing={0.75} sx={{ flexWrap: 'wrap', gap: 0.5, mt: 0.75 }}>
                                 <Chip
                                     label={traditionLabel(caster.magicTradition)}
@@ -432,6 +441,9 @@ const CasterCard = ({ caster, casterIdx, build, slots, mythicPoints, onSelect, o
                 <Divider />
 
                 {levels.map(({ spellLevel, entries }) => {
+                    // Filtre apenas as linhas. A contagem dos slots continua usando o rank inteiro.
+                    const shown = entries.filter(entry => entry.name.toLowerCase().includes(needle))
+                    if (needle && !shown.length) return null
                     // Arcane Sense: o rank é o do texto do talento (1º, ou 3º/4º com Arcanismo mestre/lendário), não o automático do truque.
                     const fixedRank = spellLevel === 0 ? fixedInnateRank(build, caster) : null
                     const castRank = fixedRank ?? castRankForSlot(spellLevel, build.level)
@@ -441,7 +453,7 @@ const CasterCard = ({ caster, casterIdx, build, slots, mythicPoints, onSelect, o
                         <Box key={spellLevel}>
                             <Box sx={{
                                 px: 2, py: 0.75,
-                                backgroundColor: 'action.hover',
+                                backgroundColor: accent + '12', color: accent, borderLeft: `4px solid ${accent}`,
                                 borderBottom: '1px solid',
                                 borderColor: 'divider',
                                 display: 'flex',
@@ -463,7 +475,8 @@ const CasterCard = ({ caster, casterIdx, build, slots, mythicPoints, onSelect, o
                                     />
                                 )}
                             </Box>
-                            {entries.map(({ name, count, signature: sig }) => {
+                            <Box sx={collectionGrid}>
+                            {shown.map(({ name, count, signature: sig }) => {
                                 const rowKey = levelKey(spellLevel, name)
                                 const used = Math.min(count, slots.usedOf(rowKey))
                                 const tracked = spellLevel > 0 && !isSpontaneous && !isMythicMagic
@@ -518,6 +531,7 @@ const CasterCard = ({ caster, casterIdx, build, slots, mythicPoints, onSelect, o
                                     />
                                 )
                             })}
+                            </Box>
                         </Box>
                     )
                 })}
@@ -581,11 +595,7 @@ const SpellRow = ({ name, count, accent, request, onSelect, pips, spend, dimmed,
                 px: 2,
                 py: 1.25,
                 cursor: 'pointer',
-                borderBottom: '1px solid',
-                borderColor: 'divider',
-                '&:last-of-type': { borderBottom: 'none' },
-                '&:hover': { backgroundColor: 'action.hover' },
-                '&:focus-visible': { backgroundColor: 'action.focus', outline: 'none' },
+                ...collectionTile, borderLeft: `3px solid ${accent}88`,
             }}
         >
             <Box sx={{ minWidth: 0, opacity: dimmed ? 0.5 : 1 }}>
@@ -732,7 +742,11 @@ const Cell = ({ label, total, used, color, onRecover, recoverLabel }: CellProps)
             aria-label={clickable ? recoverLabel : undefined}
             title={clickable ? recoverLabel : undefined}
             sx={{
-                minWidth: 56, px: 1, py: 0.5, textAlign: 'center', borderRadius: 1, font: 'inherit', color: 'inherit',
+                minWidth: 56, px: 1, py: 1, textAlign: 'center', borderRadius: 6,
+                '&:after': { content: '""', position: 'absolute', inset: -1, borderRadius: 'inherit', pointerEvents: 'none',
+                    border: `3px solid ${color}`, clipPath: `inset(${100 - 100 * left / Math.max(total, 1)}% 0 0 0)`,
+                    '@media (prefers-reduced-motion: no-preference)': { transition: 'clip-path 400ms ease-out' } },
+                 font: 'inherit', color: 'inherit',
                 border: '1px solid', borderColor: empty ? 'divider' : color + '88',
                 backgroundColor: empty ? 'action.hover' : color + '14',
                 opacity: empty && !clickable ? 0.6 : 1,
@@ -796,7 +810,9 @@ const SlotsOverview = ({ build, slots, focusMax, hasFocusSpells, mythicPoints }:
             <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
                 <Typography variant="overline" sx={{ fontWeight: 700, color: 'primary.light', display: 'block', lineHeight: 1.6 }}>
                     {tr('Recursos de hoje', 'Today\'s resources')}</Typography>
-                <Stack spacing={1.25} sx={{ mt: 0.5 }}>
+                <Stack sx={{ ...collectionGrid, px: 0, pb: 0, gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,275px),1fr))',
+                    '& > div': { border: `1px solid ${gold.main}44`, borderRadius: 2, p: 1.25, bgcolor: gold.main + '09' },
+                }}>
                     {rows.map(({ caster, idx, ranks }) => (
                         <Box key={`${caster.name}-${idx}`}>
                             <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.5 }}>

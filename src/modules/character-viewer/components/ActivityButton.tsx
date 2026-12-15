@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useRollerIdentity } from '../playerDice'
+import { useState } from 'react'
 import { Alert, Button, Snackbar } from '@mui/material'
 import { gold } from '../../../theme'
 import type { BuildInfo, FeatDescription } from '../../../pathbuilder/types'
@@ -14,7 +15,7 @@ import type { RollRequest } from './RollDialog'
 import type { AttackNamesApi } from './useAttackNames'
 import type { MythicPointsApi } from './useMythicPoints'
 import { postRoll } from '../../../services/rolls'
-import { rollerIdentity, powerUseRoll } from '../rolls'
+import { powerUseRoll } from '../rolls'
 import { tr } from '../../../i18n'
 
 interface Props {
@@ -43,7 +44,7 @@ export const ActivityBody = ({ build, mods, mythicPoints, name, info, fullWidth,
     /** Posta um cartão na mesa ao usar (dádiva de relíquia): `title` é o poder, `sub` de onde vem. */
     announce?: { title: string; sub?: string; /** A regra do poder: texto pronto ou busca (cache/AON). */ describe?: () => Promise<string | null> | string | null }
 }) => {
-    const who = useMemo(() => rollerIdentity(build), [build])
+    const who = useRollerIdentity(build)
     const { activate, uses } = useActivity(build, mods, mythicPoints)
     const [note, setNote] = useState<{ text: string; warn: boolean } | null>(null)
     const usedToday = info.daily && uses.usedOf(usedKey) > 0

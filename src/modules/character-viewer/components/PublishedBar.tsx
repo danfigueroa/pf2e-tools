@@ -28,8 +28,7 @@ export const PublishedBar = ({ sheet, onRestore }: { sheet: PublishedSheet; onRe
                 alignItems: 'center',
                 flexWrap: 'wrap',
                 gap: 1,
-                mt: -1.5,
-                mb: 2,
+                mt: 0,
                 px: 0.5,
             }}
         >

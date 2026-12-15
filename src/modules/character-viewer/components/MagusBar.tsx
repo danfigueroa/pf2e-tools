@@ -1,3 +1,4 @@
+import { useRollerIdentity } from '../playerDice'
 import { useState } from 'react'
 import {
     Box,
@@ -8,7 +9,6 @@ import {
     DialogActions,
     DialogContent,
     DialogContentText,
-    DialogTitle,
     MenuItem,
     Select,
     Stack,
@@ -23,11 +23,11 @@ import { actionsKeyFor, hpKeyFor, legacyCharKey } from '../charId'
 import { useActions } from './useActions'
 import { CASCADE_TYPES, cascadeDamage, divertDestinyHp, hasDivertDestiny, hasFieryRebirthFeat, hasSpellstrike, hasSummonMythicPower } from '../magus'
 import { classDc, fieryRebirthDamage, fieryRebirthHeal } from '../fighter'
-import { fieryRebirthRoll, rollerIdentity } from '../rolls'
+import { fieryRebirthRoll } from '../rolls'
 import { postRoll } from '../../../services/rolls'
 import { translateDamageType } from '../../transformation-statblock/i18n'
 import { useHpTracker } from './useHpTracker'
-import { EmbedDialog } from './EmbedDialog'
+import { RollFrame, RollTitle } from './RollFrame'
 import { FeatureRow } from './FeatureRow'
 import { MythicFeatsRows } from './MythicFeatsRows'
 import type { ConditionsApi } from './useConditions'
@@ -54,6 +54,7 @@ const chipSx = { height: 24, fontSize: '0.75rem', fontWeight: 600 }
  * mesmo lugar do `RageBar`: lê `useHpTracker` com o corte de Drenado.
  */
 export const MagusBar = ({ build, magus, mythicPoints, conditions }: Props) => {
+    const who = useRollerIdentity(build)
     const { stored, effect } = magus
     const hp = useHpTracker(hpKeyFor(build), characterMaxHp(build, conditions.mods.hpMaxDelta), legacyCharKey(build))
     const actions = useActions(actionsKeyFor(build), conditions.mods)
@@ -79,7 +80,7 @@ export const MagusBar = ({ build, magus, mythicPoints, conditions }: Props) => {
         hp.restoreHp({ current: Math.min(maxHp, hp.current + fieryRebirthHeal(build.level)), temp: hp.temp })
         conditions.setCondition('unconscious', 0)
         conditions.setCondition('dying', 0)
-        void postRoll(fieryRebirthRoll(rollerIdentity(build), fieryRebirthDamage(build.level), classDc(build)))
+        void postRoll(fieryRebirthRoll(who, fieryRebirthDamage(build.level), classDc(build)))
         setConfirmRebirth(false)
     }
 
@@ -226,8 +227,8 @@ export const MagusBar = ({ build, magus, mythicPoints, conditions }: Props) => {
                 </Stack>
             </CardContent>
 
-            <EmbedDialog open={confirmRebirth} onClose={() => setConfirmRebirth(false)}>
-                <DialogTitle>Fiery Rebirth</DialogTitle>
+            <RollFrame open={confirmRebirth} onClose={() => setConfirmRebirth(false)}>
+                <RollTitle color={who.color}>Fiery Rebirth</RollTitle>
                 <DialogContent>
                     <DialogContentText>
                         {tr('Gasta 1 Ponto Mítico. ', 'Spends 1 Mythic Point. ')}{build.name} {tr('volta à consciência, de pé, e recupera ', 'regains consciousness, standing, and recovers ')}{fieryRebirthHeal(build.level)} {tr('PV. Em seguida explode em fogo: ', 'HP. Then explodes in fire: ')}{fieryRebirthDamage(build.level)} {tr('de dano em quem está adjacente (Reflexos básico, CD ', 'damage to whoever is adjacent (basic Reflex, DC ')}{classDc(build)}{tr('; falha crítica empurra 1,5 m). A rolagem vai para a mesa.', '; critical failure pushes 5 feet). The roll goes to the table.')}</DialogContentText>
@@ -236,10 +237,10 @@ export const MagusBar = ({ build, magus, mythicPoints, conditions }: Props) => {
                     <Button color="inherit" onClick={() => setConfirmRebirth(false)}>{tr('Cancelar', 'Cancel')}</Button>
                     <Button variant="contained" color="error" onClick={rebirth}>{tr('Usar Fiery Rebirth', 'Use Fiery Rebirth')}</Button>
                 </DialogActions>
-            </EmbedDialog>
+            </RollFrame>
 
-            <EmbedDialog open={confirmDivert} onClose={() => setConfirmDivert(false)}>
-                <DialogTitle>Divert Destiny</DialogTitle>
+            <RollFrame open={confirmDivert} onClose={() => setConfirmDivert(false)}>
+                <RollTitle color={who.color}>Divert Destiny</RollTitle>
                 <DialogContent>
                     <DialogContentText>
                         {tr('Gasta 1 Ponto Mítico. ', 'Spends 1 Mythic Point. ')}{build.name} {tr('sobrevive com ', 'survives with ')}{divertHp} {tr('PV, perde os estados ferido e morrendo e fica de pé e consciente. O condenado não aumenta.', 'HP, loses the wounded and dying conditions and is standing and conscious. Doomed doesn\'t increase.')}</DialogContentText>
@@ -248,7 +249,7 @@ export const MagusBar = ({ build, magus, mythicPoints, conditions }: Props) => {
                     <Button color="inherit" onClick={() => setConfirmDivert(false)}>{tr('Cancelar', 'Cancel')}</Button>
                     <Button variant="contained" color="error" onClick={divert}>{tr('Usar Divert Destiny', 'Use Divert Destiny')}</Button>
                 </DialogActions>
-            </EmbedDialog>
+            </RollFrame>
         </Card>
     )
 }

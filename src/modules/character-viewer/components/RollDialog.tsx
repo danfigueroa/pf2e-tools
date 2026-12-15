@@ -1,13 +1,14 @@
+import { useRollerIdentity } from '../playerDice'
 import { useMemo, useState } from 'react'
 import {
     Alert,
     Box,
     Button,
     Chip,
-    Dialog,
+    IconButton,
+    InputAdornment,
     DialogActions,
     DialogContent,
-    DialogTitle,
     FormControlLabel,
     MenuItem,
     Select,
@@ -18,9 +19,10 @@ import {
     ToggleButtonGroup,
     Typography,
 } from '@mui/material'
-import { Casino as DiceIcon } from '@mui/icons-material'
+import { useArmed, pop } from '../../../motion/motion'
+import { Add, Remove, Casino as DiceIcon, WorkspacePremium, FitnessCenter, Backpack, Shield, AutoAwesome, Tune, LocalFireDepartment, TrendingDown, Stars } from '@mui/icons-material'
 import type { BuildInfo, SpellDescription, Weapon } from '../../../pathbuilder/types'
-import { CONDITION_COLOR, MYTHIC_COLOR, PSYCHE_COLOR } from '../../../theme'
+import { chrome, displayFont, gold, green, greenInk, ink, rule, CONDITION_COLOR, MYTHIC_COLOR, PSYCHE_COLOR } from '../../../theme'
 import { characterMaxHp, signed, spellcasterStats } from '../helpers'
 import { psycheApplies, psycheDamageBonus } from '../psyche'
 import { ampComponents, canAmpPsiCantrips, psiAmpFor } from '../psiAmps'
@@ -54,9 +56,9 @@ import {
 } from '../strikes'
 import { damageComponents, formatValue, componentLabel, scaleSpell, type ScaledComponent } from '../heightening'
 import { itemDisplayName } from '../customRunes'
-import { assuranceRoll, checkRoll, extraSpellComponents, flurryRoll, isMythicAttackSpell, mapLabel, mythicSpellAttack, raysRoll, rollerIdentity, treatWoundsRoll, spellRoll, spellstrikeRoll, strikeRoll, withSimplePoison, type SpellAttackInfo } from '../rolls'
+import { assuranceRoll, checkRoll, extraSpellComponents, flurryRoll, isMythicAttackSpell, mapLabel, mythicSpellAttack, raysRoll, treatWoundsRoll, spellRoll, spellstrikeRoll, strikeRoll, withSimplePoison, type SpellAttackInfo } from '../rolls'
 import type { TableRoll } from '../../../dice/tableRoll'
-import { dialogEmbedProps, useEmbedContainer } from '../embedContext'
+import { RollFrame, RollTitle } from './RollFrame'
 import { CASCADE_TYPES, hasLaughingShadow, hasSpellstrike, isStudiousSpell, laughingShadowDamage, withLaughingShadow } from '../magus'
 import { FIRST_STRIKE_KEY, HUNTERS_AIM_KEY, gravityBonus } from '../ranger'
 import {
@@ -147,21 +149,20 @@ interface Props {
  * clique, junto com a rolagem, e o cartão aparece para todos pelo feed.
  */
 export const RollDialog = ({ request, build, mods, mythicPoints, onClose }: Props) => {
-    const embed = useEmbedContainer()
     if (!request) return null
     const key = request.kind === 'check' ? request.check.label
         : request.kind === 'weapon' ? request.weapon.name
             : request.kind === 'unarmed' ? request.attack.id
                 : request.name
     return (
-        <Dialog {...dialogEmbedProps(embed)} open onClose={onClose} fullWidth maxWidth="xs">
+        <RollFrame open onClose={onClose}>
             {/* A `key` zera o estado interno quando o pedido troca com o diálogo aberto. */}
             {request.kind === 'check' && <CheckBody key={key} request={request} build={build} mods={mods} mythicPoints={mythicPoints} onClose={onClose} />}
             {(request.kind === 'weapon' || request.kind === 'unarmed') && (
                 <StrikeBody key={key} request={request} build={build} mods={mods} mythicPoints={mythicPoints} onClose={onClose} />
             )}
             {request.kind === 'spell' && <SpellBody key={key} request={request} build={build} mods={mods} mythicPoints={mythicPoints} onClose={onClose} />}
-        </Dialog>
+        </RollFrame>
     )
 }
 
@@ -175,31 +176,39 @@ interface BodyProps<R> {
 
 const sumParts = (parts: CheckPart[]) => parts.reduce((s, p) => s + p.value, 0)
 
-/** O memorial: uma linha por parcela, o total embaixo. */
-const Memorial = ({ parts, total, title }: { parts: CheckPart[]; total: number; title?: string }) => (
-    <Box sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1, px: 1.25, py: 0.75 }}>
-        {title && (
-            <Typography variant="overline" color="text.secondary" sx={{ display: 'block', lineHeight: 1.6, fontWeight: 700 }}>
-                {title}
-            </Typography>
-        )}
-        {parts.map((p, i) => (
-            <Box key={i} sx={{ display: 'flex', justifyContent: 'space-between', gap: 1 }}>
-                <Typography
-                    variant="body2"
-                    sx={{ color: p.kind === 'condition' || (p.kind === 'armor') ? CONDITION_COLOR : p.kind === 'mythic' ? MYTHIC_COLOR : 'text.primary' }}
-                >
-                    {p.label}
-                </Typography>
-                <Typography variant="body2" sx={{ fontVariantNumeric: 'tabular-nums', fontWeight: 600 }}>{signed(p.value)}</Typography>
+const partIcons = { prof: WorkspacePremium, ability: FitnessCenter, item: Backpack, armor: Shield, condition: LocalFireDepartment,
+    mythic: AutoAwesome, map: TrendingDown, base: Stars, other: Tune }
+
+function Memorial({ parts, total, title }: { parts: CheckPart[]; total: number; title?: string }) {
+    const armed = useArmed(150)
+    return (
+        <Box>
+            <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', mb: 1.25 }}>
+                <Typography sx={{ color: greenInk.main, fontFamily: displayFont, fontWeight: 700 }}>{title ?? tr('Modificador total', 'Total modifier')}</Typography>
+                <Box sx={{ flex: 1, height: '1px', bgcolor: rule }} />
+                <Box aria-live="polite" sx={{ py: .25, px: 1.75, borderRadius: 6, bgcolor: green.main, color: chrome.text }}>
+                    <Typography key={total} variant="h5" sx={{ fontWeight: 700,
+                        '@media (prefers-reduced-motion: no-preference)': { animation: armed ? `${pop} 300ms` : 'none' } }}>{signed(total)}</Typography>
+                </Box>
             </Box>
-        ))}
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid', borderColor: 'divider', mt: 0.5, pt: 0.5 }}>
-            <Typography variant="body2" sx={{ fontWeight: 700 }}>Total</Typography>
-            <Typography variant="body2" sx={{ fontWeight: 800 }}>{signed(total)}</Typography>
+            <Box sx={{ display: 'grid', gap: .75, gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,76px),1fr))' }}>
+                {parts.map((part, i) => {
+                    const Icon = partIcons[part.kind]
+                    const color = part.kind === 'condition' || part.kind === 'armor' ? CONDITION_COLOR
+                        : part.kind === 'mythic' ? MYTHIC_COLOR : part.kind === 'prof' ? gold.deep : greenInk.main
+                    return (
+                        <Box key={i} sx={{ p: .75, textAlign: 'center', borderRadius: 2, overflowWrap: 'anywhere',
+                            background: `linear-gradient(150deg, ${color}19, ${color}06)`, border: `1px solid ${color}33` }}>
+                            <Icon sx={{ fontSize: 20, color, display: 'block', mx: 'auto' }} />
+                            <Typography variant="body2" sx={{ color: ink.secondary, fontWeight: 600 }}>{part.label}</Typography>
+                            <Typography sx={{ color, fontWeight: 700, fontSize: '1.2rem', lineHeight: 1.1 }}>{signed(part.value)}</Typography>
+                        </Box>
+                    )
+                })}
+            </Box>
         </Box>
-    </Box>
-)
+    )
+}
 
 /** Campo de ajuste livre: entra cru, sem a regra de empilhamento. */
 const AdjustField = ({ label, value, onChange }: { label: string; value: number; onChange: (n: number) => void }) => (
@@ -213,7 +222,20 @@ const AdjustField = ({ label, value, onChange }: { label: string; value: number;
             const n = Math.round(Number(e.target.value))
             onChange(Number.isFinite(n) ? Math.max(-99, Math.min(99, n)) : 0)
         }}
-        slotProps={{ htmlInput: { inputMode: 'numeric', step: 1 } }}
+        sx={{ mt: 1, '& input::-webkit-inner-spin-button, & input::-webkit-outer-spin-button': { WebkitAppearance: 'none' },
+            '& .MuiOutlinedInput-root': { borderRadius: 2, px: .5 }, '& input': { textAlign: 'center', fontWeight: 700 } }}
+        slotProps={{
+            inputLabel: { shrink: true },
+            htmlInput: { inputMode: 'numeric', step: 1 },
+            input: {
+                startAdornment: <InputAdornment position="start">
+                    <IconButton aria-label={tr(`Diminuir ${label}`, `Decrease ${label}`)} disabled={value <= -99} onClick={() => onChange(value - 1)}><Remove /></IconButton>
+                </InputAdornment>,
+                endAdornment: <InputAdornment position="end">
+                    <IconButton aria-label={tr(`Aumentar ${label}`, `Increase ${label}`)} disabled={value >= 99} onClick={() => onChange(value + 1)}><Add /></IconButton>
+                </InputAdornment>,
+            },
+        }}
         helperText={tr("Entra como está — confira você se o tipo empilha (status, circunstância).", 'Goes in as is — check yourself whether the type stacks (status, circumstance).')}
         fullWidth
     />
@@ -251,7 +273,11 @@ const RollActions = ({ mythicOption, total, mythicDelta, mythicPoints, alreadyMy
     const mythic = !!mythicOption && mythicDelta != null && total != null && !alreadyMythic
     const none = mythicPoints.available === 0
     return (
-        <DialogActions sx={{ flexWrap: 'wrap', gap: 1, px: 3, pb: 2 }}>
+        <DialogActions disableSpacing sx={{ flexWrap: 'wrap', gap: 1, p: 1.5, borderTop: `1px solid ${rule}`,
+            bgcolor: gold.main + '0a', '& button': { minHeight: 44, borderRadius: 2 },
+            '& .MuiButton-contained': { flexGrow: 1, fontWeight: 700 },
+            '@container (max-width: 460px)': { '& .MuiButton-outlined': { order: -1, width: '100%' } },
+        }}>
             <Button onClick={onClose} sx={{ mr: 'auto' }}>{tr('Cancelar', 'Cancel')}</Button>
             {mythic && (
                 <Button
@@ -351,7 +377,7 @@ const CheckBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
         ...(adjust ? [{ label: tr('Ajuste', 'Adjustment'), value: adjust, kind: 'other' as const }] : []),
     ]
     const total = sumParts(parts)
-    const who = useMemo(() => rollerIdentity(build), [build])
+    const who = useRollerIdentity(build)
     const send = useSend(mythicPoints, onClose)
     // Qual talento libera o ✦ desta rolagem: Ears na Percepção de iniciativa e no Sense Motive,
     // Feet/Arms no salto e na natação, Prescience na iniciativa, Sage's Calling no Recall Knowledge,
@@ -365,7 +391,7 @@ const CheckBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
     const mythicOption = assuranceOn || fortune.active ? null : mythicOptionFor(build, mythicContext)
     return (
         <>
-            <DialogTitle sx={{ pb: 1 }}>{tr('Rolar ', 'Roll ')}{check.label}</DialogTitle>
+            <RollTitle color={who.color}>{tr('Rolar ', 'Roll ')}{check.label}</RollTitle>
             <DialogContent>
                 <Stack spacing={1.5} sx={{ pt: 0.5 }}>
                     <Memorial parts={parts} total={total} />
@@ -683,7 +709,7 @@ const StratagemD20Box = ({ d20, attack, plainAttack, strategicDice, cost, lackin
 const SITUATIONAL_KEYS = [STRATAGEM_KEY, LEAD_KEY, KNOWN_WEAKNESSES_KEY, SHARED_STRATAGEM_KEY, DRAGON_STRIKE_KEY, FLURRY_KEY, KI_KEY, STUNNING_KEY, ...KI_TYPES.map(kiTypeKey)]
 
 const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Extract<RollRequest, { kind: 'weapon' | 'unarmed' }>>) => {
-    const who = useMemo(() => rollerIdentity(build), [build])
+    const who = useRollerIdentity(build)
     const send = useSend(mythicPoints, onClose)
     const weapon = request.kind === 'weapon' ? request.weapon : null
     const homebrew = weapon ? homebrewGear(build, weapon.name) : null
@@ -836,7 +862,7 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
 
     return (
         <>
-            <DialogTitle sx={{ pb: 1 }}>
+            <RollTitle color={who.color}>
                 {tr('Golpe — ', 'Strike — ')}{request.nickname ?? fullName}
                 {request.nickname && (
                     <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 400, lineHeight: 1.3 }}>{fullName}</Typography>
@@ -844,7 +870,7 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
                 {request.preset && (
                     <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 400, lineHeight: 1.3 }}>{tr(`com ${request.preset.feat}`, `with ${request.preset.feat}`)}</Typography>
                 )}
-            </DialogTitle>
+            </RollTitle>
             <DialogContent>
                 <Stack spacing={1.5} sx={{ pt: 0.5 }}>
                     {rules && rules.profiles.length > 0 && (
@@ -1315,7 +1341,7 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
                         </Box>
                     )}
 
-                    <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
+                    <Stack spacing={2}>
                         <AdjustField label={tr("Ajuste no ataque", 'Attack adjustment')} value={opts.attackAdjust} onChange={(n) => setOpts({ ...opts, attackAdjust: n })} />
                         <AdjustField label={tr("Ajuste no dano", 'Damage adjustment')} value={opts.damageAdjust} onChange={(n) => setOpts({ ...opts, damageAdjust: n })} />
                     </Stack>
@@ -1388,7 +1414,7 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
 // ── Magia ────────────────────────────────────────────────────────────────────
 
 const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Extract<RollRequest, { kind: 'spell' }>>) => {
-    const who = useMemo(() => rollerIdentity(build), [build])
+    const who = useRollerIdentity(build)
     const send = useSend(mythicPoints, onClose)
     const { spell, castRank } = request
     // Magia mítica que manda atacar com proficiência mítica (Banishing Touch): o bloco não sabe disso.
@@ -1516,7 +1542,7 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
 
     return (
         <>
-            <DialogTitle sx={{ pb: 1 }}>{request.name}{castRank != null ? ` (rank ${castRank})` : ''}</DialogTitle>
+            <RollTitle color={who.color}>{request.name}{castRank != null ? ` (rank ${castRank})` : ''}</RollTitle>
             <DialogContent>
                 <Stack spacing={1.5} sx={{ pt: 0.5 }}>
                     {attackParts && (
