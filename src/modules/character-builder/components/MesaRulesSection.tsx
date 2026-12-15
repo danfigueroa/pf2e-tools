@@ -5,7 +5,7 @@ import {
   Alert, Box, Button, Checkbox, FormControlLabel, MenuItem, Skeleton, Stack, Switch, TextField, Typography,
 } from '@mui/material';
 import { fetchMesaRules, saveMesaRules } from '../../../services/builds';
-import { displayFont } from '../../../theme';
+import { BookTitle, BuilderSkin } from './Chapter';
 import { locale, tr } from '../../../i18n';
 import { sources, type RuleSource } from '../rules';
 import { allowsBook, sanitizeMesaRules } from '../mesaRules';
@@ -118,9 +118,9 @@ export function MesaRulesSection() {
   };
 
   return (
-    <Box id="criacao" sx={[cardSx, { p: { xs: 1.5, sm: 2.5 }, mb: 2.5, scrollMarginTop: 80 }]}>
-      <Typography component="h2" sx={{ fontFamily: displayFont, fontWeight: 700, fontSize: '1.25rem', mb: 0.5 }}>
-        {tr('Criação de personagem', 'Character creation')}</Typography>
+    <BuilderSkin><Box id="criacao" sx={[cardSx, { p: { xs: 1.5, sm: 2.5 }, mb: 2.5, scrollMarginTop: 80 }]}>
+      <BookTitle chapter="class">
+        {tr('Criação de personagem', 'Character creation')}</BookTitle>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
         {tr('O que o Criador de Personagem oferece nesta mesa. Fora disso, o Criador avisa — não trava.', 'What the Character Builder offers at this table. Anything else gets a warning — it never blocks.')}
       </Typography>
@@ -202,6 +202,6 @@ export function MesaRulesSection() {
       )}
 
       <Button variant="contained" onClick={() => void save()} disabled={busy}>{tr('Salvar regras de criação', 'Save creation rules')}</Button>
-    </Box>
+    </Box></BuilderSkin>
   );
 }

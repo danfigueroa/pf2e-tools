@@ -5,7 +5,7 @@ import {
 } from '@mui/material';
 import { Add as AddIcon } from '@mui/icons-material';
 import { deleteHomebrew, fetchHomebrew, saveHomebrew, type HomebrewKind, type HomebrewRow } from '../../../services/builds';
-import { displayFont } from '../../../theme';
+import { BookTitle, BuilderSkin } from './Chapter';
 import { locale, tr } from '../../../i18n';
 import { attributeLabel } from '../engine/attributes';
 import { ATTRIBUTES, type AttributeKey } from '../engine/types';
@@ -159,10 +159,10 @@ export function HomebrewSection() {
   const d = draft;
 
   return (
-    <Box id="conteudo" sx={[cardSx, { p: { xs: 1.5, sm: 2.5 }, mb: 2.5 }]}>
+    <BuilderSkin><Box id="conteudo" sx={[cardSx, { p: { xs: 1.5, sm: 2.5 }, mb: 2.5 }]}>
       <Stack direction="row" sx={{ alignItems: 'center', gap: 1, flexWrap: 'wrap', mb: 1 }}>
-        <Typography component="h2" sx={{ fontFamily: displayFont, fontWeight: 700, fontSize: '1.25rem', flex: 1, minWidth: 0 }}>
-          {tr('Conteúdo da mesa', 'Table homebrew')}</Typography>
+        <BookTitle chapter="details">
+          {tr('Conteúdo da mesa', 'Table homebrew')}</BookTitle>
         <Button startIcon={<AddIcon />} variant="outlined" onClick={() => setDraft(empty())}>{tr('Criar', 'Create')}</Button>
       </Stack>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
@@ -293,6 +293,6 @@ export function HomebrewSection() {
           <Button color="error" onClick={() => confirmDelete && void remove(confirmDelete)}>{tr('Apagar', 'Delete')}</Button>
         </DialogActions>
       </Dialog>
-    </Box>
+    </Box></BuilderSkin>
   );
 }
