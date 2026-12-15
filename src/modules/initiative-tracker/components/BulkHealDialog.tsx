@@ -1,5 +1,7 @@
+import FavoriteMark from '@mui/icons-material/Favorite'
 import { useState } from 'react'
 import {
+    Box,
     Button,
     Dialog,
     DialogActions,
@@ -13,7 +15,7 @@ import {
     useMediaQuery,
     useTheme,
 } from '@mui/material'
-import { ink } from '../../../theme'
+import { greenInk, ink } from '../../../theme'
 import type { CombatantView } from '../types'
 import { tr } from '../../../i18n'
 
@@ -49,7 +51,7 @@ export const BulkHealDialog = ({ open, onClose, targets, onApply }: Props) => {
 
     return (
         <Dialog open={open} onClose={onClose} fullScreen={fullScreen} maxWidth="xs" fullWidth>
-            <DialogTitle sx={{ fontWeight: 700 }}>
+            <DialogTitle sx={{ fontWeight: 700 }}><FavoriteMark sx={{ verticalAlign: 'middle', mr: 1 }} />
                 {mode === 'heal' ? tr('Curar', 'Heal') : tr('PV temporários', 'Temporary HP')}
             </DialogTitle>
 
@@ -82,10 +84,14 @@ export const BulkHealDialog = ({ open, onClose, targets, onApply }: Props) => {
                         : tr('PV temporários não empilham: o valor substitui o que o alvo já tinha.', 'Temporary HP don\'t stack: the value replaces what the target already had.')}
                 </Typography>
 
-                <Stack sx={{ mt: 1.5 }}>
-                    <Typography variant="caption" sx={{ color: ink.secondary }}>
-                        {tr('Alvos: ', 'Targets: ')}{targets.map((t) => t.combatant.name).join(', ')}
-                    </Typography>
+                <Stack spacing={1} sx={{ mt: 2 }}>
+                    {targets.map(t => <Box key={t.combatant.id} sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1,
+                        px: 1.5, py: 1, borderRadius: 3, bgcolor: greenInk.mid + '15' }}>
+                        <Box sx={{ flex: '1 1 120px', overflowWrap: 'anywhere', fontWeight: 600 }}>{t.combatant.name}</Box>
+                        <Box sx={{ fontWeight: 700, color: greenInk.main }}>
+                            {mode === 'heal' ? t.current : t.temp} → {valid ? mode === 'heal' ? Math.min(t.maxHp, t.current + value) : value : '—'}
+                        </Box>
+                    </Box>)}
                 </Stack>
             </DialogContent>
 

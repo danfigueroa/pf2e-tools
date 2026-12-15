@@ -1,3 +1,4 @@
+import BoltMark from '@mui/icons-material/Bolt'
 import { useMemo, useState } from 'react'
 import {
     Box,
@@ -77,7 +78,7 @@ export const BulkConditionDialog = ({ open, onClose, targets, onApply }: Props) 
 
     return (
         <Dialog open={open} onClose={close} fullScreen={fullScreen} maxWidth="sm" fullWidth>
-            <DialogTitle sx={{ fontWeight: 700 }}>
+            <DialogTitle sx={{ fontWeight: 700 }}><BoltMark sx={{ verticalAlign: 'middle', mr: 1 }} />
                 {tr('Aplicar condição a ', 'Apply condition to ')}{targets.length} {targets.length === 1 ? tr('alvo', 'target') : tr('alvos', 'targets')}
             </DialogTitle>
 

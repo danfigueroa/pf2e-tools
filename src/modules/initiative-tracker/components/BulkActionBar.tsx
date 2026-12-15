@@ -29,7 +29,7 @@ export const BulkActionBar = ({ count, onDamage, onHeal, onCondition, onClear }:
             bottom: 'var(--tabbar-h, 0px)',
             zIndex: 5,
             mt: 2,
-            mx: { xs: -1.5, sm: -3 },
+            borderRadius: '16px 16px 0 0',
             px: { xs: 1.5, sm: 3 },
             py: 1.25,
             backgroundColor: parchment.paper,
@@ -37,8 +37,8 @@ export const BulkActionBar = ({ count, onDamage, onHeal, onCondition, onClear }:
             boxShadow: '0 -4px 12px rgba(35, 32, 26, 0.12)',
         }}
     >
-        <Stack direction="row" spacing={1} alignItems="center" sx={{ flexWrap: 'wrap', gap: 1 }}>
-            <Typography variant="body2" sx={{ fontWeight: 700, color: ink.secondary, mr: 0.5 }}>
+        <Stack direction="row" alignItems="center" sx={{ flexWrap: 'wrap', gap: 1 }}>
+            <Typography variant="body2" sx={{ fontWeight: 700, color: ink.primary, bgcolor: gold.main + '25', px: 1.5, py: .75, borderRadius: 5 }}>
                 {count} {count === 1 ? tr('alvo', 'target') : tr('alvos', 'targets')}
             </Typography>
 

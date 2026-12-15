@@ -1,3 +1,4 @@
+import LocalFireDepartmentMark from '@mui/icons-material/LocalFireDepartment'
 import { useMemo, useState } from 'react'
 import {
     Box,
@@ -19,7 +20,7 @@ import {
     useMediaQuery,
     useTheme,
 } from '@mui/material'
-import { gold, HP_COLOR, ink, parchment, SHIELD_COLOR, HP_HOVER } from '../../../theme'
+import { gold, HP_COLOR, rule, ink, parchment, SHIELD_COLOR, HP_HOVER } from '../../../theme'
 import { BLOCKABLE_TYPES, isBroken } from '../../character-viewer/shield'
 import { DAMAGE_TYPES, damageTypeLabel } from '../defenses'
 import { computeDamage, describeDamage, OUTCOME_LABELS, type SaveOutcome } from '../damage'
@@ -113,7 +114,7 @@ export const BulkDamageDialog = ({ open, onClose, targets, onApply }: Props) => 
 
     return (
         <Dialog open={open} onClose={onClose} fullScreen={fullScreen} maxWidth="sm" fullWidth>
-            <DialogTitle sx={{ fontWeight: 700 }}>{tr('Aplicar dano', 'Apply damage')}</DialogTitle>
+            <DialogTitle sx={{ fontWeight: 700 }}><LocalFireDepartmentMark sx={{ verticalAlign: 'middle', mr: 1 }} />{tr('Aplicar dano', 'Apply damage')}</DialogTitle>
 
             <DialogContent dividers sx={{ px: { xs: 1.5, sm: 3 } }}>
                 <Stack direction="row" spacing={1.5} sx={{ mb: 2 }}>
@@ -167,13 +168,13 @@ export const BulkDamageDialog = ({ open, onClose, targets, onApply }: Props) => 
                         <Box
                             key={view.combatant.id}
                             sx={{
-                                p: 1,
-                                borderRadius: 1,
+                                p: 1.25, borderRadius: 3, border: `1px solid ${rule}`,
+                                borderLeft: `4px solid ${breakdown.final > 0 ? HP_COLOR : gold.main}`,
                                 backgroundColor: parchment.sunken,
                             }}
                         >
                             <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 0.5 }}>
-                                <Typography sx={{ fontWeight: 700, flex: 1, minWidth: 0 }} noWrap>
+                                <Typography sx={{ fontWeight: 700, flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
                                     {view.combatant.name}
                                 </Typography>
                                 <Tooltip title={describeDamage(breakdown, typeLabel)}>
