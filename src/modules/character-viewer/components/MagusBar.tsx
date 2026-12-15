@@ -91,9 +91,10 @@ export const MagusBar = ({ build, magus, mythicPoints, conditions }: Props) => {
     }
 
     return (
-        <Card sx={{ mb: 3, borderColor: effect ? MAGUS_COLOR + '99' : undefined, borderWidth: effect ? 2 : undefined }}>
+        <Card sx={{ mb: 1.5, borderRadius: 3, borderColor: effect ? MAGUS_COLOR + '99' : undefined, borderWidth: effect ? 2 : undefined }}>
             <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
-                <Stack spacing={1.25}>
+                <Stack useFlexGap sx={{ display: 'grid', gap: 1.25, gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%, 360px),1fr))',
+                    '& > :first-child, & > :nth-child(2):last-child': { gridColumn: '1 / -1' } }}>
                     <Stack direction="row" alignItems="center" spacing={1}>
                         <MagusIcon sx={{ color: MAGUS_COLOR }} />
                         <Typography variant="h6" sx={{ fontWeight: 700, fontSize: '1rem' }}>
