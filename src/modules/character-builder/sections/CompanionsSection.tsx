@@ -3,6 +3,7 @@ import { Box, Button, IconButton, MenuItem, Stack, TextField, Typography } from 
 import { Add as AddIcon, Close as CloseIcon, DeleteOutline as DeleteIcon } from '@mui/icons-material';
 import { chrome, ink } from '../../../theme';
 import { BandHead, Folio, Pill, SectionHead } from '../components/ui';
+import { ChapterIcon } from '../components/Chapter';
 import { cardSx } from '../components/uiTokens';
 import { tr } from '../../../i18n';
 import { ContentPicker } from '../components/ContentPicker';
@@ -52,7 +53,7 @@ export function CompanionsSection({ state, update, canEdit, mesaRules, entries, 
               <BandHead right={canEdit ? (
                 <IconButton size="small" aria-label={tr('Remover', 'Remove')} title={tr('Remover', 'Remove')} sx={{ color: chrome.text }}
                   onClick={() => setCompanions((l) => l.filter((x) => x.key !== c.key))}><DeleteIcon fontSize="small" /></IconButton>
-              ) : undefined}>{c.name || (c.kind === 'animal' ? tr('Companheiro animal', 'Animal companion') : tr('Familiar', 'Familiar'))}</BandHead>
+              ) : undefined}><ChapterIcon chapter="companions" /> {c.name || (c.kind === 'animal' ? tr('Companheiro animal', 'Animal companion') : tr('Familiar', 'Familiar'))}</BandHead>
               <Box sx={{ p: 1.5, display: 'flex', flexDirection: 'column', gap: 1.25 }}>
               <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 1, alignItems: 'center' }}>
                 <TextField size="small" label={tr('Nome', 'Name')} defaultValue={c.name} disabled={!canEdit}

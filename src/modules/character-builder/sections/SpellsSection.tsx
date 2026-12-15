@@ -366,7 +366,7 @@ export function SpellsSection({ state, update, compiled, canEdit, index, mesaRul
     return (
       <Box key={caster.key} sx={[cardSx, { overflow: 'hidden' }]}>
         <BandHead right={caster.tradition ? TRADITION_LABEL[caster.tradition] : tr('tradição a escolher', 'tradition to choose')}>{caster.name}</BandHead>
-        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', textAlign: 'center', py: 1.25, px: 0.5, borderBottom: `1px solid ${rule}` }}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(4, minmax(0, 1fr))' }, textAlign: 'center', p: 1, gap: 1, '& > div': { display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: .25, bgcolor: tint.arcane, borderRadius: 3, py: 1, overflowWrap: 'anywhere' } }}>
           <Box>
             <Breakdown value={String(caster.dc)} label={tr('CD de magia', 'Spell DC')} parts={spellParts(caster, true)} sx={{ fontSize: 22 }} /><Label>{tr('CD', 'DC')}</Label>
           </Box>
@@ -403,7 +403,7 @@ export function SpellsSection({ state, update, compiled, canEdit, index, mesaRul
     return (
       <Box key={c.key} sx={[cardSx, { overflow: 'hidden' }]}>
         <BandHead right={c.tradition ? TRADITION_LABEL[c.tradition] : tr('tradição a conferir', 'tradition to check')}>{tr(`Inatas · ${c.name}`, `Innate · ${c.name}`)}</BandHead>
-        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', textAlign: 'center', py: 1.25, px: 0.5, borderBottom: `1px solid ${rule}` }}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', textAlign: 'center', p: 1, gap: 1, '& > div': { display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: .25, bgcolor: tint.arcane, borderRadius: 3, py: 1, overflowWrap: 'anywhere' } }}>
           <Box><Breakdown value={String(c.dc)} label={tr('CD de magia', 'Spell DC')} parts={spellParts(c, true)} sx={{ fontSize: 22 }} /><Label>{tr('CD', 'DC')}</Label></Box>
           <Box><Breakdown value={signed(c.attack)} label={tr('Ataque de magia', 'Spell attack')} parts={spellParts(c, false)} sx={{ fontSize: 22 }} /><Label>{tr('Ataque', 'Attack')}</Label></Box>
           <Box><Box sx={{ fontSize: 15, fontWeight: 700, pt: 0.5, color }}>{attributeLabel(c.attribute)}</Box><Label>{tr('Atributo', 'Attribute')}</Label></Box>
@@ -500,7 +500,7 @@ export function SpellsSection({ state, update, compiled, canEdit, index, mesaRul
           </Box>
           <Box component="span" role="img" aria-label={tr(`${focus.points} ponto(s) de foco`, `${focus.points} focus point(s)`)} sx={{ display: 'flex', gap: '3px' }}>
             {Array.from({ length: 3 }, (_, i) => (
-              <Box key={i} component="span" sx={{ width: 14, height: 14, borderRadius: '4px', border: `1px solid ${i < focus.points ? TRADITION_COLORS.divine : rule}`, bgcolor: i < focus.points ? TRADITION_COLORS.divine : 'transparent' }} />
+              <Box key={i} component="span" sx={{ width: 17, height: 17, borderRadius: '50%', boxShadow: i < focus.points ? `0 0 8px ${TRADITION_COLORS.divine}55` : 'none', border: `1px solid ${i < focus.points ? TRADITION_COLORS.divine : rule}`, bgcolor: i < focus.points ? TRADITION_COLORS.divine : 'transparent' }} />
             ))}
           </Box>
           <Box component="b" sx={{ fontVariantNumeric: 'tabular-nums' }}>{focus.points}</Box>
