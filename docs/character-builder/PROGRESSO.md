@@ -1,5 +1,12 @@
 # Progresso do Criador de Personagem
 
+## Atualização visual e criação guiada
+
+- O grimório animado identifica as etapas e os cartões compartilham estados de interação (`87aaa87`). A busca reúne personagens por nome, classe ou jogador. Novos rascunhos abrem em Origem para evitar repetir nome e nível (`0123d6c`). A importação ganhou cabeçalho ilustrado (`c97c001`).
+- A navegação preserva a etapa na URL e adapta o percurso ao acesso a magias (`ca65104`). O painel destaca mudanças nos valores e pode ser recolhido no celular (`46d9f95`). A lista de pendências mostra quatro escolhas de início para dar espaço aos avisos (`11de5bf`).
+- O catálogo identifica opções por ícones (`55aab1c`). Regras e conteúdo da mesa usam a mesma identidade visual (`fc6b647`). Os cartões agrupam atributos, perícias e ações (`33981cb`), recursos mágicos e companheiros (`2605d87`), equipamentos, itens e runas (`584f212`).
+- O resumo destaca atributos e proficiências (`d01322d`). A subida de nível e a confirmação da publicação ganharam animações com suporte a movimento reduzido (`93c4704`).
+
 ## F0 — Decisões e preparação concluídas
 
 - **0.1 e 0.5 concluídas em `01c64ee`.** D1 aprovada em 2026-11-24. O sistema PF2e do Foundry complementa a mecânica e a progressão, com dados de licença compatível em um commit fixo. O catálogo e as descrições vêm da AON. O guia do módulo e seu link no guia da raiz foram criados.

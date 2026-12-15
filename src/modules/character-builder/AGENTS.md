@@ -50,6 +50,7 @@
 - Mostre a descrição completa dentro do detalhe do seletor (`DescriptionContent` com `embedded`), porque abrir outra tela para ler o talento é navegação à toa.
 - Use `descriptionRequest` para consultar talentos, características, mistérios, patronos, antecedentes e divindades com o ID da AON na chave, porque nomes iguais podem ter regras e fontes diferentes e o nome sozinho casa a versão legada.
 - Calcule o "muda sozinho" do próximo nível compilando o estado com `level + 1` (`levelDiff.ts`), porque número previsto à mão seria regra inventada.
+- Use a mesma lista de etapas aplicáveis no indicador e nos botões de avançar e voltar. Preserve o passo em `?passo=` para que recarregar a página mantenha a escolha em andamento.
 - Abra a criação guiada só por `?guiado=1` (o "Novo personagem" já manda), porque um personagem existente entra direto em Talentos.
 - Use como imagem do personagem o token da Ficha (`<slug>/token` no estado da mesa, `HeroPortrait`) e guarde a mesma URL em `details.portrait`, porque a imagem é uma só no mapa, na Ficha e no Criador.
 - Traduza traços pelo `useTraitLabels` (nome guardado no banco pelo `?traitRules=`) e títulos de magias pelo `spellName` na tela. Preserve o nome canônico para IDs, exportação e consultas de descrição, e aceite ambos na busca.
