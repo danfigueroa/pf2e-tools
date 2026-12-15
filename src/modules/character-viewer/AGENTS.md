@@ -1,6 +1,6 @@
 # Ficha Virtual (`/ficha-virtual`, `src/modules/character-viewer/`)
 
-Visualizador interativo da ficha do Pathbuilder: abas no desktop, acordeão abaixo de `sm` (e no painel do mapa). Seções em
+Visualizador interativo da ficha do Pathbuilder: abas no desktop, seletor abaixo de `sm` e acordeão no painel do mapa. Seções em
 `sections/*` (Overview, Combat, Skills, Feats, Specials, Spells, Pets, Inventory, Notes); as vazias somem. Helpers em
 `helpers.ts`. Estado da mesa: `src/services/AGENTS.md`. Publicação no servidor: `api/AGENTS.md`.
 
@@ -9,6 +9,10 @@ Visualizador interativo da ficha do Pathbuilder: abas no desktop, acordeão abai
 export novo. Regra se confere na AON; o que não fecha vira aviso.
 
 ## Estrutura e desempenho
+
+- Use `useRollerIdentity(build)` nas rolagens da ficha para enviar à mesa a cor escolhida pelo jogador. Guarde a preferência por conta no aparelho e mantenha a cor do personagem como padrão.
+- Na página, preserve a posição de cada seção e as buscas da ficha aberta ao trocar de aba. Monte só a seção atual e mantenha os recursos compartilhados montados para preservar os controles do turno.
+- Filtre só a apresentação das magias e dos itens para que a busca não altere totais de slots, chaves ou índices de gastos.
 
 - `CharacterSheetView` (usado pela página e pelo painel do mapa) é um invólucro que decide o acesso (`canEditSheet` com o
   `ownerId`) e fornece o contexto (`sheetAccess.ts`) **acima** do corpo (`SheetBody`). A página só cuida de upload, publicação e restore.

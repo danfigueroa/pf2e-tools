@@ -87,3 +87,8 @@ Registro do que subiu nas áreas sem `PROGRESSO.md` próprio, com os commits.
 - **2026-12-15 — Primeiros passos e sessão.** Mesas sem fichas saem do carregamento para exibir as opções de criação
   e importação (`8d78738`). A Início prioriza a ficha para jogadores e a preparação da sessão para mestres. Em combate,
   os dois perfis acompanham a ordem e as rolagens (`b6bbaf4`). O [plano de UX](PLANO-UX.md) registra a sequência dos módulos.
+
+## Início, Ficha Virtual e dados em 3D
+
+- **2026-12-15** — A Início reúne grupo e troféus junto ao resumo da sessão (`6f666e7`). O rolador usa as mesmas formas e cores na vitrine, na ficha e no mapa (`650f000`).
+- A seleção de personagens ganhou busca (`63666ed`). A ficha destaca atributos e ações em cartões (`bbcb971`), organiza as descrições de regras e itens (`1b5c080`) e preserva posição e buscas entre abas. O jogador escolhe a cor dos dados por conta no aparelho e confere os modificadores antes de rolar (`9855fc3`).

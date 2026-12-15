@@ -2,6 +2,7 @@
 
 A Início mostra a mesa VIVA, com **uma tela por papel**, sem herói de marketing nem prévia das ferramentas.
 
+- Conte pessoas pelo mesmo `usePresence` da sidebar e fichas em uso pelos slugs abertos. O GM pode estar na mesa sem abrir uma ficha.
 - **GM**: `GmHero` (próxima sessão em faixa escura: data, "em N dias", nível comum do grupo, quantos online, Começar combate,
   Editar data → `/mesa`; com sessão iniciada, "Sessão em andamento" + "Encerrar"; sem nenhuma, "Marcar sessão") e
   `PrepareList` (encontro, mapa, Diário, cada um com o estado de agora).

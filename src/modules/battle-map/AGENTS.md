@@ -82,7 +82,7 @@ não vale aqui; o toque que existe (pinça, alvos maiores) fica, mas não é req
   máximo a cada 100 ms, apagar na hora; batimento de 3 s, some em 8 s. Cada aba é um remetente (`tabId`). Do lado de quem vê
   é React (só a `LiveLayer` assina). Canal com contagem de uso e 3 s de folga para fechar.
 - **Dados** (`dice.ts`, `DicePanel.tsx`, `motion/DiceTray.tsx`): botão fora do seletor de ferramentas. d4–d100, 1–100 dados,
-  ±999, sem piso. Vai para o feed (`postRoll`); o `roll:` do mapa ficou sem escritor. `DiceTray` não reusa `DiceRoll`: giro
+  ±999, sem piso. Vai para o feed (`postRoll`); o `roll:` do mapa ficou sem escritor. Em `DiceTray`, anime até três dados em 3D com o resultado da rolagem. Em bandejas maiores, use giro
   por CSS e um `requestAnimationFrame` escrevendo `textContent` (só os 24 primeiros). `DiceTray` com `maxWidth: min(340px, 100%)`.
 - **Enquadrar o token** (`tokenFit.ts`, `TokenFitDialog.tsx`, `TokenFitEditor.tsx`): centro + ampliação 1–4× em `fit:<id>`;
   o padrão apaga o campo. "Enviar outra imagem" (monstro) grava em `fit:<id>.url`, nunca em `tok:`. Imagem nova zera o
