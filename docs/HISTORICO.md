@@ -109,3 +109,9 @@ Registro do que subiu nas áreas sem `PROGRESSO.md` próprio, com os commits.
 - A busca distingue o mapa ativo dos privados (`8299808`). O tabuleiro sem imagem ganhou uma grade mais legível (`2656e62`). A barra reúne as ferramentas, a ordem destaca o turno atual e Esc cancela o gesto em andamento (`8d10d92`).
 - A ficha guarda favoritos por conta, mesa e personagem no navegador (`ac6f056`). O painel redimensionável abre o combate rápido com acesso à ficha completa, aos recursos e às rolagens (`52fa50b`).
 - O [plano de UX](PLANO-UX.md) reserva para a etapa 7 os moldes de magia, o alcance dos ataques, a centralização da câmera e os efeitos de cura e dano nos tokens (`8cf1312`).
+
+## Iniciativa — preparação e condução do encontro
+
+- O painel destaca a ordem dos turnos com retratos e uma ampulheta animada. O modo compacto e os atalhos para pendências ajudam o GM a localizar combatentes sem avançar o turno (`bc51d0f`).
+- Os cartões dão destaque aos PV e às ações rápidas (`a769e68`), às aflições, ao dano persistente e às defesas (`3d443b3`). As ações em grupo distinguem as prévias de dano, cura e condições (`1b3030f`).
+- A seleção de personagens usa o retrato da mesa ou uma ilustração de classe. A criação manual agrupa os atributos do monstro (`93a08e3`). A busca da AON ganhou atalhos ilustrados, filtros de nível recolhíveis e indicadores de PV, CA e Percepção (`7cf4f8f`).
