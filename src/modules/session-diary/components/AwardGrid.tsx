@@ -34,7 +34,7 @@ export const AwardGrid = memo(({ awards, onOpenDay }: Props) => {
     const rest = awards.slice(FEATURED)
     return (
         <Box ref={ref} sx={{ display: 'grid', gap: 1.5 }}>
-            <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 1.5 }}>
+            <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%,260px), 1fr))', gap: 1.5 }}>
                 {featured.map((a, i) => <AwardCard key={a.id} award={a} big shown={shown} index={i} onOpenDay={onOpenDay} />)}
             </Box>
             <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 1.5 }}>
@@ -63,15 +63,21 @@ const AwardCard = memo(({ award: a, big, shown, index, onOpenDay }: CardProps) =
             variant="outlined"
             sx={{
                 ...reveal(shown, index),
-                position: 'relative', overflow: 'hidden', minWidth: 0,
+                position: 'relative', overflow: 'hidden', minWidth: 0, borderRadius: 3,
+                '@media (prefers-reduced-motion: no-preference)': {
+                    '& .award-mark': { transition: 'transform 350ms ease' },
+                    '&:hover .award-mark': { transform: 'rotate(-10deg) scale(1.12)' },
+                },
                 p: big ? { xs: 1.75, sm: 2.25 } : 1.5,
                 borderColor: rule,
                 background: big ? `linear-gradient(160deg, ${parchment.paper} 40%, ${tone.accent}1F 100%)` : parchment.paper,
                 animation: pulseAnimation(pulse),
-                '&::before': { content: '""', position: 'absolute', inset: '0 0 auto 0', height: 3, backgroundColor: tone.accent },
+                '&::before': { content: '""', position: 'absolute', inset: '0 0 auto 0', height: 3, background: `linear-gradient(90deg,${tone.accent},transparent)` },
             }}
         >
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
+                {big && <Box aria-hidden className="award-mark" sx={{ position: 'absolute', top: -14, right: -12, color: tone.accent, opacity: .095,
+                    pointerEvents: 'none', '& svg': { fontSize: 124 } }}>{ICONS[a.id]}</Box>}
                 <Box
                     aria-hidden
                     sx={{

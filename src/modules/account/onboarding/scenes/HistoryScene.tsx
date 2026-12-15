@@ -27,7 +27,7 @@ const TILES = [
 const Tile = ({ label, value, color, tenths = false, on }: { label: string; value: number; color: string; tenths?: boolean; on: boolean }) => {
   const n = useAnimatedNumber(on ? value : 0, { duration: 1200 });
   return (
-    <Box sx={{ minWidth: 0 }}>
+    <Box sx={{ minWidth: 0, textAlign: 'center', borderRadius: 1, p: .5, bgcolor: onFrame.paper + '0d' }}>
       <Box sx={{ fontWeight: 800, fontSize: { xs: '1.15rem', sm: '1.4rem' }, lineHeight: 1.1, color, fontVariantNumeric: 'tabular-nums' }}>
         {tenths ? (n / 10).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : n}
       </Box>
