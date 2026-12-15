@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ChapterBody, ChapterIcon, Grimoire } from './components/Chapter';
+import { useCallback, useEffect, useRef, useMemo, useState } from 'react';
 import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Alert, Box, Button, ButtonBase, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, IconButton, ListItemIcon,
@@ -35,7 +36,7 @@ import { CompanionsSection } from './sections/CompanionsSection';
 import { DetailsSection } from './sections/DetailsSection';
 import { DETAIL_FIELDS } from './sections/detailFields';
 import type { SectionProps } from './sections/types';
-import { TAB_HELP, TAB_LABEL, TABS, tabOf, type BuilderTab } from './tabs';
+import { TAB_LABEL, TABS, tabOf, type BuilderTab } from './tabs';
 import { RemasterDialog } from './components/RemasterDialog';
 import { BuildExceptions } from './hooks/buildExceptions';
 import { ApplyDialog } from './components/ApplyDialog';
@@ -82,7 +83,8 @@ export function BuilderMode({ buildId }: { buildId: string }) {
   const chooseDedication = (slot: FeatSlot) => { setBrowseArchetype(null); setDedicationSlot(slot); };
   const closeDedication = () => { setBrowseArchetype(null); setDedicationSlot(null); };
   // A seção Equipamento pede as listas de item mesmo com o inventário vazio.
-  const [itemsWanted, setItemsWanted] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const [itemsWanted, setItemsWanted] = useState(() => params.get('guiado') === '1' && params.get('passo') === 'equipment');
   // Tradições dos conjuradores que o motor achou (arquétipo incluído): as listas delas também baixam.
   const [casterTraditions, setCasterTraditions] = useState<string>('');
   // Talentos concedidos que o motor não achou nas listas carregadas: entram nas referências que o `useRules` busca.
@@ -99,9 +101,8 @@ export function BuilderMode({ buildId }: { buildId: string }) {
   }, [core, state, browseArchetype, rules.mesaRules, itemsWanted, casterTraditions, grantRefs]);
   useEffect(() => { if (needsKey) setNeeds(JSON.parse(needsKey) as FeatListNeeds); }, [needsKey]);
 
-  const [params, setParams] = useSearchParams();
   const [guided, setGuided] = useState(() => params.get('guiado') === '1'); // i18n-ok: chave da URL
-  const [step, setStep] = useState<Step>('start');
+  const [step, setStep] = useState<Step>(() => STEPS.find(s => s === params.get('passo')) ?? 'start');
   const [warnNext, setWarnNext] = useState<Step | null>(null);
   const [skipped, setSkipped] = useState<Set<Step>>(new Set());
   const [tab, setTab] = useState<BuilderTab | null>(null);
@@ -144,6 +145,17 @@ export function BuilderMode({ buildId }: { buildId: string }) {
   // A seção aberta: Talentos para quem já tem classe, Origem para um personagem vazio.
   const section: BuilderTab = tab ?? (state?.class.id ? 'progression' : 'origin');
   const current: Step | BuilderTab = guided ? step : section;
+  useEffect(() => {
+    if (current === 'equipment') setItemsWanted(true);
+  }, [current]);
+  const rail = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const nav = rail.current;
+    const active = nav?.querySelector<HTMLElement>('[aria-current]');
+    if (!nav || !active || nav.scrollWidth <= nav.clientWidth) return;
+    const offset = active.getBoundingClientRect().left - nav.getBoundingClientRect().left;
+    nav.scrollLeft += offset + (active.offsetWidth - nav.clientWidth) / 2;
+  }, [current, guided, build?.id]);
 
   // O personagem um nível acima (cartão "próximo nível" do Plano e o "Subir de nível").
   const wantsNext = !!state && state.level < 20 && (levelUpOpen || current === 'progression');
@@ -166,9 +178,15 @@ export function BuilderMode({ buildId }: { buildId: string }) {
     setParams((p) => { p.delete('subir'); return p; }, { replace: true }); // i18n-ok: chave da URL
   }, [levelUpParam, state, canEdit, setParams]);
   useEffect(() => {
-    if (params.get('guiado') !== '1') return; // i18n-ok: chave da URL
-    setParams((p) => { p.delete('guiado'); return p; }, { replace: true }); // i18n-ok: chave da URL
-  }, [params, setParams]);
+    if (guided && params.get('passo') === step && params.has('guiado')) return;
+    if (!guided && !params.has('guiado') && !params.has('passo')) return;
+    setParams(p => {
+      const next = new URLSearchParams(p);
+      if (guided) { next.set('guiado', '1'); next.set('passo', step); }
+      else { next.delete('guiado'); next.delete('passo'); }
+      return next;
+    }, { replace: true });
+  }, [guided, step, params, setParams]);
 
   // O retrato de agora (estável entre renders do mesmo estado, para o diff do diálogo não refazer à toa).
   const exportSheet = useCallback(() => (state && compiled && rules.index && build
@@ -216,7 +234,6 @@ export function BuilderMode({ buildId }: { buildId: string }) {
   const tabPending = (key: BuilderTab) => compiled?.pending.filter((p) => tabOf(p.key) === key).length ?? 0;
   const firstFreeArchetype = state.class.id ? compiled?.featSlots.find((slot) => slot.kind === 'archetype') : undefined;
   const open = (nextTab: BuilderTab, key?: string) => {
-    if (nextTab === 'equipment') setItemsWanted(true);
     // No guiado, a pendência leva ao passo dela sem sair do passo a passo (Companheiros, Ações e Resumo não são passos).
     if (guided && (STEPS as string[]).includes(nextTab)) setStep(nextTab as Step);
     else if (guided) setGuided(false);
@@ -225,7 +242,7 @@ export function BuilderMode({ buildId }: { buildId: string }) {
     if (key && nextTab === 'progression') setFocus((f) => ({ key, n: (f?.n ?? 0) + 1 }));
     else {
       if (canEdit && key && key === firstFreeArchetype?.key) chooseDedication(firstFreeArchetype);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     }
   };
 
@@ -278,30 +295,25 @@ export function BuilderMode({ buildId }: { buildId: string }) {
   const openVersions = () => void fetchBuildVersions(build.id).then((out) => setVersions(out.ok ? out.value : []));
   const canApply = canEdit && !!compiled && !!rules.index;
 
-  const heroActions = (
+  const quickActions = (
     <>
       {canEdit && state.level < 20 && (
         <Button size="small" variant="outlined" startIcon={<UpIcon />} onClick={() => setLevelUpOpen(true)}
-          sx={{ display: { xs: 'none', md: 'inline-flex' }, color: chrome.text, borderColor: chrome.lineStrong, '&:hover': { borderColor: gold.bright, bgcolor: chrome.active } }}>
+          sx={{ color: chrome.text, borderColor: chrome.lineStrong, '&:hover': { borderColor: gold.bright, bgcolor: chrome.active } }}>
           {tr('Subir de nível', 'Level up')}</Button>
       )}
       {canApply && (
-        <Button size="small" variant="contained" onClick={() => setApplyOpen(true)} sx={[goldButtonSx, { display: { xs: 'none', md: 'inline-flex' } }]}>
+        <Button size="small" variant="contained" onClick={() => setApplyOpen(true)} sx={goldButtonSx}>
           {tr('Revisar e aplicar', 'Review and apply')}</Button>
       )}
+    </>
+  );
+
+  const heroActions = (
+    <>
+      <Box sx={{ display: { xs: 'none', md: 'flex' }, gap: 1 }}>{quickActions}</Box>
       <IconButton aria-label={tr('Mais opções', 'More options')} onClick={(e) => setMenu(e.currentTarget)} sx={{ color: chrome.text }} {...VIEW_OK}><MoreIcon /></IconButton>
       <Menu anchorEl={menu} open={!!menu} onClose={() => setMenu(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}>
-        {canApply && (
-          <MenuItem onClick={() => { setMenu(null); setApplyOpen(true); }} sx={{ display: { md: 'none' } }}>
-            <ListItemIcon><ApplyIcon fontSize="small" /></ListItemIcon><ListItemText>{tr('Revisar e aplicar', 'Review and apply')}</ListItemText>
-          </MenuItem>
-        )}
-        {canEdit && state.level < 20 && (
-          <MenuItem onClick={() => { setMenu(null); setLevelUpOpen(true); }} sx={{ display: { md: 'none' }, bgcolor: tint.gold }}>
-            <ListItemIcon><UpIcon fontSize="small" sx={{ color: gold.deep }} /></ListItemIcon>
-            <ListItemText secondary={tr(`para o nível ${state.level + 1}`, `to level ${state.level + 1}`)}>{tr('Subir de nível', 'Level up')}</ListItemText>
-          </MenuItem>
-        )}
         {canEdit && (
           <MenuItem onClick={() => { setMenu(null); openVersions(); }} {...VIEW_OK}>
             <ListItemIcon><VersionsIcon fontSize="small" /></ListItemIcon><ListItemText>{tr('Versões aplicadas', 'Applied versions')}</ListItemText>
@@ -312,6 +324,11 @@ export function BuilderMode({ buildId }: { buildId: string }) {
             <ListItemIcon><DownloadIcon fontSize="small" /></ListItemIcon><ListItemText>{tr('Baixar JSON', 'Download JSON')}</ListItemText>
           </MenuItem>
         )}
+        {!guided && canEdit && <MenuItem onClick={() => {
+          setMenu(null);
+          setStep(STEPS.find(s => s !== 'start' && s !== 'review' && tabPending(s) > 0) ?? 'review');
+          setGuided(true);
+        }}><ListItemIcon><ChapterIcon chapter="start" /></ListItemIcon><ListItemText>{tr('Retomar passo a passo', 'Resume walkthrough')}</ListItemText></MenuItem>}
         <MenuItem onClick={() => { setMenu(null); open('details'); }} {...VIEW_OK}>
           <ListItemIcon><MoreIcon fontSize="small" /></ListItemIcon><ListItemText>{tr('Detalhes e ações', 'Details and actions')}</ListItemText>
         </MenuItem>
@@ -425,7 +442,7 @@ export function BuilderMode({ buildId }: { buildId: string }) {
   };
 
   const chips = (
-    <Box component="nav" aria-label={tr('Seções do personagem', 'Character sections')} sx={{
+    <Box component="nav" ref={rail} aria-label={tr('Seções do personagem', 'Character sections')} sx={{
       display: { xs: 'flex', lg: 'none' }, gap: 0.75, overflowX: 'auto', px: { xs: 2, sm: 0 }, py: 1.25, mx: { xs: -1.5, sm: 0 },
       bgcolor: { xs: parchment.paper, sm: 'transparent' }, borderBottom: { xs: `1px solid ${rule}`, sm: 0 }, mb: 2, scrollbarWidth: 'none',
     }}>
@@ -436,7 +453,7 @@ export function BuilderMode({ buildId }: { buildId: string }) {
             flex: 'none', height: 36, px: 1.5, borderRadius: 999, fontSize: 14, display: 'inline-flex', alignItems: 'center', gap: 0.75,
             border: `1px solid ${on ? greenInk.main : rule}`, bgcolor: on ? greenInk.main : parchment.paper, color: on ? parchment.paper : ink.secondary, fontWeight: on ? 600 : 400,
           }}>
-            {TAB_LABEL[key]}{tabPending(key) > 0 && <PendDot />}
+            <ChapterIcon chapter={key} size={17} />{TAB_LABEL[key]}{tabPending(key) > 0 && <PendDot />}
           </ButtonBase>
         );
       })}
@@ -453,6 +470,7 @@ export function BuilderMode({ buildId }: { buildId: string }) {
             display: 'flex', alignItems: 'center', gap: 1.25, height: 42, px: 1.25, borderRadius: '6px', width: 1, justifyContent: 'flex-start',
             bgcolor: on ? greenInk.main : 'transparent', color: on ? parchment.paper : ink.primary, fontWeight: on ? 700 : 500, fontSize: 15,
           }}>
+            <ChapterIcon chapter={key} />
             <Box component="span" sx={{ flex: 1, textAlign: 'left' }}>{TAB_LABEL[key]}</Box>
             {m && <Box component="span" sx={{ fontSize: 12, fontWeight: 700, color: on ? parchment.paper : m.color }}>{m.text}</Box>}
           </ButtonBase>
@@ -462,35 +480,44 @@ export function BuilderMode({ buildId }: { buildId: string }) {
   );
 
   // Criação guiada: o passo, a barra de progresso (pronto em verde, pulado em ouro) e Voltar/Próximo.
-  const stepIndex = STEPS.indexOf(step);
-  const stepColor = (s: Step, i: number) => (i < stepIndex ? (skipped.has(s) ? gold.bright : greenInk.mid) : i === stepIndex ? ink.primary : rule);
+  const steps = STEPS.filter(s => s !== 'spells' || step === s || !compiled || !state.class.id || !!compiled.casters.length || !!compiled.innate.length || !!compiled.focus.points || tabPending('spells') > 0);
+  const stepIndex = steps.indexOf(step);
   const goStep = (s: Step) => {
-    if (s === 'equipment') setItemsWanted(true);
     setWarnNext(null);
+    setSkipped(prev => {
+      if (!prev.has(s)) return prev;
+      const next = new Set(prev);
+      next.delete(s);
+      return next;
+    });
     setStep(s);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   };
   const stepHasPending = (s: Step) => s !== 'start' && s !== 'review' && tabPending(s) > 0;
   const stepPending = step !== 'start' && step !== 'review' ? (compiled?.pending ?? []).filter((p) => tabOf(p.key) === step) : [];
   const advance = (skip: boolean) => {
-    const nextStep = STEPS[stepIndex + 1];
+    const nextStep = steps[stepIndex + 1];
     if (!nextStep) return;
     // "Próximo" com escolha faltando avisa uma vez; o segundo toque segue (e o passo fica marcado em ouro).
     if (!skip && stepHasPending(step) && warnNext !== step) { setWarnNext(step); return; }
     setWarnNext(null);
-    if (skip || stepHasPending(step)) setSkipped((prev) => new Set(prev).add(step));
-    if (nextStep === 'spells' && compiled && !compiled.casters.length && !compiled.focus.points) { setSkipped((prev) => new Set(prev)); goStep('equipment'); return; }
+    setSkipped(prev => {
+      const next = new Set(prev);
+      if (skip || stepHasPending(step)) next.add(step);
+      else next.delete(step);
+      return next;
+    });
     goStep(nextStep);
   };
   const back = () => {
-    const prev = STEPS[stepIndex - 1];
-    if (prev) goStep(prev === 'spells' && compiled && !compiled.casters.length && !compiled.focus.points ? 'skills' : prev);
+    const prev = steps[stepIndex - 1];
+    if (prev) goStep(prev);
   };
   const stepHeader = guided && (
     <Box sx={[cardSx, { px: 2, py: 1.25, mb: 2, display: 'flex', flexDirection: 'column', gap: 1 }]}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-        <Box sx={{ display: 'flex', gap: 1, alignItems: 'baseline', flex: 1, minWidth: 0 }}>
-          <Label>{tr(`Passo ${stepIndex + 1} de ${STEPS.length}`, `Step ${stepIndex + 1} of ${STEPS.length}`)}</Label>
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: .5, alignItems: 'baseline', flex: 1, minWidth: 0 }}>
+          <Label>{tr(`Passo ${stepIndex + 1} de ${steps.length}`, `Step ${stepIndex + 1} of ${steps.length}`)}</Label>
           <Box component="b" sx={{ font: `700 16px ${displayFont}` }}>{STEP_LABEL[step]}</Box>
         </Box>
         {(compiled?.pending.length ?? 0) > 0 && (
@@ -501,12 +528,26 @@ export function BuilderMode({ buildId }: { buildId: string }) {
         <IconButton size="small" aria-label={tr('Sair do passo a passo', 'Leave the guided steps')} title={tr('Sair do passo a passo', 'Leave the guided steps')}
           onClick={() => { setGuided(false); setTab(step === 'start' || step === 'review' ? null : step); }}><CloseIcon fontSize="small" /></IconButton>
       </Box>
-      <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(${STEPS.length}, minmax(0, 1fr))`, gap: '3px' }}>
-        {STEPS.map((s, i) => (
-          <ButtonBase key={s} aria-label={`${i + 1}. ${STEP_LABEL[s]}`} title={STEP_LABEL[s]} onClick={() => goStep(s)} sx={{ height: 12, display: 'flex', alignItems: 'center' }}>
-            <Box component="span" sx={{ height: 5, width: 1, borderRadius: 3, bgcolor: stepColor(s, i) }} />
-          </ButtonBase>
-        ))}
+      <Box aria-hidden sx={{ height: 3, my: .75, bgcolor: parchment.sunken, borderRadius: 2 }}>
+        <Box sx={{ width: `${100 * (stepIndex + 1) / steps.length}%`, height: 1, borderRadius: 2, bgcolor: gold.main,
+          '@media (prefers-reduced-motion: no-preference)': { transition: 'width 360ms ease-out' } }} />
+      </Box>
+      <Box component="nav" ref={rail} aria-label={tr('Etapas da criação', 'Creation steps')} sx={{ display: 'flex', gap: .5, overflowX: 'auto', py: .5 }}>
+        {steps.map((s, i) => {
+          const on = step === s;
+          const missing = stepHasPending(s);
+          const done = i < stepIndex && !missing && !skipped.has(s);
+          return <ButtonBase key={s} data-view="" aria-current={on ? 'step' : undefined} aria-label={`${i + 1}. ${STEP_LABEL[s]}`} title={STEP_LABEL[s]}
+            onClick={() => goStep(s)} sx={{ flex: '1 0 auto', minWidth: 40, gap: .75, py: 1, px: .5, borderRadius: 2, flexDirection: 'column', position: 'relative',
+              bgcolor: on ? chrome.hero : done ? tint.green : tint.gold, color: on ? gold.bright : done ? status.success : ink.primary,
+              '&:hover, &:focus-visible': { boxShadow: `inset 0 0 0 2px ${gold.main}` },
+              '@media (prefers-reduced-motion: no-preference)': { transition: 'background-color 220ms, color 220ms', '& svg': { transition: 'transform 200ms' }, '&:hover svg': { transform: 'translateY(-2px)' } },
+            }}>
+            {done ? <DoneIcon fontSize="small" /> : <ChapterIcon chapter={s} />}
+            {missing && !on && <Box component="span" sx={{ position: 'absolute', right: 4, top: 1 }}><PendDot /></Box>}
+            <Box component="span" sx={{ display: { xs: 'none', lg: 'block' }, fontSize: 12, fontWeight: 700 }}>{STEP_LABEL[s]}</Box>
+          </ButtonBase>;
+        })}
       </Box>
     </Box>
   );
@@ -522,10 +563,10 @@ export function BuilderMode({ buildId }: { buildId: string }) {
         </Box>
       )}
       <Button variant="outlined" sx={{ flex: 1 }} disabled={stepIndex === 0} onClick={back} startIcon={<ChevronIcon />}>
-        {stepIndex > 0 ? STEP_LABEL[STEPS[stepIndex - 1]] : tr('Voltar', 'Back')}</Button>
+        {stepIndex > 0 ? STEP_LABEL[steps[stepIndex - 1]] : tr('Voltar', 'Back')}</Button>
       {step === 'review'
         ? <Button variant="contained" sx={{ flex: 1.4 }} disabled={!canApply} startIcon={<ApplyIcon />} onClick={() => setApplyOpen(true)}>{tr('Revisar e aplicar', 'Review and apply')}</Button>
-        : <Button variant="contained" sx={{ flex: 1.4 }} endIcon={<NextIcon />} onClick={() => advance(false)}>{STEP_LABEL[STEPS[stepIndex + 1]]}</Button>}
+        : <Button variant="contained" sx={{ flex: 1.4, ...goldButtonSx }} endIcon={<NextIcon />} onClick={() => advance(false)}>{STEP_LABEL[steps[stepIndex + 1]]}</Button>}
     </Box>
   );
 
@@ -543,6 +584,7 @@ export function BuilderMode({ buildId }: { buildId: string }) {
         </Box>
       </Box>
       <Box sx={[cardSx, { p: 2, display: 'flex', flexDirection: 'column', gap: 1.25, alignItems: 'flex-start' }]}>
+        <Grimoire size={84} />
         <Box component="h2" sx={{ m: 0, font: `700 18px ${displayFont}` }}>{tr('Comece pela origem', 'Start with the origin')}</Box>
         <Box sx={{ fontSize: 14, color: ink.secondary }}>{tr('Ancestralidade, herança e background. Os números aparecem conforme você escolhe.', 'Ancestry, heritage and background. The numbers show up as you choose.')}</Box>
         <Button variant="contained" onClick={() => goStep('origin')}>{tr('Escolher ancestralidade', 'Choose an ancestry')}</Button>
@@ -556,6 +598,7 @@ export function BuilderMode({ buildId }: { buildId: string }) {
   const reviewStep = compiled && (
     <Stack spacing={2}>
     <Box sx={[cardSx, { p: 2, display: 'flex', flexDirection: 'column', gap: 1.5, alignItems: 'flex-start' }]}>
+      <Grimoire chapter="review" size={74} />
       <Box component="h2" sx={{ m: 0, font: `700 20px ${displayFont}` }}>{tr('Tudo pronto?', 'All set?')}</Box>
       <Box sx={{ fontSize: 15, color: ink.secondary }}>
         {compiled.pending.length
@@ -593,6 +636,8 @@ export function BuilderMode({ buildId }: { buildId: string }) {
               canEdit={canEdit} onPortrait={setPortrait} size={size} />
           )} />
 
+        {canEdit && <Box sx={{ display: { xs: 'flex', md: 'none' }, gap: 1, p: 1, mx: { xs: -1.5, sm: 0 },
+          bgcolor: chrome.hero, '& button': { flex: 1, px: .5 } }}>{quickActions}</Box>}
         {!canEdit && (
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, px: 2, py: 1.25, bgcolor: tint.info, borderBottom: `1px solid ${rule}`, mx: { xs: -1.5, sm: 0 }, fontSize: 14 }}>
             <LockIcon sx={{ color: status.info, fontSize: 20 }} />
@@ -635,9 +680,7 @@ export function BuilderMode({ buildId }: { buildId: string }) {
             {stepHeader}
             {!guided && chips}
             <BuildExceptions.Provider value={exceptions}>
-              {current !== 'start' && current !== 'review' && (
-                <Box component="p" sx={{ mt: 0, mb: 1.5, fontSize: 14, color: ink.secondary }}>{TAB_HELP[current]}</Box>
-              )}
+              <ChapterBody chapter={current} remaining={compiled?.pending.reduce((sum, p) => sum + (tabOf(p.key) === current ? p.missing : 0), 0)}>
               {guided && stepPending.length > 0 && (
                 <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 0.75, mb: 1.5 }}>
                   <Label>{tr('Falta neste passo', 'Left in this step')}</Label>
@@ -647,6 +690,7 @@ export function BuilderMode({ buildId }: { buildId: string }) {
                 </Box>
               )}
               {guided ? (step === 'start' ? startStep : step === 'review' ? reviewStep : renderSection(step)) : renderSection(section)}
+              </ChapterBody>
               {canEdit && sectionProps && dedicationSlot && (
                 <ArchetypeDedicationPicker {...sectionProps} slot={dedicationSlot} archetype={browseArchetype}
                   onBrowse={setBrowseArchetype} onClose={closeDedication} featLists={rules.featLists} feats={rules.feats} />
@@ -695,7 +739,7 @@ export function BuilderMode({ buildId }: { buildId: string }) {
             const target = key ? tabOf(key) : 'progression';
             setTab(target);
             if (key && target === 'progression') setFocus((f) => ({ key, n: (f?.n ?? 0) + 1 }));
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+            window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
           }} />
       )}
 
