@@ -1,15 +1,15 @@
-import { useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import {
     Alert,
     Box,
     Button,
-    Card,
-    CardActionArea,
-    CardContent,
+    ButtonBase,
     CircularProgress,
     Dialog,
     DialogContent,
     DialogTitle,
+    IconButton,
+    InputBase,
     MenuItem,
     Stack,
     Tab,
@@ -19,8 +19,8 @@ import {
     useMediaQuery,
     useTheme,
 } from '@mui/material'
-import { Check as CheckIcon, CloudUpload as UploadIcon, Person as PersonIcon } from '@mui/icons-material'
-import { gold, green, ink, parchment, greenInk, onFrame } from '../../../theme'
+import { Add, Remove, Close, Favorite, Shield, Stars, Bolt, Groups, Whatshot, ManageSearch, Check as CheckIcon, CloudUpload as UploadIcon } from '@mui/icons-material'
+import { gold, green, ink, parchment, greenInk, onFrame, chrome, MAP_BACKDROP, HP_COLOR, MAGUS_COLOR, MYTHIC_COLOR } from '../../../theme'
 import { loadPresetJson, presetKey, type CharacterPreset } from '../../character-viewer/campaignPresets'
 import { usePublishedSheets } from '../../character-viewer/usePublishedSheets'
 import { charSlugFromName } from '../../character-viewer/charId'
@@ -29,6 +29,10 @@ import { npcFromManual, pcFromBuild } from '../importCharacter'
 import { CREATURE_SIZES, type CreatureSize } from '../../battle-map/geometry'
 import { AonCreatureSearch } from './AonCreatureSearch'
 import type { Combatant } from '../types'
+import { BeastMark } from './EncounterArt'
+import { RecruitArt } from './RecruitArt'
+import { recruitStyle } from './recruitStyle'
+import { useReducedMotion } from '../../../motion/motion'
 import { tr } from '../../../i18n'
 
 interface Props {
@@ -45,6 +49,19 @@ export const AddCombatantDialog = ({ open, onClose, onAdd, existingSlugs, tab, o
     const theme = useTheme()
     const fullScreen = useMediaQuery(theme.breakpoints.down('sm'))
 
+    const content = useRef<HTMLDivElement>(null)
+    const previous = useRef(tab)
+    const reduced = useReducedMotion()
+    useLayoutEffect(() => {
+        const direction = Math.sign(tab - previous.current)
+        previous.current = tab
+        if (!direction || !content.current) return
+        content.current.scrollTop = 0
+        if (reduced) return
+        const anim = content.current.animate([{ opacity: .35, transform: 'translateX(' + direction * 16 + 'px)' }, { opacity: 1, transform: 'none' }], { duration: 230, easing: 'ease-out' })
+        return () => anim.cancel()
+    }, [tab, reduced])
+
     /**
      * `close: false` serve para adicionar mantendo o diálogo aberto — é o que a
      * aba de personagens usa quando parte da seleção falhou: as fichas que
@@ -56,21 +73,26 @@ export const AddCombatantDialog = ({ open, onClose, onAdd, existingSlugs, tab, o
     }
 
     return (
-        <Dialog open={open} onClose={onClose} fullScreen={fullScreen} maxWidth="sm" fullWidth>
-            <DialogTitle sx={{ fontWeight: 700, pb: 0 }}>{tr('Adicionar ao combate', 'Add to combat')}</DialogTitle>
+        <Dialog open={open} onClose={onClose} fullScreen={fullScreen} maxWidth="md" fullWidth slotProps={{ paper: { sx: { maxWidth: 760, overflowX: "hidden" } } }}>
+            <DialogTitle sx={{ fontWeight: 700, display: 'flex', gap: 1, alignItems: 'center', justifyContent: 'space-between' }}>{tr('Adicionar ao combate', 'Add to combat')}
+                <IconButton onClick={onClose} aria-label={tr('Fechar', 'Close')}><Close /></IconButton>
+            </DialogTitle>
 
             <Tabs
                 value={tab}
                 onChange={(_, v) => onTab(v)}
                 variant="fullWidth"
-                sx={{ borderBottom: `2px solid ${gold.main}`, mt: 1 }}
+                sx={{ flexShrink: 0, bgcolor: green.deepest, p: .75, '& .MuiTabs-indicator': { display: 'none' },
+                    '& .MuiTab-root': { color: onFrame.page, minWidth: 0, minHeight: 48, px: .25, py: 1, fontSize: { xs: 12, sm: 14 }, textTransform: 'none',
+                        borderRadius: 2, flexDirection: { xs: 'column', sm: 'row' }, gap: .65, '& svg': { m: 0 }, '&.Mui-focusVisible': { outline: '2px solid ' + chrome.text, outlineOffset: -3 } },
+                    '& .MuiTab-root.Mui-selected': { bgcolor: gold.bright, color: green.deepest, fontWeight: 700 } }}
             >
-                <Tab label={tr("Personagem", 'Character')} />
-                <Tab label={tr("Monstro", 'Monster')} />
-                <Tab label={tr("Buscar AON", 'Search AON')} />
+                <Tab icon={<Groups />} label={tr("Personagem", 'Character')} />
+                <Tab icon={<Whatshot />} label={tr("Monstro", 'Monster')} />
+                <Tab icon={<ManageSearch />} label={tr("Buscar AON", 'Search AON')} />
             </Tabs>
 
-            <DialogContent sx={{ px: { xs: 1.5, sm: 3 }, pt: 2 }}>
+            <DialogContent ref={content} sx={{ pb: 1.75, px: { xs: 1.5, sm: 3 }, pt: 2 }}>
                 {tab === 0 && <CharacterTab onAdd={add} existingSlugs={existingSlugs} />}
                 {tab === 1 && <ManualTab onAdd={add} />}
                 {tab === 2 && <AonCreatureSearch onAdd={add} />}
@@ -162,6 +184,9 @@ const CharacterTab = ({
     }
 
     const count = selected.size
+    const importButton = <Button size="small" startIcon={<UploadIcon />} onClick={() => inputRef.current?.click()} disabled={loading}>
+        {tr('Importar JSON', 'Import JSON')}
+    </Button>
 
     return (
         <Box>
@@ -175,62 +200,44 @@ const CharacterTab = ({
                 </Button>
             </Box>
 
-            <Box
-                sx={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
-                    gap: 1,
-                    mt: 0.5,
-                    mb: 1.5,
-                }}
-            >
-                {characters.map((preset) => {
+            <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2,minmax(0,1fr))' }, gap: 1.25, mt: 1, mb: 2 }}>
+                {characters.map(preset => {
+                    const key = presetKey(preset)
                     const already = inCombat(preset)
-                    const isSelected = selected.has(presetKey(preset))
-                    return (
-                        <Card
-                            key={presetKey(preset)}
-                            sx={{
-                                opacity: already ? 0.5 : 1,
-                                borderColor: isSelected ? gold.main : undefined,
-                                borderWidth: isSelected ? 2 : 1,
-                            }}
-                        >
-                            <CardActionArea
-                                disabled={already || loading}
-                                onClick={() => toggle(presetKey(preset))}
-                                aria-pressed={isSelected}
-                                sx={{ backgroundColor: isSelected ? parchment.sunken : undefined }}
-                            >
-                                <CardContent sx={{ p: 1.5, '&:last-child': { pb: 1.5 }, textAlign: 'center' }}>
-                                    {isSelected
-                                        ? <CheckIcon sx={{ color: gold.deep }} />
-                                        : <PersonIcon sx={{ color: greenInk.main }} />}
-                                    <Typography sx={{ fontWeight: 700, overflowWrap: 'anywhere' }}>{preset.name}</Typography>
-                                    <Typography variant="caption" sx={{ color: ink.secondary }}>
-                                        {already ? tr('já no combate', 'already in combat') : `${preset.class} ${levelOf(preset)}`}
-                                    </Typography>
-                                </CardContent>
-                            </CardActionArea>
-                        </Card>
-                    )
+                    const chosen = selected.has(key)
+                    const { tint } = recruitStyle(preset.class)
+                    return <ButtonBase key={key} disabled={already || loading} aria-pressed={chosen} onClick={() => toggle(key)}
+                        sx={{ display: 'flex', textAlign: 'left', gap: .75, pr: 1.5, borderRadius: 3, overflow: 'hidden',
+                            background: 'radial-gradient(circle at 12% 75%, ' + tint + '99, transparent 48%), linear-gradient(115deg,' + MAP_BACKDROP + ',' + green.deepest + ')',
+                            color: chrome.text, opacity: already ? .62 : 1,
+                            boxShadow: chosen ? '0 0 0 3px ' + gold.bright : 'none',
+                            '&.Mui-focusVisible': { outline: '3px solid ' + greenInk.light, outlineOffset: 3 },
+                            '@media (prefers-reduced-motion: no-preference)': {
+                                transition: 'box-shadow 220ms, transform 220ms',
+                                '& .portrait, & .check': { transition: 'transform 320ms cubic-bezier(.2,.8,.35,1.4)' },
+                                '&:hover .portrait, &[aria-pressed=true] .portrait': { transform: 'scale(1.08)' },
+                                '&[aria-pressed=true] .check': { transform: 'rotate(360deg)' },
+                                '&:active': { transform: 'scale(.98)' },
+                            } }}>
+                        <Box className="portrait" sx={{ display: 'grid', placeItems: 'center', width: 94, minHeight: 86, flexShrink: 0, transformOrigin: 'bottom' }}>
+                            <RecruitArt slug={preset.slug ?? charSlugFromName(preset.sheetName)} klass={preset.class} />
+                        </Box>
+                        <Box sx={{ flex: 1, py: 1, overflowWrap: 'anywhere' }}>
+                            <Typography sx={{ fontWeight: 700, fontSize: 18, lineHeight: 1.15 }}>{preset.name}</Typography>
+                            <Typography variant="body2" sx={{ mt: .5, color: onFrame.page }}>
+                                {already ? tr('Já no combate', 'Already in combat') : tr(`${preset.class} · Nv. ${levelOf(preset)}`, `${preset.class} · Lv. ${levelOf(preset)}`)}
+                            </Typography>
+                        </Box>
+                        <Box className="check" sx={{ borderRadius: '50%', width: 30, height: 30, display: 'grid', placeItems: 'center',
+                            border: '1px solid ' + gold.bright, bgcolor: chosen ? gold.bright : 'transparent', color: chosen ? green.deepest : gold.bright }}>
+                            {chosen || already ? <CheckIcon fontSize="small" /> : <Add fontSize="small" />}
+                        </Box>
+                    </ButtonBase>
                 })}
+                {characters.length % 2 === 1 && <Box sx={{ display: { xs: 'none', sm: 'grid' }, border: '1px dashed ' + gold.main, borderRadius: 3 }}>
+                    {importButton}
+                </Box>}
             </Box>
-
-            <Button
-                fullWidth
-                variant="contained"
-                onClick={addSelected}
-                disabled={count === 0 || loading}
-                startIcon={loading ? <CircularProgress size={16} color="inherit" /> : undefined}
-                sx={{ mb: 2.5 }}
-            >
-                {loading
-                    ? tr('Carregando…', 'Loading…')
-                    : count === 0
-                        ? tr('Selecione ao menos um personagem', 'Select at least one character')
-                        : tr(`Adicionar ${count} ${count > 1 ? 'personagens' : 'personagem'}`, `Add ${count} ${count > 1 ? 'characters' : 'character'}`)}
-            </Button>
 
             {characters.length === 0 && (
                 <Typography variant="body2" sx={{ color: ink.secondary, mb: 2 }}>
@@ -238,15 +245,14 @@ const CharacterTab = ({
             )}
 
             {/* Ficha fora da mesa (arquivo antigo do Pathbuilder): caminho secundário. */}
-            <Button
-                fullWidth
-                variant="text"
-                size="small"
-                startIcon={<UploadIcon />}
-                onClick={() => inputRef.current?.click()}
-                disabled={loading}
-            >
-                {tr('Carregar arquivo de ficha (JSON)', 'Load a sheet file (JSON)')}</Button>
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, position: 'sticky', bottom: -14,
+                bgcolor: parchment.paper, py: 1, zIndex: 1, borderTop: '1px solid ' + gold.main + '55' }}>
+                <Box sx={{ display: characters.length % 2 ? { xs: 'block', sm: 'none' } : 'block' }}>{importButton}</Box>
+                <Button variant="contained" onClick={addSelected} disabled={!count || loading}
+                    startIcon={loading ? <CircularProgress size={16} color="inherit" /> : <Groups />} sx={{ borderRadius: 3, px: 2, ml: "auto" }}>
+                    {loading ? tr('Carregando…', 'Loading…') : !count ? tr('Adicionar', 'Add') : tr(`Adicionar (${count})`, `Add (${count})`)}
+                </Button>
+            </Box>
             <input
                 ref={inputRef}
                 type="file"
@@ -312,9 +318,9 @@ const ManualTab = ({ onAdd }: { onAdd: (c: Combatant[]) => void }) => {
     const digits = (v: string) => v.replace(/\D/g, '')
     const valid = name.trim().length > 0 && parseInt(hp, 10) > 0
 
+    const count = Math.min(20, Math.max(1, parseInt(quantity, 10) || 1))
     const handleAdd = () => {
         if (!valid) return
-        const count = Math.min(20, Math.max(1, parseInt(quantity, 10) || 1))
         const base = {
             name: name.trim(),
             maxHp: parseInt(hp, 10),
@@ -331,32 +337,42 @@ const ManualTab = ({ onAdd }: { onAdd: (c: Combatant[]) => void }) => {
     return (
         <Box>
             <Stack spacing={2}>
-                <TextField
-                    autoFocus
-                    fullWidth
-                    label={tr("Nome", 'Name')}
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                />
-                <Box
-                    sx={{
-                        display: 'grid',
-                        gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))',
-                        gap: 1.5,
-                    }}
-                >
-                    <TextField label={tr("PV", 'HP')} value={hp} onChange={(e) => setHp(digits(e.target.value))}
-                        inputProps={{ inputMode: 'numeric' }} />
-                    <TextField label={tr("CA", 'AC')} value={ac} onChange={(e) => setAc(digits(e.target.value))}
-                        inputProps={{ inputMode: 'numeric' }} />
-                    <TextField label={tr("Nível", 'Level')} value={level} onChange={(e) => setLevel(digits(e.target.value))}
-                        inputProps={{ inputMode: 'numeric' }} />
-                    <TextField label={tr("Iniciativa", 'Initiative')} value={initiative}
-                        onChange={(e) => setInitiative(digits(e.target.value))}
-                        inputProps={{ inputMode: 'numeric' }} />
-                    <TextField label={tr("Quantidade", 'Amount')} value={quantity}
-                        onChange={(e) => setQuantity(digits(e.target.value))}
-                        inputProps={{ inputMode: 'numeric' }} />
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, borderRadius: 3, p: 2, color: chrome.text,
+                    background: 'radial-gradient(circle at 8% 110%, ' + HP_COLOR + '88, transparent 40%),linear-gradient(120deg,' + MAP_BACKDROP + ',' + green.deepest + ')' }}>
+                    <Box sx={{ display: 'grid', placeItems: 'center', borderRadius: '50%', width: 68, height: 68, flex: 'none',
+                        border: '2px solid ' + gold.bright, outline: '1px dashed ' + gold.bright, outlineOffset: 4,
+                        '@media (prefers-reduced-motion: no-preference)': { transition: 'transform 240ms', transform: 'scale(' + (1 + Math.min(5, count - 1) * .025) + ')' } }}>
+                        <BeastMark />
+                    </Box>
+                    <Box component="label" sx={{ flex: 1, minWidth: 0, fontWeight: 600, color: gold.bright }}>
+                        {tr('Nome', 'Name')}
+                        <InputBase autoFocus fullWidth value={name} placeholder={tr('Nome do monstro', 'Monster name')}
+                            onChange={e => setName(e.target.value)} sx={{ color: chrome.text, fontSize: 20, fontWeight: 700, borderBottom: '1px solid ' + gold.bright }} />
+                    </Box>
+                </Box>
+                <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2,minmax(0,1fr))', sm: 'repeat(4,minmax(0,1fr))' }, gap: 1 }}>
+                    {[
+                        { label: tr('PV', 'HP'), value: hp, change: setHp, icon: Favorite, tint: HP_COLOR, hint: '—' },
+                        { label: tr('CA', 'AC'), value: ac, change: setAc, icon: Shield, tint: MAGUS_COLOR, hint: '10' },
+                        { label: tr('Nível', 'Level'), value: level, change: setLevel, icon: Stars, tint: gold.deep, hint: '0' },
+                        { label: tr('Iniciativa', 'Initiative'), value: initiative, change: setInitiative, icon: Bolt, tint: MYTHIC_COLOR, hint: '0' },
+                    ].map(({ label, value, change, icon: Icon, tint, hint }) =>
+                        <Box component="label" key={label} sx={{ display: 'grid', placeItems: 'center', py: 1.25, borderRadius: 3,
+                            background: 'linear-gradient(' + tint + '20,' + tint + '08)', cursor: 'text', fontWeight: 600,
+                            '&:focus-within': { boxShadow: 'inset 0 0 0 2px ' + tint },
+                            '@media (prefers-reduced-motion: no-preference)': { '& svg': { transition: 'transform 180ms' }, '&:focus-within svg': { transform: 'scale(1.2)' } } }}>
+                            <Icon sx={{ color: tint, fontSize: 26, mb: .5 }} />
+                            {label}
+                            <InputBase fullWidth value={value} placeholder={hint} onChange={e => change(digits(e.target.value))}
+                                inputProps={{ inputMode: 'numeric' }} sx={{ fontWeight: 700, fontSize: 24, '& input': { textAlign: 'center', py: .25 } }} />
+                        </Box>)}
+                </Box>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: .75, bgcolor: greenInk.main + '0E', px: 1.25, py: 1, borderRadius: 3 }}>
+                    <Box sx={{ flex: 1, minWidth: 0, fontWeight: 600, overflowWrap: 'anywhere' }}>{tr('Quantidade', 'Amount')}</Box>
+                    <IconButton disabled={count <= 1} aria-label={tr('Diminuir quantidade', 'Decrease amount')} onClick={() => setQuantity(String(count-1))}><Remove /></IconButton>
+                    <TextField size="small" value={quantity} onChange={e => setQuantity(digits(e.target.value))} onBlur={() => setQuantity(String(count))}
+                        sx={{ width: 56 }} inputProps={{ inputMode: 'numeric', style: { textAlign: 'center' }, 'aria-label': tr('Quantidade', 'Amount') }} />
+                    <IconButton disabled={count >= 20} aria-label={tr('Aumentar quantidade', 'Increase amount')} onClick={() => setQuantity(String(count+1))}><Add /></IconButton>
                 </Box>
                 {/* O token no mapa ocupa o espaço do tamanho, como o de um monstro da AON. */}
                 <TextField
@@ -365,7 +381,6 @@ const ManualTab = ({ onAdd }: { onAdd: (c: Combatant[]) => void }) => {
                     label={tr("Tamanho", 'Size')}
                     value={size}
                     onChange={(e) => setSize(e.target.value as CreatureSize)}
-                    helperText={tr(`Espaço no mapa: ${CREATURE_SIZES.find((s) => s.value === size)?.space}`, `Space on the map: ${CREATURE_SIZES.find((s) => s.value === size)?.space}`)}
                 >
                     {CREATURE_SIZES.map((s) => (
                         <MenuItem key={s.value} value={s.value}>
@@ -387,9 +402,9 @@ const ManualTab = ({ onAdd }: { onAdd: (c: Combatant[]) => void }) => {
                 variant="contained"
                 disabled={!valid}
                 onClick={handleAdd}
-                sx={{ mt: 2.5, backgroundColor: green.main, color: onFrame.page }}
+                sx={{ my: 1.5, borderRadius: 3, minHeight: 44 }}
             >
-                {tr('Adicionar', 'Add')}</Button>
+                {count > 1 ? tr(`Adicionar ${count} monstros`, `Add ${count} monsters`) : tr('Adicionar', 'Add')}</Button>
         </Box>
     )
 }
