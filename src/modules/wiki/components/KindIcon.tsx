@@ -4,7 +4,7 @@ import {
     Article as OtherIcon, AutoAwesome as DeityIcon, Diamond as ItemIcon, Event as EventIcon, Groups as CultureIcon, MenuBook as LoreIcon, ReportProblem as HazardIcon,
     Pets as CreatureIcon, Person as NpcIcon, Place as LocationIcon, Shield as FactionIcon,
 } from '@mui/icons-material'
-import { chrome, gold, greenInk, isDark, status, WIKI_KIND_COLORS } from '../../../theme'
+import { chrome, gold, greenInk, status, WIKI_KIND_COLORS } from '../../../theme'
 import type { WikiKind, WikiSummary } from '../../../services/wiki'
 import { useImageUrl } from '../../../services/images'
 import { multiValues } from '../kinds'
@@ -34,10 +34,9 @@ export function KindTile({ kind, size = 44 }: { kind: WikiKind; size?: number })
     )
 }
 
-/**
- * A imagem da página, ou, sem imagem, o fundo pontilhado na cor do tipo com o ícone no meio. `round` é o
- * avatar redondo da árvore; `cover` é a capa do cartão do Início.
- */
+const plates = import.meta.glob<string>('../../../assets/wiki/*.webp', { eager: true, query: '?url', import: 'default' })
+
+/** A imagem escolhida pela mesa tem prioridade sobre a gravura do tipo. */
 export function PageThumb({ page, size, height, round = false, cover = false, ring = false }: {
     page: Pick<WikiSummary, 'kind' | 'image'>
     size: number
@@ -46,37 +45,13 @@ export function PageThumb({ page, size, height, round = false, cover = false, ri
     cover?: boolean
     ring?: boolean
 }) {
-    const url = useImageUrl(page.image)
-    const color = WIKI_KIND_COLORS[page.kind]
-    const Icon = ICONS[page.kind]
-    const h = height ?? size
-    const radius = round ? 999 : cover ? 0 : 12
-    if (url) {
-        return (
-            <Box component="img" src={url} alt="" loading="lazy" sx={{
-                display: 'block', width: cover ? 1 : size, height: h, flex: 'none', objectFit: 'cover', objectPosition: 'center 18%',
-                borderRadius: `${radius}px`, boxShadow: ring ? `0 0 0 2px ${gold.bright}` : 'none',
-            }} />
-        )
-    }
-    const disc = cover ? 76 : 0
-    return (
-        <Box aria-hidden="true" sx={{
-            width: cover ? 1 : size, height: h, flex: 'none', borderRadius: `${radius}px`,
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            // No escuro, o tom claro da cor do tipo some no fundo: a miniatura vira o ladrilho cheio.
-            bgcolor: isDark && !cover ? color : `${color}24`,
-            ...(round || (isDark && !cover) ? {} : { backgroundImage: `radial-gradient(circle at 1px 1px, ${color}40 1px, transparent 0)`, backgroundSize: cover ? '18px 18px' : '12px 12px' }),
-        }}>
-            {cover
-                ? (
-                    <Box sx={{ width: disc, height: disc, borderRadius: 999, bgcolor: color, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: `0 0 0 8px ${color}26` }}>
-                        <Icon sx={{ fontSize: 34, color: chrome.onAccent }} />
-                    </Box>
-                )
-                : <Icon sx={{ fontSize: Math.round(size * (round ? 0.55 : 0.42)), color: isDark ? chrome.onAccent : color }} />}
-        </Box>
-    )
+    const url = useImageUrl(page.image ?? plates[`../../../assets/wiki/${page.kind}.webp`])
+    return <Box component="img" src={url ?? undefined} alt="" loading="lazy" sx={{
+        display: 'block', width: cover ? 1 : size, height: height ?? size, flex: 'none',
+        objectFit: 'cover', objectPosition: page.image ? 'center 18%' : 'center',
+        bgcolor: WIKI_KIND_COLORS[page.kind], borderRadius: round ? '50%' : cover ? 0 : '10px',
+        boxShadow: ring ? `0 0 0 2px ${gold.bright}` : 'none',
+    }} />
 }
 
 /** O quadradinho colorido do tipo, no cabeçalho de cada grupo da lista. */
