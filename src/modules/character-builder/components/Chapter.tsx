@@ -95,12 +95,18 @@ export function ChapterBody({ chapter, remaining, children }: { chapter: Chapter
       page?.querySelector('.glyph')?.animate([{ transform: 'scale(.65)' }, { transform: 'scale(1.32)' }, { transform: 'none' }], { duration: 520 })
       return
     }
+    if (chapter === 'details') {
+      page?.querySelector('.orbit')?.animate([{ transform: 'rotate(-90deg)' }, { transform: 'none' }], { duration: 920, easing: 'ease-out' })
+      page?.querySelectorAll('.wing').forEach(wing => wing.animate([
+        { opacity: 0, transform: 'translate(14px,10px)' }, { opacity: 1, transform: 'translate(-3px,-2px)' }, { transform: 'none' },
+      ], { duration: 650, easing: 'ease-out' }))
+    }
     page?.animate([{ opacity: .55, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: 'ease-out' })
     page?.querySelector('.sigil')?.animate([{ transform: 'rotate(-75deg)' }, { transform: 'rotate(0deg)' }], { duration: 780, easing: 'ease-out' })
     page?.querySelector('.glyph')?.animate([{ transform: 'translateY(18%) scale(.7)' }, { transform: 'scale(1.12)', offset: .7 }, { transform: 'none' }], { duration: 480 })
   }, [chapter, remaining, armed])
   return <Box ref={ref} sx={{ minWidth: 0 }}>
-    {chapter !== 'start' && chapter !== 'review' && <Box component="header" sx={{
+    {chapter !== 'start' && chapter !== 'review' && chapter !== 'details' && <Box component="header" sx={{
       mb: 1.5, px: 1.5, py: 1.25, borderRadius: 3, display: 'flex', gap: 1.5, alignItems: 'center',
       background: `radial-gradient(ellipse at left top, ${green.mid}, ${green.deepest} 90%)`,
       color: chrome.text, borderBottom: `2px solid ${gold.main}`,
@@ -112,6 +118,7 @@ export function ChapterBody({ chapter, remaining, children }: { chapter: Chapter
         <Box component="p" sx={{ m: 0, mt: .35, fontSize: 14, lineHeight: 1.45 }}>{TAB_HELP[chapter]}</Box>
       </Box>
     </Box>}
+    {chapter === 'details' && <Box sx={{ fontSize: 14, color: ink.secondary, mb: 1.25 }}>{TAB_HELP.details}</Box>}
     {children}
   </Box>
 }

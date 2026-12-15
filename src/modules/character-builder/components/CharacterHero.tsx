@@ -1,6 +1,7 @@
 import { Landscape } from '../../../components/Landscape';
 import { useArmed } from '../../../motion/motion';
-import { StatIcon } from './Chapter';
+import { TAB_LABEL } from '../tabs';
+import { ChapterIcon, StatIcon } from './Chapter';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Box, ButtonBase } from '@mui/material';
 import {
@@ -99,7 +100,7 @@ function AttrCell({ attr, mod, partial, isKey, big }: { attr: AttributeKey; mod:
  * atributos (o chave em ouro com losango) e os números principais. Tocar num número abre a conta. Moldura verde nos dois
  * temas; no celular encosta nas bordas.
  */
-export function CharacterHero({ name, subtitle, portrait, compiled, save, actions, badge, back, compact, avatar }: {
+export function CharacterHero({ name, subtitle, portrait, compiled, save, actions, badge, back, compact, avatar, editingIdentity }: {
   name: string;
   subtitle: string;
   portrait?: string;
@@ -111,6 +112,8 @@ export function CharacterHero({ name, subtitle, portrait, compiled, save, action
   back?: ReactNode;
   /** Só a linha do nome (revisão, painel). */
   compact?: boolean;
+  /** Em Detalhes o retrato e o nome são editados no próprio brasão. */
+  editingIdentity?: boolean;
   /** O medalhão no lugar do padrão (o que troca a imagem do personagem). */
   avatar?: (size: number) => ReactNode;
 }) {
@@ -126,9 +129,15 @@ export function CharacterHero({ name, subtitle, portrait, compiled, save, action
         <Landscape compact />
         <Box sx={{ position: 'absolute', inset: 0, background: `linear-gradient(90deg, ${chrome.hero}, transparent 52%, ${chrome.hero}99)` }} />
       </Box>
-      <Box sx={{ px: { xs: 2, md: 4 }, pt: { xs: 1.75, md: 2 }, pb: compact ? 1.75 : 0 }}>
-        {back}
+      <Box sx={{ px: { xs: 2, md: 4 }, pt: editingIdentity ? 1 : { xs: 1.75, md: 2 }, pb: compact ? 1.75 : 0 }}>
+        {!editingIdentity && back}
         <Box sx={{ display: 'flex', gap: { xs: 1.5, md: 2.5 }, alignItems: 'center', flexWrap: 'wrap' }}>
+          {editingIdentity ? <>
+            <Box sx={{ '& a': { mb: 0 }, display: { xs: 'none', md: 'block' } }}>{back}</Box>
+            <Box component="h1" sx={{ m: 0, display: 'flex', alignItems: 'center', gap: 1, font: `700 19px ${displayFont}`, color: gold.bright }}>
+              <ChapterIcon chapter="details" />{TAB_LABEL.details}
+            </Box>
+          </> : <>
           <Box sx={{ display: { xs: 'none', md: 'block' } }}>{avatar ? avatar(84) : <Medallion name={name} src={src} size={84} />}</Box>
           <Box sx={{ display: { xs: 'block', md: 'none' } }}>{avatar ? avatar(56) : <Medallion name={name} src={src} size={56} />}</Box>
           <Box sx={{ flex: { xs: 1, md: '1 1 200px' }, minWidth: 0, display: 'flex', flexDirection: 'column', gap: { md: 0.5 } }}>
@@ -137,6 +146,7 @@ export function CharacterHero({ name, subtitle, portrait, compiled, save, action
             </Box>
             <Box sx={{ color: chrome.textSoft, fontSize: { xs: 14, md: 15 } }}>{subtitle}</Box>
           </Box>
+          </>}
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', justifyContent: 'flex-end', ml: 'auto' }}>
             {save}
             {badge}
@@ -145,13 +155,13 @@ export function CharacterHero({ name, subtitle, portrait, compiled, save, action
         </Box>
       </Box>
       {!compact && <ButtonBase data-view="" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}
-        sx={{ display: { md: 'none' }, minHeight: 40, width: 1, gap: 1, color: chrome.textSoft, fontWeight: 700, fontSize: 13 }}>
+        sx={{ display: { md: editingIdentity ? 'inline-flex' : 'none' }, minHeight: 40, width: 1, gap: 1, color: chrome.textSoft, fontWeight: 700, fontSize: 13 }}>
         {expanded ? tr('Recolher atributos e defesas', 'Hide attributes and defenses') : tr('Ver atributos e defesas', 'Show attributes and defenses')}
         <Box component="span" aria-hidden sx={{ color: gold.bright }}>{expanded ? '−' : '+'}</Box>
       </ButtonBase>}
       {!compact && (
         <Box sx={{
-          mt: { md: 2 }, display: { xs: expanded ? 'grid' : 'none', md: 'grid' }, gap: .6, px: 1, pb: 1,
+          mt: { md: editingIdentity ? 0 : 2 }, display: { xs: expanded ? 'grid' : 'none', md: editingIdentity && !expanded ? 'none' : 'grid' }, gap: .6, px: 1, pb: 1,
           gridTemplateColumns: { xs: 'repeat(6, minmax(0, 1fr))', lg: 'repeat(14, minmax(0, 1fr))' },
         }}>
           {ATTRIBUTES.map((a) => (

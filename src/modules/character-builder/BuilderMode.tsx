@@ -391,7 +391,7 @@ export function BuilderMode({ buildId }: { buildId: string }) {
     if (key === 'details') {
       return (
         <Stack spacing={2}>
-          <DetailsSection state={state} build={build} update={update} canEdit={canEdit} actions={detailActions} notice={detailNotice}
+          <DetailsSection subtitle={[clsName, name(state.origin.ancestry), subclassName].filter(Boolean).join(' · ')} state={state} build={build} update={update} canEdit={canEdit} actions={detailActions} notice={detailNotice}
             members={isGm ? members : null} owner={(owner === undefined ? build.ownerId : owner) ?? null}
             onOwner={isGm ? (user) => {
               setOwner(user);
@@ -631,6 +631,7 @@ export function BuilderMode({ buildId }: { buildId: string }) {
           save={<SaveIndicator status={saveStatus} conflict={!!conflict} />}
           badge={<Box sx={{ display: { xs: 'none', md: 'block' } }}><StateBadge state={publish} onFrameBg={publish === 'changed'} /></Box>}
           actions={heroActions}
+          editingIdentity={current === 'details'}
           avatar={(size) => (
             <HeroPortrait slug={build.slug} name={state.name} portrait={state.details.portrait} published={build.publishedRev !== null}
               canEdit={canEdit} onPortrait={setPortrait} size={size} />
