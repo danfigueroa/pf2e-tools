@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Box, DialogTitle, Typography } from '@mui/material'
+import { Box, DialogTitle, Typography, type SxProps, type Theme } from '@mui/material'
 import { useImageUrl } from '../services/images'
 import { chrome, displayFont, gold } from '../theme'
 import atlas from '../assets/campaign-atlas.webp'
@@ -7,13 +7,18 @@ import journal from '../assets/campaign-journal.webp'
 
 type Volume = 'wiki' | 'journal'
 
-export function CampaignEngraving({ volume }: { volume: Volume }) {
-    const url = useImageUrl(volume === 'wiki' ? atlas : journal)
-    return <Box component="img" src={url ?? undefined} alt="" sx={{
+/** Gravura ao fundo, à direita, sumindo para a esquerda. O pai precisa de `position: relative` e `isolation: isolate`. */
+export function Engraving({ src, sx }: { src: string; sx?: SxProps<Theme> }) {
+    const url = useImageUrl(src)
+    return <Box component="img" src={url ?? undefined} alt="" aria-hidden sx={[{
         position: 'absolute', inset: '0 0 0 auto', height: 1, width: { xs: '62%', sm: '54%' },
         objectFit: 'cover', objectPosition: 'center', pointerEvents: 'none', zIndex: -1,
         maskImage: 'linear-gradient(90deg, transparent, black 48%)',
-    }} />
+    }, ...(Array.isArray(sx) ? sx : [sx])]} />
+}
+
+export function CampaignEngraving({ volume }: { volume: Volume }) {
+    return <Engraving src={volume === 'wiki' ? atlas : journal} />
 }
 
 export function CampaignCover({ volume, label, title, children }: {
@@ -35,11 +40,16 @@ export function CampaignCover({ volume, label, title, children }: {
 }
 
 export function CampaignDialogTitle({ volume, children }: { volume: Volume; children: ReactNode }) {
+    return <EngravedDialogTitle src={volume === 'wiki' ? atlas : journal}>{children}</EngravedDialogTitle>
+}
+
+/** Título de diálogo sobre a faixa escura, com a gravura de `src` à direita. */
+export function EngravedDialogTitle({ src, children }: { src: string; children: ReactNode }) {
     return <DialogTitle sx={{
         position: 'relative', isolation: 'isolate', overflow: 'hidden', pr: '25%', mb: 1,
         bgcolor: chrome.hero, color: chrome.text, borderBottom: `2px solid ${gold.main}`,
         fontFamily: displayFont, overflowWrap: 'anywhere', '& img': { width: '30%', opacity: 0.6 },
     }}>
-        <CampaignEngraving volume={volume} />{children}
+        <Engraving src={src} />{children}
     </DialogTitle>
 }
