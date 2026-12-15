@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Box, Button, IconButton, MenuItem, Stack, TextField, Typography } from '@mui/material';
-import { Add as AddIcon, Close as CloseIcon, DeleteOutline as DeleteIcon } from '@mui/icons-material';
-import { chrome, ink } from '../../../theme';
+import { Box, ButtonBase, IconButton, MenuItem, Stack, TextField, Typography } from '@mui/material';
+import { Pets, AutoAwesome, Add as AddIcon, Close as CloseIcon, DeleteOutline as DeleteIcon } from '@mui/icons-material';
+import { chrome, gold, green, greenInk, ink } from '../../../theme';
 import { BandHead, Folio, Pill, SectionHead } from '../components/ui';
 import { ChapterIcon } from '../components/Chapter';
-import { cardSx } from '../components/uiTokens';
+import { cardSx, pressSx, tint } from '../components/uiTokens';
 import { tr } from '../../../i18n';
 import { ContentPicker } from '../components/ContentPicker';
 import type { RuleEntry } from '../rules/types';
@@ -91,8 +91,29 @@ export function CompanionsSection({ state, update, canEdit, mesaRules, entries, 
           );
         })}
         {canEdit && state.companions.length < 10 && (
-          <Button variant="outlined" sx={{ alignSelf: 'flex-start' }} startIcon={<AddIcon />} onClick={() => setCompanions((l) => [...l, { key: newKey(), kind: 'animal', name: tr('Companheiro', 'Companion'), choices: {} }])}>
-            {tr('Adicionar companheiro', 'Add companion')}</Button>
+          <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,190px),1fr))' }}>
+            {(['animal', 'familiar'] as const).map(kind => {
+              const animal = kind === 'animal';
+              const Icon = animal ? Pets : AutoAwesome;
+              const label = animal ? tr('Companheiro animal', 'Animal companion') : tr('Familiar', 'Familiar');
+              return <ButtonBase key={kind} onClick={() => setCompanions(l => [...l, {
+                key: newKey(), kind, name: animal ? tr('Companheiro', 'Companion') : label, choices: {},
+              }])} sx={{ ...cardSx, ...pressSx, p: 2, display: 'flex', flexDirection: 'column', gap: 1,
+                backgroundImage: `linear-gradient(155deg, ${animal ? tint.green : tint.occult}, transparent)`,
+                '@media (prefers-reduced-motion: no-preference)': {
+                  '& .pet-icon': { transition: 'transform 300ms' }, '&:hover .pet-icon': { transform: 'rotate(-10deg) scale(1.12)' },
+                } }}>
+                <Box className="pet-icon" sx={{ display: 'grid', placeItems: 'center', borderRadius: '50%', width: 58, height: 58,
+                  background: `linear-gradient(145deg, ${green.mid}, ${green.deepest})`, border: `2px solid ${gold.bright}`, color: gold.bright }}>
+                  <Icon sx={{ fontSize: 30 }} />
+                </Box>
+                <Box sx={{ fontSize: 17, fontWeight: 700 }}>{label}</Box>
+                <Box sx={{ display: 'flex', alignItems: 'center', color: greenInk.main, fontWeight: 600, gap: .5 }}>
+                  <AddIcon fontSize="small" />{tr('Adicionar', 'Add')}
+                </Box>
+              </ButtonBase>;
+            })}
+          </Box>
         )}
       <ContentPicker open={!!picking} title={picking?.field === 'ability' ? tr('Habilidade de familiar', 'Familiar ability') : picking?.field === 'advance' ? tr('Avanço do companheiro', 'Companion advancement') : tr('Tipo', 'Type')}
         entries={pickerEntries} mesaRules={mesaRules} onClose={() => setPicking(null)}
