@@ -14,6 +14,7 @@ import {
   Whatshot as ScalerIcon,
 } from '@mui/icons-material';
 import { Link } from 'react-router-dom';
+import { usePresence } from '../../services/presence';
 import { useRole } from '../../services/auth';
 import { listBuilds } from '../../services/builds';
 import { useTableRolls } from '../../services/rolls';
@@ -76,7 +77,7 @@ const OnlineBadge = ({ online, total }: { online: number; total: number }) => (
     borderRadius: 99, bgcolor: online > 0 ? ONLINE_BADGE.bg : parchment.sunken, color: online > 0 ? ONLINE_BADGE.text : ink.secondary, whiteSpace: 'nowrap',
   }}>
     <Box component="span" sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: online > 0 ? ONLINE_BADGE.dot : ink.disabled }} />
-    {online} {tr(' de ', ' of ')}{total} online
+    {tr(`${online} de ${total} em uso`, `${online} of ${total} in use`)}
   </Box>
 );
 
@@ -126,27 +127,39 @@ function useMapName(): string | null {
 
 // --- Topo do GM ---------------------------------------------------------------------------
 
-/** "6 personagens no nível 10 · ninguém online agora". */
+/** A presença inclui o GM, mesmo se ele não tiver uma ficha. */
 export function PartyLine() {
   const { members, ready } = useParty();
+  const here = usePresence().length;
   if (!ready) return <Skeleton width="90%" sx={{ bgcolor: chrome.raised }} />;
-  const levels = members.map((m) => m.level);
-  const common = levels.sort((a, b) => levels.filter((l) => l === b).length - levels.filter((l) => l === a).length)[0];
-  const online = members.filter((m) => m.online).length;
-  const left = members.length === 0
-    ? tr('Nenhuma ficha publicada ainda', 'No sheet published yet')
-    : `${members.length} ${members.length === 1 ? tr('personagem', 'character') : tr('personagens', 'characters')}${levels.every((l) => l === common) ? tr(` no nível ${common}`, ` at level ${common}`) : ''}`;
-  if (!members.length) return <>{left}</>;
-  return <>{left} · {online === 0 ? tr('ninguém online agora', 'nobody online right now') : tr(`${online} online agora`, `${online} online now`)}</>;
+  const common = members[0]?.level;
+  const level = common && members.every(m => m.level === common) ? tr(`Nível ${common}`, `Level ${common}`) : null;
+  const count = members.length === 1 ? tr('1 personagem', '1 character') : tr(`${members.length} personagens`, `${members.length} characters`);
+  return (
+    <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'center', flexWrap: 'wrap' }}>
+      {!!members.length && <Box sx={{ display: 'flex', pl: 1, '& > div': { ml: -1, borderRadius: '50%', boxShadow: `0 0 0 2px ${chrome.hero}` } }} aria-hidden>
+        {members.slice(0, 5).map(m => <TokenBadge key={m.slug} name={m.name} slug={m.slug} size={34} />)}
+      </Box>}
+      <Box>
+        <Typography sx={{ fontWeight: 600, color: chrome.text }}>{[count, level].filter(Boolean).join(' · ')}</Typography>
+        {!!here && <Typography sx={{ fontSize: '.875rem', display: 'flex', alignItems: 'center', gap: .8 }}>
+          <Box component="span" sx={{ width: 7, height: 7, bgcolor: chrome.online, borderRadius: '50%' }} />
+          {tr(`${here} na mesa agora`, `${here} at the table now`)}
+        </Typography>}
+      </Box>
+    </Box>
+  );
 }
 
 const PrepareRow = ({ to, icon, title, text }: { to: string; icon: ReactNode; title: string; text: string }) => (
   <ButtonBase component={Link} to={to} sx={{
     display: 'flex', alignItems: 'center', gap: 1.5, px: 1.5, py: 1, minHeight: 52, flex: 1, borderRadius: 1.5,
     justifyContent: 'flex-start', textAlign: 'left', color: ink.secondary, '&:hover': { bgcolor: parchment.page },
-    '& > svg:first-of-type': { color: gold.deep },
+    '@media (prefers-reduced-motion: no-preference)': {
+      '& > svg': { transition: 'transform 180ms' }, '&:hover > svg': { transform: 'translateX(3px)' },
+    },
   }}>
-    {icon}
+    <Box sx={{ bgcolor: parchment.page, color: gold.deep, width: 38, height: 38, flexShrink: 0, borderRadius: 1.5, display: 'grid', placeItems: 'center' }}>{icon}</Box>
     <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
       <Typography sx={{ fontWeight: 600, fontSize: '0.95rem', color: ink.primary }}>{title}</Typography>
       <Typography sx={{ fontSize: '0.8125rem', color: ink.secondary }}>{text}</Typography>
@@ -260,6 +273,7 @@ export function QuickAccess({ gm, members: memberCount }: { gm: boolean; members
   const inCombat = !!combat && combat.round > 0;
   const tokens = mapData ? Object.keys(mapData.tokens).length : null;
 
+  const [showAll, setShowAll] = useState(false);
   const items: QuickItem[] = [
     ...(gm ? [{ to: '/ficha-virtual', icon: <ViewerIcon />, title: tr('Fichas', 'Sheets'), text: !ready ? tr('Carregando…', 'Loading…') : `${members.length} ${members.length === 1 ? tr('personagem', 'character') : tr('personagens', 'characters')}` }] : []),
     { to: '/iniciativa', icon: <InitiativeIcon />, title: tr('Iniciativa', 'Initiative'), text: combatLine, live: inCombat },
@@ -273,12 +287,23 @@ export function QuickAccess({ gm, members: memberCount }: { gm: boolean; members
     ] : []),
   ];
 
+  // Antes da sessão, a preparação já contém os links de encontro, mapa e diário.
+  const primary = inCombat ? ['/ficha-virtual', '/iniciativa', combat.mapId ? `/mapa/${combat.mapId}` : '/mapa', '/historico']
+    : ['/ficha-virtual', '/historico', '/escalar-monstro', '/membros'];
+  const shortcuts = gm ? [...items.filter(item => primary.includes(item.to)), ...(showAll ? items.filter(item => !primary.includes(item.to)) : [])] : items;
   return (
     <Box component="section" aria-labelledby="home-atalhos" sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-      <Typography id="home-atalhos" component="h2" sx={{ ...eyebrow, fontSize: '0.8125rem' }}>{tr('Acesso rápido', 'Quick access')}</Typography>
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1 }}>
+        <Typography id="home-atalhos" component="h2" sx={{ ...eyebrow, fontSize: '0.8125rem' }}>{tr('Acesso rápido', 'Quick access')}</Typography>
+        {gm && <ButtonBase aria-expanded={showAll} onClick={() => setShowAll(value => !value)}
+          sx={{ color: ink.secondary, fontWeight: 600, fontSize: '.875rem', minHeight: 40, my: -1, gap: .5 }}>
+          {showAll ? tr('Mostrar menos', 'Show fewer') : tr('Ver todos', 'Show all')}
+          <ChevronIcon fontSize="small" sx={{ transform: showAll ? 'rotate(-90deg)' : 'rotate(90deg)', '@media (prefers-reduced-motion: no-preference)': { transition: 'transform 200ms' } }} />
+        </ButtonBase>}
+      </Box>
       <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: { xs: 1, sm: 1.5 },
         '@container (min-width: 795px)': { gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' } }}>
-        {items.map((it) => (
+        {shortcuts.map((it) => (
           <ButtonBase key={it.to} component={Link} to={it.to} sx={{
             ...card, borderRadius: 2, p: { xs: 1.25, sm: 1.625 }, gap: 1.25, alignItems: 'center', minWidth: 0,
             justifyContent: 'flex-start', textAlign: 'left', color: ink.primary,
@@ -312,28 +337,35 @@ export function QuickAccess({ gm, members: memberCount }: { gm: boolean; members
 
 const MemberRow = ({ member: m, playing }: { member: PartyMember; playing?: boolean }) => (
   <ButtonBase component={Link} to={sheetLink(m.slug)} sx={{
-    display: 'flex', alignItems: 'center', gap: { xs: 1, sm: 1.75 }, py: 1.25, minHeight: 56, '&:hover, &:focus-visible': { bgcolor: parchment.page }, textAlign: 'left', justifyContent: 'flex-start',
-    borderTop: `1px solid ${parchment.sunken}`, color: 'inherit', width: '100%',
+    display: 'flex', flexDirection: 'column', p: 1.5, justifyContent: 'space-between', alignItems: 'stretch', textAlign: 'left',
+    minWidth: 0, gap: 1.25, borderRadius: 2, border: `1px solid ${playing ? gold.main : rule}`,
+    bgcolor: playing ? parchment.page : 'transparent', color: 'inherit',
+    '&:hover, &:focus-visible': { bgcolor: parchment.page, borderColor: gold.main },
+    '@media (prefers-reduced-motion: no-preference)': { transition: 'background-color 180ms, border-color 180ms',
+      '&:hover .portrait': { transform: 'scale(1.08)' }, '& .portrait': { transition: 'transform 180ms' } },
   }}>
-    <Box sx={{ position: 'relative', flexShrink: 0 }}>
-      <TokenBadge slug={m.slug} name={m.name} size={40} />
-      <Dot on={m.online} />
+    <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'center' }}>
+      <Box className="portrait" sx={{ position: 'relative', flexShrink: 0 }}>
+        <TokenBadge slug={m.slug} name={m.name} size={42} />
+        <Dot on={m.online} />
+      </Box>
+      <Box sx={{ minWidth: 0, flex: 1 }}>
+        <Typography sx={{ fontWeight: 700, lineHeight: 1.25, fontSize: '1rem' }}>{m.name}</Typography>
+        <Typography sx={{ fontSize: '.875rem', color: ink.secondary }}>
+          {[m.className, playing ? tr('jogando agora', 'playing now') : tr(`Nível ${m.level}`, `Level ${m.level}`)].filter(Boolean).join(' · ')}
+        </Typography>
+      </Box>
+      <ChevronIcon sx={{ color: gold.deep }} fontSize="small" />
     </Box>
-    <Box sx={{ flex: 1, minWidth: 0 }}>
-      <Typography sx={{ fontWeight: 600, lineHeight: 1.25, fontSize: '0.95rem' }}>{m.name}</Typography>
-      <Typography noWrap sx={{ fontSize: '0.8125rem', color: ink.secondary }}>
-        {[m.className, playing ? tr('jogando agora', 'playing now') : tr(`Nível ${m.level}`, `Level ${m.level}`), ...m.conditions.slice(0, 2)].filter(Boolean).join(' · ')}
-      </Typography>
-    </Box>
-    <Box sx={{ width: { xs: 78, sm: 140 }, flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 0.625, alignItems: 'flex-end' }}>
-      {m.hp ? (
-        <>
-          <Typography sx={{ fontSize: '0.8125rem', fontVariantNumeric: 'tabular-nums', color: m.hp.current / m.hp.max <= 0.5 ? status.error : ink.secondary }}>
-            {m.hp.current}{m.hp.temp > 0 ? ` +${m.hp.temp}` : ''} / {m.hp.max} {tr('PV', 'HP')}</Typography>
-          <Box sx={{ width: '100%' }}><HpBar current={m.hp.current} max={m.hp.max} /></Box>
-        </>
-      ) : <Skeleton width="100%" height={20} />}
-    </Box>
+    {m.hp ? <Box>
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: .5, mb: .6, fontSize: '.8125rem', fontWeight: 600, color: ink.secondary }}>
+        <span>{m.conditions.slice(0, 2).join(', ')}</span>
+        <Box component="span" sx={{ ml: 'auto', fontVariantNumeric: 'tabular-nums', color: m.hp.current / m.hp.max <= .5 ? status.error : ink.secondary }}>
+          {m.hp.current}{m.hp.temp > 0 ? ` +${m.hp.temp}` : ''} / {m.hp.max} {tr('PV', 'HP')}
+        </Box>
+      </Box>
+      <HpBar current={m.hp.current} max={m.hp.max} />
+    </Box> : <Skeleton height={24} />}
   </ButtonBase>
 );
 
@@ -341,11 +373,12 @@ export function GroupSection({ gm }: { gm: boolean }) {
   const { members, ready } = useParty();
   const combat = useCombatStatus();
   const activeSlug = combat && combat.round > 0 ? combat.order.find((c) => c.id === combat.activeId)?.slug ?? null : null;
-  const online = members.filter((m) => m.online).length;
+  const peers = usePresence();
+  const online = members.filter(m => peers.some(peer => peer.slug === m.slug)).length;
   return (
     <Box component="section" aria-labelledby="home-grupo" sx={{ ...card, borderRadius: 2.75, flex: '3 1 440px', minWidth: 0, p: { xs: 2, sm: 3 }, pb: 1.5, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 1, pb: 1 }}>
-        <Typography id="home-grupo" component="h2" sx={{ fontFamily: displayFont, fontWeight: 600, fontSize: '1.25rem' }}>{tr('O grupo', 'The group')}</Typography>
+        <Typography id="home-grupo" component="h2" sx={{ fontFamily: displayFont, fontWeight: 600, fontSize: '1.25rem' }}>{tr('Grupo da mesa', 'Party')}</Typography>
         {members.length > 0 && <OnlineBadge online={online} total={members.length} />}
       </Box>
       {!ready && [0, 1, 2].map((i) => <Skeleton key={i} height={56} />)}
@@ -353,7 +386,9 @@ export function GroupSection({ gm }: { gm: boolean }) {
         <Typography variant="body2" color="text.secondary" sx={{ py: 2 }}>
           {tr('Nenhuma ficha publicada nesta mesa ainda. Cada jogador publica a sua pela Ficha Virtual.', 'No sheet published at this table yet. Each player publishes theirs through the Virtual Sheet.')}</Typography>
       )}
-      {members.map((m) => <MemberRow key={m.slug} member={m} playing={m.slug === activeSlug} />)}
+      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%, 236px),1fr))', gap: 1.25 }}>
+        {members.map((m) => <MemberRow key={m.slug} member={m} playing={m.slug === activeSlug} />)}
+      </Box>
       {!gm && members.length > 1 && <Typography sx={{ fontSize: '.8125rem', color: ink.secondary, pt: .5 }}>{tr('As fichas dos outros jogadores abrem em modo de leitura.', 'Other players’ sheets open in read-only mode.')}</Typography>}
     </Box>
   );
@@ -650,7 +685,7 @@ export function TrophyShowcase() {
       p: { xs: 1.75, sm: 2.25 }, justifyContent: 'flex-start', textAlign: 'left', color: ink.primary,
     }}>
       <LevelRing level={lvl.level} fraction={lvl.into / lvl.next} shown={shown} size={56} track={parchment.sunken} />
-      <Box sx={{ flex: '1 1 180px', minWidth: 0 }}>
+      <Box sx={{ flex: '1 1 160px', minWidth: 0 }}>
         <Typography sx={eyebrow}>{tr('Troféus do Dice Lair', 'Dice Lair Trophies')}</Typography>
         <Typography sx={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
           {points} {tr(' pontos · ', ' points · ')}{summary.count} {tr(' de ', ' of ')}{summary.total} {tr(' troféus', ' trophies')}</Typography>
@@ -661,14 +696,14 @@ export function TrophyShowcase() {
           }} />
         </Box>
       </Box>
-      <Box sx={{ display: 'flex', gap: 1.25, alignItems: 'center', flexWrap: 'wrap' }}>
+      <Box sx={{ display: 'flex', gap: 1.25, alignItems: 'center', flexWrap: 'wrap', flex: '1 1 200px', minWidth: 0 }}>
         {summary.recent.length === 0 && (
           <Typography sx={{ fontSize: '0.875rem', color: ink.secondary, maxWidth: 300 }}>
             {tr('Nenhum troféu ainda. Escreva o background ou role numa sessão para ganhar o primeiro.', 'No trophies yet. Write your background or roll in a session to earn the first one.')}</Typography>
         )}
         {summary.recent.map((r, i) => (
           <Box key={r.id} title={r.title} sx={{
-            display: 'flex', alignItems: 'center', gap: 1, maxWidth: { xs: '100%', sm: 200 },
+            display: 'flex', alignItems: 'center', gap: 1, maxWidth: '100%', minWidth: 0,
             opacity: shown ? 1 : 0, transform: shown ? 'none' : 'translateY(10px) scale(0.8)',
             transition: `opacity 400ms ease, transform 600ms ${EASE_BACK}`, transitionDelay: `${250 + i * 110}ms`,
           }}>

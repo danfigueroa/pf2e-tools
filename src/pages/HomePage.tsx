@@ -52,10 +52,10 @@ const GmHero = () => {
       <SessionPanel labelledBy="home-proxima">
         <Box>
           <Typography sx={{ ...panelLabel, color: liveAt ? chrome.online : gold.bright }}>
-            {liveAt ? tr('Sessão em andamento', 'Session in progress') : next ? tr(`Próxima sessão · ${untilSession(next)}`, `Next session · ${untilSession(next)}`) : tr('Próxima sessão', 'Next session')}
+            {liveAt ? tr('Sessão em andamento', 'Session in progress') : next ? tr(`Próxima sessão · ${untilSession(next)}`, `Next session · ${untilSession(next)}`) : tr('Próxima sessão · sem data', 'Next session · not scheduled')}
           </Typography>
           <Typography id="home-proxima" variant="h2" sx={{ color: chrome.text, maxWidth: '21ch', my: 1 }}>
-            {liveAt ? tr(`Começou ${sessionAt(liveAt)}`, `Started ${sessionAt(liveAt)}`) : next ? sessionDay(next) : tr('Data a definir', 'Date to be set')}
+            {liveAt ? tr(`Começou ${sessionAt(liveAt)}`, `Started ${sessionAt(liveAt)}`) : next ? sessionDay(next) : mesa.name}
           </Typography>
           {next && !liveAt && <Typography sx={{ color: chrome.text, fontSize: '1.25rem', fontWeight: 600 }}>{sessionTime(next)}</Typography>}
         </Box>
@@ -122,7 +122,7 @@ const PlayerSession = () => {
 
 export const HomePage = () => {
   const role = useRole();
-  const { mesa } = useSession();
+  const { mesa, next, liveAt } = useSession();
   const first = (role.displayName ?? role.username ?? '').split(' ')[0];
   const hello = first ? `${greeting()}, ${first}` : greeting();
   const combat = useCombatStatus();
@@ -134,7 +134,7 @@ export const HomePage = () => {
       {/* Topo (desktop): no celular quem faz isso é o cabeçalho do layout. */}
       <Box component="header" sx={{ display: { xs: 'none', md: 'flex' }, alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>
         <Box>
-          <Typography sx={{ fontSize: '0.875rem', color: ink.secondary }}>{longDate()} · {mesa.name}</Typography>
+          <Typography sx={{ fontSize: '0.875rem', color: ink.secondary }}>{longDate()}{!role.isGm || next || liveAt || inCombat ? ` · ${mesa.name}` : ''}</Typography>
           <Typography component="h1" variant="h2">{inCombat ? tr('Combate em andamento', 'Combat in progress') : hello}</Typography>
         </Box>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 0 }}>
@@ -167,11 +167,12 @@ export const HomePage = () => {
       <Live height={200}><QuickAccess gm={role.isGm} members={mesa.members} /></Live>
 
       <Box sx={{ ...panelGrid, alignItems: 'start' }}>
-        <Live height={300}><GroupSection gm={role.isGm} /></Live>
+        <Box sx={{ display: 'grid', gap: { xs: 1.5, sm: 2 }, minWidth: 0, gridTemplateColumns: 'minmax(0, 1fr)' }}>
+          <Live height={300}><GroupSection gm={role.isGm} /></Live>
+          {role.userId && <Live height={96}><TrophyShowcase /></Live>}
+        </Box>
         <Live height={300}><LastSessionSection gm={role.isGm} inCombat={inCombat} /></Live>
       </Box>
-
-      {role.userId && <Live height={96}><TrophyShowcase /></Live>}
 
       <Box component="footer" sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 1.5, pt: 2, borderTop: `1px solid ${rule}`, fontSize: '0.8125rem', color: ink.secondary }}>
         <span>{tr('Feito por fãs para a comunidade Pathfinder 2e', 'Made by fans for the Pathfinder 2e community')}</span>

@@ -18,7 +18,7 @@ export const SessionPanel = ({ children, labelledBy }: { children: ReactNode; la
   }}>
     <Box aria-hidden sx={{ position: 'absolute', inset: 0, zIndex: -1, pointerEvents: 'none' }}>
       <Suspense fallback={null}><Landscape compact /></Suspense>
-      <Box sx={{ position: 'absolute', inset: 0, background: backdrop }} />
+      <Box sx={{ position: 'absolute', inset: 0, background: labelledBy === 'home-proxima' ? `linear-gradient(90deg, ${chrome.hero} 25%, ${chrome.hero}AA 54%, transparent 92%)` : backdrop }} />
     </Box>
     {children}
   </Box>
