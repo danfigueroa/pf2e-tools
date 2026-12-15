@@ -29,7 +29,7 @@ const useStageScale = () => {
  * A "janela" de app onde cada cena é desenhada. `tabbed`: a partir do `lg` a barra de título dá lugar às
  * abas da vitrine (desenhadas fora daqui), e a janela perde os cantos de cima para encostar nelas.
  */
-export const SceneFrame = ({ label, dark = false, tabbed = false, children }: { label: string; dark?: boolean; tabbed?: boolean; children: ReactNode }) => {
+export const SceneFrame = ({ label, dark = false, tabbed = false, footer, children }: { label: string; dark?: boolean; tabbed?: boolean; footer?: ReactNode; children: ReactNode }) => {
   const { ref, scale } = useStageScale();
   return (
     <Box
@@ -65,6 +65,7 @@ export const SceneFrame = ({ label, dark = false, tabbed = false, children }: { 
           </Box>
         ) : children}
       </Box>
+      {footer}
     </Box>
   );
 };

@@ -1,25 +1,27 @@
-import { createContext, useContext, useEffect, useState } from 'react';
-import { useReducedMotion } from '../../../motion/motion';
+import { useEffect, useRef, useState } from 'react';
+import type { Scene } from './scenes';
 
-/** Se a vitrine está tocando: parada pela pausa manual, com a aba oculta ou fora da tela. */
-export const ScenePlaying = createContext(true);
-
-/**
- * O passo atual de uma cena em loop. `steps` é quanto cada passo dura (ms) e tem de ser
- * estável (constante do módulo). Avança por `setTimeout`, um render por passo — nunca por
- * quadro: o movimento entre passos é CSS. Com movimento reduzido, a cena fica no último
- * passo, que é o quadro "completo".
- */
-export function useSceneClock(steps: readonly number[]): number {
-  const reduced = useReducedMotion();
-  const playing = useContext(ScenePlaying);
-  const [step, setStep] = useState(0);
-
+/** Guarda só o tempo que falta para a ação atual. Retomar uma cena não
+ * repete o passo inteiro nem deixa a barra avançar sem a demonstração. */
+export function useSceneClock({ beats }: Scene, playing: boolean, still: boolean, paused: boolean) {
+  const [step, setStep] = useState(() => still || paused ? beats.length - 1 : 0);
+  const remaining = useRef(beats[step][0]);
   useEffect(() => {
-    if (reduced || !playing) return;
-    const timer = window.setTimeout(() => setStep((s) => (s + 1) % steps.length), steps[step]);
-    return () => window.clearTimeout(timer);
-  }, [step, playing, reduced, steps]);
-
-  return reduced ? steps.length - 1 : step;
+    if (!playing || still) return;
+    const start = performance.now();
+    let completed = false;
+    const timer = window.setTimeout(() => {
+      completed = true;
+      const next = (step + 1) % beats.length;
+      remaining.current = beats[next][0];
+      setStep(next);
+    }, remaining.current);
+    return () => {
+      window.clearTimeout(timer);
+      if (!completed) {
+        remaining.current = Math.max(0, remaining.current - (performance.now() - start));
+      }
+    };
+  }, [step, playing, still, beats]);
+  return still ? beats.length - 1 : step;
 }

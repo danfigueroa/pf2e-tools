@@ -2,15 +2,14 @@ import type { ReactNode } from 'react';
 import { keyframes } from '@emotion/react';
 import { Box } from '@mui/material';
 import { ArrowBackIosNew as BackIcon, Person as NpcIcon, Place as LocationIcon } from '@mui/icons-material';
-import { WIKI_KIND_COLORS, bodySerif, chrome, displayFont, gold, green, greenInk, ink, parchment, rule } from '../../../../theme';
+import { WIKI_KIND_COLORS, bodySerif, chrome, onFrame, displayFont, gold, green, greenInk, ink, parchment, rule } from '../../../../theme';
 import { tr } from '../../../../i18n';
-import { useSceneClock } from '../useSceneClock';
+import { Harbor } from '../Harbor';
 import { Tap } from '../parts';
 
 // Uma página da Wiki da Mesa no celular: o bloco verde com o tipo e o título, o texto com o link de
 // outra página (sublinhado em ouro) e "Páginas ligadas". A torre → toque em Mirela → a página dela,
 // que leva de volta à torre.
-const STEPS = [1700, 700, 3600] as const;
 const pageIn = keyframes`
   0% { opacity: 0; transform: translateX(14px); }
   100% { opacity: 1; transform: none; }
@@ -41,16 +40,18 @@ const PAGES = [
   },
 ];
 
-export function WikiScene() {
-  const step = useSceneClock(STEPS);
+export function WikiScene({ step }: { step: number }) {
   const page = PAGES[step === 2 ? 1 : 0];
   const { Icon } = page.linked;
   return (
     <Box key={page.title} sx={{ p: { xs: 1.25, sm: 1.5 }, color: ink.primary, animation: `${pageIn} 320ms ease-out` }}>
-      <Box sx={{ bgcolor: green.deepest, color: chrome.text, borderRadius: '12px', px: 1.5, pt: 0.75, pb: 1.25 }}>
+      <Box sx={{ position: 'relative', overflow: 'hidden', isolation: 'isolate', bgcolor: green.deepest, color: chrome.text, borderRadius: '12px', px: 1.5, pt: 0.75, pb: 1.25 }}>
+        <Box sx={{ position: 'absolute', inset: 0, zIndex: -1, maskImage: 'linear-gradient(90deg, transparent 38%, black 92%)' }}>
+          <Harbor />
+        </Box>
         <Box sx={{ display: 'flex', alignItems: 'center', fontSize: '0.66rem' }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.4, fontWeight: 600 }}><BackIcon sx={{ fontSize: 10 }} />{tr('Wiki', 'Wiki')}</Box>
-          <Box sx={{ flex: 1, textAlign: 'center', color: chrome.textMuted, pr: 3 }}>{page.kind}</Box>
+          <Box sx={{ flex: 1, textAlign: 'center', color: onFrame.paper, pr: 3 }}>{page.kind}</Box>
         </Box>
         <Box sx={{ mt: 0.5, fontFamily: displayFont, fontWeight: 700, fontSize: { xs: '1.1rem', sm: '1.3rem' }, lineHeight: 1.15 }}>{page.title}</Box>
         <Box sx={{ mt: 0.25, fontSize: '0.58rem', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', color: gold.bright }}>{page.role}</Box>

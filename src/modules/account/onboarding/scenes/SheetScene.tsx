@@ -3,14 +3,12 @@ import { Bolt as ConditionIcon, Favorite as HpIcon } from '@mui/icons-material';
 import { CONDITION_COLOR, chrome, HP_COLOR, displayFont, gold, green, greenInk, ink, onSolid, rule, status } from '../../../../theme';
 import { floatUp, pop, pulseAnimation, useReducedMotion } from '../../../../motion/motion';
 import { useAnimatedNumber } from '../../../../motion/useAnimatedNumber';
-import { useSceneClock } from '../useSceneClock';
-import { MiniCard, Portrait, Tap } from '../parts';
+import { Glint, MiniCard, Portrait, Tap } from '../parts';
 import { hpColor } from '../hp';
 import { tr } from '../../../../i18n';
 
 // Os cartões do topo da Ficha Virtual (cabeçalho, Condições, Ações, Pontos de Vida), em miniatura.
 // O mestre aplica 14 de dano → ela fica Amedrontada → conjura Heal (2 ações) → os PV sobem.
-const STEPS = [1100, 1500, 1400, 1300, 1900] as const;
 const MAX = 92;
 const hpAt = (step: number) => (step === 0 ? 92 : step < 4 ? 78 : 89);
 
@@ -34,8 +32,7 @@ const Pip = ({ spent, glyph = '◆', color }: { spent: boolean; glyph?: string; 
   </Box>
 );
 
-export const SheetScene = () => {
-  const step = useSceneClock(STEPS);
+export const SheetScene = ({ step }: { step: number }) => {
   const reduced = useReducedMotion();
   const hp = hpAt(step);
   const shown = useAnimatedNumber(hp);
@@ -79,7 +76,8 @@ export const SheetScene = () => {
         {step === 3 && <Tap id="heal" left="84px" />}
       </MiniCard>
 
-      <MiniCard sx={{ position: 'relative', px: 1.25, py: 1, borderColor: `${HP_COLOR}60`, animation: pulse }}>
+      <MiniCard sx={{ position: 'relative', px: 1.25, py: 1, overflow: 'hidden', borderColor: `${HP_COLOR}60`, animation: pulse }}>
+        {step === 4 && <Glint />}
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 0.5 }}>
           <HpIcon sx={{ fontSize: 18, color: HP_COLOR }} />
           <Box sx={{ fontWeight: 700, fontSize: '0.88rem' }}>{tr('Pontos de Vida', 'Hit Points')}</Box>

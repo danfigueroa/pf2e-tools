@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { keyframes } from '@emotion/react';
-import { PauseRounded, PlayArrowRounded } from '@mui/icons-material';
-import { Box, ButtonBase } from '@mui/material';
-import { chrome, displayFont, gold, green, ink, parchment } from '../../../theme';
+import { ChevronLeft, ChevronRight, PauseRounded, PlayArrowRounded } from '@mui/icons-material';
+import { Box, ButtonBase, IconButton, Typography } from '@mui/material';
+import { chrome, displayFont, gold, green, greenInk, ink, parchment, rule } from '../../../theme';
 import { useReducedMotion } from '../../../motion/motion';
-import { SCENES } from './scenes';
+import { SCENES, type Scene } from './scenes';
 import { SceneFrame } from './SceneFrame';
-import { ScenePlaying } from './useSceneClock';
+import { useSceneClock } from './useSceneClock';
 import { tr } from '../../../i18n';
 
 /** Quanto cada cena fica na tela antes da próxima. */
-const SCENE_MS = 7000;
+const duration = (scene: Scene) => scene.beats.reduce((ms, [delay]) => ms + delay, 0);
 const FADE_MS = 450;
 const SWIPE_PX = 40;
 
@@ -27,21 +27,53 @@ const sceneOut = keyframes`
   100% { opacity: 0; transform: translateY(-6px) scale(0.98); }
 `;
 
+const cueIn = keyframes`
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+`;
+
+function Demo({ scene, playing, reduced, paused, guided }: {
+  scene: Scene; playing: boolean; reduced: boolean; paused: boolean; guided: boolean;
+}) {
+  const current = useSceneClock(scene, playing, reduced, paused);
+  const Icon = scene.Icon;
+  return (
+    <SceneFrame label={scene.fullLabel ?? scene.label} dark={scene.dark} tabbed={!guided}
+      footer={guided && (
+        <Box sx={{ color: chrome.text, bgcolor: green.deepest, borderTop: `1px solid ${gold.main}77`, px: 1.75, py: 1.25 }}>
+          <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', minHeight: 30 }}>
+            <Icon sx={{ fontSize: 19, color: gold.bright }} />
+            <Box key={current} sx={{ fontSize: { xs: '.87rem', sm: '1rem' }, fontWeight: 600, lineHeight: 1.2, animation: `${cueIn} 280ms ease-out` }}>
+              {scene.beats[current][1]}
+            </Box>
+          </Box>
+          <Box sx={{ display: 'flex', gap: .5, mt: .75 }}>
+            {scene.beats.map(([,label], i) =>
+              <Box key={label} sx={{ flex: 1, height: 3, borderRadius: 1, bgcolor: i <= current ? gold.bright : chrome.lineStrong, transition: 'background-color 260ms' }} />)}
+          </Box>
+        </Box>
+      )}>
+      <scene.Scene step={current} playing={playing} />
+    </SceneFrame>
+  );
+}
+
 /**
  * A vitrine da tela de entrada: uma cena por vez, trocando sozinha. Só a cena da vez (e a
  * que está saindo, durante o crossfade) fica montada. Quem marca o tempo é a barra de
  * progresso (CSS), e o fim dela troca a cena: com o mouse em cima ela para; com a aba oculta
  * ou a vitrine fora da tela, para a cena também. Movimento reduzido: só troca pelos botões.
  */
-export const Showcase = () => {
+export const Showcase = ({ guided = false, covered = false }: { guided?: boolean; covered?: boolean }) => {
   const reduced = useReducedMotion();
+  const [replay, setReplay] = useState(0);
   const [index, setIndex] = useState(0);
   const [leaving, setLeaving] = useState<number | null>(null);
   const [paused, setPaused] = useState(false);
   const [navFocused, setNavFocused] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [hidden, setHidden] = useState(() => typeof document !== 'undefined' && document.hidden);
-  const [onScreen, setOnScreen] = useState(true);
+  const [onScreen, setOnScreen] = useState(() => typeof IntersectionObserver === 'undefined');
   const root = useRef<HTMLDivElement>(null);
   const pointerX = useRef<number | null>(null);
 
@@ -52,9 +84,9 @@ export const Showcase = () => {
   }, []);
 
   useEffect(() => {
-    const el = root.current;
+    const el = root.current?.querySelector('[data-stage]') ?? root.current;
     if (!el || typeof IntersectionObserver === 'undefined') return;
-    const io = new IntersectionObserver(([entry]) => setOnScreen(entry.isIntersecting && entry.intersectionRatio >= 0.25), { threshold: 0.25 });
+    const io = new IntersectionObserver(([entry]) => setOnScreen(entry.isIntersecting && entry.intersectionRatio >= 0.55), { threshold: 0.55 });
     io.observe(el);
     return () => io.disconnect();
   }, []);
@@ -66,12 +98,23 @@ export const Showcase = () => {
   }, [leaving]);
 
   // A cena anima sempre que alguém pode vê-la; o mouse em cima só segura a troca.
-  const playing = !paused && !hidden && onScreen && !reduced;
+  const playing = !covered && !paused && !hidden && onScreen && !reduced;
   const advancing = playing && !hovered && !navFocused;
+  // Ao sair da pausa manual em outra cena, recomece do primeiro passo.
+  const [changedWhilePaused, setChangedWhilePaused] = useState(false);
+  const togglePause = () => {
+    if (paused && changedWhilePaused) setReplay(r => r + 1);
+    setChangedWhilePaused(false);
+    setPaused(!paused);
+  };
 
   const go = (raw: number) => {
     const next = (raw + SCENES.length) % SCENES.length;
-    if (next === index) return;
+    if (next === index) {
+      if (!reduced && !paused) setReplay(r => r + 1);
+      return;
+    }
+    if (paused) setChangedWhilePaused(true);
     setLeaving(reduced ? null : index);
     setIndex(next);
   };
@@ -98,7 +141,7 @@ export const Showcase = () => {
     const s = SCENES[i];
     return (
       <Box
-        key={s.id}
+        key={`${s.id}-${replay}`}
         aria-hidden
         sx={{
           gridArea: '1 / 1',
@@ -107,19 +150,75 @@ export const Showcase = () => {
           animation: reduced || leaving === null ? 'none' : `${entering ? sceneIn : sceneOut} ${FADE_MS}ms cubic-bezier(.2,.8,.2,1) forwards`,
           // A cena congela junto com a vitrine (as animações CSS de dentro também); com
           // movimento reduzido ela é só o quadro final, sem animação nenhuma.
-          '& *': reduced
+          '& *': reduced || paused
             ? { animation: 'none !important', transition: 'none !important' }
-            : playing ? undefined : { animationPlayState: 'paused' },
+            : playing ? undefined : { animationPlayState: 'paused !important' },
         }}
       >
-        <ScenePlaying.Provider value={entering && playing}>
-          <SceneFrame label={s.fullLabel ?? s.label} dark={s.dark} tabbed>
-            <s.Scene />
-          </SceneFrame>
-        </ScenePlaying.Provider>
+        <Demo scene={s} playing={entering && playing} reduced={reduced} paused={paused} guided={guided} />
       </Box>
     );
   };
+
+  if (guided) {
+    const controls = [
+      { id: 'previous', label: tr('Anterior', 'Previous'), Icon: ChevronLeft, action: () => go(index - 1) },
+      ...(reduced ? [] : [{
+        id: 'play', label: paused ? tr('Continuar apresentação', 'Resume tour') : tr('Pausar apresentação', 'Pause tour'),
+        Icon: paused ? PlayArrowRounded : PauseRounded, action: togglePause,
+      }]),
+      { id: 'next', label: tr('Próxima', 'Next'), Icon: ChevronRight, action: () => go(index + 1) },
+    ];
+    return (
+      <Box ref={root} id="conheca-o-covil" tabIndex={-1} role="region" aria-labelledby="tour-title"
+        aria-roledescription={tr('carrossel', 'carousel')}
+        onPointerEnter={e => setHovered(e.pointerType === 'mouse')} onPointerLeave={() => setHovered(false)}
+        sx={{
+          display: 'grid', alignItems: 'center', scrollMarginTop: 24,
+          gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 2fr) minmax(0, 3fr)' },
+          gridTemplateAreas: { xs: '"head" "nav" "stage" "caption"', md: '"head stage" "nav stage" "caption stage"' },
+          columnGap: { md: 4, lg: 8 }, rowGap: 2.5, '& .Mui-focusVisible': { outlineColor: greenInk.main },
+        }}>
+        <Box sx={{ gridArea: 'head', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, flexWrap: 'wrap' }}>
+          <Typography id="tour-title" variant="h2">{tr('Na mesa', 'At the table')}</Typography>
+          <Box sx={{ display: 'flex', gap: .5 }}>
+            {controls.map(({ id, label, Icon, action }) =>
+              <IconButton key={id} aria-label={label} title={label}
+                onClick={action} sx={{ width: 40, height: 40, border: `1px solid ${rule}`, color: greenInk.main }}><Icon /></IconButton>)}
+          </Box>
+        </Box>
+        <Box role="group" aria-label={tr('Escolher ferramenta', 'Choose a tool')} onKeyDown={onKeyDown}
+          onFocus={() => setNavFocused(true)} onBlur={e => setNavFocused(e.currentTarget.contains(e.relatedTarget))}
+          sx={{ gridArea: 'nav', display: 'grid', gap: 1, gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(4, minmax(0, 1fr))', md: 'repeat(2, minmax(0, 1fr))' } }}>
+          {SCENES.map((s, i) => {
+            const active = i === index;
+            const Icon = s.Icon;
+            return <ButtonBase key={s.id} onClick={() => go(i)} aria-pressed={active}
+              sx={{ position: 'relative', overflow: 'hidden', borderRadius: 1.5, minHeight: 45, gap: 1, px: { xs: 1, lg: 2 },
+                justifyContent: 'start', textAlign: 'left', fontWeight: 600, fontSize: { xs: '.88rem', lg: '1rem' },
+                border: `1px solid ${active ? green.light : rule}`, color: active ? chrome.text : ink.primary,
+                bgcolor: active ? green.main : 'transparent', '&:hover': { bgcolor: active ? green.main : parchment.page },
+                '@media (prefers-reduced-motion: no-preference)': { transition: 'background-color 200ms, color 200ms' } }}>
+              <Icon sx={{ fontSize: 19, color: active ? gold.bright : greenInk.mid }} />
+              {s.label}
+              {active && !reduced && <Box key={replay} aria-hidden onAnimationEnd={() => go(index + 1)}
+                sx={{ position: 'absolute', inset: 'auto 0 0', height: 3, bgcolor: gold.bright, transformOrigin: 'left',
+                  animation: `${fill} ${duration(scene)}ms linear forwards`, animationPlayState: advancing ? 'running' : 'paused' }} />}
+            </ButtonBase>;
+          })}
+        </Box>
+        <Box data-stage sx={{ gridArea: 'stage', minWidth: 0, display: 'grid', userSelect: 'none', touchAction: 'pan-y' }}
+          onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerCancel={() => { pointerX.current = null; }}>
+          {leaving !== null && leaving !== index && stage(leaving, false)}
+          {stage(index, true)}
+        </Box>
+        <Box aria-live={advancing ? 'off' : 'polite'} aria-atomic sx={{ gridArea: 'caption', minHeight: { xs: 124, sm: 98, md: 135, lg: 100 } }}>
+          <Typography variant="h3" sx={{ mb: .75 }}>{scene.title}</Typography>
+          <Typography sx={{ color: ink.secondary }}>{scene.text}</Typography>
+        </Box>
+      </Box>
+    );
+  }
 
   return (
     <Box
@@ -158,7 +257,7 @@ export const Showcase = () => {
           bgcolor: { lg: green.deepest }, borderTopRightRadius: { lg: 14 },
         }}>
           <ButtonBase
-            onClick={() => setPaused(!paused)}
+            onClick={togglePause}
             aria-label={paused ? tr('Continuar apresentação', 'Resume tour') : tr('Pausar apresentação', 'Pause tour')}
             title={paused ? tr('Continuar apresentação', 'Resume tour') : tr('Pausar apresentação', 'Pause tour')}
             sx={{ width: 40, height: 40, borderRadius: '50%', color: chrome.text, border: `1px solid ${chrome.lineStrong}`,
@@ -213,9 +312,9 @@ export const Showcase = () => {
               }}>
               {s.label}
               {active && (
-                <Box aria-hidden onAnimationEnd={() => go(index + 1)} sx={{
+                <Box key={replay} aria-hidden onAnimationEnd={() => go(index + 1)} sx={{
                   position: 'absolute', inset: { xs: 'auto 0 0', lg: '0 0 auto' }, height: 3, backgroundColor: { xs: gold.bright, lg: gold.main }, transformOrigin: 'left',
-                  animation: reduced ? 'none' : `${fill} ${SCENE_MS}ms linear forwards`,
+                  animation: reduced ? 'none' : `${fill} ${duration(scene)}ms linear forwards`,
                   animationPlayState: advancing ? 'running' : 'paused',
                 }} />
               )}

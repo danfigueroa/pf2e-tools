@@ -79,3 +79,17 @@ export const Tap = ({ id, top = '50%', left = '50%' }: { id: string | number; to
     }}
   />
 );
+
+const sweep = keyframes`
+  from { transform: translateX(-110%); }
+  to { transform: translateX(110%); }
+`;
+
+/** Reflexo curto no elemento que acabou de receber o resultado. */
+export function Glint() {
+  return <Box component="span" aria-hidden sx={{
+    position: 'absolute', inset: 0, pointerEvents: 'none', transform: 'translateX(110%)',
+    background: `linear-gradient(115deg, transparent 32%, ${gold.bright}66 49%, transparent 64%)`,
+    animation: `${sweep} 840ms 160ms ease-out both`,
+  }} />;
+}

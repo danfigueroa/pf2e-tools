@@ -2,14 +2,13 @@ import { keyframes } from '@emotion/react';
 import { Box } from '@mui/material';
 import { Close as CloseIcon, Share as ShareIcon } from '@mui/icons-material';
 import { displayFont, gold, green, greenInk, ink, onFrame, parchment, rule } from '../../../../theme';
-import { useSceneClock } from '../useSceneClock';
+import { Harbor } from '../Harbor';
 import { Tap } from '../parts';
 import { tr } from '../../../../i18n';
 
 // A preparação de uma sessão no Diário de Campanha (abas, texto com link da Wiki, o trecho "Para os
 // jogadores" com "Mostrar à mesa") e o cartão que chega à tela dos jogadores (o `HandoutCard`).
 // Lendo a preparação → toque em "Mostrar à mesa" → o cartão aparece para a mesa.
-const STEPS = [1700, 800, 3300] as const;
 const TABS = [
   { label: tr('Preparação', 'Prep') },
   { label: tr('Cenas', 'Scenes'), count: '1/3' },
@@ -20,19 +19,18 @@ const letter = tr('A carta do capitão', 'The captain\'s letter');
 const letterText = tr('“Se a maré subir antes do sino, não abram o portão.”', '“If the tide rises before the bell, do not open the gate.”');
 
 const rise = keyframes`
-  0% { opacity: 0; transform: translateY(24px) scale(0.97); }
+  0% { opacity: 0; transform: translateY(68px) scale(0.9); }
   100% { opacity: 1; transform: none; }
 `;
 
-export const JournalScene = () => {
-  const step = useSceneClock(STEPS);
+export const JournalScene = ({ step }: { step: number }) => {
   const shown = step === 2;
 
   return (
     <Box sx={{ position: 'absolute', inset: 0, p: { xs: 1.25, sm: 1.5 }, color: ink.primary }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <Box sx={{ flex: 1, minWidth: 0, fontFamily: displayFont, fontWeight: 700, fontSize: '0.9rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-          {tr('Sessão 12 — A Torre Afogada', 'Session 12 — The Drowned Tower')}
+          {tr('12 · A Torre Afogada', '12 · The Drowned Tower')}
         </Box>
         <Box sx={{ px: 1, py: 0.2, borderRadius: 4, fontSize: '0.64rem', bgcolor: parchment.sunken, whiteSpace: 'nowrap' }}>{tr('Planejada', 'Planned')}</Box>
       </Box>
@@ -65,19 +63,23 @@ export const JournalScene = () => {
       </Box>
 
       {shown && (
-        <Box sx={{
-          position: 'absolute', left: { xs: 8, sm: 24 }, right: { xs: 8, sm: 24 }, bottom: 8, zIndex: 2, overflow: 'hidden', borderRadius: 2,
-          bgcolor: parchment.paper, border: `1px solid ${gold.main}`, boxShadow: '0 10px 28px #00000059', animation: `${rise} 420ms cubic-bezier(.2,.8,.2,1)`,
-        }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, pl: 1.25, pr: 0.75, py: 0.4, bgcolor: green.main, borderBottom: `2px solid ${gold.main}` }}>
-            <Box sx={{ flex: 1, minWidth: 0, fontSize: '0.72rem', color: onFrame.paper }}>
-              <Box component="strong" sx={{ color: gold.bright }}>{tr('O GM', 'The GM')}</Box>{tr(' mostrou à mesa', ' showed the table')}
+        <Box sx={{ position: 'absolute', inset: 0, bgcolor: green.deepest, display: 'grid', alignContent: 'center',
+          background: `radial-gradient(ellipse at top, ${green.mid}, ${green.deepest})` }}>
+          <Box sx={{
+            position: 'relative', mx: { xs: 1.5, sm: 4 }, overflow: 'hidden', borderRadius: 2,
+            bgcolor: parchment.paper, border: `1px solid ${gold.main}`, boxShadow: `0 10px 28px ${green.deepest}99`, animation: `${rise} 420ms cubic-bezier(.2,.8,.2,1)`,
+          }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, pl: 1.25, pr: 0.75, py: 0.4, bgcolor: green.main, borderBottom: `2px solid ${gold.main}` }}>
+              <Box sx={{ flex: 1, minWidth: 0, fontSize: '0.72rem', color: onFrame.paper }}>
+                <Box component="strong" sx={{ color: gold.bright }}>{tr('O GM', 'The GM')}</Box>{tr(' mostrou à mesa', ' showed the table')}
+              </Box>
+              <CloseIcon sx={{ fontSize: 15, color: onFrame.paper }} />
             </Box>
-            <CloseIcon sx={{ fontSize: 15, color: onFrame.paper }} />
-          </Box>
-          <Box sx={{ px: 1.25, py: 0.9 }}>
-            <Box sx={{ fontFamily: displayFont, fontWeight: 700, fontSize: '0.9rem', color: greenInk.main, mb: 0.4 }}>{letter}</Box>
-            <Box sx={{ fontSize: '0.75rem', fontStyle: 'italic' }}>{letterText}</Box>
+            <Box sx={{ height: { xs: 74, sm: 94 } }}><Harbor /></Box>
+            <Box sx={{ px: 1.5, py: 1.1 }}>
+              <Box sx={{ fontFamily: displayFont, fontWeight: 700, fontSize: '0.9rem', color: greenInk.main, mb: 0.4 }}>{letter}</Box>
+              <Box sx={{ fontSize: '0.75rem', fontStyle: 'italic' }}>{letterText}</Box>
+            </Box>
           </Box>
         </Box>
       )}

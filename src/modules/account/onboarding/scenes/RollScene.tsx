@@ -1,9 +1,8 @@
 import { keyframes } from '@emotion/react';
 import { Box } from '@mui/material';
-import { DiceTray } from '../../../../motion/DiceTray';
+import { D20 } from '../D20';
 import { MAGUS_COLOR, RAGE_COLOR, gold, green, greenInk, ink, mapChrome, onFrame } from '../../../../theme';
-import { useSceneClock } from '../useSceneClock';
-import { Kicker, MiniCard, Tap } from '../parts';
+import { Kicker, MiniCard, Portrait, Tap, Glint } from '../parts';
 import { tr } from '../../../../i18n';
 
 // O cartão "Salvaguardas" da ficha e, por cima, o cartão de rolagem que aparece na tela de toda a mesa
@@ -19,15 +18,24 @@ const ROLLS = [
   { who: 'Korvak', title: tr('Atletismo', 'Athletics'), d20: 9, mod: 16, color: RAGE_COLOR, parts: tr('Ficha +16', 'Sheet +16') },
 ] as const;
 // O toque na Vontade → a rolagem da Seraphine → a da Bruma, na tela de outro jogador → a do Korvak.
-const STEPS = [800, 3000, 3000, 3000] as const;
 
 const slideIn = keyframes`
   0% { opacity: 0; transform: translateY(-16px) scale(0.96); }
   100% { opacity: 1; transform: none; }
 `;
 
-export const RollScene = () => {
-  const step = useSceneClock(STEPS);
+const answer = keyframes`
+  from { opacity: 0; transform: scale(.82); }
+  70% { opacity: 1; transform: scale(1.09); }
+  to { opacity: 1; transform: none; }
+`;
+const received = keyframes`
+  0% { opacity: .2; transform: translateY(6px); }
+  70% { opacity: 1; transform: translateY(-3px); }
+  100% { opacity: 1; transform: none; }
+`;
+
+export const RollScene = ({ step, playing }: { step: number; playing: boolean }) => {
   const roll = step > 0 ? ROLLS[step - 1] : null;
   const bruma = ROLLS[1];
   const total = roll ? roll.d20 + roll.mod - (roll === bruma ? 5 : 0) : 0;
@@ -47,35 +55,46 @@ export const RollScene = () => {
         </Box>
       </MiniCard>
 
-      {roll && (
-        <Box
-          key={step}
-          sx={{
-            position: 'relative',
-            zIndex: 2,
-            mx: 'auto',
-            width: 'min(300px, 100%)',
-            px: 1.5,
-            py: 1,
-            borderRadius: 2,
-            backgroundColor: `${mapChrome.label}F2`,
-            border: `2px solid ${gold.main}`,
-            boxShadow: '0 6px 24px #00000080',
-            color: onFrame.page,
-            textAlign: 'center',
-            animation: `${slideIn} 380ms cubic-bezier(.2,.8,.2,1)`,
-          }}
-        >
-          <Box sx={{ fontSize: '0.72rem', fontWeight: 700, color: gold.bright, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            {roll.who} · {roll.title}
+      <Box sx={{ position: 'relative', mx: 'auto', maxWidth: 365, p: 1.25, borderRadius: 2,
+        overflow: 'hidden', backgroundColor: mapChrome.label, border: `1px solid ${gold.main}`, color: onFrame.page }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: .75 }}>
+          <Box sx={{ flex: 1, fontWeight: 700, fontSize: '.75rem', color: gold.bright }}>
+            {tr('Rolagens da mesa', 'Table rolls')}
           </Box>
-          <Box sx={{ mt: 0.5 }}>
-            <DiceTray dice={[{ faces: 20, value: roll.d20 }]} flat={roll.mod - (roll === bruma ? 5 : 0)} total={total} color={roll.color} compact />
-          </Box>
-          <Box sx={{ fontSize: '0.68rem', color: `${onFrame.page}CC` }}>{roll.parts}</Box>
+          {ROLLS.map((r, i) => (
+            <Box key={`${step}-${r.who}`} sx={{ animation: roll ? `${received} 480ms ${950+i*125}ms ease-out both` : 'none' }}>
+              <Portrait text={r.who.slice(0,2).toUpperCase()} color={r.color} ring={gold.bright} size={23} />
+            </Box>
+          ))}
         </Box>
-      )}
-
+        {roll ? (
+          <Box key={step} sx={{ display: 'flex', gap: 1.5, pt: .5, alignItems: 'center', animation: `${slideIn} 360ms ease-out` }}>
+            <Box sx={{ width: 78, height: 78, flexShrink: 0 }}>
+              <D20 value={roll.d20} animate={playing} />
+            </Box>
+            <Box sx={{ minWidth: 0 }}>
+              <Box sx={{ fontSize: '.8rem', fontWeight: 700, lineHeight: 1.2 }}>{roll.who} · {roll.title}</Box>
+              <Box sx={{ animation: `${answer} 340ms 850ms ease-out both`, transformOrigin: 'left center' }}>
+                <Box sx={{ fontSize: '1rem', fontWeight: 700, lineHeight: 1.3 }}>
+                  {roll.d20} + {total - roll.d20} = <Box component="span" sx={{ fontSize: '1.5rem', color: gold.bright }}>{total}</Box>
+                </Box>
+                <Box sx={{ fontSize: '.7rem', lineHeight: 1.2 }}>
+                  {roll.d20 === 20 ? tr('20 natural!', 'Natural 20!') : roll.parts}
+                </Box>
+              </Box>
+            </Box>
+            {roll.d20 === 20 && <Glint />}
+          </Box>
+        ) : (
+          <Box sx={{ display: 'flex', alignItems: 'center', height: 82, gap: 1.5 }}>
+            <Portrait text="SE" color={green.light} size={46} ring={gold.bright} />
+            <Box>
+              <Box sx={{ fontWeight: 700 }}>Seraphine</Box>
+              <Box sx={{ fontSize: '.8rem' }}>{tr('Salvaguarda de Vontade', 'Will save')} · +15</Box>
+            </Box>
+          </Box>
+        )}
+      </Box>
     </Box>
   );
 };

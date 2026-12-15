@@ -3,7 +3,6 @@ import { Favorite as HpIcon, NavigateNext as NextIcon, Shield as AcIcon } from '
 import { HP_COLOR, gold, green, greenInk, ink, onFrame, parchment, rule } from '../../../../theme';
 import { floatUp, pop, pulseAnimation, useReducedMotion } from '../../../../motion/motion';
 import { useAnimatedNumber } from '../../../../motion/useAnimatedNumber';
-import { useSceneClock } from '../useSceneClock';
 import { Tap } from '../parts';
 import { hpColor } from '../hp';
 import { tr } from '../../../../i18n';
@@ -18,7 +17,6 @@ const COMBATANTS = [
 // Um passo por turno, duas rodadas. Na vez da Bruma o guerreiro toma o golpe; no começo da
 // rodada seguinte a Seraphine o derruba, e o turno dele passa direto.
 const TURNS = [0, 1, 2, 3, 0, 2, 3] as const;
-const STEPS = [1300, 1300, 1600, 1300, 1700, 1300, 1300] as const;
 const HP = [92, 18, 61, 16] as const;
 const goblinHp = (step: number) => (step < 2 ? 18 : step < 4 ? 7 : 0);
 
@@ -79,8 +77,7 @@ const Row = ({ i, step }: { i: number; step: number }) => {
   );
 };
 
-export const InitiativeScene = () => {
-  const step = useSceneClock(STEPS);
+export const InitiativeScene = ({ step }: { step: number }) => {
   const round = step < 4 ? 2 : 3;
   const active = COMBATANTS[TURNS[step]];
 
