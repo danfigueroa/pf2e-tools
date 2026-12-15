@@ -20,7 +20,7 @@ import {
     Typography,
 } from '@mui/material'
 import {
-    Add as AddIcon,
+    Add as AddIcon, Close, Layers, Map as MapIcon, GridOn,
     Campaign as ActivateIcon,
     Delete as DeleteIcon,
     Edit as EditIcon,
@@ -37,7 +37,7 @@ import {
     setMapVisibility,
     type MapSummary,
 } from '../../../services/maps'
-import { gold, ink } from '../../../theme'
+import { chrome, gold, green, greenInk, ink, rule } from '../../../theme'
 import { tr } from '../../../i18n'
 
 interface Props {
@@ -60,6 +60,9 @@ export const MapListDrawer = ({ open, currentId, gm, onClose, onOpenMap }: Props
     const [activeId, setActiveId] = useState<string | null>(null)
     const [error, setError] = useState<string | null>(null)
     const [name, setName] = useState('')
+    const [query, setQuery] = useState('')
+    const close = () => { setQuery(''); onClose() }
+    const matches = maps?.filter(map => map.name.toLowerCase().includes(query.trim().toLowerCase()))
     const [busy, setBusy] = useState(false)
     const [renaming, setRenaming] = useState<MapSummary | null>(null)
     const [newName, setNewName] = useState('')
@@ -101,14 +104,21 @@ export const MapListDrawer = ({ open, currentId, gm, onClose, onOpenMap }: Props
         <Drawer
             anchor="right"
             open={open}
-            onClose={onClose}
-            slotProps={{ paper: { sx: { width: 340, maxWidth: '100vw' } } }}
+            onClose={close}
+            slotProps={{ paper: { sx: { width: 450, maxWidth: '100vw' } } }}
         >
             <Box sx={{ p: 2, display: 'flex', flexDirection: 'column', gap: 1.5, height: '100%' }}>
-                <Typography variant="h5" component="h2" sx={{ fontWeight: 700 }}>
-                    {tr('Mapas da sessão', 'Session maps')}</Typography>
-                <Box sx={{ height: 2, width: 120, backgroundColor: gold.main }} />
-
+                <Box sx={{ mx: -2, mt: -2, p: 2, display: 'flex', alignItems: 'center', gap: 1.5, bgcolor: green.main, color: chrome.text,
+                    borderBottom: `2px solid ${gold.main}` }}>
+                    <Layers sx={{ color: gold.bright }} />
+                    <Typography variant="h5" component="h2" sx={{ flex: 1, fontWeight: 700 }}>
+                        {tr('Mapas da sessão', 'Session maps')}</Typography>
+                    <IconButton onClick={close} aria-label={tr('Fechar mapas', 'Close maps')} sx={{ color: chrome.text }}><Close /></IconButton>
+                </Box>
+                <Typography variant="body2" sx={{ color: ink.secondary }}>
+                    {gm ? tr('Novos mapas são privados. Abrir um mapa aqui não move a mesa.', 'New maps are private. Opening a map here does not move the table.')
+                        : tr('Escolha um mapa revelado pelo GM.', 'Choose a map revealed by the GM.')}
+                </Typography>
                 {gm && (
                     <Box
                         component="form"
@@ -130,13 +140,15 @@ export const MapListDrawer = ({ open, currentId, gm, onClose, onOpenMap }: Props
 
                 {error && <Typography color="error" variant="body2">{error}</Typography>}
 
+                <TextField size="small" type="search" label={tr('Buscar mapa', 'Find a map')} value={query} onChange={e => setQuery(e.target.value)} />
                 <List disablePadding sx={{ flex: 1, overflow: 'auto' }}>
                     {maps?.length === 0 && (
                         <Typography variant="body2" sx={{ color: ink.secondary, py: 2 }}>
                             {gm ? tr('Nenhum mapa ainda.', 'No maps yet.') : tr('Nenhum mapa revelado ainda. O GM cria e revela os mapas.', 'No map revealed yet. The GM creates and reveals the maps.')}
                         </Typography>
                     )}
-                    {maps?.map((map) => (
+                    {!!maps?.length && !matches?.length && <Typography variant="body2">{tr('Nenhum mapa encontrado.', 'No matching maps.')}</Typography>}
+                    {matches?.map((map) => (
                         <ListItem
                             key={map.id}
                             disablePadding
@@ -184,13 +196,15 @@ export const MapListDrawer = ({ open, currentId, gm, onClose, onOpenMap }: Props
                                     </IconButton>
                                 </Box>
                             )}
-                            sx={{ '& .MuiListItemButton-root': { pr: gm ? 22 : 2 } }}
+                            sx={{ mb: 1, border: `1px solid ${map.id === currentId ? greenInk.main : rule}`, borderRadius: 3, overflow: 'hidden',
+                                '& .MuiListItemSecondaryAction-root': { right: 4 }, '& .MuiListItemButton-root': { pr: gm ? 22 : 2 } }}
                         >
                             <ListItemButton
                                 selected={map.id === currentId}
-                                onClick={() => { onOpenMap(map.id); onClose() }}
-                                sx={{ borderRadius: 1 }}
+                                onClick={() => { onOpenMap(map.id); close() }}
+                                sx={{ minHeight: 74, gap: 1, pl: 1.25 }}
                             >
+                                {map.hasImage ? <MapIcon sx={{ color: greenInk.main }} /> : <GridOn sx={{ color: greenInk.main }} />}
                                 <ListItemText
                                     primary={map.name}
                                     secondary={(activeId === map.id || map.private) ? (
@@ -199,7 +213,7 @@ export const MapListDrawer = ({ open, currentId, gm, onClose, onOpenMap }: Props
                                             {map.private && <Chip label={tr("Privado", 'Private')} size="small" color="warning" icon={<HideIcon />} component="span" />}
                                         </Box>
                                     ) : null}
-                                    slotProps={{ primary: { sx: { fontWeight: 600 } }, secondary: { component: 'span' } }}
+                                    slotProps={{ primary: { sx: { fontWeight: 700, overflowWrap: 'anywhere' } }, secondary: { component: 'span' } }}
                                 />
                             </ListItemButton>
                         </ListItem>
@@ -207,8 +221,8 @@ export const MapListDrawer = ({ open, currentId, gm, onClose, onOpenMap }: Props
                 </List>
 
                 <Divider />
-                <Typography variant="caption" sx={{ color: ink.secondary }}>
-                    {tr('Apague os mapas depois do jogo: imagem, tokens e posições vão junto. O token de cada personagem fica — ele é da ficha.', 'Delete the maps after the game: image, tokens and positions go with them. Each character\'s token stays — it belongs to the sheet.')}</Typography>
+                {gm && <Typography variant="caption" sx={{ color: ink.secondary }}>
+                    {tr('Apague os mapas depois do jogo: imagem, tokens e posições vão junto. O token de cada personagem fica — ele é da ficha.', 'Delete the maps after the game: image, tokens and positions go with them. Each character\'s token stays — it belongs to the sheet.')}</Typography>}
             </Box>
 
             <Dialog open={!!renaming} onClose={() => setRenaming(null)}>
