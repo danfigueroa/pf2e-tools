@@ -16,6 +16,7 @@ import { diffSheets, type SheetDiff } from '../../character-viewer/sheetDiff';
 import { fetchPublished } from '../../../services/sheets';
 import { useImageUrl } from '../../../services/images';
 import type { Compiled } from '../engine/types';
+import { Seal } from './Chapter';
 import { BandHead, ContentBadge, DiffRows, Medallion, Notice, PendDot, PrereqMark, SectionHead } from './ui';
 import { cardSx, signed, tint } from './uiTokens';
 import { CharacterSummary } from './CharacterSummary';
@@ -215,7 +216,7 @@ export function ApplyDialog({ open, onClose, buildId, slug: buildSlug, compiled,
       <BandHead right={<Box component="span" sx={{ fontVariantNumeric: 'tabular-nums' }}>{pct}%</Box>}>{tr(`Preparando ${name}`, `Preparing ${name}`)}</BandHead>
       <Box sx={{ px: 2, py: 2.25, display: 'flex', flexDirection: 'column', gap: 2 }}>
         <Box role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} sx={{ height: 10, borderRadius: 999, bgcolor: parchment.sunken, overflow: 'hidden' }}>
-          <Box sx={{ height: 1, width: `${pct}%`, bgcolor: greenInk.mid, borderRadius: 999 }} />
+          <Box sx={{ height: 1, width: `${pct}%`, '@media (prefers-reduced-motion: no-preference)': { transition: 'width 280ms ease-out' }, bgcolor: greenInk.mid, borderRadius: 999 }} />
         </Box>
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 1.5 }}>
           {stepRow(stepState(0), tr('Regras compiladas', 'Rules compiled'))}
@@ -235,13 +236,13 @@ export function ApplyDialog({ open, onClose, buildId, slug: buildSlug, compiled,
 
   const ready = center(
     <>
-      <Box sx={{ position: 'relative', width: 140, height: 140, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <Seal><Box sx={{ position: 'relative', width: 140, height: 140, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <Box sx={{ position: 'absolute', inset: 0, borderRadius: '50%', border: `1.5px solid ${gold.main}` }} />
         <Medallion name={name} src={src} size={112} />
         <Box component="span" sx={{ position: 'absolute', right: 6, bottom: 6, width: 40, height: 40, borderRadius: '50%', bgcolor: status.success, color: parchment.paper, border: `3px solid ${parchment.page}`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <DoneIcon />
         </Box>
-      </Box>
+      </Box></Seal>
       <Box component="h3" sx={{ m: 0, font: `700 26px ${displayFont}` }}>{tr(`${name} está na mesa`, `${name} is at the table`)}</Box>
       <Box sx={{ fontSize: 15, color: ink.secondary }}>{tr(`Nível ${lvl}. A mesa já vê os números novos.`, `Level ${lvl}. The table already sees the new numbers.`)}</Box>
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25, width: 1, maxWidth: 300 }}>

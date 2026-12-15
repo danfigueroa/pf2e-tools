@@ -1,3 +1,4 @@
+import { Seal } from './Chapter';
 import { useState } from 'react';
 import { Box, Button, Dialog, IconButton, useMediaQuery, useTheme } from '@mui/material';
 import { Close as CloseIcon, ChevronRight as OpenIcon, InfoOutlined as InfoIcon } from '@mui/icons-material';
@@ -36,10 +37,10 @@ export function LevelUpDialog({ open, onClose, onConfirm, current, next, name, c
   const features = next?.classFeatures.filter((f) => f.level === to) ?? [];
   return (
     <Dialog open={open} onClose={onClose} fullScreen={!wide} fullWidth maxWidth="sm"
-      slotProps={{ paper: { sx: { bgcolor: parchment.page, borderRadius: { sm: '10px' }, overflow: 'hidden', display: 'flex', flexDirection: 'column' } } }}>
+      slotProps={{ paper: { sx: { bgcolor: parchment.page, borderRadius: { sm: '18px' }, overflow: 'hidden', display: 'flex', flexDirection: 'column' } } }}>
       <RuleDialog reading={reading} onClose={() => setReading(null)} />
-      <Box sx={{ bgcolor: chrome.hero, color: chrome.text, borderBottom: `2px solid ${gold.main}`, display: 'flex', alignItems: 'center', gap: 1.75, px: 2, py: 2.25, flex: 'none' }}>
-        <Medallion name={name} src={portrait} size={56} />
+      <Box sx={{ background: `radial-gradient(circle at 12% 50%, ${chrome.active}, ${chrome.hero} 64%)`, color: chrome.text, borderBottom: `2px solid ${gold.main}`, display: 'flex', alignItems: 'center', gap: 1.75, px: 2, py: 2.25, flex: 'none' }}>
+        <Seal><Medallion name={name} src={portrait} size={56} /></Seal>
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Box sx={{ fontSize: 13, color: chrome.textSoft }}>{[name, className].filter(Boolean).join(' · ')}</Box>
           <Box component="h2" sx={{ m: 0, font: `700 30px/1.1 ${displayFont}`, color: chrome.text }}>
