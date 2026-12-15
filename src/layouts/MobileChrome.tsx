@@ -22,7 +22,7 @@ import { ThemeToggle } from '../components/ThemeToggle';
 import { UserAvatar } from '../components/UserAvatar';
 import { tr } from '../i18n';
 import { isCurrent, MOBILE_HEADER_HEIGHT, openSearch, TAB_BAR_HEIGHT } from './navigation';
-import logoSymbol from '../assets/dice-lair-simbolo.svg';
+import { LairLogo } from '../components/LairLogo';
 
 const squareButton = {
   width: 44, height: 44, borderRadius: 1.5, flexShrink: 0,
@@ -50,7 +50,7 @@ export const MobileHeader = ({ onOpenPassword, onOpenPhoto }: { onOpenPassword: 
       }}
     >
       <Box component={Link} to="/" aria-label={tr("Início", 'Home')} sx={{ display: 'flex', flexShrink: 0, mr: 0.25 }}>
-        <Box component="img" src={logoSymbol} alt="" sx={{ width: 32, height: 32 }} />
+        <Box sx={{ bgcolor: green.deepest, borderRadius: 1.5, p: .5 }}><LairLogo symbol width={27} /></Box>
       </Box>
       <ButtonBase
         onClick={(e) => setMesaMenu(e.currentTarget)}

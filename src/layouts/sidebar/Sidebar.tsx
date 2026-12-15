@@ -1,13 +1,12 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Box, ButtonBase, IconButton, Popover, Typography } from '@mui/material';
 import {
-  Casino as DiceIcon,
+  SearchRounded, ChevronLeftRounded as CollapseIcon, Casino as DiceIcon,
   EmojiEvents as TrophyIcon,
   Key as KeyIcon,
   Lock as LockIcon,
   Logout as LogoutIcon,
   UnfoldMore as UnfoldIcon,
-  ViewSidebar as CollapseIcon,
 } from '@mui/icons-material';
 import { Link, useLocation } from 'react-router-dom';
 import { chrome, displayFont, gold, green } from '../../theme';
@@ -22,10 +21,9 @@ import { MesaMenu } from '../../components/MesaSwitcher';
 import { LanguageToggle } from '../../components/LanguageToggle';
 import { ThemeToggle } from '../../components/ThemeToggle';
 import { UserAvatar } from '../../components/UserAvatar';
-import { initialsOf, isCurrent, SECTION_LABEL, visibleNav, type NavItem, type NavSection } from '../navigation';
+import { initialsOf, isCurrent, openSearch, SECTION_LABEL, visibleNav, type NavItem, type NavSection } from '../navigation';
 import { rollHeadline, sessionDate, sessionSince, timeAgo } from '../format';
-import logoHorizontal from '../../assets/dice-lair-logo-horizontal-fundo-escuro.svg';
-import logoSymbol from '../../assets/dice-lair-simbolo.svg';
+import { LairLogo } from '../../components/LairLogo';
 import { tr } from '../../i18n';
 
 // A lista detalhada de quem está na mesa (com o nome do aparelho editável): só baixa ao abrir.
@@ -74,18 +72,26 @@ export const Sidebar = ({ collapsed, onToggleCollapse, onNavigate, onOpenHistory
   return (
     <Box
       sx={{
-        height: '100%', display: 'flex', flexDirection: 'column', gap: 2.5,
-        px: collapsed ? 1.25 : 2, pt: 2.75, pb: 2.5, overflowY: 'auto', overflowX: 'hidden',
+        height: '100%', display: 'flex', flexDirection: 'column', gap: 1.75,
+        px: collapsed ? 1.25 : 1.5, pt: 2, pb: 2.5, overflowY: 'auto', overflowX: 'hidden',
         // A do GM passa da altura da tela: barra fina, para não comer a largura dos textos.
         scrollbarWidth: 'thin', scrollbarColor: `${chrome.line} transparent`,
         bgcolor: green.deepest, color: chrome.text,
+        backgroundImage: `radial-gradient(ellipse 120% 340px at 0 0, ${green.mid}99, transparent)`,
         // A coluna rola quando não cabe: sem isto os itens encolhem no lugar de rolar, e o cartão
         // da mesa (com `overflow: hidden`) sumia, espremido a zero de altura.
         '& > *': { flexShrink: 0 },
       }}
     >
-      <Brand collapsed={collapsed} onToggleCollapse={onToggleCollapse} />
+      <Brand collapsed={collapsed} onToggleCollapse={onToggleCollapse} onNavigate={onNavigate} />
       <MesaCard collapsed={collapsed} />
+      {onToggleCollapse && <ButtonBase onClick={openSearch} title={tr('Buscar página', 'Find a page')} aria-label={tr('Buscar página', 'Find a page')}
+        sx={{ minHeight: 40, px: collapsed ? 0 : 1.5, gap: 1, color: chrome.textSoft, borderRadius: 2, border: `1px solid ${chrome.line}`,
+          fontSize: '.875rem', '&:hover, &:focus-visible': { bgcolor: chrome.raised, borderColor: gold.bright } }}>
+        <SearchRounded fontSize="small" />
+        {!collapsed && <><Box sx={{ flex: 1, textAlign: 'left' }}>{tr('Buscar página', 'Find a page')}</Box>
+          <Box component="kbd" sx={{ color: chrome.textMuted, font: 'inherit', fontSize: '.75rem' }}>{/Mac/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'}</Box></>}
+      </ButtonBase>}
 
       <Box component="nav" aria-label={tr("Navegação principal", 'Main navigation')} sx={{ display: 'flex', flexDirection: 'column', gap: 0.25 }}>
         {sections.map(({ section, items: list }, i) => (
@@ -93,7 +99,8 @@ export const Sidebar = ({ collapsed, onToggleCollapse, onNavigate, onOpenHistory
             {collapsed ? (
               i > 0 && <Box sx={{ height: '1px', bgcolor: chrome.line, mx: 1.5, my: 1.25 }} />
             ) : (
-              <Typography sx={{ ...sectionLabelSx, px: 1.5, pt: i > 0 ? 2.25 : 0.5, pb: 1, display: 'flex', alignItems: 'center', gap: 1 }}>
+              <Typography sx={{ ...sectionLabelSx, color: gold.bright, px: 1.5, pt: i > 0 ? 1.75 : 0.5,
+                '&:after': { content: '""', flex: 1, height: '1px', bgcolor: chrome.line }, pb: 1, display: 'flex', alignItems: 'center', gap: 1 }}>
                 {SECTION_LABEL[section]}
                 {section === 'gm' && <LockIcon sx={{ fontSize: 12 }} />}
               </Typography>
@@ -116,20 +123,18 @@ export const Sidebar = ({ collapsed, onToggleCollapse, onNavigate, onOpenHistory
   );
 };
 
-const Brand = ({ collapsed, onToggleCollapse }: { collapsed: boolean; onToggleCollapse?: () => void }) => (
+const Brand = ({ collapsed, onToggleCollapse, onNavigate }: { onNavigate: () => void; collapsed: boolean; onToggleCollapse?: () => void }) => (
   <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: collapsed ? 'center' : 'space-between', gap: 1.5, pl: collapsed ? 0 : 1, pr: collapsed ? 0 : 0.5, flexDirection: collapsed ? 'column' : 'row' }}>
-    {collapsed ? (
-      <Box component="img" src={logoSymbol} alt="Dice Lair" sx={{ width: 40, height: 40 }} />
-    ) : (
-      <Box component="img" src={logoHorizontal} alt="Dice Lair" sx={{ display: 'block', height: 42, width: 'auto', maxWidth: 180 }} />
-    )}
+    <Box component={Link} to="/" onClick={onNavigate} sx={{ borderRadius: 1, '&:focus-visible': { outline: `2px solid ${gold.bright}` } }}>
+      <LairLogo symbol={collapsed} width={collapsed ? 39 : 166} />
+    </Box>
     {onToggleCollapse && (
       <IconButton
         aria-label={collapsed ? tr('Abrir menu', 'Open menu') : tr('Recolher menu', 'Collapse menu')}
         title={collapsed ? tr('Abrir menu', 'Open menu') : tr('Recolher menu', 'Collapse menu')}
         onClick={onToggleCollapse}
         sx={{
-          width: 44, height: 44, borderRadius: 1.5, border: `1px solid ${chrome.line}`, color: chrome.textMuted,
+          width: 40, height: 40, borderRadius: '50%', border: `1px solid ${chrome.line}`, color: chrome.textMuted,
           transform: collapsed ? 'scaleX(-1)' : undefined,
         }}
       >
@@ -158,7 +163,7 @@ const MesaCard = ({ collapsed }: { collapsed: boolean }) => {
 
   const badge = (
     <Box sx={{
-      width: 40, height: 40, borderRadius: 1.5, bgcolor: gold.bright, color: green.deepest, flexShrink: 0,
+      width: 40, height: 40, clipPath: 'polygon(50% 0,97% 21%,97% 76%,50% 100%,3% 76%,3% 21%)', bgcolor: gold.bright, color: green.deepest, flexShrink: 0,
       display: 'flex', alignItems: 'center', justifyContent: 'center',
       fontFamily: displayFont, fontWeight: 700, fontSize: '0.95rem',
     }}>
@@ -187,7 +192,7 @@ const MesaCard = ({ collapsed }: { collapsed: boolean }) => {
   }
 
   return (
-    <Box sx={{ borderRadius: 2.25, bgcolor: chrome.raised, border: `1px solid ${chrome.line}`, overflow: 'hidden' }}>
+    <Box sx={{ borderRadius: 2.5, bgcolor: chrome.raised, background: `linear-gradient(110deg,${green.mid},${chrome.raised})`, border: `1px solid ${chrome.line}`, overflow: 'hidden' }}>
       <ButtonBase
         onClick={(e) => setMenu(e.currentTarget)}
         aria-haspopup="menu"
@@ -267,8 +272,15 @@ const NavLink = ({ item, collapsed, onNavigate }: { item: NavItem; collapsed: bo
       title={collapsed ? (badge ? `${item.text} · ${badge}` : item.text) : undefined}
       sx={{
         display: 'flex', alignItems: 'center', justifyContent: collapsed ? 'center' : 'flex-start', gap: 1.5,
-        minHeight: 48, pl: collapsed ? 0 : 0.75, pr: collapsed ? 0 : 1.5, borderRadius: 1.75,
+        minHeight: 43, pl: collapsed ? 0 : 0.75, pr: collapsed ? 0 : 1.5, borderRadius: 1.75,
         bgcolor: active ? chrome.active : 'transparent',
+        backgroundImage: active ? `linear-gradient(105deg,${gold.bright}24,transparent)` : undefined,
+        boxShadow: active ? `inset 3px 0 ${gold.bright}` : undefined,
+        '@media (prefers-reduced-motion: no-preference)': {
+          transition: 'background-color 180ms',
+          '& svg': { transition: 'transform 220ms' },
+          '&:hover svg, &:focus-visible svg': { transform: 'translateY(-1px) scale(1.14)' },
+        },
         color: active ? chrome.text : chrome.textSoft,
         fontSize: '0.95rem', fontWeight: active ? 600 : 400,
         '&:hover': { bgcolor: active ? chrome.active : `${chrome.active}99` },
@@ -276,9 +288,9 @@ const NavLink = ({ item, collapsed, onNavigate }: { item: NavItem; collapsed: bo
       }}
     >
       <Box sx={{
-        width: 36, height: 36, borderRadius: 1.25, flexShrink: 0, position: 'relative',
+        width: 32, height: 32, borderRadius: 1.5, flexShrink: 0, position: 'relative',
         display: 'flex', alignItems: 'center', justifyContent: 'center',
-        bgcolor: active ? gold.bright : 'transparent', color: active ? green.deepest : 'inherit',
+        bgcolor: active ? gold.bright : chrome.raised, color: active ? green.deepest : chrome.textSoft,
         '& svg': { fontSize: 20 },
       }}>
         {item.icon}
@@ -311,7 +323,7 @@ const RecentRolls = ({ onOpenHistory }: { onOpenHistory: () => void }) => {
   const { rolls, ready } = useTableRolls();
   const recent = rolls.slice(0, 3);
   return (
-    <Box sx={{ borderRadius: 2.25, bgcolor: chrome.raised, p: 1.75, display: 'flex', flexDirection: 'column', gap: 1.25, mt: 0.5 }}>
+    <Box sx={{ borderRadius: 2.5, bgcolor: chrome.raised, background: `linear-gradient(110deg,${green.mid},${chrome.raised})`, p: 1.75, display: 'flex', flexDirection: 'column', gap: 1.25, mt: 0.5 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
         <Typography noWrap sx={{ ...sectionLabelSx, display: 'flex', alignItems: 'center', gap: 1 }}>
           <DiceIcon sx={{ fontSize: 14, color: gold.bright }} /> {tr(' Últimas rolagens', ' Latest rolls')}</Typography>
