@@ -51,10 +51,10 @@ export function CombatantAfflictions({ afflictions, onSave, onAdvance, onRemove 
                         sx={{
                             border: `1px solid ${due ? status.warning : rule}`,
                             borderLeft: `3px solid ${due ? status.warning : gold.main}`,
-                            borderRadius: 1,
+                            borderRadius: 3,
                             backgroundColor: parchment.sunken,
-                            px: 1,
-                            py: 0.75,
+                            px: 1.5,
+                            py: 1.25,
                         }}
                     >
                         <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 0.75, flexWrap: 'wrap' }}>

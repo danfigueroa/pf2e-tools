@@ -1,3 +1,4 @@
+import ShieldMark from '@mui/icons-material/Shield'
 import { useState } from 'react'
 import {
     Box,
@@ -80,7 +81,7 @@ const ShieldForm = ({ shield, onClose, onSave }: {
 
     return (
         <>
-            <DialogTitle sx={{ fontWeight: 700 }}>{shield ? tr('Editar escudo', 'Edit shield') : tr('Definir escudo', 'Set shield')}</DialogTitle>
+            <DialogTitle sx={{ fontWeight: 700 }}><ShieldMark sx={{ verticalAlign: 'middle', mr: 1 }} />{shield ? tr('Editar escudo', 'Edit shield') : tr('Definir escudo', 'Set shield')}</DialogTitle>
             <DialogContent>
                 <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
                     {tr('Os números estão no stat block: “steel shield (Hardness 5, HP 20, BT 10)”.', 'The numbers are in the stat block: “steel shield (Hardness 5, HP 20, BT 10)”.')}</Typography>

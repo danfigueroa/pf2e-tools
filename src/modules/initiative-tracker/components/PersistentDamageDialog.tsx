@@ -1,3 +1,4 @@
+import WhatshotMark from '@mui/icons-material/Whatshot'
 // Aplicar dano persistente num combatente.
 //
 // O par que o RAW pede é curto — fórmula e tipo —, então o diálogo é curto: um
@@ -60,7 +61,7 @@ export function PersistentDamageDialog({ open, targetName, onClose, onApply }: P
 
     return (
         <Dialog open={open} onClose={onClose} fullScreen={fullScreen} maxWidth="xs" fullWidth>
-            <DialogTitle sx={{ fontWeight: 700 }}>
+            <DialogTitle sx={{ fontWeight: 700 }}><WhatshotMark sx={{ verticalAlign: 'middle', mr: 1 }} />
                 {tr('Dano persistente', 'Persistent damage')}{targetName ? ` — ${targetName}` : ''}
             </DialogTitle>
             <DialogContent sx={{ px: { xs: 1.5, sm: 3 } }}>

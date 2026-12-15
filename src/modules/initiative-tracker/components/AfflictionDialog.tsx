@@ -1,3 +1,4 @@
+import CoronavirusMark from '@mui/icons-material/Coronavirus'
 // Aplicar um veneno ou doença num combatente.
 //
 // Busca na AON (~230 aflições com estágios) e pede o grau da salvaguarda
@@ -87,7 +88,7 @@ export function AfflictionDialog({ open, targetName, onClose, onApply }: Props) 
 
     return (
         <Dialog open={open} onClose={onClose} fullScreen={fullScreen} maxWidth="sm" fullWidth>
-            <DialogTitle sx={{ fontWeight: 700 }}>
+            <DialogTitle sx={{ fontWeight: 700 }}><CoronavirusMark sx={{ verticalAlign: 'middle', mr: 1 }} />
                 {tr('Aplicar aflição', 'Apply affliction')}{targetName ? ` — ${targetName}` : ''}
             </DialogTitle>
             <DialogContent sx={{ px: { xs: 1.5, sm: 3 } }}>
@@ -126,7 +127,7 @@ export function AfflictionDialog({ open, targetName, onClose, onApply }: Props) 
                                         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setChosen(def) }
                                     }}
                                     sx={{
-                                        p: 1, borderRadius: 1, cursor: 'pointer',
+                                        p: 1.5, borderRadius: 3, cursor: 'pointer',
                                         border: `1px solid ${rule}`,
                                         backgroundColor: parchment.sunken,
                                         '&:hover': { borderColor: gold.main },
@@ -159,9 +160,9 @@ export function AfflictionDialog({ open, targetName, onClose, onApply }: Props) 
                             <Chip size="small" label={tr("Virulento", 'Virulent')} sx={{ mt: 1 }} />
                         )}
 
-                        <Box sx={{ mt: 1.5, border: `1px solid ${rule}`, borderRadius: 1 }}>
+                        <Box sx={{ mt: 1.5, display: 'grid', gap: 1 }}>
                             {chosen.stages.map((s, i) => (
-                                <Box key={i} sx={{ px: 1, py: 0.75, borderTop: i ? `1px solid ${rule}88` : 'none' }}>
+                                <Box key={i} sx={{ px: 1.5, py: 1, borderRadius: 3, borderLeft: `3px solid ${gold.main}`, bgcolor: gold.main + '16' }}>
                                     <Typography variant="caption" sx={{ fontWeight: 700, color: gold.deep }}>
                                         {tr('Estágio ', 'Stage ')}{i + 1}
                                         {s.durationRaw ? ` · ${s.durationRaw}` : ''}
