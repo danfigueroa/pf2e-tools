@@ -33,6 +33,7 @@ const split = (c: Compiled) => ({ warnings: c.warnings.filter((w) => w.level !==
 function Lists({ compiled, onGo, onDiscard, canEdit, onAllow, name, filter }: PendingPanelProps & { filter: Filter }) {
   const { pending } = compiled;
   const { warnings, notes } = split(compiled);
+  const [expanded, setExpanded] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
   const label = (p: Pending) => (p.missing > 1 ? `${p.label} (${p.missing})` : p.label);
   const allowLabel = name.trim() ? tr(`Liberar para ${name.trim()}`, `Allow for ${name.trim()}`) : tr('Liberar para este personagem', 'Allow for this character');
@@ -47,11 +48,14 @@ function Lists({ compiled, onGo, onDiscard, canEdit, onAllow, name, filter }: Pe
         <>
           <Label>{tr(`Pendências · ${pending.length}`, `To do · ${pending.length}`)}</Label>
           {pending.length === 0 && <Box sx={{ fontSize: 14, color: ink.secondary }}>{tr('Nada pendente.', 'Nothing to do.')}</Box>}
-          {pending.map((p) => (
+          {pending.slice(0, expanded ? undefined : 4).map((p) => (
             <SlotCard key={p.key} look="todo" kicker={`${tr(`Nível ${p.level}`, `Level ${p.level}`)} · ${TAB_LABEL[tabOf(p.key)]}`} name={label(p)}
               onClick={() => onGo(tabOf(p.key), p.key)}
               trailing={<Box component="span" sx={{ display: 'flex', alignItems: 'center', fontSize: 13, fontWeight: 700, color: gold.deep }}>{tr('Ir', 'Go')}<GoIcon fontSize="small" /></Box>} />
           ))}
+          {pending.length > 4 && <Button data-view="" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+            {expanded ? tr('Mostrar menos', 'Show less') : tr(`Ver mais (${pending.length - 4})`, `Show more (${pending.length - 4})`)}
+          </Button>}
         </>
       )}
       {filter !== 'pending' && warnings.length > 0 && (
@@ -98,7 +102,7 @@ export function PendingAside(props: PendingPanelProps) {
   const { pending } = props.compiled;
   const { warnings } = split(props.compiled);
   return (
-    <Box component="aside" aria-label={tr('Pendências e avisos', 'To do and warnings')} sx={{ bgcolor: parchment.paper, border: `1px solid ${rule}`, borderRadius: '6px', boxShadow: warmShadow, overflow: 'hidden' }}>
+    <Box component="aside" aria-label={tr('Pendências e avisos', 'To do and warnings')} sx={{ bgcolor: parchment.paper, border: `1px solid ${rule}`, borderRadius: '15px', boxShadow: warmShadow, overflowY: 'auto', maxHeight: 'calc(100dvh - 36px)', position: 'sticky', top: 18 }}>
       <BandHead right={<><PendCount n={pending.length} /><PendCount n={warnings.length} sx={{ bgcolor: chrome.line, color: chrome.text }} /></>}>
         {tr('Pendências e avisos', 'To do and warnings')}
       </BandHead>
