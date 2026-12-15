@@ -115,3 +115,9 @@ Registro do que subiu nas áreas sem `PROGRESSO.md` próprio, com os commits.
 - O painel destaca a ordem dos turnos com retratos e uma ampulheta animada. O modo compacto e os atalhos para pendências ajudam o GM a localizar combatentes sem avançar o turno (`bc51d0f`).
 - Os cartões dão destaque aos PV e às ações rápidas (`a769e68`), às aflições, ao dano persistente e às defesas (`3d443b3`). As ações em grupo distinguem as prévias de dano, cura e condições (`1b3030f`).
 - A seleção de personagens usa o retrato da mesa ou uma ilustração de classe. A criação manual agrupa os atributos do monstro (`93a08e3`). A busca da AON ganhou atalhos ilustrados, filtros de nível recolhíveis e indicadores de PV, CA e Percepção (`7cf4f8f`).
+
+## Wiki da Mesa e Diário de Campanha — visual ilustrado
+
+- As miniaturas das páginas sem imagem própria mostram uma gravura do tipo (NPC, local, item…) em vez do ícone sobre pontilhado; a imagem escolhida pela mesa continua tendo prioridade (`81cee3c`).
+- A Wiki ganhou capa com o atlas gravado no Início, no desktop e no celular, cabeçalho de página com a gravura ao fundo e títulos de diálogo no mesmo estilo (`66e486b`). A capa e os títulos ficam em `src/components/CampaignCover.tsx`, usados só pelos dois módulos lazy.
+- O Diário de Campanha abre numa capa com "Retomar sessão" (a próxima sessão não jogada). O índice virou cartões (Sessões, Catálogo, Ganchos) lado a lado, que encolhem para a coluna lateral com uma página aberta. As abas da sessão têm ícones, cenas, registro e ganchos ganharam faixa de cor no lugar das linhas de planilha, e os diálogos usam o título ilustrado (`b67df16`).
