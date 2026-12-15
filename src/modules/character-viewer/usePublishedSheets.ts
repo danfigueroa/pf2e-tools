@@ -13,6 +13,7 @@ const CAMPAIGN_SLUGS = new Set(CAMPAIGN_PRESETS.map((p) => charSlugFromName(p.sh
  * depois de um level-up publicado ele mentiria.
  */
 export function usePublishedSheets() {
+    const [ready, setReady] = useState(false)
     const [published, setPublished] = useState<PublishedSummary[]>([])
     // Publicações em preparo (rascunhos): a ficha ainda não está na mesa.
     const [drafts, setDrafts] = useState<SheetDraft[]>([])
@@ -25,6 +26,7 @@ export function usePublishedSheets() {
                 if (cancelled) return
                 setPublished(list.sheets)
                 setDrafts(list.drafts)
+                setReady(true)
             })
         }
         load()
@@ -68,5 +70,5 @@ export function usePublishedSheets() {
     /** O rascunho em preparo deste personagem, ou `null`. */
     const draftOf = useCallback((slug: string) => drafts.find((d) => d.slug === slug) ?? null, [drafts])
 
-    return { published, find, levelOf, extras, characters, ownerOf, drafts, draftOf }
+    return { ready, published, find, levelOf, extras, characters, ownerOf, drafts, draftOf }
 }

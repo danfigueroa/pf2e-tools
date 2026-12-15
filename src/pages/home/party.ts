@@ -57,11 +57,10 @@ const conditionLabels = (state: ConditionState): string[] =>
 
 /** As fichas publicadas da mesa, vivas. */
 export function useParty(): { members: PartyMember[]; ready: boolean } {
-  const { published } = usePublishedSheets();
+  const { published, ready } = usePublishedSheets();
   const peers = usePresence();
   const [live, setLive] = useState<Record<string, Live>>({});
   const [loadedBuilds, setBuilds] = useState<Record<string, BuildInfo | null>>({});
-  const [ready, setReady] = useState(false);
 
   const slugs = useMemo(() => published.map((p) => p.slug).join('|'), [published]);
 
@@ -81,7 +80,6 @@ export function useParty(): { members: PartyMember[]; ready: boolean } {
             actions: snap.actions ? sanitizeActions(snap.actions) : null,
           },
         }));
-        setReady(true);
       });
       void buildOf(slug).then((b) => { if (alive) setBuilds((prev) => ({ ...prev, [slug]: b })); });
     }
@@ -124,5 +122,5 @@ export function useParty(): { members: PartyMember[]; ready: boolean } {
     };
   }), [published, live, loadedBuilds, peers]);
 
-  return { members, ready: ready || published.length > 0 };
+  return { members, ready };
 }
