@@ -1,3 +1,4 @@
+import { DetailBanner } from './DetailBanner'
 import { useEffect, useState } from 'react'
 import { Box, Button, CircularProgress, Stack, Typography } from '@mui/material'
 import { Link as RouterLink } from 'react-router-dom'
@@ -27,9 +28,8 @@ export function HomebrewFeatContent({ feat, buildId, onClose }: { feat: Homebrew
     }, [feat.id, feat.name, attempt])
     return (
         <Stack spacing={2} sx={{ p: 2.5, overflowWrap: 'anywhere' }}>
-            <Box>
-                <Typography variant="overline">{tr('Talento da mesa', 'Table homebrew feat')}</Typography>
-                <Typography component="h2" variant="h5">{result?.name ?? feat.name}</Typography>
+            <Box sx={{ mx: -2.5, mt: -2.5 }}>
+                <DetailBanner kind="feat" label={tr('Talento da mesa', 'Table homebrew feat')}>{result?.name ?? feat.name}</DetailBanner>
             </Box>
             {result && <Typography sx={{ whiteSpace: 'pre-wrap' }}>{result.text}</Typography>}
             {!result && !error && <CircularProgress size={24} aria-label={tr('Carregando descrição', 'Loading description')} />}

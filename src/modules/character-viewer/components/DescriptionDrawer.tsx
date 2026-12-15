@@ -1,3 +1,4 @@
+import { useReducedMotion } from '../../../motion/motion'
 import { Drawer, useTheme, useMediaQuery } from '@mui/material'
 import { DescriptionContent, type DescriptionContentProps, type DescriptionRequest } from './DescriptionContent'
 import { HomebrewFeatContent } from './HomebrewFeatContent'
@@ -11,6 +12,7 @@ interface Props extends Omit<DescriptionContentProps, 'request'> {
 }
 
 export const DescriptionDrawer = ({ request, buildId, ...rest }: Props) => {
+    const reduced = useReducedMotion()
     const theme = useTheme()
     const embed = useEmbedContainer()
     // Embutida num painel estreito, a gaveta sobe de baixo como no celular.
@@ -19,6 +21,7 @@ export const DescriptionDrawer = ({ request, buildId, ...rest }: Props) => {
     return (
         <Drawer
             {...drawerEmbedProps(embed)}
+            transitionDuration={reduced ? 0 : undefined}
             anchor={isMobile ? 'bottom' : 'right'}
             open={!!request}
             onClose={rest.onClose}
@@ -36,9 +39,10 @@ export const DescriptionDrawer = ({ request, buildId, ...rest }: Props) => {
                         backgroundImage: 'none',
                     }
                     : {
-                        width: { xs: '100%', md: 520 },
+                        width: { xs: '100%', md: 552 },
                         maxHeight: { xs: '88vh', md: '100%' },
-                        borderTopLeftRadius: { xs: 16, md: 0 },
+                        borderTopLeftRadius: { xs: 16, md: 20 },
+                        borderBottomLeftRadius: { xs: 0, md: 20 },
                         borderTopRightRadius: { xs: 16, md: 0 },
                         backgroundImage: 'none',
                     },

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { TYPE_ACCENT as PALETTE_TYPE_ACCENT } from '../../../theme/palette'
-import { displayFont } from '../../../theme'
+import { DetailBanner } from './DetailBanner'
+import { displayFont, gold, rule, ink } from '../../../theme'
 import {
     Box,
     Button,
@@ -266,83 +267,32 @@ export const DescriptionContent = ({ request, onClose, onNavigate, onRoll, onSha
 
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', height: embedded ? 'auto' : '100%', minHeight: 0 }}>
-            {/* Faixa de accent no topo (visual de tipo) */}
-            {!embedded && <Box sx={{ height: 4, backgroundColor: accent, flexShrink: 0 }} />}
-
-            <Box sx={embedded ? {} : { p: { xs: 2.5, md: 3 }, overflowY: 'auto', flex: 1 }}>
-                {/* Header */}
-                <Stack direction="row" alignItems="flex-start" justifyContent="space-between" spacing={1} sx={{ mb: 2, display: embedded ? 'none' : 'flex' }}>
-                    <Box sx={{ flex: 1, minWidth: 0 }}>
-                        <Chip
-                            label={TYPE_LABEL[request.type]}
-                            size="small"
-                            sx={{
-                                backgroundColor: accent + '22',
-                                color: accent,
-                                border: `1px solid ${accent}55`,
-                                fontWeight: 600,
-                                textTransform: 'uppercase',
-                                letterSpacing: '0.04em',
-                                fontSize: '0.65rem',
-                                height: 20,
-                                mb: 1,
-                            }}
-                        />
-                        <Typography variant="h5" sx={{ fontWeight: 700, lineHeight: 1.2, wordBreak: 'break-word' }}>
-                            {descriptionName(request.name)}
-                            {(spell?.actions || entry?.actions) && (
-                                <Box component="span" sx={{ ml: 1, color: accent, fontSize: '0.85em' }}>
-                                    {actionSymbol(spell?.actions || entry?.actions)}
-                                </Box>
-                            )}
-                        </Typography>
-                    </Box>
-                    <Stack direction="row" spacing={0.5} sx={{ flexShrink: 0 }}>
-                        {/* Só o que a AON resolveu: um nome sem descrição chegaria vazio à mesa. */}
+            <Box sx={embedded ? {} : { overflowY: 'auto', flex: 1, overflowWrap: 'anywhere' }}>
+                {!embedded && (
+                    <DetailBanner kind={request.type} label={TYPE_LABEL[request.type]} controls={<>
                         {onShare && !state.loading && (spell || entry) && (
                             <ShareButton key={request.name} onShare={() => onShare(request)} />
                         )}
-                        <IconButton onClick={onClose} size="small" aria-label={tr("Fechar", 'Close')} {...VIEW_OK}>
+                        <IconButton onClick={onClose} size="small" aria-label={tr('Fechar', 'Close')} {...VIEW_OK}>
                             <CloseIcon />
                         </IconButton>
-                    </Stack>
-                </Stack>
-
-                {/* Bloco de fonte */}
+                    </>}>
+                        {descriptionName(request.name)}
+                        {(spell?.actions || entry?.actions) && (
+                            <Box component="span" sx={{ ml: 1, color: gold.bright, fontSize: '0.85em' }}>
+                                {actionSymbol(spell?.actions || entry?.actions)}
+                            </Box>
+                        )}
+                    </DetailBanner>
+                )}
+                <Box sx={embedded ? {} : { p: { xs: 2, md: 3 }, background: `linear-gradient(175deg, ${gold.main}0e, transparent 300px)` }}>
                 {(spell?.sourceBook || entry?.sourceBook || parsed?.source) && (
-                    <Box
-                        sx={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 1,
-                            px: 1.5,
-                            py: 1,
-                            mb: 2,
-                            borderRadius: 1,
-                            backgroundColor: 'action.hover',
-                            border: '1px solid',
-                            borderColor: 'divider',
-                        }}
-                    >
-                        <BookIcon sx={{ fontSize: 16, color: 'text.secondary' }} />
-                        <Box>
-                            <Typography
-                                variant="caption"
-                                sx={{
-                                    display: 'block',
-                                    color: 'text.secondary',
-                                    fontWeight: 700,
-                                    letterSpacing: '0.06em',
-                                    lineHeight: 1,
-                                    fontSize: '0.62rem',
-                                }}
-                            >
-                                {tr('FONTE', 'SOURCE')}
-                            </Typography>
-                            <Typography variant="body2" sx={{ lineHeight: 1.3, mt: 0.25 }}>
-                                {spell?.sourceBook || entry?.sourceBook || parsed?.source}
-                            </Typography>
-                        </Box>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2, color: 'text.secondary' }}>
+                        <BookIcon sx={{ fontSize: 19, color: gold.deep }} />
+                        <Typography variant="body2">
+                            <Box component="span" sx={{ fontWeight: 700, mr: .75 }}>{tr('Fonte', 'Source')}</Box>
+                            {spell?.sourceBook || entry?.sourceBook || parsed?.source}
+                        </Typography>
                     </Box>
                 )}
 
@@ -367,7 +317,7 @@ export const DescriptionContent = ({ request, onClose, onNavigate, onRoll, onSha
                             px: 1.5,
                             py: 1,
                             mb: 2,
-                            borderRadius: 1,
+                            borderRadius: 2,
                             backgroundColor: accent + '12',
                             border: '1px solid',
                             borderColor: accent + '50',
@@ -488,6 +438,7 @@ export const DescriptionContent = ({ request, onClose, onNavigate, onRoll, onSha
                 >
                     {tr('Ver no Archives of Nethys ', 'See on Archives of Nethys ')}<ExternalIcon sx={{ fontSize: 14 }} />
                 </Link>
+                </Box>
             </Box>
         </Box>
     )
@@ -606,14 +557,9 @@ const EntryMetadata = ({ entry, accent }: { entry: FeatDescription; accent: stri
             {rows.length > 0 && (
                 <Box
                     sx={{
-                        display: 'grid',
-                        gap: 0.75,
-                        px: 1.5,
-                        py: 1.25,
-                        borderRadius: 1,
-                        border: '1px solid',
-                        borderColor: accent + '40',
-                        backgroundColor: accent + '0a',
+                        display: 'grid', gap: 1,
+                        gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,195px),1fr))',
+                    '& > :last-child:nth-child(odd)': { gridColumn: '1 / -1' },
                     }}
                 >
                     {rows.map(([label, value]) => (
@@ -654,7 +600,7 @@ const SpellRollButton = ({ spell, caster, castRank, name, cast, onRoll }: {
             variant="contained"
             startIcon={<DiceIcon />}
             onClick={() => onRoll({ kind: 'spell', name, attack: caster?.attackInfo ?? null, spell, castRank, psychic: caster?.psychic, cast })}
-            sx={{ mb: 2, minHeight: 40 }}
+            sx={{ mb: 2, minHeight: 48, borderRadius: 2, fontWeight: 700 }}
             fullWidth
         >
             {label}
@@ -692,7 +638,7 @@ const SpellMetadata = ({
                         size="small"
                         sx={{
                             backgroundColor: traditionColor(t) + '1f',
-                            color: traditionColor(t),
+                            color: ink.primary,
                             border: `1px solid ${traditionColor(t)}55`,
                             textTransform: 'capitalize',
                             fontSize: '0.7rem',
@@ -705,15 +651,9 @@ const SpellMetadata = ({
         {(caster || spell.traditions?.length || spell.castComponents || spell.range || spell.area || spell.targets || spell.duration || spell.defense || hasNumbers) && (
             <Box
                 sx={{
-                    display: 'grid',
-                    gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)' },
-                    gap: 0.75,
-                    px: 1.5,
-                    py: 1.25,
-                    borderRadius: 1,
-                    border: '1px solid',
-                    borderColor: accent + '40',
-                    backgroundColor: accent + '0a',
+                    display: 'grid', gap: 1,
+                    gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,195px),1fr))',
+                    '& > :last-child:nth-child(odd)': { gridColumn: '1 / -1' },
                 }}
             >
                 {caster && (
@@ -775,7 +715,8 @@ const SpellMetadata = ({
 }
 
 const MetaRow = ({ label, value, accent }: { label: string; value: string; accent?: string }) => (
-    <Box sx={{ display: 'flex', gap: 0.75, alignItems: 'baseline', minWidth: 0 }}>
+    <Box sx={{ minWidth: 0, p: 1.25, borderRadius: 2, border: `1px solid ${rule}`,
+        background: `linear-gradient(115deg, ${accent ?? gold.main}14, transparent)` }}>
         <Typography
             component="span"
             sx={{
@@ -784,7 +725,8 @@ const MetaRow = ({ label, value, accent }: { label: string; value: string; accen
                 fontSize: '0.7rem',
                 textTransform: 'uppercase',
                 letterSpacing: '0.04em',
-                whiteSpace: 'nowrap',
+                display: 'flex', alignItems: 'center', gap: .75, mb: .25,
+                '&:before': { content: '""', width: 6, height: 6, flexShrink: 0, bgcolor: accent ?? gold.main, transform: 'rotate(45deg)' },
             }}
         >
             {label}
@@ -792,7 +734,7 @@ const MetaRow = ({ label, value, accent }: { label: string; value: string; accen
         <Typography
             component="span"
             sx={{
-                fontSize: '0.85rem',
+                fontSize: '.95rem', lineHeight: 1.35, display: 'block',
                 wordBreak: 'break-word',
                 ...(accent ? { color: accent, fontWeight: 700 } : {}),
             }}
@@ -909,16 +851,10 @@ const DescriptionBody = ({
                 <Typography
                     component="h4"
                     sx={{
-                        display: 'block',
-                        color: accent,
-                        fontFamily: displayFont,
-                        fontWeight: 700,
-                        fontSize: 17,
-                        letterSpacing: '0.02em',
-                        pb: 0.5,
-                        mb: 0.75,
-                        borderBottom: '1px solid',
-                        borderColor: accent + '40',
+                        display: 'flex', alignItems: 'center', gap: 1.5, color: accent,
+                        fontFamily: displayFont, fontWeight: 700, letterSpacing: '0.02em', mb: 1.25,
+                        '&:before': { content: '""', width: 8, height: 8, transform: 'rotate(45deg)', bgcolor: gold.main },
+                        '&:after': { content: '""', flex: 1, height: '1px', background: `linear-gradient(90deg, ${gold.main}88, transparent)` },
                     }}
                 >
                     {tr('Descrição', 'Description')}</Typography>
