@@ -4,7 +4,7 @@ import {
     Button,
     Card,
     CardActionArea,
-    CardContent,
+    TextField,
     CircularProgress,
     Divider,
     LinearProgress,
@@ -20,6 +20,9 @@ import { usePreparation } from '../../../services/sheetPreparation'
 import { canEditSheet, useRole } from '../../../services/auth'
 import { charSlugFromName } from '../charId'
 import { TokenBadge } from '../../battle-map/components/TokenBadge'
+import { chrome, gold, green, ink, parchment, rule } from '../../../theme'
+import { useMesaInfo } from '../../../services/auth'
+import { Landscape } from '../../../components/Landscape'
 import { tr } from '../../../i18n'
 
 /** De onde veio o JSON: arquivo enviado agora abre o diálogo de publicar. */
@@ -42,7 +45,7 @@ const TOKEN_SIZE = 56
  * gira por cima em vez de sumir, para o cartão não pular.
  */
 const CardToken = ({ loading, slug, name }: { loading: boolean; slug: string; name: string }) => (
-    <Box sx={{ position: 'relative', width: TOKEN_SIZE, height: TOKEN_SIZE, mx: 'auto', mb: 0.75 }}>
+    <Box sx={{ position: 'relative', width: TOKEN_SIZE, height: TOKEN_SIZE, flexShrink: 0 }}>
         <TokenBadge slug={slug} name={name} size={TOKEN_SIZE} />
         {loading && (
             <CircularProgress
@@ -89,7 +92,7 @@ export const UploadCard = ({ onJson, error, onResume }: Props) => {
     const [loadingPreset, setLoadingPreset] = useState<string | null>(null)
     const [showImport, setShowImport] = useState(false)
 
-    const { levelOf, find, extras, drafts, draftOf, ownerOf } = usePublishedSheets()
+    const { ready, levelOf, find, extras, drafts, draftOf, ownerOf } = usePublishedSheets()
     const role = useRole()
     // O mesmo portão do servidor (`draft-step`): quem enviou, o dono da ficha que já existe, o GM.
     const canDrive = (d: SheetDraft) =>
@@ -128,14 +131,30 @@ export const UploadCard = ({ onJson, error, onResume }: Props) => {
         }
     }
 
-    return (
-        <Card sx={{ maxWidth: 600, mx: 'auto', mt: { xs: 2, md: 6 } }}>
-            <CardContent sx={{ p: { xs: 3, md: 4 } }}>
-                <Typography variant="h4" component="h2" sx={{ fontWeight: 700, mb: 1, textAlign: 'center' }}>
-                    {tr('Ficha Virtual', 'Virtual Sheet')}</Typography>
-                <Typography color="text.secondary" sx={{ mb: 3, lineHeight: 1.6, textAlign: 'center' }}>
-                    {tr('Selecione um personagem da mesa. Personagem novo nasce no Criador e chega aqui ao aplicar na mesa.', 'Select a table character. New characters are made in the Builder and show up here once applied to the table.')}</Typography>
+    const [query, setQuery] = useState('')
+    const mesa = useMesaInfo()
+    const characters = [
+        ...CAMPAIGN_PRESETS.map(preset => ({
+            slug: charSlugFromName(preset.sheetName), name: preset.name, className: preset.class,
+            level: levelOf(preset), key: preset.filename, open: () => handlePreset(preset), published: !!find(preset),
+        })),
+        ...extras.map(sheet => ({ ...sheet, key: sheet.slug, open: () => handlePublished(sheet.slug), published: true })),
+    ].map(c => ({ ...c, mine: !!role.userId && ownerOf(c.slug) === role.userId }))
+        .sort((a, b) => Number(b.mine) - Number(a.mine))
+    const fold = (value: string) => value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+    const shown = characters.filter(c => fold(c.name + ' ' + c.className).includes(fold(query.trim())))
 
+    return (
+        <Box sx={{ maxWidth: 1100, mx: 'auto' }}>
+            <Box sx={{ position: 'relative', overflow: 'hidden', isolation: 'isolate', borderRadius: 3,
+                p: { xs: 2.25, sm: 3.5 }, mb: 3, bgcolor: green.deepest, color: chrome.text }}>
+                <Box sx={{ position: 'absolute', inset: 0, zIndex: -1, opacity: { xs: .35, sm: .82 } }}><Landscape compact /></Box>
+                <Typography sx={{ color: gold.bright, fontWeight: 700, fontSize: '.8rem', letterSpacing: '.1em', textTransform: 'uppercase', overflowWrap: 'anywhere' }}>{mesa.name}</Typography>
+                <Typography variant="h2" component="h1" sx={{ mt: .5, mb: 2 }}>{tr('Ficha Virtual', 'Virtual Sheet')}</Typography>
+                <Button component={Link} to="/personagens" variant="contained" startIcon={<BuilderIcon />}
+                    sx={{ bgcolor: gold.bright, color: green.deepest, '&:hover': { bgcolor: chrome.text } }}>
+                    {tr('Criar ou editar personagem', 'Create or edit character')}</Button>
+            </Box>
                 {drafts.length > 0 && (
                     <>
                         <Typography variant="overline" sx={{ color: 'text.secondary', display: 'block', mb: 1.5 }}>
@@ -148,83 +167,38 @@ export const UploadCard = ({ onJson, error, onResume }: Props) => {
                     </>
                 )}
 
-                {/* Mesa nova, sem preset nem ficha publicada ainda: sem o título de uma lista vazia. */}
-                {CAMPAIGN_PRESETS.length + extras.length > 0 && (
-                    <Typography variant="overline" sx={{ color: 'text.secondary', display: 'block', mb: 1.5 }}>
-                        {tr('Personagens da mesa', 'Table characters')}</Typography>
-                )}
-
-                <Box
-                    sx={{
-                        display: 'grid',
-                        gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(3, minmax(0, 1fr))' },
-                        gap: 1.5,
-                        mb: 3,
-                    }}
-                >
-                    {CAMPAIGN_PRESETS.map((preset) => (
-                        <Card
-                            key={preset.filename}
-                            variant="outlined"
-                        >
-                            <CardActionArea
-                                onClick={() => handlePreset(preset)}
-                                disabled={loadingPreset !== null}
-                                sx={{ p: 1.5, textAlign: 'center', height: '100%' }}
-                            >
-                                <CardToken
-                                    loading={loadingPreset === preset.filename}
-                                    slug={charSlugFromName(preset.sheetName)}
-                                    name={preset.name}
-                                />
-                                <Typography variant="subtitle2" sx={{ fontWeight: 700, lineHeight: 1.2, overflowWrap: 'anywhere' }}>
-                                    {preset.name}
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.5, mb: 2 }}>
+                <Typography variant="h3" sx={{ flexGrow: 1 }}>{tr('Personagens da mesa', 'Table characters')}</Typography>
+                {characters.length > 0 && <TextField size="small" type="search" label={tr('Nome ou classe', 'Name or class')}
+                    value={query} onChange={e => setQuery(e.target.value)} sx={{ width: { xs: '100%', sm: 260 } }} />}
+            </Box>
+            {!ready && <LinearProgress />}
+            {ready && !shown.length && <Typography role="status" sx={{ color: ink.secondary }}>
+                {characters.length ? tr('Nenhum personagem encontrado.', 'No matching characters.')
+                    : tr('Crie seu personagem no Criador e aplique a ficha nesta mesa ou importe um arquivo do Pathbuilder.', 'Build a character and apply the sheet to this table or import a Pathbuilder file.')}
+            </Typography>}
+            <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 290px), 1fr))', gap: 1.5, mb: 3 }}>
+                {shown.map(c => (
+                    <Card key={c.slug} variant="outlined" sx={{ borderRadius: 2.5, bgcolor: parchment.paper,
+                        borderColor: c.mine ? gold.main : rule, '&:hover': { borderColor: gold.main },
+                        '@media (prefers-reduced-motion: no-preference)': { transition: 'transform 180ms', '&:hover': { transform: 'translateY(-3px)' } } }}>
+                        <CardActionArea onClick={c.open} disabled={loadingPreset !== null}
+                            sx={{ p: 2, height: '100%', display: 'flex', gap: 2, justifyContent: 'flex-start' }}>
+                            <CardToken loading={loadingPreset === c.key} slug={c.slug} name={c.name} />
+                            <Box sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+                                <Typography variant="caption" sx={{ color: gold.deep, fontWeight: 700, letterSpacing: '.06em', textTransform: 'uppercase' }}>
+                                    {draftOf(c.slug) ? tr('Nova versão em preparo', 'New version in progress')
+                                        : c.mine ? tr('Minha ficha', 'My sheet')
+                                        : !canEditSheet(role, ownerOf(c.slug)) ? tr('Só leitura', 'Read only')
+                                        : c.published ? tr('Publicada', 'Published') : tr('Ficha inicial', 'Starter sheet')}
                                 </Typography>
-                                <Typography variant="caption" color="text.secondary">
-                                    {preset.class} {levelOf(preset)}
-                                </Typography>
-                                {draftOf(charSlugFromName(preset.sheetName)) ? (
-                                    <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', fontWeight: 600 }}>
-                                        {tr('nova versão em preparo', 'new version being prepared')}</Typography>
-                                ) : find(preset) && (
-                                    <Typography variant="caption" sx={{ display: 'block', color: 'primary.main', fontWeight: 600 }}>
-                                        {tr('atualizada pela mesa', 'updated by the table')}</Typography>
-                                )}
-                            </CardActionArea>
-                        </Card>
-                    ))}
-                    {extras.map((sheet) => (
-                        <Card key={sheet.slug} variant="outlined">
-                            <CardActionArea
-                                onClick={() => handlePublished(sheet.slug)}
-                                disabled={loadingPreset !== null}
-                                sx={{ p: 1.5, textAlign: 'center', height: '100%' }}
-                            >
-                                <CardToken loading={loadingPreset === sheet.slug} slug={sheet.slug} name={sheet.name} />
-                                <Typography variant="subtitle2" sx={{ fontWeight: 700, lineHeight: 1.2, overflowWrap: 'anywhere' }}>
-                                    {sheet.name}
-                                </Typography>
-                                <Typography variant="caption" color="text.secondary">
-                                    {sheet.className} {sheet.level}
-                                </Typography>
-                                {draftOf(sheet.slug) ? (
-                                    <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', fontWeight: 600 }}>
-                                        {tr('nova versão em preparo', 'new version being prepared')}</Typography>
-                                ) : (
-                                    <Typography variant="caption" sx={{ display: 'block', color: 'primary.main', fontWeight: 600 }}>
-                                        {tr('publicada pela mesa', 'published by the table')}</Typography>
-                                )}
-                            </CardActionArea>
-                        </Card>
-                    ))}
-                </Box>
-
-                {/* O personagem nasce e muda no Criador; o arquivo do Pathbuilder é só a migração de quem já tem ficha lá. */}
-                <Box sx={{ textAlign: 'center', mb: 2 }}>
-                    <Button component={Link} to="/personagens" variant="contained" size="large" startIcon={<BuilderIcon />}>
-                        {tr('Criar ou editar no Criador', 'Create or edit in the Builder')}</Button>
-                </Box>
-
+                                <Typography variant="h4" component="h3">{c.name}</Typography>
+                                <Typography variant="body2" sx={{ color: ink.secondary }}>{c.className} · {tr('Nível', 'Level')} {c.level}</Typography>
+                            </Box>
+                        </CardActionArea>
+                    </Card>
+                ))}
+            </Box>
                 <input
                     ref={inputRef}
                     type="file"
@@ -263,7 +237,6 @@ export const UploadCard = ({ onJson, error, onResume }: Props) => {
                     </Alert>
                 )}
 
-            </CardContent>
-        </Card>
+        </Box>
     )
 }
