@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Alert, Box, ButtonBase, Chip, Skeleton, Tab, Tabs, Typography } from '@mui/material';
-import { ArrowBack as BackIcon, EmojiEvents as TrophyIcon } from '@mui/icons-material';
+import { ReplayRounded, ArrowBack as BackIcon, EmojiEvents as TrophyIcon } from '@mui/icons-material';
 import { Link, useParams } from 'react-router-dom';
 import { chrome, displayFont, gold, green, ink, parchment, rule, TROPHY_TIERS } from '../../theme';
 import { useRole } from '../../services/auth';
@@ -14,6 +14,7 @@ import { useInView } from '../../motion/useInView';
 import { useReducedMotion } from '../../motion/motion';
 import { useAnimatedNumber } from '../../motion/useAnimatedNumber';
 import { TrophyMedal } from './TrophyMedal';
+import { MedalOrbit } from './MedalOrbit';
 import { LevelRing } from './LevelRing';
 import { Ranking } from './Ranking';
 import type { UnlockToast } from './TrophyUnlockCard';
@@ -102,7 +103,7 @@ function TrophyCard({ def, at, mesa, progress, mine, fresh, shown, index, onRepl
   const sx = {
     ...card, borderRadius: 2.5, p: 2, display: 'flex', gap: 1.75, alignItems: 'flex-start', position: 'relative',
     justifyContent: 'flex-start', textAlign: 'left', width: '100%', font: 'inherit',
-    bgcolor: unlocked ? tier.tint : parchment.paper, borderColor: fresh ? gold.bright : unlocked ? tier.medal : rule,
+    background: unlocked ? `linear-gradient(110deg, ${tier.tint}, ${parchment.paper})` : parchment.paper, borderColor: fresh ? gold.bright : unlocked ? tier.medal : rule,
     // A platina ganha tem um halo que fica.
     ...(unlocked && def.tier === 'platina' ? { boxShadow: `0 0 18px ${tier.medal}55` } : {}),
     ...reveal(shown, index),
@@ -169,7 +170,7 @@ function TrophyCard({ def, at, mesa, progress, mine, fresh, shown, index, onRepl
     : <Box component="article" sx={sx}>{body}</Box>;
 }
 
-function ProfileHeader({ name, profile, hasGm }: { name: string; profile: TrophyProfile; hasGm: boolean }) {
+function ProfileHeader({ name, profile, hasGm, onReplay }: { onReplay: (d: TrophyDef) => void; name: string; profile: TrophyProfile; hasGm: boolean }) {
   const [ref, shown] = useInView<HTMLDivElement>();
   const got = new Set(profile.unlocked.map((u) => u.id));
   // Quem mestra conta os dois conjuntos; quem só joga, o de jogador.
@@ -178,10 +179,18 @@ function ProfileHeader({ name, profile, hasGm }: { name: string; profile: Trophy
   const lvl = levelOf(total);
   const done = ofRole.filter((d) => got.has(d.id)).length;
   const pct = ofRole.length ? Math.round((done / ofRole.length) * 100) : 0;
+  const newest = profile.unlocked.filter(u => ofRole.some(d => d.id === u.id && !d.hidden)).reduce<Unlocked | null>((a, b) => !a || b.at > a.at ? b : a, null);
+  const recent = ofRole.find(d => d.id === newest?.id && !d.hidden);
   const tierOf = (id: string) => profile.catalog.find((d) => d.id === id)?.tier;
   return (
-    <Box ref={ref} component="section" sx={{ borderRadius: 3, bgcolor: green.deepest, color: chrome.text, p: { xs: 2.25, sm: 3 }, display: 'flex', flexWrap: 'wrap', gap: { xs: 2, sm: 3 }, alignItems: 'center', overflow: 'hidden' }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flex: '1 1 300px', minWidth: 0 }}>
+    <Box ref={ref} component="section" sx={{
+      borderRadius: 3, bgcolor: green.deepest, color: chrome.text, containerType: 'inline-size',
+      backgroundImage: `radial-gradient(ellipse at top left,${green.mid}, transparent 70%)`,
+      borderBottom: `3px solid ${gold.main}`, overflow: 'hidden',
+    }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr)', '@container (min-width: 740px)': recent ? { gridTemplateColumns: '1.3fr 1fr' } : {} }}>
+      <Box sx={{ p: { xs: 2, sm: 3 }, minWidth: 0 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, minWidth: 0 }}>
         <LevelRing level={<Count value={lvl.level} shown={shown} duration={900} />} fraction={lvl.into / lvl.next} shown={shown} size={72} track={chrome.active} />
         <Box sx={{ minWidth: 0, flex: 1 }}>
           <Typography component="h1" noWrap sx={{ fontFamily: displayFont, fontWeight: 700, fontSize: { xs: '1.375rem', sm: '1.75rem' } }}>{name}</Typography>
@@ -196,10 +205,10 @@ function ProfileHeader({ name, profile, hasGm }: { name: string; profile: Trophy
           <Box sx={{ mt: 1, display: 'flex' }}><Bar fraction={lvl.into / lvl.next} shown={shown} track={chrome.active} fill={gold.bright} delay={300} /></Box>
         </Box>
       </Box>
-      <Box sx={{ display: 'flex', gap: { xs: 1.5, sm: 2.5 }, flexWrap: 'wrap' }}>
+      <Box sx={{ display: 'flex', gap: 1, justifyContent: 'space-between', mt: 2.5, pt: 2, borderTop: `1px solid ${chrome.lineStrong}`, flexWrap: 'wrap' }}>
         {TIER_ORDER.map((tier, i) => (
-          <Box key={tier} sx={{ display: 'flex', alignItems: 'center', gap: 0.75, ...reveal(shown, i + 2) }}>
-            <TrophyMedal tier={tier} size={28} />
+          <Box key={tier} sx={{ display: 'flex', alignItems: 'center', gap: 0.75, '@container (max-width: 440px)': { flexDirection: 'column', textAlign: 'center' }, ...reveal(shown, i + 2) }}>
+            <TrophyMedal tier={tier} size={36} />
             <Box>
               <Typography sx={{ fontFamily: displayFont, fontWeight: 700, lineHeight: 1 }}>
                 <Count value={profile.unlocked.filter((u) => tierOf(u.id) === tier).length} shown={shown} />
@@ -208,10 +217,39 @@ function ProfileHeader({ name, profile, hasGm }: { name: string; profile: Trophy
             </Box>
           </Box>
         ))}
-        <Box sx={{ pl: { sm: 1 }, ...reveal(shown, 6) }}>
+        <Box sx={{ alignSelf: 'center', ...reveal(shown, 6) }}>
           <Typography sx={{ fontFamily: displayFont, fontWeight: 700, lineHeight: 1 }}><Count value={pct} shown={shown} />%</Typography>
           <Typography sx={{ fontSize: '0.6875rem', color: chrome.textSoft }}>{done} {tr('de ', 'of ')}{ofRole.length}</Typography>
         </Box>
+      </Box>
+      </Box>
+      {recent && newest && (
+        <ButtonBase onClick={() => onReplay(recent)} sx={{
+          minWidth: 0, display: 'flex', p: 2.5, gap: 2.5, color: chrome.text, justifyContent: 'flex-start', textAlign: 'left',
+          background: `radial-gradient(circle at 18% 50%,${TROPHY_TIERS[recent.tier].medal}44, transparent 45%),${green.deepest}99`,
+          '&:focus-visible': { outline: `2px solid ${gold.bright}`, outlineOffset: -4 },
+          '@media (prefers-reduced-motion: no-preference)': {
+            '& .prize': { transition: 'transform 420ms ease' },
+            '&:hover .prize, &:focus-visible .prize': { transform: 'perspective(350px) rotateY(-22deg) scale(1.12)' },
+          },
+        }}>
+          <Box className="prize" sx={{ position: 'relative', flexShrink: 0, width: '24%', maxWidth: 104, aspectRatio: '1', mx: 1,
+              '& > svg:last-child': { width: '100%', height: '100%' } }}>
+            <MedalOrbit color={TROPHY_TIERS[recent.tier].hi} />
+            <TrophyMedal tier={recent.tier} category={recent.category} size={100} />
+          </Box>
+          <Box sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+            <Typography sx={{ color: gold.bright, textTransform: 'uppercase', fontWeight: 700, fontSize: '.72rem', letterSpacing: '.1em' }}>
+              {tr('Última conquista', 'Latest unlock')}
+            </Typography>
+            <Typography variant="h6" sx={{ fontFamily: displayFont, lineHeight: 1.2, my: .5 }}>{recent.title}</Typography>
+            <Typography sx={{ color: chrome.textSoft, fontSize: '.85rem' }}>{TROPHY_TIERS[recent.tier].label} · {date(newest.at)}</Typography>
+            <Box sx={{ mt: 1.25, display: 'inline-flex', alignItems: 'center', gap: .75, color: green.deepest, bgcolor: gold.bright, py: .75, px: 1.25, borderRadius: 5, fontWeight: 700 }}>
+              <ReplayRounded fontSize="small" />{tr('Rever conquista', 'Replay unlock')}
+            </Box>
+          </Box>
+        </ButtonBase>
+      )}
       </Box>
     </Box>
   );
@@ -220,9 +258,9 @@ function ProfileHeader({ name, profile, hasGm }: { name: string; profile: Trophy
 type RoleView = 'all' | TrophyRole;
 
 /** Uma categoria da coleção: cabeçalho com o progresso, os troféus ganhos em cartões e os secretos numa prateleira. */
-function Section({ role, category, defs, unlocked, profile, mine, fresh, missing, tagRole, onReplay }: {
+function Section({ role, category, defs, unlocked, profile, mine, fresh, missing, earned, tagRole, onReplay }: {
   role: TrophyRole; category: string; defs: TrophyDef[]; unlocked: Map<string, Unlocked>; profile: TrophyProfile
-  mine: boolean; fresh: Set<string>; missing: boolean; tagRole: boolean; onReplay: (def: TrophyDef) => void
+  mine: boolean; fresh: Set<string>; missing: boolean; earned: boolean; tagRole: boolean; onReplay: (def: TrophyDef) => void
 }) {
   const [ref, shown] = useInView<HTMLDivElement>();
   const reduced = useReducedMotion();
@@ -236,7 +274,7 @@ function Section({ role, category, defs, unlocked, profile, mine, fresh, missing
   const title = `${CATEGORIES[category] ?? category}${tagRole ? ` · ${role === 'gm' ? tr('Mestre', 'Game master') : tr('Jogador', 'Player')}` : ''}`;
   return (
     <Box ref={ref} component="section" sx={{ ...card, borderColor: complete ? gold.bright : rule, overflow: 'hidden', ...reveal(shown) }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: { xs: 1.5, sm: 2.5 }, py: 1.5, bgcolor: parchment.sunken, borderBottom: `1px solid ${rule}` }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: { xs: 1.5, sm: 2.5 }, py: 1.5, background: `linear-gradient(105deg, ${gold.main}25, transparent)`, borderBottom: `1px solid ${rule}` }}>
         <Box sx={{ flexShrink: 0, transform: shown || reduced ? 'none' : 'scale(0.4) rotate(-30deg)', transition: `transform 700ms ${EASE_BACK} 120ms` }}>
           <TrophyMedal tier={best ?? 'bronze'} category={category} size={44} />
         </Box>
@@ -255,7 +293,7 @@ function Section({ role, category, defs, unlocked, profile, mine, fresh, missing
       </Box>
       <Box sx={{ p: { xs: 1.5, sm: 2.5 }, display: 'flex', flexDirection: 'column', gap: 2 }}>
         {!missing && got.length > 0 && (
-          <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))', gap: 1.5 }}>
+          <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 290px), 1fr))', gap: 1.5, ...(got.length === 4 ? { '@container (min-width: 640px)': { gridTemplateColumns: 'repeat(2,minmax(0,1fr))' } } : {}) }}>
             {got.map((d, i) => {
               const u = unlocked.get(d.id)!;
               return (
@@ -265,7 +303,7 @@ function Section({ role, category, defs, unlocked, profile, mine, fresh, missing
             })}
           </Box>
         )}
-        {locked.length > 0 && (
+        {!earned && locked.length > 0 && (
           <Box>
             <Typography sx={{ fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: ink.secondary, mb: 1 }}>
               {locked.length} {locked.length === 1 ? tr('secreto por descobrir', 'secret to discover') : tr('secretos por descobrir', 'secrets to discover')}
@@ -296,7 +334,8 @@ function Collection({ profile, mine, hasGm, fresh, onReplay }: { profile: Trophy
   // Quem mestra vê os dois conjuntos juntos; os botões separam.
   const [view, setView] = useState<RoleView>('all');
   const [category, setCategory] = useState<string | null>(null);
-  const [missing, setMissing] = useState(false);
+  const [filter, setFilter] = useState<'all' | 'earned' | 'missing'>('all');
+  const missing = filter === 'missing';
   const unlocked = useMemo(() => new Map(profile.unlocked.map((u) => [u.id, u])), [profile]);
   const inView = (d: TrophyDef) => (hasGm ? view === 'all' || d.role === view : d.role === 'player');
   const visible = profile.catalog.filter(inView);
@@ -308,18 +347,18 @@ function Collection({ profile, mine, hasGm, fresh, onReplay }: { profile: Trophy
     const g = groups.find((x) => x.role === d.role && x.category === d.category);
     if (g) g.defs.push(d); else groups.push({ role: d.role, category: d.category, defs: [d] });
   }
-  const shownGroups = groups.filter((g) => !missing || g.defs.some((d) => !unlocked.has(d.id)));
+  const shownGroups = groups.filter((g) => filter === 'all' || g.defs.some(d => unlocked.has(d.id) === (filter === 'earned')));
   const ROLE_LABEL: Record<RoleView, string> = { all: tr('Todos', 'All'), player: tr('Jogador', 'Player'), gm: tr('Mestre', 'Game master') };
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1.25 }}>
         {hasGm && (
           <Box role="group" aria-label={tr('Conjunto de troféus', 'Trophy set')} sx={{ display: 'inline-flex', alignSelf: 'flex-start', p: 0.5, borderRadius: 99, bgcolor: parchment.sunken, border: `1px solid ${rule}` }}>
             {(['all', 'player', 'gm'] as const).map((r) => {
               const n = profile.catalog.filter((d) => (r === 'all' || d.role === r) && unlocked.has(d.id)).length;
               return (
                 <ButtonBase key={r} aria-pressed={view === r} onClick={() => { setView(r); setCategory(null); }} sx={{
-                  px: { xs: 1, sm: 2 }, minHeight: 36, borderRadius: 99, whiteSpace: 'nowrap', fontWeight: 700, fontSize: '0.875rem', font: 'inherit',
+                  px: { xs: 1, sm: 2 }, minHeight: 40, borderRadius: 99, fontWeight: 700, fontSize: '.875rem',
                   color: view === r ? chrome.text : ink.primary, bgcolor: view === r ? green.deepest : 'transparent', transition: 'background-color 200ms ease',
                 }}>
                   <Box component="span" sx={{ fontWeight: 700 }}>{ROLE_LABEL[r]}</Box>
@@ -330,17 +369,22 @@ function Collection({ profile, mine, hasGm, fresh, onReplay }: { profile: Trophy
           </Box>
         )}
         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-          <Chip label={tr('Todas as categorias', 'All categories')} variant={category ? 'outlined' : 'filled'} onClick={() => setCategory(null)} />
-          {categories.map((c) => (
-            <Chip key={c} label={CATEGORIES[c] ?? c} variant={category === c ? 'filled' : 'outlined'} onClick={() => setCategory(c)} />
+          <Box component="select" aria-label={tr('Categoria', 'Category')} value={category ?? ''} onChange={e => setCategory(e.target.value || null)}
+            sx={{ minHeight: 42, px: 1.5, font: 'inherit', '@container (max-width: 520px)': { width: '100%' }, color: ink.primary, bgcolor: parchment.paper, border: `1px solid ${rule}`, borderRadius: 2, maxWidth: '100%' }}>
+            <option value="">{tr('Todas as categorias', 'All categories')}</option>
+            {categories.map(c => <option key={c} value={c}>{CATEGORIES[c] ?? c}</option>)}
+          </Box>
+          {(['all','earned','missing'] as const).map(f => (
+            <Chip key={f} aria-pressed={filter === f} label={f === 'all' ? tr('Tudo', 'All') : f === 'earned' ? tr('Ganhos', 'Earned') : tr('Secretos', 'Secret')}
+              onClick={() => setFilter(f)} sx={{ height: 42, '@container (max-width: 520px)': { flexGrow: 1 }, borderRadius: 2, fontWeight: 600, border: `1px solid ${rule}`,
+                '&&, &&:hover': { bgcolor: f === filter ? green.main : parchment.paper, color: f === filter ? chrome.text : ink.primary } }} />
           ))}
-          <Chip label={tr("Só os que faltam", 'Only the missing ones')} variant={missing ? 'filled' : 'outlined'} onClick={() => setMissing((m) => !m)} />
         </Box>
       </Box>
       {shownGroups.length === 0 && <Typography color="text.secondary">{tr('Nenhum troféu neste filtro.', 'No trophies in this filter.')}</Typography>}
       {shownGroups.map((g) => (
         <Section key={`${g.role}/${g.category}`} role={g.role} category={g.category} defs={g.defs} unlocked={unlocked} profile={profile}
-          mine={mine} fresh={fresh} missing={missing} tagRole={hasGm && view === 'all' && g.category === 'platina'} onReplay={onReplay} />
+          mine={mine} fresh={fresh} missing={missing} earned={filter === 'earned'} tagRole={hasGm && view === 'all' && g.category === 'platina'} onReplay={onReplay} />
       ))}
     </Box>
   );
@@ -348,6 +392,10 @@ function Collection({ profile, mine, hasGm, fresh, onReplay }: { profile: Trophy
 
 export default function TrophiesPage() {
   const { user } = useParams();
+  return <TrophyProfileView key={user ?? 'me'} user={user} />;
+}
+
+function TrophyProfileView({ user }: { user?: string }) {
   const role = useRole();
   const mine = !user || user === role.userId;
   const [tab, setTab] = useState<'mine' | 'mesa'>('mine');
@@ -358,7 +406,9 @@ export default function TrophiesPage() {
   // Rever um desbloqueio: a mesma cerimônia do aviso, sem o ato do nível e sem tempo para fechar.
   const [replay, setReplay] = useState<UnlockToast | null>(null);
   const [leaving, setLeaving] = useState(false);
+  const reduced = useReducedMotion();
   const closeReplay = () => {
+    if (reduced) { setReplay(null); return; }
     setLeaving(true);
     window.setTimeout(() => { setLeaving(false); setReplay(null); }, 260);
   };
@@ -375,12 +425,13 @@ export default function TrophiesPage() {
 
   const entry = ranking?.find((e) => e.userId === (mine ? role.userId : user));
   const name = mine ? (role.displayName ?? role.username ?? tr('Você', 'You')) : entry?.name ?? tr('Membro da mesa', 'Table member');
+  const replayTrophy = (d: TrophyDef) => setReplay({ key: `replay-${d.id}-${Date.now()}`, title: d.title, tier: d.tier, category: d.category, description: d.description, who: mine ? null : name });
   const showTab = mine ? tab : 'mine';
   // Tem conjunto de mestre quem mestra esta mesa ou já pontuou mestrando outra.
   const hasGm = (mine ? role.isGm : entry?.role === 'gm') || (profile?.points.gm ?? 0) > 0;
 
   return (
-    <Box sx={{ maxWidth: 1100, mx: 'auto', display: 'flex', flexDirection: 'column', gap: { xs: 2, sm: 3 } }}>
+    <Box sx={{ maxWidth: 1100, mx: 'auto', containerType: 'inline-size', display: 'flex', flexDirection: 'column', gap: { xs: 2, sm: 3 } }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
         {!mine && (
           <ButtonBase component={Link} to="/trofeus" aria-label={tr("Voltar aos meus troféus", 'Back to my trophies')} sx={{ width: 44, height: 44, borderRadius: 1.5, border: `1px solid ${rule}` }}>
@@ -405,13 +456,13 @@ export default function TrophiesPage() {
           <Alert severity="warning">{tr('Não foi possível carregar os troféus agora.', 'Couldn\'t load the trophies right now.')}</Alert>
         ) : (
           <>
-            <ProfileHeader name={name} profile={profile} hasGm={hasGm} />
+            <ProfileHeader onReplay={replayTrophy} name={name} profile={profile} hasGm={hasGm} />
             {mine && profile.unlocked.length === 0 && (
               <Alert severity="info" icon={<TrophyIcon />}>
                 {tr('Todo mundo começa do zero. Escreva o background, anote o que acontece e role os dados com a sessão aberta pelo GM para ganhar os primeiros troféus.', 'Everyone starts from zero. Write your background, note down what happens and roll the dice with the session opened by the GM to earn the first trophies.')}</Alert>
             )}
             <Collection profile={profile} mine={mine} hasGm={hasGm} fresh={fresh}
-              onReplay={(d) => setReplay({ key: `replay-${d.id}-${Date.now()}`, title: d.title, tier: d.tier, category: d.category, description: d.description, who: mine ? null : name })} />
+              onReplay={replayTrophy} />
           </>
         )
       )}
