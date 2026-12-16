@@ -205,18 +205,12 @@ const ExportOptions: React.FC<ExportOptionsProps> = ({ config }) => {
 
   return (
     <Box>
-      <Typography variant="h5" gutterBottom>
-        {tr('Exportar Stat Block', 'Export Stat Block')}</Typography>
-      
-      <Typography variant="body2" color="text.secondary" gutterBottom>
-        {tr('Configure as opções de exportação e baixe o stat block da sua transformação.', 'Configure the export options and download your transformation\'s stat block.')}</Typography>
-
       {exportSuccess && (
         <Alert severity="success" sx={{ mb: 2 }}>
           {tr('Stat block exportado com sucesso!', 'Stat block exported successfully!')}</Alert>
       )}
 
-      <Stack spacing={3}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0,1fr)', lg: 'minmax(0,1fr) 300px' }, gap: 2, alignItems: 'start' }}>
         {/* Preview */}
         <Paper elevation={2} sx={{ p: { xs: 1.5, sm: 2 } }}>
           <Typography variant="h6" gutterBottom>
@@ -243,6 +237,7 @@ const ExportOptions: React.FC<ExportOptionsProps> = ({ config }) => {
           </Box>
         </Paper>
 
+        <Stack spacing={2} sx={{ minWidth: 0 }}>
         {/* Export Options */}
         <Card>
           <CardContent>
@@ -343,7 +338,8 @@ const ExportOptions: React.FC<ExportOptionsProps> = ({ config }) => {
           <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
             {tr('O stat block gerado segue as regras oficiais do Pathfinder 2e.', 'The generated stat block follows the official Pathfinder 2e rules.')}</Typography>
         </Box>
-      </Stack>
+        </Stack>
+      </Box>
     </Box>
   );
 };

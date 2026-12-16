@@ -1,208 +1,82 @@
-import React, { useState } from 'react';
-import {
-  Box,
-  Container,
-  Typography,
-  Stepper,
-  Step,
-  StepLabel,
-  Button,
-  LinearProgress,
-  Paper,
-  useMediaQuery,
-  useTheme,
-} from '@mui/material';
-import type { TransformationConfig, PlayerCharacter, TransformationSpell } from '../../types';
+import { useRef, useState } from 'react';
+import { Box, Button, Container, Typography, keyframes } from '@mui/material';
+import { ArrowBack, ArrowForward } from '@mui/icons-material';
+import type { TransformationConfig } from '../../types';
 import { FormSelector } from './components/FormSelector';
-import StatBlockGenerator from './components/StatBlockGenerator';
 import CharacterInput from './components/CharacterInput';
 import ExportOptions from './components/ExportOptions';
+import { SpellArt } from './components/SpellArt';
+import { Hero } from '../../components/Backstage';
+import { chrome, displayFont, gold } from '../../theme';
 import { tr } from '../../i18n';
+import { translateName } from './i18n';
 
-// Temporary placeholder components for steps not yet implemented
-interface StatBlockPreviewProps {
-  config: TransformationConfig;
-  onNext: () => void;
-}
+const steps = [tr('Personagem e magia', 'Character and spell'), tr('Forma', 'Form'), tr('Prévia e exportação', 'Preview and export')];
+const emerge = keyframes`
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+`;
 
-const StatBlockPreview: React.FC<StatBlockPreviewProps> = ({ config, onNext }) => (
-  <Box>
-    <StatBlockGenerator
-      spell={config.spell}
-      form={config.selectedForm!}
-      casterLevel={config.casterLevel}
-      character={config.character}
-    />
-    <Box sx={{ textAlign: 'center', mt: 3 }}>
-      <Button variant="contained" onClick={onNext}>{tr('Continuar para Exportação', 'Continue to Export')}</Button>
-    </Box>
-  </Box>
-);
-
-
-
-const steps = [
-  tr('Dados do Personagem', 'Character Data'),
-  tr('Escolher Forma', 'Choose Form'),
-  tr('Visualizar Stat Block', 'Preview Stat Block'),
-  tr('Exportar', 'Export'),
-];
-
-export const TransformationPage: React.FC = () => {
-  const [activeStep, setActiveStep] = useState(0);
-  const [config, setConfig] = useState<Partial<TransformationConfig>>({});
-  const theme = useTheme();
-  // Quatro rótulos longos lado a lado não cabem num celular — abaixo de 600px
-  // o passo a passo vira "Passo 2 de 4" com barra de progresso.
-  const isPhone = useMediaQuery(theme.breakpoints.down('sm'));
-
-  const handleNext = () => {
-    setActiveStep((prevActiveStep) => prevActiveStep + 1);
+export const TransformationPage = () => {
+  const [step, setStep] = useState(0);
+  const [config, setConfig] = useState<TransformationConfig>();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const changeStep = (next: number) => {
+    setStep(next);
+    heading.current?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: 'instant' });
   };
-
-  const handleBack = () => {
-    setActiveStep((prevActiveStep) => prevActiveStep - 1);
-  };
-
-  // Navigation handlers
-
-  const handleCharacterInput = (character: PlayerCharacter, spell: TransformationSpell) => {
-    setConfig((prev: Partial<TransformationConfig>) => ({ ...prev, character, spell }));
-    handleNext();
-  };
-
-  const handleNextStep = () => {
-    handleNext();
-  };
-
-  const isStepComplete = (step: number): boolean => {
-    switch (step) {
-      case 0:
-        return !!config.character && !!config.spell;
-      case 1:
-        return !!config.selectedForm;
-      case 2:
-        return true; // Preview step is always "complete"
-      case 3:
-        return true; // Export step is always "complete"
-      default:
-        return false;
-    }
-  };
-
-  const canProceed = isStepComplete(activeStep);
-
-  const renderStepContent = (step: number) => {
-    switch (step) {
-      case 0:
-        return (
-          <CharacterInput
-            onCharacterInput={handleCharacterInput}
-            character={config.character}
-            selectedSpell={config.spell}
-          />
-        );
-      case 1:
-        return (
-          <FormSelector
-            selectedSpell={config.spell!}
-            selectedForm={config.selectedForm || null}
-            onFormChange={(form) => setConfig((prev: Partial<TransformationConfig>) => ({ ...prev, selectedForm: form || undefined }))}
-          />
-        );
-      case 2:
-        return (
-          <StatBlockPreview
-            config={config as TransformationConfig}
-            onNext={handleNextStep}
-          />
-        );
-      case 3:
-        return (
-          <ExportOptions
-            config={config as TransformationConfig}
-          />
-        );
-      default:
-        return <Typography>{tr('Passo desconhecido', 'Unknown step')}</Typography>;
-    }
-  };
+  const title = tr('Transformações', 'Transformations');
+  const spell = config?.spell;
+  const form = config?.selectedForm;
 
   return (
     <Container maxWidth="lg" disableGutters>
-      <Box sx={{ mb: 4 }}>
-        <Typography
-          variant="h3"
-          component="h1"
-          gutterBottom
-          sx={{
-            background: `linear-gradient(45deg, ${theme.palette.primary.main}, ${theme.palette.secondary.dark})`,
-            backgroundClip: 'text',
-            WebkitBackgroundClip: 'text',
-            WebkitTextFillColor: 'transparent',
-            fontWeight: 700,
-            textAlign: 'center',
-          }}
-        >
-          {tr('Gerador de Stat Block de Transformação', 'Transformation Stat Block Generator')}</Typography>
-        
-        <Typography
-          variant="h6"
-          color="text.secondary"
-          sx={{ textAlign: 'center', mb: 4, fontWeight: 300, fontSize: { xs: '0.95rem', sm: '1.25rem' } }}
-        >
-          {tr('Crie stat blocks detalhados para magias de transformação do Pathfinder 2e Remaster', 'Create detailed stat blocks for Pathfinder 2e Remaster transformation spells')}</Typography>
-      </Box>
-
-      <Paper sx={{ p: { xs: 2, sm: 3 }, mb: 3 }}>
-        {isPhone ? (
-          <Box>
-            <Typography variant="overline" color="text.secondary" sx={{ display: 'block' }}>
-              {tr(`Passo ${activeStep + 1} de ${steps.length}`, `Step ${activeStep + 1} of ${steps.length}`)}
-            </Typography>
-            <Typography variant="h6" sx={{ fontWeight: 700, mb: 1 }}>
-              {steps[activeStep]}
-            </Typography>
-            <LinearProgress
-              variant="determinate"
-              value={((activeStep + 1) / steps.length) * 100}
-              sx={{ height: 6, borderRadius: 3 }}
-            />
-          </Box>
-        ) : (
-          <Stepper activeStep={activeStep} alternativeLabel>
-            {steps.map((label, index) => (
-              <Step key={label} completed={isStepComplete(index)}>
-                <StepLabel>{label}</StepLabel>
-              </Step>
-            ))}
-          </Stepper>
-        )}
-      </Paper>
-
-      <Paper sx={{ p: { xs: 1.5, sm: 3, md: 4 }, minHeight: { sm: 400 } }}>
-        {renderStepContent(activeStep)}
-
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 2, mt: 4 }}>
-          <Button
-            disabled={activeStep === 0}
-            onClick={handleBack}
-            variant="outlined"
-            sx={{ flex: { xs: 1, sm: '0 0 auto' } }}
-          >
-            {tr('Voltar', 'Back')}</Button>
-          
-          {activeStep < steps.length - 1 && (
-            <Button
-              variant="contained"
-              onClick={handleNext}
-              disabled={!canProceed}
-              sx={{ flex: { xs: 1, sm: '0 0 auto' } }}
-            >
-              {tr('Próximo', 'Next')}</Button>
-          )}
+      <Hero label={title} sx={{ mb: 2.5, minHeight: { sm: 160 }, display: 'grid', alignContent: 'center' }}>
+        <Box sx={{ position: 'absolute', right: 0, top: '50%', transform: 'translateY(-50%)',
+          width: { xs: 185, sm: 280 }, opacity: { xs: .35, sm: 1 }, maskImage: 'linear-gradient(90deg, transparent, black 40%)' }}>
+          <SpellArt id={step && spell ? spell.id : 'dragon-form'} />
         </Box>
-      </Paper>
+        <Box sx={{ position: 'relative', maxWidth: { sm: '68%' } }}>
+          <Typography ref={heading} tabIndex={-1} variant="h2" component="h1"
+            sx={{ color: chrome.text, fontFamily: displayFont, outline: 'none', overflowWrap: 'anywhere' }}>{title}</Typography>
+          {step > 0 && config && <Typography sx={{ mt: 1, color: gold.bright, overflowWrap: 'anywhere' }}>
+            {config.character.name} · {translateName(config.spell.name)}{step === 2 && form && ` · ${translateName(form.name)}`}
+          </Typography>}
+          <Box component="ol" sx={{ display: 'flex', flexWrap: 'wrap', m: 0, p: 0, gap: 1.5, mt: 2, listStyle: 'none' }}>
+            {steps.map((label, i) => (
+              <Box component="li" key={label} aria-current={i === step ? 'step' : undefined}
+                sx={{ color: i === step ? gold.bright : chrome.textSoft, fontWeight: i === step ? 700 : 400,
+                  display: { xs: i === step ? 'block' : 'none', sm: 'block' } }}>
+                {i < step ? '✓' : i + 1} · {label}
+              </Box>
+            ))}
+          </Box>
+        </Box>
+        <Box aria-hidden sx={{ position: 'absolute', bottom: 0, left: 0, width: 1, height: 4,
+          bgcolor: gold.bright, transformOrigin: 'left', transform: `scaleX(${(step + 1) / steps.length})`,
+          '@media (prefers-reduced-motion: no-preference)': { transition: 'transform 420ms ease' } }} />
+      </Hero>
+      <Box key={step} sx={{ '@media (prefers-reduced-motion: no-preference)': {
+        animation: config ? `${emerge} 320ms ease-out` : undefined,
+      } }}>
+        {step === 0 && <CharacterInput character={config?.character} selectedSpell={spell}
+          onCharacterInput={(character, nextSpell) => {
+            setConfig({ character, spell: nextSpell, casterLevel: character.level,
+              selectedForm: spell?.id === nextSpell.id ? form : undefined });
+            changeStep(1);
+          }} />}
+        {step === 1 && config && <FormSelector selectedSpell={config.spell} selectedForm={form ?? null}
+          onFormChange={choice => setConfig({ ...config, selectedForm: choice ?? undefined })} />}
+        {step === 2 && config && <ExportOptions config={config} />}
+      </Box>
+      {step > 0 && <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, justifyContent: 'space-between',
+        position: 'sticky', bottom: 'var(--tabbar-h, 0px)', zIndex: 1, py: 1.5, bgcolor: 'background.default' }}>
+        <Button variant="outlined" startIcon={<ArrowBack />} onClick={() => changeStep(step - 1)}>{tr('Voltar', 'Back')}</Button>
+        {step === 1 && <Button variant="contained" disabled={!form} endIcon={<ArrowForward />} onClick={() => changeStep(2)}>
+          {tr('Ver ficha', 'Preview')}
+        </Button>}
+      </Box>}
     </Container>
   );
 };
