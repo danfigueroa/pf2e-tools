@@ -1,7 +1,7 @@
 import { memo } from 'react'
 import { Box, Button, Paper, Typography } from '@mui/material'
 import { useInView } from '../../../motion/useInView'
-import { gold, MYTHIC_COLOR, parchment, rule, status, greenInk } from '../../../theme'
+import { chrome, displayFont, gold, MYTHIC_COLOR, parchment, rule, status, greenInk } from '../../../theme'
 import { d20Average, type PersonStats } from '../stats'
 import { CountUp, PersonAvatar } from './ui'
 import { grow, reveal } from './style'
@@ -10,7 +10,7 @@ import { tr } from '../../../i18n'
 const Stat = ({ label, value, tone, shown, decimals }: { label: string; value: number | null; tone?: string; shown: boolean; decimals?: number }) => (
     <Box sx={{ minWidth: 0 }}>
         <Typography variant="caption" color="text.secondary" sx={{ display: 'block', lineHeight: 1.2 }}>{label}</Typography>
-        <Typography sx={{ fontWeight: 700, color: tone, fontVariantNumeric: 'tabular-nums' }}>
+        <Typography sx={{ fontWeight: 700, fontSize: '1.25rem', overflowWrap: 'anywhere', color: tone, fontVariantNumeric: 'tabular-nums' }}>
             {value === null ? '—' : <CountUp value={value} decimals={decimals} shown={shown} duration={800} />}
         </Typography>
     </Box>
@@ -20,7 +20,7 @@ const Stat = ({ label, value, tone, shown, decimals }: { label: string; value: n
 const MiniHist = ({ hist, shown }: { hist: number[]; shown: boolean }) => {
     const max = Math.max(1, ...hist)
     return (
-        <Box aria-hidden sx={{ display: 'flex', alignItems: 'flex-end', gap: '2px', height: 28, mt: 1.25 }}>
+        <Box aria-hidden sx={{ display: 'flex', alignItems: 'flex-end', gap: '2px', height: 50, mt: 1.25 }}>
             {hist.map((n, i) => (
                 <Box
                     key={i}
@@ -40,10 +40,10 @@ const MiniHist = ({ hist, shown }: { hist: number[]; shown: boolean }) => {
 export const PersonCard = memo(({ person: p, index, onRolls }: { person: PersonStats; index: number; onRolls: () => void }) => {
     const [ref, shown] = useInView<HTMLDivElement>()
     return (
-        <Paper ref={ref} variant="outlined" sx={{ ...reveal(shown, index), p: 2, borderRadius: 3, background: `linear-gradient(135deg,${p.color}14,transparent)`, backgroundColor: parchment.paper, minWidth: 0 }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.25, minWidth: 0 }}>
-                <PersonAvatar slug={p.slug} name={p.name} color={p.color} size={32} />
-                <Typography sx={{ fontWeight: 700, minWidth: 0 }} noWrap>{p.name}</Typography>
+        <Paper ref={ref} variant="outlined" sx={{ ...reveal(shown, index), p: 2, overflow: 'hidden', borderRadius: 3, background: `linear-gradient(135deg,${p.color}14,transparent)`, backgroundColor: parchment.paper, minWidth: 0 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.75, m: -2, mb: 2, p: 2, minWidth: 0, bgcolor: chrome.hero, borderBottom: `3px solid ${p.color}` }}>
+                <PersonAvatar slug={p.slug} name={p.name} color={p.color} size={48} />
+                <Typography sx={{ fontWeight: 700, fontFamily: displayFont, color: chrome.text, overflowWrap: 'anywhere', minWidth: 0 }}>{p.name}</Typography>
             </Box>
             <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 1 }}>
                 <Stat label={tr("Rolagens", 'Rolls')} value={p.rolls} shown={shown} />
