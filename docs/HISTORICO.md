@@ -2,6 +2,18 @@
 
 Registro do que subiu nas áreas sem `PROGRESSO.md` próprio, com os commits.
 
+## Modernização visual de 2026-12-16
+
+- **Transformações.** A galeria das 15 magias deixa a edição manual recolhida (`e6feff3`). As formas aceitam seleção
+  pelo teclado (`7ea2fbf`). Prévia e exportação dividem a tela, e trocar de magia limpa a forma anterior (`3c11c7a`).
+- **Escalar Monstro.** Oito buscas ilustradas iniciam a consulta à AON (`a967141`). O editor de magias destaca o
+  nível-alvo (`63180fc`). O controle de nível mostra o efeito sobre CA e PV antes dos ajustes finos (`90cc8a7`).
+- **Estatísticas da Mesa.** Os destaques ganharam 12 gravuras e iniciais para quem joga sem ficha (`645c4d3`).
+  O ranking mostra os empates (`efdcb74`). Os cartões de personagem ampliam a distribuição do d20 (`fb499cc`).
+  Cartões por data facilitam abrir uma sessão no celular (`077aac7`). A análise destaca a face selecionada (`252245d`).
+  O gráfico dos indicadores usa o espaço disponível no cartão (`cd8bdf4`). As abas ficam acima dos totais e o
+  histórico destaca a cor de cada rolagem (`f73f28d`).
+
 ## Marca e nome
 
 - **2026-12-06 — Covil de Dados passa a se chamar Dice Lair.** Um nome só nos dois idiomas, porque a maior parte do
