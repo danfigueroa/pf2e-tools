@@ -20,7 +20,6 @@ import {
     Dialog,
     DialogActions,
     DialogContent,
-    DialogTitle,
     FormControlLabel,
     Switch,
     TextField,
@@ -29,6 +28,7 @@ import {
     useTheme,
 } from '@mui/material'
 import { Add as AddIcon, Search as SearchIcon } from '@mui/icons-material'
+import { BackstageDialogTitle } from '../../../components/Backstage'
 import { gold, ink, parchment, rule } from '../../../theme'
 import { searchSpellList, type AonSpell } from '../../../services/spellList'
 import { buildSpellEdits, groupLabel, spellCopies, withCopies } from '../spellcasting'
@@ -73,11 +73,9 @@ export function SpellEditorDialog({
 
     return (
         <Dialog open={open} onClose={onClose} fullScreen={fullScreen} maxWidth="md" fullWidth>
-            <DialogTitle sx={{ fontFamily: 'Cinzel, serif' }}>
-                {tr('Magias do monstro', 'Monster spells')}<Typography variant="body2" sx={{ color: ink.secondary, fontFamily: 'inherit' }}>
-                    {tr('nível-alvo ', 'target level ')}{level}
-                </Typography>
-            </DialogTitle>
+            <BackstageDialogTitle art="lore">
+                {tr('Magias do monstro', 'Monster spells')} · {tr('Nível-alvo', 'Target level')} {level}
+            </BackstageDialogTitle>
 
             <DialogContent dividers>
                 {blocks.length === 0 && (
