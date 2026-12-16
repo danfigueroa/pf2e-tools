@@ -1,22 +1,13 @@
-import { memo, useEffect, useRef, useState, type ReactElement } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import { Box, ButtonBase, Paper, Typography } from '@mui/material'
-import {
-    AcUnit, AutoAwesome, Celebration, EmojiEvents, FlashOn,
-    LocalFireDepartment, SentimentVeryDissatisfied, Speed, Stars, Thunderstorm, TrendingDown, Whatshot,
-} from '@mui/icons-material'
+import { StatsArt } from './StatsArt'
 import { useInView } from '../../../motion/useInView'
 import { pulseAnimation, useReducedMotion, type Pulse } from '../../../motion/motion'
-import { displayFont, ink, parchment, rule } from '../../../theme'
+import { chrome, displayFont, ink, parchment, rule } from '../../../theme'
 import type { Award } from '../awards'
 import { CountUp, PersonAvatar } from './ui'
 import { reveal, TONE } from './style'
 import { locale, tr } from '../../../i18n'
-
-const ICONS: Record<string, ReactElement> = {
-    blessed: <AutoAwesome />, cursed: <SentimentVeryDissatisfied />, hot: <Whatshot />, cold: <AcUnit />,
-    legend: <EmojiEvents />, stumble: <TrendingDown />, smash: <FlashOn />, engine: <LocalFireDepartment />,
-    gunner: <Speed />, mythic: <Stars />, glory: <Celebration />, doom: <Thunderstorm />,
-}
 
 /** Os dois primeiros ganham cartão maior: são o "quem tirou mais 20" e "o mais azarado". */
 const FEATURED = 2
@@ -29,16 +20,15 @@ interface Props {
 
 /** O hall da fama: um cartão por troféu, entrando em sequência quando a grade aparece. */
 export const AwardGrid = memo(({ awards, onOpenDay }: Props) => {
-    const [ref, shown] = useInView<HTMLDivElement>()
     const featured = awards.slice(0, FEATURED)
     const rest = awards.slice(FEATURED)
     return (
-        <Box ref={ref} sx={{ display: 'grid', gap: 1.5 }}>
+        <Box sx={{ display: 'grid', gap: 1.5 }}>
             <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%,260px), 1fr))', gap: 1.5 }}>
-                {featured.map((a, i) => <AwardCard key={a.id} award={a} big shown={shown} index={i} onOpenDay={onOpenDay} />)}
+                {featured.map((a, i) => <AwardCard key={a.id} award={a} big index={i} onOpenDay={onOpenDay} />)}
             </Box>
-            <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 1.5 }}>
-                {rest.map((a, i) => <AwardCard key={a.id} award={a} shown={shown} index={i + FEATURED} onOpenDay={onOpenDay} />)}
+            <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%,260px), 1fr))', gap: 1.5 }}>
+                {rest.map((a, i) => <AwardCard key={a.id} award={a} index={i + FEATURED} onOpenDay={onOpenDay} />)}
             </Box>
         </Box>
     )
@@ -47,12 +37,12 @@ export const AwardGrid = memo(({ awards, onOpenDay }: Props) => {
 interface CardProps {
     award: Award
     big?: boolean
-    shown: boolean
     index: number
     onOpenDay?: (day: string) => void
 }
 
-const AwardCard = memo(({ award: a, big, shown, index, onOpenDay }: CardProps) => {
+const AwardCard = memo(({ award: a, big, index, onOpenDay }: CardProps) => {
+    const [ref, shown] = useInView<HTMLDivElement>()
     const tone = TONE[a.tone]
     const w = a.winner
     const pulse = useWinnerPulse(w?.person.key ?? null)
@@ -60,49 +50,40 @@ const AwardCard = memo(({ award: a, big, shown, index, onOpenDay }: CardProps) =
     const openDay = w?.day && onOpenDay ? () => onOpenDay(w.day!) : undefined
     return (
         <Paper
+            ref={ref}
             variant="outlined"
             sx={{
-                ...reveal(shown, index),
+                ...reveal(shown, index % 3),
                 position: 'relative', overflow: 'hidden', minWidth: 0, borderRadius: 3,
                 '@media (prefers-reduced-motion: no-preference)': {
-                    '& .award-mark': { transition: 'transform 350ms ease' },
-                    '&:hover .award-mark': { transform: 'rotate(-10deg) scale(1.12)' },
+                    '& .stats-art': { transition: 'transform 500ms ease' },
+                    '&:hover .stats-art, &:focus-within .stats-art': { transform: 'scale(1.1) rotate(-4deg)' },
                 },
-                p: big ? { xs: 1.75, sm: 2.25 } : 1.5,
-                borderColor: rule,
-                background: big ? `linear-gradient(160deg, ${parchment.paper} 40%, ${tone.accent}1F 100%)` : parchment.paper,
+                p: 2, overflowWrap: 'anywhere', borderColor: rule, bgcolor: parchment.paper,
                 animation: pulseAnimation(pulse),
-                '&::before': { content: '""', position: 'absolute', inset: '0 0 auto 0', height: 3, background: `linear-gradient(90deg,${tone.accent},transparent)` },
             }}
         >
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
-                {big && <Box aria-hidden className="award-mark" sx={{ position: 'absolute', top: -14, right: -12, color: tone.accent, opacity: .095,
-                    pointerEvents: 'none', '& svg': { fontSize: 124 } }}>{ICONS[a.id]}</Box>}
-                <Box
-                    aria-hidden
-                    sx={{
-                        width: big ? 40 : 32, height: big ? 40 : 32, borderRadius: '50%', flexShrink: 0,
-                        display: 'grid', placeItems: 'center',
-                        color: tone.text, backgroundColor: `${tone.accent}1F`, border: `1px solid ${tone.accent}55`,
-                        '& svg': { fontSize: big ? 22 : 18 },
-                    }}
-                >
-                    {ICONS[a.id]}
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, m: -2, mb: 2, pr: 1.5,
+                bgcolor: chrome.hero, borderBottom: `3px solid ${tone.accent}`, overflow: 'hidden' }}>
+                <Box sx={{ width: big ? { xs: 100, sm: 145 } : 94, flexShrink: 0, alignSelf: 'stretch',
+                    display: 'grid', alignContent: 'center', maskImage: 'linear-gradient(90deg, black 74%, transparent)' }}>
+                    <StatsArt subject={a.id} />
                 </Box>
-                <Box sx={{ minWidth: 0 }}>
-                    <Typography sx={{ fontFamily: displayFont, fontWeight: 700, fontSize: big ? '1.05rem' : '0.92rem', lineHeight: 1.2 }}>
+                <Box sx={{ minWidth: 0, py: 1.5 }}>
+                    <Typography sx={{ fontFamily: displayFont, fontWeight: 700, color: chrome.text,
+                        fontSize: big ? '1.15rem' : '1rem', lineHeight: 1.2 }}>
                         {a.title}
                     </Typography>
-                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', lineHeight: 1.3 }}>{a.blurb}</Typography>
+                    <Typography variant="caption" sx={{ display: 'block', color: chrome.textSoft, lineHeight: 1.35, mt: .5 }}>{a.blurb}</Typography>
                 </Box>
             </Box>
 
             {w ? (
                 <>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, minWidth: 0 }}>
-                        <PersonAvatar slug={w.person.slug} name={w.person.name} color={w.person.color} size={big ? 44 : 34} />
+                        <PersonAvatar slug={w.person.slug} name={w.person.name} color={w.person.color} size={big ? 48 : 40} />
                         <Box sx={{ minWidth: 0, flex: 1 }}>
-                            <Typography sx={{ fontWeight: 700, lineHeight: 1.2 }} noWrap>{w.person.name}</Typography>
+                            <Typography sx={{ fontWeight: 700, lineHeight: 1.2 }}>{w.person.name}</Typography>
                             {w.detail && (openDay ? (
                                 <ButtonBase onClick={openDay} sx={{ typography: 'caption', color: tone.text, textDecoration: 'underline', textAlign: 'left' }}>
                                     {w.detail}
@@ -113,13 +94,13 @@ const AwardCard = memo(({ award: a, big, shown, index, onOpenDay }: CardProps) =
                         </Box>
                         <Typography
                             component="div"
-                            sx={{ fontWeight: 800, fontSize: big ? '2.2rem' : '1.6rem', lineHeight: 1, color: tone.text, fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}
+                            sx={{ fontWeight: 800, fontSize: big ? '2.2rem' : '1.6rem', lineHeight: 1, color: tone.text, fontVariantNumeric: 'tabular-nums', maxWidth: '45%' }}
                         >
                             <CountUp value={w.value} decimals={decimals} shown={shown} format={(n) => (n === w.value ? w.label : formatLike(w.label, n, decimals))} />
                         </Typography>
                     </Box>
                     {a.runnerUp && (
-                        <Typography variant="caption" sx={{ display: 'block', mt: 1, color: ink.secondary }} noWrap>
+                        <Typography variant="caption" sx={{ display: 'block', mt: 1, color: ink.secondary }}>
                             {tr('2º lugar: ', '2nd place: ')}{a.runnerUp.person.name} ({a.runnerUp.label})
                         </Typography>
                     )}
@@ -136,7 +117,7 @@ const AwardCard = memo(({ award: a, big, shown, index, onOpenDay }: CardProps) =
 })
 
 const joinNames = (names: string[]) =>
-    names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}`
+    names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')}${tr(' e ', ' and ')}${names[names.length - 1]}`
 
 /** Durante a contagem, o rótulo acompanha o número: "7×" passa por "3×", "+2" por "+1". */
 function formatLike(label: string, n: number, decimals: number): string {

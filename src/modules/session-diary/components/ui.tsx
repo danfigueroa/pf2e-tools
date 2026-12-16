@@ -1,6 +1,7 @@
 // Peças pequenas do histórico: o número que conta e o avatar da pessoa.
 
 import { Box } from '@mui/material'
+import { Initials } from '../../../components/Backstage'
 import { TokenBadge } from '../../battle-map/components/TokenBadge'
 import { useAnimatedNumber } from '../../../motion/useAnimatedNumber'
 import { locale } from '../../../i18n'
@@ -33,4 +34,7 @@ interface AvatarProps {
 export const PersonAvatar = ({ slug, name, color, size = 32 }: AvatarProps) =>
     slug
         ? <TokenBadge slug={slug} name={name} size={size} />
-        : <Box aria-hidden sx={{ width: size, height: size, borderRadius: '50%', backgroundColor: color, flexShrink: 0 }} />
+        : <Box aria-hidden sx={{ width: size, height: size, borderRadius: '50%', boxShadow: `0 0 0 3px ${color}`,
+            flexShrink: 0, display: 'grid', placeItems: 'center', '& > div': { width: size, height: size, boxShadow: 'none' } }}>
+            <Initials name={name} />
+        </Box>
