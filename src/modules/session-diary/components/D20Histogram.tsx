@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight } from '@mui/icons-material'
 import { memo, useMemo, useState } from 'react'
 import { Box, IconButton, FormControl, MenuItem, Select, Typography } from '@mui/material'
 import { useInView } from '../../../motion/useInView'
-import { gold, ink, parchment, rule, status, greenInk } from '../../../theme'
+import { chrome, gold, ink, parchment, rule, status, greenInk } from '../../../theme'
 import { fairness, VERDICT_TEXT } from '../fairness'
 import type { PersonStats } from '../stats'
 import { locale, tr } from '../../../i18n'
@@ -59,17 +59,19 @@ export const D20Histogram = memo(({ people, tableHist }: Props) => {
             </Box>
 
             <Box sx={{ backgroundColor: parchment.paper, border: `1px solid ${rule}`, borderRadius: 3, p: { xs: 1, sm: 2 },
-                display: 'grid', gap: 2, alignItems: 'center', '@container (min-width: 680px)': { gridTemplateColumns: 'minmax(0,1fr) 220px' } }}>
+                display: 'grid', gap: 2, alignItems: 'center', '@container (min-width: 680px)': { gridTemplateColumns: 'minmax(0,1fr) 264px' } }}>
                 <Box sx={{ gridRow: 1, '@container (min-width: 680px)': { gridColumn: 2 }, textAlign: 'center', p: 1.5, borderRadius: 2,
-                    background: `radial-gradient(ellipse at top, ${gold.main}28, transparent)` }}>
+                    color: chrome.text, bgcolor: chrome.hero, borderBottom: `3px solid ${gold.main}`,
+                    '& .MuiIconButton-root': { color: gold.bright },
+                    backgroundImage: `radial-gradient(ellipse at top, ${gold.main}38, transparent)` }}>
                     <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1 }}>
                         <IconButton aria-label={tr('Face anterior', 'Previous face')} onClick={() => setSelected(faceNumber === 1 ? 20 : faceNumber - 1)}><ChevronLeft /></IconButton>
-                        <Box sx={{ width: 92, height: 92 }}>
+                        <Box sx={{ width: 120, height: 120 }}>
                             <Die3D value={faceNumber} animate={selected !== null} duration={500} />
                         </Box>
                         <IconButton aria-label={tr('Próxima face', 'Next face')} onClick={() => setSelected(faceNumber % 20 + 1)}><ChevronRight /></IconButton>
                     </Box>
-                    <Typography aria-live="polite" sx={{ fontWeight: 700, color: greenInk.main }}>
+                    <Typography aria-live="polite" sx={{ fontWeight: 700, color: gold.bright, fontSize: '1.25rem' }}>
                         {tr(`Face ${faceNumber}`, `Face ${faceNumber}`)} · {occurrences.toLocaleString(locale)}×
                     </Typography>
                     <Typography variant="body2">{f.checks ? (occurrences / f.checks).toLocaleString(locale, { style: 'percent', maximumFractionDigits: 1 }) : '—'} {tr('dos testes', 'of checks')}</Typography>
