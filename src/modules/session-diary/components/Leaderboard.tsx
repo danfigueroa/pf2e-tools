@@ -1,8 +1,9 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Box, Chip, Stack, Typography } from '@mui/material'
+import { Box, ButtonBase, Typography } from '@mui/material'
 import { useInView } from '../../../motion/useInView'
 import { useReducedMotion } from '../../../motion/motion'
-import { parchment, rule } from '../../../theme'
+import { StatsArt } from './StatsArt'
+import { chrome, gold, greenInk, parchment, rule } from '../../../theme'
 import { METRICS, MIN_CHECKS, type Scope } from '../awards'
 import type { PersonStats } from '../stats'
 import { CountUp, PersonAvatar } from './ui'
@@ -31,7 +32,11 @@ export const Leaderboard = memo(({ people, scope }: Props) => {
             .filter((r): r is { p: PersonStats; value: number } => r.value !== null)
             .sort((a, b) => b.value - a.value || a.p.name.localeCompare(b.p.name))
         const max = Math.max(1, ...list.map((r) => Math.abs(r.value)))
-        return list.map((r) => ({ ...r, fraction: Math.abs(r.value) / max }))
+        let place = 0
+        return list.map((r, index) => {
+            if (r.value !== list[index - 1]?.value) place = index + 1
+            return { ...r, place, fraction: Math.abs(r.value) / max }
+        })
     }, [people, metric, scope])
 
     const nodes = useRef(new Map<string, HTMLElement>())
@@ -61,17 +66,24 @@ export const Leaderboard = memo(({ people, scope }: Props) => {
     const decimals = metric.id === 'avg' ? 1 : 0
     return (
         <Box ref={ref}>
-            <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 0.75, mb: 1.5 }}>
-                {METRICS.map((m) => (
-                    <Chip
-                        key={m.id}
-                        label={m.label}
-                        onClick={() => setMetricId(m.id)}
-                        color={m.id === metricId ? 'primary' : 'default'}
-                        variant={m.id === metricId ? 'filled' : 'outlined'}
-                    />
+            <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: 1, mb: 2,
+                '@container (min-width: 580px)': { gridTemplateColumns: 'repeat(3,minmax(0,1fr))' } }}>
+                {METRICS.map(m => (
+                    <ButtonBase key={m.id} aria-pressed={m.id === metricId} onClick={() => setMetricId(m.id)}
+                        sx={{ justifyContent: 'start', gap: 1.25, pr: 1, textAlign: 'left', fontWeight: 700,
+                            overflow: 'hidden', borderRadius: 2, lineHeight: 1.2, fontSize: '.9rem',
+                            border: `1px solid ${rule}`, bgcolor: parchment.paper, color: greenInk.main,
+                            '&[aria-pressed=true]': { bgcolor: chrome.hero, color: chrome.text, borderColor: gold.main },
+                            '&:focus-visible': { outline: `2px solid ${gold.main}` },
+                            '@media (prefers-reduced-motion: no-preference)': {
+                                '& .stats-art': { transition: 'transform 340ms ease' },
+                                '&:hover .stats-art': { transform: 'scale(1.12)' },
+                            } }}>
+                        <Box sx={{ width: { xs: 44, sm: 64 }, flexShrink: 0, overflow: 'hidden' }}><StatsArt subject={m.id} /></Box>
+                        {m.label}
+                    </ButtonBase>
                 ))}
-            </Stack>
+            </Box>
             {rows.length === 0 ? (
                 <Typography color="text.secondary" sx={{ fontStyle: 'italic' }}>
                     {metric.id === 'avg' ? tr(`Ninguém fez ${MIN_CHECKS[scope]} testes ainda.`, `Nobody made ${MIN_CHECKS[scope]} checks yet.`) : tr('Ninguém ainda.', 'Nobody yet.')}
@@ -84,17 +96,17 @@ export const Leaderboard = memo(({ people, scope }: Props) => {
                             ref={(el: HTMLElement | null) => { if (el) nodes.current.set(r.p.key, el); else nodes.current.delete(r.p.key) }}
                             sx={{
                                 ...reveal(shown, i),
-                                display: 'grid', gridTemplateColumns: '28px 32px minmax(0, 1fr) auto', alignItems: 'center', gap: 1,
-                                p: 0.75, pr: 1.25, borderRadius: 1.5, backgroundColor: parchment.paper, border: `1px solid ${rule}`,
+                                display: 'grid', gridTemplateColumns: '28px 44px minmax(0, 1fr) auto', alignItems: 'center', gap: 1,
+                                p: 1.75, borderRadius: 2.5, backgroundColor: parchment.paper, border: `1px solid ${rule}`, borderLeft: `4px solid ${r.place === 1 ? gold.main : r.p.color}`,
                             }}
                         >
-                            <Typography sx={{ fontWeight: 800, textAlign: 'center', color: i === 0 ? tone.text : 'text.secondary' }}>
-                                {i + 1}º
+                            <Typography sx={{ fontWeight: 800, textAlign: 'center', color: r.place === 1 ? tone.text : 'text.secondary' }}>
+                                {r.place}
                             </Typography>
-                            <PersonAvatar slug={r.p.slug} name={r.p.name} color={r.p.color} size={32} />
+                            <PersonAvatar slug={r.p.slug} name={r.p.name} color={r.p.color} size={40} />
                             <Box sx={{ minWidth: 0 }}>
-                                <Typography sx={{ fontWeight: 600, lineHeight: 1.2 }} noWrap>{r.p.name}</Typography>
-                                <Box sx={{ height: 6, mt: 0.5, borderRadius: 3, backgroundColor: parchment.sunken, overflow: 'hidden' }}>
+                                <Typography sx={{ fontWeight: 600, lineHeight: 1.2, overflowWrap: 'anywhere' }}>{r.p.name}</Typography>
+                                <Box sx={{ height: 10, mt: 1, borderRadius: 3, backgroundColor: parchment.sunken, overflow: 'hidden' }}>
                                     <Box
                                         sx={{
                                             ...grow(shown, r.fraction, 'x', i),
