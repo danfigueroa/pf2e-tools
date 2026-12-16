@@ -5,7 +5,7 @@
 // e precisa sair limpo, como uma ficha impressa de verdade.
 
 import { Box, Button, MenuItem, Select, Typography } from '@mui/material'
-import { gold, ink, parchment, rule } from '../../../theme'
+import { greenInk, gold, ink, parchment, rule } from '../../../theme'
 import type { BenchColumn, ScaledRow } from '../types'
 import { tr } from '../../../i18n'
 
@@ -39,9 +39,6 @@ export function ScaleAdjustPanel({ rows, overrides, onOverride, onReset }: Props
     return (
         <Box>
             <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, mb: 1, flexWrap: 'wrap' }}>
-                <Typography variant="overline" sx={{ color: gold.deep, letterSpacing: '0.06em' }}>
-                    {tr('Ajuste fino', 'Fine-tuning')}
-                </Typography>
                 <Button size="small" disabled={!dirty} onClick={onReset}>
                     {tr('Restaurar padrão', 'Restore default')}</Button>
             </Box>
@@ -49,40 +46,27 @@ export function ScaleAdjustPanel({ rows, overrides, onOverride, onReset }: Props
             <Typography variant="caption" sx={{ display: 'block', mb: 1, color: ink.secondary }}>
                 {tr('Cada linha mantém o degrau que a AON atribuiu à ficha original, e a diferença dela para a tabela é preservada. Trocar o degrau recalcula só aquela linha.', 'Each row keeps the tier AON gave the original sheet, and its difference from the table is preserved. Changing the tier recalculates only that row.')}</Typography>
 
-            <Box sx={{ border: `1px solid ${rule}`, borderRadius: 1, overflow: 'hidden' }}>
-                {rows.map((row, index) => {
-                    const changed = row.from !== row.to
-                        || (row.formulaFrom ?? null) !== (row.formulaTo ?? null)
+            <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,210px),1fr))', gap: 1.25 }}>
+                {rows.map(row => {
+                    const changed = row.from !== row.to || (row.formulaFrom ?? null) !== (row.formulaTo ?? null)
                     return (
-                        <Box
-                            key={row.key}
-                            sx={{
-                                display: 'grid',
-                                // Nada de minWidth fixo em flex-wrap: a 320px estoura.
-                                gridTemplateColumns: { xs: '1fr', sm: 'minmax(0, 1.4fr) minmax(0, 1fr) minmax(120px, 0.9fr)' },
-                                gap: { xs: 0.25, sm: 1 },
-                                alignItems: 'center',
-                                px: 1,
-                                py: 0.75,
-                                backgroundColor: index % 2 === 0 ? parchment.paper : parchment.sunken,
-                                borderBottom: index === rows.length - 1 ? 'none' : `1px solid ${rule}88`,
-                            }}
-                        >
+                        <Box key={row.key} sx={{ display: 'grid', gap: .75, p: 1.5, borderRadius: 2,
+                            bgcolor: parchment.sunken, borderLeft: `3px solid ${overrides[row.key] ? gold.main : rule}` }}>
                             <Typography variant="body2" sx={{ fontWeight: 600, minWidth: 0, overflowWrap: 'break-word' }}>
                                 {row.label}
                                 {row.inferred && (
-                                    <Box component="span" sx={{ color: ink.disabled, fontWeight: 400 }} title={tr("A AON não classifica esta linha — perícias e as CDs escritas na prosa das habilidades: o degrau foi deduzido do valor.", 'AON doesn\'t classify this row — skills and the DCs written in the abilities\' prose: the tier was deduced from the value.')}>
+                                    <Box component="span" sx={{ color: ink.secondary, fontWeight: 400 }} title={tr("A AON não classifica esta linha — perícias e as CDs escritas na prosa das habilidades: o degrau foi deduzido do valor.", 'AON doesn\'t classify this row — skills and the DCs written in the abilities\' prose: the tier was deduced from the value.')}>
                                         {' '}{tr('·  deduzido', '·  deduced')}
                                     </Box>
                                 )}
                             </Typography>
 
-                            <Typography variant="body2" sx={{ fontVariantNumeric: 'tabular-nums' }}>
-                                <Box component="span" sx={{ color: ink.disabled }}>
+                            <Typography variant="body2" sx={{ fontVariantNumeric: 'tabular-nums', fontSize: '1.125rem', overflowWrap: 'anywhere' }}>
+                                <Box component="span" sx={{ color: ink.secondary }}>
                                     {row.formulaFrom ?? show(row, row.from)}
                                 </Box>
-                                <Box component="span" sx={{ color: ink.disabled }}> → </Box>
-                                <Box component="span" sx={{ fontWeight: changed ? 700 : 400, color: changed ? gold.deep : ink.primary }}>
+                                <Box component="span" sx={{ color: ink.secondary }}> → </Box>
+                                <Box component="span" sx={{ fontWeight: changed ? 700 : 400, color: changed ? greenInk.main : ink.primary }}>
                                     {row.formulaTo ?? show(row, row.to)}
                                 </Box>
                             </Typography>
@@ -92,7 +76,7 @@ export function ScaleAdjustPanel({ rows, overrides, onOverride, onReset }: Props
                                 value={row.column ?? ''}
                                 displayEmpty
                                 onChange={(e) => onOverride(row.key, e.target.value as BenchColumn)}
-                                sx={{ fontSize: '0.8rem' }}
+                                sx={{ bgcolor: parchment.paper }}
                                 inputProps={{ 'aria-label': tr(`Degrau de ${row.label}`, `${row.label} tier`) }}
                             >
                                 {row.column === null && <MenuItem value="">—</MenuItem>}

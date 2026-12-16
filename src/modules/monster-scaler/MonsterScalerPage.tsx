@@ -8,6 +8,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
     Alert,
+    Slider,
+    keyframes,
     Box,
     Button,
     CircularProgress,
@@ -18,7 +20,9 @@ import {
     Typography,
 } from '@mui/material'
 import { Add as AddIcon, Remove as RemoveIcon } from '@mui/icons-material'
-import { gold, ink, rule } from '../../theme'
+import { CreatureArt } from './components/CreatureArt'
+import { Hero, HeroButton, Ledger } from '../../components/Backstage'
+import { chrome, displayFont, gold, greenInk, ink, parchment, rule } from '../../theme'
 import type { AonCreature } from '../../services/creatures'
 import { fetchMonster } from '../../services/monster'
 import { appendCombatants } from '../initiative-tracker/encounterStorage'
@@ -32,6 +36,11 @@ import { clampLevel, scaleMonster } from './scaling'
 import { npcFromScaled } from './toCombatant'
 import type { BenchColumn, MonsterDetail, SpellEdits } from './types'
 import { tr } from '../../i18n'
+
+const appear = keyframes`
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+`
 
 export const MonsterScalerPage = () => {
     const navigate = useNavigate()
@@ -52,15 +61,21 @@ export const MonsterScalerPage = () => {
 
     const [params, setParams] = useSearchParams()
 
-    const handleSelect = useCallback((creature: Pick<AonCreature, 'name'>) => {
+    const request = useRef(0)
+    const [animateSelection, setAnimateSelection] = useState(false)
+    const handleSelect = useCallback((creature: Pick<AonCreature, 'name'>, fromLink = false) => {
+        const current = ++request.current
         setLoading(true)
         setLoadError(null)
         void fetchMonster(creature.name).then((found) => {
+            if (request.current !== current) return
             setLoading(false)
             if (!found) {
                 setLoadError(tr(`Não deu para carregar a ficha de "${creature.name}".`, `Couldn't load "${creature.name}"'s sheet.`))
                 return
             }
+            window.scrollTo({ top: 0, behavior: 'instant' })
+            setAnimateSelection(!fromLink)
             setMonster(found)
             setSearchOpen(false)
             // Um monstro novo começa no próprio nível: o GM decide para onde ir,
@@ -75,7 +90,7 @@ export const MonsterScalerPage = () => {
     const linked = params.get('criatura') // i18n-ok: parâmetro da URL
     useEffect(() => {
         if (!linked) return
-        handleSelect({ name: linked })
+        handleSelect({ name: linked }, true)
         setParams((p) => { p.delete('criatura'); return p }, { replace: true }) // i18n-ok: parâmetro da URL
     }, [linked, handleSelect, setParams])
 
@@ -96,159 +111,177 @@ export const MonsterScalerPage = () => {
     const step = (delta: number) => setLevel((l) => clampLevel(l + delta))
 
     return (
-        <Container maxWidth="xl" disableGutters>
-            <Typography variant="h3" component="h1" gutterBottom>
-                {tr('Escalar Monstro', 'Scale Monster')}</Typography>
-            <Typography variant="h6" sx={{ color: ink.secondary, mb: 3, fontWeight: 400 }}>
-                {tr('Pegue a ficha de qualquer criatura do Archives of Nethys e adapte para o nível que a sua mesa precisa, pelas tabelas de construção de criaturas do GM Core.', 'Take any creature\'s sheet from Archives of Nethys and adapt it to the level your table needs, using the GM Core creature-building tables.')}</Typography>
-
-            <Box
-                sx={{
-                    display: 'grid',
-                    gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 380px) minmax(0, 1fr)' },
-                    gap: 2,
-                    alignItems: 'start',
-                }}
-            >
-                {/* Coluna de controles */}
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                    {monster && !searchOpen && (
-                        <Paper sx={{ p: { xs: 1.5, sm: 2 }, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, flexWrap: 'wrap' }}>
-                            <Box sx={{ minWidth: 0 }}>
-                                <Typography variant="body2" sx={{ fontWeight: 700, overflowWrap: 'break-word' }}>
-                                    {monster.name}
-                                </Typography>
-                                <Typography variant="caption" sx={{ color: ink.secondary }}>
-                                    {tr('ficha original de nível ', 'original sheet at level ')}{monster.level}
-                                </Typography>
-                            </Box>
-                            <Button size="small" onClick={() => setSearchOpen(true)}>{tr('Trocar criatura', 'Change creature')}</Button>
-                        </Paper>
+        <Container maxWidth="lg" disableGutters>
+            <Hero label={tr('Escalar Monstro', 'Scale Monster')} sx={{ mb: 2.5, minHeight: { sm: 168 } }}>
+                <Box sx={{ position: 'absolute', top: '50%', right: 0, transform: 'translateY(-50%)',
+                    width: { xs: 210, sm: 290 }, opacity: { xs: .3, sm: 1 },
+                    maskImage: 'linear-gradient(90deg, transparent, black 44%)' }}>
+                    <CreatureArt name={monster?.name ?? 'goblin'} />
+                </Box>
+                <Box sx={{ position: 'relative', maxWidth: { sm: '62%' }, overflowWrap: 'anywhere' }}>
+                    <Typography variant="h2" component="h1" sx={{ color: chrome.text, fontFamily: displayFont }}>
+                        {tr('Escalar Monstro', 'Scale Monster')}
+                    </Typography>
+                    {monster && !searchOpen ? (
+                        <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1.5, mt: 2 }}>
+                            <Typography sx={{ color: gold.bright, fontWeight: 700 }}>
+                                {monster.name} · {tr('Nível', 'Level')} {monster.level} → {level}
+                            </Typography>
+                            <HeroButton tone="secondary" onClick={() => setSearchOpen(true)}>
+                                {tr('Trocar criatura', 'Change creature')}
+                            </HeroButton>
+                        </Box>
+                    ) : (
+                        <Typography sx={{ mt: 1.5 }}>
+                            {tr('Busque uma criatura pelo nome em inglês ou por nível e adapte a ficha da AON com as tabelas do GM Core.', 'Search by English name or level and adjust the AON stat block using the GM Core tables.')}
+                        </Typography>
                     )}
+                </Box>
+            </Hero>
 
-                    {searchOpen && (
-                        <Paper sx={{ p: { xs: 1.5, sm: 2 } }}>
-                            <MonsterSearch onSelect={handleSelect} selectedName={monster?.name ?? null} />
-                        </Paper>
-                    )}
+            {searchOpen && (
+                <Box sx={{ mb: 2 }}>
+                    {monster && <Button sx={{ mb: 1 }} onClick={() => {
+                        request.current++
+                        setLoading(false)
+                        setLoadError(null)
+                        setSearchOpen(false)
+                    }}>{tr('Voltar à ficha', 'Back to stat block')}</Button>}
+                    <MonsterSearch onSelect={handleSelect} selectedName={monster?.name ?? null} />
+                </Box>
+            )}
+            {loading && (
+                <Paper sx={{ p: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <CircularProgress size={18} />
+                    <Typography variant="body2">{tr('Carregando a ficha…', 'Loading the sheet…')}</Typography>
+                </Paper>
+            )}
 
-                    {loading && (
-                        <Paper sx={{ p: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
-                            <CircularProgress size={18} />
-                            <Typography variant="body2">{tr('Carregando a ficha…', 'Loading the sheet…')}</Typography>
-                        </Paper>
-                    )}
+            {loadError && <Alert severity="error">{loadError}</Alert>}
 
-                    {loadError && <Alert severity="error">{loadError}</Alert>}
-
-                    {scaled && (
-                        <>
-                            <Paper sx={{ p: { xs: 1.5, sm: 2 } }}>
-                                <Typography variant="overline" sx={{ color: gold.deep, letterSpacing: '0.06em' }}>
-                                    {tr('Nível-alvo', 'Target level')}</Typography>
-                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 0.5 }}>
-                                    <IconButton
-                                        onClick={() => step(-1)}
-                                        disabled={level <= MIN_LEVEL}
-                                        aria-label={tr("Diminuir o nível-alvo", 'Lower the target level')}
-                                        sx={{ border: `1px solid ${rule}` }}
-                                    >
-                                        <RemoveIcon />
-                                    </IconButton>
-                                    <TextField
-                                        size="small"
-                                        value={level}
-                                        onChange={(e) => {
-                                            const raw = e.target.value.replace(/[^\d-]/g, '')
-                                            const n = parseInt(raw, 10)
-                                            if (Number.isFinite(n)) setLevel(clampLevel(n))
-                                        }}
-                                        inputProps={{ inputMode: 'numeric', style: { textAlign: 'center' }, 'aria-label': tr('Nível-alvo', 'Target level') }}
-                                        sx={{ width: 88 }}
-                                    />
-                                    <IconButton
-                                        onClick={() => step(1)}
-                                        disabled={level >= MAX_LEVEL}
-                                        aria-label={tr("Aumentar o nível-alvo", 'Raise the target level')}
-                                        sx={{ border: `1px solid ${rule}` }}
-                                    >
-                                        <AddIcon />
-                                    </IconButton>
-                                    {level !== scaled.source.level && (
-                                        <Button size="small" onClick={() => setLevel(clampLevel(scaled.source.level))}>
-                                            {tr('Voltar ao original (', 'Back to the original (')}{scaled.source.level})
-                                        </Button>
-                                    )}
-                                </Box>
-                                <Typography variant="caption" sx={{ display: 'block', mt: 1, color: ink.secondary }}>
-                                    {tr('As tabelas do GM Core cobrem do nível ', 'The GM Core tables cover level ')}{MIN_LEVEL} {tr('ao ', 'to ')}{MAX_LEVEL}.
-                                </Typography>
-                            </Paper>
-
-                            {scaled.spellcasting.length > 0 && (
-                                <Paper sx={{ p: { xs: 1.5, sm: 2 } }}>
-                                    <Typography variant="overline" sx={{ color: gold.deep, letterSpacing: '0.06em' }}>
-                                        {tr('Magias', 'Spells')}</Typography>
-                                    <Typography variant="body2" sx={{ color: ink.secondary, mb: 1 }}>
-                                        {tr('O nível novo abre ranks e slots; as magias que entram neles são escolha sua.', 'The new level opens ranks and slots; the spells that go in them are your choice.')}</Typography>
-                                    <Button size="small" variant="outlined" onClick={() => setSpellsOpen(true)}>
-                                        {tr('Editar magias', 'Edit spells')}</Button>
-                                </Paper>
-                            )}
-
-                            <Paper sx={{ p: { xs: 1.5, sm: 2 } }}>
-                                <ScaleAdjustPanel
-                                    rows={scaled.rows}
-                                    overrides={overrides}
-                                    onOverride={(key, column) =>
-                                        setOverrides((prev) => ({ ...prev, [key]: column }))
-                                    }
-                                    onReset={() => setOverrides({})}
+            {scaled && !searchOpen && (
+                <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0,1fr)', md: 'minmax(0,370px) minmax(0,1fr)' },
+                    gap: 2, alignItems: 'start', '@media (prefers-reduced-motion: no-preference)': {
+                        animation: animateSelection ? `${appear} 320ms ease-out` : undefined,
+                    } }}>
+                    <Box sx={{ minWidth: 0 }}>
+                        <Ledger title={tr('Nível-alvo', 'Target level')} art="hazard" sx={{ mb: 2 }}>
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, justifyContent: 'center', flexWrap: 'wrap' }}>
+                                <IconButton
+                                    onClick={() => step(-1)}
+                                    disabled={level <= MIN_LEVEL}
+                                    aria-label={tr("Diminuir o nível-alvo", 'Lower the target level')}
+                                    sx={{ border: `1px solid ${rule}` }}
+                                >
+                                    <RemoveIcon />
+                                </IconButton>
+                                <TextField
+                                    size="small"
+                                    value={level}
+                                    onChange={(e) => {
+                                        const raw = e.target.value.replace(/[^\d-]/g, '')
+                                        const n = parseInt(raw, 10)
+                                        if (Number.isFinite(n)) setLevel(clampLevel(n))
+                                    }}
+                                    inputProps={{ inputMode: 'numeric', style: { textAlign: 'center' }, 'aria-label': tr('Nível-alvo', 'Target level') }}
+                                    sx={{ width: 88, '& input': { fontSize: '1.5rem', fontWeight: 800, color: greenInk.main } }}
                                 />
-                            </Paper>
-                        </>
-                    )}
-                </Box>
-
-                {/* Coluna do resultado */}
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
-                    {!scaled && !loading && (
-                        <Paper sx={{ p: 3 }}>
-                            <Typography variant="body2" sx={{ color: ink.secondary }}>
-                                {tr('Busque uma criatura para começar. O nível, os degraus de cada estatística e o stat block aparecem aqui.', 'Search for a creature to start. The level, each statistic\'s tier and the stat block show up here.')}</Typography>
-                        </Paper>
-                    )}
-
-                    {scaled && (
-                        <>
-                            {/* O ref fica no wrapper, não no Card: a moldura entra no PNG. */}
-                            <Box ref={statBlockRef} sx={{ backgroundColor: '#ffffff', p: { xs: 1, sm: 2 } }}>
-                                <MonsterStatBlock monster={scaled} />
+                                <IconButton
+                                    onClick={() => step(1)}
+                                    disabled={level >= MAX_LEVEL}
+                                    aria-label={tr("Aumentar o nível-alvo", 'Raise the target level')}
+                                    sx={{ border: `1px solid ${rule}` }}
+                                >
+                                    <AddIcon />
+                                </IconButton>
                             </Box>
-
-                            <MonsterExport
-                                target={statBlockRef}
-                                monster={scaled}
-                                onSendToInitiative={handleSendToInitiative}
-                            />
-
-                            {scaled.warnings.length > 0 && (
-                                <Alert severity="warning">
-                                    <Typography variant="body2" sx={{ fontWeight: 600, mb: 0.5 }}>
-                                        {tr('O que a ferramenta não ajustou', 'What the tool didn\'t adjust')}</Typography>
-                                    <Box component="ul" sx={{ m: 0, pl: 2.5 }}>
-                                        {scaled.warnings.map((w, i) => (
-                                            <li key={i}>
-                                                <Typography variant="body2">{w}</Typography>
-                                            </li>
-                                        ))}
+                            <Box sx={{ textAlign: 'center', minHeight: 40 }}>
+                                {level !== scaled.source.level && (
+                                    <Button size="small" onClick={() => setLevel(clampLevel(scaled.source.level))}>
+                                        {tr('Voltar ao original (', 'Back to the original (')}{scaled.source.level})
+                                    </Button>
+                                )}
+                            </Box>
+                            <Box sx={{ px: 1.5, mt: 1 }}>
+                                <Slider min={MIN_LEVEL} max={MAX_LEVEL} value={level}
+                                    aria-label={tr('Ajustar nível', 'Adjust level')}
+                                    marks={[MIN_LEVEL, 5, 10, 15, 20, MAX_LEVEL].map(value => ({ value, label: value }))}
+                                    onChange={(_, value) => { if (typeof value === 'number') setLevel(value) }} />
+                            </Box>
+                            <Typography variant="subtitle2" sx={{ mt: 2, mb: 1 }}>
+                                {tr('Original → Nível-alvo', 'Original → Target level')}
+                            </Typography>
+                            <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: 1 }}>
+                                {scaled.rows.filter(row => row.key === 'ac' || row.key === 'hp').map(row => (
+                                    <Box key={row.key} sx={{ p: 1.5, borderRadius: 2, bgcolor: parchment.sunken }}>
+                                        <Typography variant="overline" sx={{ color: ink.secondary }}>{row.label}</Typography>
+                                        <Typography sx={{ fontWeight: 700, fontSize: '1.25rem', color: greenInk.main }}>
+                                            {row.from} → {row.to}
+                                        </Typography>
+                                        <Box aria-hidden sx={{ display: 'grid', gap: '3px', mt: 1 }}>
+                                            {[row.from, row.to].map((value, index) => (
+                                                <Box key={index} sx={{ height: 4, borderRadius: 1,
+                                                    bgcolor: index === 0 ? gold.main : greenInk.main, transformOrigin: 'left',
+                                                    transform: `scaleX(${value / Math.max(1, row.from, row.to)})`,
+                                                    '@media (prefers-reduced-motion: no-preference)': { transition: 'transform 260ms ease' } }} />
+                                            ))}
+                                        </Box>
                                     </Box>
-                                </Alert>
-                            )}
-                        </>
-                    )}
+                                ))}
+                            </Box>
+                        </Ledger>
+
+                        {scaled.spellcasting.length > 0 && (
+                            <Ledger title={tr('Magias', 'Spells')} art="lore" sx={{ mb: 2 }}>
+                                <Typography variant="body2" sx={{ color: ink.secondary, mb: 1 }}>
+                                    {tr('O nível novo abre ranks e slots; as magias que entram neles são escolha sua.', 'The new level opens ranks and slots; the spells that go in them are your choice.')}</Typography>
+                                <Button size="small" variant="outlined" onClick={() => setSpellsOpen(true)}>
+                                    {tr('Editar magias', 'Edit spells')}</Button>
+                            </Ledger>
+                        )}
+
+                        <Box component="details" sx={{ bgcolor: parchment.paper, border: `1px solid ${rule}`, borderRadius: 3, p: 2 }}>
+                            <Typography component="summary" sx={{ cursor: 'pointer', fontFamily: displayFont, fontWeight: 700, color: greenInk.main }}>
+                                {tr('Ajuste fino', 'Fine-tuning')}
+                            </Typography>
+                            <ScaleAdjustPanel
+                                rows={scaled.rows}
+                                overrides={overrides}
+                                onOverride={(key, column) =>
+                                    setOverrides((prev) => ({ ...prev, [key]: column }))
+                                }
+                                onReset={() => setOverrides({})}
+                            />
+                        </Box>
+                    </Box>
+                    <Box sx={{ display: 'grid', gap: 2, minWidth: 0, gridTemplateColumns: 'minmax(0,1fr)' }}>
+                        {/* O ref fica no wrapper, não no Card: a moldura entra no PNG. */}
+                        <Box ref={statBlockRef} sx={{ backgroundColor: '#ffffff', p: { xs: 1, sm: 2 } }}>
+                            <MonsterStatBlock monster={scaled} />
+                        </Box>
+
+                        <MonsterExport
+                            target={statBlockRef}
+                            monster={scaled}
+                            onSendToInitiative={handleSendToInitiative}
+                        />
+
+                        {scaled.warnings.length > 0 && (
+                            <Alert severity="warning">
+                                <Typography variant="body2" sx={{ fontWeight: 600, mb: 0.5 }}>
+                                    {tr('O que a ferramenta não ajustou', 'What the tool didn\'t adjust')}</Typography>
+                                <Box component="ul" sx={{ m: 0, pl: 2.5 }}>
+                                    {scaled.warnings.map((w, i) => (
+                                        <li key={i}>
+                                            <Typography variant="body2">{w}</Typography>
+                                        </li>
+                                    ))}
+                                </Box>
+                            </Alert>
+                        )}
+                    </Box>
                 </Box>
-            </Box>
+            )}
 
             {scaled && (
                 <SpellEditorDialog
