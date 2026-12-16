@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import {
   Box,
-  Card,
-  CardContent,
+  ButtonBase,
+  keyframes,
   Typography,
   TextField,
   Stack,
@@ -20,10 +20,26 @@ import { playerCharacterFromJson } from '../data/from-pathbuilder';
 import { loadPresetJson, presetKey, type CharacterPreset } from '../../character-viewer/campaignPresets';
 import { usePublishedSheets } from '../../character-viewer/usePublishedSheets';
 import { translateName, translateSpellMeta, translateTrait } from '../i18n';
+import { ArrowForward, CheckCircle, Edit, UploadFile } from '@mui/icons-material';
+import { TokenBadge } from '../../battle-map/components/TokenBadge';
+import { charSlugFromName } from '../../character-viewer/charId';
+import { SpellArt } from './SpellArt';
+import { chrome, displayFont, gold, greenInk, parchment, rule } from '../../../theme';
 import { tr } from '../../../i18n';
 
 /** Colunas que se dobram sozinhas: uma no celular, quantas couberem depois. */
 const FIELD_GRID = { xs: '1fr', sm: 'repeat(auto-fit, minmax(180px, 1fr))' };
+
+const glint = keyframes`
+  from { transform: translateX(-110%); }
+  to { transform: translateX(110%); }
+`;
+
+const abilityNames: Record<string, string> = {
+  strength: tr('Força', 'Strength'), dexterity: tr('Destreza', 'Dexterity'),
+  constitution: tr('Constituição', 'Constitution'), intelligence: tr('Inteligência', 'Intelligence'),
+  wisdom: tr('Sabedoria', 'Wisdom'), charisma: tr('Carisma', 'Charisma'),
+};
 
 interface CharacterInputProps {
   onCharacterInput: (character: PlayerCharacter, spell: TransformationSpell) => void;
@@ -33,11 +49,11 @@ interface CharacterInputProps {
 
 const CharacterInput: React.FC<CharacterInputProps> = ({ onCharacterInput, character, selectedSpell }) => {
   const { levelOf, characters } = usePublishedSheets();
-  const [formData, setFormData] = useState<Partial<PlayerCharacter>>({
-    name: character?.name || tr('Aventureiro', 'Adventurer'),
-    level: character?.level || 5,
-    class: character?.class || 'Druida',
-    abilityScores: character?.abilityScores || {
+  const [formData, setFormData] = useState<Partial<PlayerCharacter>>(character ?? {
+    name: tr('Aventureiro', 'Adventurer'),
+    level: 5,
+    class: 'Druida',
+    abilityScores: {
       strength: 12,
       dexterity: 14,
       constitution: 14,
@@ -45,16 +61,18 @@ const CharacterInput: React.FC<CharacterInputProps> = ({ onCharacterInput, chara
       wisdom: 18,
       charisma: 10
     },
-    skills: character?.skills || {},
-    proficiencyBonus: character?.proficiencyBonus || 3,
-    classFeatures: character?.classFeatures || ['Wild Shape', 'Druidcraft'],
-    equipment: character?.equipment || ['Leather Armor', 'Scimitar', 'Shield']
+    skills: {},
+    proficiencyBonus: 3,
+    classFeatures: ['Wild Shape', 'Druidcraft'],
+    equipment: ['Leather Armor', 'Scimitar', 'Shield']
   });
 
   const [currentSpell, setCurrentSpell] = useState<TransformationSpell | null>(selectedSpell || null);
 
   const [errors, setErrors] = useState<string[]>([]);
-  const [imported, setImported] = useState(false);
+  const [imported, setImported] = useState(!!character?.saves);
+  const [editing, setEditing] = useState(false);
+  const [loading, setLoading] = useState(false);
 
   const applyImportedCharacter = (json: unknown) => {
     try {
@@ -63,7 +81,6 @@ const CharacterInput: React.FC<CharacterInputProps> = ({ onCharacterInput, chara
       setImported(true);
       setErrors([]);
     } catch (e) {
-      setImported(false);
       setErrors([e instanceof Error ? e.message : tr('Falha ao importar JSON', 'Failed to import JSON')]);
     }
   };
@@ -71,12 +88,14 @@ const CharacterInput: React.FC<CharacterInputProps> = ({ onCharacterInput, chara
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setLoading(true);
     const reader = new FileReader();
+    reader.onloadend = () => setLoading(false);
+    reader.onerror = () => setErrors([tr('Falha ao importar JSON', 'Failed to import JSON')]);
     reader.onload = () => {
       try {
         applyImportedCharacter(JSON.parse(String(reader.result)));
       } catch {
-        setImported(false);
         setErrors([tr('Arquivo JSON inválido', 'Invalid JSON file')]);
       }
     };
@@ -85,13 +104,15 @@ const CharacterInput: React.FC<CharacterInputProps> = ({ onCharacterInput, chara
   };
 
   const handlePreset = async (preset: CharacterPreset) => {
+    setLoading(true);
     try {
       // A versão publicada pela mesa, se houver (ver `loadPresetJson`).
       const { json } = await loadPresetJson(preset);
       applyImportedCharacter(json);
     } catch {
-      setImported(false);
       setErrors([tr('Não foi possível carregar o personagem da mesa', 'Couldn\'t load the table character')]);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -139,6 +160,10 @@ const CharacterInput: React.FC<CharacterInputProps> = ({ onCharacterInput, chara
       }
     }
 
+    if (newErrors.length && !imported) {
+      setEditing(true);
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
     setErrors(newErrors);
     return newErrors.length === 0;
   };
@@ -147,11 +172,6 @@ const CharacterInput: React.FC<CharacterInputProps> = ({ onCharacterInput, chara
     if (validateForm() && currentSpell) {
       onCharacterInput(formData as PlayerCharacter, currentSpell);
     }
-  };
-
-  const handleSpellChange = (spellId: string) => {
-    const spell = transformationSpells.find(s => s.id === spellId) || null;
-    setCurrentSpell(spell);
   };
 
   const handleAbilityChange = (ability: keyof PlayerCharacter['abilityScores'], value: number) => {
@@ -174,55 +194,43 @@ const CharacterInput: React.FC<CharacterInputProps> = ({ onCharacterInput, chara
 
   return (
     <Box>
-      <Typography variant="h5" gutterBottom>
-        {tr('Dados do Personagem', 'Character Data')}</Typography>
-      
-      <Typography variant="body2" color="text.secondary" gutterBottom>
-        {tr('Importe a ficha do personagem e escolha a magia de transformação. Sem import, preencha os dados manualmente (usa aproximações).', 'Import the character\'s sheet and choose the transformation spell. Without importing, fill in the data by hand (uses approximations).')}</Typography>
-
-      {errors.length > 0 && (
-        <Alert severity="error" sx={{ mb: 2 }}>
-          {errors.map((error, index) => (
-            <div key={index}>{error}</div>
-          ))}
-        </Alert>
-      )}
-
-      {/* Personagem da mesa (ficha publicada) — preenche os modificadores reais */}
-      <Card sx={{ mt: 2 }}>
-        <CardContent>
-          <Typography variant="h6" gutterBottom>
-            {tr('Personagem da mesa', 'Table character')}</Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            {tr('Escolha um personagem da mesa para usar PV, salvaguardas, Percepção, Atletismo e ataque reais da ficha. Depois, basta escolher a magia — os campos manuais somem. Qualquer personagem pode se transformar, não só conjuradores: a forma pode vir de pergaminho, varinha ou poção.', 'Pick a table character to use the sheet’s real HP, saves, Perception, Athletics and attack. Then just pick the spell — the manual fields go away. Any character can transform, not only casters: the form can come from a scroll, wand or potion.')}</Typography>
-          <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', gap: 1, alignItems: 'center' }}>
-            {characters.map((preset) => (
-              <Button
-                key={presetKey(preset)}
-                variant="outlined"
-                size="small"
-                onClick={() => handlePreset(preset)}
-              >
-                {preset.name} (Nv {levelOf(preset)})
-              </Button>
-            ))}
-            <Button variant="text" size="small" component="label">
-              {tr('Carregar arquivo de ficha (JSON)', 'Load a sheet file (JSON)')}<input type="file" hidden accept="application/json,.json" onChange={handleFileUpload} />
-            </Button>
-            {imported && (
-              <>
-                <Chip label={tr("Ficha importada ✓", 'Sheet imported ✓')} color="success" size="small" />
-                <Button variant="text" size="small" color="inherit" onClick={clearImport}>
-                  {tr('Limpar', 'Clear')}</Button>
-              </>
-            )}
-          </Stack>
-        </CardContent>
-      </Card>
-
-      <Card sx={{ mt: 2 }}>
-        <CardContent>
-          <Stack spacing={3}>
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, flexWrap: 'wrap', mb: 1.5 }}>
+        <Typography variant="h4" component="h2">{tr('Quem se transforma?', 'Who transforms?')}</Typography>
+        <Button component="label" disabled={loading} startIcon={<UploadFile />}>
+          {tr('Importar JSON', 'Import JSON')}<input hidden type="file" disabled={loading} accept="application/json,.json" onChange={handleFileUpload} />
+        </Button>
+      </Box>
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(3,minmax(0,1fr))', sm: 'repeat(auto-fit,minmax(min(100%,170px),1fr))' },
+        gap: { xs: .75, sm: 1.25 }, mb: 2 }}>
+        {characters.map(preset => {
+          const active = imported && preset.sheetName === formData.name;
+          return (
+            <ButtonBase key={presetKey(preset)} disabled={loading} aria-pressed={active} onClick={() => handlePreset(preset)}
+              sx={{ justifyContent: 'start', flexDirection: { xs: 'column', sm: 'row' }, p: { xs: .75, sm: 1.5 },
+                gap: { xs: .5, sm: 1.5 }, borderRadius: 2.5, textAlign: { xs: 'center', sm: 'left' },
+                bgcolor: active ? chrome.raised : parchment.paper, color: active ? chrome.text : greenInk.main,
+                border: `1px solid ${active ? gold.main : rule}`, '&:hover, &:focus-visible': { outline: `2px solid ${gold.main}` },
+                '@media (prefers-reduced-motion: no-preference)': { transition: 'transform 200ms', '&:hover': { transform: 'translateY(-3px)' } } }}>
+              <TokenBadge slug={preset.slug ?? charSlugFromName(preset.sheetName)} name={preset.name} size={44} />
+              <Box sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+                <Typography sx={{ fontWeight: 700, fontSize: { xs: 14, sm: 16 }, lineHeight: 1.2 }}>{preset.name}</Typography>
+                <Typography variant="caption">{tr('Nível', 'Level')} {levelOf(preset)}</Typography>
+              </Box>
+            </ButtonBase>
+          );
+        })}
+      </Box>
+      <Box sx={{ bgcolor: parchment.paper, borderRadius: 2.5, border: `1px solid ${rule}`, p: 2, mb: 3 }}>
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+          <Typography sx={{ fontWeight: 700, overflowWrap: 'anywhere' }}>
+            {formData.name} · {tr('Nível', 'Level')} {formData.level}
+          </Typography>
+          <Button disabled={loading} startIcon={<Edit />} aria-expanded={!imported && editing}
+            onClick={() => { if (imported) clearImport(); setEditing(imported || !editing); }}>
+            {imported ? tr('Preencher à mão', 'Enter manually') : editing ? tr('Recolher', 'Collapse') : tr('Editar dados', 'Edit details')}
+          </Button>
+        </Box>
+        <Stack spacing={2}>
             {/* Imported character summary (read-only) */}
             {imported && (
               <Box sx={{ p: 2, bgcolor: 'background.paper', borderRadius: 1, border: 1, borderColor: 'divider' }}>
@@ -239,12 +247,12 @@ const CharacterInput: React.FC<CharacterInputProps> = ({ onCharacterInput, chara
                   {formData.attackBonus != null && <Chip size="small" label={tr(`Ataque ${formatModifier(formData.attackBonus)}`, `Attack ${formatModifier(formData.attackBonus)}`)} />}
                 </Box>
                 <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
-                  {tr('Valores reais da ficha. Para preencher à mão, use "Limpar" acima.', 'Real values from the sheet. To fill in by hand, use "Clear" above.')}</Typography>
+                  {tr('Valores reais da ficha.', 'Real values from the sheet.')}</Typography>
               </Box>
             )}
 
             {/* Manual entry (fallback when no sheet is imported) */}
-            {!imported && (
+            {!imported && editing && (
               <>
                 {/* `minWidth` fixo estourava a caixa num celular; a grade
                     empilha sozinha quando não cabe mais uma coluna. */}
@@ -264,7 +272,7 @@ const CharacterInput: React.FC<CharacterInputProps> = ({ onCharacterInput, chara
                   />
 
                   <TextField
-                    label="HP Base"
+                    label={tr('PV base', 'Base HP')}
                     type="number"
                     value={formData.baseHP || ''}
                     onChange={(e) => setFormData(prev => ({ ...prev, baseHP: parseInt(e.target.value) || undefined }))}
@@ -292,49 +300,8 @@ const CharacterInput: React.FC<CharacterInputProps> = ({ onCharacterInput, chara
               </>
             )}
 
-            {/* Spell Selection */}
-            <Box>
-              <Typography variant="h6" gutterBottom>
-                {tr('Magia de Transformação', 'Transformation Spell')}</Typography>
-              <FormControl fullWidth>
-                <InputLabel>{tr('Selecionar Magia', 'Select Spell')}</InputLabel>
-                <Select
-                  value={currentSpell?.id || ''}
-                  label={tr("Selecionar Magia", 'Select Spell')}
-                  onChange={(e) => handleSpellChange(e.target.value)}
-                >
-                  {transformationSpells.map((spell) => (
-                    <MenuItem key={spell.id} value={spell.id}>
-                      {translateName(spell.name)} {tr('(Nível ', '(Rank ')}{spell.level})
-                    </MenuItem>
-                  ))}
-                </Select>
-              </FormControl>
-              
-              {currentSpell && (
-                <Box sx={{ mt: 2, p: 2, bgcolor: 'background.paper', borderRadius: 1, border: 1, borderColor: 'divider' }}>
-                  <Typography variant="subtitle2" gutterBottom>
-                    {translateName(currentSpell.name)}
-                  </Typography>
-                  <Box sx={{ display: 'flex', gap: 1, mb: 1, flexWrap: 'wrap' }}>
-                    {currentSpell.traditions.map((tradition) => (
-                      <Chip key={tradition} label={translateTrait(tradition)} size="small" variant="outlined" />
-                    ))}
-                    <Chip label={tr(`Nível ${currentSpell.level}`, `Rank ${currentSpell.level}`)} size="small" color="secondary" />
-                  </Box>
-                  <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                    <strong>{tr('Conjuração:', 'Casting:')}</strong> {translateSpellMeta(currentSpell.cast)} |
-                    <strong> {tr('Alcance:', 'Range:')}</strong> {translateSpellMeta(currentSpell.range)} |
-                    <strong> {tr('Duração:', 'Duration:')}</strong> {translateSpellMeta(currentSpell.duration)}
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    <strong>{tr('Formas Disponíveis:', 'Available Forms:')}</strong> {currentSpell.forms.length} {tr('opções', 'options')}</Typography>
-                </Box>
-              )}
-            </Box>
-
             {/* Ability Scores (manual entry only) */}
-            {!imported && (
+            {!imported && editing && (
               <Box>
                 <Typography variant="h6" gutterBottom>
                   {tr('Atributos', 'Attributes')}</Typography>
@@ -350,7 +317,7 @@ const CharacterInput: React.FC<CharacterInputProps> = ({ onCharacterInput, chara
                     .map(([ability, score]) => (
                     <TextField
                       key={ability}
-                      label={ability.charAt(0).toUpperCase() + ability.slice(1)}
+                      label={abilityNames[ability] ?? ability}
                       type="number"
                       value={score}
                       onChange={(e) => handleAbilityChange(
@@ -365,19 +332,54 @@ const CharacterInput: React.FC<CharacterInputProps> = ({ onCharacterInput, chara
               </Box>
             )}
 
-            {/* Submit Button */}
-            <Box sx={{ textAlign: 'center', mt: 2 }}>
-              <Button
-                variant="contained"
-                size="large"
-                onClick={handleSubmit}
-                sx={{ width: { xs: '100%', sm: 'auto' }, minWidth: { sm: 200 } }}
-              >
-                {tr('Continuar', 'Continue')}</Button>
-            </Box>
-          </Stack>
-        </CardContent>
-      </Card>
+        </Stack>
+        {!imported && <Typography variant="body2" color="text.secondary">
+          {tr('Os dados manuais usam aproximações. Importe a ficha para usar os valores reais.', 'Manual values are estimates. Import a sheet to use its actual values.')}
+        </Typography>}
+      </Box>
+      {errors.length > 0 && <Alert severity="error">{errors.join(' ')}</Alert>}
+      <Typography variant="h4" component="h2" sx={{ mb: 2 }}>{tr('Escolha a magia', 'Choose a spell')}</Typography>
+      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(min(100%,190px),1fr))',
+        '@media (max-width: 470px)': { gridTemplateColumns: 'repeat(2,minmax(0,1fr))' }, gap: { xs: 1.25, sm: 2 } }}>
+        {transformationSpells.map(spell => {
+          const selected = currentSpell?.id === spell.id;
+          return (
+            <ButtonBase key={spell.id} aria-pressed={selected} onClick={() => setCurrentSpell(spell)}
+              sx={{ display: 'flex', flexDirection: 'column', justifyContent: 'start', borderRadius: 3, overflow: 'hidden',
+                bgcolor: chrome.hero, color: chrome.text, boxShadow: `0 0 0 ${selected ? 3 : 1}px ${selected ? gold.main : rule}`,
+                '&:focus-visible': { outline: `3px solid ${gold.main}`, outlineOffset: 3 },
+                '@media (prefers-reduced-motion: no-preference)': {
+                  '& .spell-art': { transition: 'transform 500ms ease' },
+                  '&:hover .spell-art, &:focus-visible .spell-art, &[aria-pressed=true] .spell-art': { transform: 'scale(1.09)' },
+                  '&[aria-pressed=true]::after': { content: '""', position: 'absolute', inset: 0, pointerEvents: 'none',
+                    background: `linear-gradient(110deg, transparent 32%, ${gold.bright}66, transparent 68%)`,
+                    animation: `${glint} 620ms ease-out both` },
+                } }}>
+              <Box sx={{ width: 1, overflow: 'hidden', aspectRatio: '1.23', display: 'grid', alignItems: 'center' }}>
+                <SpellArt id={spell.id} />
+              </Box>
+              <Box sx={{ position: 'absolute', top: 8, left: 8, borderRadius: 1.5, bgcolor: chrome.hero, color: gold.bright,
+                px: 1, py: .25, fontWeight: 700, fontSize: '.8rem' }}>{tr('Nível', 'Rank')} {spell.level}</Box>
+              {selected && <CheckCircle sx={{ position: 'absolute', top: 8, right: 8, color: gold.bright, bgcolor: chrome.hero, borderRadius: '50%' }} />}
+              <Box sx={{ p: 1.25, my: 'auto', overflowWrap: 'anywhere', width: 1 }}>
+                <Typography sx={{ fontFamily: displayFont, fontWeight: 700, lineHeight: 1.25 }}>{translateName(spell.name)}</Typography>
+                <Typography variant="caption" sx={{ color: gold.bright }}>{spell.forms.length} {tr('formas', 'forms')}</Typography>
+              </Box>
+            </ButtonBase>
+          );
+        })}
+      </Box>
+      {currentSpell && <Box sx={{ position: 'sticky', bottom: 'var(--tabbar-h, 0px)', zIndex: 2, mt: 2, p: 1.5,
+        borderRadius: 2, bgcolor: parchment.paper, borderTop: `3px solid ${gold.main}`, display: 'flex', gap: 1,
+        alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
+        <Box aria-live="polite">
+          <Typography sx={{ fontWeight: 700 }}>{translateName(currentSpell.name)} · {currentSpell.traditions.map(translateTrait).join(', ')}</Typography>
+          <Typography variant="body2">{[currentSpell.cast, currentSpell.range, currentSpell.duration].map(translateSpellMeta).join(' · ')}</Typography>
+        </Box>
+        <Button variant="contained" disabled={loading} endIcon={<ArrowForward />} onClick={handleSubmit}>
+          {tr('Escolher forma', 'Choose form')}
+        </Button>
+      </Box>}
     </Box>
   );
 };
