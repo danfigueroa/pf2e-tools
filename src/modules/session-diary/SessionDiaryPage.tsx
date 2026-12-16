@@ -6,11 +6,9 @@ import {
     Button,
     Chip,
     Container,
-    Divider,
     FormControl,
     InputLabel,
     MenuItem,
-    Paper,
     Select,
     Skeleton,
     Stack,
@@ -18,12 +16,13 @@ import {
     ToggleButtonGroup,
     Typography,
 } from '@mui/material'
+import { Hero } from '../../components/Backstage'
 import { HistoryRow } from '../../components/RollFeed'
 import { diaryDayOf, fetchDiaryDays, fetchDiaryRolls, fetchDiarySummary, type DiaryDay } from '../../services/diary'
 import { onFeedActivity } from '../../services/rolls'
 import type { TableRoll } from '../../dice/tableRoll'
 import { gold, chrome, green, greenInk, parchment, rule, displayFont } from '../../theme'
-import { AutoAwesome, BarChart, CalendarMonth, Casino, EmojiEvents, Groups, History, QueryStats, Search } from '@mui/icons-material'
+import { AutoAwesome, BarChart, CalendarMonth, Casino, EmojiEvents, Groups, History, Search } from '@mui/icons-material'
 import { useReducedMotion } from '../../motion/motion'
 import { useMesaInfo, useRole } from '../../services/auth'
 import { sessionSince } from '../../layouts/format'
@@ -35,6 +34,7 @@ import { D20Histogram } from './components/D20Histogram'
 import { Leaderboard } from './components/Leaderboard'
 import { PersonCard } from './components/PersonCard'
 import { SessionTimeline } from './components/SessionTimeline'
+import { StatsArt } from './components/StatsArt'
 import { StatCounters } from './components/StatCounters'
 import { locale, tr } from '../../i18n'
 
@@ -165,12 +165,12 @@ export const SessionDiaryPage = () => {
         }}>
             {sections.map(({ id, icon: Icon, label }) => (
                 <ButtonBase key={id} aria-pressed={panel === id} onClick={() => setPanel(id)}
-                    sx={{ px: .5, gap: .75, minHeight: 46, fontSize: '.9rem', fontWeight: 700, borderRadius: 2,
+                    sx={{ px: .5, gap: .75, minHeight: 68, flexDirection: 'column', fontSize: '.9rem', fontWeight: 700, borderRadius: 2,
                         bgcolor: panel === id ? green.main : 'transparent', color: panel === id ? chrome.text : greenInk.main,
                         '&:focus-visible, &:hover': { outline: `2px solid ${gold.main}`, outlineOffset: -2 },
                         '@media (prefers-reduced-motion: no-preference)': { transition: 'background-color 200ms', '&:hover svg': { transform: 'scale(1.1)' } },
                     }}>
-                    <Icon sx={{ color: panel === id ? gold.bright : gold.deep, fontSize: 19 }} />{label}
+                    <Icon sx={{ color: panel === id ? gold.bright : gold.deep, fontSize: 23 }} />{label}
                 </ButtonBase>
             ))}
         </Box>
@@ -178,11 +178,21 @@ export const SessionDiaryPage = () => {
 
     return (
         <Container maxWidth="lg" disableGutters sx={{ pb: 4, containerType: 'inline-size' }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 1.5 }}>
-                <Box sx={{ display: 'grid', placeItems: 'center', borderRadius: 2, p: 1.25, bgcolor: green.main, color: gold.bright }}><QueryStats /></Box>
-                <Typography variant="h4" component="h1" sx={{ fontFamily: displayFont, fontWeight: 700 }}>
-                    {tr('Estatísticas da Mesa', 'Table Stats')}</Typography>
-            </Box>
+            <Hero label={tr('Estatísticas da Mesa', 'Table Stats')} sx={{ mb: 2, minHeight: { sm: 144 } }}>
+                <Box sx={{ position: 'absolute', right: 0, top: '50%', transform: 'translateY(-50%)',
+                    width: { xs: 180, sm: 245 }, opacity: { xs: .32, sm: 1 },
+                    maskImage: 'linear-gradient(90deg, transparent, black 44%)' }}>
+                    <StatsArt subject="glory" />
+                </Box>
+                <Box sx={{ position: 'relative', maxWidth: { sm: '68%' } }}>
+                    <Typography component="h1" variant="h2" sx={{ fontFamily: displayFont, color: chrome.text }}>
+                        {tr('Estatísticas da Mesa', 'Table Stats')}
+                    </Typography>
+                    <Typography sx={{ mt: 1, color: gold.bright, fontWeight: 700 }}>
+                        {scope === 'session' && day ? dayLabel(day) : tr('Todas as sessões', 'All sessions')}
+                    </Typography>
+                </Box>
+            </Hero>
             <SessionNotice />
 
             {days === null ? (
@@ -235,8 +245,8 @@ export const SessionDiaryPage = () => {
             )}
             {scope === 'table' && (summary === null ? <Skeleton variant="rounded" height={220} /> : summary.length > 0 && (
                 <Stack spacing={2}>
-                    <StatCounters totals={tableSum} scope="table" />
                     {navigation}
+                    {panel === 'highlights' && <StatCounters totals={tableSum} scope="table" />}
                     {panel === 'highlights' && <Section title={tr("Hall da fama", 'Hall of fame')} hint={tr("Somando todas as sessões da mesa.", 'Adding up all of the table\'s sessions.')}>
                         <AwardGrid awards={tableAwards} onOpenDay={openDay} />
                     </Section>}
@@ -260,13 +270,13 @@ export const SessionDiaryPage = () => {
             )}
             {scope === 'session' && rolls && rolls.length > 0 && (
                 <Stack spacing={2}>
-                    <StatCounters totals={sessionSum} scope="session" />
                     {navigation}
+                    {panel === 'highlights' && <StatCounters totals={sessionSum} scope="session" />}
                     {panel === 'highlights' && <Section title={tr("Destaques da noite", 'Highlights of the night')}>
                         <AwardGrid awards={sessionAwards} />
                     </Section>}
                     {panel === 'people' && <Section title={tr("Por personagem", 'By character')}>
-                        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 1.5 }}>
+                        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%,310px), 1fr))', gap: 1.5 }}>
                             {people.map((p, i) => <PersonCard key={p.key} person={p} index={i} onRolls={() => {
                                 setWho(p.key)
                                 setQuery('')
@@ -296,11 +306,14 @@ export const SessionDiaryPage = () => {
                                     color={who === p.key ? 'primary' : 'default'} variant={who === p.key ? 'filled' : 'outlined'} />
                             ))}
                         </Stack>
-                        <Paper variant="outlined" sx={{ px: 2 }}>
-                            <Stack divider={<Divider flexItem />}>
-                                {filtered.slice(0, visible).map((r) => <HistoryRow key={r.id} roll={r} />)}
-                            </Stack>
-                        </Paper>
+                        <Stack spacing={1}>
+                            {filtered.slice(0, visible).map(r => (
+                                <Box key={r.id} sx={{ px: 1.5, py: .5, bgcolor: parchment.paper, borderRadius: 2,
+                                    border: `1px solid ${rule}`, borderLeft: `4px solid ${r.color}`, overflowWrap: 'anywhere' }}>
+                                    <HistoryRow roll={r} />
+                                </Box>
+                            ))}
+                        </Stack>
                         {filtered.length > visible && (
                             <Button onClick={() => setVisible((v) => v + PAGE)} sx={{ mt: 1 }}>
                                 {tr(`Mostrar mais (${filtered.length - visible} restantes)`, `Show more (${filtered.length - visible} left)`)}
