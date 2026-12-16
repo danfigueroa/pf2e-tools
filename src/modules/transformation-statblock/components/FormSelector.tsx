@@ -2,14 +2,16 @@ import React from 'react';
 import {
   Card,
   CardContent,
+  CardActionArea,
   Typography,
-  Button,
+
   Box,
-  Chip,
   Alert
 } from '@mui/material';
 import type { TransformationSpell, TransformationForm } from '../../../types';
 import { translateName, translateSize, translateAttackName, translateDamageString, translateTrait } from '../i18n';
+import { CheckCircle, Air, DirectionsWalk, Waves, Terrain } from '@mui/icons-material';
+import { chrome, displayFont, gold, parchment, rule } from '../../../theme';
 import { tr } from '../../../i18n';
 
 interface FormSelectorProps {
@@ -56,82 +58,52 @@ export const FormSelector: React.FC<FormSelectorProps> = ({
   };
 
   return (
-    <Card>
-      <CardContent>
-        <Typography variant="h6" gutterBottom>
-          {tr('Seleção de Forma', 'Form Selection')}</Typography>
-        
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-          {tr('Escolha uma das formas disponíveis para a magia ', 'Choose one of the available forms for the spell ')}{translateName(selectedSpell.name)}:
-        </Typography>
-
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 2 }}>
-          {selectedSpell.forms.map((form) => (
-            <Box key={form.id}>
-              <Card 
-                variant={selectedForm?.id === form.id ? "elevation" : "outlined"}
-                sx={{ 
-                  cursor: 'pointer',
-                  border: selectedForm?.id === form.id ? 2 : 1,
-                  borderColor: selectedForm?.id === form.id ? 'primary.main' : 'divider',
-                  '&:hover': {
-                    borderColor: 'primary.main',
-                    elevation: 2
-                  }
-                }}
-                onClick={() => onFormChange(form)}
-              >
-                <CardContent>
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
-                    <Typography variant="h6">
-                      {translateName(form.name)}
-                    </Typography>
-                    <Chip label={translateSize(form.size)} size="small" />
-                  </Box>
-                  
-                  <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                    <strong>{tr('Velocidade:', 'Speed:')}</strong> {formatSpeed(form.speed)}
-                  </Typography>
-                  
-                  <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                    <strong>{tr('Ataques:', 'Attacks:')}</strong> {formatAttacks(form.attacks)}
-                  </Typography>
-                  
-                  {form.senses && (
-                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                      <strong>{tr('Sentidos:', 'Senses:')}</strong>
-                      {form.senses.lowLightVision && tr(' visão na penumbra', ' low-light vision')}
-                      {form.senses.scent && tr(` olfato ${form.senses.scent} pés (impreciso)`, ` scent ${form.senses.scent} feet (imprecise)`)}
-                      {form.senses.darkvision && tr(` visão no escuro ${form.senses.darkvision} pés`, ` darkvision ${form.senses.darkvision} feet`)}
-                      {form.senses.tremorsense && tr(` sentido sísmico ${form.senses.tremorsense} pés`, ` tremorsense ${form.senses.tremorsense} feet`)}
-                    </Typography>
-                  )}
-
-                  {selectedForm?.id === form.id && (
-                    <Box sx={{ mt: 2 }}>
-                      <Chip label={tr("Selecionado", 'Selected')} color="primary" size="small" />
+    <Box>
+      <Typography component="h2" variant="h4" sx={{ mb: 2 }}>{tr('Escolha a forma', 'Choose a form')}</Typography>
+      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,320px),1fr))', gap: 2 }}>
+          {selectedSpell.forms.map((form) => {
+            const selected = selectedForm?.id === form.id;
+            const Movement = form.speed.fly ? Air : form.speed.swim ? Waves : form.speed.climb || form.speed.burrow ? Terrain : DirectionsWalk;
+            return (
+              <Card key={form.id} variant="outlined" sx={{ display: 'flex', borderColor: selected ? gold.main : rule,
+                borderTop: `3px solid ${selected ? gold.main : rule}`, bgcolor: selected ? parchment.sunken : parchment.paper }}>
+                <CardActionArea aria-pressed={selected} onClick={() => onFormChange(selected ? null : form)} sx={{ alignSelf: 'stretch', display: 'flex', alignItems: 'start', textAlign: 'start',
+                  '@media (prefers-reduced-motion: no-preference)': { '& svg': { transition: 'transform 220ms' }, '&:hover svg, &:focus-visible svg': { transform: 'translateY(-3px)' } } }}>
+                  <CardContent sx={{ width: 1, minWidth: 0 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, p: 2, m: -2, mb: 2,
+                      bgcolor: selected ? chrome.hero : chrome.raised, color: chrome.text, borderBottom: `2px solid ${gold.main}` }}>
+                      <Box sx={{ border: `1px solid ${gold.main}`, borderRadius: '50%', p: 1, display: 'grid', color: gold.bright }}>
+                        {selected ? <CheckCircle /> : <Movement />}
+                      </Box>
+                      <Box>
+                        <Typography sx={{ fontFamily: displayFont, fontWeight: 700, overflowWrap: 'anywhere' }}>{translateName(form.name)}</Typography>
+                        <Typography variant="caption" sx={{ color: gold.bright }}>{translateSize(form.size)}</Typography>
+                      </Box>
                     </Box>
-                  )}
-                </CardContent>
+                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                      <strong>{tr('Velocidade:', 'Speed:')}</strong> {formatSpeed(form.speed)}
+                    </Typography>
+
+                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                      <strong>{tr('Ataques:', 'Attacks:')}</strong> {formatAttacks(form.attacks)}
+                    </Typography>
+
+                    {form.senses && (
+                      <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                        <strong>{tr('Sentidos:', 'Senses:')}</strong>
+                        {form.senses.lowLightVision && tr(' visão na penumbra', ' low-light vision')}
+                        {form.senses.scent && tr(` olfato ${form.senses.scent} pés (impreciso)`, ` scent ${form.senses.scent} feet (imprecise)`)}
+                        {form.senses.darkvision && tr(` visão no escuro ${form.senses.darkvision} pés`, ` darkvision ${form.senses.darkvision} feet`)}
+                        {form.senses.tremorsense && tr(` sentido sísmico ${form.senses.tremorsense} pés`, ` tremorsense ${form.senses.tremorsense} feet`)}
+                      </Typography>
+                    )}
+
+                  </CardContent>
+                </CardActionArea>
               </Card>
-            </Box>
-          ))}
-        </Box>
-        
-        {selectedForm && (
-          <Box sx={{ mt: 3, p: 2, bgcolor: 'background.paper', borderRadius: 1, border: 1, borderColor: 'divider' }}>
-            <Typography variant="subtitle2" gutterBottom>
-              {tr('Forma Selecionada: ', 'Selected Form: ')}{translateName(selectedForm.name)}
-            </Typography>
-            <Button 
-              variant="outlined" 
-              size="small" 
-              onClick={() => onFormChange(null)}
-            >
-              {tr('Limpar Seleção', 'Clear Selection')}</Button>
-          </Box>
-        )}
-      </CardContent>
-    </Card>
+            );
+          })}
+      </Box>
+    </Box>
   );
 };
