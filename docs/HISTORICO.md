@@ -2,6 +2,13 @@
 
 Registro do que subiu nas áreas sem `PROGRESSO.md` próprio, com os commits.
 
+## Criaturas do GM
+
+- **2026-12-17 — False Hydra (The Guest) no catálogo de monstros.** Criatura caseira de nível 13, servida como se fosse
+  da AON (`api/_lib/custom-creatures.js`): aparece na busca da Iniciativa e do Escalar Monstro, abre a ficha no cartão,
+  escala e tem as magias editáveis. A prosa fica em inglês; CDs e dano da prosa escalam. É global, porque o pedido de
+  criatura não traz a mesa (`b9c2bb0`). O link do cartão dela abre o Escalar Monstro em vez da AON (`0cf097d`).
+
 ## Modernização visual de 2026-12-16
 
 - **Transformações.** A galeria das 15 magias deixa a edição manual recolhida (`e6feff3`). As formas aceitam seleção
