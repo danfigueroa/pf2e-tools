@@ -161,6 +161,10 @@ export const CombatantCard = ({
     const due = view.afflictions.some(a => a.roundsLeft === 0) || view.persistent.some(p => p.checkDue)
     const dimmed = combatant.defeated || combatant.delayed
     const aonName = npc ? aonNameOf(npc) : null
+    // Criatura criada pelo GM aponta para o Escalar Monstro (`/escalar-monstro?criatura=`), não para a AON.
+    const linkLabel = npc?.aonUrl?.startsWith('/')
+        ? tr('Abrir no Escalar Monstro', 'Open in Scale Monster')
+        : tr('Abrir no Archives of Nethys', 'Open on Archives of Nethys')
 
     // No celular acompanha o nome; no desktop fecha a faixa à direita.
     const controls = (
@@ -259,14 +263,14 @@ export const CombatantCard = ({
                                     sx={{ bgcolor: green.main, color: chrome.text, fontSize: 12, fontWeight: 700, height: 23 }} />}
                                 {folded && due && <Chip size="small" label={tr('Pendente', 'Pending')} sx={{ bgcolor: gold.bright, color: green.deepest }} />}
                                 {npc?.aonUrl && (
-                                    <Tooltip title={tr("Abrir no Archives of Nethys", 'Open on Archives of Nethys')}>
+                                    <Tooltip title={linkLabel}>
                                         <IconButton
                                             size="small"
                                             href={npc.aonUrl}
                                             target="_blank"
                                             rel="noopener"
                                             sx={{ p: 0.25 }}
-                                            aria-label={tr("Abrir no Archives of Nethys", 'Open on Archives of Nethys')}
+                                            aria-label={linkLabel}
                                         >
                                             <LinkIcon sx={{ fontSize: '0.85rem' }} />
                                         </IconButton>
