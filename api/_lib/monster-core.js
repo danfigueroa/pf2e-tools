@@ -21,6 +21,7 @@
 import { searchAonRaw } from './aon.js'
 import { firstNumber, isLegacy, splitDefense, toArray } from './creature-core.js'
 import { parseCreatureStatblock } from './creature-parse.js'
+import { findCustomCreature } from './custom-creatures.js'
 
 const AON_BASE = 'https://2e.aonprd.com'
 
@@ -172,6 +173,10 @@ function pickHit(hits, name) {
 export async function resolveMonster(name) {
   const term = String(name || '').trim()
   if (!term) return null
+
+  // Criatura do GM tem precedência: o nome dela não existe na AON.
+  const custom = findCustomCreature(term, normalize)
+  if (custom) return custom
 
   const { hits } = await searchAonRaw({ query: term, category: 'creature', limit: 12 })
   const hit = pickHit(hits, term)

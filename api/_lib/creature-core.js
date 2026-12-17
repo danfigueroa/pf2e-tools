@@ -10,6 +10,7 @@
 
 import { searchAonRaw } from './aon.js'
 import { parseCreatureShield } from './shield-parse.js'
+import { searchCustomCreatures } from './custom-creatures.js'
 
 const AON_BASE = 'https://2e.aonprd.com'
 
@@ -142,6 +143,13 @@ export async function resolveCreatures(
 
   const seen = new Set()
   const results = []
+  // As criaturas do GM entram no topo da primeira página (as seguintes não as repetem).
+  if (from === 0) {
+    for (const creature of searchCustomCreatures(term, { minLevel, maxLevel }, normalize)) {
+      seen.add(creature.name.toLowerCase())
+      results.push(creature)
+    }
+  }
   // Quantos acertos do índice esta página consumiu — é o que avança o cursor.
   let consumed = 0
   for (const hit of hits) {

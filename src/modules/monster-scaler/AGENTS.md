@@ -4,6 +4,14 @@ Adapta a ficha de uma criatura da AON para outro nível pelas tabelas de constru
 Backend: `creature?name=` (`monster-core.js` + `creature-parse.js`). **Depois de mexer em `scaling.ts` ou nas tabelas, rode
 `node scripts/check-scaling.mjs 200`** — é o teste que vale (identidade, monotonia, ida e volta, ajuste fino).
 
+## Criaturas do GM (`api/_lib/custom-creatures.js`)
+
+- Criatura caseira entra como um `_source` falso da AON (campos com degrau + `markdown` no dialeto de `creature-parse.js`):
+  assim busca, ficha no cartão, escala e edição de magias funcionam sem caso especial. Global, como o catálogo.
+- Degrau = o mais próximo da tabela no nível dela. Número que deve escalar vai na prosa como `DC N`/`NdN tipo`; nada de
+  número de golpe solto na prosa (não escala) nem ícone `<actions>` no meio do texto (vira o custo da habilidade).
+- `url` é `/escalar-monstro?criatura=<nome>` (os normalizadores prefixam a AON; `withUrl` conserta).
+
 ## Tabelas
 
 - **Geradas, nunca digitadas**: `scripts/fetch-creature-tables.mjs` transcreve do índice da AON (categoria `rules`, fonte
