@@ -14,6 +14,15 @@ import type { RuleEntry } from '../rules/types'
 import { SKILL_KEYS, type Pending, type Rank, type SkillKey, type SkillResult, type Warning } from './types'
 
 const SKILL_SET = new Set<string>(SKILL_KEYS)
+
+/**
+ * Aumentos de perícia que uma característica de classe dá além dos da tabela, só em certas perícias (o Foundry não os
+ * põe em `skillIncreaseLevels`). Stylish Tricks (Player Core 2 pg. 158): no 3º, 7º e 15º, um aumento extra só em
+ * Acrobatics ou na perícia do estilo (o talento de perícia extra já vem do `featLevels`).
+ */
+const FEATURE_INCREASES: { feature: string; name: string; slug: string; levels: number[]; options: string[]; subclassSkill: boolean }[] = [
+    { feature: 'class-feature:class-feature-1016', name: 'Stylish Tricks', slug: 'stylish', levels: [3, 7, 15], options: ['skill:acrobatics'], subclassSkill: true },
+]
 export const SKILL_INCREASE_CAP: { level: number; rank: Rank }[] = [{ level: 15, rank: 4 }, { level: 7, rank: 3 }, { level: 1, rank: 2 }]
 
 /** `Art Lore` → `lore:art`; `crafting` → `skill:crafting`. */
@@ -193,14 +202,25 @@ export function compileSkills(state: BuildState, background: RuleEntry | undefin
         }
     }
 
-    // Aumentos de perícia nos níveis da classe (Player Core pg. 92).
-    for (const level of skillIncreaseLevels) {
+    // Aumentos de perícia nos níveis da classe (Player Core pg. 92) e os que uma característica dá à parte, restritos
+    // (FEATURE_INCREASES), na ordem dos níveis: o da classe primeiro.
+    const increases: { level: number; key: string; label: string; options: string[] }[] = skillIncreaseLevels.map((level) => (
+        { level, key: `skill-increase-${level}`, label: tr(`Aumento de perícia (nível ${level})`, `Skill increase (level ${level})`), options: [] }))
+    for (const extra of FEATURE_INCREASES) {
+        if (!(cls?.class?.features ?? []).some((f) => f.id === extra.feature)) continue
+        const options = [...new Set([...extra.options, ...(extra.subclassSkill ? subclassTrained.map((t) => t.ref) : [])])]
+        for (const level of extra.levels) increases.push({ level, key: `skill-increase-${level}-${extra.slug}`, label: tr(`${extra.name} (nível ${level})`, `${extra.name} (level ${level})`), options })
+    }
+    increases.sort((a, b) => a.level - b.level)
+    for (const { level, key, label, options } of increases) {
         if (level > state.level) break
         featTrainUpTo(level)
-        const key = `skill-increase-${level}`
         const chosen = choiceSkills(state, key).slice(0, 1)
-        slots.push({ key, label: tr(`Aumento de perícia (nível ${level})`, `Skill increase (level ${level})`), level, count: 1, options: [], kind: 'increase', chosen })
+        slots.push({ key, label, level, count: 1, options, kind: 'increase', chosen })
         for (const ref of chosen) {
+            if (options.length && !options.includes(ref)) {
+                warnings.push({ code: 'SKILL_NOT_ALLOWED', level: 'warn', ref: key, message: tr(`${label}: perícia fora das opções.`, `${label}: skill outside the options.`) })
+            }
             const cap = SKILL_INCREASE_CAP.find((c) => level >= c.level)?.rank ?? 2
             const next = Math.min(4, get(ref) + 1) as Rank
             if (next > cap) {

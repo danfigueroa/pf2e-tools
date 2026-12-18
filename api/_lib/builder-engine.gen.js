@@ -385,6 +385,9 @@ function adjustedClass(cls, archetype) {
 
 // src/modules/character-builder/engine/skills.ts
 var SKILL_SET = new Set(SKILL_KEYS);
+var FEATURE_INCREASES = [
+  { feature: "class-feature:class-feature-1016", name: "Stylish Tricks", slug: "stylish", levels: [3, 7, 15], options: ["skill:acrobatics"], subclassSkill: true }
+];
 var SKILL_INCREASE_CAP = [{ level: 15, rank: 4 }, { level: 7, rank: 3 }, { level: 1, rank: 2 }];
 function skillRef(name) {
   const raw = name.trim();
@@ -527,13 +530,22 @@ function compileSkills(state, background, cls, intMod1, intGains, skillIncreaseL
       if (get(t.ref) === 0) set(t.ref, 1);
     }
   };
-  for (const level of skillIncreaseLevels) {
+  const increases = skillIncreaseLevels.map((level) => ({ level, key: `skill-increase-${level}`, label: tr(`Aumento de per\xEDcia (n\xEDvel ${level})`, `Skill increase (level ${level})`), options: [] }));
+  for (const extra of FEATURE_INCREASES) {
+    if (!(cls?.class?.features ?? []).some((f) => f.id === extra.feature)) continue;
+    const options = [.../* @__PURE__ */ new Set([...extra.options, ...extra.subclassSkill ? subclassTrained.map((t) => t.ref) : []])];
+    for (const level of extra.levels) increases.push({ level, key: `skill-increase-${level}-${extra.slug}`, label: tr(`${extra.name} (n\xEDvel ${level})`, `${extra.name} (level ${level})`), options });
+  }
+  increases.sort((a, b) => a.level - b.level);
+  for (const { level, key, label: label2, options } of increases) {
     if (level > state.level) break;
     featTrainUpTo(level);
-    const key = `skill-increase-${level}`;
     const chosen = choiceSkills(state, key).slice(0, 1);
-    slots.push({ key, label: tr(`Aumento de per\xEDcia (n\xEDvel ${level})`, `Skill increase (level ${level})`), level, count: 1, options: [], kind: "increase", chosen });
+    slots.push({ key, label: label2, level, count: 1, options, kind: "increase", chosen });
     for (const ref of chosen) {
+      if (options.length && !options.includes(ref)) {
+        warnings.push({ code: "SKILL_NOT_ALLOWED", level: "warn", ref: key, message: tr(`${label2}: per\xEDcia fora das op\xE7\xF5es.`, `${label2}: skill outside the options.`) });
+      }
       const cap = SKILL_INCREASE_CAP.find((c) => level >= c.level)?.rank ?? 2;
       const next = Math.min(4, get(ref) + 1);
       if (next > cap) {

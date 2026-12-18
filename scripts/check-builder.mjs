@@ -268,6 +268,19 @@ expect('aumento de perícia para mestre antes do 7 avisa', over.warnings.some((w
     expect('a vaga diz qual treino se repetiu', slot1(overlap)?.sources?.find((s) => s.kind === 'overlap'), { kind: 'overlap', n: 1, refs: ['skill:crafting'] })
     expect('sem repetição, sem fonte de repetição', slot1(solo)?.sources?.some((s) => s.kind === 'overlap'), false)
 }
+// Stylish Tricks (Player Core 2 pg. 158): no 3º, 7º e 15º, um aumento extra só em Acrobatics ou na perícia do estilo.
+{
+    const swash = find('core/classes', 'Swashbuckler')
+    const at = (level, choices = {}) => compileBuild({ ...hf, level, class: { id: swash.id, keyAttribute: 'dex' }, choices: { ...hf.choices, ...choices } }, ctx)
+    const keys = (b) => b.skillSlots.filter((s) => s.key.endsWith('-stylish')).map((s) => s.key)
+    expect('Stylish Tricks: aumentos extras no 3º e no 7º (nível 7)', keys(at(7)), ['skill-increase-3-stylish', 'skill-increase-7-stylish'])
+    expect('Stylish Tricks: só a partir do 3º', keys(at(2)), [])
+    expect('Stylish Tricks: Acrobatics entre as opções', at(3).skillSlots.find((s) => s.key === 'skill-increase-3-stylish')?.options.includes('skill:acrobatics'), true)
+    const off = at(3, { 'skill-increase-3-stylish': { skills: ['skill:arcana'] } })
+    expect('Stylish Tricks: perícia fora das opções avisa', off.warnings.some((w) => w.code === 'SKILL_NOT_ALLOWED' && w.ref === 'skill-increase-3-stylish'), true)
+    const acro = at(3, { 'skills-1': { skills: ['skill:acrobatics'] }, 'skill-increase-3-stylish': { skills: ['skill:acrobatics'] } })
+    expect('Stylish Tricks: o aumento sobe a perícia', acro.skills.rank.acrobatics, 2)
+}
 // Treinos livres do 1º nível = classe + INT (Player Core pg. 225): subir a INT no 1º muda a conta e a fonte junto.
 {
     const slot1 = (b) => b.skillSlots.find((s) => s.key === 'skills-1')
