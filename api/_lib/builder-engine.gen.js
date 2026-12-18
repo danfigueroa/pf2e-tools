@@ -4929,6 +4929,11 @@ function sourceWarnings(entry, ctx, ref, warnings) {
     warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref, message: effectMessage(entry.name, effect) });
   }
 }
+var UNCALCULATED_VARIANTS = [
+  ["pwl", "Proficiency without Level", "GM Core pg. 85"],
+  ["dualClass", "Dual-Class PCs", "Gamemastery Guide pg. 192"],
+  ["gradualBoosts", "Gradual Ability Boosts", "Gamemastery Guide pg. 182"]
+];
 var BARDIC_LORE = /* @__PURE__ */ new Set(["feat:feat-4573", "feat:feat-179"]);
 var SUBCLASS_PROFICIENCIES = {
   "racket:racket-7": [{ target: "medium", rank: 1 }]
@@ -5221,6 +5226,13 @@ function compileSnapshot(state, baseCtx) {
     warnings.push({ code: "SANCTIFICATION", level: "warn", ref: "class-deity", message: tr(`${deity.name} n\xE3o permite essa santifica\xE7\xE3o.`, `${deity.name} doesn't allow that sanctification.`) });
   }
   const flags = variantFlags(state, ctx.mesaRules);
+  for (const [key, name, source] of UNCALCULATED_VARIANTS) {
+    if (!(state.options.variants?.[key] ?? ctx.mesaRules?.variants[key])) continue;
+    warnings.push({ code: "VARIANT_UNSUPPORTED", level: "warn", ref: "mesa", message: tr(
+      `${name} (${source}) est\xE1 ligada, mas o Criador n\xE3o a calcula: os n\xFAmeros saem sem ela.`,
+      `${name} (${source}) is on, but the Builder doesn't calculate it: numbers come out without it.`
+    ) });
+  }
   const slots = featSlots(cls, flags);
   const dedicationSlot = slots.find((s) => s.key === "class-feat-2");
   if (dedicationSlot && spec) {

@@ -303,6 +303,12 @@ const otherBook = { ...serverStore.DEFAULT_MESA_RULES, sources: { allow: ['sourc
 expect('livro não liberado na mesa avisa', compileBuild(hf, { rules, mesaRules: otherBook }).warnings.some((w) => w.code === 'SOURCE_NOT_ALLOWED'), true)
 const noBooks = { ...serverStore.DEFAULT_MESA_RULES, sources: { allow: [] } }
 expect('mesa sem livros escolhidos não avisa por livro', compileBuild(hf, { rules, mesaRules: noBooks }).warnings.some((w) => w.code === 'SOURCE_NOT_ALLOWED'), false)
+{
+    const mesaWith = (variants) => ({ ...clientRules.DEFAULT_MESA_RULES, variants: { ...clientRules.DEFAULT_MESA_RULES.variants, ...variants } })
+    const codes = (mesaRules, state = hf) => compileBuild(state, { rules, mesaRules }).warnings.filter((w) => w.code === 'VARIANT_UNSUPPORTED').length
+    expect('PwL, Classe Dupla e Aumentos Graduais ligados avisam (um por variante); os calculados não', [codes(mesaWith({ pwl: true })), codes(mesaWith({ pwl: true, dualClass: true, gradualBoosts: true })),
+        codes(mesaWith({ freeArchetype: true, abp: true, ancestralParagon: true })), codes(mesaWith({ pwl: true }), { ...hf, options: { ...hf.options, variants: { pwl: false } } })], [1, 3, 0, 0])
+}
 
 console.log('Escolhas contadas de classe (ikons, epítetos, táticas, runas, aparições)')
 {

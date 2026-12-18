@@ -10,7 +10,7 @@
 import { compileCompanions } from './companions'
 import { grantedFeat } from './rulesIndex'
 import { tr } from '../../../i18n'
-import type { BuildState } from '../types'
+import type { BuildState, VariantKey } from '../types'
 import type { RuleEntry } from '../rules/types'
 import { attributeLabel, compileAttributes } from './attributes'
 import { backgroundLoreChoice, compileSkills } from './skills'
@@ -98,6 +98,13 @@ function sourceWarnings(entry: RuleEntry, ctx: CompileContext, ref: string, warn
         warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref, message: effectMessage(entry.name, effect) })
     }
 }
+
+/** Variantes oferecidas em MesaRules que o motor ainda não aplica. */
+const UNCALCULATED_VARIANTS: [VariantKey, string, string][] = [
+    ['pwl', 'Proficiency without Level', 'GM Core pg. 85'],
+    ['dualClass', 'Dual-Class PCs', 'Gamemastery Guide pg. 192'],
+    ['gradualBoosts', 'Gradual Ability Boosts', 'Gamemastery Guide pg. 182'],
+]
 
 const BARDIC_LORE = new Set(['feat:feat-4573', 'feat:feat-179'])
 
@@ -426,6 +433,13 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     }
     // Talentos por nível: slots da classe e das variantes, concessões e efeitos.
     const flags = variantFlags(state, ctx.mesaRules)
+    // Variantes que a mesa liga e o motor não calcula (a tela de regras da mesa promete o aviso).
+    for (const [key, name, source] of UNCALCULATED_VARIANTS) {
+        if (!(state.options.variants?.[key] ?? ctx.mesaRules?.variants[key])) continue
+        warnings.push({ code: 'VARIANT_UNSUPPORTED', level: 'warn', ref: 'mesa', message: tr(
+            `${name} (${source}) está ligada, mas o Criador não a calcula: os números saem sem ela.`,
+            `${name} (${source}) is on, but the Builder doesn't calculate it: numbers come out without it.`) })
+    }
     const slots = featSlots(cls, flags)
     const dedicationSlot = slots.find((s) => s.key === 'class-feat-2')
     if (dedicationSlot && spec) {
