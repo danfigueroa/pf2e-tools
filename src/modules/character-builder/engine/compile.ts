@@ -121,6 +121,18 @@ function mythicDestinyWarnings(state: BuildState, taken: TakenFeat[], level: num
     }
 }
 
+/**
+ * Arquétipos de classe que entram pela subclasse e que o motor não modela como escolha própria (CLASS_ARCHETYPES):
+ * cada um diz "You must select X Dedication as your 2nd-level class feat". A troca das características não é calculada.
+ */
+const SUBCLASS_DEDICATIONS: Record<string, { dedication: string; source: string }> = {
+    'racket:racket-10': { dedication: 'feat:feat-7232', source: 'War of Immortals pg. 58' },
+    'doctrine:doctrine-6': { dedication: 'feat:feat-7505', source: 'Divine Mysteries pg. 272' },
+    'innovation:innovation-4': { dedication: 'feat:feat-7958', source: 'Battlecry! pg. 64' },
+    'way:way-5': { dedication: 'feat:feat-3267', source: 'Guns & Gears pg. 140' },
+    'way:way-11': { dedication: 'feat:feat-8772', source: 'Guns & Gears pg. 140' },
+}
+
 /** Variantes oferecidas em MesaRules que o motor ainda não aplica. */
 const UNCALCULATED_VARIANTS: [VariantKey, string, string][] = [
     ['pwl', 'Proficiency without Level', 'GM Core pg. 85'],
@@ -476,6 +488,21 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
                 message: tr('O arquétipo exige sua dedicação no talento de classe do nível 2.', 'This archetype requires its dedication in the 2nd-level class feat slot.') })
         }
         dedicationSlot.label = rules.get(spec.dedication)?.name ?? tr('Dedicação do arquétipo de classe', 'Class archetype dedication')
+    } else if (dedicationSlot) {
+        // Arquétipo de classe escolhido pela subclasse dele: a dedicação vai no talento de classe do 2º nível.
+        const chosen = new Set(classChoices.map((c) => c.chosen).filter(Boolean))
+        const required = Object.entries(SUBCLASS_DEDICATIONS).find(([sub]) => chosen.has(sub))?.[1]
+        if (required) {
+            const want = rules.get(required.dedication)?.id ?? required.dedication
+            dedicationSlot.requiredFeat = want
+            dedicationSlot.label = rules.get(want)?.name ?? dedicationSlot.label
+            const pick = state.choices[dedicationSlot.key]
+            if (level >= 2 && pick && (!('id' in pick) || (rules.get(pick.id)?.id ?? pick.id) !== want)) {
+                warnings.push({ code: 'CLASS_DEDICATION', level: 'warn', ref: dedicationSlot.key, message: tr(
+                    `${rules.get(want)?.name ?? 'A dedicação'} precisa ser o talento de classe do nível 2 (${required.source}).`,
+                    `${rules.get(want)?.name ?? 'The dedication'} must be your 2nd-level class feat (${required.source}).`) })
+            }
+        }
     }
     // Slots de talento extras à mão ("Talento concedido"), com aviso.
     for (const [i, extra] of (state.manual.extraFeatSlots ?? []).entries()) {
@@ -509,6 +536,18 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         })
     const feats = compileFeats(state, slots, rules, { level, className: cls?.name, ancestryTraits, awarded, has, missing: missingRefs }, warnings)
     if (flags.mythic) mythicDestinyWarnings(state, feats.taken, level, warnings)
+    // Dedicação de arquétipo de classe (traço Class): é o talento de classe do 2º nível, e só um arquétipo de classe
+    // (Core Rulebook pg. 219: "you must take that archetype's dedication feat at 2nd level"; "never have more than one").
+    const classDedications = feats.taken.filter((t) => t.kind !== 'granted' && ['class', 'dedication', 'archetype'].every((x) => (t.entry.traits ?? []).some((y) => y.toLowerCase() === x)))
+    for (const t of classDedications.filter((t) => t.slot !== 'class-feat-2')) {
+        warnings.push({ code: 'CLASS_ARCHETYPE_SLOT', level: 'warn', ref: t.slot, message: tr(
+            `${t.entry.name}: dedicação de arquétipo de classe, vai no talento de classe do nível 2 (Core Rulebook pg. 219).`,
+            `${t.entry.name}: class archetype dedication, it goes in the 2nd-level class feat (Core Rulebook pg. 219).`) })
+    }
+    if (new Set(classDedications.map((t) => t.entry.name)).size > 1) {
+        warnings.push({ code: 'CLASS_ARCHETYPE_SLOT', level: 'warn', ref: classDedications[1].slot, message: tr(
+            'Só um arquétipo de classe por personagem (Core Rulebook pg. 219).', 'Only one class archetype per character (Core Rulebook pg. 219).') })
+    }
     for (const t of feats.taken) {
         const required = Object.entries(CLASS_ARCHETYPES).find(([, a]) => a.dedication === t.entry.id)
         if (required && archetypeId !== required[0]) {

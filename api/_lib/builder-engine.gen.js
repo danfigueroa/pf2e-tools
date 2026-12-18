@@ -5022,6 +5022,13 @@ function mythicDestinyWarnings(state, taken, level, warnings) {
     ) });
   }
 }
+var SUBCLASS_DEDICATIONS = {
+  "racket:racket-10": { dedication: "feat:feat-7232", source: "War of Immortals pg. 58" },
+  "doctrine:doctrine-6": { dedication: "feat:feat-7505", source: "Divine Mysteries pg. 272" },
+  "innovation:innovation-4": { dedication: "feat:feat-7958", source: "Battlecry! pg. 64" },
+  "way:way-5": { dedication: "feat:feat-3267", source: "Guns & Gears pg. 140" },
+  "way:way-11": { dedication: "feat:feat-8772", source: "Guns & Gears pg. 140" }
+};
 var UNCALCULATED_VARIANTS = [
   ["pwl", "Proficiency without Level", "GM Core pg. 85"],
   ["dualClass", "Dual-Class PCs", "Gamemastery Guide pg. 192"],
@@ -5344,6 +5351,21 @@ function compileSnapshot(state, baseCtx) {
       });
     }
     dedicationSlot.label = rules.get(spec.dedication)?.name ?? tr("Dedica\xE7\xE3o do arqu\xE9tipo de classe", "Class archetype dedication");
+  } else if (dedicationSlot) {
+    const chosen = new Set(classChoices.map((c2) => c2.chosen).filter(Boolean));
+    const required = Object.entries(SUBCLASS_DEDICATIONS).find(([sub]) => chosen.has(sub))?.[1];
+    if (required) {
+      const want = rules.get(required.dedication)?.id ?? required.dedication;
+      dedicationSlot.requiredFeat = want;
+      dedicationSlot.label = rules.get(want)?.name ?? dedicationSlot.label;
+      const pick = state.choices[dedicationSlot.key];
+      if (level >= 2 && pick && (!("id" in pick) || (rules.get(pick.id)?.id ?? pick.id) !== want)) {
+        warnings.push({ code: "CLASS_DEDICATION", level: "warn", ref: dedicationSlot.key, message: tr(
+          `${rules.get(want)?.name ?? "A dedica\xE7\xE3o"} precisa ser o talento de classe do n\xEDvel 2 (${required.source}).`,
+          `${rules.get(want)?.name ?? "The dedication"} must be your 2nd-level class feat (${required.source}).`
+        ) });
+      }
+    }
   }
   for (const [i, extra] of (state.manual.extraFeatSlots ?? []).entries()) {
     slots.push({ key: `extra-${extra.kind}-feat-${extra.level}-${i + 1}`, kind: extra.kind, level: extra.level, label: tr("Talento concedido (ajuste)", "Granted feat (adjustment)") });
@@ -5380,6 +5402,19 @@ function compileSnapshot(state, baseCtx) {
   });
   const feats = compileFeats(state, slots, rules, { level, className: cls?.name, ancestryTraits, awarded, has, missing: missingRefs }, warnings);
   if (flags.mythic) mythicDestinyWarnings(state, feats.taken, level, warnings);
+  const classDedications = feats.taken.filter((t) => t.kind !== "granted" && ["class", "dedication", "archetype"].every((x) => (t.entry.traits ?? []).some((y) => y.toLowerCase() === x)));
+  for (const t of classDedications.filter((t2) => t2.slot !== "class-feat-2")) {
+    warnings.push({ code: "CLASS_ARCHETYPE_SLOT", level: "warn", ref: t.slot, message: tr(
+      `${t.entry.name}: dedica\xE7\xE3o de arqu\xE9tipo de classe, vai no talento de classe do n\xEDvel 2 (Core Rulebook pg. 219).`,
+      `${t.entry.name}: class archetype dedication, it goes in the 2nd-level class feat (Core Rulebook pg. 219).`
+    ) });
+  }
+  if (new Set(classDedications.map((t) => t.entry.name)).size > 1) {
+    warnings.push({ code: "CLASS_ARCHETYPE_SLOT", level: "warn", ref: classDedications[1].slot, message: tr(
+      "S\xF3 um arqu\xE9tipo de classe por personagem (Core Rulebook pg. 219).",
+      "Only one class archetype per character (Core Rulebook pg. 219)."
+    ) });
+  }
   for (const t of feats.taken) {
     const required = Object.entries(CLASS_ARCHETYPES).find(([, a]) => a.dedication === t.entry.id);
     if (required && archetypeId !== required[0]) {

@@ -1443,6 +1443,23 @@ const synthFeat = (id, name, level, archetype, traits = ['Archetype'], extra = {
         view(run(mesa({ allow: ['source:source-1'] }))), view(run(mesa({ deny: ['source:source-77'] })))], [[false, true], [false, true], [true, false], [true, false]])
 }
 
+// Arquétipo de classe pela subclasse (Avenger, War of Immortals pg. 58): a dedicação é o talento de classe do 2º; fora
+// dele avisa, e só um arquétipo de classe (Core Rulebook pg. 219).
+{
+    const rogue = find('core/classes', 'Rogue')
+    const avenger = { ...synthFeat('feat-7232', 'Avenger Dedication', 2, ['Avenger'], ['Archetype', 'Class', 'Dedication']) }
+    const munitions = { ...synthFeat('feat-7958', 'Munitions Master Dedication', 2, ['Munitions Master'], ['Archetype', 'Class', 'Dedication']) }
+    const aRules = buildRulesIndex([[avenger, munitions], ...Object.values(fixture).filter(Array.isArray)], fixture['core/languages'])
+    const run = (choices) => compileBuild(base({ level: 4, class: { id: rogue.id, keyAttribute: 'dex' }, choices: { 'class-choice:racket': { id: 'racket:racket-10' }, ...choices } }), { ...ctxSpells, rules: aRules })
+    const codes = (c) => c.warnings.filter((w) => w.code === 'CLASS_DEDICATION' || w.code === 'CLASS_ARCHETYPE_SLOT').map((w) => `${w.code}@${w.ref}`)
+    expect('Avenger: dedicação no 2º sem aviso; outra no 2º avisa; a dedicação no 4º avisa; dois arquétipos de classe avisam', [
+        codes(run({ 'class-feat-2': { id: avenger.id } })), codes(run({ 'class-feat-2': { id: munitions.id } })),
+        codes(run({ 'class-feat-4': { id: avenger.id } })).filter((c) => c.startsWith('CLASS_ARCHETYPE_SLOT')),
+        codes(run({ 'class-feat-2': { id: avenger.id }, 'class-feat-4': { id: munitions.id } }))],
+        [[], ['CLASS_DEDICATION@class-feat-2'], ['CLASS_ARCHETYPE_SLOT@class-feat-4'], ['CLASS_ARCHETYPE_SLOT@class-feat-4', 'CLASS_ARCHETYPE_SLOT@class-feat-4']])
+    expect('o slot do 2º pede a dedicação do Avenger', run({}).featSlots.find((x) => x.key === 'class-feat-2')?.requiredFeat, avenger.id)
+}
+
 // Variantes de talento (GM Core pg. 84, Gamemastery Guide pg. 194, War of Immortals pg. 77) e o ABP (GM Core pg. 83, Table 4-11).
 {
     // Variantes de talento.
