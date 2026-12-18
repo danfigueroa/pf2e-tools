@@ -10,6 +10,12 @@
       "Fifth Doctrine": "class-feature-813",
       "Final Doctrine": "class-feature-813"
     },
+    "Inventor": {
+      "_ref": "AON class-feature-498 Resolve, 499 Alertness e 506 Juggernaut (Guns & Gears Remastered pg. 15), linhas 11, 13 e 17 da tabela de avanço do Inventor; o Foundry usa os nomes Churning Mind, Perception Expertise e Anvil's Hardness.",
+      "Churning Mind": "class-feature-498",
+      "Perception Expertise": "class-feature-499",
+      "Anvil's Hardness": "class-feature-506"
+    },
     "Magus": {
       "_ref": "AON class-feature-1270 Studious Spell (Impossible Magic pg. 9); a linha 7 da tabela de avanço do Magus diz \"studious spells\".",
       "Studious Spells": "class-feature-1270"
@@ -29,6 +35,14 @@
     "Rogue": {
       "_ref": "AON class-feature-755 Debilitating Strike (Player Core pg. 164), linha 9 da tabela de avanço do Rogue.",
       "Debilitating Strikes": "class-feature-755"
+    },
+    "Swashbuckler": {
+      "_ref": "AON class-feature-1025 Perception Mastery (Player Core 2 pg. 158), linha 11 da tabela de avanço do Swashbuckler; o Foundry diz Vigilant Senses.",
+      "Vigilant Senses": "class-feature-1025"
+    },
+    "Thaumaturge": {
+      "_ref": "AON class-feature-1174 Lightning Reflexes (Dark Archive Remastered pg. 31), linha 3 da tabela de avanço do Thaumaturge; o Foundry diz Reflex Expertise.",
+      "Reflex Expertise": "class-feature-1174"
     },
     "Witch": {
       "_ref": "AON class-feature-773 Hex Spells (Player Core pg. 178); a linha 1 da tabela de avanço do Witch diz \"hexes\".",
