@@ -33,6 +33,12 @@ function classifyRule(rule) {
         const ok = ['item', 'untyped'].includes(type) && selectors(rule).length > 0 && selectors(rule).every((part) => FLAT_SELECTORS.test(part))
         return ok ? { kind: 'rules', rule } : { kind: 'unsupported', label: `${key}:${selectors(rule).join('|') || '?'}` }
     }
+    // ItemAlteration de descrição só acrescenta texto (chave de tradução do Foundry) ao item alterado: a descrição da AON
+    // já traz a regra, e nenhum número muda. Os outros (dado, tipo de dano, Volume, categoria, área) seguem sem suporte.
+    if (key === 'ItemAlteration') {
+        const property = text(rule.property)
+        return property === 'description' ? null : { kind: 'unsupported', label: `${key}:${property || '?'}` }
+    }
     if (SUPPORTED.has(key)) return { kind: 'rules', rule }
     return { kind: 'unsupported', label: key }
 }

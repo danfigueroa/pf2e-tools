@@ -1344,6 +1344,16 @@ for (const suite of ['history', 'navigation', 'spells', 'spell-editor', 'publica
     expect('remover o kit devolve o saldo', compileBuild(base({ class: { id: fighter.id, keyAttribute: 'str' }, inventory: [], money: { pp: 0, gp: 15, sp: 0, cp: 0 } }), ctx).equipment.money.remaining, 15)
 }
 
+// Mecânica do Foundry: ItemAlteration de descrição só põe texto (a AON já o traz); o que muda dado ou tipo segue sem suporte.
+{
+    const { foundryMechanics } = await import('../api/_lib/rules-foundry.js')
+    const m = foundryMechanics({ name: 'X', type: 'feat', system: { category: 'classfeature', rules: [
+        { key: 'ItemAlteration', property: 'description', mode: 'add', itemType: 'spell', value: [{ text: 'PF2E.SpecificRule.X' }] },
+        { key: 'ItemAlteration', property: 'damage-type', mode: 'override', itemType: 'weapon', value: 'poison' },
+    ] } })
+    expect('ItemAlteration: descrição some, tipo de dano fica como não suportado', [m.unsupported, m.rules.length], [['ItemAlteration:damage-type'], 0])
+}
+
 // Os rótulos de perícia do motor (que não importa a Ficha) são os mesmos de `character-viewer/checks.ts`.
 {
     const { SKILL_LABEL } = await import('../src/modules/character-builder/engine/skills.ts')
