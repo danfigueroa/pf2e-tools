@@ -47,7 +47,7 @@ de `progression` só para o GM no servidor, `state.history` com `kind` novo nos 
   320 px. Posição, busca e foco no seletor já se preservavam (o detalhe no celular é gaveta sobre a lista).
 - **Tela:** conferida por páginas isoladas, porque criar rascunho exige login mesmo no modo local.
 
-## Onda 5 — em andamento (lote A feito; B e C a seguir)
+## Onda 5 — em andamento (lotes A e B feitos; C a seguir)
 
 - **Gabarito e matriz:** `scripts/fetch-class-advancement.mjs` congela da AON a tabela de avanço e as proficiências
   iniciais das 29 classes vigentes (`rules-data/class-advancement.json`); `node --env-file=.env
@@ -82,6 +82,17 @@ de `progression` só para o GM no servidor, `state.history` com `kind` novo nos 
   `MultipleAttackPenalty` do Flurry; morte máxima do Diehard e CD de recuperação do Toughness, que a Ficha não guarda.
 - **Lote A fechado**, salvo o que aguarda importação e as pendências acima, que o MATRIZ-COBERTURA.md lista. A comparação
   Criador × Ficha × Iniciativa é do lote C (eidolon e construto), como diz o plano.
+- **Lote B (dedicações, arquétipos de classe, variantes):** `node --env-file=.env scripts/check-builder-archetypes.mjs
+  [--doc]` passa pelos 354 arquétipos do catálogo publicado (resultado em MATRIZ-ARQUETIPOS.md): 336 verificados, 18
+  inaplicáveis com motivo (13 destinos míticos, 4 artefatos, nenhum pendente), 0 divergentes. Correções: exceções da trava
+  levantadas na AON (`940766e`), legado × sucessor na contagem, nome aparado na importação (`4308a1e`, vale na importação),
+  pré-requisitos de atributo legado, proficiência e conjuração (`7c70e85`, de 155 para 111 "confira"), destino mítico do
+  12º e progressão por provações (`eefd8c4`), variante que a mesa liga e o motor não calcula (`dd06825`), arquétipo de
+  classe pela subclasse e fora do 2º (`5e84c77`, `b2e1610`); vagas das variantes e ABP nível a nível (`8c80b4b`); livro
+  liberado, vetado e sem restrição na dedicação (`7846f3a`).
+- **Pendente do lote B:** a troca de características dos dez arquétipos de classe não modelados (aviso na dedicação);
+  PwL, Classe Dupla e Aumentos Graduais (aviso); Scion of Domora (Gatewalkers) não está no catálogo; Social Purview sem
+  regra no Foundry (o jogador põe a dedicação num slot e a trava avisa); os 111 pré-requisitos que ficam com o mestre.
 
 ## Pendências registradas das ondas anteriores
 
