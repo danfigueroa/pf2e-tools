@@ -44,7 +44,8 @@ import { TAB_LABEL, TABS, applicableSteps, pendingCount, resolveStep, tabOf, typ
 import { RemasterDialog } from './components/RemasterDialog';
 import { BuildExceptions } from './hooks/buildExceptions';
 import { ApplyDialog } from './components/ApplyDialog';
-import { LevelUpDialog } from './components/LevelUpDialog';
+import { LevelAdvanceAssistant } from './components/LevelAdvanceAssistant';
+import { progressionOf } from './engine/levelup';
 import { HeroPortrait } from './components/HeroPortrait';
 import { statDiff } from './components/levelDiff';
 import { ManualSection } from './sections/ManualSection';
@@ -191,7 +192,7 @@ export function BuilderMode({ buildId }: { buildId: string }) {
   }, [current, guided, build?.id]);
 
   // O personagem um nível acima (cartão "próximo nível" do Plano e o "Subir de nível").
-  const wantsNext = !!state && state.level < 20 && (levelUpOpen || current === 'progression');
+  const wantsNext = !!state && state.level < 20 && current === 'progression';
   const nextCompiled = useMemo(() => (wantsNext && state && ctx ? compileBuild({ ...state, level: state.level + 1 }, ctx) : null), [wantsNext, state, ctx]);
   const next = useMemo(() => (compiled && nextCompiled ? { compiled: nextCompiled, diff: statDiff(compiled, nextCompiled) } : null), [compiled, nextCompiled]);
 
@@ -206,7 +207,7 @@ export function BuilderMode({ buildId }: { buildId: string }) {
   }, [swapSlot, setParams]);
   useEffect(() => {
     if (!levelUpParam || !state || !canEdit) return;
-    if (state.level < 20) setLevelUpOpen(true);
+    setLevelUpOpen(true);
     setTab('progression');
     setParams((p) => { p.delete('subir'); return p; }, { replace: true }); // i18n-ok: chave da URL
   }, [levelUpParam, state, canEdit, setParams]);
@@ -351,10 +352,10 @@ export function BuilderMode({ buildId }: { buildId: string }) {
 
   const quickActions = (
     <>
-      {canEdit && state.level < 20 && (
+      {canEdit && (
         <Button size="small" variant="outlined" startIcon={<UpIcon />} onClick={() => setLevelUpOpen(true)}
           sx={{ color: chrome.text, borderColor: chrome.lineStrong, '&:hover': { borderColor: gold.bright, bgcolor: chrome.active } }}>
-          {tr('Subir de nível', 'Level up')}</Button>
+          {state.level < 20 ? tr('Subir de nível', 'Level up') : tr('Reduzir nível', 'Reduce level')}</Button>
       )}
       {canApply && (
         <Button size="small" variant="contained" onClick={() => setApplyOpen(true)} sx={goldButtonSx}>
@@ -796,13 +797,12 @@ export function BuilderMode({ buildId }: { buildId: string }) {
           onVersions={canEdit ? openVersions : undefined} />
       )}
 
-      {compiled && levelUpOpen && (
-        <LevelUpDialog open onClose={() => setLevelUpOpen(false)} current={compiled} next={nextCompiled} name={state.name} className={clsName ?? undefined}
-          portrait={state.details.portrait}
-          onConfirm={(key) => {
-            setLevelUpOpen(false);
-            update((s) => ({ ...s, level: Math.min(20, s.level + 1) }));
-            open(key ? tabOf(key) : 'progression', key);
+      {canEdit && catalogReady && ctx && levelUpOpen && (
+        <LevelAdvanceAssistant open onClose={() => setLevelUpOpen(false)} state={state} ctx={ctx}
+          progression={progressionOf(rules.mesaRules)} published={publishedRev != null}
+          onApply={(change, key, level) => {
+            update(change);
+            open(key ? tabOf(key, level) : 'progression', key);
           }} />
       )}
 

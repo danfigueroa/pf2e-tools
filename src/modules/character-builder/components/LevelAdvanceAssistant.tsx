@@ -4,7 +4,7 @@ import { Close as CloseIcon, InfoOutlined as InfoIcon, WarningAmberRounded as Wa
 import { chrome, displayFont, gold, ink, parchment, rule } from '../../../theme';
 import { tr } from '../../../i18n';
 import { compileBuild } from '../engine/compile';
-import { advanceState, changePolicy, choicesAbove, MAX_LEVEL, reduceState, xpPlan, type AdvanceMode, type Progression } from '../engine/levelup';
+import { advanceState, changePolicy, choicesAbove, MAX_LEVEL, reduceState, xpPlan, type Progression } from '../engine/levelup';
 import type { CompileContext } from '../engine/types';
 import type { BuildState } from '../types';
 import { planAdvance } from './levelPlan';
@@ -26,13 +26,13 @@ export function LevelAdvanceAssistant({ open, onClose, state, ctx, progression, 
   /** A ficha já foi aplicada na mesa (a correção histórica pede combinar com o GM). */
   published?: boolean;
   /** Recebe a mudança do estado (aplique com `update`) e a primeira decisão nova, para o destino. */
-  onApply: (change: (s: BuildState) => BuildState, firstKey?: string) => void;
+  onApply: (change: (s: BuildState) => BuildState, firstKey?: string, level?: number) => void;
 }) {
   const theme = useTheme();
   const wide = useMediaQuery(theme.breakpoints.up('sm'));
   const from = state.level;
-  const [dir, setDir] = useState<'up' | 'down'>('up');
-  const [mode, setMode] = useState<AdvanceMode>(progression.mode);
+  const [dir, setDir] = useState<'up' | 'down'>(from === MAX_LEVEL ? 'down' : 'up');
+  const mode = progression.mode;
   const [addXp, setAddXp] = useState(0);
   const xpTotal = state.xp + addXp;
   const plan = xpPlan(from, xpTotal, progression.xpPerLevel);
@@ -51,16 +51,16 @@ export function LevelAdvanceAssistant({ open, onClose, state, ctx, progression, 
   const lacksXp = mode === 'xp' && xpTotal < cost;
   const current = preview?.steps[step - 1];
   const last = preview ? step > preview.steps.length : false;
-  const firstAsk = preview?.steps.flatMap((s) => s.asks)[0]?.key;
+  const firstAsk = preview?.steps.flatMap((s) => s.asks)[0];
   const levelsOpts = Array.from({ length: MAX_LEVEL - from }, (_, i) => from + 1 + i);
 
   const confirmUp = () => {
-    onApply((s) => advanceState(s, { from, to, mode, xpPerLevel: progression.xpPerLevel, addXp }).state, firstAsk);
+    onApply((s) => advanceState(s, { from, to, mode, xpPerLevel: progression.xpPerLevel, addXp }).state, firstAsk?.key, firstAsk?.level);
     onClose();
   };
   const confirmDown = () => {
     if (!full) return;
-    onApply((s) => reduceState(s, downTo, { full, refundXp: refund, xpPerLevel: progression.xpPerLevel }).state);
+    onApply((s) => s.level !== from ? s : reduceState(s, downTo, { full, refundXp: refund, xpPerLevel: progression.xpPerLevel }).state);
     onClose();
   };
   const swap = changePolicy('advance-swap', { currentLevel: to });
@@ -68,12 +68,12 @@ export function LevelAdvanceAssistant({ open, onClose, state, ctx, progression, 
   const fix = changePolicy('correction', { currentLevel: from, published });
 
   return (
-    <Dialog open={open} onClose={onClose} fullScreen={!wide} fullWidth maxWidth="sm"
+    <Dialog aria-labelledby="advance-title" open={open} onClose={onClose} fullScreen={!wide} fullWidth maxWidth="sm"
       slotProps={{ paper: { sx: { bgcolor: parchment.page, borderRadius: { sm: '18px' }, overflow: 'hidden', display: 'flex', flexDirection: 'column' } } }}>
       <Box sx={{ background: `radial-gradient(circle at 12% 50%, ${chrome.active}, ${chrome.hero} 64%)`, color: chrome.text, borderBottom: `2px solid ${gold.main}`, display: 'flex', alignItems: 'center', gap: 1.5, px: 2, py: 2, flex: 'none' }}>
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Box sx={{ fontSize: 13, color: chrome.textSoft }}>{state.name}</Box>
-          <Box component="h2" sx={{ m: 0, font: `700 26px/1.1 ${displayFont}`, color: chrome.text }}>
+          <Box id="advance-title" component="h2" sx={{ m: 0, font: `700 26px/1.1 ${displayFont}`, color: chrome.text }}>
             {tr('Evolução', 'Advancement')} · {from} <Box component="span" sx={{ color: gold.bright }}>→</Box> {dir === 'up' ? to : downTo}
           </Box>
         </Box>
@@ -89,10 +89,7 @@ export function LevelAdvanceAssistant({ open, onClose, state, ctx, progression, 
         {dir === 'up' && from < MAX_LEVEL && (
           <>
             <Box sx={[cardSx, { p: 1.5, display: 'flex', flexDirection: 'column', gap: 1.25 }]}>
-              <ToggleButtonGroup exclusive size="small" value={mode} onChange={(_, v) => { if (v) { setMode(v); setPickedTo(null); setStep(0); } }}>
-                <ToggleButton value="xp">{tr('Por XP', 'By XP')}</ToggleButton>
-                <ToggleButton value="milestone">{tr('Marco (sem débito)', 'Milestone (no debit)')}</ToggleButton>
-              </ToggleButtonGroup>
+              <b>{mode === 'xp' ? tr('Avanço por XP', 'XP advancement') : tr('Avanço por marco', 'Milestone advancement')}</b>
               {mode === 'xp' ? (
                 <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 1.5, alignItems: 'center' }}>
                   <Box sx={{ fontSize: 14 }}>
@@ -114,7 +111,7 @@ export function LevelAdvanceAssistant({ open, onClose, state, ctx, progression, 
               <TextField select size="small" label={tr('Subir até o nível', 'Level up to')} value={to} onChange={(e) => { setPickedTo(Number(e.target.value)); setStep(0); }}>
                 {levelsOpts.map((n) => <MenuItem key={n} value={n}>{n}</MenuItem>)}
               </TextField>
-              {lacksXp && <Notice tone="warn" icon={<WarnIcon />}>{tr(`Faltam ${cost - xpTotal} XP para chegar ao nível ${to}. Some XP ou use o marco.`, `${cost - xpTotal} XP short of level ${to}. Add XP or use the milestone.`)}</Notice>}
+              {lacksXp && <Notice tone="warn" icon={<WarnIcon />}>{tr(`Faltam ${cost - xpTotal} XP para chegar ao nível ${to}. Some XP.`, `${cost - xpTotal} XP short of level ${to}. Add XP.`)}</Notice>}
             </Box>
 
             {preview && (

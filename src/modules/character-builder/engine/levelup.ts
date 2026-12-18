@@ -73,7 +73,7 @@ export function advanceState(state: BuildState, req: AdvanceRequest): AdvanceRes
     if (state.level !== req.from) return { state, applied: false, reason: 'stale', debited: 0 }
     if (!Number.isInteger(req.to) || req.to <= req.from || req.to > MAX_LEVEL) return { state, applied: false, reason: 'range', debited: 0 }
     const xp = state.xp + Math.max(0, Math.floor(req.addXp ?? 0))
-    if (req.mode === 'milestone') return { state: { ...state, level: req.to, xp }, applied: true, debited: 0 }
+    if (req.mode === 'milestone') return { state: { ...state, level: req.to }, applied: true, debited: 0 }
     const cost = (req.to - req.from) * threshold
     if (xp < cost) return { state, applied: false, reason: 'xp', debited: 0 }
     return { state: { ...state, level: req.to, xp: xp - cost }, applied: true, debited: cost }

@@ -78,7 +78,7 @@ ok('XP insuficiente recusa sem mexer no estado', () => {
     assert.deepEqual([r.applied, r.reason, r.state], [false, 'xp', s])
 })
 ok('marco sobe sem débito, mesmo sem XP', () => {
-    const r = lu.advanceState(at(2, 40), { from: 2, to: 4, mode: 'milestone' })
+    const r = lu.advanceState(at(2, 40), { from: 2, to: 4, mode: 'milestone', addXp: 600 })
     assert.deepEqual([r.applied, r.state.level, r.state.xp, r.debited], [true, 4, 40, 0])
 })
 ok('nunca debita duas vezes: reaplicar o mesmo pedido, inclusive depois de recarregar, não faz nada', () => {
@@ -105,7 +105,7 @@ ok('planAdvance percorre cada nível intermediário e não altera o rascunho', (
     assert.equal(JSON.stringify(original), snapshot)
 })
 ok('o nível 2 do Fighter pede talento de classe e o 3 pede talento geral', () => {
-    assert.ok(plan.steps[0].asks.some((x) => x.key === 'class-feat-2'), 'class-feat-2')
+    assert.ok(!plan.steps[0].asks.some((x) => x.key === 'class-feat-2'), 'vaga já preenchida')
     assert.ok(plan.steps[1].asks.some((x) => x.key === 'general-feat-3'), 'general-feat-3')
     assert.ok(plan.totalAsks >= 4)
 })

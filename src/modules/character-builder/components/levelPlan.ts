@@ -1,9 +1,9 @@
 // Prévia de um avanço de vários níveis: compila o rascunho em cada nível do caminho e compara com o anterior
 // (`levelDiff`), para mostrar o que muda sozinho, o que passa a pedir escolha e o que vira aviso, antes de confirmar.
 import { compileBuild } from '../engine/compile'
-import type { Compiled, CompileContext, Warning } from '../engine/types'
+import type { Compiled, CompileContext, Pending, Warning } from '../engine/types'
 import type { BuildState } from '../types'
-import { levelAsks, slotGains, statDiff, type DiffRow } from './levelDiff'
+import { slotGains, statDiff, type DiffRow } from './levelDiff'
 
 export interface LevelStep {
     level: number
@@ -13,7 +13,7 @@ export interface LevelStep {
     /** Características de classe do nível. */
     features: { name: string; id?: string }[]
     /** Decisões novas do nível (slots de talento, escolhas de classe, perícias, boosts). */
-    asks: { key: string; label: string }[]
+    asks: Pending[]
     /** Avisos que não existiam no nível anterior (consequências: pré-requisito perdido, escolha órfã…). */
     newWarnings: Warning[]
     /** Avisos que sumiram neste nível. */
@@ -47,12 +47,12 @@ export function planAdvance(state: BuildState, ctx: CompileContext, to: number):
             stats: statDiff(prev, next).filter((d) => d.label !== 'Nível' && d.label !== 'Level'),
             slotGains: slotGains(prev, next),
             features: next.classFeatures.filter((f) => f.level === level),
-            asks: levelAsks(next, level),
+            asks: next.pending.filter((p) => p.level === level),
             newWarnings: next.warnings.filter((w) => !before.has(warnKey(w))),
             resolvedWarnings: prev.warnings.filter((w) => !after.has(warnKey(w))),
             pendingCount: next.pending.length,
         })
         prev = next
     }
-    return { from, to, steps, total: statDiff(start, prev), totalAsks: steps.reduce((n, s) => n + s.asks.length, 0) }
+    return { from, to, steps, total: statDiff(start, prev), totalAsks: steps.reduce((n, s) => n + s.asks.reduce((count, p) => count + p.missing, 0), 0) }
 }
