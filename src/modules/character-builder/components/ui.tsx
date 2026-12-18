@@ -189,7 +189,8 @@ export type SlotLook = 'filled' | 'todo' | 'auto' | 'warn' | 'plan';
  * Cartão de slot: o rótulo pequeno em cima ("TALENTO DE CLASSE · 6") e o escolhido; pendente em tracejado ouro, automático
  * afundado, com aviso em âmbar, planejado tracejado e apagado. A linha inteira é o alvo de toque.
  */
-export function SlotCard({ kicker, name, look = 'filled', why, trailing, onClick, disabled, sx }: {
+export function SlotCard({ kicker, name, look = 'filled', why, trailing, onClick, disabled, sx, slotKey }: {
+  slotKey?: string;
   kicker?: ReactNode;
   name: ReactNode;
   look?: SlotLook;
@@ -218,15 +219,16 @@ export function SlotCard({ kicker, name, look = 'filled', why, trailing, onClick
     display: 'flex', alignItems: 'center', gap: 1.25, py: 1.125, pl: 1.5, pr: 0.75, borderRadius: '13px', bgcolor: bg, border, ...pressSx,
     minHeight: 52, textAlign: 'left', width: 1, justifyContent: 'flex-start', font: 'inherit', color: 'inherit',
   };
-  if (!onClick) return <Box sx={[base, ...(Array.isArray(sx) ? sx : [sx])]}>{body}</Box>;
-  return <ButtonBase onClick={onClick} disabled={disabled} data-view="" sx={[base, ...(Array.isArray(sx) ? sx : [sx])]}>{body}</ButtonBase>;
+  if (!onClick) return <Box data-builder-slot={slotKey} sx={[base, ...(Array.isArray(sx) ? sx : [sx])]}>{body}</Box>;
+  return <ButtonBase onClick={onClick} disabled={disabled} data-builder-slot={slotKey} data-view="" sx={[base, ...(Array.isArray(sx) ? sx : [sx])]}>{body}</ButtonBase>;
 }
 
 /**
  * Fólio de escolha: o rótulo, o nome em Cinzel e o que a escolha muda. Sem escolha, tracejado ouro com o convite
  * ("Escolher background") e o que ela vai dar.
  */
-export function Folio({ label, name, meta, icon, todo, onClick, disabled, trailing }: {
+export function Folio({ label, name, meta, icon, todo, onClick, disabled, trailing, slotKey }: {
+  slotKey?: string;
   label?: ReactNode;
   name: ReactNode;
   meta?: ReactNode;
@@ -237,7 +239,7 @@ export function Folio({ label, name, meta, icon, todo, onClick, disabled, traili
   trailing?: ReactNode;
 }) {
   return (
-    <ButtonBase onClick={onClick} disabled={disabled || !onClick} data-view="" sx={{
+    <ButtonBase onClick={onClick} disabled={disabled || !onClick} data-builder-slot={slotKey} data-view="" sx={{
       display: 'flex', alignItems: 'center', gap: 1.5, py: 1.5, pl: 1.75, pr: 1, width: 1, minHeight: 64, textAlign: 'left',
       justifyContent: 'flex-start', borderRadius: '13px', bgcolor: parchment.paper, ...pressSx, backgroundImage: `linear-gradient(105deg, ${todo ? tint.gold : tint.green}, transparent 75%)`,
       border: todo ? `1.5px dashed ${gold.main}` : `1px solid ${rule}`, boxShadow: todo ? 'none' : warmShadow, color: 'inherit',
@@ -260,8 +262,8 @@ export function Folio({ label, name, meta, icon, todo, onClick, disabled, traili
 }
 
 /** Escolha filha (talento da herança, opção de um talento): recuada, com o traço de ligação ao pai. */
-export const ChildRow = ({ children }: { children: ReactNode }) => (
-  <Box sx={{
+export const ChildRow = ({ children, slotKey }: { children: ReactNode; slotKey?: string }) => (
+  <Box data-builder-slot={slotKey} sx={{
     ml: '22px', position: 'relative',
     '&::before': {
       content: '""', position: 'absolute', left: -14, top: -8, width: 10, height: 36,

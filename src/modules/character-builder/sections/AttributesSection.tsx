@@ -103,7 +103,7 @@ export function AttributesSection({ state, update, compiled, canEdit }: SectionP
         const done = group.chosen.length;
         const complete = group.count === 0 || done >= group.count;
         return (
-          <Box key={group.key} sx={[cardSx, { p: 1.5, display: 'flex', flexDirection: 'column', gap: 1 }]}>
+          <Box key={group.key} data-builder-slot={group.key} sx={[cardSx, { p: 1.5, display: 'flex', flexDirection: 'column', gap: 1 }]}>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 1 }}>
               <Box component="h3" sx={{ m: 0, fontWeight: 600, fontSize: 14 }}>{group.label}</Box>
               <Box component="span" sx={{ fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', color: complete ? status.success : gold.deep }}>

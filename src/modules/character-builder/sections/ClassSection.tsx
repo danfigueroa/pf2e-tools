@@ -81,14 +81,14 @@ export function ClassSection({ state, update, core, mesaRules, canEdit, index, c
 
   return (
     <Stack spacing={1.5}>
-      <Folio icon={<ClassIcon />} label={tr('Classe', 'Class')} todo={!cls && canEdit} disabled={!canEdit && !cls} onClick={() => setPicker('class')}
+      <Folio slotKey="class" icon={<ClassIcon />} label={tr('Classe', 'Class')} todo={!cls && canEdit} disabled={!canEdit && !cls} onClick={() => setPicker('class')}
         name={cls?.name ?? tr('Escolher classe', 'Choose a class')}
         meta={c ? [c.hp !== undefined ? tr(`${c.hp} PV + CON por nível`, `${c.hp} HP + CON per level`) : null, tradition ? tr(`magias (${tradition})`, `spells (${tradition})`) : null].filter(Boolean).join(' · ')
           : tr('PV, proficiências, perícias e talentos de classe', 'HP, proficiencies, skills and class feats')}
         trailing={cls ? chevron : undefined} />
 
       {cls && keys.length > 0 && (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+        <Box data-builder-slot="class-key" sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
           <Label>{tr('Atributo-chave', 'Key attribute')}</Label>
           {keys.length > 1 ? (
             <Segmented options={keys.map((k) => ({ value: k, label: attributeLabel(k) }))} value={state.class.keyAttribute} disabled={!canEdit}
@@ -103,7 +103,7 @@ export function ClassSection({ state, update, core, mesaRules, canEdit, index, c
         const chosen = slot.chosen ? slot.options.find((o) => o.id === slot.chosen) ?? index.get(slot.chosen) : undefined;
         // Como a classe: o campo mostra a escolha e abre o seletor completo (lista, descrição e fatos de cada opção).
         return (
-          <Box key={slot.key} sx={{ display: 'flex', flexDirection: 'column', gap: 1, mt: 0.5 }}>
+          <Box key={slot.key} data-builder-slot={slot.key} sx={{ display: 'flex', flexDirection: 'column', gap: 1, mt: 0.5 }}>
             <SectionHead note={slot.counted ? tr('escolha de classe · nível 1', 'class choice · level 1') : tr('subclasse · nível 1', 'subclass · level 1')}>{slot.label}</SectionHead>
             <Folio icon={<SubclassIcon />} label={slot.label} todo={!chosen && canEdit} disabled={!!slot.fixed && !chosen}
               onClick={() => setPicker(slot.key)}
@@ -117,7 +117,7 @@ export function ClassSection({ state, update, core, mesaRules, canEdit, index, c
       })}
 
       {deityRequired && (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, mt: 0.5 }}>
+        <Box data-builder-slot="class-deity" sx={{ display: 'flex', flexDirection: 'column', gap: 1, mt: 0.5 }}>
           <SectionHead note={tr('Player Core pg. 108 · Player Core 2 pg. 86', 'Player Core p. 108 · Player Core 2 p. 86')}>{tr('Divindade', 'Deity')}</SectionHead>
           <Box sx={{ fontSize: 13, color: ink.secondary }}>
             {tr('Você serve a uma divindade: ela dá a perícia divina (treinada), a santificação, os éditos e anátemas e, ao Cleric, a arma favorecida, a fonte divina e as magias extras.',
@@ -128,14 +128,14 @@ export function ClassSection({ state, update, core, mesaRules, canEdit, index, c
       )}
 
       {available.length > 0 && (
-        <Folio label={tr('Arquétipo de classe · opcional', 'Class archetype · optional')} name={archetype?.name ?? tr('Nenhum', 'None')} disabled={!canEdit}
+        <Folio slotKey={CLASS_ARCHETYPE} label={tr('Arquétipo de classe · opcional', 'Class archetype · optional')} name={archetype?.name ?? tr('Nenhum', 'None')} disabled={!canEdit}
           onClick={() => setPicker('archetype')}
           meta={tr('A dedicação ocupa o talento de classe do nível 2.', 'Its dedication uses the 2nd-level class feat slot.')}
           trailing={canEdit && archetype ? <Button size="small" onClick={(e) => { e.stopPropagation(); setChoice(update, CLASS_ARCHETYPE, null); }}>{tr('Remover', 'Remove')}</Button> : chevron} />
       )}
 
       {freeArchetype && (
-        <Folio label={tr(`Arquétipo livre · nível ${freeArchetype.level}`, `Free archetype · level ${freeArchetype.level}`)}
+        <Folio slotKey={freeArchetype.key} label={tr(`Arquétipo livre · nível ${freeArchetype.level}`, `Free archetype · level ${freeArchetype.level}`)}
           name={freeName ?? tr('Escolher dedicação', 'Choose a dedication')} todo={!freeChoice && canEdit}
           onClick={canEdit ? () => onChooseDedication(freeArchetype) : undefined} trailing={canEdit ? chevron : undefined}
           meta={tr('Escolha a dedicação para a primeira vaga de Arquétipo Livre. Os próximos talentos ficam na aba Talentos.',

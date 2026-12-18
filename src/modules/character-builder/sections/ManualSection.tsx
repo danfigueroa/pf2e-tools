@@ -56,7 +56,8 @@ export function ManualSection({ state, update, canEdit }: SectionProps) {
 
   const count = Object.keys(m.attributeOverride ?? {}).length + (m.extraFeatSlots?.length ?? 0) + (m.adjustments?.length ?? 0);
   return (
-    <Box component="details" sx={[cardSx, {
+    // i18n-ok: chave da escolha
+    <Box component="details" data-builder-slot="manual" sx={[cardSx, {
       '& summary': { display: 'flex', gap: 1, alignItems: 'center', p: 2, cursor: 'pointer', fontWeight: 700, color: greenInk.main },
       '& summary::-webkit-details-marker': { display: 'none' },
       '&[open] .toggle': { transform: 'rotate(180deg)' },

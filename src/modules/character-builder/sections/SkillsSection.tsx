@@ -93,7 +93,7 @@ export function SkillsSection({ state, update, compiled, canEdit }: SectionProps
       </Box>
 
       {compiled.pending.some((p) => p.key === 'abp-skills') || 'abp-skills' in state.choices ? (
-        <Box sx={[cardSx, { p: { xs: 1.5, sm: 2 } }]}>
+        <Box data-builder-slot="abp-skills" sx={[cardSx, { p: { xs: 1.5, sm: 2 } }]}>
           <SectionHead>{tr('Potência de perícia (ABP)', 'Skill potency (ABP)')}</SectionHead>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
             {tr('Escolha na ordem: a primeira recebe a maior potência do nível (GM Core pg. 83).', 'Pick in order: the first gets the level\'s highest potency (GM Core pg. 83).')}
@@ -124,7 +124,7 @@ export function SkillsSection({ state, update, compiled, canEdit }: SectionProps
         const options = slot.loreOnly ? [] : slot.options.length ? slot.options : SKILLS.map((s) => `skill:${s.key}`);
         const customLores = slot.chosen.filter((ref) => ref.startsWith('lore:') && !options.includes(ref));
         return (
-          <Box key={slot.key} sx={[cardSx, { p: 1.5, display: 'flex', flexDirection: 'column', gap: 1 }, left ? { border: `1.5px dashed ${gold.main}` } : {}]}>
+          <Box key={slot.key} data-builder-slot={slot.key} sx={[cardSx, { p: 1.5, display: 'flex', flexDirection: 'column', gap: 1 }, left ? { border: `1.5px dashed ${gold.main}` } : {}]}>
             <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1, flexWrap: 'wrap' }}>
               <Box component="h3" sx={{ m: 0, fontWeight: 600, fontSize: 14, flex: 1, minWidth: 0 }}>{slot.label}</Box>
               <Box component="span" sx={{ fontSize: 12, fontWeight: 700, color: left ? gold.deep : status.success }}>

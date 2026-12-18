@@ -21,10 +21,10 @@ const TRADITION_LABEL: Record<string, string> = {
   arcane: tr('Arcana', 'Arcane'), divine: tr('Divina', 'Divine'), occult: tr('Oculta', 'Occult'), primal: tr('Primal', 'Primal'),
 };
 
-type Field = 'repertoire' | 'prepared' | 'spellbook' | 'focus0' | 'focus1' | 'rituals' | 'browse' | 'focusChoice' | 'innate';
+type Field = 'repertoire' | 'prepared' | 'spellbook' | 'focus0' | 'focus1' | 'rituals' | 'browse' | 'focusChoice' | 'innate' | 'curriculum' | 'curriculumBook' | 'signature' | 'patron';
 type SlotField = 'repertoire' | 'prepared';
 /** `choice`: a chave `focus-choice:<aon_id>` (foco) ou `innate:<id>:<n>` (magia inata) da concessão com opções. */
-type Picking = { caster: string; field: Field; rank: number; choice?: string } | null;
+type Picking = { caster: string; field: Field; rank: number; choice?: string; bookKind?: 'cantrips' | 'spells' } | null;
 type Viewing = { id: string; cast?: SpellCast; onRemove?: () => void; removeLabel?: string } | null;
 
 export interface SpellsProps extends SectionProps {
@@ -38,7 +38,7 @@ const isRitual = (s: RuleEntry) => !!s.spell?.ritual || s.type === 'ritual';
 
 /** Player Core p. 297–298: espaços por rank, com truques preparados ou conhecidos contados à parte. */
 const slotLimit = (caster: Caster, field: SlotField, rank: number) =>
-  (field === 'repertoire' ? caster.known?.perRank?.[rank] : undefined) ?? caster.perDay[rank] ?? 0;
+  (field === 'repertoire' ? caster.known?.perRank?.[rank] : undefined) ?? ((caster.perDay[rank] ?? 0) - (caster.restricted?.kind === 'curriculum' ? caster.restricted.perDay[rank] ?? 0 : 0));
 
 const ACTION_LEGEND = [
   { action: '1', label: tr('1 ação', '1 action') },
@@ -96,7 +96,7 @@ function RowHead({ title, note, count, full, over }: { title: ReactNode; note?: 
  * (lista inteira, grimório/familiar/dirge ou repertório, pela regra da classe) e, nos preparados, as PREPARADAS nos
  * espaços do dia. Embaixo, foco e rituais. Tocar numa magia escolhida abre a descrição; tirar é o × à parte.
  */
-export function SpellsSection({ state, update, compiled, canEdit, index, mesaRules, spells: entries }: SpellsProps) {
+export function SpellsSection({ state, update, compiled, canEdit, core, index, mesaRules, spells: entries }: SpellsProps) {
   const [picking, setPicking] = useState<Picking>(null);
   const [viewing, setViewing] = useState<Viewing>(null);
   const spells = useMemo(() => [...new Map(entries.map((entry) => [entry.id, entry])).values()], [entries]);
@@ -135,7 +135,7 @@ export function SpellsSection({ state, update, compiled, canEdit, index, mesaRul
     (prev) => prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]);
   const add = (p: NonNullable<Picking>, id: string) => {
     if (p.field === 'browse') return;
-    if (p.field === 'focusChoice') {
+    if (p.field === 'focusChoice' || p.field === 'patron') {
       if (p.choice) setChoice(update, p.choice, { id });
       return;
     }
@@ -149,7 +149,7 @@ export function SpellsSection({ state, update, compiled, canEdit, index, mesaRul
       return;
     }
     if (p.field === 'rituals') return toggleBook('rituals', id);
-    if (p.field === 'spellbook') return toggleBook(p.caster, id);
+    if (p.field === 'spellbook' || p.field === 'curriculumBook') return toggleBook(p.caster, id);
     if (p.field === 'focus0' || p.field === 'focus1') {
       const rank = p.field === 'focus0' ? 0 : 1;
       changeList('focus', 'repertoire', rank, (prev) => prev.includes(id) ? prev : [...prev, id]);
@@ -157,6 +157,20 @@ export function SpellsSection({ state, update, compiled, canEdit, index, mesaRul
     }
     const caster = compiled.casters.find((c) => c.key === p.caster);
     if (!caster) return;
+    if (p.field === 'signature') {
+      update((s) => {
+        const current = s.spellcasting[p.caster] ?? {};
+        const replace = caster.signatures?.find((x) => x.learnedRank === p.rank)?.id;
+        const signature = (current.signature ?? []).filter((x) => x !== replace && x !== id);
+        return { ...s, spellcasting: { ...s.spellcasting, [p.caster]: { ...current, signature: [...signature, id] } } };
+      });
+      return;
+    }
+    if (p.field === 'curriculum') {
+      const limit = caster.restricted?.perDay[p.rank] ?? 0;
+      changeList(`${p.caster}:curriculum`, 'prepared', p.rank, (prev) => prev.length < limit ? [...prev, id] : prev);
+      return;
+    }
     const limit = slotLimit(caster, p.field, p.rank);
     const unique = p.field === 'repertoire' || p.rank === 0;
     const isGranted = (x: string) => p.field === 'repertoire' && !!caster.granted?.some((g) => g.id === x && g.rank === p.rank);
@@ -167,10 +181,11 @@ export function SpellsSection({ state, update, compiled, canEdit, index, mesaRul
 
   const topRank = (caster: Caster) => caster.perDay.reduce((m, n, r) => (n > 0 ? r : m), 0);
   const ofTradition = (caster: Caster) => spells.filter((s) => s.type === 'spell' && !s.spell?.focus && !isRitual(s)
-    && (!caster.tradition || (s.spell?.traditions ?? []).some((t) => t.toLowerCase() === caster.tradition)));
+    && (!caster.tradition || caster.accessible?.includes(s.id) || (s.spell?.traditions ?? []).some((t) => t.toLowerCase() === caster.tradition)));
   /** Preparado de livro (grimório, familiar, dirge): prepara do que está no livro, se o livro já tem algo. */
-  const bookEntries = (caster: Caster) => (lists(caster.key).spellbook ?? []).map(entryOf).filter((e): e is RuleEntry => !!e);
-  const fromBook = (caster: Caster) => caster.spellbook || (caster.known?.kind === 'book' && bookEntries(caster).length > 0);
+  const entriesOf = (ids: string[]) => [...new Set(ids)].map(entryOf).filter((e): e is RuleEntry => !!e);
+  const bookEntries = (caster: Caster) => entriesOf([...(lists(caster.key).spellbook ?? []), ...(caster.granted ?? []).map((g) => g.id)]);
+  const fromBook = (caster: Caster) => caster.spellbook || caster.known?.kind === 'book';
 
   /** Candidatos: da tradição, até o rank (truque só no 0); preparado de livro escolhe do livro. */
   const candidates = (p: NonNullable<Picking>): RuleEntry[] => {
@@ -195,12 +210,26 @@ export function SpellsSection({ state, update, compiled, canEdit, index, mesaRul
     }
     const caster = compiled.casters.find((c) => c.key === p.caster);
     if (!caster) return [];
+    if (p.field === 'patron') return entriesOf(caster.patronChoice?.options ?? []);
+    if (p.field === 'signature') {
+      const ranks = p.rank > 0 ? [p.rank] : caster.perDay.flatMap((n, r) => n && r ? [r] : []);
+      return entriesOf(ranks.flatMap((r) => [
+        ...(lists(caster.key).repertoire?.[r] ?? []), ...(caster.granted ?? []).filter((g) => g.rank === r).map((g) => g.id),
+      ])).filter((e) => !(lists(caster.key).signature ?? []).includes(e.id));
+    }
+    if (p.field === 'curriculumBook') return entriesOf(caster.known?.curriculum?.optionsByRank[p.rank] ?? []);
+    if (p.field === 'curriculum') {
+      const allowed = caster.restricted?.optionsByRank[p.rank] ?? [];
+      return bookEntries(caster).filter((s) => allowed.includes(s.id));
+    }
+    if (p.field === 'prepared' && caster.restricted?.kind === 'font') return entriesOf(caster.restricted.optionsByRank[p.rank] ?? []);
     const fits = (s: RuleEntry) => (p.rank === 0) === isCantrip(s) && rankOf(s) <= Math.max(p.rank, 1);
     const chosen = lists(caster.key)[p.field === 'repertoire' ? 'repertoire' : 'prepared']?.[String(p.rank)] ?? [];
     const available = (s: RuleEntry) => fits(s) && (!(p.field === 'repertoire' || p.rank === 0) || !chosen.includes(s.id))
       && !(p.field === 'repertoire' && caster.granted?.some((g) => g.id === s.id && g.rank === p.rank));
     if (p.field === 'prepared' && fromBook(caster)) return bookEntries(caster).filter(available);
-    if (p.field === 'spellbook' || p.field === 'browse') return ofTradition(caster).filter((s) => rankOf(s) <= topRank(caster));
+    if (p.field === 'spellbook' || p.field === 'browse') return ofTradition(caster).filter((s) => rankOf(s) <= topRank(caster)
+      && (!p.bookKind || isCantrip(s) === (p.bookKind === 'cantrips')));
     return ofTradition(caster).filter(available);
   };
 
@@ -252,7 +281,10 @@ export function SpellsSection({ state, update, compiled, canEdit, index, mesaRul
       const book = c.spellbook ?? [];
       const entries = book.map((id) => ({ id, e: entryOf(id) }));
       const cantrips = entries.filter((x) => x.e && isCantrip(x.e)).length;
-      const leveled = book.length - cantrips;
+      const curriculum = known?.curriculum;
+      const learnedFromCurriculum = Object.entries(curriculum?.learnByRank ?? {}).reduce((total, [rank, want]) =>
+        total + Math.min(want, new Set(book.filter((id) => curriculum?.optionsByRank[Number(rank)]?.includes(id))).size), 0);
+      const leveled = book.length - cantrips - learnedFromCurriculum;
       const ranks = [...new Set(entries.map((x) => (x.e ? rankOf(x.e) : 1)))].sort((a, b) => a - b);
       const bookName = known?.name ?? tr('Grimório', 'Spellbook');
       const count = (have: number, want?: number) => (want !== undefined ? `${have}/${want}` : `${have}`);
@@ -274,8 +306,34 @@ export function SpellsSection({ state, update, compiled, canEdit, index, mesaRul
             </Box>
           </Box>
         ))}
+        {caster.granted?.length ? <Box sx={{ display: 'flex', gap: .75, flexWrap: 'wrap' }}>
+          {caster.granted.map((g) => <SpellChip key={g.id} name={name(g.id)} from={g.from} onOpen={() => view(g.id)} />)}
+        </Box> : null}
+        {caster.patronChoice && (
+          <Box data-builder-slot={caster.patronChoice.key}>
+            {canEdit && <Pill look="add" onClick={() => setPicking({ caster: caster.key, field: 'patron', rank: 1, choice: caster.patronChoice?.key })}>
+              {caster.patronChoice.chosen ? tr('Trocar magia da lição', 'Change lesson spell') : tr('Escolher magia da lição', 'Choose lesson spell')}
+            </Pill>}
+          </Box>
+        )}
+        {curriculum && Object.entries(curriculum.learnByRank).map(([rank, want]) => {
+          const options = curriculum.optionsByRank[Number(rank)] ?? [];
+          const have = new Set(book.filter((id) => options.includes(id))).size;
+          return <Box key={rank} data-builder-slot={`spells:${caster.key}:book:curriculum:${rank}`} sx={{ display: 'flex', flexDirection: 'column', gap: .5 }}>
+            <RowHead title={tr(`Aprender currículo · rank ${rank}`, `Learn curriculum · rank ${rank}`)} count={`${have}/${want}`} full={have >= want} />
+            {canEdit && options.length > 0 && <Box><Pill look="add" onClick={() => setPicking({ caster: caster.key, field: 'curriculumBook', rank: Number(rank) })}>
+              {tr('Ver magias do currículo', 'See curriculum spells')}
+            </Pill></Box>}
+          </Box>;
+        })}
         {book.length === 0 && <Box sx={{ fontSize: 14, color: ink.secondary }}>{tr('Nada anotado ainda. As preparadas saem daqui.', 'Nothing recorded yet. Prepared spells come from here.')}</Box>}
-        {canEdit && <Box><Pill look="add" onClick={() => setPicking({ caster: caster.key, field: 'spellbook', rank: 0 })}>{tr(`+ Anotar no ${bookName.toLowerCase()}`, `+ Add to ${bookName.toLowerCase()}`)}</Pill></Box>}
+        {canEdit && <Box sx={{ display: 'flex', gap: .75, flexWrap: 'wrap' }}>
+          {(['cantrips', 'spells'] as const).map((kind) => <Box key={kind} data-builder-slot={`spells:${caster.key}:book:${kind}`}>
+            <Pill look="add" onClick={() => setPicking({ caster: caster.key, field: 'spellbook', rank: 0, bookKind: kind })}>
+              {kind === 'cantrips' ? tr('+ Anotar truques', '+ Record cantrips') : tr('+ Anotar magias', '+ Record spells')}
+            </Pill>
+          </Box>)}
+        </Box>}
         {foot(known?.note, known?.source ? tr(`Regra: ${known.source}`, `Rule: ${known.source}`) : undefined)}
       </>);
     }
@@ -294,7 +352,7 @@ export function SpellsSection({ state, update, compiled, canEdit, index, mesaRul
           const own = all.map((id, i) => ({ id, i })).filter((x) => !granted.some((g) => g.id === x.id));
           const left = want - own.length;
           return (
-            <Box key={r} sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+            <Box key={r} data-builder-slot={`spells:${caster.key}:${r}`} sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
               <RowHead title={r === 0 ? tr('Truques', 'Cantrips') : tr(`Rank ${r}`, `Rank ${r}`)}
                 note={r > 0 ? tr(`${n} espaço${n === 1 ? '' : 's'} por dia`, `${n} slot${n === 1 ? '' : 's'} per day`) : tr(`à vontade · elevados ao rank ${autoRank}`, `at will · heightened to rank ${autoRank}`)}
                 count={`${own.length}/${want}`} full={left === 0} over={left < 0} />
@@ -321,15 +379,18 @@ export function SpellsSection({ state, update, compiled, canEdit, index, mesaRul
 
   const preparedBlock = (caster: Caster) => {
     const c = lists(caster.key);
-    const ranks = caster.perDay.map((n, r) => ({ n, r })).filter(({ n, r }) => n > 0 || c.prepared?.[String(r)]?.length);
+    const ranks = caster.perDay.map((_, r) => ({ n: slotLimit(caster, 'prepared', r), r })).filter(({ n, r }) => n > 0 || c.prepared?.[String(r)]?.length);
+    const restrictedKey = `${caster.key}:curriculum`;
+    const restrictedChoices = lists(restrictedKey).prepared ?? {};
+    const restricted = caster.restricted?.kind === 'curriculum' ? caster.restricted : undefined;
+    const restrictedRanks = caster.perDay.map((_, r) => ({ r, n: restricted?.perDay[r] ?? 0 })).filter(({ n, r }) => n || restrictedChoices[r]?.length);
     const book = caster.known?.kind === 'book' || caster.spellbook;
     return (
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
         <Box sx={{ display: 'flex', flexDirection: 'column' }}>
           <Label>{tr('Preparadas hoje', 'Prepared today')}</Label>
           <Box sx={{ fontSize: 13, color: ink.secondary }}>
-            {book && !fromBook(caster)
-              ? tr(`Anote magias no ${(caster.known?.name ?? tr('Grimório', 'Spellbook')).toLowerCase()} para preparar só delas; por ora, a lista toda.`, `Add spells to your ${(caster.known?.name ?? 'spellbook').toLowerCase()} to prepare only from it; for now, the whole list.`)
+            {caster.automaticPrepared ? tr('Magias concedidas pela Fonte Divina.', 'Spells granted by Divine Font.')
               : book ? tr(`Escolha uma magia por vaga do ${(caster.known?.name ?? tr('Grimório', 'Spellbook')).toLowerCase()}.`, `Choose one spell from your ${(caster.known?.name ?? 'spellbook').toLowerCase()} per slot.`)
                 : tr('Escolha uma magia da lista por vaga.', 'Choose one spell from the list per slot.')}
             {' '}{tr('Escolha truques diferentes. Magias de rank 1 ou maior podem ocupar mais de uma vaga.', 'Choose distinct cantrips. Spells of rank 1 or higher can fill more than one slot.')}
@@ -338,18 +399,66 @@ export function SpellsSection({ state, update, compiled, canEdit, index, mesaRul
           </Box>
         </Box>
         {ranks.map(({ n, r }) => {
-          const chosen = c.prepared?.[String(r)] ?? [];
+          const chosen = caster.automaticPrepared?.[r] ?? c.prepared?.[String(r)] ?? [];
           const left = n - chosen.length;
           return (
-            <Box key={r} sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+            <Box key={r} data-builder-slot={`spells:${caster.key}:${r}`} sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
               <RowHead title={r === 0 ? tr('Truques', 'Cantrips') : tr(`Rank ${r}`, `Rank ${r}`)}
                 note={r > 0 ? tr(`${n} por dia`, `${n} per day`) : tr(`${n} preparados · elevados ao rank ${autoRank}`, `${n} prepared · heightened to rank ${autoRank}`)} count={`${chosen.length}/${n}`} full={left === 0} over={left < 0} />
-              {spellChips(chosen, (i) => removeAt(caster.key, 'prepared', r, i), () => setPicking({ caster: caster.key, field: 'prepared', rank: r }), left, r || undefined)}
-            </Box>
+              {caster.automaticPrepared?.[r]
+                ? <Box sx={{ display: 'flex', gap: .75, flexWrap: 'wrap' }}>{[...new Set(chosen)].map((id) =>
+                  <SpellChip key={id} name={name(id)} from={`×${chosen.filter((x) => x === id).length}`} onOpen={() => view(id, undefined, undefined, r)} />)}</Box>
+                : spellChips(chosen, (i) => removeAt(caster.key, 'prepared', r, i), () => setPicking({ caster: caster.key, field: 'prepared', rank: r }), left, r || undefined)}
+                  </Box>
           );
+        })}
+        {restrictedRanks.map(({ n, r }) => {
+          const chosen = restrictedChoices[r] ?? [];
+          return <Box key={r} data-builder-slot={`spells:${restrictedKey}:${r}`} sx={{ display: 'flex', flexDirection: 'column', gap: .75 }}>
+            <RowHead title={r ? tr(`Preparar currículo · rank ${r}`, `Prepare curriculum · rank ${r}`) : tr('Preparar truque do currículo', 'Prepare curriculum cantrip')}
+              count={`${chosen.length}/${n}`} full={chosen.length === n} over={chosen.length > n} />
+            {spellChips(chosen, (i) => removeAt(restrictedKey, 'prepared', r, i), () => setPicking({ caster: caster.key, field: 'curriculum', rank: r }), n - chosen.length, r || undefined)}
+          </Box>;
         })}
       </Box>
     );
+  };
+
+  const signatureBlock = (caster: Caster) => {
+    const raw = lists(caster.key).signature ?? [];
+    if (!caster.signatureRanks?.length && !caster.signatureCount && !raw.length) return null;
+    const signatures = caster.signatures ?? [];
+    const remove = (id: string) => update((s) => {
+      const current = s.spellcasting[caster.key] ?? {};
+      return { ...s, spellcasting: { ...s.spellcasting, [caster.key]: { ...current, signature: (current.signature ?? []).filter((x) => x !== id) } } };
+    });
+    const chips = (selected: typeof signatures) => selected.map((signature) => (
+      <SpellChip key={signature.id} name={name(signature.id)}
+        from={tr(`ranks ${signature.ranks.join(', ')}`, `ranks ${signature.ranks.join(', ')}`)}
+        onOpen={() => view(signature.id, undefined, undefined, signature.learnedRank)}
+        onRemove={canEdit && raw.includes(signature.id) ? () => remove(signature.id) : undefined} />
+    ));
+    const ranks = caster.signatureRanks ?? [];
+    const invalid = raw.filter((id) => !signatures.some((s) => s.id === id));
+    return <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+      <Label>{tr('Magias de assinatura', 'Signature spells')}</Label>
+      {ranks.map((rank) => (
+        <Box key={rank} data-builder-slot={`spells:${caster.key}:signature:${rank}`} sx={{ display: 'flex', flexWrap: 'wrap', gap: .75 }}>
+          {chips(signatures.filter((s) => s.learnedRank === rank))}
+          {canEdit && <Pill look="add" onClick={() => setPicking({ caster: caster.key, field: 'signature', rank })}>
+            {tr(`Escolher assinatura de rank ${rank}`, `Choose rank ${rank} signature spell`)}
+          </Pill>}
+        </Box>
+      ))}
+      {caster.signatureCount !== undefined && <Box data-builder-slot={`spells:${caster.key}:signature`} sx={{ display: 'flex', flexWrap: 'wrap', gap: .75 }}>
+        {chips(signatures)}
+        {canEdit && signatures.length < caster.signatureCount && <Pill look="add" onClick={() => setPicking({ caster: caster.key, field: 'signature', rank: 0 })}>
+          {tr('Escolher assinatura', 'Choose signature spell')}
+        </Pill>}
+      </Box>}
+      {invalid.length > 0 && <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: .75 }}>{invalid.map((id) =>
+        <SpellChip key={id} name={name(id)} from={tr('fora das opções atuais', 'outside current options')} onOpen={() => view(id)} onRemove={canEdit ? () => remove(id) : undefined} />)}</Box>}
+    </Box>;
   };
 
   // CD e ataque de magia (Player Core pg. 298): proficiência de conjuração + atributo (+10 na CD); o resto vem de itens/talentos.
@@ -361,7 +470,13 @@ export function SpellsSection({ state, update, compiled, canEdit, index, mesaRul
     return rest ? [...parts, { label: tr('Outros', 'Other'), value: rest }] : parts;
   };
   const casterCard = (caster: Caster) => {
-    const needsTradition = compiled.pending.some((p) => p.key === 'spell-tradition') || (index.get(state.class.id)?.class?.casting?.traditions.length ?? 0) > 1;
+    const isArchetype = caster.key.startsWith('archetype:');
+    const traditionKey = isArchetype ? caster.key.replace('archetype:', 'spell-tradition-') : 'spell-tradition';
+    const archetypeClass = isArchetype ? core.classes.find((entry) => entry.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') === caster.key.slice('archetype:'.length)) : undefined;
+    const traditions = (isArchetype ? archetypeClass : index.get(state.class.id))?.class?.casting?.traditions ?? [];
+    const needsTradition = compiled.pending.some((p) => p.key === traditionKey)
+      || (caster.key === 'class' || isArchetype) && !!caster.tradition && traditionKey in state.choices
+        && state.choices[traditionKey] && 'value' in state.choices[traditionKey] && state.choices[traditionKey].value === caster.tradition;
     const color = caster.tradition ? TRADITION_COLORS[caster.tradition] : ink.secondary;
     return (
       <Box key={caster.key} sx={[cardSx, { overflow: 'hidden' }]}>
@@ -378,16 +493,29 @@ export function SpellsSection({ state, update, compiled, canEdit, index, mesaRul
         </Box>
         <Box sx={{ p: 1.5, display: 'flex', flexDirection: 'column', gap: 1.75 }}>
           {needsTradition && (
-            <TextField select size="small" label={tr('Tradição (pela subclasse)', 'Tradition (from the subclass)')} sx={{ minWidth: 220, alignSelf: 'flex-start' }}
+            <TextField select size="small" data-builder-slot={traditionKey} label={isArchetype ? tr('Tradição do arquétipo', 'Archetype tradition') : tr('Tradição (pela subclasse)', 'Tradition (from the subclass)')} sx={{ minWidth: 220, alignSelf: 'flex-start' }}
               value={caster.tradition ?? ''} disabled={!canEdit}
-              onChange={(e) => setChoice(update, 'spell-tradition', e.target.value ? { value: e.target.value } : null)}>
+              onChange={(e) => setChoice(update, traditionKey, e.target.value ? { value: e.target.value } : null)}>
               <MenuItem value="">{tr('Escolher…', 'Choose…')}</MenuItem>
-              {(index.get(state.class.id)?.class?.casting?.traditions ?? []).map((t) => <MenuItem key={t} value={t}>{TRADITION_LABEL[t] ?? t}</MenuItem>)}
+              {(traditions.length ? traditions : Object.keys(TRADITION_LABEL)).map((t) => <MenuItem key={t} value={t}>{TRADITION_LABEL[t] ?? t}</MenuItem>)}
+            </TextField>
+          )}
+          {caster.fontChoice && caster.fontChoice.options.length > 1 && (
+            <TextField select size="small" data-builder-slot={caster.fontChoice.key} label={tr('Fonte Divina', 'Divine Font')}
+              value={caster.fontChoice.chosen ?? ''} disabled={!canEdit} sx={{ alignSelf: 'flex-start', minWidth: 180 }}
+              onChange={(e) => setChoice(update, caster.fontChoice!.key, e.target.value ? { value: e.target.value } : null)}>
+              <MenuItem value="">{tr('Escolher…', 'Choose…')}</MenuItem>
+              {caster.fontChoice.options.map((option) => (
+                <MenuItem key={option} value={option}>{option === 'heal' ? tr('Curar', 'Heal') : tr('Ferir', 'Harm')}</MenuItem>
+              ))}
             </TextField>
           )}
           {caster.source && <Box sx={{ fontSize: 12, color: ink.secondary }}>{tr(`Tabela: ${caster.source} · ${rankName(caster.rank)}`, `Table: ${caster.source} · ${rankName(caster.rank)}`)}</Box>}
           {knownBlock(caster)}
-          {caster.type === 'prepared' && preparedBlock(caster)}
+          {caster.type === 'prepared' ? preparedBlock(caster) : signatureBlock(caster)}
+          {[...new Set(compiled.warnings.filter((w) => w.ref === `spells:${caster.key}` ||
+            w.ref?.startsWith(`spells:${caster.key}:`) && (caster.key !== 'class' || w.ref !== 'spells:class:font' && !w.ref.startsWith('spells:class:font:')))
+            .map((w) => w.message))].map((message) => <Box key={message} sx={{ color: status.warning, fontSize: 13 }}>{message}</Box>)}
         </Box>
       </Box>
     );
@@ -410,7 +538,7 @@ export function SpellsSection({ state, update, compiled, canEdit, index, mesaRul
         </Box>
         <Box sx={{ p: 1.5, display: 'flex', flexDirection: 'column', gap: 1.25 }}>
           {traditionChoice && (
-            <TextField select size="small" label={tr('Tradição', 'Tradition')} sx={{ minWidth: 200, alignSelf: 'flex-start' }}
+            <TextField select size="small" data-builder-slot={traditionChoice.key} label={tr('Tradição', 'Tradition')} sx={{ minWidth: 200, alignSelf: 'flex-start' }}
               value={traditionChoice.chosen ?? ''} disabled={!canEdit}
               onChange={(e) => setChoice(update, traditionChoice.key, e.target.value ? { value: e.target.value } : null)}>
               <MenuItem value="">{tr('Escolher…', 'Choose…')}</MenuItem>
@@ -434,7 +562,7 @@ export function SpellsSection({ state, update, compiled, canEdit, index, mesaRul
             </Box>
           )}
           {c.choices.filter((x) => x.chosen.length < x.count).map((x) => (
-            <SlotCard key={x.key} look="todo" kicker={tr(`Nível ${x.level || 1} · ${x.label}`, `Level ${x.level || 1} · ${x.label}`)}
+            <SlotCard key={x.key} slotKey={x.key} look="todo" kicker={tr(`Nível ${x.level || 1} · ${x.label}`, `Level ${x.level || 1} · ${x.label}`)}
               name={x.options
                 ? tr(`Escolher ${x.count - x.chosen.length} entre ${x.options.length} magias`, `Choose ${x.count - x.chosen.length} of ${x.options.length} spells`)
                 : x.list?.cantrip
@@ -460,6 +588,10 @@ export function SpellsSection({ state, update, compiled, canEdit, index, mesaRul
   const pickerTitle = (p: NonNullable<Picking>) => {
     if (p.field === 'rituals') return tr('Rituais', 'Rituals');
     if (p.field === 'browse') return pickingCaster?.known?.name ?? tr('Lista', 'List');
+    if (p.field === 'signature') return tr('Escolher magia de assinatura', 'Choose signature spell');
+    if (p.field === 'patron') return tr('Magia da lição do patrono', 'Patron lesson spell');
+    if (p.field === 'curriculumBook') return tr(`Aprender currículo · rank ${p.rank}`, `Learn curriculum · rank ${p.rank}`);
+    if (p.field === 'curriculum') return tr('Preparar do currículo', 'Prepare from the curriculum');
     if (p.field === 'spellbook') return pickingCaster?.known?.name ?? tr('Grimório', 'Spellbook');
     if (p.field === 'focusChoice') return tr(`Magia de foco — ${compiled.focus.choices.find((c) => c.key === p.choice)?.from ?? ''}`, `Focus spell — ${compiled.focus.choices.find((c) => c.key === p.choice)?.from ?? ''}`);
     if (p.field.startsWith('focus')) return tr('Magias de foco', 'Focus spells');
@@ -467,8 +599,8 @@ export function SpellsSection({ state, update, compiled, canEdit, index, mesaRul
     if (p.field === 'repertoire') return p.rank === 0 ? tr('Repertório — truques', 'Repertoire — cantrips') : tr(`Repertório — rank ${p.rank}`, `Repertoire — rank ${p.rank}`);
     return p.rank === 0 ? tr('Preparar — truques', 'Prepare — cantrips') : tr(`Preparar — rank ${p.rank}`, `Prepare — rank ${p.rank}`);
   };
-  const toggling = picking && (picking.field === 'rituals' || picking.field === 'spellbook');
-  const selectedRank = picking && (picking.field === 'prepared' || picking.field === 'repertoire') ? picking.rank : 0;
+  const toggling = picking && (picking.field === 'rituals' || picking.field === 'spellbook' || picking.field === 'curriculumBook');
+  const selectedRank = picking && (picking.field === 'prepared' || picking.field === 'repertoire' || picking.field === 'curriculum') ? picking.rank : 0;
   const rankGroups = selectedRank > 1 ? Array.from({ length: selectedRank }, (_, i) => {
     const rank = selectedRank - i;
     return { key: rank, label: rank === selectedRank ? tr(`Rank ${rank}`, `Rank ${rank}`) : tr(`Rank ${rank} ↑`, `Rank ${rank} ↑`),
@@ -509,7 +641,7 @@ export function SpellsSection({ state, update, compiled, canEdit, index, mesaRul
           {tr('Um ponto por magia de foco, até 3 (Player Core pg. 298).', 'One point per focus spell, up to 3 (Player Core pg. 298).')}
         </Box>
         {focus.choices.filter((c) => !c.chosen).map((c) => (
-          <SlotCard key={c.key} look="todo" kicker={tr(`Nível ${c.level || 1} · ${c.from}`, `Level ${c.level || 1} · ${c.from}`)}
+          <SlotCard key={c.key} slotKey={c.key} look="todo" kicker={tr(`Nível ${c.level || 1} · ${c.from}`, `Level ${c.level || 1} · ${c.from}`)}
             name={tr(`Escolher entre ${c.options.length} magias de foco`, `Choose one of ${c.options.length} focus spells`)} trailing={<PendCount n={1} />}
             onClick={() => setPicking({ caster: 'focus', field: 'focusChoice', rank: 0, choice: c.key })} />
         ))}
@@ -572,9 +704,9 @@ export function SpellsSection({ state, update, compiled, canEdit, index, mesaRul
             : (picking.field === 'rituals' ? tr('Aprendi', 'Learned it') : tr('Anotar', 'Add'))) : undefined}
           initialFilters={(picking.field === 'focus0' || picking.field === 'focus1') && index.get(state.class.id)?.name
             && spells.some((e) => e.spell?.focus && (e.traits ?? []).includes(index.get(state.class.id)!.name)) ? { traits: [index.get(state.class.id)!.name] } : undefined}
-          cast={picking.field === 'rituals' ? undefined : (e) => castFor(e, picking.field === 'prepared' || picking.field === 'repertoire' ? picking.rank || undefined : undefined)}
+          cast={picking.field === 'rituals' ? undefined : (e) => castFor(e, picking.field === 'prepared' || picking.field === 'repertoire' || picking.field === 'curriculum' ? picking.rank || undefined : undefined)}
           secondary={(e) => {
-            const slot = picking.field === 'prepared' || picking.field === 'repertoire' ? picking.rank : 0;
+            const slot = picking.field === 'prepared' || picking.field === 'repertoire' || picking.field === 'curriculum' ? picking.rank : 0;
             const gain = slot > 0 && !isCantrip(e) && rankOf(e) < slot ? heightenGain(e, slot) : null;
             const up = slot > 0 && !isCantrip(e) && rankOf(e) < slot
               ? gain && !gain.gains

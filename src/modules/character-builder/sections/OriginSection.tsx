@@ -126,21 +126,21 @@ export function OriginSection({ state, update, core, mesaRules, compiled, canEdi
 
   return (
     <Stack spacing={1.25}>
-      <Folio icon={<AncestryIcon />} label={tr('Ancestralidade', 'Ancestry')} todo={!ancestry} disabled={!canEdit} onClick={() => setPicker('ancestry')}
+      <Folio slotKey="ancestry" icon={<AncestryIcon />} label={tr('Ancestralidade', 'Ancestry')} todo={!ancestry} disabled={!canEdit} onClick={() => setPicker('ancestry')}
         name={ancestry?.name ?? tr('Escolher ancestralidade', 'Choose an ancestry')}
         meta={ancestryMeta ?? tr('PV, tamanho, deslocamento, boosts e idiomas', 'HP, size, speed, boosts and languages')} trailing={ancestry ? chevron : undefined} />
-      <Folio icon={<HeritageIcon />} label={tr('Herança', 'Heritage')} todo={!heritage} disabled={!canEdit} onClick={() => setPicker('heritage')}
+      <Folio slotKey="heritage" icon={<HeritageIcon />} label={tr('Herança', 'Heritage')} todo={!heritage} disabled={!canEdit} onClick={() => setPicker('heritage')}
         name={heritage?.name ?? tr('Escolher herança', 'Choose a heritage')}
         meta={heritage ? [heritage.heritage?.ancestry ? null : tr('Herança versátil', 'Versatile heritage'), ...entryGrants(heritage)].filter(Boolean).join(' · ') || tr('Toque para ler a descrição', 'Tap to read the description') : tr('Da ancestralidade ou versátil', 'From the ancestry or versatile')}
         trailing={heritage ? chevron : undefined} />
-      <Folio icon={<BackgroundIcon />} label={tr('Background', 'Background')} todo={!background} disabled={!canEdit} onClick={() => setPicker('background')}
+      <Folio slotKey="background" icon={<BackgroundIcon />} label={tr('Background', 'Background')} todo={!background} disabled={!canEdit} onClick={() => setPicker('background')}
         name={background?.name ?? tr('Escolher background', 'Choose a background')}
         meta={backgroundMeta ?? tr('2 boosts, 1 perícia e 1 talento de perícia', '2 boosts, 1 skill and 1 skill feat')} trailing={background ? chevron : undefined} />
       {/* Cleric e Champion escolhem na aba Classe (lá a divindade é obrigatória); aqui é opcional, para os pré-requisitos. */}
       {!deityRequired && <DeityField state={state} update={update} index={index} mesaRules={mesaRules} canEdit={canEdit} version={core.version} />}
 
       {ancestry && (
-        <Box sx={[cardSx, { px: 1.75, py: 1.5, display: 'flex', flexDirection: 'column', gap: 1 }]}>
+        <Box data-builder-slot="languages" sx={[cardSx, { px: 1.75, py: 1.5, display: 'flex', flexDirection: 'column', gap: 1 }]}>
           <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1, flexWrap: 'wrap' }}>
             <Label>{tr('Idiomas', 'Languages')}</Label>
             <Box component="span" sx={{ fontSize: 12, color: ink.secondary }}>

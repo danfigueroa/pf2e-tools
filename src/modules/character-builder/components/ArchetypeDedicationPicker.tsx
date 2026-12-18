@@ -1,7 +1,6 @@
 import { tr } from '../../../i18n';
 import { ruleListSlug } from '../engine/catalog';
 import { CLASS_ARCHETYPES } from '../engine/classArchetypes';
-import { evaluatePrereqs } from '../engine/prereqs';
 import { featKindLabel, fitsSlot, type FeatSlot } from '../engine/slots';
 import type { SectionProps } from '../sections/types';
 import { setFeatChoice } from '../sections/types';
@@ -18,7 +17,7 @@ export function ArchetypeDedicationPicker({ slot, archetype, onBrowse, onClose, 
 }) {
   const cap = slot.maxLevel ?? slot.level;
   const subtitle = tr(`${featKindLabel(slot.kind)} · nível ${slot.level}`, `${featKindLabel(slot.kind)} · level ${slot.level}`);
-  const prereq = (e: RuleEntry) => evaluatePrereqs(e.prerequisites?.text, compiled.prereq);
+  const prereq = (e: RuleEntry) => compiled.featEligibility(slot.key, slot.level, e);
   const raw = state.choices[slot.key];
   const value = raw && 'id' in raw ? raw.id : undefined;
   const isDedication = (entry: RuleEntry) => entry.type === 'feat' &&

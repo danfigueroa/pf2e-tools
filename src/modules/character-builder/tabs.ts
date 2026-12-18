@@ -47,14 +47,44 @@ export const TAB_HELP: Record<BuilderTab, string> = {
 
 const ATTRS = new Set(['str', 'dex', 'con', 'int', 'wis', 'cha'])
 
-export function tabOf(ref: string | undefined): BuilderTab {
+export function tabOf(ref: string | undefined, level?: number): BuilderTab {
     if (!ref) return 'origin'
-    if (ref === 'class' || ref === 'class-key' || ref === 'class-archetype' || ref === 'archetype-feat-2' || ref === 'class-deity') return 'class'
-    if (ref.startsWith('spells') || ref.startsWith('focus-choice:') || ref === 'spell-tradition') return 'spells'
+    if ((level === 1 && ref.startsWith('class-choice:')) || ref === 'class' || ref === 'class-key' || ref === 'class-archetype' || ref === 'archetype-feat-2' || ref === 'class-deity') return 'class'
+    if (ref === 'class-divine-font' || ref === 'spells' || ref.startsWith('spells:') || ref.startsWith('focus-choice:') || ref.startsWith('spell-tradition') || ref.startsWith('innate:') || ref.startsWith('innate-tradition:')) return 'spells'
+    if (ref === 'manual') return 'details'
     if (ref === 'equipment') return 'equipment'
     if (ref.startsWith('companion')) return 'companions'
-    if (/-feat-\d+/.test(ref) || ref.startsWith('class-choice:') || ref.startsWith('awarded:') || ref.includes('/choice:')) return 'progression'
+    if (ref === 'mythic-calling' || /-feat-\d+/.test(ref) || ref.startsWith('class-choice:') || ref.startsWith('awarded:') || ref.includes('/choice:')) return 'progression'
     if (ref.startsWith('boosts') || ATTRS.has(ref)) return 'attributes'
-    if (ref.startsWith('skill') || ref.startsWith('class-skill') || ref.startsWith('lore')) return 'skills'
+    if (ref === 'abp-skills' || ref.startsWith('skill') || ref.startsWith('class-skill') || ref.startsWith('lore')) return 'skills'
     return 'origin'
+}
+
+export type BuilderStep = 'start' | Exclude<BuilderTab, 'actions' | 'summary'> | 'review'
+
+export const STEPS: BuilderStep[] = ['start', 'origin', 'class', 'attributes', 'progression', 'skills', 'spells', 'equipment', 'companions', 'details', 'review']
+
+export function applicableSteps({ magic, companion }: { magic: boolean; companion: boolean }): BuilderStep[] {
+    return STEPS.filter((step) => (step !== 'spells' || magic) && (step !== 'companions' || companion))
+}
+
+export function resolveStep(requested: string | null, steps: readonly BuilderStep[]): BuilderStep {
+    const index = STEPS.findIndex((step) => step === requested)
+    return STEPS.slice(Math.max(0, index)).find((step) => steps.includes(step)) ?? 'review'
+}
+
+export function pendingCount(pending: readonly { key: string; missing: number; level: number }[], tab?: BuilderTab): number {
+    return pending.reduce((total, decision) => total + (!tab || tabOf(decision.key, decision.level) === tab ? decision.missing : 0), 0)
+}
+
+export function pendingGroups<T extends { key: string; level: number }>(pending: readonly T[]) {
+    const groups = new Map<string, { level: number; tab: BuilderTab; decisions: T[] }>()
+    for (const decision of pending) {
+        const tab = tabOf(decision.key, decision.level)
+        const key = `${decision.level}:${tab}`
+        const group = groups.get(key) ?? { level: decision.level, tab, decisions: [] }
+        group.decisions.push(decision)
+        groups.set(key, group)
+    }
+    return [...groups.values()].sort((a, b) => a.level - b.level || TABS.indexOf(a.tab) - TABS.indexOf(b.tab))
 }

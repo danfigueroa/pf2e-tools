@@ -37,8 +37,9 @@
 - Regere `api/_lib/builder-engine.gen.js` com `node scripts/build-engine.mjs` depois de mudar o motor, porque o servidor roda esse pacote e o `check-builder` falha com ele velho.
 - Monte a tela com as primitivas de `components/ui.tsx` (fólio, cartão de slot, selos, pips, trilha) e os tokens de `components/uiTokens.ts`, porque o redesign é um sistema só e cor solta foge do `palette.ts`.
 - Deixe constantes e funções fora de `ui.tsx` (em `uiTokens.ts`, `heroText.ts`, `detailFields.ts`), porque o fast refresh do lint recusa arquivo de componente que exporta outra coisa.
-- Mantenha a ordem das abas em `TABS` (`tabs.ts`) e a do passo a passo em `STEPS` (`BuilderMode.tsx`) iguais: Origem, Classe, Atributos, Talentos, Perícias, Magias, Equipamento, Companheiros, Detalhes, Ações e Resumo. Talentos vem logo após Atributos porque os pré-requisitos dependem deles, e Ações e Resumo ficam por último porque só consultam.
-- Deixe Companheiros, Ações e Resumo fora do passo a passo, porque são opcionais e não bloqueiam a criação.
+- Mantenha a ordem das abas em `TABS` (`tabs.ts`) e a do passo a passo em `STEPS` (`tabs.ts`) iguais: Origem, Classe, Atributos, Talentos, Perícias, Magias, Equipamento, Companheiros, Detalhes, Ações e Resumo. Talentos vem logo após Atributos porque os pré-requisitos dependem deles, e Ações e Resumo ficam por último porque só consultam.
+- Inclua Companheiros no guiado quando uma concessão exigir configuração. Mantenha Ações e Resumo fora do percurso porque são consultas.
+- Use `pendingCount` com o número de vagas em aberto e `tabOf` com a chave e o nível da decisão para manter o progresso e os destinos consistentes.
 - Abra cada aba com o texto de `TAB_HELP` (pt e en). Aba nova ganha texto próprio, porque o jogador monta a ficha sem consultar o livro.
 - Ordene a aba Talentos do nível 1 para cima, com a prévia do próximo nível logo depois do atual e os níveis seguintes recolhidos, porque se escolhe de baixo para cima por causa dos pré-requisitos.
 - Escolha a dedicação de Arquétipo Livre na aba Classe pela primeira vaga `archetype` (`archetype-feat-2`, que o `tabOf` manda para Classe). As vagas seguintes ficam em Talentos, com os talentos dos arquétipos já adotados e o atalho **Buscar dedicação**, porque o arquétipo é uma decisão de conceito tomada junto da classe (GM Core p. 84).
@@ -67,6 +68,7 @@
 - Abra página de regra (sentido, tamanho, regra variante, ação) pelo ID da AON (`"Nome [rules-2410]"`, `TermLink` e `ruleTerms.ts`), nunca só pelo nome, porque o nome casa a versão de monstro, de familiar ou a legada. Regra que só existe em livro legado leva a etiqueta Legado.
 - Escreva aviso do motor por `engine/warnText.ts` (`effectMessage`, `orphanMessage`), porque chave de escolha e nome de elemento de regra do Foundry não dizem nada a quem monta a ficha.
 - No guiado, leve a pendência ao passo dela (`setStep`), nunca para fora do guiado, porque no celular o jogador perdia o fio da criação.
+- Vincule o companheiro da classe ou talento pela chave `companion:<tipo>` e filtre suas capacidades pelo nível e origem, porque remover a concessão deve suspender os efeitos e preservar a configuração.
 - Mostre o companheiro animal pelo `CompanionStatBlock` (`companionPet` + `computeCompanion` da Ficha), porque o Criador e a Ficha precisam dar o mesmo número.
 - Mostre no detalhe do item a descrição completa do banco (`DescriptionContent` com `descriptionRequest`), nunca o `summary` do catálogo, que só existe em inglês.
 - Abra gaveta e menu de dentro de um Dialog com `sx={ABOVE_DIALOG}` (`uiTokens.ts`), porque o `zIndex.drawer` padrão fica atrás do Dialog e a gaveta abre invisível.
@@ -87,7 +89,7 @@
 - Mostre nome, aspectos e descrição completa de cada dádiva antes de gravar a escolha para que o jogador possa comparar poderes e runas.
 - Mostre os traços completos com `itemTraits` na mochila, na bancada e no catálogo para preservar os dados, distâncias e tipos de dano da entrada original.
 - Aplique da opção de subclasse escolhida numa dedicação multiclasse (escola, ordem, linhagem, estilo…) só o treino de perícia, porque as dedicações do Remaster dizem que as outras habilidades da opção não vêm e o Foundry as concede inteiras.
-- Avalie os pré-requisitos com os números finais (`prereqWarnings`, depois dos ranks de talentos, características e ajustes), porque o seletor avalia com o compilado pronto e os dois precisam concordar.
+- Avalie os pré-requisitos e a dedicação no nível da aquisição pelo `featHistory`, inclusive no seletor, porque escolhas posteriores e efeitos do próprio talento não provam elegibilidade.
 - Separe na aba Magias as conhecidas (`caster.known`: lista inteira, grimório/familiar/dirge ou repertório, pela regra da classe na AON) das preparadas nos espaços, porque preparar de lista e de livro são regras diferentes.
 - Limite novas escolhas de preparação e repertório às vagas calculadas por conjurador e rank. Preserve escolhas antigas acima do limite para revisão e remoção. Permita cópias de magias preparadas de rank 1 a 10 e mantenha o livro, o foco e os rituais em contagens separadas (Player Core p. 297–298).
 - Abra o seletor no rank da vaga e deixe os ranks de origem inferiores em abas próprias, com ↑ indicando a elevação. Rotule as colunas Ações, Nome e Rank e explique na aba os mesmos símbolos usados na lista.

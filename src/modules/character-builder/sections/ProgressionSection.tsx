@@ -6,7 +6,6 @@ import {
 import { displayFont, gold, greenInk, ink, status } from '../../../theme';
 import { locale, tr } from '../../../i18n';
 import { ContentPicker } from '../components/ContentPicker';
-import { evaluatePrereqs } from '../engine/prereqs';
 import { featKindLabel, fitsSlot, type FeatSlot } from '../engine/slots';
 import type { ChildSlot } from '../engine/feats';
 import type { Compiled } from '../engine/types';
@@ -103,7 +102,7 @@ export function ProgressionSection(props: ProgressionProps) {
     const target = slot?.level ?? compiled.featChildren.find((c) => c.key === initialSlot)?.level ?? compiled.classChoices.find((c) => c.key === initialSlot)?.level;
     if (target && target > level + 1) setShowFuture(true);
     if (slot && canEdit) setPicking({ kind: 'feat', slot });
-    if (target) requestAnimationFrame(() => document.getElementById(levelId(target))?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+    if (target) requestAnimationFrame(() => document.getElementById(levelId(target))?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialSlot, focusNonce]);
 
@@ -121,7 +120,6 @@ export function ProgressionSection(props: ProgressionProps) {
     return fitsSlot(f, kind, { className, ancestryTraits: compiled.ancestryTraits });
   });
 
-  const prereq = (e: RuleEntry) => evaluatePrereqs(e.prerequisites?.text, compiled.prereq);
   const takenNote = (slotKey: string) => (e: RuleEntry) => {
     const t = takenById.get(e.id);
     return t && t.slot !== slotKey ? tr(`já no nível ${t.level}`, `already at level ${t.level}`) : undefined;
@@ -150,7 +148,7 @@ export function ProgressionSection(props: ProgressionProps) {
         <ContentPicker open title={`${slot.maxLevel ? `${slot.label} (≤ ${slot.maxLevel})` : featKindLabel(slot.kind)} — ${tr(`nível ${slot.level}`, `level ${slot.level}`)}`}
           subtitle={subtitle(slot.level)} entries={entries}
           value={value} onPick={(id) => pickFeat(slot.key, id)} onClose={() => setPicking(null)}
-          mesaRules={mesaRules} prereq={prereq} note={takenNote(slot.key)}
+          mesaRules={mesaRules} prereq={(e) => compiled.featEligibility(slot.key, slot.level, e)} note={takenNote(slot.key)}
           browseAction={canBrowse ? { label: tr('Buscar dedicação', 'Browse dedications'), onClick: () => { setPicking(null); onChooseDedication(slot); } } : undefined}
           emptyText={canBrowse ? tr('Busque uma dedicação para começar um arquétipo nesta vaga.', 'Browse dedications to start an archetype in this slot.') : undefined} />
       );
@@ -161,7 +159,7 @@ export function ProgressionSection(props: ProgressionProps) {
       return (
         <ContentPicker open title={child.label} subtitle={subtitle(child.level)} entries={entries} value={child.chosen}
           onPick={(id) => setChoice(update, child.key, { id })} onClose={() => setPicking(null)} mesaRules={mesaRules}
-          prereq={prereq} note={takenNote(child.key)} />
+          prereq={(e) => compiled.featEligibility(child.key, child.level, e)} note={takenNote(child.key)} />
       );
     }
     const slot = compiled.classChoices.find((c) => c.key === picking.key);
@@ -178,7 +176,7 @@ export function ProgressionSection(props: ProgressionProps) {
     if (child.kind === 'feat') {
       const chosen = child.chosen ? index.get(child.chosen)?.name ?? child.chosen : undefined;
       return (
-        <ChildRow key={child.key}>
+        <ChildRow key={child.key} slotKey={child.key}>
           <SlotCard kicker={child.label} name={chosen ?? tr('Escolher', 'Choose')} look={chosen ? 'filled' : 'todo'}
             trailing={chosen ? chevron : <PendCount n={1} />} onClick={canEdit ? () => setPicking({ kind: 'child', child }) : undefined} />
         </ChildRow>
@@ -187,7 +185,7 @@ export function ProgressionSection(props: ProgressionProps) {
     // A opção é um valor (perícia, tipo, elemento): o que ela significa está no texto do talento que pede a escolha.
     const parent = compiled.taken.find((t) => t.slot === child.parent)?.entry;
     return (
-      <ChildRow key={child.key}>
+      <ChildRow key={child.key} slotKey={child.key}>
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
           <TextField select size="small" fullWidth label={child.label} value={child.chosen ?? ''} disabled={!canEdit}
             error={!child.chosen} onChange={(e) => setChoice(update, child.key, e.target.value ? { value: e.target.value } : null)}>
@@ -220,7 +218,7 @@ export function ProgressionSection(props: ProgressionProps) {
           {classChoices.map((c) => {
             const name = c.chosen ? c.options.find((o) => o.id === c.chosen)?.name ?? index.get(c.chosen)?.name : undefined;
             return (
-              <SlotCard key={c.key} kicker={c.label} name={name ?? (planned ? tr('Planejado', 'Planned') : tr('Escolher', 'Choose'))}
+              <SlotCard key={c.key} slotKey={c.key} kicker={c.label} name={name ?? (planned ? tr('Planejado', 'Planned') : tr('Escolher', 'Choose'))}
                 look={c.fixed ? 'auto' : name ? 'filled' : planned ? 'plan' : 'todo'}
                 trailing={c.fixed ? <ContentBadge kind="trait">{tr('concedida', 'granted')}</ContentBadge> : !name && !planned ? <PendCount n={1} /> : chevron}
                 onClick={canEdit && !c.fixed ? () => setPicking({ kind: 'classChoice', key: c.key }) : undefined} />
@@ -240,7 +238,7 @@ export function ProgressionSection(props: ProgressionProps) {
                   : tr('confira o pré-requisito', 'check the prerequisite')}</>
             ) : undefined;
             return (
-              <SlotCard key={slot.key} kicker={kicker} why={why}
+              <SlotCard key={slot.key} slotKey={slot.key} kicker={kicker} why={why}
                 name={name ?? (planned ? tr('Planejado', 'Planned') : tr('Escolher talento', 'Choose a feat'))}
                 look={name ? (bad ? 'warn' : 'filled') : planned ? 'plan' : 'todo'}
                 trailing={archetype ? <ContentBadge kind="trait">{archetype}</ContentBadge> : !name && !planned ? <PendCount n={1} /> : name ? chevron : undefined}
@@ -262,7 +260,7 @@ export function ProgressionSection(props: ProgressionProps) {
           ) : null;
         })}
         {saveChoices.map((c) => (
-          <TextField key={c.key} select size="small" label={c.label} value={c.chosen ?? ''} disabled={!canEdit} error={!c.chosen && !planned}
+          <TextField key={c.key} data-builder-slot={c.key} select size="small" label={c.label} value={c.chosen ?? ''} disabled={!canEdit} error={!c.chosen && !planned}
             onChange={(e) => setChoice(update, c.key, e.target.value ? { value: e.target.value } : null)}>
             <MenuItem value="">{tr('Escolher…', 'Choose…')}</MenuItem>
             {SAVES.map((s) => <MenuItem key={s.value} value={s.value}>{s.label}</MenuItem>)}
@@ -270,7 +268,7 @@ export function ProgressionSection(props: ProgressionProps) {
         ))}
         {groupChoices.map((c) => (
           // Os grupos de arma da AON (Player Core p. 280); um valor antigo fora da lista continua aparecendo.
-          <TextField key={c.key} select size="small" label={`${c.label}: ${tr('grupo de arma', 'weapon group')}`} value={c.chosen ?? ''}
+          <TextField key={c.key} data-builder-slot={c.key} select size="small" label={`${c.label}: ${tr('grupo de arma', 'weapon group')}`} value={c.chosen ?? ''}
             disabled={!canEdit} error={!c.chosen && !planned}
             onChange={(e) => setChoice(update, c.key, e.target.value ? { value: e.target.value } : null)}>
             <MenuItem value="">{tr('Escolher…', 'Choose…')}</MenuItem>

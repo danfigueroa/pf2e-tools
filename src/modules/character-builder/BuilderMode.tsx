@@ -15,13 +15,17 @@ import { chrome, displayFont, gold, greenInk, ink, parchment, rule, status } fro
 import { ReadOnlyTheme } from '../character-viewer/components/ReadOnlyTheme';
 import { VIEW_OK } from '../character-viewer/sheetAccess';
 import { useBuild } from './hooks/useBuild';
-import { useRules, type FeatListNeeds } from './hooks/useRules';
+import { useRules, featListPaths, type FeatListNeeds } from './hooks/useRules';
 import { needsOf } from './engine/catalog';
 import { compileBuild } from './engine/compile';
 import type { FeatSlot } from './engine/slots';
 import { ArchetypeDedicationPicker } from './components/ArchetypeDedicationPicker';
 import { CharacterHero, SaveIndicator } from './components/CharacterHero';
 import { heroSubtitle } from './components/heroText';
+import { fetchPublished } from '../../services/sheets';
+import { parseCharacterJson } from '../../pathbuilder/types';
+import { diffSheets } from '../character-viewer/sheetDiff';
+import { PublishedChanges } from './components/PublishedChanges';
 import { CharacterSummary } from './components/CharacterSummary';
 import { PendingAside, PendingList, PendingSheet } from './components/PendingPanel';
 import { OriginSection } from './sections/OriginSection';
@@ -36,7 +40,7 @@ import { CompanionsSection } from './sections/CompanionsSection';
 import { DetailsSection } from './sections/DetailsSection';
 import { DETAIL_FIELDS } from './sections/detailFields';
 import type { SectionProps } from './sections/types';
-import { TAB_LABEL, TABS, tabOf, type BuilderTab } from './tabs';
+import { TAB_LABEL, TABS, applicableSteps, pendingCount, resolveStep, tabOf, type BuilderTab, type BuilderStep } from './tabs';
 import { RemasterDialog } from './components/RemasterDialog';
 import { BuildExceptions } from './hooks/buildExceptions';
 import { ApplyDialog } from './components/ApplyDialog';
@@ -57,12 +61,9 @@ import type { BuildState } from './types';
 import { Label, PendCount, PendDot, Pill, StateBadge, type PublishState } from './components/ui';
 import { cardSx, goldButtonSx, tint, warmShadow } from './components/uiTokens';
 
-/** Os passos da criação guiada: o começo, as seções na ordem do livro e a revisão. */
-type Step = 'start' | Exclude<BuilderTab, 'companions' | 'actions' | 'summary'> | 'review';
-const STEPS: Step[] = ['start', 'origin', 'class', 'attributes', 'progression', 'skills', 'spells', 'equipment', 'details', 'review'];
-const STEP_LABEL: Record<Step, string> = {
+const STEP_LABEL: Record<BuilderStep, string> = {
   start: tr('Começo', 'Start'), origin: TAB_LABEL.origin, class: TAB_LABEL.class, attributes: TAB_LABEL.attributes, skills: TAB_LABEL.skills,
-  progression: TAB_LABEL.progression, spells: TAB_LABEL.spells, equipment: TAB_LABEL.equipment, details: TAB_LABEL.details, review: tr('Revisão', 'Review'),
+  progression: TAB_LABEL.progression, spells: TAB_LABEL.spells, equipment: TAB_LABEL.equipment, companions: TAB_LABEL.companions, details: TAB_LABEL.details, review: tr('Revisão', 'Review'),
 };
 
 const publishOf = (b: { publishedRev: number | null; rev: number }): PublishState =>
@@ -101,12 +102,20 @@ export function BuilderMode({ buildId }: { buildId: string }) {
   }, [core, state, browseArchetype, rules.mesaRules, itemsWanted, casterTraditions, grantRefs]);
   useEffect(() => { if (needsKey) setNeeds(JSON.parse(needsKey) as FeatListNeeds); }, [needsKey]);
 
-  const [guided, setGuided] = useState(() => params.get('guiado') === '1'); // i18n-ok: chave da URL
-  const [step, setStep] = useState<Step>(() => STEPS.find(s => s === params.get('passo')) ?? 'start');
-  const [warnNext, setWarnNext] = useState<Step | null>(null);
-  const [skipped, setSkipped] = useState<Set<Step>>(new Set());
+  const guided = params.get('guiado') === '1'; // i18n-ok: chave da URL
+  const requestedStep = params.get('passo'); // i18n-ok: chave da URL
+  const setGuide = (step: BuilderStep | null) => setParams((previous) => {
+    const next = new URLSearchParams(previous);
+    if (step) { next.set('guiado', '1'); next.set('passo', step); }
+    else { next.delete('guiado'); next.delete('passo'); }
+    return next;
+  });
+  const [warnNext, setWarnNext] = useState<BuilderStep | null>(null);
+  const [skipped, setSkipped] = useState<Set<BuilderStep>>(new Set());
   const [tab, setTab] = useState<BuilderTab | null>(null);
   const [focus, setFocus] = useState<{ key: string; n: number } | null>(null);
+  const [returnToReview, setReturnToReview] = useState(false);
+  const chapter = useRef<HTMLDivElement>(null);
   const [pendingOpen, setPendingOpen] = useState(false);
   const [remasterOpen, setRemasterOpen] = useState(false);
   const [levelUpOpen, setLevelUpOpen] = useState(false);
@@ -144,9 +153,33 @@ export function BuilderMode({ buildId }: { buildId: string }) {
 
   // A seção aberta: Talentos para quem já tem classe, Origem para um personagem vazio.
   const section: BuilderTab = tab ?? (state?.class.id ? 'progression' : 'origin');
-  const current: Step | BuilderTab = guided ? step : section;
+  const catalogReady = !!compiled && !!needsKey && rules.tablesReady && rules.referencesReady
+    && featListPaths(JSON.parse(needsKey) as FeatListNeeds).every((path) => rules.featLists[path]);
+  const pending = catalogReady && compiled ? compiled.pending : [];
+  const totalPending = pendingCount(pending);
+  const steps = applicableSteps({
+    magic: !catalogReady || !!compiled?.casters.length || !!compiled?.innate.length || !!compiled?.focus.points || pendingCount(pending, 'spells') > 0,
+    companion: (!catalogReady && requestedStep === 'companions') || !!compiled?.companionRequirements.length || pendingCount(pending, 'companions') > 0,
+  });
+  const step = resolveStep(requestedStep, steps);
+  const current = guided ? step : section;
+  const opensFeatPicker = !!focus && !!compiled?.featSlots.some((slot) => slot.key === focus.key);
   useEffect(() => {
-    if (current === 'equipment') setItemsWanted(true);
+    if (!focus || (current === 'progression' && opensFeatPicker) || current === 'start' || current === 'review') return;
+    const frame = requestAnimationFrame(() => {
+      const root = chapter.current;
+      if (!root) return;
+      const anchor = root?.querySelector<HTMLElement>(`[data-builder-slot="${CSS.escape(focus.key)}"]`) ?? root;
+      const focusable = 'button:not(:disabled), input:not([type="hidden"]):not(:disabled), [role="combobox"]:not([aria-disabled="true"])';
+      if (anchor instanceof HTMLDetailsElement) anchor.open = true;
+      const control = anchor === root ? root : anchor?.matches(focusable) ? anchor : anchor?.querySelector<HTMLElement>(focusable);
+      (control ?? anchor)?.focus({ preventScroll: true });
+      anchor?.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [focus, current, catalogReady, opensFeatPicker]);
+  useEffect(() => {
+    if (current === 'equipment' || current === 'companions') setItemsWanted(true);
   }, [current]);
   const rail = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -178,19 +211,39 @@ export function BuilderMode({ buildId }: { buildId: string }) {
     setParams((p) => { p.delete('subir'); return p; }, { replace: true }); // i18n-ok: chave da URL
   }, [levelUpParam, state, canEdit, setParams]);
   useEffect(() => {
-    if (guided && params.get('passo') === step && params.has('guiado')) return;
-    if (!guided && !params.has('guiado') && !params.has('passo')) return;
-    setParams(p => {
-      const next = new URLSearchParams(p);
-      if (guided) { next.set('guiado', '1'); next.set('passo', step); }
-      else { next.delete('guiado'); next.delete('passo'); }
+    if (!guided || !catalogReady || requestedStep === step) return;
+    setParams((previous) => {
+      const next = new URLSearchParams(previous);
+      next.set('passo', step); // i18n-ok: chave da URL
       return next;
     }, { replace: true });
-  }, [guided, step, params, setParams]);
+  }, [guided, catalogReady, requestedStep, step, setParams]);
 
   // O retrato de agora (estável entre renders do mesmo estado, para o diff do diálogo não refazer à toa).
   const exportSheet = useCallback(() => (state && compiled && rules.index && build
     ? exportBuild(state, compiled, { rules: rules.index, buildId: build.id }) : null), [state, compiled, rules.index, build]);
+
+  const publishedSlug = build?.slug;
+  const publishedRev = build?.publishedRev;
+  const wantsDiff = (guided && step === 'review') || applyOpen;
+  const [publishedSheet, setPublishedSheet] = useState<{ slug: string; rev: number; json: unknown } | null>(null);
+  useEffect(() => {
+    if (!wantsDiff || !publishedSlug || publishedRev == null) return;
+    let alive = true;
+    void fetchPublished(publishedSlug)
+      .then((sheet) => { if (alive) setPublishedSheet({ slug: publishedSlug, rev: publishedRev, json: sheet?.json }); })
+      .catch(() => { if (alive) setPublishedSheet({ slug: publishedSlug, rev: publishedRev, json: undefined }); });
+    return () => { alive = false; };
+  }, [wantsDiff, publishedSlug, publishedRev]);
+  const publishedDiff = useMemo(() => {
+    if (publishedRev === null) return 'new';
+    if (!wantsDiff || !catalogReady || !publishedSheet || publishedSheet.slug !== publishedSlug || publishedSheet.rev !== publishedRev) return null;
+    try {
+      return diffSheets(parseCharacterJson(publishedSheet.json), parseCharacterJson(exportSheet()));
+    } catch {
+      return 'error';
+    }
+  }, [publishedRev, publishedSlug, publishedSheet, wantsDiff, catalogReady, exportSheet]);
 
   if (loading) {
     return (
@@ -231,19 +284,20 @@ export function BuilderMode({ buildId }: { buildId: string }) {
 
   const rulesVersion = rules.core?.version ?? null;
   const setPortrait = (url: string) => update((s) => ({ ...s, details: { ...s.details, portrait: url } }));
-  const tabPending = (key: BuilderTab) => compiled?.pending.filter((p) => tabOf(p.key) === key).length ?? 0;
+  const tabPending = (key: BuilderTab) => pendingCount(pending, key);
   const firstFreeArchetype = state.class.id ? compiled?.featSlots.find((slot) => slot.kind === 'archetype') : undefined;
   const open = (nextTab: BuilderTab, key?: string) => {
-    // No guiado, a pendência leva ao passo dela sem sair do passo a passo (Companheiros, Ações e Resumo não são passos).
-    if (guided && (STEPS as string[]).includes(nextTab)) setStep(nextTab as Step);
-    else if (guided) setGuided(false);
+    const classChoice = compiled?.classChoices.find((choice) => choice.key === key);
+    if (classChoice) nextTab = tabOf(classChoice.key, classChoice.level);
+    if (guided && nextTab !== 'actions' && nextTab !== 'summary') {
+      if (key && step === 'review') setReturnToReview(true);
+      setGuide(nextTab);
+    }
     setTab(nextTab);
     setPendingOpen(false);
-    if (key && nextTab === 'progression') setFocus((f) => ({ key, n: (f?.n ?? 0) + 1 }));
-    else {
-      if (canEdit && key && key === firstFreeArchetype?.key) chooseDedication(firstFreeArchetype);
-      window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-    }
+    setFocus((f) => key && key !== firstFreeArchetype?.key ? { key, n: (f?.n ?? 0) + 1 } : null);
+    if (canEdit && key && key === firstFreeArchetype?.key) chooseDedication(firstFreeArchetype);
+    if (!key) window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   };
 
   // Retreino (F8.6): trocar a escolha de um slot que já tinha valor, num personagem já aplicado na mesa, fica no
@@ -293,7 +347,7 @@ export function BuilderMode({ buildId }: { buildId: string }) {
     URL.revokeObjectURL(url);
   };
   const openVersions = () => void fetchBuildVersions(build.id).then((out) => setVersions(out.ok ? out.value : []));
-  const canApply = canEdit && !!compiled && !!rules.index;
+  const canApply = canEdit && catalogReady;
 
   const quickActions = (
     <>
@@ -326,8 +380,7 @@ export function BuilderMode({ buildId }: { buildId: string }) {
         )}
         {!guided && canEdit && <MenuItem onClick={() => {
           setMenu(null);
-          setStep(STEPS.find(s => s !== 'start' && s !== 'review' && tabPending(s) > 0) ?? 'review');
-          setGuided(true);
+          setGuide(steps.find(s => s !== 'start' && s !== 'review' && tabPending(s) > 0) ?? 'review');
         }}><ListItemIcon><ChapterIcon chapter="start" /></ListItemIcon><ListItemText>{tr('Retomar passo a passo', 'Resume walkthrough')}</ListItemText></MenuItem>}
         <MenuItem onClick={() => { setMenu(null); open('details'); }} {...VIEW_OK}>
           <ListItemIcon><MoreIcon fontSize="small" /></ListItemIcon><ListItemText>{tr('Detalhes e ações', 'Details and actions')}</ListItemText>
@@ -436,6 +489,7 @@ export function BuilderMode({ buildId }: { buildId: string }) {
 
   // Marca de cada seção na navegação: pendências em ouro ou ✓.
   const mark = (key: BuilderTab) => {
+    if (!catalogReady) return null;
     if (key === 'actions' || key === 'summary') return null;
     const n = tabPending(key);
     return n ? { text: String(n), color: gold.deep } : key === 'companions' && !state.companions.length ? { text: '—', color: ink.secondary } : { text: '✓', color: status.success };
@@ -480,9 +534,8 @@ export function BuilderMode({ buildId }: { buildId: string }) {
   );
 
   // Criação guiada: o passo, a barra de progresso (pronto em verde, pulado em ouro) e Voltar/Próximo.
-  const steps = STEPS.filter(s => s !== 'spells' || step === s || !compiled || !state.class.id || !!compiled.casters.length || !!compiled.innate.length || !!compiled.focus.points || tabPending('spells') > 0);
   const stepIndex = steps.indexOf(step);
-  const goStep = (s: Step) => {
+  const goStep = (s: BuilderStep) => {
     setWarnNext(null);
     setSkipped(prev => {
       if (!prev.has(s)) return prev;
@@ -490,11 +543,14 @@ export function BuilderMode({ buildId }: { buildId: string }) {
       next.delete(s);
       return next;
     });
-    setStep(s);
+    setFocus(null);
+    if (s === 'review') setReturnToReview(false);
+    setGuide(s);
     window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   };
-  const stepHasPending = (s: Step) => s !== 'start' && s !== 'review' && tabPending(s) > 0;
-  const stepPending = step !== 'start' && step !== 'review' ? (compiled?.pending ?? []).filter((p) => tabOf(p.key) === step) : [];
+  const stepHasPending = (s: BuilderStep) => s !== 'start' && s !== 'review' && tabPending(s) > 0;
+  const stepPending = step !== 'start' && step !== 'review' ? pending.filter((p) => tabOf(p.key, p.level) === step) : [];
+  const stepMissing = pendingCount(stepPending);
   const advance = (skip: boolean) => {
     const nextStep = steps[stepIndex + 1];
     if (!nextStep) return;
@@ -520,13 +576,13 @@ export function BuilderMode({ buildId }: { buildId: string }) {
           <Label>{tr(`Passo ${stepIndex + 1} de ${steps.length}`, `Step ${stepIndex + 1} of ${steps.length}`)}</Label>
           <Box component="b" sx={{ font: `700 16px ${displayFont}` }}>{STEP_LABEL[step]}</Box>
         </Box>
-        {(compiled?.pending.length ?? 0) > 0 && (
+        {(catalogReady && (totalPending > 0 || !!compiled?.warnings.length)) && (
           <Button size="small" onClick={() => setPendingOpen(true)} sx={{ display: { md: 'none' }, gap: 0.75 }}
-            aria-label={tr('Abrir pendências e avisos', 'Open to do and warnings')}><PendCount n={compiled!.pending.length} sx={{ minWidth: 20, height: 20 }} /></Button>
+            aria-label={tr('Abrir pendências e avisos', 'Open to do and warnings')}><PendCount n={totalPending || compiled!.warnings.length} sx={{ minWidth: 20, height: 20 }} /></Button>
         )}
         {step !== 'review' && <Button size="small" onClick={() => advance(true)}>{tr('Pular', 'Skip')}</Button>}
         <IconButton size="small" aria-label={tr('Sair do passo a passo', 'Leave the guided steps')} title={tr('Sair do passo a passo', 'Leave the guided steps')}
-          onClick={() => { setGuided(false); setTab(step === 'start' || step === 'review' ? null : step); }}><CloseIcon fontSize="small" /></IconButton>
+          onClick={() => { setGuide(null); setTab(step === 'start' || step === 'review' ? null : step); }}><CloseIcon fontSize="small" /></IconButton>
       </Box>
       <Box aria-hidden sx={{ height: 3, my: .75, bgcolor: parchment.sunken, borderRadius: 2 }}>
         <Box sx={{ width: `${100 * (stepIndex + 1) / steps.length}%`, height: 1, borderRadius: 2, bgcolor: gold.main,
@@ -536,7 +592,7 @@ export function BuilderMode({ buildId }: { buildId: string }) {
         {steps.map((s, i) => {
           const on = step === s;
           const missing = stepHasPending(s);
-          const done = i < stepIndex && !missing && !skipped.has(s);
+          const done = i < stepIndex && !missing && catalogReady && !skipped.has(s);
           return <ButtonBase key={s} data-view="" aria-current={on ? 'step' : undefined} aria-label={`${i + 1}. ${STEP_LABEL[s]}`} title={STEP_LABEL[s]}
             onClick={() => goStep(s)} sx={{ flex: '1 0 auto', minWidth: 40, gap: .75, py: 1, px: .5, borderRadius: 2, flexDirection: 'column', position: 'relative',
               bgcolor: on ? chrome.hero : done ? tint.green : tint.gold, color: on ? gold.bright : done ? status.success : ink.primary,
@@ -556,12 +612,13 @@ export function BuilderMode({ buildId }: { buildId: string }) {
       position: 'sticky', bottom: { xs: 'var(--tabbar-h)', md: 0 }, zIndex: 5, mt: 2, mx: { xs: -1.5, sm: 0 }, px: 2, py: 1.25,
       bgcolor: parchment.paper, borderTop: `1px solid ${rule}`, display: 'flex', flexWrap: 'wrap', gap: 1.25, boxShadow: '0 -4px 12px #23201A14', borderRadius: { sm: '6px 6px 0 0' },
     }}>
-      {warnNext === step && (
+      {warnNext === step && stepMissing > 0 && (
         <Box role="status" sx={{ width: 1, fontSize: 13, color: gold.deep, fontWeight: 600 }}>
-          {tr(`Falta${stepPending.length > 1 ? 'm' : ''} ${stepPending.length} escolha${stepPending.length > 1 ? 's' : ''} neste passo. Toque de novo para seguir assim; dá para voltar depois.`,
-            `${stepPending.length} choice${stepPending.length > 1 ? 's' : ''} left in this step. Tap again to move on anyway; you can come back later.`)}
+          {tr(`Falta${stepMissing > 1 ? 'm' : ''} ${stepMissing} escolha${stepMissing > 1 ? 's' : ''} neste passo. Toque de novo para seguir assim; dá para voltar depois.`,
+            `${stepMissing} choice${stepMissing > 1 ? 's' : ''} left in this step. Tap again to move on anyway; you can come back later.`)}
         </Box>
       )}
+      {returnToReview && step !== 'review' && <Button sx={{ width: 1 }} onClick={() => goStep('review')}>{tr('Voltar à revisão', 'Back to the review')}</Button>}
       <Button variant="outlined" sx={{ flex: 1 }} disabled={stepIndex === 0} onClick={back} startIcon={<ChevronIcon />}>
         {stepIndex > 0 ? STEP_LABEL[steps[stepIndex - 1]] : tr('Voltar', 'Back')}</Button>
       {step === 'review'
@@ -594,26 +651,26 @@ export function BuilderMode({ buildId }: { buildId: string }) {
       </Box>
     </Box>
   );
-  const panelProps = compiled ? { compiled, onGo: open, onDiscard: discard, canEdit, onAllow: allow, name: state.name } : null;
-  const reviewStep = compiled && (
+  const panelProps = compiled && catalogReady ? { compiled, onGo: open, onDiscard: discard, canEdit, onAllow: allow, name: state.name } : null;
+  const reviewStep = !catalogReady ? <Skeleton variant="rounded" height={240} aria-label={tr('Carregando o catálogo de regras…', 'Loading the rules catalog…')} /> : compiled && (
     <Stack spacing={2}>
     <Box sx={[cardSx, { p: 2, display: 'flex', flexDirection: 'column', gap: 1.5, alignItems: 'flex-start' }]}>
       <Grimoire chapter="review" size={74} />
       <Box component="h2" sx={{ m: 0, font: `700 20px ${displayFont}` }}>{tr('Tudo pronto?', 'All set?')}</Box>
       <Box sx={{ fontSize: 15, color: ink.secondary }}>
-        {compiled.pending.length
-          ? tr(`Faltam ${compiled.pending.length} escolha(s). Dá para aplicar assim mesmo e voltar depois.`, `${compiled.pending.length} choice(s) left. You can apply anyway and come back later.`)
+        {totalPending
+          ? tr(`Faltam ${totalPending} escolha(s). Dá para aplicar assim mesmo e voltar depois.`, `${totalPending} choice(s) left. You can apply anyway and come back later.`)
           : tr('Nada pendente. Revise a ficha compacta e aplique na mesa.', 'Nothing left to do. Review the compact sheet and apply to the table.')}
       </Box>
       <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-        <Button variant="contained" disabled={!canApply} startIcon={<ApplyIcon />} onClick={() => setApplyOpen(true)}>{tr('Revisar e aplicar', 'Review and apply')}</Button>
-        <Button variant="outlined" onClick={() => { setGuided(false); setTab('progression'); }}>{tr('Ir para Talentos', 'Go to Feats')}</Button>
+        <Button variant="outlined" onClick={() => goStep('progression')}>{tr('Ir para Talentos', 'Go to Feats')}</Button>
       </Box>
     </Box>
     {/* No desktop as pendências estão no painel ao lado; no celular, aqui, cada uma leva ao passo dela. */}
     {panelProps && (compiled.pending.length > 0 || compiled.warnings.length > 0) && (
-      <Box sx={[cardSx, { p: 1.5, display: { xs: 'block', md: 'none' } }]}><PendingList {...panelProps} /></Box>
+      <Box sx={[cardSx, { p: 1.5 }]}><PendingList {...panelProps} checklist /></Box>
     )}
+    <PublishedChanges diff={publishedDiff} level={state.level} />
     <CharacterSummary name={state.name} subtitle={subtitle} portrait={state.details.portrait} compiled={compiled} head={{ title: tr('Ficha', 'Sheet') }} full />
     </Stack>
   );
@@ -681,16 +738,18 @@ export function BuilderMode({ buildId }: { buildId: string }) {
             {stepHeader}
             {!guided && chips}
             <BuildExceptions.Provider value={exceptions}>
-              <ChapterBody chapter={current} remaining={compiled?.pending.reduce((sum, p) => sum + (tabOf(p.key) === current ? p.missing : 0), 0)}>
+              <ChapterBody chapter={current} remaining={current === 'start' || current === 'review' ? undefined : tabPending(current)}>
+              <Box ref={chapter} tabIndex={-1}>
               {guided && stepPending.length > 0 && (
                 <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 0.75, mb: 1.5 }}>
                   <Label>{tr('Falta neste passo', 'Left in this step')}</Label>
                   {stepPending.map((p) => (
-                    <Pill key={p.key} look="add" onClick={() => open(tabOf(p.key), p.key)}>{p.label}{p.missing > 1 ? ` · ${p.missing}` : ''}</Pill>
+                    <Pill key={p.key} look="add" onClick={() => open(tabOf(p.key, p.level), p.key)}>{p.label}{p.missing > 1 ? ` · ${p.missing}` : ''}</Pill>
                   ))}
                 </Box>
               )}
               {guided ? (step === 'start' ? startStep : step === 'review' ? reviewStep : renderSection(step)) : renderSection(section)}
+              </Box>
               </ChapterBody>
               {canEdit && sectionProps && dedicationSlot && (
                 <ArchetypeDedicationPicker {...sectionProps} slot={dedicationSlot} archetype={browseArchetype}
@@ -699,7 +758,7 @@ export function BuilderMode({ buildId }: { buildId: string }) {
             </BuildExceptions.Provider>
             {stepBar}
           </Box>
-          <Box sx={{ display: { xs: 'none', md: 'block' }, position: 'sticky', top: 16 }}>
+          <Box sx={{ display: { xs: 'none', md: guided && step === 'review' ? 'none' : 'block' }, position: 'sticky', top: 16 }}>
             {panelProps ? <PendingAside {...panelProps} /> : <Skeleton variant="rounded" height={240} />}
           </Box>
         </Box>
@@ -725,7 +784,7 @@ export function BuilderMode({ buildId }: { buildId: string }) {
 
       {compiled && rules.index && (
         <ApplyDialog open={applyOpen} onClose={() => setApplyOpen(false)} buildId={build.id} slug={build.slug} compiled={compiled}
-          sheet={exportSheet} saveNow={saveNow} name={state.name} subtitle={subtitle} portrait={state.details.portrait}
+          sheet={exportSheet} diff={publishedDiff} saveNow={saveNow} name={state.name} subtitle={subtitle} portrait={state.details.portrait}
           onVersions={canEdit ? openVersions : undefined} />
       )}
 
@@ -735,12 +794,7 @@ export function BuilderMode({ buildId }: { buildId: string }) {
           onConfirm={(key) => {
             setLevelUpOpen(false);
             update((s) => ({ ...s, level: Math.min(20, s.level + 1) }));
-            setGuided(false);
-            // O cartão tocado leva à escolha dele (talento abre no slot; o resto, na aba).
-            const target = key ? tabOf(key) : 'progression';
-            setTab(target);
-            if (key && target === 'progression') setFocus((f) => ({ key, n: (f?.n ?? 0) + 1 }));
-            window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+            open(key ? tabOf(key) : 'progression', key);
           }} />
       )}
 

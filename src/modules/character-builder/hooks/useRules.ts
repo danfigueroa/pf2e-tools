@@ -33,7 +33,8 @@ export interface UseRules {
     error: boolean
 }
 
-export function useRules(needs?: FeatListNeeds): UseRules & { feats: RuleEntry[]; featLists: Readonly<Record<string, RuleEntry[]>>; tables: { spellSlots?: SpellSlotTable } | null; setMesaRules: (r: MesaRules) => void } {
+export function useRules(needs?: FeatListNeeds): UseRules & { feats: RuleEntry[]; featLists: Readonly<Record<string, RuleEntry[]>>; tables: { spellSlots?: SpellSlotTable } | null; setMesaRules: (r: MesaRules) => void; referencesReady: boolean; tablesReady: boolean } {
+    const [tablesReady, setTablesReady] = useState(false)
     const [tables, setTables] = useState<{ spellSlots?: SpellSlotTable } | null>(null)
     const [core, setCore] = useState<CoreRules | null>(null)
     const [featLists, setFeatLists] = useState<Record<string, RuleEntry[]>>({})
@@ -41,6 +42,7 @@ export function useRules(needs?: FeatListNeeds): UseRules & { feats: RuleEntry[]
     const [supplement, setSupplement] = useState<RuleEntry[]>([])
     const [homebrew, setHomebrew] = useState<RuleEntry[]>([])
     const [error, setError] = useState(false)
+    const [settledReferences, setSettledReferences] = useState('')
 
     useEffect(() => {
         let alive = true
@@ -50,7 +52,7 @@ export function useRules(needs?: FeatListNeeds): UseRules & { feats: RuleEntry[]
                 if (alive) setCore({ version, ancestries: a, heritages: h, backgrounds: b, classes: c, languages: l, classFeatures: cf, archetypes: ar })
             })
             .catch(() => alive && setError(true))
-        ruleTables().then((t) => alive && setTables(t as { spellSlots?: SpellSlotTable })).catch(() => {})
+        ruleTables().then((t) => alive && setTables(t as { spellSlots?: SpellSlotTable })).catch(() => {}).finally(() => { if (alive) setTablesReady(true) })
         // Conteúdo da mesa (9.1): entra no catálogo com o selo "Da mesa". Falhou = segue só o oficial.
         void fetchHomebrew().then((out) => { if (alive && out.ok) setHomebrew(out.value.map((r) => r.entry)) })
         void fetchMesaRules().then((out) => {
@@ -98,8 +100,9 @@ export function useRules(needs?: FeatListNeeds): UseRules & { feats: RuleEntry[]
         void locate(ids, reader, read).then((found) => {
             if (alive && found.length) setSupplement((prev) => [...new Map([...prev, ...found].map((e) => [e.id, e])).values()])
         }).catch(() => { if (alive) setError(true) })
+            .finally(() => { if (alive) setSettledReferences(missing) })
         return () => { alive = false }
     }, [core, loaded, missing])
 
-    return { core: merged, index, mesaRules, error, feats, featLists, tables, setMesaRules }
+    return { core: merged, index, mesaRules, error, feats, featLists, tables, setMesaRules, tablesReady, referencesReady: !missing || missing === settledReferences }
 }

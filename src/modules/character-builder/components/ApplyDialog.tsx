@@ -12,18 +12,18 @@ import { CACHE_VERSION } from '../../../services/descriptions';
 import { startPreparation, usePreparation } from '../../../services/sheetPreparation';
 import { parseCharacterJson } from '../../../pathbuilder/types';
 import { characterDescriptionNames, companionAnimalNames } from '../../character-viewer/descriptionNames';
-import { diffSheets, type SheetDiff } from '../../character-viewer/sheetDiff';
-import { fetchPublished } from '../../../services/sheets';
 import { useImageUrl } from '../../../services/images';
 import type { Compiled } from '../engine/types';
 import { Seal } from './Chapter';
-import { BandHead, ContentBadge, DiffRows, Medallion, Notice, PendDot, PrereqMark, SectionHead } from './ui';
-import { cardSx, signed, tint } from './uiTokens';
+import { BandHead, ContentBadge, Medallion, Notice, PrereqMark, SectionHead } from './ui';
+import { cardSx, tint } from './uiTokens';
+import { pendingCount } from '../tabs';
+import { PublishedChanges, type PublishedDiff } from './PublishedChanges';
 import { CharacterSummary } from './CharacterSummary';
 
 type Stage = 'review' | 'saving' | 'sending' | 'preparing' | 'ready' | 'error';
 
-export function ApplyDialog({ open, onClose, buildId, slug: buildSlug, compiled, sheet, saveNow, name, subtitle, portrait, onVersions }: {
+export function ApplyDialog({ open, onClose, buildId, slug: buildSlug, compiled, sheet, saveNow, name, subtitle, portrait, diff, onVersions }: {
   open: boolean;
   onClose: () => void;
   buildId: string;
@@ -37,6 +37,7 @@ export function ApplyDialog({ open, onClose, buildId, slug: buildSlug, compiled,
   name: string;
   subtitle: string;
   portrait?: string;
+  diff: PublishedDiff;
   onVersions?: () => void;
 }) {
   const theme = useTheme();
@@ -47,22 +48,11 @@ export function ApplyDialog({ open, onClose, buildId, slug: buildSlug, compiled,
   const [slug, setSlug] = useState<string | null>(null);
   const [anyway, setAnyway] = useState(false);
   const prep = usePreparation(slug);
-  // O que muda em relação à ficha que a mesa usa hoje (o mesmo diff do Publicar da Ficha).
-  const [diff, setDiff] = useState<SheetDiff | null | 'new'>(null);
   useEffect(() => {
     if (!open) return;
-    let alive = true;
-    setDiff(null);
     setAnyway(false);
-    if (stage === 'ready' || stage === 'error') { setStage('review'); setSlug(null); setError(null); }
-    fetchPublished(buildSlug).then((current) => {
-      if (!alive) return;
-      if (!current) { setDiff('new'); return; }
-      try { setDiff(diffSheets(parseCharacterJson(current.json), parseCharacterJson(sheet()))); } catch { setDiff(null); }
-    }).catch(() => {});
-    return () => { alive = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, buildSlug, sheet]);
+    setStage((current) => current === 'ready' || current === 'error' ? 'review' : current);
+  }, [open, sheet]);
 
   useEffect(() => {
     if (!prep) return;
@@ -72,13 +62,14 @@ export function ApplyDialog({ open, onClose, buildId, slug: buildSlug, compiled,
   }, [prep]);
 
   // O nível que a mesa usa hoje (null = nunca aplicado ou ainda comparando).
-  const appliedLevel = diff && diff !== 'new' ? diff.levelFrom : null;
+  const appliedLevel = diff && typeof diff !== 'string' ? diff.levelFrom : null;
   const warnings = compiled.warnings.filter((w) => w.level !== 'info');
   const infos = compiled.warnings.filter((w) => w.level === 'info');
-  const pending = compiled.pending;
-  const needsAnyway = warnings.length > 0 || pending.length > 0;
+  const remaining = pendingCount(compiled.pending);
+  const needsAnyway = warnings.length > 0 || remaining > 0;
 
   const apply = async () => {
+    if (needsAnyway && !anyway) return;
     setError(null);
     setStage('saving');
     try {
@@ -125,52 +116,10 @@ export function ApplyDialog({ open, onClose, buildId, slug: buildSlug, compiled,
       head={{ title: tr('Ficha compacta', 'Compact sheet'), right: <Box component="span" sx={{ fontWeight: 500, color: chrome.textSoft }}>{tr('como a mesa vai ver', 'how the table will see it')}</Box> }} />
   );
 
-  const changes = (
-    <Box sx={[cardSx, { px: 2.25, py: 2, display: 'flex', flexDirection: 'column', gap: 1.5 }]}>
-      <SectionHead note={appliedLevel != null && appliedLevel !== lvl ? tr(`nível ${appliedLevel} → ${lvl}`, `level ${appliedLevel} → ${lvl}`) : appliedLevel != null ? tr(`hoje: nível ${appliedLevel}`, `today: level ${appliedLevel}`) : undefined}>
-        {tr('O que muda na mesa', 'What changes at the table')}
-      </SectionHead>
-      {diff === null && <Box sx={{ fontSize: 14, color: ink.secondary }}>{tr('Comparando com a ficha da mesa…', 'Comparing with the table sheet…')}</Box>}
-      {diff === 'new' && <Box sx={{ fontSize: 14 }}>{tr('Personagem novo na mesa.', 'New character at the table.')}</Box>}
-      {diff && diff !== 'new' && (
-        <>
-          {diff.levelFrom !== diff.levelTo && <DiffRows rows={[{ label: tr('Nível', 'Level'), from: String(diff.levelFrom), to: String(diff.levelTo), delta: signed(diff.levelTo - diff.levelFrom) }]} />}
-          {diff.identical && <Box sx={{ fontSize: 14, color: ink.secondary }}>{tr('Sem mudança visível em talentos, magias e itens.', 'No visible change in feats, spells and items.')}</Box>}
-          {diff.changes.map((c) => (
-            <Box key={c.label} sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-              <Box component="span" sx={{ fontSize: 12, fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', color: ink.secondary }}>{c.label}</Box>
-              {c.added.map((x) => (
-                <Box key={`+${x}`} sx={{ display: 'flex', gap: 1, alignItems: 'center', fontSize: 14 }}>
-                  <Box component="span" sx={{ color: status.success, fontWeight: 700, width: 14 }}>+</Box><span>{x}</span>
-                </Box>
-              ))}
-              {c.removed.map((x) => (
-                <Box key={`-${x}`} sx={{ display: 'flex', gap: 1, alignItems: 'center', fontSize: 14, color: ink.secondary }}>
-                  <Box component="span" sx={{ fontWeight: 700, width: 14 }}>−</Box><Box component="span" sx={{ textDecoration: 'line-through' }}>{x}</Box>
-                </Box>
-              ))}
-            </Box>
-          ))}
-        </>
-      )}
-      {pending.length > 0 && (
-        <Box sx={{ pt: 1, borderTop: `1px solid ${rule}`, display: 'flex', flexDirection: 'column', gap: 0.75 }}>
-          {pending.slice(0, 6).map((p) => (
-            <Box key={p.key} sx={{ display: 'flex', gap: 1, alignItems: 'center', fontSize: 14 }}>
-              <Box component="span" sx={{ width: 14, display: 'flex', justifyContent: 'center' }}><PendDot /></Box>
-              <Box component="span" sx={{ flex: 1, color: gold.deep, fontWeight: 600 }}>{p.label}</Box>
-              <Box component="span" sx={{ fontSize: 12, color: ink.secondary }}>{tr(`pendente · ${p.level}`, `to do · ${p.level}`)}</Box>
-            </Box>
-          ))}
-        </Box>
-      )}
-    </Box>
-  );
-
   const before = (
     <Box sx={[cardSx, { px: 2.25, py: 2, display: 'flex', flexDirection: 'column', gap: 1.25 }]}>
-      <SectionHead note={tr(`${warnings.length + infos.length} aviso${warnings.length + infos.length === 1 ? '' : 's'} · ${pending.length} pendência${pending.length === 1 ? '' : 's'}`,
-        `${warnings.length + infos.length} warning${warnings.length + infos.length === 1 ? '' : 's'} · ${pending.length} to do`)}>
+      <SectionHead note={tr(`${warnings.length + infos.length} aviso${warnings.length + infos.length === 1 ? '' : 's'} · ${remaining} pendência${remaining === 1 ? '' : 's'}`,
+        `${warnings.length + infos.length} warning${warnings.length + infos.length === 1 ? '' : 's'} · ${remaining} to do`)}>
         {tr('Antes de aplicar', 'Before applying')}
       </SectionHead>
       {!needsAnyway && !infos.length && <Box sx={{ fontSize: 14, color: ink.secondary }}>{tr('Tudo em ordem.', 'All good.')}</Box>}
@@ -185,10 +134,10 @@ export function ApplyDialog({ open, onClose, buildId, slug: buildSlug, compiled,
           <Box component="span" sx={{ fontSize: 12, color: ink.secondary }}>{tr('informativo', 'informational')}</Box>
         </Box>
       ))}
-      {pending.length > 0 && (
+      {remaining > 0 && (
         <Box sx={{ display: 'flex', gap: 1.25, alignItems: 'center', fontSize: 14 }}>
           <TodoIcon sx={{ fontSize: 20, color: gold.deep }} />
-          <Box component="span" sx={{ flex: 1 }}>{tr(`${pending.length} escolha${pending.length > 1 ? 's' : ''} pendente${pending.length > 1 ? 's' : ''}: a ficha vai sem elas`, `${pending.length} pending choice${pending.length > 1 ? 's' : ''}: the sheet goes without them`)}</Box>
+          <Box component="span" sx={{ flex: 1 }}>{tr(`${remaining} escolha${remaining > 1 ? 's' : ''} pendente${remaining > 1 ? 's' : ''}: a ficha vai sem elas`, `${remaining} pending choice${remaining > 1 ? 's' : ''}: the sheet goes without them`)}</Box>
           <Box component="span" sx={{ fontSize: 12, color: ink.secondary }}>{tr('Talentos', 'Feats')}</Box>
         </Box>
       )}
@@ -284,7 +233,7 @@ export function ApplyDialog({ open, onClose, buildId, slug: buildSlug, compiled,
             <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1.25fr) minmax(0, 1fr)' }, gap: 3, alignItems: 'start' }}>
               <Box sx={{ order: { xs: 2, md: 1 } }}>{compact}</Box>
               <Box sx={{ order: { xs: 1, md: 2 }, display: 'flex', flexDirection: 'column', gap: 2 }}>
-                {busy ? preparing : <>{changes}{before}</>}
+                {busy ? preparing : <><PublishedChanges diff={diff} level={lvl} />{before}</>}
                 {wide && !busy && (
                   <Button variant="contained" size="large" startIcon={<DoneIcon />} disabled={needsAnyway && !anyway} onClick={() => void apply()}>
                     {tr('Aplicar na mesa', 'Apply to the table')}</Button>
