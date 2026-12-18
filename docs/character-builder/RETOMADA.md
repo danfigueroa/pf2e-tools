@@ -32,15 +32,21 @@ regras contra a AON (Player Core pg. 29, GM Core pg. 56–57, retreino pg. 440, 
 de `progression` só para o GM no servidor, `state.history` com `kind` novo nos dois sanitizadores e o custo do
 `planAdvance` de 1 a 20 no celular. Fora do lote: UI de retreino e seletor de repertório ligado ao `advance-swap`.
 
-## Onda 4 — em andamento
+## Onda 4 — concluída, revisão pendente
 
-- **4A:** excessos de aumentos e idiomas no ponto da escolha (`9dc312c`). Falta o resto do 4A (alternativas de
-  ancestralidade, limites de perícia, filtros de talento com requisitos faltantes).
-- **4B:** concluído, revisão pendente. Saldo parcial com item sem preço (`018d6e1`), kits de classe (`348b491`) e as
-  opções de cada kit com arma favorita da divindade e testes de compra, saldo, remoção e melhoria de runa (`8639a69`).
-  Itens, opções e preços conferidos nas 16 páginas da AON e no catálogo publicado; tela conferida em 320 e 1440 px por
-  uma página isolada (criar rascunho exige login, mesmo no modo local).
-- **4C:** não começado.
+- **4A:** excessos de aumentos e idiomas no ponto da escolha (`9dc312c`) e a conta dos treinos livres do 1º nível por
+  classe, INT e repetição, com o caso de repetição do `check-builder` rodando de verdade (`b53e251`). O resto do 4A já
+  existia: boosts alternativos (Player Core pg. 23), parcial, origem de cada aumento, limites de graduação, Lore,
+  idiomas e o seletor de talentos com requisitos cumpridos e faltantes, raridade, filtros e exceção avisada.
+  **Pendente:** o campo "Access" da AON (o que libera conteúdo incomum) não existe no catálogo; incluí-lo pede mudar a
+  importação (`rules-normalize.js`) e republicar o catálogo em produção.
+- **4B:** saldo parcial com item sem preço (`018d6e1`), kits de classe (`348b491`) e as opções de cada kit com arma
+  favorita da divindade e testes de compra, saldo, remoção e melhoria de runa (`8639a69`). Itens, opções e preços
+  conferidos nas 16 páginas da AON e no catálogo publicado.
+- **4C:** faixa "Termos desta etapa" em Atributos, Perícias, Talentos e Magias, com páginas do Player Core por ID e,
+  em Magias, só os termos dos conjuradores do personagem (`f0f5861`). Teclado, toque e foco de volta conferidos em
+  320 px. Posição, busca e foco no seletor já se preservavam (o detalhe no celular é gaveta sobre a lista).
+- **Tela:** conferida por páginas isoladas, porque criar rascunho exige login mesmo no modo local.
 
 ## Pendências registradas das ondas anteriores
 
