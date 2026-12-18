@@ -130,6 +130,14 @@ export function SkillsSection({ state, update, compiled, canEdit }: SectionProps
               <Box component="span" sx={{ fontSize: 12, fontWeight: 700, color: left ? gold.deep : status.success }}>
                 {left ? tr(`Restam ${left}`, `${left} left`) : `${slot.chosen.length}/${slot.count} ✓`}</Box>
             </Box>
+            {slot.sources && (
+              <Typography variant="body2" color="text.secondary">
+                {slot.sources.filter((src) => src.kind === 'class' || src.n !== 0).map((src) => src.kind === 'class' ? tr(`${src.n} da classe`, `${src.n} from your class`)
+                  : src.kind === 'int' ? tr(`${src.n < 0 ? '−' : '+'}${Math.abs(src.n)} da Inteligência`, `${src.n < 0 ? '−' : '+'}${Math.abs(src.n)} from Intelligence`)
+                  : tr(`+${src.n} por treino repetido (${(src.refs ?? []).map(refLabel).join(', ')})`, `+${src.n} for repeated training (${(src.refs ?? []).map(refLabel).join(', ')})`)).join(' ')}
+                {slot.sources.some((src) => src.kind === 'overlap') && <>{' '}{tr('(Player Core pg. 225: ficar treinado de novo vira um treino em outra perícia).', '(Player Core pg. 225: becoming trained again gives a training in another skill).')}</>}
+              </Typography>
+            )}
             {slot.kind === 'increase' && (
               <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
                 {tr('Treina uma perícia nova ou sobe uma treinada; mestre a partir do 7, lendário do 15 (Player Core pg. 92).', 'Train a new skill or raise a trained one; master from 7th, legendary from 15th (Player Core pg. 92).')}

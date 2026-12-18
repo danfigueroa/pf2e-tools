@@ -258,10 +258,26 @@ expect('pontuação do export com parcial = 19', attributeScore(4, true), 19)
 expect('INT que sobe no 5 e no 10 abre perícia e idioma', lvl10.pending.filter((p) => p.key.startsWith('skills-int-')).map((p) => p.key).sort(), ['skills-int-10', 'skills-int-5'])
 const over = compileBuild({ ...hf, choices: { ...hf.choices, 'skill-increase-3': { skills: ['skill:athletics'] }, 'skill-increase-5': { skills: ['skill:athletics'] } }, level: 5 }, ctx)
 expect('aumento de perícia para mestre antes do 7 avisa', over.warnings.some((w) => w.code === 'SKILL_RANK_CAP' && w.ref === 'skill-increase-5'), true)
-const overlap = compileBuild({ ...hf, origin: { ...hf.origin, background: find('core/backgrounds', 'Warrior').id }, choices: { ...hf.choices, 'boosts-background': { boosts: ['str', 'con'] } } }, ctx)
-const warriorSkills = find('core/backgrounds', 'Warrior').background.skills
-if (warriorSkills.map((s) => s.toLowerCase()).includes('athletics')) {
-    expect('treino repetido (background + classe) vira perícia livre a mais', overlap.pending.find((p) => p.key === 'skills-1')?.missing, 1)
+// Artist treina Crafting e o Alchemist também (fixa da classe): a repetição vira uma perícia livre (Player Core pg. 225).
+{
+    const alchemist = find('core/classes', 'Alchemist')
+    const solo = compileBuild({ ...hf, origin: { ...hf.origin, background: find('core/backgrounds', 'Warrior').id }, class: { id: alchemist.id, keyAttribute: 'int' } }, ctx)
+    const overlap = compileBuild({ ...hf, class: { id: alchemist.id, keyAttribute: 'int' } }, ctx)
+    const slot1 = (b) => b.skillSlots.find((s) => s.key === 'skills-1')
+    expect('treino repetido (background + classe) vira perícia livre a mais', slot1(overlap).count - slot1(solo).count, 1)
+    expect('a vaga diz qual treino se repetiu', slot1(overlap)?.sources?.find((s) => s.kind === 'overlap'), { kind: 'overlap', n: 1, refs: ['skill:crafting'] })
+    expect('sem repetição, sem fonte de repetição', slot1(solo)?.sources?.some((s) => s.kind === 'overlap'), false)
+}
+// Treinos livres do 1º nível = classe + INT (Player Core pg. 225): subir a INT no 1º muda a conta e a fonte junto.
+{
+    const slot1 = (b) => b.skillSlots.find((s) => s.key === 'skills-1')
+    const plain = compileBuild(hf, ctx)
+    const boosted = compileBuild({ ...hf, choices: { ...hf.choices, 'boosts-1': { boosts: [...(hf.choices['boosts-1']?.boosts ?? []).filter((a) => a !== 'int').slice(0, 3), 'int'] } } }, ctx)
+    const intOf = (b) => slot1(b)?.sources?.find((s) => s.kind === 'int')?.n
+    expect('INT no 1º: a fonte acompanha o modificador', [intOf(plain), intOf(boosted)], [plain.attributes.mod.int, boosted.attributes.mod.int])
+    expect('INT no 1º: a conta é classe + INT', slot1(boosted).count - slot1(plain).count, boosted.attributes.mod.int - plain.attributes.mod.int)
+    expect('a INT de fato mudou no caso', boosted.attributes.mod.int > plain.attributes.mod.int, true)
+    expect('as fontes somam a conta', slot1(boosted).sources.reduce((s, x) => s + x.n, 0), slot1(boosted).count)
 }
 const orphan = compileBuild({ ...hf, choices: { ...hf.choices, 'boosts-15': { boosts: ['str'] } } }, ctx)
 expect('escolha de nível acima do atual fica, com aviso de órfã', orphan.warnings.some((w) => w.code === 'ORPHAN_CHOICE' && w.ref === 'boosts-15'), true)

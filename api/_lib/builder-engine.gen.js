@@ -433,9 +433,11 @@ function compileSkills(state, background, cls, intMod1, intGains, skillIncreaseL
   };
   const automatic = [];
   let overlaps = 0;
+  const overlapRefs = [];
   const train = (ref, source, auto) => {
     if (get(ref) >= 1) {
       overlaps += 1;
+      overlapRefs.push(ref);
       return;
     }
     set(ref, 1);
@@ -473,10 +475,16 @@ function compileSkills(state, background, cls, intMod1, intGains, skillIncreaseL
     if (chosen[0]) train(chosen[0], "Esoterica", false);
   }
   if (cls) {
-    const additional = (cls.class?.trainedSkills?.additional ?? 0) + intMod1;
+    const base2 = cls.class?.trainedSkills?.additional ?? 0;
+    const additional = base2 + intMod1;
     const count = Math.max(0, additional) + overlaps;
     const chosen = choiceSkills(state, "skills-1");
-    slots.push({ key: "skills-1", label: tr("Per\xEDcias treinadas", "Trained skills"), level: 1, count, options: [], kind: "train", chosen });
+    const sources = [
+      { kind: "class", n: base2 },
+      { kind: "int", n: Math.max(intMod1, -base2) },
+      ...overlaps ? [{ kind: "overlap", n: overlaps, refs: [...overlapRefs] }] : []
+    ];
+    slots.push({ key: "skills-1", label: tr("Per\xEDcias treinadas", "Trained skills"), level: 1, count, options: [], kind: "train", chosen, sources });
     for (const ref of chosen.slice(0, count)) train(ref, "", false);
   }
   const dedication = state.choices["class-feat-2"];

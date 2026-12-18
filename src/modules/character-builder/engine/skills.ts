@@ -56,6 +56,8 @@ export interface SkillSlot {
     loreOnly?: boolean
     kind: 'train' | 'increase'
     chosen: string[]
+    /** De onde vem a contagem (treinos livres do 1º nível: classe, INT e perícias repetidas), para a tela explicar. */
+    sources?: { kind: 'class' | 'int' | 'overlap'; n: number; refs?: string[] }[]
 }
 
 export interface SkillOutcome {
@@ -83,9 +85,11 @@ export function compileSkills(state: BuildState, background: RuleEntry | undefin
     // Automáticos: background e fixas da classe. Repetido = um treino livre a mais (Player Core pg. 225).
     const automatic: { ref: string; source: string }[] = []
     let overlaps = 0
+    const overlapRefs: string[] = []
     const train = (ref: string, source: string, auto: boolean) => {
         if (get(ref) >= 1) {
             overlaps += 1
+            overlapRefs.push(ref)
             return
         }
         set(ref, 1)
@@ -133,10 +137,14 @@ export function compileSkills(state: BuildState, background: RuleEntry | undefin
     // Livres do 1º nível: as da classe + INT + repetidas (a INT negativa não tira treino: "number of additional skills
     // equal to N plus your Intelligence modifier" — com INT −1 sobra N − 1).
     if (cls) {
-        const additional = (cls.class?.trainedSkills?.additional ?? 0) + intMod1
+        const base = cls.class?.trainedSkills?.additional ?? 0
+        const additional = base + intMod1
         const count = Math.max(0, additional) + overlaps
         const chosen = choiceSkills(state, 'skills-1')
-        slots.push({ key: 'skills-1', label: tr('Perícias treinadas', 'Trained skills'), level: 1, count, options: [], kind: 'train', chosen })
+        // Só as repetições até aqui (background, classe, subclasse); as escolhas livres não se repetem (a tela as trava).
+        const sources: SkillSlot['sources'] = [{ kind: 'class', n: base }, { kind: 'int', n: Math.max(intMod1, -base) },
+            ...(overlaps ? [{ kind: 'overlap' as const, n: overlaps, refs: [...overlapRefs] }] : [])]
+        slots.push({ key: 'skills-1', label: tr('Perícias treinadas', 'Trained skills'), level: 1, count, options: [], kind: 'train', chosen, sources })
         for (const ref of chosen.slice(0, count)) train(ref, '', false)
     }
 
