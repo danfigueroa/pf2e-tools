@@ -77,6 +77,8 @@
 - Abra gaveta e menu de dentro de um Dialog com `sx={ABOVE_DIALOG}` (`uiTokens.ts`), porque o `zIndex.drawer` padrão fica atrás do Dialog e a gaveta abre invisível.
 - Trate os títulos em português como traduções da plataforma. A primeira carga usa o tradutor do projeto e [OPUS-MT](https://aclanthology.org/2020.eamt-1.61/) de Jörg Tiedemann e Santhosh Thottingal, via Argos `translate-en_pt-1_9` ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), com revisão por amostragem.
 - Monte a aba Equipamento com `components/equipUi.tsx` (ícone, encaixes em losango, medidores, contador, degraus) e as regras de `equipmentModel.ts`, porque mochila, bancada, catálogo e "Gravar runa" mostram o mesmo item do mesmo jeito.
+- Ponha a sacola na mochila só pelo `addBagLines` (`equipmentModel.ts`), porque o kit de classe e o catálogo precisam empilhar, vestir e empunhar do mesmo jeito.
+- Mostre o preço publicado do kit ao lado da soma dos itens e deixe as opções da página fora dele, porque a AON imprime preços que não fecham com os itens (Rogue, Sorcerer).
 - Mostre a descrição completa ao selecionar uma runa e mantenha o custo e o botão de gravar fora da área de rolagem, para que o rodapé nunca cubra os efeitos.
 - Leia o preço da runa fundamental só por `fundamentalRune` (`engine/equipment.ts`), porque "Striking" e "Resilient" também são o grupo sem preço e o `byName` devolveria o grupo.
 - Some no gasto o preço de cada runa no degrau atual, nunca a soma dos degraus, porque o upgrade custa a diferença (GM Core pg. 223–224).

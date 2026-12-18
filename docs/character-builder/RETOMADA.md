@@ -36,10 +36,10 @@ de `progression` só para o GM no servidor, `state.history` com `kind` novo nos 
 
 - **4A:** excessos de aumentos e idiomas no ponto da escolha (`9dc312c`). Falta o resto do 4A (alternativas de
   ancestralidade, limites de perícia, filtros de talento com requisitos faltantes).
-- **4B:** saldo parcial com item sem preço (`018d6e1`) e kits de classe (`348b491`), conferidos em 320 e 1440 px por
-  uma página isolada (criar rascunho exige login, mesmo no modo local). Faltam as opções de cada kit (ferramentas,
-  caltrops etc.) como linhas com quantidade zero, que pedem conferir as 16 páginas da AON, e os testes de compra repetida,
-  remoção e melhoria de runa do plano.
+- **4B:** concluído, revisão pendente. Saldo parcial com item sem preço (`018d6e1`), kits de classe (`348b491`) e as
+  opções de cada kit com arma favorita da divindade e testes de compra, saldo, remoção e melhoria de runa (`8639a69`).
+  Itens, opções e preços conferidos nas 16 páginas da AON e no catálogo publicado; tela conferida em 320 e 1440 px por
+  uma página isolada (criar rascunho exige login, mesmo no modo local).
 - **4C:** não começado.
 
 ## Pendências registradas das ondas anteriores
