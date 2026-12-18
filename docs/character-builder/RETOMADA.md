@@ -47,7 +47,7 @@ de `progression` só para o GM no servidor, `state.history` com `kind` novo nos 
   320 px. Posição, busca e foco no seletor já se preservavam (o detalhe no celular é gaveta sobre a lista).
 - **Tela:** conferida por páginas isoladas, porque criar rascunho exige login mesmo no modo local.
 
-## Onda 5 — em andamento (lote A: classes e subclasses)
+## Onda 5 — em andamento (lote A feito; B e C a seguir)
 
 - **Gabarito e matriz:** `scripts/fetch-class-advancement.mjs` congela da AON a tabela de avanço e as proficiências
   iniciais das 29 classes vigentes (`rules-data/class-advancement.json`); `node --env-file=.env
@@ -73,9 +73,15 @@ de `progression` só para o GM no servidor, `state.history` com `kind` novo nos 
   com aumentos, perícias, talentos simples, subclasse, salvaguarda e grupo preenchidos; o estado final rebaixado a cada
   nível compila igual ao que se via ao passar por ele, sem escolha órfã nem pré-requisito quebrado. Fora do percurso:
   escolhas filhas de talento, idiomas, magias, divindade e companheiros.
-- **Falta no lote A:** conferir um a um os
-  efeitos situacionais listados; comparar Criador × Ficha × Iniciativa. **Lotes B e C** (arquétipos e variantes;
-  companheiros especiais, eidolon, construto e legado) não começaram.
+- **Efeitos situacionais, um a um** (tarball do Foundry no commit fixado): o `ItemAlteration` de descrição só põe
+  texto e sai na importação (`184d330`); flags internas e habilidades de familiar não pedem aviso (`a8c1efd`); Bardic
+  Lore calculado (`564a11e`); Warfare Lore do Commander no 3º e no 15º corrigido no leitor (`a667d62`, vale na
+  importação; o aviso dele fica até lá). Seguem pendentes, porque são automação ausente: `ItemAlteration` de dado, tipo
+  de dano, Volume, categoria e área (Bomber, Toxicologist, Twisting Tree, Heavy Construction, Oscillating Wave);
+  `DamageAlteration` (amplificações do Psychic, Elemental, Precision); `AdjustModifier` de fúria e Arcane Cascade;
+  `MultipleAttackPenalty` do Flurry; morte máxima do Diehard e CD de recuperação do Toughness, que a Ficha não guarda.
+- **Lote A fechado**, salvo o que aguarda importação e as pendências acima, que o MATRIZ-COBERTURA.md lista. A comparação
+  Criador × Ficha × Iniciativa é do lote C (eidolon e construto), como diz o plano.
 
 ## Pendências registradas das ondas anteriores
 
