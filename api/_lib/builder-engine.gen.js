@@ -4926,6 +4926,9 @@ function sourceWarnings(entry, ctx, ref, warnings) {
     warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref, message: effectMessage(entry.name, effect) });
   }
 }
+var DOCTRINE_SUPPLEMENT = {
+  "doctrine:doctrine-5": [{ level: 13, requires: "divine defense", proficiencies: [{ target: "light", rank: 2 }, { target: "medium", rank: 2 }] }]
+};
 var OWNED_SUPPLEMENT = {
   "class-feature:class-feature-736": [{
     key: "ActiveEffectLike",
@@ -5121,6 +5124,9 @@ function compileSnapshot(state, baseCtx) {
         if (slot.type === "doctrine") {
           if (entry.doctrine?.steps?.length) {
             for (const stepDef of entry.doctrine.steps) if (stepDef.level <= level) for (const p2 of stepDef.proficiencies) upgrade(p2.target, p2.rank);
+            for (const extra of DOCTRINE_SUPPLEMENT[entry.id] ?? []) {
+              if (extra.level <= level && has.has(extra.requires)) for (const p2 of extra.proficiencies) upgrade(p2.target, p2.rank);
+            }
           } else {
             warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref: slot.key, message: tr(`Efeito n\xE3o calculado: a progress\xE3o da doutrina ${entry.name} (salvaguardas e armas por n\xEDvel).`, `Effect not calculated: the ${entry.name} doctrine progression (saves and weapons by level).`) });
           }

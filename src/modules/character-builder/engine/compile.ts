@@ -99,6 +99,14 @@ function sourceWarnings(entry: RuleEntry, ctx: CompileContext, ref: string, warn
 }
 
 /**
+ * Degrau de doutrina que o leitor do catálogo deixa de fora por ser condicional. Warpriest (Player Core pg. 112): "At
+ * 13th level, if you gain the divine defense class feature, you also gain expert proficiency in light and medium armor".
+ */
+const DOCTRINE_SUPPLEMENT: Record<string, { level: number; requires: string; proficiencies: { target: string; rank: Rank }[] }[]> = {
+    'doctrine:doctrine-5': [{ level: 13, requires: 'divine defense', proficiencies: [{ target: 'light', rank: 2 }, { target: 'medium', rank: 2 }] }],
+}
+
+/**
  * Subidas condicionais que o Foundry não traz, na forma da regra que ele usa na característica irmã. Masterful Hunter
  * (Player Core pg. 152): "If you have warden spells, your proficiency rank for spell attacks and spell DCs increases
  * to master", com o mesmo predicado do Ranger Expertise (warden spells = Initiate Warden ou Vindicator).
@@ -302,6 +310,9 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
                     // Degraus da doutrina até o nível atual (Player Core pg. 112); sem dados derivados, avisa.
                     if (entry.doctrine?.steps?.length) {
                         for (const stepDef of entry.doctrine.steps) if (stepDef.level <= level) for (const p of stepDef.proficiencies) upgrade(p.target, p.rank)
+                        for (const extra of DOCTRINE_SUPPLEMENT[entry.id] ?? []) {
+                            if (extra.level <= level && has.has(extra.requires)) for (const p of extra.proficiencies) upgrade(p.target, p.rank)
+                        }
                     } else {
                         warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: slot.key, message: tr(`Efeito não calculado: a progressão da doutrina ${entry.name} (salvaguardas e armas por nível).`, `Effect not calculated: the ${entry.name} doctrine progression (saves and weapons by level).`) })
                     }
