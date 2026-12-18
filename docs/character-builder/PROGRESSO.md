@@ -557,7 +557,10 @@ Implementação em Sonnet e revisão em Opus no Claude Code (Sol e Astra no Code
 - **2C — revisão.** A Revisão leva à primeira pendência ou aviso, o diálogo de aplicar agrupa por seção e cabe em 320 px, e o pré-requisito mostra a perícia traduzida (`d856ff3`, `0dd9253`, `07d9aab`).
 - **2A — publicação.** `check-builder-server.mjs` percorre a cadeia real em arton-1515 com `teste-*`: conflitos, permissões, isolamento entre mesas, gastos e reaplicação, e os dez personagens com servidor igual ao cliente. Limpa e confere resíduo (`2af475a`).
 - **Testes.** O total do `check-rolls` ficou estável (`5cfdc24`). `check-builder` com 526 conferências, incluindo as suítes de histórico, navegação, magias, editor e publicação.
-- **3A — evolução de nível (onda 3).** XP com limiar da mesa ou avanço por história, sem débito duplo, prévia nível a nível e redução que preserva escolhas (`c7791f5`). Revisão Opus pendente e assistente ainda não montado no BuilderMode. 3B e 3C ficaram parciais no branch local `wip/criador-onda-3`; ver [RETOMADA.md](RETOMADA.md).
+- **3A — evolução de nível (onda 3).** XP com limiar da mesa ou avanço por história, sem débito duplo, prévia nível a nível e redução que preserva escolhas (`c7791f5`); assistente montado no BuilderMode e progressão da mesa respeitada (`7108c48`).
+- **3B — companheiros.** Evolução do companheiro preservada na importação e habilidades do familiar vinculadas à origem, com `check-builder-companions` (`eeb8947`).
+- **3C — entrada.** Comparação de classes e troca de classe confirmada no mesmo rascunho, com `check-builder-entry` (`2cae071`). O branch `wip/criador-onda-3` foi integrado e apagado.
+- **4A e 4B (onda 4, em andamento).** Excessos de aumentos e idiomas no ponto da escolha (`9dc312c`); saldo parcial na sacola com item sem preço (`018d6e1`); kits de classe publicados com preço da fonte, soma dos itens e prévia editável (`348b491`). Os 16 kits conferidos no catálogo publicado: a soma bate com o preço em 14; Rogue já difere na AON e o preço do Sorcerer inclui as opções.
 - **Pendências da onda 2.** Troca direta nos chips de currículo, assinatura, foco e inatas; Bardo 1→3 e troca de patrono pela interface; Hedge Mage e dedicações com magia "for these spells" sem conjurador.
 
 ## O que falta (consolidado)

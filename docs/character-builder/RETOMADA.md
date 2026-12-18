@@ -1,7 +1,8 @@
 # Retomada do plano de correções do Criador
 
 O usuário aprovou executar todo o [plano](PLANO-CORRECOES.md). Este arquivo diz onde a execução parou e como continuar.
-Confira o estado real com `git status -sb` e `git log --oneline 329f5f3..main` antes de editar. Não há push: todos os
+Confira o estado real com `git status -sb` e `git log --oneline 329f5f3..main` antes de editar.
+Trabalhe sem subagentes (pedido do usuário para economizar tokens). Não há push: todos os
 commits são locais. O `.env` aponta para produção.
 
 ## Papéis
@@ -22,44 +23,24 @@ Registrado em [PROGRESSO.md](PROGRESSO.md#plano-de-correções-plano-correcoesmd
 - **CD de arquétipo:** maior graduação entre arquétipo e classe; Psychic usa o atributo do pré-requisito.
 - **Base de testes:** `check-builder` com 530 conferências (inclui as suítes history, navigation, spells, spell-editor, publication e levelup). `check-rolls` com 23.796, total estável.
 
-## Onda 3 — onde parou
+## Onda 3 — integrada
 
-### 3A — assistente de evolução: commitado em `c7791f5`, revisão pendente
+3A (`c7791f5`, `7108c48`), 3B (`eeb8947`) e 3C (`2cae071`) estão na `main`; o branch `wip/criador-onda-3` não existe mais.
+O Codex fez a integração sem subagentes, a pedido do usuário (economia de tokens), e não registrou parecer de revisão
+por lote: as revisões 6.2 de 3A, 3B e 3C seguem **pendentes**. Ao revisar o 3A, confira o que estava listado antes:
+regras contra a AON (Player Core pg. 29, GM Core pg. 56–57, retreino pg. 440, troca de repertório pg. 94), autorização
+de `progression` só para o GM no servidor, `state.history` com `kind` novo nos dois sanitizadores e o custo do
+`planAdvance` de 1 a 20 no celular. Fora do lote: UI de retreino e seletor de repertório ligado ao `advance-swap`.
 
-- **Peças:** `engine/levelup.ts`, `components/levelPlan.ts`, `components/LevelAdvanceAssistant.tsx`, `MesaRules.progression` (par `mesaRules.ts` ↔ `api/_lib/build-store.js`), seletor em `MesaRulesSection.tsx` e `scripts/check-builder-levelup.mjs` (28 casos).
-- **Falta montar o assistente no `BuilderMode`.** Linha proposta pelo implementador, no lugar ou ao lado de `compiled && levelUpOpen && <LevelUpDialog …/>`:
+## Onda 4 — em andamento
 
-  ```tsx
-  {compiled && levelUpOpen && ctx && (
-    <LevelAdvanceAssistant open onClose={() => setLevelUpOpen(false)} state={state} ctx={ctx}
-      progression={progressionOf(mesaRules)} published={build?.publishedRev != null}
-      onApply={(change, firstKey) => { update(change); open(firstKey ? tabOf(firstKey) : 'progression', firstKey); }} />
-  )}
-  ```
-
-  Ajuste os nomes ao que o `BuilderMode` tem e confira no navegador em 320 px e 1440 px.
-- **A revisão foi interrompida antes do parecer.** Ao revisar, confira:
-  - as regras contra a AON: Player Core pg. 29, GM Core pg. 56–57 (o "marco" é a story-based leveling), retreino pg. 440 e troca de repertório pg. 94;
-  - se só o GM pode mudar `progression`, com a autorização no servidor (regra global 6);
-  - se `mesa_rules` precisa de migration;
-  - se `state.history` com `kind` novo passa nos dois sanitizadores;
-  - o custo do `planAdvance` do nível 1 ao 20 no celular;
-  - se os 28 testes provam o que afirmam.
-- **Fora do lote:** a UI de retreino e da troca no avanço existe só como modelo de dados e aviso, e o seletor de repertório não está ligado ao `advance-swap`.
-
-### 3B e 3C — trabalho parcial no branch local `wip/criador-onda-3` (`96fb43b`)
-
-Interrompidos no meio para a troca de ferramenta. O `tsc` passa, mas ninguém terminou os testes nem revisou. Para usar:
-`git diff main wip/criador-onda-3`. Aproveite o que servir e refaça o resto, depois apague o branch.
-
-- **3B — companheiros:**
-  - `engine/companions.ts` e `CompanionsSection.tsx` em andamento.
-  - `engine/import.ts`: a importação do Pathbuilder passa a trazer o companheiro maduro, as evoluções (ágil/feroz) e as especializações como escolhas do catálogo, para o número do Criador igualar o da Ficha.
-  - Faltam `scripts/check-builder-companions.mjs` (com o Criador comparado à Ficha nos personagens do elenco com companheiro), familiar de conjurador, múltiplas concessões e suspensão/recuperação ao remover a origem.
-- **3C — entrada:**
-  - `classGuide.ts` (comparação de classes; parou enquanto escrevia), `components/ClassCompare.tsx`, `ClassSwitchDialog.tsx`, `EntryStart.tsx`, mudanças em `BuilderMode.tsx`, `tabs.ts` e `ClassSection.tsx`, e `scripts/check-builder-entry.mjs`.
-  - Confira cada dado de papel, atributo-chave e complexidade na AON, com fonte ao lado do dado.
-  - Falta: alternar entre guiado e livre sem perda, troca de classe com aviso, e exercitar no navegador.
+- **4A:** excessos de aumentos e idiomas no ponto da escolha (`9dc312c`). Falta o resto do 4A (alternativas de
+  ancestralidade, limites de perícia, filtros de talento com requisitos faltantes).
+- **4B:** saldo parcial com item sem preço (`018d6e1`) e kits de classe (`348b491`), conferidos em 320 e 1440 px por
+  uma página isolada (criar rascunho exige login, mesmo no modo local). Faltam as opções de cada kit (ferramentas,
+  caltrops etc.) como linhas com quantidade zero, que pedem conferir as 16 páginas da AON, e os testes de compra repetida,
+  remoção e melhoria de runa do plano.
+- **4C:** não começado.
 
 ## Pendências registradas das ondas anteriores
 
