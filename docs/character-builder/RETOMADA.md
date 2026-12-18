@@ -69,6 +69,10 @@ de `progression` só para o GM no servidor, `state.history` com `kind` novo nos 
   e a publicação, que grava em produção e precisa do aval do usuário. Ainda sem alias (do 1º nível, sem graduação):
   Oracular Curse, Revelation Spells, Bloodline Spells e Exploit Vulnerability; e o Perception Mastery do Thaumaturge
   aponta para o do Commander (mesmo efeito, descrição de outra classe).
+- **Avanço × criação direta** (`check-builder-walk.mjs`): as 236 subclasses sobem do 1º ao 20º pelo `advanceState`,
+  com aumentos, perícias, talentos simples, subclasse, salvaguarda e grupo preenchidos; o estado final rebaixado a cada
+  nível compila igual ao que se via ao passar por ele, sem escolha órfã nem pré-requisito quebrado. Fora do percurso:
+  escolhas filhas de talento, idiomas, magias, divindade e companheiros.
 - **Falta no lote A:** conferir um a um os
   efeitos situacionais listados; comparar Criador × Ficha × Iniciativa. **Lotes B e C** (arquétipos e variantes;
   companheiros especiais, eidolon, construto e legado) não começaram.
