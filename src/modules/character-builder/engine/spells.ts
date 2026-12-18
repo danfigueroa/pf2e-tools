@@ -8,7 +8,7 @@
 import { BLOODRAGER, CLASS_ARCHETYPES } from './classArchetypes'
 import { FOCUS_GRANTS } from './focusGrants.gen'
 import { tr } from '../../../i18n'
-import type { BuildState } from '../types'
+import type { BuildState, CasterChoices } from '../types'
 import type { RuleEntry } from '../rules/types'
 import type { AttributeKey, Pending, Rank, Warning } from './types'
 
@@ -529,33 +529,234 @@ export function checkSpellChoices(state: BuildState, casters: Caster[], spells: 
                 key: `spells:${caster.key}:signature:${rank}`, label: tr(`Assinatura de rank ${rank}`, `Rank ${rank} signature spell`), level, missing: 1,
             })
         }
-        if (caster.known?.kind === 'book') {
-            const book = [...new Set((choices.spellbook ?? []).map((id) => spells(id)?.id ?? id))]
-                .filter((id) => !caster.granted?.some((g) => g.id === id))
-            const cantrips = book.filter((id) => spells(id)?.spell?.cantrip).length
-            let fromCurriculum = 0
-            for (const [rank, want] of Object.entries(caster.known.curriculum?.learnByRank ?? {})) {
-                const have = book.filter((id) => caster.known?.curriculum?.optionsByRank[Number(rank)]?.includes(id)).length
-                fromCurriculum += Math.min(want, have)
-                if (!caster.known.curriculum?.optionsByRank[Number(rank)]?.length) warnings.push({
-                    code: 'SPELL_CURRICULUM_DATA', level: 'info', ref: `spells:${caster.key}:book:curriculum:${rank}`,
-                    message: tr(`O catálogo ainda não lista o currículo de rank ${rank}.`, `The catalog does not list the rank ${rank} curriculum yet.`),
+        const counts = bookCounts(caster, choices, spells)
+        if (counts && caster.known) {
+            const known = caster.known
+            for (const c of counts.curriculum) {
+                if (!c.options) warnings.push({
+                    code: 'SPELL_CURRICULUM_DATA', level: 'info', ref: `spells:${caster.key}:book:curriculum:${c.rank}`,
+                    message: tr(`O catálogo ainda não lista o currículo de rank ${c.rank}.`, `The catalog does not list the rank ${c.rank} curriculum yet.`),
                 })
-                else if (have < want) pending.push({ key: `spells:${caster.key}:book:curriculum:${rank}`,
-                    label: tr(`Aprender currículo do rank ${rank}`, `Learn rank ${rank} curriculum spells`), level, missing: want - have })
+                else if (c.have < c.want) pending.push({ key: `spells:${caster.key}:book:curriculum:${c.rank}`,
+                    label: tr(`Aprender currículo do rank ${c.rank}`, `Learn rank ${c.rank} curriculum spells`), level, missing: c.want - c.have })
             }
-            const leveled = book.length - cantrips - fromCurriculum
             for (const [key, have, want] of [
-                ['cantrips', cantrips, caster.known.cantrips ?? 0], ['spells', leveled, caster.known.spells ?? 0],
+                ['cantrips', counts.cantrips, known.cantrips ?? 0], ['spells', counts.leveled, known.spells ?? 0],
             ] as const) if (have < want) pending.push({ key: `spells:${caster.key}:book:${key}`,
-                label: caster.known.name, level, missing: want - have })
-            if (cantrips > (caster.known.cantrips ?? 0) || leveled > (caster.known.spells ?? 0)) {
+                label: known.name, level, missing: want - have })
+            if (counts.cantrips > (known.cantrips ?? 0) || counts.leveled > (known.spells ?? 0)) {
                 warnings.push({ code: 'SPELLBOOK_SIZE', level: 'info', ref: `spells:${caster.key}`, message: tr(
-                    `${caster.known.name}: ${cantrips} truques e ${leveled} magias; a regra dá ${caster.known.cantrips} e ${caster.known.spells}. O resto precisa vir de Aprender Magia, talento ou subclasse.`,
-                    `${caster.known.name}: ${cantrips} cantrips and ${leveled} spells; the rule gives ${caster.known.cantrips} and ${caster.known.spells}. The rest must come from Learn a Spell, a feat or the subclass.`) })
+                    `${known.name}: ${counts.cantrips} truques e ${counts.leveled} magias; a regra dá ${known.cantrips} e ${known.spells}. O resto precisa vir de Aprender Magia, talento ou subclasse.`,
+                    `${known.name}: ${counts.cantrips} cantrips and ${counts.leveled} spells; the rule gives ${known.cantrips} and ${known.spells}. The rest must come from Learn a Spell, a feat or the subclass.`) })
             }
         }
     }
+    orphanSpellChoices(state, casters, spells, warnings)
+    checkFieldMismatch(state, casters, warnings)
+}
+
+/** Contagem do livro (grimório, familiar, dirge): truques, magias com rank e as do currículo, sem as concedidas. */
+export function bookCounts(caster: Caster, choices: CasterChoices, spells: (id: string) => RuleEntry | undefined) {
+    const known = caster.known
+    if (known?.kind !== 'book') return undefined
+    const book = [...new Set((choices.spellbook ?? []).map((id) => spells(id)?.id ?? id))].filter((id) => !caster.granted?.some((g) => g.id === id))
+    const cantrips = book.filter((id) => spells(id)?.spell?.cantrip).length
+    let fromCurriculum = 0
+    const curriculum: { rank: number; have: number; want: number; options: number }[] = []
+    for (const [rank, want] of Object.entries(known.curriculum?.learnByRank ?? {})) {
+        const options = known.curriculum?.optionsByRank[Number(rank)] ?? []
+        const have = book.filter((id) => options.includes(id)).length
+        fromCurriculum += Math.min(want, have)
+        curriculum.push({ rank: Number(rank), have, want, options: options.length })
+    }
+    return { total: book.length, cantrips, leveled: book.length - cantrips - fromCurriculum, curriculum }
+}
+
+export interface BalanceRow {
+    rank: number
+    /** Vagas comuns do rank (a tabela, sem a vaga restrita do currículo). */
+    slots: number
+    chosen: number
+    /** Concedidas que entram sozinhas neste rank (não gastam vaga). */
+    granted: number
+    /** Vagas livres; negativo = excesso. */
+    left: number
+    /** O caster não tem espaço neste rank (nível reduzido): as escolhas ficam preservadas para revisão. */
+    unavailable: boolean
+    restricted?: { slots: number; chosen: number; left: number }
+}
+
+/**
+ * Saldo por rank de um conjurador, na mesma conta de `checkSpellChoices`: preparado conta as preparações (truque não
+ * repete), espontâneo conta o repertório sem as concedidas.
+ */
+export function spellBalance(caster: Caster, state: BuildState, spells: (id: string) => RuleEntry | undefined): BalanceRow[] {
+    const choices = state.spellcasting?.[caster.key] ?? {}
+    const lists = caster.type === 'spontaneous' ? choices.repertoire ?? {} : caster.automaticPrepared ?? choices.prepared ?? {}
+    const curriculum = state.spellcasting?.[`${caster.key}:curriculum`]?.prepared ?? {}
+    const rows: BalanceRow[] = []
+    for (let rank = 0; rank <= 10; rank++) {
+        const restrictedSlots = caster.restricted?.kind === 'curriculum' ? caster.restricted.perDay[rank] ?? 0 : 0
+        // Preparado: a concedida entra no livro e, preparada, ocupa vaga como qualquer outra; só o repertório recebe sem vaga.
+        const granted = caster.type === 'spontaneous' ? (caster.granted ?? []).filter((g) => g.rank === rank).length : 0
+        const raw = (lists[String(rank)] ?? []).map((id) => spells(id)?.id ?? id)
+        const chosen = caster.type === 'spontaneous'
+            ? new Set(raw.filter((id) => !caster.granted?.some((g) => g.id === id && g.rank === rank))).size
+            : rank === 0 ? new Set(raw).size : raw.length
+        const slots = caster.type === 'spontaneous' ? caster.known?.perRank?.[rank] ?? (caster.perDay[rank] ?? 0) : (caster.perDay[rank] ?? 0) - restrictedSlots
+        const rChosen = (curriculum[rank] ?? []).length
+        if (!slots && !chosen && !restrictedSlots && !rChosen && !granted) continue
+        rows.push({
+            rank, slots, chosen, granted, left: slots - chosen, unavailable: (caster.perDay[rank] ?? 0) <= 0,
+            ...(restrictedSlots || rChosen ? { restricted: { slots: restrictedSlots, chosen: rChosen, left: restrictedSlots - rChosen } } : {}),
+        })
+    }
+    return rows
+}
+
+/**
+ * Escolhas guardadas para uma fonte de arquétipo que o personagem não tem mais (`archetype:<classe>` sem o talento).
+ * Só essa origem é dada como ausente com certeza: `class` e `class:font` somem do resultado também quando a conjuração é
+ * mista, falta a tabela ou o catálogo ainda carrega, e aí apagar perderia dado válido. Com magia que o catálogo ainda não
+ * resolve, o estado é transitório e nada é marcado. Nada é apagado aqui: voltar a fonte reativa as escolhas.
+ */
+export function orphanSpellChoices(state: BuildState, casters: Caster[], spells: (id: string) => RuleEntry | undefined, warnings: Warning[]) {
+    const live = new Set(casters.map((c) => c.key))
+    for (const [key, c] of Object.entries(state.spellcasting ?? {})) {
+        if (!key.startsWith('archetype:') || live.has(key)) continue
+        const ids = [...Object.values(c.repertoire ?? {}).flat(), ...Object.values(c.prepared ?? {}).flat(), ...(c.spellbook ?? []), ...(c.signature ?? [])]
+        if (!ids.length || ids.some((id) => !spells(id))) continue
+        const names = [...new Set(ids)].slice(0, 4).map((id) => spells(id)?.name ?? id).join(', ')
+        warnings.push({ code: 'SPELL_ORPHAN', level: 'warn', ref: `spells:orphan:${key}`, message: tr(
+            `Há ${ids.length} magia(s) guardadas para uma fonte que o personagem não tem mais (${key}): ${names}. Elas voltam se a fonte voltar; senão, remova.`,
+            `${ids.length} spell(s) are stored for a source the character no longer has (${key}): ${names}. They return if the source returns; otherwise remove them.`) })
+    }
+}
+
+export type SpellField = 'repertoire' | 'prepared' | 'spellbook' | 'signature'
+
+/** Campos guardados que não valem para o tipo da fonte (prepared/spellbook em espontâneo, repertoire em preparado…). */
+export function mismatchedFields(caster: Caster, choices: CasterChoices): SpellField[] {
+    const out: SpellField[] = []
+    const has = (v?: Record<string, string[]> | string[]) => !!v && (Array.isArray(v) ? v.length > 0 : Object.values(v).some((l) => l.length > 0))
+    if (caster.key === 'class:font') return out
+    if (caster.type === 'spontaneous') {
+        if (has(choices.prepared)) out.push('prepared')
+        if (has(choices.spellbook)) out.push('spellbook')
+    } else {
+        if (has(choices.repertoire)) out.push('repertoire')
+        if (has(choices.signature)) out.push('signature')
+        // `spellbook` não entra: a importação o grava para todo preparado (Cleric, Druid…) e a lista inteira não usa livro.
+    }
+    return out
+}
+
+/** Avisa campos que não valem para a fonte atual (por exemplo, o Wizard virou Sorcerer): guardados, não apagados. */
+function checkFieldMismatch(state: BuildState, casters: Caster[], warnings: Warning[]) {
+    for (const caster of casters) {
+        const choices = state.spellcasting?.[caster.key] ?? {}
+        for (const field of mismatchedFields(caster, choices)) warnings.push({ code: 'SPELL_FIELD_MISMATCH', level: 'warn', ref: `spells:${caster.key}:field:${field}`, message: tr(
+            `${caster.name}: há magias guardadas em "${field}", que ${caster.type === 'spontaneous' ? 'conjurador espontâneo' : 'conjurador preparado'} não usa. Elas não contam; remova-as ou volte a classe.`,
+            `${caster.name}: spells are stored under "${field}", which a ${caster.type === 'spontaneous' ? 'spontaneous' : 'prepared'} caster does not use. They don't count; remove them or restore the class.`) })
+        const curriculum = state.spellcasting?.[`${caster.key}:curriculum`]?.prepared
+        if (caster.restricted?.kind !== 'curriculum' && curriculum && Object.values(curriculum).some((l) => l.length)) warnings.push({
+            code: 'SPELL_FIELD_MISMATCH', level: 'warn', ref: `spells:${caster.key}:field:curriculum`, message: tr(
+                `${caster.name}: há preparações de currículo, mas a fonte não tem escola com currículo. Elas não contam; remova-as ou volte a escola.`,
+                `${caster.name}: curriculum preparations are stored, but the source has no school with a curriculum. They don't count; remove them or restore the school.`) })
+    }
+}
+
+/** Funções puras dos botões do editor (cada uma devolve o novo valor, sem mexer no que recebeu). */
+export function swapSpellAt(prev: string[], at: number, expectedId: string, id: string, rule: { unique: boolean; granted?: (id: string) => boolean }):
+    { next: string[]; refused?: 'stale' | 'duplicate' | 'granted' } {
+    if (prev[at] !== expectedId) return { next: prev, refused: 'stale' }
+    if (rule.granted?.(id)) return { next: prev, refused: 'granted' }
+    if (rule.unique && prev.some((x, i) => x === id && i !== at)) return { next: prev, refused: 'duplicate' }
+    return { next: prev.map((x, i) => (i === at ? id : x)) }
+}
+/** Repete a preparação: só enquanto couber nas vagas. */
+export function copySpellAt(prev: string[], at: number, limit: number): string[] {
+    return prev[at] && prev.length < limit ? [...prev, prev[at]] : prev
+}
+/** Tira o excesso: mantém as `keep` primeiras (as concedidas, que não gastam vaga, ficam fora da conta). */
+export function trimSpells(prev: string[], keep: number, granted: (id: string) => boolean = () => false): string[] {
+    let seen = 0
+    return prev.filter((id) => granted(id) || seen++ < keep)
+}
+export function removeSpellSource(spellcasting: BuildState['spellcasting'], key: string): BuildState['spellcasting'] {
+    const next = { ...spellcasting }
+    delete next[key]
+    return next
+}
+/** Limpa um campo que não vale para a fonte; `curriculum` apaga as preparações de `<chave>:curriculum`. */
+export function clearSpellField(spellcasting: BuildState['spellcasting'], key: string, field: SpellField | 'curriculum'): BuildState['spellcasting'] {
+    if (field === 'curriculum') return removeSpellSource(spellcasting, `${key}:curriculum`)
+    const current = { ...(spellcasting[key] ?? {}) }
+    delete current[field]
+    return { ...spellcasting, [key]: current }
+}
+
+/** Causa e correção de cada aviso de magia, em texto corrido (a mensagem do aviso diz o que, isto diz o porquê e o que fazer). */
+export function spellWarningHelp(code: string): { cause: string; fix: string } | undefined {
+    switch (code) {
+        case 'SPELL_PREPARED_SIZE': return { cause: tr('Há mais preparações do que vagas neste rank, por exemplo depois de reduzir o nível.', 'There are more preparations than slots at this rank, for example after lowering the level.'),
+            fix: tr('Tire as que sobram com ×, ou volte o nível.', 'Remove the extras with ×, or restore the level.') }
+        case 'SPELL_DUPLICATE': return { cause: tr('Truques e repertório não repetem magia; só a preparação de rank 1 ou maior pode.', 'Cantrips and repertoires cannot repeat a spell; only preparing a rank 1+ spell can.'),
+            fix: tr('Tire a cópia ou troque por outra magia.', 'Remove the copy or swap it for another spell.') }
+        case 'SPELL_RANK': return { cause: tr('A magia é de rank maior que o espaço, ou truque e magia estão trocados.', 'The spell outranks the slot, or a cantrip and a spell are mixed up.'),
+            fix: tr('Troque pela mesma magia num espaço de rank igual ou maior, ou escolha outra.', 'Move it to a slot of equal or higher rank, or choose another spell.') }
+        case 'SPELL_TRADITION': return { cause: tr('A magia não está na lista da tradição (a subclasse, a divindade ou o arquétipo mudou a tradição?).', 'The spell is not on the tradition list (did the subclass, deity or archetype change the tradition?).'),
+            fix: tr('Troque a magia, ou volte a tradição se foi sem querer. O GM pode liberar acesso (Aprender Magia).', 'Swap the spell, or restore the tradition if it was by accident. The GM can allow access (Learn a Spell).') }
+        case 'SPELL_NOT_KNOWN': return { cause: tr('Preparar exige que a magia esteja no livro (grimório, familiar ou dirge).', 'Preparing requires the spell to be in the book (spellbook, familiar or dirge).'),
+            fix: tr('Anote a magia no livro ou troque a preparação.', 'Record the spell in the book or change the preparation.') }
+        case 'SPELL_CURRICULUM': return { cause: tr('O currículo da escola só aceita as magias dela, uma por rank.', 'The school curriculum only accepts its own spells, one per rank.'),
+            fix: tr('Troque pela magia do currículo, ou volte a escola.', 'Swap for a curriculum spell, or restore the school.') }
+        case 'SPELL_FONT': return { cause: tr('A Fonte Divina só prepara Curar ou Ferir (ambas com Fonte Versátil).', 'The Divine Font only prepares heal or harm (both with Versatile Font).'),
+            fix: tr('Mude a Fonte ou escolha a magia comum.', 'Change the font or pick a normal slot.') }
+        case 'SIGNATURE_INVALID': return { cause: tr('A assinatura precisa estar no repertório e dentro do limite da fonte (uma por rank de assinatura, ou o total do arquétipo).', 'A signature spell must be in the repertoire and within the source\'s limit (one per signature rank, or the archetype total).'),
+            fix: tr('Escolha outra assinatura ou ponha a magia no repertório.', 'Choose another signature spell or add it to the repertoire.') }
+        case 'REPERTOIRE_SIZE': return { cause: tr('O repertório passou do que a tabela dá; talentos e subclasse também somam.', 'The repertoire exceeds the table; feats and the subclass also add spells.'),
+            fix: tr('Se nenhum talento explica, tire as que sobram.', 'If no feat explains it, remove the extras.') }
+        case 'SPELLBOOK_SIZE': return { cause: tr('O livro tem mais do que a regra dá (dois por nível).', 'The book has more than the rule gives (two per level).'),
+            fix: tr('Confira Aprender Magia, talentos ou subclasse; senão tire as que sobram.', 'Check Learn a Spell, feats or the subclass; otherwise remove the extras.') }
+        case 'HEIGHTEN_NO_GAIN': return { cause: tr('A elevação só dá ganho em certos ranks (Player Core pg. 297).', 'Heightening only grants a benefit at certain ranks (Player Core pg. 297).'),
+            fix: tr('É permitido; prepare outra magia se quiser o ganho.', 'It is allowed; prepare another spell if you want the benefit.') }
+        case 'SPELL_FIELD_MISMATCH': return { cause: tr('Estas magias foram guardadas quando a classe ou a escola era outra e este conjurador não as usa.', 'These spells were stored when the class or school was different and this caster does not use them.'),
+            fix: tr('Volte a classe ou a escola para recuperá-las, ou use "Remover".', 'Restore the class or school to recover them, or use "Remove".') }
+        case 'SPELL_ORPHAN': return { cause: tr('A fonte dessas magias saiu do personagem (arquétipo, classe ou subclasse).', 'The source of these spells left the character (archetype, class or subclass).'),
+            fix: tr('Restaure a fonte para recuperá-las ou remova-as.', 'Restore the source to recover them, or remove them.') }
+        default: return undefined
+    }
+}
+
+export interface CasterNote { kind: 'learn' | 'grant' | 'heighten' | 'signature' | 'restricted' | 'access' | 'tradition'; text: string }
+
+/** Texto de apoio por fonte: o que pode aprender, o que entra sozinho, elevação, assinatura e opções restritas. */
+export function explainCaster(caster: Caster, level: number, name: (id: string) => string): CasterNote[] {
+    const notes: CasterNote[] = []
+    const k = caster.known
+    const top = caster.perDay.reduce((m, n, r) => (n > 0 ? r : m), 0)
+    if (k?.kind === 'list') notes.push({ kind: 'learn', text: tr(`Conhece toda magia comum da lista até o rank ${top}; só prepara. Incomuns e raras pedem acesso (${k.source}).`, `Knows every common spell on the list up to rank ${top}; you only prepare. Uncommon and rare need access (${k.source}).`) })
+    if (k?.kind === 'book') notes.push({ kind: 'learn', text: tr(`${k.name}: ${k.cantrips} truques e ${k.spells} magias no nível ${level}, mais duas por nível, de qualquer rank com espaço (${k.source}). Prepara só do que está no livro.`, `${k.name}: ${k.cantrips} cantrips and ${k.spells} spells at level ${level}, plus two per level of any rank with slots (${k.source}). You prepare only what is in the book.`) })
+    if (k?.kind === 'repertoire') notes.push({ kind: 'learn', text: tr(`Repertório: uma magia por espaço da tabela em cada rank${k.perRank ? ` (${k.perRank.map((n, r) => n ? `${r}:${n}` : '').filter(Boolean).join(' · ')})` : ''}. Para trocar, o Bardo e afins trocam uma magia por outra do mesmo rank ao subir de nível (Player Core pg. 94), ou retreinam no tempo livre, cerca de uma semana (Player Core pg. 440).`, `Repertoire: one spell per table slot at each rank${k.perRank ? ` (${k.perRank.map((n, r) => n ? `${r}:${n}` : '').filter(Boolean).join(' · ')})` : ''}. To swap, the Bard and similar classes trade one spell for another of the same rank when leveling up (Player Core pg. 94), or retrain in downtime, about a week (Player Core pg. 440).`) })
+    if (k?.note) notes.push({ kind: 'learn', text: k.note })
+    if (caster.granted?.length) {
+        const list = caster.granted.map((g) => `${name(g.id)} (${g.from}${caster.type === 'spontaneous' ? `, rank ${g.rank}` : ''})`).join('; ')
+        notes.push({ kind: 'grant', text: caster.type === 'spontaneous'
+            ? tr(`Concedidas ao repertório, sem gastar vaga: ${list}.`, `Granted to the repertoire, without using a slot: ${list}.`)
+            : tr(`Concedidas, entram em ${k?.name ?? 'seu livro'} sem contar no limite dele: ${list}. Preparar uma delas ocupa uma vaga como qualquer outra.`,
+                `Granted, added to ${k?.name ?? 'your book'} without counting toward its limit: ${list}. Preparing one still uses a slot like any other.`) })
+    }
+    notes.push({ kind: 'heighten', text: tr(
+        `Truques sobem ao rank ${Math.ceil(level / 2)}. Magia num espaço maior que o rank dela é elevada (↑); só ganha se tiver Elevada naquele degrau (Player Core pg. 297).`,
+        `Cantrips are heightened to rank ${Math.ceil(level / 2)}. A spell in a higher slot is heightened (↑); it only gains if it has a Heightened entry at that step (Player Core pg. 297).`) })
+    if (caster.signatureCount !== undefined || caster.signatureRanks?.length) notes.push({ kind: 'signature', text: caster.signatureCount !== undefined
+        ? tr(`Assinatura: ${caster.signatureCount} magia(s) do repertório, que podem ser lançadas em qualquer rank acima do seu (${caster.signatures?.length ?? 0}/${caster.signatureCount}).`, `Signature: ${caster.signatureCount} repertoire spell(s) castable at any higher rank (${caster.signatures?.length ?? 0}/${caster.signatureCount}).`)
+        : tr(`Assinatura: uma por rank de espaço (${caster.signatureRanks?.join(', ')}), escolhida entre as do repertório.`, `Signature: one per slot rank (${caster.signatureRanks?.join(', ')}), chosen from the repertoire.`) })
+    if (caster.restricted?.kind === 'curriculum') notes.push({ kind: 'restricted', text: tr('Vaga extra por rank só para magias do currículo da escola, que precisam estar no grimório (Player Core pg. 192).', 'One extra slot per rank only for your school curriculum spells, which must be in the spellbook (Player Core pg. 192).') })
+    if (caster.restricted?.kind === 'font') notes.push({ kind: 'restricted', text: tr('A Fonte Divina enche o rank mais alto de Curar ou Ferir, à parte dos espaços comuns (Player Core pg. 109).', 'The Divine Font fills your highest rank with heal or harm, separate from normal slots (Player Core pg. 109).') })
+    if (caster.accessible?.length && caster.key === 'class') notes.push({ kind: 'access', text: tr(`A divindade dá acesso a: ${caster.accessible.map(name).join(', ')}.`, `Your deity grants access to: ${caster.accessible.map(name).join(', ')}.`) })
+    return notes
 }
 
 /** Foco: as magias de foco concedidas (pelo GrantItem de talentos e características) e o pool (Player Core pg. 298). */

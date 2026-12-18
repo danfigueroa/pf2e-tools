@@ -3765,43 +3765,101 @@ function checkSpellChoices(state, casters, spells, pending, warnings, level = 1)
         missing: 1
       });
     }
-    if (caster.known?.kind === "book") {
-      const book = [...new Set((choices.spellbook ?? []).map((id2) => spells(id2)?.id ?? id2))].filter((id2) => !caster.granted?.some((g) => g.id === id2));
-      const cantrips = book.filter((id2) => spells(id2)?.spell?.cantrip).length;
-      let fromCurriculum = 0;
-      for (const [rank, want] of Object.entries(caster.known.curriculum?.learnByRank ?? {})) {
-        const have = book.filter((id2) => caster.known?.curriculum?.optionsByRank[Number(rank)]?.includes(id2)).length;
-        fromCurriculum += Math.min(want, have);
-        if (!caster.known.curriculum?.optionsByRank[Number(rank)]?.length) warnings.push({
+    const counts = bookCounts(caster, choices, spells);
+    if (counts && caster.known) {
+      const known = caster.known;
+      for (const c of counts.curriculum) {
+        if (!c.options) warnings.push({
           code: "SPELL_CURRICULUM_DATA",
           level: "info",
-          ref: `spells:${caster.key}:book:curriculum:${rank}`,
-          message: tr(`O cat\xE1logo ainda n\xE3o lista o curr\xEDculo de rank ${rank}.`, `The catalog does not list the rank ${rank} curriculum yet.`)
+          ref: `spells:${caster.key}:book:curriculum:${c.rank}`,
+          message: tr(`O cat\xE1logo ainda n\xE3o lista o curr\xEDculo de rank ${c.rank}.`, `The catalog does not list the rank ${c.rank} curriculum yet.`)
         });
-        else if (have < want) pending.push({
-          key: `spells:${caster.key}:book:curriculum:${rank}`,
-          label: tr(`Aprender curr\xEDculo do rank ${rank}`, `Learn rank ${rank} curriculum spells`),
+        else if (c.have < c.want) pending.push({
+          key: `spells:${caster.key}:book:curriculum:${c.rank}`,
+          label: tr(`Aprender curr\xEDculo do rank ${c.rank}`, `Learn rank ${c.rank} curriculum spells`),
           level,
-          missing: want - have
+          missing: c.want - c.have
         });
       }
-      const leveled = book.length - cantrips - fromCurriculum;
       for (const [key, have, want] of [
-        ["cantrips", cantrips, caster.known.cantrips ?? 0],
-        ["spells", leveled, caster.known.spells ?? 0]
+        ["cantrips", counts.cantrips, known.cantrips ?? 0],
+        ["spells", counts.leveled, known.spells ?? 0]
       ]) if (have < want) pending.push({
         key: `spells:${caster.key}:book:${key}`,
-        label: caster.known.name,
+        label: known.name,
         level,
         missing: want - have
       });
-      if (cantrips > (caster.known.cantrips ?? 0) || leveled > (caster.known.spells ?? 0)) {
+      if (counts.cantrips > (known.cantrips ?? 0) || counts.leveled > (known.spells ?? 0)) {
         warnings.push({ code: "SPELLBOOK_SIZE", level: "info", ref: `spells:${caster.key}`, message: tr(
-          `${caster.known.name}: ${cantrips} truques e ${leveled} magias; a regra d\xE1 ${caster.known.cantrips} e ${caster.known.spells}. O resto precisa vir de Aprender Magia, talento ou subclasse.`,
-          `${caster.known.name}: ${cantrips} cantrips and ${leveled} spells; the rule gives ${caster.known.cantrips} and ${caster.known.spells}. The rest must come from Learn a Spell, a feat or the subclass.`
+          `${known.name}: ${counts.cantrips} truques e ${counts.leveled} magias; a regra d\xE1 ${known.cantrips} e ${known.spells}. O resto precisa vir de Aprender Magia, talento ou subclasse.`,
+          `${known.name}: ${counts.cantrips} cantrips and ${counts.leveled} spells; the rule gives ${known.cantrips} and ${known.spells}. The rest must come from Learn a Spell, a feat or the subclass.`
         ) });
       }
     }
+  }
+  orphanSpellChoices(state, casters, spells, warnings);
+  checkFieldMismatch(state, casters, warnings);
+}
+function bookCounts(caster, choices, spells) {
+  const known = caster.known;
+  if (known?.kind !== "book") return void 0;
+  const book = [...new Set((choices.spellbook ?? []).map((id2) => spells(id2)?.id ?? id2))].filter((id2) => !caster.granted?.some((g) => g.id === id2));
+  const cantrips = book.filter((id2) => spells(id2)?.spell?.cantrip).length;
+  let fromCurriculum = 0;
+  const curriculum = [];
+  for (const [rank, want] of Object.entries(known.curriculum?.learnByRank ?? {})) {
+    const options = known.curriculum?.optionsByRank[Number(rank)] ?? [];
+    const have = book.filter((id2) => options.includes(id2)).length;
+    fromCurriculum += Math.min(want, have);
+    curriculum.push({ rank: Number(rank), have, want, options: options.length });
+  }
+  return { total: book.length, cantrips, leveled: book.length - cantrips - fromCurriculum, curriculum };
+}
+function orphanSpellChoices(state, casters, spells, warnings) {
+  const live = new Set(casters.map((c) => c.key));
+  for (const [key, c] of Object.entries(state.spellcasting ?? {})) {
+    if (!key.startsWith("archetype:") || live.has(key)) continue;
+    const ids = [...Object.values(c.repertoire ?? {}).flat(), ...Object.values(c.prepared ?? {}).flat(), ...c.spellbook ?? [], ...c.signature ?? []];
+    if (!ids.length || ids.some((id2) => !spells(id2))) continue;
+    const names = [...new Set(ids)].slice(0, 4).map((id2) => spells(id2)?.name ?? id2).join(", ");
+    warnings.push({ code: "SPELL_ORPHAN", level: "warn", ref: `spells:orphan:${key}`, message: tr(
+      `H\xE1 ${ids.length} magia(s) guardadas para uma fonte que o personagem n\xE3o tem mais (${key}): ${names}. Elas voltam se a fonte voltar; sen\xE3o, remova.`,
+      `${ids.length} spell(s) are stored for a source the character no longer has (${key}): ${names}. They return if the source returns; otherwise remove them.`
+    ) });
+  }
+}
+function mismatchedFields(caster, choices) {
+  const out = [];
+  const has = (v) => !!v && (Array.isArray(v) ? v.length > 0 : Object.values(v).some((l) => l.length > 0));
+  if (caster.key === "class:font") return out;
+  if (caster.type === "spontaneous") {
+    if (has(choices.prepared)) out.push("prepared");
+    if (has(choices.spellbook)) out.push("spellbook");
+  } else {
+    if (has(choices.repertoire)) out.push("repertoire");
+    if (has(choices.signature)) out.push("signature");
+  }
+  return out;
+}
+function checkFieldMismatch(state, casters, warnings) {
+  for (const caster of casters) {
+    const choices = state.spellcasting?.[caster.key] ?? {};
+    for (const field of mismatchedFields(caster, choices)) warnings.push({ code: "SPELL_FIELD_MISMATCH", level: "warn", ref: `spells:${caster.key}:field:${field}`, message: tr(
+      `${caster.name}: h\xE1 magias guardadas em "${field}", que ${caster.type === "spontaneous" ? "conjurador espont\xE2neo" : "conjurador preparado"} n\xE3o usa. Elas n\xE3o contam; remova-as ou volte a classe.`,
+      `${caster.name}: spells are stored under "${field}", which a ${caster.type === "spontaneous" ? "spontaneous" : "prepared"} caster does not use. They don't count; remove them or restore the class.`
+    ) });
+    const curriculum = state.spellcasting?.[`${caster.key}:curriculum`]?.prepared;
+    if (caster.restricted?.kind !== "curriculum" && curriculum && Object.values(curriculum).some((l) => l.length)) warnings.push({
+      code: "SPELL_FIELD_MISMATCH",
+      level: "warn",
+      ref: `spells:${caster.key}:field:curriculum`,
+      message: tr(
+        `${caster.name}: h\xE1 prepara\xE7\xF5es de curr\xEDculo, mas a fonte n\xE3o tem escola com curr\xEDculo. Elas n\xE3o contam; remova-as ou volte a escola.`,
+        `${caster.name}: curriculum preparations are stored, but the source has no school with a curriculum. They don't count; remove them or restore the school.`
+      )
+    });
   }
 }
 function compileFocus(granted, level) {

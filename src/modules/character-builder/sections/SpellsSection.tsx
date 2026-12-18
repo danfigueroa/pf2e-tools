@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Box, ButtonBase, MenuItem, Stack, TextField, Typography } from '@mui/material';
-import { Close as CloseIcon, MenuBookOutlined as BookIcon } from '@mui/icons-material';
+import { Close as CloseIcon, ContentCopy as CopyIcon, MenuBookOutlined as BookIcon, SwapHoriz as SwapIcon } from '@mui/icons-material';
 import { displayFont, gold, ink, parchment, rule, status, TRADITION_COLORS } from '../../../theme';
 import { tr } from '../../../i18n';
 import { ContentPicker } from '../components/ContentPicker';
@@ -9,13 +9,14 @@ import { spellKind, spellName } from '../components/spellText';
 import type { SpellCast } from '../components/descriptionRequest';
 import { attributeLabel } from '../engine/attributes';
 import { proficiencyBonus, rankName } from '../engine/compile';
-import { heightenGain, type Caster, type InnateCaster, type InnateChoice } from '../engine/spells';
+import { clearSpellField, copySpellAt, explainCaster, heightenGain, removeSpellSource, spellBalance, swapSpellAt, trimSpells, type Caster, type InnateCaster, type InnateChoice } from '../engine/spells';
 import type { RuleEntry } from '../rules/types';
 import type { CasterChoices } from '../types';
 import { ActionGlyph, BandHead, Label, PendCount, Pill, SectionHead, SlotCard } from '../components/ui';
 import { cardSx, signed, tint } from '../components/uiTokens';
 import { Breakdown } from '../components/Breakdown';
 import { setChoice, type SectionProps } from './types';
+import { BalanceTable, CasterNotes, SpellWarnings } from './SpellEditorParts';
 
 const TRADITION_LABEL: Record<string, string> = {
   arcane: tr('Arcana', 'Arcane'), divine: tr('Divina', 'Divine'), occult: tr('Oculta', 'Occult'), primal: tr('Primal', 'Primal'),
@@ -24,7 +25,7 @@ const TRADITION_LABEL: Record<string, string> = {
 type Field = 'repertoire' | 'prepared' | 'spellbook' | 'focus0' | 'focus1' | 'rituals' | 'browse' | 'focusChoice' | 'innate' | 'curriculum' | 'curriculumBook' | 'signature' | 'patron';
 type SlotField = 'repertoire' | 'prepared';
 /** `choice`: a chave `focus-choice:<aon_id>` (foco) ou `innate:<id>:<n>` (magia inata) da concessão com opções. */
-type Picking = { caster: string; field: Field; rank: number; choice?: string; bookKind?: 'cantrips' | 'spells' } | null;
+type Picking = { caster: string; field: Field; rank: number; choice?: string; bookKind?: 'cantrips' | 'spells'; replaceAt?: number; replaceId?: string } | null;
 type Viewing = { id: string; cast?: SpellCast; onRemove?: () => void; removeLabel?: string } | null;
 
 export interface SpellsProps extends SectionProps {
@@ -50,7 +51,7 @@ const ACTION_LEGEND = [
 ];
 
 /** Magia escolhida: tocar no nome abre a descrição; o × à parte tira. */
-function SpellChip({ name, onOpen, onRemove, up, from }: { name: string; onOpen: () => void; onRemove?: () => void; up?: { rank: number; gains: boolean; next?: number }; from?: string }) {
+function SpellChip({ name, onOpen, onRemove, onSwap, onCopy, up, from }: { name: string; onOpen: () => void; onRemove?: () => void; onSwap?: () => void; onCopy?: () => void; up?: { rank: number; gains: boolean; next?: number }; from?: string }) {
   return (
     <Box component="span" sx={{
       display: 'inline-flex', alignItems: 'stretch', minHeight: { xs: 40, sm: 32 }, borderRadius: 999, border: `1px solid ${rule}`,
@@ -69,6 +70,18 @@ function SpellChip({ name, onOpen, onRemove, up, from }: { name: string; onOpen:
           </Box>
         )}
       </ButtonBase>
+      {onSwap && (
+        <ButtonBase onClick={onSwap} aria-label={tr(`Trocar ${name}`, `Swap ${name}`)} title={tr('Trocar por outra magia', 'Swap for another spell')}
+          sx={{ px: 0.75, borderLeft: `1px solid ${rule}`, color: ink.secondary, minWidth: { xs: 40, sm: 32 }, '&:hover': { color: ink.primary, bgcolor: parchment.sunken } }}>
+          <SwapIcon sx={{ fontSize: 16 }} />
+        </ButtonBase>
+      )}
+      {onCopy && (
+        <ButtonBase onClick={onCopy} aria-label={tr(`Preparar ${name} de novo`, `Prepare ${name} again`)} title={tr('Preparar de novo (repetir)', 'Prepare again (repeat)')}
+          sx={{ px: 0.75, borderLeft: `1px solid ${rule}`, color: ink.secondary, minWidth: { xs: 40, sm: 32 }, '&:hover': { color: ink.primary, bgcolor: parchment.sunken } }}>
+          <CopyIcon sx={{ fontSize: 15 }} />
+        </ButtonBase>
+      )}
       {onRemove && (
         <ButtonBase onClick={onRemove} aria-label={tr(`Tirar ${name}`, `Remove ${name}`)} title={tr('Tirar', 'Remove')}
           sx={{ px: 0.875, borderLeft: `1px solid ${rule}`, color: ink.secondary, minWidth: { xs: 40, sm: 32 }, '&:hover': { color: status.error, bgcolor: parchment.sunken } }}>
@@ -99,6 +112,7 @@ function RowHead({ title, note, count, full, over }: { title: ReactNode; note?: 
 export function SpellsSection({ state, update, compiled, canEdit, core, index, mesaRules, spells: entries }: SpellsProps) {
   const [picking, setPicking] = useState<Picking>(null);
   const [viewing, setViewing] = useState<Viewing>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const spells = useMemo(() => [...new Map(entries.map((entry) => [entry.id, entry])).values()], [entries]);
   const entryOf = (id: string) => index.get(id) ?? spells.find((s) => s.id === id);
   const name = (id: string) => { const entry = entryOf(id); return entry ? spellName(entry) : id; };
@@ -174,8 +188,32 @@ export function SpellsSection({ state, update, compiled, canEdit, core, index, m
     const limit = slotLimit(caster, p.field, p.rank);
     const unique = p.field === 'repertoire' || p.rank === 0;
     const isGranted = (x: string) => p.field === 'repertoire' && !!caster.granted?.some((g) => g.id === x && g.rank === p.rank);
+    if (p.replaceAt !== undefined && p.replaceId !== undefined) {
+      // Trocar mantém a posição; confere que o item ainda é o mesmo e recusa duplicada ou concedida, avisando.
+      const at = p.replaceAt;
+      const expected = p.replaceId;
+      const current = state.spellcasting[p.caster]?.[p.field as SlotField]?.[String(p.rank)] ?? [];
+      const result = swapSpellAt(current, at, expected, id, { unique, granted: isGranted });
+      if (result.refused) setNotice(result.refused === 'stale' ? tr('A lista mudou antes da troca; nada foi trocado.', 'The list changed before the swap; nothing was swapped.')
+        : result.refused === 'duplicate' ? tr('Esta magia já está neste rank; nada foi trocado.', 'This spell is already at this rank; nothing was swapped.')
+          : tr('Esta magia já é concedida pela fonte; nada foi trocado.', 'This spell is already granted by the source; nothing was swapped.'));
+      else {
+        setNotice(null);
+        changeList(p.caster, p.field, p.rank, (prev) => swapSpellAt(prev, at, expected, id, { unique, granted: isGranted }).next);
+      }
+      setPicking(null);
+      return;
+    }
     changeList(p.caster, p.field, p.rank, (prev) => prev.filter((x) => !isGranted(x)).length >= limit || (unique && prev.includes(id)) || isGranted(id) ? prev : [...prev, id]);
   };
+  const copyAt = (caster: string, rank: number, i: number, limit: number) =>
+    changeList(caster, 'prepared', rank, (prev) => copySpellAt(prev, i, limit));
+  /** Corrige excesso (por exemplo depois de reduzir o nível): tira as últimas `n`, por ação explícita da pessoa. */
+  const trimTo = (caster: string, field: SlotField, rank: number, keep: number, granted?: (id: string) => boolean) =>
+    changeList(caster, field, rank, (prev) => trimSpells(prev, keep, granted));
+  const TrimButton = ({ over, onTrim }: { over: number; onTrim: () => void }) => (
+    <Box><Pill look="add" onClick={onTrim}>{tr(`Tirar as ${over} últimas (acima do limite)`, `Remove the last ${over} (over the limit)`)}</Pill></Box>
+  );
   const removeAt = (caster: string, field: SlotField | 'spellbook', rank: number, i: number) =>
     changeList(caster, field, rank, (prev) => prev.filter((_, j) => j !== i));
 
@@ -236,10 +274,11 @@ export function SpellsSection({ state, update, compiled, canEdit, core, index, m
   const view = (id: string, onRemove?: () => void, removeLabel?: string, slotRank?: number) =>
     setViewing({ id, cast: castFor(entryOf(id), slotRank), onRemove: canEdit ? onRemove : undefined, removeLabel });
   /** As magias escolhidas e um botão para preencher uma vaga livre. */
-  const spellChips = (ids: string[], onRemove: (i: number) => void, onAdd: () => void, empty = 1, slotRank?: number) => (
+  const spellChips = (ids: string[], onRemove: (i: number) => void, onAdd: () => void, empty = 1, slotRank?: number, opts?: { onSwap?: (i: number) => void; onCopy?: (i: number) => void }) => (
     <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
       {ids.map((id, i) => (
-        <SpellChip key={`${id}-${i}`} name={name(id)} up={upOf(id, slotRank)} onOpen={() => view(id, () => onRemove(i), undefined, slotRank)} onRemove={canEdit ? () => onRemove(i) : undefined} />
+        <SpellChip key={`${id}-${i}`} name={name(id)} up={upOf(id, slotRank)} onOpen={() => view(id, () => onRemove(i), undefined, slotRank)} onRemove={canEdit ? () => onRemove(i) : undefined}
+          onSwap={canEdit && opts?.onSwap ? () => opts.onSwap!(i) : undefined} onCopy={canEdit && opts?.onCopy && empty > 0 ? () => opts.onCopy!(i) : undefined} />
       ))}
       {canEdit && empty > 0 && <Pill look="add" onClick={onAdd}>{tr('+ Escolher', '+ Choose')}</Pill>}
     </Box>
@@ -343,8 +382,8 @@ export function SpellsSection({ state, update, compiled, canEdit, core, index, m
         .filter(({ n, r, want }) => n > 0 || want > 0 || c.repertoire?.[String(r)]?.length);
       return wrap(<>
         {head(known?.name ?? tr('Repertório', 'Repertoire'))}
-        <Box sx={{ fontSize: 14 }}>{tr('Escolha as magias que você conhece em cada rank. Para trocar uma escolha, use × e preencha a vaga que abriu.',
-          'Choose the spells you know at each rank. To replace a choice, use × and fill the space it leaves.')}</Box>
+        <Box sx={{ fontSize: 14 }}>{tr('Escolha as magias que você conhece em cada rank. Para trocar uma, use ↔ (a posição fica) ou × para liberar a vaga.',
+          'Choose the spells you know at each rank. To replace one, use ↔ (it keeps its place) or × to free the space.')}</Box>
         {rows.map(({ n, r, want }) => {
           const all = c.repertoire?.[String(r)] ?? [];
           // As concedidas pela subclasse entram sozinhas, sem ×; a mesma magia escolhida à mão (importação) não conta de novo.
@@ -364,10 +403,12 @@ export function SpellsSection({ state, update, compiled, canEdit, core, index, m
               <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
                 {own.map(({ id, i }) => (
                   <SpellChip key={`${id}-${i}`} name={name(id)} up={upOf(id, r || undefined)} onOpen={() => view(id, () => removeAt(caster.key, 'repertoire', r, i), undefined, r || undefined)}
-                    onRemove={canEdit ? () => removeAt(caster.key, 'repertoire', r, i) : undefined} />
+                    onRemove={canEdit ? () => removeAt(caster.key, 'repertoire', r, i) : undefined}
+                    onSwap={canEdit ? () => setPicking({ caster: caster.key, field: 'repertoire', rank: r, replaceAt: i, replaceId: id }) : undefined} />
                 ))}
                 {canEdit && left > 0 && <Pill look="add" onClick={() => setPicking({ caster: caster.key, field: 'repertoire', rank: r })}>{tr('+ Escolher', '+ Choose')}</Pill>}
               </Box>
+              {canEdit && left < 0 && <TrimButton over={-left} onTrim={() => trimTo(caster.key, 'repertoire', r, want, (x) => granted.some((g) => g.id === x))} />}
             </Box>
           );
         })}
@@ -408,8 +449,10 @@ export function SpellsSection({ state, update, compiled, canEdit, core, index, m
               {caster.automaticPrepared?.[r]
                 ? <Box sx={{ display: 'flex', gap: .75, flexWrap: 'wrap' }}>{[...new Set(chosen)].map((id) =>
                   <SpellChip key={id} name={name(id)} from={`×${chosen.filter((x) => x === id).length}`} onOpen={() => view(id, undefined, undefined, r)} />)}</Box>
-                : spellChips(chosen, (i) => removeAt(caster.key, 'prepared', r, i), () => setPicking({ caster: caster.key, field: 'prepared', rank: r }), left, r || undefined)}
-                  </Box>
+                : spellChips(chosen, (i) => removeAt(caster.key, 'prepared', r, i), () => setPicking({ caster: caster.key, field: 'prepared', rank: r }), left, r || undefined,
+                  { onSwap: (i) => setPicking({ caster: caster.key, field: 'prepared', rank: r, replaceAt: i, replaceId: chosen[i] }), onCopy: r > 0 ? (i) => copyAt(caster.key, r, i, n) : undefined })}
+              {canEdit && left < 0 && !caster.automaticPrepared?.[r] && <TrimButton over={-left} onTrim={() => trimTo(caster.key, 'prepared', r, n)} />}
+            </Box>
           );
         })}
         {restrictedRanks.map(({ n, r }) => {
@@ -511,11 +554,16 @@ export function SpellsSection({ state, update, compiled, canEdit, core, index, m
             </TextField>
           )}
           {caster.source && <Box sx={{ fontSize: 12, color: ink.secondary }}>{tr(`Tabela: ${caster.source} · ${rankName(caster.rank)}`, `Table: ${caster.source} · ${rankName(caster.rank)}`)}</Box>}
+          <BalanceTable rows={spellBalance(caster, state, entryOf)} />
+          <CasterNotes notes={explainCaster(caster, compiled.level, name)} />
           {knownBlock(caster)}
           {caster.type === 'prepared' ? preparedBlock(caster) : signatureBlock(caster)}
-          {[...new Set(compiled.warnings.filter((w) => w.ref === `spells:${caster.key}` ||
-            w.ref?.startsWith(`spells:${caster.key}:`) && (caster.key !== 'class' || w.ref !== 'spells:class:font' && !w.ref.startsWith('spells:class:font:')))
-            .map((w) => w.message))].map((message) => <Box key={message} sx={{ color: status.warning, fontSize: 13 }}>{message}</Box>)}
+          <SpellWarnings warnings={compiled.warnings.filter((w) => w.ref === `spells:${caster.key}` ||
+            w.ref?.startsWith(`spells:${caster.key}:`) && (caster.key !== 'class' || w.ref !== 'spells:class:font' && !w.ref.startsWith('spells:class:font:')))}
+            action={canEdit ? (w) => {
+              const field = w.code === 'SPELL_FIELD_MISMATCH' ? w.ref?.split(':field:')[1] : undefined;
+              return field ? <Pill look="add" onClick={() => update((st) => ({ ...st, spellcasting: clearSpellField(st.spellcasting, caster.key, field as 'repertoire') }))}>{tr('Remover', 'Remove')}</Pill> : null;
+            } : undefined} />
         </Box>
       </Box>
     );
@@ -586,6 +634,7 @@ export function SpellsSection({ state, update, compiled, canEdit, core, index, m
   const pickingCaster = picking && compiled.casters.find((c) => c.key === picking.caster);
   const bookOf = (p: NonNullable<Picking>) => new Set((p.field === 'rituals' ? learned : lists(p.caster).spellbook) ?? []);
   const pickerTitle = (p: NonNullable<Picking>) => {
+    if (p.replaceId) return tr(`Trocar ${name(p.replaceId)} por…`, `Swap ${name(p.replaceId)} for…`);
     if (p.field === 'rituals') return tr('Rituais', 'Rituals');
     if (p.field === 'browse') return pickingCaster?.known?.name ?? tr('Lista', 'List');
     if (p.field === 'signature') return tr('Escolher magia de assinatura', 'Choose signature spell');
@@ -618,11 +667,23 @@ export function SpellsSection({ state, update, compiled, canEdit, core, index, m
           ))}
         </Box>
       </Box>
+      {notice && <Box role="status" sx={{ color: status.warning, fontSize: 13 }}>{notice}</Box>}
       {compiled.casters.length === 0 && (
         <Typography color="text.secondary">{tr('Esta classe não conjura magias por espaço. Magias de foco ficam abaixo.', 'This class has no spell slots. Focus spells are below.')}</Typography>
       )}
       {compiled.casters.map(casterCard)}
       {compiled.innate.map(innateCard)}
+      {compiled.warnings.filter((w) => w.code === 'SPELL_ORPHAN').map((w) => {
+        const key = (w.ref ?? '').replace('spells:orphan:', '');
+        return (
+          <Box key={key} data-builder-slot={w.ref} sx={[cardSx, { p: 1.5, display: 'flex', flexDirection: 'column', gap: 1 }]}>
+            <Label>{tr('Magias sem fonte', 'Spells without a source')}</Label>
+            <SpellWarnings warnings={[w]} />
+            {/* Catálogo ainda carregando: estado transitório, sem botão de apagar. */}
+            {canEdit && compiled.missingRefs.length === 0 && <Box><Pill look="add" onClick={() => update((st) => ({ ...st, spellcasting: removeSpellSource(st.spellcasting, key) }))}>{tr('Remover estas magias', 'Remove these spells')}</Pill></Box>}
+          </Box>
+        );
+      })}
 
       <Box sx={[cardSx, { p: 1.5, display: 'flex', flexDirection: 'column', gap: 1.25 }]}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
