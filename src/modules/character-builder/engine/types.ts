@@ -1,7 +1,8 @@
 /* i18n-ignore-file */
 // Tipos do motor (MOTOR-DE-REGRAS). TS puro: nada de React, rede nem `character-viewer/`, para o `check-builder` rodar.
 import type { AttributeKey, RuleEntry } from '../rules/types'
-import type { MesaRules } from '../types'
+import type { CompanionRequirement } from './companions'
+import type { BuildState, MesaRules } from '../types'
 import type { BoostGroup } from './attributes'
 import type { SkillSlot } from './skills'
 import type { ChildSlot, TakenFeat } from './feats'
@@ -103,6 +104,8 @@ export interface SkillResult {
 }
 
 export interface Compiled {
+    companions: BuildState['companions']
+    companionRequirements: CompanionRequirement[]
     level: number
     attributes: AttributeResult
     skills: SkillResult
@@ -160,6 +163,7 @@ export interface Compiled {
     saveChoices: { key: string; level: number; label: string; rank: Rank; chosen?: string }[]
     /** Para avaliar a elegibilidade de candidatos no seletor (o mesmo contexto do motor). */
     prereq: PrereqContext
+    featEligibility: (slot: string, level: number, entry: RuleEntry) => TakenFeat['prereq']
     /** Traços que valem para talentos de ancestralidade (ancestralidade e herança versátil). */
     ancestryTraits: string[]
     /** Conjuradores e foco (F5). */

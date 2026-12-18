@@ -7,13 +7,14 @@
 // - CD de classe = 10 + proficiência + atributo-chave (Player Core pg. 27); as 29 classes Remaster da AON começam
 //   "Trained in <classe> class DC".
 // O que o motor ainda não calcula (características de classe acima do 1º nível, talentos, itens) vira aviso, nunca número.
+import { compileCompanions } from './companions'
 import { grantedFeat } from './rulesIndex'
 import { tr } from '../../../i18n'
 import type { BuildState } from '../types'
 import type { RuleEntry } from '../rules/types'
 import { attributeLabel, compileAttributes } from './attributes'
 import { backgroundLoreChoice, compileSkills } from './skills'
-import { compileFeats, ownedPredicate, prereqWarnings, rankTarget, slugOf } from './feats'
+import { compileFeats, featHistory, ownedPredicate, rankTarget, slugOf } from './feats'
 import type { PrereqContext } from './prereqs'
 import { checkSpellChoices, compileArchetypeCasters, compileCasters, compileFocus, compileInnate, focusGrants } from './spells'
 import {
@@ -98,6 +99,17 @@ function sourceWarnings(entry: RuleEntry, ctx: CompileContext, ref: string, warn
 }
 
 export function compileBuild(state: BuildState, baseCtx: CompileContext): Compiled {
+    const compiled = compileSnapshot(state, baseCtx)
+    const featEligibility = featHistory(compiled.taken, compiled.featChildren, state, compiled.warnings,
+        (at) => compileSnapshot({ ...at, inventory: [], formulas: [], companions: [] }, baseCtx))
+    const companionConfig = compileCompanions(state, adjustedClass(baseCtx.rules.get(state.class.id),
+        selectedClassArchetype(state.choices[CLASS_ARCHETYPE], baseCtx.rules.get(state.class.id))),
+    compiled.taken, compiled.classChoices, baseCtx.rules, compiled.pending, compiled.warnings)
+    compiled.pending.sort((a, b) => a.level - b.level)
+    return { ...compiled, ...companionConfig, featEligibility }
+}
+
+function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compiled, 'featEligibility' | 'companions' | 'companionRequirements'> {
     // Conteúdo caseiro do build (origem e talentos `custom:`) por cima do catálogo.
     const ctx: CompileContext = { ...baseCtx, rules: withCustom(baseCtx.rules, state) }
     const { rules } = ctx
@@ -361,23 +373,6 @@ export function compileBuild(state: BuildState, baseCtx: CompileContext): Compil
     if (deity && state.origin.sanctification && !(sanctification?.options ?? []).includes(state.origin.sanctification)) {
         warnings.push({ code: 'SANCTIFICATION', level: 'warn', ref: 'class-deity', message: tr(`${deity.name} não permite essa santificação.`, `${deity.name} doesn't allow that sanctification.`) })
     }
-    // Treinos fixos ou à escolha dos talentos escolhidos ("ActiveEffectLike upgrade system.skills.X.rank 1"), no nível do slot.
-    const featTrained = Object.entries(state.choices).flatMap(([key, choice]) => {
-        const m = /-feat-(\d+)$/.exec(key)
-        if (!m || !('id' in choice)) return []
-        const entry = rules.get(choice.id)
-        return (entry?.rules ?? []).flatMap((r) => {
-            if (r.key !== 'ActiveEffectLike' || r.mode !== 'upgrade' || r.value !== 1 || r.predicate || r.situational || typeof r.path !== 'string') return []
-            const fixed = /^system\.skills\.([a-z]+)\.rank$/.exec(r.path)?.[1]
-            const flag = /^system\.skills\.\{item\|flags\.system\.rulesSelections\.([A-Za-z]+)\}\.rank$/.exec(r.path)?.[1]
-            const picked = flag ? state.choices[`${key}/choice:${flag}`] : undefined
-            const skill = fixed ?? (picked && 'value' in picked ? picked.value : undefined)
-            return skill ? [{ ref: `skill:${skill}`, level: Number(m[1]), source: entry!.name }] : []
-        })
-    })
-    const skills = compileSkills(state, background, cls, attrs.intAt1, attrs.intGains, cls?.class?.skillIncreaseLevels ?? [], pending, warnings, archetypeId, subclassTrained, featTrained)
-    for (const s of skills.slots) used.add(s.key)
-
     // Talentos por nível: slots da classe e das variantes, concessões e efeitos.
     const flags = variantFlags(state, ctx.mesaRules)
     const slots = featSlots(cls, flags)
@@ -396,14 +391,32 @@ export function compileBuild(state: BuildState, baseCtx: CompileContext): Compil
         slots.push({ key: `extra-${extra.kind}-feat-${extra.level}-${i + 1}`, kind: extra.kind, level: extra.level, label: tr('Talento concedido (ajuste)', 'Granted feat (adjustment)') })
         if (extra.level <= level) warnings.push({ code: 'MANUAL_FEAT_SLOT', level: 'info', ref: 'manual', message: tr(`Slot de talento extra à mão no nível ${extra.level}.`, `Extra feat slot by hand at level ${extra.level}.`) }) // i18n-ok: código do aviso
     }
+    // Treinos fixos ou à escolha dos talentos escolhidos ("ActiveEffectLike upgrade system.skills.X.rank 1"), no nível do slot.
+    const featTrained = slots.flatMap(({ key, level: at }) => {
+        const choice = state.choices[key]
+        if (at > level || !choice || !('id' in choice)) return []
+        const entry = rules.get(choice.id)
+        return (entry?.rules ?? []).flatMap((r) => {
+            if (r.key !== 'ActiveEffectLike' || r.mode !== 'upgrade' || r.value !== 1 || r.predicate || r.situational || typeof r.path !== 'string') return []
+            const fixed = /^system\.skills\.([a-z]+)\.rank$/.exec(r.path)?.[1]
+            const flag = /^system\.skills\.\{item\|flags\.system\.rulesSelections\.([A-Za-z]+)\}\.rank$/.exec(r.path)?.[1]
+            const picked = flag ? state.choices[`${key}/choice:${flag}`] : undefined
+            const skill = fixed ?? (picked && 'value' in picked ? picked.value : undefined)
+            return skill ? [{ ref: `skill:${skill}`, level: at, source: entry!.name }] : []
+        })
+    })
+    const skills = compileSkills(state, background, cls, attrs.intAt1, attrs.intGains, cls?.class?.skillIncreaseLevels ?? [], pending, warnings, archetypeId, subclassTrained, featTrained)
+    for (const s of skills.slots) used.add(s.key)
+
     const ancestryTraits = [ancestry?.name, ...(heritage && !heritage.heritage?.ancestry ? [heritage.name] : [])].filter((t): t is string => !!t)
     const prereqContext = (): PrereqContext => ({
             level, className: cls?.name, ancestryName: ancestry?.name, heritageName: heritage?.name, has,
+            known: (name) => !!rules.byName(name, 'feat') || (c?.features ?? []).some((f) => f.name.toLowerCase() === name),
             skillRank: (s) => skills.result.rank[s], loreRank: (l) => skills.result.lores.find((x) => x.key === `lore:${l.replace(/\s+/g, '-')}`)?.rank ?? 0,
             stat: { perception: proficiency.perception, fortitude: proficiency.fortitude, reflex: proficiency.reflex, will: proficiency.will },
             attribute: mod, deity: state.origin.deity,
         })
-    const feats = compileFeats(state, slots, rules, { level, className: cls?.name, ancestryTraits, awarded, has, prereqContext, missing: missingRefs }, warnings)
+    const feats = compileFeats(state, slots, rules, { level, className: cls?.name, ancestryTraits, awarded, has, missing: missingRefs }, warnings)
     for (const t of feats.taken) {
         const required = Object.entries(CLASS_ARCHETYPES).find(([, a]) => a.dedication === t.entry.id)
         if (required && archetypeId !== required[0]) {
@@ -596,12 +609,21 @@ export function compileBuild(state: BuildState, baseCtx: CompileContext): Compil
     // 7. Magias: o conjurador da classe e o foco (as magias de foco são escolha do jogador: o Foundry quase nunca as concede
     // por regra). Guardadas em `spellcasting.focus.repertoire` — "0" truques de foco, "1" magias de foco.
     const subclasses = classChoices.filter((slot) => slot.chosen && slot.level <= level).map((slot) => rules.get(slot.chosen)).filter((e): e is RuleEntry => !!e)
-    const casters = compileCasters(state, cls, { level, keyAttribute, mod, spellRank: proficiency.spell, table: ctx.tables?.spellSlots, subclasses }, pending, warnings, used)
-    // Magia concedida de outra tradição (o Breathe Fire do mistério Flames) pode estar fora das listas carregadas.
-    for (const g of casters.flatMap((c) => c.granted ?? [])) if (!rules.get(g.id)) missingRefs.add(g.id)
+    const spells = (id: string) => rules.get(id)
+    const subclassSlots = Object.fromEntries(classChoices.flatMap((slot) => slot.chosen ? [[slot.chosen, slot.key]] : []))
+    const casters = compileCasters(state, cls, {
+        level, keyAttribute, mod, spellRank: proficiency.spell, table: ctx.tables?.spellSlots, subclasses, subclassSlots,
+        deity, spells, spellByName: (name) => rules.byName(name, 'spell'), taken: feats.taken.map((t) => t.entry),
+    }, pending, warnings, used)
     casters.push(...compileArchetypeCasters(state, feats.taken, {
         level, mod, keyAttribute, classArchetype: archetypeId, table: ctx.tables?.spellSlots?.archetype, classByName: (n) => rules.byName(n, 'class'),
+        spells, subclassFor: (slot) => feats.taken.find((t) => t.limited && t.slot.startsWith(`${slot}/`))?.entry,
     }, pending, warnings, used))
+    // Concessões de outras tradições e opções restritas podem estar fora das listas carregadas.
+    for (const caster of casters) for (const id of [
+        ...(caster.granted ?? []).map((g) => g.id), ...(caster.accessible ?? []),
+        ...Object.values(caster.restricted?.optionsByRank ?? {}).flat(),
+    ]) if (!spells(id)) missingRefs.add(id)
     checkSpellChoices(state, casters, (id) => rules.get(id), pending, warnings, level)
     // Foco: o que a classe, a subclasse e os talentos concedem (texto da AON) mais o que o jogador escolheu à mão.
     const focusSources = [
@@ -639,10 +661,6 @@ export function compileBuild(state: BuildState, baseCtx: CompileContext): Compil
         state, { level, mod, skillRank: (s) => skills.result.rank[s as keyof typeof skills.result.rank] ?? 0, spells: (id) => rules.get(id),
             castingAttribute: casters[0]?.attribute ?? null },
         pending, warnings, used, missingRefs)
-    // Pré-requisitos com os ranks finais (os de talentos, características e ajustes já entraram acima).
-    prereqWarnings(feats.taken, { ...prereqContext(), focusPool: focus.points > 0,
-        senses: [...(ancestry?.ancestry?.senses ?? []), ...(heritage?.ancestry?.senses ?? []), ...feats.mods.senses] }, warnings)
-
     // 5. Derivados.
     const part = (label: string, value: number) => ({ label, value })
     const attrPart = (key: keyof typeof mod) => part(attributeLabel(key), mod[key])
@@ -714,7 +732,8 @@ export function compileBuild(state: BuildState, baseCtx: CompileContext): Compil
         classFeatures: features,
         classChoices,
         saveChoices,
-        prereq: prereqContext(),
+        prereq: { ...prereqContext(), focusPool: focus.points > 0,
+            senses: [...(ancestry?.ancestry?.senses ?? []), ...(heritage?.ancestry?.senses ?? []), ...feats.mods.senses] },
         ancestryTraits,
         casters,
         innate,

@@ -10,6 +10,7 @@ export interface PrereqPart {
     result: PrereqResult
     /** Motivo legível quando reprova. */
     reason?: string
+    code?: 'DEDICATION_LOCK'
 }
 
 export interface PrereqContext {
@@ -19,12 +20,14 @@ export interface PrereqContext {
     heritageName?: string
     /** Nomes (minúsculas) de talentos e características que o personagem tem até o nível do slot. */
     has: Set<string>
+    /** Nomes conhecidos no catálogo, inclusive quando usados numa alternativa. */
+    known?: (name: string) => boolean
     skillRank: (skill: SkillKey) => Rank
     loreRank: (lore: string) => Rank
     stat: Partial<Record<'perception' | 'fortitude' | 'reflex' | 'will', Rank>>
     attribute: Record<AttributeKey, number>
     deity?: string
-    /** Só com os números finais (a reavaliação depois de compilar): tem pontos de foco, e os sentidos. */
+    /** Fontes de foco e sentidos já concedidos no retrato da aquisição. */
     focusPool?: boolean
     senses?: string[]
 }
@@ -116,7 +119,7 @@ function evalOne(raw: string, ctx: PrereqContext): PrereqPart {
     // "can't have a patron deity" (Godless Healing): a divindade é escolha do build.
     if (/^(you )?can['’]?t have a (patron )?deity$/.test(lower)) return ctx.deity ? { text, result: 'fail', reason: tr('não pode ter divindade', "can't have a deity") } : { text, result: 'ok' }
     // Nome com cara de talento (palavras com inicial maiúscula, sem verbo) que o personagem não tem: reprova.
-    if (/^[A-Z][\w'’-]*( [A-Z(][\w'’()-]*)*$/.test(text) && text.split(' ').length <= 5) {
+    if (ctx.known?.(lower) || /^[A-Z][\w'’-]*( [A-Z(][\w'’()-]*)*$/.test(text) && text.split(' ').length <= 5) {
         return { text, result: 'fail', reason: tr(`precisa de ${text}`, `needs ${text}`) }
     }
     return { text, result: 'unknown' }

@@ -107,8 +107,8 @@ efetivo se o item puder ser investido.
 
 Regras:
 
-- **Preparado de grimório** (Mago, Magus, arquétipo de Mago): `spells` = grimório **e** `prepared` = do dia. Gerar já
-  com `spells` preenchido (o `normalizeSpellCasters` continua idempotente).
+- **Preparado de grimório** (Mago, Magus, arquétipo de Mago): o retrato já traz as magias preparadas em `spells` e mantém os IDs do grimório em `covil.spellcasting`. Na importação Pathbuilder, preserve o grimório original ao normalizar `prepared` para `spells`.
+- **Currículo e Fonte Divina**: publique blocos separados com os espaços restritos. O currículo desconta suas vagas do bloco comum; a Fonte é adicional. Preserve a posição histórica de `Cleric Font` antes de `Cleric`.
 - `perDay[rank]` = slots do rank (índice 0 = truques). Magus: sem slots que a classe não tem.
 - Conjurador inato: `innate: true`, `perDay` com os usos.
 - `name` do conjurador = o que a Ficha casa por nome (`"Magus"`, `"Archetype Wizard"`, `"Cleric Font"`, `"Mythic Magic"`,
@@ -140,6 +140,7 @@ comportamento atual quando falta (ficha antiga, upload).
 | `covil.effects` | Efeitos permanentes que o motor aplicou e os **situacionais** que ele reconheceu mas deixou para a Ficha (rule elements com predicado de combate) | Ficha (chips de situação) | parte de `magicWeapons.ts`, `itemActivities.ts` |
 | `covil.variants` | Regras opcionais ativas (Free Archetype, Mítico + chamado + destino, ABP, PwL) | Ficha, Iniciativa (PwL, ABP) | — |
 | `covil.mythic` | `{ calling, destiny, rank }` | Faixa mítica da Ficha | detecção "é mítico se tem Mythic Feat" |
+| `covil.spellcasting` | Índice do bloco → chave da fonte, grimório, escolhas do repertório e assinaturas com rank aprendido e ranks de uso | Ficha e Criador | Catálogo de assinaturas por nome, quando `signatures` existe |
 | `covil.slots` | Slot de cada talento com a chave estável | Aba Talentos (agrupamento) | rótulos `"Magus Feat 4"` |
 
 Regra: extensão nova = linha nesta tabela + o leitor na Ficha com fallback + caso no `check-builder` e, se mexer em

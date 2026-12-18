@@ -232,6 +232,8 @@ export interface SpellCaster {
    */
   prepared: SpellListByLevel[];
   blendedSpells: string[];
+  /** Grimório original de uma ficha importada e normalizada. */
+  spellbook?: SpellListByLevel[];
 }
 
 // Ataque na forma CANÔNICA do AON (companheiro jovem: 1 dado, sem modificadores).
@@ -330,11 +332,19 @@ export interface HomebrewFeatRef {
 export interface BuildInfo {
   covil?: {
     buildId?: string
+    companions?: { key: string; kind: 'eidolon' | 'construct'; name: string; type?: string; typeName?: string; choices?: Record<string, unknown> }[]
     ids?: Record<string, string>
     slots?: Record<string, string>
     legacyRelics?: boolean
     relics?: import('./playerRelic').PublishedRelic[]
     homebrewFeats?: Record<string, HomebrewFeatRef>
+    spellcasting?: Record<number, {
+      key: string
+      spellbook?: string[]
+      repertoire?: Record<string, string[]>
+      signature?: string[]
+      signatures?: { name: string; learnedRank: number; ranks: number[] }[]
+    }>
     [key: string]: unknown
   }
   name: string;
@@ -416,7 +426,8 @@ export function normalizeSpellCasters(build: BuildInfo): BuildInfo {
   return {
     ...build,
     spellCasters: build.spellCasters.map((c) =>
-      hasSpells(c.prepared) ? { ...c, spells: c.prepared } : c,
+      hasSpells(c.prepared) && c.spells !== c.prepared
+        ? { ...c, spellbook: c.spellbook ?? c.spells, spells: c.prepared } : c,
     ),
   };
 }

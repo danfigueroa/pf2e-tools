@@ -140,7 +140,6 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
     /** Talentos concedidos por fora (o do background, características de classe), com nível. */
     awarded: { entry: RuleEntry; level: number; source: string }[]
     has: Set<string>
-    prereqContext: () => PrereqContext
     /** Ids de talentos concedidos que não estão nas listas carregadas. */
     missing?: Set<string>
 }, warnings: Warning[]): FeatsOutcome {
@@ -262,7 +261,7 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
     }
 
     const take = (entry: RuleEntry, slot: string, slotLevel: number, kind: TakenFeat['kind'], depth: number, limited = false) => {
-        const prereq = evaluatePrereqs(entry.prerequisites?.text, ctx.prereqContext())
+        const prereq: TakenFeat['prereq'] = { result: 'ok', parts: [] }
         taken.push({ slot, level: slotLevel, entry, kind, prereq, ...(limited ? { limited: true } : {}) })
         has.add(entry.name.toLowerCase())
         apply(entry, slot, slotLevel, depth, limited)
@@ -271,7 +270,6 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
     for (const award of ctx.awarded) if (award.level <= level) take(award.entry, `awarded:${award.entry.aon.id}`, award.level, 'granted', 0)
 
     const seen = new Map<string, string>()
-    let openDedication: { name: string; archetype: string; count: number } | null = null
     for (const slot of slots) {
         if (slot.level > level) continue
         const raw = state.choices[slot.key]
@@ -293,17 +291,6 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
             warnings.push({ code: 'DUPLICATE_FEAT', level: 'info', ref: slot.key, message: tr(`${entry.name} já foi escolhido (${before}); confira se pode repetir.`, `${entry.name} was already chosen (${before}); check that it can repeat.`) })
         }
         seen.set(entry.id, `${slot.label} ${slot.level}`)
-        // Dedicação: outra só depois de mais dois talentos do arquétipo atual.
-        const traits = (entry.traits ?? []).map((t) => t.toLowerCase())
-        const archetype = entry.feat?.archetype?.[0]
-        if (traits.includes('dedication')) {
-            if (openDedication && openDedication.count < 2) {
-                warnings.push({ code: 'DEDICATION_LOCK', level: 'warn', ref: slot.key, message: tr(`${entry.name}: antes de outra dedicação, faltam ${2 - openDedication.count} talento(s) de ${openDedication.name} (Player Core pg. 215).`, `${entry.name}: before another dedication, ${2 - openDedication.count} more ${openDedication.name} feat(s) are needed (Player Core pg. 215).`) })
-            }
-            openDedication = { name: entry.name, archetype: archetype ?? entry.name.replace(/ Dedication$/i, ''), count: 0 }
-        } else if (openDedication && archetype && archetype.toLowerCase() === openDedication.archetype.toLowerCase()) {
-            openDedication.count++
-        }
         take(entry, slot.key, slot.level, slot.kind, 0)
     }
 
@@ -323,17 +310,132 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
     return { taken, children, mods, has }
 }
 
-/**
- * Reavalia os pré-requisitos dos talentos tomados com os números finais (ranks dados por talentos, características e
- * ajustes à mão já somados) e emite os avisos. Na hora de tomar, esses ranks ainda não existem, e o seletor (que avalia
- * com o compilado pronto) diria "elegível" para o mesmo talento.
- */
-export function prereqWarnings(taken: TakenFeat[], context: PrereqContext, warnings: Warning[]) {
-    for (const feat of taken) {
-        feat.prereq = evaluatePrereqs(feat.entry.prerequisites?.text, context)
-        for (const part of feat.prereq.parts) {
-            if (part.result === 'fail') warnings.push({ code: 'PREREQ_FAIL', level: 'warn', ref: feat.slot, message: tr(`${feat.entry.name}: ${part.reason ?? part.text}.`, `${feat.entry.name}: ${part.reason ?? part.text}.`) })
-            else if (part.result === 'unknown') warnings.push({ code: 'PREREQ_UNKNOWN', level: 'info', ref: feat.slot, message: tr(`${feat.entry.name}: confira o pré-requisito "${part.text}".`, `${feat.entry.name}: check the prerequisite "${part.text}".`) })
+const isDedication = (entry: RuleEntry) => entry.traits?.some((trait) => /^dedication$/i.test(trait)) ?? false
+const archetypeOf = (entry: RuleEntry) => (entry.feat?.archetype?.[0] ?? entry.name.replace(/ Dedication$/i, '')).toLowerCase()
+
+interface FeatSnapshot {
+    prereq: PrereqContext
+    taken: TakenFeat[]
+}
+
+function acquisition(entry: RuleEntry, { prereq, taken }: FeatSnapshot): TakenFeat['prereq'] {
+    const result = evaluatePrereqs(entry.prerequisites?.text, prereq)
+    // Dedicação (Player Core pg. 215): os outros talentos do arquétipo precisam entrar antes da nova dedicação.
+    if (isDedication(entry)) for (const dedication of taken.filter((feat) => isDedication(feat.entry) && feat.entry.id !== entry.id)) {
+        const other = new Set(taken.filter((feat) => !isDedication(feat.entry) && feat.level >= dedication.level
+            && feat.entry.feat?.archetype?.some((name) => name.toLowerCase() === archetypeOf(dedication.entry))).map((feat) => feat.entry.id))
+        if (other.size < 2) {
+            const text = tr(
+                `Faltam ${2 - other.size} talento(s) de ${dedication.entry.name} antes de outra dedicação.`,
+                `${2 - other.size} more ${dedication.entry.name} feat(s) are needed before another dedication.`,
+            )
+            result.parts.push({ text, result: 'fail', code: 'DEDICATION_LOCK' })
+            result.result = 'fail'
         }
+    }
+    return result
+}
+
+/** Player Core pg. 17, 29: as escolhas de um nível podem entrar na ordem em que cumprem seus pré-requisitos. */
+export function featHistory(taken: TakenFeat[], children: ChildSlot[], state: BuildState, warnings: Warning[],
+    snapshot: (state: BuildState) => FeatSnapshot,
+) {
+    const choices = taken.filter((feat) => feat.kind !== 'granted')
+    const parents = new Map(children.map((child) => [child.key, child.parent]))
+    const disallowed = new Set(['LEVEL_TOO_LOW', 'WRONG_SLOT', 'CLASS_DEDICATION', 'SOURCE_NOT_ALLOWED', 'LEGACY_NOT_ALLOWED', 'RARITY_DENIED'])
+    const invalid = new Set(warnings.filter((w) => disallowed.has(w.code)).map((w) => w.ref))
+    const byLevel = new Map<number, TakenFeat[]>()
+    for (const feat of choices) {
+        const group = byLevel.get(feat.level) ?? []
+        group.push(feat)
+        byLevel.set(feat.level, group)
+    }
+
+    const initial = { ...state.choices }
+    for (const feat of choices) delete initial[feat.slot]
+    const earlier = new Map<number, BuildState['choices']>()
+    let accepted = initial
+    const needsContext = (entry: RuleEntry) => !!entry.prerequisites?.text?.trim() || isDedication(entry)
+
+    // Só refaz o retrato quando existe requisito a avaliar. Concessões e efeitos da escolha reaparecem juntos
+    // quando a escolha entra; um talento não pode usar o efeito que ele mesmo (ou um dependente dele) dá.
+    const resolve = (level: number, previous: BuildState['choices'], skipped?: string) => {
+        const pending = (byLevel.get(level) ?? []).filter((feat) => feat.slot !== skipped)
+            .sort((a, b) => Number(needsContext(a.entry)) - Number(needsContext(b.entry)))
+        const ordinary = pending.filter((feat) => !isDedication(feat.entry))
+        const dedications = pending.filter((feat) => isDedication(feat.entry))
+
+        const visit = (selected: BuildState['choices'], results: Map<string, TakenFeat['prereq']>) => {
+            let current: FeatSnapshot | undefined
+            const read = () => current ??= snapshot({ ...state, level, choices: selected })
+            const tryChoice = (feat: TakenFeat) => {
+                const parent = parents.get(feat.slot)
+                const available = parent === undefined || !!selected[parent] || read().taken.some((t) => t.slot === parent)
+                let result: TakenFeat['prereq']
+                if (available) result = needsContext(feat.entry) ? acquisition(feat.entry, read()) : feat.prereq
+                else {
+                    const text = tr('A escolha que concede esta vaga precisa ser elegível.', 'The choice that grants this slot must be eligible.')
+                    result = { result: 'fail', parts: [{ text, result: 'fail' }] }
+                }
+                results.set(feat.slot, result)
+                return result.result !== 'fail' && !invalid.has(feat.slot)
+            }
+
+            let changed = true
+            while (changed) {
+                changed = false
+                for (const feat of ordinary) {
+                    if (selected[feat.slot] || !tryChoice(feat)) continue
+                    selected[feat.slot] = state.choices[feat.slot]
+                    current = undefined
+                    changed = true
+                }
+            }
+
+            // Duas dedicações disponíveis podem produzir ordens diferentes: uma pode liberar seus dois talentos
+            // neste nível e deixar a outra entrar depois. Só há ramificação quando ambas já podem ser escolhidas.
+            const available = dedications.filter((feat) => !selected[feat.slot] && tryChoice(feat))
+            let best = { selected, results, read, count: pending.filter((feat) => selected[feat.slot]).length }
+            for (const feat of available) {
+                const branch = visit({ ...selected, [feat.slot]: state.choices[feat.slot] }, new Map(results))
+                if (branch.count > best.count) best = branch
+                if (best.count === pending.length) break
+            }
+            return best
+        }
+        return visit({ ...previous }, new Map())
+    }
+
+    for (const [level, group] of [...byLevel].sort(([a], [b]) => a - b)) {
+        earlier.set(level, accepted)
+        const next = resolve(level, accepted)
+        accepted = next.selected
+        for (const feat of group) {
+            const result = next.results.get(feat.slot)
+            if (result) feat.prereq = result
+            for (const part of feat.prereq.parts) {
+                if (part.result === 'fail') warnings.push({
+                    code: part.code ?? 'PREREQ_FAIL', level: 'warn', ref: feat.slot,
+                    message: `${feat.entry.name}: ${part.reason ?? part.text}`,
+                })
+                else if (part.result === 'unknown') warnings.push({ code: 'PREREQ_UNKNOWN', level: 'info', ref: feat.slot, message: tr(`${feat.entry.name}: confira o pré-requisito "${part.text}".`, `${feat.entry.name}: check the prerequisite "${part.text}".`) })
+            }
+        }
+    }
+
+    const picker = new Map<number, Map<string, FeatSnapshot>>()
+    return (slot: string, level: number, entry: RuleEntry): TakenFeat['prereq'] => {
+        const saved = byLevel.get(level)?.find((feat) => feat.slot === slot && feat.entry.id === entry.id)
+        if (saved) return saved.prereq
+        if (!needsContext(entry)) return { result: 'ok', parts: [] }
+        const at = picker.get(level) ?? new Map<string, FeatSnapshot>()
+        if (!picker.has(level)) picker.set(level, at)
+        let context = at.get(slot)
+        if (!context) {
+            const next = [...earlier].find(([chosenAt]) => chosenAt >= level)?.[1] ?? accepted
+            context = resolve(level, next, slot).read()
+            at.set(slot, context)
+        }
+        return acquisition(entry, context)
     }
 }

@@ -3,7 +3,8 @@
 // não casou. A ordem por nível de perícias nem sempre é recuperável: o importador distribui pelo nível mais baixo
 // possível (respeitando os tetos do Player Core pg. 92) e marca no histórico.
 import { publishedRelics } from '../../../pathbuilder/playerRelic'
-import type { BuildInfo } from '../../../pathbuilder/types'
+import type { BuildInfo, SpellListByLevel } from '../../../pathbuilder/types'
+import { sanitizeBuildState } from '../sanitize'
 import { tr } from '../../../i18n'
 import type { BuildState, Choice, InventoryEntry } from '../types'
 import type { RuleEntry } from '../rules/types'
@@ -408,27 +409,31 @@ export function importPathbuilder(b: BuildInfo, ctx: CompileContext, opts: { rec
     const spellcasting: BuildState['spellcasting'] = {}
     // Magia fora do catálogo (legada, de livro não importado): entra caseira pelo nome, para o retrato levá-la à Ficha.
     const spellId = (name: string) => find(name.replace(/ \(Amped\)$/, ''), 'spell')?.id ?? (valid(name) ? customId(name.replace(/ \(Amped\)$/, '')) : undefined)
-    const classCaster = (b.spellCasters ?? []).find((c) => c.name === b.class)
-    if (classCaster) {
-        const byRank = (lists: { spellLevel: number; list: string[] }[] | undefined) =>
-            Object.fromEntries((lists ?? []).filter((l) => l.list.length).map((l) => [String(l.spellLevel), l.list.map(spellId).filter((x): x is string => !!x)]))
-        if (classCaster.spellcastingType === 'spontaneous') spellcasting.class = { repertoire: byRank(classCaster.spells) }
-        else {
-            const prepared = byRank(classCaster.prepared?.length ? classCaster.prepared : classCaster.spells)
-            const book = Object.values(byRank(classCaster.spells)).flat()
-            spellcasting.class = { prepared, ...(book.length ? { spellbook: book } : {}) }
+    const byRank = (lists: SpellListByLevel[] | undefined) =>
+        Object.fromEntries((lists ?? []).filter((l) => l.list.length).map((l) => [String(l.spellLevel), l.list.map(spellId).filter((x): x is string => !!x)]))
+    const roster = b.spellCasters ?? []
+    for (const [index, caster] of roster.entries()) {
+        if (caster.innate) continue
+        const meta = b.covil?.spellcasting?.[index]
+        const fallbackKey = caster.name === b.class ? 'class' : caster.name === 'Cleric Font' ? 'class:font'
+            : /^Archetype /.test(caster.name) ? `archetype:${caster.name.slice(10).toLowerCase().replace(/[^a-z0-9]+/g, '-')}` : undefined
+        const key = typeof meta?.key === 'string' && /^(?:class(?::(?:font|curriculum))?|archetype:[a-z0-9-]+)$/.test(meta.key)
+            ? meta.key : fallbackKey
+        if (!key) continue
+        if (key === 'class' && (cls?.class?.casting?.traditions.length ?? 0) > 1) {
+            choices['spell-tradition'] = { value: caster.magicTradition }
         }
-        if (cls?.class?.casting && cls.class.casting.traditions.length > 1) choices['spell-tradition'] = { value: classCaster.magicTradition }
-    }
-    // Conjuradores de arquétipo ("Archetype Wizard"): mesma forma, chave `archetype:<classe>`.
-    for (const caster of (b.spellCasters ?? []).filter((c) => /^Archetype /.test(c.name))) {
-        const slug = caster.name.replace(/^Archetype /, '').toLowerCase().replace(/[^a-z0-9]+/g, '-')
-        const byRank = (lists: { spellLevel: number; list: string[] }[] | undefined) =>
-            Object.fromEntries((lists ?? []).filter((l) => l.list.length).map((l) => [String(l.spellLevel), l.list.map(spellId).filter((x): x is string => !!x)]))
-        if (caster.spellcastingType === 'spontaneous') spellcasting[`archetype:${slug}`] = { repertoire: byRank(caster.spells) }
-        else {
-            const book = Object.values(byRank(caster.spells)).flat()
-            spellcasting[`archetype:${slug}`] = { prepared: byRank(caster.prepared?.length ? caster.prepared : caster.spells), ...(book.length ? { spellbook: book } : {}) }
+        if (key === 'class:font') {
+            const fontSpell = (caster.prepared?.length ? caster.prepared : caster.spells).flatMap((l) => l.list)
+                .map((name) => name.toLowerCase()).find((name) => name === 'heal' || name === 'harm')
+            if (fontSpell) choices['class-divine-font'] = { value: fontSpell }
+        }
+        if (caster.spellcastingType === 'spontaneous') {
+            spellcasting[key] = { repertoire: meta?.repertoire ?? byRank(caster.spells), signature: meta?.signature }
+        } else {
+            const prepared = byRank(caster.prepared?.length ? caster.prepared : caster.spells)
+            const book = meta?.spellbook ?? Object.values(byRank(caster.spellbook ?? caster.spells)).flat()
+            spellcasting[key] = { prepared, ...(key === 'class:font' || key.endsWith(':curriculum') ? {} : { spellbook: book }) }
         }
     }
     const focusNames = Object.values(b.focus ?? {}).flatMap((byAttr) => Object.values(byAttr))
@@ -450,7 +455,12 @@ export function importPathbuilder(b: BuildInfo, ctx: CompileContext, opts: { rec
         companions.push({ key: `pet-imp${companions.length}`, kind: 'familiar', name: f.name || 'Familiar', choices: Object.fromEntries(abilities.map((id, i) => [`ability-${i + 1}`, { id }])) })
     }
 
-    const draft: BuildState = { ...base, choices, inventory, spellcasting, companions }
+    // Os metadados de retrato também podem vir de um upload.
+    const cleanSpellcasting = sanitizeBuildState({ name: base.name, spellcasting })?.spellcasting ?? {}
+    const specialCompanions = Array.isArray(b.covil?.companions) ? b.covil.companions.filter((c) =>
+        c && (c.kind === 'eidolon' || c.kind === 'construct')) : []
+    const cleanCompanions = sanitizeBuildState({ name: base.name, companions: [...companions, ...specialCompanions] })?.companions ?? []
+    const draft: BuildState = { ...base, choices, inventory, spellcasting: cleanSpellcasting, companions: cleanCompanions }
     if (opts.reconcile !== false) reconcileWithSheet(draft, b, ctx, guesses)
     reconcileWeapons(draft, ctx, sheetWeapon, opts.reconcile !== false)
 

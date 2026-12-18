@@ -1251,5 +1251,12 @@ console.log('Relíquias do GM Core e traços de equipamento')
     expect('contagem por natureza com faceta', f.natureCounts(armor, { category: 'heavy' }), { mundane: 1, alchemical: 0, magical: 1 })
 }
 
+// Execute cada suíte com seu loader isolado para não encadear registros ESM.
+const { execFileSync } = await import('node:child_process')
+const { fileURLToPath: suitePath } = await import('node:url')
+for (const suite of ['history', 'navigation', 'spells']) {
+    execFileSync(process.execPath, [suitePath(new URL(`./check-builder-${suite}.mjs`, import.meta.url))], { stdio: 'inherit' })
+}
+
 console.log(failures === 0 ? `\n${passed} conferências ok.` : `\n${failures} falha(s), ${passed} ok.`)
 process.exit(failures === 0 ? 0 : 1)

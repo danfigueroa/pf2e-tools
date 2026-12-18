@@ -176,28 +176,38 @@ export function exportBuild(state: BuildState, compiled: Compiled, ctx: ExportCo
     const money = { pp: 0, gp: Math.floor(gp), sp: Math.floor((gp * 10) % 10), cp: Math.round((gp * 100) % 10) }
 
     // Magias.
-    const spellCasters: SpellCaster[] = compiled.casters.map((c) => {
+    const spellcasting: NonNullable<NonNullable<BuildInfo['covil']>['spellcasting']> = {}
+    // O Pathbuilder põe Cleric Font antes de Cleric. O índice faz parte da chave de gastos.
+    const font = compiled.casters.find((c) => c.key === 'class:font')
+    const casters = font ? [font, ...compiled.casters.filter((c) => c !== font)] : compiled.casters
+    const spellCasters: SpellCaster[] = casters.map((c, i) => {
         const choices = state.spellcasting[c.key] ?? {}
-        const byRank = (ids: string[]) => {
-            const out: Record<string, string[]> = {}
-            for (const id of ids) {
-                const e = rules.get(id)
-                const r = e?.spell?.cantrip ? 0 : e?.spell?.rank ?? e?.level ?? 1
-                out[String(r)] = [...(out[String(r)] ?? []), id]
-            }
-            return out
+        const spellName = (id: string) => rules.get(id)?.name ?? ({
+            'spell:spell-1554': 'Heal', 'spell:spell-1552': 'Harm',
+        } as Record<string, string>)[id] ?? name(id)
+        const prepared = spellLists(c.automaticPrepared ?? choices.prepared, spellName)
+        spellcasting[i] = {
+            key: c.key,
+            ...(c.spellbook ? { spellbook: choices.spellbook ?? [] } : {}),
+            ...(c.type === 'spontaneous' ? {
+                repertoire: choices.repertoire ?? {},
+                ...(choices.signature !== undefined ? { signature: choices.signature } : {}),
+                ...(c.signatures !== undefined || choices.signature !== undefined ? {
+                    signatures: (c.signatures ?? []).map(({ id, learnedRank, ranks }) => ({ name: spellName(id), learnedRank, ranks })),
+                } : {}),
+            } : {}),
         }
-        const prepared = spellLists(choices.prepared, name)
         // Repertório: as escolhidas mais as que a subclasse concede (dons, mistério, mente consciente), sem repetir.
         const repertoire: Record<string, string[]> = { ...(choices.repertoire ?? {}) }
         for (const g of c.granted ?? []) {
             const list = repertoire[String(g.rank)] ?? []
             if (!list.includes(g.id)) repertoire[String(g.rank)] = [...list, g.id]
         }
-        const spells = c.type === 'spontaneous' ? spellLists(repertoire, name) : c.spellbook ? spellLists(byRank(choices.spellbook ?? []), name) : prepared
+        const spells = c.type === 'spontaneous' ? spellLists(repertoire, spellName) : prepared
         return {
             name: c.name, magicTradition: c.tradition ?? '', spellcastingType: c.type, ability: c.attribute, proficiency: c.rank * 2,
-            focusPoints: 0, innate: false, perDay: c.perDay, spells, prepared: c.spellbook ? prepared : [], blendedSpells: [],
+            focusPoints: 0, innate: false, spells, prepared: [], blendedSpells: [],
+            perDay: c.perDay.map((count, rank) => count - (c.restricted?.kind === 'curriculum' ? c.restricted.perDay[rank] ?? 0 : 0)),
         }
     })
     // Inatas, no formato do Pathbuilder: um conjurador por fonte com `innate: true`; o truque fica no rank 0 (a Ficha o
@@ -217,6 +227,16 @@ export function exportBuild(state: BuildState, compiled: Compiled, ctx: ExportCo
             focusPoints: 0, innate: true, perDay, spells: spellLists(lists, (n) => n), prepared: [], blendedSpells: [],
         })
     }
+    // Acrescente currículo ao fim para preservar os índices dos conjuradores existentes.
+    casters.forEach((c, i) => {
+        if (c.restricted?.kind !== 'curriculum') return
+        const key = `${c.key}:curriculum`
+        spellcasting[spellCasters.length] = { key }
+        spellCasters.push({
+            ...spellCasters[i], name: `${c.name} Curriculum`, perDay: c.restricted.perDay,
+            spells: spellLists(state.spellcasting[key]?.prepared, name),
+        })
+    })
     const focusTradition = compiled.casters[0]?.tradition ?? cls?.class?.casting?.traditions?.[0] ?? null
     const focusAttr = compiled.casters[0]?.attribute ?? compiled.keyAttribute ?? 'cha'
     const focus = focusTradition && (compiled.focus.spells.length || compiled.focus.cantrips.length)
@@ -231,8 +251,10 @@ export function exportBuild(state: BuildState, compiled: Compiled, ctx: ExportCo
     }
 
     // Companheiros.
-    const pets: Pet[] = state.companions.filter((c) => c.kind === 'animal').map((c) => companionPet(c, (id) => rules.get(id)))
-    const familiars: Familiar[] = state.companions.filter((c) => c.kind === 'familiar').map((c) => ({
+    const specialCompanions = compiled.companions.flatMap((c) => c.kind === 'eidolon' || c.kind === 'construct'
+        ? [{ ...c, kind: c.kind, typeName: c.type ? name(c.type) : undefined }] : [])
+    const pets: Pet[] = compiled.companions.filter((c) => c.kind === 'animal').map((c) => companionPet(c, (id) => rules.get(id)))
+    const familiars: Familiar[] = compiled.companions.filter((c) => c.kind === 'familiar').map((c) => ({
         name: c.name, type: c.type ? name(c.type) : 'Familiar',
         abilities: Object.values(c.choices).flatMap((v) => ('id' in v ? [name(v.id)] : [])),
     }))
@@ -292,6 +314,8 @@ export function exportBuild(state: BuildState, compiled: Compiled, ctx: ExportCo
         formula: state.formulas.length ? [{ type: 'other', known: state.formulas.map(name) }] : [],
         inventorMods: [], equipmentContainers: {},
         covil: {
+            ...(specialCompanions.length ? { companions: specialCompanions } : {}),
+            ...(spellCasters.length ? { spellcasting } : {}),
             legacyRelics: state.options.legacyRelics ?? (Number(state.schema) === 1),
             ...(relics.length ? { relics } : {}),
             schema: 1, buildId: ctx.buildId, rulesVersion: state.rulesVersion,
