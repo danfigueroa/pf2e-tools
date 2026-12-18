@@ -209,7 +209,8 @@ O custo vem da **própria AON** (`actions`, `traits`, `trigger`, `frequency`, e 
   entrada só vira conta quando TODO número acha dono (`safe`, tudo ou nada); `resolved` = sem efeito sobrando. Rank fixo
   substitui; entrada fixa não lida = `uncertain` ("7d10 (?)"). Na prosa traduzida troca a k-ésima ocorrência só se a
   contagem bate. Casos no `check-heightening`.
-- **Assinatura** (`signatureSpells.ts`, por personagem e bloco; hoje o "Psychic" do Thalos): repetida elevada em cada rank com slot.
+- **Assinatura**: leia os ranks publicados por fonte. Use o catálogo por personagem e bloco apenas quando o retrato omitir assinaturas; a lista vazia representa uma escolha explícita.
+- Mantenha `Cleric Font` antes de `Cleric` no retrato do Criador, porque o nome e o índice fazem parte de `slotKey`. Acrescente o currículo depois dos conjuradores existentes para preservar seus índices.
 - **Mythic Magic** (`isMythicMagicCaster`): os 5 slots de 5º **não existem**; cada conjuração gasta 1 Ponto Mítico. O "Novo dia"
   dos slots não conta esse bloco.
 - **Bastão** (`StaffSpellList.tsx`): magias por rank com custo em cargas; tocar navega no drawer (`onNavigate`) com o rank como

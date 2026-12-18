@@ -23,7 +23,7 @@ import { slotKey, useSpellSlots, type SpellSlotsApi } from '../components/useSpe
 import { SlotPips, SlotCount } from '../components/SlotPips'
 import { gold, PSYCHE_COLOR } from '../../../theme'
 import { psycheDamageBonus } from '../psyche'
-import { signatureSpellsFor } from '../signatureSpells'
+import { signatureRanksFor } from '../signatureSpells'
 import { characterSpellNames, collectFocusSpells, type FocusSpellEntry } from '../spellNames'
 import { ConditionDelta } from '../components/ConditionDelta'
 import type { ConditionModifiers } from '../conditions'
@@ -305,33 +305,24 @@ const CasterCard = ({ needle, caster, casterIdx, build, slots, mythicPoints, onS
     const readOnly = useSheetReadOnly()
     const [recoverMenu, setRecoverMenu] = useState<{ anchor: HTMLElement; rank: number; options: RecoverOption[] } | null>(null)
 
-    // Assinatura: a magia aparece no rank que o repertório a guarda e, elevada,
-    // em todo rank acima que tenha slot (`signatureSpells.ts`).
-    const signature = useMemo(() => signatureSpellsFor(build, caster), [build, caster])
     const levels = useMemo(() => {
-        const known = new Map<number, string[]>()
-        for (const l of caster.spells) if (l.list.length > 0) known.set(l.spellLevel, l.list)
-        const baseRank = new Map<string, number>()
-        for (const name of signature) {
-            const rank = [...known.entries()].find(([lvl, list]) => lvl > 0 && list.includes(name))?.[0]
-            if (rank != null) baseRank.set(name, rank)
-        }
-        const ranks = new Set<number>(known.keys())
-        for (const [lvl, total] of (caster.perDay ?? []).entries()) {
-            if (lvl > 0 && total > 0 && [...baseRank.values()].some((r) => r < lvl)) ranks.add(lvl)
-        }
+        const known = new Map(caster.spells.filter((l) => l.list.length).map((l) => [l.spellLevel, l.list]))
+        const signatures = signatureRanksFor(build, caster)
+        const ranks = new Set([...known.keys(), ...signatures.flatMap((s) => s.ranks)])
         return [...ranks].sort((a, b) => a - b).map((spellLevel) => {
             const entries: Array<{ name: string; count: number; signature?: 'base' | 'raised' }> =
                 dedupe(known.get(spellLevel) ?? []).map((e) => ({
                     ...e,
-                    signature: baseRank.get(e.name) === spellLevel ? 'base' : undefined,
+                    signature: signatures.some((s) => s.name === e.name && s.learnedRank === spellLevel) ? 'base' : undefined,
                 }))
-            for (const [name, rank] of baseRank) {
-                if (rank < spellLevel) entries.push({ name, count: 1, signature: 'raised' })
+            for (const s of signatures) {
+                if (s.ranks.includes(spellLevel) && !entries.some((e) => e.name === s.name)) {
+                    entries.push({ name: s.name, count: 1, signature: 'raised' })
+                }
             }
             return { spellLevel, entries }
         })
-    }, [caster, signature])
+    }, [build, caster])
 
     const levelKey = (spellLevel: number, name?: string) => slotKey(casterIdx, caster.name, spellLevel, name)
 
@@ -785,8 +776,13 @@ const SlotsOverview = ({ build, slots, focusMax, hasFocusSpells, mythicPoints }:
     const rows = (build.spellCasters ?? []).flatMap((caster, idx) => {
         if (isMythicMagicCaster(caster)) return []
         const spontaneous = caster.spellcastingType === 'spontaneous'
-        const ranks = caster.spells
-            .filter((l) => l.spellLevel > 0 && l.list.length > 0)
+        const known = caster.spells.filter((l) => l.list.length)
+        const knownRanks = new Set(known.map((l) => l.spellLevel))
+        const signatureOnly = [...new Set(signatureRanksFor(build, caster).flatMap((s) => s.ranks))]
+            .filter((rank) => !knownRanks.has(rank))
+            .map((spellLevel) => ({ spellLevel, list: [] }))
+        const ranks = [...known, ...signatureOnly]
+            .filter((l) => l.spellLevel > 0)
             .map((l) => {
                 const entries = dedupe(l.list)
                 if (spontaneous) {

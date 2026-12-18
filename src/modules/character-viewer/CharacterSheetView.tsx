@@ -181,7 +181,8 @@ const SECTIONS: SectionDef[] = [
         label: tr('Companheiros', 'Companions'),
         icon: <PetsIcon />,
         render: ({ build }) => <PetsSection build={build} />,
-        visible: (b) => (b.pets?.length ?? 0) > 0 || (b.familiars?.length ?? 0) > 0,
+        visible: (b) => (b.pets?.length ?? 0) > 0 || (b.familiars?.length ?? 0) > 0 ||
+            (Array.isArray(b.covil?.companions) && b.covil.companions.length > 0),
     },
     {
         id: 'inventory',

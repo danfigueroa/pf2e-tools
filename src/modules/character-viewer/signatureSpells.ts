@@ -1,15 +1,4 @@
-/**
- * Magias de assinatura (Signature Spells) dos conjuradores espontâneos.
- *
- * O Pathbuilder **não exporta** quais são, e editar o JSON à mão seria perdido
- * no próximo export. Por isso o catálogo casa pelo NOME do personagem (como
- * `customRunes.ts`) e pelo bloco de conjuração. A regra: a magia de assinatura
- * pode ser conjurada em qualquer slot de rank igual ou maior que o dela, sem
- * precisar ser aprendida de novo naquele rank — a aba de Magias a repete nos
- * ranks acima, já elevada.
- *
- * Nomes de magia ficam em inglês (chave de busca na AON).
- */
+// O catálogo por nome atende fichas antigas do Pathbuilder, que não exporta assinaturas.
 import type { BuildInfo, SpellCaster } from '../../pathbuilder/types'
 
 interface SignatureEntry {
@@ -30,8 +19,28 @@ const SIGNATURE_SPELLS: SignatureEntry[] = [
 
 /** Magias de assinatura do bloco, ou lista vazia (preparado e inato não têm). */
 export function signatureSpellsFor(build: BuildInfo, caster: SpellCaster): string[] {
-    if (caster.spellcastingType !== 'spontaneous') return []
+    if (caster.spellcastingType !== 'spontaneous' || caster.innate) return []
+    const published = publishedSignatures(build, caster)
+    if (Array.isArray(published)) return published.map((spell) => spell.name)
     const name = (build.name || '').trim().toLowerCase()
     const entry = SIGNATURE_SPELLS.find((e) => e.caster === caster.name && e.matches(name))
     return entry ? entry.spells : []
+}
+
+function publishedSignatures(build: BuildInfo, caster: SpellCaster) {
+    const i = build.spellCasters?.indexOf(caster) ?? -1
+    return build.covil?.spellcasting?.[i]?.signatures
+}
+
+/** Ranks que a magia pode usar e o rank em que foi aprendida. */
+export function signatureRanksFor(build: BuildInfo, caster: SpellCaster) {
+    if (caster.spellcastingType !== 'spontaneous' || caster.innate) return []
+    const published = publishedSignatures(build, caster)
+    if (Array.isArray(published)) return published
+    return signatureSpellsFor(build, caster).flatMap((name) => {
+        const learnedRank = caster.spells.find((l) => l.spellLevel > 0 && l.list.includes(name))?.spellLevel
+        if (learnedRank == null) return []
+        const ranks = caster.perDay.flatMap((total, rank) => total > 0 && rank >= learnedRank ? [rank] : [])
+        return [{ name, learnedRank, ranks }]
+    })
 }

@@ -27,7 +27,10 @@ const PetsSectionView = ({ build }: Props) => {
     const pets = build.pets || []
     const familiars = build.familiars || []
 
-    if (pets.length === 0 && familiars.length === 0) {
+    const special = Array.isArray(build.covil?.companions) ? build.covil.companions.filter((c) =>
+        c && (c.kind === 'construct' || c.kind === 'eidolon') && typeof c.name === 'string') : []
+
+    if (pets.length === 0 && familiars.length === 0 && special.length === 0) {
         return (
             <Card>
                 <CardContent>
@@ -49,6 +52,21 @@ const PetsSectionView = ({ build }: Props) => {
                     storageKey={petKeyFor(build, 'pet', pet.name, idx)}
                     legacyKey={legacyPetKey(build, 'pet', pet.name, idx)}
                 />
+            ))}
+
+            {special.map((c) => (
+                <Card key={c.key}>
+                    <CollectionTitle mark="pet">{c.kind === 'eidolon' ? tr('Eidolon', 'Eidolon') : tr('Companheiro construto', 'Construct companion')}</CollectionTitle>
+                    <CardContent>
+                        <Typography variant="h6" sx={{ fontWeight: 700 }}>{c.name}</Typography>
+                        {typeof c.typeName === 'string' && <Typography variant="body2">{c.typeName}</Typography>}
+                        <Typography variant="body2" color="text.secondary">
+                            {c.kind === 'eidolon'
+                                ? tr('Compartilha ações, PV e penalidade por ataques múltiplos com o invocador.', 'Shares actions, HP, and multiple attack penalty with the summoner.')
+                                : tr('Lacaio com PV próprios. Comande o construto para que ele aja.', 'A minion with its own HP. Command the construct to let it act.')}
+                        </Typography>
+                    </CardContent>
+                </Card>
             ))}
 
             {familiars.map((fam, idx) => (
