@@ -1031,25 +1031,78 @@ function compileFeats(state, slots, rules, ctx, warnings) {
   return { taken, children, mods, has };
 }
 var isDedication = (entry) => entry.traits?.some((trait) => /^dedication$/i.test(trait)) ?? false;
-var archetypeOf = (entry) => (entry.feat?.archetype?.[0] ?? entry.name.replace(/ Dedication$/i, "")).toLowerCase();
-function acquisition(entry, { prereq, taken }) {
+var archetypeOf = (entry) => (entry.feat?.archetype?.[0] ?? entry.name.replace(/ Dedication$/i, "")).trim().toLowerCase();
+var archetypesOf = (entry) => (entry.feat?.archetype?.length ? entry.feat.archetype : [entry.name.replace(/ Dedication$/i, "")]).map((n) => n.trim().toLowerCase());
+var DEDICATION_LOCK = {
+  // Pathfinder #151 pg. 74: "until you have gained one other feat from the juggler archetype".
+  juggler: { need: 1 },
+  // Guns & Gears pg. 140: "other than Beast Gunner Dedication … from the spellshot or beast gunner archetypes".
+  spellshot: { counts: ["beast gunner"], allows: ["beast gunner"] },
+  // Tian Xia Character Guide pg. 116 e Gatewalkers pg. 240: contam os talentos de familiar master.
+  "familiar sage": { counts: ["familiar master"] },
+  "scion of domora": { counts: ["familiar master"] },
+  // Impossible Lands pg. 224 (a versão do Pathfinder #158 segue o padrão).
+  "feat:feat-2198": { counts: ["student of perfection"] },
+  // Character Guide pg. 101: "other than Halcyon Speaker Dedication … Magaambyan Attendant or halcyon speaker".
+  "magaambyan attendant": { counts: ["halcyon speaker"], allows: ["halcyon speaker"] },
+  // Hellfire Dispatches pg. 35 (Gray Corsair Training): "feats from the Pirate archetype as if they were Steel Falcon".
+  "steel falcon": { counts: ["pirate"] },
+  // Player Core 2 pg. 192: uma segunda dedicação "closely tied to that cause" dispensa os dois talentos.
+  "feat:feat-6286": { gm: tr(
+    "se a nova dedica\xE7\xE3o for ligada \xE0 causa do Cavalier, o mestre pode liber\xE1-la antes (Player Core 2 pg. 192)",
+    "if the new dedication is closely tied to your cavalier cause, the GM can allow it early (Player Core 2 pg. 192)"
+  ) }
+};
+var lockRule = (entry) => DEDICATION_LOCK[entry.id] ?? DEDICATION_LOCK[archetypeOf(entry)];
+var LOCK_BYPASS = /* @__PURE__ */ new Set(["multitalented", "social purview", "speak for the gravelands"]);
+var MERGED_GRANT = /* @__PURE__ */ new Set(["gray corsair training"]);
+var mergedGrant = (feat, taken) => feat.kind === "granted" && feat.slot.includes("/grant:") && MERGED_GRANT.has(taken.find((t) => t.slot === feat.slot.slice(0, feat.slot.indexOf("/grant:")))?.entry.name.toLowerCase() ?? "");
+function archetypeFamily(rules) {
+  const cache = /* @__PURE__ */ new Map();
+  return (name) => {
+    const key = name.trim().toLowerCase();
+    let family = cache.get(key);
+    if (!family) {
+      family = /* @__PURE__ */ new Set([key]);
+      for (const entry of rules?.named(name.trim()) ?? []) {
+        if (entry.type !== "archetype") continue;
+        const successor = rules?.get(entry.id);
+        if (successor) family.add(successor.name.toLowerCase());
+      }
+      cache.set(key, family);
+    }
+    return family;
+  };
+}
+function acquisition(entry, { prereq, taken }, bypassLock = false, family = archetypeFamily(void 0)) {
   const result = evaluatePrereqs(entry.prerequisites?.text, prereq);
-  if (isDedication(entry)) for (const dedication of taken.filter((feat) => isDedication(feat.entry) && feat.entry.id !== entry.id)) {
-    const other = new Set(taken.filter((feat) => !isDedication(feat.entry) && feat.level >= dedication.level && feat.entry.feat?.archetype?.some((name) => name.toLowerCase() === archetypeOf(dedication.entry))).map((feat) => feat.entry.id));
-    if (other.size < 2) {
+  if (isDedication(entry) && !bypassLock) for (const dedication of taken.filter((feat) => isDedication(feat.entry) && feat.entry.id !== entry.id && !mergedGrant(feat, taken))) {
+    const rule = lockRule(dedication.entry);
+    if (rule?.allows?.includes(archetypeOf(entry))) continue;
+    const counted = new Set([...archetypesOf(dedication.entry), ...rule?.counts ?? []].flatMap((name) => [...family(name)]));
+    const other = new Set(taken.filter((feat) => !isDedication(feat.entry) && feat.level >= dedication.level && feat.entry.feat?.archetype?.some((name) => [...family(name)].some((n) => counted.has(n)))).map((feat) => feat.entry.id));
+    const need = rule?.need ?? 2;
+    if (other.size < need) {
+      const missing = need - other.size;
       const text2 = tr(
-        `Faltam ${2 - other.size} talento(s) de ${dedication.entry.name} antes de outra dedica\xE7\xE3o.`,
-        `${2 - other.size} more ${dedication.entry.name} feat(s) are needed before another dedication.`
+        `Faltam ${missing} talento(s) de ${dedication.entry.name} antes de outra dedica\xE7\xE3o${rule?.gm ? `; ${rule.gm}` : ""}.`,
+        `${missing} more ${dedication.entry.name} feat(s) are needed before another dedication${rule?.gm ? `; ${rule.gm}` : ""}.`
       );
-      result.parts.push({ text: text2, result: "fail", code: "DEDICATION_LOCK" });
-      result.result = "fail";
+      if (rule?.gm) {
+        result.parts.push({ text: text2, result: "unknown", code: "DEDICATION_LOCK" });
+        if (result.result === "ok") result.result = "unknown";
+      } else {
+        result.parts.push({ text: text2, result: "fail", code: "DEDICATION_LOCK" });
+        result.result = "fail";
+      }
     }
   }
   return result;
 }
-function featHistory(taken, children, state, warnings, snapshot) {
+function featHistory(taken, children, state, warnings, snapshot, family = archetypeFamily(void 0)) {
   const choices = taken.filter((feat) => feat.kind !== "granted");
   const parents = new Map(children.map((child) => [child.key, child.parent]));
+  const bypass = new Set(children.filter((child) => LOCK_BYPASS.has(taken.find((t) => t.slot === child.parent)?.entry.name.toLowerCase() ?? "")).map((child) => child.key));
   const disallowed = /* @__PURE__ */ new Set(["LEVEL_TOO_LOW", "WRONG_SLOT", "CLASS_DEDICATION", "SOURCE_NOT_ALLOWED", "LEGACY_NOT_ALLOWED", "RARITY_DENIED"]);
   const invalid = new Set(warnings.filter((w) => disallowed.has(w.code)).map((w) => w.ref));
   const byLevel = /* @__PURE__ */ new Map();
@@ -1074,7 +1127,7 @@ function featHistory(taken, children, state, warnings, snapshot) {
         const parent = parents.get(feat.slot);
         const available2 = parent === void 0 || !!selected[parent] || read().taken.some((t) => t.slot === parent);
         let result;
-        if (available2) result = needsContext(feat.entry) ? acquisition(feat.entry, read()) : feat.prereq;
+        if (available2) result = needsContext(feat.entry) ? acquisition(feat.entry, read(), bypass.has(feat.slot), family) : feat.prereq;
         else {
           const text2 = tr("A escolha que concede esta vaga precisa ser eleg\xEDvel.", "The choice that grants this slot must be eligible.");
           result = { result: "fail", parts: [{ text: text2, result: "fail" }] };
@@ -1117,7 +1170,7 @@ function featHistory(taken, children, state, warnings, snapshot) {
           ref: feat.slot,
           message: `${feat.entry.name}: ${part.reason ?? part.text}`
         });
-        else if (part.result === "unknown") warnings.push({ code: "PREREQ_UNKNOWN", level: "info", ref: feat.slot, message: tr(`${feat.entry.name}: confira o pr\xE9-requisito "${part.text}".`, `${feat.entry.name}: check the prerequisite "${part.text}".`) });
+        else if (part.result === "unknown") warnings.push({ code: part.code ?? "PREREQ_UNKNOWN", level: "info", ref: feat.slot, message: part.code ? `${feat.entry.name}: ${part.text}` : tr(`${feat.entry.name}: confira o pr\xE9-requisito "${part.text}".`, `${feat.entry.name}: check the prerequisite "${part.text}".`) });
       }
     }
   }
@@ -1134,7 +1187,7 @@ function featHistory(taken, children, state, warnings, snapshot) {
       context = resolve(level, next, slot).read();
       at.set(slot, context);
     }
-    return acquisition(entry, context);
+    return acquisition(entry, context, bypass.has(slot), family);
   };
 }
 
@@ -4986,7 +5039,8 @@ function compileBuild(state, baseCtx) {
     compiled.featChildren,
     state,
     compiled.warnings,
-    (at) => compileSnapshot({ ...at, inventory: [], formulas: [], companions: [] }, baseCtx)
+    (at) => compileSnapshot({ ...at, inventory: [], formulas: [], companions: [] }, baseCtx),
+    archetypeFamily(baseCtx.rules)
   );
   const companionConfig = compileCompanions(
     state,

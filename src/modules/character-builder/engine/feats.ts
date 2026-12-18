@@ -312,26 +312,95 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
 }
 
 const isDedication = (entry: RuleEntry) => entry.traits?.some((trait) => /^dedication$/i.test(trait)) ?? false
-const archetypeOf = (entry: RuleEntry) => (entry.feat?.archetype?.[0] ?? entry.name.replace(/ Dedication$/i, '')).toLowerCase()
+const archetypeOf = (entry: RuleEntry) => (entry.feat?.archetype?.[0] ?? entry.name.replace(/ Dedication$/i, '')).trim().toLowerCase()
+/** Todos os arquétipos da dedicação: a Vigilante Dedication é também a do Gray Gardener (Night of the Gray Death pg. 64). */
+const archetypesOf = (entry: RuleEntry) => (entry.feat?.archetype?.length ? entry.feat.archetype : [entry.name.replace(/ Dedication$/i, '')]).map((n) => n.trim().toLowerCase())
 
 interface FeatSnapshot {
     prereq: PrereqContext
     taken: TakenFeat[]
 }
 
-function acquisition(entry: RuleEntry, { prereq, taken }: FeatSnapshot): TakenFeat['prereq'] {
+/**
+ * Dedicações cuja trava foge do padrão "duas outras do próprio arquétipo" (Player Core pg. 215), pelo id ou pelo
+ * arquétipo. `need`: quantos talentos; `counts`: outros arquétipos cujos talentos contam; `allows`: dedicação liberada
+ * antes; `gm`: o texto deixa a liberação com o mestre (vira "confira", não falha).
+ */
+const DEDICATION_LOCK: Record<string, { need?: number; counts?: string[]; allows?: string[]; gm?: string }> = {
+    // Pathfinder #151 pg. 74: "until you have gained one other feat from the juggler archetype".
+    juggler: { need: 1 },
+    // Guns & Gears pg. 140: "other than Beast Gunner Dedication … from the spellshot or beast gunner archetypes".
+    spellshot: { counts: ['beast gunner'], allows: ['beast gunner'] },
+    // Tian Xia Character Guide pg. 116 e Gatewalkers pg. 240: contam os talentos de familiar master.
+    'familiar sage': { counts: ['familiar master'] },
+    'scion of domora': { counts: ['familiar master'] },
+    // Impossible Lands pg. 224 (a versão do Pathfinder #158 segue o padrão).
+    'feat:feat-2198': { counts: ['student of perfection'] },
+    // Character Guide pg. 101: "other than Halcyon Speaker Dedication … Magaambyan Attendant or halcyon speaker".
+    'magaambyan attendant': { counts: ['halcyon speaker'], allows: ['halcyon speaker'] },
+    // Hellfire Dispatches pg. 35 (Gray Corsair Training): "feats from the Pirate archetype as if they were Steel Falcon".
+    'steel falcon': { counts: ['pirate'] },
+    // Player Core 2 pg. 192: uma segunda dedicação "closely tied to that cause" dispensa os dois talentos.
+    'feat:feat-6286': { gm: tr('se a nova dedicação for ligada à causa do Cavalier, o mestre pode liberá-la antes (Player Core 2 pg. 192)',
+        'if the new dedication is closely tied to your cavalier cause, the GM can allow it early (Player Core 2 pg. 192)') },
+}
+const lockRule = (entry: RuleEntry) => DEDICATION_LOCK[entry.id] ?? DEDICATION_LOCK[archetypeOf(entry)]
+/**
+ * Talentos que dão uma dedicação "even if you normally couldn't take another dedication feat": Multitalented (Player
+ * Core pg. 65), Social Purview (Player Core 2 pg. 219) e Speak for the Gravelands (Claws of the Tyrant pg. 110).
+ */
+const LOCK_BYPASS = new Set(['multitalented', 'social purview', 'speak for the gravelands'])
+/** A dedicação que estes concedem entra no arquétipo deles, sem trava própria (Gray Corsair Training: Pirate no Steel Falcon). */
+const MERGED_GRANT = new Set(['gray corsair training'])
+const mergedGrant = (feat: TakenFeat, taken: TakenFeat[]) => feat.kind === 'granted' && feat.slot.includes('/grant:')
+    && MERGED_GRANT.has(taken.find((t) => t.slot === feat.slot.slice(0, feat.slot.indexOf('/grant:')))?.entry.name.toLowerCase() ?? '')
+
+/**
+ * O arquétipo e o seu par de edição: o índice responde o id do arquétipo legado com o sucessor (Hellknight Armiger →
+ * Hellknight, Hellfire Dispatches). Uma escolha legada pode vir no sucessor e a dedicação não (depende das listas
+ * carregadas): os talentos de um contam para o outro.
+ */
+export function archetypeFamily(rules: RulesIndex | undefined): (name: string) => Set<string> {
+    const cache = new Map<string, Set<string>>()
+    return (name) => {
+        const key = name.trim().toLowerCase()
+        let family = cache.get(key)
+        if (!family) {
+            family = new Set([key])
+            for (const entry of rules?.named(name.trim()) ?? []) {
+                if (entry.type !== 'archetype') continue
+                const successor = rules?.get(entry.id)
+                if (successor) family.add(successor.name.toLowerCase())
+            }
+            cache.set(key, family)
+        }
+        return family
+    }
+}
+
+function acquisition(entry: RuleEntry, { prereq, taken }: FeatSnapshot, bypassLock = false, family = archetypeFamily(undefined)): TakenFeat['prereq'] {
     const result = evaluatePrereqs(entry.prerequisites?.text, prereq)
     // Dedicação (Player Core pg. 215): os outros talentos do arquétipo precisam entrar antes da nova dedicação.
-    if (isDedication(entry)) for (const dedication of taken.filter((feat) => isDedication(feat.entry) && feat.entry.id !== entry.id)) {
+    if (isDedication(entry) && !bypassLock) for (const dedication of taken.filter((feat) => isDedication(feat.entry) && feat.entry.id !== entry.id && !mergedGrant(feat, taken))) {
+        const rule = lockRule(dedication.entry)
+        if (rule?.allows?.includes(archetypeOf(entry))) continue
+        const counted = new Set([...archetypesOf(dedication.entry), ...(rule?.counts ?? [])].flatMap((name) => [...family(name)]))
         const other = new Set(taken.filter((feat) => !isDedication(feat.entry) && feat.level >= dedication.level
-            && feat.entry.feat?.archetype?.some((name) => name.toLowerCase() === archetypeOf(dedication.entry))).map((feat) => feat.entry.id))
-        if (other.size < 2) {
+            && feat.entry.feat?.archetype?.some((name) => [...family(name)].some((n) => counted.has(n)))).map((feat) => feat.entry.id))
+        const need = rule?.need ?? 2
+        if (other.size < need) {
+            const missing = need - other.size
             const text = tr(
-                `Faltam ${2 - other.size} talento(s) de ${dedication.entry.name} antes de outra dedicação.`,
-                `${2 - other.size} more ${dedication.entry.name} feat(s) are needed before another dedication.`,
+                `Faltam ${missing} talento(s) de ${dedication.entry.name} antes de outra dedicação${rule?.gm ? `; ${rule.gm}` : ''}.`,
+                `${missing} more ${dedication.entry.name} feat(s) are needed before another dedication${rule?.gm ? `; ${rule.gm}` : ''}.`,
             )
-            result.parts.push({ text, result: 'fail', code: 'DEDICATION_LOCK' })
-            result.result = 'fail'
+            if (rule?.gm) {
+                result.parts.push({ text, result: 'unknown', code: 'DEDICATION_LOCK' })
+                if (result.result === 'ok') result.result = 'unknown'
+            } else {
+                result.parts.push({ text, result: 'fail', code: 'DEDICATION_LOCK' })
+                result.result = 'fail'
+            }
         }
     }
     return result
@@ -339,10 +408,11 @@ function acquisition(entry: RuleEntry, { prereq, taken }: FeatSnapshot): TakenFe
 
 /** Player Core pg. 17, 29: as escolhas de um nível podem entrar na ordem em que cumprem seus pré-requisitos. */
 export function featHistory(taken: TakenFeat[], children: ChildSlot[], state: BuildState, warnings: Warning[],
-    snapshot: (state: BuildState) => FeatSnapshot,
+    snapshot: (state: BuildState) => FeatSnapshot, family = archetypeFamily(undefined),
 ) {
     const choices = taken.filter((feat) => feat.kind !== 'granted')
     const parents = new Map(children.map((child) => [child.key, child.parent]))
+    const bypass = new Set(children.filter((child) => LOCK_BYPASS.has(taken.find((t) => t.slot === child.parent)?.entry.name.toLowerCase() ?? '')).map((child) => child.key))
     const disallowed = new Set(['LEVEL_TOO_LOW', 'WRONG_SLOT', 'CLASS_DEDICATION', 'SOURCE_NOT_ALLOWED', 'LEGACY_NOT_ALLOWED', 'RARITY_DENIED'])
     const invalid = new Set(warnings.filter((w) => disallowed.has(w.code)).map((w) => w.ref))
     const byLevel = new Map<number, TakenFeat[]>()
@@ -373,7 +443,7 @@ export function featHistory(taken: TakenFeat[], children: ChildSlot[], state: Bu
                 const parent = parents.get(feat.slot)
                 const available = parent === undefined || !!selected[parent] || read().taken.some((t) => t.slot === parent)
                 let result: TakenFeat['prereq']
-                if (available) result = needsContext(feat.entry) ? acquisition(feat.entry, read()) : feat.prereq
+                if (available) result = needsContext(feat.entry) ? acquisition(feat.entry, read(), bypass.has(feat.slot), family) : feat.prereq
                 else {
                     const text = tr('A escolha que concede esta vaga precisa ser elegível.', 'The choice that grants this slot must be eligible.')
                     result = { result: 'fail', parts: [{ text, result: 'fail' }] }
@@ -419,7 +489,8 @@ export function featHistory(taken: TakenFeat[], children: ChildSlot[], state: Bu
                     code: part.code ?? 'PREREQ_FAIL', level: 'warn', ref: feat.slot,
                     message: `${feat.entry.name}: ${part.reason ?? part.text}`,
                 })
-                else if (part.result === 'unknown') warnings.push({ code: 'PREREQ_UNKNOWN', level: 'info', ref: feat.slot, message: tr(`${feat.entry.name}: confira o pré-requisito "${part.text}".`, `${feat.entry.name}: check the prerequisite "${part.text}".`) })
+                else if (part.result === 'unknown') warnings.push({ code: part.code ?? 'PREREQ_UNKNOWN', level: 'info', ref: feat.slot, message: part.code ? `${feat.entry.name}: ${part.text}`
+                    : tr(`${feat.entry.name}: confira o pré-requisito "${part.text}".`, `${feat.entry.name}: check the prerequisite "${part.text}".`) })
             }
         }
     }
@@ -437,6 +508,6 @@ export function featHistory(taken: TakenFeat[], children: ChildSlot[], state: Bu
             context = resolve(level, next, slot).read()
             at.set(slot, context)
         }
-        return acquisition(entry, context)
+        return acquisition(entry, context, bypass.has(slot), family)
     }
 }

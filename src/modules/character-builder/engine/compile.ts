@@ -14,7 +14,7 @@ import type { BuildState, VariantKey } from '../types'
 import type { RuleEntry } from '../rules/types'
 import { attributeLabel, compileAttributes } from './attributes'
 import { backgroundLoreChoice, compileSkills } from './skills'
-import { compileFeats, featHistory, ownedPredicate, rankTarget, slugOf } from './feats'
+import { archetypeFamily, compileFeats, featHistory, ownedPredicate, rankTarget, slugOf } from './feats'
 import type { PrereqContext } from './prereqs'
 import { checkSpellChoices, compileArchetypeCasters, compileCasters, compileFocus, compileInnate, focusGrants } from './spells'
 import {
@@ -151,7 +151,7 @@ function coveredByCustomUpgrade(note: string, upgrades: Record<string, number>):
 export function compileBuild(state: BuildState, baseCtx: CompileContext): Compiled {
     const compiled = compileSnapshot(state, baseCtx)
     const featEligibility = featHistory(compiled.taken, compiled.featChildren, state, compiled.warnings,
-        (at) => compileSnapshot({ ...at, inventory: [], formulas: [], companions: [] }, baseCtx))
+        (at) => compileSnapshot({ ...at, inventory: [], formulas: [], companions: [] }, baseCtx), archetypeFamily(baseCtx.rules))
     const companionConfig = compileCompanions(state, adjustedClass(baseCtx.rules.get(state.class.id),
         selectedClassArchetype(state.choices[CLASS_ARCHETYPE], baseCtx.rules.get(state.class.id))),
     compiled.taken, compiled.classChoices, baseCtx.rules, compiled.pending, compiled.warnings)

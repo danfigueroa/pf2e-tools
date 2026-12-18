@@ -1392,6 +1392,45 @@ for (const suite of ['history', 'navigation', 'spells', 'spell-editor', 'publica
         plainBard.warnings.some((w) => w.code === 'UNSUPPORTED_EFFECT' && /Bardic Lore/.test(w.message))], [1, 2, false])
 }
 
+// Trava de nova dedicação (Player Core pg. 215) e as exceções levantadas na AON.
+console.log('Dedicações, variantes e mítico')
+const synthFeat = (id, name, level, archetype, traits = ['Archetype'], extra = {}) => ({ id: `feat:${id}`, type: 'feat', name, level, remaster: true, rarity: 'common', traits,
+    feat: { archetype }, rules: [], aon: { id }, source: { id: 'source:source-1', page: 1 }, ...extra })
+{
+    const feat = synthFeat
+    const ded = (id, name, archetype, extra) => feat(id, name, 2, archetype, ['Archetype', 'Dedication'], extra)
+    const synth = [
+        ded('t-acro', 'Acrobat Dedication', ['Acrobat']), feat('t-acro-1', 'Acro One', 4, ['Acrobat']), feat('t-acro-2', 'Acro Two', 4, ['Acrobat']),
+        ded('t-medic', 'Medic Dedication', ['Medic']),
+        ded('feat-1187', 'Juggler Dedication', ['Juggler\r\n']), feat('t-jug-1', 'Juggle One', 4, ['Juggler\r\n']),
+        ded('t-vig', 'Vigilante Dedication', ['Vigilante', 'Gray Gardener']), feat('t-gg-1', 'Gardener One', 4, ['Gray Gardener']), feat('t-gg-2', 'Gardener Two', 4, ['Gray Gardener']),
+        ded('feat-6286', 'Cavalier Dedication', ['Cavalier']),
+        ded('t-mag', 'Magaambyan Attendant Dedication', ['Magaambyan Attendant']), ded('t-hal', 'Halcyon Speaker Dedication', ['Halcyon Speaker']),
+        { id: 'archetype:archetype-20', type: 'archetype', name: 'Hellknight Armiger', level: 2, remaster: false, rarity: 'common', aon: { id: 'archetype-20' }, source: { id: 'source:source-6', page: 1 } },
+        { id: 'archetype:archetype-370', type: 'archetype', name: 'Hellknight', level: 2, remaster: true, replaces: 'archetype-20', rarity: 'common', aon: { id: 'archetype-370' }, source: { id: 'source:source-1', page: 1 } },
+        { ...ded('feat-907', 'Hellknight Armiger Dedication', ['Hellknight Armiger']), remaster: false }, feat('t-hk-1', 'Mortification', 4, ['Hellknight']), feat('t-hk-2', 'Ardent Armiger', 4, ['Hellknight']),
+        feat('t-multi', 'Multitalented', 9, [], ['Human'], { rules: [{ key: 'ChoiceSet', flag: 'multitalented', choices: { filter: ['item:level:2', 'item:trait:dedication'], itemType: 'feat' } }] }),
+    ]
+    const dRules = buildRulesIndex([synth, ...Object.values(fixture).filter(Array.isArray)], fixture['core/languages'])
+    const run = (choices, level = 12, options = {}) => compileBuild({ ...hf, level, options: { ...hf.options, ...options }, choices: { ...hf.choices, ...choices } }, { rules: dRules })
+    const lock = (c, slot) => c.warnings.filter((w) => w.code === 'DEDICATION_LOCK' && w.ref === slot).map((w) => w.level)
+    const id = (x) => ({ id: `feat:${x}` })
+    expect('dedicação logo depois trava; com dois talentos antes, não', [lock(run({ 'class-feat-2': id('t-acro'), 'class-feat-4': id('t-medic') }), 'class-feat-4'),
+        lock(run({ 'class-feat-2': id('t-acro'), 'class-feat-4': id('t-acro-1'), 'class-feat-6': id('t-acro-2'), 'class-feat-8': id('t-medic') }), 'class-feat-8')], [['warn'], []])
+    expect('Juggler: um talento basta (Pathfinder #151 pg. 74), com o "\\r\\n" do catálogo no nome', [lock(run({ 'class-feat-2': id('feat-1187'), 'class-feat-4': id('t-medic') }), 'class-feat-4'),
+        lock(run({ 'class-feat-2': id('feat-1187'), 'class-feat-4': id('t-jug-1'), 'class-feat-6': id('t-medic') }), 'class-feat-6')], [['warn'], []])
+    expect('Vigilante: os talentos do Gray Gardener contam (Night of the Gray Death pg. 64)',
+        lock(run({ 'class-feat-2': id('t-vig'), 'class-feat-4': id('t-gg-1'), 'class-feat-6': id('t-gg-2'), 'class-feat-8': id('t-medic') }), 'class-feat-8'), [])
+    expect('Cavalier: a trava vira "confira" (Player Core 2 pg. 192)', lock(run({ 'class-feat-2': id('feat-6286'), 'class-feat-4': id('t-medic') }), 'class-feat-4'), ['info'])
+    expect('Magaambyan Attendant libera a Halcyon Speaker antes (Character Guide pg. 101), não outra',
+        [lock(run({ 'class-feat-2': id('t-mag'), 'class-feat-4': id('t-hal') }), 'class-feat-4'), lock(run({ 'class-feat-2': id('t-mag'), 'class-feat-4': id('t-medic') }), 'class-feat-4')], [[], ['warn']])
+    expect('dedicação legada conta os talentos do arquétipo sucessor (Hellknight Armiger → Hellknight)',
+        lock(run({ 'class-feat-2': id('feat-907'), 'class-feat-4': id('t-hk-1'), 'class-feat-6': id('t-hk-2'), 'class-feat-8': id('t-medic') }), 'class-feat-8'), [])
+    expect('Multitalented dá a dedicação por cima da trava (Player Core pg. 65)', run({ 'class-feat-2': id('t-acro'), 'ancestry-feat-9': id('t-multi'), 'ancestry-feat-9/choice:multitalented': id('t-medic') })
+        .warnings.filter((w) => w.code === 'DEDICATION_LOCK').length, 0)
+
+}
+
 // A importação apara as listas da AON.
 {
     const { normalizeRuleEntry } = await import('../api/_lib/rules-normalize.js')
