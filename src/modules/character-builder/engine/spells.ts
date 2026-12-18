@@ -40,6 +40,8 @@ export interface Caster {
     signatureRanks?: number[]
     signatureCount?: number
     signatures?: { id: string; learnedRank: number; ranks: number[] }[]
+    /** Atributo de dedicação sem atributo fixo: os que o personagem pode usar (o do pré-requisito) e o escolhido. */
+    attributeChoice?: { key: string; options: AttributeKey[]; chosen?: AttributeKey }
     patronChoice?: { key: string; options: string[]; chosen?: string; from: string }
     fontChoice?: { key: string; options: ('heal' | 'harm')[]; chosen?: 'heal' | 'harm' }
     /** Como o conjurador conhece as magias que prepara ou lança (só a classe; arquétipo fica sem). */
@@ -770,6 +772,12 @@ export function compileFocus(granted: RuleEntry[], level: number): FocusInfo {
 /** Tabela de arquétipo (Player Core pg. 215): nível → rank do espaço, por patamar (Basic, Expert, Master). */
 export interface ArchetypeSlotTable { basic?: Record<string, number>; expert?: Record<string, number>; master?: Record<string, number> }
 
+const ATTRIBUTE_WORDS: Record<string, AttributeKey> = { strength: 'str', dexterity: 'dex', constitution: 'con', intelligence: 'int', wisdom: 'wis', charisma: 'cha' }
+/** Atributos citados no pré-requisito de uma dedicação ("Intelligence +2 or Charisma +2"), na ordem do texto. */
+function prerequisiteAttributes(text?: string): AttributeKey[] {
+    return [...new Set([...(text ?? '').toLowerCase().matchAll(/strength|dexterity|constitution|intelligence|wisdom|charisma/g)].map((m) => ATTRIBUTE_WORDS[m[0]]))]
+}
+
 /**
  * Conjuradores de arquétipo (Player Core pg. 215): a dedicação dá os truques, a tradição e o atributo (texto da AON,
  * `feat.casting`); Basic/Expert/Master <Classe> Spellcasting dão os espaços da tabela e perito/mestre.
@@ -783,6 +791,8 @@ export function compileArchetypeCasters(state: BuildState, taken: { entry: RuleE
     classByName: (name: string) => RuleEntry | undefined
     subclassFor?: (slot: string) => RuleEntry | undefined
     spells?: (id: string) => RuleEntry | undefined
+    /** Graduação de magia que a classe já dá (`proficiency.spell` da compilação): a graduação do arquétipo nunca fica abaixo. */
+    spellRank?: Rank
 }, pending: Pending[], warnings: Warning[], used: Set<string>): Caster[] {
     const names = new Set(taken.map((t) => t.entry.name.toLowerCase()))
     const out: Caster[] = []
@@ -814,8 +824,32 @@ export function compileArchetypeCasters(state: BuildState, taken: { entry: RuleE
                 else pending.push({ key: choiceKey, label: tr(`Tradição do arquétipo ${cls}`, `${cls} archetype tradition`), level: 1, missing: 1 })
             }
         }
-        const attribute = casting.attribute ?? ctx.keyAttribute ?? 'cha'
-        if (!casting.attribute) warnings.push({ code: 'ARCHETYPE_ATTRIBUTE', level: 'info', ref: 'spells', message: tr(`${cls} (arquétipo): atributo de conjuração assumido como o atributo-chave; confira.`, `${cls} (archetype): spellcasting attribute assumed to be the key attribute; check it.`) })
+        // Atributo: o da dedicação; sem ele, o do pré-requisito que o personagem satisfaz ("the attribute you used to qualify",
+        // Psychic Dedication, Dark Archive Remastered pg. 48); só sem nenhum atributo legível cai no atributo-chave.
+        let attribute: AttributeKey
+        let attributeChoice: Caster['attributeChoice']
+        if (casting.attribute) attribute = casting.attribute
+        else {
+            const options = prerequisiteAttributes(entry.prerequisites?.text)
+            if (options.length) {
+                const qualified = options.filter((a) => ctx.mod[a] >= 2)
+                const pool = qualified.length ? qualified : options
+                const best = Math.max(...pool.map((a) => ctx.mod[a]))
+                const top = pool.filter((a) => ctx.mod[a] === best)
+                const choiceKey = `spell-attribute-${slug}`
+                used.add(choiceKey)
+                const raw = state.choices[choiceKey]
+                const picked = raw && 'value' in raw ? pool.find((a) => a === raw.value) : undefined
+                attribute = picked ?? (ctx.keyAttribute && top.includes(ctx.keyAttribute) ? ctx.keyAttribute : top[0])
+                if (pool.length > 1) attributeChoice = { key: choiceKey, options: pool, chosen: picked }
+                if (!qualified.length) warnings.push({ code: 'ARCHETYPE_ATTRIBUTE', level: 'warn', ref: `spells:${key}`, message: tr(
+                    `${cls} (arquétipo): nenhum atributo do pré-requisito chega a +2; a conta usa ${attribute.toUpperCase()}.`,
+                    `${cls} (archetype): no prerequisite attribute reaches +2; the math uses ${attribute.toUpperCase()}.`) })
+            } else {
+                attribute = ctx.keyAttribute ?? 'cha'
+                warnings.push({ code: 'ARCHETYPE_ATTRIBUTE', level: 'info', ref: 'spells', message: tr(`${cls} (arquétipo): atributo de conjuração assumido como o atributo-chave; confira.`, `${cls} (archetype): spellcasting attribute assumed to be the key attribute; check it.`) })
+            }
+        }
         const tiers = ['basic', 'expert', 'master'] as const
         const bloodMagic = { basic: 'feat:feat-7241', expert: 'feat:feat-7245', master: 'feat:feat-7246' }
         const perDay = Array.from({ length: 11 }, () => 0)
@@ -844,11 +878,15 @@ export function compileArchetypeCasters(state: BuildState, taken: { entry: RuleE
                 if (repertoire && breadth.repertoire) repertoire[r]++
             }
         }
+        // Uma graduação só em ataque e CD de magia (Player Core pg. 403, Rules ID=2292): vale a maior entre a do arquétipo e a
+        // que a classe já dá (Magus Expert Spellcaster, Ranger Expertise…), calculada pela compilação em `spellRank`.
+        rank = Math.max(rank, ctx.spellRank ?? 0) as Rank
         const prof = ctx.level + 2 * rank
         const caster: Caster = {
             key, name: `Archetype ${cls}`, tradition, type: casting.type, attribute, rank, perDay,
             dc: 10 + prof + ctx.mod[attribute], attack: prof + ctx.mod[attribute],
             spellbook: casting.type === 'prepared' && SPELLBOOK_CLASSES.has(cls.toLowerCase()), source: 'Player Core pg. 215',
+            ...(attributeChoice ? { attributeChoice } : {}),
             ...(repertoire && !bloodrager ? { known: { kind: 'repertoire' as const, name: tr('Repertório', 'Repertoire'), source: 'Player Core pg. 215', perRank: repertoire } } : {}),
         }
         if (repertoire && !bloodrager) {

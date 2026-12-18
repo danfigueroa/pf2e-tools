@@ -543,6 +543,13 @@ export function SpellsSection({ state, update, compiled, canEdit, core, index, m
               {(traditions.length ? traditions : Object.keys(TRADITION_LABEL)).map((t) => <MenuItem key={t} value={t}>{TRADITION_LABEL[t] ?? t}</MenuItem>)}
             </TextField>
           )}
+          {caster.attributeChoice && (
+            <TextField select size="small" data-builder-slot={caster.attributeChoice.key} label={tr('Atributo de conjuração (o que você usou no pré-requisito)', 'Spellcasting attribute (the one you used for the prerequisite)')}
+              value={caster.attribute} disabled={!canEdit} sx={{ alignSelf: 'flex-start', minWidth: 220 }}
+              onChange={(e) => setChoice(update, caster.attributeChoice!.key, { value: e.target.value })}>
+              {caster.attributeChoice.options.map((a) => <MenuItem key={a} value={a}>{attributeLabel(a)}</MenuItem>)}
+            </TextField>
+          )}
           {caster.fontChoice && caster.fontChoice.options.length > 1 && (
             <TextField select size="small" data-builder-slot={caster.fontChoice.key} label={tr('Fonte Divina', 'Divine Font')}
               value={caster.fontChoice.chosen ?? ''} disabled={!canEdit} sx={{ alignSelf: 'flex-start', minWidth: 180 }}

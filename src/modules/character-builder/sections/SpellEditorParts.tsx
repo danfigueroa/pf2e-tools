@@ -65,7 +65,7 @@ export function SpellWarnings({ warnings, action }: { warnings: Warning[]; actio
       {unique.map((w) => {
         const help = spellWarningHelp(w.code);
         return (
-          <Box key={w.message} sx={{ color: w.level === 'warn' ? status.warning : ink.secondary, fontSize: 13 }}>
+          <Box key={w.message} data-builder-slot={w.ref} sx={{ color: w.level === 'warn' ? status.warning : ink.secondary, fontSize: 13 }}>
             <div>{w.message}</div>
             {help && <Box sx={{ fontSize: 12, color: ink.secondary }}>{help.cause} <b>{tr('Como corrigir:', 'How to fix:')}</b> {help.fix}</Box>}
             {action?.(w)}

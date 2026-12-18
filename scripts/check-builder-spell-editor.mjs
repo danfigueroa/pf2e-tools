@@ -228,6 +228,67 @@ const cases = [
         }
         assert.ok(sawBookInList >= 1, 'o elenco deveria ter ao menos um preparado de lista inteira com spellbook importado')
     }],
+    // CD e ataque de fonte de arquétipo (Player Core pg. 403, https://2e.aonprd.com/Rules.aspx?ID=2292: uma graduação só em ataque
+    // e CD de magia; por fonte só muda o atributo). Expected escrito à mão; `spellRank` é o `proficiency.spell` da compilação.
+    ['CD de arquétipo usa a maior graduação (classe x arquétipo) e o atributo certo: Cerosqualhanthallas, Nathaniel e Loki', async () => {
+        const { buildRulesIndex } = await import('../src/modules/character-builder/engine/rulesIndex.ts')
+        const { importPathbuilder } = await import('../src/modules/character-builder/engine/import.ts')
+        const { compileBuild } = await import('../src/modules/character-builder/engine/compile.ts')
+        const fixture = JSON.parse(readFileSync(new URL('./rules-data/fixture.json', import.meta.url), 'utf8')).lists
+        const rules = buildRulesIndex(Object.values(fixture).filter(Array.isArray), fixture['core/languages'])
+        const store = await import('../api/_lib/build-store.js')
+        const mesaRules = { ...store.DEFAULT_MESA_RULES, variants: { ...store.DEFAULT_MESA_RULES.variants, freeArchetype: true, mythic: { enabled: true, progression: 'level' } } }
+        const ctx = { mesaRules, rules, tables: fixture['core/tables'], classOptions: fixture['core/class-features'] }
+        const archetype = (file) => {
+            const b = JSON.parse(readFileSync(new URL(`../public/characters/${file}`, import.meta.url), 'utf8')).build
+            const { state } = importPathbuilder(b, ctx)
+            const out = compileBuild(state, ctx)
+            const casters = compileArchetypeCasters(state, out.taken, {
+                level: out.level, mod: out.attributes.mod, keyAttribute: out.attributes.mod && null, table: ctx.tables?.spellSlots?.archetype,
+                classByName: (n) => rules.byName(n, 'class'), spells: (id) => rules.get(id), spellRank: out.proficiency.spell,
+            }, [], [], new Set())
+            return { out, caster: casters.find((c) => c.key.startsWith('archetype:')), state }
+        }
+        // Cerosqualhanthallas: Ranger 10 (Expertise no 9º sobe a magia a especialista, https://2e.aonprd.com/Classes.aspx?ID=9),
+        // Archetype Druid, Sab 18 (+4): CD = 10 + 10 (nível) + 4 (especialista) + 4 = 28; ataque +18.
+        const ceros = archetype('cerosqualhanthallas10.json')
+        assert.deepEqual([ceros.caster.key, ceros.caster.attribute, ceros.caster.dc, ceros.caster.attack], ['archetype:druid', 'wis', 28, 18])
+        // Nathaniel: Magus 10 (Expert Spellcaster no 9º), Archetype Wizard, Int 19 (+4): 10 + 10 + 4 + 4 = 28; ataque +18.
+        const nathaniel = archetype('nathaniel10.json')
+        assert.deepEqual([nathaniel.caster.key, nathaniel.caster.attribute, nathaniel.caster.dc, nathaniel.caster.attack], ['archetype:wizard', 'int', 28, 18])
+        // Loki: Magus 7 (treinado em magia), Archetype Psychic, Car 16 (+3), Int 14 (+2): satisfaz as duas; vale o maior, Car.
+        // O atributo-chave do Magus (Int) não é o do arquétipo. Treinado: 10 + 7 + 2 + 3 = 22; ataque +12.
+        const loki = archetype('loki7.json')
+        assert.deepEqual([loki.caster.key, loki.caster.attribute, loki.caster.dc, loki.caster.attack], ['archetype:psychic', 'cha', 22, 12])
+        assert.deepEqual(loki.caster.attributeChoice.options, ['int', 'cha'])
+    }],
+    // Fronteira: só Int satisfaz o pré-requisito "Intelligence +2 or Charisma +2" (Psychic Dedication, Dark Archive Remastered pg. 48,
+    // https://2e.aonprd.com/Feats.aspx?ID=8391). Int +2, Car +1 e atributo-chave Car: vale Int, sem escolha, e a escolha guardada é ignorada.
+    ['Psychic que só satisfaz por Int usa Int mesmo com o atributo-chave Car; empate e escolha do jogador', () => {
+        const dedication = byName('Psychic Dedication', 'feat')
+        const run3 = (mod, choices = {}, spellRank = 1) => {
+            const warnings = []
+            const [c] = compileArchetypeCasters({ choices, spellcasting: {} }, [{ entry: dedication, slot: 'd' }],
+                { level: 4, table: table.archetype, mod, keyAttribute: 'cha', classByName: () => undefined, spellRank }, [], warnings, new Set())
+            return { c, warnings }
+        }
+        const base = { str: 0, dex: 0, con: 0, int: 2, wis: 0, cha: 1 }
+        const only = run3(base)
+        assert.deepEqual([only.c.attribute, only.c.attributeChoice, only.c.dc], ['int', undefined, 10 + 4 + 2 + 2])
+        const tie = run3({ ...base, cha: 2 })
+        assert.equal(tie.c.attribute, 'cha')
+        assert.deepEqual(tie.c.attributeChoice.options, ['int', 'cha'])
+        assert.equal(run3({ ...base, cha: 2 }, { 'spell-attribute-psychic': { value: 'int' } }).c.attribute, 'int')
+        // Escolha de atributo que não qualifica é ignorada.
+        assert.equal(run3(base, { 'spell-attribute-psychic': { value: 'cha' } }).c.attribute, 'int')
+        // Graduação: a da classe (especialista) vale, a do arquétipo sozinha seria treinada.
+        assert.equal(run3(base, {}, 2).c.dc, 10 + 4 + 4 + 2)
+        assert.equal(run3(base, {}, 0).c.rank, 1)
+        // Nenhum qualifica: usa o maior do pré-requisito, nunca o atributo-chave, e avisa.
+        const none = run3({ ...base, int: 1, cha: 0 })
+        assert.equal(none.c.attribute, 'int')
+        assert.ok(none.warnings.some((w) => w.code === 'ARCHETYPE_ATTRIBUTE' && w.level === 'warn'))
+    }],
     ['Funções puras de trocar, repetir, tirar excesso e remover não mexem na entrada', () => {
         const prev = ['a', 'b', 'c']
         const keep = [...prev]

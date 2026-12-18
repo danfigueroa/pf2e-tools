@@ -616,7 +616,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         deity, spells, spellByName: (name) => rules.byName(name, 'spell'), taken: feats.taken.map((t) => t.entry),
     }, pending, warnings, used)
     casters.push(...compileArchetypeCasters(state, feats.taken, {
-        level, mod, keyAttribute, classArchetype: archetypeId, table: ctx.tables?.spellSlots?.archetype, classByName: (n) => rules.byName(n, 'class'),
+        level, mod, keyAttribute, spellRank: proficiency.spell, classArchetype: archetypeId, table: ctx.tables?.spellSlots?.archetype, classByName: (n) => rules.byName(n, 'class'),
         spells, subclassFor: (slot) => feats.taken.find((t) => t.limited && t.slot.startsWith(`${slot}/`))?.entry,
     }, pending, warnings, used))
     // Concessões de outras tradições e opções restritas podem estar fora das listas carregadas.
