@@ -1,0 +1,6 @@
+{
+ "Cleric|inicial.fortitude": { "levels": [1], "branch": "doctrine:doctrine-5", "reason": "Warpriest: \"you have expert proficiency in Fortitude saves\" já no 1º nível (Player Core pg. 112); a AON estrutura só a graduação da classe sem doutrina." },
+ "Fighter|agenda.class": { "levels": [9, 15], "reason": "Combat Flexibility (9º) e Improved Flexibility (15º) dão um talento de Fighter de até 8º e 14º (Player Core pg. 136); o motor os põe como vaga de talento de classe, e a tabela os lista como característica." },
+ "Investigator|agenda.skill": { "levels": [3, 5, 7, 9, 11, 13, 15, 17, 19], "reason": "Skillful Lessons: um talento de perícia no 3º e em todo nível ímpar seguinte (Player Core 2 pg. 100); a tabela o lista como característica." },
+ "Swashbuckler|agenda.skill": { "levels": [3, 7, 15], "reason": "Stylish Tricks: um talento de perícia extra no 3º, 7º e 15º (Player Core 2 pg. 158); a tabela o lista como característica. O aumento extra da mesma característica é a vaga `skill-increase-<nível>-stylish`." }
+}
