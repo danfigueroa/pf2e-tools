@@ -14,6 +14,7 @@ Rotas propostas: **`/personagens`** (meus personagens e os da mesa) e **`/ficha-
 
 | Documento | Para que serve |
 | --- | --- |
+| [PLANO-CORRECOES.md](PLANO-CORRECOES.md) | Correções da criação, edição e evolução de personagens, com dependências, testes de aceite e revisão por lote |
 | [ANALISE-PATHBUILDER.md](ANALISE-PATHBUILDER.md) | Inventário de tudo o que o Pathbuilder 2e faz (versão *Feylines 112.0*, analisada em 2026-11-24), com a decisão para cada item: adotar, adaptar, já existe na plataforma, ou fora de escopo |
 | [REQUISITOS.md](REQUISITOS.md) | Requisitos funcionais (RF) e não funcionais (RNF), regras de negócio e critérios de aceite |
 | [ROADMAP.md](ROADMAP.md) | Fases, sub-tasks, dependências, entregáveis e "pronto quando" de cada fase |
