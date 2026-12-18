@@ -1431,6 +1431,18 @@ const synthFeat = (id, name, level, archetype, traits = ['Archetype'], extra = {
 
 }
 
+// Dedicação e livro da mesa: liberada, vetada e sem restrição. A vetada avisa e não conta para a trava da seguinte.
+{
+    const book = { ...synthFeat('t-book-ded', 'Booked Dedication', 2, ['Booked'], ['Archetype', 'Dedication']), source: { id: 'source:source-77', page: 1 } }
+    const other = synthFeat('t-book-next', 'Next Dedication', 2, ['Next'], ['Archetype', 'Dedication'])
+    const bRules = buildRulesIndex([[book, other], ...Object.values(fixture).filter(Array.isArray)], fixture['core/languages'])
+    const mesa = (sources) => ({ ...clientRules.DEFAULT_MESA_RULES, sources: { allow: [], deny: [], ...sources } })
+    const run = (mesaRules) => compileBuild({ ...hf, level: 4, choices: { ...hf.choices, 'class-feat-2': { id: book.id }, 'class-feat-4': { id: other.id } } }, { rules: bRules, mesaRules })
+    const view = (c) => [c.warnings.some((w) => w.code === 'SOURCE_NOT_ALLOWED' && w.entryId === book.id), c.warnings.some((w) => w.code === 'DEDICATION_LOCK')]
+    expect('dedicação: sem restrição, liberada, fora da lista, vetada', [view(run(mesa({}))), view(run(mesa({ allow: ['source:source-77', 'source:source-1'] }))),
+        view(run(mesa({ allow: ['source:source-1'] }))), view(run(mesa({ deny: ['source:source-77'] })))], [[false, true], [false, true], [true, false], [true, false]])
+}
+
 // Variantes de talento (GM Core pg. 84, Gamemastery Guide pg. 194, War of Immortals pg. 77) e o ABP (GM Core pg. 83, Table 4-11).
 {
     // Variantes de talento.
