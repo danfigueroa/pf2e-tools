@@ -15,7 +15,8 @@
 // - nenhuma graduação cai de um nível para o seguinte;
 // - do 2º nível em diante, cada graduação que a página da classe sobe sem condição (`ranks` do gabarito): `graduação.<alvo>`
 //   falha se o motor fica abaixo (falta) ou acima do 1º nível somado às subidas da página (sobra, quase sempre subclasse;
-//   cada uma explicada no matrix-known.json).
+//   cada uma explicada no matrix-known.json);
+// - magias por dia do conjurador da classe, rank a rank, iguais à tabela de magias da página (`spells` do gabarito).
 // Ramo = cada opção de uma escolha de classe do 1º nível de vaga única (subclasse), num personagem separado. Tipos de
 // opção com várias vagas (aparições, táticas, ícones, runas) não são subclasses e ficam fora da contagem de ramos.
 // Célula: `divergente` se uma conferência falha sem explicação conhecida; `pendente` se o motor avisa efeito que não
@@ -102,6 +103,20 @@ for (const cls of classes) {
                     for (const k of ['perception', 'fortitude', 'reflex', 'will']) {
                         if (compiled.proficiency[k] !== expected.initial[k]) fails.push({ check: `inicial.${k}`, detail: `motor ${compiled.proficiency[k]}, AON ${expected.initial[k]}` })
                     }
+                }
+                // Magias por dia do conjurador da classe, rank a rank, contra a tabela da página. O espaço de currículo do
+                // Wizard (um truque e um espaço por rank, Player Core pg. 192) está no `perDay` do motor e fora da tabela.
+                // Conjuração que o motor ainda não monta ("casting: mixed" do Animist) já deixa a célula pendente.
+                const table = expected.spells?.[String(level)]
+                const unbuilt = compiled.warnings.some((w) => /"casting:/.test(w.message))
+                if (table && !unbuilt) {
+                    const caster = compiled.casters.find((c) => c.key === 'class')
+                    const extra = caster?.restricted?.kind === 'curriculum' ? caster.restricted.perDay : []
+                    const got = (caster?.perDay ?? []).map((n, r) => n - (extra[r] ?? 0))
+                    const size = Math.max(table.length, got.length)
+                    const diff = Array.from({ length: size }, (_, r) => [r, got[r] ?? 0, table[r] ?? 0]).filter(([, a, b]) => a !== b)
+                    if (!caster) fails.push({ check: 'magia.conjurador', detail: 'sem conjurador da classe' })
+                    else if (diff.length) fails.push({ check: 'magia.porDia', detail: diff.map(([r, a, b]) => `rank ${r}: motor ${a}, AON ${b}`).join('; ') })
                 }
                 // Monotonia: nenhuma graduação cai ao subir.
                 const ranks = flatRanks(compiled.proficiency)

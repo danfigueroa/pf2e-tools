@@ -12,6 +12,7 @@
 // leitor deliberadamente separado do `classFeatureProficiencies` do catálogo (que lê o documento de cada característica):
 // só frase incondicional com um único degrau; condicional, de escolha, de companheiro ou de armas específicas vai para
 // `skipped`, para a conferência de cada uma ficar à mão.
+// `spells` é a tabela de magias por dia da página (truques e ranks), quando a classe tem uma.
 // Os aumentos de atributo do 1º nível são da criação (Player Core pg. 19) e algumas tabelas não os listam (Gunslinger,
 // Inventor): a matriz só compara os do 5º, 10º, 15º e 20º.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
@@ -94,6 +95,20 @@ function parseRanks(markdown) {
     return { ranks, skipped }
 }
 
+/**
+ * Tabela "Your Level / Cantrips / 1st…" da página: { nível: [truques, 1º, …] }. "—" = 0; marca de nota ("1*", "3*") sai;
+ * "2+2" do Animist (preparadas + aparição) soma.
+ */
+function parseSpellTable(markdown) {
+    const table = (markdown ?? '').match(/<table><thead><tr><th>Your Level<\/th><th>Cantrips<\/th>[\s\S]*?<\/table>/)?.[0]
+    if (!table) return undefined
+    const out = {}
+    for (const row of table.matchAll(/<tr><td>(\d+)<\/td>((?:<td>[^<]*<\/td>)+)<\/tr>/g)) {
+        out[row[1]] = [...row[2].matchAll(/<td>([^<]*)<\/td>/g)].map((c) => (c[1].match(/\d+/g) ?? []).reduce((n, x) => n + Number(x), 0))
+    }
+    return Object.keys(out).length ? out : undefined
+}
+
 const out = { fetchedAt: new Date().toISOString().slice(0, 10), source: ES, classes: {} }
 for (const d of docs.sort((a, b) => a.name.localeCompare(b.name))) {
     const table = (d.markdown ?? '').match(/<th>\s*Your Level\s*<\/th>[\s\S]*?<tbody>([\s\S]*?)<\/tbody>/i)?.[1]
@@ -106,7 +121,7 @@ for (const d of docs.sort((a, b) => a.name.localeCompare(b.name))) {
         name: d.name, source: [].concat(d.source_raw ?? []).join('; '), url: `https://2e.aonprd.com/Classes.aspx?ID=${d.id.split('-')[1]}`,
         initial: { hp: Number(d.hp) || null, perception: rank(d.perception_proficiency), fortitude: rank(d.fortitude_proficiency),
             reflex: rank(d.reflex_proficiency), will: rank(d.will_proficiency) },
-        levels, ...parseRanks(d.markdown), ...(unparsed.length ? { unparsed } : {}),
+        levels, ...parseRanks(d.markdown), ...(parseSpellTable(d.markdown) ? { spells: parseSpellTable(d.markdown) } : {}), ...(unparsed.length ? { unparsed } : {}),
     }
 }
 
