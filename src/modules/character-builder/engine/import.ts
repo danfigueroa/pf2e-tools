@@ -9,7 +9,7 @@ import { tr } from '../../../i18n'
 import type { BuildState, Choice, InventoryEntry } from '../types'
 import type { RuleEntry } from '../rules/types'
 import { compileBuild } from './compile'
-import { skillRef } from './skills'
+import { SAVE_LABEL, SKILL_LABEL, skillRef } from './skills'
 import { SKILL_KEYS, type AttributeKey, type CompileContext, type SkillKey } from './types'
 import { BLOODRAGER, CLASS_ARCHETYPE, CLASS_ARCHETYPES, PALATINE_DETECTIVE, RUNELORD, WAR_MAGE } from './classArchetypes'
 import { CLASS_CHOICE_TYPES, SAVE_CHOICE_FEATURES } from './classChoices'
@@ -423,6 +423,11 @@ export function importPathbuilder(b: BuildInfo, ctx: CompileContext, opts: { rec
         if (key === 'class' && (cls?.class?.casting?.traditions.length ?? 0) > 1) {
             choices['spell-tradition'] = { value: caster.magicTradition }
         }
+        if (key.startsWith('archetype:') && /^(?:str|dex|con|int|wis|cha)$/.test(String(caster.ability))) {
+            // Dedicação sem atributo fixo (Psychic): o atributo exportado é a escolha do jogador e volta como `spell-attribute-<slug>`.
+            const dedication = find(`${key.slice(10).replace(/(^|-)([a-z])/g, (_, d, c) => (d ? ' ' : '') + c.toUpperCase())} Dedication`, 'feat')
+            if (dedication?.feat?.casting && !dedication.feat.casting.attribute) choices[`spell-attribute-${key.slice(10)}`] = { value: caster.ability }
+        }
         if (key === 'class:font') {
             const fontSpell = (caster.prepared?.length ? caster.prepared : caster.spells).flatMap((l) => l.list)
                 .map((name) => name.toLowerCase()).find((name) => name === 'heal' || name === 'harm')
@@ -473,11 +478,7 @@ export function importPathbuilder(b: BuildInfo, ctx: CompileContext, opts: { rec
 const SAVE_KEYS = ['perception', 'fortitude', 'reflex', 'will', 'classDC'] as const
 /** Rótulos dos ajustes importados (os mesmos nomes da Ficha, `character-viewer/checks.ts`; o motor não importa a Ficha). */
 const LABEL: Record<string, string> = {
-    acrobatics: tr('Acrobacia', 'Acrobatics'), arcana: tr('Arcanismo', 'Arcana'), athletics: tr('Atletismo', 'Athletics'), crafting: tr('Ofício', 'Crafting'),
-    deception: tr('Engano', 'Deception'), diplomacy: tr('Diplomacia', 'Diplomacy'), intimidation: tr('Intimidação', 'Intimidation'), medicine: tr('Medicina', 'Medicine'),
-    nature: tr('Natureza', 'Nature'), occultism: tr('Ocultismo', 'Occultism'), performance: 'Performance', religion: tr('Religião', 'Religion'),
-    society: tr('Sociedade', 'Society'), stealth: tr('Furtividade', 'Stealth'), survival: tr('Sobrevivência', 'Survival'), thievery: tr('Roubo', 'Thievery'),
-    perception: tr('Percepção', 'Perception'), fortitude: tr('Fortitude', 'Fortitude'), reflex: tr('Reflexos', 'Reflex'), will: tr('Vontade', 'Will'), classDC: tr('CD de classe', 'Class DC'),
+    ...SKILL_LABEL, ...SAVE_LABEL, classDC: tr('CD de classe', 'Class DC'),
     simple: tr('Armas simples', 'Simple weapons'), martial: tr('Armas marciais', 'Martial weapons'), advanced: tr('Armas avançadas', 'Advanced weapons'), unarmed: tr('Ataques desarmados', 'Unarmed attacks'),
     unarmored: tr('Sem armadura', 'Unarmored'), light: tr('Armadura leve', 'Light armor'), medium: tr('Armadura média', 'Medium armor'), heavy: tr('Armadura pesada', 'Heavy armor'),
     castingArcane: tr('Conjuração arcana', 'Arcane spellcasting'), castingDivine: tr('Conjuração divina', 'Divine spellcasting'),

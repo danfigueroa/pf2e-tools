@@ -243,11 +243,7 @@ const cases = [
             const b = JSON.parse(readFileSync(new URL(`../public/characters/${file}`, import.meta.url), 'utf8')).build
             const { state } = importPathbuilder(b, ctx)
             const out = compileBuild(state, ctx)
-            const casters = compileArchetypeCasters(state, out.taken, {
-                level: out.level, mod: out.attributes.mod, keyAttribute: out.attributes.mod && null, table: ctx.tables?.spellSlots?.archetype,
-                classByName: (n) => rules.byName(n, 'class'), spells: (id) => rules.get(id), spellRank: out.proficiency.spell,
-            }, [], [], new Set())
-            return { out, caster: casters.find((c) => c.key.startsWith('archetype:')), state }
+            return { out, caster: out.casters.find((c) => c.key.startsWith('archetype:')), state }
         }
         // Cerosqualhanthallas: Ranger 10 (Expertise no 9º sobe a magia a especialista, https://2e.aonprd.com/Classes.aspx?ID=9),
         // Archetype Druid, Sab 18 (+4): CD = 10 + 10 (nível) + 4 (especialista) + 4 = 28; ataque +18.
@@ -261,6 +257,20 @@ const cases = [
         const loki = archetype('loki7.json')
         assert.deepEqual([loki.caster.key, loki.caster.attribute, loki.caster.dc, loki.caster.attack], ['archetype:psychic', 'cha', 22, 12])
         assert.deepEqual(loki.caster.attributeChoice.options, ['int', 'cha'])
+        // Ida e volta: escolher Int → exportar → importar mantém a escolha (CD 10 + 7 + 2 + 2 = 21; ataque +11).
+        const { exportBuild } = await import('../src/modules/character-builder/engine/export.ts')
+        const chosen = { ...loki.state, choices: { ...loki.state.choices, 'spell-attribute-psychic': { value: 'int' } } }
+        const chosenOut = compileBuild(chosen, ctx)
+        const asInt = chosenOut.casters.find((c) => c.key === 'archetype:psychic')
+        assert.deepEqual([asInt.attribute, asInt.dc, asInt.attack], ['int', 21, 11])
+        const sheet = exportBuild(chosen, chosenOut, { rules }).build
+        const back = importPathbuilder(sheet, ctx, { reconcile: false }).state
+        assert.deepEqual(back.choices['spell-attribute-psychic'], { value: 'int' })
+        const backCaster = compileBuild(back, ctx).casters.find((c) => c.key === 'archetype:psychic')
+        assert.deepEqual([backCaster.attribute, backCaster.dc, backCaster.attack], ['int', 21, 11])
+        // Dedicação com atributo fixo não grava escolha na importação (Cerosqualhanthallas: Archetype Druid).
+        const cerosBack = importPathbuilder(exportBuild(ceros.state, ceros.out, { rules }).build, ctx, { reconcile: false }).state
+        assert.equal(cerosBack.choices['spell-attribute-druid'], undefined)
     }],
     // Fronteira: só Int satisfaz o pré-requisito "Intelligence +2 or Charisma +2" (Psychic Dedication, Dark Archive Remastered pg. 48,
     // https://2e.aonprd.com/Feats.aspx?ID=8391). Int +2, Car +1 e atributo-chave Car: vale Int, sem escolha, e a escolha guardada é ignorada.
@@ -288,6 +298,13 @@ const cases = [
         const none = run3({ ...base, int: 1, cha: 0 })
         assert.equal(none.c.attribute, 'int')
         assert.ok(none.warnings.some((w) => w.code === 'ARCHETYPE_ATTRIBUTE' && w.level === 'warn'))
+        // Escolha guardada que deixou de qualificar: aviso com ref no seletor, e a conta cai no que qualifica.
+        const stale = run3(base, { 'spell-attribute-psychic': { value: 'cha' } })
+        assert.equal(stale.c.attribute, 'int')
+        assert.deepEqual(stale.warnings.filter((w) => w.code === 'SPELL_ATTRIBUTE_CHOICE').map((w) => [w.level, w.ref]), [['warn', 'spell-attribute-psychic']])
+        assert.ok(spellWarningHelp('SPELL_ATTRIBUTE_CHOICE')?.fix)
+        // Nenhum qualifica com as duas opções: o aviso aponta para o seletor.
+        assert.equal(run3({ ...base, int: 1, cha: 1 }).warnings.find((w) => w.code === 'ARCHETYPE_ATTRIBUTE').ref, 'spell-attribute-psychic')
     }],
     ['Funções puras de trocar, repetir, tirar excesso e remover não mexem na entrada', () => {
         const prev = ['a', 'b', 'c']

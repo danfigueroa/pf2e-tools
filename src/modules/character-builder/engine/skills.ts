@@ -33,6 +33,8 @@ export const SKILL_LABEL: Record<SkillKey, string> = {
     society: tr('Sociedade', 'Society'), stealth: tr('Furtividade', 'Stealth'), survival: tr('Sobrevivência', 'Survival'), thievery: tr('Roubo', 'Thievery'),
 }
 
+export const SAVE_LABEL: Record<string, string> = { perception: tr('Percepção', 'Perception'), fortitude: tr('Fortitude', 'Fortitude'), reflex: tr('Reflexos', 'Reflex'), will: tr('Vontade', 'Will') }
+
 /** `lore:art` → "Art"; o nome que o jogador digitou fica em `loreNames`. */
 export function loreName(ref: string, names: Record<string, string> = {}): string {
     const key = ref.replace(/^lore:/, '')

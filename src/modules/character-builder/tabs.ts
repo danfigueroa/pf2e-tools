@@ -50,7 +50,7 @@ const ATTRS = new Set(['str', 'dex', 'con', 'int', 'wis', 'cha'])
 export function tabOf(ref: string | undefined, level?: number): BuilderTab {
     if (!ref) return 'origin'
     if ((level === 1 && ref.startsWith('class-choice:')) || ref === 'class' || ref === 'class-key' || ref === 'class-archetype' || ref === 'archetype-feat-2' || ref === 'class-deity') return 'class'
-    if (ref === 'class-divine-font' || ref === 'spells' || ref.startsWith('spells:') || ref.startsWith('focus-choice:') || ref.startsWith('spell-tradition') || ref.startsWith('innate:') || ref.startsWith('innate-tradition:')) return 'spells'
+    if (ref === 'class-divine-font' || ref === 'spells' || ref.startsWith('spells:') || ref.startsWith('focus-choice:') || ref.startsWith('spell-tradition') || ref.startsWith('spell-attribute-') || ref.startsWith('innate:') || ref.startsWith('innate-tradition:')) return 'spells'
     if (ref === 'manual') return 'details'
     if (ref === 'equipment') return 'equipment'
     if (ref.startsWith('companion')) return 'companions'

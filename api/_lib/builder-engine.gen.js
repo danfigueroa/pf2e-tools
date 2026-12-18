@@ -383,6 +383,7 @@ var SKILL_LABEL = {
   survival: tr("Sobreviv\xEAncia", "Survival"),
   thievery: tr("Roubo", "Thievery")
 };
+var SAVE_LABEL = { perception: tr("Percep\xE7\xE3o", "Perception"), fortitude: tr("Fortitude", "Fortitude"), reflex: tr("Reflexos", "Reflex"), will: tr("Vontade", "Will") };
 function loreName(ref, names = {}) {
   const key = ref.replace(/^lore:/, "");
   return names[key] ?? key.split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
@@ -553,7 +554,6 @@ var RANK_PT = {
   master: tr("mestre", "master"),
   legendary: tr("lend\xE1rio", "legendary")
 };
-var SAVE_LABEL = { perception: tr("Percep\xE7\xE3o", "Perception"), fortitude: tr("Fortitude", "Fortitude"), reflex: tr("Reflexos", "Reflex"), will: tr("Vontade", "Will") };
 function targetLabel(raw) {
   const t = raw.trim();
   if (SKILL_KEYS.includes(t)) return SKILL_LABEL[t];
@@ -3942,9 +3942,13 @@ function compileArchetypeCasters(state, taken, ctx, pending, warnings, used) {
         used.add(choiceKey2);
         const raw = state.choices[choiceKey2];
         const picked = raw && "value" in raw ? pool.find((a) => a === raw.value) : void 0;
+        if (raw && "value" in raw && !picked) warnings.push({ code: "SPELL_ATTRIBUTE_CHOICE", level: "warn", ref: choiceKey2, message: tr(
+          `${cls} (arqu\xE9tipo): o atributo escolhido (${String(raw.value).toUpperCase()}) j\xE1 n\xE3o satisfaz o pr\xE9-requisito; a conta usa outro.`,
+          `${cls} (archetype): the chosen attribute (${String(raw.value).toUpperCase()}) no longer meets the prerequisite; the math uses another.`
+        ) });
         attribute = picked ?? (ctx.keyAttribute && top.includes(ctx.keyAttribute) ? ctx.keyAttribute : top[0]);
         if (pool.length > 1) attributeChoice = { key: choiceKey2, options: pool, chosen: picked };
-        if (!qualified.length) warnings.push({ code: "ARCHETYPE_ATTRIBUTE", level: "warn", ref: `spells:${key}`, message: tr(
+        if (!qualified.length) warnings.push({ code: "ARCHETYPE_ATTRIBUTE", level: "warn", ref: pool.length > 1 ? choiceKey2 : `spells:${key}`, message: tr(
           `${cls} (arqu\xE9tipo): nenhum atributo do pr\xE9-requisito chega a +2; a conta usa ${attribute.toUpperCase()}.`,
           `${cls} (archetype): no prerequisite attribute reaches +2; the math uses ${attribute.toUpperCase()}.`
         ) });
@@ -6881,6 +6885,10 @@ function importPathbuilder(b, ctx, opts = {}) {
     if (key2 === "class" && (cls?.class?.casting?.traditions.length ?? 0) > 1) {
       choices["spell-tradition"] = { value: caster.magicTradition };
     }
+    if (key2.startsWith("archetype:") && /^(?:str|dex|con|int|wis|cha)$/.test(String(caster.ability))) {
+      const dedication = find(`${key2.slice(10).replace(/(^|-)([a-z])/g, (_, d, c) => (d ? " " : "") + c.toUpperCase())} Dedication`, "feat");
+      if (dedication?.feat?.casting && !dedication.feat.casting.attribute) choices[`spell-attribute-${key2.slice(10)}`] = { value: caster.ability };
+    }
     if (key2 === "class:font") {
       const fontSpell = (caster.prepared?.length ? caster.prepared : caster.spells).flatMap((l) => l.list).map((name) => name.toLowerCase()).find((name) => name === "heal" || name === "harm");
       if (fontSpell) choices["class-divine-font"] = { value: fontSpell };
@@ -6922,26 +6930,8 @@ function importPathbuilder(b, ctx, opts = {}) {
 }
 var SAVE_KEYS = ["perception", "fortitude", "reflex", "will", "classDC"];
 var LABEL = {
-  acrobatics: tr("Acrobacia", "Acrobatics"),
-  arcana: tr("Arcanismo", "Arcana"),
-  athletics: tr("Atletismo", "Athletics"),
-  crafting: tr("Of\xEDcio", "Crafting"),
-  deception: tr("Engano", "Deception"),
-  diplomacy: tr("Diplomacia", "Diplomacy"),
-  intimidation: tr("Intimida\xE7\xE3o", "Intimidation"),
-  medicine: tr("Medicina", "Medicine"),
-  nature: tr("Natureza", "Nature"),
-  occultism: tr("Ocultismo", "Occultism"),
-  performance: "Performance",
-  religion: tr("Religi\xE3o", "Religion"),
-  society: tr("Sociedade", "Society"),
-  stealth: tr("Furtividade", "Stealth"),
-  survival: tr("Sobreviv\xEAncia", "Survival"),
-  thievery: tr("Roubo", "Thievery"),
-  perception: tr("Percep\xE7\xE3o", "Perception"),
-  fortitude: tr("Fortitude", "Fortitude"),
-  reflex: tr("Reflexos", "Reflex"),
-  will: tr("Vontade", "Will"),
+  ...SKILL_LABEL,
+  ...SAVE_LABEL,
   classDC: tr("CD de classe", "Class DC"),
   simple: tr("Armas simples", "Simple weapons"),
   martial: tr("Armas marciais", "Martial weapons"),

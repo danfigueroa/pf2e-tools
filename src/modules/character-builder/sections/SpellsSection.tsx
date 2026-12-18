@@ -544,11 +544,14 @@ export function SpellsSection({ state, update, compiled, canEdit, core, index, m
             </TextField>
           )}
           {caster.attributeChoice && (
-            <TextField select size="small" data-builder-slot={caster.attributeChoice.key} label={tr('Atributo de conjuração (o que você usou no pré-requisito)', 'Spellcasting attribute (the one you used for the prerequisite)')}
-              value={caster.attribute} disabled={!canEdit} sx={{ alignSelf: 'flex-start', minWidth: 220 }}
-              onChange={(e) => setChoice(update, caster.attributeChoice!.key, { value: e.target.value })}>
-              {caster.attributeChoice.options.map((a) => <MenuItem key={a} value={a}>{attributeLabel(a)}</MenuItem>)}
-            </TextField>
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, alignSelf: 'flex-start', maxWidth: 1 }}>
+              <TextField select size="small" data-builder-slot={caster.attributeChoice.key} label={tr('Atributo de conjuração', 'Spellcasting attribute')}
+                value={caster.attribute} disabled={!canEdit} sx={{ minWidth: 180, maxWidth: 1 }}
+                onChange={(e) => setChoice(update, caster.attributeChoice!.key, { value: e.target.value })}>
+                {caster.attributeChoice.options.map((a) => <MenuItem key={a} value={a}>{attributeLabel(a)}</MenuItem>)}
+              </TextField>
+              <Box sx={{ fontSize: 12, color: ink.secondary }}>{tr('É o atributo que você usou para cumprir o pré-requisito da dedicação.', 'It is the attribute you used to meet the dedication prerequisite.')}</Box>
+            </Box>
           )}
           {caster.fontChoice && caster.fontChoice.options.length > 1 && (
             <TextField select size="small" data-builder-slot={caster.fontChoice.key} label={tr('Fonte Divina', 'Divine Font')}

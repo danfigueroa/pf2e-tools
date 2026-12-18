@@ -1,7 +1,7 @@
 // Pré-requisitos (MOTOR-DE-REGRAS §11). O texto vem da AON ("trained in Athletics; Power Attack"). Cada parte sai
 // `ok | fail | unknown`; `unknown` vira aviso "confira", nunca reprova (regra global 8: avisa, não trava).
 import { tr } from '../../../i18n'
-import { SKILL_LABEL } from './skills'
+import { SAVE_LABEL, SKILL_LABEL } from './skills'
 import { SKILL_KEYS, type AttributeKey, type Rank, type SkillKey } from './types'
 
 export type PrereqResult = 'ok' | 'fail' | 'unknown'
@@ -40,7 +40,6 @@ const RANKS: Record<string, Rank> = { trained: 1, expert: 2, master: 3, legendar
 const RANK_PT: Record<string, string> = {
     trained: tr('treinado', 'trained'), expert: tr('perito', 'expert'), master: tr('mestre', 'master'), legendary: tr('lendário', 'legendary'),
 }
-const SAVE_LABEL: Record<string, string> = { perception: tr('Percepção', 'Perception'), fortitude: tr('Fortitude', 'Fortitude'), reflex: tr('Reflexos', 'Reflex'), will: tr('Vontade', 'Will') }
 /** "medicine" → "Medicina"; "circus lore" → "Lore (Circus)"; o que não é perícia fica como a AON escreve. */
 function targetLabel(raw: string): string {
     const t = raw.trim()

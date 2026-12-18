@@ -1258,5 +1258,13 @@ for (const suite of ['history', 'navigation', 'spells', 'spell-editor', 'publica
     execFileSync(process.execPath, [suitePath(new URL(`./check-builder-${suite}.mjs`, import.meta.url))], { stdio: 'inherit' })
 }
 
+// Os rótulos de perícia do motor (que não importa a Ficha) são os mesmos de `character-viewer/checks.ts`.
+{
+    const { SKILL_LABEL } = await import('../src/modules/character-builder/engine/skills.ts')
+    const { SKILLS } = await import('../src/modules/character-viewer/checks.ts')
+    expect('16 perícias com rótulo', Object.keys(SKILL_LABEL).length, 16)
+    for (const skill of SKILLS) expect(`rótulo de ${skill.key} igual ao da Ficha`, SKILL_LABEL[skill.key], skill.label)
+}
+
 console.log(failures === 0 ? `\n${passed} conferências ok.` : `\n${failures} falha(s), ${passed} ok.`)
 process.exit(failures === 0 ? 0 : 1)

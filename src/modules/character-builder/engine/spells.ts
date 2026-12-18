@@ -725,6 +725,8 @@ export function spellWarningHelp(code: string): { cause: string; fix: string } |
             fix: tr('É permitido; prepare outra magia se quiser o ganho.', 'It is allowed; prepare another spell if you want the benefit.') }
         case 'SPELL_FIELD_MISMATCH': return { cause: tr('Estas magias foram guardadas quando a classe ou a escola era outra e este conjurador não as usa.', 'These spells were stored when the class or school was different and this caster does not use them.'),
             fix: tr('Volte a classe ou a escola para recuperá-las, ou use "Remover".', 'Restore the class or school to recover them, or use "Remove".') }
+        case 'SPELL_ATTRIBUTE_CHOICE': return { cause: tr('O atributo guardado não satisfaz mais o pré-requisito da dedicação (mudaram os atributos ou o nível).', 'The stored attribute no longer meets the dedication prerequisite (attributes or level changed).'),
+            fix: tr('Escolha outro atributo no seletor da fonte, ou volte o atributo.', 'Pick another attribute in the source selector, or restore the attribute.') }
         case 'SPELL_ORPHAN': return { cause: tr('A fonte dessas magias saiu do personagem (arquétipo, classe ou subclasse).', 'The source of these spells left the character (archetype, class or subclass).'),
             fix: tr('Restaure a fonte para recuperá-las ou remova-as.', 'Restore the source to recover them, or remove them.') }
         default: return undefined
@@ -840,9 +842,12 @@ export function compileArchetypeCasters(state: BuildState, taken: { entry: RuleE
                 used.add(choiceKey)
                 const raw = state.choices[choiceKey]
                 const picked = raw && 'value' in raw ? pool.find((a) => a === raw.value) : undefined
+                if (raw && 'value' in raw && !picked) warnings.push({ code: 'SPELL_ATTRIBUTE_CHOICE', level: 'warn', ref: choiceKey, message: tr(
+                    `${cls} (arquétipo): o atributo escolhido (${String(raw.value).toUpperCase()}) já não satisfaz o pré-requisito; a conta usa outro.`,
+                    `${cls} (archetype): the chosen attribute (${String(raw.value).toUpperCase()}) no longer meets the prerequisite; the math uses another.`) })
                 attribute = picked ?? (ctx.keyAttribute && top.includes(ctx.keyAttribute) ? ctx.keyAttribute : top[0])
                 if (pool.length > 1) attributeChoice = { key: choiceKey, options: pool, chosen: picked }
-                if (!qualified.length) warnings.push({ code: 'ARCHETYPE_ATTRIBUTE', level: 'warn', ref: `spells:${key}`, message: tr(
+                if (!qualified.length) warnings.push({ code: 'ARCHETYPE_ATTRIBUTE', level: 'warn', ref: pool.length > 1 ? choiceKey : `spells:${key}`, message: tr(
                     `${cls} (arquétipo): nenhum atributo do pré-requisito chega a +2; a conta usa ${attribute.toUpperCase()}.`,
                     `${cls} (archetype): no prerequisite attribute reaches +2; the math uses ${attribute.toUpperCase()}.`) })
             } else {

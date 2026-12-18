@@ -33,6 +33,7 @@ export function checkBuilderNavigation() {
     ['innate:feat:1', 1, 'spells'],
     ['innate-tradition:feat:1', 1, 'spells'],
     ['spell-tradition-sorcerer', 2, 'spells'],
+    ['spell-attribute-psychic', 1, 'spells'],
     ['abp-skills', 6, 'skills'],
     ['companion:animal', 1, 'companions'],
     ['spells:orphan:class', 3, 'spells'],
