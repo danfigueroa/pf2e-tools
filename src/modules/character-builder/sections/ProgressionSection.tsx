@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
+import { TermStrip } from '../components/TermStrip';
+import { GLOSSARY } from '../components/ruleTerms';
 import { Box, Button, MenuItem, TextField } from '@mui/material';
 import {
   ArrowUpwardRounded as UpIcon, CheckRounded as DoneIcon, ChevronRight as OpenIcon, WarningAmberRounded as WarnIcon,
@@ -320,6 +322,7 @@ export function ProgressionSection(props: ProgressionProps) {
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
       <RuleDialog reading={reading} onClose={() => setReading(null)} />
+      <TermStrip terms={[{ term: GLOSSARY.readingRules, label: tr('Como ler um talento (pré-requisitos, traços)', 'Reading a feat (prerequisites, traits)') }]} />
       <Box sx={[cardSx, { p: { xs: 1.5, sm: 2 }, display: 'flex', flexDirection: 'column', gap: 1.25 }]}>
         <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1.5, flexWrap: 'wrap' }}>
           <Box component="h2" sx={{ m: 0, flex: 1, font: `700 17px ${displayFont}` }}>{tr('Trilha 1–20', 'Track 1–20')}</Box>

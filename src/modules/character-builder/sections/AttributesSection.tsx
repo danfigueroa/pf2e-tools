@@ -1,4 +1,6 @@
 import { StatIcon } from '../components/Chapter';
+import { TermStrip } from '../components/TermStrip';
+import { GLOSSARY } from '../components/ruleTerms';
 import { Box, Stack } from '@mui/material';
 import { displayFont, gold, greenInk, ink, parchment, rule, status, TRADITION_COLORS } from '../../../theme';
 import { tr } from '../../../i18n';
@@ -65,6 +67,7 @@ export function AttributesSection({ state, update, compiled, canEdit }: SectionP
 
   return (
     <Stack spacing={1.5}>
+      <TermStrip terms={[{ term: GLOSSARY.boostsFlaws, label: tr('Aumentos e falhas da ancestralidade', 'Ancestry boosts and flaws') }, { term: GLOSSARY.levelBoosts, label: tr('Aumentos a cada 5 níveis', 'Boosts every 5 levels') }, { term: GLOSSARY.keyAttribute, label: tr('Atributo-chave', 'Key attribute') }]} />
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(3, minmax(0, 1fr))', sm: 'repeat(6, minmax(0, 1fr))' }, gap: 1 }}>
         {ATTRIBUTES.map((a) => {
           const src = sources(a);

@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { TermStrip } from '../components/TermStrip';
+import { GLOSSARY } from '../components/ruleTerms';
 import { Box, Button, ButtonBase, Stack, TextField, Typography } from '@mui/material';
 import { StatIcon } from '../components/Chapter';
 import { gold, ink, status } from '../../../theme';
@@ -71,6 +73,7 @@ export function SkillsSection({ state, update, compiled, canEdit }: SectionProps
 
   return (
     <Stack spacing={1.5}>
+      <TermStrip terms={[{ term: GLOSSARY.proficiency, label: tr('Proficiência', 'Proficiency') }, { term: GLOSSARY.skillIncreases, label: tr('Aumentos de perícia', 'Skill increases') }]} />
       <SkillReference skill={reading?.skill ?? null} name={reading?.name ?? ''} rank={reading?.rank ?? 0} onClose={() => setReading(null)} />
       {trainLeft > 0 && (
         <Box sx={{ px: 1.75, py: 1.5, display: 'flex', alignItems: 'center', gap: 1.5, border: `1.5px dashed ${gold.main}`, bgcolor: tint.gold, borderRadius: '6px' }}>

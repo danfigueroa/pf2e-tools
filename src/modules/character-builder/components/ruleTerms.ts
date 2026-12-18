@@ -28,3 +28,23 @@ export const VARIANT_RULES = {
     dualClass: { name: 'Dual-Class PCs', id: 'rules-1328', legacy: true },
     gradualBoosts: { name: 'Gradual Ability Boosts', id: 'rules-1300', legacy: true },
 } satisfies Record<string, RuleTerm & { legacy?: boolean }>
+
+/**
+ * Glossário das etapas (Player Core, Remaster; IDs conferidos no índice da AON). Tradição é traço (Arcane, Divine…) e
+ * abre pelo TraitBadge, não por página de regra.
+ */
+export const GLOSSARY = {
+    boostsFlaws: { name: 'Attribute Boosts & Flaws', id: 'rules-2079' },
+    levelBoosts: { name: 'Attribute Boosts', id: 'rules-2110' },
+    keyAttribute: { name: 'Key Attribute', id: 'rules-2101' },
+    proficiency: { name: 'Proficiency', id: 'rules-3305' },
+    skillIncreases: { name: 'Skill Increases', id: 'rules-2109' },
+    readingRules: { name: 'Reading Rules', id: 'rules-2026' },
+    spellSlots: { name: 'Spell Slots', id: 'rules-2222' },
+    prepared: { name: 'Prepared Spells', id: 'rules-2223' },
+    spontaneous: { name: 'Spontaneous Spells', id: 'rules-2224' },
+    heightened: { name: 'Heightened Spells', id: 'rules-2225' },
+    cantrips: { name: 'Cantrips', id: 'rules-2227' },
+    focus: { name: 'Focus Spells', id: 'rules-2228' },
+    innate: { name: 'Innate Spells', id: 'rules-2232' },
+} satisfies Record<string, RuleTerm>

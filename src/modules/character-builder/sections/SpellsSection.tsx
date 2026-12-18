@@ -1,4 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
+import { TermStrip } from '../components/TermStrip';
+import { GLOSSARY } from '../components/ruleTerms';
 import { Box, ButtonBase, MenuItem, Stack, TextField, Typography } from '@mui/material';
 import { Close as CloseIcon, ContentCopy as CopyIcon, MenuBookOutlined as BookIcon, SwapHoriz as SwapIcon } from '@mui/icons-material';
 import { displayFont, gold, ink, parchment, rule, status, TRADITION_COLORS } from '../../../theme';
@@ -665,8 +667,19 @@ export function SpellsSection({ state, update, compiled, canEdit, core, index, m
     return { key: rank, label: rank === selectedRank ? tr(`Rank ${rank}`, `Rank ${rank}`) : tr(`Rank ${rank} ↑`, `Rank ${rank} ↑`),
       matches: (e: RuleEntry) => rankOf(e) === rank };
   }) : undefined;
+  // Glossário que acompanha o personagem: só os termos dos conjuradores, do foco e das inatas que ele tem.
+  const terms = [
+    ...(compiled.casters.length ? [{ term: GLOSSARY.spellSlots, label: tr('Espaços de magia', 'Spell slots') }] : []),
+    ...(compiled.casters.some((c) => c.type === 'prepared') ? [{ term: GLOSSARY.prepared, label: tr('Preparadas', 'Prepared') }] : []),
+    ...(compiled.casters.some((c) => c.type !== 'prepared') ? [{ term: GLOSSARY.spontaneous, label: tr('Espontâneas', 'Spontaneous') }] : []),
+    { term: GLOSSARY.cantrips, label: tr('Truques', 'Cantrips') },
+    { term: GLOSSARY.heightened, label: tr('Elevação', 'Heightening') },
+    ...(focus.points > 0 || focus.spells.length || focus.cantrips.length ? [{ term: GLOSSARY.focus, label: tr('Magias de foco', 'Focus spells') }] : []),
+    ...(compiled.innate.length ? [{ term: GLOSSARY.innate, label: tr('Inatas', 'Innate') }] : []),
+  ];
   return (
     <Stack spacing={1.5}>
+      <TermStrip terms={terms} />
       <Box sx={[cardSx, { px: 1.5, py: 1.25 }]}>
         <Label>{tr('Símbolos de conjuração', 'Cast symbols')}</Label>
         <Box component="ul" sx={{ m: 0, mt: 0.5, p: 0, listStyle: 'none', display: 'flex', gap: '4px 16px', flexWrap: 'wrap', fontSize: 13 }}>
