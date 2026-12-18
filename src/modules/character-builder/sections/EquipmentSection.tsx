@@ -17,6 +17,7 @@ import {
 import { useItemNames } from '../components/itemText';
 import { ItemBench } from '../components/ItemBench';
 import { ItemCatalog, type BagLine } from '../components/ItemCatalog';
+import { ClassKitDialog } from '../components/ClassKitDialog';
 import { RunePicker } from '../components/RunePicker';
 import { RelicPanel } from '../components/RelicPanel';
 import { activeRuneGifts } from '../../../pathbuilder/playerRelic';
@@ -68,6 +69,7 @@ export function EquipmentSection({ state, update, compiled, canEdit, mesaRules, 
   const [benchKey, setBenchKey] = useState<string | null>(null);
   const [catalog, setCatalog] = useState<'catalog' | 'custom' | null>(null);
   const [etchFor, setEtchFor] = useState<string | null>(null);
+  const [kitOpen, setKitOpen] = useState(false);
   const [formulaOpen, setFormulaOpen] = useState(false);
   const [moneyOpen, setMoneyOpen] = useState(false);
   const eq = compiled.equipment;
@@ -76,6 +78,7 @@ export function EquipmentSection({ state, update, compiled, canEdit, mesaRules, 
   const level = compiled.level;
 
   const items = useMemo(() => entries.filter((e) => e.item), [entries]);
+  const itemById = useMemo(() => new Map(items.map((e) => [e.id, e])), [items]);
   const catalogList = useMemo(() => catalogItems(items), [items]);
   const materials = useMemo(() => items.filter((e) => /^materials?/i.test(e.item?.category ?? '') && !e.item?.parent).sort((a, b) => a.name.localeCompare(b.name)), [items]);
   const kinds = useMemo(() => new Map(eq.items.map((it) => [it.key, itemKind(it.entry, it.base, it.inv)])), [eq.items]);
@@ -141,6 +144,9 @@ export function EquipmentSection({ state, update, compiled, canEdit, mesaRules, 
     <Stack spacing={2}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, flexWrap: 'wrap' }}>
         <Box component="h2" sx={{ m: 0, font: `700 20px ${displayFont}`, flex: 1 }}>{tr('Equipamento', 'Equipment')}</Box>
+        {canEdit && <Button size="small" disabled={loadingItems} onClick={() => setKitOpen(true)}>{tr('Kits de classe', 'Class kits')}</Button>}
+        {kitOpen && canEdit && <ClassKitDialog lookup={(id) => index.get(id) ?? itemById.get(id)} className={index.get(state.class.id)?.name}
+          rules={mesaRules} remaining={eq.money.remaining} onAdd={addLines} onClose={() => setKitOpen(false)} />}
         {eq.items.length > 0 && (
           <Box sx={{ display: { xs: 'none', sm: 'flex' }, alignItems: 'center', gap: 1, height: 40, width: 220, px: 1.25, border: `1px solid ${rule}`, borderRadius: '12px', bgcolor: parchment.paper, '&:focus-within': { borderColor: greenInk.mid } }}>
             <StrokeIcon d={ICON_PATH.search} size={16} sx={{ color: ink.secondary }} />

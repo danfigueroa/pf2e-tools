@@ -1262,6 +1262,20 @@ for (const suite of ['history', 'navigation', 'spells', 'spell-editor', 'publica
     execFileSync(process.execPath, [suitePath(new URL(`./check-builder-${suite}.mjs`, import.meta.url))], { stdio: 'inherit' })
 }
 
+// Kits de classe (Player Core pg. 268, Player Core 2 pg. 277): um por classe, todos no catálogo, e os preços dos itens
+// que o recorte traz batem com a AON. A soma dos itens difere do preço publicado só no Rogue (6 po 2 pp na fonte, itens
+// 5 po 7 pp) e no Sorcerer (o preço inclui os dois conjuntos de caltrops das opções).
+{
+    console.log('Kits de classe')
+    const { CLASS_KITS } = await import('../src/modules/character-builder/components/classKits.ts')
+    const all = new Map(Object.values(fixture).filter(Array.isArray).flat().map((e) => [e.id, e]))
+    expect('16 kits, ids únicos', [CLASS_KITS.length, new Set(CLASS_KITS.map((k) => k.id)).size], [16, 16])
+    expect('todo kit está no catálogo como class-kit', CLASS_KITS.filter((k) => all.get(k.id)?.type !== 'class-kit').map((k) => k.id), [])
+    expect('todo kit traz o pacote do aventureiro', CLASS_KITS.filter((k) => !k.items.some(([id]) => id === 'item:equipment-2700')).map((k) => k.id), [])
+    const known = { 'item:armor-42': 3, 'item:armor-41': 2, 'item:armor-39': 0.1, 'item:weapon-358': 0.2, 'item:weapon-391': 2, 'item:weapon-398': 0.9 }
+    for (const [id, gp] of Object.entries(known)) expect(`preço de ${all.get(id)?.name ?? id}`, all.get(id)?.item?.price?.gp, gp)
+}
+
 // Os rótulos de perícia do motor (que não importa a Ficha) são os mesmos de `character-viewer/checks.ts`.
 {
     const { SKILL_LABEL } = await import('../src/modules/character-builder/engine/skills.ts')
