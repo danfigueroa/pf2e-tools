@@ -1354,6 +1354,15 @@ for (const suite of ['history', 'navigation', 'spells', 'spell-editor', 'publica
     expect('ItemAlteration: descrição some, tipo de dano fica como não suportado', [m.unsupported, m.rules.length], [['ItemAlteration:damage-type'], 0])
 }
 
+// Commander (Battlecry! pg. 21): "You gain expert proficiency in Warfare Lore" e "In addition, you gain legendary
+// proficiency in Warfare Lore" sobem o Lore, como a forma "rank in Warfare Lore increases to master".
+{
+    const { classFeatureProficiencies } = await import('../api/_lib/rules-derived.js')
+    const read = (t) => classFeatureProficiencies(t, [])
+    expect('Lore na forma "gain <rank> proficiency in"', [read('You gain expert proficiency in Warfare Lore.'), read('In addition, you gain legendary proficiency in Warfare Lore.')],
+        [[{ target: 'lore:warfare', rank: 2 }], [{ target: 'lore:warfare', rank: 4 }]])
+}
+
 // Os rótulos de perícia do motor (que não importa a Ficha) são os mesmos de `character-viewer/checks.ts`.
 {
     const { SKILL_LABEL } = await import('../src/modules/character-builder/engine/skills.ts')
