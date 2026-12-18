@@ -99,6 +99,16 @@ function sourceWarnings(entry: RuleEntry, ctx: CompileContext, ref: string, warn
 }
 
 /**
+ * Subidas condicionais que o Foundry não traz, na forma da regra que ele usa na característica irmã. Masterful Hunter
+ * (Player Core pg. 152): "If you have warden spells, your proficiency rank for spell attacks and spell DCs increases
+ * to master", com o mesmo predicado do Ranger Expertise (warden spells = Initiate Warden ou Vindicator).
+ */
+const OWNED_SUPPLEMENT: Record<string, NonNullable<RuleEntry['rules']>> = {
+    'class-feature:class-feature-736': [{ key: 'ActiveEffectLike', mode: 'upgrade', path: 'system.proficiencies.spellcasting.rank', value: 3,
+        predicate: [{ or: ['feat:initiate-warden', 'feature:vindicator'] }] }],
+}
+
+/**
  * Nota de proficiência que uma categoria própria do Foundry já aplica: "simple and martial firearms and crossbows →
  * master" com `simple-firearms-crossbows` e `martial-firearms-crossbows` em 3 ou mais (Gunslinger Weapon Mastery e
  * Gunslinging Legend, Guns & Gears Remastered pg. 105). Só some o aviso quando cada categoria citada sobe ao degrau dito.
@@ -221,7 +231,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         // Grupo de arma e salvaguarda escolhida viram escolha calculada abaixo: o aviso de "não calculado" não vale para elas.
         // Upgrade que depende de ter um talento (Ranger Expertise, Player Core pg. 152: "If you have warden spells" =
         // predicado "feat:initiate-warden" do Foundry): avaliado depois dos talentos.
-        const ownedRules = (entry.rules ?? []).filter((r) => r.key === 'ActiveEffectLike' && r.mode === 'upgrade' && typeof r.path === 'string'
+        const ownedRules = [...(entry.rules ?? []), ...(OWNED_SUPPLEMENT[entry.id] ?? [])].filter((r) => r.key === 'ActiveEffectLike' && r.mode === 'upgrade' && typeof r.path === 'string'
             && r.predicate && ownedPredicate(r.predicate, new Set()) !== null && rankTarget(r.path))
         for (const r of ownedRules) featureOwned.push({ path: r.path as string, value: r.value, predicate: r.predicate })
         // Categorias próprias do Foundry ("simple-firearms-crossbows" do Gunslinger): as definições e as subidas das

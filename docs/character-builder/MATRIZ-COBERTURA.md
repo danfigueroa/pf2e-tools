@@ -29,7 +29,7 @@ as graduações de cada nível depois do 1º, os efeitos de cada característica
 | Necromancer | 4 | 100 | 0 | 0 | — |
 | Oracle | 12 | 220 | 40 | 0 | — |
 | Psychic | 10 | 100 | 120 | 0 | — |
-| Ranger | 4 | 32 | 68 | 0 | — |
+| Ranger | 4 | 40 | 60 | 0 | — |
 | Rogue | 6 | 80 | 60 | 0 | — |
 | Runesmith | 0 | 20 | 0 | 0 | — |
 | Sorcerer | 18 | 120 | 260 | 0 | — |
@@ -38,7 +38,7 @@ as graduações de cada nível depois do 1º, os efeitos de cada característica
 | Thaumaturge | 11 | 20 | 220 | 0 | — |
 | Witch | 17 | 0 | 360 | 0 | — |
 | Wizard | 34 | 660 | 40 | 0 | — |
-| **Total** | 229 | 2954 | 2206 | 0 | |
+| **Total** | 229 | 2962 | 2198 | 0 | |
 
 ## Efeitos estáticos que o motor não calcula
 
@@ -48,7 +48,6 @@ Cada linha mantém pendentes as células da classe a partir do nível indicado: 
 - **Alchemist**, nível 7: Alchemical Weapon Expertise: o app não calcula "alchemical bombs → expert".
 - **Alchemist**, nível 15: Alchemical Weapon Mastery: o app não calcula "alchemical bombs → master".
 - **Animist**, nível 1: Animist: o app não calcula "casting: mixed".
-- **Ranger**, nível 17: Masterful Hunter: o app não calcula "If you have warden spells, your proficiency rank for spell attacks and spell DCs increases to master.".
 - **Sorcerer** (Elemental), nível 1: Elemental: o app não calcula "Cantrip: see Elemental Influences below".
 - **Sorcerer** (Elemental), nível 1: Elemental: o app não calcula "1st: see Elemental Influences below".
 - **Sorcerer** (Elemental), nível 1: Elemental: o app não calcula "3rd: see Elemental Influences below".

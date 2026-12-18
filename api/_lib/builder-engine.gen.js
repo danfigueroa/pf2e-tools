@@ -4926,6 +4926,15 @@ function sourceWarnings(entry, ctx, ref, warnings) {
     warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref, message: effectMessage(entry.name, effect) });
   }
 }
+var OWNED_SUPPLEMENT = {
+  "class-feature:class-feature-736": [{
+    key: "ActiveEffectLike",
+    mode: "upgrade",
+    path: "system.proficiencies.spellcasting.rank",
+    value: 3,
+    predicate: [{ or: ["feat:initiate-warden", "feature:vindicator"] }]
+  }]
+};
 var RANK_WORD = { trained: 1, expert: 2, master: 3, legendary: 4 };
 function coveredByCustomUpgrade(note, upgrades) {
   const m = /^\s*((?:simple|martial|advanced)(?:(?:,| and|, and) (?:simple|martial|advanced))*) (firearms and crossbows) → (trained|expert|master|legendary)\s*$/i.exec(note);
@@ -5042,7 +5051,7 @@ function compileSnapshot(state, baseCtx) {
     has.add(ref.name.toLowerCase());
     if (!entry) continue;
     for (const p2 of entry.classFeature?.proficiencies ?? []) upgrade(p2.target, p2.rank);
-    const ownedRules = (entry.rules ?? []).filter((r2) => r2.key === "ActiveEffectLike" && r2.mode === "upgrade" && typeof r2.path === "string" && r2.predicate && ownedPredicate(r2.predicate, /* @__PURE__ */ new Set()) !== null && rankTarget(r2.path));
+    const ownedRules = [...entry.rules ?? [], ...OWNED_SUPPLEMENT[entry.id] ?? []].filter((r2) => r2.key === "ActiveEffectLike" && r2.mode === "upgrade" && typeof r2.path === "string" && r2.predicate && ownedPredicate(r2.predicate, /* @__PURE__ */ new Set()) !== null && rankTarget(r2.path));
     for (const r2 of ownedRules) featureOwned.push({ path: r2.path, value: r2.value, predicate: r2.predicate });
     const customUpgrades = {};
     for (const r2 of entry.rules ?? []) {
