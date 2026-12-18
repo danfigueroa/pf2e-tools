@@ -573,6 +573,8 @@ desde então: progressão da doutrina do Cleric, conjuradores de arquétipo e "T
 - M3: aceite com o GM e um jogador de cada mesa.
 - M4: um personagem novo por mesa criado do zero no celular; subir de nível em menos de 5 minutos; CA-02 e CA-06.
 
+**Onda 5 (P3), lote A em andamento.** Matriz de cobertura por classe, ramo e nível contra o gabarito da AON, no catálogo publicado (`b277d55`; resultado em [MATRIZ-COBERTURA.md](MATRIZ-COBERTURA.md)). Correções que ela achou: Stylish Tricks (`3ac189d`), Gunslinger (`e684111`), Masterful Hunter (`561a84f`). Modelo: Opus 5.5, implementação e revisão na própria sessão; revisão independente pendente.
+
 **Campo "Access" da AON (adiado, decisão do usuário em 2026-12-18)**
 - O que é: a linha "Access" de talentos, ancestralidades, itens e magias incomuns diz quem pode escolhê-los sem licença do GM (ser de tal nação, ter tal talento). O plano 4A pede mostrá-la no seletor.
 - Por que não está: o catálogo publicado não guarda esse campo. Trazê-lo pede mudar a importação (`api/_lib/rules-normalize.js` e `rules-packages.js`), regerar e republicar todo o catálogo de regras em produção e conferir que os dez personagens não mudam (`check-local-aon`, `check-builder-server`). O custo é desproporcional ao ganho agora: o seletor já mostra a raridade e avisa ao escolher incomum, e o GM libera pela exceção.

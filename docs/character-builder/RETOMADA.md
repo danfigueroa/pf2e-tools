@@ -47,6 +47,24 @@ de `progression` só para o GM no servidor, `state.history` com `kind` novo nos 
   320 px. Posição, busca e foco no seletor já se preservavam (o detalhe no celular é gaveta sobre a lista).
 - **Tela:** conferida por páginas isoladas, porque criar rascunho exige login mesmo no modo local.
 
+## Onda 5 — em andamento (lote A: classes e subclasses)
+
+- **Gabarito e matriz:** `scripts/fetch-class-advancement.mjs` congela da AON a tabela de avanço e as proficiências
+  iniciais das 29 classes vigentes (`rules-data/class-advancement.json`); `node --env-file=.env
+  scripts/check-builder-matrix.mjs [--doc]` compila classe × ramo × nível 1–20 do catálogo publicado (229 ramos, 5.160
+  células, ~40 s) e regrava o [MATRIZ-COBERTURA.md](MATRIZ-COBERTURA.md) (`b277d55`). Sai ≠ 0 com divergência nova.
+- **Reconciliação do catálogo:** contra o publicado, das 556 referências de característica 544 resolvem, 11 não têm ID
+  e 1 falta (Vigilant Senses do Swashbuckler, 11º). As 287 "ausentes" do plano eram do recorte de testes.
+- **Achados e correções:** aumento extra do Stylish Tricks (`3ac189d`); aviso falso das armas de fogo do Gunslinger
+  (`e684111`); magia de warden a mestre no Masterful Hunter (`561a84f`). Rogue com marciais em expert no 5º confere
+  com o Weapon Tricks do Remaster (Player Core pg. 164).
+- **Lacunas estáticas que seguem (no MATRIZ-COBERTURA.md):** bombas do Alchemist (a graduação já é calculada, mas não
+  existe golpe com bomba no Criador nem na Ficha); "casting: mixed" do Animist; magias por elemento do Sorcerer
+  Elemental e Genie (5.4).
+- **Falta no lote A:** graduações de cada nível depois do 1º contra o texto de cada característica; conferir um a um os
+  efeitos situacionais listados; comparar Criador × Ficha × Iniciativa. **Lotes B e C** (arquétipos e variantes;
+  companheiros especiais, eidolon, construto e legado) não começaram.
+
 ## Pendências registradas das ondas anteriores
 
 - **Jornada completa na tela com publicação real:** o modo local não publica. Falta Bardo do nível 1 ao 3 com troca, gasto e reimportação; troca de patrono da Witch pela tela; e os quatro grupos que somam 14 escolhas. O plano pede que a revisão confira essa jornada.
@@ -57,8 +75,7 @@ de `progression` só para o GM no servidor, `state.history` com `kind` novo nos 
 
 ## Ainda não começado
 
-Ondas 4 (P2: atributos e perícias, equipamento, glossário), 5 (P3: matriz de cobertura por classe, subclasse e nível) e
-6 (paridade e autorização, regressões de consumo, jornadas acessíveis), além da revisão final independente.
+Onda 6 (paridade e autorização, regressões de consumo, jornadas acessíveis), além da revisão final independente.
 `node scripts/check-builder-coverage.mjs` mede a estrutura do catálogo e não certifica regras.
 
 ## Como trabalhar
