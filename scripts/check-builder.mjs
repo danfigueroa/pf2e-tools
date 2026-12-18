@@ -1384,6 +1384,13 @@ for (const suite of ['history', 'navigation', 'spells', 'spell-editor', 'publica
         plainBard.warnings.some((w) => w.code === 'UNSUPPORTED_EFFECT' && /Bardic Lore/.test(w.message))], [1, 2, false])
 }
 
+// A importação apara as listas da AON.
+{
+    const { normalizeRuleEntry } = await import('../api/_lib/rules-normalize.js')
+    expect('a importação apara o nome do arquétipo ("Animal Trainer\\r\\n")', normalizeRuleEntry({ id: 'feat-1201', name: 'Animal Trainer Dedication', category: 'feat', primary_source: 'Pathfinder #152',
+        archetype: ['Animal Trainer\r\n'], level: 2, trait_raw: ['Archetype'], source_raw: ['Pathfinder #152 pg. 76'], markdown: 'x' }, { aon_id: 'source-23', name: 'Pathfinder #152' }).data.archetype, ['Animal Trainer'])
+}
+
 // Os rótulos de perícia do motor (que não importa a Ficha) são os mesmos de `character-viewer/checks.ts`.
 {
     const { SKILL_LABEL } = await import('../src/modules/character-builder/engine/skills.ts')

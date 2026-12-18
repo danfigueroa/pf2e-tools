@@ -55,7 +55,8 @@ function pickData(entry, fields) {
     return Object.fromEntries(fields.flatMap((field) => {
         const value = entry[field]
         const scalar = (part) => ['string', 'number', 'boolean'].includes(typeof part)
-        if (Array.isArray(value)) return [[field, value.filter(scalar)]]
+        // A AON às vezes traz quebra de linha no fim ("Animal Trainer\r\n", arquétipo do Pathfinder #152).
+        if (Array.isArray(value)) return [[field, value.filter(scalar).map((part) => typeof part === 'string' ? part.trim() : part)]]
         return scalar(value) ? [[field, value]] : []
     }))
 }
