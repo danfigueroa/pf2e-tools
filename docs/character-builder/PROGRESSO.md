@@ -557,6 +557,7 @@ Implementação em Sonnet e revisão em Opus no Claude Code (Sol e Astra no Code
 - **2C — revisão.** A Revisão leva à primeira pendência ou aviso, o diálogo de aplicar agrupa por seção e cabe em 320 px, e o pré-requisito mostra a perícia traduzida (`d856ff3`, `0dd9253`, `07d9aab`).
 - **2A — publicação.** `check-builder-server.mjs` percorre a cadeia real em arton-1515 com `teste-*`: conflitos, permissões, isolamento entre mesas, gastos e reaplicação, e os dez personagens com servidor igual ao cliente. Limpa e confere resíduo (`2af475a`).
 - **Testes.** O total do `check-rolls` ficou estável (`5cfdc24`). `check-builder` com 526 conferências, incluindo as suítes de histórico, navegação, magias, editor e publicação.
+- **3A — evolução de nível (onda 3).** XP com limiar da mesa ou avanço por história, sem débito duplo, prévia nível a nível e redução que preserva escolhas (`c7791f5`). Revisão Opus pendente e assistente ainda não montado no BuilderMode. 3B e 3C ficaram parciais no branch local `wip/criador-onda-3`; ver [RETOMADA.md](RETOMADA.md).
 - **Pendências da onda 2.** Troca direta nos chips de currículo, assinatura, foco e inatas; Bardo 1→3 e troca de patrono pela interface; Hedge Mage e dedicações com magia "for these spells" sem conjurador.
 
 ## O que falta (consolidado)
