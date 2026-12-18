@@ -38,8 +38,7 @@ de `progression` só para o GM no servidor, `state.history` com `kind` novo nos 
   classe, INT e repetição, com o caso de repetição do `check-builder` rodando de verdade (`b53e251`). O resto do 4A já
   existia: boosts alternativos (Player Core pg. 23), parcial, origem de cada aumento, limites de graduação, Lore,
   idiomas e o seletor de talentos com requisitos cumpridos e faltantes, raridade, filtros e exceção avisada.
-  **Pendente:** o campo "Access" da AON (o que libera conteúdo incomum) não existe no catálogo; incluí-lo pede mudar a
-  importação (`rules-normalize.js`) e republicar o catálogo em produção.
+  **Adiado por decisão do usuário:** o campo "Access" da AON (ver "Campo Access" no `PROGRESSO.md`).
 - **4B:** saldo parcial com item sem preço (`018d6e1`), kits de classe (`348b491`) e as opções de cada kit com arma
   favorita da divindade e testes de compra, saldo, remoção e melhoria de runa (`8639a69`). Itens, opções e preços
   conferidos nas 16 páginas da AON e no catálogo publicado.
