@@ -547,6 +547,18 @@ Medido com `--coverage` no catálogo 2026.11.14 (descrições v13). Na etapa 6, 
 - **Equipamento**: completo nas duas línguas. O português terminou pela fila em disco (`--spool`), respondida por subagentes, sem cota de provedor.
 - Somadas as conferências e correções, o roteiro deve fechar em uma a duas semanas.
 
+## Plano de correções (PLANO-CORRECOES.md) — ondas 0 a 2 concluídas
+
+Implementação em Sonnet e revisão em Opus no Claude Code (Sol e Astra no Codex). A jornada completa pela interface com publicação real continua pendente: o modo local não publica.
+
+- **Ondas 0 e 1 (Codex).** Histórico de pré-requisitos no nível de aquisição, vagas de magia por fonte, navegação por vaga em aberto e companheiros por concessão (`812cf78`, `3094993`, `887cc79`).
+- **2B — editor de magias.** Saldo por rank, explicação por fonte, avisos com causa e correção, troca conferida, repetir preparação, tirar excesso e remover escolha sem fonte ou em campo inválido, sempre por clique (`0618799`).
+- **CD de arquétipo.** Vale a maior graduação de magia entre arquétipo e classe, e a Psychic Dedication usa o atributo do pré-requisito, com escolha preservada na importação. Cerosqualhanthallas e Nathaniel passam a 28 e Loki a 22, como no Pathbuilder (`87311ae`, `24cd1b0`).
+- **2C — revisão.** A Revisão leva à primeira pendência ou aviso, o diálogo de aplicar agrupa por seção e cabe em 320 px, e o pré-requisito mostra a perícia traduzida (`d856ff3`, `0dd9253`, `07d9aab`).
+- **2A — publicação.** `check-builder-server.mjs` percorre a cadeia real em arton-1515 com `teste-*`: conflitos, permissões, isolamento entre mesas, gastos e reaplicação, e os dez personagens com servidor igual ao cliente. Limpa e confere resíduo (`2af475a`).
+- **Testes.** O total do `check-rolls` ficou estável (`5cfdc24`). `check-builder` com 526 conferências, incluindo as suítes de histórico, navegação, magias, editor e publicação.
+- **Pendências da onda 2.** Troca direta nos chips de currículo, assinatura, foco e inatas; Bardo 1→3 e troca de patrono pela interface; Hedge Mage e dedicações com magia "for these spells" sem conjurador.
+
 ## O que falta (consolidado)
 
 A lista única do que segue aberto. Os "Pendente" de cada fase acima são o registro de quando surgiram; resolvidos
