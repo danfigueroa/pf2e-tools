@@ -11,7 +11,7 @@ import type { RuleEntry } from '../rules/types';
 import type { CompanionChoice } from '../types';
 import type { SectionProps } from './types';
 import { CompanionStatBlock } from '../components/CompanionStatBlock';
-import { companionLabels } from '../engine/companions';
+import { companionImpacts, companionLabels } from '../engine/companions';
 
 let seq = 0;
 const newKey = () => `pet-${Date.now().toString(36)}${(seq++).toString(36)}`;
@@ -39,6 +39,7 @@ export function CompanionsSection({ state, update, canEdit, mesaRules, entries, 
     ? (current.kind === 'animal' ? [...byType('animal-companion'), ...byType('animal-companion-unique')] : byType('familiar-specific'))
     : picking.field === 'ability' ? byType('familiar-ability')
       : [...byType('animal-companion-advanced'), ...byType('animal-companion-specialization')];
+  const impacts = companionImpacts(state.companions, compiled.companions, byRequirement).filter((i) => i.status !== 'active');
   const existingIds = new Set(Object.values(current?.choices ?? {}).flatMap((v) => 'id' in v ? [v.id] : []));
 
   return (
@@ -49,7 +50,14 @@ export function CompanionsSection({ state, update, canEdit, mesaRules, entries, 
         return (
           <Box key={requirement.key} id={requirement.key} sx={[cardSx, { p: 1.5, display: 'grid', gap: 1 }]}>
             <SectionHead>{companionLabels[requirement.kind]}</SectionHead>
-            <Typography variant="body2">{requirement.origins.map(({ name }) => name).join(' · ')}</Typography>
+            <Typography variant="body2">{tr('Origem: ', 'Source: ')}{requirement.origins.map(({ name }) => name).join(' · ')}</Typography>
+            {requirement.kind === 'familiar' && (
+              <Typography variant="caption" color="text.secondary">
+                {tr(`${requirement.abilities} habilidades por dia`, `${requirement.abilities} abilities per day`)}
+                {requirement.granted ? tr(` (uma é a do patrono ${requirement.granted.label}, sempre ativa)`, ` (one is the ${requirement.granted.label} patron’s, always active)`) : ''}
+              </Typography>
+            )}
+            {requirement.optional && <Typography variant="caption" color="text.secondary">{tr('Facultativo: não trava a ficha.', 'Optional: it does not block the sheet.')}</Typography>}
             {!saved && canEdit && (
               <Pill look="add" onClick={() => setCompanions((list) => previous
                 ? list.map((c) => c.key === previous.key ? { ...c, key: requirement.key } : c)
@@ -60,6 +68,20 @@ export function CompanionsSection({ state, update, canEdit, mesaRules, entries, 
           </Box>
         );
       })}
+      {impacts.length > 0 && (
+        <Box role="status" sx={[cardSx, { p: 1.5, display: 'grid', gap: 0.5 }]}>
+          <SectionHead>{tr('Impactos das origens', 'Source impacts')}</SectionHead>
+          {impacts.map((i) => (
+            <Typography key={i.key} variant="body2">
+              {i.status === 'suspended'
+                ? tr(`${i.name}: sem origem, efeitos suspensos. As ${i.saved} escolhas ficam guardadas e voltam se a origem voltar.`,
+                  `${i.name}: no source, effects suspended. Your ${i.saved} choices stay saved and return with the source.`)
+                : tr(`${i.name}: a origem atual vale ${i.applied} das ${i.saved} escolhas. As demais ficam guardadas.`,
+                  `${i.name}: the current source covers ${i.applied} of ${i.saved} choices. The rest stay saved.`)}
+            </Typography>
+          ))}
+        </Box>
+      )}
       {!byRequirement.length && state.companions.length === 0 && (
         <Box sx={[cardSx, { p: 2, display: 'flex', flexDirection: 'column', gap: 1, alignItems: 'flex-start' }]}>
           <SectionHead>{tr('Companheiros', 'Companions')}</SectionHead>
@@ -76,7 +98,10 @@ export function CompanionsSection({ state, update, canEdit, mesaRules, entries, 
             <Box key={c.key} sx={[cardSx, { overflow: 'hidden' }]}>
               <BandHead right={canEdit ? (
                 <IconButton size="small" aria-label={tr('Remover', 'Remove')} title={tr('Remover', 'Remove')} sx={{ color: chrome.text }}
-                  onClick={() => setCompanions((l) => l.filter((x) => x.key !== c.key))}><DeleteIcon fontSize="small" /></IconButton>
+                  onClick={() => {
+                    if (bound && !requirement && !window.confirm(tr('Apagar a configuração guardada? Ela volta sozinha se a origem voltar; apagar não tem volta.', 'Delete the saved configuration? It returns on its own if the source returns; deleting cannot be undone.'))) return;
+                    setCompanions((l) => l.filter((x) => x.key !== c.key));
+                  }}><DeleteIcon fontSize="small" /></IconButton>
               ) : undefined}><ChapterIcon chapter="companions" /> {c.name || companionLabels[c.kind]}</BandHead>
               <Box sx={{ p: 1.5, display: 'flex', flexDirection: 'column', gap: 1.25 }}>
               <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 1, alignItems: 'center' }}>
@@ -114,7 +139,7 @@ export function CompanionsSection({ state, update, canEdit, mesaRules, entries, 
                 )}
                 {c.kind === 'familiar' && (
                   <Typography variant="caption" color="text.secondary">
-                    {requirement && !c.type ? tr(`${chosen.length} de ${requirement.abilities} habilidades escolhidas`, `${chosen.length} of ${requirement.abilities} abilities selected`) : tr(`${chosen.length} habilidades escolhidas`, `${chosen.length} abilities selected`)}
+                    {requirement && !c.type ? tr(`${chosen.length} de ${requirement.abilities - (requirement.granted?.count ?? 0)} habilidades escolhidas`, `${chosen.length} of ${requirement.abilities - (requirement.granted?.count ?? 0)} abilities selected`) : tr(`${chosen.length} habilidades escolhidas`, `${chosen.length} abilities selected`)}
                   </Typography>
                 )}
               </Stack>

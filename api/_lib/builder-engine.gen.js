@@ -84,17 +84,20 @@ var companionLabels = {
   other: tr("Outro companheiro", "Other companion")
 };
 var companionKey = (kind) => `companion:${kind}`;
-var animalSources = /^(animal companion|beastmaster dedication|cavalier dedication|undead master dedication|steed ally)$/i;
-var familiarSources = /^(familiar|familiar master dedication|improved familiar attunement)$/i;
-var matureSources = /^(mature (animal companion|beastmaster companion|companion|undead companion)|impressive mount)$/i;
-var incredibleSources = /^(incredible (animal companion|beastmaster companion|companion|undead companion|mount)|nimble companion|savage companion)$/i;
-var specialSources = /^(specialized (animal companion|beastmaster companion|companion|undead companion|mount))$/i;
+var suffix = "(?: \\((?:druid|ranger|witch|wizard)\\))?";
+var names = (body) => new RegExp(`^(?:${body})${suffix}$`, "i");
+var animalSources = names("animal companion|beastmaster dedication|cavalier dedication|undead master dedication|steed ally");
+var familiarSources = names("familiar|familiar master dedication|improved familiar attunement|leshy familiar");
+var matureSources = names("mature (?:animal companion|beastmaster companion|companion|undead companion)|impressive mount");
+var incredibleSources = names("incredible (?:animal companion|beastmaster companion|companion|undead companion|mount)|nimble companion|savage companion");
+var specialSources = names("specialized (?:animal companion|beastmaster companion|companion|undead companion|mount)");
+var orderGrants = { animal: ["animal", "Animal Companion"], leaf: ["familiar", "Leshy Familiar"] };
 function compileCompanions(state, cls, taken, classChoices, rules, pending, warnings) {
   const requirements = /* @__PURE__ */ new Map();
   const grant = (kind, origin, type) => {
     const key = companionKey(kind);
-    const current = requirements.get(kind) ?? { key, kind, origins: [], abilities: 0, mature: false, incredible: false, specializations: 0, type };
-    if (!current.origins.some((o) => o.ref === origin.ref)) current.origins.push(origin);
+    const current = requirements.get(kind) ?? { key, kind, origins: [], abilities: 0, granted: null, optional: false, mature: false, incredible: false, specializations: 0, type };
+    if (!current.origins.some((o) => o.ref === origin.ref || o.name.toLowerCase() === origin.name.toLowerCase())) current.origins.push(origin);
     requirements.set(kind, current);
   };
   const sources = [
@@ -106,9 +109,18 @@ function compileCompanions(state, cls, taken, classChoices, rules, pending, warn
     if (familiarSources.test(source.name)) grant("familiar", source);
     if (/^prototype companion$/i.test(source.name)) grant("construct", source);
   }
+  let patron;
   for (const slot of classChoices) {
     if (slot.level > state.level || !slot.chosen) continue;
     const type = rules.get(slot.chosen);
+    if (slot.type === "arcane-thesis" && type?.name === "Improved Familiar Attunement") {
+      const origin = { name: type.name, level: slot.level, ref: slot.key };
+      grant("familiar", origin);
+      sources.push(origin);
+    }
+    if (slot.type === "patron") patron = type?.name;
+    const order = slot.type === "druidic-order" ? orderGrants[(type?.name ?? "").toLowerCase()] : void 0;
+    if (order) grant(order[0], { name: order[1], level: slot.level, ref: slot.key });
     if (slot.type === "eidolon") grant("eidolon", { name: type?.name ?? companionLabels.eidolon, level: slot.level, ref: slot.key }, slot.chosen);
     if (slot.type === "innovation" && /^construct( innovation)?$/i.test(type?.name ?? "")) {
       grant("construct", { name: type.name, level: slot.level, ref: slot.key }, slot.chosen);
@@ -116,10 +128,14 @@ function compileCompanions(state, cls, taken, classChoices, rules, pending, warn
   }
   const familiar = requirements.get("familiar");
   if (familiar) {
-    const improved = sources.some((s) => /^enhanced familiar$/i.test(s.name));
-    const patron = cls?.name === "Witch";
+    const improved = sources.some((s) => names("enhanced familiar").test(s.name));
+    const witch = cls?.name === "Witch" && familiar.origins.some((o) => o.ref === "class");
     const attunement = sources.some((s) => /^improved familiar attunement$/i.test(s.name));
-    familiar.abilities = (improved ? 4 : 2) + (patron || attunement ? 1 + Math.floor(state.level / 6) : 0);
+    const milestones = Math.min(3, Math.floor(state.level / 6));
+    const extra = witch ? (cls?.remaster === false ? 1 : 2) + milestones : attunement ? 1 + milestones : 0;
+    familiar.abilities = (improved ? 4 : 2) + extra;
+    familiar.granted = witch && cls?.remaster !== false ? { count: 1, label: patron ?? tr("a escolher", "to be chosen") } : null;
+    familiar.optional = !witch && !attunement && !familiar.origins.some((o) => o.ref === "class" || o.ref.startsWith("class-choice:"));
   }
   const animal = requirements.get("animal");
   if (animal) {
@@ -141,9 +157,11 @@ function compileCompanions(state, cls, taken, classChoices, rules, pending, warn
     const bound = state.companions.find((c2) => c2.key === r.key && c2.kind === r.kind);
     const old = active.find((c2) => c2.kind === r.kind);
     const c = bound ?? old;
-    if (old) active.splice(active.indexOf(old), 1);
+    if (old && !bound) active.splice(active.indexOf(old), 1);
     const level = Math.min(...r.origins.map((o) => o.level));
-    const need = (label2, missing = 1) => pending.push({ key: r.key, label: label2, level, missing });
+    const need = (label2, missing = 1) => {
+      if (!r.optional) pending.push({ key: r.key, label: label2, level, missing });
+    };
     if (!c || r.kind === "animal" && !c.type) {
       need(companionLabels[r.kind]);
       continue;
@@ -152,26 +170,36 @@ function compileCompanions(state, cls, taken, classChoices, rules, pending, warn
     const take = (type, limit) => [...new Map(selected.filter(([, v]) => "id" in v && rules.get(v.id)?.type === type).map((pair) => ["id" in pair[1] ? pair[1].id : "", pair])).values()].slice(0, limit);
     let choices = c.choices;
     if (r.kind === "familiar" && !c.type) {
-      const abilities = take("familiar-ability", r.abilities);
-      if (abilities.length < r.abilities) need(tr("Habilidades do familiar", "Familiar abilities"), r.abilities - abilities.length);
+      const wanted = r.abilities - (r.granted?.count ?? 0);
+      const abilities = take("familiar-ability", wanted);
+      if (abilities.length < wanted) need(tr("Habilidades do familiar", "Familiar abilities"), wanted - abilities.length);
       choices = Object.fromEntries(abilities);
     } else if (r.kind === "animal") {
-      const slots = Number(r.mature) + Number(r.incredible);
       const advanceChoices = take("animal-companion-advanced", selected.length);
       const named = (pattern) => advanceChoices.find(([, value]) => "id" in value && pattern.test(rules.get(value.id)?.name ?? ""));
-      const mature = slots > 0 ? named(/^mature/i) : void 0;
-      const incredible = mature && slots > 1 ? named(/^(nimble|savage)/i) : void 0;
-      const advances = [mature, incredible].filter((choice) => !!choice);
-      const specializations = take("animal-companion-specialization", advances.length === 2 ? r.specializations : 0);
-      const missing = slots - advances.length + r.specializations - specializations.length;
+      const incredible = r.incredible ? named(/^(nimble|savage)/i) : void 0;
+      const specializations = take("animal-companion-specialization", incredible ? r.specializations : 0);
+      const missing = Number(r.incredible && !incredible) + r.specializations - specializations.length;
       if (missing > 0) need(tr("Avan\xE7os do companheiro animal", "Animal companion advancements"), missing);
-      choices = Object.fromEntries([...advances, ...specializations]);
+      choices = {
+        ...Object.fromEntries([...incredible ? [incredible] : [], ...specializations]),
+        ...r.mature ? { mature: { value: "true" } } : {},
+        ...c.choices.barding && "value" in c.choices.barding ? { barding: c.choices.barding } : {}
+      };
     }
-    if (Object.keys(choices).length < selected.length) issue(r.key, tr(
+    if (selected.some(([key, v]) => !(key in choices) && !("id" in v && r.mature && /^mature/i.test(rules.get(v.id)?.name ?? "")))) issue(r.key, tr(
       "Escolhas excedentes ou sem concess\xE3o ficam guardadas para revis\xE3o.",
       "Choices over the limit or without a grant stay saved for review."
     ));
     active.push({ ...c, type: r.type ?? c.type, choices });
+  }
+  for (const c of active) {
+    if ((c.kind === "animal" || c.kind === "familiar") && !c.key.startsWith("companion:") && !requirements.has(c.kind)) {
+      warnings.push({ code: "COMPANION_NO_SOURCE", level: "info", ref: c.key, message: tr(
+        `${c.name}: nenhuma classe, talento ou arqu\xE9tipo concede este companheiro. Confirme com o mestre.`,
+        `${c.name}: no class, feat, or archetype grants this companion. Confirm with your GM.`
+      ) });
+    }
   }
   return { companions: active, companionRequirements: [...requirements.values()] };
 }
@@ -384,9 +412,9 @@ var SKILL_LABEL = {
   thievery: tr("Roubo", "Thievery")
 };
 var SAVE_LABEL = { perception: tr("Percep\xE7\xE3o", "Perception"), fortitude: tr("Fortitude", "Fortitude"), reflex: tr("Reflexos", "Reflex"), will: tr("Vontade", "Will") };
-function loreName(ref, names = {}) {
+function loreName(ref, names2 = {}) {
   const key = ref.replace(/^lore:/, "");
-  return names[key] ?? key.split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+  return names2[key] ?? key.split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
 }
 var choiceSkills = (state, key) => {
   const choice = state.choices[key];
@@ -3851,10 +3879,10 @@ function orphanSpellChoices(state, casters, spells, warnings) {
     if (!key.startsWith("archetype:") || live.has(key)) continue;
     const ids = [...Object.values(c.repertoire ?? {}).flat(), ...Object.values(c.prepared ?? {}).flat(), ...c.spellbook ?? [], ...c.signature ?? []];
     if (!ids.length || ids.some((id2) => !spells(id2))) continue;
-    const names = [...new Set(ids)].slice(0, 4).map((id2) => spells(id2)?.name ?? id2).join(", ");
+    const names2 = [...new Set(ids)].slice(0, 4).map((id2) => spells(id2)?.name ?? id2).join(", ");
     warnings.push({ code: "SPELL_ORPHAN", level: "warn", ref: `spells:orphan:${key}`, message: tr(
-      `H\xE1 ${ids.length} magia(s) guardadas para uma fonte que o personagem n\xE3o tem mais (${key}): ${names}. Elas voltam se a fonte voltar; sen\xE3o, remova.`,
-      `${ids.length} spell(s) are stored for a source the character no longer has (${key}): ${names}. They return if the source returns; otherwise remove them.`
+      `H\xE1 ${ids.length} magia(s) guardadas para uma fonte que o personagem n\xE3o tem mais (${key}): ${names2}. Elas voltam se a fonte voltar; sen\xE3o, remova.`,
+      `${ids.length} spell(s) are stored for a source the character no longer has (${key}): ${names2}. They return if the source returns; otherwise remove them.`
     ) });
   }
 }
@@ -3901,7 +3929,7 @@ function prerequisiteAttributes(text2) {
   return [...new Set([...(text2 ?? "").toLowerCase().matchAll(/strength|dexterity|constitution|intelligence|wisdom|charisma/g)].map((m) => ATTRIBUTE_WORDS[m[0]]))];
 }
 function compileArchetypeCasters(state, taken, ctx, pending, warnings, used) {
-  const names = new Set(taken.map((t) => t.entry.name.toLowerCase()));
+  const names2 = new Set(taken.map((t) => t.entry.name.toLowerCase()));
   const out = [];
   const takenIds = new Set(taken.map((t) => t.entry.id));
   for (const { entry, slot } of taken) {
@@ -3963,7 +3991,7 @@ function compileArchetypeCasters(state, taken, ctx, pending, warnings, used) {
     perDay[0] = casting.cantrips ?? 0;
     let rank = 1;
     for (const tier of tiers) {
-      const hasTier = bloodrager ? takenIds.has(bloodMagic[tier]) : names.has(`${tier} ${cls.toLowerCase()} spellcasting`);
+      const hasTier = bloodrager ? takenIds.has(bloodMagic[tier]) : names2.has(`${tier} ${cls.toLowerCase()} spellcasting`);
       if (!hasTier) continue;
       if (tier === "expert") rank = Math.max(rank, 2);
       if (tier === "master") rank = Math.max(rank, 3);
@@ -4432,8 +4460,8 @@ function resolveItems(state, rules, warnings) {
     }
     const manualGifts = chosenGifts(inv.relic).filter(({ level, gift }) => level <= state.level && (!gift.rune || !base2?.item?.weapon || !RUNE_HIT[runeBase(gift.rune)]));
     if (manualGifts.length) {
-      const names = manualGifts.map(({ gift }) => gift.name).join(", ");
-      warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref: "equipment", message: tr(`Consulte os efeitos da rel\xEDquia: ${names}.`, `Resolve these relic effects from their descriptions: ${names}.`) });
+      const names2 = manualGifts.map(({ gift }) => gift.name).join(", ");
+      warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref: "equipment", message: tr(`Consulte os efeitos da rel\xEDquia: ${names2}.`, `Resolve these relic effects from their descriptions: ${names2}.`) });
     }
     const runes = itemRunes(inv, base2, rules);
     return {
@@ -5859,8 +5887,8 @@ function exportBuild(state, compiled, ctx) {
     equipment,
     specificProficiencies: (() => {
       const out = { trained: [], expert: [], master: [], legendary: [] };
-      const names = ["", "trained", "expert", "master", "legendary"];
-      for (const [w, r] of Object.entries(compiled.proficiency.weapons ?? {})) if (r > 0) out[names[r]].push(w.replace(/\b\w/g, (ch) => ch.toUpperCase()));
+      const names2 = ["", "trained", "expert", "master", "legendary"];
+      for (const [w, r] of Object.entries(compiled.proficiency.weapons ?? {})) if (r > 0) out[names2[r]].push(w.replace(/\b\w/g, (ch) => ch.toUpperCase()));
       return out;
     })(),
     weapons,
@@ -5909,13 +5937,16 @@ function exportBuild(state, compiled, ctx) {
 function companionPet(c, get) {
   const chosen = Object.values(c.choices).flatMap((v) => "id" in v ? [get(v.id)] : []).filter((e) => !!e);
   const advanced = chosen.filter((e) => e.type === "animal-companion-advanced").map((e) => e.name);
+  const incredible = advanced.filter((name) => !/^mature/i.test(name));
+  const barding = c.choices.barding;
   return {
+    ...barding && "value" in barding ? { armor: barding.value } : {},
     type: "Animal Companion",
     name: c.name,
     animal: c.type ? get(c.type)?.name ?? c.type : void 0,
-    mature: advanced.length > 0,
-    incredible: advanced.length > 1,
-    incredibleType: advanced.slice(1).join(", ") || void 0,
+    mature: advanced.length > 0 || !!c.choices.mature && "value" in c.choices.mature && c.choices.mature.value === "true",
+    incredible: incredible.length > 0,
+    incredibleType: incredible.join(", ") || void 0,
     specializations: chosen.filter((e) => e.type === "animal-companion-specialization").map((e) => e.name),
     equipment: []
   };
@@ -6652,8 +6683,8 @@ function importPathbuilder(b, ctx, opts = {}) {
   }
   const groupFeatures = (cls?.class?.features ?? []).filter((x) => /^(fighter weapon mastery|weapon legend)$/i.test(x.name) && x.level <= b.level);
   for (const [i, ref] of groupFeatures.entries()) {
-    const names = i === 0 ? [...b.specificProficiencies?.master ?? [], ...b.specificProficiencies?.legendary ?? []] : b.specificProficiencies?.legendary ?? [];
-    const group = names.map((n2) => rules.byName(n2)?.item?.weapon?.group).find(Boolean);
+    const names2 = i === 0 ? [...b.specificProficiencies?.master ?? [], ...b.specificProficiencies?.legendary ?? []] : b.specificProficiencies?.legendary ?? [];
+    const group = names2.map((n2) => rules.byName(n2)?.item?.weapon?.group).find(Boolean);
     if (group) choices[`class-choice:weapon-group-${ref.level}`] = { value: group.toLowerCase() };
     else guesses.push(`${ref.name}: grupo de arma n\xE3o identificado no export`);
   }
@@ -6784,12 +6815,12 @@ function importPathbuilder(b, ctx, opts = {}) {
   let n = 0;
   const key = () => `inv-imp${(n++).toString(36)}`;
   const inventory = [];
-  const runeIds = (names) => (names ?? []).filter((r) => !/^reinforcing\b/i.test(r)).map((r) => {
+  const runeIds = (names2) => (names2 ?? []).filter((r) => !/^reinforcing\b/i.test(r)).map((r) => {
     const all = rules.named(r).filter((x) => /^runes?$/i.test(x.item?.category ?? ""));
     return (all.find((x) => x.item?.price && x.remaster) ?? all.find((x) => x.item?.price) ?? rules.byName(r))?.id;
   }).filter((x) => !!x);
-  const reinforcing = (names) => {
-    const m = (names ?? []).map((r) => /^Reinforcing(?: Rune)? \((\w+)\)$/i.exec(r)?.[1]).find(Boolean);
+  const reinforcing = (names2) => {
+    const m = (names2 ?? []).map((r) => /^Reinforcing(?: Rune)? \((\w+)\)$/i.exec(r)?.[1]).find(Boolean);
     return m ? Math.max(0, REINFORCING_NAME.findIndex((x) => x.toLowerCase() === m.toLowerCase())) : 0;
   };
   const material = (mat) => {
@@ -6911,8 +6942,17 @@ function importPathbuilder(b, ctx, opts = {}) {
   const companions = [];
   for (const p of b.pets ?? []) {
     if (p.type !== "Animal Companion") continue;
-    const type = p.animal ? rules.byName(p.animal)?.id : void 0;
-    companions.push({ key: `pet-imp${companions.length}`, kind: "animal", name: p.name || p.animal || "Companion", ...type ? { type } : {}, choices: {} });
+    const type = p.animal ? (rules.byName(p.animal, "animal-companion") ?? rules.byName(p.animal, "animal-companion-unique"))?.id : void 0;
+    const choices2 = {};
+    const addChoice = (key2, name, kind) => {
+      const id2 = rules.byName(name, kind)?.id;
+      if (id2) choices2[key2] = { id: id2 };
+    };
+    if (p.mature || p.incredible) choices2.mature = { value: "true" };
+    if (p.armor) choices2.barding = { value: p.armor };
+    if (p.incredible && p.incredibleType) addChoice("advance-2", p.incredibleType.split(",")[0].trim(), "animal-companion-advanced");
+    p.specializations?.forEach((name, i) => addChoice(`specialization-${i + 1}`, name, "animal-companion-specialization"));
+    companions.push({ key: `pet-imp${companions.length}`, kind: "animal", name: p.name || p.animal || "Companion", ...type ? { type } : {}, choices: choices2 });
   }
   for (const f of b.familiars ?? []) {
     const abilities = (f.abilities ?? []).map((a) => rules.byName(a)?.id).filter((x) => !!x);
@@ -6966,7 +7006,7 @@ function reconcileWithSheet(state, b, ctx, guesses) {
   for (const c of compileBuild(state, ctx).innate) {
     const source = (b.spellCasters ?? []).find((x) => x.innate && x.name.replace(/^Caster /, "").toLowerCase() === c.name.toLowerCase());
     if (!source) continue;
-    const names = source.spells.flatMap((l) => l.list);
+    const names2 = source.spells.flatMap((l) => l.list);
     for (const choice of c.choices) {
       const t = choice.tradition;
       if (t && !t.chosen && t.options.includes(source.magicTradition)) {
@@ -6976,7 +7016,7 @@ function reconcileWithSheet(state, b, ctx, guesses) {
       for (let n = choice.chosen.length; n < choice.count; n++) {
         const key = `${choice.key}:${n}`;
         if (state.choices[key]) continue;
-        const pick = names.map((nm) => ctx.rules.byName(nm, "spell")).find((e) => e && !choice.chosen.includes(e.id) && (!choice.options || choice.options.some((o) => ctx.rules.get(o)?.id === e.id)) && (!choice.list?.tradition || (e.spell?.traditions ?? []).some((t2) => t2.toLowerCase() === choice.list?.tradition)));
+        const pick = names2.map((nm) => ctx.rules.byName(nm, "spell")).find((e) => e && !choice.chosen.includes(e.id) && (!choice.options || choice.options.some((o) => ctx.rules.get(o)?.id === e.id)) && (!choice.list?.tradition || (e.spell?.traditions ?? []).some((t2) => t2.toLowerCase() === choice.list?.tradition)));
         if (!pick) break;
         state.choices = { ...state.choices, [key]: { id: pick.id } };
         choice.chosen.push(pick.id);

@@ -452,8 +452,18 @@ export function importPathbuilder(b: BuildInfo, ctx: CompileContext, opts: { rec
     const companions: BuildState['companions'] = []
     for (const p of b.pets ?? []) {
         if (p.type !== 'Animal Companion') continue
-        const type = p.animal ? rules.byName(p.animal)?.id : undefined
-        companions.push({ key: `pet-imp${companions.length}`, kind: 'animal', name: p.name || p.animal || 'Companion', ...(type ? { type } : {}), choices: {} })
+        const type = p.animal ? (rules.byName(p.animal, 'animal-companion') ?? rules.byName(p.animal, 'animal-companion-unique'))?.id : undefined
+        // Maduro, ágil/feroz e especializações voltam como escolhas do catálogo, para o número do Criador igualar o da Ficha.
+        const choices: BuildState['companions'][number]['choices'] = {}
+        const addChoice = (key: string, name: string, kind: string) => {
+            const id = rules.byName(name, kind)?.id
+            if (id) choices[key] = { id }
+        }
+        if (p.mature || p.incredible) choices.mature = { value: 'true' }
+        if (p.armor) choices.barding = { value: p.armor }
+        if (p.incredible && p.incredibleType) addChoice('advance-2', p.incredibleType.split(',')[0].trim(), 'animal-companion-advanced')
+        p.specializations?.forEach((name, i) => addChoice(`specialization-${i + 1}`, name, 'animal-companion-specialization'))
+        companions.push({ key: `pet-imp${companions.length}`, kind: 'animal', name: p.name || p.animal || 'Companion', ...(type ? { type } : {}), choices })
     }
     for (const f of b.familiars ?? []) {
         const abilities = (f.abilities ?? []).map((a) => rules.byName(a)?.id).filter((x): x is string => !!x)

@@ -336,9 +336,13 @@ export function exportBuild(state: BuildState, compiled: Compiled, ctx: ExportCo
 export function companionPet(c: BuildState['companions'][number], get: (id: string) => RuleEntry | undefined): Pet {
     const chosen = Object.values(c.choices).flatMap((v) => ('id' in v ? [get(v.id)] : [])).filter((e): e is RuleEntry => !!e)
     const advanced = chosen.filter((e) => e.type === 'animal-companion-advanced').map((e) => e.name)
+    const incredible = advanced.filter((name) => !/^mature/i.test(name))
+    const barding = c.choices.barding
     return {
+        ...(barding && 'value' in barding ? { armor: barding.value } : {}),
         type: 'Animal Companion', name: c.name, animal: c.type ? get(c.type)?.name ?? c.type : undefined,
-        mature: advanced.length > 0, incredible: advanced.length > 1, incredibleType: advanced.slice(1).join(', ') || undefined,
+        mature: advanced.length > 0 || !!c.choices.mature && 'value' in c.choices.mature && c.choices.mature.value === 'true',
+        incredible: incredible.length > 0, incredibleType: incredible.join(', ') || undefined,
         specializations: chosen.filter((e) => e.type === 'animal-companion-specialization').map((e) => e.name), equipment: [],
     }
 }
