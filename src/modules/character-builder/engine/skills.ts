@@ -25,6 +25,14 @@ export function skillRef(name: string): string {
     return `lore:${lore || 'lore'}`
 }
 
+/** Nome da perícia na tela (os mesmos de `character-viewer/checks.ts`, que o motor não importa). */
+export const SKILL_LABEL: Record<SkillKey, string> = {
+    acrobatics: tr('Acrobacia', 'Acrobatics'), arcana: tr('Arcanismo', 'Arcana'), athletics: tr('Atletismo', 'Athletics'), crafting: tr('Ofício', 'Crafting'),
+    deception: tr('Engano', 'Deception'), diplomacy: tr('Diplomacia', 'Diplomacy'), intimidation: tr('Intimidação', 'Intimidation'), medicine: tr('Medicina', 'Medicine'),
+    nature: tr('Natureza', 'Nature'), occultism: tr('Ocultismo', 'Occultism'), performance: 'Performance', religion: tr('Religião', 'Religion'),
+    society: tr('Sociedade', 'Society'), stealth: tr('Furtividade', 'Stealth'), survival: tr('Sobrevivência', 'Survival'), thievery: tr('Roubo', 'Thievery'),
+}
+
 /** `lore:art` → "Art"; o nome que o jogador digitou fica em `loreNames`. */
 export function loreName(ref: string, names: Record<string, string> = {}): string {
     const key = ref.replace(/^lore:/, '')

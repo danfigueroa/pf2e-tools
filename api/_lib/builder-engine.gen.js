@@ -365,6 +365,24 @@ function skillRef(name) {
   const lore = lower2.replace(/\s*lore$/, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   return `lore:${lore || "lore"}`;
 }
+var SKILL_LABEL = {
+  acrobatics: tr("Acrobacia", "Acrobatics"),
+  arcana: tr("Arcanismo", "Arcana"),
+  athletics: tr("Atletismo", "Athletics"),
+  crafting: tr("Of\xEDcio", "Crafting"),
+  deception: tr("Engano", "Deception"),
+  diplomacy: tr("Diplomacia", "Diplomacy"),
+  intimidation: tr("Intimida\xE7\xE3o", "Intimidation"),
+  medicine: tr("Medicina", "Medicine"),
+  nature: tr("Natureza", "Nature"),
+  occultism: tr("Ocultismo", "Occultism"),
+  performance: "Performance",
+  religion: tr("Religi\xE3o", "Religion"),
+  society: tr("Sociedade", "Society"),
+  stealth: tr("Furtividade", "Stealth"),
+  survival: tr("Sobreviv\xEAncia", "Survival"),
+  thievery: tr("Roubo", "Thievery")
+};
 function loreName(ref, names = {}) {
   const key = ref.replace(/^lore:/, "");
   return names[key] ?? key.split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
@@ -535,6 +553,15 @@ var RANK_PT = {
   master: tr("mestre", "master"),
   legendary: tr("lend\xE1rio", "legendary")
 };
+var SAVE_LABEL = { perception: tr("Percep\xE7\xE3o", "Perception"), fortitude: tr("Fortitude", "Fortitude"), reflex: tr("Reflexos", "Reflex"), will: tr("Vontade", "Will") };
+function targetLabel(raw) {
+  const t = raw.trim();
+  if (SKILL_KEYS.includes(t)) return SKILL_LABEL[t];
+  const save = /^(perception|fortitude|reflex|will)( saves?)?$/.exec(t);
+  if (save) return SAVE_LABEL[save[1]] + (save[2] ? tr(" (salvamento)", " save") : "");
+  const lore = / lore$/.exec(t) && !/\ba lore\b|\bany\b/.test(t) ? t.replace(/ lore$/, "") : null;
+  return lore ? tr(`Lore (${lore.replace(/\b\w/g, (c) => c.toUpperCase())})`, `${lore.replace(/\b\w/g, (c) => c.toUpperCase())} Lore`) : t;
+}
 var ATTR = {
   strength: "str",
   dexterity: "dex",
@@ -582,7 +609,8 @@ function evalOne(raw, ctx) {
       if (have >= need) return { text: text2, result: "ok" };
     }
     if (!anyKnown) return { text: text2, result: "unknown" };
-    return { text: text2, result: "fail", reason: tr(`precisa ser ${RANK_PT[rank[1]]} em ${rank[2]}`, `needs ${RANK_PT[rank[1]]} in ${rank[2]}`) };
+    const named = targets.map(targetLabel).join(tr(" ou ", " or "));
+    return { text: text2, result: "fail", reason: tr(`precisa ser ${RANK_PT[rank[1]]} em ${named}`, `needs ${RANK_PT[rank[1]]} in ${named}`) };
   }
   const attr2 = /^(strength|dexterity|constitution|intelligence|wisdom|charisma) \+?(\d)$/.exec(lower2);
   if (attr2) {
@@ -3868,6 +3896,10 @@ function compileFocus(granted, level) {
   const spells = unique.filter((s) => !cantrips.includes(s));
   return { spells, cantrips, points: Math.min(3, spells.length), heightened: Math.ceil(level / 2), granted: [], choices: [] };
 }
+var ATTRIBUTE_WORDS = { strength: "str", dexterity: "dex", constitution: "con", intelligence: "int", wisdom: "wis", charisma: "cha" };
+function prerequisiteAttributes(text2) {
+  return [...new Set([...(text2 ?? "").toLowerCase().matchAll(/strength|dexterity|constitution|intelligence|wisdom|charisma/g)].map((m) => ATTRIBUTE_WORDS[m[0]]))];
+}
 function compileArchetypeCasters(state, taken, ctx, pending, warnings, used) {
   const names = new Set(taken.map((t) => t.entry.name.toLowerCase()));
   const out = [];
@@ -3896,8 +3928,31 @@ function compileArchetypeCasters(state, taken, ctx, pending, warnings, used) {
         else pending.push({ key: choiceKey2, label: tr(`Tradi\xE7\xE3o do arqu\xE9tipo ${cls}`, `${cls} archetype tradition`), level: 1, missing: 1 });
       }
     }
-    const attribute = casting.attribute ?? ctx.keyAttribute ?? "cha";
-    if (!casting.attribute) warnings.push({ code: "ARCHETYPE_ATTRIBUTE", level: "info", ref: "spells", message: tr(`${cls} (arqu\xE9tipo): atributo de conjura\xE7\xE3o assumido como o atributo-chave; confira.`, `${cls} (archetype): spellcasting attribute assumed to be the key attribute; check it.`) });
+    let attribute;
+    let attributeChoice;
+    if (casting.attribute) attribute = casting.attribute;
+    else {
+      const options = prerequisiteAttributes(entry.prerequisites?.text);
+      if (options.length) {
+        const qualified = options.filter((a) => ctx.mod[a] >= 2);
+        const pool = qualified.length ? qualified : options;
+        const best = Math.max(...pool.map((a) => ctx.mod[a]));
+        const top = pool.filter((a) => ctx.mod[a] === best);
+        const choiceKey2 = `spell-attribute-${slug}`;
+        used.add(choiceKey2);
+        const raw = state.choices[choiceKey2];
+        const picked = raw && "value" in raw ? pool.find((a) => a === raw.value) : void 0;
+        attribute = picked ?? (ctx.keyAttribute && top.includes(ctx.keyAttribute) ? ctx.keyAttribute : top[0]);
+        if (pool.length > 1) attributeChoice = { key: choiceKey2, options: pool, chosen: picked };
+        if (!qualified.length) warnings.push({ code: "ARCHETYPE_ATTRIBUTE", level: "warn", ref: `spells:${key}`, message: tr(
+          `${cls} (arqu\xE9tipo): nenhum atributo do pr\xE9-requisito chega a +2; a conta usa ${attribute.toUpperCase()}.`,
+          `${cls} (archetype): no prerequisite attribute reaches +2; the math uses ${attribute.toUpperCase()}.`
+        ) });
+      } else {
+        attribute = ctx.keyAttribute ?? "cha";
+        warnings.push({ code: "ARCHETYPE_ATTRIBUTE", level: "info", ref: "spells", message: tr(`${cls} (arqu\xE9tipo): atributo de conjura\xE7\xE3o assumido como o atributo-chave; confira.`, `${cls} (archetype): spellcasting attribute assumed to be the key attribute; check it.`) });
+      }
+    }
     const tiers = ["basic", "expert", "master"];
     const bloodMagic = { basic: "feat:feat-7241", expert: "feat:feat-7245", master: "feat:feat-7246" };
     const perDay = Array.from({ length: 11 }, () => 0);
@@ -3922,6 +3977,7 @@ function compileArchetypeCasters(state, taken, ctx, pending, warnings, used) {
         if (repertoire && breadth.repertoire) repertoire[r]++;
       }
     }
+    rank = Math.max(rank, ctx.spellRank ?? 0);
     const prof = ctx.level + 2 * rank;
     const caster = {
       key,
@@ -3935,6 +3991,7 @@ function compileArchetypeCasters(state, taken, ctx, pending, warnings, used) {
       attack: prof + ctx.mod[attribute],
       spellbook: casting.type === "prepared" && SPELLBOOK_CLASSES.has(cls.toLowerCase()),
       source: "Player Core pg. 215",
+      ...attributeChoice ? { attributeChoice } : {},
       ...repertoire && !bloodrager ? { known: { kind: "repertoire", name: tr("Repert\xF3rio", "Repertoire"), source: "Player Core pg. 215", perRank: repertoire } } : {}
     };
     if (repertoire && !bloodrager) {
@@ -5332,6 +5389,7 @@ function compileSnapshot(state, baseCtx) {
     level,
     mod,
     keyAttribute,
+    spellRank: proficiency.spell,
     classArchetype: archetypeId,
     table: ctx.tables?.spellSlots?.archetype,
     classByName: (n) => rules.byName(n, "class"),

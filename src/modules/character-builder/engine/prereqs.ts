@@ -1,6 +1,7 @@
 // Pré-requisitos (MOTOR-DE-REGRAS §11). O texto vem da AON ("trained in Athletics; Power Attack"). Cada parte sai
 // `ok | fail | unknown`; `unknown` vira aviso "confira", nunca reprova (regra global 8: avisa, não trava).
 import { tr } from '../../../i18n'
+import { SKILL_LABEL } from './skills'
 import { SKILL_KEYS, type AttributeKey, type Rank, type SkillKey } from './types'
 
 export type PrereqResult = 'ok' | 'fail' | 'unknown'
@@ -38,6 +39,16 @@ const SUBCLASS_WORDS = /^(.+?) (instinct|order|muse|mystery|patron|racket|bloodl
 const RANKS: Record<string, Rank> = { trained: 1, expert: 2, master: 3, legendary: 4 }
 const RANK_PT: Record<string, string> = {
     trained: tr('treinado', 'trained'), expert: tr('perito', 'expert'), master: tr('mestre', 'master'), legendary: tr('lendário', 'legendary'),
+}
+const SAVE_LABEL: Record<string, string> = { perception: tr('Percepção', 'Perception'), fortitude: tr('Fortitude', 'Fortitude'), reflex: tr('Reflexos', 'Reflex'), will: tr('Vontade', 'Will') }
+/** "medicine" → "Medicina"; "circus lore" → "Lore (Circus)"; o que não é perícia fica como a AON escreve. */
+function targetLabel(raw: string): string {
+    const t = raw.trim()
+    if ((SKILL_KEYS as string[]).includes(t)) return SKILL_LABEL[t as SkillKey]
+    const save = /^(perception|fortitude|reflex|will)( saves?)?$/.exec(t)
+    if (save) return SAVE_LABEL[save[1]] + (save[2] ? tr(' (salvamento)', ' save') : '')
+    const lore = / lore$/.exec(t) && !/\ba lore\b|\bany\b/.test(t) ? t.replace(/ lore$/, '') : null
+    return lore ? tr(`Lore (${lore.replace(/\b\w/g, (c) => c.toUpperCase())})`, `${lore.replace(/\b\w/g, (c) => c.toUpperCase())} Lore`) : t
 }
 const ATTR: Record<string, AttributeKey> = {
     strength: 'str', dexterity: 'dex', constitution: 'con', intelligence: 'int', wisdom: 'wis', charisma: 'cha',
@@ -90,7 +101,8 @@ function evalOne(raw: string, ctx: PrereqContext): PrereqPart {
             if (have >= need) return { text, result: 'ok' }
         }
         if (!anyKnown) return { text, result: 'unknown' }
-        return { text, result: 'fail', reason: tr(`precisa ser ${RANK_PT[rank[1]]} em ${rank[2]}`, `needs ${RANK_PT[rank[1]]} in ${rank[2]}`) }
+        const named = targets.map(targetLabel).join(tr(' ou ', ' or '))
+        return { text, result: 'fail', reason: tr(`precisa ser ${RANK_PT[rank[1]]} em ${named}`, `needs ${RANK_PT[rank[1]]} in ${named}`) }
     }
     // Atributo: "Strength +2", "Intelligence +3".
     const attr = /^(strength|dexterity|constitution|intelligence|wisdom|charisma) \+?(\d)$/.exec(lower)

@@ -5,6 +5,7 @@ import { register } from 'node:module'
 
 register('./ts-loader.mjs', import.meta.url)
 
+const { evaluatePrereqs } = await import('../src/modules/character-builder/engine/prereqs.ts')
 const { applicableSteps, pendingCount, pendingGroups, resolveStep, tabOf } =
   await import('../src/modules/character-builder/tabs.ts')
 
@@ -34,6 +35,8 @@ export function checkBuilderNavigation() {
     ['spell-tradition-sorcerer', 2, 'spells'],
     ['abp-skills', 6, 'skills'],
     ['companion:animal', 1, 'companions'],
+    ['spells:orphan:class', 3, 'spells'],
+    ['spells:class:field:repertoire', 3, 'spells'],
   ]) assert.equal(tabOf(key, level), tab, key)
 
   const decisions = [
@@ -47,6 +50,13 @@ export function checkBuilderNavigation() {
   assert.deepEqual(pendingGroups(decisions).map(({ level, tab }) => [level, tab]),
     [[1, 'attributes'], [1, 'skills'], [1, 'spells'], [5, 'skills']])
   assert.equal(pendingCount(decisions.filter(({ key }) => key !== 'boosts-1')), 10)
+
+  // O motivo do pré-requisito usa o nome da perícia da tela, não o texto cru da AON.
+  const ctx = { level: 2, has: new Set(), skillRank: () => 0, loreRank: () => 0, stat: {}, attribute: { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 } }
+  const reason = (text) => evaluatePrereqs(text, ctx).parts[0].reason
+  assert.match(reason('trained in Medicine'), /medicina|medicine/i)
+  assert.doesNotMatch(reason('trained in Medicine'), /medicine$/)
+  assert.match(reason('trained in Society'), /^[^a-z]*\w+ ser treinado em Sociedade$|needs trained in Society$/)
 }
 
 if (import.meta.url === new URL(process.argv[1] ?? '', 'file:').href) {
