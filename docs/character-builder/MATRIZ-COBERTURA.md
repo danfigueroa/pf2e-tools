@@ -20,7 +20,7 @@ as graduações de cada nível depois do 1º, os efeitos de cada característica
 | Exemplar | 0 | 20 | 0 | 0 | — |
 | Fighter | 0 | 20 | 0 | 0 | agenda.class |
 | Guardian | 0 | 2 | 18 | 0 | — |
-| Gunslinger | 11 | 24 | 216 | 0 | — |
+| Gunslinger | 11 | 120 | 120 | 0 | — |
 | Inventor | 7 | 0 | 160 | 0 | — |
 | Investigator | 5 | 120 | 0 | 0 | agenda.skill |
 | Kineticist | 0 | 20 | 0 | 0 | — |
@@ -38,7 +38,7 @@ as graduações de cada nível depois do 1º, os efeitos de cada característica
 | Thaumaturge | 11 | 20 | 220 | 0 | — |
 | Witch | 17 | 0 | 360 | 0 | — |
 | Wizard | 34 | 660 | 40 | 0 | — |
-| **Total** | 229 | 2858 | 2302 | 0 | |
+| **Total** | 229 | 2954 | 2206 | 0 | |
 
 ## Efeitos estáticos que o motor não calcula
 
@@ -48,10 +48,6 @@ Cada linha mantém pendentes as células da classe a partir do nível indicado: 
 - **Alchemist**, nível 7: Alchemical Weapon Expertise: o app não calcula "alchemical bombs → expert".
 - **Alchemist**, nível 15: Alchemical Weapon Mastery: o app não calcula "alchemical bombs → master".
 - **Animist**, nível 1: Animist: o app não calcula "casting: mixed".
-- **Gunslinger**, nível 5: Gunslinger Weapon Mastery: o app não calcula "simple and martial firearms and crossbows → master".
-- **Gunslinger**, nível 5: Gunslinger Weapon Mastery: o app não calcula "advanced firearms and crossbows → expert".
-- **Gunslinger**, nível 13: Gunslinging Legend: o app não calcula "simple and martial firearms and crossbows → legendary".
-- **Gunslinger**, nível 13: Gunslinging Legend: o app não calcula "advanced firearms and crossbows → master".
 - **Ranger**, nível 17: Masterful Hunter: o app não calcula "If you have warden spells, your proficiency rank for spell attacks and spell DCs increases to master.".
 - **Sorcerer** (Elemental), nível 1: Elemental: o app não calcula "Cantrip: see Elemental Influences below".
 - **Sorcerer** (Elemental), nível 1: Elemental: o app não calcula "1st: see Elemental Influences below".

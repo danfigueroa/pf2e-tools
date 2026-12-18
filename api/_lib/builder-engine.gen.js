@@ -4926,6 +4926,14 @@ function sourceWarnings(entry, ctx, ref, warnings) {
     warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref, message: effectMessage(entry.name, effect) });
   }
 }
+var RANK_WORD = { trained: 1, expert: 2, master: 3, legendary: 4 };
+function coveredByCustomUpgrade(note, upgrades) {
+  const m = /^\s*((?:simple|martial|advanced)(?:(?:,| and|, and) (?:simple|martial|advanced))*) (firearms and crossbows) → (trained|expert|master|legendary)\s*$/i.exec(note);
+  if (!m) return false;
+  const cats = m[1].toLowerCase().match(/simple|martial|advanced/g) ?? [];
+  const rank = RANK_WORD[m[3].toLowerCase()];
+  return cats.length > 0 && cats.every((c) => (upgrades[`${c}-firearms-crossbows`] ?? 0) >= rank);
+}
 function compileBuild(state, baseCtx) {
   const compiled = compileSnapshot(state, baseCtx);
   const featEligibility = featHistory(
@@ -5036,16 +5044,20 @@ function compileSnapshot(state, baseCtx) {
     for (const p2 of entry.classFeature?.proficiencies ?? []) upgrade(p2.target, p2.rank);
     const ownedRules = (entry.rules ?? []).filter((r2) => r2.key === "ActiveEffectLike" && r2.mode === "upgrade" && typeof r2.path === "string" && r2.predicate && ownedPredicate(r2.predicate, /* @__PURE__ */ new Set()) !== null && rankTarget(r2.path));
     for (const r2 of ownedRules) featureOwned.push({ path: r2.path, value: r2.value, predicate: r2.predicate });
+    const customUpgrades = {};
     for (const r2 of entry.rules ?? []) {
       if (r2.key === "MartialProficiency") customDefs.push(r2);
       else if (r2.key === "ActiveEffectLike" && r2.mode === "upgrade" && !r2.predicate && typeof r2.path === "string") {
         const slug = /^system\.proficiencies\.attacks\.([a-z-]+)\.rank$/.exec(r2.path)?.[1];
         const v = typeof r2.value === "number" ? r2.value : Number(r2.value);
-        if (slug && !["simple", "martial", "advanced", "unarmed"].includes(slug) && Number.isFinite(v)) upgrade(slug, v);
+        if (slug && !["simple", "martial", "advanced", "unarmed"].includes(slug) && Number.isFinite(v)) {
+          upgrade(slug, v);
+          customUpgrades[slug] = Math.max(customUpgrades[slug] ?? 0, v);
+        }
       }
     }
     const handled = GROUP_FEATURES.some((g) => g.name.test(ref.name)) || SAVE_CHOICE_FEATURES.some((f) => f.name.test(ref.name)) || ownedRules.length > 0;
-    for (const note of handled ? [] : (entry.unsupported ?? []).filter((u) => u.startsWith("proficiency:"))) {
+    for (const note of handled ? [] : (entry.unsupported ?? []).filter((u) => u.startsWith("proficiency:") && !coveredByCustomUpgrade(u.slice(12), customUpgrades))) {
       warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref: "class", message: effectMessage(entry.name, note.slice(13)) });
     }
     for (const rule of entry.rules ?? []) {

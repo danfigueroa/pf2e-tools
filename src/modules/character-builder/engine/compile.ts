@@ -98,6 +98,20 @@ function sourceWarnings(entry: RuleEntry, ctx: CompileContext, ref: string, warn
     }
 }
 
+/**
+ * Nota de proficiência que uma categoria própria do Foundry já aplica: "simple and martial firearms and crossbows →
+ * master" com `simple-firearms-crossbows` e `martial-firearms-crossbows` em 3 ou mais (Gunslinger Weapon Mastery e
+ * Gunslinging Legend, Guns & Gears Remastered pg. 105). Só some o aviso quando cada categoria citada sobe ao degrau dito.
+ */
+const RANK_WORD: Record<string, number> = { trained: 1, expert: 2, master: 3, legendary: 4 }
+function coveredByCustomUpgrade(note: string, upgrades: Record<string, number>): boolean {
+    const m = /^\s*((?:simple|martial|advanced)(?:(?:,| and|, and) (?:simple|martial|advanced))*) (firearms and crossbows) → (trained|expert|master|legendary)\s*$/i.exec(note)
+    if (!m) return false
+    const cats = m[1].toLowerCase().match(/simple|martial|advanced/g) ?? []
+    const rank = RANK_WORD[m[3].toLowerCase()]
+    return cats.length > 0 && cats.every((c) => (upgrades[`${c}-firearms-crossbows`] ?? 0) >= rank)
+}
+
 export function compileBuild(state: BuildState, baseCtx: CompileContext): Compiled {
     const compiled = compileSnapshot(state, baseCtx)
     const featEligibility = featHistory(compiled.taken, compiled.featChildren, state, compiled.warnings,
@@ -212,16 +226,20 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         for (const r of ownedRules) featureOwned.push({ path: r.path as string, value: r.value, predicate: r.predicate })
         // Categorias próprias do Foundry ("simple-firearms-crossbows" do Gunslinger): as definições e as subidas das
         // características (Gunslinger Weapon Mastery, Gunslinging Legend; Guns & Gears pg. 105-108).
+        const customUpgrades: Record<string, number> = {}
         for (const r of entry.rules ?? []) {
             if (r.key === 'MartialProficiency') customDefs.push(r)
             else if (r.key === 'ActiveEffectLike' && r.mode === 'upgrade' && !r.predicate && typeof r.path === 'string') {
                 const slug = /^system\.proficiencies\.attacks\.([a-z-]+)\.rank$/.exec(r.path)?.[1]
                 const v = typeof r.value === 'number' ? r.value : Number(r.value)
-                if (slug && !['simple', 'martial', 'advanced', 'unarmed'].includes(slug) && Number.isFinite(v)) upgrade(slug, v as Rank)
+                if (slug && !['simple', 'martial', 'advanced', 'unarmed'].includes(slug) && Number.isFinite(v)) {
+                    upgrade(slug, v as Rank)
+                    customUpgrades[slug] = Math.max(customUpgrades[slug] ?? 0, v)
+                }
             }
         }
         const handled = GROUP_FEATURES.some((g) => g.name.test(ref.name)) || SAVE_CHOICE_FEATURES.some((f) => f.name.test(ref.name)) || ownedRules.length > 0
-        for (const note of handled ? [] : (entry.unsupported ?? []).filter((u) => u.startsWith('proficiency:'))) {
+        for (const note of handled ? [] : (entry.unsupported ?? []).filter((u) => u.startsWith('proficiency:') && !coveredByCustomUpgrade(u.slice(12), customUpgrades))) {
             warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: 'class', message: effectMessage(entry.name, note.slice(13)) })
         }
         for (const rule of entry.rules ?? []) {
