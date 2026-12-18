@@ -14,7 +14,7 @@ import type { BuildState, VariantKey } from '../types'
 import type { RuleEntry } from '../rules/types'
 import { attributeLabel, compileAttributes } from './attributes'
 import { backgroundLoreChoice, compileSkills } from './skills'
-import { archetypeFamily, compileFeats, featHistory, ownedPredicate, rankTarget, slugOf } from './feats'
+import { archetypeFamily, compileFeats, featHistory, ownedPredicate, rankTarget, slugOf, type TakenFeat } from './feats'
 import type { PrereqContext } from './prereqs'
 import { checkSpellChoices, compileArchetypeCasters, compileCasters, compileFocus, compileInnate, focusGrants } from './spells'
 import {
@@ -96,6 +96,28 @@ function sourceWarnings(entry: RuleEntry, ctx: CompileContext, ref: string, warn
         if (entry.class && /\bfirearms and crossbows\b/i.test(effect) && (entry.rules ?? []).some((r) => r.key === 'MartialProficiency')) continue
         if (silentEffect(effect)) continue
         warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref, message: effectMessage(entry.name, effect) })
+    }
+}
+
+/**
+ * Destino mítico (War of Immortals pg. 77): no 12º, o talento mítico extra é a dedicação de um destino (traço Destiny);
+ * "Characters can have only one mythic destiny".
+ */
+function mythicDestinyWarnings(state: BuildState, taken: TakenFeat[], level: number, warnings: Warning[]) {
+    const destiny = (t: TakenFeat) => (t.entry.traits ?? []).some((x) => /^destiny$/i.test(x))
+    const at12 = taken.find((t) => t.slot === 'mythic-feat-12')
+    if (level >= 12 && at12 && !destiny(at12)) {
+        warnings.push({ code: 'MYTHIC_DESTINY', level: 'warn', ref: 'mythic-feat-12', message: tr(
+            `${at12.entry.name}: no 12º, o talento mítico precisa ser a dedicação de um destino mítico (War of Immortals pg. 77).`,
+            `${at12.entry.name}: at 12th level, the mythic feat must be a mythic destiny dedication (War of Immortals pg. 77).`) })
+    } else if (level >= 12 && !at12 && !state.choices['mythic-feat-12']) {
+        warnings.push({ code: 'MYTHIC_DESTINY', level: 'info', ref: 'mythic-feat-12', message: tr('Nível 12: o talento mítico precisa ser o de um destino mítico (War of Immortals pg. 77).', 'Level 12: the mythic feat must be a mythic destiny feat (War of Immortals pg. 77).') })
+    }
+    const destinies = new Set(taken.filter((t) => destiny(t) && /dedication$/i.test(t.entry.name)).map((t) => t.entry.name))
+    if (destinies.size > 1) {
+        warnings.push({ code: 'MYTHIC_DESTINY', level: 'warn', ref: 'mythic-feat-12', message: tr(
+            `Só um destino mítico por personagem (War of Immortals pg. 77): ${[...destinies].join(', ')}.`,
+            `Only one mythic destiny per character (War of Immortals pg. 77): ${[...destinies].join(', ')}.`) })
     }
 }
 
@@ -366,8 +388,12 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
                 has.add(entry.name.toLowerCase())
             }
         }
-        if (level >= 12) {
-            warnings.push({ code: 'MYTHIC_DESTINY', level: 'info', ref: 'mythic-feat-12', message: tr('Nível 12: o talento mítico precisa ser o de um destino mítico (War of Immortals pg. 77).', 'Level 12: the mythic feat must be a mythic destiny feat (War of Immortals pg. 77).') })
+        // O talento do 12º é conferido depois dos talentos (mythicDestinyWarnings).
+        // Mythic Trials (War of Immortals Alternate Mythic Rules pg. 3): o poder mítico avança por provação, não por nível.
+        if (ctx.mesaRules?.variants.mythic.progression === 'trials') {
+            warnings.push({ code: 'VARIANT_UNSUPPORTED', level: 'warn', ref: 'mythic-calling', message: tr(
+                'Progressão mítica por provações (War of Immortals Alternate Mythic Rules pg. 3): o Criador abre os talentos míticos por nível; deixe vazios os das provações que ainda não vieram.',
+                'Mythic progression by trials (War of Immortals Alternate Mythic Rules pg. 3): the Builder opens mythic feats by level; leave empty the ones for trials not yet completed.') })
         }
     }
     for (const [type, owner] of Object.entries(UNCOUNTED_CHOICE_TYPES)) {
@@ -482,6 +508,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             attribute: mod, deity: state.origin.deity,
         })
     const feats = compileFeats(state, slots, rules, { level, className: cls?.name, ancestryTraits, awarded, has, missing: missingRefs }, warnings)
+    if (flags.mythic) mythicDestinyWarnings(state, feats.taken, level, warnings)
     for (const t of feats.taken) {
         const required = Object.entries(CLASS_ARCHETYPES).find(([, a]) => a.dedication === t.entry.id)
         if (required && archetypeId !== required[0]) {

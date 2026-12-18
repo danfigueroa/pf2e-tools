@@ -1431,6 +1431,24 @@ const synthFeat = (id, name, level, archetype, traits = ['Archetype'], extra = {
 
 }
 
+// Destino mítico (War of Immortals pg. 77) e a progressão por provações.
+{
+    const feat = synthFeat
+    const synth = [
+        feat('t-godling', 'Godling Dedication', 12, ['Godling'], ['Destiny', 'Mythic']), feat('t-rider', 'Apocalypse Rider Dedication', 12, ['Apocalypse Rider'], ['Destiny', 'Mythic']),
+        feat('t-myth-2', 'Mythic Two', 2, [], ['Mythic']), feat('t-myth-12', 'Mythic Twelve', 12, [], ['Mythic']),
+    ]
+    const dRules = buildRulesIndex([synth, ...Object.values(fixture).filter(Array.isArray)], fixture['core/languages'])
+    const run = (choices, level = 12, options = {}) => compileBuild({ ...hf, level, options: { ...hf.options, ...options }, choices: { ...hf.choices, ...choices } }, { rules: dRules })
+    const id = (x) => ({ id: `feat:${x}` })
+    // Destino mítico: só o talento de destino no 12º, e um destino só (War of Immortals pg. 77).
+    const mythic = (choices) => run(choices, 14, { mythic: { enabled: true } }).warnings.filter((w) => w.code === 'MYTHIC_DESTINY').map((w) => w.level)
+    expect('12º mítico: destino sem aviso; outro talento avisa; dois destinos avisam', [mythic({ 'mythic-feat-12': id('t-godling') }), mythic({ 'mythic-feat-12': id('t-myth-12') }),
+        mythic({ 'mythic-feat-12': id('t-godling'), 'mythic-feat-14': id('t-rider') })], [[], ['warn'], ['warn']])
+    const trials = compileBuild({ ...hf, level: 4 }, { rules: dRules, mesaRules: { ...clientRules.DEFAULT_MESA_RULES, variants: { ...clientRules.DEFAULT_MESA_RULES.variants, mythic: { enabled: true, progression: 'trials' } } } })
+    expect('progressão mítica por provações avisa que o Criador abre por nível', trials.warnings.some((w) => w.code === 'VARIANT_UNSUPPORTED' && /trials|provações/.test(w.message)), true)
+}
+
 // A importação apara as listas da AON.
 {
     const { normalizeRuleEntry } = await import('../api/_lib/rules-normalize.js')
