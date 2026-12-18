@@ -99,6 +99,14 @@ function sourceWarnings(entry: RuleEntry, ctx: CompileContext, ref: string, warn
 }
 
 /**
+ * Treino fixo de subclasse que o Foundry não traz como regra. Ruffian (Player Core pg. 166): "You're trained in
+ * Intimidation and medium armor"; o Foundry só tem a perícia e as subidas a expert e mestre.
+ */
+const SUBCLASS_PROFICIENCIES: Record<string, { target: string; rank: Rank }[]> = {
+    'racket:racket-7': [{ target: 'medium', rank: 1 }],
+}
+
+/**
  * Degrau de doutrina que o leitor do catálogo deixa de fora por ser condicional. Warpriest (Player Core pg. 112): "At
  * 13th level, if you gain the divine defense class feature, you also gain expert proficiency in light and medium armor".
  */
@@ -306,6 +314,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             if (entry) {
                 awarded.push({ entry, level: slot.level, source: slot.label })
                 has.add(entry.name.toLowerCase())
+                for (const p of SUBCLASS_PROFICIENCIES[entry.id] ?? []) upgrade(p.target, p.rank)
                 if (slot.type === 'doctrine') {
                     // Degraus da doutrina até o nível atual (Player Core pg. 112); sem dados derivados, avisa.
                     if (entry.doctrine?.steps?.length) {

@@ -709,6 +709,10 @@ expect('Cleric conhece a lista divina inteira (Player Core pg. 108)', knownOf('C
     // "At 13th level, if you gain the divine defense class feature, you also gain expert proficiency in light and medium armor".
     // (A doutrina de teste só tem os degraus da arma; o treino do 1º vem dos dados reais.)
     expect('Warpriest: armadura leve e média expert no 13º, com o Divine Defense', [12, 13].map((l) => [priestAt(l).proficiency.defenses.light, priestAt(l).proficiency.defenses.medium]), [[0, 0], [2, 2]])
+    // Ruffian (Player Core pg. 166): "You're trained in Intimidation and medium armor"; o Foundry só traz a perícia.
+    const rogue = find('core/classes', 'Rogue')
+    const ruffian = compileBuild(base({ level: 1, class: { id: rogue.id, keyAttribute: 'dex' }, choices: { 'class-choice:racket': { id: 'racket:racket-7' } } }), { ...ctxSpells, rules })
+    expect('Ruffian: treinado em armadura média no 1º', ruffian.proficiency.defenses.medium, 1)
     expect('a arma favorecida não deixa aviso de efeito não calculado', chosen.warnings.some((w) => w.ref === 'class-deity' && w.code === 'UNSUPPORTED_EFFECT'), false)
     const { deriveRuleData: derive } = await import('../api/_lib/rules-derived.js')
     expect('classe da AON: arma da divindade e armadura que a doutrina muda sem aviso', derive('class', { attack_proficiency: ["Trained in the favored weapon of your deity. If your deity's favored weapon is uncommon, you also gain access to that weapon."], defense_proficiency: ['Untrained in all armor, though your doctrine might alter this'] }, {}),

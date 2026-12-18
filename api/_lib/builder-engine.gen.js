@@ -4926,6 +4926,9 @@ function sourceWarnings(entry, ctx, ref, warnings) {
     warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref, message: effectMessage(entry.name, effect) });
   }
 }
+var SUBCLASS_PROFICIENCIES = {
+  "racket:racket-7": [{ target: "medium", rank: 1 }]
+};
 var DOCTRINE_SUPPLEMENT = {
   "doctrine:doctrine-5": [{ level: 13, requires: "divine defense", proficiencies: [{ target: "light", rank: 2 }, { target: "medium", rank: 2 }] }]
 };
@@ -5121,6 +5124,7 @@ function compileSnapshot(state, baseCtx) {
       if (entry) {
         awarded.push({ entry, level: slot.level, source: slot.label });
         has.add(entry.name.toLowerCase());
+        for (const p2 of SUBCLASS_PROFICIENCIES[entry.id] ?? []) upgrade(p2.target, p2.rank);
         if (slot.type === "doctrine") {
           if (entry.doctrine?.steps?.length) {
             for (const stepDef of entry.doctrine.steps) if (stepDef.level <= level) for (const p2 of stepDef.proficiencies) upgrade(p2.target, p2.rank);
