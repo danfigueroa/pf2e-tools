@@ -766,6 +766,7 @@ var isRuleElement = (effect) => {
   const head = effect.trim().split(/[:(\s]/)[0];
   return RULE_ELEMENTS.has(head) || /^[A-Z][a-z]+(?:[A-Z][a-z]*)+$/.test(head);
 };
+var silentEffect = (effect) => /^ActiveEffectLike:(flags\.|system\.attributes\.familiarAbilities)/.test(effect.trim());
 function effectMessage(name, effect) {
   if (isRuleElement(effect)) {
     return tr(
@@ -994,6 +995,7 @@ function compileFeats(state, slots, rules, ctx, warnings) {
   }
   for (const feat of taken) {
     for (const effect of feat.entry.unsupported ?? []) {
+      if (silentEffect(effect)) continue;
       warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref: feat.slot, message: effectMessage(feat.entry.name, effect) });
     }
   }
@@ -4923,6 +4925,7 @@ function sourceWarnings(entry, ctx, ref, warnings) {
     if (entry.background && backgroundLoreChoice(entry) && (/^Lore\b/i.test(effect.trim()) || /\bLore for\b/i.test(effect))) continue;
     if (entry.class && (/^attribute:/i.test(effect) || /skills? determined by your/i.test(effect))) continue;
     if (entry.class && /\bfirearms and crossbows\b/i.test(effect) && (entry.rules ?? []).some((r) => r.key === "MartialProficiency")) continue;
+    if (silentEffect(effect)) continue;
     warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref, message: effectMessage(entry.name, effect) });
   }
 }

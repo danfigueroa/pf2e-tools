@@ -26,7 +26,7 @@ import { withCustom } from './custom'
 import { allowsBook } from '../mesaRules'
 import { abpAt, abpSkillBonus } from './abp'
 import { featSlots, variantFlags } from './slots'
-import { effectMessage, orphanMessage } from './warnText'
+import { effectMessage, orphanMessage, silentEffect } from './warnText'
 import { classChoiceSlots, SAVE_CHOICE_FEATURES, UNCOUNTED_CHOICE_TYPES } from './classChoices'
 import { SKILL_ATTRIBUTE, type CompileContext, type Compiled, type Pending, type Rank, type SkillKey, type Stat, type Warning } from './types'
 
@@ -94,6 +94,7 @@ function sourceWarnings(entry: RuleEntry, ctx: CompileContext, ref: string, warn
         if (entry.class && (/^attribute:/i.test(effect) || /skills? determined by your/i.test(effect))) continue
         // Armas de fogo e bestas do Gunslinger: o motor aplica pela MartialProficiency da classe (rank por grupo).
         if (entry.class && /\bfirearms and crossbows\b/i.test(effect) && (entry.rules ?? []).some((r) => r.key === 'MartialProficiency')) continue
+        if (silentEffect(effect)) continue
         warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref, message: effectMessage(entry.name, effect) })
     }
 }

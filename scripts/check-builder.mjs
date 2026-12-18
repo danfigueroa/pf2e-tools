@@ -1361,6 +1361,8 @@ for (const suite of ['history', 'navigation', 'spells', 'spell-editor', 'publica
     const read = (t) => classFeatureProficiencies(t, [])
     expect('Lore na forma "gain <rank> proficiency in"', [read('You gain expert proficiency in Warfare Lore.'), read('In addition, you gain legendary proficiency in Warfare Lore.')],
         [[{ target: 'lore:warfare', rank: 2 }], [{ target: 'lore:warfare', rank: 4 }]])
+    const { silentEffect } = await import('../src/modules/character-builder/engine/warnText.ts')
+    expect('sem aviso: flag interna e habilidades de familiar; com aviso: o resto', ['ActiveEffectLike:flags.system.cleric', 'ActiveEffectLike:system.attributes.familiarAbilities', 'ActiveEffectLike:system.attributes.dying'].map(silentEffect), [true, true, false])
 }
 
 // Os rótulos de perícia do motor (que não importa a Ficha) são os mesmos de `character-viewer/checks.ts`.

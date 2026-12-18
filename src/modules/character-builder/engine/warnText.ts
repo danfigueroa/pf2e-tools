@@ -13,6 +13,13 @@ const isRuleElement = (effect: string) => {
     return RULE_ELEMENTS.has(head) || /^[A-Z][a-z]+(?:[A-Z][a-z]*)+$/.test(head)
 }
 
+/**
+ * Efeito do Foundry que não pede aviso: marcação interna (`flags.*`, como a doutrina do Cleric e o Explode do Inventor,
+ * sem número de ficha) e o número de habilidades de familiar, que `compileCompanions` já calcula (Pet, Enhanced Familiar).
+ */
+export const silentEffect = (effect: string): boolean =>
+    /^ActiveEffectLike:(flags\.|system\.attributes\.familiarAbilities)/.test(effect.trim())
+
 /** "Poison Weapon tem um efeito que o app não soma…"; texto da regra (não técnico) vai entre aspas. */
 export function effectMessage(name: string, effect: string): string {
     if (isRuleElement(effect)) {
