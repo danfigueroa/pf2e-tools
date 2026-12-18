@@ -50,6 +50,7 @@ export const DEFAULT_MESA_RULES = Object.freeze({
     },
     startingLevel: 1,
     wealth: 'table',
+    progression: { mode: 'xp', xpPerLevel: 1000 },
     exceptions: [],
 })
 
@@ -87,6 +88,11 @@ export function sanitizeMesaRules(input) {
         },
         startingLevel: Number.isInteger(v.startingLevel) && v.startingLevel >= 1 && v.startingLevel <= 20 ? v.startingLevel : d.startingLevel,
         wealth: v.wealth === 'free' ? 'free' : 'table',
+        progression: {
+            mode: isObj(v.progression) && v.progression.mode === 'milestone' ? 'milestone' : 'xp',
+            xpPerLevel: isObj(v.progression) && Number.isInteger(v.progression.xpPerLevel)
+                && v.progression.xpPerLevel >= 100 && v.progression.xpPerLevel <= 100_000 ? v.progression.xpPerLevel : d.progression.xpPerLevel,
+        },
         exceptions: (Array.isArray(v.exceptions) ? v.exceptions : []).slice(0, 100).flatMap((e) => {
             if (!isObj(e) || typeof e.buildId !== 'string' || !UUID_RE.test(e.buildId)) return []
             const ids = Array.isArray(e.ids) ? [...new Set(e.ids.filter((x) => typeof x === 'string' && ID_RE.test(x)))].slice(0, 50) : []

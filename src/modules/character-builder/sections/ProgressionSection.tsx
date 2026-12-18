@@ -17,6 +17,7 @@ import { RuleDialog, type Reading } from '../components/RuleDialog';
 import { descriptionRequest, featureRequest } from '../components/descriptionRequest';
 import { cardSx, goldButtonSx, tint } from '../components/uiTokens';
 import type { DiffRow } from '../components/levelDiff';
+import { progressionOf, xpPlan } from '../engine/levelup';
 import { setChoice, setFeatChoice, type SectionProps } from './types';
 
 const SAVES = [
@@ -329,6 +330,20 @@ export function ProgressionSection(props: ProgressionProps) {
             <RibbonCell key={n} n={n} look={look(n)} pending={n <= level && pendingLevels.has(n)} onClick={() => goTo(n)} />
           ))}
         </Box>
+        {(() => {
+          const prog = progressionOf(mesaRules);
+          const plan = xpPlan(level, state.xp, prog.xpPerLevel);
+          if (level >= 20) return null;
+          return (
+            <Box sx={{ fontSize: 13, color: ink.secondary, overflowWrap: 'anywhere' }}>
+              {prog.mode === 'milestone'
+                ? tr('Esta mesa avança por marcos: o GM decide quando sobe, sem XP.', 'This table advances by milestones: the GM decides when to level, no XP.')
+                : plan.reachable > 0
+                  ? tr(`${state.xp} XP guardados: já pagam ${plan.reachable} nível(is) (limiar ${prog.xpPerLevel}).`, `${state.xp} XP saved: already pays for ${plan.reachable} level(s) (threshold ${prog.xpPerLevel}).`)
+                  : tr(`${state.xp} de ${prog.xpPerLevel} XP para o nível ${level + 1}.`, `${state.xp} of ${prog.xpPerLevel} XP to level ${level + 1}.`)}
+            </Box>
+          );
+        })()}
         {canEdit && nextLevel && onLevelUp && (
           <Button variant="contained" onClick={onLevelUp} startIcon={<UpIcon />} fullWidth
             sx={[goldButtonSx, { display: { md: 'none' } }]}>

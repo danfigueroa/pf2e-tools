@@ -169,5 +169,7 @@ export interface MesaRules {
     variants: MesaVariants
     startingLevel: number
     wealth: 'table' | 'free'
+    /** Como a mesa sobe de nível: por XP (padrão 1000 por nível, GM Core pg. 56–57: rápido 800, médio 1000, lento 1200) ou por marcos. */
+    progression: { mode: 'xp' | 'milestone'; xpPerLevel: number }
     exceptions: { buildId: string; ids: string[]; note?: string }[]
 }

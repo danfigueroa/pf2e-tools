@@ -163,6 +163,7 @@ R('valores válidos ficam', {
     variants: { freeArchetype: true, mythic: { enabled: true, progression: 'trials', destinyAsArchetype: false }, ancestralParagon: true, abp: 1 },
     startingLevel: 5,
     wealth: 'free',
+    progression: { mode: 'milestone', xpPerLevel: 1200 },
     exceptions: [
         { buildId: '00000000-0000-4000-8000-000000000000', ids: ['feat:feat-1', 'x'], note: ' ok ' },
         { buildId: 'nao-e-uuid', ids: ['feat:feat-1'] },
@@ -175,8 +176,11 @@ R('valores válidos ficam', {
     variants: { freeArchetype: true, mythic: { enabled: true, progression: 'trials', destinyAsArchetype: false }, ancestralParagon: true, abp: false, pwl: false, dualClass: false, gradualBoosts: false },
     startingLevel: 5,
     wealth: 'free',
+    progression: { mode: 'milestone', xpPerLevel: 1200 },
     exceptions: [{ buildId: '00000000-0000-4000-8000-000000000000', ids: ['feat:feat-1'], note: 'ok' }],
 })
+R('progressão inválida volta ao padrão (XP, 1000)', { progression: { mode: 'x', xpPerLevel: 50 } }, structuredClone(serverStore.DEFAULT_MESA_RULES))
+R('limiar fracionário ou enorme volta a 1000', { progression: { xpPerLevel: 1.5 } }, structuredClone(serverStore.DEFAULT_MESA_RULES))
 R('nível inicial fora da faixa volta a 1', { startingLevel: 0, rarity: { uncommon: 'talvez' } }, structuredClone(serverStore.DEFAULT_MESA_RULES))
 
 console.log('slug do build')
@@ -1254,7 +1258,7 @@ console.log('Relíquias do GM Core e traços de equipamento')
 // Execute cada suíte com seu loader isolado para não encadear registros ESM.
 const { execFileSync } = await import('node:child_process')
 const { fileURLToPath: suitePath } = await import('node:url')
-for (const suite of ['history', 'navigation', 'spells', 'spell-editor', 'publication']) {
+for (const suite of ['history', 'navigation', 'spells', 'spell-editor', 'publication', 'levelup']) {
     execFileSync(process.execPath, [suitePath(new URL(`./check-builder-${suite}.mjs`, import.meta.url))], { stdio: 'inherit' })
 }
 

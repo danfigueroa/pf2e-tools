@@ -26,6 +26,7 @@ export const DEFAULT_MESA_RULES: MesaRules = Object.freeze({
     },
     startingLevel: 1,
     wealth: 'table',
+    progression: { mode: 'xp', xpPerLevel: 1000 },
     exceptions: [],
 }) as MesaRules
 
@@ -65,6 +66,11 @@ export function sanitizeMesaRules(input: unknown): MesaRules {
         startingLevel: typeof v.startingLevel === 'number' && Number.isInteger(v.startingLevel) && v.startingLevel >= 1 && v.startingLevel <= 20
             ? v.startingLevel : d.startingLevel,
         wealth: v.wealth === 'free' ? 'free' : 'table',
+        progression: {
+            mode: isObj(v.progression) && v.progression.mode === 'milestone' ? 'milestone' : 'xp',
+            xpPerLevel: isObj(v.progression) && typeof v.progression.xpPerLevel === 'number' && Number.isInteger(v.progression.xpPerLevel)
+                && v.progression.xpPerLevel >= 100 && v.progression.xpPerLevel <= 100_000 ? v.progression.xpPerLevel : d.progression.xpPerLevel,
+        },
         exceptions: (Array.isArray(v.exceptions) ? v.exceptions : []).slice(0, 100).flatMap((e: unknown) => {
             if (!isObj(e) || typeof e.buildId !== 'string' || !UUID_RE.test(e.buildId)) return []
             const ids = Array.isArray(e.ids) ? [...new Set(e.ids.filter((x): x is string => typeof x === 'string' && ID_RE.test(x)))].slice(0, 50) : []

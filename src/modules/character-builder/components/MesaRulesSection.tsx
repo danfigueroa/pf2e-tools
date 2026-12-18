@@ -175,6 +175,18 @@ export function MesaRulesSection() {
           <MenuItem value="table">{tr('Tabela do GM Core', 'GM Core table')}</MenuItem>
           <MenuItem value="free">{tr('Livre', 'Free')}</MenuItem>
         </TextField>
+        <TextField select size="small" label={tr('Avanço de nível', 'Level advancement')} value={rules.progression.mode}
+          onChange={(e) => change({ progression: { ...rules.progression, mode: e.target.value === 'milestone' ? 'milestone' : 'xp' } })}>
+          <MenuItem value="xp">{tr('Por XP', 'By XP')}</MenuItem>
+          <MenuItem value="milestone">{tr('Por marcos (sem XP)', 'By milestones (no XP)')}</MenuItem>
+        </TextField>
+        <TextField select size="small" label={tr('XP por nível', 'XP per level')} value={[800, 1000, 1200].includes(rules.progression.xpPerLevel) ? rules.progression.xpPerLevel : 1000}
+          disabled={rules.progression.mode === 'milestone'}
+          onChange={(e) => change({ progression: { ...rules.progression, xpPerLevel: Number(e.target.value) } })}>
+          <MenuItem value={800}>{tr('800 (rápido)', '800 (fast)')}</MenuItem>
+          <MenuItem value={1000}>{tr('1000 (médio)', '1000 (medium)')}</MenuItem>
+          <MenuItem value={1200}>{tr('1200 (lento)', '1200 (slow)')}</MenuItem>
+        </TextField>
       </Box>
 
       <SectionHead note={tr(`${allowedCount} marcados`, `${allowedCount} selected`)}>{tr('Livros liberados', 'Allowed books')}</SectionHead>

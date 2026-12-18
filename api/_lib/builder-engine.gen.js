@@ -4684,6 +4684,7 @@ var DEFAULT_MESA_RULES = Object.freeze({
   },
   startingLevel: 1,
   wealth: "table",
+  progression: { mode: "xp", xpPerLevel: 1e3 },
   exceptions: []
 });
 var restrictsSources = (rules) => rules.sources.allow.length > 0;
