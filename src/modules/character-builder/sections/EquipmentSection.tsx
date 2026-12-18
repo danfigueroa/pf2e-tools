@@ -12,7 +12,7 @@ import { cardSx, goldButtonSx, signed, tint, warmShadow } from '../components/ui
 import { GroupBar, Gauge, InvestPips, ItemGlyph, Meter, Segmented, Sockets, Stepper, StrokeIcon, WherePill, type SocketLook } from '../components/equipUi';
 import {
   catalogItems, customItemId, formatBulk, formatGp, groupByKind, groupByPlace, ICON_PATH, inUse, isContainer, isRunic, itemDisplayName, itemLevel,
-  itemTraits, itemKind, newInventoryKey, stacks, whereLabel, type ItemKind,
+  addBagLines, itemTraits, itemKind, newInventoryKey, stacks, whereLabel, type ItemKind,
 } from '../components/equipmentModel';
 import { useItemNames } from '../components/itemText';
 import { ItemBench } from '../components/ItemBench';
@@ -79,6 +79,13 @@ export function EquipmentSection({ state, update, compiled, canEdit, mesaRules, 
 
   const items = useMemo(() => entries.filter((e) => e.item), [entries]);
   const itemById = useMemo(() => new Map(items.map((e) => [e.id, e])), [items]);
+  // Armas favoritas da divindade (opção dos kits de Cleric e Champion), uma por nome, na versão Remaster quando houver
+  // homônima legada. Desarmadas (Fist, garras) não se compram e ficam de fora.
+  const deityWeapons = useMemo(() => (index.get(state.origin.deity)?.deity?.favoredWeapon ?? []).flatMap((name) => {
+    const hits = items.filter((e) => e.item?.weapon && e.item.weapon.category !== 'Unarmed' && e.item.price && e.name.toLowerCase() === name.toLowerCase());
+    const hit = hits.find((e) => e.remaster) ?? hits[0];
+    return hit ? [hit] : [];
+  }), [index, items, state.origin.deity]);
   const catalogList = useMemo(() => catalogItems(items), [items]);
   const materials = useMemo(() => items.filter((e) => /^materials?/i.test(e.item?.category ?? '') && !e.item?.parent).sort((a, b) => a.name.localeCompare(b.name)), [items]);
   const kinds = useMemo(() => new Map(eq.items.map((it) => [it.key, itemKind(it.entry, it.base, it.inv)])), [eq.items]);
@@ -100,23 +107,11 @@ export function EquipmentSection({ state, update, compiled, canEdit, mesaRules, 
   });
   const setMoney = (coin: keyof BuildState['money'], value: number) => update((s) => ({ ...s, money: { ...s.money, [coin]: Math.max(0, Math.floor(value) || 0) } }));
 
-  /** Põe a sacola na mochila: consumível igual empilha; a primeira arma vai para as mãos e a primeira armadura é vestida. */
-  const addLines = (lines: BagLine[]) => setInventory((inv) => {
-    const next = [...inv];
-    let armorWorn = eq.items.some((i) => kindOf(i) === 'armor' && i.inv.worn);
-    let weaponHeld = eq.items.some((i) => kindOf(i) === 'weapon' && i.inv.equipped);
-    for (const l of lines) {
-      const entry = index.get(l.id) ?? items.find((e) => e.id === l.id) ?? null;
-      const kind = itemKind(entry, entry);
-      const same = stacks(kind) ? next.findIndex((i) => i.item === l.id && i.acquired === l.acquired && !i.runes && !i.relic && (i.container ?? '') === (l.container ?? '')) : -1;
-      if (same >= 0) { next[same] = { ...next[same], qty: Math.min(999, next[same].qty + l.qty) }; continue; }
-      const row: InventoryEntry = { key: newInventoryKey(), item: l.id, qty: l.qty, acquired: l.acquired, container: l.container };
-      if (kind === 'armor' && !armorWorn) { row.worn = true; armorWorn = true; }
-      if (kind === 'weapon' && !weaponHeld) { row.equipped = true; weaponHeld = true; }
-      next.push(row);
-    }
-    return next;
-  });
+  /** Põe a sacola na mochila pelo `addBagLines` (equipmentModel.ts). */
+  const addLines = (lines: BagLine[]) => setInventory((inv) => addBagLines(inv, lines, (id) => {
+    const entry = index.get(id) ?? itemById.get(id) ?? null;
+    return itemKind(entry, entry);
+  }, { armorWorn: eq.items.some((i) => kindOf(i) === 'armor' && i.inv.worn), weaponHeld: eq.items.some((i) => kindOf(i) === 'weapon' && i.inv.equipped) }));
   const addCustom = (name: string, qty: number, acquired: 'bought' | 'given') =>
     setInventory((inv) => [...inv, { key: newInventoryKey(), item: customItemId(name), qty, acquired, customName: name }]);
 
@@ -145,7 +140,7 @@ export function EquipmentSection({ state, update, compiled, canEdit, mesaRules, 
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, flexWrap: 'wrap' }}>
         <Box component="h2" sx={{ m: 0, font: `700 20px ${displayFont}`, flex: 1 }}>{tr('Equipamento', 'Equipment')}</Box>
         {canEdit && <Button size="small" disabled={loadingItems} onClick={() => setKitOpen(true)}>{tr('Kits de classe', 'Class kits')}</Button>}
-        {kitOpen && canEdit && <ClassKitDialog lookup={(id) => index.get(id) ?? itemById.get(id)} className={index.get(state.class.id)?.name}
+        {kitOpen && canEdit && <ClassKitDialog lookup={(id) => index.get(id) ?? itemById.get(id)} className={index.get(state.class.id)?.name} deityWeapons={deityWeapons}
           rules={mesaRules} remaining={eq.money.remaining} onAdd={addLines} onClose={() => setKitOpen(false)} />}
         {eq.items.length > 0 && (
           <Box sx={{ display: { xs: 'none', sm: 'flex' }, alignItems: 'center', gap: 1, height: 40, width: 220, px: 1.25, border: `1px solid ${rule}`, borderRadius: '12px', bgcolor: parchment.paper, '&:focus-within': { borderColor: greenInk.mid } }}>

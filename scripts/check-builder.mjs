@@ -847,13 +847,16 @@ console.log('Equipamento: Ghan Buri (gabarito: export do Pathbuilder) e regras d
         item: { category: 'Runes', subcategory: sub, ...(gp ? { price: { gp } } : {}) } })
     const runeRules = buildRulesIndex([...Object.values(fixture).filter(Array.isArray), [
         rune('item:equipment-2829', 'Striking', 4, 0), rune('item:equipment-2829-2659', 'Striking', 4, 65),
-        rune('item:equipment-2830-2663', 'Weapon Potency (+2)', 10, 935), rune('item:equipment-2838-x', 'Flaming', 8, 500, 'Weapon Property Runes'),
+        rune('item:equipment-2830-2662', 'Weapon Potency (+1)', 2, 35), rune('item:equipment-2830-2663', 'Weapon Potency (+2)', 10, 935), rune('item:equipment-2838-x', 'Flaming', 8, 500, 'Weapon Property Runes'),
     ]], fixture['core/languages'])
     const hammerId = item('Warhammer', 'weapon').id
     const bought = compileBuild({ ...state, inventory: [{ key: 'inv-1', item: hammerId, qty: 1, acquired: 'bought', equipped: true, runes: { potency: 2, striking: 1, property: ['item:equipment-2838-x'] } }], money: { pp: 0, gp: 2000, sp: 0, cp: 0 } }, { rules: runeRules })
     const warhammerGp = rules.get(hammerId)?.item?.price?.gp ?? 0
     expect('runas compradas saem do dinheiro (+2, Striking, Flaming)', bought.equipment.money.spent, warhammerGp + 935 + 65 + 500)
     expect('runa fundamental usa a variante com preço', bought.equipment.items[0].runes.map((r) => r.price), [935, 65, 500])
+    // Melhorar a runa vale o degrau novo, não a soma dos degraus (GM Core pg. 223–224).
+    const potency = (n) => compileBuild({ ...state, inventory: [{ key: 'inv-1', item: hammerId, qty: 1, acquired: 'bought', runes: { potency: n } }], money: { pp: 0, gp: 2000, sp: 0, cp: 0 } }, { rules: runeRules }).equipment.money.spent
+    expect('melhoria de runa +1 → +2 custa o degrau atual', [potency(1), potency(2)], [warhammerGp + 35, warhammerGp + 935])
     const given = compileBuild({ ...state, inventory: [{ key: 'inv-1', item: hammerId, qty: 1, acquired: 'given', runes: { potency: 2 } }] }, { rules: runeRules })
     expect('item ganho não desconta as runas', given.equipment.money.spent, 0)
     // Dedicação multiclasse (Wizard Dedication, Player Core pg. 223): a escola escolhida não dá as habilidades dela —
@@ -1274,6 +1277,35 @@ for (const suite of ['history', 'navigation', 'spells', 'spell-editor', 'publica
     expect('todo kit traz o pacote do aventureiro', CLASS_KITS.filter((k) => !k.items.some(([id]) => id === 'item:equipment-2700')).map((k) => k.id), [])
     const known = { 'item:armor-42': 3, 'item:armor-41': 2, 'item:armor-39': 0.1, 'item:weapon-358': 0.2, 'item:weapon-391': 2, 'item:weapon-398': 0.9 }
     for (const [id, gp] of Object.entries(known)) expect(`preço de ${all.get(id)?.name ?? id}`, all.get(id)?.item?.price?.gp, gp)
+    // Linha "Options" de cada página: "ou" só no Fighter e no Barbarian; arma favorita da divindade no Cleric e no Champion.
+    const kitName = (k) => all.get(k.id)?.name
+    expect('opções com "ou"', CLASS_KITS.filter((k) => k.alt).map(kitName), ['Fighter Kit', 'Barbarian Kit'])
+    expect('arma favorita da divindade', CLASS_KITS.filter((k) => k.deityWeapon).map(kitName), ['Cleric Kit', 'Champion Kit'])
+    expect('só o Bard não tem opções', CLASS_KITS.filter((k) => !k.options?.length).map(kitName), ['Bard Kit'])
+    expect('nenhuma opção vazia ou com quantidade < 1', CLASS_KITS.flatMap((k) => k.options ?? []).filter((o) => !o.length || o.some(([, q]) => q < 1)).length, 0)
+
+    // Comprar o kit = comprar os mesmos itens avulsos; repetir empilha só o que empilha; a primeira armadura é vestida
+    // e a primeira arma vai para a mão; o saldo do motor desconta o preço (Rogue sem o pacote, que o recorte não traz).
+    const { addBagLines, itemKind } = await import('../src/modules/character-builder/components/equipmentModel.ts')
+    const kindOfId = (id) => { const e = all.get(id) ?? null; return itemKind(e, e) }
+    let seq = 0
+    const key = () => `k${seq++}`
+    const none = { armorWorn: false, weaponHeld: false }
+    const rogue = [['item:armor-41', 1], ['item:weapon-358', 1], ['item:weapon-391', 1]].map(([id, qty]) => ({ id, qty, acquired: 'bought' }))
+    const strip = (inv) => inv.map(({ key: _k, ...rest }) => rest)
+    const once = addBagLines([], rogue, kindOfId, none, key)
+    const loose = rogue.reduce((inv, line) => addBagLines(inv, [line], kindOfId, { armorWorn: inv.some((i) => i.worn), weaponHeld: inv.some((i) => i.equipped) }, key), [])
+    expect('kit = mesmos itens avulsos', strip(once), strip(loose))
+    expect('armadura vestida, primeira arma na mão', once.map((i) => [i.item, !!i.worn, !!i.equipped]),
+        [['item:armor-41', true, false], ['item:weapon-358', false, true], ['item:weapon-391', false, false]])
+    const twice = addBagLines(once, rogue, kindOfId, { armorWorn: true, weaponHeld: true }, key)
+    expect('repetir o kit: armas e armadura não empilham nem trocam o que está em uso', [twice.length, twice.filter((i) => i.worn).length, twice.filter((i) => i.equipped).length], [6, 1, 1])
+    const bullets = [{ id: 'item:weapon-442', qty: 2, acquired: 'bought' }]
+    if (all.has('item:weapon-442')) expect('munição empilha', addBagLines(addBagLines([], bullets, kindOfId, none, key), bullets, kindOfId, none, key).map((i) => i.qty), [4])
+    const bought = (gp) => compileBuild(base({ class: { id: fighter.id, keyAttribute: 'str' }, inventory: once, money: { pp: 0, gp, sp: 0, cp: 0 } }), ctx).equipment.money.remaining
+    expect('saldo desconta o kit (15 po − 4 po 2 pp)', bought(15), 10.8)
+    expect('saldo negativo quando falta dinheiro', bought(4) < 0, true)
+    expect('remover o kit devolve o saldo', compileBuild(base({ class: { id: fighter.id, keyAttribute: 'str' }, inventory: [], money: { pp: 0, gp: 15, sp: 0, cp: 0 } }), ctx).equipment.money.remaining, 15)
 }
 
 // Os rótulos de perícia do motor (que não importa a Ficha) são os mesmos de `character-viewer/checks.ts`.

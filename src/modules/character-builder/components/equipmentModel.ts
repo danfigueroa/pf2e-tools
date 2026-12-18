@@ -297,3 +297,21 @@ export const itemLevel = (item: ResolvedItem): number | undefined => {
 }
 
 export const handsText = (hands: string) => (hands === '1' ? tr('1 mão', '1 hand') : tr(`${hands} mãos`, `${hands} hands`))
+
+/** Põe a sacola na mochila: consumível, equipamento e material iguais empilham (até 999); a primeira arma vai para as
+ *  mãos e a primeira armadura é vestida, se nada estiver. Comprar o kit e comprar os mesmos itens avulsos dá o mesmo. */
+export function addBagLines(inv: InventoryEntry[], lines: { id: string; qty: number; acquired: InventoryEntry['acquired']; container?: string }[],
+  kindOfId: (id: string) => ItemKind, has: { armorWorn: boolean; weaponHeld: boolean }, newKey = newInventoryKey): InventoryEntry[] {
+  const next = [...inv];
+  let { armorWorn, weaponHeld } = has;
+  for (const l of lines) {
+    const kind = kindOfId(l.id);
+    const same = stacks(kind) ? next.findIndex((i) => i.item === l.id && i.acquired === l.acquired && !i.runes && !i.relic && (i.container ?? '') === (l.container ?? '')) : -1;
+    if (same >= 0) { next[same] = { ...next[same], qty: Math.min(999, next[same].qty + l.qty) }; continue; }
+    const row: InventoryEntry = { key: newKey(), item: l.id, qty: l.qty, acquired: l.acquired, container: l.container };
+    if (kind === 'armor' && !armorWorn) { row.worn = true; armorWorn = true; }
+    if (kind === 'weapon' && !weaponHeld) { row.equipped = true; weaponHeld = true; }
+    next.push(row);
+  }
+  return next;
+}
