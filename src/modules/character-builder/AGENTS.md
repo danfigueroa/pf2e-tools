@@ -23,6 +23,7 @@
 - Tire do seletor de ancestralidade o que também é herança versátil, porque a AON publica Aiuvarin, Changeling e afins nas duas categorias.
 - Leia as proficiências por nível das características de classe em `classFeature.proficiencies` (derivadas do texto da AON), porque as regras do Foundry para "Expertise" vêm quase sempre vazias.
 - Guarde no qualificador `archetype:<slug>` o arquétipo de um talento de arquétipo escolhido, porque é ele que diz qual lista baixar ao reabrir o personagem.
+- Rode `node --env-file=.env scripts/check-builder-matrix.mjs --doc` depois de mexer em slots, proficiências ou características de classe, porque só ela compila as 29 classes e seus ramos do catálogo publicado contra a tabela de avanço da AON. Divergência só entra no `matrix-known.json` com livro e página que mostrem o motor certo.
 - Confira toda mudança de slot contra o M2 do `check-builder` (slots dos 10 personagens iguais aos do export), porque slot a mais vira pendência fantasma para a mesa inteira.
 - Gere a ficha só por `engine/export.ts` (CONTRATO-FICHA) e confira com a paridade do `check-builder`, porque a Ficha, a Iniciativa e o servidor leem esse retrato como se fosse do Pathbuilder.
 - Aplique na mesa só pelo `build-apply`, que usa o slug estável do build e o mesmo preparo da publicação, porque o slug pelo nome quebraria o estado da mesa ao renomear.
