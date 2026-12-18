@@ -12,16 +12,16 @@ as graduações de cada nível depois do 1º, os efeitos de cada característica
 | Alchemist | 4 | 0 | 100 | 0 | — |
 | Animist | 4 | 0 | 100 | 0 | — |
 | Barbarian | 10 | 200 | 20 | 0 | — |
-| Bard | 6 | 120 | 20 | 0 | — |
+| Bard | 6 | 140 | 0 | 0 | — |
 | Champion | 7 | 160 | 0 | 0 | — |
-| Cleric | 3 | 20 | 60 | 0 | graduação.fortitude, graduação.spell, graduação.attack.simple, graduação.attack.unarmed, inicial.fortitude, graduação.attack.martial, graduação.defense.light, graduação.defense.medium |
+| Cleric | 3 | 60 | 20 | 0 | graduação.fortitude, graduação.spell, graduação.attack.simple, graduação.attack.unarmed, inicial.fortitude, graduação.attack.martial, graduação.defense.light, graduação.defense.medium |
 | Commander | 0 | 0 | 20 | 0 | — |
 | Druid | 9 | 200 | 0 | 0 | — |
 | Exemplar | 0 | 20 | 0 | 0 | — |
 | Fighter | 0 | 20 | 0 | 0 | agenda.class |
 | Guardian | 0 | 2 | 18 | 0 | — |
-| Gunslinger | 11 | 120 | 120 | 0 | — |
-| Inventor | 7 | 0 | 160 | 0 | graduação.will, graduação.perception, graduação.fortitude |
+| Gunslinger | 11 | 220 | 20 | 0 | — |
+| Inventor | 7 | 80 | 80 | 0 | graduação.will, graduação.perception, graduação.fortitude |
 | Investigator | 5 | 120 | 0 | 0 | agenda.skill |
 | Kineticist | 0 | 20 | 0 | 0 | — |
 | Magus | 15 | 120 | 200 | 0 | — |
@@ -35,10 +35,10 @@ as graduações de cada nível depois do 1º, os efeitos de cada característica
 | Sorcerer | 18 | 120 | 260 | 0 | — |
 | Summoner | 26 | 440 | 100 | 0 | — |
 | Swashbuckler | 6 | 10 | 130 | 0 | agenda.skill, graduação.perception |
-| Thaumaturge | 11 | 2 | 238 | 0 | graduação.reflex |
-| Witch | 17 | 0 | 360 | 0 | — |
+| Thaumaturge | 11 | 20 | 220 | 0 | graduação.reflex |
+| Witch | 17 | 40 | 320 | 0 | — |
 | Wizard | 34 | 660 | 40 | 0 | — |
-| **Total** | 229 | 2934 | 2226 | 0 | |
+| **Total** | 229 | 3232 | 1928 | 0 | |
 
 ## Efeitos estáticos que o motor não calcula
 
@@ -62,14 +62,11 @@ Regras do Foundry que o motor não processa (situacionais, de item ou de condiç
 confirmar, uma a uma, que não mudam número fixo da ficha.
 
 - **Alchemist**: Bomber, Chirurgeon, Mutagenist, Toxicologist
-- **Animist**: Enhanced Familiar, Pet
 - **Barbarian**: Bloodrager
-- **Bard**: Bardic Lore
-- **Cleric**: Battle Creed, Cloistered Cleric, Toughness, Warpriest
+- **Cleric**: Battle Creed, Toughness
 - **Commander**: Commander
 - **Guardian**: Diehard
-- **Gunslinger**: Way of the Drifter, Way of the Pistolero, Way of the Sniper, Way of the Spellshot, Way of the Triggerbrand, Way of the Vanguard
-- **Inventor**: Inventor
+- **Gunslinger**: Way of the Spellshot
 - **Magus**: Aloof Firmament, Inexorable Iron, Laughing Shadow, Resurgent Maelstrom, Sparkling Targe, Starlit Span, Twisting Tree, Twofold Tine, Unfurling Brocade, Volatile Spark
 - **Oracle**: Nudge the Scales
 - **Psychic**: The Distant Grasp, The Infinite Eye, The Oscillating Wave, The Silent Whisper, The Tangible Dream, The Unbound Step
@@ -78,9 +75,9 @@ confirmar, uma a uma, que não mudam número fixo da ficha.
 - **Sorcerer**: Aesir, Angelic, Demonic, Draconic, Elemental, Genie, Hag, Harrow, Imperial, Nymph, Phoenix, Shadow, Wyrmblessed
 - **Summoner**: Aberrant, Fey, Psychopomp, Undead
 - **Swashbuckler**: Battledancer, Braggart, Fencer, Gymnast, Rascal, Wit
-- **Thaumaturge**: Amulet, Bell, Censer, Chalice, Lantern, Mirror, Regalia, Shield, Tome, Wand, Weapon
-- **Witch**: Baba Yaga, Choir Politic, Cobyslarni, Devourer of Decay, Faith's Flamekeeper, Mosquito Witch, Paradox of Opposites, Pet, Ripple in the Deep, Silence in Snow, Spinner of Threads, Starless Shadow, The Inscribed One, The Resentment, The Unseen Broker, Whisper of Wings, Wilding Steward
-- **Wizard**: Improved Familiar Attunement, Pet, School of Thassilonian Rune Magic
+- **Thaumaturge**: Shield, Weapon
+- **Witch**: Baba Yaga, Choir Politic, Cobyslarni, Devourer of Decay, Faith's Flamekeeper, Mosquito Witch, Paradox of Opposites, Ripple in the Deep, Silence in Snow, Spinner of Threads, Starless Shadow, The Inscribed One, The Resentment, The Unseen Broker, Whisper of Wings, Wilding Steward
+- **Wizard**: Improved Familiar Attunement, School of Thassilonian Rune Magic
 
 ## Divergências conhecidas
 

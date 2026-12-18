@@ -766,7 +766,7 @@ var isRuleElement = (effect) => {
   const head = effect.trim().split(/[:(\s]/)[0];
   return RULE_ELEMENTS.has(head) || /^[A-Z][a-z]+(?:[A-Z][a-z]*)+$/.test(head);
 };
-var silentEffect = (effect) => /^ActiveEffectLike:(flags\.|system\.attributes\.familiarAbilities)/.test(effect.trim());
+var silentEffect = (effect) => /^ActiveEffectLike:(flags\.|system\.attributes\.familiarAbilities|system\.skills\.bardic-lore$)/.test(effect.trim());
 function effectMessage(name, effect) {
   if (isRuleElement(effect)) {
     return tr(
@@ -4929,6 +4929,7 @@ function sourceWarnings(entry, ctx, ref, warnings) {
     warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref, message: effectMessage(entry.name, effect) });
   }
 }
+var BARDIC_LORE = /* @__PURE__ */ new Set(["feat:feat-4573", "feat:feat-179"]);
 var SUBCLASS_PROFICIENCIES = {
   "racket:racket-7": [{ target: "medium", rank: 1 }]
 };
@@ -5514,6 +5515,12 @@ function compileSnapshot(state, baseCtx) {
     if (!target.startsWith("skill:")) continue;
     const k = target.slice(6);
     if (k in skills.result.rank && skills.result.rank[k] < rank) skills.result.rank[k] = rank;
+  }
+  if (feats.taken.some((t) => BARDIC_LORE.has(t.entry.id))) {
+    const rank = skills.result.rank.occultism >= 4 ? 2 : 1;
+    const lore = skills.result.lores.find((l) => l.key === "lore:bardic");
+    if (lore) lore.rank = rank;
+    else skills.result.lores.push({ key: "lore:bardic", name: "Bardic", rank });
   }
   const innate = compileInnate(
     [...heritage ? [{ entry: heritage, level: 1 }] : [], ...feats.taken.map((t) => ({ entry: t.entry, level: t.level }))],

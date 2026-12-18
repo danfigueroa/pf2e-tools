@@ -1365,6 +1365,19 @@ for (const suite of ['history', 'navigation', 'spells', 'spell-editor', 'publica
     expect('sem aviso: flag interna e habilidades de familiar; com aviso: o resto', ['ActiveEffectLike:flags.system.cleric', 'ActiveEffectLike:system.attributes.familiarAbilities', 'ActiveEffectLike:system.attributes.dying'].map(silentEffect), [true, true, false])
 }
 
+// Bardic Lore (Player Core pg. 100): treinado; expert com Occultism lendário, sem outro modo de subir.
+{
+    const bard = find('core/classes', 'Bard')
+    const bardic = { id: 'feat:feat-4573', type: 'feat', name: 'Bardic Lore', level: 1, remaster: true, rarity: 'common', traits: ['Bard'], rules: [],
+        unsupported: ['ActiveEffectLike:system.skills.bardic-lore'], aon: { id: 'feat-4573' }, source: { id: 'source:source-216', page: 100 } }
+    const withBardic = { ...rules, get: (id) => (id === bardic.id ? bardic : rules.get(id)) }
+    const bardAt = (manual) => compileBuild(base({ level: 15, class: { id: bard.id, keyAttribute: 'cha' }, choices: { 'class-feat-2': { id: bardic.id } }, manual }), { ...ctxSpells, rules: withBardic })
+    const plainBard = bardAt({})
+    const legend = bardAt({ adjustments: [{ id: 'a', label: 'Occultism', reason: 'teste', effect: { kind: 'proficiency', target: 'skill:occultism', value: 4 } }] })
+    expect('Bardic Lore: treinado; expert com Occultism lendário; sem aviso de efeito', [plainBard.skills.lores.find((l) => l.key === 'lore:bardic')?.rank, legend.skills.lores.find((l) => l.key === 'lore:bardic')?.rank,
+        plainBard.warnings.some((w) => w.code === 'UNSUPPORTED_EFFECT' && /Bardic Lore/.test(w.message))], [1, 2, false])
+}
+
 // Os rótulos de perícia do motor (que não importa a Ficha) são os mesmos de `character-viewer/checks.ts`.
 {
     const { SKILL_LABEL } = await import('../src/modules/character-builder/engine/skills.ts')

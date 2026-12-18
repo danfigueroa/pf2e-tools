@@ -99,6 +99,8 @@ function sourceWarnings(entry: RuleEntry, ctx: CompileContext, ref: string, warn
     }
 }
 
+const BARDIC_LORE = new Set(['feat:feat-4573', 'feat:feat-179'])
+
 /**
  * Treino fixo de subclasse que o Foundry não traz como regra. Ruffian (Player Core pg. 166): "You're trained in
  * Intimidation and medium armor"; o Foundry só tem a perícia e as subidas a expert e mestre.
@@ -703,6 +705,14 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         if (!target.startsWith('skill:')) continue
         const k = target.slice(6) as keyof typeof skills.result.rank
         if (k in skills.result.rank && skills.result.rank[k] < rank) skills.result.rank[k] = rank
+    }
+    // Bardic Lore (Player Core pg. 100; Core Rulebook pg. 99): treinado, e expert com Occultism lendário, "but you can't
+    // increase your proficiency rank in Bardic Lore by any other means". Vem também da musa Enigma, como concedido.
+    if (feats.taken.some((t) => BARDIC_LORE.has(t.entry.id))) {
+        const rank: Rank = skills.result.rank.occultism >= 4 ? 2 : 1
+        const lore = skills.result.lores.find((l) => l.key === 'lore:bardic')
+        if (lore) lore.rank = rank
+        else skills.result.lores.push({ key: 'lore:bardic', name: 'Bardic', rank })
     }
     // Magias inatas (Player Core pg. 298) da herança e dos talentos, lidas do texto da AON; a elevação por perícia usa os
     // ranks finais.
