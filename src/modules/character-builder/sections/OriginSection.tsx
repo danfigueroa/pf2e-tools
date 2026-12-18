@@ -112,7 +112,7 @@ export function OriginSection({ state, update, core, mesaRules, compiled, canEdi
 
   const [flawsOpen, setFlawsOpen] = useState(flaws.size > 0);
   const [languagePicker, setLanguagePicker] = useState(false);
-  const left = Math.max(0, languageSlots - chosen.size);
+  const left = languageSlots - chosen.size;
   const ancestryMeta = ancestry?.ancestry
     ? [ancestry.ancestry.hp !== undefined ? tr(`${ancestry.ancestry.hp} PV`, `${ancestry.ancestry.hp} HP`) : null, ancestry.ancestry.size,
       ancestry.ancestry.speed ? tr(`${ancestry.ancestry.speed} pés`, `${ancestry.ancestry.speed} ft`) : null, boostSummary(ancestry.ancestry.boosts)].filter(Boolean).join(' · ')
@@ -149,6 +149,7 @@ export function OriginSection({ state, update, core, mesaRules, compiled, canEdi
           </Box>
           <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
             {(ancestry.ancestry?.languages ?? []).map((l) => <Pill key={l} look="lock">{l}</Pill>)}
+            {left < 0 && <Box role="status">{tr(`${-left} idioma(s) acima do limite`, `${-left} language(s) over the limit`)}</Box>}
             {languages.filter((l) => chosen.has(l.id)).map((l) => (
               <Pill key={l.id} look="sel" onClick={canEdit ? () => toggleLanguage(l.id) : undefined}
                 title={canEdit ? tr('Tocar para tirar', 'Tap to remove') : undefined}>

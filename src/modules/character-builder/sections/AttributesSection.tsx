@@ -2,7 +2,7 @@ import { StatIcon } from '../components/Chapter';
 import { Box, Stack } from '@mui/material';
 import { displayFont, gold, greenInk, ink, parchment, rule, status, TRADITION_COLORS } from '../../../theme';
 import { tr } from '../../../i18n';
-import { attributeLabel, attributeScore, type BoostGroup } from '../engine/attributes';
+import { attributeLabel, type BoostGroup } from '../engine/attributes';
 import { ATTRIBUTES, type AttributeKey } from '../engine/types';
 import { Pill } from '../components/ui';
 import { cardSx, signed, warmShadow } from '../components/uiTokens';
@@ -17,6 +17,7 @@ const SRC = {
   class: { key: 'C', letter: 'C', label: tr('Classe', 'Class'), color: gold.deep },
   free: { key: 'L', letter: 'L', label: tr('Livre', 'Free'), color: ink.secondary },
   level: { key: 'N', letter: '5', label: tr('Nível', 'Level'), color: TRADITION_COLORS.occult },
+  manual: { key: 'M', letter: 'M', label: tr('Ajuste manual', 'Manual adjustment'), color: ink.secondary },
   flaw: { key: 'F', letter: '−', label: tr('Flaw', 'Flaw'), color: status.error },
 } satisfies Record<string, Source>;
 
@@ -41,7 +42,8 @@ export function AttributesSection({ state, update, compiled, canEdit }: SectionP
     ...(breakdown.classBoosts.includes(a) ? [{ s: SRC.class }] : []),
     ...(breakdown.mapLevelledBoosts['1']?.includes(a) ? [{ s: SRC.free }] : []),
     ...Object.entries(breakdown.mapLevelledBoosts).filter(([lvl, list]) => lvl !== '1' && list.includes(a)).map(([lvl]) => ({ s: SRC.level, letter: lvl })),
-    ...(breakdown.ancestryFlaws.includes(a) ? [{ s: SRC.flaw }] : []),
+    ...breakdown.ancestryFlaws.filter((flaw) => flaw === a).map(() => ({ s: SRC.flaw })),
+    ...Object.entries(state.manual.extraBoosts ?? {}).filter(([level, boosts]) => Number(level) <= state.level && boosts.includes(a)).map(() => ({ s: SRC.manual })),
   ];
 
   const toggle = (group: BoostGroup, a: AttributeKey) => {
@@ -68,7 +70,7 @@ export function AttributesSection({ state, update, compiled, canEdit }: SectionP
           const src = sources(a);
           const zero = mod[a] === 0;
           return (
-            <Box key={a} title={tr(`Pontuação no export: ${attributeScore(mod[a], partial[a])}`, `Export score: ${attributeScore(mod[a], partial[a])}`)} sx={{
+            <Box key={a} sx={{
               bgcolor: parchment.paper, border: `1px solid ${compiled.keyAttribute === a ? gold.main : rule}`, borderRadius: '14px', pt: 1.25, pb: 1, px: 0.75,
               display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0.5, boxShadow: warmShadow,
             }}>
@@ -79,6 +81,7 @@ export function AttributesSection({ state, update, compiled, canEdit }: SectionP
               <Box component="span" sx={{ font: `700 28px/1 "Source Sans 3", sans-serif`, color: zero ? ink.disabled : ink.primary, fontVariantNumeric: 'tabular-nums' }}>
                 {signed(mod[a])}{partial[a] ? '½' : ''}
               </Box>
+              {state.manual.attributeOverride?.[a] !== undefined && <Box sx={{ fontSize: 12 }}>{tr('Valor manual', 'Manual value')}</Box>}
               <Box component="span" sx={{ display: 'flex', gap: '3px', minHeight: 16, flexWrap: 'wrap', justifyContent: 'center' }}>
                 {src.length ? src.map((x, i) => <Square key={i} s={x.s} letter={x.letter} />)
                   : <Box component="i" aria-hidden sx={{ width: 16, height: 16, borderRadius: '3px', border: `1px dashed ${rule}` }} />}
@@ -88,7 +91,7 @@ export function AttributesSection({ state, update, compiled, canEdit }: SectionP
         })}
       </Box>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: '4px 10px', fontSize: 12, alignItems: 'center', color: ink.secondary }}>
-        {[SRC.ancestry, SRC.background, SRC.class, SRC.free, SRC.level, SRC.flaw].map((s) => (
+        {[SRC.ancestry, SRC.background, SRC.class, SRC.free, SRC.level, SRC.flaw, ...(Object.keys(state.manual.extraBoosts ?? {}).length ? [SRC.manual] : [])].map((s) => (
           <Box key={s.key} component="span" sx={{ display: 'inline-flex', gap: 0.5, alignItems: 'center' }}><Square s={s} />{s.label}</Box>
         ))}
       </Box>
@@ -101,13 +104,13 @@ export function AttributesSection({ state, update, compiled, canEdit }: SectionP
 
       {compiled.boostGroups.filter((g) => g.count > 0 || g.fixed.length > 0).map((group) => {
         const done = group.chosen.length;
-        const complete = group.count === 0 || done >= group.count;
+        const complete = done === group.count;
         return (
           <Box key={group.key} data-builder-slot={group.key} sx={[cardSx, { p: 1.5, display: 'flex', flexDirection: 'column', gap: 1 }]}>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 1 }}>
               <Box component="h3" sx={{ m: 0, fontWeight: 600, fontSize: 14 }}>{group.label}</Box>
-              <Box component="span" sx={{ fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', color: complete ? status.success : gold.deep }}>
-                {group.count === 0 ? tr('automático', 'automatic') : `${Math.min(done, group.count)}/${group.count}${complete ? ' ✓' : ''}`}
+              <Box component="span" sx={{ fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', color: done > group.count ? status.error : complete ? status.success : gold.deep }}>
+                {group.count === 0 ? tr('automático', 'automatic') : `${done}/${group.count}${complete ? ' ✓' : ''}`}
               </Box>
             </Box>
             <Box sx={{ fontSize: 12, color: ink.secondary, mt: -0.75 }}>{hint(group)}</Box>
