@@ -1129,13 +1129,15 @@ ok(spellstrike.spellstrikeIssue({ name: 'X', actions: 'Two Actions to Three Acti
     ok(bad.degree === 'critFailure' && !bad.dice.heals && bad.flat === 0, 'Falha crítica: 1d8 de dano, sem bônus')
     eq(tw.treatWoundsOutcome({ total: 12 }, 5, opt20).dice, null, 'Falha simples: nada')
     const who = { by: 'T', slug: 't', color: '#E0531F' }
+    let healBad = 0
     for (let i = 0; i < 200; i++) {
         const r = rolls.treatWoundsRoll(who, [{ label: 'Medicina', value: 12, kind: 'prof' }], opt20)
         if (!r.roll.free) continue
         const k = r.roll.free.dice.length
-        if (r.delta > 0) ok(r.delta === r.roll.free.total && r.roll.free.flat === 10 && (k === 2 || k === 4), 'Cura rolada fecha com o delta')
-        else ok(r.delta === -r.roll.free.total && k === 1 && r.roll.free.flat === 0, 'Dano da falha crítica fecha com o delta')
+        if (r.delta > 0 && !(r.delta === r.roll.free.total && r.roll.free.flat === 10 && (k === 2 || k === 4))) healBad += 1
+        else if (r.delta <= 0 && !(r.delta === -r.roll.free.total && k === 1 && r.roll.free.flat === 0)) healBad += 1
     }
+    ok(healBad === 0, 'Cura e dano rolados fecham com o delta em 200 rolagens')
         const o20 = tw.TREAT_WOUNDS_OPTIONS[1]
         const who2 = { by: 'T', slug: 't', color: '#E0531F' }
         eq(tw.healActionCost('battle'), 1, 'Battle Medicine custa 1 ação')
@@ -1148,14 +1150,17 @@ ok(spellstrike.spellstrikeIssue({ name: 'X', actions: 'Two Actions to Three Acti
         eq(tw.treatWoundsOutcome({ total: 12 }, 10, o20, { mode: 'treat', risky: true }).degree, 'critSuccess', 'Risky Surgery: sucesso vira crítico')
         eq(tw.treatWoundsOutcome({ total: 12 }, 10, o20, { mode: 'battle', risky: true }).degree, 'success', 'Risky Surgery não vale no Battle Medicine')
         eq(tw.treatWoundsOutcome({ total: 0 }, 12, o20, { mode: 'treat', risky: true }).degree, 'failure', 'Risky Surgery não salva falha')
+        let surgeryBad = 0
         for (let i = 0; i < 200; i++) {
             const r = rolls.treatWoundsRoll(who2, [{ label: 'Medicina', value: 12, kind: 'prof' }], o20, null, { mode: 'treat', hour: true, risky: true })
             const f = r.roll.free
-            if (f) ok(f.dice.reduce((n, d) => n + d.value, f.flat) === f.total, 'Parcela em dobro fecha (dados + fixo = total)')
-            if (f && r.delta > 0) ok(r.delta === 2 * f.dice.reduce((n, d) => n + d.value, 0) + 20 && r.delta === f.total, 'Cura de 1 hora é o dobro de dados + bônus')
-            ok(r.selfDamage >= 1 && r.selfDamage <= 8 && r.roll.damage.total === r.selfDamage, 'Risky Surgery rola 1d8 cortante')
-            ok(r.roll.note.length <= 300, 'Nota cabe no feed')
+            const sum = f ? f.dice.reduce((n, d) => n + d.value, 0) : 0
+            if (f && sum + f.flat !== f.total) surgeryBad += 1
+            if (f && r.delta > 0 && !(r.delta === 2 * sum + 20 && r.delta === f.total)) surgeryBad += 1
+            if (!(r.selfDamage >= 1 && r.selfDamage <= 8 && r.roll.damage.total === r.selfDamage)) surgeryBad += 1
+            if (!(r.roll.note.length <= 300)) surgeryBad += 1
         }
+        ok(surgeryBad === 0, 'Cirurgia arriscada: parcela em dobro, cura de 1 hora, 1d8 cortante e nota cabem em 200 rolagens')
 }
 
 // Economia de uma conjuração: tempo de conjuração e o casamento entre rolar e marcar o slot.
