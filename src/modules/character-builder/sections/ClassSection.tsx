@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Box, Button, ButtonBase, Stack } from '@mui/material';
 import { CheckRounded as DoneIcon, ChevronRight as OpenIcon, ShieldOutlined as ClassIcon, AutoAwesomeOutlined as SubclassIcon } from '@mui/icons-material';
 import { greenInk, ink, parchment } from '../../../theme';
@@ -14,6 +14,11 @@ import type { FeatSlot } from '../engine/slots';
 import type { Rank } from '../engine/types';
 import type { RuleEntry } from '../rules/types';
 import { Fact } from './OriginSection';
+import { ClassCompareDialog } from '../components/ClassCompare';
+import { ClassSwitchDialog } from '../components/ClassSwitchDialog';
+import { foreignClassChoices, switchClass, type ClassSwitch } from '../classGuide';
+import { pickerEditions } from '../remaster';
+import { Notice } from '../components/ui';
 import { adjustedClass, CLASS_ARCHETYPE, CLASS_ARCHETYPES, selectedClassArchetype } from '../engine/classArchetypes';
 import { setChoice, type SectionProps } from './types';
 
@@ -62,7 +67,8 @@ export function ClassSection({ state, update, core, mesaRules, canEdit, index, c
   freeArchetype?: FeatSlot;
   onChooseDedication: (slot: FeatSlot) => void;
 }) {
-  const [picker, setPicker] = useState<'class' | 'archetype' | string | null>(null);
+  const [picker, setPicker] = useState<'class' | 'archetype' | 'compare' | string | null>(null);
+  const [pendingSwitch, setPendingSwitch] = useState<{ to: string; change: ClassSwitch } | null>(null);
   const baseClass = index.get(state.class.id);
   const archetypeId = selectedClassArchetype(state.choices[CLASS_ARCHETYPE], baseClass);
   const archetype = index.get(archetypeId);
@@ -70,6 +76,16 @@ export function ClassSection({ state, update, core, mesaRules, canEdit, index, c
   const available = core.archetypes.filter((a) => cls && CLASS_ARCHETYPES[a.id]?.className === cls.name);
   const keys = cls?.class?.keyAttribute ?? [];
   const setClass = (patch: Partial<typeof state.class>) => update((s) => ({ ...s, class: { ...s.class, ...patch } }));
+  const classes = useMemo(() => pickerEditions(core.classes, mesaRules), [core.classes, mesaRules]);
+  // Trocar de classe não apaga escolha nenhuma: o que sobra da classe antiga fica guardado, avisado e restaurável.
+  const requestClass = (id: string) => {
+    const entry = index.get(id);
+    if (!entry || id === state.class.id) return;
+    const change = switchClass(state, entry, core.classes, (x) => index.get(x));
+    if (state.class.id) setPendingSwitch({ to: entry.name, change });
+    else update((s) => ({ ...s, class: switchClass(s, entry, core.classes, (x) => index.get(x)).state.class }));
+  };
+  const kept = useMemo(() => foreignClassChoices(state, cls, core.classes, (x) => index.get(x)), [state, cls, core.classes, index]);
   const subclasses = compiled.classChoices.filter((c) => c.level === 1);
   const deityRequired = compiled.classFeatures.some((f) => f.level === 1 && /^deity\b/i.test(f.name));
   const chevron = <OpenIcon sx={{ color: ink.secondary }} />;
@@ -86,6 +102,17 @@ export function ClassSection({ state, update, core, mesaRules, canEdit, index, c
         meta={c ? [c.hp !== undefined ? tr(`${c.hp} PV + CON por nível`, `${c.hp} HP + CON per level`) : null, tradition ? tr(`magias (${tradition})`, `spells (${tradition})`) : null].filter(Boolean).join(' · ')
           : tr('PV, proficiências, perícias e talentos de classe', 'HP, proficiencies, skills and class feats')}
         trailing={cls ? chevron : undefined} />
+
+      {canEdit && (
+        <Box><Button size="small" onClick={() => setPicker('compare')}>{tr('Comparar classes', 'Compare classes')}</Button></Box>
+      )}
+
+      {kept.length > 0 && (
+        <Notice tone="warn" action={canEdit ? <Button size="small" onClick={() => kept.forEach((k) => setChoice(update, k.key, null))}>{tr('Descartar essas escolhas', 'Discard these choices')}</Button> : undefined}>
+          <Box>{tr(`Guardadas de outra classe, sem valer agora: ${kept.map((k) => `${k.name} (${k.owner})`).join(', ')}. Voltar à classe delas as restaura.`,
+            `Kept from another class and not applying now: ${kept.map((k) => `${k.name} (${k.owner})`).join(', ')}. Switching back to that class restores them.`)}</Box>
+        </Notice>
+      )}
 
       {cls && keys.length > 0 && (
         <Box data-builder-slot="class-key" sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
@@ -159,8 +186,13 @@ export function ClassSection({ state, update, core, mesaRules, canEdit, index, c
         value={archetypeId} onPick={(id) => setChoice(update, CLASS_ARCHETYPE, { id })}
         onClose={() => setPicker(null)} mesaRules={mesaRules} />
       <ContentPicker open={picker === 'class'} title={tr('Classe', 'Class')} entries={core.classes} value={state.class.id}
-        onPick={canEdit ? (id) => setClass({ id, keyAttribute: undefined }) : undefined} onClose={() => setPicker(null)} mesaRules={mesaRules} facts={classFacts}
+        onPick={canEdit ? requestClass : undefined} onClose={() => setPicker(null)} mesaRules={mesaRules} facts={classFacts}
         secondary={(e) => (e.class ? `${e.class.hp ?? '—'} ${tr('PV', 'HP')} · ${(e.class.keyAttribute ?? []).map(attributeLabel).join('/')}` : undefined)} />
+      <ClassCompareDialog open={picker === 'compare'} onClose={() => setPicker(null)} classes={classes} currentId={state.class.id} canEdit={canEdit} onPick={requestClass} />
+      {pendingSwitch && (
+        <ClassSwitchDialog from={cls?.name} to={pendingSwitch.to} change={pendingSwitch.change} onCancel={() => setPendingSwitch(null)}
+          onConfirm={() => { update((s) => ({ ...s, class: pendingSwitch.change.state.class })); setPendingSwitch(null); }} />
+      )}
       {subclasses.filter((sl) => sl.key === picker).map((sl) => (
         <ContentPicker key={sl.key} open title={sl.label} entries={sl.options} value={sl.chosen}
           onPick={canEdit && !sl.fixed ? (id) => setChoice(update, sl.key, { id }) : undefined} onClose={() => setPicker(null)} mesaRules={mesaRules} facts={optionFacts} />

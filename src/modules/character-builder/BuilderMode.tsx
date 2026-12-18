@@ -40,7 +40,12 @@ import { CompanionsSection } from './sections/CompanionsSection';
 import { DetailsSection } from './sections/DetailsSection';
 import { DETAIL_FIELDS } from './sections/detailFields';
 import type { SectionProps } from './sections/types';
-import { TAB_LABEL, TABS, applicableSteps, pendingCount, resolveStep, tabOf, type BuilderTab, type BuilderStep } from './tabs';
+import type { RuleEntry } from './rules/types';
+import { EntryStart } from './components/EntryStart';
+import { ClassSwitchDialog } from './components/ClassSwitchDialog';
+import { hasContent, switchClass, type ClassSwitch } from './classGuide';
+import { pickerEditions } from './remaster';
+import { TAB_LABEL, TABS, applicableSteps, entryStep, guideParams, pendingCount, resolveStep, tabOf, type BuilderTab, type BuilderStep } from './tabs';
 import { RemasterDialog } from './components/RemasterDialog';
 import { BuildExceptions } from './hooks/buildExceptions';
 import { ApplyDialog } from './components/ApplyDialog';
@@ -104,13 +109,8 @@ export function BuilderMode({ buildId }: { buildId: string }) {
   useEffect(() => { if (needsKey) setNeeds(JSON.parse(needsKey) as FeatListNeeds); }, [needsKey]);
 
   const guided = params.get('guiado') === '1'; // i18n-ok: chave da URL
-  const requestedStep = params.get('passo'); // i18n-ok: chave da URL
-  const setGuide = (step: BuilderStep | null) => setParams((previous) => {
-    const next = new URLSearchParams(previous);
-    if (step) { next.set('guiado', '1'); next.set('passo', step); }
-    else { next.delete('guiado'); next.delete('passo'); }
-    return next;
-  });
+  const requestedStep = entryStep(params.get('passo'), !!state && hasContent(state)); // i18n-ok: chave da URL
+  const setGuide = (step: BuilderStep | null) => setParams((previous) => guideParams(previous, step));
   const [warnNext, setWarnNext] = useState<BuilderStep | null>(null);
   const [skipped, setSkipped] = useState<Set<BuilderStep>>(new Set());
   const [tab, setTab] = useState<BuilderTab | null>(null);
@@ -122,6 +122,8 @@ export function BuilderMode({ buildId }: { buildId: string }) {
   const [levelUpOpen, setLevelUpOpen] = useState(false);
   const [menu, setMenu] = useState<HTMLElement | null>(null);
   const exceptions = useMemo(() => new Set(rules.mesaRules?.exceptions.filter((e) => e.buildId === buildId).flatMap((e) => e.ids)), [rules.mesaRules, buildId]);
+  const entryClasses = useMemo(() => (rules.core ? pickerEditions(rules.core.classes, rules.mesaRules, exceptions) : []), [rules.core, rules.mesaRules, exceptions]);
+  const [classSwitch, setClassSwitch] = useState<{ to: string; change: ClassSwitch } | null>(null);
   const [applyOpen, setApplyOpen] = useState(false);
   const [versions, setVersions] = useState<BuildVersion[] | null>(null);
   // GM: membros da mesa para escolher o dono (F8.2).
@@ -628,6 +630,14 @@ export function BuilderMode({ buildId }: { buildId: string }) {
     </Box>
   );
 
+  // Escolher classe pelas sugestões: se a troca deixa escolhas da classe antiga para trás, confirma antes (nada é apagado).
+  const requestClass = (entry: RuleEntry) => {
+    if (!state || !rules.index || !rules.core) return;
+    const change = switchClass(state, entry, rules.core.classes, (id) => rules.index?.get(id));
+    const apply = () => { update((s) => switchClass(s, entry, rules.core?.classes ?? [], (id) => rules.index?.get(id)).state); goStep('class'); };
+    if (state.class.id && state.class.id !== entry.id) setClassSwitch({ to: entry.name, change });
+    else apply();
+  };
   const startStep = (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
       <Box sx={[cardSx, { p: 2, display: 'flex', flexDirection: 'column', gap: 1.5 }]}>
@@ -641,12 +651,11 @@ export function BuilderMode({ buildId }: { buildId: string }) {
           </TextField>
         </Box>
       </Box>
-      <Box sx={[cardSx, { p: 2, display: 'flex', flexDirection: 'column', gap: 1.25, alignItems: 'flex-start' }]}>
-        <Grimoire size={84} />
-        <Box component="h2" sx={{ m: 0, font: `700 18px ${displayFont}` }}>{tr('Comece pela origem', 'Start with the origin')}</Box>
-        <Box sx={{ fontSize: 14, color: ink.secondary }}>{tr('Ancestralidade, herança e background. Os números aparecem conforme você escolhe.', 'Ancestry, heritage and background. The numbers show up as you choose.')}</Box>
-        <Button variant="contained" onClick={() => goStep('origin')}>{tr('Escolher ancestralidade', 'Choose an ancestry')}</Button>
-      </Box>
+      {rules.core && rules.index && (
+        <EntryStart classes={entryClasses} className={clsName ?? undefined} canEdit={canEdit}
+          onPickClass={(id) => { const entry = rules.index?.get(id); if (entry) requestClass(entry); }}
+          onOrigin={() => goStep('origin')} onClass={() => goStep('class')} />
+      )}
       <Box sx={{ fontSize: 13, color: ink.secondary }}>
         {tr('Pode pular passos e voltar: o resumo no topo atualiza a cada escolha. No fim, revise e aplique na mesa.', 'You can skip steps and come back: the summary at the top updates with every choice. At the end, review and apply to the table.')}
       </Box>
@@ -776,6 +785,11 @@ export function BuilderMode({ buildId }: { buildId: string }) {
           <PendingSheet {...panelProps} bar={!guided} open={pendingOpen} onOpen={() => setPendingOpen(true)} onClose={() => setPendingOpen(false)} />
         )}
       </ReadOnlyTheme>
+
+      {classSwitch && rules.core && (
+        <ClassSwitchDialog from={clsName ?? undefined} to={classSwitch.to} change={classSwitch.change} onCancel={() => setClassSwitch(null)}
+          onConfirm={() => { update((s) => ({ ...s, class: classSwitch.change.state.class })); setClassSwitch(null); goStep('class'); }} />
+      )}
 
       <Dialog open={confirmDelete} onClose={() => setConfirmDelete(false)}>
         <DialogTitle>{tr('Mandar para a lixeira?', 'Move to trash?')}</DialogTitle>

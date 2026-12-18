@@ -88,3 +88,22 @@ export function pendingGroups<T extends { key: string; level: number }>(pending:
     }
     return [...groups.values()].sort((a, b) => a.level - b.level || TABS.indexOf(a.tab) - TABS.indexOf(b.tab))
 }
+
+/**
+ * Passo pedido na URL, com a regra do personagem experiente: sem `?passo=` e com algo já escolhido, o guiado pula a
+ * página inicial (nome e nível) e abre em Origem, porque a entrada é para quem começa do zero.
+ */
+export function entryStep(requested: string | null, hasContent: boolean): string | null {
+    return requested ?? (hasContent ? 'origin' : null)
+}
+
+/**
+ * Liga ou desliga o guiado na query, sem tocar no resto (`subir`, `trocar`…) e sem tocar no rascunho: guiado e livre são
+ * duas telas do mesmo `BuildState`.
+ */
+export function guideParams(previous: URLSearchParams, step: BuilderStep | null): URLSearchParams {
+    const next = new URLSearchParams(previous)
+    if (step) { next.set('guiado', '1'); next.set('passo', step) }
+    else { next.delete('guiado'); next.delete('passo') }
+    return next
+}
