@@ -544,6 +544,11 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             `${t.entry.name}: dedicação de arquétipo de classe, vai no talento de classe do nível 2 (Core Rulebook pg. 219).`,
             `${t.entry.name}: class archetype dedication, it goes in the 2nd-level class feat (Core Rulebook pg. 219).`) })
     }
+    for (const t of classDedications.filter((t) => !Object.values(CLASS_ARCHETYPES).some((a) => a.dedication === t.entry.id))) {
+        warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: t.slot, message: tr(
+            `${t.entry.name}: o arquétipo de classe troca características da classe que o Criador não aplica; confira a página do arquétipo.`,
+            `${t.entry.name}: the class archetype changes class features the Builder doesn't apply; check the archetype's page.`) })
+    }
     if (new Set(classDedications.map((t) => t.entry.name)).size > 1) {
         warnings.push({ code: 'CLASS_ARCHETYPE_SLOT', level: 'warn', ref: classDedications[1].slot, message: tr(
             'Só um arquétipo de classe por personagem (Core Rulebook pg. 219).', 'Only one class archetype per character (Core Rulebook pg. 219).') })

@@ -5409,6 +5409,12 @@ function compileSnapshot(state, baseCtx) {
       `${t.entry.name}: class archetype dedication, it goes in the 2nd-level class feat (Core Rulebook pg. 219).`
     ) });
   }
+  for (const t of classDedications.filter((t2) => !Object.values(CLASS_ARCHETYPES).some((a) => a.dedication === t2.entry.id))) {
+    warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref: t.slot, message: tr(
+      `${t.entry.name}: o arqu\xE9tipo de classe troca caracter\xEDsticas da classe que o Criador n\xE3o aplica; confira a p\xE1gina do arqu\xE9tipo.`,
+      `${t.entry.name}: the class archetype changes class features the Builder doesn't apply; check the archetype's page.`
+    ) });
+  }
   if (new Set(classDedications.map((t) => t.entry.name)).size > 1) {
     warnings.push({ code: "CLASS_ARCHETYPE_SLOT", level: "warn", ref: classDedications[1].slot, message: tr(
       "S\xF3 um arqu\xE9tipo de classe por personagem (Core Rulebook pg. 219).",

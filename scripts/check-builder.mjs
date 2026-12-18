@@ -1458,6 +1458,7 @@ const synthFeat = (id, name, level, archetype, traits = ['Archetype'], extra = {
         codes(run({ 'class-feat-2': { id: avenger.id }, 'class-feat-4': { id: munitions.id } }))],
         [[], ['CLASS_DEDICATION@class-feat-2'], ['CLASS_ARCHETYPE_SLOT@class-feat-4'], ['CLASS_ARCHETYPE_SLOT@class-feat-4', 'CLASS_ARCHETYPE_SLOT@class-feat-4']])
     expect('o slot do 2º pede a dedicação do Avenger', run({}).featSlots.find((x) => x.key === 'class-feat-2')?.requiredFeat, avenger.id)
+    expect('arquétipo de classe não modelado avisa que a troca de características não é aplicada', run({ 'class-feat-2': { id: avenger.id } }).warnings.some((w) => w.code === 'UNSUPPORTED_EFFECT' && w.ref === 'class-feat-2'), true)
 }
 
 // Variantes de talento (GM Core pg. 84, Gamemastery Guide pg. 194, War of Immortals pg. 77) e o ABP (GM Core pg. 83, Table 4-11).
