@@ -588,6 +588,14 @@ expect('treino em Medicina por ajuste aprova o Battle Medicine', bmAdj.warnings.
     expect('subclasse pelo nome da opção ("Giant instinct")', res('Giant instinct'), 'ok')
     expect('fonte divina: qualquer uma das duas', res('harmful font or healing font'), 'ok')
     expect('"can\'t have a patron deity" com divindade reprova', res('can’t have a patron deity', { deity: 'deity:1' }), 'fail')
+    // Dedicações legadas e de arquétipo (Bard Dedication legada: "Charisma 14"; Duelist, Bullet Dancer).
+    expect('valor de atributo legado: "Charisma 14" = +2', [res('Charisma 14', { attribute: { cha: 2 } }), res('Charisma 14', { attribute: { cha: 1 } })], ['ok', 'fail'])
+    const prof = { proficiency: { simple: 1, martial: 0, light: 1, unarmored: 2, unarmed: 1 } }
+    expect('categoria de arma e armadura', [res('trained in martial weapons', prof), res('trained in light armor and simple weapons', prof), res('trained in medium armor and martial weapons', prof)], ['fail', 'ok', 'fail'])
+    expect('dois ranks com "and"', [res('expert in unarmored defense and trained in unarmed attack', prof), res('expert in unarmored defense and trained in martial weapons', prof)], ['ok', 'fail'])
+    expect('sem a proficiência no contexto, fica para conferir', res('trained in martial weapons'), 'unknown')
+    expect('conjuração só aprova', [res('ability to cast spells', { casting: { any: true, slots: false, classFeature: false } }), res('ability to cast spells from spell slots', { casting: { any: true, slots: false, classFeature: false } }),
+        res('ability to cast focus spells', { focusPool: true })], ['ok', 'unknown', 'ok'])
 }
 {
     // Pedido de descrição: a opção do catálogo vai com a categoria da AON (o material "Bone" ≠ o fascínio "Bone").

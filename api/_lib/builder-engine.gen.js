@@ -618,6 +618,18 @@ var ATTR = {
   wisdom: "wis",
   charisma: "cha"
 };
+function proficiencyKey(target) {
+  const m = /^(simple|martial|advanced) weapons?$|^(light|medium|heavy) armor$/.exec(target);
+  if (m) return m[1] ?? m[2];
+  if (/^unarmed attacks?$/.test(target)) return "unarmed";
+  if (/^unarmored defense$/.test(target)) return "unarmored";
+  return void 0;
+}
+function combine(text2, parts) {
+  const failed = parts.find((p) => p.result === "fail");
+  if (failed) return { text: text2, result: "fail", reason: failed.reason ?? failed.text };
+  return { text: text2, result: parts.every((p) => p.result === "ok") ? "ok" : "unknown" };
+}
 function splitParts(text2) {
   return text2.split(";").flatMap((group) => {
     const items = group.split(/,(?![^()]*\))/).map((p) => p.trim()).filter(Boolean);
@@ -639,7 +651,10 @@ function evalOne(raw, ctx) {
     const result = results.includes("ok") ? "ok" : results.every((r) => r === "fail") ? "fail" : "unknown";
     return { text: text2, result, ...result === "fail" ? { reason: tr(`nenhuma das op\xE7\xF5es: ${text2}`, `none of: ${text2}`) } : {} };
   }
+  const both = lower2.split(/\s+and\s+(?=(?:trained|expert|master|legendary) in )/);
+  if (both.length > 1) return combine(text2, both.map((b) => evalOne(b, ctx)));
   const rank = /^(trained|expert|master|legendary) in (?:the )?(.+)$/.exec(lower2);
+  if (rank && / and /.test(rank[2]) && !/ or /.test(rank[2])) return combine(text2, rank[2].split(/\s+and\s+/).map((t) => evalOne(`${rank[1]} in ${t}`, ctx)));
   if (rank) {
     const need = RANKS[rank[1]];
     const targets = rank[2].split(/\s+or\s+/);
@@ -652,6 +667,7 @@ function evalOne(raw, ctx) {
       else if (/^(fortitude|reflex|will)( saves?)?$/.test(t)) have = ctx.stat[t.split(" ")[0]] ?? 0;
       else if (/ lore$/.test(t) && !/\ba lore\b|\bany\b/.test(t)) have = ctx.loreRank(t.replace(/ lore$/, ""));
       else if (t === "at least one skill") have = Math.max(...SKILL_KEYS.map((s) => ctx.skillRank(s)));
+      else if (ctx.proficiency && proficiencyKey(t)) have = ctx.proficiency[proficiencyKey(t)] ?? 0;
       if (have === null) continue;
       anyKnown = true;
       if (have >= need) return { text: text2, result: "ok" };
@@ -660,11 +676,16 @@ function evalOne(raw, ctx) {
     const named = targets.map(targetLabel).join(tr(" ou ", " or "));
     return { text: text2, result: "fail", reason: tr(`precisa ser ${RANK_PT[rank[1]]} em ${named}`, `needs ${RANK_PT[rank[1]]} in ${named}`) };
   }
-  const attr2 = /^(strength|dexterity|constitution|intelligence|wisdom|charisma) \+?(\d)$/.exec(lower2);
+  const attr2 = /^(strength|dexterity|constitution|intelligence|wisdom|charisma) (?:\+?(\d)|(\d{2}))$/.exec(lower2);
   if (attr2) {
     const have = ctx.attribute[ATTR[attr2[1]]];
-    return have >= Number(attr2[2]) ? { text: text2, result: "ok" } : { text: text2, result: "fail", reason: tr(`${text2} (tem ${have >= 0 ? "+" : ""}${have})`, `${text2} (has ${have >= 0 ? "+" : ""}${have})`) };
+    const need = attr2[2] !== void 0 ? Number(attr2[2]) : Math.floor((Number(attr2[3]) - 10) / 2);
+    return have >= need ? { text: text2, result: "ok" } : { text: text2, result: "fail", reason: tr(`${text2} (tem ${have >= 0 ? "+" : ""}${have})`, `${text2} (has ${have >= 0 ? "+" : ""}${have})`) };
   }
+  if (/^(the )?ability to cast spells$/.test(lower2) && ctx.casting?.any) return { text: text2, result: "ok" };
+  if (/^(the )?ability to cast spells from spell slots$/.test(lower2) && ctx.casting?.slots) return { text: text2, result: "ok" };
+  if (/^you have a spellcasting class feature$/.test(lower2) && ctx.casting?.classFeature) return { text: text2, result: "ok" };
+  if (/^(the )?ability to cast focus spells$/.test(lower2) && ctx.focusPool) return { text: text2, result: "ok" };
   const heritage = /^(.+?) (heritage|ancestry)$/.exec(lower2);
   if (heritage) {
     const name = heritage[1];
@@ -5623,6 +5644,8 @@ function compileSnapshot(state, baseCtx) {
     prereq: {
       ...prereqContext(),
       focusPool: focus.points > 0,
+      proficiency: { ...proficiency.attacks, ...proficiency.defenses },
+      casting: { any: casters.length > 0, slots: casters.some((x) => x.perDay.slice(1).some((n) => n > 0)), classFeature: casters.some((x) => x.key === "class") },
       senses: [...ancestry?.ancestry?.senses ?? [], ...heritage?.ancestry?.senses ?? [], ...feats.mods.senses]
     },
     ancestryTraits,

@@ -31,6 +31,10 @@ export interface PrereqContext {
     /** Fontes de foco e sentidos já concedidos no retrato da aquisição. */
     focusPool?: boolean
     senses?: string[]
+    /** Proficiência em categoria de arma e armadura (simple, martial, advanced, unarmed, light, medium, heavy, unarmored). */
+    proficiency?: Partial<Record<string, Rank>>
+    /** Conjurador de classe ou arquétipo; `slots`: algum conjura por espaço de magia. Só aprova (inata não entra). */
+    casting?: { any: boolean; slots: boolean; classFeature: boolean }
 }
 
 /** Tipos de subclasse que o texto do pré-requisito põe depois do nome ("Giant instinct", "storm order"). */
@@ -51,6 +55,22 @@ function targetLabel(raw: string): string {
 }
 const ATTR: Record<string, AttributeKey> = {
     strength: 'str', dexterity: 'dex', constitution: 'con', intelligence: 'int', wisdom: 'wis', charisma: 'cha',
+}
+
+/** Categoria de arma ou armadura no texto do pré-requisito → chave de proficiência ("martial weapons" → martial). */
+function proficiencyKey(target: string): string | undefined {
+    const m = /^(simple|martial|advanced) weapons?$|^(light|medium|heavy) armor$/.exec(target)
+    if (m) return m[1] ?? m[2]
+    if (/^unarmed attacks?$/.test(target)) return 'unarmed'
+    if (/^unarmored defense$/.test(target)) return 'unarmored'
+    return undefined
+}
+
+/** Junta requisitos que valem todos: reprova se algum reprova; "confira" se algum não foi entendido. */
+function combine(text: string, parts: PrereqPart[]): PrereqPart {
+    const failed = parts.find((p) => p.result === 'fail')
+    if (failed) return { text, result: 'fail', reason: failed.reason ?? failed.text }
+    return { text, result: parts.every((p) => p.result === 'ok') ? 'ok' : 'unknown' }
 }
 
 /** Divide "A; B" e "A, B" (mas não "A or B", que é alternativa). */
@@ -81,8 +101,13 @@ function evalOne(raw: string, ctx: PrereqContext): PrereqPart {
         const result: PrereqResult = results.includes('ok') ? 'ok' : results.every((r) => r === 'fail') ? 'fail' : 'unknown'
         return { text, result, ...(result === 'fail' ? { reason: tr(`nenhuma das opções: ${text}`, `none of: ${text}`) } : {}) }
     }
+    // Dois requisitos de rank ligados por "and": "expert in unarmored defense and trained in unarmed attack".
+    const both = lower.split(/\s+and\s+(?=(?:trained|expert|master|legendary) in )/)
+    if (both.length > 1) return combine(text, both.map((b) => evalOne(b, ctx)))
     // Rank: "trained in Athletics", "expert in Perception", "master in Arcana or Occultism", "trained in Circus Lore".
     const rank = /^(trained|expert|master|legendary) in (?:the )?(.+)$/.exec(lower)
+    // Mesmo rank em duas categorias: "trained in light armor and simple weapons" (Duelist Dedication).
+    if (rank && / and /.test(rank[2]) && !/ or /.test(rank[2])) return combine(text, rank[2].split(/\s+and\s+/).map((t) => evalOne(`${rank[1]} in ${t}`, ctx)))
     if (rank) {
         const need = RANKS[rank[1]]
         const targets = rank[2].split(/\s+or\s+/)
@@ -95,6 +120,7 @@ function evalOne(raw: string, ctx: PrereqContext): PrereqPart {
             else if (/^(fortitude|reflex|will)( saves?)?$/.test(t)) have = ctx.stat[t.split(' ')[0] as 'fortitude'] ?? 0
             else if (/ lore$/.test(t) && !/\ba lore\b|\bany\b/.test(t)) have = ctx.loreRank(t.replace(/ lore$/, ''))
             else if (t === 'at least one skill') have = Math.max(...SKILL_KEYS.map((s) => ctx.skillRank(s))) as Rank
+            else if (ctx.proficiency && proficiencyKey(t)) have = ctx.proficiency[proficiencyKey(t)!] ?? 0
             if (have === null) continue
             anyKnown = true
             if (have >= need) return { text, result: 'ok' }
@@ -103,12 +129,18 @@ function evalOne(raw: string, ctx: PrereqContext): PrereqPart {
         const named = targets.map(targetLabel).join(tr(' ou ', ' or '))
         return { text, result: 'fail', reason: tr(`precisa ser ${RANK_PT[rank[1]]} em ${named}`, `needs ${RANK_PT[rank[1]]} in ${named}`) }
     }
-    // Atributo: "Strength +2", "Intelligence +3".
-    const attr = /^(strength|dexterity|constitution|intelligence|wisdom|charisma) \+?(\d)$/.exec(lower)
+    // Atributo: "Strength +2", "Intelligence +3"; o legado dá o valor ("Charisma 14" = +2: modificador = (valor - 10) / 2, arredondado para baixo).
+    const attr = /^(strength|dexterity|constitution|intelligence|wisdom|charisma) (?:\+?(\d)|(\d{2}))$/.exec(lower)
     if (attr) {
         const have = ctx.attribute[ATTR[attr[1]]]
-        return have >= Number(attr[2]) ? { text, result: 'ok' } : { text, result: 'fail', reason: tr(`${text} (tem ${have >= 0 ? '+' : ''}${have})`, `${text} (has ${have >= 0 ? '+' : ''}${have})`) }
+        const need = attr[2] !== undefined ? Number(attr[2]) : Math.floor((Number(attr[3]) - 10) / 2)
+        return have >= need ? { text, result: 'ok' } : { text, result: 'fail', reason: tr(`${text} (tem ${have >= 0 ? '+' : ''}${have})`, `${text} (has ${have >= 0 ? '+' : ''}${have})`) }
     }
+    // Conjuração: só aprova, porque magia inata e outras fontes podem valer conforme o texto do talento.
+    if (/^(the )?ability to cast spells$/.test(lower) && ctx.casting?.any) return { text, result: 'ok' }
+    if (/^(the )?ability to cast spells from spell slots$/.test(lower) && ctx.casting?.slots) return { text, result: 'ok' }
+    if (/^you have a spellcasting class feature$/.test(lower) && ctx.casting?.classFeature) return { text, result: 'ok' }
+    if (/^(the )?ability to cast focus spells$/.test(lower) && ctx.focusPool) return { text, result: 'ok' }
     // Herança/ancestralidade: "elf", "dwarf heritage", "Cavern Elf heritage".
     const heritage = /^(.+?) (heritage|ancestry)$/.exec(lower)
     if (heritage) {
