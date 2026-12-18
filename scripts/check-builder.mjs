@@ -1431,6 +1431,31 @@ const synthFeat = (id, name, level, archetype, traits = ['Archetype'], extra = {
 
 }
 
+// Variantes de talento (GM Core pg. 84, Gamemastery Guide pg. 194, War of Immortals pg. 77) e o ABP (GM Core pg. 83, Table 4-11).
+{
+    // Variantes de talento.
+    const kinds = (options, level = 20) => compileBuild({ ...hf, level, options: { ...hf.options, ...options } }, { rules }).featSlots
+    const levelsOf = (slots, kind) => slots.filter((x) => x.kind === kind).map((x) => x.level)
+    expect('Arquétipo Livre: um talento de arquétipo no 2º e a cada par (GM Core pg. 84)', levelsOf(kinds({ variants: { freeArchetype: true } }), 'archetype'), [2, 4, 6, 8, 10, 12, 14, 16, 18, 20])
+    const paragon = kinds({ variants: { ancestralParagon: true } })
+    expect('Ancestral Paragon: dois no 1º e um a cada ímpar, 11 no total (Gamemastery Guide pg. 194)',
+        [paragon.filter((x) => x.kind === 'ancestry' || x.kind === 'paragon').map((x) => x.level).sort((a, b) => a - b)], [[1, 1, 3, 5, 7, 9, 11, 13, 15, 17, 19]])
+    expect('Mítico: talento mítico no 2º e a cada par (War of Immortals pg. 77)', levelsOf(kinds({ mythic: { enabled: true } }), 'mythic'), [2, 4, 6, 8, 10, 12, 14, 16, 18, 20])
+    const { abpAt } = await import('../src/modules/character-builder/engine/abp.ts')
+    // Table 4-11, nível a nível: ataque, dados devastadores, defesa, Percepção, salvaguardas, potências de perícia, ápice.
+    const table = {
+        1: [0, 1, 0, 0, 0, [], false], 2: [1, 1, 0, 0, 0, [], false], 3: [1, 1, 0, 0, 0, [1], false], 4: [1, 2, 0, 0, 0, [1], false], 5: [1, 2, 1, 0, 0, [1], false],
+        6: [1, 2, 1, 0, 0, [1, 1], false], 7: [1, 2, 1, 1, 0, [1, 1], false], 8: [1, 2, 1, 1, 1, [1, 1], false], 9: [1, 2, 1, 1, 1, [2, 1], false], 10: [2, 2, 1, 1, 1, [2, 1], false],
+        11: [2, 2, 2, 1, 1, [2, 1], false], 12: [2, 3, 2, 1, 1, [2, 1], false], 13: [2, 3, 2, 2, 1, [2, 2, 1], false], 14: [2, 3, 2, 2, 2, [2, 2, 1], false], 15: [2, 3, 2, 2, 2, [2, 2, 2, 1], false],
+        16: [3, 3, 2, 2, 2, [2, 2, 2, 1], false], 17: [3, 3, 2, 2, 2, [3, 2, 2, 1, 1], true], 18: [3, 3, 3, 2, 2, [3, 2, 2, 1, 1], true], 19: [3, 4, 3, 3, 2, [3, 2, 2, 1, 1], true], 20: [3, 4, 3, 3, 3, [3, 3, 2, 2, 1, 1], true],
+    }
+    for (const [level, want] of Object.entries(table)) {
+        const b = abpAt(Number(level))
+        expect(`ABP no ${level}º (GM Core pg. 83)`, [b.attack, b.dice, b.defense, b.perception, b.save, b.skillSlots, b.apex], want)
+    }
+
+}
+
 // Destino mítico (War of Immortals pg. 77) e a progressão por provações.
 {
     const feat = synthFeat
