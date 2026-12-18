@@ -224,7 +224,43 @@
      "boosts": true,
      "features": []
     }
-   }
+   },
+   "ranks": {
+    "7": {
+     "simple": 2,
+     "unarmed": 2,
+     "will": 2
+    },
+    "9": {
+     "classDC": 2,
+     "perception": 2
+    },
+    "11": {
+     "fortitude": 3
+    },
+    "13": {
+     "unarmored": 2,
+     "light": 2,
+     "medium": 2
+    },
+    "15": {
+     "simple": 3,
+     "unarmed": 3,
+     "reflex": 3
+    },
+    "17": {
+     "classDC": 3
+    },
+    "19": {
+     "unarmored": 3,
+     "light": 3,
+     "medium": 3
+    }
+   },
+   "skipped": [
+    "7 Alchemical Weapon Expertise: (armas específicas) your proficiency ranks for simple weapons, alchemical bombs, and unarmed attacks increase to expert.",
+    "15 Alchemical Weapon Mastery: (armas específicas) your proficiency ranks for simple weapons, alchemical bombs, and unarmed attacks increase to master."
+   ]
   },
   "class:class-64": {
    "name": "Animist",
@@ -453,7 +489,36 @@
      "boosts": true,
      "features": []
     }
-   }
+   },
+   "ranks": {
+    "3": {
+     "fortitude": 2
+    },
+    "7": {
+     "spell": 2
+    },
+    "9": {
+     "perception": 2
+    },
+    "11": {
+     "reflex": 2,
+     "unarmored": 2,
+     "light": 2,
+     "medium": 2,
+     "simple": 2,
+     "unarmed": 2
+    },
+    "13": {
+     "will": 3
+    },
+    "15": {
+     "spell": 3
+    },
+    "19": {
+     "spell": 4
+    }
+   },
+   "skipped": []
   },
   "class:class-57": {
    "name": "Barbarian",
@@ -678,7 +743,45 @@
      "boosts": true,
      "features": []
     }
-   }
+   },
+   "ranks": {
+    "5": {
+     "simple": 2,
+     "martial": 2,
+     "unarmed": 2
+    },
+    "7": {
+     "fortitude": 3
+    },
+    "9": {
+     "reflex": 2
+    },
+    "11": {
+     "classDC": 2
+    },
+    "13": {
+     "fortitude": 4,
+     "unarmored": 2,
+     "light": 2,
+     "medium": 2,
+     "simple": 3,
+     "martial": 3,
+     "unarmed": 3
+    },
+    "15": {
+     "will": 3
+    },
+    "17": {
+     "perception": 3
+    },
+    "19": {
+     "unarmored": 3,
+     "light": 3,
+     "medium": 3,
+     "classDC": 3
+    }
+   },
+   "skipped": []
   },
   "class:class-32": {
    "name": "Bard",
@@ -909,7 +1012,39 @@
      "boosts": true,
      "features": []
     }
-   }
+   },
+   "ranks": {
+    "3": {
+     "reflex": 2
+    },
+    "7": {
+     "spell": 2
+    },
+    "9": {
+     "fortitude": 2,
+     "will": 3
+    },
+    "11": {
+     "simple": 2,
+     "martial": 2,
+     "unarmed": 2,
+     "perception": 3
+    },
+    "13": {
+     "unarmored": 2,
+     "light": 2
+    },
+    "15": {
+     "spell": 3
+    },
+    "17": {
+     "will": 4
+    },
+    "19": {
+     "spell": 4
+    }
+   },
+   "skipped": []
   },
   "class:class-58": {
    "name": "Champion",
@@ -1136,7 +1271,48 @@
      "boosts": true,
      "features": []
     }
-   }
+   },
+   "ranks": {
+    "5": {
+     "simple": 2,
+     "martial": 2,
+     "unarmed": 2
+    },
+    "7": {
+     "unarmored": 2,
+     "light": 2,
+     "medium": 2,
+     "heavy": 2
+    },
+    "9": {
+     "classDC": 2,
+     "spell": 2,
+     "reflex": 2,
+     "fortitude": 3
+    },
+    "11": {
+     "will": 3,
+     "perception": 2
+    },
+    "13": {
+     "unarmored": 3,
+     "light": 3,
+     "medium": 3,
+     "heavy": 3,
+     "simple": 3,
+     "martial": 3,
+     "unarmed": 3
+    },
+    "17": {
+     "classDC": 3,
+     "spell": 3,
+     "unarmored": 4,
+     "light": 4,
+     "medium": 4,
+     "heavy": 4
+    }
+   },
+   "skipped": []
   },
   "class:class-33": {
    "name": "Cleric",
@@ -1365,7 +1541,22 @@
      "boosts": true,
      "features": []
     }
-   }
+   },
+   "ranks": {
+    "5": {
+     "perception": 2
+    },
+    "9": {
+     "will": 3
+    },
+    "11": {
+     "reflex": 2
+    },
+    "13": {
+     "unarmored": 2
+    }
+   },
+   "skipped": []
   },
   "class:class-66": {
    "name": "Commander",
@@ -1589,7 +1780,51 @@
      "boosts": true,
      "features": []
     }
-   }
+   },
+   "ranks": {
+    "5": {
+     "simple": 2,
+     "martial": 2,
+     "unarmed": 2
+    },
+    "7": {
+     "classDC": 2
+    },
+    "9": {
+     "fortitude": 2
+    },
+    "11": {
+     "unarmored": 2,
+     "light": 2,
+     "medium": 2,
+     "heavy": 2,
+     "will": 3
+    },
+    "13": {
+     "perception": 3,
+     "simple": 3,
+     "martial": 3,
+     "unarmed": 3
+    },
+    "15": {
+     "reflex": 3,
+     "classDC": 3
+    },
+    "17": {
+     "unarmored": 3,
+     "light": 3,
+     "medium": 3,
+     "heavy": 3
+    },
+    "19": {
+     "classDC": 4
+    }
+   },
+   "skipped": [
+    "3 Warfare Expertise: you gain expert proficiency in warfare lore.",
+    "7 Expert Tactician: in addition, your proficiency rank in warfare lore increases to master.",
+    "15 Master Tactician: in addition, you gain legendary proficiency in warfare lore."
+   ]
   },
   "class:class-34": {
    "name": "Druid",
@@ -1820,7 +2055,36 @@
      "boosts": true,
      "features": []
     }
-   }
+   },
+   "ranks": {
+    "3": {
+     "perception": 2,
+     "fortitude": 2
+    },
+    "5": {
+     "reflex": 2
+    },
+    "7": {
+     "spell": 2
+    },
+    "11": {
+     "simple": 2,
+     "unarmed": 2,
+     "will": 3
+    },
+    "13": {
+     "unarmored": 2,
+     "light": 2,
+     "medium": 2
+    },
+    "15": {
+     "spell": 3
+    },
+    "19": {
+     "spell": 4
+    }
+   },
+   "skipped": []
   },
   "class:class-65": {
    "name": "Exemplar",
@@ -2045,7 +2309,44 @@
      "boosts": true,
      "features": []
     }
-   }
+   },
+   "ranks": {
+    "5": {
+     "simple": 2,
+     "martial": 2,
+     "unarmed": 2
+    },
+    "7": {
+     "will": 3
+    },
+    "9": {
+     "reflex": 2,
+     "classDC": 2,
+     "perception": 2
+    },
+    "13": {
+     "simple": 3,
+     "martial": 3,
+     "unarmed": 3,
+     "will": 4,
+     "unarmored": 2,
+     "light": 2,
+     "medium": 2
+    },
+    "15": {
+     "fortitude": 3
+    },
+    "17": {
+     "classDC": 3,
+     "perception": 3
+    },
+    "19": {
+     "unarmored": 3,
+     "light": 3,
+     "medium": 3
+    }
+   },
+   "skipped": []
   },
   "class:class-35": {
    "name": "Fighter",
@@ -2267,7 +2568,51 @@
      "boosts": true,
      "features": []
     }
-   }
+   },
+   "ranks": {
+    "3": {
+     "will": 2
+    },
+    "7": {
+     "perception": 3
+    },
+    "9": {
+     "fortitude": 3
+    },
+    "11": {
+     "unarmored": 2,
+     "light": 2,
+     "medium": 2,
+     "heavy": 2,
+     "classDC": 2
+    },
+    "13": {
+     "simple": 3,
+     "martial": 3,
+     "unarmed": 3,
+     "advanced": 2
+    },
+    "15": {
+     "reflex": 3
+    },
+    "17": {
+     "unarmored": 3,
+     "light": 3,
+     "medium": 3,
+     "heavy": 3
+    },
+    "19": {
+     "simple": 4,
+     "martial": 4,
+     "unarmed": 4,
+     "advanced": 3,
+     "classDC": 3
+    }
+   },
+   "skipped": [
+    "5 Fighter Weapon Mastery: your proficiency rank increases to master with the simple weapons, martial weapons, and unarmed attacks in that group",
+    "5 Fighter Weapon Mastery: to expert with the advanced weapons in that group."
+   ]
   },
   "class:class-67": {
    "name": "Guardian",
@@ -2491,7 +2836,48 @@
      "boosts": true,
      "features": []
     }
-   }
+   },
+   "ranks": {
+    "5": {
+     "medium": 2,
+     "heavy": 2,
+     "simple": 2,
+     "martial": 2,
+     "unarmed": 2
+    },
+    "7": {
+     "perception": 2,
+     "reflex": 2
+    },
+    "9": {
+     "fortitude": 3,
+     "classDC": 2
+    },
+    "11": {
+     "medium": 3,
+     "heavy": 3,
+     "unarmored": 2,
+     "light": 2
+    },
+    "13": {
+     "simple": 3,
+     "martial": 3,
+     "unarmed": 3
+    },
+    "15": {
+     "medium": 4,
+     "heavy": 4,
+     "unarmored": 3,
+     "light": 3
+    },
+    "17": {
+     "will": 3
+    },
+    "19": {
+     "classDC": 3
+    }
+   },
+   "skipped": []
   },
   "class:class-20": {
    "name": "Gunslinger",
@@ -2715,7 +3101,50 @@
      "boosts": true,
      "features": []
     }
-   }
+   },
+   "ranks": {
+    "3": {
+     "will": 2
+    },
+    "5": {
+     "simple": 2,
+     "martial": 2,
+     "unarmed": 2
+    },
+    "7": {
+     "perception": 3
+    },
+    "9": {
+     "classDC": 2
+    },
+    "11": {
+     "reflex": 3
+    },
+    "13": {
+     "simple": 3,
+     "martial": 3,
+     "unarmed": 3,
+     "unarmored": 2,
+     "light": 2,
+     "medium": 2
+    },
+    "17": {
+     "fortitude": 3,
+     "classDC": 3
+    },
+    "19": {
+     "unarmored": 3,
+     "light": 3,
+     "medium": 3,
+     "perception": 4
+    }
+   },
+   "skipped": [
+    "5 Gunslinger Weapon Mastery: (armas específicas) your proficiency rank increases to master with simple and martial firearms and crossbows.",
+    "5 Gunslinger Weapon Mastery: (armas específicas) your proficiency rank for advanced firearms and crossbows, simple weapons, martial weapons, and unarmed attacks increases to expert.",
+    "13 Gunslinging Legend: (armas específicas) your proficiency rank increases to legendary with simple and martial firearms and crossbows",
+    "13 Gunslinging Legend: (armas específicas) to master with advanced firearms and crossbows."
+   ]
   },
   "class:class-19": {
    "name": "Inventor",
@@ -2947,7 +3376,47 @@
      "boosts": true,
      "features": []
     }
-   }
+   },
+   "ranks": {
+    "5": {
+     "simple": 2,
+     "martial": 2,
+     "unarmed": 2
+    },
+    "7": {
+     "reflex": 2
+    },
+    "9": {
+     "classDC": 2
+    },
+    "11": {
+     "unarmored": 2,
+     "light": 2,
+     "medium": 2,
+     "will": 3
+    },
+    "13": {
+     "perception": 2,
+     "simple": 3,
+     "martial": 3,
+     "unarmed": 3
+    },
+    "17": {
+     "classDC": 3,
+     "fortitude": 3
+    },
+    "19": {
+     "unarmored": 3,
+     "light": 3,
+     "medium": 3
+    }
+   },
+   "skipped": [
+    "3 Expert Overdrive: you become an expert in crafting, and on a successful use of overdrive, you increase the additional damage by 1.",
+    "3 Reconfigure: you've become an expert in all crafts and are always adjusting your inventions.",
+    "7 Master Overdrive: you become a master in crafting, and on a successful overdrive, you increase the additional damage by a total of 2, replacing the increase from expert overdrive",
+    "15 Legendary Overdrive: you become legendary in crafting, and on a successful overdrive, you increase the additional damage by a total of 3, replacing the increase from master overdriv"
+   ]
   },
   "class:class-59": {
    "name": "Investigator",
@@ -3186,7 +3655,44 @@
      "boosts": true,
      "features": []
     }
-   }
+   },
+   "ranks": {
+    "5": {
+     "simple": 2,
+     "martial": 2,
+     "unarmed": 2
+    },
+    "7": {
+     "perception": 3
+    },
+    "9": {
+     "fortitude": 2,
+     "classDC": 2
+    },
+    "11": {
+     "will": 3
+    },
+    "13": {
+     "perception": 4,
+     "unarmored": 2,
+     "light": 2,
+     "simple": 3,
+     "martial": 3,
+     "unarmed": 3
+    },
+    "15": {
+     "reflex": 3
+    },
+    "17": {
+     "will": 4
+    },
+    "19": {
+     "unarmored": 3,
+     "light": 3,
+     "classDC": 3
+    }
+   },
+   "skipped": []
   },
   "class:class-23": {
    "name": "Kineticist",
@@ -3415,7 +3921,38 @@
      "boosts": true,
      "features": []
     }
-   }
+   },
+   "ranks": {
+    "3": {
+     "will": 2
+    },
+    "7": {
+     "fortitude": 3,
+     "classDC": 2
+    },
+    "9": {
+     "perception": 2
+    },
+    "11": {
+     "reflex": 3,
+     "simple": 2,
+     "unarmed": 2
+    },
+    "13": {
+     "unarmored": 2,
+     "light": 2
+    },
+    "15": {
+     "fortitude": 4,
+     "classDC": 3
+    },
+    "19": {
+     "classDC": 4,
+     "unarmored": 3,
+     "light": 3
+    }
+   },
+   "skipped": []
   },
   "class:class-74": {
    "name": "Magus",
@@ -3648,7 +4185,40 @@
      "boosts": true,
      "features": []
     }
-   }
+   },
+   "ranks": {
+    "5": {
+     "reflex": 2,
+     "simple": 2,
+     "martial": 2,
+     "unarmed": 2
+    },
+    "9": {
+     "spell": 2,
+     "perception": 2,
+     "will": 3
+    },
+    "11": {
+     "unarmored": 2,
+     "light": 2,
+     "medium": 2
+    },
+    "13": {
+     "simple": 3,
+     "martial": 3,
+     "unarmed": 3
+    },
+    "15": {
+     "fortitude": 3
+    },
+    "17": {
+     "spell": 3,
+     "unarmored": 3,
+     "light": 3,
+     "medium": 3
+    }
+   },
+   "skipped": []
   },
   "class:class-60": {
    "name": "Monk",
@@ -3876,7 +4446,33 @@
      "boosts": true,
      "features": []
     }
-   }
+   },
+   "ranks": {
+    "5": {
+     "simple": 2,
+     "unarmed": 2,
+     "perception": 2
+    },
+    "9": {
+     "classDC": 2
+    },
+    "13": {
+     "unarmored": 3,
+     "simple": 3,
+     "unarmed": 3
+    },
+    "17": {
+     "unarmored": 4,
+     "classDC": 3
+    }
+   },
+   "skipped": [
+    "7 Path to Perfection: your proficiency rank for the chosen saving throw increases to master.",
+    "9 Monk Expertise: if you have qi spells, your proficiency rank for spell attacks and spell dcs increases to expert.",
+    "11 Second Path to Perfection: your proficiency rank for the chosen saving throw increases to master.",
+    "15 Third Path to Perfection: your proficiency rank for the chosen type of save increases to legendary.",
+    "17 Graceful Legend: if you have qi spells, your proficiency rank for spell attack modifiers and spell dcs increases to master."
+   ]
   },
   "class:class-75": {
    "name": "Necromancer",
@@ -4109,7 +4705,38 @@
      "boosts": true,
      "features": []
     }
-   }
+   },
+   "ranks": {
+    "3": {
+     "will": 2
+    },
+    "5": {
+     "reflex": 2
+    },
+    "7": {
+     "spell": 2,
+     "perception": 2
+    },
+    "11": {
+     "fortitude": 3,
+     "simple": 2,
+     "unarmed": 2
+    },
+    "13": {
+     "unarmored": 2,
+     "light": 2
+    },
+    "15": {
+     "spell": 3
+    },
+    "17": {
+     "fortitude": 4
+    },
+    "19": {
+     "spell": 4
+    }
+   },
+   "skipped": []
   },
   "class:class-61": {
    "name": "Oracle",
@@ -4342,7 +4969,36 @@
      "boosts": true,
      "features": []
     }
-   }
+   },
+   "ranks": {
+    "7": {
+     "spell": 2,
+     "will": 3
+    },
+    "9": {
+     "fortitude": 2
+    },
+    "11": {
+     "perception": 2,
+     "simple": 2,
+     "unarmed": 2
+    },
+    "13": {
+     "unarmored": 2,
+     "light": 2,
+     "reflex": 2
+    },
+    "15": {
+     "spell": 3
+    },
+    "17": {
+     "will": 4
+    },
+    "19": {
+     "spell": 4
+    }
+   },
+   "skipped": []
   },
   "class:class-68": {
    "name": "Psychic",
@@ -4576,7 +5232,37 @@
      "boosts": true,
      "features": []
     }
-   }
+   },
+   "ranks": {
+    "5": {
+     "reflex": 2
+    },
+    "7": {
+     "spell": 2
+    },
+    "9": {
+     "fortitude": 2
+    },
+    "11": {
+     "perception": 2,
+     "will": 3,
+     "simple": 2,
+     "unarmed": 2
+    },
+    "13": {
+     "unarmored": 2
+    },
+    "15": {
+     "spell": 3
+    },
+    "17": {
+     "will": 4
+    },
+    "19": {
+     "spell": 4
+    }
+   },
+   "skipped": []
   },
   "class:class-36": {
    "name": "Ranger",
@@ -4802,7 +5488,51 @@
      "boosts": true,
      "features": []
     }
-   }
+   },
+   "ranks": {
+    "3": {
+     "will": 2
+    },
+    "5": {
+     "simple": 2,
+     "martial": 2,
+     "unarmed": 2
+    },
+    "7": {
+     "reflex": 3,
+     "perception": 3
+    },
+    "9": {
+     "classDC": 2
+    },
+    "11": {
+     "fortitude": 3,
+     "unarmored": 2,
+     "light": 2,
+     "medium": 2
+    },
+    "13": {
+     "simple": 3,
+     "martial": 3,
+     "unarmed": 3
+    },
+    "15": {
+     "reflex": 4,
+     "perception": 4
+    },
+    "17": {
+     "classDC": 3
+    },
+    "19": {
+     "unarmored": 3,
+     "light": 3,
+     "medium": 3
+    }
+   },
+   "skipped": [
+    "9 Ranger Expertise: if you have warden spells, your proficiency rank for spell attacks and spell dcs increases to expert.",
+    "17 Masterful Hunter: if you have warden spells, your proficiency rank for spell attacks and spell dcs increases to master."
+   ]
   },
   "class:class-37": {
    "name": "Rogue",
@@ -5031,7 +5761,42 @@
      "boosts": true,
      "features": []
     }
-   }
+   },
+   "ranks": {
+    "5": {
+     "simple": 2,
+     "martial": 2,
+     "unarmed": 2
+    },
+    "7": {
+     "reflex": 3,
+     "perception": 3
+    },
+    "9": {
+     "fortitude": 2
+    },
+    "11": {
+     "classDC": 2
+    },
+    "13": {
+     "reflex": 4,
+     "perception": 4,
+     "unarmored": 2,
+     "light": 2,
+     "simple": 3,
+     "martial": 3,
+     "unarmed": 3
+    },
+    "17": {
+     "will": 3
+    },
+    "19": {
+     "unarmored": 3,
+     "light": 3,
+     "classDC": 3
+    }
+   },
+   "skipped": []
   },
   "class:class-76": {
    "name": "Runesmith",
@@ -5253,7 +6018,40 @@
      "boosts": true,
      "features": []
     }
-   }
+   },
+   "ranks": {
+    "5": {
+     "simple": 2,
+     "martial": 2,
+     "unarmed": 2
+    },
+    "7": {
+     "classDC": 2,
+     "reflex": 2
+    },
+    "11": {
+     "fortitude": 3
+    },
+    "13": {
+     "unarmored": 2,
+     "light": 2,
+     "medium": 2,
+     "perception": 2,
+     "simple": 3,
+     "martial": 3,
+     "unarmed": 3
+    },
+    "15": {
+     "classDC": 3
+    },
+    "19": {
+     "classDC": 4,
+     "unarmored": 3,
+     "light": 3,
+     "medium": 3
+    }
+   },
+   "skipped": []
   },
   "class:class-62": {
    "name": "Sorcerer",
@@ -5483,7 +6281,36 @@
      "boosts": true,
      "features": []
     }
-   }
+   },
+   "ranks": {
+    "5": {
+     "fortitude": 2
+    },
+    "7": {
+     "spell": 2
+    },
+    "9": {
+     "reflex": 2
+    },
+    "11": {
+     "perception": 2,
+     "simple": 2,
+     "unarmed": 2
+    },
+    "13": {
+     "unarmored": 2
+    },
+    "15": {
+     "spell": 3
+    },
+    "17": {
+     "will": 3
+    },
+    "19": {
+     "spell": 4
+    }
+   },
+   "skipped": []
   },
   "class:class-77": {
    "name": "Summoner",
@@ -5721,7 +6548,36 @@
      "boosts": true,
      "features": []
     }
-   }
+   },
+   "ranks": {
+    "3": {
+     "perception": 2
+    },
+    "9": {
+     "spell": 2,
+     "reflex": 2
+    },
+    "11": {
+     "simple": 2,
+     "unarmed": 2,
+     "fortitude": 3
+    },
+    "13": {
+     "unarmored": 2
+    },
+    "15": {
+     "will": 3
+    },
+    "17": {
+     "spell": 3
+    }
+   },
+   "skipped": [
+    "5 Eidolon Unarmed Expertise: their proficiency rank for unarmed attacks increases to expert.",
+    "11 Eidolon Defensive Expertise: their proficiency rank for unarmored defense increases to expert.",
+    "13 Eidolon Unarmed Mastery: their proficiency rank for unarmed attacks increases to master.",
+    "19 Eidolon Defensive Mastery: their proficiency rank for unarmored defense increases to master."
+   ]
   },
   "class:class-63": {
    "name": "Swashbuckler",
@@ -5961,7 +6817,43 @@
      "boosts": true,
      "features": []
     }
-   }
+   },
+   "ranks": {
+    "3": {
+     "fortitude": 2
+    },
+    "5": {
+     "simple": 2,
+     "martial": 2,
+     "unarmed": 2
+    },
+    "7": {
+     "reflex": 3
+    },
+    "9": {
+     "classDC": 2
+    },
+    "11": {
+     "perception": 3
+    },
+    "13": {
+     "reflex": 4,
+     "unarmored": 2,
+     "light": 2,
+     "simple": 3,
+     "martial": 3,
+     "unarmed": 3
+    },
+    "17": {
+     "will": 3
+    },
+    "19": {
+     "classDC": 3,
+     "unarmored": 3,
+     "light": 3
+    }
+   },
+   "skipped": []
   },
   "class:class-69": {
    "name": "Thaumaturge",
@@ -6190,7 +7082,47 @@
      "boosts": true,
      "features": []
     }
-   }
+   },
+   "ranks": {
+    "3": {
+     "reflex": 2
+    },
+    "5": {
+     "simple": 2,
+     "martial": 2,
+     "unarmed": 2
+    },
+    "7": {
+     "will": 3
+    },
+    "9": {
+     "perception": 3,
+     "classDC": 2
+    },
+    "11": {
+     "unarmored": 2,
+     "light": 2,
+     "medium": 2
+    },
+    "13": {
+     "will": 4,
+     "simple": 3,
+     "martial": 3,
+     "unarmed": 3
+    },
+    "15": {
+     "fortitude": 3
+    },
+    "17": {
+     "classDC": 3
+    },
+    "19": {
+     "unarmored": 3,
+     "light": 3,
+     "medium": 3
+    }
+   },
+   "skipped": []
   },
   "class:class-38": {
    "name": "Witch",
@@ -6425,7 +7357,36 @@
      "boosts": true,
      "features": []
     }
-   }
+   },
+   "ranks": {
+    "5": {
+     "fortitude": 2
+    },
+    "7": {
+     "spell": 2
+    },
+    "9": {
+     "reflex": 2
+    },
+    "11": {
+     "perception": 2,
+     "simple": 2,
+     "unarmed": 2
+    },
+    "13": {
+     "unarmored": 2
+    },
+    "15": {
+     "spell": 3
+    },
+    "17": {
+     "will": 3
+    },
+    "19": {
+     "spell": 4
+    }
+   },
+   "skipped": []
   },
   "class:class-39": {
    "name": "Wizard",
@@ -6654,7 +7615,36 @@
      "boosts": true,
      "features": []
     }
-   }
+   },
+   "ranks": {
+    "5": {
+     "reflex": 2
+    },
+    "7": {
+     "spell": 2
+    },
+    "9": {
+     "fortitude": 2
+    },
+    "11": {
+     "perception": 2,
+     "simple": 2,
+     "unarmed": 2
+    },
+    "13": {
+     "unarmored": 2
+    },
+    "15": {
+     "spell": 3
+    },
+    "17": {
+     "will": 3
+    },
+    "19": {
+     "spell": 4
+    }
+   },
+   "skipped": []
   }
  }
 }

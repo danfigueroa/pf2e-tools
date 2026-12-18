@@ -12,13 +12,18 @@
 //   tabela da AON (o talento de ancestralidade do 1º nível é da ancestralidade, Player Core pg. 41, e não está na
 //   tabela; os aumentos de atributo do 1º são da criação, Player Core pg. 19);
 // - no 1º nível, PV da classe e graduações de Percepção e salvaguardas iguais às da AON;
-// - nenhuma graduação cai de um nível para o seguinte.
+// - nenhuma graduação cai de um nível para o seguinte;
+// - do 2º nível em diante, cada graduação que a página da classe sobe sem condição (`ranks` do gabarito): `graduação.<alvo>`
+//   falha se o motor fica abaixo (falta) ou acima do 1º nível somado às subidas da página (sobra, quase sempre subclasse;
+//   cada uma explicada no matrix-known.json).
 // Ramo = cada opção de uma escolha de classe do 1º nível de vaga única (subclasse), num personagem separado. Tipos de
 // opção com várias vagas (aparições, táticas, ícones, runas) não são subclasses e ficam fora da contagem de ramos.
 // Célula: `divergente` se uma conferência falha sem explicação conhecida; `pendente` se o motor avisa efeito que não
 // calcula; `verificada` se não.
-// Divergência conhecida fica em `rules-data/matrix-known.json`: chave `<Classe>|<conferência>`, com os níveis e o ramo
-// exatos e o motivo com livro e página (o que a tabela da AON não lista porque vem de característica ou subclasse).
+// Divergência conhecida fica em `rules-data/matrix-known.json`: chave `<Classe>|<conferência>`, uma entrada ou uma lista
+// (uma por ramo), com os níveis e o ramo exatos e o motivo com livro e página (o que a tabela da AON não lista porque vem de
+// característica ou subclasse). `aguardaImportação: true` marca erro do catálogo publicado já corrigido no
+// `corrections.json`: some da lista quando a importação seguinte o resolver (aí a célula passa sem a explicação).
 import { readFileSync, writeFileSync } from 'node:fs'
 import { register } from 'node:module'
 
@@ -58,8 +63,11 @@ for (const cls of classes) {
     if (!expected) { problems.push({ class: cls.name, branch: null, level: 0, check: 'gabarito', detail: `${cls.id} sem tabela da AON` }); continue }
     const axes = classChoiceSlots(cls, classFeatures).filter((s) => s.level === 1 && !/:\d+$/.test(s.key))
     const branches = [null, ...axes.flatMap((s) => pickerEditions(s.options, null).map((o) => ({ key: s.key, id: o.id, name: o.name })))]
+    const GAB_KEY = { simple: 'attack.simple', martial: 'attack.martial', advanced: 'attack.advanced', unarmed: 'attack.unarmed',
+        light: 'defense.light', medium: 'defense.medium', heavy: 'defense.heavy', unarmored: 'defense.unarmored' }
     for (const branch of branches) {
         let prev = null
+        let first = null
         for (let level = 1; level <= 20; level++) {
             const draft = { ...emptyBuildState(cls.name, version), class: { id: cls.id }, level }
             if (branch) draft.choices[branch.key] = { id: branch.id }
@@ -97,6 +105,18 @@ for (const cls of classes) {
                 }
                 // Monotonia: nenhuma graduação cai ao subir.
                 const ranks = flatRanks(compiled.proficiency)
+                if (level === 1) first = ranks
+                else if (first) {
+                    const want = { ...first }
+                    for (const [lv, ups] of Object.entries(expected.ranks ?? {})) if (Number(lv) <= level) {
+                        for (const [t, r] of Object.entries(ups)) { const k = GAB_KEY[t] ?? t; want[k] = Math.max(want[k] ?? 0, r) }
+                    }
+                    for (const k of new Set([...Object.keys(want), ...Object.keys(ranks)])) {
+                        const r = want[k] ?? 0
+                        const got = ranks[k] ?? 0
+                        if (got !== r) fails.push({ check: `graduação.${k}`, detail: `motor ${got}, AON ${r} (${got < r ? 'falta' : 'sobra'})` })
+                    }
+                }
                 if (prev) for (const [k, v] of Object.entries(prev)) if ((ranks[k] ?? 0) < v) fails.push({ check: 'monotonia', detail: `${k} ${v} → ${ranks[k] ?? 0}` })
                 prev = ranks
             }
@@ -104,12 +124,12 @@ for (const cls of classes) {
             // Situacional: regra do Foundry que o motor não processa; pode ser só de jogo, mas ninguém conferiu.
             const gapWarnings = compiled ? compiled.warnings.filter((w) => GAP_CODES.has(w.code)) : []
             const gaps = gapWarnings.map((w) => ({ kind: /não calcula|não calculado/.test(w.message) ? 'estática' : 'situacional', message: w.message }))
-            const explained = (f) => {
-                const k = known[`${cls.name}|${f.check}`]
-                return !!k && (!k.levels || k.levels.includes(level)) && (k.branch === undefined || k.branch === (branch?.id ?? null))
-            }
-            const unexplained = fails.filter((f) => !explained(f))
-            const status = unexplained.length ? 'divergente' : gaps.length ? 'pendente' : 'verificada'
+            const explanation = (f) => [].concat(known[`${cls.name}|${f.check}`] ?? []).find((k) =>
+                (!k.levels || k.levels.includes(level)) && (k.branch === undefined || k.branch === (branch?.id ?? null)))
+            const unexplained = fails.filter((f) => !explanation(f))
+            // Erro do catálogo à espera da importação: explicado, mas o número na ficha ainda está errado.
+            const awaiting = fails.some((f) => explanation(f)?.aguardaImportação)
+            const status = unexplained.length ? 'divergente' : gaps.length || awaiting ? 'pendente' : 'verificada'
             const cell = { class: cls.name, classId: cls.id, branch: branch ? { key: branch.key, id: branch.id, name: branch.name } : null, level, status,
                 fails, gaps, known: fails.length > unexplained.length }
             cells.push(cell)
@@ -179,7 +199,13 @@ if (writeDoc) {
         '',
         '## Divergências conhecidas',
         '',
-        ...(Object.keys(known).length ? Object.entries(known).map(([k, v]) => `- \`${k}\`${v.levels ? ` (níveis ${v.levels.join(', ')})` : ''}${v.branch ? ` (ramo \`${v.branch}\`)` : ''}: ${v.reason}`) : ['Nenhuma.']),
+        ...Object.entries(known).flatMap(([k, list]) => [].concat(list).filter((v) => !v.aguardaImportação).map((v) => `- \`${k}\`${v.levels ? ` (níveis ${v.levels.join(', ')})` : ''}${v.branch ? ` (ramo \`${v.branch}\`)` : ''}: ${v.reason}`)),
+        '',
+        '## Erros do catálogo publicado à espera da importação',
+        '',
+        'Já corrigidos em `scripts/rules-data/corrections.json`; valem quando o catálogo for reimportado (`import-rules.mjs --mechanics-only`).',
+        '',
+        ...Object.entries(known).flatMap(([k, list]) => [].concat(list).filter((v) => v.aguardaImportação).map((v) => `- \`${k}\`: ${v.reason}`)),
         '',
     ]
     writeFileSync(new URL('../docs/character-builder/MATRIZ-COBERTURA.md', import.meta.url), lines.join('\n'))
