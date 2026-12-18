@@ -68,7 +68,8 @@
 - Abra página de regra (sentido, tamanho, regra variante, ação) pelo ID da AON (`"Nome [rules-2410]"`, `TermLink` e `ruleTerms.ts`), nunca só pelo nome, porque o nome casa a versão de monstro, de familiar ou a legada. Regra que só existe em livro legado leva a etiqueta Legado.
 - Escreva aviso do motor por `engine/warnText.ts` (`effectMessage`, `orphanMessage`), porque chave de escolha e nome de elemento de regra do Foundry não dizem nada a quem monta a ficha.
 - No guiado, leve a pendência ao passo dela (`setStep`), nunca para fora do guiado, porque no celular o jogador perdia o fio da criação.
-- Leve o botão da Revisão ao primeiro passo com vaga em aberto e marque o retorno (`returnToReview`), e mostre no "Aplicar na mesa" as pendências por seção, porque um rótulo fixo ("Talentos") mandava a pessoa ao lugar errado.
+- Leve o botão da Revisão ao primeiro passo com vaga em aberto (ou, sem vaga, ao do primeiro aviso) e marque o retorno (`returnToReview`), porque a vaga pode estar em qualquer seção.
+- Mostre no "Aplicar na mesa" as pendências por seção, porque a pessoa precisa saber onde voltar.
 - Dê a cada aviso de magia (`spells:…`) um elemento com `data-builder-slot` igual ao `ref`, porque o foco da pendência só acha o destino por essa chave.
 - Vincule o companheiro da classe ou talento pela chave `companion:<tipo>` e filtre suas capacidades pelo nível e origem, porque remover a concessão deve suspender os efeitos e preservar a configuração.
 - Mostre o companheiro animal pelo `CompanionStatBlock` (`companionPet` + `computeCompanion` da Ficha), porque o Criador e a Ficha precisam dar o mesmo número.

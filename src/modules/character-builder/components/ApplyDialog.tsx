@@ -135,14 +135,15 @@ export function ApplyDialog({ open, onClose, buildId, slug: buildSlug, compiled,
       {infos.slice(0, 6).map((w, i) => (
         <Box key={`i${i}`} sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, columnGap: 1.25, alignItems: 'center', fontSize: 14 }}>
           <InfoIcon sx={{ fontSize: 20, color: status.info }} /><Box component="span" sx={{ flex: '1 1 160px', minWidth: 0, overflowWrap: 'anywhere' }}>{w.message}</Box>
-          <Box component="span" sx={{ fontSize: 12, color: ink.secondary }}>{w.code === 'MANUAL_ADJUSTMENT' ? tr('ajuste manual', 'manual adjustment') : tr('informativo', 'informational')}</Box>
+          <Box component="span" sx={{ fontSize: 12, color: ink.secondary, flexBasis: { xs: '100%', sm: 'auto' }, pl: { xs: '32px', sm: 0 } }}>{w.code === 'MANUAL_ADJUSTMENT' ? tr('ajuste manual', 'manual adjustment') : tr('informativo', 'informational')}</Box>
         </Box>
       ))}
+      {infos.length > 6 && <Box sx={{ fontSize: 13, color: ink.secondary }}>{tr(`e mais ${infos.length - 6} informativo${infos.length - 6 > 1 ? 's' : ''} na revisão`, `and ${infos.length - 6} more informational note${infos.length - 6 > 1 ? 's' : ''} in the review`)}</Box>}
       {remaining > 0 && (
         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, columnGap: 1.25, alignItems: 'center', fontSize: 14 }}>
           <TodoIcon sx={{ fontSize: 20, color: gold.deep }} />
           <Box component="span" sx={{ flex: '1 1 160px' }}>{tr(`${remaining} escolha${remaining > 1 ? 's' : ''} pendente${remaining > 1 ? 's' : ''}: a ficha vai sem elas`, `${remaining} pending choice${remaining > 1 ? 's' : ''}: the sheet goes without them`)}</Box>
-          <Box component="span" sx={{ fontSize: 12, color: ink.secondary, textAlign: 'right', ml: 'auto', pl: '32px' }}>{pendingSections}</Box>
+          <Box component="span" sx={{ fontSize: 12, color: ink.secondary, textAlign: 'right', ml: { sm: 'auto' }, flexBasis: { xs: '100%', sm: 'auto' }, pl: '32px' }}>{pendingSections}</Box>
         </Box>
       )}
       {needsAnyway && (

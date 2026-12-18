@@ -63,7 +63,7 @@ function Lists({ compiled, onGo, onDiscard, canEdit, onAllow, name, checklist, f
               <Label>{tr(`Nível ${group.level}`, `Level ${group.level}`)} · {TAB_LABEL[group.tab]}</Label>
               {group.decisions.map((p) => row(p, false))}
             </Box>
-          )) : pending.slice(0, expanded ? undefined : 4).map((p) => row(p, true))}
+          )) : pending.slice(0, 4).map((p) => row(p, true))}
           {!checklist && pending.length > 4 && <Button data-view="" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
             {expanded ? tr('Mostrar menos', 'Show less') : tr(`Ver mais (${pendingCount(pending.slice(4))})`, `Show more (${pendingCount(pending.slice(4))})`)}
           </Button>}

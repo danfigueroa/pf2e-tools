@@ -652,6 +652,10 @@ export function BuilderMode({ buildId }: { buildId: string }) {
     </Box>
   );
   const firstPendingStep = steps.find((s) => stepHasPending(s));
+  // Sem vaga em aberto, o botão leva ao passo do primeiro aviso (a Revisão não tem destino próprio).
+  const warningStep = compiled?.warnings.find((w) => w.level !== 'info' && w.ref);
+  const warningTab = warningStep ? tabOf(warningStep.ref) : null;
+  const reviewTarget = firstPendingStep ?? (warningTab && warningTab !== 'actions' && warningTab !== 'summary' && steps.includes(warningTab) ? warningTab : undefined);
   const panelProps = compiled && catalogReady ? { compiled, onGo: open, onDiscard: discard, canEdit, onAllow: allow, name: state.name } : null;
   const reviewStep = !catalogReady ? <Skeleton variant="rounded" height={240} aria-label={tr('Carregando o catálogo de regras…', 'Loading the rules catalog…')} /> : compiled && (
     <Stack spacing={2}>
@@ -663,10 +667,10 @@ export function BuilderMode({ buildId }: { buildId: string }) {
           ? tr(`Faltam ${totalPending} escolha(s). Dá para aplicar assim mesmo e voltar depois.`, `${totalPending} choice(s) left. You can apply anyway and come back later.`)
           : tr('Nada pendente. Revise a ficha compacta e aplique na mesa.', 'Nothing left to do. Review the compact sheet and apply to the table.')}
       </Box>
-      {firstPendingStep && (
+      {reviewTarget && (
         <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-          <Button variant="outlined" onClick={() => { setReturnToReview(true); goStep(firstPendingStep); }}>
-            {tr(`Ir para ${STEP_LABEL[firstPendingStep]}`, `Go to ${STEP_LABEL[firstPendingStep]}`)}</Button>
+          <Button variant="outlined" onClick={() => { setReturnToReview(true); goStep(reviewTarget); }}>
+            {tr(`Ir para ${STEP_LABEL[reviewTarget]}`, `Go to ${STEP_LABEL[reviewTarget]}`)}</Button>
         </Box>
       )}
     </Box>
