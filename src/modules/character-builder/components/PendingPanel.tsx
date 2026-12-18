@@ -58,7 +58,7 @@ function Lists({ compiled, onGo, onDiscard, canEdit, onAllow, name, checklist, f
         <>
           <Label>{tr(`Pendências · ${remaining}`, `To do · ${remaining}`)}</Label>
           {pending.length === 0 && <Box sx={{ fontSize: 14, color: ink.secondary }}>{tr('Nada pendente.', 'Nothing to do.')}</Box>}
-          {checklist ? pendingGroups(pending).map((group) => (
+          {checklist || expanded ? pendingGroups(pending).map((group) => (
             <Box key={`${group.level}:${group.tab}`} sx={{ display: 'grid', gap: 0.75 }}>
               <Label>{tr(`Nível ${group.level}`, `Level ${group.level}`)} · {TAB_LABEL[group.tab]}</Label>
               {group.decisions.map((p) => row(p, false))}

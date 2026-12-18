@@ -651,6 +651,7 @@ export function BuilderMode({ buildId }: { buildId: string }) {
       </Box>
     </Box>
   );
+  const firstPendingStep = steps.find((s) => stepHasPending(s));
   const panelProps = compiled && catalogReady ? { compiled, onGo: open, onDiscard: discard, canEdit, onAllow: allow, name: state.name } : null;
   const reviewStep = !catalogReady ? <Skeleton variant="rounded" height={240} aria-label={tr('Carregando o catálogo de regras…', 'Loading the rules catalog…')} /> : compiled && (
     <Stack spacing={2}>
@@ -662,9 +663,12 @@ export function BuilderMode({ buildId }: { buildId: string }) {
           ? tr(`Faltam ${totalPending} escolha(s). Dá para aplicar assim mesmo e voltar depois.`, `${totalPending} choice(s) left. You can apply anyway and come back later.`)
           : tr('Nada pendente. Revise a ficha compacta e aplique na mesa.', 'Nothing left to do. Review the compact sheet and apply to the table.')}
       </Box>
-      <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-        <Button variant="outlined" onClick={() => goStep('progression')}>{tr('Ir para Talentos', 'Go to Feats')}</Button>
-      </Box>
+      {firstPendingStep && (
+        <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+          <Button variant="outlined" onClick={() => { setReturnToReview(true); goStep(firstPendingStep); }}>
+            {tr(`Ir para ${STEP_LABEL[firstPendingStep]}`, `Go to ${STEP_LABEL[firstPendingStep]}`)}</Button>
+        </Box>
+      )}
     </Box>
     {/* No desktop as pendências estão no painel ao lado; no celular, aqui, cada uma leva ao passo dela. */}
     {panelProps && (compiled.pending.length > 0 || compiled.warnings.length > 0) && (

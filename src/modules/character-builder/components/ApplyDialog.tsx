@@ -17,7 +17,7 @@ import type { Compiled } from '../engine/types';
 import { Seal } from './Chapter';
 import { BandHead, ContentBadge, Medallion, Notice, PrereqMark, SectionHead } from './ui';
 import { cardSx, tint } from './uiTokens';
-import { pendingCount } from '../tabs';
+import { TAB_LABEL, pendingCount, pendingGroups } from '../tabs';
 import { PublishedChanges, type PublishedDiff } from './PublishedChanges';
 import { CharacterSummary } from './CharacterSummary';
 
@@ -67,6 +67,9 @@ export function ApplyDialog({ open, onClose, buildId, slug: buildSlug, compiled,
   const infos = compiled.warnings.filter((w) => w.level === 'info');
   const remaining = pendingCount(compiled.pending);
   const needsAnyway = warnings.length > 0 || remaining > 0;
+  // Onde estão as vagas em aberto, por seção ("Talentos 3 · Perícias 2"), em vez de um rótulo fixo.
+  const pendingSections = [...pendingGroups(compiled.pending).reduce((total, group) => total.set(group.tab, (total.get(group.tab) ?? 0) + pendingCount(group.decisions)), new Map<keyof typeof TAB_LABEL, number>())]
+    .map(([tab, n]) => `${TAB_LABEL[tab]} ${n}`).join(' · ');
 
   const apply = async () => {
     if (needsAnyway && !anyway) return;
@@ -124,21 +127,22 @@ export function ApplyDialog({ open, onClose, buildId, slug: buildSlug, compiled,
       </SectionHead>
       {!needsAnyway && !infos.length && <Box sx={{ fontSize: 14, color: ink.secondary }}>{tr('Tudo em ordem.', 'All good.')}</Box>}
       {warnings.slice(0, 10).map((w, i) => (
-        <Box key={`w${i}`} sx={{ display: 'flex', gap: 1.25, alignItems: 'center', fontSize: 14 }}>
-          <WarnIcon sx={{ fontSize: 20, color: status.warning }} /><Box component="span" sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{w.message}</Box>
+        <Box key={`w${i}`} sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, columnGap: 1.25, alignItems: 'center', fontSize: 14 }}>
+          <WarnIcon sx={{ fontSize: 20, color: status.warning }} /><Box component="span" sx={{ flex: '1 1 160px', minWidth: 0, overflowWrap: 'anywhere' }}>{w.message}</Box>
         </Box>
       ))}
+      {warnings.length > 10 && <Box sx={{ fontSize: 13, color: ink.secondary }}>{tr(`e mais ${warnings.length - 10} aviso${warnings.length - 10 > 1 ? 's' : ''} na revisão`, `and ${warnings.length - 10} more warning${warnings.length - 10 > 1 ? 's' : ''} in the review`)}</Box>}
       {infos.slice(0, 6).map((w, i) => (
-        <Box key={`i${i}`} sx={{ display: 'flex', gap: 1.25, alignItems: 'center', fontSize: 14 }}>
-          <InfoIcon sx={{ fontSize: 20, color: status.info }} /><Box component="span" sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{w.message}</Box>
-          <Box component="span" sx={{ fontSize: 12, color: ink.secondary }}>{tr('informativo', 'informational')}</Box>
+        <Box key={`i${i}`} sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, columnGap: 1.25, alignItems: 'center', fontSize: 14 }}>
+          <InfoIcon sx={{ fontSize: 20, color: status.info }} /><Box component="span" sx={{ flex: '1 1 160px', minWidth: 0, overflowWrap: 'anywhere' }}>{w.message}</Box>
+          <Box component="span" sx={{ fontSize: 12, color: ink.secondary }}>{w.code === 'MANUAL_ADJUSTMENT' ? tr('ajuste manual', 'manual adjustment') : tr('informativo', 'informational')}</Box>
         </Box>
       ))}
       {remaining > 0 && (
-        <Box sx={{ display: 'flex', gap: 1.25, alignItems: 'center', fontSize: 14 }}>
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, columnGap: 1.25, alignItems: 'center', fontSize: 14 }}>
           <TodoIcon sx={{ fontSize: 20, color: gold.deep }} />
-          <Box component="span" sx={{ flex: 1 }}>{tr(`${remaining} escolha${remaining > 1 ? 's' : ''} pendente${remaining > 1 ? 's' : ''}: a ficha vai sem elas`, `${remaining} pending choice${remaining > 1 ? 's' : ''}: the sheet goes without them`)}</Box>
-          <Box component="span" sx={{ fontSize: 12, color: ink.secondary }}>{tr('Talentos', 'Feats')}</Box>
+          <Box component="span" sx={{ flex: '1 1 160px' }}>{tr(`${remaining} escolha${remaining > 1 ? 's' : ''} pendente${remaining > 1 ? 's' : ''}: a ficha vai sem elas`, `${remaining} pending choice${remaining > 1 ? 's' : ''}: the sheet goes without them`)}</Box>
+          <Box component="span" sx={{ fontSize: 12, color: ink.secondary, textAlign: 'right', ml: 'auto', pl: '32px' }}>{pendingSections}</Box>
         </Box>
       )}
       {needsAnyway && (

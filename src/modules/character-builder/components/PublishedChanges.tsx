@@ -24,13 +24,13 @@ export function PublishedChanges({ diff, level: lvl }: { diff: PublishedDiff; le
           {diff.changes.map((c) => (
             <Box key={c.label} sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
               <Box component="span" sx={{ fontSize: 12, fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', color: ink.secondary }}>{c.label}</Box>
-              {c.added.map((x) => (
-                <Box key={`+${x}`} sx={{ display: 'flex', gap: 1, alignItems: 'center', fontSize: 14 }}>
+              {c.added.map((x, i) => (
+                <Box key={`+${i}-${x}`} sx={{ display: 'flex', gap: 1, alignItems: 'center', fontSize: 14 }}>
                   <Box component="span" sx={{ color: status.success, fontWeight: 700, width: 14 }}>+</Box><span>{x}</span>
                 </Box>
               ))}
-              {c.removed.map((x) => (
-                <Box key={`-${x}`} sx={{ display: 'flex', gap: 1, alignItems: 'center', fontSize: 14, color: ink.secondary }}>
+              {c.removed.map((x, i) => (
+                <Box key={`-${i}-${x}`} sx={{ display: 'flex', gap: 1, alignItems: 'center', fontSize: 14, color: ink.secondary }}>
                   <Box component="span" sx={{ fontWeight: 700, width: 14 }}>−</Box><Box component="span" sx={{ textDecoration: 'line-through' }}>{x}</Box>
                 </Box>
               ))}
