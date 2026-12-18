@@ -190,6 +190,7 @@ export function ItemCatalog({ open, entries, level, remaining, mesaRules, contai
     return next.qty <= 0 ? prev.filter((l) => l.id !== id) : prev.map((l) => (l.id === id ? next : l));
   });
   const cost = bag.reduce((s, l) => s + (l.acquired === 'bought' ? (byId.get(l.id)?.item?.price?.gp ?? 0) * l.qty : 0), 0);
+  const missingPrice = bag.some((line) => line.acquired === 'bought' && !byId.get(line.id)?.item?.price);
   const after = Math.round((remaining - cost) * 100) / 100;
   const count = bag.reduce((s, l) => s + l.qty, 0);
   const sel = selected ? byId.get(selected) ?? null : null;
@@ -402,7 +403,7 @@ export function ItemCatalog({ open, entries, level, remaining, mesaRules, contai
               <Box component="b" sx={{ fontSize: 15, fontVariantNumeric: 'tabular-nums' }}>
                 {phone ? tr(`Sacola · ${count} ite${count === 1 ? 'm' : 'ns'}`, `Bag · ${count} item${count === 1 ? '' : 's'}`) : `${cost ? '−' : ''}${formatGp(cost)}`}</Box>
               <Box component="span" sx={{ fontSize: 12, color: after < 0 ? status.warning : chrome.textSoft, fontWeight: after < 0 ? 700 : 400 }}>
-                {phone ? `${cost ? '−' : ''}${formatGp(cost)} · ` : ''}{after < 0 ? tr(`⚠ passa em ${formatGp(-after)}`, `⚠ over by ${formatGp(-after)}`) : tr(`sobra ${formatGp(after)}`, `${formatGp(after)} left`)}</Box>
+                {missingPrice ? tr('Saldo parcial · há itens sem preço', 'Partial balance · unpriced items') : <>{phone ? `${cost ? '−' : ''}${formatGp(cost)} · ` : ''}{after < 0 ? tr(`⚠ passa em ${formatGp(-after)}`, `⚠ over by ${formatGp(-after)}`) : tr(`sobra ${formatGp(after)}`, `${formatGp(after)} left`)}</>}</Box>
             </Box>
             {bag.length > 0 && !phone && (
               <Button size="small" onClick={() => setBag([])} sx={{ color: chrome.text, borderColor: chrome.lineStrong }} variant="outlined">{tr('Esvaziar', 'Empty')}</Button>
