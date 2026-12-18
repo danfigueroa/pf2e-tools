@@ -56,12 +56,20 @@ de `progression` só para o GM no servidor, `state.history` com `kind` novo nos 
 - **Reconciliação do catálogo:** contra o publicado, das 556 referências de característica 544 resolvem, 11 não têm ID
   e 1 falta (Vigilant Senses do Swashbuckler, 11º). As 287 "ausentes" do plano eram do recorte de testes.
 - **Achados e correções:** aumento extra do Stylish Tricks (`3ac189d`); aviso falso das armas de fogo do Gunslinger
-  (`e684111`); magia de warden a mestre no Masterful Hunter (`561a84f`). Rogue com marciais em expert no 5º confere
-  com o Weapon Tricks do Remaster (Player Core pg. 164).
-- **Lacunas estáticas que seguem (no MATRIZ-COBERTURA.md):** bombas do Alchemist (a graduação já é calculada, mas não
-  existe golpe com bomba no Criador nem na Ficha); "casting: mixed" do Animist; magias por elemento do Sorcerer
-  Elemental e Genie (5.4).
-- **Falta no lote A:** graduações de cada nível depois do 1º contra o texto de cada característica; conferir um a um os
+  (`e684111`); magia de warden a mestre no Masterful Hunter (`561a84f`); armadura do Warpriest no 13º (`1885f03`);
+  armadura média do Ruffian (`572bfc4`). Rogue com marciais em expert no 5º confere com o Weapon Tricks do Remaster
+  (Player Core pg. 164).
+- **Graduações nível a nível** (`98813da`): o gabarito lê as subidas das seções de característica da página da classe
+  (leitor próprio, separado do catálogo) e a matriz acusa falta ou sobra do 2º nível em diante. Limite: treino que a
+  subclasse dá já no 1º não é conferido (a base é o próprio motor no 1º); foi assim que o Ruffian escapou até a sobra do
+  13º aparecer.
+- **Aguarda reimportar o catálogo** (`835742e`, aliases no `corrections.json`): Inventor sem Resolve, Alertness e
+  Juggernaut; Swashbuckler sem Perception Mastery; Thaumaturge sem Lightning Reflexes. As entradas estão no catálogo, só
+  a referência da classe não aponta para elas. Vale com `node --env-file=.env scripts/import-rules.mjs --mechanics-only`
+  e a publicação, que grava em produção e precisa do aval do usuário. Ainda sem alias (do 1º nível, sem graduação):
+  Oracular Curse, Revelation Spells, Bloodline Spells e Exploit Vulnerability; e o Perception Mastery do Thaumaturge
+  aponta para o do Commander (mesmo efeito, descrição de outra classe).
+- **Falta no lote A:** conferir um a um os
   efeitos situacionais listados; comparar Criador × Ficha × Iniciativa. **Lotes B e C** (arquétipos e variantes;
   companheiros especiais, eidolon, construto e legado) não começaram.
 

@@ -573,7 +573,7 @@ desde então: progressão da doutrina do Cleric, conjuradores de arquétipo e "T
 - M3: aceite com o GM e um jogador de cada mesa.
 - M4: um personagem novo por mesa criado do zero no celular; subir de nível em menos de 5 minutos; CA-02 e CA-06.
 
-**Onda 5 (P3), lote A em andamento.** Matriz de cobertura por classe, ramo e nível contra o gabarito da AON, no catálogo publicado (`b277d55`; resultado em [MATRIZ-COBERTURA.md](MATRIZ-COBERTURA.md)). Correções que ela achou: Stylish Tricks (`3ac189d`), Gunslinger (`e684111`), Masterful Hunter (`561a84f`). Modelo: Opus 5.5, implementação e revisão na própria sessão; revisão independente pendente.
+**Onda 5 (P3), lote A em andamento.** Matriz de cobertura por classe, ramo e nível contra o gabarito da AON, no catálogo publicado (`b277d55`; resultado em [MATRIZ-COBERTURA.md](MATRIZ-COBERTURA.md)). Correções que ela achou: Stylish Tricks (`3ac189d`), Gunslinger (`e684111`), Masterful Hunter (`561a84f`), Warpriest no 13º (`1885f03`), Ruffian (`572bfc4`). Graduações de cada nível contra a página da classe (`98813da`); aliases do Inventor, Swashbuckler e Thaumaturge para a próxima importação (`835742e`). Modelo: Opus 5.5, implementação e revisão na própria sessão; revisão independente pendente.
 
 **Campo "Access" da AON (adiado, decisão do usuário em 2026-12-18)**
 - O que é: a linha "Access" de talentos, ancestralidades, itens e magias incomuns diz quem pode escolhê-los sem licença do GM (ser de tal nação, ter tal talento). O plano 4A pede mostrá-la no seletor.
