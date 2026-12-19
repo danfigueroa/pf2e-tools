@@ -1,3 +1,4 @@
+import { Crest } from './Crest';
 import type { ReactNode } from 'react';
 import { Box, ButtonBase, type SxProps, type Theme } from '@mui/material';
 import { displayFont, gold, greenInk, ink, parchment, rule, status, TRADITION_COLORS } from '../../../theme';
@@ -107,12 +108,12 @@ export function Gauge({ icon, label, value, small, tone = 'ok', children, foot, 
   const bg = tone === 'error' ? tint.error : tone === 'warn' ? tint.warn : parchment.paper;
   const body = (
     <>
+      <Crest size={36}><StrokeIcon d={icon} size={18} /></Crest>
       <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 0.75, fontSize: { xs: 10, sm: 11 }, fontWeight: 700, letterSpacing: '.1em', textTransform: 'uppercase', color: tone === 'error' ? status.error : ink.secondary }}>
-        <StrokeIcon d={icon} size={14} sx={{ display: { xs: 'none', sm: 'block' } }} />
         {tone !== 'ok' && <span aria-hidden>{tone === 'error' ? '✗' : '⚠'}</span>}
-        <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</Box>
+        <Box component="span" sx={{ overflowWrap: 'anywhere' }}>{label}</Box>
       </Box>
-      <Box component="span" sx={{ fontFamily: displayFont, fontWeight: 700, lineHeight: 1, fontSize: compact ? 18 : { xs: 16, sm: 22 }, color: tone === 'error' ? status.error : ink.primary, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+      <Box component="span" sx={{ fontFamily: displayFont, fontWeight: 700, fontSize: compact ? 18 : { xs: 16, sm: 22 }, color: tone === 'error' ? status.error : ink.primary, fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere', lineHeight: 1.2 }}>
         {value}{small && <Box component="small" sx={{ font: '600 13px "Source Sans 3", sans-serif', fontSize: { xs: 11, sm: 13 }, color: ink.secondary, ml: 0.5 }}>{small}</Box>}
       </Box>
       {children}
@@ -120,7 +121,7 @@ export function Gauge({ icon, label, value, small, tone = 'ok', children, foot, 
     </>
   );
   const sx: SxProps<Theme> = {
-    bgcolor: bg, border: `1px solid ${border}`, borderRadius: '8px', boxShadow: warmShadow, p: { xs: '8px 10px', sm: '10px 12px' },
+    background: `linear-gradient(145deg, ${tint.gold}, transparent 60%), ${bg}`, border: `1px solid ${border}`, borderRadius: '14px', boxShadow: warmShadow, p: { xs: '8px 10px', sm: '10px 12px' },
     display: 'flex', flexDirection: 'column', gap: { xs: 0.625, sm: 0.875 }, minWidth: 0, textAlign: 'left', alignItems: 'stretch', color: 'inherit',
   };
   return onClick ? <ButtonBase onClick={onClick} data-view="" sx={sx}>{body}</ButtonBase> : <Box sx={sx}>{body}</Box>;
@@ -133,7 +134,8 @@ export function Meter({ fraction, mark, tone = 'ok', label }: { fraction: number
   return (
     <Box role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}
       sx={{ position: 'relative', height: { xs: 6, sm: 10 }, borderRadius: 999, bgcolor: parchment.sunken }}>
-      <Box sx={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${pct}%`, borderRadius: 999, bgcolor: fill }} />
+      <Box sx={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${pct}%`, borderRadius: 999, bgcolor: fill,
+        '@media (prefers-reduced-motion: no-preference)': { transition: 'width 360ms ease-out, background-color 250ms' } }} />
       {mark !== undefined && <Box aria-hidden sx={{ position: 'absolute', top: -3, bottom: -3, left: `${Math.max(0, Math.min(1, mark)) * 100}%`, width: '2px', borderRadius: '1px', bgcolor: ink.secondary }} />}
     </Box>
   );
