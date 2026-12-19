@@ -213,19 +213,42 @@ export function archetypeBreadth(markdown) {
  * Conjuração de arquétipo (Player Core pg. 215), lida do texto da dedicação: "Your key spellcasting attribute for X
  * archetype spells is Y, and they are <tradição> X spells"; "You can prepare two cantrips each day" (preparado) ou
  * "a spell repertoire with two … cantrips" (espontâneo). Psi cantrip não conta como truque de espaço.
+ * Também as formas fora do molde, todas da AON: nome de duas palavras e atributo à escolha ("for hedge mage archetype
+ * spells is your choice of Intelligence or Wisdom", Impossible Magic pg. 94), sem "archetype" ("for infernal
+ * pactbreaker spells", Cheliax pg. 126) e "for these spells" com repertório ou truques preparados (Prophet of
+ * Kalistrade, Beast Gunner, Oatia Skysage, Eldritch Archer), em que a classe é o nome da dedicação. A tradição sai do
+ * texto, de uma lista fechada ("from either the arcane or primal spell list") ou da perícia escolhida na dedicação
+ * ("a tradition associated with the skill chosen", Hedge Mage); sem nenhuma, o motor pede a escolha.
  */
-export function dedicationCasting(markdown) {
-    const text = String(markdown ?? '').replace(/<[^>]+>/g, ' ').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\s+/g, ' ')
-    const key = /key spellcasting attribute for ([a-z]+) archetype spells is ([a-z ]+?)(?:,|\.)/i.exec(text)
-    if (!key) return undefined
-    const attr = ATTRIBUTES[key[2].trim().charAt(0).toUpperCase() + key[2].trim().slice(1)]
-    const tradition = /they are (arcane|divine|occult|primal) /i.exec(text)?.[1]?.toLowerCase()
+export function dedicationCasting(markdown, name = '') {
+    const text = String(markdown ?? '').replace(/<[^>]+>/g, ' ').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\s+/g, ' ').replace(/’/g, "'")
+    const key = /key spellcasting (?:attribute|ability) for (?:the )?([a-z][a-z' -]*?) (?:archetype )?spells is ((?:your choice of |either )?[A-Za-z]+(?: or [A-Za-z]+)?)/i.exec(text)
+    if (!key || /^(?:[a-z]+ )?focus$/i.test(key[1])) return undefined
+    const these = /^these$/i.test(key[1])
     const prepared = /prepare (one|two|three|four) (?:common )?cantrips?\b/i.exec(text)
-    const repertoire = /repertoire with (one|two|three|four) (?:standard psi |common )?cantrips?\b/i.exec(text)
+    const repertoire = /repertoire with (one|two|three|four) (?:of the following |standard psi |common (?:[a-z]+ )?)?cantrips?\b/i.exec(text)
     const psi = /psi cantrip/i.test(text)
     const type = prepared ? 'prepared' : repertoire ? 'spontaneous' : undefined
+    // "These spells" sem repertório nem truques preparados é magia de foco ou inata (Cultivator, Razmiran Priest).
+    if (these && !type) return undefined
+    const named = these ? String(name).replace(/ Dedication$/i, '') : key[1]
+    const attributes = [...key[2].replace(/^(?:your choice of|either) /i, '').matchAll(/[A-Za-z]+/g)].map((m) => m[0]).filter((w) => !/^or$/i.test(w))
+        .map((w) => ATTRIBUTES[w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()]).filter((a) => a && a !== 'free')
+    const T = '(arcane|divine|occult|primal)'
+    const either = new RegExp(`from either the ${T} or ${T} spell list`, 'i').exec(text)
+    const tradition = (new RegExp(`they(?: are|'re) ${T} `, 'i').exec(text) ?? new RegExp(`cast these spells as ${T} spells`, 'i').exec(text)
+        ?? new RegExp(`common ${T} cantrips`, 'i').exec(text) ?? new RegExp(`cantrips from the ${T} spell list`, 'i').exec(text)
+        ?? new RegExp(`trained in ${T} spell attack`, 'i').exec(text))?.[1]?.toLowerCase()
+    const traditionSkill = /tradition associated with the skill chosen/i.test(text)
     const count = prepared ? NUMBER_WORDS[prepared[1].toLowerCase()] : repertoire && !psi ? NUMBER_WORDS[repertoire[1].toLowerCase()] : 0
-    return compact({ className: key[1].charAt(0).toUpperCase() + key[1].slice(1).toLowerCase(), attribute: attr, tradition, type, cantrips: count })
+    const own = String(name).replace(/ Dedication$/i, '').trim()
+    const className = own.toLowerCase() === named.trim().toLowerCase() ? own
+        : named.trim().split(/\s+/).map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ')
+    return compact({
+        className, attribute: attributes.length === 1 ? attributes[0] : undefined, attributes: attributes.length > 1 ? attributes : undefined,
+        tradition: either ? undefined : tradition, traditions: either ? [either[1].toLowerCase(), either[2].toLowerCase()] : undefined,
+        traditionSkill: traditionSkill || undefined, type, cantrips: count,
+    })
 }
 
 const USES = [[/\bat will\b/, 0], [/\bonce (?:per|a|each) day\b|\bonce before your next daily preparations\b|^once per day\b/, 1],
@@ -551,7 +574,7 @@ export function deriveRuleData(category, data, entry) {
         return steps.length ? withNotes('doctrine', { steps }) : null
     }
     case 'feat': {
-        const casting = /dedication$/i.test(String(entry?.name ?? '')) ? dedicationCasting(entry?.markdown) : undefined
+        const casting = /dedication$/i.test(String(entry?.name ?? '')) ? dedicationCasting(entry?.markdown, entry?.name) : undefined
         const breadth = archetypeBreadth(entry?.markdown)
         const innate = [...innateSpells(entry?.markdown, unsupported), ...mythicMagic(entry?.markdown)]
         if (!casting && !breadth && !innate.length && !unsupported.length) return null
