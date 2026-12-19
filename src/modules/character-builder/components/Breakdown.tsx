@@ -50,7 +50,10 @@ export function Breakdown({ value, label, parts, note, sx }: {
       <ButtonBase onClick={(e) => { e.stopPropagation(); setAnchor(e.currentTarget); }} data-view=""
         aria-label={tr(`${label} ${String(value)}, ver a conta`, `${label} ${String(value)}, see the math`)}
         sx={[{ font: 'inherit', fontWeight: 700, color: 'inherit', borderRadius: '4px', px: '2px', textDecoration: 'underline dotted', textUnderlineOffset: '3px',
-          textDecorationThickness: '1px', fontVariantNumeric: 'tabular-nums' }, ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]}>{value}</ButtonBase>
+          textDecorationThickness: '1px', fontVariantNumeric: 'tabular-nums',
+          // Alvo de toque ≥ 40 px sem mexer na linha da tabela: a área de clique cresce por um pseudo-elemento invisível.
+          '@media (pointer: coarse)': { position: 'relative', '&::after': { content: '""', position: 'absolute', inset: '-9px -10px' } } },
+          ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]}>{value}</ButtonBase>
       <BreakdownPopover anchor={anchor} onClose={() => setAnchor(null)} title={`${label} ${String(value)}`} parts={parts} note={note} />
     </>
   );
