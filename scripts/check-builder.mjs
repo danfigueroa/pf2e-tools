@@ -373,6 +373,41 @@ console.log('Arcane Breadth e afins (Player Core pg. 223)')
     expect('Bloodline Breadth também soma ao repertório, menos nos dois ranks mais altos', rep([...sorc, { entry: feat('Bloodline Breadth', { feat: { breadth: { className: 'Sorcerer', repertoire: true } } }), slot: 'b' }]), [2, 2, 2, 2, 1, 1, 0, 0, 0, 0, 0])
 }
 
+console.log('Conjuradores de arquétipo fora do molde (Hedge Mage, Prophet of Kalistrade, Beast Gunner)')
+{
+    const { dedicationCasting } = await import('../api/_lib/rules-derived.js')
+    // Trechos da AON (Impossible Magic pg. 94; Lost Omens The Grand Bazaar pg. 85; Guns & Gears pg. 166; Cheliax pg. 126).
+    expect('leitura: atributo à escolha, tradição pela perícia, nome de duas palavras', dedicationCasting('You gain the Cast a Spell activity. Your key spellcasting attribute for hedge mage archetype spells is your choice of Intelligence or Wisdom, and they are hedge mage spells of a tradition associated with the skill chosen for this dedication. You can prepare two cantrips from your keepsake each day.', 'Hedge Mage Dedication'),
+        { className: 'Hedge Mage', attributes: ['int', 'wis'], traditionSkill: true, type: 'prepared', cantrips: 2 })
+    expect('leitura: "for these spells" com repertório e tradição', dedicationCasting('You gain a spell repertoire with two common occult cantrips, plus either prestidigitation or read aura. Your key spellcasting attribute for these spells is Charisma, and they’re occult spells.', 'Prophet of Kalistrade Dedication'),
+        { className: 'Prophet of Kalistrade', attribute: 'cha', tradition: 'occult', type: 'spontaneous', cantrips: 2 })
+    expect('leitura: tradição numa lista fechada', dedicationCasting('You gain a spell repertoire with one cantrip of your choice, from either the arcane or primal spell list. Your key spellcasting ability for these spells is either Charisma or Intelligence, chosen when you take this feat.', 'Beast Gunner Dedication'),
+        { className: 'Beast Gunner', attributes: ['cha', 'int'], traditions: ['arcane', 'primal'], type: 'spontaneous', cantrips: 1 })
+    expect('leitura: sem "archetype" no texto', dedicationCasting('You can prepare two cantrips each day from your folio. Your key spellcasting attribute for infernal pactbreaker spells is Intelligence, and they are divine infernal pactbreaker spells.', 'Infernal Pactbreaker Dedication'),
+        { className: 'Infernal Pactbreaker', attribute: 'int', tradition: 'divine', type: 'prepared', cantrips: 2 })
+    expect('leitura: foco e "these spells" sem truques ficam de fora', [dedicationCasting('Your key spellcasting attribute for Rivethun focus spells is Wisdom.', 'Rivethun Emissary Dedication'),
+        dedicationCasting('You gain the adapt self domain spell as a focus spell. Your key spellcasting attribute for these spells is Wisdom.', 'Cultivator Dedication')], [undefined, undefined])
+
+    const { compileArchetypeCasters } = await import('../src/modules/character-builder/engine/spells.ts')
+    const feat = (name, extra = {}) => ({ id: `feat:t-${name}`, name, type: 'feat', source: { id: 's' }, aon: { id: 'x' }, remaster: true, ...extra })
+    const ctx = (mod) => ({ level: 8, mod: { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0, ...mod }, keyAttribute: 'str', table: fixture['core/tables'].spellSlots.archetype, classByName: () => undefined })
+    const hedge = feat('Hedge Mage Dedication', { feat: { archetype: ['Hedge Mage'], casting: { className: 'Hedge Mage', attributes: ['int', 'wis'], traditionSkill: true, type: 'prepared', cantrips: 2 } },
+        rules: [{ key: 'ChoiceSet', flag: 'hedgeMage', choices: [{ value: { skill: 'nature', rank: 1 } }] }] })
+    const run = (taken, choices, mod) => {
+        const pending = []
+        const caster = compileArchetypeCasters({ choices }, taken.map((entry) => ({ entry, slot: 'class-feat-2' })), ctx(mod), pending, [], new Set())[0]
+        return { caster, pending: pending.map((p) => p.key) }
+    }
+    const h = run([hedge, feat('Basic Hedge Mage Spellcasting', { feat: { archetype: ['Hedge Mage'] } })], { 'class-feat-2/choice:hedgeMage': { value: 'nature' } }, { wis: 3, int: 2 })
+    expect('Hedge Mage: Natureza dá primal; Sabedoria, a maior; espaço básico pela tabela', [h.caster.tradition, h.caster.attribute, h.caster.attributeChoice?.options, h.caster.perDay[0], h.caster.perDay[1] > 0], ['primal', 'wis', ['int', 'wis'], 2, true])
+    expect('Hedge Mage sem a perícia: a tradição fica pendente na escolha da dedicação', run([hedge], {}, { int: 3 }).pending, ['class-feat-2/choice:hedgeMage'])
+    const prophet = feat('Prophet of Kalistrade Dedication', { feat: { archetype: ['Prophet of Kalistrade'], casting: { className: 'Prophet of Kalistrade', attribute: 'cha', tradition: 'occult', type: 'spontaneous', cantrips: 2 } } })
+    expect('Prophet of Kalistrade: o patamar se chama Basic Prophet Spellcasting', run([prophet, feat('Basic Prophet Spellcasting', { feat: { archetype: ['Prophet of Kalistrade'] } })], {}, { cha: 3 }).caster.perDay[1] > 0, true)
+    const gunner = feat('Beast Gunner Dedication', { feat: { archetype: ['Beast Gunner'], casting: { className: 'Beast Gunner', attributes: ['cha', 'int'], traditions: ['arcane', 'primal'], type: 'spontaneous', cantrips: 1 } } })
+    const g = run([gunner], { 'spell-tradition-beast-gunner': { value: 'primal' } }, { int: 2 })
+    expect('Beast Gunner: tradição da lista fechada e opções para a tela', [g.caster.tradition, g.caster.traditionOptions, g.caster.attribute], ['primal', ['arcane', 'primal'], 'int'])
+}
+
 console.log('Predicado de posse do Foundry (Ranger Expertise, Player Core pg. 152)')
 {
     const { ownedPredicate } = await import('../src/modules/character-builder/engine/feats.ts')
@@ -1426,6 +1461,17 @@ const synthFeat = (id, name, level, archetype, traits = ['Archetype'], extra = {
         [lock(run({ 'class-feat-2': id('t-mag'), 'class-feat-4': id('t-hal') }), 'class-feat-4'), lock(run({ 'class-feat-2': id('t-mag'), 'class-feat-4': id('t-medic') }), 'class-feat-4')], [[], ['warn']])
     expect('dedicação legada conta os talentos do arquétipo sucessor (Hellknight Armiger → Hellknight)',
         lock(run({ 'class-feat-2': id('feat-907'), 'class-feat-4': id('t-hk-1'), 'class-feat-6': id('t-hk-2'), 'class-feat-8': id('t-medic') }), 'class-feat-8'), [])
+    // Hedge Mage (Impossible Magic pg. 94): "trained in that skill, or expert if you were already trained"; o Foundry põe a perícia e o rank no valor.
+    {
+        const hedge = { ...ded('feat-9326', 'Hedge Mage Dedication', ['Hedge Mage']), rules: [
+            { key: 'ChoiceSet', flag: 'hedgeMage', choices: ['arcana', 'nature', 'athletics'].flatMap((skill) => [{ value: { rank: 2, skill } }, { value: { rank: 1, skill } }]) },
+            { key: 'ActiveEffectLike', mode: 'upgrade', path: 'system.skills.{item|flags.system.rulesSelections.hedgeMage.skill}.rank', value: '{item|flags.system.rulesSelections.hedgeMage.rank}' }] }
+        const hRules = buildRulesIndex([[hedge], ...Object.values(fixture).filter(Array.isArray)], fixture['core/languages'])
+        const at = (skill) => compileBuild({ ...hf, level: 2, choices: { ...hf.choices, 'class-feat-2': id('feat-9326'), 'class-feat-2/choice:hedgeMage': { value: skill } } }, { rules: hRules })
+        const child = at('nature').featChildren.find((c) => c.key === 'class-feat-2/choice:hedgeMage')
+        expect('Hedge Mage: a escolha oferece as perícias; treina a nova e faz especialista na já treinada', [child?.kind, child?.options?.map((o) => o.value),
+            at('nature').skills.rank.nature, at('athletics').skills.rank.athletics], ['skill', ['arcana', 'nature', 'athletics'], 1, 2])
+    }
     expect('Multitalented dá a dedicação por cima da trava (Player Core pg. 65)', run({ 'class-feat-2': id('t-acro'), 'ancestry-feat-9': id('t-multi'), 'ancestry-feat-9/choice:multitalented': id('t-medic') })
         .warnings.filter((w) => w.code === 'DEDICATION_LOCK').length, 0)
 

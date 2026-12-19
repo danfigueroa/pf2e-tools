@@ -538,6 +538,7 @@ function compileSkills(state, background, cls, intMod1, intGains, skillIncreaseL
     while (pendingFeatTraining.length && pendingFeatTraining[0].level <= level) {
       const t = pendingFeatTraining.shift();
       if (get(t.ref) === 0) set(t.ref, 1);
+      else if (t.expertIfTrained && get(t.ref) === 1) set(t.ref, 2);
     }
   };
   const increases = skillIncreaseLevels.map((level) => ({ level, key: `skill-increase-${level}`, label: tr(`Aumento de per\xEDcia (n\xEDvel ${level})`, `Skill increase (level ${level})`), options: [] }));
@@ -922,7 +923,11 @@ function compileFeats(state, slots, rules, ctx, warnings) {
         const raw = state.choices[key];
         const chosen = raw && ("value" in raw ? raw.value : "id" in raw ? raw.id : void 0);
         const child = { key, parent: slot, label: `${entry.name}: ${tr("escolha", "choice")}`, level: slotLevel, kind: "value", chosen };
-        if (Array.isArray(rule.choices)) {
+        const skillOf = (c) => c.value && typeof c.value === "object" && typeof c.value.skill === "string" ? c.value.skill : void 0;
+        if (Array.isArray(rule.choices) && rule.choices.length && rule.choices.every((c) => skillOf(c) && SKILL_KEYS.includes(skillOf(c)))) {
+          child.kind = "skill";
+          child.options = [...new Set(rule.choices.map((c) => skillOf(c)))].map((v) => ({ value: v, label: v }));
+        } else if (Array.isArray(rule.choices)) {
           child.options = rule.choices.filter((c) => typeof c.value === "string").map((c) => ({ value: c.value, label: typeof c.label === "string" ? c.label : c.value }));
         } else if (rule.choices && typeof rule.choices === "object") {
           const spec = rule.choices;
@@ -3543,6 +3548,7 @@ function focusGrants(state, sources, level, rules, pending, used, missing) {
   return { granted, choices };
 }
 var TRADITIONS = ["arcane", "divine", "occult", "primal"];
+var SKILL_TRADITION = { arcana: "arcane", nature: "primal", occultism: "occult", religion: "divine" };
 var SPELLBOOK_CLASSES = /* @__PURE__ */ new Set(["wizard", "magus"]);
 var SUBCLASS_TRADITION = {
   "bloodline-19": "occult",
@@ -4049,10 +4055,15 @@ function compileArchetypeCasters(state, taken, ctx, pending, warnings, used) {
     if (bloodrager) {
       const skill = state.choices[`${slot}/choice:skill`];
       if (skill && "value" in skill) tradition = skill.value === "arcana" ? "arcane" : skill.value === "religion" ? "divine" : null;
+    } else if (!tradition && casting.traditionSkill) {
+      const flag = entry.rules?.find((r) => r.key === "ChoiceSet" && typeof r.flag === "string")?.flag;
+      const skill = flag ? state.choices[`${slot}/choice:${flag}`] : void 0;
+      tradition = skill && "value" in skill ? SKILL_TRADITION[skill.value] ?? null : null;
+      if (!tradition) pending.push({ key: flag ? `${slot}/choice:${flag}` : `spells:${key}`, label: tr(`Per\xEDcia da dedica\xE7\xE3o ${cls} (define a tradi\xE7\xE3o)`, `${cls} dedication skill (sets the tradition)`), level: 1, missing: 1 });
     } else if (!tradition) {
       const subclass = ctx.subclassFor?.(slot);
       if (subclass) tradition = subclassTradition(subclass, state, slot) ?? null;
-      const options = ctx.classByName(cls)?.class?.casting?.traditions ?? [];
+      const options = casting.traditions ?? ctx.classByName(cls)?.class?.casting?.traditions ?? [];
       const choiceKey2 = `spell-tradition-${slug}`;
       used.add(choiceKey2);
       if (!tradition && options.length === 1) tradition = options[0];
@@ -4065,7 +4076,16 @@ function compileArchetypeCasters(state, taken, ctx, pending, warnings, used) {
     let attribute;
     let attributeChoice;
     if (casting.attribute) attribute = casting.attribute;
-    else {
+    else if (casting.attributes?.length) {
+      const pool = casting.attributes;
+      const choiceKey2 = `spell-attribute-${slug}`;
+      used.add(choiceKey2);
+      const raw = state.choices[choiceKey2];
+      const picked = raw && "value" in raw ? pool.find((a) => a === raw.value) : void 0;
+      const best = Math.max(...pool.map((a) => ctx.mod[a]));
+      attribute = picked ?? (ctx.keyAttribute && pool.includes(ctx.keyAttribute) && ctx.mod[ctx.keyAttribute] === best ? ctx.keyAttribute : pool.find((a) => ctx.mod[a] === best));
+      attributeChoice = { key: choiceKey2, options: pool, chosen: picked };
+    } else {
       const options = prerequisiteAttributes(entry.prerequisites?.text);
       if (options.length) {
         const qualified = options.filter((a) => ctx.mod[a] >= 2);
@@ -4091,13 +4111,14 @@ function compileArchetypeCasters(state, taken, ctx, pending, warnings, used) {
         warnings.push({ code: "ARCHETYPE_ATTRIBUTE", level: "info", ref: "spells", message: tr(`${cls} (arqu\xE9tipo): atributo de conjura\xE7\xE3o assumido como o atributo-chave; confira.`, `${cls} (archetype): spellcasting attribute assumed to be the key attribute; check it.`) });
       }
     }
+    const archetype = (entry.feat?.archetype?.[0] ?? entry.name.replace(/ Dedication$/i, "")).toLowerCase();
     const tiers = ["basic", "expert", "master"];
     const bloodMagic = { basic: "feat:feat-7241", expert: "feat:feat-7245", master: "feat:feat-7246" };
     const perDay = Array.from({ length: 11 }, () => 0);
     perDay[0] = casting.cantrips ?? 0;
     let rank = 1;
     for (const tier of tiers) {
-      const hasTier = bloodrager ? takenIds.has(bloodMagic[tier]) : names2.has(`${tier} ${cls.toLowerCase()} spellcasting`);
+      const hasTier = bloodrager ? takenIds.has(bloodMagic[tier]) : names2.has(`${tier} ${cls.toLowerCase()} spellcasting`) || taken.some((t) => (t.entry.feat?.archetype ?? []).some((a) => a.toLowerCase() === archetype) && new RegExp(`^${tier} [a-z' -]+ spellcasting$`, "i").test(t.entry.name));
       if (!hasTier) continue;
       if (tier === "expert") rank = Math.max(rank, 2);
       if (tier === "master") rank = Math.max(rank, 3);
@@ -4130,6 +4151,7 @@ function compileArchetypeCasters(state, taken, ctx, pending, warnings, used) {
       spellbook: casting.type === "prepared" && SPELLBOOK_CLASSES.has(cls.toLowerCase()),
       source: "Player Core pg. 215",
       ...attributeChoice ? { attributeChoice } : {},
+      ...casting.traditions?.length ? { traditionOptions: casting.traditions } : {},
       ...repertoire && !bloodrager ? { known: { kind: "repertoire", name: tr("Repert\xF3rio", "Repertoire"), source: "Player Core pg. 215", perRank: repertoire } } : {}
     };
     if (repertoire && !bloodrager) {
@@ -5386,7 +5408,13 @@ function compileSnapshot(state, baseCtx) {
     if (at > level || !choice2 || !("id" in choice2)) return [];
     const entry = rules.get(choice2.id);
     return (entry?.rules ?? []).flatMap((r2) => {
-      if (r2.key !== "ActiveEffectLike" || r2.mode !== "upgrade" || r2.value !== 1 || r2.predicate || r2.situational || typeof r2.path !== "string") return [];
+      if (r2.key !== "ActiveEffectLike" || r2.mode !== "upgrade" || r2.predicate || r2.situational || typeof r2.path !== "string") return [];
+      const paired = /^system\.skills\.\{item\|flags\.system\.rulesSelections\.([A-Za-z]+)\.skill\}\.rank$/.exec(r2.path)?.[1];
+      if (paired && r2.value === `{item|flags.system.rulesSelections.${paired}.rank}`) {
+        const picked3 = state.choices[`${key}/choice:${paired}`];
+        return picked3 && "value" in picked3 ? [{ ref: `skill:${picked3.value}`, level: at, source: entry.name, expertIfTrained: true }] : [];
+      }
+      if (r2.value !== 1) return [];
       const fixed = /^system\.skills\.([a-z]+)\.rank$/.exec(r2.path)?.[1];
       const flag = /^system\.skills\.\{item\|flags\.system\.rulesSelections\.([A-Za-z]+)\}\.rank$/.exec(r2.path)?.[1];
       const picked2 = flag ? state.choices[`${key}/choice:${flag}`] : void 0;

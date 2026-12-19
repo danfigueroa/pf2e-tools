@@ -178,7 +178,13 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
                 const raw = state.choices[key]
                 const chosen = raw && ('value' in raw ? raw.value : 'id' in raw ? raw.id : undefined)
                 const child: ChildSlot = { key, parent: slot, label: `${entry.name}: ${tr('escolha', 'choice')}`, level: slotLevel, kind: 'value', chosen }
-                if (Array.isArray(rule.choices)) {
+                const skillOf = (c: { value?: unknown }) => (c.value && typeof c.value === 'object' && typeof (c.value as { skill?: unknown }).skill === 'string'
+                    ? (c.value as { skill: string }).skill : undefined)
+                if (Array.isArray(rule.choices) && rule.choices.length && (rule.choices as { value?: unknown }[]).every((c) => skillOf(c) && (SKILL_KEYS as string[]).includes(skillOf(c)!))) {
+                    // Perícia com o rank no valor ({ skill, rank }, um par por predicado de rank atual: Hedge Mage): a escolha é a perícia.
+                    child.kind = 'skill'
+                    child.options = [...new Set((rule.choices as { value?: unknown }[]).map((c) => skillOf(c)!))].map((v) => ({ value: v, label: v }))
+                } else if (Array.isArray(rule.choices)) {
                     child.options = (rule.choices as { value?: unknown; label?: unknown }[])
                         .filter((c) => typeof c.value === 'string')
                         .map((c) => ({ value: c.value as string, label: typeof c.label === 'string' ? c.label : (c.value as string) }))

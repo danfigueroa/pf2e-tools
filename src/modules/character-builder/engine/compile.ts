@@ -515,7 +515,15 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         if (at > level || !choice || !('id' in choice)) return []
         const entry = rules.get(choice.id)
         return (entry?.rules ?? []).flatMap((r) => {
-            if (r.key !== 'ActiveEffectLike' || r.mode !== 'upgrade' || r.value !== 1 || r.predicate || r.situational || typeof r.path !== 'string') return []
+            if (r.key !== 'ActiveEffectLike' || r.mode !== 'upgrade' || r.predicate || r.situational || typeof r.path !== 'string') return []
+            // "Trained in that skill, or expert if you were already trained" (Hedge Mage, Impossible Magic pg. 94): o rank vem
+            // da mesma escolha ({ skill, rank }).
+            const paired = /^system\.skills\.\{item\|flags\.system\.rulesSelections\.([A-Za-z]+)\.skill\}\.rank$/.exec(r.path)?.[1]
+            if (paired && r.value === `{item|flags.system.rulesSelections.${paired}.rank}`) {
+                const picked = state.choices[`${key}/choice:${paired}`]
+                return picked && 'value' in picked ? [{ ref: `skill:${picked.value}`, level: at, source: entry!.name, expertIfTrained: true }] : []
+            }
+            if (r.value !== 1) return []
             const fixed = /^system\.skills\.([a-z]+)\.rank$/.exec(r.path)?.[1]
             const flag = /^system\.skills\.\{item\|flags\.system\.rulesSelections\.([A-Za-z]+)\}\.rank$/.exec(r.path)?.[1]
             const picked = flag ? state.choices[`${key}/choice:${flag}`] : undefined

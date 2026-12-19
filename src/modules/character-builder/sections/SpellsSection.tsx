@@ -518,7 +518,7 @@ export function SpellsSection({ state, update, compiled, canEdit, core, index, m
     const isArchetype = caster.key.startsWith('archetype:');
     const traditionKey = isArchetype ? caster.key.replace('archetype:', 'spell-tradition-') : 'spell-tradition';
     const archetypeClass = isArchetype ? core.classes.find((entry) => entry.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') === caster.key.slice('archetype:'.length)) : undefined;
-    const traditions = (isArchetype ? archetypeClass : index.get(state.class.id))?.class?.casting?.traditions ?? [];
+    const traditions = caster.traditionOptions ?? (isArchetype ? archetypeClass : index.get(state.class.id))?.class?.casting?.traditions ?? [];
     const needsTradition = compiled.pending.some((p) => p.key === traditionKey)
       || (caster.key === 'class' || isArchetype) && !!caster.tradition && traditionKey in state.choices
         && state.choices[traditionKey] && 'value' in state.choices[traditionKey] && state.choices[traditionKey].value === caster.tradition;

@@ -79,7 +79,7 @@ export interface SkillOutcome {
 
 export function compileSkills(state: BuildState, background: RuleEntry | undefined, cls: RuleEntry | undefined, intMod1: number,
     intGains: Record<number, number>, skillIncreaseLevels: number[], pending: Pending[], warnings: Warning[], classArchetype?: string,
-    subclassTrained: { ref: string; source: string }[] = [], featTrained: { ref: string; level: number; source: string }[] = []): SkillOutcome {
+    subclassTrained: { ref: string; source: string }[] = [], featTrained: { ref: string; level: number; source: string; expertIfTrained?: boolean }[] = []): SkillOutcome {
     const rank = Object.fromEntries(SKILL_KEYS.map((s) => [s, 0])) as Record<SkillKey, Rank>
     const lores = new Map<string, Rank>()
     const loreNames: Record<string, string> = {}
@@ -199,6 +199,7 @@ export function compileSkills(state: BuildState, background: RuleEntry | undefin
         while (pendingFeatTraining.length && pendingFeatTraining[0].level <= level) {
             const t = pendingFeatTraining.shift()!
             if (get(t.ref) === 0) set(t.ref, 1)
+            else if (t.expertIfTrained && get(t.ref) === 1) set(t.ref, 2)
         }
     }
 

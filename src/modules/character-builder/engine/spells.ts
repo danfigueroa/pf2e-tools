@@ -42,6 +42,8 @@ export interface Caster {
     signatures?: { id: string; learnedRank: number; ranks: number[] }[]
     /** Atributo de dedicação sem atributo fixo: os que o personagem pode usar (o do pré-requisito) e o escolhido. */
     attributeChoice?: { key: string; options: AttributeKey[]; chosen?: AttributeKey }
+    /** Tradições que a fonte de arquétipo aceita (lista fechada do texto); vazio = qualquer uma. */
+    traditionOptions?: Tradition[]
     patronChoice?: { key: string; options: string[]; chosen?: string; from: string }
     fontChoice?: { key: string; options: ('heal' | 'harm')[]; chosen?: 'heal' | 'harm' }
     /** Como o conjurador conhece as magias que prepara ou lança (só a classe; arquétipo fica sem). */
@@ -185,6 +187,8 @@ export function focusGrants(state: BuildState, sources: { aon?: string; name: st
 }
 
 const TRADITIONS: Tradition[] = ['arcane', 'divine', 'occult', 'primal']
+/** Perícia → tradição (Player Core pg. 299, "Magical Traditions"). */
+const SKILL_TRADITION: Record<string, Tradition> = { arcana: 'arcane', nature: 'primal', occultism: 'occult', religion: 'divine' }
 
 /** Classes cujo preparado sai de um grimório (o texto da classe fala em "spellbook"). Dado conferido no texto da AON. */
 const SPELLBOOK_CLASSES = new Set(['wizard', 'magus'])
@@ -813,10 +817,16 @@ export function compileArchetypeCasters(state: BuildState, taken: { entry: RuleE
         if (bloodrager) {
             const skill = state.choices[`${slot}/choice:skill`]
             if (skill && 'value' in skill) tradition = skill.value === 'arcana' ? 'arcane' : skill.value === 'religion' ? 'divine' : null
+        } else if (!tradition && casting.traditionSkill) {
+            // Hedge Mage (Impossible Magic pg. 94): arcana → arcana, nature → primal, occultism → occult, religion → divine.
+            const flag = entry.rules?.find((r) => r.key === 'ChoiceSet' && typeof r.flag === 'string')?.flag as string | undefined
+            const skill = flag ? state.choices[`${slot}/choice:${flag}`] : undefined
+            tradition = skill && 'value' in skill ? SKILL_TRADITION[skill.value] ?? null : null
+            if (!tradition) pending.push({ key: flag ? `${slot}/choice:${flag}` : `spells:${key}`, label: tr(`Perícia da dedicação ${cls} (define a tradição)`, `${cls} dedication skill (sets the tradition)`), level: 1, missing: 1 })
         } else if (!tradition) {
             const subclass = ctx.subclassFor?.(slot)
             if (subclass) tradition = subclassTradition(subclass, state, slot) ?? null
-            const options = ctx.classByName(cls)?.class?.casting?.traditions ?? []
+            const options = casting.traditions ?? ctx.classByName(cls)?.class?.casting?.traditions ?? []
             const choiceKey = `spell-tradition-${slug}`
             used.add(choiceKey)
             if (!tradition && options.length === 1) tradition = options[0] as Tradition
@@ -831,7 +841,17 @@ export function compileArchetypeCasters(state: BuildState, taken: { entry: RuleE
         let attribute: AttributeKey
         let attributeChoice: Caster['attributeChoice']
         if (casting.attribute) attribute = casting.attribute
-        else {
+        else if (casting.attributes?.length) {
+            // À escolha pelo texto da dedicação, sem depender do pré-requisito (Hedge Mage, Beast Gunner).
+            const pool = casting.attributes
+            const choiceKey = `spell-attribute-${slug}`
+            used.add(choiceKey)
+            const raw = state.choices[choiceKey]
+            const picked = raw && 'value' in raw ? pool.find((a) => a === raw.value) : undefined
+            const best = Math.max(...pool.map((a) => ctx.mod[a]))
+            attribute = picked ?? (ctx.keyAttribute && pool.includes(ctx.keyAttribute) && ctx.mod[ctx.keyAttribute] === best ? ctx.keyAttribute : pool.find((a) => ctx.mod[a] === best)!)
+            attributeChoice = { key: choiceKey, options: pool, chosen: picked }
+        } else {
             const options = prerequisiteAttributes(entry.prerequisites?.text)
             if (options.length) {
                 const qualified = options.filter((a) => ctx.mod[a] >= 2)
@@ -855,13 +875,18 @@ export function compileArchetypeCasters(state: BuildState, taken: { entry: RuleE
                 warnings.push({ code: 'ARCHETYPE_ATTRIBUTE', level: 'info', ref: 'spells', message: tr(`${cls} (arquétipo): atributo de conjuração assumido como o atributo-chave; confira.`, `${cls} (archetype): spellcasting attribute assumed to be the key attribute; check it.`) })
             }
         }
+        const archetype = (entry.feat?.archetype?.[0] ?? entry.name.replace(/ Dedication$/i, '')).toLowerCase()
         const tiers = ['basic', 'expert', 'master'] as const
         const bloodMagic = { basic: 'feat:feat-7241', expert: 'feat:feat-7245', master: 'feat:feat-7246' }
         const perDay = Array.from({ length: 11 }, () => 0)
         perDay[0] = casting.cantrips ?? 0
         let rank: Rank = 1
         for (const tier of tiers) {
+            // O nome do patamar nem sempre repete a classe (Basic Prophet Spellcasting, Basic Rivethun Spellcasting): vale o
+            // talento "<Patamar> … Spellcasting" do mesmo arquétipo da dedicação.
             const hasTier = bloodrager ? takenIds.has(bloodMagic[tier]) : names.has(`${tier} ${cls.toLowerCase()} spellcasting`)
+                || taken.some((t) => (t.entry.feat?.archetype ?? []).some((a) => a.toLowerCase() === archetype)
+                    && new RegExp(`^${tier} [a-z' -]+ spellcasting$`, 'i').test(t.entry.name))
             if (!hasTier) continue
             if (tier === 'expert') rank = Math.max(rank, 2) as Rank
             if (tier === 'master') rank = Math.max(rank, 3) as Rank
@@ -892,6 +917,7 @@ export function compileArchetypeCasters(state: BuildState, taken: { entry: RuleE
             dc: 10 + prof + ctx.mod[attribute], attack: prof + ctx.mod[attribute],
             spellbook: casting.type === 'prepared' && SPELLBOOK_CLASSES.has(cls.toLowerCase()), source: 'Player Core pg. 215',
             ...(attributeChoice ? { attributeChoice } : {}),
+            ...(casting.traditions?.length ? { traditionOptions: casting.traditions as Tradition[] } : {}),
             ...(repertoire && !bloodrager ? { known: { kind: 'repertoire' as const, name: tr('Repertório', 'Repertoire'), source: 'Player Core pg. 215', perRank: repertoire } } : {}),
         }
         if (repertoire && !bloodrager) {

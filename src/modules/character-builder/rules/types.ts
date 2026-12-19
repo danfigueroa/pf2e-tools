@@ -123,7 +123,15 @@ export interface RuleEntry {
     doctrine?: { steps: { level: number; proficiencies: { target: string; rank: Rank }[] }[] }
     feat?: { archetype?: string[]; skill?: string[]
         /** Dedicação de arquétipo conjurador (Player Core pg. 215), lida do texto da AON. */
-        casting?: { className?: string; attribute?: AttributeKey; tradition?: string; type?: 'prepared' | 'spontaneous'; cantrips?: number }
+        casting?: {
+            className?: string; attribute?: AttributeKey; tradition?: string; type?: 'prepared' | 'spontaneous'; cantrips?: number
+            /** Atributo à escolha dito no texto ("your choice of Intelligence or Wisdom"). */
+            attributes?: AttributeKey[]
+            /** Tradição numa lista fechada ("from either the arcane or primal spell list"). */
+            traditions?: string[]
+            /** Tradição pela perícia escolhida na dedicação (Hedge Mage, Impossible Magic pg. 94). */
+            traditionSkill?: boolean
+        }
         /** "<Classe> Breadth" (Player Core pg. 223): +1 espaço por rank do arquétipo, menos os dois mais altos. */
         breadth?: { className: string; repertoire?: boolean } }
     /**
