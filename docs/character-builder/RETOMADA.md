@@ -47,7 +47,7 @@ de `progression` só para o GM no servidor, `state.history` com `kind` novo nos 
   320 px. Posição, busca e foco no seletor já se preservavam (o detalhe no celular é gaveta sobre a lista).
 - **Tela:** conferida por páginas isoladas, porque criar rascunho exige login mesmo no modo local.
 
-## Onda 5 — em andamento (lotes A e B feitos; C a seguir)
+## Onda 5 — feita (lotes A, B e C; P3 item 4)
 
 - **Gabarito e matriz:** `scripts/fetch-class-advancement.mjs` congela da AON a tabela de avanço e as proficiências
   iniciais das 29 classes vigentes (`rules-data/class-advancement.json`); `node --env-file=.env
@@ -94,17 +94,42 @@ de `progression` só para o GM no servidor, `state.history` com `kind` novo nos 
   PwL, Classe Dupla e Aumentos Graduais (aviso); Scion of Domora (Gatewalkers) não está no catálogo; Social Purview sem
   regra no Foundry (o jogador põe a dedicação num slot e a trava avisa); os 111 pré-requisitos que ficam com o mestre.
 
+- **Lote C:** legado × Remaster no catálogo publicado: das 8.434 entradas Remaster que substituem outra, 3 apontam para
+  legado ausente; nenhuma linha do `core/remaster` sem destino. As 279 concessões `GrantItem` de talento têm `grantId`
+  que resolve para o talento do mesmo nome, então os 913 grupos de homônimos (quase todos equipamento) não desviam
+  nenhuma concessão. Eidolon e construto ganharam linhas próprias ([MATRIZ-COMPANHEIROS.md](MATRIZ-COMPANHEIROS.md)) e
+  aviso de que as estatísticas não são calculadas (`ea105c0`, `a844ffa`).
+- **P3 item 4:** `node --env-file=.env scripts/check-builder-catalog.mjs [--doc]` compara o catálogo com a AON por
+  categoria ([MATRIZ-CATALOGO.md](MATRIZ-CATALOGO.md), `440223a`): 34.203 na AON, 34.057 no catálogo, 0 indevidos, 0
+  duplicados; faltam 70 ativações de item sem nome (recusadas pelo importador por regra) e 76 entradas de Pathfinder
+  #217 e #218, livros que ainda não estavam na AON na última importação.
+
+## Onda 6 — feita (sem a revisão independente)
+
+- **Paridade e autorização:** o percurso (`check-builder-walk`) confere que o pacote do servidor publica no 20º o
+  mesmo retrato do motor TS nos 236 percursos (`e65baa8`); `check-auth` e `check-builder-server` passam (dono, GM,
+  colega, sem sessão, outra mesa, 409).
+- **Regressões de consumo:** todos os `check-builder-*` (entrada, navegação, editor de magias, magias, evolução,
+  companheiros, histórico, publicação, servidor), `check-heightening`, `check-economy`, `check-trophies` passam.
+- **Jornadas acessíveis:** Brave headless sobre dois builds aplicados (Woyd, Loki), 11 abas, PT e EN, claro e escuro,
+  320/768/1440 px: 220 telas sem rolagem horizontal e sem botão sem nome. Com toque emulado, só os valores clicáveis do
+  Resumo ficavam abaixo de 24 px; a área de toque cresceu (`6da0904`). A conferência achou magia caseira mostrada como
+  id na aba e no retrato (`6dd2d0e`).
+
 ## Pendências registradas das ondas anteriores
 
-- **Jornada completa na tela com publicação real:** o modo local não publica. Falta Bardo do nível 1 ao 3 com troca, gasto e reimportação; troca de patrono da Witch pela tela; e os quatro grupos que somam 14 escolhas. O plano pede que a revisão confira essa jornada.
-- **Magias:** troca direta nos chips de currículo, assinatura, foco e inatas.
-- **Dedicações sem conjurador no motor:** Hedge Mage e as que dizem "for these spells".
-- **Script do servidor:** a CD da Fonte ainda usa insumos do próprio retrato.
-- **Script de rolagens:** os laços do `check-rolls` passam sem conferir nada se nenhuma rolagem for `free`.
+- **Feitas nesta rodada:** troca direta nos chips (`46f162c`); conjuradores de arquétipo fora do molde — Hedge Mage,
+  Prophet of Kalistrade, Rivethun Involutionist, Infernal Pactbreaker, Beast Gunner, Eldritch Archer, Oatia Skysage
+  (`7b34ef6` vale na importação, `ef2a3fb`); CD da Fonte com insumos independentes (`ad63f12`); laços vazios do
+  `check-rolls` (`4c19b71`). O Oatia Skysage tem só os truques: o Basic Skysage Divination dá magias fixas fora da tabela
+  de arquétipo (Pathfinder #187 pg. 82).
+
+- **Ainda aberta — jornada completa na tela com publicação real:** o modo local não publica e criar build exige sessão. Falta Bardo do nível 1 ao 3 com troca, gasto e reimportação; troca de patrono da Witch pela tela; e os quatro grupos que somam 14 escolhas. O plano pede que a revisão confira essa jornada.
 
 ## Ainda não começado
 
-Onda 6 (paridade e autorização, regressões de consumo, jornadas acessíveis), além da revisão final independente.
+As revisões independentes das ondas 3, 4, 5 e 6 e a revisão final (o plano as dá a outro modelo); depois, a importação
+do catálogo com as correções que aguardam e a publicação.
 `node scripts/check-builder-coverage.mjs` mede a estrutura do catálogo e não certifica regras.
 
 ## Como trabalhar
