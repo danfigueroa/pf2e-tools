@@ -1,3 +1,4 @@
+import { Crest } from '../components/Crest';
 import { StatIcon } from '../components/Chapter';
 import { TermStrip } from '../components/TermStrip';
 import { GLOSSARY } from '../components/ruleTerms';
@@ -7,7 +8,7 @@ import { tr } from '../../../i18n';
 import { attributeLabel, type BoostGroup } from '../engine/attributes';
 import { ATTRIBUTES, type AttributeKey } from '../engine/types';
 import { Pill } from '../components/ui';
-import { cardSx, signed, warmShadow } from '../components/uiTokens';
+import { cardSx, signed, tint, warmShadow } from '../components/uiTokens';
 import { setChoice, type SectionProps } from './types';
 import { AttributeGuide } from '../components/AttributeGuide';
 
@@ -74,10 +75,10 @@ export function AttributesSection({ state, update, compiled, canEdit }: SectionP
           const zero = mod[a] === 0;
           return (
             <Box key={a} sx={{
-              bgcolor: parchment.paper, border: `1px solid ${compiled.keyAttribute === a ? gold.main : rule}`, borderRadius: '14px', pt: 1.25, pb: 1, px: 0.75,
+              background: `linear-gradient(180deg, ${compiled.keyAttribute === a ? tint.gold : tint.green}, transparent 75%), ${parchment.paper}`, border: `1px solid ${compiled.keyAttribute === a ? gold.main : rule}`, borderRadius: '14px', pt: 1.25, pb: 1, px: 0.75,
               display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0.5, boxShadow: warmShadow,
             }}>
-              <StatIcon mark={a} size={24} />
+              <Crest size={46} active={!zero || compiled.keyAttribute === a}><StatIcon mark={a} /></Crest>
               <Box component="span" sx={{ font: `700 13px ${displayFont}`, letterSpacing: '.08em', color: compiled.keyAttribute === a ? gold.deep : ink.secondary }}>
                 {attributeLabel(a)}{compiled.keyAttribute === a ? ' ◆' : ''}
               </Box>
@@ -126,7 +127,7 @@ export function AttributesSection({ state, update, compiled, canEdit }: SectionP
                 return (
                   <Pill key={a} look={on ? 'sel' : !offered ? 'lock' : 'default'} disabled={!offered && !on}
                     onClick={clickable ? () => toggle(group, a) : undefined} title={fixed ? tr('Fixo da ancestralidade', 'Fixed by the ancestry') : undefined}
-                    sx={{ px: 0, fontSize: 13, minHeight: { xs: 40, sm: 36 } }}>{attributeLabel(a)}</Pill>
+                    sx={{ px: 0, fontSize: 12, borderRadius: 2, flexDirection: 'column', gap: .25, minHeight: { xs: 48, sm: 52 } }}><StatIcon mark={a} size={17} />{attributeLabel(a)}</Pill>
                 );
               })}
             </Box>
