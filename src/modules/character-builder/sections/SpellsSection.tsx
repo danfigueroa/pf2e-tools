@@ -158,6 +158,13 @@ export function SpellsSection({ state, update, compiled, canEdit, core, index, m
     if (p.field === 'innate') {
       const choice = innateChoice(p.choice);
       if (!choice || choice.chosen.includes(id)) return;
+      // Trocar: a mesma vaga (`<chave>:<n>`) que guarda a magia de antes.
+      const held = p.replaceId && Object.keys(state.choices).find((k) => k.startsWith(`${choice.key}:`) && (state.choices[k] as { id?: string }).id === p.replaceId);
+      if (held) {
+        setChoice(update, held, { id });
+        setPicking(null);
+        return;
+      }
       // A primeira vaga livre da concessão (`<chave>:<n>`).
       for (let n = 0; n < choice.count; n++) {
         if (!state.choices[`${choice.key}:${n}`]) return setChoice(update, `${choice.key}:${n}`, { id });
@@ -168,6 +175,13 @@ export function SpellsSection({ state, update, compiled, canEdit, core, index, m
     if (p.field === 'spellbook' || p.field === 'curriculumBook') return toggleBook(p.caster, id);
     if (p.field === 'focus0' || p.field === 'focus1') {
       const rank = p.field === 'focus0' ? 0 : 1;
+      if (p.replaceAt !== undefined && p.replaceId !== undefined) {
+        const at = p.replaceAt;
+        const expected = p.replaceId;
+        changeList('focus', 'repertoire', rank, (prev) => swapSpellAt(prev, at, expected, id, { unique: true }).next);
+        setPicking(null);
+        return;
+      }
       changeList('focus', 'repertoire', rank, (prev) => prev.includes(id) ? prev : [...prev, id]);
       return;
     }
@@ -176,13 +190,20 @@ export function SpellsSection({ state, update, compiled, canEdit, core, index, m
     if (p.field === 'signature') {
       update((s) => {
         const current = s.spellcasting[p.caster] ?? {};
-        const replace = caster.signatures?.find((x) => x.learnedRank === p.rank)?.id;
+        const replace = p.replaceId ?? caster.signatures?.find((x) => x.learnedRank === p.rank)?.id;
         const signature = (current.signature ?? []).filter((x) => x !== replace && x !== id);
         return { ...s, spellcasting: { ...s.spellcasting, [p.caster]: { ...current, signature: [...signature, id] } } };
       });
       return;
     }
     if (p.field === 'curriculum') {
+      if (p.replaceAt !== undefined && p.replaceId !== undefined) {
+        const at = p.replaceAt;
+        const expected = p.replaceId;
+        changeList(`${p.caster}:curriculum`, 'prepared', p.rank, (prev) => swapSpellAt(prev, at, expected, id, { unique: p.rank === 0 }).next);
+        setPicking(null);
+        return;
+      }
       const limit = caster.restricted?.perDay[p.rank] ?? 0;
       changeList(`${p.caster}:curriculum`, 'prepared', p.rank, (prev) => prev.length < limit ? [...prev, id] : prev);
       return;
@@ -462,7 +483,8 @@ export function SpellsSection({ state, update, compiled, canEdit, core, index, m
           return <Box key={r} data-builder-slot={`spells:${restrictedKey}:${r}`} sx={{ display: 'flex', flexDirection: 'column', gap: .75 }}>
             <RowHead title={r ? tr(`Preparar currículo · rank ${r}`, `Prepare curriculum · rank ${r}`) : tr('Preparar truque do currículo', 'Prepare curriculum cantrip')}
               count={`${chosen.length}/${n}`} full={chosen.length === n} over={chosen.length > n} />
-            {spellChips(chosen, (i) => removeAt(restrictedKey, 'prepared', r, i), () => setPicking({ caster: caster.key, field: 'curriculum', rank: r }), n - chosen.length, r || undefined)}
+            {spellChips(chosen, (i) => removeAt(restrictedKey, 'prepared', r, i), () => setPicking({ caster: caster.key, field: 'curriculum', rank: r }), n - chosen.length, r || undefined,
+              { onSwap: (i) => setPicking({ caster: caster.key, field: 'curriculum', rank: r, replaceAt: i, replaceId: chosen[i] }) })}
           </Box>;
         })}
       </Box>
@@ -477,13 +499,14 @@ export function SpellsSection({ state, update, compiled, canEdit, core, index, m
       const current = s.spellcasting[caster.key] ?? {};
       return { ...s, spellcasting: { ...s.spellcasting, [caster.key]: { ...current, signature: (current.signature ?? []).filter((x) => x !== id) } } };
     });
+    const ranks = caster.signatureRanks ?? [];
     const chips = (selected: typeof signatures) => selected.map((signature) => (
       <SpellChip key={signature.id} name={name(signature.id)}
         from={tr(`ranks ${signature.ranks.join(', ')}`, `ranks ${signature.ranks.join(', ')}`)}
         onOpen={() => view(signature.id, undefined, undefined, signature.learnedRank)}
-        onRemove={canEdit && raw.includes(signature.id) ? () => remove(signature.id) : undefined} />
+        onRemove={canEdit && raw.includes(signature.id) ? () => remove(signature.id) : undefined}
+        onSwap={canEdit && raw.includes(signature.id) ? () => setPicking({ caster: caster.key, field: 'signature', rank: ranks.includes(signature.learnedRank) ? signature.learnedRank : 0, replaceId: signature.id }) : undefined} />
     ));
-    const ranks = caster.signatureRanks ?? [];
     const invalid = raw.filter((id) => !signatures.some((s) => s.id === id));
     return <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
       <Label>{tr('Magias de assinatura', 'Signature spells')}</Label>
@@ -616,7 +639,8 @@ export function SpellsSection({ state, update, compiled, canEdit, core, index, m
                 return (
                   <SpellChip key={`${sp.id}-${i}`} name={name(sp.id)} from={`${cantrip ? tr(`truque ${sp.rank}`, `cantrip ${sp.rank}`) : tr(`rank ${sp.rank}`, `rank ${sp.rank}`)} · ${usesLabel(sp.uses)}`}
                     onOpen={() => setViewing({ id: sp.id, cast: { rank: sp.rank, auto: cantrip }, onRemove: canEdit ? clear : undefined, removeLabel: tr('Trocar a escolha', 'Change the choice') })}
-                    onRemove={canEdit && clear ? clear : undefined} />
+                    onRemove={canEdit && clear ? clear : undefined}
+                    onSwap={canEdit && choice && slot ? () => setPicking({ caster: c.key, field: 'innate', rank: 0, choice: choice.key, replaceId: sp.id }) : undefined} />
                 );
               })}
             </Box>
@@ -744,12 +768,14 @@ export function SpellsSection({ state, update, compiled, canEdit, core, index, m
                     const clear = choice ? () => setChoice(update, choice.key, null) : undefined;
                     return (
                       <SpellChip key={g.id} name={name(g.id)} from={g.from} onOpen={() => view(g.id, clear, tr('Trocar a escolha', 'Change the choice'))}
-                        onRemove={canEdit && clear ? clear : undefined} />
+                        onRemove={canEdit && clear ? clear : undefined}
+                        onSwap={canEdit && choice ? () => setPicking({ caster: 'focus', field: 'focusChoice', rank: 0, choice: choice.key }) : undefined} />
                     );
                   })}
                 </Box>
               )}
-              {spellChips(own, (i) => removeAt('focus', 'repertoire', wantCantrip ? 0 : 1, i), () => setPicking({ caster: 'focus', field: f, rank: 0 }), granted.length ? 0 : 1)}
+              {spellChips(own, (i) => removeAt('focus', 'repertoire', wantCantrip ? 0 : 1, i), () => setPicking({ caster: 'focus', field: f, rank: 0 }), granted.length ? 0 : 1, undefined,
+                { onSwap: (i) => setPicking({ caster: 'focus', field: f, rank: 0, replaceAt: i, replaceId: own[i] }) })}
             </Box>
           );
         })}
