@@ -1,6 +1,11 @@
+import { Crest } from '../components/Crest';
 import { lazy, Suspense, useEffect, useId, useMemo, useState } from 'react';
 import { Box, Button, ButtonBase, Dialog, DialogActions, DialogContent, DialogTitle, Stack, useMediaQuery, useTheme } from '@mui/material';
-import { ChevronRight as OpenIcon } from '@mui/icons-material';
+import {
+  Bolt, Reply, FlashOn, Explore, Schedule, AutoStories, DirectionsRun, TrackChanges, ChevronRight as OpenIcon,
+  DirectionsWalk, TouchApp, Search, Psychology, Shield, South, North, KeyboardDoubleArrowRight, Moving, LockOpen,
+  VolunteerActivism, PanTool, AutoAwesome, Close, VisibilityOff, Pets, Flight, Landscape, BackHand, type SvgIconComponent,
+} from '@mui/icons-material';
 import { tr } from '../../../i18n';
 import { pressSx } from '../components/uiTokens';
 import { ink } from '../../../theme';
@@ -16,6 +21,23 @@ import type { SectionProps } from './types';
 
 const DescriptionContent = lazy(() => import('../../character-viewer/components/DescriptionContent')
   .then((module) => ({ default: module.DescriptionContent })));
+
+const icons = { turn: Bolt, reaction: Reply, free: FlashOn, exploration: Explore, downtime: Schedule, other: AutoStories };
+
+const basicIcons: Record<string, SvgIconComponent> = {
+  'action-2306': Bolt, 'action-2305': DirectionsRun, 'action-2304': DirectionsWalk, 'action-2297': TouchApp,
+  'action-2301': Search, 'action-2302': Psychology, 'action-2307': Shield, 'action-2295': South,
+  'action-2303': North, 'action-2293': KeyboardDoubleArrowRight, 'action-2298': Moving, 'action-2296': LockOpen,
+  'action-2299': TrackChanges, 'action-2292': VolunteerActivism, 'action-2294': Schedule, 'action-2300': PanTool,
+  'action-2316': Shield, 'action-2317': AutoAwesome, 'action-2311': Close, 'action-2315': TouchApp,
+  'action-2309': VisibilityOff, 'action-2314': Pets, 'action-2312': Flight, 'action-2310': Landscape,
+  'action-2308': PanTool, 'action-2313': BackHand,
+};
+
+function ActionCrest({ id }: { id: string }) {
+  const Icon = basicIcons[id] ?? Bolt;
+  return <Crest size={34}><Icon /></Crest>;
+}
 
 const GROUPS = {
   turn: tr('Ações no turno', 'Actions on your turn'),
@@ -67,15 +89,18 @@ export function ActionsSection(props: SectionProps) {
       </Box>}
       {catalog && actions.length === 0 && <Box sx={{ color: ink.secondary }}>{tr('Nenhuma ação específica foi identificada para este personagem.', 'No character-specific actions were found.')}</Box>}
       {(Object.entries(GROUPS) as [keyof typeof GROUPS, string][]).map(([key, label]) => {
+        const Icon = icons[key];
         const rows = actions.filter(({ entry }) => groupOf(entry) === key);
         if (!rows.length) return null;
         return (
           <Box component="section" key={key} aria-label={label} sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
             <SectionHead>{label}</SectionHead>
-            {rows.map((action) => (
-              <SlotCard key={action.entry.id} name={action.entry.name} why={sourceText(action)} onClick={() => setSelected(action.entry.id)}
-                trailing={<><ActionGlyph actions={action.entry.actions} /><OpenIcon fontSize="small" sx={{ color: ink.secondary }} /></>} />
-            ))}
+            <Box sx={{ display: 'grid', gap: 1, gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,270px),1fr))' }}>
+              {rows.map((action) => (
+                <SlotCard key={action.entry.id} emblem={<Crest><Icon /></Crest>} name={action.entry.name} why={sourceText(action)} onClick={() => setSelected(action.entry.id)}
+                  trailing={<><ActionGlyph actions={action.entry.actions} /><OpenIcon fontSize="small" sx={{ color: ink.secondary }} /></>} />
+              ))}
+            </Box>
           </Box>
         );
       })}
@@ -86,9 +111,10 @@ export function ActionsSection(props: SectionProps) {
           <Box sx={{ display: 'grid', gap: 1, gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 200px), 1fr))' }}>
             {list.map((a) => (
               <ButtonBase key={a.id} data-view="" onClick={() => setBasic({ title: a.name, request: { type: 'special', name: `${a.name} [${a.id}]` } })}
-                sx={{ display: 'flex', gap: 1, alignItems: 'center', justifyContent: 'flex-start', minHeight: 44, px: 1.5, textAlign: 'left', ...cardSx, ...pressSx }}>
+                sx={{ display: 'flex', gap: 1, alignItems: 'center', justifyContent: 'flex-start', minHeight: 60, px: 1, textAlign: 'left', ...cardSx, ...pressSx }}>
+                <ActionCrest id={a.id} />
+                <Box component="span" sx={{ flex: 1, fontWeight: 600, fontSize: 14, overflowWrap: 'anywhere' }}>{a.name}</Box>
                 <ActionGlyph actions={a.actions} size={13} />
-                <Box component="span" sx={{ flex: 1, fontWeight: 600, fontSize: 14 }}>{a.name}</Box>
                 <OpenIcon fontSize="small" sx={{ color: ink.secondary }} />
               </ButtonBase>
             ))}
