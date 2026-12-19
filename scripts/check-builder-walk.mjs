@@ -6,7 +6,8 @@
 // - mesmo retrato: o que se via ao passar pelo nível L é o que a criação direta no nível L mostra (escolha de nível
 //   acima nunca vaza para baixo, e escolha de baixo não muda ao subir);
 // - nenhuma escolha órfã no 20º (toda vaga preenchida continua existindo depois de subir);
-// - nenhum talento escolhido passou a falhar o pré-requisito em nível mais alto.
+// - nenhum talento escolhido passou a falhar o pré-requisito em nível mais alto;
+// - o pacote do servidor (`api/_lib/builder-engine.gen.js`) publica no 20º o mesmo retrato que o motor TS.
 // Lê o catálogo PUBLICADO; não grava nada.
 //
 //   node --env-file=.env scripts/check-builder-walk.mjs [--class Fighter] [--all-branches]
@@ -17,6 +18,7 @@ register('./ts-loader.mjs', import.meta.url)
 const { currentRulesVersion } = await import('../api/_lib/rules-core.js')
 const { readPublishedRuleFile } = await import('../api/_lib/rules-store.js')
 const { compileFromCatalog } = await import('../src/modules/character-builder/engine/catalog.ts')
+const server = await import('../api/_lib/builder-engine.gen.js')
 const { classChoiceSlots } = await import('../src/modules/character-builder/engine/classChoices.ts')
 const { advanceState, reduceState } = await import('../src/modules/character-builder/engine/levelup.ts')
 const { emptyBuildState, sanitizeBuildState } = await import('../src/modules/character-builder/sanitize.ts')
@@ -121,6 +123,9 @@ for (const cls of classes) {
             for (const t of c.taken.filter((t) => t.kind !== 'granted' && t.kind !== 'child' && t.prereq.result === 'fail')) problems.push(`nível ${level}: ${t.entry.name} (${t.slot}) falha o pré-requisito`)
         }
         const top = await compile(state)
+        const final = sanitizeBuildState(state)
+        const [tsSheet, serverSheet] = await Promise.all([compileFromCatalog(final, { reader }), server.compileFromCatalog(final, { reader })])
+        if (JSON.stringify(tsSheet.sheet.build) !== JSON.stringify(serverSheet.sheet.build)) problems.push('20º: o pacote do servidor publica um retrato diferente do motor TS')
         for (const w of top.warnings.filter((w) => w.code === 'ORPHAN_CHOICE')) problems.push(`20º: escolha órfã — ${w.message}`)
         for (let level = 1; level < 20; level++) {
             const reduced = reduceState(state, level, { full: top })
