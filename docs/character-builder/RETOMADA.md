@@ -126,10 +126,18 @@ de `progression` só para o GM no servidor, `state.history` com `kind` novo nos 
 
 - **Ainda aberta — jornada completa na tela com publicação real:** o modo local não publica e criar build exige sessão. Falta Bardo do nível 1 ao 3 com troca, gasto e reimportação; troca de patrono da Witch pela tela; e os quatro grupos que somam 14 escolhas. O plano pede que a revisão confira essa jornada.
 
+## Importação do catálogo — feita
+
+`import-rules.mjs --remaster --legacy` publicou a 2026.12.6 (36 novas, 32 alteradas, mecânica do Foundry refeita) e
+`--source` dos dois livros, depois de `10bb1de`, a 2026.12.7 (76 novas de Pathfinder #217 e #218, que a AON grava com
+"\r\n" no nome do livro). Na 2026.12.7: matriz com 3.442 células verificadas, 1.718 pendentes, 0 divergentes, sem
+nenhum item "aguarda importação"; arquétipos 336/18/0; catálogo × AON só com as 70 ativações sem nome; percurso 236/0;
+cadeia do servidor 292 ok. Conferido no publicado: conjuração das dedicações fora do molde, Warfare Lore do Commander,
+nome do arquétipo aparado, ItemAlteration de descrição descartado.
+
 ## Ainda não começado
 
-As revisões independentes das ondas 3, 4, 5 e 6 e a revisão final (o plano as dá a outro modelo); depois, a importação
-do catálogo com as correções que aguardam e a publicação.
+As revisões independentes das ondas 3, 4, 5 e 6 e a revisão final (o plano as dá a outro modelo).
 `node scripts/check-builder-coverage.mjs` mede a estrutura do catálogo e não certifica regras.
 
 ## Como trabalhar
