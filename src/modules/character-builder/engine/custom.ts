@@ -8,6 +8,12 @@ import type { BuildState } from '../types'
 import type { RuleEntry } from '../rules/types'
 import type { RulesIndex } from './types'
 
+/** Nome legível de um id caseiro sem entrada (magia importada fora do catálogo guarda só o slug): `custom:banishing-touch` → "Banishing Touch". */
+export function customLabel(id: string): string | undefined {
+    if (!id.startsWith('custom:')) return undefined
+    return id.slice(7).split('-').filter(Boolean).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') || undefined
+}
+
 const base = (id: string, name: string, type: string): RuleEntry => ({ id, name, type, source: { id: 'mesa' }, aon: { id }, remaster: true, traits: [] })
 
 /** Traços que fazem o talento caber no slot pela chave (`ancestry-feat-5`, `skill-feat-4`…). */

@@ -11,6 +11,7 @@ import { spellKind, spellName } from '../components/spellText';
 import type { SpellCast } from '../components/descriptionRequest';
 import { attributeLabel } from '../engine/attributes';
 import { proficiencyBonus, rankName } from '../engine/compile';
+import { customLabel } from '../engine/custom';
 import { clearSpellField, copySpellAt, explainCaster, heightenGain, removeSpellSource, spellBalance, swapSpellAt, trimSpells, type Caster, type InnateCaster, type InnateChoice } from '../engine/spells';
 import type { RuleEntry } from '../rules/types';
 import type { CasterChoices } from '../types';
@@ -117,7 +118,7 @@ export function SpellsSection({ state, update, compiled, canEdit, core, index, m
   const [notice, setNotice] = useState<string | null>(null);
   const spells = useMemo(() => [...new Map(entries.map((entry) => [entry.id, entry])).values()], [entries]);
   const entryOf = (id: string) => index.get(id) ?? spells.find((s) => s.id === id);
-  const name = (id: string) => { const entry = entryOf(id); return entry ? spellName(entry) : id; };
+  const name = (id: string) => { const entry = entryOf(id); return entry ? spellName(entry) : customLabel(id) ?? id; };
   /** Truques e magias de foco sobem sozinhos à metade do nível, para cima (texto "Spellcasting" de cada classe). */
   const autoRank = compiled.focus.heightened;
   /** Rank em que a magia é lançada: o do espaço, ou o automático em truque e foco. Sem espaço (livro, lista), nada. */

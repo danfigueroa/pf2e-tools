@@ -408,6 +408,12 @@ console.log('Conjuradores de arquétipo fora do molde (Hedge Mage, Prophet of Ka
     expect('Beast Gunner: tradição da lista fechada e opções para a tela', [g.caster.tradition, g.caster.traditionOptions, g.caster.attribute], ['primal', ['arcane', 'primal'], 'int'])
 }
 
+console.log('Magia caseira (importada fora do catálogo)')
+{
+    const { customLabel } = await import('../src/modules/character-builder/engine/custom.ts')
+    expect('o slug vira nome legível; id do catálogo não muda', [customLabel('custom:banishing-touch'), customLabel('custom:illuminate'), customLabel('spell:spell-1')], ['Banishing Touch', 'Illuminate', undefined])
+}
+
 console.log('Predicado de posse do Foundry (Ranger Expertise, Player Core pg. 152)')
 {
     const { ownedPredicate } = await import('../src/modules/character-builder/engine/feats.ts')

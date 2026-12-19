@@ -4756,6 +4756,10 @@ function armorClass(eq, ctx) {
 }
 
 // src/modules/character-builder/engine/custom.ts
+function customLabel(id2) {
+  if (!id2.startsWith("custom:")) return void 0;
+  return id2.slice(7).split("-").filter(Boolean).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ") || void 0;
+}
 var base = (id2, name, type) => ({ id: id2, name, type, source: { id: "mesa" }, aon: { id: id2 }, remaster: true, traits: [] });
 function slotTraits(key, ancestryTraits, className) {
   const m = /^([a-z]+)-feat-(\d+)$/.exec(key);
@@ -5858,7 +5862,7 @@ function featType(entry, slot, className) {
 var spellLists = (byRank2, name) => Object.entries(byRank2 ?? {}).map(([rank, ids]) => ({ spellLevel: Number(rank), list: ids.map(name) })).sort((a, b) => a.spellLevel - b.spellLevel);
 function exportBuild(state, compiled, ctx) {
   const rules = withCustom(ctx.rules, state);
-  const name = (id2) => rules.get(id2)?.name ?? id2;
+  const name = (id2) => rules.get(id2)?.name ?? customLabel(id2) ?? id2;
   const ancestry = rules.get(state.origin.ancestry);
   const heritage = rules.get(state.origin.heritage);
   const background = rules.get(state.origin.background);
