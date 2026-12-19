@@ -1,6 +1,6 @@
 # Matriz de cobertura do Criador
 
-Gerada por `node --env-file=.env scripts/check-builder-matrix.mjs --doc` contra o catálogo 2026.12.5 e o gabarito da AON de 2026-12-18.
+Gerada por `node --env-file=.env scripts/check-builder-matrix.mjs --doc` contra o catálogo 2026.12.7 e o gabarito da AON de 2026-12-18.
 Não edite à mão. O que cada célula confere e o que segue pendente estão no cabeçalho do script.
 
 **Escopo de "verificada":** compila e exporta, mantém o ramo, a agenda do nível (talentos, aumentos de perícia e de
@@ -21,7 +21,7 @@ as graduações de cada nível depois do 1º, os efeitos de cada característica
 | Fighter | 0 | 20 | 0 | 0 | agenda.class |
 | Guardian | 0 | 2 | 18 | 0 | — |
 | Gunslinger | 11 | 220 | 20 | 0 | — |
-| Inventor | 7 | 80 | 80 | 0 | graduação.will, graduação.perception, graduação.fortitude |
+| Inventor | 7 | 120 | 40 | 0 | — |
 | Investigator | 5 | 120 | 0 | 0 | agenda.skill |
 | Kineticist | 0 | 20 | 0 | 0 | — |
 | Magus | 15 | 120 | 200 | 0 | — |
@@ -29,16 +29,16 @@ as graduações de cada nível depois do 1º, os efeitos de cada característica
 | Necromancer | 4 | 100 | 0 | 0 | — |
 | Oracle | 12 | 220 | 40 | 0 | — |
 | Psychic | 10 | 100 | 120 | 0 | — |
-| Ranger | 4 | 40 | 60 | 0 | — |
+| Ranger | 4 | 80 | 20 | 0 | — |
 | Rogue | 6 | 80 | 60 | 0 | graduação.defense.medium |
 | Runesmith | 0 | 20 | 0 | 0 | — |
 | Sorcerer | 18 | 120 | 260 | 0 | — |
-| Summoner | 26 | 440 | 100 | 0 | — |
-| Swashbuckler | 6 | 10 | 130 | 0 | agenda.skill, graduação.perception |
-| Thaumaturge | 11 | 20 | 220 | 0 | graduação.reflex |
-| Witch | 17 | 40 | 320 | 0 | — |
+| Summoner | 26 | 20 | 520 | 0 | — |
+| Swashbuckler | 6 | 20 | 120 | 0 | agenda.skill |
+| Thaumaturge | 11 | 240 | 0 | 0 | — |
+| Witch | 17 | 360 | 0 | 0 | — |
 | Wizard | 34 | 660 | 40 | 0 | — |
-| **Total** | 229 | 3232 | 1928 | 0 | |
+| **Total** | 229 | 3442 | 1718 | 0 | |
 
 ## Efeitos estáticos que o motor não calcula
 
@@ -48,6 +48,7 @@ Cada linha mantém pendentes as células da classe a partir do nível indicado: 
 - **Alchemist**, nível 7: Alchemical Weapon Expertise: o app não calcula "alchemical bombs → expert".
 - **Alchemist**, nível 15: Alchemical Weapon Mastery: o app não calcula "alchemical bombs → master".
 - **Animist**, nível 1: Animist: o app não calcula "casting: mixed".
+- **Inventor** (Construct), nível 1: Companheiro construto: o Criador não calcula PV, CA, salvaguardas, Golpes nem avanços; use o bloco da inovação na AON.
 - **Sorcerer** (Elemental), nível 1: Elemental: o app não calcula "Cantrip: see Elemental Influences below".
 - **Sorcerer** (Elemental), nível 1: Elemental: o app não calcula "1st: see Elemental Influences below".
 - **Sorcerer** (Elemental), nível 1: Elemental: o app não calcula "3rd: see Elemental Influences below".
@@ -55,13 +56,14 @@ Cada linha mantém pendentes as células da classe a partir do nível indicado: 
 - **Sorcerer** (Genie), nível 1: Genie: o app não calcula "2nd: variable".
 - **Sorcerer** (Genie), nível 1: Genie: o app não calcula "5th: variable".
 - **Sorcerer** (Genie), nível 1: Genie: o app não calcula "8th: variable".
+- **Summoner** (Aberrant), nível 1: Eidolon: o Criador guarda o tipo, mas não calcula CA, salvaguardas, Golpes nem evoluções; use o bloco do tipo na AON.
 
 ## Efeitos situacionais não conferidos
 
 Regras do Foundry que o motor não processa (situacionais, de item ou de condição). Ficam pendentes até alguém
 confirmar, uma a uma, que não mudam número fixo da ficha.
 
-- **Alchemist**: Bomber, Chirurgeon, Mutagenist, Toxicologist
+- **Alchemist**: Bomber, Toxicologist
 - **Barbarian**: Bloodrager
 - **Cleric**: Battle Creed, Toughness
 - **Commander**: Commander
@@ -70,13 +72,11 @@ confirmar, uma a uma, que não mudam número fixo da ficha.
 - **Magus**: Aloof Firmament, Inexorable Iron, Laughing Shadow, Resurgent Maelstrom, Sparkling Targe, Starlit Span, Twisting Tree, Twofold Tine, Unfurling Brocade, Volatile Spark
 - **Oracle**: Nudge the Scales
 - **Psychic**: The Distant Grasp, The Infinite Eye, The Oscillating Wave, The Silent Whisper, The Tangible Dream, The Unbound Step
-- **Ranger**: Flurry, Outwit, Precision
+- **Ranger**: Flurry
 - **Rogue**: Avenger, Mastermind, Ruffian
 - **Sorcerer**: Aesir, Angelic, Demonic, Draconic, Elemental, Genie, Hag, Harrow, Imperial, Nymph, Phoenix, Shadow, Wyrmblessed
 - **Summoner**: Aberrant, Fey, Psychopomp, Undead
 - **Swashbuckler**: Battledancer, Braggart, Fencer, Gymnast, Rascal, Wit
-- **Thaumaturge**: Shield, Weapon
-- **Witch**: Baba Yaga, Choir Politic, Cobyslarni, Devourer of Decay, Faith's Flamekeeper, Mosquito Witch, Paradox of Opposites, Ripple in the Deep, Silence in Snow, Spinner of Threads, Starless Shadow, The Inscribed One, The Resentment, The Unseen Broker, Whisper of Wings, Wilding Steward
 - **Wizard**: Improved Familiar Attunement, School of Thassilonian Rune Magic
 
 ## Divergências conhecidas
@@ -102,8 +102,3 @@ confirmar, uma a uma, que não mudam número fixo da ficha.
 
 Já corrigidos em `scripts/rules-data/corrections.json`; valem quando o catálogo for reimportado (`import-rules.mjs --mechanics-only`).
 
-- `Inventor|graduação.will`: Inventor sem a característica no catálogo publicado: o Foundry a chama de Churning Mind e a referência fica sem ID (Guns & Gears Remastered pg. 15, Resolve, 11º).
-- `Inventor|graduação.perception`: Inventor sem a característica no catálogo publicado: o Foundry a chama de Perception Expertise e a referência fica sem ID (Guns & Gears Remastered pg. 15, Alertness, 13º).
-- `Inventor|graduação.fortitude`: Inventor sem a característica no catálogo publicado: o Foundry a chama de Anvil's Hardness e a referência fica sem ID (Guns & Gears Remastered pg. 15, Juggernaut, 17º).
-- `Swashbuckler|graduação.perception`: Swashbuckler sem Perception Mastery (Player Core 2 pg. 158, 11º) no catálogo publicado: o Foundry diz Vigilant Senses e a referência aponta para um ID que não existe.
-- `Thaumaturge|graduação.reflex`: Thaumaturge sem Lightning Reflexes (Dark Archive Remastered pg. 31, 3º) no catálogo publicado: o Foundry diz Reflex Expertise e a referência fica sem ID.

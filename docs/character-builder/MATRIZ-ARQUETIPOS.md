@@ -1,6 +1,6 @@
 # Matriz de dedicações e arquétipos
 
-Gerada por `node --env-file=.env scripts/check-builder-archetypes.mjs --doc` contra o catálogo 2026.12.5. Para cada arquétipo,
+Gerada por `node --env-file=.env scripts/check-builder-archetypes.mjs --doc` contra o catálogo 2026.12.6. Para cada arquétipo,
 a dedicação existe, há talentos para destravar a seguinte, e a trava (Player Core pg. 215) vale logo depois e sai com os
 talentos exigidos. Os pré-requisitos são tirados no teste: a trava decide sozinha.
 

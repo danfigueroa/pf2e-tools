@@ -1,12 +1,12 @@
 # Catálogo × AON
 
-Gerada por `node --env-file=.env scripts/check-builder-catalog.mjs --doc` contra o catálogo 2026.12.5. Faltante é documento
+Gerada por `node --env-file=.env scripts/check-builder-catalog.mjs --doc` contra o catálogo 2026.12.7. Faltante é documento
 da AON sem entrada no catálogo; indevido é entrada do catálogo que a AON não tem mais; duplicado é o mesmo id com
 dados diferentes em duas listas.
 
 | Categoria | AON | Catálogo | Faltam | Sobram |
 | --- | --- | --- | --- | --- |
-| action | 4311 | 4227 | 84 | 0 |
+| action | 4311 | 4241 | 70 | 0 |
 | ancestry | 102 | 102 | 0 | 0 |
 | animal-companion | 123 | 123 | 0 | 0 |
 | animal-companion-advanced | 8 | 8 | 0 | 0 |
@@ -26,7 +26,7 @@ dados diferentes em duas listas.
 | class-kit | 32 | 32 | 0 | 0 |
 | condition | 98 | 98 | 0 | 0 |
 | conscious-mind | 12 | 12 | 0 | 0 |
-| deity | 730 | 720 | 10 | 0 |
+| deity | 730 | 730 | 0 | 0 |
 | deity-category | 40 | 40 | 0 | 0 |
 | doctrine | 5 | 5 | 0 | 0 |
 | domain | 124 | 124 | 0 | 0 |
@@ -34,11 +34,11 @@ dados diferentes em duas listas.
 | druidic-order | 13 | 13 | 0 | 0 |
 | eidolon | 26 | 26 | 0 | 0 |
 | element | 6 | 6 | 0 | 0 |
-| epithet | 18 | 16 | 2 | 0 |
-| equipment | 9251 | 9230 | 21 | 0 |
+| epithet | 18 | 18 | 0 | 0 |
+| equipment | 9251 | 9251 | 0 | 0 |
 | familiar-ability | 194 | 194 | 0 | 0 |
 | familiar-specific | 50 | 50 | 0 | 0 |
-| feat | 9081 | 9065 | 16 | 0 |
+| feat | 9081 | 9081 | 0 | 0 |
 | fey-patronage | 4 | 4 | 0 | 0 |
 | grim-fascination | 4 | 4 | 0 | 0 |
 | heritage | 483 | 483 | 0 | 0 |
@@ -48,8 +48,8 @@ dados diferentes em duas listas.
 | implement | 20 | 20 | 0 | 0 |
 | innovation | 7 | 7 | 0 | 0 |
 | instinct | 16 | 16 | 0 | 0 |
-| item-bonus | 1390 | 1388 | 2 | 0 |
-| language | 155 | 149 | 6 | 0 |
+| item-bonus | 1390 | 1390 | 0 | 0 |
+| language | 155 | 155 | 0 | 0 |
 | lesson | 31 | 31 | 0 | 0 |
 | methodology | 9 | 9 | 0 | 0 |
 | muse | 10 | 10 | 0 | 0 |
@@ -60,7 +60,7 @@ dados diferentes em duas listas.
 | racket | 10 | 10 | 0 | 0 |
 | relic | 219 | 219 | 0 | 0 |
 | research-field | 8 | 8 | 0 | 0 |
-| ritual | 238 | 235 | 3 | 0 |
+| ritual | 238 | 238 | 0 | 0 |
 | runesmith-rune | 44 | 44 | 0 | 0 |
 | set-relic | 14 | 14 | 0 | 0 |
 | shield | 32 | 32 | 0 | 0 |
@@ -70,11 +70,11 @@ dados diferentes em duas listas.
 | style | 11 | 11 | 0 | 0 |
 | subconscious-mind | 8 | 8 | 0 | 0 |
 | tactic | 37 | 37 | 0 | 0 |
-| trait | 925 | 923 | 2 | 0 |
+| trait | 925 | 925 | 0 | 0 |
 | way | 11 | 11 | 0 | 0 |
 | weapon | 613 | 613 | 0 | 0 |
 | weapon-group | 17 | 17 | 0 | 0 |
-| **Total** | 34203 | 34057 | 146 | 0 |
+| **Total** | 34203 | 34133 | 70 | 0 |
 
 ## Faltantes: sem nome (70)
 
@@ -151,161 +151,6 @@ dados diferentes em duas listas.
 - action:action-4576 (sem nome) [Feybound]
 - action:action-4577 (sem nome) [Feybound]
 - action:action-4603 (sem nome) [Pathfinder #225: Vaultlines]
-
-## Faltantes: livro fora do catálogo (76)
-
-- action:action-3458 (attack) [Pathfinder #217: Death Sails a Wine-Dark Sea
-]
-- action:action-3459 (manipulate) [Pathfinder #217: Death Sails a Wine-Dark Sea
-]
-- action:action-3460 (air, manipulate) [Pathfinder #217: Death Sails a Wine-Dark Sea
-]
-- action:action-3461 (air, manipulate) [Pathfinder #217: Death Sails a Wine-Dark Sea
-]
-- action:action-3462 (manipulate) [Pathfinder #218: Titanbane
-]
-- action:action-3464 (attack) [Pathfinder #218: Titanbane
-]
-- action:action-3466 (concentrate, fortune) [Pathfinder #218: Titanbane
-]
-- action:action-3467 (concentrate) [Pathfinder #218: Titanbane
-]
-- action:action-3469 (concentrate, polymorph) [Pathfinder #218: Titanbane
-]
-- action:action-3470 (auditory, manipulate) [Pathfinder #218: Titanbane
-]
-- action:action-3471 Cast a Spell [Pathfinder #218: Titanbane
-]
-- action:action-3472 (auditory, interact, light) [Pathfinder #218: Titanbane
-]
-- action:action-3473 (concentrate, emotion, mental, visual) [Pathfinder #218: Titanbane
-]
-- action:action-3474 (concentrate, emotion, mental, visual) [Pathfinder #218: Titanbane
-]
-- deity:deity-401 Moloch [Pathfinder #218: Titanbane
-]
-- deity:deity-471 Falayna [Pathfinder #218: Titanbane
-]
-- deity:deity-624 Etaris [Pathfinder #218: Titanbane
-]
-- deity:deity-703 Iapholi [Pathfinder #218: Titanbane
-]
-- deity:deity-708 Anras [Pathfinder #218: Titanbane
-]
-- deity:deity-709 Belech [Pathfinder #218: Titanbane
-]
-- deity:deity-710 Cormion [Pathfinder #218: Titanbane
-]
-- deity:deity-711 Deshto [Pathfinder #218: Titanbane
-]
-- deity:deity-712 Oathos [Pathfinder #218: Titanbane
-]
-- deity:deity-713 Umarik [Pathfinder #218: Titanbane
-]
-- epithet:epithet-17 Plunderer of the Hive’s Riches [Pathfinder #217: Death Sails a Wine-Dark Sea
-]
-- epithet:epithet-18 Trespasser in Death’s Realm [Pathfinder #217: Death Sails a Wine-Dark Sea
-]
-- feat:feat-8008 Follow the Threads of Fate [Pathfinder #217: Death Sails a Wine-Dark Sea
-]
-- feat:feat-8009 Topple the Titans [Pathfinder #217: Death Sails a Wine-Dark Sea
-]
-- feat:feat-8010 Riddle the Sphinx [Pathfinder #217: Death Sails a Wine-Dark Sea
-]
-- feat:feat-8011 Shield of Stone [Pathfinder #217: Death Sails a Wine-Dark Sea
-]
-- feat:feat-8012 As a Thousand Soldiers [Pathfinder #217: Death Sails a Wine-Dark Sea
-]
-- feat:feat-8013 Forward Gaze into Life [Pathfinder #217: Death Sails a Wine-Dark Sea
-]
-- feat:feat-8014 Heroic Weakness [Pathfinder #218: Titanbane
-]
-- feat:feat-8015 Myth of Quick-Thinking [Pathfinder #218: Titanbane
-]
-- feat:feat-8016 Myth of Realm-Walking [Pathfinder #218: Titanbane
-]
-- feat:feat-8017 Hero-God's Bond [Pathfinder #218: Titanbane
-]
-- feat:feat-8018 Martyr's Parry [Pathfinder #218: Titanbane
-]
-- feat:feat-8019 Grief's Fury [Pathfinder #218: Titanbane
-]
-- feat:feat-8020 Hydra's Bond [Pathfinder #218: Titanbane
-]
-- feat:feat-8021 Fool's Fleeting Plan [Pathfinder #218: Titanbane
-]
-- feat:feat-8022 Stages of Fate [Pathfinder #218: Titanbane
-]
-- feat:feat-8023 Windborne Shove [Pathfinder #218: Titanbane
-]
-- item-bonus:equipment-4005-bonus-1301 Mask of Shifting Monstrosity [Pathfinder #218: Titanbane
-]
-- item-bonus:equipment-4005-bonus-1302 Mask of Shifting Monstrosity [Pathfinder #218: Titanbane
-]
-- item:equipment-3994 Hydra Head Club [Pathfinder #217: Death Sails a Wine-Dark Sea
-]
-- item:equipment-3995 Protector's Final Gift [Pathfinder #217: Death Sails a Wine-Dark Sea
-]
-- item:equipment-3996 Vortex Pouch [Pathfinder #217: Death Sails a Wine-Dark Sea
-]
-- item:equipment-3997 Mythotoxin [Pathfinder #218: Titanbane
-]
-- item:equipment-3998 Preordained Spear [Pathfinder #218: Titanbane
-]
-- item:equipment-3999 Shield of Snakes [Pathfinder #218: Titanbane
-]
-- item:equipment-4000 Worldscale Shield [Pathfinder #218: Titanbane
-]
-- item:equipment-4001 Aerekostes (Item) [Pathfinder #218: Titanbane
-]
-- item:equipment-4002 Soldier's Syrup [Pathfinder #218: Titanbane
-]
-- item:equipment-4002-3672 Minor Soldier's Syrup [Pathfinder #218: Titanbane
-]
-- item:equipment-4002-3673 Lesser Soldier's Syrup [Pathfinder #218: Titanbane
-]
-- item:equipment-4002-3674 Moderate Soldier's Syrup [Pathfinder #218: Titanbane
-]
-- item:equipment-4002-3675 Greater Soldier's Syrup [Pathfinder #218: Titanbane
-]
-- item:equipment-4002-3676 Major Soldier's Syrup [Pathfinder #218: Titanbane
-]
-- item:equipment-4003 Sparking Pepper String [Pathfinder #218: Titanbane
-]
-- item:equipment-4004 Hydra Spear [Pathfinder #218: Titanbane
-]
-- item:equipment-4005 Mask of Shifting Monstrosity [Pathfinder #218: Titanbane
-]
-- item:equipment-4006 Staff of the Ruling Beast [Pathfinder #218: Titanbane
-]
-- item:equipment-4007 Strand of the Seven Births [Pathfinder #218: Titanbane
-]
-- item:equipment-4008 Successor Doll [Pathfinder #218: Titanbane
-]
-- item:equipment-4009 Hero Killer [Pathfinder #218: Titanbane
-]
-- language:language-183 Aishmayar [Pathfinder #218: Titanbane
-]
-- language:language-184 Khattibi [Pathfinder #218: Titanbane
-]
-- language:language-185 Old Keleshite [Pathfinder #218: Titanbane
-]
-- language:language-186 Ninshaburian [Pathfinder #218: Titanbane
-]
-- language:language-187 Thokol [Pathfinder #218: Titanbane
-]
-- language:language-188 Tidespeech [Pathfinder #218: Titanbane
-]
-- ritual:ritual-217 Labyrinthine Prison [Pathfinder #217: Death Sails a Wine-Dark Sea
-]
-- ritual:ritual-218 Ash-Strewn Ending [Pathfinder #218: Titanbane
-]
-- ritual:ritual-219 Footholds and Foothills [Pathfinder #218: Titanbane
-]
-- trait:trait-863 Gigas [Pathfinder #217: Death Sails a Wine-Dark Sea
-]
-- trait:trait-864 Satyr [Pathfinder #218: Titanbane
-]
 
 ## Indevidos (0)
 
