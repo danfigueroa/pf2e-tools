@@ -1,8 +1,10 @@
+import { Crest } from '../components/Crest';
 import { useEffect, useMemo, useState } from 'react';
 import { TermStrip } from '../components/TermStrip';
 import { GLOSSARY } from '../components/ruleTerms';
 import { Box, Button, MenuItem, TextField } from '@mui/material';
 import {
+  Explore, Shield, Stars, Psychology, Castle, AutoAwesome, MilitaryTech, AutoStories,
   ArrowUpwardRounded as UpIcon, CheckRounded as DoneIcon, ChevronRight as OpenIcon, WarningAmberRounded as WarnIcon,
 } from '@mui/icons-material';
 import { displayFont, gold, greenInk, ink, status } from '../../../theme';
@@ -58,6 +60,11 @@ export interface ProgressionProps extends SectionProps {
   /** Nome curto do personagem para o subtítulo do seletor. */
   who: string;
 }
+
+const featIcons = {
+  ancestry: Explore, class: Shield, general: Stars, skill: Psychology,
+  archetype: Castle, mythic: AutoAwesome, paragon: MilitaryTech,
+};
 
 const levelId = (n: number) => `plano-nivel-${n}`; // i18n-ok: id de âncora
 
@@ -221,11 +228,11 @@ export function ProgressionSection(props: ProgressionProps) {
     if (!features.length && !slots.length && !classChoices.length && !saveChoices.length && !groupChoices.length && !children.length) return null;
     return (
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: 'repeat(2, minmax(0, 1fr))' }, gap: 1 }}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0,1fr)', lg: 'repeat(2, minmax(0, 1fr))' }, gap: 1 }}>
           {classChoices.map((c) => {
             const name = c.chosen ? c.options.find((o) => o.id === c.chosen)?.name ?? index.get(c.chosen)?.name : undefined;
             return (
-              <SlotCard key={c.key} slotKey={c.key} kicker={c.label} name={name ?? (planned ? tr('Planejado', 'Planned') : tr('Escolher', 'Choose'))}
+              <SlotCard key={c.key} slotKey={c.key} emblem={<Crest active={!!name}><Shield /></Crest>} kicker={c.label} name={name ?? (planned ? tr('Planejado', 'Planned') : tr('Escolher', 'Choose'))}
                 look={c.fixed ? 'auto' : name ? 'filled' : planned ? 'plan' : 'todo'}
                 trailing={c.fixed ? <ContentBadge kind="trait">{tr('concedida', 'granted')}</ContentBadge> : !name && !planned ? <PendCount n={1} /> : chevron}
                 onClick={canEdit && !c.fixed ? () => setPicking({ kind: 'classChoice', key: c.key }) : undefined} />
@@ -237,6 +244,7 @@ export function ProgressionSection(props: ProgressionProps) {
             const name = taken?.entry.name ?? (raw && 'id' in raw ? index.get(raw.id)?.name ?? raw.id : undefined);
             const bad = taken && taken.prereq.result !== 'ok';
             const archetype = taken?.entry.feat?.archetype?.[0];
+            const Icon = featIcons[slot.kind];
             const kicker = slot.maxLevel ? `${slot.label} (≤ ${slot.maxLevel})` : featKindLabel(slot.kind);
             const why = bad ? (
               <><WarnIcon sx={{ fontSize: 14, color: status.warning }} />
@@ -246,6 +254,7 @@ export function ProgressionSection(props: ProgressionProps) {
             ) : undefined;
             return (
               <SlotCard key={slot.key} slotKey={slot.key} kicker={kicker} why={why}
+                emblem={<Crest active={!!name}><Icon /></Crest>}
                 name={name ?? (planned ? tr('Planejado', 'Planned') : tr('Escolher talento', 'Choose a feat'))}
                 look={name ? (bad ? 'warn' : 'filled') : planned ? 'plan' : 'todo'}
                 trailing={archetype ? <ContentBadge kind="trait">{archetype}</ContentBadge> : !name && !planned ? <PendCount n={1} /> : name ? chevron : undefined}
@@ -253,7 +262,7 @@ export function ProgressionSection(props: ProgressionProps) {
             );
           })}
           {features.map((f) => (
-            <SlotCard key={`${f.name}-${f.id ?? ''}`} look="auto" kicker={tr('Automático · ler', 'Automatic · read')} name={<Box component="span" sx={{ fontSize: 14 }}>{f.name}</Box>}
+            <SlotCard key={`${f.name}-${f.id ?? ''}`} look="auto" emblem={<Crest size={32}><AutoStories /></Crest>} kicker={tr('Automático · ler', 'Automatic · read')} name={<Box component="span" sx={{ fontSize: 14 }}>{f.name}</Box>}
               trailing={chevron} onClick={() => readFeature(f)} />
           ))}
         </Box>
