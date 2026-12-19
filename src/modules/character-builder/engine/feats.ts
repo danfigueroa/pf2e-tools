@@ -25,7 +25,9 @@ export interface ChildSlot {
     kind: 'value' | 'skill' | 'feat'
     options?: { value: string; label: string }[]
     /** Talento: filtro lido do ChoiceSet. */
-    filter?: { maxLevel?: number; category?: string; traits: string[] }
+    filter?: { maxLevel?: number; category?: string; traits: string[]
+        /** Opção de classe (`core/class-features`) pela etiqueta do Foundry: escola, ordem, musa, linhagem… */
+        optionType?: string }
     chosen?: string
 }
 
@@ -111,8 +113,27 @@ export function ownedPredicate(predicate: unknown, owned: ReadonlySet<string>): 
 
 const choiceKey = (slot: string, flag: string) => `${slot}/choice:${flag}`
 
+/**
+ * Etiqueta do Foundry (`item:tag:<classe>-<opção>`) → tipo da opção de classe no catálogo. Sem isto o filtro saía vazio
+ * e a escolha oferecia qualquer talento ou item (Wizard Dedication, Player Core pg. 223: escolha de escola).
+ */
+const TAG_OPTION: Record<string, string> = {
+    'wizard-arcane-school': 'arcane-school', 'druid-order': 'druidic-order', 'sorcerer-bloodline': 'bloodline', 'bard-muse': 'muse',
+    'witch-patron': 'patron', 'witch-lesson': 'lesson', 'oracle-mystery': 'mystery', 'swashbuckler-style': 'style',
+    'inventor-innovation': 'innovation', 'gunslinger-way': 'way', 'psychic-conscious-mind': 'conscious-mind',
+    'barbarian-instinct': 'instinct', 'champion-cause': 'cause', 'thaumaturge-implement': 'implement',
+    'kineticist-kinetic-gate': 'element', 'exemplar-ikon': 'ikon',
+}
+
 function parseFilter(filter: unknown[]): ChildSlot['filter'] {
     const out: NonNullable<ChildSlot['filter']> = { traits: [] }
+    // Etiquetas também dentro de { or: […] } (táticas do Commander, causas do Champion).
+    const tags = (x: unknown): string[] => typeof x === 'string' ? [x] : x && typeof x === 'object' ? Object.values(x).flatMap((v) => Array.isArray(v) ? v.flatMap(tags) : tags(v)) : []
+    for (const tag of filter.flatMap(tags)) {
+        const m = /^item:tag:([a-z-]+)$/.exec(tag)
+        // As táticas do Commander não dizem o grupo (mobilidade, ofensiva, expert…) no catálogo: todas valem.
+        if (m) out.optionType ??= TAG_OPTION[m[1]] ?? (/^commander-.*-tactic$/.test(m[1]) ? 'tactic' : undefined)
+    }
     for (const part of filter) {
         if (typeof part !== 'string') continue
         let m = /^item:level:(\d+)$/.exec(part)

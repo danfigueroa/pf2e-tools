@@ -883,8 +883,31 @@ function ownedPredicate(predicate, owned) {
   return atom(predicate);
 }
 var choiceKey = (slot, flag) => `${slot}/choice:${flag}`;
+var TAG_OPTION = {
+  "wizard-arcane-school": "arcane-school",
+  "druid-order": "druidic-order",
+  "sorcerer-bloodline": "bloodline",
+  "bard-muse": "muse",
+  "witch-patron": "patron",
+  "witch-lesson": "lesson",
+  "oracle-mystery": "mystery",
+  "swashbuckler-style": "style",
+  "inventor-innovation": "innovation",
+  "gunslinger-way": "way",
+  "psychic-conscious-mind": "conscious-mind",
+  "barbarian-instinct": "instinct",
+  "champion-cause": "cause",
+  "thaumaturge-implement": "implement",
+  "kineticist-kinetic-gate": "element",
+  "exemplar-ikon": "ikon"
+};
 function parseFilter(filter) {
   const out = { traits: [] };
+  const tags = (x) => typeof x === "string" ? [x] : x && typeof x === "object" ? Object.values(x).flatMap((v) => Array.isArray(v) ? v.flatMap(tags) : tags(v)) : [];
+  for (const tag of filter.flatMap(tags)) {
+    const m = /^item:tag:([a-z-]+)$/.exec(tag);
+    if (m) out.optionType ??= TAG_OPTION[m[1]] ?? (/^commander-.*-tactic$/.test(m[1]) ? "tactic" : void 0);
+  }
   for (const part of filter) {
     if (typeof part !== "string") continue;
     let m = /^item:level:(\d+)$/.exec(part);

@@ -13,6 +13,7 @@ import type { ChildSlot } from '../engine/feats';
 import type { Compiled } from '../engine/types';
 import type { RuleEntry } from '../rules/types';
 import { ruleListSlug } from '../engine/catalog';
+import { pickerEditions } from '../remaster';
 import { WEAPON_GROUPS } from '../components/itemFacets';
 import { ChildRow, ContentBadge, LevelDisc, PendCount, Pill, RibbonCell, SlotCard, type RibbonLook } from '../components/ui';
 import { RuleDialog, type Reading } from '../components/RuleDialog';
@@ -158,7 +159,10 @@ export function ProgressionSection(props: ProgressionProps) {
     }
     if (picking.kind === 'child') {
       const { child } = picking;
-      const entries = candidates('general', child.filter?.maxLevel ?? child.level, child.filter);
+      // Opção de classe (escola, ordem, musa…) vem das características de classe, não da lista de talentos.
+      const optionType = child.filter?.optionType;
+      const entries = optionType ? pickerEditions(core.classFeatures.filter((e) => e.type === optionType), mesaRules)
+        : candidates('general', child.filter?.maxLevel ?? child.level, child.filter);
       return (
         <ContentPicker open title={child.label} subtitle={subtitle(child.level)} entries={entries} value={child.chosen}
           onPick={(id) => setChoice(update, child.key, { id })} onClose={() => setPicking(null)} mesaRules={mesaRules}

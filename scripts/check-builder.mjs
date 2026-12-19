@@ -1488,6 +1488,17 @@ const synthFeat = (id, name, level, archetype, traits = ['Archetype'], extra = {
         expect('Hedge Mage: a escolha oferece as perícias; treina a nova e faz especialista na já treinada', [child?.kind, child?.options?.map((o) => o.value),
             at('nature').skills.rank.nature, at('athletics').skills.rank.athletics], ['skill', ['arcana', 'nature', 'athletics'], 1, 2])
     }
+    // Escolha por etiqueta do Foundry (Wizard Dedication, Player Core pg. 223: escolha de escola): vira opção de classe, não "qualquer talento".
+    {
+        const wiz = { ...ded('feat-5106', 'Wizard Dedication', ['Wizard']), traits: ['Archetype', 'Dedication', 'Multiclass'], rules: [
+            { key: 'ChoiceSet', flag: 'arcaneSchool', choices: { filter: ['item:tag:wizard-arcane-school'] } }] }
+        const tac = { ...ded('t-tac', 'Tactic Test', ['Commander']), rules: [{ key: 'ChoiceSet', flag: 'tactic', choices: { filter: [{ or: ['item:tag:commander-mobility-tactic', 'item:tag:commander-offensive-tactic'] }] } }] }
+        const wRules = buildRulesIndex([[wiz, tac], ...Object.values(fixture).filter(Array.isArray)], fixture['core/languages'])
+        const c = compileBuild({ ...hf, level: 2, choices: { ...hf.choices, 'class-feat-2': id('feat-5106') } }, { rules: wRules })
+        const t = compileBuild({ ...hf, level: 2, choices: { ...hf.choices, 'class-feat-2': id('t-tac') } }, { rules: wRules })
+        expect('Wizard Dedication: a escolha é de escola arcana; etiqueta dentro de "or" também vale', [c.featChildren.find((x) => x.key === 'class-feat-2/choice:arcaneSchool')?.filter?.optionType,
+            t.featChildren.find((x) => x.key === 'class-feat-2/choice:tactic')?.filter?.optionType], ['arcane-school', 'tactic'])
+    }
     expect('Multitalented dá a dedicação por cima da trava (Player Core pg. 65)', run({ 'class-feat-2': id('t-acro'), 'ancestry-feat-9': id('t-multi'), 'ancestry-feat-9/choice:multitalented': id('t-medic') })
         .warnings.filter((w) => w.code === 'DEDICATION_LOCK').length, 0)
 
