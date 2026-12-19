@@ -1,5 +1,12 @@
 # Progresso do Criador de Personagem
 
+## Identidade visual das abas
+
+- Os brasões entram em sequência ao mudar de aba e respondem ao toque e ao foco. A preferência de movimento reduzido desliga os efeitos (`3ff472b`).
+- Atributos identifica os aumentos por símbolo (`4201cfc`). Perícias destaca os treinos (`2a84269`) e Resumo usa os mesmos símbolos para facilitar a leitura das defesas e dos atributos (`6d2927c`).
+- Talentos diferencia tipos de vaga e concessões automáticas (`2992f75`). Ações reúne cartões por grupo e alinha os custos à direita (`7980923`).
+- Magias mostra a ocupação por rank e os pontos de foco (`12218d8`). Equipamento anima os medidores e permite quebrar os valores em mais de uma linha no celular (`1fdee19`).
+
 ## Detalhes e Companheiros
 
 - Em Detalhes, o brasão animado reúne retrato, nome e nível. O cabeçalho recolhe os atributos para abrir espaço para a identidade e a história (`77bed72`).
