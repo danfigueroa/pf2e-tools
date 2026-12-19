@@ -129,6 +129,7 @@ Registro do que subiu nas áreas sem `PROGRESSO.md` próprio, com os commits.
 
 - Os recursos dividem espaço com atalhos para rolar um dado na cor do jogador (`7675110`). Os poderes aparecem em cartões com suas ações (`49b4602`).
 - O emblema de cada ataque abre a rolagem de golpe com os modificadores habituais (`5a0dd71`). O inventário destaca as dádivas da relíquia (`18d6d2b`) e reúne os companheiros de combate com seus tokens (`4690f77`).
+- **2026-12-19** — O ✦ Rewrite Fate voltou às perícias e salvaguardas das fichas publicadas pelo Criador, que não exportam a habilidade; pela War of Immortals pg. 77, todo personagem mítico a tem (`789a1f2`).
 
 ## Mapa de Combate e ficha lateral
 

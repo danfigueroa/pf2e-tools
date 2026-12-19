@@ -194,6 +194,7 @@ O custo vem da **própria AON** (`actions`, `traits`, `trigger`, `frequency`, e 
   Percepção), Mythic Strike (Golpe; Brukuthur, Nathaniel e Thalos não têm), Ears that Hear the Truth, Unbelievably Believable
   (`influence`), Feet that Stride the Sky/Arms that Cut the Waves, Prescience (`initiative-skill`), Sage's Calling (`recall`).
   Nenhum em ataque de magia. O ✦ troca a proficiência; não é reroll.
+  Rewrite Fate vale para todo mítico (War of Immortals pg. 77), mesmo sem estar em `specials`: o Criador não o exporta.
 - Ação de perícia (`skillActions.ts`): chip opcional, desligado. Keen Recollection libera Recall Knowledge em qualquer perícia;
   Tamper exige o talento (`SkillAction.feat`).
 - Talentos míticos do turno (`mythicFeats.ts` + `MythicFeatsRows.tsx`): Godspeed (liga Acelerado derivado e +3 m na Visão
