@@ -72,7 +72,8 @@ export function readRuleSourcesPage(after = null) {
 export function readRuleEntriesPage(source, category, after = null) {
     return readPage([
         Array.isArray(category) ? { terms: { category } } : { term: { category } },
-        { term: { 'primary_source.keyword': source } },
+        // A AON grava alguns livros com "\r\n" no fim do `primary_source` (Pathfinder #217 e #218); o termo exato não os acha.
+        { terms: { 'primary_source.keyword': [source, `${source}\r\n`] } },
     ], after)
 }
 
@@ -85,5 +86,7 @@ export async function countRuleEntriesBySource(categories) {
     })
     const buckets = result?.aggregations?.sources?.buckets
     if (!Array.isArray(buckets) || result?.aggregations?.sources?.sum_other_doc_count) throw new Error('AON: resposta incompleta na contagem por livro')
-    return new Map(buckets.map((bucket) => [bucket.key, bucket.doc_count]))
+    const counts = new Map()
+    for (const bucket of buckets) counts.set(bucket.key.trim(), (counts.get(bucket.key.trim()) ?? 0) + bucket.doc_count)
+    return counts
 }
