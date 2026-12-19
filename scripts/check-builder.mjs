@@ -353,6 +353,61 @@ console.log('Currículo da escola arcana (Player Core pg. 192)')
     expect('Wizard 3º com escola: +1 truque e +1 vaga em cada rank; grimório +3 do currículo (2 + rank 2)', [withSchool.perDay.slice(0, 3).map((n, r) => n - plain.perDay[r]), withSchool.known.curriculum.spells], [[1, 1, 1], 3])
 }
 
+console.log('Conjuração do Animist (War of Immortals pg. 10–11)')
+{
+    const { compileCasters } = await import('../src/modules/character-builder/engine/spells.ts')
+    const { APPARITIONS, primaryApparitions } = await import('../src/modules/character-builder/engine/animist.ts')
+    const table = JSON.parse(readFileSync(new URL('./rules-data/spell-slots.json', import.meta.url)))
+    const cls = { name: 'Animist', class: { casting: { type: 'mixed', traditions: ['divine'], attribute: 'wis' } } }
+    const witness = { id: 'apparition:apparition-13', name: 'Witness to Ancient Battles', aon: { id: 'apparition-13' }, type: 'apparition' }
+    const lament = { id: 'apparition:apparition-16', name: 'Lamentation of Sinister Deals', aon: { id: 'apparition-16' }, type: 'apparition' }
+    const at = (level) => compileCasters(base({ level }), cls, {
+        level, keyAttribute: 'wis', mod: { wis: 4 }, spellRank: level >= 19 ? 4 : 1, table, subclasses: [witness, lament],
+    }, [], [], new Set())
+    const [prepared, apparition] = at(1)
+    expect('Animist 1º separa espaços, conjura com Sab e prepara da lista comum', [prepared.known.kind, prepared.perDay.slice(0, 3), apparition.perDay.slice(0, 3), apparition.attack],
+        ['list', [2, 1, 0], [2, 1, 0], 7])
+    expect('repertório de duas aparições une Sure Strike e preserva os dois truques', apparition.granted.map((g) => g.id), ['spell:spell-1671', 'spell:spell-1709', 'spell:spell-1598'])
+    expect('espaços de aparição no 10º, 18º e 19º', [at(10)[1].perDay.slice(0, 6), at(18)[1].perDay[10], at(19)[0].perDay[10], at(19)[1].perDay[10]], [[3, 2, 2, 2, 1, 1], 0, 0, 1])
+    const supreme = at(19)[1]
+    expect('a vaga suprema eleva todas as assinaturas e permite Avatar', [supreme.signatures.every((sig) => sig.ranks.includes(10)), supreme.granted.at(-1)?.id], [true, 'spell:spell-1446'])
+    const choices = { 'animist-primary': { id: lament.id }, 'animist-primary-second': { id: witness.id } }
+    expect('Medium pode manter duas primárias ao liberar Dual Invocation', [false, true].map((dual) => primaryApparitions({ choices }, [witness, lament], dual).map((e) => e.id)), [[lament.id], [lament.id, witness.id]])
+    expect('a lista da AON tem 14 aparições com truque, nove ranks e uma magia de receptáculo', Object.values(APPARITIONS).map((a) => [a.spells.length, !!a.vessel]), Array.from({ length: 14 }, () => [10, true]))
+    const { exportBuild } = await import('../src/modules/character-builder/engine/export.ts')
+    const { importPathbuilder } = await import('../src/modules/character-builder/engine/import.ts')
+    const { normalizeBuild } = await import('../src/pathbuilder/types.ts')
+    const { signatureRanksFor } = await import('../src/modules/character-viewer/signatureSpells.ts')
+    const animist = { ...find('core/classes', 'Cleric'), ...cls, id: 'class:class-64', type: 'class',
+        class: { ...find('core/classes', 'Cleric').class, ...cls.class,
+            features: [{ name: 'Apparition Attunement', level: 1 }, { name: 'Animistic Practice', level: 1 }, { name: 'Third Apparition', level: 7 }, { name: 'Fourth Apparition', level: 15 }] } }
+    const medium = { id: 'practice:practice-medium', name: 'Medium', aon: { id: 'practice-medium' }, type: 'practice' }
+    const focusEntries = [
+        { id: 'spell:spell-2146', name: 'Embodiment of Battle', type: 'spell', spell: { focus: true } },
+        { id: 'spell:spell-2620', name: 'Wish Market', type: 'spell', spell: { focus: true } },
+    ]
+    const animistCtx = {
+        rules: buildRulesIndex([[animist, witness, lament, medium, ...focusEntries], ...Object.values(fixture).filter(Array.isArray)], fixture['core/languages']),
+        classOptions: [witness, lament, medium], tables: { spellSlots: table },
+    }
+    const state = base({ level: 19, class: { id: animist.id, keyAttribute: 'wis' }, choices: { ...choices,
+        'class-choice:practice': { id: medium.id }, 'class-choice:apparition:1': { id: witness.id }, 'class-choice:apparition:2': { id: lament.id },
+    } })
+    const compiled = compileBuild(state, animistCtx)
+    expect('Lore de aparição sobe a mestre e Medium concede as magias primárias', [
+        compiled.skills.lores.find((l) => l.key === 'lore:legal')?.rank, compiled.focus.points, compiled.focus.spells.map((e) => e.name).sort(),
+    ], [3, 3, ['Embodiment of Battle', 'Wish Market']])
+    const { build } = exportBuild(state, compiled, animistCtx)
+    const sheet = normalizeBuild(build)
+    expect('Ficha conserva o foco de classe e a elevação com os espaços de aparição', [
+        sheet.focusPoints, signatureRanksFor(sheet, sheet.spellCasters[1]).every((sig) => sig.ranks.includes(10)),
+    ], [3, true])
+    const restored = importPathbuilder(sheet, animistCtx, { reconcile: false }).state
+    expect('Round trip mantém a primária, a segunda e o repertório gerado', [
+        restored.choices['animist-primary'], restored.choices['animist-primary-second'], restored.spellcasting['class:apparition'],
+    ], [choices['animist-primary'], choices['animist-primary-second'], undefined])
+}
+
 console.log('Arcane Breadth e afins (Player Core pg. 223)')
 {
     const { archetypeBreadth } = await import('../api/_lib/rules-derived.js')
@@ -1362,7 +1417,7 @@ console.log('Relíquias do GM Core e traços de equipamento')
 // Execute cada suíte com seu loader isolado para não encadear registros ESM.
 const { execFileSync } = await import('node:child_process')
 const { fileURLToPath: suitePath } = await import('node:url')
-for (const suite of ['history', 'navigation', 'spells', 'spell-editor', 'publication', 'levelup', 'companions', 'entry']) {
+for (const suite of ['history', 'navigation', 'spells', 'spell-editor', 'publication', 'levelup', 'companions', 'construct', 'entry']) {
     execFileSync(process.execPath, [suitePath(new URL(`./check-builder-${suite}.mjs`, import.meta.url))], { stdio: 'inherit' })
 }
 
@@ -1534,17 +1589,17 @@ const synthFeat = (id, name, level, archetype, traits = ['Archetype'], extra = {
     expect('arquétipo de classe não modelado avisa que a troca de características não é aplicada', run({ 'class-feat-2': { id: avenger.id } }).warnings.some((w) => w.code === 'UNSUPPORTED_EFFECT' && w.ref === 'class-feat-2'), true)
 }
 
-// Eidolon e construto: o tipo fica guardado e a lacuna das estatísticas aparece como aviso.
+// Eidolon e construto sem configuração pedem a escolha em Companheiros.
 {
     const summoner = find('core/classes', 'Summoner')
     const inventor = find('core/classes', 'Inventor')
     const eidolon = fixture['core/class-features'].find((e) => e.type === 'eidolon' && e.remaster !== false)
     const construct = fixture['core/class-features'].find((e) => e.type === 'innovation' && e.name === 'Construct' && e.remaster !== false)
-    const gap = (c, key) => c.warnings.some((w) => w.code === 'UNSUPPORTED_EFFECT' && w.ref === key)
+    const needsCompanion = (c, key) => c.pending.some((p) => p.key === key)
     const s = compileBuild(base({ level: 1, class: { id: summoner.id, keyAttribute: 'cha' }, choices: { 'class-choice:eidolon': { id: eidolon.id } } }), ctxSpells)
     const i = compileBuild(base({ level: 1, class: { id: inventor.id, keyAttribute: 'int' }, choices: { 'class-choice:innovation': { id: construct.id } } }), ctxSpells)
-    expect('eidolon e construto: origem reconhecida e lacuna das estatísticas avisada', [s.companionRequirements.some((r) => r.kind === 'eidolon'), gap(s, 'companion:eidolon'),
-        i.companionRequirements.some((r) => r.kind === 'construct'), gap(i, 'companion:construct')], [true, true, true, true])
+    expect('eidolon e construto: origem reconhecida e configuração pendente', [s.companionRequirements.some((r) => r.kind === 'eidolon'), needsCompanion(s, 'companion:eidolon'),
+        i.companionRequirements.some((r) => r.kind === 'construct'), needsCompanion(i, 'companion:construct')], [true, true, true, true])
 }
 
 // Variantes de talento (GM Core pg. 84, Gamemastery Guide pg. 194, War of Immortals pg. 77) e o ABP (GM Core pg. 83, Table 4-11).

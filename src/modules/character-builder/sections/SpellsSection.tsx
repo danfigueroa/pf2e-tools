@@ -11,6 +11,7 @@ import { ContentPicker } from '../components/ContentPicker';
 import { SpellDetailDialog } from '../components/SpellDetailDialog';
 import { spellKind, spellName } from '../components/spellText';
 import type { SpellCast } from '../components/descriptionRequest';
+import { APPARITION_CASTER, PRIMARY_APPARITION, SECOND_PRIMARY_APPARITION, primaryApparitions } from '../engine/animist';
 import { attributeLabel } from '../engine/attributes';
 import { proficiencyBonus, rankName } from '../engine/compile';
 import { customLabel } from '../engine/custom';
@@ -406,12 +407,31 @@ export function SpellsSection({ state, update, compiled, canEdit, core, index, m
     }
 
     if (caster.type === 'spontaneous') {
+      const apparition = caster.key === APPARITION_CASTER;
+      const attuned = [...new Map(compiled.classChoices.flatMap((slot) => {
+        const entry = slot.type === 'apparition' && slot.level <= state.level && slot.chosen ? index.get(slot.chosen) : undefined;
+        return entry ? [[entry.id, entry] as const] : [];
+      })).values()];
+      const dual = state.level >= 9 && compiled.classChoices.some((slot) => slot.type === 'practice' && slot.chosen && index.get(slot.chosen)?.name === 'Medium');
+      const [primary, secondary] = primaryApparitions(state, attuned, dual);
       const rows = caster.perDay.map((n, r) => ({ n, r, want: slotLimit(caster, 'repertoire', r) }))
         .filter(({ n, r, want }) => n > 0 || want > 0 || c.repertoire?.[String(r)]?.length);
       return wrap(<>
         {head(known?.name ?? tr('Repertório', 'Repertoire'))}
-        <Box sx={{ fontSize: 14 }}>{tr('Escolha as magias que você conhece em cada rank. Para trocar uma, use ↔ (a posição fica) ou × para liberar a vaga.',
-          'Choose the spells you know at each rank. To replace one, use ↔ (it keeps its place) or × to free the space.')}</Box>
+        {apparition && primary && <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+          <TextField select size="small" label={tr('Aparição primária', 'Primary apparition')} value={primary.id} disabled={!canEdit}
+            onChange={(e) => setChoice(update, PRIMARY_APPARITION, { id: e.target.value })}>
+            {attuned.map((entry) => <MenuItem key={entry.id} value={entry.id}>{entry.name}</MenuItem>)}
+          </TextField>
+          {dual && <TextField select size="small" label={tr('Segunda aparição primária', 'Second primary apparition')} value={secondary?.id ?? ''} disabled={!canEdit}
+            onChange={(e) => setChoice(update, SECOND_PRIMARY_APPARITION, e.target.value ? { id: e.target.value } : null)}>
+            <MenuItem value="">{tr('Nenhuma', 'None')}</MenuItem>
+            {attuned.filter((entry) => entry.id !== primary.id).map((entry) => <MenuItem key={entry.id} value={entry.id}>{entry.name}</MenuItem>)}
+          </TextField>}
+        </Box>}
+        {apparition ? <Box sx={{ fontSize: 14 }}>{tr('Escolha as aparições sintonizadas na aba Classe. A primária concede sua magia de receptáculo. Se mudar a primária ao Recuperar Foco, atualize a escolha aqui.', 'Choose your attuned apparitions on the Class tab. The primary apparition grants its vessel spell. If you change your primary when you Refocus, update the choice here.')}</Box>
+          : <Box sx={{ fontSize: 14 }}>{tr('Escolha as magias que você conhece em cada rank. Para trocar uma, use ↔ (a posição fica) ou × para liberar a vaga.',
+          'Choose the spells you know at each rank. To replace one, use ↔ (it keeps its place) or × to free the space.')}</Box>}
         {rows.map(({ n, r, want }) => {
           const all = c.repertoire?.[String(r)] ?? [];
           // As concedidas pela subclasse entram sozinhas, sem ×; a mesma magia escolhida à mão (importação) não conta de novo.
@@ -422,7 +442,7 @@ export function SpellsSection({ state, update, compiled, canEdit, core, index, m
             <Box key={r} data-builder-slot={`spells:${caster.key}:${r}`} sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
               <RowHead title={r === 0 ? tr('Truques', 'Cantrips') : tr(`Rank ${r}`, `Rank ${r}`)}
                 note={r > 0 ? tr(`${n} espaço${n === 1 ? '' : 's'} por dia`, `${n} slot${n === 1 ? '' : 's'} per day`) : tr(`à vontade · elevados ao rank ${autoRank}`, `at will · heightened to rank ${autoRank}`)}
-                count={`${own.length}/${want}`} full={left === 0} over={left < 0} />
+                count={apparition ? undefined : `${own.length}/${want}`} full={left === 0} over={left < 0} />
               {granted.length > 0 && (
                 <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
                   {granted.map((g) => <SpellChip key={g.id} name={name(g.id)} from={g.from} up={upOf(g.id, r || undefined)} onOpen={() => view(g.id, undefined, undefined, r || undefined)} />)}
@@ -553,7 +573,7 @@ export function SpellsSection({ state, update, compiled, canEdit, core, index, m
     const color = caster.tradition ? TRADITION_COLORS[caster.tradition] : ink.secondary;
     return (
       <Box key={caster.key} sx={[cardSx, { overflow: 'hidden' }]}>
-        <BandHead right={caster.tradition ? TRADITION_LABEL[caster.tradition] : tr('tradição a escolher', 'tradition to choose')}><Crest size={34}><BookIcon /></Crest> {caster.name}</BandHead>
+        <BandHead right={caster.tradition ? TRADITION_LABEL[caster.tradition] : tr('tradição a escolher', 'tradition to choose')}><Crest size={34}><BookIcon /></Crest> {caster.key === APPARITION_CASTER ? tr('Aparições do Animist', 'Animist Apparitions') : caster.name}</BandHead>
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(4, minmax(0, 1fr))' }, textAlign: 'center', p: 1, gap: 1, '& > div': { display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: .25, bgcolor: tint.arcane, borderRadius: 3, py: 1, overflowWrap: 'anywhere' } }}>
           <Box>
             <Breakdown value={String(caster.dc)} label={tr('CD de magia', 'Spell DC')} parts={spellParts(caster, true)} sx={{ fontSize: 22 }} /><Label>{tr('CD', 'DC')}</Label>
@@ -752,7 +772,9 @@ export function SpellsSection({ state, update, compiled, canEdit, core, index, m
           <Box component="b" sx={{ fontVariantNumeric: 'tabular-nums' }}>{focus.points}</Box>
         </Box>
         <Box sx={{ fontSize: 12, color: ink.secondary }}>
-          {tr('Um ponto por magia de foco, até 3 (Player Core pg. 298).', 'One point per focus spell, up to 3 (Player Core pg. 298).')}
+          {compiled.casters.some((caster) => caster.key === APPARITION_CASTER)
+            ? tr('Third Apparition e Fourth Apparition aumentam a reserva de foco em 1 ponto cada, até 3 (War of Immortals).', 'Third Apparition and Fourth Apparition each add 1 Focus Point to the pool, up to 3 (War of Immortals).')
+            : tr('Um ponto por magia de foco, até 3 (Player Core pg. 298).', 'One point per focus spell, up to 3 (Player Core pg. 298).')}
         </Box>
         {focus.choices.filter((c) => !c.chosen).map((c) => (
           <SlotCard key={c.key} slotKey={c.key} look="todo" kicker={tr(`Nível ${c.level || 1} · ${c.from}`, `Level ${c.level || 1} · ${c.from}`)}

@@ -97,14 +97,17 @@ function parseRanks(markdown) {
 
 /**
  * Tabela "Your Level / Cantrips / 1st…" da página: { nível: [truques, 1º, …] }. "—" = 0; marca de nota ("1*", "3*") sai;
- * "2+2" do Animist (preparadas + aparição) soma.
+ * "2+2" do Animist mantém os dois números (preparadas + aparição).
  */
 function parseSpellTable(markdown) {
     const table = (markdown ?? '').match(/<table><thead><tr><th>Your Level<\/th><th>Cantrips<\/th>[\s\S]*?<\/table>/)?.[0]
     if (!table) return undefined
     const out = {}
     for (const row of table.matchAll(/<tr><td>(\d+)<\/td>((?:<td>[^<]*<\/td>)+)<\/tr>/g)) {
-        out[row[1]] = [...row[2].matchAll(/<td>([^<]*)<\/td>/g)].map((c) => (c[1].match(/\d+/g) ?? []).reduce((n, x) => n + Number(x), 0))
+        out[row[1]] = [...row[2].matchAll(/<td>([^<]*)<\/td>/g)].map((c) => {
+            const parts = (c[1].match(/\d+/g) ?? []).map(Number)
+            return parts.length > 1 ? parts : parts[0] ?? 0
+        })
     }
     return Object.keys(out).length ? out : undefined
 }

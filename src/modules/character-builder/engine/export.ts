@@ -1,3 +1,4 @@
+import { APPARITION_CASTER } from './animist'
 /* i18n-ignore-file */
 // O retrato aplicado (CONTRATO-FICHA): o personagem compilado no formato `BuildInfo` que a Ficha, a Iniciativa, o Mapa
 // e o servidor já leem, mais as extensões do Criador em `build.covil`. Nomes de conteúdo em inglês canônico (o mesmo
@@ -198,7 +199,7 @@ export function exportBuild(state: BuildState, compiled: Compiled, ctx: ExportCo
             } : {}),
         }
         // Repertório: as escolhidas mais as que a subclasse concede (dons, mistério, mente consciente), sem repetir.
-        const repertoire: Record<string, string[]> = { ...(choices.repertoire ?? {}) }
+        const repertoire: Record<string, string[]> = c.key === APPARITION_CASTER ? {} : { ...(choices.repertoire ?? {}) }
         for (const g of c.granted ?? []) {
             const list = repertoire[String(g.rank)] ?? []
             if (!list.includes(g.id)) repertoire[String(g.rank)] = [...list, g.id]
@@ -252,7 +253,7 @@ export function exportBuild(state: BuildState, compiled: Compiled, ctx: ExportCo
 
     // Companheiros.
     const specialCompanions = compiled.companions.flatMap((c) => c.kind === 'eidolon' || c.kind === 'construct'
-        ? [{ ...c, kind: c.kind, typeName: c.type ? name(c.type) : undefined }] : [])
+        ? [{ ...c, kind: c.kind, typeName: c.type ? name(c.type) : undefined, block: compiled.companionRequirements.find((r) => r.activeKey === c.key)?.special?.block }] : [])
     const pets: Pet[] = compiled.companions.filter((c) => c.kind === 'animal').map((c) => companionPet(c, (id) => rules.get(id)))
     const familiars: Familiar[] = compiled.companions.filter((c) => c.kind === 'familiar').map((c) => ({
         name: c.name, type: c.type ? name(c.type) : 'Familiar',

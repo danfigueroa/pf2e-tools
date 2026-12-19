@@ -1,3 +1,4 @@
+import type { SpecialCompanionResult, CompanionOption } from '../../../pathbuilder/companionBlock'
 // Player Core pp. 206–212 (Animal Companions, Familiars), pp. 128, 156, 178-179, 195 (progressão por origem).
 // AON: Rules.aspx?ID=149 (companheiro: jovem, maduro, ágil/feroz, especializado) e ID=160 (familiar: duas habilidades por dia),
 // Classes.aspx?ID=38 (Bruxa, Familiar: duas habilidades extras no 1º nível, uma patrono sempre ativa, mais uma no 6º, 12º e 18º),
@@ -13,6 +14,8 @@ type Origin = { name: string; level: number; ref: string }
 export interface CompanionRequirement {
     key: string
     kind: Kind
+    activeKey?: string
+    special?: SpecialCompanionResult
     origins: Origin[]
     type?: string
     abilities: number
@@ -50,6 +53,7 @@ export function compileCompanions(state: BuildState, cls: RuleEntry | undefined,
     const grant = (kind: Kind, origin: Origin, type?: string) => {
         const key = companionKey(kind)
         const current = requirements.get(kind) ?? { key, kind, origins: [], abilities: 0, granted: null, optional: false, mature: false, incredible: false, specializations: 0, type }
+        if (type) current.type = type
         // O mesmo talento chega pela ordem e pela concessão do catálogo: uma origem só.
         if (!current.origins.some((o) => o.ref === origin.ref || o.name.toLowerCase() === origin.name.toLowerCase())) current.origins.push(origin)
         requirements.set(kind, current)
@@ -147,16 +151,6 @@ export function compileCompanions(state: BuildState, cls: RuleEntry | undefined,
             'Choices over the limit or without a grant stay saved for review.'))
         active.push({ ...c, type: r.type ?? c.type, choices })
     }
-    // Eidolon e construto: o Criador guarda o tipo e o nome, mas não calcula as estatísticas (CA, salvaguardas, Golpes, PV
-    // do construto, evoluções); a Ficha mostra só o cartão. Lacuna explícita, como manda o plano.
-    for (const r of requirements.values()) {
-        if (r.kind !== 'eidolon' && r.kind !== 'construct') continue
-        warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: r.key, message: r.kind === 'eidolon'
-            ? tr('Eidolon: o Criador guarda o tipo, mas não calcula CA, salvaguardas, Golpes nem evoluções; use o bloco do tipo na AON.',
-                'Eidolon: the Builder keeps the type but doesn’t calculate AC, saves, Strikes, or evolutions; use the type’s block on AON.')
-            : tr('Companheiro construto: o Criador não calcula PV, CA, salvaguardas, Golpes nem avanços; use o bloco da inovação na AON.',
-                'Construct companion: the Builder doesn’t calculate HP, AC, saves, Strikes, or advancements; use the innovation’s block on AON.') })
-    }
     // Animal ou familiar sem origem nenhuma (rascunho antigo, importação): fica ativo para não perder a ficha, com aviso.
     for (const c of active) {
         if ((c.kind === 'animal' || c.kind === 'familiar') && !c.key.startsWith('companion:') && !requirements.has(c.kind)) {
@@ -188,4 +182,11 @@ export function companionImpacts(saved: CompanionChoice[], active: CompanionChoi
         const status = suspended ? 'suspended' : live && count(live) < count(c) ? 'trimmed' : 'active'
         return { key: c.key, name: c.name, kind: c.kind, status, saved: count(c), applied: suspended ? 0 : count(live) }
     })
+}
+
+/** Valores ativos; escolhas suspensas continuam guardadas para quando a origem voltar. */
+export function companionValues(option: CompanionOption, choice?: CompanionChoice['choices'][string]): string[] {
+    const saved = choice && 'value' in choice ? [choice.value] : choice && 'boosts' in choice ? choice.boosts
+        : choice && 'skills' in choice ? choice.skills : option.defaultValue ? [option.defaultValue] : []
+    return [...new Set(saved)].filter((value) => option.values.some((entry) => entry.value === value))
 }

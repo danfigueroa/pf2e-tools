@@ -1,3 +1,4 @@
+import type { CompanionBlock } from './companionBlock'
 import { tr } from '../i18n'
 export interface AbilityBreakdown {
   ancestryFree?: string[];
@@ -332,7 +333,7 @@ export interface HomebrewFeatRef {
 export interface BuildInfo {
   covil?: {
     buildId?: string
-    companions?: { key: string; kind: 'eidolon' | 'construct'; name: string; type?: string; typeName?: string; choices?: Record<string, unknown> }[]
+    companions?: { key: string; kind: 'eidolon' | 'construct'; name: string; type?: string; typeName?: string; block?: CompanionBlock; choices?: Record<string, unknown> }[]
     ids?: Record<string, string>
     slots?: Record<string, string>
     legacyRelics?: boolean
@@ -495,12 +496,19 @@ function fixPathToPerfection(build: BuildInfo): BuildInfo {
   return changed ? { ...build, specials } : build;
 }
 
+/** O Pathbuilder usa nomes diferentes para o bloco espontâneo do Animist conforme a versão. */
+export function isAnimistApparitionCaster(build: BuildInfo, caster: SpellCaster): boolean {
+  const index = build.spellCasters?.indexOf(caster) ?? -1;
+  return /^animist$/i.test(build.class) && caster.spellcastingType === 'spontaneous' && !caster.innate
+    && (build.covil?.spellcasting?.[index]?.key === 'class:apparition' || /^(?:animist|apparition)\b/i.test(caster.name));
+}
+
 // O Pathbuilder ainda conta o Ponto de Foco pela regra antiga, uma fonte a mais: o Loki (Magus 7 com o
 // arquétipo de Psíquico) sai com 3. No Remaster o pool é o número de magias de foco, até 3 (Player Core
 // pg. 298) — truque de foco não conta —, e o Psi Development só dá 1 ponto a quem não tem pool nenhum.
-// O Psíquico fica de fora: o pool dele vem da classe, com só truques de foco na lista.
+// Psíquico e Animist têm progressões de foco próprias da classe.
 function fixFocusPool(build: BuildInfo): BuildInfo {
-  if (!build.focusPoints || /^psychic$/i.test(build.class ?? '')) return build;
+  if (!build.focusPoints || /^(?:psychic|animist)$/i.test(build.class ?? '')) return build;
   let spells = 0;
   for (const byAttr of Object.values(build.focus ?? {})) {
     for (const group of Object.values(byAttr ?? {})) spells += group?.focusSpells?.length ?? 0;

@@ -1,3 +1,4 @@
+import { APPARITIONS, PRIMARY_APPARITION, SECOND_PRIMARY_APPARITION, apparitionSpellId, primaryApparitions } from './animist'
 // `compileBuild`: escolhas (BuildState) → números, pendências e avisos (MOTOR-DE-REGRAS §1). F3 cobre o nível 1 "de
 // corpo": origem, atributos, proficiências iniciais da classe, perícias, idiomas e os derivados. Regras na AON, Remaster:
 // - Proficiência: destreinado +0; treinado/perito/mestre/lendário = nível + 2/4/6/8 (Player Core pg. 11).
@@ -7,6 +8,8 @@
 // - CD de classe = 10 + proficiência + atributo-chave (Player Core pg. 27); as 29 classes Remaster da AON começam
 //   "Trained in <classe> class DC".
 // O que o motor ainda não calcula (características de classe acima do 1º nível, talentos, itens) vira aviso, nunca número.
+import { configureSpecialCompanions } from './specialCompanions'
+import { eidolonGrantedSkills } from './eidolon'
 import { compileCompanions } from './companions'
 import { grantedFeat } from './rulesIndex'
 import { tr } from '../../../i18n'
@@ -189,6 +192,7 @@ export function compileBuild(state: BuildState, baseCtx: CompileContext): Compil
     const companionConfig = compileCompanions(state, adjustedClass(baseCtx.rules.get(state.class.id),
         selectedClassArchetype(state.choices[CLASS_ARCHETYPE], baseCtx.rules.get(state.class.id))),
     compiled.taken, compiled.classChoices, baseCtx.rules, compiled.pending, compiled.warnings)
+    configureSpecialCompanions(state, baseCtx, compiled, companionConfig.companionRequirements, companionConfig.companions)
     compiled.pending.sort((a, b) => a.level - b.level)
     return { ...compiled, ...companionConfig, featEligibility }
 }
@@ -450,6 +454,11 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     // Perícias e idiomas.
     const subclassTrained = classChoices.filter((c) => c.level === 1 && c.chosen).flatMap((c) => {
         const entry = rules.get(c.chosen) ?? c.options.find((o) => o.id === c.chosen)
+        if (c.type === 'eidolon' && entry) {
+            const companion = state.companions.find((pet) => pet.kind === 'eidolon')
+            const choices = { tradition: state.choices['spell-tradition'], ...companion?.choices }
+            return eidolonGrantedSkills(entry.id, choices, entry.name).map((skill) => ({ ref: `skill:${skill}`, source: entry.name }))
+        }
         return (entry?.rules ?? []).flatMap((r) => {
             const path = typeof r.path === 'string' ? /^system\.skills\.([a-z]+)\.rank$/.exec(r.path) : null
             return r.key === 'ActiveEffectLike' && r.mode === 'upgrade' && r.value === 1 && path && !r.predicate && !r.situational
@@ -769,16 +778,43 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         ...Object.values(caster.restricted?.optionsByRank ?? {}).flat(),
     ]) if (!spells(id)) missingRefs.add(id)
     checkSpellChoices(state, casters, (id) => rules.get(id), pending, warnings, level)
+    const animist = cls?.name === 'Animist'
+    const attuned = [...new Map(subclasses.filter((e) => e.type === 'apparition').map((e) => [e.id, e])).values()]
+    const dualInvocation = level >= 9 && subclasses.some((e) => e.type === 'practice' && e.name === 'Medium')
+    const primary = animist ? primaryApparitions(state, attuned, dualInvocation) : []
+    if (animist) {
+        used.add(PRIMARY_APPARITION)
+        used.add(SECOND_PRIMARY_APPARITION)
+        const loreRank: Rank = level >= 16 ? 3 : level >= 8 ? 2 : 1
+        for (const e of attuned) for (const name of APPARITIONS[e.aon?.id ?? e.id.split(':')[1]]?.lores ?? []) {
+            const key = `lore:${slugOf(name)}`
+            const lore = skills.result.lores.find((l) => l.key === key)
+            if (lore) lore.rank = Math.max(loreRank, lore.rank) as Rank
+            else skills.result.lores.push({ key, name, rank: loreRank })
+        }
+    }
     // Foco: o que a classe, a subclasse e os talentos concedem (texto da AON) mais o que o jogador escolheu à mão.
     const focusSources = [
         // O id do catálogo é `tipo:aon_id`: a característica vale mesmo fora das listas carregadas.
         ...(c?.features ?? []).map((f) => ({ aon: f.id?.split(':')[1], name: f.name, level: f.level })),
-        ...classChoices.flatMap((slot) => slot.chosen ? [{ aon: slot.chosen.split(':')[1], name: rules.get(slot.chosen)?.name ?? slot.chosen, level: slot.level, subclass: true }] : []),
-        ...feats.taken.map((t) => ({ aon: t.entry.aon?.id, name: t.entry.name, level: 0 })),
+        ...classChoices.flatMap((slot) => slot.chosen && slot.type !== 'apparition' ? [{ aon: slot.chosen.split(':')[1], name: rules.get(slot.chosen)?.name ?? slot.chosen, level: slot.level, subclass: true }] : []),
+        ...feats.taken.filter((t) => t.entry.type !== 'apparition').map((t) => ({ aon: t.entry.aon?.id, name: t.entry.name, level: 0 })),
     ]
     const grants = focusGrants(state, focusSources, level, (id) => rules.get(id), pending, used, missingRefs)
+    for (const e of primary) {
+        const vessel = APPARITIONS[e.aon?.id ?? e.id.split(':')[1]]?.vessel
+        if (!vessel) continue
+        const id = apparitionSpellId(vessel)
+        if (!rules.get(id)) missingRefs.add(id)
+        if (!grants.granted.some((g) => g.id === id)) grants.granted.push({ id, from: e.name })
+    }
     const focusIds = [...grants.granted.map((g) => g.id), ...Object.values(state.spellcasting.focus?.repertoire ?? {}).flat()]
     const focus = { ...compileFocus(focusIds.map((id) => rules.get(id)).filter((e): e is RuleEntry => !!e), level), granted: grants.granted, choices: grants.choices }
+
+    if (primary.length) {
+        const extra = level >= 15 ? 2 : level >= 7 ? 1 : 0
+        focus.points = Math.min(3, Math.max(focus.points + extra, primary.length))
+    }
 
     // Ajustes permanentes à mão (com motivo): entram nos números, sempre com aviso.
     const adjust = { hp: 0, speed: 0, items: {} as Record<string, number> }

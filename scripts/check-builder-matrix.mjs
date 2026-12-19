@@ -106,17 +106,19 @@ for (const cls of classes) {
                 }
                 // Magias por dia do conjurador da classe, rank a rank, contra a tabela da página. O espaço de currículo do
                 // Wizard (um truque e um espaço por rank, Player Core pg. 192) está no `perDay` do motor e fora da tabela.
-                // Conjuração que o motor ainda não monta ("casting: mixed" do Animist) já deixa a célula pendente.
                 const table = expected.spells?.[String(level)]
-                const unbuilt = compiled.warnings.some((w) => /"casting:/.test(w.message))
-                if (table && !unbuilt) {
-                    const caster = compiled.casters.find((c) => c.key === 'class')
-                    const extra = caster?.restricted?.kind === 'curriculum' ? caster.restricted.perDay : []
-                    const got = (caster?.perDay ?? []).map((n, r) => n - (extra[r] ?? 0))
-                    const size = Math.max(table.length, got.length)
-                    const diff = Array.from({ length: size }, (_, r) => [r, got[r] ?? 0, table[r] ?? 0]).filter(([, a, b]) => a !== b)
-                    if (!caster) fails.push({ check: 'magia.conjurador', detail: 'sem conjurador da classe' })
-                    else if (diff.length) fails.push({ check: 'magia.porDia', detail: diff.map(([r, a, b]) => `rank ${r}: motor ${a}, AON ${b}`).join('; ') })
+                if (table) {
+                    const sources = [['class', 0, 'porDia']]
+                    if (table.some(Array.isArray)) sources.push(['class:apparition', 1, 'aparicao'])
+                    for (const [key, part, check] of sources) {
+                        const caster = compiled.casters.find((c) => c.key === key)
+                        const extra = caster?.restricted?.kind === 'curriculum' ? caster.restricted.perDay : []
+                        const got = (caster?.perDay ?? []).map((n, r) => n - (extra[r] ?? 0))
+                        const want = table.map((n) => Array.isArray(n) ? n[part] ?? 0 : part === 0 ? n : 0)
+                        const diff = Array.from({ length: Math.max(want.length, got.length) }, (_, r) => [r, got[r] ?? 0, want[r] ?? 0]).filter(([, a, b]) => a !== b)
+                        if (!caster) fails.push({ check: 'magia.conjurador', detail: `sem conjurador ${key}` })
+                        else if (diff.length) fails.push({ check: `magia.${check}`, detail: diff.map(([r, a, b]) => `rank ${r}: motor ${a}, AON ${b}`).join('; ') })
+                    }
                 }
                 // Monotonia: nenhuma graduação cai ao subir.
                 const ranks = flatRanks(compiled.proficiency)

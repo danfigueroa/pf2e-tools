@@ -1,5 +1,5 @@
 // O catálogo por nome atende fichas antigas do Pathbuilder, que não exporta assinaturas.
-import type { BuildInfo, SpellCaster } from '../../pathbuilder/types'
+import { isAnimistApparitionCaster, type BuildInfo, type SpellCaster } from '../../pathbuilder/types'
 
 interface SignatureEntry {
     /** Casa pelo nome do personagem (`build.name` em minúsculas). */
@@ -22,6 +22,9 @@ export function signatureSpellsFor(build: BuildInfo, caster: SpellCaster): strin
     if (caster.spellcastingType !== 'spontaneous' || caster.innate) return []
     const published = publishedSignatures(build, caster)
     if (Array.isArray(published)) return published.map((spell) => spell.name)
+    if (isAnimistApparitionCaster(build, caster)) {
+        return [...new Set(caster.spells.filter((row) => row.spellLevel > 0 && row.spellLevel < 10).flatMap((row) => row.list))]
+    }
     const name = (build.name || '').trim().toLowerCase()
     const entry = SIGNATURE_SPELLS.find((e) => e.caster === caster.name && e.matches(name))
     return entry ? entry.spells : []

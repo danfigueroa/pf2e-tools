@@ -1,3 +1,4 @@
+import { APPARITIONS, APPARITION_CASTER, apparitionSpellId } from './animist'
 // Magias (MOTOR-DE-REGRAS §8). Regras e dados conferidos na AON:
 // - Conjuração da classe (tradições, tipo, atributo) derivada do texto de cada classe (`class.casting`).
 // - Magias por dia: tabela de cada classe gerada da AON por `fetch-rules-tables.mjs` (`core/tables` → `spellSlots`).
@@ -92,7 +93,7 @@ const BOOKS: Record<string, { name: string; source: string; cantrips: number; sp
 }
 
 /** Prepara de toda a lista comum da tradição (Player Core pg. 108 e 122, "Spellcasting"). */
-const WHOLE_LIST: Record<string, string> = { cleric: 'Player Core pg. 108', druid: 'Player Core pg. 122' }
+const WHOLE_LIST: Record<string, string> = { cleric: 'Player Core pg. 108', druid: 'Player Core pg. 122', animist: 'War of Immortals pg. 10' }
 
 /** O que o repertório soma por fora da tabela (texto de "Spell Repertoire" de cada classe). */
 const REPERTOIRE_NOTE: Record<string, string> = {
@@ -209,6 +210,11 @@ const SUBCLASS_TRADITION: Record<string, Tradition> = {
 
 function subclassTradition(entry: RuleEntry, state: BuildState, slot?: string): Tradition | undefined {
     const id = entry.aon?.id ?? entry.id.split(':')[1]
+    if (id === 'eidolon-7') return 'arcane'
+    if (id === 'eidolon-21') {
+        const chosen = state.companions?.find((c) => c.kind === 'eidolon')?.choices.tradition
+        if (chosen && 'value' in chosen && TRADITIONS.includes(chosen.value as Tradition)) return chosen.value as Tradition
+    }
     if (id === 'bloodline-23') {
         const rule = entry.rules?.find((r) => r.key === 'ChoiceSet' && r.flag === 'dragonBloodline')
         const raw = state.choices[slot ? `${slot}/choice:dragonBloodline` : 'class-choice:bloodline/choice:dragonBloodline']
@@ -251,7 +257,9 @@ export function compileCasters(state: BuildState, cls: RuleEntry | undefined, ct
     const casting = cls?.class?.casting
     if (!cls || !casting) return []
     const row = ctx.table?.classes[cls.name]
-    if (casting.type === 'mixed' || !casting.type) {
+    const animist = cls.name === 'Animist'
+    const type = animist ? 'prepared' : casting.type
+    if (type === 'mixed' || !type) {
         warnings.push({ code: 'UNSUPPORTED_CASTING', level: 'info', ref: 'spells', message: tr(`Conjuração de ${cls.name} ainda não calculada (preparado e repertório juntos).`, `${cls.name} spellcasting is not calculated yet (prepared and repertoire together).`) })
         return []
     }
@@ -280,10 +288,10 @@ export function compileCasters(state: BuildState, cls: RuleEntry | undefined, ct
         const n = row.perDay[String(ctx.level)]?.[r] ?? 0
         return Array.isArray(n) ? n[0] : n
     })
-    const known = knownSpells(cls, casting.type, tradition, perDay, ctx.level, row.source)
+    const known = knownSpells(cls, type, tradition, perDay, ctx.level, row.source)
     // Magias da subclasse no repertório, rank a rank, quando a classe já conjura aquele rank (Player Core 2 pg. 134 e 149).
     const granted: NonNullable<Caster['granted']> = []
-    if (casting.type === 'spontaneous') {
+    if (type === 'spontaneous') {
         for (const sub of ctx.subclasses ?? []) {
             for (const g of sub.grantedSpells ?? []) {
                 if (g.tradition && g.tradition !== tradition) continue
@@ -353,9 +361,9 @@ export function compileCasters(state: BuildState, cls: RuleEntry | undefined, ct
     for (const [rank, extra] of Object.entries(bonus)) perDay[Number(rank)] = (perDay[Number(rank)] ?? 0) + extra
     const prof = ctx.spellRank > 0 ? ctx.level + 2 * ctx.spellRank : 0
     const caster: Caster = {
-        key: 'class', name: cls.name, tradition, type: casting.type, attribute, rank: ctx.spellRank, perDay,
+        key: 'class', name: cls.name, tradition, type, attribute, rank: ctx.spellRank, perDay,
         dc: 10 + prof + ctx.mod[attribute], attack: prof + ctx.mod[attribute],
-        spellbook: casting.type === 'prepared' && SPELLBOOK_CLASSES.has(slug), source: row.source, known,
+        spellbook: type === 'prepared' && SPELLBOOK_CLASSES.has(slug), source: row.source, known,
         ...(granted.length ? { granted } : {}), restricted, accessible, patronChoice,
     }
     const signatureFeature = cls.class?.features?.find((f) => /signature spells/i.test(f.name))
@@ -365,6 +373,40 @@ export function compileCasters(state: BuildState, cls: RuleEntry | undefined, ct
         resolveSignatures(caster, state, ctx.spells, warnings, /unlimited signature/i.test(signatureFeature?.name ?? ''))
     }
     const font = slug === 'cleric' ? divineFont(caster, state, ctx.deity, ctx.level, ctx.taken ?? [], ctx.spells, pending, warnings, used) : undefined
+    if (animist) {
+        const apparition: Caster = {
+            ...caster, key: APPARITION_CASTER, name: 'Animist Apparition', type: 'spontaneous', accessible: [],
+            perDay: Array.from({ length: 11 }, (_, rank) => {
+                const cell = row.perDay[String(ctx.level)]?.[rank]
+                return Array.isArray(cell) ? cell[1] ?? 0 : rank === 10 && ctx.level >= 19 ? 1 : 0
+            }),
+            known: { kind: 'repertoire', name: tr('Repertório das aparições', 'Apparition repertoire'), source: 'War of Immortals pg. 10–11',
+                perRank: Array(11).fill(0), note: tr('As aparições sintonizadas concedem o repertório. Todas as suas magias de rank podem ser elevadas a qualquer rank de espaço de aparição superior.', 'Attuned apparitions grant the repertoire. Their ranked spells can be heightened to any higher apparition slot rank.') },
+        }
+        const repertoire = new Map<string, NonNullable<Caster['granted']>[number]>()
+        for (const sub of subclasses.filter((entry) => entry.type === 'apparition')) {
+            const data = APPARITIONS[sub.aon?.id ?? sub.id.split(':')[1]]
+            if (!data) {
+                warnings.push({ code: 'APPARITION_DATA', level: 'warn', ref: `spells:${APPARITION_CASTER}`, message: tr(
+                    `O catálogo ainda não tem as magias de ${sub.name}.`, `The catalog does not yet have spell data for ${sub.name}.`) })
+                continue
+            }
+            for (const [rank, spell] of data.spells.entries()) {
+                if (!apparition.perDay[rank]) continue
+                const id = apparitionSpellId(spell)
+                if (!repertoire.has(id)) repertoire.set(id, { id, rank, from: sub.name })
+            }
+        }
+        if (apparition.perDay[10] && repertoire.size) {
+            const id = apparitionSpellId(1446)
+            repertoire.set(id, { id, rank: 10, from: 'Supreme Incarnation' })
+        }
+        apparition.granted = [...repertoire.values()]
+        apparition.signatures = apparition.granted.filter((g) => g.rank > 0 && g.rank < 10).map((g) => ({
+            id: g.id, learnedRank: g.rank, ranks: castableRanks(apparition).filter((r) => r >= g.rank),
+        }))
+        return [caster, apparition]
+    }
     return font ? [caster, font] : [caster]
 
 }

@@ -1,3 +1,4 @@
+import { SpecialCompanionBlock } from '../../../components/SpecialCompanionBlock'
 import { emblemMotion } from '../components/sheetStyles'
 import { SheetEmblem } from '../components/SheetEmblem'
 import { CollectionTitle } from '../components/SheetCollection'
@@ -54,7 +55,7 @@ const PetsSectionView = ({ build }: Props) => {
                 />
             ))}
 
-            {special.map((c) => (
+            {special.map((c, idx) => (
                 <Card key={c.key}>
                     <CollectionTitle mark="pet">{c.kind === 'eidolon' ? tr('Eidolon', 'Eidolon') : tr('Companheiro construto', 'Construct companion')}</CollectionTitle>
                     <CardContent>
@@ -65,6 +66,10 @@ const PetsSectionView = ({ build }: Props) => {
                                 ? tr('Compartilha ações, PV e penalidade por ataques múltiplos com o invocador.', 'Shares actions, HP, and multiple attack penalty with the summoner.')
                                 : tr('Lacaio com PV próprios. Comande o construto para que ele aja.', 'A minion with its own HP. Command the construct to let it act.')}
                         </Typography>
+                        {c.block && <SpecialCompanionBlock block={c.block} />}
+                        {c.kind === 'construct' && typeof c.block?.hp === 'number' && c.block.hp > 0 &&
+                            <CompanionHpBar storageKey={petKeyFor(build, 'construct', c.name, idx)}
+                                legacyKey={legacyPetKey(build, 'construct', c.name, idx)} maxHp={c.block.hp} />}
                     </CardContent>
                 </Card>
             ))}

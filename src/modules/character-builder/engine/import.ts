@@ -1,9 +1,10 @@
+import { APPARITION_CASTER, APPARITIONS, PRIMARY_APPARITION, SECOND_PRIMARY_APPARITION } from './animist'
 /* i18n-ignore-file */
 // Importação reversa (CONTRATO-FICHA §9): um export do Pathbuilder vira um BuildState editável, com relatório do que
 // não casou. A ordem por nível de perícias nem sempre é recuperável: o importador distribui pelo nível mais baixo
 // possível (respeitando os tetos do Player Core pg. 92) e marca no histórico.
 import { publishedRelics } from '../../../pathbuilder/playerRelic'
-import type { BuildInfo, SpellListByLevel } from '../../../pathbuilder/types'
+import { isAnimistApparitionCaster, type BuildInfo, type SpellListByLevel } from '../../../pathbuilder/types'
 import { sanitizeBuildState } from '../sanitize'
 import { tr } from '../../../i18n'
 import type { BuildState, Choice, InventoryEntry } from '../types'
@@ -143,6 +144,25 @@ export function importPathbuilder(b: BuildInfo, ctx: CompileContext, opts: { rec
     }
 
     const covil = (b as BuildInfo & { covil?: { ids?: Record<string, string> } }).covil
+    if (b.class === 'Animist') {
+        const options = (ctx.classOptions ?? []).filter((o) => o.type === 'apparition')
+        const vessels = new Set(Object.values(b.focus ?? {}).flatMap((groups) => Object.values(groups))
+            .flatMap((group) => group.focusSpells ?? []).map((name) => rules.byName(name, 'spell')?.aon?.id))
+        const primary = (o: RuleEntry) => vessels.has(`spell-${APPARITIONS[o.aon?.id ?? o.id.split(':')[1]]?.vessel}`)
+        const named = options.filter((o) => specialKeys.has(o.name.toLowerCase()) || primary(o))
+        const ordered = [...named.filter(primary), ...named.filter((o) => !primary(o))]
+        for (let i = 1; i <= 4; i++) {
+            const key = `class-choice:apparition:${i}`
+            const id = covil?.ids ? covil.ids[key] : ordered[i - 1]?.id
+            if (id) choices[key] = { id }
+        }
+        const primaries = named.filter(primary)
+        for (const [i, key] of [PRIMARY_APPARITION, SECOND_PRIMARY_APPARITION].entries()) {
+            const id = covil?.ids ? covil.ids[key] : primaries[i]?.id
+            if (id) choices[key] = { id }
+        }
+        if (covil?.ids?.['class-choice:practice']) choices['class-choice:practice'] = { id: covil.ids['class-choice:practice'] }
+    }
     const archetypeId = covil?.ids ? covil.ids[CLASS_ARCHETYPE] : Object.entries(CLASS_ARCHETYPES).find(([id, spec]) =>
         spec.className === cls?.name && (Object.values(choices).some((c) => 'id' in c && c.id === spec.dedication)
             || (id === BLOODRAGER && specialKeys.has('bloodrager')) || (id === WAR_MAGE && specialKeys.has('war magic'))
@@ -415,11 +435,11 @@ export function importPathbuilder(b: BuildInfo, ctx: CompileContext, opts: { rec
     for (const [index, caster] of roster.entries()) {
         if (caster.innate) continue
         const meta = b.covil?.spellcasting?.[index]
-        const fallbackKey = caster.name === b.class ? 'class' : caster.name === 'Cleric Font' ? 'class:font'
+        const fallbackKey = isAnimistApparitionCaster(b, caster) ? APPARITION_CASTER : caster.name === b.class ? 'class' : caster.name === 'Cleric Font' ? 'class:font'
             : /^Archetype /.test(caster.name) ? `archetype:${caster.name.slice(10).toLowerCase().replace(/[^a-z0-9]+/g, '-')}` : undefined
-        const key = typeof meta?.key === 'string' && /^(?:class(?::(?:font|curriculum))?|archetype:[a-z0-9-]+)$/.test(meta.key)
+        const key = typeof meta?.key === 'string' && /^(?:class(?::(?:font|curriculum|apparition))?|archetype:[a-z0-9-]+)$/.test(meta.key)
             ? meta.key : fallbackKey
-        if (!key) continue
+        if (!key || key === APPARITION_CASTER) continue
         if (key === 'class' && (cls?.class?.casting?.traditions.length ?? 0) > 1) {
             choices['spell-tradition'] = { value: caster.magicTradition }
         }
@@ -443,7 +463,8 @@ export function importPathbuilder(b: BuildInfo, ctx: CompileContext, opts: { rec
     }
     const focusNames = Object.values(b.focus ?? {}).flatMap((byAttr) => Object.values(byAttr))
     const focusCantrips = focusNames.flatMap((f) => f.focusCantrips ?? []).map(spellId).filter((x): x is string => !!x)
-    const focusSpells = focusNames.flatMap((f) => f.focusSpells ?? []).map(spellId).filter((x): x is string => !!x)
+    const vesselIds = b.class === 'Animist' ? new Set(Object.values(APPARITIONS).map((a) => `spell:spell-${a.vessel}`)) : new Set<string>()
+    const focusSpells = focusNames.flatMap((f) => f.focusSpells ?? []).map(spellId).filter((x): x is string => !!x && !vesselIds.has(x))
     if (focusCantrips.length || focusSpells.length) spellcasting.focus = { repertoire: { 0: focusCantrips, 1: focusSpells } }
     const rituals = (b.rituals ?? []).map((r) => find(r, 'spell')?.id ?? find(r)?.id).filter((x): x is string => !!x)
     if (rituals.length) spellcasting.rituals = { spellbook: rituals }

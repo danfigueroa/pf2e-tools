@@ -11,7 +11,7 @@ import {
     Bolt as SpendIcon,
     Casino as DiceIcon,
 } from '@mui/icons-material'
-import type { BuildInfo, SpellCaster } from '../../../pathbuilder/types'
+import { isAnimistApparitionCaster, type BuildInfo, type SpellCaster } from '../../../pathbuilder/types'
 import type { DescriptionRequest } from '../components/DescriptionDrawer'
 import { actionSymbol, isMythicMagicCaster, MYTHIC_COLOR, signed, spellcasterStats, traditionColor, traditionLabel } from '../helpers'
 import { castRankForSlot, damageAtRank } from '../heightening'
@@ -345,8 +345,14 @@ const CasterCard = ({ needle, caster, casterIdx, build, slots, mythicPoints, onS
     return (
         <Card sx={{ borderRadius: 3 }}>
             <CardContent sx={{ p: 0, '&:last-child': { pb: 0 } }}>
-                <CollectionTitle mark="spell">{caster.name}</CollectionTitle>
+                <CollectionTitle mark="spell">{isAnimistApparitionCaster(build, caster) ? tr('Aparições do Animist', 'Animist Apparitions') : caster.name}</CollectionTitle>
                 {pins.mode === 'all' && <>
+                {isAnimistApparitionCaster(build, caster) && (caster.perDay[10] ?? 0) > 0 && (
+                    <Typography variant="body2" sx={{ px: 2, py: 1 }}>
+                        {tr('Supreme Incarnation: ao conjurar Avatar, use a forma da aparição primária indicada na descrição dela.',
+                            'Supreme Incarnation: when you cast Avatar, use the form listed in your primary apparition’s description.')}
+                    </Typography>
+                )}
                 <Box sx={{ px: 2, py: 1.5, background: `linear-gradient(120deg, ${accent}15, transparent)` }}>
                     <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={1}>
                         <Box sx={{ flex: 1, minWidth: 0 }}>

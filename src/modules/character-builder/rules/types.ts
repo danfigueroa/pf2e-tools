@@ -33,7 +33,7 @@ export interface ClassData {
     featLevels?: { ancestry: number[]; class: number[]; general: number[]; skill: number[] }
     skillIncreaseLevels?: number[]
     spellcasting?: number
-    /** Conjuração da classe, lida da AON. `mixed` = preparado e repertório juntos (Animist): o motor avisa. */
+    /** Conjuração da classe, lida da AON. `mixed` = preparado e repertório juntos (Animist). */
     casting?: { traditions: string[]; type?: 'prepared' | 'spontaneous' | 'mixed'; attribute?: AttributeKey }
     features?: ClassFeatureRef[]
 }

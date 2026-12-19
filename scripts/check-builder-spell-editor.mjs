@@ -148,11 +148,20 @@ const cases = [
         assert.equal(removeSpellSource(state0.spellcasting, 'archetype:bard')['archetype:bard'], undefined)
         assert.deepEqual(state0, snapshot)
     }],
-    ['Fonte de classe ausente do resultado (conjuração mista, sem tabela, catálogo carregando) nunca vira órfã', () => {
-        // Animist é "mixed": compileCasters devolve []; as escolhas de `class` seguem válidas.
-        const r = run('Animist', 3, { spellcasting: { class: { repertoire: { 1: [enfeeble] } }, 'class:font': { prepared: { 2: [enfeeble] } } } })
-        assert.equal(r.casters.length, 0)
-        assert.ok(!codes(r).includes('SPELL_ORPHAN'))
+    ['Animist separa os espaços e recompõe o repertório ao trocar aparições', () => {
+        const subs = (ids) => ids.map((id) => ({ id: `apparition:apparition-${id}`, type: 'apparition', name: String(id) }))
+        const spellcasting = { class: { prepared: { 1: [enfeeble] } } }
+        const original = run('Animist', 3, { spellcasting, subclasses: subs([13, 16]) })
+        const swap = run('Animist', 3, { spellcasting, subclasses: subs([3, 4]) })
+        assert.deepEqual(original.casters.map((c) => [c.key, c.type, c.perDay.slice(0, 3)]), [
+            ['class', 'prepared', [2, 2, 1]], ['class:apparition', 'spontaneous', [2, 1, 1]],
+        ])
+        assert.equal(original.casters[1].granted.filter((g) => g.id === 'spell:spell-1709').length, 1)
+        assert.ok(!swap.casters[1].granted.some((g) => g.id === 'spell:spell-1709'))
+        assert.deepEqual(original.state.spellcasting, swap.state.spellcasting)
+        assert.deepEqual(original.casters[1].granted, run('Animist', 3, { spellcasting, subclasses: subs([13, 16]) }).casters[1].granted)
+    }],
+    ['Fonte de classe ausente do resultado (sem tabela, catálogo carregando) nunca vira órfã', () => {
         // Sem tabela de vagas.
         const noTable = run('Bard', 3, { table: { classes: {} }, spellcasting: { class: { repertoire: { 1: [enfeeble] } } } })
         assert.ok(!codes(noTable).includes('SPELL_ORPHAN'))

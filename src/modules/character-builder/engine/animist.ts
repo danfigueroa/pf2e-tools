@@ -1,0 +1,35 @@
+import type { BuildState } from '../types'
+import type { RuleEntry } from '../rules/types'
+
+// Archives of Nethys: https://2e.aonprd.com/Apparitions.aspx
+// Each array lists the granted spells in order from cantrip through rank 9.
+export const APPARITIONS: Record<string, { spells: number[]; vessel: number; lores: string[] }> = {
+    'apparition-3': { spells: [1673, 1597, 1581, 1544, 1477, 1571, 1379, 1365, 1369, 2018], vessel: 2137, lores: ['Architecture', 'Engineering'] }, // Crafter in the Vault
+    'apparition-4': { spells: [1713, 2015, 1316, 1659, 1624, 1728, 1526, 2006, 1607, 2010], vessel: 2166, lores: ['Farming', 'Herbalism'] }, // Custodian of Groves and Gardens
+    'apparition-5': { spells: [1528, 1986, 1493, 1985, 1742, 1570, 1630, 1652, 1644, 1537], vessel: 2138, lores: ['Fortune-Telling', 'Genealogy'] }, // Echo of Lost Moments
+    'apparition-6': { spells: [1715, 1566, 1577, 1739, 1587, 2032, 1605, 1634, 1490, 1629], vessel: 2139, lores: ['Fortune-Telling', 'Underworld'] }, // Impostor in Hidden Places
+    'apparition-16': { spells: [1598, 1709, 1970, 1563, 1558, 1456, 2020, 1472, 1607, 2018], vessel: 2620, lores: ['Legal', 'Scribing'] }, // Lamentation of Sinister Deals
+    'apparition-7': { spells: [1461, 1548, 1436, 1443, 1390, 1750, 1389, 1391, 1444, 1572], vessel: 2140, lores: ['Ocean', 'Sailing'] }, // Lurker in Devouring Dark
+    'apparition-8': { spells: [1713, 1463, 1475, 1516, 1693, 1551, 1501, 1595, 1730, 1731], vessel: 2141, lores: ['Art', 'Fey'] }, // Monarch of the Fey Courts
+    'apparition-9': { spells: [1639, 1500, 1583, 1564, 1471, 1570, 1741, 1754, 1644, 1747], vessel: 2142, lores: ['Circus', 'Fortune-Telling'] }, // Reveler in Lost Glee
+    'apparition-14': { spells: [1321, 1711, 1319, 1753, 1738, 1661, 1605, 1324, 1643, 1759], vessel: 2522, lores: ['Sailing', 'Scouting'] }, // Shepherd of Errant Winds
+    'apparition-15': { spells: [2016, 1566, 1691, 1563, 1959, 1676, 1628, 1595, 1734, 1731], vessel: 2521, lores: ['Fortune-Telling', 'Mountain'] }, // Speaker in Sibilance
+    'apparition-10': { spells: [1546, 1657, 2041, 1752, 1966, 1609, 1714, 1733, 1608, 1759], vessel: 2143, lores: ['Forest', 'Hunting'] }, // Stalker in Darkened Boughs
+    'apparition-11': { spells: [1565, 1337, 1331, 1530, 1748, 1751, 1628, 1746, 1507, 1521], vessel: 2144, lores: ['Mountain', 'Volcano'] }, // Steward of Stone and Fire
+    'apparition-12': { spells: [1395, 1561, 1606, 1984, 1562, 1473, 1393, 1385, 1398, 1759], vessel: 2145, lores: ['Mountain', 'River'] }, // Vanguard of Roaring Waters
+    'apparition-13': { spells: [1671, 1709, 1514, 1544, 1758, 1578, 1630, 1726, 1459, 2044], vessel: 2146, lores: ['Battlegrounds', 'Heraldry'] }, // Witness to Ancient Battles
+}
+
+export const APPARITION_CASTER = 'class:apparition'
+export const apparitionSpellId = (id: number) => `spell:spell-${id}`
+
+export const PRIMARY_APPARITION = 'animist-primary'
+export const SECOND_PRIMARY_APPARITION = 'animist-primary-second'
+
+export function primaryApparitions(state: BuildState, attuned: RuleEntry[], dual: boolean): RuleEntry[] {
+    const first = state.choices[PRIMARY_APPARITION]
+    const primary = (first && 'id' in first ? attuned.find((e) => e.id === first.id) : undefined) ?? attuned[0]
+    const second = state.choices[SECOND_PRIMARY_APPARITION]
+    const secondary = dual && second && 'id' in second ? attuned.find((e) => e.id !== primary?.id && e.id === second.id) : undefined
+    return [primary, secondary].filter((entry): entry is RuleEntry => !!entry)
+}

@@ -1,3 +1,4 @@
+import { SpecialCompanionBlock } from '../../../components/SpecialCompanionBlock';
 import { useState } from 'react';
 import { Box, ButtonBase, IconButton, MenuItem, Stack, TextField, Typography } from '@mui/material';
 import { Pets, AutoAwesome, Add as AddIcon, Close as CloseIcon, DeleteOutline as DeleteIcon } from '@mui/icons-material';
@@ -8,10 +9,10 @@ import { cardSx, pressSx, tint } from '../components/uiTokens';
 import { tr } from '../../../i18n';
 import { ContentPicker } from '../components/ContentPicker';
 import type { RuleEntry } from '../rules/types';
-import type { CompanionChoice } from '../types';
+import type { AttributeKey, CompanionChoice } from '../types';
 import type { SectionProps } from './types';
 import { CompanionStatBlock } from '../components/CompanionStatBlock';
-import { companionImpacts, companionLabels } from '../engine/companions';
+import { companionImpacts, companionLabels, companionValues } from '../engine/companions';
 
 let seq = 0;
 const newKey = () => `pet-${Date.now().toString(36)}${(seq++).toString(36)}`;
@@ -118,10 +119,31 @@ export function CompanionsSection({ state, update, canEdit, mesaRules, entries, 
                 {tr('Origem removida. As escolhas ficam guardadas até recuperar a origem.', 'Source removed. Your choices are saved until the source returns.')}
               </Typography>}
               {special && <Typography variant="body2">
-                {c.type && <b>{name(c.type)} </b>}
+                {(active?.type ?? c.type) && <b>{name(active?.type ?? c.type)} </b>}
                 {c.kind === 'eidolon' ? tr('Compartilha PV, ações e penalidade por ataques múltiplos. Use Manifestar Eidolon, Agir Juntos e Compartilhar Sentidos.', 'Shares HP, actions, and multiple attack penalty. Use Manifest Eidolon, Act Together, and Share Senses.')
                   : c.kind === 'construct' ? tr('Lacaio com PV próprios. Comande o construto para que ele aja.', 'A minion with its own HP. Command the construct to let it act.') : null}
               </Typography>}
+              {active && requirement?.activeKey === c.key && requirement.special?.options.map((option) => {
+                const values = companionValues(option, c.choices[option.key]);
+                const limit = option.count ?? 1;
+                return <TextField key={option.key} data-builder-slot={`${requirement.key}/${option.key}`} select size="small" label={option.label} disabled={!canEdit}
+                  value={option.multi ? values : values[0] ?? ''} slotProps={{ select: { multiple: !!option.multi } }}
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    const selected = Array.isArray(raw) ? raw as string[] : raw ? [raw] : [];
+                    const choices = { ...c.choices };
+                    if (!selected.length) delete choices[option.key];
+                    else if (!option.multi) choices[option.key] = { value: selected[0] };
+                    else if (option.key.startsWith('boosts-')) choices[option.key] = { boosts: selected as AttributeKey[] };
+                    else choices[option.key] = { skills: selected };
+                    patch(c.key, { choices });
+                  }}>
+                  {!option.multi && <MenuItem value="">{tr('A escolher', 'Choose an option')}</MenuItem>}
+                  {option.values.map((v) => <MenuItem key={v.value} value={v.value}
+                    disabled={!!option.multi && values.length >= limit && !values.includes(v.value)}>{v.label}</MenuItem>)}
+                </TextField>;
+              })}
+              {active && requirement?.activeKey === c.key && requirement.special?.block && <SpecialCompanionBlock block={requirement.special.block} />}
               {!special && <Folio label={c.kind === 'animal' ? tr('Animal', 'Animal') : tr('Familiar específico · opcional', 'Specific familiar · optional')}
                 name={c.type ? name(c.type) : c.kind === 'animal' ? tr('Escolher animal', 'Choose animal') : tr('Nenhum', 'None')}
                 todo={!c.type && c.kind === 'animal'} disabled={!canEdit} onClick={() => setPicking({ key: c.key, field: 'type' })} />}
