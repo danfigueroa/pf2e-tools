@@ -92,7 +92,7 @@ Scripts de manutenção, à mão: `fetch-creature-tables.mjs` (confira o diff!),
    na linha ou `/* i18n-ignore-file */`. Conteúdo do usuário (notas, nomes, diário) nunca é traduzido. Mensagem de erro
    nova do servidor precisa de entrada em `api/_lib/i18n.js` (`EXACT`/`PATTERNS`), senão sai em português.
 2. **Idioma, tema e mesa são CONSTANTES lidas no boot**; trocar recarrega a página (`setLanguage`, `setThemePref`,
-   `switchMesa`; entrar/sair/resgatar convite também). Não os transforme em estado reativo: ~135 arquivos importam cores
+   `switchMesa`; entrar/sair/resgatar convite também). Não os transforme em estado reativo: centenas de arquivos importam cores
    como constantes, `tr()` roda no nível do módulo e os caches dos serviços não sabem de mesa.
 3. **Cor só de `src/theme/palette.ts`, em hex de 6 dígitos.** Nada de `oklch`/`color-mix`/token de caminho
    (`'primary.light'`): o `html2canvas` não entende, e `accent + '22'` só funciona com hex. Sobre a moldura verde, texto
@@ -160,7 +160,7 @@ padrão) e **Arton 1515** (`arton-1515`).
 Usuário + senha, sem e-mail (conta fictícia `<usuário>@covil.local`, decisão do usuário). Papéis por mesa em
 `mesa_members.role` (`player` | `gm`); entra-se por convite. **Ficha tem dono** (`sheets.owner_id`): só o dono e o GM
 publicam por cima, restauram e escrevem o estado do personagem; ler é de qualquer membro.
-- **Estado do rollout**: passos 1–4 feitos (contas criadas, as 10 fichas com dono em 2026-11-03). A migration
+- **Estado do rollout**: contas criadas e toda ficha com dono. A migration
   `contas_e_mesas_publicas` tira o `insert`/`update` direto de `mesa_members` do `authenticated`. **Falta o cutover**:
   `AUTH_REQUIRED=1`, apagar `mesa_members` anônimos e desligar `enable_anonymous_sign_ins`.
 - **Abertura pública (SaaS)**: atrás de `SAAS_ENABLED`/`VITE_SAAS_ENABLED`, desligadas. Contas por e-mail, mesas criadas
