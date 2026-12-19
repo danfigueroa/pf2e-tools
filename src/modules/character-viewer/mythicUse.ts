@@ -3,7 +3,8 @@
  *
  * O ✦ aparecia em toda rolagem de personagem mítico, mas pelas regras (War of Immortals) cada
  * uso depende de um talento:
- * - **Rewrite Fate** (todos do grupo têm): reroda um teste de perícia ou uma salvaguarda com
+ * - **Rewrite Fate** (todo personagem mítico ganha, War of Immortals pg. 77 — vale mesmo quando a ficha
+ *   não traz a habilidade, como as exportadas pelo Criador): reroda um teste de perícia ou uma salvaguarda com
  *   proficiência mítica. Não vale para ataque.
  * - **Mythic Strike** (1 ação — o próprio Golpe): o único ✦ de ataque com arma. Brukuthur,
  *   Nathaniel e Thalos não têm.
@@ -21,6 +22,7 @@
  */
 import { parseFeatEntry, type BuildInfo } from '../../pathbuilder/types'
 import { tr } from '../../i18n'
+import { isMythicCharacter } from './helpers'
 
 export type MythicContext = 'check' | 'strike' | 'spell-attack' | 'initiative' | 'initiative-skill' | 'sense-motive' | 'jump' | 'swim' | 'influence' | 'recall'
 
@@ -64,6 +66,6 @@ const SKILL_CONTEXTS: ReadonlySet<MythicContext> = new Set(['check', 'initiative
 export function mythicOptionFor(build: BuildInfo, context: MythicContext): MythicOption | null {
     const specific = SPECIFIC[context]?.find((name) => has(build, name))
     if (specific) return { feat: specific, label: `✦ ${specific}`, ...(NOTES[specific] ? { note: NOTES[specific] } : {}) }
-    if (SKILL_CONTEXTS.has(context) && has(build, 'Rewrite Fate')) return { feat: 'Rewrite Fate', label: '✦ Rewrite Fate' }
+    if (SKILL_CONTEXTS.has(context) && (has(build, 'Rewrite Fate') || isMythicCharacter(build))) return { feat: 'Rewrite Fate', label: '✦ Rewrite Fate' }
     return null
 }
