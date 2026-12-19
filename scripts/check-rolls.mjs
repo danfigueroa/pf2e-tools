@@ -1130,14 +1130,17 @@ ok(spellstrike.spellstrikeIssue({ name: 'X', actions: 'Two Actions to Three Acti
     eq(tw.treatWoundsOutcome({ total: 12 }, 5, opt20).dice, null, 'Falha simples: nada')
     const who = { by: 'T', slug: 't', color: '#E0531F' }
     let healBad = 0
+    let healSeen = 0
     for (let i = 0; i < 200; i++) {
         const r = rolls.treatWoundsRoll(who, [{ label: 'Medicina', value: 12, kind: 'prof' }], opt20)
         if (!r.roll.free) continue
+        healSeen += 1
         const k = r.roll.free.dice.length
         if (r.delta > 0 && !(r.delta === r.roll.free.total && r.roll.free.flat === 10 && (k === 2 || k === 4))) healBad += 1
         else if (r.delta <= 0 && !(r.delta === -r.roll.free.total && k === 1 && r.roll.free.flat === 0)) healBad += 1
     }
     ok(healBad === 0, 'Cura e dano rolados fecham com o delta em 200 rolagens')
+    ok(healSeen > 0, 'O laço de cura conferiu ao menos uma rolagem com dados (não passou vazio)')
         const o20 = tw.TREAT_WOUNDS_OPTIONS[1]
         const who2 = { by: 'T', slug: 't', color: '#E0531F' }
         eq(tw.healActionCost('battle'), 1, 'Battle Medicine custa 1 ação')
@@ -1151,16 +1154,19 @@ ok(spellstrike.spellstrikeIssue({ name: 'X', actions: 'Two Actions to Three Acti
         eq(tw.treatWoundsOutcome({ total: 12 }, 10, o20, { mode: 'battle', risky: true }).degree, 'success', 'Risky Surgery não vale no Battle Medicine')
         eq(tw.treatWoundsOutcome({ total: 0 }, 12, o20, { mode: 'treat', risky: true }).degree, 'failure', 'Risky Surgery não salva falha')
         let surgeryBad = 0
+        let surgerySeen = 0
         for (let i = 0; i < 200; i++) {
             const r = rolls.treatWoundsRoll(who2, [{ label: 'Medicina', value: 12, kind: 'prof' }], o20, null, { mode: 'treat', hour: true, risky: true })
             const f = r.roll.free
             const sum = f ? f.dice.reduce((n, d) => n + d.value, 0) : 0
+            if (f) surgerySeen += 1
             if (f && sum + f.flat !== f.total) surgeryBad += 1
             if (f && r.delta > 0 && !(r.delta === 2 * sum + 20 && r.delta === f.total)) surgeryBad += 1
             if (!(r.selfDamage >= 1 && r.selfDamage <= 8 && r.roll.damage.total === r.selfDamage)) surgeryBad += 1
             if (!(r.roll.note.length <= 300)) surgeryBad += 1
         }
         ok(surgeryBad === 0, 'Cirurgia arriscada: parcela em dobro, cura de 1 hora, 1d8 cortante e nota cabem em 200 rolagens')
+        ok(surgerySeen > 0, 'O laço da cirurgia conferiu ao menos uma cura rolada (não passou vazio)')
 }
 
 // Economia de uma conjuração: tempo de conjuração e o casamento entre rolar e marcar o slot.
