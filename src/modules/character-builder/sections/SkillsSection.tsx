@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { TermStrip } from '../components/TermStrip';
 import { GLOSSARY } from '../components/ruleTerms';
 import { Box, Button, ButtonBase, Stack, TextField, Typography } from '@mui/material';
-import { StatIcon } from '../components/Chapter';
+import { SkillCrest } from '../components/Crest';
 import { gold, ink, status } from '../../../theme';
 import { tr } from '../../../i18n';
 import { SKILLS } from '../../character-viewer/checks';
@@ -53,16 +53,14 @@ export function SkillsSection({ state, update, compiled, canEdit }: SectionProps
   const trainLeft = trainSlots.reduce((n, sl) => n + Math.max(0, sl.count - sl.chosen.length), 0);
   const trainTotal = trainSlots.reduce((n, sl) => n + sl.count, 0);
   const row = (key: string, name: string, attr: string, r: Rank, total: number, parts: BreakdownPart[], penalty = 0) => (
-    <Box key={key} sx={{ ...cardSx, display: 'grid', alignItems: 'center', gridTemplateColumns: 'auto 1fr auto', gap: .75, p: 1.5, '&:hover': { borderColor: gold.main } }}>
-      <Box sx={{ display: 'grid', placeItems: 'center', width: 36, height: 36, borderRadius: '50%', bgcolor: r ? tint.green : tint.gold }}>
-        <StatIcon mark={key.startsWith('skill:') ? SKILL_ATTRIBUTE[key.slice(6) as SkillKey] : 'int'} />
-      </Box>
+    <Box key={key} sx={{ ...cardSx, display: 'grid', alignItems: 'center', backgroundImage: r ? `linear-gradient(115deg, ${tint.green}, transparent)` : undefined, gridTemplateColumns: 'auto minmax(0,1fr) auto', gap: .75, p: 1.5, '&:hover': { borderColor: gold.main } }}>
+      <SkillCrest skill={key.startsWith('skill:') ? key.slice(6) as SkillKey : undefined} trained={!!r} />
       {/* O nome abre o que a perícia faz e as ações dela (Player Core cap. 4). */}
       <ButtonBase data-view="" onClick={() => setReading({ skill: key.startsWith('skill:') ? key.slice(6) as SkillKey : 'lore', name, rank: r })}
         aria-label={tr(`${name}: o que faz e ações`, `${name}: what it does and actions`)}
         sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', textAlign: 'left', borderRadius: '4px' }}>
         <Box component="span" sx={{ fontWeight: 600, fontSize: 15, overflowWrap: 'anywhere', lineHeight: 1.45 }}>{name}</Box>
-        <Box component="span" sx={{ fontSize: 12, color: ink.secondary }}>{[attr, sourceOf.get(key)].filter(Boolean).join(' · ')}</Box>
+        <Box component="span" sx={{ fontSize: 12, overflowWrap: 'anywhere', color: ink.secondary }}>{[attr, sourceOf.get(key)].filter(Boolean).join(' · ')}</Box>
       </ButtonBase>
       <Box sx={{ gridColumn: "2 / -1" }}><Pips rank={r} name={name} /></Box>
       <Box sx={{ gridArea: '1 / 3', fontWeight: 700, minWidth: 40, textAlign: 'right', fontSize: 16, color: r ? ink.primary : ink.secondary }}>
