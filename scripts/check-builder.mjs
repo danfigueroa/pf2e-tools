@@ -414,6 +414,16 @@ console.log('Magia caseira (importada fora do catálogo)')
     expect('o slug vira nome legível; id do catálogo não muda', [customLabel('custom:banishing-touch'), customLabel('custom:illuminate'), customLabel('spell:spell-1')], ['Banishing Touch', 'Illuminate', undefined])
 }
 
+console.log('Listas de magia a carregar (Mythic Magic escolhe de qualquer tradição)')
+{
+    const { spellTraditions } = await import('../src/modules/character-builder/engine/catalog.ts')
+    const caster = { tradition: 'arcane' }
+    const open = { tradition: null, choices: [{ key: 'innate:feat:feat-7292:0', list: { tradition: null, maxRank: 2 } }] }
+    const closed = { tradition: 'occult', choices: [{ key: 'innate:x:0', list: { tradition: 'occult', cantrip: true } }] }
+    expect('só as tradições dos conjuradores; com lista aberta, as quatro', [spellTraditions({ casters: [caster], innate: [closed] }), spellTraditions({ casters: [caster], innate: [open] })],
+        [['arcane', 'occult'], ['arcane', 'divine', 'occult', 'primal']])
+}
+
 console.log('Predicado de posse do Foundry (Ranger Expertise, Player Core pg. 152)')
 {
     const { ownedPredicate } = await import('../src/modules/character-builder/engine/feats.ts')

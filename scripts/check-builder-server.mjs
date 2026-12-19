@@ -246,6 +246,22 @@ try {
     console.log(`Catálogo ${version}, mesa ${MESA}, carimbo ${stamp}`)
 
     // ---- 1. Woyd: a cadeia inteira ----------------------------------------------------------------------------------
+    // Mythic Magic (War of Immortals pg. 83): qualquer tradição. O Nathaniel (Magus arcano) importa as três magias do
+    // export (o Pathbuilder o exporta como conjurador comum) e troca uma pela Heal, da lista divina.
+    console.log('Nathaniel: Mythic Magic com magia de outra tradição')
+    {
+        const nathOld = readJson('../public/characters/nathaniel10.json')
+        const ctx = await catalogCtx()
+        const { state } = await importFromCatalog(nathOld, { reader, mesaRules: ctx.mesaRules, homebrew: [] })
+        const key = 'innate:feat:feat-7292:0'
+        const imported = [0, 1, 2].map((n) => state.choices[`${key}:${n}`]?.id)
+        expect('as três magias do Mythic Magic vêm do export', imported.every(Boolean), true)
+        const heal = (await readList('spells/divine')).find((x) => x.name === 'Heal' && x.remaster !== false)
+        const out = await compileFromCatalog({ ...state, choices: { ...state.choices, [`${key}:0`]: { id: heal.id } } }, { reader, mesaRules: ctx.mesaRules })
+        const spell = out.compiled.innate.flatMap((c) => c.spells).find((x) => x.id === heal.id)
+        expect('Heal no Mythic Magic: rank 5 (metade do nível 10), 1 vez, sem aviso', [spell?.rank, spell?.uses, out.compiled.warnings.some((w) => w.ref?.startsWith(key))], [5, 1, false])
+    }
+
     console.log('Cadeia: Woyd (Clérigo, Fonte Divina separada dos espaços comuns)')
     const woydName = `Teste Cadeia ${stamp}`
     const woydSlug = buildSlugFromName(woydName)

@@ -524,7 +524,9 @@ function reconcileWithSheet(state: BuildState, b: BuildInfo, ctx: CompileContext
     // 0b. Escolhas de magia inata (o truque do First World Magic…): o conjurador inato do export tem o nome da fonte
     // ("Caster Arcane Sense", "First World Magic"); as magias dele preenchem as escolhas, na ordem, se couberem.
     for (const c of compileBuild(state, ctx).innate) {
-        const source = (b.spellCasters ?? []).find((x) => x.innate && x.name.replace(/^Caster /, '').toLowerCase() === c.name.toLowerCase())
+        // O Pathbuilder exporta o Mythic Magic como conjurador comum ("Mythic Magic", innate: false), com o mesmo nome da fonte.
+        const source = (b.spellCasters ?? []).find((x) => (x.innate ? x.name.replace(/^Caster /, '') : x.name).toLowerCase() === c.name.toLowerCase()
+            && (x.innate || c.choices.some((choice) => choice.key.startsWith('innate:') && !choice.list?.tradition)))
         if (!source) continue
         const names = source.spells.flatMap((l) => l.list)
         for (const choice of c.choices) {

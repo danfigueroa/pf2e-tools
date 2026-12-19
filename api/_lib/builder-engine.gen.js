@@ -6276,6 +6276,11 @@ function featListPaths(needs) {
     ...needs.companions ? ["companions/animal", "companions/familiar"] : []
   ].filter((p) => Boolean(p));
 }
+function spellTraditions(compiled) {
+  const own = [...compiled.casters, ...compiled.innate].map((c) => c.tradition).filter((t) => !!t);
+  const open = compiled.innate.some((c) => c.choices.some((x) => x.list && !x.list.tradition && !x.tradition?.options.length));
+  return [.../* @__PURE__ */ new Set([...own, ...open ? ["arcane", "divine", "occult", "primal"] : []])].sort();
+}
 function needsOf(state, core, mesaRules, extra = {}) {
   const cls = core.classes.find((c) => c.id === state.class.id);
   const anc = core.ancestries.find((a) => a.id === state.origin.ancestry);
@@ -6384,7 +6389,7 @@ async function compileFromCatalog(state, ctx) {
       }
     }
     result = { compiled, index, sheet: exportBuild(state, compiled, { rules: index, buildId: ctx.buildId }) };
-    const next = [.../* @__PURE__ */ new Set([...traditions, ...[...compiled.casters, ...compiled.innate].map((c) => c.tradition).filter((t) => !!t)])].sort();
+    const next = [.../* @__PURE__ */ new Set([...traditions, ...spellTraditions(compiled)])].sort();
     if (next.length === traditions.length) break;
     traditions = next;
   }
@@ -7260,7 +7265,7 @@ function reconcileWithSheet(state, b, ctx, guesses) {
     guesses.push(`aumentos deduzidos dos atributos da ficha: ${g.key}`);
   }
   for (const c of compileBuild(state, ctx).innate) {
-    const source = (b.spellCasters ?? []).find((x) => x.innate && x.name.replace(/^Caster /, "").toLowerCase() === c.name.toLowerCase());
+    const source = (b.spellCasters ?? []).find((x) => (x.innate ? x.name.replace(/^Caster /, "") : x.name).toLowerCase() === c.name.toLowerCase() && (x.innate || c.choices.some((choice) => choice.key.startsWith("innate:") && !choice.list?.tradition)));
     if (!source) continue;
     const names2 = source.spells.flatMap((l) => l.list);
     for (const choice of c.choices) {

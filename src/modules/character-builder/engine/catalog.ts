@@ -68,6 +68,17 @@ export interface CoreLists {
  * As listas que o personagem salvo usa. `extra` é o que só a tela sabe: o arquétipo que o seletor navega, a aba de
  * Equipamento aberta e as tradições dos conjuradores que a compilação anterior achou (arquétipo incluído).
  */
+/**
+ * Listas de magia que o personagem precisa: as tradições dos conjuradores e das inatas, e as quatro quando uma concessão
+ * escolhe da lista sem tradição (Mythic Magic, War of Immortals pg. 83: "choose up to three spells of 1st or 2nd rank",
+ * qualquer tradição; uma Heal precisa da lista divina mesmo num Magus arcano).
+ */
+export function spellTraditions(compiled: Pick<Compiled, 'casters' | 'innate'>): string[] {
+    const own = [...compiled.casters, ...compiled.innate].map((c) => c.tradition).filter((t): t is NonNullable<typeof t> => !!t)
+    const open = compiled.innate.some((c) => c.choices.some((x) => x.list && !x.list.tradition && !x.tradition?.options.length))
+    return [...new Set([...own, ...(open ? ['arcane', 'divine', 'occult', 'primal'] : [])])].sort()
+}
+
 export function needsOf(state: BuildState, core: CoreLists, mesaRules: MesaRules | null | undefined,
     extra: { browseArchetype?: string | null; itemsWanted?: boolean; traditions?: string[]; references?: string[] } = {}): FeatListNeeds {
     const cls = core.classes.find((c) => c.id === state.class.id)
@@ -183,7 +194,7 @@ export async function compileFromCatalog(state: BuildState, ctx: {
             if (found.length) { supplement.push(...found); continue }
         }
         result = { compiled, index, sheet: exportBuild(state, compiled, { rules: index, buildId: ctx.buildId }) }
-        const next = [...new Set([...traditions, ...[...compiled.casters, ...compiled.innate].map((c) => c.tradition).filter((t): t is NonNullable<typeof t> => !!t)])].sort()
+        const next = [...new Set([...traditions, ...spellTraditions(compiled)])].sort()
         if (next.length === traditions.length) break
         traditions = next
     }
