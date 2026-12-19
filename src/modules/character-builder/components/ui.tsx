@@ -175,6 +175,7 @@ export function Pips({ rank, name }: { rank: Rank; name: string }) {
           <Box key={p} component="span" aria-hidden sx={{
             width: { xs: 24, sm: 22 }, height: { xs: 24, sm: 22 }, borderRadius: '50%', fontSize: 10, fontWeight: 700,
             display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+            '@media (prefers-reduced-motion: no-preference)': { transition: 'background-color 260ms, border-color 260ms, color 260ms' },
             border: `1px solid ${color ?? rule}`, bgcolor: color ?? 'transparent', color: on ? parchment.paper : ink.disabled,
           }}>{p}</Box>
         );
@@ -189,8 +190,9 @@ export type SlotLook = 'filled' | 'todo' | 'auto' | 'warn' | 'plan';
  * Cartão de slot: o rótulo pequeno em cima ("TALENTO DE CLASSE · 6") e o escolhido; pendente em tracejado ouro, automático
  * afundado, com aviso em âmbar, planejado tracejado e apagado. A linha inteira é o alvo de toque.
  */
-export function SlotCard({ kicker, name, look = 'filled', why, trailing, onClick, disabled, sx, slotKey }: {
+export function SlotCard({ emblem, kicker, name, look = 'filled', why, trailing, onClick, disabled, sx, slotKey }: {
   slotKey?: string;
+  emblem?: ReactNode;
   kicker?: ReactNode;
   name: ReactNode;
   look?: SlotLook;
@@ -207,7 +209,8 @@ export function SlotCard({ kicker, name, look = 'filled', why, trailing, onClick
   const nameColor = look === 'todo' ? gold.deep : look === 'plan' ? ink.secondary : ink.primary;
   const body = (
     <>
-      <Box component="span" sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+      {emblem}
+      <Box component="span" sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', overflowWrap: 'anywhere' }}>
         {kicker && <Box component="span" sx={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '.08em', color: ink.secondary, fontWeight: 700 }}>{kicker}</Box>}
         <Box component="span" sx={{ fontWeight: look === 'plan' ? 500 : 600, color: nameColor, fontSize: 15, overflowWrap: 'anywhere' }}>{name}</Box>
         {why && <Box component="span" sx={{ fontSize: 13, color: ink.primary, display: 'flex', gap: 0.625, alignItems: 'center', fontWeight: 600 }}>{why}</Box>}

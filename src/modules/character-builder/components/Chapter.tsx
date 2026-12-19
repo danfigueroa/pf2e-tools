@@ -95,6 +95,14 @@ export function ChapterBody({ chapter, remaining, children }: { chapter: Chapter
       page?.querySelector('.glyph')?.animate([{ transform: 'scale(.65)' }, { transform: 'scale(1.32)' }, { transform: 'none' }], { duration: 520 })
       return
     }
+    // Só os primeiros brasões entram em sequência, mesmo em personagens de nível alto.
+    page?.querySelectorAll('[data-crest]').forEach((crest, i) => {
+      if (i < 8) crest.animate([
+        { transform: 'translateY(-6px) rotate(-12deg) scale(.72)', opacity: .4 },
+        { transform: 'scale(1.08)', offset: .68 },
+        { transform: 'none', opacity: 1 },
+      ], { duration: 410, delay: i * 36, fill: 'backwards', easing: 'ease-out' })
+    })
     if (chapter === 'details') {
       page?.querySelector('.orbit')?.animate([{ transform: 'rotate(-90deg)' }, { transform: 'none' }], { duration: 920, easing: 'ease-out' })
       page?.querySelectorAll('.wing').forEach(wing => wing.animate([
