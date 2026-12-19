@@ -1,3 +1,4 @@
+import { Crest } from './Crest';
 import type { ReactNode } from 'react';
 import { Box } from '@mui/material';
 import { displayFont, gold, ink, parchment, rule, TRADITION_COLORS } from '../../../theme';
@@ -30,9 +31,10 @@ const SPEED_LABEL: Record<string, string> = {
 const ft = (n: number) => tr(`${n.toLocaleString(locale)} pés`, `${n.toLocaleString(locale)} ft`);
 
 /** Uma linha com nome, pílula do grau e o total (com a conta, se houver). */
-const ProfLine = ({ name, rank, value, parts, note, muted }: { name: string; rank: Rank; value: string; parts?: Stat['parts']; note?: ReactNode; muted?: boolean }) => (
-  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, fontSize: 14, borderRadius: 2, px: 1, py: .5, bgcolor: tint.green, color: muted ? ink.secondary : undefined }}>
-    <Box component="span" sx={{ flex: 1, minWidth: 0 }}>{name}</Box>
+const ProfLine = ({ name, rank, value, parts, note, muted, icon }: { icon?: ReactNode; name: string; rank: Rank; value: string; parts?: Stat['parts']; note?: ReactNode; muted?: boolean }) => (
+  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, fontSize: 14, borderRadius: 2, px: 1, py: .5, bgcolor: muted ? parchment.sunken : tint.green, color: muted ? ink.secondary : undefined }}>
+    {icon}
+    <Box component="span" sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{name}</Box>
     <ProfPill rank={rank} />
     <Box sx={{ minWidth: 36, textAlign: 'right' }}>
       {parts ? <Breakdown value={value} label={name} parts={parts} note={note} /> : <Box component="b" sx={{ fontVariantNumeric: 'tabular-nums' }}>{value}</Box>}
@@ -61,14 +63,15 @@ export function CharacterSummary({ name, subtitle, portrait, compiled, head, ful
   const src = useImageUrl(portrait) ?? undefined;
   const mod = compiled.attributes.mod;
   const st = compiled.stats;
-  const big = (label: string, stat: Stat, value: string) => (
+  const big = (mark: 'hp' | 'ac' | 'speed', label: string, stat: Stat, value: string) => (
     <Box key={label} sx={{ bgcolor: tint.gold, px: 1, py: .75, borderRadius: 3, flex: 1 }}>
+      {full && <StatIcon mark={mark} />}
       <Box sx={{ fontSize: 24, fontWeight: 700 }}>{full ? <Breakdown value={value} label={label} parts={stat.parts} /> : <Box component="span" sx={{ fontVariantNumeric: 'tabular-nums' }}>{value}</Box>}</Box>
       <Box sx={{ fontSize: 11, fontWeight: 700, letterSpacing: '.1em', textTransform: 'uppercase', color: ink.secondary }}>{label}</Box>
     </Box>
   );
   const save = (label: string, key: 'fortitude' | 'reflex' | 'will' | 'perception') => (
-    <ProfLine name={label} rank={compiled.proficiency[key]} value={signed(st[key].total)} parts={full ? st[key].parts : undefined} />
+    <ProfLine icon={full && <Crest size={32}><StatIcon mark={key} /></Crest>} name={label} rank={compiled.proficiency[key]} value={signed(st[key].total)} parts={full ? st[key].parts : undefined} />
   );
   const skills = (Object.keys(SKILL_ATTRIBUTE) as SkillKey[]).map((k) => ({ k, ...skillCheck(compiled, k) }))
     .filter((s) => full || s.rank > 0)
@@ -83,20 +86,20 @@ export function CharacterSummary({ name, subtitle, portrait, compiled, head, ful
       <Box sx={{ p: { xs: 1.75, md: 2.5 }, display: 'flex', flexDirection: 'column', gap: 2 }}>
         <Box sx={{ display: 'flex', gap: 1.75, alignItems: 'center', flexWrap: 'wrap' }}>
           <Medallion name={name} src={src} size={60} />
-          <Box sx={{ flex: 1, minWidth: 160 }}>
+          <Box sx={{ flex: '1 1 160px', minWidth: 0 }}>
             <Box sx={{ font: `700 24px ${displayFont}`, overflowWrap: 'anywhere' }}>{name}</Box>
             <Box sx={{ color: ink.secondary }}>{subtitle}</Box>
           </Box>
-          <Box sx={{ display: 'flex', gap: .75, textAlign: 'center', flexWrap: 'wrap' }}>
-            {big(tr('PV', 'HP'), st.hp, String(st.hp.total))}
-            {big(tr('CA', 'AC'), st.ac, String(st.ac.total))}
-            {big(tr('pés', 'ft'), st.speed, String(st.speed.total))}
+          <Box sx={{ display: 'flex', gap: .75, textAlign: 'center', flexWrap: 'wrap', flex: full ? '1 1 210px' : undefined }}>
+            {big('hp', tr('PV', 'HP'), st.hp, String(st.hp.total))}
+            {big('ac', tr('CA', 'AC'), st.ac, String(st.ac.total))}
+            {big('speed', tr('pés', 'ft'), st.speed, String(st.speed.total))}
           </Box>
         </Box>
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(3, minmax(0, 1fr))', sm: 'repeat(6, minmax(0, 1fr))' }, gap: 1 }}>
           {ATTRIBUTES.map((a) => (
             <Box key={a} sx={{ bgcolor: parchment.paper, border: `1px solid ${rule}`, borderRadius: '12px', gap: .5, py: 1, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-              <StatIcon mark={a} />
+              {full ? <Crest active={!!mod[a]}><StatIcon mark={a} /></Crest> : <StatIcon mark={a} />}
               <Box component="span" sx={{ font: `700 12px ${displayFont}`, letterSpacing: '.08em', color: ink.secondary }}>{attributeLabel(a)}</Box>
               <Box component="span" sx={{ fontSize: 22, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{signed(mod[a])}</Box>
             </Box>
@@ -110,7 +113,7 @@ export function CharacterSummary({ name, subtitle, portrait, compiled, head, ful
             {save(tr('Vontade', 'Will'), 'will')}
             {save(tr('Percepção', 'Perception'), 'perception')}
             {full && st.classDC && (
-              <ProfLine name={tr('CD de classe', 'Class DC')} rank={compiled.proficiency.classDC} value={String(st.classDC.total)} parts={st.classDC.parts} />
+              <ProfLine icon={<Crest size={32}><StatIcon mark="classDC" /></Crest>} name={tr('CD de classe', 'Class DC')} rank={compiled.proficiency.classDC} value={String(st.classDC.total)} parts={st.classDC.parts} />
             )}
           </Box>
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
