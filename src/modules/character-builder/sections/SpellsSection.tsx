@@ -14,7 +14,7 @@ import type { SpellCast } from '../components/descriptionRequest';
 import { attributeLabel } from '../engine/attributes';
 import { proficiencyBonus, rankName } from '../engine/compile';
 import { customLabel } from '../engine/custom';
-import { clearSpellField, copySpellAt, explainCaster, heightenGain, removeSpellSource, spellBalance, swapSpellAt, trimSpells, type Caster, type InnateCaster, type InnateChoice } from '../engine/spells';
+import { bookCounts, clearSpellField, copySpellAt, explainCaster, heightenGain, removeSpellSource, spellBalance, swapSpellAt, trimSpells, type Caster, type InnateCaster, type InnateChoice } from '../engine/spells';
 import type { RuleEntry } from '../rules/types';
 import type { CasterChoices } from '../types';
 import { ActionGlyph, BandHead, Label, PendCount, Pill, SectionHead, SlotCard } from '../components/ui';
@@ -345,11 +345,10 @@ export function SpellsSection({ state, update, compiled, canEdit, core, index, m
     if (known?.kind === 'book' || (!known && caster.spellbook)) {
       const book = c.spellbook ?? [];
       const entries = book.map((id) => ({ id, e: entryOf(id) }));
-      const cantrips = entries.filter((x) => x.e && isCantrip(x.e)).length;
+      const counts = bookCounts(caster, c, entryOf);
+      const cantrips = counts?.cantrips ?? entries.filter((x) => x.e && isCantrip(x.e)).length;
       const curriculum = known?.curriculum;
-      const learnedFromCurriculum = Object.entries(curriculum?.learnByRank ?? {}).reduce((total, [rank, want]) =>
-        total + Math.min(want, new Set(book.filter((id) => curriculum?.optionsByRank[Number(rank)]?.includes(id))).size), 0);
-      const leveled = book.length - cantrips - learnedFromCurriculum;
+      const leveled = counts?.credited ?? book.length - cantrips;
       const ranks = [...new Set(entries.map((x) => (x.e ? rankOf(x.e) : 1)))].sort((a, b) => a - b);
       const bookName = known?.name ?? tr('Grimório', 'Spellbook');
       const count = (have: number, want?: number) => (want !== undefined ? `${have}/${want}` : `${have}`);
@@ -360,6 +359,9 @@ export function SpellsSection({ state, update, compiled, canEdit, core, index, m
             <span><Box component="b" sx={{ color: known && leveled >= (known.spells ?? 0) ? status.success : gold.deep }}>{count(leveled, known?.spells)}</Box> {tr('magias', 'spells')}</span>
           </Box>
         ))}
+        {counts?.neededRank ? <Typography variant="body2">{tr(
+          `Ainda faltam magias de rank ${counts.neededRank} ou menor para preencher as escolhas dos níveis anteriores.`,
+          `You still need spells of rank ${counts.neededRank} or lower for earlier level choices.`)}</Typography> : null}
         {ranks.map((r) => (
           <Box key={r} sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
             <Box component="span" sx={{ fontSize: 13, fontWeight: 600, color: ink.secondary }}>{r === 0 ? tr('Truques', 'Cantrips') : tr(`Rank ${r}`, `Rank ${r}`)}</Box>

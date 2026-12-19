@@ -29,6 +29,20 @@ function run(name, level, options = {}) {
 }
 
 const cases = [
+    // Player Core pp. 194–195: cinco magias de rank 1, depois duas por nível no rank disponível na época.
+    ['Grimório do mago reserva escolhas dos níveis anteriores e preserva aprendizado adicional', () => {
+        const pool = [...entries.values()].filter((e) => e.type === 'spell' && !e.superseded && !e.spell?.cantrip && e.spell?.traditions?.includes('Arcane'))
+        const ids = (rank, count) => pool.filter((e) => e.spell.rank === rank).slice(0, count).map((e) => e.id)
+        const first = ids(1, 7), second = ids(2, 7)
+        assert.equal(first.length, 7)
+        assert.equal(second.length, 7)
+        const missing = (level, book) => run('Wizard', level, { spellcasting: { class: { spellbook: book } } })
+            .pending.find((p) => p.key === 'spells:class:book:spells')?.missing ?? 0
+        assert.equal(missing(1, second), 5)
+        assert.equal(missing(3, [...first.slice(0, 2), ...second]), 5)
+        assert.equal(missing(3, [...first, ...second.slice(0, 2)]), 0)
+        assert.equal(missing(3, [...first, ...second]), 0)
+    }],
     ['Bardo 1 precisa escolher cinco truques e duas magias de rank 1', () => {
         const { pending } = run('Bard', 1)
         assert.deepEqual(pending.map(({ key, missing }) => [key, missing]), [['spells:class:0', 5], ['spells:class:1', 2]])
