@@ -147,3 +147,7 @@ Registro do que subiu nas áreas sem `PROGRESSO.md` próprio, com os commits.
 - As miniaturas das páginas sem imagem própria mostram uma gravura do tipo (NPC, local, item…) em vez do ícone sobre pontilhado; a imagem escolhida pela mesa continua tendo prioridade (`81cee3c`).
 - A Wiki ganhou capa com o atlas gravado no Início, no desktop e no celular, cabeçalho de página com a gravura ao fundo e títulos de diálogo no mesmo estilo (`66e486b`). A capa e os títulos ficam em `src/components/CampaignCover.tsx`, usados só pelos dois módulos lazy.
 - O Diário de Campanha abre numa capa com "Retomar sessão" (a próxima sessão não jogada). O índice virou cartões (Sessões, Catálogo, Ganchos) lado a lado, que encolhem para a coluna lateral com uma página aberta. As abas da sessão têm ícones, cenas, registro e ganchos ganharam faixa de cor no lugar das linhas de planilha, e os diálogos usam o título ilustrado (`b67df16`).
+
+## Instruções dos agentes — auditoria
+
+- O `AGENTS.md` da raiz perdeu a contagem de arquivos que importam cores (estava desatualizada) e a data do rollout do login, mantendo só o estado atual (`ee719d4`).
