@@ -1461,6 +1461,19 @@ const synthFeat = (id, name, level, archetype, traits = ['Archetype'], extra = {
     expect('arquétipo de classe não modelado avisa que a troca de características não é aplicada', run({ 'class-feat-2': { id: avenger.id } }).warnings.some((w) => w.code === 'UNSUPPORTED_EFFECT' && w.ref === 'class-feat-2'), true)
 }
 
+// Eidolon e construto: o tipo fica guardado e a lacuna das estatísticas aparece como aviso.
+{
+    const summoner = find('core/classes', 'Summoner')
+    const inventor = find('core/classes', 'Inventor')
+    const eidolon = fixture['core/class-features'].find((e) => e.type === 'eidolon' && e.remaster !== false)
+    const construct = fixture['core/class-features'].find((e) => e.type === 'innovation' && e.name === 'Construct' && e.remaster !== false)
+    const gap = (c, key) => c.warnings.some((w) => w.code === 'UNSUPPORTED_EFFECT' && w.ref === key)
+    const s = compileBuild(base({ level: 1, class: { id: summoner.id, keyAttribute: 'cha' }, choices: { 'class-choice:eidolon': { id: eidolon.id } } }), ctxSpells)
+    const i = compileBuild(base({ level: 1, class: { id: inventor.id, keyAttribute: 'int' }, choices: { 'class-choice:innovation': { id: construct.id } } }), ctxSpells)
+    expect('eidolon e construto: origem reconhecida e lacuna das estatísticas avisada', [s.companionRequirements.some((r) => r.kind === 'eidolon'), gap(s, 'companion:eidolon'),
+        i.companionRequirements.some((r) => r.kind === 'construct'), gap(i, 'companion:construct')], [true, true, true, true])
+}
+
 // Variantes de talento (GM Core pg. 84, Gamemastery Guide pg. 194, War of Immortals pg. 77) e o ABP (GM Core pg. 83, Table 4-11).
 {
     // Variantes de talento.

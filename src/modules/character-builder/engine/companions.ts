@@ -147,6 +147,16 @@ export function compileCompanions(state: BuildState, cls: RuleEntry | undefined,
             'Choices over the limit or without a grant stay saved for review.'))
         active.push({ ...c, type: r.type ?? c.type, choices })
     }
+    // Eidolon e construto: o Criador guarda o tipo e o nome, mas não calcula as estatísticas (CA, salvaguardas, Golpes, PV
+    // do construto, evoluções); a Ficha mostra só o cartão. Lacuna explícita, como manda o plano.
+    for (const r of requirements.values()) {
+        if (r.kind !== 'eidolon' && r.kind !== 'construct') continue
+        warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: r.key, message: r.kind === 'eidolon'
+            ? tr('Eidolon: o Criador guarda o tipo, mas não calcula CA, salvaguardas, Golpes nem evoluções; use o bloco do tipo na AON.',
+                'Eidolon: the Builder keeps the type but doesn’t calculate AC, saves, Strikes, or evolutions; use the type’s block on AON.')
+            : tr('Companheiro construto: o Criador não calcula PV, CA, salvaguardas, Golpes nem avanços; use o bloco da inovação na AON.',
+                'Construct companion: the Builder doesn’t calculate HP, AC, saves, Strikes, or advancements; use the innovation’s block on AON.') })
+    }
     // Animal ou familiar sem origem nenhuma (rascunho antigo, importação): fica ativo para não perder a ficha, com aviso.
     for (const c of active) {
         if ((c.kind === 'animal' || c.kind === 'familiar') && !c.key.startsWith('companion:') && !requirements.has(c.kind)) {

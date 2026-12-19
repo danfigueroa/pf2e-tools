@@ -193,6 +193,16 @@ function compileCompanions(state, cls, taken, classChoices, rules, pending, warn
     ));
     active.push({ ...c, type: r.type ?? c.type, choices });
   }
+  for (const r of requirements.values()) {
+    if (r.kind !== "eidolon" && r.kind !== "construct") continue;
+    warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref: r.key, message: r.kind === "eidolon" ? tr(
+      "Eidolon: o Criador guarda o tipo, mas n\xE3o calcula CA, salvaguardas, Golpes nem evolu\xE7\xF5es; use o bloco do tipo na AON.",
+      "Eidolon: the Builder keeps the type but doesn\u2019t calculate AC, saves, Strikes, or evolutions; use the type\u2019s block on AON."
+    ) : tr(
+      "Companheiro construto: o Criador n\xE3o calcula PV, CA, salvaguardas, Golpes nem avan\xE7os; use o bloco da inova\xE7\xE3o na AON.",
+      "Construct companion: the Builder doesn\u2019t calculate HP, AC, saves, Strikes, or advancements; use the innovation\u2019s block on AON."
+    ) });
+  }
   for (const c of active) {
     if ((c.kind === "animal" || c.kind === "familiar") && !c.key.startsWith("companion:") && !requirements.has(c.kind)) {
       warnings.push({ code: "COMPANION_NO_SOURCE", level: "info", ref: c.key, message: tr(
