@@ -292,9 +292,12 @@ try {
     const [font, cleric] = woyd.spellCasters
     expect('Fonte Divina é uma fonte à parte', [font.name, cleric.name], ['Cleric Font', 'Cleric'])
     expect('Fonte de Cura: 5 Heal no 4º nível, separada dos espaços comuns', [font.spells, font.perDay[4], cleric.perDay[4]], [[{ spellLevel: 4, list: Array(5).fill('Heal') }], 5, 2])
-    // Independente do motor: ataque = nível + proficiência de conjuração divina + mod. de Sabedoria (Player Core pp. 108–109); CD = 10 + ataque.
-    const wisMod = Math.floor((woyd.abilities.wis - 10) / 2)
-    const fontAttack = woyd.level + woyd.proficiencies.castingDivine + wisMod
+    // Independente do retrato: ataque = nível + proficiência + mod. de Sabedoria (Player Core pp. 108–109); CD = 10 + ataque.
+    // Insumos de fora do motor: Sabedoria 18 do export do Pathbuilder (woyd7.json) e especialista (+4) pela Terceira
+    // Doutrina do Cloistered Cleric no 7º (Player Core pg. 112).
+    const wisMod = Math.floor((woydOld.build.abilities.wis - 10) / 2)
+    expect('insumos independentes da Fonte: nível 7, Sabedoria +4 do export', [woydOld.build.level, wisMod], [7, 4])
+    const fontAttack = 7 + 4 + wisMod
     expect('CD e ataque da Fonte = nível + prof. divina + Sabedoria', spellcasterStats(woyd, font), { dc: 10 + fontAttack, attack: fontAttack })
     expect('a fonte da classe tem a mesma CD', spellcasterStats(woyd, cleric), { dc: 10 + fontAttack, attack: fontAttack })
     expect('a lista de descrições sai do retrato do servidor', Object.keys(characterDescriptionNames(parseCharacterJson(server.sheet))).sort(), ['feat', 'item', 'special', 'spell'])
