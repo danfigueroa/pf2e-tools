@@ -1,3 +1,5 @@
+import { Crest } from '../components/Crest';
+import { AutoAwesome } from '@mui/icons-material';
 import type { ReactNode } from 'react';
 import { Box } from '@mui/material';
 import { gold, ink, parchment, rule, status } from '../../../theme';
@@ -13,13 +15,21 @@ export function BalanceTable({ rows }: { rows: BalanceRow[] }) {
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }} data-spell-balance="">
       <Label>{tr('Saldo por rank', 'Balance by rank')}</Label>
-      <Box component="ul" sx={{ m: 0, p: 0, listStyle: 'none', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(118px, 1fr))', gap: 0.75 }}>
+      <Box component="ul" sx={{ m: 0, p: 0, listStyle: 'none', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%,118px), 1fr))', gap: 0.75 }}>
         {rows.map((row) => {
           const title = row.rank === 0 ? tr('Truques', 'Cantrips') : tr(`Rank ${row.rank}`, `Rank ${row.rank}`);
           const left = row.left;
           return (
             <Box component="li" key={row.rank} sx={{ border: `1px solid ${rule}`, borderRadius: '8px', bgcolor: parchment.page, px: 1, py: 0.75, fontSize: 13 }}>
-              <Box component="b">{title}</Box>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: .75, mb: .75 }}>
+                <Crest size={30} active={!left && !row.unavailable}><AutoAwesome /></Crest>
+                <b>{title}</b>
+              </Box>
+              <Box aria-hidden sx={{ height: 5, bgcolor: parchment.sunken, borderRadius: 3, mb: .5 }}>
+                <Box sx={{ height: 1, borderRadius: 3, bgcolor: tone(left, row.unavailable),
+                  width: `${row.slots ? Math.min(100, row.chosen / row.slots * 100) : 0}%`,
+                  '@media (prefers-reduced-motion: no-preference)': { transition: 'width 360ms ease-out, background-color 250ms' } }} />
+              </Box>
               <Box sx={{ color: tone(left, row.unavailable), fontWeight: 700 }}>
                 {row.chosen}/{row.slots}
                 {' '}

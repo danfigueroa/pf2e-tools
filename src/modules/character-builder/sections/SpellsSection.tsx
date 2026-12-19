@@ -1,3 +1,5 @@
+import { Crest } from '../components/Crest';
+import { AutoAwesome } from '@mui/icons-material';
 import { useMemo, useState, type ReactNode } from 'react';
 import { TermStrip } from '../components/TermStrip';
 import { GLOSSARY } from '../components/ruleTerms';
@@ -549,7 +551,7 @@ export function SpellsSection({ state, update, compiled, canEdit, core, index, m
     const color = caster.tradition ? TRADITION_COLORS[caster.tradition] : ink.secondary;
     return (
       <Box key={caster.key} sx={[cardSx, { overflow: 'hidden' }]}>
-        <BandHead right={caster.tradition ? TRADITION_LABEL[caster.tradition] : tr('tradição a escolher', 'tradition to choose')}>{caster.name}</BandHead>
+        <BandHead right={caster.tradition ? TRADITION_LABEL[caster.tradition] : tr('tradição a escolher', 'tradition to choose')}><Crest size={34}><BookIcon /></Crest> {caster.name}</BandHead>
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(4, minmax(0, 1fr))' }, textAlign: 'center', p: 1, gap: 1, '& > div': { display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: .25, bgcolor: tint.arcane, borderRadius: 3, py: 1, overflowWrap: 'anywhere' } }}>
           <Box>
             <Breakdown value={String(caster.dc)} label={tr('CD de magia', 'Spell DC')} parts={spellParts(caster, true)} sx={{ fontSize: 22 }} /><Label>{tr('CD', 'DC')}</Label>
@@ -735,13 +737,14 @@ export function SpellsSection({ state, update, compiled, canEdit, core, index, m
 
       <Box sx={[cardSx, { p: 1.5, display: 'flex', flexDirection: 'column', gap: 1.25 }]}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
-          <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+          <Crest size={36}><AutoAwesome /></Crest>
+          <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', overflowWrap: 'anywhere' }}>
             <Label>{tr('Magias de foco', 'Focus spells')}</Label>
             <Box component="b">{tr(`Lançadas no rank ${focus.heightened}`, `Cast at rank ${focus.heightened}`)}</Box>
           </Box>
           <Box component="span" role="img" aria-label={tr(`${focus.points} ponto(s) de foco`, `${focus.points} focus point(s)`)} sx={{ display: 'flex', gap: '3px' }}>
             {Array.from({ length: 3 }, (_, i) => (
-              <Box key={i} component="span" sx={{ width: 17, height: 17, borderRadius: '50%', boxShadow: i < focus.points ? `0 0 8px ${TRADITION_COLORS.divine}55` : 'none', border: `1px solid ${i < focus.points ? TRADITION_COLORS.divine : rule}`, bgcolor: i < focus.points ? TRADITION_COLORS.divine : 'transparent' }} />
+              <Box key={i} component="span" sx={{ width: 15, height: 15, borderRadius: '3px', transform: 'rotate(45deg)', mx: .35, '@media (prefers-reduced-motion: no-preference)': { transition: 'background-color 240ms, box-shadow 240ms' }, boxShadow: i < focus.points ? `0 0 8px ${TRADITION_COLORS.divine}55` : 'none', border: `1px solid ${i < focus.points ? TRADITION_COLORS.divine : rule}`, bgcolor: i < focus.points ? TRADITION_COLORS.divine : 'transparent' }} />
             ))}
           </Box>
           <Box component="b" sx={{ fontVariantNumeric: 'tabular-nums' }}>{focus.points}</Box>
@@ -787,7 +790,7 @@ export function SpellsSection({ state, update, compiled, canEdit, core, index, m
       </Box>
 
       <Box sx={[cardSx, { p: 1.5, display: 'flex', flexDirection: 'column', gap: 1 }]}>
-        <SectionHead note={tr(`${learned.length} aprendido${learned.length === 1 ? '' : 's'}`, `${learned.length} learned`)}>{tr('Rituais', 'Rituals')}</SectionHead>
+        <SectionHead note={tr(`${learned.length} aprendido${learned.length === 1 ? '' : 's'}`, `${learned.length} learned`)}><Crest size={32}><BookIcon /></Crest> {tr('Rituais', 'Rituals')}</SectionHead>
         <Box sx={{ fontSize: 14, color: ink.secondary }}>
           {tr('Os rituais aprendidos vão para a Ficha. Abra a lista para ler cada um e marcar o que o personagem aprendeu.', 'Learned rituals go to the sheet. Open the list to read each one and mark what the character learned.')}
         </Box>
