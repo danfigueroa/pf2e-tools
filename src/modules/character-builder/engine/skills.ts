@@ -228,23 +228,30 @@ export function compileSkills(state: BuildState, background: RuleEntry | undefin
 
     // Aumentos de perícia nos níveis da classe (Player Core pg. 92) e os que uma característica dá à parte, restritos
     // (FEATURE_INCREASES), na ordem dos níveis: o da classe primeiro.
-    const increases: { level: number; key: string; label: string; options: string[]; loreOnly?: boolean }[] = skillIncreaseLevels.map((level) => (
+    const increases: { level: number; key: string; label: string; options: string[]; loreOnly?: boolean; auto?: boolean }[] = skillIncreaseLevels.map((level) => (
         { level, key: `skill-increase-${level}`, label: tr(`Aumento de perícia (nível ${level})`, `Skill increase (level ${level})`), options: [] }))
     for (const extra of FEATURE_INCREASES) {
         if (!(cls?.class?.features ?? []).some((f) => f.id === extra.feature)) continue
         const options = [...new Set([...extra.options, ...(extra.subclassSkill ? subclassTrained.map((t) => t.ref) : [])])]
         for (const level of extra.levels) increases.push({ level, key: `skill-increase-${level}-${extra.slug}`, label: tr(`${extra.name} (nível ${level})`, `${extra.name} (level ${level})`), options })
     }
-    // Aumentos do background, à parte dos da classe e restritos aos Lores escolhidos nele (Reborn Soul).
+    // Aumentos do background, à parte dos da classe: um para CADA Lore escolhido nele, automático, como dois Additional
+    // Lore (Reborn Soul; ver BACKGROUND_LORES). Sem vaga: não há o que escolher.
     for (const level of loreGrant?.increases ?? []) {
-        increases.push({ level, key: `skill-increase-${level}-background`, loreOnly: true, options: backgroundLores,
-            label: tr(`${background!.name}: aumento de Lore (nível ${level})`, `${background!.name}: Lore increase (level ${level})`) })
+        for (const ref of backgroundLores) increases.push({ level, key: `auto:${ref}`, label: background!.name, options: [ref], auto: true })
     }
     increases.sort((a, b) => a.level - b.level)
-    for (const { level, key, label, options, loreOnly } of increases) {
+    for (const { level, key, label, options, loreOnly, auto } of increases) {
         if (level > state.level) break
         featTrainUpTo(level)
         intTrainUpTo(level)
+        if (auto) {
+            const cap = SKILL_INCREASE_CAP.find((c) => level >= c.level)?.rank ?? 2
+            if (get(options[0]) >= cap) {
+                warnings.push({ code: 'SKILL_RANK_CAP', level: 'warn', ref: `skill-increase-${level}`, message: tr(`${label}: o aumento automático do nível ${level} se perdeu, porque o Lore já está no teto do nível. Use o aumento da classe em outra perícia.`, `${label}: the automatic increase at level ${level} was lost because the Lore is already at the level's cap. Use the class increase on another skill.`) })
+            } else set(options[0], (get(options[0]) + 1) as Rank)
+            continue
+        }
         const chosen = choiceSkills(state, key).slice(0, 1)
         slots.push({ key, label, level, count: 1, options, kind: 'increase', chosen, ...(loreOnly ? { loreOnly } : {}) })
         for (const ref of chosen) {
@@ -302,8 +309,10 @@ export function compileSkills(state: BuildState, background: RuleEntry | undefin
 
 /**
  * Backgrounds com mais de um Lore à escolha e aumentos próprios, que a AON escreve só em texto e o catálogo não traz.
- * Reborn Soul (Dark Archive Remastered pg. 176; o legado, Dark Archive pg. 176): dois Lores da vida passada, e nos
- * níveis 3, 7 e 15 um aumento de perícia que só vale para eles.
+ * Reborn Soul (Dark Archive Remastered pg. 176; o legado, Dark Archive pg. 176): dois Lores da vida passada e, nos
+ * níveis 3, 7 e 15, "skill increases" só para eles. Lido como dois Additional Lore (Player Core pg. 252: um Lore, "an
+ * additional skill increase" nos mesmos níveis): um aumento para CADA Lore por nível, automático. É também a leitura
+ * do Pathbuilder. Decisão da mesa; regra salva em docs/character-builder/REGRAS-CONSULTADAS.md.
  */
 const BACKGROUND_LORES: Record<string, { lores: number; increases: number[] }> = { 'reborn soul': { lores: 2, increases: [3, 7, 15] } }
 export const backgroundLoreGrant = (background: RuleEntry | undefined) => (background ? BACKGROUND_LORES[background.name.toLowerCase()] : undefined)

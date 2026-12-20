@@ -824,19 +824,20 @@ function compileSkills(state, background, cls, intMod1, intGains, skillIncreaseL
     for (const level of extra.levels) increases.push({ level, key: `skill-increase-${level}-${extra.slug}`, label: tr(`${extra.name} (n\xEDvel ${level})`, `${extra.name} (level ${level})`), options });
   }
   for (const level of loreGrant?.increases ?? []) {
-    increases.push({
-      level,
-      key: `skill-increase-${level}-background`,
-      loreOnly: true,
-      options: backgroundLores,
-      label: tr(`${background.name}: aumento de Lore (n\xEDvel ${level})`, `${background.name}: Lore increase (level ${level})`)
-    });
+    for (const ref of backgroundLores) increases.push({ level, key: `auto:${ref}`, label: background.name, options: [ref], auto: true });
   }
   increases.sort((a, b) => a.level - b.level);
-  for (const { level, key, label: label2, options, loreOnly } of increases) {
+  for (const { level, key, label: label2, options, loreOnly, auto } of increases) {
     if (level > state.level) break;
     featTrainUpTo(level);
     intTrainUpTo(level);
+    if (auto) {
+      const cap = SKILL_INCREASE_CAP.find((c) => level >= c.level)?.rank ?? 2;
+      if (get(options[0]) >= cap) {
+        warnings.push({ code: "SKILL_RANK_CAP", level: "warn", ref: `skill-increase-${level}`, message: tr(`${label2}: o aumento autom\xE1tico do n\xEDvel ${level} se perdeu, porque o Lore j\xE1 est\xE1 no teto do n\xEDvel. Use o aumento da classe em outra per\xEDcia.`, `${label2}: the automatic increase at level ${level} was lost because the Lore is already at the level's cap. Use the class increase on another skill.`) });
+      } else set(options[0], get(options[0]) + 1);
+      continue;
+    }
     const chosen = choiceSkills(state, key).slice(0, 1);
     slots.push({ key, label: label2, level, count: 1, options, kind: "increase", chosen, ...loreOnly ? { loreOnly } : {} });
     for (const ref of chosen) {
@@ -8110,16 +8111,10 @@ function importPathbuilder(b, ctx, opts = {}) {
   steps.sort((a, b2) => a.to - b2.to);
   const used = /* @__PURE__ */ new Set();
   const bgLores = new Set(choices["lore-background"]?.skills ?? []);
-  const bgLevels = (backgroundLoreGrant(background)?.increases ?? []).filter((l) => l <= b.level);
-  const usedBg = /* @__PURE__ */ new Set();
+  const bgAuto = (backgroundLoreGrant(background)?.increases ?? []).filter((l) => l <= b.level).length;
   for (const step2 of steps) {
     const minLevel = step2.to === 4 ? 15 : step2.to === 3 ? 7 : 1;
-    const bgLvl = bgLores.has(step2.ref) ? bgLevels.find((l) => l >= minLevel && !usedBg.has(l)) : void 0;
-    if (bgLvl !== void 0) {
-      usedBg.add(bgLvl);
-      choices[`skill-increase-${bgLvl}-background`] = { skills: [step2.ref] };
-      continue;
-    }
+    if (bgLores.has(step2.ref) && step2.to <= 1 + bgAuto) continue;
     const lvl = increases.find((l) => l >= minLevel && !used.has(l));
     if (lvl === void 0) {
       guesses.push(`aumento sem lugar: ${step2.ref} \u2192 ${step2.to}`);

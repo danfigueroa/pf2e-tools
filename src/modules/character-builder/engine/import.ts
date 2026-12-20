@@ -338,18 +338,13 @@ export function importPathbuilder(b: BuildInfo, ctx: CompileContext, opts: { rec
     for (const ref of queue) steps.unshift({ ref, to: 1 })
     steps.sort((a, b2) => a.to - b2.to)
     const used = new Set<number>()
-    // Os Lores do background com aumentos próprios (Reborn Soul) sobem primeiro por esses aumentos, não pelos da classe.
+    // Os Lores do background com aumentos próprios (Reborn Soul) sobem sozinhos, um grau por nível concedido: esses
+    // degraus não gastam aumento da classe.
     const bgLores = new Set(((choices['lore-background'] as { skills?: string[] } | undefined)?.skills ?? []))
-    const bgLevels = (backgroundLoreGrant(background)?.increases ?? []).filter((l) => l <= b.level)
-    const usedBg = new Set<number>()
+    const bgAuto = (backgroundLoreGrant(background)?.increases ?? []).filter((l) => l <= b.level).length
     for (const step of steps) {
         const minLevel = step.to === 4 ? 15 : step.to === 3 ? 7 : 1
-        const bgLvl = bgLores.has(step.ref) ? bgLevels.find((l) => l >= minLevel && !usedBg.has(l)) : undefined
-        if (bgLvl !== undefined) {
-            usedBg.add(bgLvl)
-            choices[`skill-increase-${bgLvl}-background`] = { skills: [step.ref] }
-            continue
-        }
+        if (bgLores.has(step.ref) && step.to <= 1 + bgAuto) continue
         const lvl = increases.find((l) => l >= minLevel && !used.has(l))
         if (lvl === undefined) { guesses.push(`aumento sem lugar: ${step.ref} → ${step.to}`); continue }
         used.add(lvl)
