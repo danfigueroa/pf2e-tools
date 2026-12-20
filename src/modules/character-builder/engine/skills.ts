@@ -28,7 +28,8 @@ export const SKILL_INCREASE_CAP: { level: number; rank: Rank }[] = [{ level: 15,
 /** `Art Lore` → `lore:art`; `crafting` → `skill:crafting`. */
 export function skillRef(name: string): string {
     const raw = name.trim()
-    const lower = raw.toLowerCase()
+    // Acento sai ("Numéria" → lore:numeria), senão a letra vira hífen (lore:num-ria).
+    const lower = raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
     if (SKILL_SET.has(lower)) return `skill:${lower}`
     const lore = lower.replace(/\s*lore$/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
     return `lore:${lore || 'lore'}`
@@ -348,6 +349,18 @@ export function compileSkills(state: BuildState, background: RuleEntry | undefin
 const BACKGROUND_LORES: Record<string, { lores: number; increases: number[] }> = { 'reborn soul': { lores: 2, increases: [3, 7, 15] } }
 
 /** Talentos que treinam um Lore à escolha e o aumentam sozinhos: Additional Lore (Player Core pg. 252; legado, Core Rulebook pg. 258). */
+/**
+ * Perícia da ordem druídica, que o catálogo não traz em regra: as páginas Remaster da AON (Player Core pp. 125–126) não a
+ * repetem, e as legadas que elas substituem dizem "You are trained in Acrobatics" (Core Rulebook pp. 131–132; Flame,
+ * Stone e Wave, Secrets of Magic pp. 36–37). Vale para a classe e para a Druid Dedication ("your order's associated skill").
+ */
+const ORDER_SKILLS: Record<string, string> = {
+    animal: 'athletics', leaf: 'diplomacy', storm: 'acrobatics', untamed: 'intimidation', wild: 'intimidation',
+    flame: 'acrobatics', stone: 'crafting', wave: 'medicine',
+}
+export const subclassSkill = (entry: { type?: string; name: string } | undefined): string | undefined =>
+    entry?.type === 'druidic-order' ? ORDER_SKILLS[entry.name.toLowerCase()] : undefined
+
 const FEAT_LORES: Record<string, { increases: number[] }> = { 'additional lore': { increases: [3, 7, 15] } }
 export const featLoreGrant = (feat: RuleEntry) => FEAT_LORES[feat.name.toLowerCase()]
 export const backgroundLoreGrant = (background: RuleEntry | undefined) => (background ? BACKGROUND_LORES[background.name.toLowerCase()] : undefined)

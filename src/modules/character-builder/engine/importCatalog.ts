@@ -40,6 +40,8 @@ export async function importFromCatalog(json: unknown, ctx: { reader: CatalogRea
     const flair = (await Promise.all(dedicatedClasses.map(read))).flat().filter((e) => flairNames.has(e.name))
     const paths = [
         ...featListPaths({ className: b.class, ancestryName: b.ancestry, versatileHeritage: her && !her.heritage?.ancestry ? her.name : undefined, mythic: true,
+            // Adopted Ancestry: o export traz a ancestralidade adotada como qualificador ("Automaton").
+            extraAncestries: b.feats.map((f) => (Array.isArray(f) ? f as unknown[] : [])).filter((f) => f[0] === 'Adopted Ancestry' && typeof f[1] === 'string').map((f) => String(f[1])),
             archetypes: dedications.map(ruleListSlug), traditions }),
         ...ITEM_LISTS.map((x) => `items/${x}`), 'companions/animal', 'companions/familiar', 'core/deities',
     ]

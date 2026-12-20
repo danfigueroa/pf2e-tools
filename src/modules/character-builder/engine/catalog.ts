@@ -12,6 +12,7 @@ import { exportBuild } from './export'
 import { variantFlags } from './slots'
 import { CLASS_ARCHETYPE, selectedClassArchetype } from './classArchetypes'
 import { chosenRuleIds } from '../remaster'
+import { adoptedAncestries, versatileParent } from './ancestryAccess'
 
 /** Mesmo slug do `rules-packages.js` (`feats/class/<slug>`). */
 export const ruleListSlug = (value: string) => value.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
@@ -24,6 +25,8 @@ export interface FeatListNeeds {
     ancestryName?: string
     /** Herança versátil (Aiuvarin, Nephilim…) tem talentos próprios. */
     versatileHeritage?: string
+    /** Outras ancestralidades cujos talentos o personagem pode escolher (Adopted Ancestry; o elfo do Aiuvarin vem de `versatileParent`). */
+    extraAncestries?: string[]
     mythic?: boolean
     /** Arquétipos dos talentos escolhidos (qualificador `archetype:<slug>`). */
     archetypes: string[]
@@ -45,6 +48,7 @@ export function featListPaths(needs: FeatListNeeds): string[] {
         needs.className ? `feats/class/${ruleListSlug(needs.className)}` : null,
         needs.ancestryName ? `feats/ancestry/${ruleListSlug(needs.ancestryName)}` : null,
         needs.versatileHeritage ? `feats/ancestry/${ruleListSlug(needs.versatileHeritage)}` : null,
+        ...[versatileParent(needs.versatileHeritage), ...(needs.extraAncestries ?? [])].filter((a): a is string => !!a && a !== needs.ancestryName).map((a) => `feats/ancestry/${ruleListSlug(a)}`),
         ...needs.archetypes.map((a) => `feats/archetype/${ruleListSlug(a)}`),
         ...(needs.traditions ?? []).map((t) => `spells/${t}`),
         'spells/focus', 'spells/rituals',
@@ -98,6 +102,7 @@ export function needsOf(state: BuildState, core: CoreLists, mesaRules: MesaRules
     return {
         references: [...new Set([...chosenRuleIds(state), ...(extra.references ?? [])])].sort(),
         className: cls?.name, ancestryName: anc?.name, versatileHeritage: her && !her.heritage?.ancestry ? her.name : undefined,
+        extraAncestries: adoptedAncestries(state, (id) => core.ancestries.find((a) => a.id === id)),
         mythic: variantFlags(state, mesaRules ?? undefined).mythic, archetypes: [...archetypes].sort(),
         items: state.inventory.length > 0 || state.formulas.length > 0 || !!extra.itemsWanted,
         companions: state.companions.length > 0 || !!extra.itemsWanted,

@@ -656,7 +656,7 @@ var FEATURE_INCREASES = [
 var SKILL_INCREASE_CAP = [{ level: 15, rank: 4 }, { level: 7, rank: 3 }, { level: 1, rank: 2 }];
 function skillRef(name) {
   const raw = name.trim();
-  const lower2 = raw.toLowerCase();
+  const lower2 = raw.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   if (SKILL_SET.has(lower2)) return `skill:${lower2}`;
   const lore = lower2.replace(/\s*lore$/, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   return `lore:${lore || "lore"}`;
@@ -909,6 +909,17 @@ function compileSkills(state, background, cls, intMod1, intGains, skillIncreaseL
   };
 }
 var BACKGROUND_LORES = { "reborn soul": { lores: 2, increases: [3, 7, 15] } };
+var ORDER_SKILLS = {
+  animal: "athletics",
+  leaf: "diplomacy",
+  storm: "acrobatics",
+  untamed: "intimidation",
+  wild: "intimidation",
+  flame: "acrobatics",
+  stone: "crafting",
+  wave: "medicine"
+};
+var subclassSkill = (entry2) => entry2?.type === "druidic-order" ? ORDER_SKILLS[entry2.name.toLowerCase()] : void 0;
 var FEAT_LORES = { "additional lore": { increases: [3, 7, 15] } };
 var featLoreGrant = (feat) => FEAT_LORES[feat.name.toLowerCase()];
 var backgroundLoreGrant = (background) => background ? BACKGROUND_LORES[background.name.toLowerCase()] : void 0;
@@ -1323,7 +1334,7 @@ function fitsSlot(feat, kind, ctx) {
     case "class":
       return !!ctx.className && traits.has(ctx.className.toLowerCase()) || traits.has("archetype");
     case "archetype":
-      return traits.has("archetype");
+      return traits.has("archetype") || !!feat.feat?.archetype?.length;
     case "ancestry":
     case "paragon":
       return ctx.ancestryTraits.some((t) => traits.has(t.toLowerCase()));
@@ -1540,6 +1551,13 @@ function compileAttributes(state, ancestry, background, cls, pending, warnings) 
   return { result: { mod, partial, breakdown }, groups, intGains, intAt1 };
 }
 var attributeScore = (mod, partial) => 10 + 2 * mod + (partial ? 1 : 0);
+
+// src/modules/character-builder/engine/ancestryAccess.ts
+var VERSATILE_PARENT = { aiuvarin: "Elf", dromaar: "Orc", "half-elf": "Elf", "half-orc": "Orc" };
+var versatileParent = (heritage) => heritage ? VERSATILE_PARENT[heritage.toLowerCase()] : void 0;
+function adoptedAncestries(state, ancestry) {
+  return Object.entries(state.choices).flatMap(([key, v]) => /\/choice:ancestry$/.test(key) && v && "id" in v ? [ancestry(v.id)?.name] : []).filter((n) => !!n);
+}
 
 // src/modules/character-builder/engine/repeatableFeats.ts
 var REPEATABLE_FEATS = /* @__PURE__ */ new Set([
@@ -5882,6 +5900,27 @@ function slotTraits(key, ancestryTraits, className) {
   }[m[1]] ?? [];
   return { traits, level };
 }
+var PATHBUILDER_NAMES = {
+  // O Pathbuilder corta o prefixo regional do nome (Character Guide pp. 14 e 16; Pathfinder Society Guide).
+  aeromancer: "Shory Aeromancer",
+  astrology: "Saoc Astrology",
+  flip: "Farabellus Flip",
+  "cognitive crossover": "Kreighton's Cognitive Crossover"
+};
+function relinkCustomFeats(state, rules) {
+  let choices;
+  for (const [key, choice] of Object.entries(state.choices)) {
+    if (!("id" in choice) || !choice.id.startsWith("custom:") || !choice.name || !/-feat-\d+$/.test(key)) continue;
+    const name = choice.name.toLowerCase();
+    const className = rules.get(state.class.id)?.name?.toLowerCase();
+    const hits = [...new Set([name, PATHBUILDER_NAMES[name]?.toLowerCase(), className ? `${name} (${className})` : void 0].filter(Boolean))].flatMap((n) => rules.named(n).filter((e) => e.type === "feat" && !e.superseded));
+    const ids = [...new Set(hits.map((e) => e.id))];
+    if (ids.length !== 1) continue;
+    choices ??= { ...state.choices };
+    choices[key] = { id: ids[0] };
+  }
+  return choices ? { ...state, choices } : state;
+}
 function customEntries(state, rules) {
   const out = [];
   const o = state.origin;
@@ -6182,7 +6221,8 @@ function coveredByCustomUpgrade(note, upgrades) {
   const rank = RANK_WORD[m[3].toLowerCase()];
   return cats.length > 0 && cats.every((c) => (upgrades[`${c}-firearms-crossbows`] ?? 0) >= rank);
 }
-function compileBuild(state, baseCtx) {
+function compileBuild(input, baseCtx) {
+  const state = relinkCustomFeats(input, baseCtx.rules);
   const compiled = compileSnapshot(state, baseCtx);
   const featEligibility = featHistory(
     compiled.taken,
@@ -6452,6 +6492,8 @@ function compileSnapshot(state, baseCtx) {
       const choices = { tradition: state.choices["spell-tradition"], ...companion?.choices };
       return eidolonGrantedSkills(entry2.id, choices, entry2.name).map((skill) => ({ ref: `skill:${skill}`, source: entry2.name }));
     }
+    const fixed = subclassSkill(entry2);
+    if (fixed) return [{ ref: `skill:${fixed}`, source: entry2.name }];
     return (entry2?.rules ?? []).flatMap((r2) => {
       const path = typeof r2.path === "string" ? /^system\.skills\.([a-z]+)\.rank$/.exec(r2.path) : null;
       return r2.key === "ActiveEffectLike" && r2.mode === "upgrade" && r2.value === 1 && path && !r2.predicate && !r2.situational ? [{ ref: `skill:${path[1]}`, source: entry2.name }] : [];
@@ -6516,12 +6558,24 @@ function compileSnapshot(state, baseCtx) {
     slots.push({ key: `extra-${extra.kind}-feat-${extra.level}-${i + 1}`, kind: extra.kind, level: extra.level, label: tr("Talento concedido (ajuste)", "Granted feat (adjustment)") });
     if (extra.level <= level) warnings.push({ code: "MANUAL_FEAT_SLOT", level: "info", ref: "manual", message: tr(`Slot de talento extra \xE0 m\xE3o no n\xEDvel ${extra.level}.`, `Extra feat slot by hand at level ${extra.level}.`) });
   }
-  const featTrained = slots.flatMap(({ key, level: at }) => {
-    const choice2 = state.choices[key];
-    if (at > level || !choice2 || !("id" in choice2)) return [];
-    const entry2 = rules.get(choice2.id);
+  const sources = [
+    ...[["heritage", heritage], ["ancestry", ancestry]].flatMap(([key, e]) => e && typeof e !== "string" ? [{ key, level: 1, entry: e }] : []),
+    ...slots.map(({ key, level: at }) => {
+      const c2 = state.choices[key];
+      return { key, level: at, entry: c2 && "id" in c2 ? rules.get(c2.id) : void 0 };
+    }),
+    // A ordem que a Druid Dedication escolhe (filha do slot) treina a perícia dela.
+    ...slots.flatMap(({ key, level: at }) => Object.entries(state.choices).flatMap(([k, c2]) => {
+      const e = k.startsWith(`${key}/choice:`) && "id" in c2 ? rules.get(c2.id) : void 0;
+      return e && subclassSkill(e) ? [{ key: k, level: at, entry: e }] : [];
+    }))
+  ];
+  const featTrained = sources.flatMap(({ key, level: at, entry: entry2 }) => {
+    if (at > level || !entry2) return [];
     const featLore = entry2 ? featLoreGrant(entry2) : void 0;
     if (featLore) return [{ ref: "", level: at, source: entry2.name, loreKey: `${key}/choice:lore`, increases: featLore.increases }];
+    const order = subclassSkill(entry2);
+    if (order) return [{ ref: `skill:${order}`, level: at, source: entry2.name, swapKey: `${key}/choice:swap-${order}` }];
     return (entry2?.rules ?? []).flatMap((r2) => {
       if (r2.key !== "ActiveEffectLike" || r2.mode !== "upgrade" || r2.predicate || r2.situational || typeof r2.path !== "string") return [];
       const paired = /^system\.skills\.\{item\|flags\.system\.rulesSelections\.([A-Za-z]+)\.skill\}\.rank$/.exec(r2.path)?.[1];
@@ -6534,13 +6588,20 @@ function compileSnapshot(state, baseCtx) {
       const flag = /^system\.skills\.\{item\|flags\.system\.rulesSelections\.([A-Za-z]+)\}\.rank$/.exec(r2.path)?.[1];
       const picked2 = flag ? state.choices[`${key}/choice:${flag}`] : void 0;
       const skill = fixed ?? (picked2 && "value" in picked2 ? picked2.value : void 0);
-      const dedication = (entry2.traits ?? []).some((t) => t.toLowerCase() === "dedication");
+      const dedication = (entry2.traits ?? []).some((t) => t.toLowerCase() === "dedication") || entry2.type === "heritage" || entry2.type === "ancestry";
       return skill ? [{ ref: `skill:${skill}`, level: at, source: entry2.name, ...dedication ? { swapKey: `${key}/choice:swap-${skill}` } : {} }] : [];
     });
   });
   const skills = compileSkills(state, background, cls, attrs.intAt1, attrs.intGains, cls?.class?.skillIncreaseLevels ?? [], pending, warnings, archetypeId, subclassTrained, featTrained);
   for (const s of skills.slots) used.add(s.key);
-  const ancestryTraits = [ancestry?.name, ...heritage && !heritage.heritage?.ancestry ? [heritage.name] : []].filter((t) => !!t);
+  const ancestryTraits = [
+    ancestry?.name,
+    ...heritage && !heritage.heritage?.ancestry ? [heritage.name, versatileParent(heritage.name)] : [],
+    ...adoptedAncestries(state, (id2) => {
+      const e = rules.get(id2);
+      return e?.type === "ancestry" ? e : void 0;
+    })
+  ].filter((t) => !!t);
   const prereqContext = () => ({
     level,
     className: cls?.name,
@@ -7430,6 +7491,7 @@ function featListPaths(needs) {
     needs.className ? `feats/class/${ruleListSlug(needs.className)}` : null,
     needs.ancestryName ? `feats/ancestry/${ruleListSlug(needs.ancestryName)}` : null,
     needs.versatileHeritage ? `feats/ancestry/${ruleListSlug(needs.versatileHeritage)}` : null,
+    ...[versatileParent(needs.versatileHeritage), ...needs.extraAncestries ?? []].filter((a) => !!a && a !== needs.ancestryName).map((a) => `feats/ancestry/${ruleListSlug(a)}`),
     ...needs.archetypes.map((a) => `feats/archetype/${ruleListSlug(a)}`),
     ...(needs.traditions ?? []).map((t) => `spells/${t}`),
     "spells/focus",
@@ -7462,6 +7524,7 @@ function needsOf(state, core, mesaRules, extra = {}) {
     className: cls?.name,
     ancestryName: anc?.name,
     versatileHeritage: her && !her.heritage?.ancestry ? her.name : void 0,
+    extraAncestries: adoptedAncestries(state, (id2) => core.ancestries.find((a) => a.id === id2)),
     mythic: variantFlags(state, mesaRules ?? void 0).mythic,
     archetypes: [...archetypes].sort(),
     items: state.inventory.length > 0 || state.formulas.length > 0 || !!extra.itemsWanted,
@@ -8001,17 +8064,13 @@ function slotKeyFromLabel(label2, className, level) {
   if (m) return `ancestry-feat-${m[2]}`;
   return null;
 }
-var PATHBUILDER_NAMES = {
-  // Character Guide pg. 14: talento humano de 9º, fly de 4º rank inato uma vez por dia (o export traz o mesmo inato).
-  aeromancer: "Shory Aeromancer"
-};
 function importPathbuilder(b, ctx, opts = {}) {
   const { rules } = ctx;
   const notFound = [];
   const guesses = [];
   const find = (name, type) => {
     if (!name || name === "Not set" || name === "None selected") return void 0;
-    const e = rules.byName(name, type) ?? (PATHBUILDER_NAMES[name.toLowerCase()] ? rules.byName(PATHBUILDER_NAMES[name.toLowerCase()], type) : void 0);
+    const e = rules.byName(name, type) ?? (PATHBUILDER_NAMES[name.toLowerCase()] ? rules.byName(PATHBUILDER_NAMES[name.toLowerCase()], type) : void 0) ?? (b.class && type !== "class" ? rules.byName(`${name} (${b.class})`, type) : void 0);
     if (!e) notFound.push(name);
     return e;
   };
@@ -8204,6 +8263,13 @@ function importPathbuilder(b, ctx, opts = {}) {
           choices[child.key] = { id: named.id };
           continue;
         }
+        const parentLabel = parts.length === 2 ? keyByLabel.get(parts[0]) : void 0;
+        const childRow = parentLabel ? b.feats.find((f) => Array.isArray(f) && f[5] === "childChoice" && f[6] === parentLabel) : void 0;
+        const childEntry = childRow ? find(String(childRow[0]), "feat") : void 0;
+        if (childEntry) {
+          choices[child.key] = { id: childEntry.id };
+          continue;
+        }
         const traits = (child.filter?.traits ?? []).filter((t) => !t.includes("{"));
         const row = traits.length ? b.feats.find((f) => Array.isArray(f) && Number(f[3]) === child.level && traits.some((t) => String(f[2] ?? "").toLowerCase() === `${t.toLowerCase()} feat`)) : void 0;
         const entry2 = row ? rules.byName(String(row[0]), "feat") : void 0;
@@ -8270,7 +8336,19 @@ function importPathbuilder(b, ctx, opts = {}) {
   for (const s of SKILL_KEYS) for (let r = 2; r <= want[s]; r++) steps.push({ ref: `skill:${s}`, to: r });
   for (const l of lores) for (let r = 2; r <= l.rank; r++) steps.push({ ref: l.ref, to: r });
   for (const ref of queue) steps.unshift({ ref, to: 1 });
-  steps.sort((a, b2) => a.to - b2.to);
+  const need = /* @__PURE__ */ new Map();
+  for (const f of b.feats) {
+    if (!Array.isArray(f)) continue;
+    const text2 = rules.byName(String(f[0]), "feat")?.prerequisites?.text?.toLowerCase() ?? "";
+    for (const m of text2.matchAll(/\b(trained|expert|master|legendary) in ([a-z]+)\b(?! or)/g)) {
+      const s = m[2];
+      if (!SKILL_KEYS.includes(s)) continue;
+      const k = `skill:${s}:${["trained", "expert", "master", "legendary"].indexOf(m[1]) + 1}`;
+      need.set(k, Math.min(need.get(k) ?? 99, Number(f[3]) || 99));
+    }
+  }
+  const deadline = (st) => Math.min(99, ...[1, 2, 3, 4].filter((r) => r >= st.to).map((r) => need.get(`${st.ref}:${r}`) ?? 99));
+  steps.sort((a, b2) => deadline(a) - deadline(b2) || a.to - b2.to);
   const used = /* @__PURE__ */ new Set();
   const autoSteps = /* @__PURE__ */ new Map();
   const bgAuto = (backgroundLoreGrant(background)?.increases ?? []).filter((l) => l <= b.level).length;
@@ -8605,6 +8683,8 @@ async function importFromCatalog(json, ctx) {
       ancestryName: b.ancestry,
       versatileHeritage: her && !her.heritage?.ancestry ? her.name : void 0,
       mythic: true,
+      // Adopted Ancestry: o export traz a ancestralidade adotada como qualificador ("Automaton").
+      extraAncestries: b.feats.map((f) => Array.isArray(f) ? f : []).filter((f) => f[0] === "Adopted Ancestry" && typeof f[1] === "string").map((f) => String(f[1])),
       archetypes: dedications.map(ruleListSlug),
       traditions: traditions2
     }),

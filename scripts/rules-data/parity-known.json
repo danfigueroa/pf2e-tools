@@ -1,13 +1,11 @@
 {
  "_doc": "Diferenças conhecidas da paridade (PLANO-DE-TESTES §1.1): importar o export do Pathbuilder, recompilar e exportar. O gabarito é a regra da AON; onde o Pathbuilder diverge dela, o motivo começa por \"Pathbuilder fora da regra:\". O check-builder falha se aparecer diferença que não está aqui. Ao resolver uma, apague a linha.",
  "Brukuthur, The Barbarian Android": {
-  "prof.castingArcane": "conjurador inato ou de talento (ancestralidade, Mythic Magic…) ainda não calculado",
-  "prof.crafting": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles"
+  "prof.castingArcane": "conjurador inato ou de talento (ancestralidade, Mythic Magic…) ainda não calculado"
  },
  "Cerosqualhanthallas": {
   "prof.castingArcane": "conjurador inato ou de talento (ancestralidade, Mythic Magic…) ainda não calculado",
-  "innate-prof Pinch Time": "Pathbuilder fora da regra: deixa a inata treinada; pelo Player Core pg. 298 ataque e CD de magia são uma estatística só, e vale o grau maior que a conjuração da classe ou do arquétipo já deu",
-  "prof.thievery": "ordem druídica da Druid Dedication fora do recorte da fixture: sem a ordem (Storm), a perícia dela (já treinada) não vira o treino à escolha"
+  "innate-prof Pinch Time": "Pathbuilder fora da regra: deixa a inata treinada; pelo Player Core pg. 298 ataque e CD de magia são uma estatística só, e vale o grau maior que a conjuração da classe ou do arquétipo já deu"
  },
  "Eldarion": {},
  "Ghan Buri": {},
@@ -26,8 +24,7 @@
  "Loki": {
   "prof.thievery": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles",
   "perDay": "truque extra concedido por talento (não pela tabela da classe)",
-  "focusPoints": "magias de foco legadas/caseiras fora do catálogo Remaster",
-  "prof.stealth": "Weight of Experience (talento de ancestralidade Reincarnated, Season of Ghosts) fora do recorte da fixture: o treino dele não entra"
+  "focusPoints": "magias de foco legadas/caseiras fora do catálogo Remaster"
  },
  "Miranda Stormblade": {
   "prof.castingArcane": "conjurador inato ou de talento (ancestralidade, Mythic Magic…) ainda não calculado",

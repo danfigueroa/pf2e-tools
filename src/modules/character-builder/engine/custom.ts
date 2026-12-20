@@ -28,6 +28,36 @@ function slotTraits(key: string, ancestryTraits: string[], className: string | u
     return { traits, level }
 }
 
+/** Nomes que o Pathbuilder exporta diferente da AON: o importador e a religação dos caseiros usam a mesma tabela. */
+export const PATHBUILDER_NAMES: Record<string, string> = {
+    // O Pathbuilder corta o prefixo regional do nome (Character Guide pp. 14 e 16; Pathfinder Society Guide).
+    aeromancer: 'Shory Aeromancer',
+    astrology: 'Saoc Astrology',
+    flip: 'Farabellus Flip',
+    'cognitive crossover': "Kreighton's Cognitive Crossover",
+}
+
+/**
+ * Talento caseiro que o catálogo tem: o rascunho importado antes de o talento entrar no catálogo (ou com o nome cortado
+ * pelo Pathbuilder) guarda `custom:`, sem efeito. Na compilação ele vira o do catálogo, pelo nome, quando só um casa.
+ */
+export function relinkCustomFeats(state: BuildState, rules: RulesIndex): BuildState {
+    let choices: BuildState['choices'] | undefined
+    for (const [key, choice] of Object.entries(state.choices)) {
+        if (!('id' in choice) || !choice.id.startsWith('custom:') || !choice.name || !/-feat-\d+$/.test(key)) continue
+        const name = choice.name.toLowerCase()
+        // A versão da classe leva o nome dela entre parênteses ("Steady Spellcasting (Magus)"); talento só legado vale.
+        const className = rules.get(state.class.id)?.name?.toLowerCase()
+        const hits = [...new Set([name, PATHBUILDER_NAMES[name]?.toLowerCase(), className ? `${name} (${className})` : undefined].filter(Boolean) as string[])]
+            .flatMap((n) => rules.named(n).filter((e) => e.type === 'feat' && !e.superseded))
+        const ids = [...new Set(hits.map((e) => e.id))]
+        if (ids.length !== 1) continue
+        choices ??= { ...state.choices }
+        choices[key] = { id: ids[0] }
+    }
+    return choices ? { ...state, choices } : state
+}
+
 /** As entradas sintéticas do build (vazia sem conteúdo caseiro). */
 export function customEntries(state: BuildState, rules: RulesIndex): RuleEntry[] {
     const out: RuleEntry[] = []

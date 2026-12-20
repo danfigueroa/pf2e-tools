@@ -16,7 +16,8 @@ import { tr } from '../../../i18n'
 import type { BuildState, VariantKey } from '../types'
 import type { RuleEntry } from '../rules/types'
 import { attributeLabel, compileAttributes } from './attributes'
-import { backgroundLoreChoice, compileSkills, featLoreGrant, type FeatTraining } from './skills'
+import { backgroundLoreChoice, compileSkills, featLoreGrant, subclassSkill, type FeatTraining } from './skills'
+import { adoptedAncestries, versatileParent } from './ancestryAccess'
 import { archetypeFamily, compileFeats, featHistory, ownedPredicate, rankTarget, slugOf, type TakenFeat } from './feats'
 import type { PrereqContext } from './prereqs'
 import { checkSpellChoices, compileArchetypeCasters, compileCasters, compileFocus, compileInnate, focusGrants } from './spells'
@@ -25,7 +26,7 @@ import {
     QUICK_IDENTIFICATION, RUNELORD, selectedClassArchetype, WAR_MAGE,
 } from './classArchetypes'
 import { armorClass, BULK_LIMIT_BONUS, compileEquipment, GROUP_FEATURES } from './equipment'
-import { withCustom } from './custom'
+import { relinkCustomFeats, withCustom } from './custom'
 import { allowsBook } from '../mesaRules'
 import { abpAt, abpSkillBonus } from './abp'
 import { featSlots, variantFlags } from './slots'
@@ -201,7 +202,8 @@ function coveredByCustomUpgrade(note: string, upgrades: Record<string, number>):
     return cats.length > 0 && cats.every((c) => (upgrades[`${c}-firearms-crossbows`] ?? 0) >= rank)
 }
 
-export function compileBuild(state: BuildState, baseCtx: CompileContext): Compiled {
+export function compileBuild(input: BuildState, baseCtx: CompileContext): Compiled {
+    const state = relinkCustomFeats(input, baseCtx.rules)
     const compiled = compileSnapshot(state, baseCtx)
     const featEligibility = featHistory(compiled.taken, compiled.featChildren, state, compiled.warnings,
         (at) => compileSnapshot({ ...at, inventory: [], formulas: [], companions: [] }, baseCtx), archetypeFamily(baseCtx.rules))
@@ -486,6 +488,8 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             const choices = { tradition: state.choices['spell-tradition'], ...companion?.choices }
             return eidolonGrantedSkills(entry.id, choices, entry.name).map((skill) => ({ ref: `skill:${skill}`, source: entry.name }))
         }
+        const fixed = subclassSkill(entry)
+        if (fixed) return [{ ref: `skill:${fixed}`, source: entry!.name }]
         return (entry?.rules ?? []).flatMap((r) => {
             const path = typeof r.path === 'string' ? /^system\.skills\.([a-z]+)\.rank$/.exec(r.path) : null
             return r.key === 'ActiveEffectLike' && r.mode === 'upgrade' && r.value === 1 && path && !r.predicate && !r.situational
@@ -552,13 +556,24 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         if (extra.level <= level) warnings.push({ code: 'MANUAL_FEAT_SLOT', level: 'info', ref: 'manual', message: tr(`Slot de talento extra à mão no nível ${extra.level}.`, `Extra feat slot by hand at level ${extra.level}.`) }) // i18n-ok: código do aviso
     }
     // Treinos fixos ou à escolha dos talentos escolhidos ("ActiveEffectLike upgrade system.skills.X.rank 1"), no nível do slot.
-    const featTrained = slots.flatMap(({ key, level: at }): FeatTraining[] => {
-        const choice = state.choices[key]
-        if (at > level || !choice || !('id' in choice)) return []
-        const entry = rules.get(choice.id)
+    // A herança e a ancestralidade entram também (Artisan Android, Ancestry Guide pg. 71: "trained in Crafting (or another
+    // skill if you're already trained in Crafting)"), com a chave delas para as escolhas.
+    const sources = [
+        ...[['heritage', heritage], ['ancestry', ancestry]].flatMap(([key, e]) => (e && typeof e !== 'string' ? [{ key: key as string, level: 1, entry: e as RuleEntry }] : [])),
+        ...slots.map(({ key, level: at }) => { const c = state.choices[key]; return { key, level: at, entry: c && 'id' in c ? rules.get(c.id) : undefined } }),
+        // A ordem que a Druid Dedication escolhe (filha do slot) treina a perícia dela.
+        ...slots.flatMap(({ key, level: at }) => Object.entries(state.choices).flatMap(([k, c]) => {
+            const e = k.startsWith(`${key}/choice:`) && 'id' in c ? rules.get(c.id) : undefined
+            return e && subclassSkill(e) ? [{ key: k, level: at, entry: e }] : []
+        })),
+    ]
+    const featTrained = sources.flatMap(({ key, level: at, entry }): FeatTraining[] => {
+        if (at > level || !entry) return []
         // Additional Lore (Player Core pg. 252): um Lore à escolha, com aumentos próprios no 3º, 7º e 15º (FEAT_LORES).
         const featLore = entry ? featLoreGrant(entry) : undefined
         if (featLore) return [{ ref: '', level: at, source: entry!.name, loreKey: `${key}/choice:lore`, increases: featLore.increases }]
+        const order = subclassSkill(entry)
+        if (order) return [{ ref: `skill:${order}`, level: at, source: entry.name, swapKey: `${key}/choice:swap-${order}` }]
         return (entry?.rules ?? []).flatMap((r): FeatTraining[] => {
             if (r.key !== 'ActiveEffectLike' || r.mode !== 'upgrade' || r.predicate || r.situational || typeof r.path !== 'string') return []
             // "Trained in that skill, or expert if you were already trained" (Hedge Mage, Impossible Magic pg. 94): o rank vem
@@ -575,14 +590,17 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             const skill = fixed ?? (picked && 'value' in picked ? picked.value : undefined)
             // Dedicação: "if you were already trained in X, you instead become trained in a skill of your choice"
             // (Wizard, Druid e Fighter Dedication, Player Core pp. 219, 216 e 217; Psychic, Dark Archive Remastered).
-            const dedication = (entry!.traits ?? []).some((t) => t.toLowerCase() === 'dedication')
+            const dedication = (entry!.traits ?? []).some((t) => t.toLowerCase() === 'dedication') || entry!.type === 'heritage' || entry!.type === 'ancestry'
             return skill ? [{ ref: `skill:${skill}`, level: at, source: entry!.name, ...(dedication ? { swapKey: `${key}/choice:swap-${skill}` } : {}) }] : []
         })
     })
     const skills = compileSkills(state, background, cls, attrs.intAt1, attrs.intGains, cls?.class?.skillIncreaseLevels ?? [], pending, warnings, archetypeId, subclassTrained, featTrained)
     for (const s of skills.slots) used.add(s.key)
 
-    const ancestryTraits = [ancestry?.name, ...(heritage && !heritage.heritage?.ancestry ? [heritage.name] : [])].filter((t): t is string => !!t)
+    // A herança versátil traz o traço da ancestralidade de origem (Aiuvarin: elfo) e o Adopted Ancestry, o da adotada:
+    // os talentos delas cabem na vaga de ancestralidade (Player Core pp. 82–83 e 252).
+    const ancestryTraits = [ancestry?.name, ...(heritage && !heritage.heritage?.ancestry ? [heritage.name, versatileParent(heritage.name)] : []),
+        ...adoptedAncestries(state, (id) => { const e = rules.get(id); return e?.type === 'ancestry' ? e : undefined })].filter((t): t is string => !!t)
     const prereqContext = (): PrereqContext => ({
             level, className: cls?.name, ancestryName: ancestry?.name, heritageName: heritage?.name, has,
             known: (name) => !!rules.byName(name, 'feat') || (c?.features ?? []).some((f) => f.name.toLowerCase() === name),

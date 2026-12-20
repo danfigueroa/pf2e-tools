@@ -15,6 +15,8 @@ import { SKILL_KEYS, type AttributeKey, type CompileContext, type SkillKey } fro
 import { BLOODRAGER, CLASS_ARCHETYPE, CLASS_ARCHETYPES, PALATINE_DETECTIVE, RUNELORD, WAR_MAGE } from './classArchetypes'
 import { CLASS_CHOICE_TYPES, SAVE_CHOICE_FEATURES } from './classChoices'
 import { REINFORCING_NAME } from './equipment'
+import { PATHBUILDER_NAMES } from './custom'
+export { PATHBUILDER_NAMES }
 
 const ATTR: Record<string, AttributeKey> = { Str: 'str', Dex: 'dex', Con: 'con', Int: 'int', Wis: 'wis', Cha: 'cha' }
 const STRIKING: Record<string, number> = { '': 0, striking: 1, greaterStriking: 2, majorStriking: 3 }
@@ -57,10 +59,6 @@ export function slotKeyFromLabel(label: string, className: string, level: number
  * Nomes que o Pathbuilder encurta e que a AON publica com outro nome, conferidos pelo efeito no export. Só entra par
  * com a mesma regra dos dois lados.
  */
-export const PATHBUILDER_NAMES: Record<string, string> = {
-    // Character Guide pg. 14: talento humano de 9º, fly de 4º rank inato uma vez por dia (o export traz o mesmo inato).
-    aeromancer: 'Shory Aeromancer',
-}
 
 export function importPathbuilder(b: BuildInfo, ctx: CompileContext, opts: { reconcile?: boolean } = {}): { state: BuildState; report: ImportReport } {
     const { rules } = ctx
@@ -69,6 +67,8 @@ export function importPathbuilder(b: BuildInfo, ctx: CompileContext, opts: { rec
     const find = (name: string | undefined | null, type?: string): RuleEntry | undefined => {
         if (!name || name === 'Not set' || name === 'None selected') return undefined
         const e = rules.byName(name, type) ?? (PATHBUILDER_NAMES[name.toLowerCase()] ? rules.byName(PATHBUILDER_NAMES[name.toLowerCase()], type) : undefined)
+            // A versão da classe na AON leva o nome dela entre parênteses ("Steady Spellcasting (Magus)", Secrets of Magic).
+            ?? (b.class && type !== 'class' ? rules.byName(`${name} (${b.class})`, type) : undefined)
         if (!e) notFound.push(name)
         return e
     }
@@ -281,6 +281,11 @@ export function importPathbuilder(b: BuildInfo, ctx: CompileContext, opts: { rec
                 // Adopted Ancestry e afins: o qualificador é o nome da ancestralidade.
                 const named = q ? rules.byName(q, flag === 'ancestry' ? 'ancestry' : undefined) : undefined
                 if (named && (flag !== 'ancestry' || named.type === 'ancestry')) { choices[child.key] = { id: named.id }; continue }
+                // A linha "childChoice" do export aponta o rótulo do pai (Ancestral Paragon, Basic Wilding, General Training…).
+                const parentLabel = parts.length === 2 ? keyByLabel.get(parts[0]) : undefined
+                const childRow = parentLabel ? b.feats.find((f) => Array.isArray(f) && f[5] === 'childChoice' && f[6] === parentLabel) as unknown[] | undefined : undefined
+                const childEntry = childRow ? find(String(childRow[0]), 'feat') : undefined
+                if (childEntry) { choices[child.key] = { id: childEntry.id }; continue }
                 // Basic Flair & cia.: o export lista o talento como "Swashbuckler Feat" no nível do pai.
                 const traits = (child.filter?.traits ?? []).filter((t) => !t.includes('{'))
                 const row = traits.length ? b.feats.find((f) => Array.isArray(f) && Number(f[3]) === child.level
@@ -361,7 +366,21 @@ export function importPathbuilder(b: BuildInfo, ctx: CompileContext, opts: { rec
     for (const l of lores) for (let r = 2; r <= l.rank; r++) steps.push({ ref: l.ref, to: r })
     // Trainings left over (sem slot livre) também gastam aumento.
     for (const ref of queue) steps.unshift({ ref, to: 1 })
-    steps.sort((a, b2) => a.to - b2.to)
+    // Pré-requisito de talento ("expert in Crafting" do Magical Crafting no 6º): o degrau precisa chegar até o nível do
+    // talento, então os degraus com prazo vão primeiro, do prazo mais curto.
+    const need = new Map<string, number>()
+    for (const f of b.feats) {
+        if (!Array.isArray(f)) continue
+        const text = rules.byName(String(f[0]), 'feat')?.prerequisites?.text?.toLowerCase() ?? ''
+        for (const m of text.matchAll(/\b(trained|expert|master|legendary) in ([a-z]+)\b(?! or)/g)) {
+            const s = m[2] as SkillKey
+            if (!SKILL_KEYS.includes(s)) continue
+            const k = `skill:${s}:${['trained', 'expert', 'master', 'legendary'].indexOf(m[1]) + 1}`
+            need.set(k, Math.min(need.get(k) ?? 99, Number(f[3]) || 99))
+        }
+    }
+    const deadline = (st: { ref: string; to: number }) => Math.min(99, ...[1, 2, 3, 4].filter((r) => r >= st.to).map((r) => need.get(`${st.ref}:${r}`) ?? 99))
+    steps.sort((a, b2) => deadline(a) - deadline(b2) || a.to - b2.to)
     const used = new Set<number>()
     // Os Lores do background com aumentos próprios (Reborn Soul) sobem sozinhos, um grau por nível concedido: esses
     // degraus não gastam aumento da classe.

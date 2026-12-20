@@ -193,6 +193,7 @@ expect('acentos saem', serverStore.buildSlugFromName('Ação Ágil'), 'acao-agil
 
 // --- Motor (F3) contra o recorte fixo do catálogo ---------------------------------------------------------------------
 const { compileBuild, proficiencyBonus, armorSkillPenalty } = await import('../src/modules/character-builder/engine/compile.ts')
+const { skillRef } = await import('../src/modules/character-builder/engine/skills.ts')
 const { attributeScore } = await import('../src/modules/character-builder/engine/attributes.ts')
 const { readFileSync, readdirSync } = await import('node:fs')
 const fixture = JSON.parse(readFileSync(new URL('./rules-data/fixture.json', import.meta.url), 'utf8')).lists
@@ -1793,6 +1794,34 @@ const synthFeat = (id, name, level, archetype, traits = ['Archetype'], extra = {
     expect('Arcana nova: treinada pela dedicação, sem vaga de troca', [fresh.skills.rank.arcana, fresh.skillSlots.some((sl) => sl.key === 'archetype-feat-2/choice:swap-arcana'), fresh.skills.rank.stealth], [1, false, 0])
     const already = ded(['skill:arcana', 'skill:survival', 'lore:warfare'])
     expect('Arcana já treinada: vaga de troca e a perícia escolhida treinada', [already.skillSlots.some((sl) => sl.key === 'archetype-feat-2/choice:swap-arcana'), already.skills.rank.stealth], [true, 1])
+}
+
+// Auditoria das classes: origem e talentos que o motor calculava errado.
+{
+    console.log('Origem, ordem druídica e vagas de arquétipo')
+    const fighterAt = (level, over) => compileBuild(base({ level, origin: { ancestry: human.id, background: artist.id }, class: { id: fighter.id, keyAttribute: 'str' },
+        options: { variants: { freeArchetype: true } }, ...over, choices: { ...hf.choices, ...over.choices } }), ctx)
+    // Artisan Android (Ancestry Guide pg. 71): "You become trained in Crafting (or another skill if you're already trained").
+    const android = find('core/ancestries', 'Android')
+    const artisan = (skills) => compileBuild(base({ origin: { ancestry: android.id, heritage: 'heritage:heritage-113', background: artist.id }, class: { id: fighter.id, keyAttribute: 'str' },
+        choices: { ...hf.choices, 'skills-1': { skills }, 'heritage/choice:swap-crafting': { skills: ['skill:stealth'] } } }), ctx)
+    expect('Artisan Android: Ofício treinado pela herança', artisan(['skill:intimidation', 'skill:survival', 'lore:warfare']).skills.rank.crafting, 1)
+    const artisanAgain = artisan(['skill:crafting', 'skill:survival', 'lore:warfare'])
+    expect('Artisan Android já treinado em Ofício: perícia à escolha', [artisanAgain.skillSlots.some((sl) => sl.key === 'heritage/choice:swap-crafting'), artisanAgain.skills.rank.stealth], [true, 1])
+    // Druid Dedication (Player Core pg. 216): "trained in Nature and your order's associated skill" (Storm: Acrobatics).
+    const storm = fighterAt(2, { choices: { 'archetype-feat-2': { id: 'feat:feat-5073' }, 'archetype-feat-2/choice:druidicOrder': { id: 'druidic-order:druidic-order-10' } } })
+    expect('Druid Dedication com a ordem Storm: Natureza e Acrobacia treinadas', [storm.skills.rank.nature, storm.skills.rank.acrobatics], [1, 1])
+    // Talento de classe listado pelo arquétipo (Bastion, Player Core 2) cabe na vaga de arquétipo.
+    const bastion = fighterAt(4, { choices: { 'archetype-feat-4': { id: 'feat:feat-4793' } } })
+    expect('Shielded Stride na vaga de arquétipo: sem WRONG_SLOT', bastion.warnings.some((w) => w.code === 'WRONG_SLOT' && w.ref === 'archetype-feat-4'), false)
+    // Talento guardado como caseiro que o catálogo tem: compila como o do catálogo.
+    const relinked = fighterAt(2, { choices: { 'skill-feat-2': { id: 'custom:assurance', name: 'Assurance' } } })
+    expect('caseiro "Assurance" religado ao do catálogo', relinked.taken.find((t) => t.slot === 'skill-feat-2')?.entry.id.startsWith('feat:'), true)
+    // Aiuvarin (Player Core pg. 82): "you can choose from aiuvarin and elf feats".
+    const aiuvarin = compileBuild(base({ origin: { ancestry: human.id, heritage: 'heritage:heritage-281', background: artist.id }, class: { id: fighter.id, keyAttribute: 'str' },
+        choices: { ...hf.choices, 'ancestry-feat-1': { id: fixture['feats/ancestry/elf'].find((e) => e.remaster && e.level === 1).id } } }), ctx)
+    expect('Aiuvarin: talento de elfo na vaga de ancestralidade', aiuvarin.warnings.some((w) => w.code === 'WRONG_SLOT'), false)
+    expect('Lore com acento: "Numéria" vira lore:numeria', skillRef('Numéria Lore'), 'lore:numeria')
 }
 
 // Canny Acumen (auditoria das classes, 3; Player Core pg. 253): especialista na escolha e mestre no 17º.
