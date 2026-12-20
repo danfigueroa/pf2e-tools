@@ -6245,6 +6245,7 @@ function coveredByCustomUpgrade(note, upgrades) {
   const rank = RANK_WORD[m[3].toLowerCase()];
   return cats.length > 0 && cats.every((c) => (upgrades[`${c}-firearms-crossbows`] ?? 0) >= rank);
 }
+var LANGUAGE_GRANTS = { "druid dedication": "Wildsong" };
 function compileBuild(input, baseCtx) {
   const state = relinkCustomFeats(input, baseCtx.rules);
   const compiled = compileSnapshot(state, baseCtx);
@@ -6723,12 +6724,21 @@ function compileSnapshot(state, baseCtx) {
   const ancestryLanguages = ancestry?.ancestry?.languages ?? [];
   const extraLanguages = [];
   if (archetypeId === RUNELORD) extraLanguages.push("Thassilonian");
+  for (const t of feats.taken) {
+    const l = LANGUAGE_GRANTS[t.entry.name.toLowerCase()];
+    if (l) extraLanguages.push(l);
+  }
+  const granted = new Set(extraLanguages.map((l) => l.toLowerCase()));
   const chosenLanguages = (state.origin.languages ?? []).map((id2) => rules.get(id2)?.name ?? id2);
+  const countedLanguages = chosenLanguages.filter((n) => !granted.has(n.toLowerCase()));
+  const society = skills.result.rank.society;
+  const multilingual = feats.taken.filter((t) => t.entry.name.toLowerCase() === "multilingual").length;
+  const languageSlots = skills.languageSlots + (/^human$/i.test(ancestry?.name ?? "") ? 1 : 0) + multilingual * (2 + (society >= 3 ? 1 : 0) + (society >= 4 ? 1 : 0));
   if (ancestry) {
-    if (chosenLanguages.length < skills.languageSlots) {
-      pending.push({ key: "languages", label: tr("Idiomas", "Languages"), level: 1, missing: skills.languageSlots - chosenLanguages.length });
-    } else if (chosenLanguages.length > skills.languageSlots) {
-      warnings.push({ code: "LANGUAGE_TOO_MANY", level: "warn", ref: "languages", message: tr(`Idiomas a mais: a INT d\xE1 ${skills.languageSlots} (Player Core pg. 89).`, `Too many languages: INT grants ${skills.languageSlots} (Player Core pg. 89).`) });
+    if (countedLanguages.length < languageSlots) {
+      pending.push({ key: "languages", label: tr("Idiomas", "Languages"), level: 1, missing: languageSlots - countedLanguages.length });
+    } else if (countedLanguages.length > languageSlots) {
+      warnings.push({ code: "LANGUAGE_TOO_MANY", level: "warn", ref: "languages", message: tr(`Idiomas a mais: a regra d\xE1 ${languageSlots} (INT, ancestralidade e talentos; Player Core pg. 89).`, `Too many languages: the rules grant ${languageSlots} (INT, ancestry and feats; Player Core pg. 89).`) });
     }
   }
   for (const id2 of state.origin.languages ?? []) {
@@ -7037,8 +7047,8 @@ function compileSnapshot(state, baseCtx) {
     resistances: feats.mods.resistances,
     weaknesses: feats.mods.weaknesses,
     immunities: feats.mods.immunities,
-    languages: [...ancestryLanguages, ...chosenLanguages, ...extraLanguages],
-    languageSlots: skills.languageSlots,
+    languages: [.../* @__PURE__ */ new Set([...ancestryLanguages, ...chosenLanguages, ...extraLanguages])],
+    languageSlots: languageSlots + chosenLanguages.length - countedLanguages.length,
     keyAttribute,
     pending: pending.sort((a, b) => a.level - b.level),
     // A ancestralidade e a herança passam pelos dois caminhos (origem e concessões): um aviso igual sai uma vez só.
@@ -8531,7 +8541,8 @@ function importPathbuilder(b, ctx, opts = {}) {
       spellcasting[key2] = { repertoire: meta?.repertoire ?? byRank2(caster.spells), signature: meta?.signature };
     } else {
       const prepared = byRank2(caster.prepared?.length ? caster.prepared : caster.spells);
-      const book = meta?.spellbook ?? Object.values(byRank2(caster.spellbook ?? caster.spells)).flat();
+      const listed = Object.values(byRank2(caster.spellbook ?? caster.spells)).flat();
+      const book = meta?.spellbook ?? (listed.length ? listed : [...new Set(Object.values(prepared).flat())]);
       spellcasting[key2] = { prepared, ...key2 === "class:font" || key2.endsWith(":curriculum") ? {} : { spellbook: book } };
     }
   }

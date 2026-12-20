@@ -236,7 +236,8 @@ expect('CD de classe', out.stats.classDC?.total, 17)
 expect('velocidade', out.stats.speed.total, 25)
 expect('perícias treinadas', Object.entries(out.skills.rank).filter(([, r]) => r === 1).map(([k]) => k).sort(), ['athletics', 'crafting', 'intimidation', 'survival'])
 expect('Lores', out.skills.lores.map((l) => l.name).sort(), ['Art', 'Warfare'])
-expect('pendências: herança, talentos do nível 1 e a escolha do Specialty Crafting (do Artist)', out.pending.map((p) => p.key).sort(), ['ancestry-feat-1', 'awarded:feat-5216/choice:specialtyCrafting', 'class-feat-1', 'heritage'])
+// Humano escolhe 1 + INT idiomas (Player Core, Human): com INT +0, um.
+expect('pendências: herança, talentos do nível 1, a escolha do Specialty Crafting (do Artist) e o idioma do humano', out.pending.map((p) => p.key).sort(), ['ancestry-feat-1', 'awarded:feat-5216/choice:specialtyCrafting', 'class-feat-1', 'heritage', 'languages'])
 expect('sem avisos de boost', out.warnings.filter((w) => w.code.startsWith('BOOST')), [])
 expect('bônus de proficiência destreinado = 0', proficiencyBonus(0, 5), 0)
 expect('bônus de proficiência mestre no 7 = 13', proficiencyBonus(3, 7), 13)
@@ -1822,6 +1823,14 @@ const synthFeat = (id, name, level, archetype, traits = ['Archetype'], extra = {
         choices: { ...hf.choices, 'ancestry-feat-1': { id: fixture['feats/ancestry/elf'].find((e) => e.remaster && e.level === 1).id } } }), ctx)
     expect('Aiuvarin: talento de elfo na vaga de ancestralidade', aiuvarin.warnings.some((w) => w.code === 'WRONG_SLOT'), false)
     expect('Lore com acento: "Numéria" vira lore:numeria', skillRef('Numéria Lore'), 'lore:numeria')
+    // Idiomas (Player Core): humano ganha 1 + INT; Multilingual, 2 (pg. 258); a Druid Dedication dá Wildsong sem vaga (pg. 216).
+    const lang = (n) => fixture['core/languages'].find((l) => l.name === n && l.remaster !== false)?.id
+    const human0 = compileBuild({ ...hf, origin: { ...hf.origin, languages: [] } }, ctx)
+    expect('Humano com INT +0: 1 idioma a escolher', human0.languageSlots, 1)
+    const multi = fighterAt(2, { origin: { ancestry: human.id, background: artist.id, languages: [lang('Elven'), lang('Dwarven'), lang('Orcish')] }, choices: { 'skills-1': { skills: ['skill:society', 'skill:survival', 'lore:warfare'] }, 'skill-feat-2': { id: 'feat:feat-5181' } } })
+    expect('Multilingual: 3 idiomas sem pendência nem aviso', [multi.pending.some((p) => p.key === 'languages'), multi.warnings.some((w) => w.code === 'LANGUAGE_TOO_MANY')], [false, false])
+    const wild = fighterAt(2, { origin: { ancestry: human.id, background: artist.id, languages: [lang('Elven'), lang('Wildsong')] }, choices: { 'archetype-feat-2': { id: 'feat:feat-5073' } } })
+    expect('Druid Dedication: Wildsong não gasta vaga', [wild.warnings.some((w) => w.code === 'LANGUAGE_TOO_MANY'), wild.languages.includes('Wildsong')], [false, true])
 }
 
 // Auditoria das classes: antecedente com perícia à escolha, Skilled Human, reserva do Psychic e tradição do Monk.

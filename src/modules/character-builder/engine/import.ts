@@ -528,7 +528,10 @@ export function importPathbuilder(b: BuildInfo, ctx: CompileContext, opts: { rec
             spellcasting[key] = { repertoire: meta?.repertoire ?? byRank(caster.spells), signature: meta?.signature }
         } else {
             const prepared = byRank(caster.prepared?.length ? caster.prepared : caster.spells)
-            const book = meta?.spellbook ?? Object.values(byRank(caster.spellbook ?? caster.spells)).flat()
+            // Export sem grimório (só as preparadas): o que está preparado veio dele (Impossible Magic pg. 9, "from the
+            // spells in your spellbook"). Com grimório, ele vale como está: há preparadas de fora (currículo, Studious Spells).
+            const listed = Object.values(byRank(caster.spellbook ?? caster.spells)).flat()
+            const book = meta?.spellbook ?? (listed.length ? listed : [...new Set(Object.values(prepared).flat())])
             spellcasting[key] = { prepared, ...(key === 'class:font' || key.endsWith(':curriculum') ? {} : { spellbook: book }) }
         }
     }

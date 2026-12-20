@@ -202,6 +202,9 @@ function coveredByCustomUpgrade(note: string, upgrades: Record<string, number>):
     return cats.length > 0 && cats.every((c) => (upgrades[`${c}-firearms-crossbows`] ?? 0) >= rank)
 }
 
+/** Idiomas que talentos dão sem gastar vaga (nome do talento em minúsculas → idioma). */
+const LANGUAGE_GRANTS: Record<string, string> = { 'druid dedication': 'Wildsong' }
+
 export function compileBuild(input: BuildState, baseCtx: CompileContext): Compiled {
     const state = relinkCustomFeats(input, baseCtx.rules)
     const compiled = compileSnapshot(state, baseCtx)
@@ -686,12 +689,22 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     const extraLanguages: string[] = []
     // Rival Academies pg. 114: "You learn the Thassilonian language."
     if (archetypeId === RUNELORD) extraLanguages.push('Thassilonian')
+    // Idioma que o talento dá, sem gastar vaga: "You learn the Wildsong language" (Druid Dedication, Player Core pg. 216).
+    for (const t of feats.taken) { const l = LANGUAGE_GRANTS[t.entry.name.toLowerCase()]; if (l) extraLanguages.push(l) }
+    const granted = new Set(extraLanguages.map((l) => l.toLowerCase()))
     const chosenLanguages = (state.origin.languages ?? []).map((id) => rules.get(id)?.name ?? id)
+    const countedLanguages = chosenLanguages.filter((n) => !granted.has(n.toLowerCase()))
+    // Humano: "Additional languages equal to 1 + your Intelligence modifier (if it's positive)" (Player Core, Human).
+    // Multilingual (Player Core pg. 258): dois idiomas, mais um com Sociedade mestre e outro com lendária; repetível.
+    const society = skills.result.rank.society
+    const multilingual = feats.taken.filter((t) => t.entry.name.toLowerCase() === 'multilingual').length
+    const languageSlots = skills.languageSlots + (/^human$/i.test(ancestry?.name ?? '') ? 1 : 0)
+        + multilingual * (2 + (society >= 3 ? 1 : 0) + (society >= 4 ? 1 : 0))
     if (ancestry) {
-        if (chosenLanguages.length < skills.languageSlots) {
-            pending.push({ key: 'languages', label: tr('Idiomas', 'Languages'), level: 1, missing: skills.languageSlots - chosenLanguages.length })
-        } else if (chosenLanguages.length > skills.languageSlots) {
-            warnings.push({ code: 'LANGUAGE_TOO_MANY', level: 'warn', ref: 'languages', message: tr(`Idiomas a mais: a INT dá ${skills.languageSlots} (Player Core pg. 89).`, `Too many languages: INT grants ${skills.languageSlots} (Player Core pg. 89).`) })
+        if (countedLanguages.length < languageSlots) {
+            pending.push({ key: 'languages', label: tr('Idiomas', 'Languages'), level: 1, missing: languageSlots - countedLanguages.length })
+        } else if (countedLanguages.length > languageSlots) {
+            warnings.push({ code: 'LANGUAGE_TOO_MANY', level: 'warn', ref: 'languages', message: tr(`Idiomas a mais: a regra dá ${languageSlots} (INT, ancestralidade e talentos; Player Core pg. 89).`, `Too many languages: the rules grant ${languageSlots} (INT, ancestry and feats; Player Core pg. 89).`) })
         }
     }
     for (const id of state.origin.languages ?? []) {
@@ -982,8 +995,8 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         resistances: feats.mods.resistances,
         weaknesses: feats.mods.weaknesses,
         immunities: feats.mods.immunities,
-        languages: [...ancestryLanguages, ...chosenLanguages, ...extraLanguages],
-        languageSlots: skills.languageSlots,
+        languages: [...new Set([...ancestryLanguages, ...chosenLanguages, ...extraLanguages])],
+        languageSlots: languageSlots + chosenLanguages.length - countedLanguages.length,
         keyAttribute,
         pending: pending.sort((a, b) => a.level - b.level),
         // A ancestralidade e a herança passam pelos dois caminhos (origem e concessões): um aviso igual sai uma vez só.
