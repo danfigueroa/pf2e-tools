@@ -1,5 +1,14 @@
 # Progresso do Criador de Personagem
 
+## Auditoria de regras, achados 10–16
+
+- O punho do monge sai em d6 do Criador até a Ficha, e *Sneak Attack* e *Precision* valem também no desarmado (`f7dc305`).
+- As magias inatas usam o grau de conjuração da classe quando ele é maior (`93978c9`).
+- O *Awakened Animal* pede o tamanho e aplica os PV correspondentes (`66f7177`).
+- O *Reborn Soul* tem dois Saberes e aumentos restritos a eles no 3º, 7º e 15º (`e596177`), e a importação os preenche (`3674b63`). A mesa ainda precisa decidir entre um aumento por nível e um por Saber.
+- O Volume conta dez itens leves como 1 e ignora a sobra (`bbfb8f4`). Os limites dependem do tamanho e dos aumentos de capacidade (`4a25a3c`).
+- Os achados estão documentados em [AUDITORIA-FICHA-E-EVOLUCAO.md](AUDITORIA-FICHA-E-EVOLUCAO.md) (`c26a77c`).
+
 ## Identidade visual das abas
 
 - Os brasões entram em sequência ao mudar de aba e respondem ao toque e ao foco. A preferência de movimento reduzido desliga os efeitos (`3ff472b`).
@@ -591,7 +600,7 @@ desde então: progressão da doutrina do Cleric, conjuradores de arquétipo e "T
 - 5.1: frases de magia inata que o leitor não entende seguem como aviso (Mythic Magic e Breadth saíram na 9.20).
 - 5.4: elemento da linhagem Elemental (currículo e repertório de arquétipo saíram na 9.20).
 - 4.3: lições da Witch (vêm de talentos; as outras contagens saíram na 9.20).
-- Importação, D.5 do plano do Criador como caminho principal: os aumentos de perícia do export que vêm de antecedente ou talento sem regra estruturada (Additional Lore, Reborn Soul) ocupam as vagas da classe, e as perícias de verdade ficam um degrau abaixo (as `prof.*` do `parity-known.json`). O Reborn Soul (Dark Archive Remastered pg. 176) dá aumentos só para os dois Lores no 3º, 7º e 15º sem dizer se é um por nível ou por Lore; o Pathbuilder o modela como dois Additional Lore. Pede decisão da mesa antes de virar regra.
+- Importação, D.5 do plano do Criador como caminho principal: os aumentos de perícia do export que vêm de antecedente ou talento sem regra estruturada (Additional Lore, Reborn Soul) ocupam as vagas da classe, e as perícias de verdade ficam um degrau abaixo (as `prof.*` do `parity-known.json`). O Reborn Soul (Dark Archive Remastered pg. 176) dá aumentos só para os dois Lores no 3º, 7º e 15º sem dizer se é um por nível ou por Lore; o motor aplica um por nível (`e596177`), e o Pathbuilder, um por Lore. Pede decisão da mesa.
 - 4.7: qualificador de talento ("Assurance (X)") e talentos repetíveis pela regra do próprio talento.
 - 4.8a: conferir o traço dos talentos de destino (o aviso do 12º nível não confere).
 - ABP: o apex de atributo do nível 17.

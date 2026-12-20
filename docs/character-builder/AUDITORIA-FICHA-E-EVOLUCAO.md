@@ -162,7 +162,22 @@ Segunda rodada, sobre o código em `0ba0586`. A ordem abaixo prioriza erros que 
 1. **Dano e conjuração (10–12).** Corrigir no motor, testar o export e reabrir um retrato antigo. Um teste apenas do Criador deixaria passar o caso do monge, porque a Ficha dá precedência aos dados publicados.
 2. **Escolhas permanentes (13–14).** Acrescentar as decisões de origem, preservar o rascunho e testar criação direta, subida de nível e reabertura. Atribuir a cada pendência sua fonte e seu nível.
 3. **Volume (15–16).** Corrigir primeiro a contagem dos itens leves, depois aplicar as conversões por tamanho e os modificadores de capacidade. Conferir que o aviso, o medidor e o resumo usam o mesmo total.
-4. **Reprodução local.** Usar `emptyBuildState`, o índice das listas de `scripts/rules-data/fixture.json` e `compileBuild`, como em `scripts/check-builder.mjs`. Para os casos 10 e 12, passar também por `exportBuild`; no 10, ler o punho com `unarmedAttacks`. No 12, usar o objeto de concessão de *First World Magic* já definido em `check-builder.mjs`. No 15, usar as entradas Remaster `item:weapon-386` e `item:weapon-358`. Os experimentos usaram rascunhos locais e as fontes acima. Os resultados descrevem o código auditado; as correções e os testes de aceite propostos seguem pendentes.
+4. **Reprodução local.** Usar `emptyBuildState`, o índice das listas de `scripts/rules-data/fixture.json` e `compileBuild`, como em `scripts/check-builder.mjs`. Para os casos 10 e 12, passar também por `exportBuild`; no 10, ler o punho com `unarmedAttacks`. No 12, usar o objeto de concessão de *First World Magic* já definido em `check-builder.mjs`. No 15, usar as entradas Remaster `item:weapon-386` e `item:weapon-358`. Os experimentos usaram rascunhos locais e as fontes acima.
+
+### Estado das correções 10–16
+
+Todos os sete achados foram corrigidos, com casos de aceite no `check-builder`.
+
+| Achado | Correção | Commit |
+| --- | --- | --- |
+| 10 e 11 | Punho em d6 com *Powerful Fist* (classe ou *Monk Dedication*); *Sneak Attack* e *Precision* também no punho; o retrato leva o `extraDamage` do desarmado, e a Ficha corrige retratos antigos em d4 | `f7dc305` |
+| 12 | A inata usa o maior grau entre o piso (treinado, especialista no 12º) e a conjuração da classe ou do arquétipo; o atributo segue Carisma | `93978c9` |
+| 13 | Decisão de origem `ancestry-size`, lida do ChoiceSet `{ size, hitPoints }`; sem ela, pendência | `66f7177` |
+| 14 | Dois Saberes em `lore-background` e aumentos `skill-increase-N-background` restritos a eles; o importador os preenche antes dos da classe | `e596177`, `3674b63` |
+| 15 | Volume efetivo inteiro: dez leves fazem 1, a sobra não conta; o medidor mostra a sobra | `bbfb8f4` |
+| 16 | Limites e conversões por tamanho (Tabela 6-19) e aumentos de limite (*Robust*, *Hefty Hauler*, *Hardy Traveler*, *Beast of Burden*) | `4a25a3c` |
+
+**Decisão pendente (14).** O texto do *Reborn Soul* diz "skill increases" no plural. O motor aplica **um aumento por nível**, à escolha entre os dois Saberes, como propõe este achado. O Pathbuilder o modela como dois *Additional Lore*, ou seja, um aumento para **cada** Saber por nível. Thalos (10º) e Woyd (7º) foram publicados assim, com os dois Saberes em mestre. Pela leitura do motor, ficariam com os dois em especialista. Ao aplicar a ficha, a reconciliação com a Ficha Virtual preserva os valores publicados como ajuste. A mesa precisa decidir qual leitura vale.
 
 ## Etapas de entrega e verificação
 
