@@ -177,7 +177,7 @@ Todos os sete achados foram corrigidos, com casos de aceite no `check-builder`.
 | 15 | Volume efetivo inteiro: dez leves fazem 1, a sobra não conta; o medidor mostra a sobra | `bbfb8f4` |
 | 16 | Limites e conversões por tamanho (Tabela 6-19) e aumentos de limite (*Robust*, *Hefty Hauler*, *Hardy Traveler*, *Beast of Burden*) | `4a25a3c` |
 
-**Decisão pendente (14).** O texto do *Reborn Soul* diz "skill increases" no plural. O motor aplica **um aumento por nível**, à escolha entre os dois Saberes, como propõe este achado. O Pathbuilder o modela como dois *Additional Lore*, ou seja, um aumento para **cada** Saber por nível. Thalos (10º) e Woyd (7º) foram publicados assim, com os dois Saberes em mestre. Pela leitura do motor, ficariam com os dois em especialista. Ao aplicar a ficha, a reconciliação com a Ficha Virtual preserva os valores publicados como ajuste. A mesa precisa decidir qual leitura vale.
+**Decisão da mesa (14).** Um aumento automático para cada Saber no 3º, 7º e 15º, como dois *Additional Lore* e como o Pathbuilder. O motivo e o texto da AON estão em [REGRAS-CONSULTADAS.md](REGRAS-CONSULTADAS.md).
 
 ### Estado das correções 1–9
 
