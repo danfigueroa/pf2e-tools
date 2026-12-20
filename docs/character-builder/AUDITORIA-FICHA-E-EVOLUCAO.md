@@ -99,6 +99,71 @@ No preset de nível 10, o bloco Psychic aprende *Blazing Bolt* no 2º rank e a F
 
 **Cobertura.** O teste de rolagens passa a conferir explicitamente os ranks 4 e 5 com duas ações. O teste de elevação consultou 1.092 magias no índice da AON e passou nos 15 exemplos com valores esperados do livro. Das 578 entradas de elevação incremental avaliadas, 410 produziram cálculos automáticos (71%). Os demais controles em massa verificam propriedades como preservação do valor no rank base e crescimento dos valores. A conformidade de efeitos condicionais, alvos, custos e exceções requer casos específicos como este.
 
+## Outros sete achados no Criador de Personagens
+
+Segunda rodada, sobre o código em `0ba0586`. A ordem abaixo prioriza erros que passam do Criador para a ficha publicada, seguidos de escolhas de criação e alertas de equipamento. Os sete casos são independentes do relato original do 11º nível.
+
+### 10. O punho do monge volta de d6 para d4 ao aplicar a ficha
+
+**Resultado reproduzido.** Um monge de 1º nível sem arma, runas ou postura chega à Ficha Virtual com **1d4** no punho. *Powerful Fist* já existe nesse nível e eleva o dado para **1d6**. O efeito é específico do punho. [Monk, Powerful Fist — Player Core 2](https://2e.aonprd.com/Classes.aspx?ID=60)
+
+**Causa.** Em `engine/equipment.ts`, `weaponStrike` copia o dado do item Fist. A compilação reconhece *Powerful Fist* como característica, mas não a aplica ao dado. `engine/export.ts` grava d4 em `covil.unarmed`. A Ficha sabe calcular d6 para esse monge e, em seguida, dá precedência ao d4 publicado pelo Criador. Isso explica por que o mesmo personagem pode mudar de dano conforme a origem da ficha. [Cálculo do golpe](../../src/modules/character-builder/engine/equipment.ts) · [Consumo do retrato na Ficha](../../src/modules/character-viewer/unarmed.ts)
+
+**Correção e aceite.** Aplicar a característica ao perfil Fist na compilação e tratar os retratos antigos produzidos com d4. Comparar o dado no Criador, no export e no resultado de `unarmedAttacks`. Usar como controles um personagem sem a característica, cujo punho permanece d4, e um ataque desarmado diferente do punho, que conserva o dado próprio.
+
+### 11. O punho perde dano de precisão autorizado pela classe
+
+**Resultado reproduzido.** Para um ladino de nível 11, o motor mostra **+3d6 de precisão** entre os efeitos da adaga e nenhum no punho, embora ambos tenham os traços ágil e acuidade. Contra alvo desprevenido, um Golpe com o punho também é elegível para *Sneak Attack*. Há uma segunda ocorrência no cálculo de equipamento do patrulheiro: fornecendo a característica *Precision* ao calculador no 11º nível, a adaga recebe **2d8** e o punho recebe zero. O benefício vale no primeiro acerto da rodada contra a presa, inclusive desarmado. [Rogue, Sneak Attack — Player Core](https://2e.aonprd.com/Classes.aspx?ID=37) · [Hunter’s Edge: Precision — Player Core p. 154](https://2e.aonprd.com/HuntersEdge.aspx?ID=5)
+
+**Causa.** Os dois ramos em `weaponStrike` exigem `key !== 'fist'`. Além disso, o export grava `extraDamage` em armas, enquanto o retrato desarmado leva apenas nome, dado, ataque, bônus fixo, tipo e traços. A reprodução do ladino percorreu a compilação completa. A do patrulheiro isolou o calculador que recebe as características. [Cálculo](../../src/modules/character-builder/engine/equipment.ts) · [Exportação](../../src/modules/character-builder/engine/export.ts)
+
+**Correção e aceite.** Avaliar os traços do ataque e transportar o benefício situacional até a rolagem desarmada. No ladino, conferir alvo desprevenido e alvo comum. No patrulheiro, conferir primeiro acerto contra a presa, segundo acerto e alvo diferente. Aplicar os dados uma única vez quando também houver tratamento de classe na Ficha.
+
+### 12. Magia inata do mago usa proficiência abaixo da concedida pela classe
+
+**Resultado reproduzido.** Um mago gnomo de nível 7, com CAR +1 e *First World Magic*, tem proficiência especialista em ataque de magia e CD. Para a magia inata, o Criador calculou **ataque +10 e CD 20**. A conta correta é **+12 e CD 22**: nível 7, especialista +4 e Carisma +1. O atributo continua sendo Carisma mesmo quando a classe conjura com Inteligência. No 12º nível, quando o piso das inatas alcança especialista, o mesmo exemplo fecha em +17 e CD 27. [Innate Spells — Player Core p. 298](https://2e.aonprd.com/Rules.aspx?ID=2232) · [Wizard, Expert Spellcaster](https://2e.aonprd.com/Classes.aspx?ID=39) · [First World Magic](https://2e.aonprd.com/Feats.aspx?ID=4425)
+
+**Causa.** `compileInnate` fixa treinado até o 11º e especialista daí em diante. A chamada em `compileBuild` já dispõe de `proficiency.spell`, mas não o passa. O export reproduz a diferença: no 7º gravou `proficiency: 2` (treinado), em vez de 4 (especialista). [Motor de conjuração](../../src/modules/character-builder/engine/spells.ts) · [Compilação](../../src/modules/character-builder/engine/compile.ts)
+
+**Correção e aceite.** Usar o maior grau aplicável entre o concedido pela magia inata e o grau geral de conjuração do personagem. Preservar o atributo indicado pela fonte e a regra própria de proficiência mítica. Testar conjurador especialista no 7º, mestre no 15º e lendário no 19º, além de personagem sem classe conjuradora antes e depois do 12º. Comparar os totais e o grau exportado.
+
+### 13. Awakened Animal publica tamanho fixo e zero PV de ancestralidade
+
+**Resultado reproduzido.** Um guerreiro de nível 1, com CON +1 e ancestralidade *Awakened Animal*, compilou como Tiny, com **11 PV**: dez da classe, um de Constituição e zero de ancestralidade. O motor avisa que os PV estão ausentes, mas exporta Tiny. Na regra, o jogador escolhe Tiny, Small, Medium ou Large conforme o animal. Com a mesma classe e Constituição, os totais seriam **17, 17, 19 ou 21 PV**, respectivamente. [Awakened Animal, Hit Points e Size — Howl of the Wild p. 23](https://2e.aonprd.com/Ancestries.aspx?ID=72)
+
+**Causa.** A entrada `ancestry:ancestry-72` da amostra já contém as quatro alternativas e seus PV no `ChoiceSet`. O resumo da entrada conserva um único tamanho e deixa os PV indefinidos. `compile.ts` lê esse tamanho fixo e usa zero quando o campo de PV está ausente. [Cálculo de tamanho e PV](../../src/modules/character-builder/engine/compile.ts)
+
+**Correção e aceite.** Criar uma decisão de origem que determine tamanho e PV juntos. Recalcular resumo e export ao mudar a escolha. Ao reabrir um rascunho antigo sem a decisão, pedir o tamanho e preservar as demais escolhas. Testar as quatro combinações e uma ancestralidade com PV fixos.
+
+### 14. Reborn Soul perde dois Saberes e três aumentos exclusivos do antecedente
+
+**Resultado reproduzido.** Um guerreiro com `background:background-590` chega ao 1º nível sem decisão para os Saberes da vida anterior. Nos níveis 3, 7 e 15 surgem os aumentos ordinários do guerreiro, mas nenhuma vaga adicional do antecedente. *Reborn Soul* concede dois Saberes treinados escolhidos com o GM e **um aumento adicional em cada um desses três níveis**, restrito aos dois Saberes. O jogador escolhe a qual dos dois aplicar cada aumento. [Reborn Soul — Dark Archive (Remastered) p. 176](https://2e.aonprd.com/Backgrounds.aspx?ID=590)
+
+**Causa.** O pacote local traz os atributos do antecedente sem as concessões de Saber. Em `engine/skills.ts`, o caminho de Saber variável do antecedente comporta uma única vaga; os aumentos extras modelados por característica consultam a classe. Mesmo digitando os nomes em outro treino, a progressão do antecedente continua sem representação. [Motor de perícias](../../src/modules/character-builder/engine/skills.ts)
+
+**Correção e aceite.** Representar duas escolhas distintas e ligar a elas os três aumentos por nível. Mostrar a origem de cada vaga. Em um guerreiro no 3º, a escolha comum e a escolha restrita devem coexistir. No 7º e no 15º, testar aumentar o mesmo Saber ou alternar entre os dois, respeitando o grau anterior. Preservar ambos os nomes no export.
+
+### 15. Itens leves disparam sobrecarga antes do limite
+
+**Resultado reproduzido.** Um humano com FOR +0 carregou cinco espadas longas de 1 Volume cada. Acrescentar **uma adaga** fez o motor comparar 5,1 com 5 e emitir `ENCUMBERED`. Com nove adagas, também avisou. Pela regra, nove itens leves ainda contam como zero Volume inteiro; a **décima** adaga eleva o total a 6 e aí o aviso procede. O mesmo erro de comparação afeta o teto máximo de carga. [Bulk Limits](https://2e.aonprd.com/Rules.aspx?ID=2154) · [Bulk Values — Player Core p. 269](https://2e.aonprd.com/Rules.aspx?ID=2155)
+
+**Causa.** `bulkOf` representa L como 0,1. `compileEquipment` conserva uma casa decimal e usa o resultado diretamente na comparação; a tela repete a comparação para colorir o medidor. [Motor](../../src/modules/character-builder/engine/equipment.ts) · [Medidor](../../src/modules/character-builder/sections/EquipmentSection.tsx)
+
+**Correção e aceite.** Somar itens leves em unidades inteiras, converter grupos de dez e usar o total efetivo para limites e avisos. O medidor pode mostrar quantos leves faltam para formar outro Volume. Testar 0, 1, 9, 10 e 11 itens leves nos dois limites, tanto numa pilha quanto distribuídos entre itens diferentes.
+
+### 16. A capacidade de carga ignora o tamanho e o benefício Robust do centauro
+
+**Resultado reproduzido.** Com o centauro oficial `ancestry:ancestry-73`, o Criador reconheceu tamanho Large e FOR +1, mas devolveu **6 e 11** como limites de sobrecarga e máximo: exatamente os limites comuns para FOR +1. A tabela de Volume dá limites e conversões próprios para criaturas Large; a ancestralidade também concede *Robust*, que aumenta em dois os dois limites. A conversão depende do Volume do objeto carregado, por isso dobrar apenas o número no medidor deixaria parte do erro intacta. [Centaur, Robust — Howl of the Wild p. 29](https://2e.aonprd.com/Ancestries.aspx?ID=73) · [Bulk Conversions for Different Sizes — Player Core p. 270](https://2e.aonprd.com/Rules.aspx?ID=2164)
+
+**Causa e correção.** `compileEquipment` calcula `5 + FOR` e `10 + FOR`. Sua entrada traz atributos e proficiências, sem o tamanho efetivo e os modificadores de capacidade da ancestralidade. Passar os dois dados, converter os itens conforme a tabela e expor as parcelas no resumo. Validar isoladamente a regra de tamanho e o bônus de *Robust* para que um não mascare o outro. Como controles, usar um humano, uma criatura Large sem *Robust* e um centauro carregando o mesmo objeto de tamanho conhecido. [Motor de equipamento](../../src/modules/character-builder/engine/equipment.ts)
+
+### Ordem de correção e como repetir a rodada
+
+1. **Dano e conjuração (10–12).** Corrigir no motor, testar o export e reabrir um retrato antigo. Um teste apenas do Criador deixaria passar o caso do monge, porque a Ficha dá precedência aos dados publicados.
+2. **Escolhas permanentes (13–14).** Acrescentar as decisões de origem, preservar o rascunho e testar criação direta, subida de nível e reabertura. Atribuir a cada pendência sua fonte e seu nível.
+3. **Volume (15–16).** Corrigir primeiro a contagem dos itens leves, depois aplicar as conversões por tamanho e os modificadores de capacidade. Conferir que o aviso, o medidor e o resumo usam o mesmo total.
+4. **Reprodução local.** Usar `emptyBuildState`, o índice das listas de `scripts/rules-data/fixture.json` e `compileBuild`, como em `scripts/check-builder.mjs`. Para os casos 10 e 12, passar também por `exportBuild`; no 10, ler o punho com `unarmedAttacks`. No 12, usar o objeto de concessão de *First World Magic* já definido em `check-builder.mjs`. No 15, usar as entradas Remaster `item:weapon-386` e `item:weapon-358`. Os experimentos usaram rascunhos locais e as fontes acima. Os resultados descrevem o código auditado; as correções e os testes de aceite propostos seguem pendentes.
+
 ## Etapas de entrega e verificação
 
 1. **Reproduzir a ficha afetada.** Usar cópia do rascunho e do retrato publicado, com versão do catálogo e tela relatada. Registrar, antes e depois do avanço, o trio vaga, escolha e pendência. Repetir com um dos seis presets como controle. Isso distingue uma omissão visual de uma falha de dados antes de qualquer alteração em ficha de jogador.
