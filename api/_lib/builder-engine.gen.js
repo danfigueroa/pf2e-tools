@@ -4858,9 +4858,10 @@ function divineFont(caster, state, deity, level, taken, spells, pending, warning
   const ids = { heal: "spell:spell-1554", harm: "spell:spell-1552" };
   const options = (deity?.deity?.font ?? []).filter((f) => f === "heal" || f === "harm");
   const imported = raw && "value" in raw && (raw.value === "heal" || raw.value === "harm") ? raw.value : void 0;
-  if (!deity?.deity && imported && Object.values(state.spellcasting?.["class:font"]?.prepared ?? {}).flat().some(
+  const customDeity = String(state.origin?.deity ?? "").startsWith("custom:");
+  if (!deity?.deity && imported && (customDeity || Object.values(state.spellcasting?.["class:font"]?.prepared ?? {}).flat().some(
     (id2) => id2 === ids[imported] || spells?.(id2)?.name.toLowerCase() === imported
-  )) {
+  ))) {
     options.push(imported);
     warnings.push({ code: "SPELL_FONT_IMPORTED", level: "info", ref: "spells:class:font", message: tr(
       "Fonte preservada da ficha importada. Confira a divindade com o GM.",

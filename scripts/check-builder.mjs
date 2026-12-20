@@ -837,6 +837,9 @@ expect('Cleric conhece a lista divina inteira (Player Core pg. 108)', knownOf('C
     // Divindade da mesa (auditoria das classes, 2): perícia divina e arma favorita informadas, sem erro de catálogo.
     const ordem = clericOf({ deity: 'custom:ordem', custom: { deity: { name: 'Ordem', skill: 'stealth', weapon: 'Rapier' } } })
     expect('divindade da mesa: sem pendência nem erro, perícia divina treinada', [ordem.pending.some((p) => p.key === 'class-deity'), ordem.warnings.some((w) => w.code === 'ENTRY_NOT_FOUND'), ordem.skills.rank.stealth], [false, false, 1])
+    // A fonte divina escolhida com divindade da mesa (sem dados de culto) não fica órfã ao subir de nível sem o Heal preparado.
+    const ordemFont = compileBuild(base({ level: 8, class: { id: cleric.id, keyAttribute: 'wis' }, origin: { ...base().origin, deity: 'custom:ordem', custom: { deity: { name: 'Ordem', skill: 'stealth' } } }, choices: { 'class-divine-font': { value: 'heal' } } }), { ...ctxSpells, rules: withGod })
+    expect('divindade da mesa: fonte divina escolhida vale sem o Heal preparado', [ordemFont.warnings.some((w) => w.code === 'ORPHAN_CHOICE'), ordemFont.pending.some((p) => p.key === 'class-divine-font')], [false, false])
     const ordemState = base({ origin: { deity: 'custom:ordem', custom: { deity: { name: 'Ordem', skill: 'stealth', weapon: 'Rapier', junk: 1 } } } })
     expect('divindade da mesa: os dois sanitizadores guardam o mesmo', [serverSanitize.sanitizeBuildState(ordemState)?.origin.custom, clientSanitize.sanitizeBuildState(ordemState)?.origin.custom],
         [{ deity: { name: 'Ordem', skill: 'stealth', weapon: 'Rapier' } }, { deity: { name: 'Ordem', skill: 'stealth', weapon: 'Rapier' } }])

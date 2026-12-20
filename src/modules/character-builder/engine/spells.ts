@@ -456,9 +456,11 @@ function divineFont(caster: Caster, state: BuildState, deity: RuleEntry | undefi
     const options = (deity?.deity?.font ?? []).filter((f): f is 'heal' | 'harm' => f === 'heal' || f === 'harm')
     // Um bloco importado pode vir de uma divindade caseira sem dados de culto no catálogo.
     const imported = raw && 'value' in raw && (raw.value === 'heal' || raw.value === 'harm') ? raw.value : undefined
-    if (!deity?.deity && imported && Object.values(state.spellcasting?.['class:font']?.prepared ?? {}).flat().some(
+    // Divindade caseira (sem dados de culto) também: a escolha do jogador vale sozinha, senão ficaria órfã ao subir de nível.
+    const customDeity = String(state.origin?.deity ?? '').startsWith('custom:')
+    if (!deity?.deity && imported && (customDeity || Object.values(state.spellcasting?.['class:font']?.prepared ?? {}).flat().some(
         (id) => id === ids[imported] || spells?.(id)?.name.toLowerCase() === imported,
-    )) {
+    ))) {
         options.push(imported)
         warnings.push({ code: 'SPELL_FONT_IMPORTED', level: 'info', ref: 'spells:class:font', message: tr(
             'Fonte preservada da ficha importada. Confira a divindade com o GM.', 'Font preserved from the imported sheet. Check the deity with your GM.') })
