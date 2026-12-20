@@ -1738,6 +1738,33 @@ const synthFeat = (id, name, level, archetype, traits = ['Archetype'], extra = {
     expect('humano (PV fixos): sem decisão de tamanho', [humanOut.ancestryHp, humanOut.size, humanOut.pending.some((p) => p.key === 'ancestry-size')], [human.ancestry.hp, human.ancestry.size, false])
 }
 
+// Reborn Soul (auditoria 14, Dark Archive Remastered pg. 176): dois Lores da vida passada e, no 3º, 7º e 15º, um aumento
+// que só vale para eles, além dos aumentos da classe.
+{
+    console.log('Reborn Soul')
+    const { exportBuild } = await import('../src/modules/character-builder/engine/export.ts')
+    const reborn = fixture['core/backgrounds'].find((b) => b.id === 'background:background-590')
+    const lores = ['lore:sailing', 'lore:taldor']
+    const draft = (level, choices = {}) => base({ level, origin: { ancestry: human.id, background: reborn.id }, class: { id: fighter.id }, choices: { 'lore-background': { skills: lores }, ...choices } })
+    const keysAt = (out) => out.skillSlots.map((sl) => sl.key)
+    const one = compileBuild(base({ level: 1, origin: { ancestry: human.id, background: reborn.id }, class: { id: fighter.id } }), ctx)
+    expect('1º: decisão de dois Lores do background', one.skillSlots.find((sl) => sl.key === 'lore-background')?.count, 2)
+    const three = compileBuild(draft(3), ctx)
+    expect('3º: aumento comum e o restrito do background coexistem', ['skill-increase-3', 'skill-increase-3-background'].every((k) => keysAt(three).includes(k)), true)
+    expect('…o restrito só oferece os dois Lores', three.skillSlots.find((sl) => sl.key === 'skill-increase-3-background').options, lores)
+    expect('…e fica pendente até escolher', three.pending.some((p) => p.key === 'skill-increase-3-background'), true)
+    const outside = compileBuild(draft(3, { 'skill-increase-3-background': { skills: ['skill:athletics'] } }), ctx)
+    expect('aumento restrito numa perícia comum avisa', outside.warnings.some((w) => w.code === 'SKILL_NOT_ALLOWED' && w.ref === 'skill-increase-3-background'), true)
+    const loreRank = (out, ref) => out.skills.lores.find((l) => l.key === ref)?.rank ?? 0
+    const same = compileBuild(draft(7, { 'skill-increase-3-background': { skills: ['lore:sailing'] }, 'skill-increase-7-background': { skills: ['lore:sailing'] } }), ctx)
+    expect('7º: o mesmo Lore duas vezes vira mestre, o outro segue treinado', [loreRank(same, 'lore:sailing'), loreRank(same, 'lore:taldor')], [3, 1])
+    const alt = compileBuild(draft(15, { 'skill-increase-3-background': { skills: ['lore:sailing'] }, 'skill-increase-7-background': { skills: ['lore:taldor'] }, 'skill-increase-15-background': { skills: ['lore:sailing'] } }), ctx)
+    expect('15º alternando: um mestre, outro especialista', [loreRank(alt, 'lore:sailing'), loreRank(alt, 'lore:taldor')], [3, 2])
+    expect('…sem pendência dos aumentos do background', alt.pending.filter((p) => /^skill-increase-.*-background$/.test(p.key) || p.key === 'lore-background').length, 0)
+    const sheet = exportBuild(draft(3), compileBuild(draft(3), ctx), { rules }).build
+    expect('os dois Lores vão para o retrato', lores.every((ref) => sheet.lores.some(([name]) => name.toLowerCase() === ref.slice(5))), true)
+}
+
 // Golpe desarmado (auditoria 10–11): Powerful Fist dá d6 ao punho (Player Core 2 pg. 114) e Sneak Attack/Precision
 // valem também no punho, que é ágil e de acuidade (Player Core pg. 154 e 164). O retrato leva os dois à Ficha.
 {

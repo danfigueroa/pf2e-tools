@@ -122,7 +122,7 @@ export function SkillsSection({ state, update, compiled, canEdit }: SectionProps
 
       {compiled.skillSlots.filter((s) => s.count > 0).map((slot) => {
         const left = Math.max(0, slot.count - slot.chosen.length);
-        const options = slot.loreOnly ? [] : slot.options.length ? slot.options : SKILLS.map((s) => `skill:${s.key}`);
+        const options = slot.loreOnly ? (slot.kind === 'increase' ? slot.options : []) : slot.options.length ? slot.options : SKILLS.map((s) => `skill:${s.key}`);
         const customLores = slot.chosen.filter((ref) => ref.startsWith('lore:') && !options.includes(ref));
         return (
           <Box key={slot.key} data-builder-slot={slot.key} sx={[cardSx, { p: 1.5, display: 'flex', flexDirection: 'column', gap: 1 }, left ? { border: `1.5px dashed ${gold.main}` } : {}]}>
@@ -141,7 +141,11 @@ export function SkillsSection({ state, update, compiled, canEdit }: SectionProps
             )}
             {slot.kind === 'increase' && (
               <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                {tr('Treina uma perícia nova ou sobe uma treinada; mestre a partir do 7, lendário do 15 (Player Core pg. 92).', 'Train a new skill or raise a trained one; master from 7th, legendary from 15th (Player Core pg. 92).')}
+                {slot.loreOnly
+                  ? (slot.options.length
+                    ? tr('Só para os Lores escolhidos no background; mestre a partir do 7, lendário do 15 (Player Core pg. 92).', 'Only for the Lores chosen in the background; master from 7th, legendary from 15th (Player Core pg. 92).')
+                    : tr('Escolha antes os Lores do background; este aumento só vale para eles.', 'Choose the background Lores first; this increase only applies to them.'))
+                  : tr('Treina uma perícia nova ou sobe uma treinada; mestre a partir do 7, lendário do 15 (Player Core pg. 92).', 'Train a new skill or raise a trained one; master from 7th, legendary from 15th (Player Core pg. 92).')}
               </Typography>
             )}
             <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 0.75 }}>

@@ -719,10 +719,14 @@ function compileSkills(state, background, cls, intMod1, intGains, skillIncreaseL
   for (const skill of cls?.class?.trainedSkills?.fixed ?? []) train(skillRef(skill), cls?.name ?? "", true);
   for (const t of subclassTrained) train(t.ref, t.source, true);
   const slots = [];
+  const loreGrant = backgroundLoreGrant(background);
+  let backgroundLores = [];
   if (backgroundLoreChoice(background)) {
     const key = "lore-background";
-    const chosen = choiceSkills(state, key).filter((s) => s.startsWith("lore:")).slice(0, 1);
-    slots.push({ key, label: tr(`${background.name}: Lore`, `${background.name}: Lore`), level: 1, count: 1, options: [], loreOnly: true, kind: "train", chosen });
+    const count = loreGrant?.lores ?? 1;
+    const chosen = choiceSkills(state, key).filter((s) => s.startsWith("lore:")).slice(0, count);
+    backgroundLores = chosen;
+    slots.push({ key, label: tr(`${background.name}: Lore`, `${background.name}: Lore`), level: 1, count, options: [], loreOnly: true, kind: "train", chosen });
     for (const ref of chosen) train(ref, background.name, false);
   }
   ;
@@ -802,14 +806,23 @@ function compileSkills(state, background, cls, intMod1, intGains, skillIncreaseL
     const options = [.../* @__PURE__ */ new Set([...extra.options, ...extra.subclassSkill ? subclassTrained.map((t) => t.ref) : []])];
     for (const level of extra.levels) increases.push({ level, key: `skill-increase-${level}-${extra.slug}`, label: tr(`${extra.name} (n\xEDvel ${level})`, `${extra.name} (level ${level})`), options });
   }
+  for (const level of loreGrant?.increases ?? []) {
+    increases.push({
+      level,
+      key: `skill-increase-${level}-background`,
+      loreOnly: true,
+      options: backgroundLores,
+      label: tr(`${background.name}: aumento de Lore (n\xEDvel ${level})`, `${background.name}: Lore increase (level ${level})`)
+    });
+  }
   increases.sort((a, b) => a.level - b.level);
-  for (const { level, key, label: label2, options } of increases) {
+  for (const { level, key, label: label2, options, loreOnly } of increases) {
     if (level > state.level) break;
     featTrainUpTo(level);
     const chosen = choiceSkills(state, key).slice(0, 1);
-    slots.push({ key, label: label2, level, count: 1, options, kind: "increase", chosen });
+    slots.push({ key, label: label2, level, count: 1, options, kind: "increase", chosen, ...loreOnly ? { loreOnly } : {} });
     for (const ref of chosen) {
-      if (options.length && !options.includes(ref)) {
+      if ((options.length || loreOnly) && !options.includes(ref)) {
         warnings.push({ code: "SKILL_NOT_ALLOWED", level: "warn", ref: key, message: tr(`${label2}: per\xEDcia fora das op\xE7\xF5es.`, `${label2}: skill outside the options.`) });
       }
       const cap = SKILL_INCREASE_CAP.find((c) => level >= c.level)?.rank ?? 2;
@@ -853,8 +866,11 @@ function compileSkills(state, background, cls, intMod1, intGains, skillIncreaseL
     languageSlots: Math.max(0, intMod1) + Object.values(intGains).reduce((a, b) => a + b, 0)
   };
 }
+var BACKGROUND_LORES = { "reborn soul": { lores: 2, increases: [3, 7, 15] } };
+var backgroundLoreGrant = (background) => background ? BACKGROUND_LORES[background.name.toLowerCase()] : void 0;
 function backgroundLoreChoice(background) {
   if (!background) return false;
+  if (backgroundLoreGrant(background)) return true;
   if ((background.background?.skills ?? []).some((n) => /lore/i.test(n))) return false;
   return (background.unsupported ?? []).some((u) => /^Lore\b/i.test(u.trim()) || /\bLore for\b/i.test(u));
 }

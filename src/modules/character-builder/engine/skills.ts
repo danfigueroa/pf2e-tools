@@ -117,10 +117,15 @@ export function compileSkills(state: BuildState, background: RuleEntry | undefin
     const slots: SkillSlot[] = []
     // Background cujo Lore é à escolha ("Lore for the city you lived in", Street Urchin): um treino de Lore, à escolha
     // (Player Core pg. 84: cada background treina em duas perícias, uma delas Lore).
+    // Reborn Soul escolhe dois Lores e ganha aumentos só para eles (BACKGROUND_LORES).
+    const loreGrant = backgroundLoreGrant(background)
+    let backgroundLores: string[] = []
     if (backgroundLoreChoice(background)) {
         const key = 'lore-background'
-        const chosen = choiceSkills(state, key).filter((s) => s.startsWith('lore:')).slice(0, 1)
-        slots.push({ key, label: tr(`${background!.name}: Lore`, `${background!.name}: Lore`), level: 1, count: 1, options: [], loreOnly: true, kind: 'train', chosen })
+        const count = loreGrant?.lores ?? 1
+        const chosen = choiceSkills(state, key).filter((s) => s.startsWith('lore:')).slice(0, count)
+        backgroundLores = chosen
+        slots.push({ key, label: tr(`${background!.name}: Lore`, `${background!.name}: Lore`), level: 1, count, options: [], loreOnly: true, kind: 'train', chosen })
         for (const ref of chosen) train(ref, background!.name, false)
     }
     // Escolhas da classe entre opções ("Acrobatics or Athletics").
@@ -205,21 +210,26 @@ export function compileSkills(state: BuildState, background: RuleEntry | undefin
 
     // Aumentos de perícia nos níveis da classe (Player Core pg. 92) e os que uma característica dá à parte, restritos
     // (FEATURE_INCREASES), na ordem dos níveis: o da classe primeiro.
-    const increases: { level: number; key: string; label: string; options: string[] }[] = skillIncreaseLevels.map((level) => (
+    const increases: { level: number; key: string; label: string; options: string[]; loreOnly?: boolean }[] = skillIncreaseLevels.map((level) => (
         { level, key: `skill-increase-${level}`, label: tr(`Aumento de perícia (nível ${level})`, `Skill increase (level ${level})`), options: [] }))
     for (const extra of FEATURE_INCREASES) {
         if (!(cls?.class?.features ?? []).some((f) => f.id === extra.feature)) continue
         const options = [...new Set([...extra.options, ...(extra.subclassSkill ? subclassTrained.map((t) => t.ref) : [])])]
         for (const level of extra.levels) increases.push({ level, key: `skill-increase-${level}-${extra.slug}`, label: tr(`${extra.name} (nível ${level})`, `${extra.name} (level ${level})`), options })
     }
+    // Aumentos do background, à parte dos da classe e restritos aos Lores escolhidos nele (Reborn Soul).
+    for (const level of loreGrant?.increases ?? []) {
+        increases.push({ level, key: `skill-increase-${level}-background`, loreOnly: true, options: backgroundLores,
+            label: tr(`${background!.name}: aumento de Lore (nível ${level})`, `${background!.name}: Lore increase (level ${level})`) })
+    }
     increases.sort((a, b) => a.level - b.level)
-    for (const { level, key, label, options } of increases) {
+    for (const { level, key, label, options, loreOnly } of increases) {
         if (level > state.level) break
         featTrainUpTo(level)
         const chosen = choiceSkills(state, key).slice(0, 1)
-        slots.push({ key, label, level, count: 1, options, kind: 'increase', chosen })
+        slots.push({ key, label, level, count: 1, options, kind: 'increase', chosen, ...(loreOnly ? { loreOnly } : {}) })
         for (const ref of chosen) {
-            if (options.length && !options.includes(ref)) {
+            if ((options.length || loreOnly) && !options.includes(ref)) {
                 warnings.push({ code: 'SKILL_NOT_ALLOWED', level: 'warn', ref: key, message: tr(`${label}: perícia fora das opções.`, `${label}: skill outside the options.`) })
             }
             const cap = SKILL_INCREASE_CAP.find((c) => level >= c.level)?.rank ?? 2
@@ -270,9 +280,18 @@ export function compileSkills(state: BuildState, background: RuleEntry | undefin
     }
 }
 
+/**
+ * Backgrounds com mais de um Lore à escolha e aumentos próprios, que a AON escreve só em texto e o catálogo não traz.
+ * Reborn Soul (Dark Archive Remastered pg. 176; o legado, Dark Archive pg. 176): dois Lores da vida passada, e nos
+ * níveis 3, 7 e 15 um aumento de perícia que só vale para eles.
+ */
+const BACKGROUND_LORES: Record<string, { lores: number; increases: number[] }> = { 'reborn soul': { lores: 2, increases: [3, 7, 15] } }
+export const backgroundLoreGrant = (background: RuleEntry | undefined) => (background ? BACKGROUND_LORES[background.name.toLowerCase()] : undefined)
+
 /** O background dá um Lore à escolha que a AON escreve só em texto (fica em `unsupported`, "Lore for …"). */
 export function backgroundLoreChoice(background: RuleEntry | undefined): boolean {
     if (!background) return false
+    if (backgroundLoreGrant(background)) return true
     if ((background.background?.skills ?? []).some((n) => /lore/i.test(n))) return false
     return (background.unsupported ?? []).some((u) => /^Lore\b/i.test(u.trim()) || /\bLore for\b/i.test(u))
 }
