@@ -65,6 +65,8 @@ export interface SkillSlot {
     loreOnly?: boolean
     kind: 'train' | 'increase'
     chosen: string[]
+    /** Treino: o que já estava treinado antes desta vaga, na ordem dos níveis (a tela trava só isso). */
+    blocked?: string[]
     /** De onde vem a contagem (treinos livres do 1º nível: classe, INT e perícias repetidas), para a tela explicar. */
     sources?: { kind: 'class' | 'int' | 'overlap'; n: number; refs?: string[] }[]
 }
@@ -84,6 +86,7 @@ export function compileSkills(state: BuildState, background: RuleEntry | undefin
     const lores = new Map<string, Rank>()
     const loreNames: Record<string, string> = {}
     const get = (ref: string): Rank => (ref.startsWith('skill:') ? rank[ref.slice(6) as SkillKey] ?? 0 : lores.get(ref) ?? 0)
+    const trainedNow = () => [...SKILL_KEYS.filter((k) => rank[k] >= 1).map((k) => `skill:${k}`), ...[...lores].filter(([, r]) => r >= 1).map(([k]) => k)]
     const set = (ref: string, value: Rank) => {
         if (ref.startsWith('skill:')) {
             const key = ref.slice(6)
@@ -158,7 +161,7 @@ export function compileSkills(state: BuildState, background: RuleEntry | undefin
         // Só as repetições até aqui (background, classe, subclasse); as escolhas livres não se repetem (a tela as trava).
         const sources: SkillSlot['sources'] = [{ kind: 'class', n: base }, { kind: 'int', n: Math.max(intMod1, -base) },
             ...(overlaps ? [{ kind: 'overlap' as const, n: overlaps, refs: [...overlapRefs] }] : [])]
-        slots.push({ key: 'skills-1', label: tr('Perícias treinadas', 'Trained skills'), level: 1, count, options: [], kind: 'train', chosen, sources })
+        slots.push({ key: 'skills-1', label: tr('Perícias treinadas', 'Trained skills'), level: 1, count, options: [], kind: 'train', chosen, sources, blocked: trainedNow() })
         for (const ref of chosen.slice(0, count)) train(ref, '', false)
     }
 
@@ -189,12 +192,27 @@ export function compileSkills(state: BuildState, background: RuleEntry | undefin
         }
     }
 
-    // INT que sobe nos níveis de boost: uma perícia por ponto (Player Core pg. 29).
+    // INT que sobe nos níveis de boost: um treino novo por ponto (Player Core pg. 29). Entra na ordem dos níveis, antes do
+    // aumento do mesmo nível: um aumento anterior que já treinou a perícia deixa este treino sem efeito, e isso avisa.
+    const intSlots: SkillSlot[] = []
     for (const [level, gain] of Object.entries(intGains)) {
         const key = `skills-int-${level}`
-        const chosen = choiceSkills(state, key)
-        slots.push({ key, label: tr(`Perícia pela INT (nível ${level})`, `Skill from INT (level ${level})`), level: Number(level), count: gain, options: [], kind: 'train', chosen })
-        for (const ref of chosen.slice(0, gain)) train(ref, '', false)
+        const slot: SkillSlot = { key, label: tr(`Perícia pela INT (nível ${level})`, `Skill from INT (level ${level})`), level: Number(level), count: gain, options: [], kind: 'train', chosen: choiceSkills(state, key) }
+        slots.push(slot)
+        intSlots.push(slot)
+    }
+    intSlots.sort((a, b) => a.level - b.level)
+    const intTrainUpTo = (level: number) => {
+        while (intSlots.length && intSlots[0].level <= level) {
+            const slot = intSlots.shift()!
+            slot.blocked = trainedNow()
+            for (const ref of slot.chosen.slice(0, slot.count)) {
+                if (get(ref) >= 1) {
+                    warnings.push({ code: 'SKILL_TRAIN_WASTED', level: 'warn', ref: slot.key, message: tr(`${slot.label}: ${ref.replace(/^\w+:/, '')} já estava treinada neste nível; o treino da INT é uma perícia nova (Player Core pg. 29).`,
+                        `${slot.label}: ${ref.replace(/^\w+:/, '')} was already trained at this level; the INT training is a new skill (Player Core pg. 29).`) })
+                } else set(ref, 1)
+            }
+        }
     }
 
     // Treino dado por talento (dedicação, Skill Training) vale a partir do nível do talento: entra antes dos aumentos
@@ -226,6 +244,7 @@ export function compileSkills(state: BuildState, background: RuleEntry | undefin
     for (const { level, key, label, options, loreOnly } of increases) {
         if (level > state.level) break
         featTrainUpTo(level)
+        intTrainUpTo(level)
         const chosen = choiceSkills(state, key).slice(0, 1)
         slots.push({ key, label, level, count: 1, options, kind: 'increase', chosen, ...(loreOnly ? { loreOnly } : {}) })
         for (const ref of chosen) {
@@ -242,6 +261,7 @@ export function compileSkills(state: BuildState, background: RuleEntry | undefin
     }
 
     featTrainUpTo(20)
+    intTrainUpTo(20)
 
     // Additional Lore (Player Core pg. 252), concedido especificamente para Warfare Lore (Battlecry! pg. 68).
     if (warfareLore) {

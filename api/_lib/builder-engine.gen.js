@@ -693,6 +693,7 @@ function compileSkills(state, background, cls, intMod1, intGains, skillIncreaseL
   const lores = /* @__PURE__ */ new Map();
   const loreNames = {};
   const get = (ref) => ref.startsWith("skill:") ? rank[ref.slice(6)] ?? 0 : lores.get(ref) ?? 0;
+  const trainedNow = () => [...SKILL_KEYS.filter((k) => rank[k] >= 1).map((k) => `skill:${k}`), ...[...lores].filter(([, r]) => r >= 1).map(([k]) => k)];
   const set = (ref, value) => {
     if (ref.startsWith("skill:")) {
       const key = ref.slice(6);
@@ -756,7 +757,7 @@ function compileSkills(state, background, cls, intMod1, intGains, skillIncreaseL
       { kind: "int", n: Math.max(intMod1, -base2) },
       ...overlaps ? [{ kind: "overlap", n: overlaps, refs: [...overlapRefs] }] : []
     ];
-    slots.push({ key: "skills-1", label: tr("Per\xEDcias treinadas", "Trained skills"), level: 1, count, options: [], kind: "train", chosen, sources });
+    slots.push({ key: "skills-1", label: tr("Per\xEDcias treinadas", "Trained skills"), level: 1, count, options: [], kind: "train", chosen, sources, blocked: trainedNow() });
     for (const ref of chosen.slice(0, count)) train(ref, "", false);
   }
   const dedication = state.choices["class-feat-2"];
@@ -786,12 +787,28 @@ function compileSkills(state, background, cls, intMod1, intGains, skillIncreaseL
       }
     }
   }
+  const intSlots = [];
   for (const [level, gain] of Object.entries(intGains)) {
     const key = `skills-int-${level}`;
-    const chosen = choiceSkills(state, key);
-    slots.push({ key, label: tr(`Per\xEDcia pela INT (n\xEDvel ${level})`, `Skill from INT (level ${level})`), level: Number(level), count: gain, options: [], kind: "train", chosen });
-    for (const ref of chosen.slice(0, gain)) train(ref, "", false);
+    const slot = { key, label: tr(`Per\xEDcia pela INT (n\xEDvel ${level})`, `Skill from INT (level ${level})`), level: Number(level), count: gain, options: [], kind: "train", chosen: choiceSkills(state, key) };
+    slots.push(slot);
+    intSlots.push(slot);
   }
+  intSlots.sort((a, b) => a.level - b.level);
+  const intTrainUpTo = (level) => {
+    while (intSlots.length && intSlots[0].level <= level) {
+      const slot = intSlots.shift();
+      slot.blocked = trainedNow();
+      for (const ref of slot.chosen.slice(0, slot.count)) {
+        if (get(ref) >= 1) {
+          warnings.push({ code: "SKILL_TRAIN_WASTED", level: "warn", ref: slot.key, message: tr(
+            `${slot.label}: ${ref.replace(/^\w+:/, "")} j\xE1 estava treinada neste n\xEDvel; o treino da INT \xE9 uma per\xEDcia nova (Player Core pg. 29).`,
+            `${slot.label}: ${ref.replace(/^\w+:/, "")} was already trained at this level; the INT training is a new skill (Player Core pg. 29).`
+          ) });
+        } else set(ref, 1);
+      }
+    }
+  };
   const pendingFeatTraining = [...featTrained].filter((t) => t.level <= state.level).sort((a, b) => a.level - b.level);
   const featTrainUpTo = (level) => {
     while (pendingFeatTraining.length && pendingFeatTraining[0].level <= level) {
@@ -819,6 +836,7 @@ function compileSkills(state, background, cls, intMod1, intGains, skillIncreaseL
   for (const { level, key, label: label2, options, loreOnly } of increases) {
     if (level > state.level) break;
     featTrainUpTo(level);
+    intTrainUpTo(level);
     const chosen = choiceSkills(state, key).slice(0, 1);
     slots.push({ key, label: label2, level, count: 1, options, kind: "increase", chosen, ...loreOnly ? { loreOnly } : {} });
     for (const ref of chosen) {
@@ -834,6 +852,7 @@ function compileSkills(state, background, cls, intMod1, intGains, skillIncreaseL
     }
   }
   featTrainUpTo(20);
+  intTrainUpTo(20);
   if (warfareLore) {
     const rank2 = 1 + [3, 7, 15].filter((l) => state.level >= l).length;
     set("lore:warfare", Math.max(rank2, get("lore:warfare")));

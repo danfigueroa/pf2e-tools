@@ -1779,6 +1779,21 @@ const synthFeat = (id, name, level, archetype, traits = ['Archetype'], extra = {
     expect('…e o retrato leva o Lore especialista', sheet.lores.find(([n]) => /art/i.test(n))?.[1], 4)
 }
 
+// Ordem dos treinos e aumentos (auditoria 4, Player Core pg. 29 e 92): o treino da INT entra no nível dele, e o seletor
+// trava só o que já estava treinado antes da vaga.
+{
+    console.log('Ordem dos treinos e aumentos')
+    const five = { ...hf, level: 5, choices: { ...hf.choices, 'boosts-5': { boosts: ['str', 'dex', 'con', 'int'] } } }
+    const slotOf = (out, key) => out.skillSlots.find((sl) => sl.key === key)
+    const a = compileBuild({ ...five, choices: { ...five.choices, 'skill-increase-3': { skills: ['skill:medicine'] }, 'skills-int-5': { skills: ['skill:medicine'] } } }, ctx)
+    expect('aumento do 3º treinou Medicina: o treino da INT do 5º nela não vira especialista e avisa', [a.skills.rank.medicine, a.warnings.some((w) => w.code === 'SKILL_TRAIN_WASTED' && w.ref === 'skills-int-5')], [1, true])
+    expect('…e o seletor do 5º trava Medicina', slotOf(a, 'skills-int-5').blocked.includes('skill:medicine'), true)
+    const b = compileBuild({ ...five, choices: { ...five.choices, 'skill-increase-3': { skills: ['skill:medicine'] } } }, ctx)
+    expect('o seletor do 1º não trava a perícia que só sobe no 3º', slotOf(b, 'skills-1').blocked.includes('skill:medicine'), false)
+    const c = compileBuild({ ...five, choices: { ...five.choices, 'skills-int-5': { skills: ['skill:medicine'] }, 'skill-increase-5': { skills: ['skill:medicine'] } } }, ctx)
+    expect('treino da INT e aumento no mesmo nível: especialista, sem aviso', [c.skills.rank.medicine, c.warnings.some((w) => w.code === 'SKILL_TRAIN_WASTED')], [2, false])
+}
+
 // Golpe desarmado (auditoria 10–11): Powerful Fist dá d6 ao punho (Player Core 2 pg. 114) e Sneak Attack/Precision
 // valem também no punho, que é ágil e de acuidade (Player Core pg. 154 e 164). O retrato leva os dois à Ficha.
 {
