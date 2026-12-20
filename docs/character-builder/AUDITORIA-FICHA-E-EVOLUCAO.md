@@ -179,6 +179,22 @@ Todos os sete achados foram corrigidos, com casos de aceite no `check-builder`.
 
 **Decisão pendente (14).** O texto do *Reborn Soul* diz "skill increases" no plural. O motor aplica **um aumento por nível**, à escolha entre os dois Saberes, como propõe este achado. O Pathbuilder o modela como dois *Additional Lore*, ou seja, um aumento para **cada** Saber por nível. Thalos (10º) e Woyd (7º) foram publicados assim, com os dois Saberes em mestre. Pela leitura do motor, ficariam com os dois em especialista. Ao aplicar a ficha, a reconciliação com a Ficha Virtual preserva os valores publicados como ajuste. A mesa precisa decidir qual leitura vale.
 
+### Estado das correções 1–9
+
+Todos os nove achados foram corrigidos, com casos no `check-builder-levelup`, no `check-rolls` e no `check-economy`.
+
+| Achado | Correção | Commit |
+| --- | --- | --- |
+| 1 | A trilha mostra a vaga de perícia de cada nível. O contador de Perícias conta treinos e aumentos e leva à primeira vaga aberta | `83e9540` |
+| 2 | `newAsks` compara pela chave e pelo que falta. O assistente separa "(+N)" do que "Continua em aberto" | `55f9d81` |
+| 3 | O aumento livre oferece as 16 perícias, os Saberes do personagem e um Saber novo | `4044caf` |
+| 4 | O treino por INT entra na ordem dos níveis. Treino em perícia já treinada gera o aviso `SKILL_TRAIN_WASTED` | `5d0aa89` |
+| 5 | `isMythicCharacter` reconhece `covil.mythic.calling` e os 15 chamados em `specials`. O export leva o chamado só a partir do nível em que é adquirido | `ff1522b` |
+| 6 | O *Rewrite Fate* sai da Percepção e aparece depois do resultado. A escolha de raios do *Blazing Bolt* vai de 1 ao máximo | `dad0c50`, `9697ae2` |
+| 7 | Matriz `CALLINGS` em `mythicUse.ts` com as ações que faltavam. *Prescience* libera a iniciativa por qualquer perícia | `ca6c502` |
+| 8 | O *Arc of Destruction* abre o Golpe com `preset.mythicPaid`. O *We've Met Before* guarda o Saber da criatura por 24 h | `e7a7929` |
+| 9 | "Nova sessão" (Pontos Míticos, War of Immortals pg. 76) e "Novo dia" (usos diários) são controles separados | `0eeb29a` |
+
 ## Etapas de entrega e verificação
 
 1. **Reproduzir a ficha afetada.** Usar cópia do rascunho e do retrato publicado, com versão do catálogo e tela relatada. Registrar, antes e depois do avanço, o trio vaga, escolha e pendência. Repetir com um dos seis presets como controle. Isso distingue uma omissão visual de uma falha de dados antes de qualquer alteração em ficha de jogador.

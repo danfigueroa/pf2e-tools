@@ -1,5 +1,18 @@
 # Progresso do Criador de Personagem
 
+## Auditoria de regras, achados 1–9
+
+- A trilha de níveis e o contador de Perícias mostram o aumento de perícia de cada nível, e o contador leva à vaga aberta (`83e9540`). Era o caso do personagem de 11º que não achava o aumento.
+- O avanço de nível separa as decisões novas das pendências que já existiam (`55f9d81`).
+- Os aumentos de perícia oferecem os Saberes do personagem e um Saber novo (`4044caf`).
+- Os treinos de INT seguem a ordem dos níveis. O Criador trava só o que já estava treinado (`5d0aa89`).
+- A Ficha reconhece o personagem mítico pelo chamado e exporta o chamado só a partir do nível em que é adquirido (`ff1522b`).
+- O *Rewrite Fate* aparece depois do resultado e não vale na Percepção (`dad0c50`).
+- Os 15 chamados míticos dão o ✦ nas ações que cada um autoriza, e a iniciativa por perícia fica livre com *Prescience* (`ca6c502`).
+- O *Arc of Destruction* abre o Golpe de volta e o *We've Met Before* guarda o Saber por 24 h, os dois sem cobrar o ponto de novo (`e7a7929`).
+- A Nova sessão repõe os Pontos Míticos e o Novo dia renova só os usos diários (`0eeb29a`).
+- O *Blazing Bolt* deixa escolher de 1 até o máximo de raios (`9697ae2`).
+
 ## Auditoria de regras, achados 10–16
 
 - O punho do monge sai em d6 do Criador até a Ficha, e *Sneak Attack* e *Precision* valem também no desarmado (`f7dc305`).
