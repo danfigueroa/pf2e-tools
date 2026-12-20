@@ -26,6 +26,7 @@ const { listHomebrew } = await import('../api/_lib/homebrew-store.js')
 const { currentRulesVersion } = await import('../api/_lib/rules-core.js')
 const { readPublishedRuleFile } = await import('../api/_lib/rules-store.js')
 const { sanitizeBuildState } = await import('../api/_lib/build-sanitize.js')
+const { supabase } = await import('../api/_lib/supabase.js')
 const { compileFromCatalog } = await import('../src/modules/character-builder/engine/catalog.ts')
 const { importFromCatalog } = await import('../src/modules/character-builder/engine/importCatalog.ts')
 const { relinkCustomFeats } = await import('../src/modules/character-builder/engine/custom.ts')
@@ -70,16 +71,26 @@ for (const mesa of MESA_IDS.filter((m) => !onlyMesa || m === onlyMesa)) {
             const build = await readBuild(mesa, meta.id)
             const sheet = await readSheet(mesa, meta.slug)
             const draft = build.state
+            const notes = []
             fs.writeFileSync(`backups/build-${mesa}-${meta.slug}-rev${build.rev}-${stamp}.json`, JSON.stringify({ mesa, id: meta.id, rev: build.rev, state: draft }, null, 1))
-            const sheetLevel = sheet.json.build.level
-            const fresh = (await importFromCatalog(sheet.json, { reader, mesaRules, homebrew })).state
+            // Ficha republicada pelo Criador antigo perdeu as escolhas filhas (ordem druídica, Basic Wilding, inatos):
+            // a fonte do reimport é a última versão que veio do Pathbuilder, e só até o nível dela.
+            let source = sheet.json
+            if (source.build?.covil) {
+                const { data } = await supabase().from('sheet_versions').select('json').eq('mesa', mesa).eq('slug', meta.slug).order('published_at', { ascending: false })
+                const pb = (data ?? []).find((v) => v.json?.build && !v.json.build.covil)
+                if (pb) { source = pb.json; notes.push(`fonte: versão do Pathbuilder (${pb.json.build.level}º)`) }
+            }
+            const sheetLevel = source.build.level
+            const fresh = (await importFromCatalog(source, { reader, mesaRules, homebrew })).state
             const before = await compileFromCatalog(draft, { reader, mesaRules, homebrew })
             const edited = editedKeys(draft)
             const playerSkills = [...edited].some((k) => SKILL_KEY.test(k))
-            const notes = []
 
             // 1. Talento caseiro → catálogo.
-            let next = relinkCustomFeats(draft, before.index)
+            // Pelo índice do reimport também: a lista de um arquétipo só carrega com a dedicação já ligada ao catálogo.
+            const freshIndex = (await compileFromCatalog(fresh, { reader, mesaRules, homebrew })).index
+            let next = relinkCustomFeats(relinkCustomFeats(draft, freshIndex), before.index)
             const relinked = Object.keys(draft.choices).filter((k) => draft.choices[k] !== next.choices[k])
             if (relinked.length) notes.push(`religados: ${relinked.map((k) => `${k}=${draft.choices[k].name}`).join(', ')}`)
             const choices = { ...next.choices }
@@ -148,6 +159,7 @@ for (const mesa of MESA_IDS.filter((m) => !onlyMesa || m === onlyMesa)) {
             const pend = (c) => c.compiled.pending.length
             console.log(`\n${drops.length ? '✗' : '✓'} ${mesa}/${meta.slug} (rev ${build.rev}, ficha ${sheetLevel}, rascunho ${draft.level}) pendências ${pend(before)}→${pend(after)}`)
             for (const n of notes) console.log(`    ${n}`)
+            if (process.env.PEND) console.log('    pendências:', after.compiled.pending.map((x) => x.key).join(', '))
             for (const d of drops) console.log(`    QUEDA ${d}`)
             if (process.env.DEBUG && drops.length) {
                 const sk = SKILLS
