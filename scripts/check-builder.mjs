@@ -1660,5 +1660,37 @@ const synthFeat = (id, name, level, archetype, traits = ['Archetype'], extra = {
     for (const skill of SKILLS) expect(`rótulo de ${skill.key} igual ao da Ficha`, SKILL_LABEL[skill.key], skill.label)
 }
 
+// Golpe desarmado (auditoria 10–11): Powerful Fist dá d6 ao punho (Player Core 2 pg. 114) e Sneak Attack/Precision
+// valem também no punho, que é ágil e de acuidade (Player Core pg. 154 e 164). O retrato leva os dois à Ficha.
+{
+    console.log('Golpe desarmado')
+    const { exportBuild } = await import('../src/modules/character-builder/engine/export.ts')
+    const { unarmedAttacks } = await import('../src/modules/character-viewer/unarmed.ts')
+    const { compileEquipment } = await import('../src/modules/character-builder/engine/equipment.ts')
+    const uctx = { rules, tables: fixture['core/tables'], classOptions: fixture['core/class-features'] }
+    const fistOf = (out) => out.equipment.strikes.find((s) => s.key === 'fist')
+    const monk = find('core/classes', 'Monk')
+    const monkState = base({ class: { id: monk.id, keyAttribute: 'str' }, level: 1 })
+    const monkOut = compileBuild(monkState, uctx)
+    expect('monge 1: punho d6 no motor', fistOf(monkOut).die, 'd6')
+    const monkSheet = exportBuild(monkState, monkOut, { rules }).build
+    expect('…no retrato', monkSheet.covil.unarmed.find((u) => u.name === 'Fist').die, 'd6')
+    expect('…e na Ficha', unarmedAttacks(monkSheet).find((u) => u.en === 'Fist').damage.startsWith('1d6'), true)
+    const oldSheet = { ...monkSheet, covil: { ...monkSheet.covil, unarmed: monkSheet.covil.unarmed.map((u) => ({ ...u, die: 'd4' })) } }
+    expect('retrato antigo com d4: a Ficha aplica o d6 do Powerful Fist', unarmedAttacks(oldSheet).find((u) => u.en === 'Fist').damage.startsWith('1d6'), true)
+    expect('guerreiro (sem a característica): punho d4', fistOf(out).die, 'd4')
+    const rogue = find('core/classes', 'Rogue')
+    const dagger = fixture['items/weapons'].find((w) => w.id === 'item:weapon-358')
+    const rogueState = base({ class: { id: rogue.id, keyAttribute: 'dex' }, level: 11, inventory: [{ key: 'd', item: dagger.id, qty: 1, acquired: 'bought' }] })
+    const rogueOut = compileBuild(rogueState, uctx)
+    const daggerStrike = rogueOut.equipment.strikes.find((s) => s.key === 'd')
+    expect('ladino 11: Sneak Attack igual na adaga e no punho', [daggerStrike.extraDamage, fistOf(rogueOut).extraDamage], [['3d6 precision'], ['3d6 precision']])
+    const rogueSheet = exportBuild(rogueState, rogueOut, { rules }).build
+    expect('…o retrato leva o dano extra do punho à Ficha, uma vez só', unarmedAttacks(rogueSheet).find((u) => u.en === 'Fist').extraDamage, ['3d6 precision'])
+    const eqCtx = (features) => ({ level: 11, mod: { str: 1, dex: 4, con: 0, int: 0, wis: 0, cha: 0 }, attacks: { simple: 2, martial: 2, unarmed: 2 }, groupRanks: {}, specialization: 0, features })
+    const ranger = compileEquipment(base({ inventory: [{ key: 'd', item: dagger.id, qty: 1, acquired: 'bought' }] }), rules, eqCtx(['precision']), [])
+    expect('patrulheiro 11 (Precision): 2d8 na adaga e no punho', ranger.strikes.map((s) => s.extraDamage), [['2d8 precision'], ['2d8 precision']])
+}
+
 console.log(failures === 0 ? `\n${passed} conferências ok.` : `\n${failures} falha(s), ${passed} ok.`)
 process.exit(failures === 0 ? 0 : 1)

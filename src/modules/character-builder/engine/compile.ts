@@ -722,6 +722,8 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     const strikeFeatures = [
         ...(c?.features ?? []).filter((f) => f.level <= level).map((f) => f.name.toLowerCase()),
         ...classChoices.filter((x) => x.chosen && x.level <= level).map((x) => (rules.get(x.chosen)?.name ?? '').toLowerCase()),
+        // Monk Dedication concede a característica Powerful Fist (Player Core 2 pg. 179).
+        ...(feats.taken.some((t) => t.level <= level && /^monk dedication$/i.test(t.entry.name)) ? ['powerful fist'] : []),
     ]
     if (Object.keys(weaponRanks).length) proficiency.weapons = { ...weaponRanks }
     const equipment = compileEquipment(state, rules, { level, mod, attacks: proficiency.attacks, groupRanks, specialization, abp, features: strikeFeatures, weaponRanks }, warnings)

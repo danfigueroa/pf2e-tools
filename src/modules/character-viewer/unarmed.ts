@@ -203,7 +203,7 @@ export function unarmedAttacks(build: BuildInfo): UnarmedAttack[] {
 
     // Ficha aplicada pelo Criador: o motor já calculou os desarmados (`covil.unarmed`, CONTRATO-FICHA §7). O número
     // dele vale para o ataque de mesmo nome; o catálogo daqui fica como reserva para fichas do Pathbuilder.
-    const fromBuilder = new Map(((build as BuildInfo & { covil?: { unarmed?: { name: string; attack: number; damageBonus: number; die: string }[] } })
+    const fromBuilder = new Map(((build as BuildInfo & { covil?: { unarmed?: { name: string; attack: number; damageBonus: number; die: string; extraDamage?: string[] }[] } })
         .covil?.unarmed ?? []).map((u) => [u.name, u]))
 
     return collectGrants(build).map((grant, idx) => {
@@ -220,7 +220,9 @@ export function unarmedAttacks(build: BuildInfo): UnarmedAttack[] {
         const damage = flat === 0 ? dice : `${dice}${flat > 0 ? '+' : ''}${flat}`
 
         const computed = fromBuilder.get(b.en)
-        const builderDamage = computed ? `${strikingDice(runes.striking)}${computed.die}${computed.damageBonus === 0 ? '' : `${computed.damageBonus > 0 ? '+' : ''}${computed.damageBonus}`}` : null
+        // Retrato antigo do Criador gravou o punho em d4 mesmo com Powerful Fist: vale o d6 da característica.
+        const builderDie = computed && b.en === 'Fist' && powerfulFist && computed.die === 'd4' ? 'd6' : computed?.die
+        const builderDamage = computed ? `${strikingDice(runes.striking)}${builderDie}${computed.damageBonus === 0 ? '' : `${computed.damageBonus > 0 ? '+' : ''}${computed.damageBonus}`}` : null
         return {
             id: `${b.en}-${idx}`,
             name: b.name,
@@ -228,7 +230,8 @@ export function unarmedAttacks(build: BuildInfo): UnarmedAttack[] {
             attack: computed ? computed.attack : profMod + attackMod + runes.potency,
             damage: builderDamage ?? damage,
             damageType: b.damageType,
-            extraDamage: b.extraDamage,
+            // Do Criador vêm Sneak Attack e Precision do golpe (ligados só na situação, como nas armas).
+            extraDamage: computed?.extraDamage?.length ? [...(b.extraDamage ?? []), ...computed.extraDamage] : b.extraDamage,
             traits: [...b.traits, 'unarmed'].map((t) => TRAIT_LABELS[t] ?? t),
             map: agile ? '−4 / −8' : '−5 / −10',
             source: grant.source,

@@ -327,7 +327,7 @@ export function exportBuild(state: BuildState, compiled: Compiled, ctx: ExportCo
             slots: Object.fromEntries(compiled.taken.filter((t) => t.kind !== 'granted').map((t) => [t.entry.name, t.slot])),
             variants: compiled.featSlots.some((s) => s.kind === 'archetype') ? ['freeArchetype'] : [],
             mythic: compiled.classChoices.find((c) => c.type === 'mythic-calling')?.chosen ? { calling: name(compiled.classChoices.find((c) => c.type === 'mythic-calling')!.chosen!) } : null,
-            unarmed: eq.strikes.filter((s) => s.key === 'fist').map((s) => ({ name: s.name, die: s.die, attack: s.attack, damageBonus: s.damageBonus, damageType: s.damageType, traits: s.traits })),
+            unarmed: eq.strikes.filter((s) => s.key === 'fist').map((s) => ({ name: s.name, die: s.die, attack: s.attack, damageBonus: s.damageBonus, damageType: s.damageType, traits: s.traits, ...(s.extraDamage.length ? { extraDamage: s.extraDamage } : {}) })),
         },
     }
     return { success: true, build }

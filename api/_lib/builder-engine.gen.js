@@ -5621,21 +5621,22 @@ function compileEquipment(state, rules, ctx, warnings) {
       if (hit && !extraDamage.includes(hit)) extraDamage.push(hit);
     }
     if (noHit.length) warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref: "equipment", message: tr(`Efeito n\xE3o calculado: runas de ${name} sem dano fixo no acerto (${noHit.join(", ")}).`, `Effect not calculated: ${name}'s runes without flat hit damage (${noHit.join(", ")}).`) });
-    if (features.has("precision") && key !== "fist") extraDamage.push(`${ctx.level >= 19 ? 3 : ctx.level >= 11 ? 2 : 1}d8 precision`);
-    if (features.has("sneak attack") && key !== "fist" && (ranged || finesse || low.includes("agile"))) {
+    if (features.has("precision")) extraDamage.push(`${ctx.level >= 19 ? 3 : ctx.level >= 11 ? 2 : 1}d8 precision`);
+    if (features.has("sneak attack") && (ranged || finesse || low.includes("agile"))) {
       extraDamage.push(`${1 + [5, 11, 17].filter((l) => ctx.level >= l).length}d6 precision`);
     }
     for (const extra of inv?.weapon?.extraDamage ?? []) if (!extraDamage.includes(extra)) extraDamage.push(extra);
     const matEntry = inv?.material ? rules.get(inv.material.id) : void 0;
     const material = matEntry ? inv?.material?.grade ? `${matEntry.name} (${GRADE_LABEL[inv.material.grade]})` : matEntry.name : void 0;
     const display = [potency ? `+${potency}` : "", STRIKING_NAME[striking] ?? "", ...runes, material ?? "", name].filter(Boolean).join(" ");
+    const die = key === "fist" && features.has("powerful fist") ? "d6" : (w.die ?? "d4").replace(/^1/, "");
     return {
       key,
       name,
       display,
       category,
       group: w.group,
-      die: (w.die ?? "d4").replace(/^1/, ""),
+      die,
       dice: 1 + striking,
       damageType: w.damageType ?? "",
       attack,
@@ -6502,7 +6503,9 @@ function compileSnapshot(state, baseCtx) {
   }
   const strikeFeatures = [
     ...(c?.features ?? []).filter((f) => f.level <= level).map((f) => f.name.toLowerCase()),
-    ...classChoices.filter((x) => x.chosen && x.level <= level).map((x) => (rules.get(x.chosen)?.name ?? "").toLowerCase())
+    ...classChoices.filter((x) => x.chosen && x.level <= level).map((x) => (rules.get(x.chosen)?.name ?? "").toLowerCase()),
+    // Monk Dedication concede a característica Powerful Fist (Player Core 2 pg. 179).
+    ...feats.taken.some((t) => t.level <= level && /^monk dedication$/i.test(t.entry.name)) ? ["powerful fist"] : []
   ];
   if (Object.keys(weaponRanks).length) proficiency.weapons = { ...weaponRanks };
   const equipment = compileEquipment(state, rules, { level, mod, attacks: proficiency.attacks, groupRanks, specialization, abp, features: strikeFeatures, weaponRanks }, warnings);
@@ -7106,7 +7109,7 @@ function exportBuild(state, compiled, ctx) {
       slots: Object.fromEntries(compiled.taken.filter((t) => t.kind !== "granted").map((t) => [t.entry.name, t.slot])),
       variants: compiled.featSlots.some((s) => s.kind === "archetype") ? ["freeArchetype"] : [],
       mythic: compiled.classChoices.find((c) => c.type === "mythic-calling")?.chosen ? { calling: name(compiled.classChoices.find((c) => c.type === "mythic-calling").chosen) } : null,
-      unarmed: eq.strikes.filter((s) => s.key === "fist").map((s) => ({ name: s.name, die: s.die, attack: s.attack, damageBonus: s.damageBonus, damageType: s.damageType, traits: s.traits }))
+      unarmed: eq.strikes.filter((s) => s.key === "fist").map((s) => ({ name: s.name, die: s.die, attack: s.attack, damageBonus: s.damageBonus, damageType: s.damageType, traits: s.traits, ...s.extraDamage.length ? { extraDamage: s.extraDamage } : {} }))
     }
   };
   return { success: true, build };
