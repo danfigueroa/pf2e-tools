@@ -1765,6 +1765,20 @@ const synthFeat = (id, name, level, archetype, traits = ['Archetype'], extra = {
     expect('os dois Lores vão para o retrato', lores.every((ref) => sheet.lores.some(([name]) => name.toLowerCase() === ref.slice(5))), true)
 }
 
+// Aumento de perícia em Lore (auditoria 3, Player Core pg. 240): cada Lore é uma perícia, também para aumento.
+{
+    console.log('Aumento de perícia em Lore')
+    const { exportBuild } = await import('../src/modules/character-builder/engine/export.ts')
+    const loreAt = (out, ref) => out.skills.lores.find((l) => l.key === ref)?.rank ?? 0
+    const st = { ...hf, level: 3, choices: { ...hf.choices, 'skill-increase-3': { skills: ['lore:art'] } } }
+    const up = compileBuild(st, ctx)
+    expect('Lore do antecedente treinado → especialista no aumento do 3º', [loreAt(up, 'lore:art'), up.pending.some((p) => p.key === 'skill-increase-3')], [2, false])
+    const fresh = compileBuild({ ...hf, level: 3, choices: { ...hf.choices, 'skill-increase-3': { skills: ['lore:sailing'] } } }, ctx)
+    expect('Lore novo no aumento → treinado', loreAt(fresh, 'lore:sailing'), 1)
+    const sheet = exportBuild(st, up, { rules }).build
+    expect('…e o retrato leva o Lore especialista', sheet.lores.find(([n]) => /art/i.test(n))?.[1], 4)
+}
+
 // Golpe desarmado (auditoria 10–11): Powerful Fist dá d6 ao punho (Player Core 2 pg. 114) e Sneak Attack/Precision
 // valem também no punho, que é ágil e de acuidade (Player Core pg. 154 e 164). O retrato leva os dois à Ficha.
 {

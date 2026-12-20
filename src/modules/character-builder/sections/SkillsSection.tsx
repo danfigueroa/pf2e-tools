@@ -41,7 +41,9 @@ export function SkillsSection({ state, update, compiled, canEdit }: SectionProps
     const name = (lore[slot.key] ?? '').trim();
     if (!name) return;
     const ref = `lore:${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`;
-    if (ref !== 'lore:' && !slot.chosen.includes(ref)) setChoice(update, slot.key, { skills: slot.key === 'skills-dedication-2' ? [ref] : [...slot.chosen, ref] });
+    // Vaga de uma escolha só (aumento, dedicação): o Lore novo substitui a escolha.
+    const single = slot.count === 1 && (slot.kind === 'increase' || slot.key === 'skills-dedication-2');
+    if (ref !== 'lore:' && !slot.chosen.includes(ref)) setChoice(update, slot.key, { skills: single ? [ref] : [...slot.chosen, ref] });
     setLore({ ...lore, [slot.key]: '' });
   };
 
@@ -129,7 +131,10 @@ export function SkillsSection({ state, update, compiled, canEdit }: SectionProps
 
       {compiled.skillSlots.filter((s) => s.count > 0).map((slot) => {
         const left = Math.max(0, slot.count - slot.chosen.length);
-        const options = slot.loreOnly ? (slot.kind === 'increase' ? slot.options : []) : slot.options.length ? slot.options : SKILLS.map((s) => `skill:${s.key}`);
+        // Aumento sem restrição: as 16 perícias e os Lores do personagem (cada Lore é uma perícia, Player Core pg. 240).
+        const options = slot.loreOnly ? (slot.kind === 'increase' ? slot.options : [])
+          : slot.options.length ? slot.options
+          : [...SKILLS.map((s) => `skill:${s.key}`), ...(slot.kind === 'increase' ? lores.map((l) => l.key) : [])];
         const customLores = slot.chosen.filter((ref) => ref.startsWith('lore:') && !options.includes(ref));
         return (
           <Box key={slot.key} data-builder-slot={slot.key} sx={[cardSx, { p: 1.5, display: 'flex', flexDirection: 'column', gap: 1 }, left ? { border: `1.5px dashed ${gold.main}` } : {}]}>
@@ -167,7 +172,7 @@ export function SkillsSection({ state, update, compiled, canEdit }: SectionProps
                 );
               })}
             </Stack>
-            {slot.kind === 'train' && !slot.key.startsWith('class-skill') && slot.key !== 'skills-esoterica' && canEdit && (
+            {(slot.kind === 'train' ? !slot.key.startsWith('class-skill') && slot.key !== 'skills-esoterica' : !slot.options.length && !slot.loreOnly) && canEdit && (
               <Stack direction="row" spacing={1} sx={{ mt: 1.5 }}>
                 <TextField size="small" label={tr('Lore (nome)', 'Lore (name)')} value={lore[slot.key] ?? ''} sx={{ flex: 1, maxWidth: 280 }}
                   onChange={(e) => setLore({ ...lore, [slot.key]: e.target.value })} slotProps={{ htmlInput: { maxLength: 40 } }}
