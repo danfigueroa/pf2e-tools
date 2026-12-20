@@ -82,6 +82,23 @@
 
 `components/MythicPointsBar.tsx` chama `points.resetAll()` e `onNewDay()` na mesma confirmação. O jogador que atravessa dois dias de aventura numa sessão pode repor três pontos ao renovar seus usos diários. Na regra padrão cada personagem mítico começa a **sessão** com três pontos, com máximo de três. Conservar a devolução individual e oferecer controles independentes para iniciar sessão e renovar usos diários. Testar dois dias na mesma sessão e duas sessões no mesmo dia da aventura. [Mythic Points, War of Immortals p. 76](https://2e.aonprd.com/Rules.aspx?ID=3320)
 
+## Caso conferido em jogo: Blazing Bolt do Thalos
+
+No preset de nível 10, o bloco Psychic aprende *Blazing Bolt* no 2º rank e a Ficha a reconhece como assinatura nos ranks 2, 3, 4 e 5. A linha selecionada em `SpellsSection.tsx` transmite o rank da conjuração. O número de ações determina a versão da magia, e o rank do espaço determina sua elevação. Com duas ações, o acerto começa em 4d6 no 2º rank e ganha 2d6 por rank adicional. Cada raio faz seu próprio ataque contra um alvo diferente. O crítico dobra o dano do raio que acertou criticamente. [Blazing Bolt, Player Core p. 318](https://2e.aonprd.com/Spells.aspx?ID=1450)
+
+| Rank do espaço | Dano por acerto com duas ações |
+| --- | --- |
+| 2 | 4d6 |
+| 3 | 6d6 |
+| 4 | 8d6 |
+| 5 | 10d6 |
+
+**Diagnóstico.** Executei a fórmula de `actionVariants.ts` nos quatro ranks e obtive os valores acima. O cartão da rolagem inclui o rank no subtítulo, montado em `RollDialog.tsx`. Um cartão de rank 5 com 10d6 por raio está correto. Para fechar o caso individual, comparar o rank do cartão, o espaço efetivamente gasto e os dados de cada raio. Um espaço de 4º gasto com 10d6 de **dano-base** no mesmo raio demonstraria divergência no caminho de conjuração. O registro da rolagem relatada segue indisponível nesta auditoria.
+
+**Outra divergência no mesmo fluxo.** A regra permite abrir mão dos raios adicionais. O diálogo cria sempre tantos ataques quanto o número de ações e não pergunta quantos alvos distintos o jogador escolheu. Contra um único alvo, duas ações ainda aumentam o dano e permitem fazer apenas um ataque. Oferecer de um até o máximo de raios, mantendo o custo em ações e o dano por raio da versão conjurada. Testar também dois alvos, um acerto e uma falha, com a mesma penalidade de ataques múltiplos em ambos.
+
+**Cobertura.** O teste de rolagens passa a conferir explicitamente os ranks 4 e 5 com duas ações. O teste de elevação consultou 1.092 magias no índice da AON e passou nos 15 exemplos com valores esperados do livro. Das 578 entradas de elevação incremental avaliadas, 410 produziram cálculos automáticos (71%). Os demais controles em massa verificam propriedades como preservação do valor no rank base e crescimento dos valores. A conformidade de efeitos condicionais, alvos, custos e exceções requer casos específicos como este.
+
 ## Etapas de entrega e verificação
 
 1. **Reproduzir a ficha afetada.** Usar cópia do rascunho e do retrato publicado, com versão do catálogo e tela relatada. Registrar, antes e depois do avanço, o trio vaga, escolha e pendência. Repetir com um dos seis presets como controle. Isso distingue uma omissão visual de uma falha de dados antes de qualquer alteração em ficha de jogador.
