@@ -1056,8 +1056,12 @@ export function compileInnate(sources: { entry: RuleEntry; level: number }[], st
     spells: (id: string) => RuleEntry | undefined
     /** Atributo da classe conjuradora (Mythic Magic usa ele; sem classe conjuradora, Carisma). */
     castingAttribute?: AttributeKey | null
+    /** Maior proficiência em ataque e CD de magia que o personagem já tem (classe ou arquétipo). */
+    spellRank?: Rank
 }, pending: Pending[], warnings: Warning[], used: Set<string>, missing: Set<string>): InnateCaster[] {
-    const rank: Rank = ctx.level >= 12 ? 2 : 1
+    // Player Core pg. 298: as inatas dão treinado em ataque e CD de magia, especialista no 12º. Ataque e CD de magia são
+    // uma estatística só, então vale o maior entre esse piso e o grau que a conjuração da classe já deu.
+    const rank = Math.max(ctx.level >= 12 ? 2 : 1, ctx.spellRank ?? 0) as Rank
     const out: InnateCaster[] = []
     const seen = new Set<string>()
     for (const { entry, level: at } of sources) {

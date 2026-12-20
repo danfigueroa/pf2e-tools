@@ -5085,7 +5085,7 @@ function compileArchetypeCasters(state, taken, ctx, pending, warnings, used) {
   return out;
 }
 function compileInnate(sources, state, ctx, pending, warnings, used, missing) {
-  const rank = ctx.level >= 12 ? 2 : 1;
+  const rank = Math.max(ctx.level >= 12 ? 2 : 1, ctx.spellRank ?? 0);
   const out = [];
   const seen = /* @__PURE__ */ new Set();
   for (const { entry: entry2, level: at } of sources) {
@@ -6647,7 +6647,8 @@ function compileSnapshot(state, baseCtx) {
       mod,
       skillRank: (s) => skills.result.rank[s] ?? 0,
       spells: (id2) => rules.get(id2),
-      castingAttribute: casters[0]?.attribute ?? null
+      castingAttribute: casters[0]?.attribute ?? null,
+      spellRank: Math.max(proficiency.spell, ...casters.map((x) => x.rank))
     },
     pending,
     warnings,

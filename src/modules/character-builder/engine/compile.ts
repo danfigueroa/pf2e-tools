@@ -849,7 +849,8 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     // ranks finais.
     const innate = compileInnate([...(heritage ? [{ entry: heritage, level: 1 }] : []), ...feats.taken.map((t) => ({ entry: t.entry, level: t.level }))],
         state, { level, mod, skillRank: (s) => skills.result.rank[s as keyof typeof skills.result.rank] ?? 0, spells: (id) => rules.get(id),
-            castingAttribute: casters[0]?.attribute ?? null },
+            castingAttribute: casters[0]?.attribute ?? null,
+            spellRank: Math.max(proficiency.spell, ...casters.map((x) => x.rank)) as Rank },
         pending, warnings, used, missingRefs)
     // 5. Derivados.
     const part = (label: string, value: number) => ({ label, value })

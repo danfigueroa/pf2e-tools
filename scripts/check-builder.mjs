@@ -879,9 +879,9 @@ expect('Cleric conhece a lista divina inteira (Player Core pg. 108)', knownOf('C
     const innateRules = buildRulesIndex([...Object.values(fixture).filter(Array.isArray), [gnomeFeat, sense, seerElf]], fixture['core/languages'])
     const { compileInnate } = await import('../src/modules/character-builder/engine/spells.ts')
     const mod = { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 3 }
-    const run = (sources, level, choices = {}, arcana = 1) => {
+    const run = (sources, level, choices = {}, arcana = 1, spellRank) => {
         const pending = [], warnings = [], used = new Set(), missing = new Set()
-        const out = compileInnate(sources.map((entry) => ({ entry, level: 1 })), base({ level, choices }), { level, mod, skillRank: (s) => (s === 'arcana' ? arcana : 0), spells: (id) => innateRules.get(id) }, pending, warnings, used, missing)
+        const out = compileInnate(sources.map((entry) => ({ entry, level: 1 })), base({ level, choices }), { level, mod, skillRank: (s) => (s === 'arcana' ? arcana : 0), spells: (id) => innateRules.get(id), spellRank }, pending, warnings, used, missing)
         return { out, pending, warnings, used, missing }
     }
     const pick = run([gnomeFeat], 1)
@@ -891,6 +891,13 @@ expect('Cleric conhece a lista divina inteira (Player Core pg. 108)', knownOf('C
     expect('CD inata = 10 + nível + treinado + CAR', [chosen.out[0].dc, chosen.out[0].attack, chosen.out[0].attribute], [10 + 5 + 2 + 3, 5 + 2 + 3, 'cha'])
     expect('a escolha conta como usada (não vira órfã)', chosen.used.has('innate:feat:feat-4425:0:0'), true)
     expect('no 12º nível, especialista', run([gnomeFeat], 12).out[0].rank, 2)
+    // Ataque e CD de magia são uma estatística só (Player Core pg. 298): vale o grau da classe quando é maior, e o
+    // atributo segue Carisma (auditoria 12).
+    const innateAt = (level, spellRank) => { const c = run([gnomeFeat], level, {}, 1, spellRank).out[0]; return [c.rank, c.attack, c.dc, c.attribute] }
+    expect('mago especialista no 7º: inata especialista, com CAR', innateAt(7, 2), [2, 7 + 4 + 3, 10 + 7 + 4 + 3, 'cha'])
+    expect('mestre no 15º', innateAt(15, 3), [3, 15 + 6 + 3, 10 + 15 + 6 + 3, 'cha'])
+    expect('lendário no 19º', innateAt(19, 4), [4, 19 + 8 + 3, 10 + 19 + 8 + 3, 'cha'])
+    expect('sem classe conjuradora: treinado no 11º, especialista no 12º', [innateAt(11, 0)[0], innateAt(12, 0)[0]], [1, 2])
     const wrong = run([gnomeFeat], 1, { 'innate:feat:feat-4425:0:0': { id: 'spell:spell-1554' } })
     expect('Heal não é truque primal: avisa', wrong.warnings.some((w) => w.code === 'INNATE_CHOICE'), true)
     expect('Arcane Sense treinado: detect magic no rank 1', run([sense], 7).out[0].spells[0].rank, 1)
