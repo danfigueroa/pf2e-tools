@@ -1274,9 +1274,14 @@ ok(spellstrike.spellstrikeIssue({ name: 'X', actions: 'Two Actions to Three Acti
     for (const who of Object.keys(party)) eq(opt(who, 'spell-attack'), null, `${who}: sem ✦ no ataque de magia`)
     // Perícia e salvaguarda: Rewrite Fate, todo mundo tem.
     for (const who of Object.keys(party)) eq(opt(who, 'check'), 'Rewrite Fate', `${who}: ✦ nos testes pelo Rewrite Fate`)
-    // Iniciativa e Sense Motive: Ears (Brukuthur, Ghan, Nathaniel), os outros caem no Rewrite Fate.
+    // Iniciativa e Sense Motive (Percepção): só o Ears; o Rewrite Fate é de perícia e salvaguarda (War of Immortals pg. 78).
     for (const who of ['brukuthur', 'ghan', 'nathaniel']) eq(opt(who, 'initiative'), 'Ears that Hear the Truth', `${who}: ✦ da Percepção de iniciativa é o Ears`)
-    for (const who of ['ceros', 'eldarion', 'thalos']) eq(opt(who, 'initiative'), 'Rewrite Fate', `${who}: sem Ears, a iniciativa cai no Rewrite Fate`)
+    for (const who of ['ceros', 'eldarion', 'thalos']) {
+        eq(opt(who, 'initiative'), null, `${who}: sem Ears, a Percepção de iniciativa não tem ✦`)
+        eq(opt(who, 'sense-motive'), null, `${who}: sem Ears, o Sense Motive não tem ✦`)
+        eq(opt(who, 'perception'), null, `${who}: Percepção comum não tem Rewrite Fate`)
+        eq(opt(who, 'initiative-skill'), 'Rewrite Fate', `${who}: iniciativa por perícia é teste de perícia: Rewrite Fate`)
+    }
     eq(opt('eldarion', 'jump'), 'Feet that Stride the Sky', 'Eldarion: ✦ no salto pelo Feet')
     eq(opt('ceros', 'swim'), 'Arms that Cut the Waves', 'Ceros: ✦ na natação pelo Arms')
     eq(opt('ghan', 'jump'), 'Rewrite Fate', 'Ghan: salto sem Feet cai no Rewrite Fate')

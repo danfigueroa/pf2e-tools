@@ -3,9 +3,9 @@
  *
  * O ✦ aparecia em toda rolagem de personagem mítico, mas pelas regras (War of Immortals) cada
  * uso depende de um talento:
- * - **Rewrite Fate** (todo personagem mítico ganha, War of Immortals pg. 77 — vale mesmo quando a ficha
- *   não traz a habilidade, como as exportadas pelo Criador): reroda um teste de perícia ou uma salvaguarda com
- *   proficiência mítica. Não vale para ataque.
+ * - **Rewrite Fate** (todo personagem mítico ganha, War of Immortals pg. 77–78 — vale mesmo quando a ficha
+ *   não traz a habilidade, como as exportadas pelo Criador): ação livre DEPOIS do resultado; rerrola um teste de perícia
+ *   ou uma salvaguarda com proficiência mítica e fica com o novo. Não vale para ataque nem Percepção.
  * - **Mythic Strike** (1 ação — o próprio Golpe): o único ✦ de ataque com arma. Brukuthur,
  *   Nathaniel e Thalos não têm.
  * - **Ears that Hear the Truth**: Sense Motive e a Percepção da iniciativa.
@@ -17,14 +17,13 @@
  * - **Unbelievably Believable**: Mentir, Causar Impressão, Pedir e Coletar Informações (o Loki).
  * - Ataque de magia: nenhum — o Mythic Magic já conjura com proficiência mítica.
  *
- * Quem não tem o talento do contexto não vê o botão. Onde dois valem (Percepção de iniciativa:
- * Ears OU Rewrite Fate), vence o mais específico.
+ * Quem não tem o talento do contexto não vê o botão. Onde dois valem, vence o mais específico.
  */
 import { parseFeatEntry, type BuildInfo } from '../../pathbuilder/types'
 import { tr } from '../../i18n'
 import { isMythicCharacter } from './helpers'
 
-export type MythicContext = 'check' | 'strike' | 'spell-attack' | 'initiative' | 'initiative-skill' | 'sense-motive' | 'jump' | 'swim' | 'influence' | 'recall'
+export type MythicContext = 'check' | 'perception' | 'strike' | 'spell-attack' | 'initiative' | 'initiative-skill' | 'sense-motive' | 'jump' | 'swim' | 'influence' | 'recall'
 
 export interface MythicOption {
     /** O talento que permite. */
@@ -60,8 +59,11 @@ const NOTES: Record<string, string> = {
     'Prescience': tr('Prescience: +1 de status na CA e em todas as salvaguardas até o fim do primeiro turno.', 'Prescience: +1 status bonus to AC and all saving throws until the end of the first turn.'),
 }
 
-/** Contextos que também são teste de perícia, onde o Rewrite Fate serve de reserva. */
-const SKILL_CONTEXTS: ReadonlySet<MythicContext> = new Set(['check', 'initiative', 'initiative-skill', 'sense-motive', 'jump', 'swim', 'influence', 'recall'])
+/**
+ * Contextos que são teste de perícia ou salvaguarda, onde o Rewrite Fate serve de reserva (War of Immortals pg. 78).
+ * Percepção fica de fora: a da iniciativa e o Sense Motive só pelo Ears that Hear the Truth.
+ */
+const SKILL_CONTEXTS: ReadonlySet<MythicContext> = new Set(['check', 'initiative-skill', 'jump', 'swim', 'influence', 'recall'])
 
 export function mythicOptionFor(build: BuildInfo, context: MythicContext): MythicOption | null {
     const specific = SPECIFIC[context]?.find((name) => has(build, name))

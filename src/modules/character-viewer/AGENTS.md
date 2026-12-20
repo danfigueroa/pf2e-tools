@@ -190,10 +190,12 @@ O custo vem da **própria AON** (`actions`, `traits`, `trigger`, `frequency`, e 
 - "Uma vez por dia": campo `uses` (`{ nome: vezes }`); "Usada hoje ↺" devolve; o **Novo dia** zera e fica habilitado com qualquer uso marcado.
 - Atividade que inclui um Golpe (Sudden Charge, Vicious Swing…): deixa o Golpe pago (`prepayStrike`, 90 s, `takePrepaidStrike`).
 - Item: "Usar/Beber" gasta a ação da AON; Desfazer devolve.
-- **✦ estrito** (`mythicUse.ts`): só onde um talento da ficha permite, com o nome dele — Rewrite Fate (perícia, salvaguarda,
-  Percepção), Mythic Strike (Golpe; Brukuthur, Nathaniel e Thalos não têm), Ears that Hear the Truth, Unbelievably Believable
+- **✦ estrito** (`mythicUse.ts`): só onde um talento da ficha permite, com o nome dele — Rewrite Fate (perícia e
+  salvaguarda; nunca Percepção), Mythic Strike (Golpe; Brukuthur, Nathaniel e Thalos não têm), Ears that Hear the Truth, Unbelievably Believable
   (`influence`), Feet that Stride the Sky/Arms that Cut the Waves, Prescience (`initiative-skill`), Sage's Calling (`recall`).
-  Nenhum em ataque de magia. O ✦ troca a proficiência; não é reroll.
+  Nenhum em ataque de magia. Os outros ✦ trocam a proficiência na primeira rolagem.
+  Ofereça o Rewrite Fate só DEPOIS do d20 (`CheckBody` segura o resultado, envia um só e anota o original), porque a
+  regra é rerrolar vendo o resultado e ficar com o novo (War of Immortals pg. 78); custos e cura saem uma vez.
   Rewrite Fate vale para todo mítico (War of Immortals pg. 77), mesmo sem estar em `specials`: o Criador não o exporta.
 - Ação de perícia (`skillActions.ts`): chip opcional, desligado. Keen Recollection libera Recall Knowledge em qualquer perícia;
   Tamper exige o talento (`SkillAction.feat`).

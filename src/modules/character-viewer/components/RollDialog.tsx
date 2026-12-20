@@ -1,5 +1,5 @@
 import { useRollerIdentity } from '../playerDice'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
     Alert,
     Box,
@@ -382,13 +382,99 @@ const CheckBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
     // Qual talento libera o ✦ desta rolagem: Ears na Percepção de iniciativa e no Sense Motive,
     // Feet/Arms no salto e na natação, Prescience na iniciativa, Sage's Calling no Recall Knowledge,
     // Rewrite Fate nos demais testes.
+    // Percepção não é perícia nem salvaguarda: o Rewrite Fate não vale nela (War of Immortals pg. 78).
     const mythicContext: MythicContext = healMode ? 'check'
-        : skillAction?.mythic ?? (initiative && canInitiative ? (check.en === 'Perception' ? 'initiative' : 'initiative-skill') : 'check')
+        : skillAction?.mythic ?? (initiative && canInitiative ? (check.en === 'Perception' ? 'initiative' : 'initiative-skill') : check.en === 'Perception' ? 'perception' : 'check')
     // Assurance não rola: não há o que o ✦ refazer.
     // Wish for Luck: salvaguarda e perícia (Percepção não é perícia). Fora do Tratar Ferimentos (o grau da cura sai
     // do d20 lá dentro) e do Assurance (não rola). Fortuna não soma com o Rewrite Fate (que também é): com o chip, sem ✦.
     const fortune = useFortune(build, mods, mythicPoints, check.en === 'Perception' || healMode || assuranceOn ? null : isSave ? 'save' : 'skill')
     const mythicOption = assuranceOn || fortune.active ? null : mythicOptionFor(build, mythicContext)
+    // Rewrite Fate (War of Immortals pg. 78): ação livre DEPOIS de ver o resultado — rerrola com proficiência mítica e fica
+    // com o novo, mesmo pior. Então o ✦ não vem antes do d20: o resultado espera a escolha e só um vai para a mesa.
+    const rewrite = mythicOption?.feat === 'Rewrite Fate' ? mythicOption : null
+    const firstOption = rewrite ? null : mythicOption
+    type Rolled = { roll: TableRoll; heal?: ReturnType<typeof treatWoundsRoll> }
+    const [rolled, setRolled] = useState<Rolled | null>(null)
+    const committed = useRef(false)
+    const sub = [skillAction?.label, initiative && canInitiative ? tr('iniciativa', 'initiative') : null].filter(Boolean).join(' · ') || undefined
+    const make = (mythic: boolean): Rolled => {
+        if (healMode && canTreat) {
+            const heal = treatWoundsRoll(who, parts, treatOption, mythic ? check.mythicDelta : null, { mode: healMode, hour, risky: riskyOn, godless: onSelf && hasGodlessHealing(build), assurance: assuranceOn ? assur.proficiency : undefined })
+            return { roll: heal.roll, heal }
+        }
+        return {
+            roll: assuranceOn
+                ? assuranceRoll(who, check.label, assur.proficiency, [sub, 'Assurance'].filter(Boolean).join(' · '))
+                : fortune.apply({
+                    ...checkRoll(who, check.label, parts, mythic ? check.mythicDelta : null, sub, initiative && canInitiative),
+                    ...(mythic && mythicOption?.note ? { note: mythicOption.note } : {}),
+                }),
+        }
+    }
+    // Custos (ações, estratagema) e a cura saem uma vez só, com o resultado que vale.
+    const commit = ({ roll, heal }: Rolled, mythic: boolean) => {
+        if (committed.current) return
+        committed.current = true
+        if (stratagemPay > 0) actions.spend(stratagemPay, 'any')
+        if (heal) {
+            if (healCost > 0) actions.spend(healCost, 'any')
+            if (onSelf) {
+                // Risky Surgery corta ANTES da cura, e o PV temporário absorve o corte. Duas
+                // escritas seguidas no hook se atropelariam (cada uma parte do PV de antes do
+                // clique), então a conta inteira vai numa só.
+                let { current, temp } = hp
+                const cut = heal.selfDamage + Math.max(0, -heal.delta)
+                const absorbed = Math.min(temp, cut)
+                temp -= absorbed
+                current = Math.max(0, current - (cut - absorbed))
+                if (heal.delta > 0) current = Math.min(characterMaxHp(build, mods.hpMaxDelta), current + heal.delta)
+                if (current !== hp.current || temp !== hp.temp) hp.restoreHp({ current, temp })
+                if (heal.removesWounded && wounded > 0) conditions.setCondition('wounded', 0)
+            }
+        } else if (skillAction && skillAction.actions > 0) payTime(actions, { kind: 'actions', n: skillAction.actions }, undefined, [], [])
+        send(roll, mythic)
+    }
+    // Fechar com o resultado na tela não o esconde da mesa: vale o que saiu.
+    const pendingRef = useRef<Rolled | null>(null)
+    pendingRef.current = rolled
+    const commitRef = useRef(commit)
+    commitRef.current = commit
+    useEffect(() => () => { if (pendingRef.current) commitRef.current(pendingRef.current, false) }, [])
+    if (rolled) {
+        const c = rolled.roll.check
+        return (
+            <>
+                <RollTitle color={who.color}>{check.label}</RollTitle>
+                <DialogContent>
+                    <Stack spacing={1.25} sx={{ pt: 0.5 }}>
+                        <Typography sx={{ fontSize: 28, fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{c ? c.total : '—'}</Typography>
+                        {c && <Typography variant="body2" color="text.secondary">{tr(`d20 = ${c.d20}, ${signed(c.mod)}`, `d20 = ${c.d20}, ${signed(c.mod)}`)}</Typography>}
+                        <Typography variant="body2" color="text.secondary">
+                            {tr('Rewrite Fate (ação livre, fortuna): gaste 1 Ponto Mítico para rerrolar com proficiência mítica. Vale o novo resultado, mesmo que seja pior.',
+                                'Rewrite Fate (free action, fortune): spend 1 Mythic Point to reroll with mythic proficiency. The new result applies, even if it is worse.')}
+                        </Typography>
+                    </Stack>
+                </DialogContent>
+                <DialogActions disableSpacing sx={{ flexWrap: 'wrap', gap: 1, p: 1.5, borderTop: `1px solid ${rule}`, '& button': { minHeight: 44, borderRadius: 2 } }}>
+                    <Button variant="outlined" disabled={mythicPoints.available === 0} sx={{ color: MYTHIC_COLOR, borderColor: MYTHIC_COLOR, mr: 'auto' }}
+                        onClick={() => {
+                            setRolled(null)
+                            pendingRef.current = null
+                            const again = make(true)
+                            const was = c ? tr(`Rewrite Fate: rerrolou ${c.total} (d20 ${c.d20}); vale este`, `Rewrite Fate: rerolled ${c.total} (d20 ${c.d20}); this one applies`) : 'Rewrite Fate'
+                            commit({ ...again, roll: { ...again.roll, note: [again.roll.note, was].filter(Boolean).join(' · ') } }, true)
+                        }}>
+                        {mythicPoints.available === 0 ? tr('✦ Rewrite Fate · sem Pontos Míticos', '✦ Rewrite Fate · no Mythic Points')
+                            : tr(`✦ Rewrite Fate ${signed(total + (check.mythicDelta ?? 0))} · ${mythicPoints.available} pt`, `✦ Rewrite Fate ${signed(total + (check.mythicDelta ?? 0))} · ${mythicPoints.available} pt`)}
+                    </Button>
+                    <Button variant="contained" onClick={() => { const r = rolled; setRolled(null); pendingRef.current = null; commit(r, false) }}>
+                        {tr('Manter e enviar à mesa', 'Keep and send to the table')}
+                    </Button>
+                </DialogActions>
+            </>
+        )
+    }
     return (
         <>
             <RollTitle color={who.color}>{tr('Rolar ', 'Roll ')}{check.label}</RollTitle>
@@ -601,44 +687,17 @@ const CheckBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
                 </Stack>
             </DialogContent>
             <RollActions
-                mythicOption={mythicOption}
+                mythicOption={firstOption}
                 total={total}
                 mythicDelta={check.mythicDelta}
                 mythicPoints={mythicPoints}
                 onClose={onClose}
                 label={assuranceOn ? tr(`Usar Assurance · ${assur.total}`, `Use Assurance · ${assur.total}`) : undefined}
                 onRoll={(mythic) => {
-                    if (stratagemPay > 0) actions.spend(stratagemPay, 'any')
-                    if (healMode && canTreat) {
-                        const out = treatWoundsRoll(who, parts, treatOption, mythic ? check.mythicDelta : null, { mode: healMode, hour, risky: riskyOn, godless: onSelf && hasGodlessHealing(build), assurance: assuranceOn ? assur.proficiency : undefined })
-                        if (healCost > 0) actions.spend(healCost, 'any')
-                        if (onSelf) {
-                            // Risky Surgery corta ANTES da cura, e o PV temporário absorve o corte. Duas
-                            // escritas seguidas no hook se atropelariam (cada uma parte do PV de antes do
-                            // clique), então a conta inteira vai numa só.
-                            let { current, temp } = hp
-                            const cut = out.selfDamage + Math.max(0, -out.delta)
-                            const absorbed = Math.min(temp, cut)
-                            temp -= absorbed
-                            current = Math.max(0, current - (cut - absorbed))
-                            if (out.delta > 0) current = Math.min(characterMaxHp(build, mods.hpMaxDelta), current + out.delta)
-                            if (current !== hp.current || temp !== hp.temp) hp.restoreHp({ current, temp })
-                            if (out.removesWounded && wounded > 0) conditions.setCondition('wounded', 0)
-                        }
-                        send(out.roll, mythic)
-                        return
-                    }
-                    if (skillAction && skillAction.actions > 0) payTime(actions, { kind: 'actions', n: skillAction.actions }, undefined, [], [])
-                    const sub = [skillAction?.label, initiative && canInitiative ? tr('iniciativa', 'initiative') : null].filter(Boolean).join(' · ') || undefined
-                    send(
-                        assuranceOn
-                            ? assuranceRoll(who, check.label, assur.proficiency, [sub, 'Assurance'].filter(Boolean).join(' · '))
-                            : fortune.apply({
-                                ...checkRoll(who, check.label, parts, mythic ? check.mythicDelta : null, sub, initiative && canInitiative),
-                                ...(mythic && mythicOption?.note ? { note: mythicOption.note } : {}),
-                            }),
-                        mythic,
-                    )
+                    const r = make(mythic)
+                    // Com o Rewrite Fate à mão e ponto para gastar, o resultado espera a escolha antes de ir à mesa.
+                    if (!mythic && rewrite && check.mythicDelta != null && mythicPoints.available > 0 && r.roll.check) setRolled(r)
+                    else commit(r, mythic)
                 }}
             />
         </>
