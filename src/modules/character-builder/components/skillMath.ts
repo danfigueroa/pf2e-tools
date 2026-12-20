@@ -1,6 +1,7 @@
 import { tr } from '../../../i18n';
 import { attributeLabel } from '../engine/attributes';
 import { proficiencyBonus, rankName } from '../engine/compile';
+import { loreName, SKILL_LABEL } from '../engine/skills';
 import { SKILL_ATTRIBUTE, type BreakdownPart, type Compiled, type Rank, type SkillKey } from '../engine/types';
 
 /** A conta de uma perícia (Player Core pg. 13): proficiência (nível + grau; 0 destreinado), atributo, itens/talentos e armadura. */
@@ -24,3 +25,6 @@ export function skillCheck(compiled: Compiled, key: SkillKey) {
   const penalty = compiled.skillPenalty?.[key] ?? 0;
   return { rank, attr, total: proficiencyBonus(rank, compiled.level) + mod + bonus + penalty, penalty, parts: skillParts(rank, compiled.level, attributeLabel(attr), mod, bonus, penalty) };
 }
+
+/** Nome de uma perícia ou Lore pela referência (`skill:arcana`, `lore:sailing`). */
+export const skillRefLabel = (ref: string) => (ref.startsWith('skill:') ? SKILL_LABEL[ref.slice(6) as SkillKey] ?? ref.slice(6) : tr(`Lore (${loreName(ref)})`, `${loreName(ref)} Lore`));

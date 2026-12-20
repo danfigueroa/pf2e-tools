@@ -49,9 +49,13 @@ export function SkillsSection({ state, update, compiled, canEdit }: SectionProps
   const sourceOf = new Map<string, string>();
   for (const a of compiled.automaticSkills) sourceOf.set(a.ref, a.source);
   for (const slot of compiled.skillSlots) for (const ref of slot.chosen) if (!sourceOf.has(ref)) sourceOf.set(ref, slot.label);
-  const trainSlots = compiled.skillSlots.filter((sl) => sl.kind === 'train' && sl.count > 0);
-  const trainLeft = trainSlots.reduce((n, sl) => n + Math.max(0, sl.count - sl.chosen.length), 0);
-  const trainTotal = trainSlots.reduce((n, sl) => n + sl.count, 0);
+  // O contador soma treinos e aumentos: com só o aumento do nível em aberto, ele precisa aparecer.
+  const leftOf = (kind: SkillSlot['kind']) => compiled.skillSlots.filter((sl) => sl.kind === kind).reduce((n, sl) => n + Math.max(0, sl.count - sl.chosen.length), 0);
+  const trainLeft = leftOf('train');
+  const increaseLeft = leftOf('increase');
+  const firstOpen = compiled.skillSlots.find((sl) => sl.count > sl.chosen.length);
+  const goToFirst = () => document.querySelector(`[data-builder-slot="${CSS.escape(firstOpen?.key ?? '')}"]`)
+    ?.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   const row = (key: string, name: string, attr: string, r: Rank, total: number, parts: BreakdownPart[], penalty = 0) => (
     <Box key={key} sx={{ ...cardSx, display: 'grid', alignItems: 'center', backgroundImage: r ? `linear-gradient(115deg, ${tint.green}, transparent)` : undefined, gridTemplateColumns: 'auto minmax(0,1fr) auto', gap: .75, p: 1.5, '&:hover': { borderColor: gold.main } }}>
       <SkillCrest skill={key.startsWith('skill:') ? key.slice(6) as SkillKey : undefined} trained={!!r} />
@@ -73,14 +77,17 @@ export function SkillsSection({ state, update, compiled, canEdit }: SectionProps
     <Stack spacing={1.5}>
       <TermStrip terms={[{ term: GLOSSARY.proficiency, label: tr('Proficiência', 'Proficiency') }, { term: GLOSSARY.skillIncreases, label: tr('Aumentos de perícia', 'Skill increases') }]} />
       <SkillReference skill={reading?.skill ?? null} name={reading?.name ?? ''} rank={reading?.rank ?? 0} onClose={() => setReading(null)} />
-      {trainLeft > 0 && (
-        <Box sx={{ px: 1.75, py: 1.5, display: 'flex', alignItems: 'center', gap: 1.5, border: `1.5px dashed ${gold.main}`, bgcolor: tint.gold, borderRadius: '6px' }}>
-          <PendCount n={trainLeft} />
+      {trainLeft + increaseLeft > 0 && (
+        <ButtonBase onClick={goToFirst} sx={{ px: 1.75, py: 1.5, display: 'flex', alignItems: 'center', gap: 1.5, border: `1.5px dashed ${gold.main}`, bgcolor: tint.gold, borderRadius: '6px', textAlign: 'left', font: 'inherit', color: 'inherit', width: 1 }}>
+          <PendCount n={trainLeft + increaseLeft} />
           <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-            <Box component="b" sx={{ fontSize: 15 }}>{tr(`${trainTotal - trainLeft} de ${trainTotal} treinos escolhidos`, `${trainTotal - trainLeft} of ${trainTotal} trainings chosen`)}</Box>
-            <Box component="span" sx={{ fontSize: 12, color: ink.secondary }}>{tr('Escolha nos cartões abaixo.', 'Choose in the cards below.')}</Box>
+            <Box component="b" sx={{ fontSize: 15 }}>{[
+              increaseLeft ? tr(`${increaseLeft} aumento(s) de perícia a escolher`, `${increaseLeft} skill increase(s) to choose`) : '',
+              trainLeft ? tr(`${trainLeft} treino(s) a escolher`, `${trainLeft} training(s) to choose`) : '',
+            ].filter(Boolean).join(' · ')}</Box>
+            <Box component="span" sx={{ fontSize: 12, color: ink.secondary }}>{tr('Toque para ir ao cartão, abaixo da lista.', 'Tap to go to the card, below the list.')}</Box>
           </Box>
-        </Box>
+        </ButtonBase>
       )}
       <Box sx={{ display: 'grid', gap: 1, gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,225px),1fr))' }}>
         {SKILLS.map((sk) => {

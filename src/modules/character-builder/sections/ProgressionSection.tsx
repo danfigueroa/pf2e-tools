@@ -24,6 +24,8 @@ import { cardSx, goldButtonSx, tint } from '../components/uiTokens';
 import type { DiffRow } from '../components/levelDiff';
 import { progressionOf, xpPlan } from '../engine/levelup';
 import { setChoice, setFeatChoice, type SectionProps } from './types';
+import { skillRefLabel } from '../components/skillMath';
+import type { BuilderTab } from '../tabs';
 
 const SAVES = [
   { value: 'fortitude', label: tr('Fortitude', 'Fortitude') },
@@ -57,6 +59,8 @@ export interface ProgressionProps extends SectionProps {
   /** O personagem um nível acima (para o cartão "próximo nível"). */
   next?: { compiled: Compiled; diff: DiffRow[] } | null;
   onLevelUp?: () => void;
+  /** Abre outra aba no cartão da escolha (o aumento de perícia do nível fica em Perícias). */
+  onOpen?: (tab: BuilderTab, key?: string) => void;
   /** Nome curto do personagem para o subtítulo do seletor. */
   who: string;
 }
@@ -73,7 +77,7 @@ const levelId = (n: number) => `plano-nivel-${n}`; // i18n-ok: id de âncora
  * O restante do plano fica recolhido até a pessoa pedir.
  */
 export function ProgressionSection(props: ProgressionProps) {
-  const { state, update, compiled, mesaRules, canEdit, index, feats, core, onChooseDedication, initialSlot, focusNonce, next, onLevelUp, who } = props;
+  const { state, update, compiled, mesaRules, canEdit, index, feats, core, onChooseDedication, initialSlot, focusNonce, next, onLevelUp, onOpen, who } = props;
   const initial = initialSlot ? compiled.featSlots.find((s) => s.key === initialSlot) : undefined;
   const [picking, setPicking] = useState<Picking>(initial && canEdit ? { kind: 'feat', slot: initial } : null);
   const [reading, setReading] = useState<Reading | null>(null);
@@ -225,7 +229,9 @@ export function ProgressionSection(props: ProgressionProps) {
     const saveChoices = compiled.saveChoices.filter((c) => c.level === lvl);
     const groupChoices = compiled.groupChoices.filter((c) => c.level === lvl);
     const children = compiled.featChildren.filter((c) => c.level === lvl);
-    if (!features.length && !slots.length && !classChoices.length && !saveChoices.length && !groupChoices.length && !children.length) return null;
+    // Aumentos e treinos de perícia do nível (os do 1º são da criação): a escolha fica em Perícias, o cartão leva até lá.
+    const skillSlots = lvl > 1 ? compiled.skillSlots.filter((s) => s.level === lvl && s.count > 0) : [];
+    if (!features.length && !slots.length && !classChoices.length && !saveChoices.length && !groupChoices.length && !children.length && !skillSlots.length) return null;
     return (
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0,1fr)', lg: 'repeat(2, minmax(0, 1fr))' }, gap: 1 }}>
@@ -259,6 +265,15 @@ export function ProgressionSection(props: ProgressionProps) {
                 look={name ? (bad ? 'warn' : 'filled') : planned ? 'plan' : 'todo'}
                 trailing={archetype ? <ContentBadge kind="trait">{archetype}</ContentBadge> : !name && !planned ? <PendCount n={1} /> : name ? chevron : undefined}
                 onClick={canEdit ? () => setPicking({ kind: 'feat', slot }) : undefined} />
+            );
+          })}
+          {skillSlots.map((sl) => {
+            const done = sl.chosen.length >= sl.count;
+            return (
+              <SlotCard key={sl.key} kicker={sl.label} emblem={<Crest active={done}><AutoStories /></Crest>}
+                name={sl.chosen.length ? sl.chosen.map(skillRefLabel).join(', ') : tr('Escolher em Perícias', 'Choose in Skills')}
+                look={done ? 'filled' : 'todo'} trailing={done ? chevron : <PendCount n={sl.count - sl.chosen.length} />}
+                onClick={onOpen ? () => onOpen('skills', sl.key) : undefined} />
             );
           })}
           {features.map((f) => (
@@ -331,6 +346,8 @@ export function ProgressionSection(props: ProgressionProps) {
   const future = Array.from({ length: Math.max(0, 20 - level - 1) }, (_, i) => level + 2 + i);
   const nextLevel = level < 20 ? level + 1 : null;
   const nextAsks = nextLevel ? compiled.featSlots.filter((s) => s.level === nextLevel) : [];
+  // O que o próximo nível pede além de talentos (aumento de perícia, treino pela INT), do personagem já um nível acima.
+  const nextSkillAsks = nextLevel ? (next?.compiled.skillSlots ?? []).filter((s) => s.level === nextLevel && s.count > 0) : [];
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -390,7 +407,11 @@ export function ProgressionSection(props: ProgressionProps) {
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1.75 }}>
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
               <Box component="span" sx={{ fontSize: 11, fontWeight: 700, letterSpacing: '.1em', textTransform: 'uppercase', color: ink.secondary }}>{tr('Pede', 'Asks for')}</Box>
-              {nextAsks.length === 0 && <Box sx={{ fontSize: 14, color: ink.secondary }}>{tr('Nenhum talento novo.', 'No new feat.')}</Box>}
+              {nextAsks.length + nextSkillAsks.length === 0 && <Box sx={{ fontSize: 14, color: ink.secondary }}>{tr('Nenhuma escolha nova.', 'No new choice.')}</Box>}
+              {nextSkillAsks.map((s) => (
+                <SlotCard key={s.key} look="plan" sx={{ minHeight: 44 }} name={s.label}
+                  why={tr('Escolhe-se em Perícias depois de subir.', 'Chosen in Skills after leveling up.')} />
+              ))}
               {nextAsks.map((s) => (
                 <SlotCard key={s.key} look="plan" sx={{ minHeight: 44 }} name={s.maxLevel ? `${s.label} (≤ ${s.maxLevel})` : featKindLabel(s.kind)}
                   onClick={canEdit ? () => setPicking({ kind: 'feat', slot: s }) : undefined} />

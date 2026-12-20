@@ -485,7 +485,7 @@ export function BuilderMode({ buildId }: { buildId: string }) {
         return (
           <ProgressionSection {...sectionProps} feats={rules.feats} who={who} onChooseDedication={chooseDedication}
             initialSlot={focus?.key} focusNonce={focus?.n}
-            next={next} onLevelUp={state.level < 20 ? () => setLevelUpOpen(true) : undefined} />
+            next={next} onLevelUp={state.level < 20 ? () => setLevelUpOpen(true) : undefined} onOpen={open} />
         );
     }
   };
