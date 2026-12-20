@@ -18,7 +18,7 @@
 - O punho do monge sai em d6 do Criador até a Ficha, e *Sneak Attack* e *Precision* valem também no desarmado (`f7dc305`).
 - As magias inatas usam o grau de conjuração da classe quando ele é maior (`93978c9`).
 - O *Awakened Animal* pede o tamanho e aplica os PV correspondentes (`66f7177`).
-- O *Reborn Soul* tem dois Saberes e aumentos restritos a eles no 3º, 7º e 15º (`e596177`), e a importação os preenche (`3674b63`). A mesa decidiu por um aumento automático para cada Saber, como dois *Additional Lore* (ver [REGRAS-CONSULTADAS.md](REGRAS-CONSULTADAS.md)).
+- O *Reborn Soul* tem dois Saberes e aumentos restritos a eles no 3º, 7º e 15º (`e596177`), e a importação os preenche (`3674b63`). A mesa decidiu por um aumento automático para cada Saber, como dois *Additional Lore* (`7917a27`; ver [REGRAS-CONSULTADAS.md](REGRAS-CONSULTADAS.md), `e921e61`).
 - O Volume conta dez itens leves como 1 e ignora a sobra (`bbfb8f4`). Os limites dependem do tamanho e dos aumentos de capacidade (`4a25a3c`).
 - Os achados estão documentados em [AUDITORIA-FICHA-E-EVOLUCAO.md](AUDITORIA-FICHA-E-EVOLUCAO.md) (`c26a77c`).
 
