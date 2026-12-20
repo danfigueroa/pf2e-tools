@@ -12,7 +12,7 @@
  * - **Prescience** (ação livre, ao rolar iniciativa): a iniciativa com proficiência mítica, por qualquer
  *   perícia, e +1 de status na CA e nas salvaguardas até o fim do primeiro turno. Vence o Ears na
  *   Percepção de iniciativa — o mesmo ponto rende mais. (O Woyd tem os dois.)
- * - **Sage's Calling** (chamado mítico): Recall Knowledge com proficiência mítica.
+ * - **Chamados míticos** (`callingOptionFor`): cada um nas ações do texto dele (matriz em `CALLINGS`).
  * - **Feet that Stride the Sky** / **Arms that Cut the Waves**: salto e natação.
  * - **Unbelievably Believable**: Mentir, Causar Impressão, Pedir e Coletar Informações (o Loki).
  * - Ataque de magia: nenhum — o Mythic Magic já conjura com proficiência mítica.
@@ -52,7 +52,6 @@ const SPECIFIC: Partial<Record<MythicContext, string[]>> = {
     'jump': ['Feet that Stride the Sky'],
     'swim': ['Arms that Cut the Waves'],
     'influence': ['Unbelievably Believable'],
-    'recall': ["Sage's Calling"],
 }
 
 const NOTES: Record<string, string> = {
@@ -70,4 +69,42 @@ export function mythicOptionFor(build: BuildInfo, context: MythicContext): Mythi
     if (specific) return { feat: specific, label: `✦ ${specific}`, ...(NOTES[specific] ? { note: NOTES[specific] } : {}) }
     if (SKILL_CONTEXTS.has(context) && (has(build, 'Rewrite Fate') || isMythicCharacter(build))) return { feat: 'Rewrite Fate', label: '✦ Rewrite Fate' }
     return null
+}
+
+/**
+ * Os 15 chamados míticos e as ações em que o Ponto Mítico dá proficiência mítica na primeira rolagem, pelo texto de
+ * cada um na AON (War of Immortals pp. 79–81; Revenge of the Runelords Player's Guide pp. 17–18). `action` é o id de
+ * `skillActions.ts` (Treat Wounds e Battle Medicine pelo modo de cura do diálogo); `skill`, o `check.en`.
+ * Conjurar ritual (Runelord) não passa por este diálogo.
+ */
+const CALLINGS: { name: string; applies: (skill: string, action: string | null, trained: boolean) => boolean; note?: string }[] = [
+    { name: "Acrobat's Calling", applies: (_s, a) => ['balance', 'maneuver-in-flight', 'tumble-through', 'long-jump'].includes(a ?? '') },
+    { name: "Artisan's Calling", applies: (_s, a) => ['craft', 'craft-art', 'repair'].includes(a ?? '') },
+    { name: "Bookkeeper's Calling", applies: (s, a, trained) => /\bLore\b/i.test(s) && trained && ['recall', 'earn-income'].includes(a ?? '') },
+    { name: "Caretaker's Calling", applies: (_s, a) => ['treat-disease', 'treat-poison', 'treat-wounds', 'battle-medicine'].includes(a ?? '') },
+    { name: "Demagogue's Calling", applies: (_s, a) => ['coerce', 'make-impression'].includes(a ?? '') },
+    { name: "Guardian's Calling", applies: (_s, a) => ['disarm', 'reposition', 'shove'].includes(a ?? ''),
+        note: tr("Guardian's Calling: com a proficiência mítica, vale contra criatura de qualquer tamanho.", "Guardian's Calling: at mythic proficiency, it works against a creature of any size.") },
+    { name: "Handler's Calling", applies: (_s, a) => a === 'command-animal' },
+    { name: "Hunter's Calling", applies: (_s, a) => a === 'seek' || a === 'track' },
+    { name: "Sage's Calling", applies: (_s, a) => a === 'recall' },
+    { name: "Thespian's Calling", applies: (s, a) => a === 'perform' || (a === 'earn-income' && s === 'Performance') },
+    { name: "Thief's Calling", applies: (_s, a) => a === 'lock' || a === 'steal' },
+    { name: "Doomsayer's Calling", applies: (_s, a) => ['repair', 'first-aid', 'treat-wounds'].includes(a ?? '') },
+    { name: "Dreamer's Calling", applies: (s, a) => (a === 'recall' && ['Arcana', 'Nature', 'Religion', 'Occultism'].includes(s)) || a === 'craft-art' },
+    { name: "Runelord's Calling", applies: (_s, a) => a === 'identify-magic' || a === 'learn-spell' },
+    { name: "Saga's Calling", applies: (s, a) => s === 'Performance' || a === 'gather-information' },
+]
+
+/** Os chamados do personagem: o do Criador (`covil.mythic.calling`) e os de `specials` (Pathbuilder). */
+export function callingsOf(build: BuildInfo): string[] {
+    const fromBuilder = (build as BuildInfo & { covil?: { mythic?: { calling?: string } | null } }).covil?.mythic?.calling
+    return CALLINGS.map((c) => c.name).filter((name) => (fromBuilder && norm(fromBuilder) === norm(name)) || has(build, name))
+}
+
+/** O chamado que dá a proficiência mítica neste teste (perícia `skill`, ação `action`), ou `null`. */
+export function callingOptionFor(build: BuildInfo, skill: string, action: string | null, trained = true): MythicOption | null {
+    const mine = new Set(callingsOf(build))
+    const c = CALLINGS.find((x) => mine.has(x.name) && x.applies(skill, action, trained))
+    return c ? { feat: c.name, label: `✦ ${c.name}`, ...(c.note ? { note: c.note } : {}) } : null
 }

@@ -71,7 +71,7 @@ import { DEBILITATIONS, hasDebilitatingStrike, hasPoisonWeapon, isSimplePoison, 
 import { initiativeBonus } from '../initiative'
 import { availableOptions, hasBattleMedicine, hasContinualRecovery, hasGodlessHealing, hasRiskySurgery, healActionCost, wardMedicTargets, type HealMode } from '../treatWounds'
 import { useConditions } from './useConditions'
-import { mythicOptionFor, type MythicContext, type MythicOption } from '../mythicUse'
+import { callingOptionFor, mythicOptionFor, type MythicContext, type MythicOption } from '../mythicUse'
 import { emotionSurgeFor } from '../relics'
 import { skillActionsFor } from '../skillActions'
 import { payTime } from './useSpellCast'
@@ -340,7 +340,9 @@ const CheckBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
     const wounded = mods.active.find((c) => c.id === 'wounded')?.value ?? 0
     const healCost = healMode ? healActionCost(healMode) : 0
     const healLacking = healCost > 0 ? actions.missing(healCost, 'any') : 0
-    const canInitiative = INITIATIVE_CHECKS.includes(check.en)
+    // Prescience (War of Immortals pg. 82) vale para a iniciativa, e o GM pode pedir a iniciativa por outra perícia: quem tem
+    // o talento marca qualquer perícia como iniciativa.
+    const canInitiative = INITIATIVE_CHECKS.includes(check.en) || (mythicOptionFor(build, 'initiative-skill')?.feat === 'Prescience' && !['Fortitude', 'Reflex', 'Will'].includes(check.en))
     // Iniciativa: Incredible Initiative e afins (circunstância, não empilham) entram na conta
     // só quando o teste está marcado como iniciativa — o memorial mostra de onde veio.
     const iniBonus = initiative && canInitiative ? initiativeBonus(build, check.en) : null
@@ -380,7 +382,7 @@ const CheckBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
     const who = useRollerIdentity(build)
     const send = useSend(mythicPoints, onClose)
     // Qual talento libera o ✦ desta rolagem: Ears na Percepção de iniciativa e no Sense Motive,
-    // Feet/Arms no salto e na natação, Prescience na iniciativa, Sage's Calling no Recall Knowledge,
+    // Feet/Arms no salto e na natação, Prescience na iniciativa, os chamados nas ações deles (abaixo),
     // Rewrite Fate nos demais testes.
     // Percepção não é perícia nem salvaguarda: o Rewrite Fate não vale nela (War of Immortals pg. 78).
     const mythicContext: MythicContext = healMode ? 'check'
@@ -389,7 +391,12 @@ const CheckBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
     // Wish for Luck: salvaguarda e perícia (Percepção não é perícia). Fora do Tratar Ferimentos (o grau da cura sai
     // do d20 lá dentro) e do Assurance (não rola). Fortuna não soma com o Rewrite Fate (que também é): com o chip, sem ✦.
     const fortune = useFortune(build, mods, mythicPoints, check.en === 'Perception' || healMode || assuranceOn ? null : isSave ? 'save' : 'skill')
-    const mythicOption = assuranceOn || fortune.active ? null : mythicOptionFor(build, mythicContext)
+    // Talento específico (Ears, Prescience, Feet…) primeiro; depois o chamado mítico da ação; por último o Rewrite Fate.
+    const actionId = healMode ? (healMode === 'battle' ? 'battle-medicine' : 'treat-wounds') : skillAction?.id ?? null
+    const baseOption = mythicOptionFor(build, mythicContext)
+    const callingOption = callingOptionFor(build, check.en, actionId, (check.rank ?? 0) > 0)
+    const mythicOption = assuranceOn || fortune.active ? null
+        : baseOption && baseOption.feat !== 'Rewrite Fate' ? baseOption : callingOption ?? baseOption
     // Rewrite Fate (War of Immortals pg. 78): ação livre DEPOIS de ver o resultado — rerrola com proficiência mítica e fica
     // com o novo, mesmo pior. Então o ✦ não vem antes do d20: o resultado espera a escolha e só um vai para a mesa.
     const rewrite = mythicOption?.feat === 'Rewrite Fate' ? mythicOption : null

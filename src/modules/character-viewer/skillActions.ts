@@ -5,8 +5,8 @@
  *
  * Só entra o que cabe no turno (1–3 ações). Atividade de minutos ou de exploração (Impersonate,
  * Craft, Repair, Track…) não tem custo em ações e fica de fora — com uma exceção: as que um talento
- * mítico deixa rolar com ✦ (Mentir, Causar Impressão, Coletar Informações, pelo Unbelievably
- * Believable) entram com `actions: 0` e a duração em `time`, só para escolher o ✦. Não gastam ação.
+ * mítico ou um chamado deixa rolar com ✦ (Mentir, Causar Impressão, Coletar Informações, Track, Repair, Craft, Coerce,
+ * Earn Income…) entram com `actions: 0` e a duração em `time`, só para escolher o ✦. Não gastam ação.
  */
 import { parseFeatEntry, type BuildInfo } from '../../pathbuilder/types'
 import type { MythicContext } from './mythicUse'
@@ -26,6 +26,9 @@ export interface SkillAction {
 }
 
 const recall: SkillAction = { id: 'recall', label: 'Recall Knowledge', actions: 1, mythic: 'recall' }
+const earnIncome: SkillAction = { id: 'earn-income', label: 'Earn Income', actions: 0, time: tr('dias', 'days') }
+const identifyMagic: SkillAction = { id: 'identify-magic', label: 'Identify Magic', actions: 0, time: tr('10 minutos', '10 minutes') }
+const learnSpell: SkillAction = { id: 'learn-spell', label: 'Learn a Spell', actions: 0, time: tr('1 hora', '1 hour') }
 
 /** Por `check.en` (o nome em inglês da perícia). */
 export const SKILL_ACTIONS: Readonly<Record<string, ReadonlyArray<SkillAction>>> = {
@@ -36,6 +39,7 @@ export const SKILL_ACTIONS: Readonly<Record<string, ReadonlyArray<SkillAction>>>
         { id: 'grapple', label: 'Grapple', actions: 1 },
         { id: 'high-jump', label: 'High Jump', actions: 2, mythic: 'jump' },
         { id: 'long-jump', label: 'Long Jump', actions: 2, mythic: 'jump' },
+        { id: 'reposition', label: 'Reposition', actions: 1 },
         { id: 'shove', label: 'Shove', actions: 1 },
         { id: 'swim', label: 'Swim', actions: 1, mythic: 'swim' },
         { id: 'trip', label: 'Trip', actions: 1 },
@@ -55,14 +59,20 @@ export const SKILL_ACTIONS: Readonly<Record<string, ReadonlyArray<SkillAction>>>
         { id: 'feint', label: 'Feint', actions: 1 },
         { id: 'lie', label: 'Lie', actions: 0, time: 'conversa', mythic: 'influence' },
     ],
-    Intimidation: [{ id: 'demoralize', label: 'Demoralize', actions: 1 }],
+    Intimidation: [
+        { id: 'coerce', label: 'Coerce', actions: 0, time: tr('1 minuto', '1 minute') },
+        { id: 'demoralize', label: 'Demoralize', actions: 1 },
+    ],
     Diplomacy: [
         { id: 'bon-mot', label: 'Bon Mot', actions: 1 },
         { id: 'request', label: 'Request', actions: 1, mythic: 'influence' },
         { id: 'make-impression', label: 'Make an Impression', actions: 0, time: tr('1 minuto', '1 minute'), mythic: 'influence' },
         { id: 'gather-information', label: 'Gather Information', actions: 0, time: tr('2 horas', '2 hours'), mythic: 'influence' },
     ],
-    Performance: [{ id: 'perform', label: 'Perform', actions: 1 }],
+    Performance: [
+        { id: 'perform', label: 'Perform', actions: 1 },
+        earnIncome,
+    ],
     Perception: [
         { id: 'seek', label: 'Seek', actions: 1 },
         { id: 'sense-motive', label: 'Sense Motive', actions: 1, mythic: 'sense-motive' },
@@ -76,19 +86,25 @@ export const SKILL_ACTIONS: Readonly<Record<string, ReadonlyArray<SkillAction>>>
     Medicine: [
         { id: 'first-aid', label: 'Administer First Aid', actions: 2 },
         { id: 'treat-poison', label: 'Treat Poison', actions: 1 },
+        { id: 'treat-disease', label: 'Treat Disease', actions: 0, time: tr('8 horas', '8 hours') },
     ],
-    Arcana: [recall],
-    Nature: [recall],
-    Occultism: [recall],
-    Religion: [recall],
+    Arcana: [recall, identifyMagic, learnSpell],
+    Nature: [recall, { id: 'command-animal', label: 'Command an Animal', actions: 1 }, identifyMagic, learnSpell],
+    Occultism: [recall, identifyMagic, learnSpell],
+    Religion: [recall, identifyMagic, learnSpell],
     Society: [recall],
-    Crafting: [recall, { id: 'tamper', label: tr('Tamper (contra a CD de Reflexos)', 'Tamper (against Reflex DC)'), actions: 1, feat: 'Tamper' }],
-    Survival: [],
+    Crafting: [recall, { id: 'tamper', label: tr('Tamper (contra a CD de Reflexos)', 'Tamper (against Reflex DC)'), actions: 1, feat: 'Tamper' },
+        { id: 'repair', label: 'Repair', actions: 0, time: tr('10 minutos', '10 minutes') },
+        { id: 'craft', label: 'Craft', actions: 0, time: tr('dias', 'days') },
+        // A mesa confirma que o objeto é obra de arte (Dreamer's Calling); o resto da regra é o Craft.
+        { id: 'craft-art', label: tr('Craft (obra de arte)', 'Craft (work of art)'), actions: 0, time: tr('dias', 'days') },
+        earnIncome],
+    Survival: [{ id: 'track', label: 'Track', actions: 0, time: tr('exploração', 'exploration') }],
 }
 
 /** As ações da perícia (e dos Saberes, que são todos Recall Knowledge); vazio = o seletor nem aparece. */
 export function skillActionsFor(en: string, build?: BuildInfo): ReadonlyArray<SkillAction> {
-    const all = SKILL_ACTIONS[en] ?? (/\bLore\b/i.test(en) ? [recall] : [])
+    const all = SKILL_ACTIONS[en] ?? (/\bLore\b/i.test(en) ? [recall, earnIncome] : [])
     const has = (name: string) => (build?.feats ?? []).some((f) => parseFeatEntry(f).name.trim().toLowerCase() === name.toLowerCase())
     const list = all.filter((a) => !a.feat || has(a.feat))
     // Keen Recollection: Recall Knowledge com QUALQUER perícia (o assunto fora da sua especialidade),

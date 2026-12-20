@@ -34,7 +34,15 @@ for (const name of Object.keys(sr.STRIKE_ROUTES)) {
 }
 
 /** Talentos que gastam ponto numa rolagem (✦) — o `mythicUse.ts` os oferece no diálogo. */
-const MYTHIC_ROLL_FEATS = new Set(['Ears that Hear the Truth', 'Feet that Stride the Sky', 'Arms that Cut the Waves', 'Unbelievably Believable', 'Prescience', "Sage's Calling"])
+const MYTHIC_ROLL_FEATS = new Set(['Ears that Hear the Truth', 'Feet that Stride the Sky', 'Arms that Cut the Waves', 'Unbelievably Believable', 'Prescience'])
+// Um teste em que cada chamado mítico vale (o texto de cada um na AON; a matriz inteira fica no check-rolls).
+const CALLING_CASE = {
+    "Acrobat's Calling": ['Acrobatics', 'balance'], "Artisan's Calling": ['Crafting', 'repair'], "Bookkeeper's Calling": ['Warfare Lore', 'recall'],
+    "Caretaker's Calling": ['Medicine', 'treat-wounds'], "Demagogue's Calling": ['Intimidation', 'coerce'], "Guardian's Calling": ['Athletics', 'shove'],
+    "Handler's Calling": ['Nature', 'command-animal'], "Hunter's Calling": ['Perception', 'seek'], "Sage's Calling": ['Arcana', 'recall'],
+    "Thespian's Calling": ['Performance', 'perform'], "Thief's Calling": ['Thievery', 'steal'], "Doomsayer's Calling": ['Crafting', 'repair'],
+    "Dreamer's Calling": ['Arcana', 'recall'], "Runelord's Calling": ['Arcana', 'identify-magic'], "Saga's Calling": ['Performance', 'perform'],
+}
 /** Gasta ponto fora do turno / sem efeito que a ficha acompanhe: só informativo. */
 const MYTHIC_INFO_ONLY = new Set(["Hydra's Bond"])
 
@@ -98,9 +106,13 @@ for (const file of readdirSync(new URL('characters/', dir)).filter((f) => f.ends
         // Ears vale também na iniciativa, mas lá o Prescience vence quem tem os dois (o Woyd): confere no Sense Motive.
         const ctx = {
             'Ears that Hear the Truth': 'sense-motive', 'Feet that Stride the Sky': 'jump', 'Arms that Cut the Waves': 'swim',
-            'Unbelievably Believable': 'influence', 'Prescience': 'initiative', "Sage's Calling": 'recall',
+            'Unbelievably Believable': 'influence', 'Prescience': 'initiative',
         }[feat]
         if (mu.mythicOptionFor(build, ctx)?.feat !== feat) fail(`${build.name}: ${feat} não é oferecido no contexto ${ctx}`)
+    }
+    for (const calling of mu.callingsOf(build)) {
+        const [skill, action] = CALLING_CASE[calling] ?? []
+        if (mu.callingOptionFor(build, skill, action)?.feat !== calling) fail(`${build.name}: ${calling} não é oferecido em ${skill} / ${action}`)
     }
     // O Mythic Strike vira ✦ no Golpe, e só com o talento.
     const hasMythicStrike = owned.some((o) => o.name === 'Mythic Strike')

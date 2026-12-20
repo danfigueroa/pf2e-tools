@@ -1291,7 +1291,7 @@ ok(spellstrike.spellstrikeIssue({ name: 'X', actions: 'Two Actions to Three Acti
     eq(find('Athletics', 'high-jump')?.actions, 2, 'High Jump: 2 ações')
     eq(find('Athletics', 'high-jump')?.mythic, 'jump', 'High Jump libera o ✦ do salto')
     eq(find('Thievery', 'lock')?.actions, 2, 'Pick a Lock: 2 ações')
-    eq(sk.skillActionsFor('Warfare Lore').map((a) => a.id).join(), 'recall', 'Saber: Recall Knowledge')
+    eq(sk.skillActionsFor('Warfare Lore').map((a) => a.id).join(), 'recall,earn-income', 'Saber: Recall Knowledge e Earn Income')
     eq(sk.skillActionsFor('Fortitude').length, 0, 'Salvaguarda não é ação de perícia')
     // Unbelievably Believable (Loki, Arton 1515): ✦ em Mentir, Causar Impressão, Pedir e Coletar Informações.
     const loki = parseCharacterJson(JSON.parse(readFileSync(new URL('../public/characters/loki7.json', import.meta.url))))
@@ -1946,7 +1946,34 @@ ok(spellstrike.spellstrikeIssue({ name: 'X', actions: 'Two Actions to Three Acti
     ok(/\+1 de status na CA/.test(mu.mythicOptionFor(woyd, 'initiative')?.note ?? ''), 'Prescience anota o +1 na CA e nas salvaguardas')
     eq(mu.mythicOptionFor(woyd, 'initiative-skill')?.feat, 'Prescience', 'Woyd: Prescience vale na iniciativa por perícia')
     eq(mu.mythicOptionFor(party.ghan, 'initiative-skill')?.feat, 'Rewrite Fate', 'Sem Prescience, iniciativa por perícia cai no Rewrite Fate')
-    eq(mu.mythicOptionFor(woyd, 'recall')?.feat, "Sage's Calling", "Woyd: ✦ do Recall Knowledge é o Sage's Calling")
+    eq(mu.callingOptionFor(woyd, 'Arcana', 'recall')?.feat, "Sage's Calling", "Woyd: ✦ do Recall Knowledge é o Sage's Calling")
+    // Matriz dos chamados (auditoria 7): um caso que vale e um que não vale para cada um, pelo texto da AON.
+    const CASES = [
+        ["Acrobat's Calling", ['Acrobatics', 'tumble-through'], ['Acrobatics', null]],
+        ["Artisan's Calling", ['Crafting', 'repair'], ['Crafting', 'recall']],
+        ["Bookkeeper's Calling", ['Warfare Lore', 'earn-income'], ['Arcana', 'recall']],
+        ["Caretaker's Calling", ['Medicine', 'battle-medicine'], ['Medicine', 'first-aid']],
+        ["Demagogue's Calling", ['Intimidation', 'coerce'], ['Intimidation', 'demoralize']],
+        ["Guardian's Calling", ['Athletics', 'reposition'], ['Athletics', 'trip']],
+        ["Handler's Calling", ['Nature', 'command-animal'], ['Nature', 'recall']],
+        ["Hunter's Calling", ['Survival', 'track'], ['Stealth', 'sneak']],
+        ["Sage's Calling", ['Society', 'recall'], ['Society', null]],
+        ["Thespian's Calling", ['Performance', 'earn-income'], ['Crafting', 'earn-income']],
+        ["Thief's Calling", ['Thievery', 'lock'], ['Thievery', 'disable']],
+        ["Doomsayer's Calling", ['Medicine', 'treat-wounds'], ['Medicine', 'battle-medicine']],
+        ["Dreamer's Calling", ['Occultism', 'recall'], ['Society', 'recall']],
+        ["Runelord's Calling", ['Arcana', 'identify-magic'], ['Arcana', 'recall']],
+        ["Saga's Calling", ['Diplomacy', 'gather-information'], ['Diplomacy', 'request']],
+    ]
+    for (const [name, yes, no] of CASES) {
+        const who = { ...party.ghan, specials: [...(party.ghan.specials ?? []), name] }
+        eq(mu.callingOptionFor(who, ...yes)?.feat ?? null, name, `${name}: vale em ${yes.join(' / ')}`)
+        eq(mu.callingOptionFor(who, ...no)?.feat ?? null, null, `${name}: não vale em ${no.join(' / ')}`)
+    }
+    eq(mu.callingOptionFor({ ...party.ghan, specials: ["Bookkeeper's Calling"] }, 'Warfare Lore', 'recall', false)?.feat ?? null, null, 'Bookkeeper: Lore destreinado não vale')
+    eq(mu.callingOptionFor({ feats: [], specials: [], covil: { mythic: { calling: "Hunter's Calling" } } }, 'Perception', 'seek')?.feat, "Hunter's Calling", 'chamado do Criador (covil.mythic) também vale')
+    for (const [skill, id] of [['Survival', 'track'], ['Crafting', 'repair'], ['Crafting', 'craft'], ['Intimidation', 'coerce'], ['Nature', 'command-animal'], ['Athletics', 'reposition'], ['Arcana', 'identify-magic'], ['Medicine', 'treat-disease']])
+        eq(!!sk.skillActionsFor(skill).find((a) => a.id === id), true, `ação ${id} em ${skill}`)
     eq(mu.mythicOptionFor(party.ghan, 'recall')?.feat, 'Rewrite Fate', "Sem Sage's Calling, Recall Knowledge cai no Rewrite Fate")
     eq(sk.skillActionsFor('Religion').find((a) => a.id === 'recall')?.mythic, 'recall', 'Recall Knowledge libera o ✦ de Recall')
     // Sacred Ground: cura fixa = nível, sem ação; a rolagem fecha nos dois validadores.

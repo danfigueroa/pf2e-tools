@@ -192,7 +192,9 @@ O custo vem da **própria AON** (`actions`, `traits`, `trigger`, `frequency`, e 
 - Item: "Usar/Beber" gasta a ação da AON; Desfazer devolve.
 - **✦ estrito** (`mythicUse.ts`): só onde um talento da ficha permite, com o nome dele — Rewrite Fate (perícia e
   salvaguarda; nunca Percepção), Mythic Strike (Golpe; Brukuthur, Nathaniel e Thalos não têm), Ears that Hear the Truth, Unbelievably Believable
-  (`influence`), Feet that Stride the Sky/Arms that Cut the Waves, Prescience (`initiative-skill`), Sage's Calling (`recall`).
+  (`influence`), Feet that Stride the Sky/Arms that Cut the Waves, Prescience (`initiative-skill`) e os 15 chamados míticos
+  pela tabela `CALLINGS` (`callingOptionFor`: perícia + id da ação de `skillActions.ts`). Chamado novo entra lá com o texto da
+  AON e um caso no `check-rolls`, porque cada chamado vale só nas ações que o texto dele lista.
   Nenhum em ataque de magia. Os outros ✦ trocam a proficiência na primeira rolagem.
   Ofereça o Rewrite Fate só DEPOIS do d20 (`CheckBody` segura o resultado, envia um só e anota o original), porque a
   regra é rerrolar vendo o resultado e ficar com o novo (War of Immortals pg. 78); custos e cura saem uma vez.
