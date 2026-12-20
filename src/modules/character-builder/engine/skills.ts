@@ -79,9 +79,12 @@ export interface SkillOutcome {
     languageSlots: number
 }
 
+/** Treino dado por talento. Com `loreKey`, o Lore é escolhido numa vaga própria e ganha `increases` (Additional Lore). */
+export interface FeatTraining { ref: string; level: number; source: string; expertIfTrained?: boolean; loreKey?: string; increases?: number[]; swapKey?: string }
+
 export function compileSkills(state: BuildState, background: RuleEntry | undefined, cls: RuleEntry | undefined, intMod1: number,
     intGains: Record<number, number>, skillIncreaseLevels: number[], pending: Pending[], warnings: Warning[], classArchetype?: string,
-    subclassTrained: { ref: string; source: string }[] = [], featTrained: { ref: string; level: number; source: string; expertIfTrained?: boolean }[] = []): SkillOutcome {
+    subclassTrained: { ref: string; source: string }[] = [], featTrained: FeatTraining[] = []): SkillOutcome {
     const rank = Object.fromEntries(SKILL_KEYS.map((s) => [s, 0])) as Record<SkillKey, Rank>
     const lores = new Map<string, Rank>()
     const loreNames: Record<string, string> = {}
@@ -215,14 +218,37 @@ export function compileSkills(state: BuildState, background: RuleEntry | undefin
         }
     }
 
+    // Lore à escolha de talento (Additional Lore): uma vaga de treino no nível do talento; o Lore escolhido entra no treino
+    // do talento e ganha os aumentos próprios dele (abaixo).
+    const featLores: { ref: string; level: number; source: string; increases: number[] }[] = []
+    const resolvedFeatTrained = featTrained.flatMap((t) => {
+        if (!t.loreKey) return [t]
+        if (t.level > state.level) return []
+        const chosen = choiceSkills(state, t.loreKey).filter((x) => x.startsWith('lore:')).slice(0, 1)
+        slots.push({ key: t.loreKey, label: tr(`${t.source}: Lore (nível ${t.level})`, `${t.source}: Lore (level ${t.level})`), level: t.level, count: 1, options: [], loreOnly: true, kind: 'train', chosen })
+        if (!chosen.length) return []
+        featLores.push({ ref: chosen[0], level: t.level, source: t.source, increases: t.increases ?? [] })
+        return [{ ref: chosen[0], level: t.level, source: t.source }]
+    })
+
     // Treino dado por talento (dedicação, Skill Training) vale a partir do nível do talento: entra antes dos aumentos
     // daquele nível em diante, senão o aumento seguinte viraria o próprio treino.
-    const pendingFeatTraining = [...featTrained].filter((t) => t.level <= state.level).sort((a, b) => a.level - b.level)
+    const pendingFeatTraining = [...resolvedFeatTrained].filter((t) => t.level <= state.level).sort((a, b) => a.level - b.level)
     const featTrainUpTo = (level: number) => {
         while (pendingFeatTraining.length && pendingFeatTraining[0].level <= level) {
             const t = pendingFeatTraining.shift()!
             if (get(t.ref) === 0) set(t.ref, 1)
             else if (t.expertIfTrained && get(t.ref) === 1) set(t.ref, 2)
+            else if (t.swapKey) {
+                // Já treinado: a dedicação dá um treino à escolha no lugar (a vaga aparece só neste caso).
+                const blocked = trainedNow()
+                const chosen = choiceSkills(state, t.swapKey).slice(0, 1)
+                slots.push({ key: t.swapKey, label: tr(`${t.source}: perícia à escolha (já treinado em ${t.ref.replace(/^\w+:/, '')})`, `${t.source}: skill of your choice (already trained in ${t.ref.replace(/^\w+:/, '')})`), level: t.level, count: 1, options: [], kind: 'train', chosen, blocked })
+                for (const ref of chosen) {
+                    if (get(ref) >= 1) warnings.push({ code: 'SKILL_TRAIN_WASTED', level: 'warn', ref: t.swapKey, message: tr(`${t.source}: ${ref.replace(/^\w+:/, '')} já estava treinada; escolha uma perícia nova.`, `${t.source}: ${ref.replace(/^\w+:/, '')} was already trained; choose a new skill.`) })
+                    else set(ref, 1)
+                }
+            }
         }
     }
 
@@ -239,6 +265,11 @@ export function compileSkills(state: BuildState, background: RuleEntry | undefin
     // Lore (Reborn Soul; ver BACKGROUND_LORES). Sem vaga: não há o que escolher.
     for (const level of loreGrant?.increases ?? []) {
         for (const ref of backgroundLores) increases.push({ level, key: `auto:${ref}`, label: background!.name, options: [ref], auto: true })
+    }
+    // Os do talento valem também pelos níveis que já passaram quando ele é escolhido depois (leitura do Pathbuilder; ver
+    // REGRAS-CONSULTADAS.md): entram no nível do talento, depois do treino.
+    for (const fl of featLores) {
+        for (const level of fl.increases) increases.push({ level: Math.max(level, fl.level), key: `auto:${fl.ref}`, label: fl.source, options: [fl.ref], auto: true })
     }
     increases.sort((a, b) => a.level - b.level)
     for (const { level, key, label, options, loreOnly, auto } of increases) {
@@ -315,6 +346,10 @@ export function compileSkills(state: BuildState, background: RuleEntry | undefin
  * do Pathbuilder. Decisão da mesa; regra salva em docs/character-builder/REGRAS-CONSULTADAS.md.
  */
 const BACKGROUND_LORES: Record<string, { lores: number; increases: number[] }> = { 'reborn soul': { lores: 2, increases: [3, 7, 15] } }
+
+/** Talentos que treinam um Lore à escolha e o aumentam sozinhos: Additional Lore (Player Core pg. 252; legado, Core Rulebook pg. 258). */
+const FEAT_LORES: Record<string, { increases: number[] }> = { 'additional lore': { increases: [3, 7, 15] } }
+export const featLoreGrant = (feat: RuleEntry) => FEAT_LORES[feat.name.toLowerCase()]
 export const backgroundLoreGrant = (background: RuleEntry | undefined) => (background ? BACKGROUND_LORES[background.name.toLowerCase()] : undefined)
 
 /** O background dá um Lore à escolha que a AON escreve só em texto (fica em `unsupported`, "Lore for …"). */

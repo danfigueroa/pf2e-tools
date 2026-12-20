@@ -101,6 +101,8 @@ export interface BuildState {
             ancestry?: { name: string; hp?: number; size?: string; speed?: number }
             heritage?: { name: string }
             background?: { name: string }
+            /** Divindade da mesa (fora do catálogo): a perícia divina e a arma favorita que ela dá ao Cleric e ao Champion. */
+            deity?: { name: string; skill?: string; weapon?: string }
         }
     }
     class: { id?: string; keyAttribute?: AttributeKey; dual?: string }

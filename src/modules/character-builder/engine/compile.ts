@@ -16,7 +16,7 @@ import { tr } from '../../../i18n'
 import type { BuildState, VariantKey } from '../types'
 import type { RuleEntry } from '../rules/types'
 import { attributeLabel, compileAttributes } from './attributes'
-import { backgroundLoreChoice, compileSkills } from './skills'
+import { backgroundLoreChoice, compileSkills, featLoreGrant, type FeatTraining } from './skills'
 import { archetypeFamily, compileFeats, featHistory, ownedPredicate, rankTarget, slugOf, type TakenFeat } from './feats'
 import type { PrereqContext } from './prereqs'
 import { checkSpellChoices, compileArchetypeCasters, compileCasters, compileFocus, compileInnate, focusGrants } from './spells'
@@ -496,10 +496,16 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     // pede a divindade e treina a perícia dela, como o treino da subclasse (repetida vira outra perícia à escolha).
     const deityFeature = (cls?.class?.features ?? []).some((f) => f.level <= level && /^deity\b/i.test(f.name))
     const deity = rules.get(state.origin.deity)
-    if (state.origin.deity && !deity) warnings.push({ code: 'ENTRY_NOT_FOUND', level: 'error', ref: 'class-deity', message: tr(`Divindade: não está no catálogo atual (${state.origin.deity}).`, `Deity: not in the current catalog (${state.origin.deity}).`) })
+    // Divindade da mesa (`custom:`): a perícia divina e a arma favorita vêm do que a ficha diz dela.
+    const customDeity = state.origin.deity?.startsWith('custom:') ? state.origin.custom?.deity : undefined
+    if (state.origin.deity && !deity && !customDeity) warnings.push({ code: 'ENTRY_NOT_FOUND', level: 'error', ref: 'class-deity', message: tr(`Divindade: não está no catálogo atual (${state.origin.deity}).`, `Deity: not in the current catalog (${state.origin.deity}).`) })
     if (deityFeature) {
         if (!state.origin.deity) pending.push({ key: 'class-deity', label: tr('Divindade', 'Deity'), level: 1, missing: 1 })
         if (deity?.deity?.skill) subclassTrained.push({ ref: `skill:${deity.deity.skill}`, source: deity.name })
+        if (customDeity?.skill) subclassTrained.push({ ref: `skill:${customDeity.skill}`, source: customDeity.name })
+        if (customDeity) warnings.push({ code: 'CUSTOM_DEITY', level: 'info', ref: 'class-deity', message: tr(
+            `${customDeity.name}: divindade da mesa. O Criador usa a perícia divina e a arma favorita informadas; a fonte divina, a santificação e os domínios ficam por conta da mesa.`,
+            `${customDeity.name}: table deity. The Builder uses the divine skill and favored weapon given; the divine font, sanctification and domains are up to the table.`) })
     }
     const sanctification = deity?.deity?.sanctification
     if (deity && state.origin.sanctification && !(sanctification?.options ?? []).includes(state.origin.sanctification)) {
@@ -546,11 +552,14 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         if (extra.level <= level) warnings.push({ code: 'MANUAL_FEAT_SLOT', level: 'info', ref: 'manual', message: tr(`Slot de talento extra à mão no nível ${extra.level}.`, `Extra feat slot by hand at level ${extra.level}.`) }) // i18n-ok: código do aviso
     }
     // Treinos fixos ou à escolha dos talentos escolhidos ("ActiveEffectLike upgrade system.skills.X.rank 1"), no nível do slot.
-    const featTrained = slots.flatMap(({ key, level: at }) => {
+    const featTrained = slots.flatMap(({ key, level: at }): FeatTraining[] => {
         const choice = state.choices[key]
         if (at > level || !choice || !('id' in choice)) return []
         const entry = rules.get(choice.id)
-        return (entry?.rules ?? []).flatMap((r) => {
+        // Additional Lore (Player Core pg. 252): um Lore à escolha, com aumentos próprios no 3º, 7º e 15º (FEAT_LORES).
+        const featLore = entry ? featLoreGrant(entry) : undefined
+        if (featLore) return [{ ref: '', level: at, source: entry!.name, loreKey: `${key}/choice:lore`, increases: featLore.increases }]
+        return (entry?.rules ?? []).flatMap((r): FeatTraining[] => {
             if (r.key !== 'ActiveEffectLike' || r.mode !== 'upgrade' || r.predicate || r.situational || typeof r.path !== 'string') return []
             // "Trained in that skill, or expert if you were already trained" (Hedge Mage, Impossible Magic pg. 94): o rank vem
             // da mesma escolha ({ skill, rank }).
@@ -564,7 +573,10 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             const flag = /^system\.skills\.\{item\|flags\.system\.rulesSelections\.([A-Za-z]+)\}\.rank$/.exec(r.path)?.[1]
             const picked = flag ? state.choices[`${key}/choice:${flag}`] : undefined
             const skill = fixed ?? (picked && 'value' in picked ? picked.value : undefined)
-            return skill ? [{ ref: `skill:${skill}`, level: at, source: entry!.name }] : []
+            // Dedicação: "if you were already trained in X, you instead become trained in a skill of your choice"
+            // (Wizard, Druid e Fighter Dedication, Player Core pp. 219, 216 e 217; Psychic, Dark Archive Remastered).
+            const dedication = (entry!.traits ?? []).some((t) => t.toLowerCase() === 'dedication')
+            return skill ? [{ ref: `skill:${skill}`, level: at, source: entry!.name, ...(dedication ? { swapKey: `${key}/choice:swap-${skill}` } : {}) }] : []
         })
     })
     const skills = compileSkills(state, background, cls, attrs.intAt1, attrs.intGains, cls?.class?.skillIncreaseLevels ?? [], pending, warnings, archetypeId, subclassTrained, featTrained)
@@ -736,7 +748,8 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     // uma arma só, como a `specificProficiencies` do Pathbuilder (arma da divindade, por exemplo).
     const weaponRanks: Record<string, Rank> = {}
     // A arma favorecida da divindade (Player Core pg. 108 e 112): todas as que a divindade lista, no rank da classe/doutrina.
-    if (deityWeaponRank > 0) for (const w of rules.get(state.origin.deity)?.deity?.favoredWeapon ?? []) weaponRanks[w.toLowerCase()] = deityWeaponRank
+    const favored = rules.get(state.origin.deity)?.deity?.favoredWeapon ?? (state.origin.deity?.startsWith('custom:') && state.origin.custom?.deity?.weapon ? [state.origin.custom.deity.weapon] : [])
+    if (deityWeaponRank > 0) for (const w of favored) weaponRanks[w.toLowerCase()] = deityWeaponRank
     for (const a of state.manual.adjustments ?? []) {
         const v = typeof a.effect.value === 'number' ? a.effect.value : Number(a.effect.value)
         const t = (a.effect.target ?? '').toLowerCase()

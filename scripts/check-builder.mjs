@@ -829,6 +829,13 @@ expect('Cleric conhece a lista divina inteira (Player Core pg. 108)', knownOf('C
     // "At 13th level, if you gain the divine defense class feature, you also gain expert proficiency in light and medium armor".
     // (A doutrina de teste só tem os degraus da arma; o treino do 1º vem dos dados reais.)
     expect('Warpriest: armadura leve e média expert no 13º, com o Divine Defense', [12, 13].map((l) => [priestAt(l).proficiency.defenses.light, priestAt(l).proficiency.defenses.medium]), [[0, 0], [2, 2]])
+    // Divindade da mesa (auditoria das classes, 2): perícia divina e arma favorita informadas, sem erro de catálogo.
+    const ordem = clericOf({ deity: 'custom:ordem', custom: { deity: { name: 'Ordem', skill: 'stealth', weapon: 'Rapier' } } })
+    expect('divindade da mesa: sem pendência nem erro, perícia divina treinada', [ordem.pending.some((p) => p.key === 'class-deity'), ordem.warnings.some((w) => w.code === 'ENTRY_NOT_FOUND'), ordem.skills.rank.stealth], [false, false, 1])
+    const ordemState = base({ origin: { deity: 'custom:ordem', custom: { deity: { name: 'Ordem', skill: 'stealth', weapon: 'Rapier', junk: 1 } } } })
+    expect('divindade da mesa: os dois sanitizadores guardam o mesmo', [serverSanitize.sanitizeBuildState(ordemState)?.origin.custom, clientSanitize.sanitizeBuildState(ordemState)?.origin.custom],
+        [{ deity: { name: 'Ordem', skill: 'stealth', weapon: 'Rapier' } }, { deity: { name: 'Ordem', skill: 'stealth', weapon: 'Rapier' } }])
+    expect('divindade da mesa: perícia fora das 16 é descartada', serverSanitize.sanitizeBuildState(base({ origin: { custom: { deity: { name: 'X', skill: 'lore:x' } } } }))?.origin.custom, { deity: { name: 'X' } })
     // Ruffian (Player Core pg. 166): "You're trained in Intimidation and medium armor"; o Foundry só traz a perícia.
     const rogue = find('core/classes', 'Rogue')
     const ruffian = compileBuild(base({ level: 1, class: { id: rogue.id, keyAttribute: 'dex' }, choices: { 'class-choice:racket': { id: 'racket:racket-7' } } }), { ...ctxSpells, rules })
@@ -1757,6 +1764,42 @@ const synthFeat = (id, name, level, archetype, traits = ['Archetype'], extra = {
     expect('aumento da classe no mesmo Lore: o automático para no teto do nível e avisa', [loreRank(extra, 'lore:sailing'), extra.warnings.some((w) => w.code === 'SKILL_RANK_CAP')], [3, true])
     const sheet = exportBuild(draft(3), compileBuild(draft(3), ctx), { rules }).build
     expect('os dois Lores vão para o retrato, em especialista', lores.map((ref) => sheet.lores.find(([name]) => name.toLowerCase() === ref.slice(5))?.[1]), [4, 4])
+}
+
+// Additional Lore (auditoria das classes, 1; Player Core pg. 252): um Lore à escolha, aumentos próprios no 3º, 7º e 15º,
+// também pelos níveis que já passaram quando o talento entra depois, e repetível sem aviso.
+{
+    console.log('Additional Lore')
+    const addLore = 'feat:feat-5114'
+    const at = (level, choices) => compileBuild({ ...hf, level, choices: { ...hf.choices, ...choices } }, ctx)
+    const loreRank = (out, ref) => out.skills.lores.find((l) => l.key === ref)?.rank ?? 0
+    const one = at(2, { 'skill-feat-2': { id: addLore } })
+    expect('2º: a vaga do Lore do talento fica pendente', one.pending.some((p) => p.key === 'skill-feat-2/choice:lore'), true)
+    const ranks = (level) => loreRank(at(level, { 'skill-feat-2': { id: addLore }, 'skill-feat-2/choice:lore': { skills: ['lore:sailing'] } }), 'lore:sailing')
+    expect('2º, 3º, 7º, 15º: treinado, especialista, mestre, lendário', [2, 3, 7, 15].map(ranks), [1, 2, 3, 4])
+    const late = at(10, { 'skill-feat-10': { id: addLore }, 'skill-feat-10/choice:lore': { skills: ['lore:sailing'] } })
+    expect('escolhido no 10º: já entra mestre (3º e 7º contam)', loreRank(late, 'lore:sailing'), 3)
+    const twice = at(4, { 'skill-feat-2': { id: addLore }, 'skill-feat-2/choice:lore': { skills: ['lore:sailing'] }, 'skill-feat-4': { id: addLore }, 'skill-feat-4/choice:lore': { skills: ['lore:taldor'] } })
+    expect('duas vezes: dois Lores e nenhum aviso de repetido', [loreRank(twice, 'lore:sailing'), loreRank(twice, 'lore:taldor'), twice.warnings.some((w) => w.code === 'DUPLICATE_FEAT')], [2, 2, false])
+}
+
+// Treino de dedicação em perícia já treinada (auditoria das classes; Wizard Dedication, Player Core pg. 219): "you instead
+// become trained in a skill of your choice".
+{
+    console.log('Dedicação em perícia já treinada')
+    const ded = (skills) => compileBuild(base({ level: 2, origin: { ancestry: human.id, background: artist.id }, class: { id: fighter.id, keyAttribute: 'str' },
+        options: { variants: { freeArchetype: true } }, choices: { ...hf.choices, 'skills-1': { skills }, 'archetype-feat-2': { id: 'feat:feat-5106' }, 'archetype-feat-2/choice:swap-arcana': { skills: ['skill:stealth'] } } }), ctx)
+    const fresh = ded(['skill:intimidation', 'skill:survival', 'lore:warfare'])
+    expect('Arcana nova: treinada pela dedicação, sem vaga de troca', [fresh.skills.rank.arcana, fresh.skillSlots.some((sl) => sl.key === 'archetype-feat-2/choice:swap-arcana'), fresh.skills.rank.stealth], [1, false, 0])
+    const already = ded(['skill:arcana', 'skill:survival', 'lore:warfare'])
+    expect('Arcana já treinada: vaga de troca e a perícia escolhida treinada', [already.skillSlots.some((sl) => sl.key === 'archetype-feat-2/choice:swap-arcana'), already.skills.rank.stealth], [true, 1])
+}
+
+// Canny Acumen (auditoria das classes, 3; Player Core pg. 253): especialista na escolha e mestre no 17º.
+{
+    console.log('Canny Acumen')
+    const canny = (level) => compileBuild({ ...hf, level, choices: { ...hf.choices, 'general-feat-3': { id: 'feat:feat-5130' }, 'general-feat-3/choice:cannyAcumen': { value: 'system.saves.will.rank' } } }, ctx)
+    expect('Vontade: especialista no 3º e mestre no 17º (o Guerreiro só a leva a especialista no 9º)', [canny(3).proficiency.will, canny(17).proficiency.will], [2, 3])
 }
 
 // Aumento de perícia em Lore (auditoria 3, Player Core pg. 240): cada Lore é uma perícia, também para aumento.

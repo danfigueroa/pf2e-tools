@@ -6,10 +6,8 @@
  },
  "Cerosqualhanthallas": {
   "prof.castingArcane": "conjurador inato ou de talento (ancestralidade, Mythic Magic…) ainda não calculado",
-  "prof.nature": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles",
-  "prof.stealth": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles",
-  "prof.survival": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles",
-  "innate-prof Pinch Time": "Pathbuilder fora da regra: deixa a inata treinada; pelo Player Core pg. 298 ataque e CD de magia são uma estatística só, e vale o grau maior que a conjuração da classe ou do arquétipo já deu"
+  "innate-prof Pinch Time": "Pathbuilder fora da regra: deixa a inata treinada; pelo Player Core pg. 298 ataque e CD de magia são uma estatística só, e vale o grau maior que a conjuração da classe ou do arquétipo já deu",
+  "prof.thievery": "ordem druídica da Druid Dedication fora do recorte da fixture: sem a ordem (Storm), a perícia dela (já treinada) não vira o treino à escolha"
  },
  "Eldarion": {},
  "Ghan Buri": {},
@@ -21,36 +19,28 @@
   "cha": "atributos: ancestralidade/herança legada fora do catálogo Remaster ou atributos editados à mão no Pathbuilder",
   "prof.castingOccult": "conjurador inato ou de talento (ancestralidade, Mythic Magic…) ainda não calculado",
   "prof.castingPrimal": "conjurador inato ou de talento (ancestralidade, Mythic Magic…) ainda não calculado",
-  "prof.athletics": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles",
-  "prof.stealth": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles",
   "acTotal": "armadura específica, item ou ancestralidade legada/caseira (bônus não calculado)",
   "weapon Longbow": "arma legada/caseira fora do catálogo ou proficiência que depende de arquétipo/doutrina/atributo legado",
   "weapon Special Unarmed (1d6)": "arma legada/caseira fora do catálogo ou proficiência que depende de arquétipo/doutrina/atributo legado"
  },
  "Loki": {
-  "prof.deception": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles",
   "prof.thievery": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles",
   "perDay": "truque extra concedido por talento (não pela tabela da classe)",
-  "focusPoints": "magias de foco legadas/caseiras fora do catálogo Remaster"
+  "focusPoints": "magias de foco legadas/caseiras fora do catálogo Remaster",
+  "prof.stealth": "Weight of Experience (talento de ancestralidade Reincarnated, Season of Ghosts) fora do recorte da fixture: o treino dele não entra"
  },
  "Miranda Stormblade": {
-  "prof.fortitude": "proficiência de escolha não modelada (doutrina do Cleric, Path to Perfection sem escolha, talento legado)",
   "prof.castingArcane": "conjurador inato ou de talento (ancestralidade, Mythic Magic…) ainda não calculado",
-  "prof.medicine": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles",
-  "prof.religion": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles"
+  "prof.medicine": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles"
  },
  "Nathaniel o Magus": {
-  "prof.arcana": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles",
-  "prof.crafting": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles",
-  "weapon Longsword": "arma legada/caseira fora do catálogo ou proficiência que depende de arquétipo/doutrina/atributo legado"
+  "weapon Longsword": "arma legada/caseira fora do catálogo ou proficiência que depende de arquétipo/doutrina/atributo legado",
+  "prof.survival": "antecedente Scholar Remaster fora do recorte da fixture: o legado não traz a escolha de perícia"
  },
  "Thalos Alba": {
   "prof.castingArcane": "conjurador inato ou de talento (ancestralidade, Mythic Magic…) ainda não calculado",
   "focusPoints": "magias de foco legadas/caseiras fora do catálogo Remaster",
   "innate-prof Aeromancer": "Pathbuilder fora da regra: deixa a inata treinada; pelo Player Core pg. 298 ataque e CD de magia são uma estatística só, e vale o grau maior que a conjuração da classe ou do arquétipo já deu"
  },
- "Woyd": {
-  "prof.religion": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles",
-  "weapon Rapier": "arma legada/caseira fora do catálogo ou proficiência que depende de arquétipo/doutrina/atributo legado"
- }
+ "Woyd": {}
 }

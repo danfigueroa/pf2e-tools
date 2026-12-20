@@ -809,12 +809,31 @@ function compileSkills(state, background, cls, intMod1, intGains, skillIncreaseL
       }
     }
   };
-  const pendingFeatTraining = [...featTrained].filter((t) => t.level <= state.level).sort((a, b) => a.level - b.level);
+  const featLores = [];
+  const resolvedFeatTrained = featTrained.flatMap((t) => {
+    if (!t.loreKey) return [t];
+    if (t.level > state.level) return [];
+    const chosen = choiceSkills(state, t.loreKey).filter((x) => x.startsWith("lore:")).slice(0, 1);
+    slots.push({ key: t.loreKey, label: tr(`${t.source}: Lore (n\xEDvel ${t.level})`, `${t.source}: Lore (level ${t.level})`), level: t.level, count: 1, options: [], loreOnly: true, kind: "train", chosen });
+    if (!chosen.length) return [];
+    featLores.push({ ref: chosen[0], level: t.level, source: t.source, increases: t.increases ?? [] });
+    return [{ ref: chosen[0], level: t.level, source: t.source }];
+  });
+  const pendingFeatTraining = [...resolvedFeatTrained].filter((t) => t.level <= state.level).sort((a, b) => a.level - b.level);
   const featTrainUpTo = (level) => {
     while (pendingFeatTraining.length && pendingFeatTraining[0].level <= level) {
       const t = pendingFeatTraining.shift();
       if (get(t.ref) === 0) set(t.ref, 1);
       else if (t.expertIfTrained && get(t.ref) === 1) set(t.ref, 2);
+      else if (t.swapKey) {
+        const blocked = trainedNow();
+        const chosen = choiceSkills(state, t.swapKey).slice(0, 1);
+        slots.push({ key: t.swapKey, label: tr(`${t.source}: per\xEDcia \xE0 escolha (j\xE1 treinado em ${t.ref.replace(/^\w+:/, "")})`, `${t.source}: skill of your choice (already trained in ${t.ref.replace(/^\w+:/, "")})`), level: t.level, count: 1, options: [], kind: "train", chosen, blocked });
+        for (const ref of chosen) {
+          if (get(ref) >= 1) warnings.push({ code: "SKILL_TRAIN_WASTED", level: "warn", ref: t.swapKey, message: tr(`${t.source}: ${ref.replace(/^\w+:/, "")} j\xE1 estava treinada; escolha uma per\xEDcia nova.`, `${t.source}: ${ref.replace(/^\w+:/, "")} was already trained; choose a new skill.`) });
+          else set(ref, 1);
+        }
+      }
     }
   };
   const increases = skillIncreaseLevels.map((level) => ({ level, key: `skill-increase-${level}`, label: tr(`Aumento de per\xEDcia (n\xEDvel ${level})`, `Skill increase (level ${level})`), options: [] }));
@@ -825,6 +844,9 @@ function compileSkills(state, background, cls, intMod1, intGains, skillIncreaseL
   }
   for (const level of loreGrant?.increases ?? []) {
     for (const ref of backgroundLores) increases.push({ level, key: `auto:${ref}`, label: background.name, options: [ref], auto: true });
+  }
+  for (const fl of featLores) {
+    for (const level of fl.increases) increases.push({ level: Math.max(level, fl.level), key: `auto:${fl.ref}`, label: fl.source, options: [fl.ref], auto: true });
   }
   increases.sort((a, b) => a.level - b.level);
   for (const { level, key, label: label2, options, loreOnly, auto } of increases) {
@@ -887,6 +909,8 @@ function compileSkills(state, background, cls, intMod1, intGains, skillIncreaseL
   };
 }
 var BACKGROUND_LORES = { "reborn soul": { lores: 2, increases: [3, 7, 15] } };
+var FEAT_LORES = { "additional lore": { increases: [3, 7, 15] } };
+var featLoreGrant = (feat) => FEAT_LORES[feat.name.toLowerCase()];
 var backgroundLoreGrant = (background) => background ? BACKGROUND_LORES[background.name.toLowerCase()] : void 0;
 function backgroundLoreChoice(background) {
   if (!background) return false;
@@ -1517,6 +1541,101 @@ function compileAttributes(state, ancestry, background, cls, pending, warnings) 
 }
 var attributeScore = (mod, partial) => 10 + 2 * mod + (partial ? 1 : 0);
 
+// src/modules/character-builder/engine/repeatableFeats.ts
+var REPEATABLE_FEATS = /* @__PURE__ */ new Set([
+  "additional companion",
+  "additional follower",
+  "additional lore",
+  "advanced arcana",
+  "advanced blood potency",
+  "advanced breakthrough",
+  "advanced concoction",
+  "advanced death dealing",
+  "advanced deduction",
+  "advanced defender",
+  "advanced devotion",
+  "advanced dogma",
+  "advanced domain",
+  "advanced element control",
+  "advanced field training",
+  "advanced flair",
+  "advanced fury",
+  "advanced general training",
+  "advanced glory",
+  "advanced hunter's trick",
+  "advanced kata",
+  "advanced maneuver",
+  "advanced martial magic",
+  "advanced muse's whispers",
+  "advanced mysteries",
+  "advanced qi spells",
+  "advanced rune magic",
+  "advanced shooting",
+  "advanced synergy",
+  "advanced thaumaturgy",
+  "advanced thoughtform",
+  "advanced trickery",
+  "advanced warden",
+  "advanced wilding",
+  "advanced witchcraft",
+  "ancillary motes",
+  "animal senses",
+  "animist's power",
+  "armor proficiency",
+  "assurance",
+  "automatic knowledge",
+  "awakened power",
+  "blessing of the sun gods",
+  "consult the spirits",
+  "deathly secrets",
+  "divine access",
+  "domain acumen",
+  "domain initiate",
+  "elemental overlap",
+  "energized spark",
+  "general training",
+  "grand metamorphosis",
+  "grandmaster qi spells",
+  "greater animal senses",
+  "greater awakened power",
+  "greater deathly secrets",
+  "greater sun blessing",
+  "harrow ritualist",
+  "heightened captivation",
+  "hellknight order cross-training",
+  "initiate warden",
+  "iruxi armaments",
+  "liberty's devotion",
+  "liberty's promise",
+  "listener's boon",
+  "living weapon",
+  "macabre virtuoso",
+  "magic ammunition",
+  "magic arrow",
+  "master qi spells",
+  "masterful warden",
+  "modular dynamo",
+  "multifarious muse",
+  "multilingual",
+  "natural senses",
+  "order cross-training",
+  "order explorer",
+  "order magic",
+  "peerless warden",
+  "qi spells",
+  "secret speech",
+  "skill training",
+  "specialized beastmaster companion",
+  "stronger debilitating venom",
+  "tactical expansion",
+  "terrain expertise",
+  "terrain stalker",
+  "weapon proficiency",
+  "widespread fascination",
+  "wilderness spotter",
+  "witch's armaments"
+]);
+
 // src/modules/character-builder/engine/prereqs.ts
 var SUBCLASS_WORDS = /^(.+?) (instinct|order|muse|mystery|patron|racket|bloodline|doctrine|style|way|methodology|school|cause|innovation|implement|research field|hunter['’]s edge|edge|conscious mind|subconscious mind|ikon|lesson|practice|hybrid study)$/;
 var RANKS = { trained: 1, expert: 2, master: 3, legendary: 4 };
@@ -1864,6 +1983,12 @@ function compileFeats(state, slots, rules, ctx, warnings) {
         if (target && value !== null) upgrade(target, value);
       }
     }
+    const pathChoice = PATH_CHOICE_GRANTS[entry2.name.toLowerCase()];
+    if (pathChoice && !limited) {
+      const target = selections[pathChoice.flag] ? rankTarget(selections[pathChoice.flag]) : null;
+      const value = [...pathChoice.ranks].reverse().find(([at]) => level >= at)?.[1];
+      if (target && value) upgrade(target, value);
+    }
   };
   const take = (entry2, slot, slotLevel, kind, depth, limited = false) => {
     const prereq = { result: "ok", parts: [] };
@@ -1890,7 +2015,7 @@ function compileFeats(state, slots, rules, ctx, warnings) {
       warnings.push({ code: "WRONG_SLOT", level: "warn", ref: slot.key, message: tr(`${entry2.name} n\xE3o \xE9 ${slot.label.toLowerCase()}.`, `${entry2.name} is not a ${slot.label.toLowerCase()}.`) });
     }
     const before = seen.get(entry2.id);
-    if (before && !/\b(special|more than once|multiple times)\b/i.test(entry2.summary ?? "")) {
+    if (before && !REPEATABLE_FEATS.has(entry2.name.toLowerCase()) && !/\b(special|more than once|multiple times)\b/i.test(entry2.summary ?? "")) {
       warnings.push({ code: "DUPLICATE_FEAT", level: "info", ref: slot.key, message: tr(`${entry2.name} j\xE1 foi escolhido (${before}); confira se pode repetir.`, `${entry2.name} was already chosen (${before}); check that it can repeat.`) });
     }
     seen.set(entry2.id, `${slot.label} ${slot.level}`);
@@ -2072,6 +2197,9 @@ function featHistory(taken, children, state, warnings, snapshot, family = archet
     return acquisition(entry2, context, bypass.has(slot), family);
   };
 }
+var PATH_CHOICE_GRANTS = {
+  "canny acumen": { flag: "cannyAcumen", ranks: [[1, 2], [17, 3]] }
+};
 
 // src/modules/character-builder/engine/focusGrants.gen.ts
 var FOCUS_GRANTS = {
@@ -6331,10 +6459,16 @@ function compileSnapshot(state, baseCtx) {
   });
   const deityFeature = (cls?.class?.features ?? []).some((f) => f.level <= level && /^deity\b/i.test(f.name));
   const deity = rules.get(state.origin.deity);
-  if (state.origin.deity && !deity) warnings.push({ code: "ENTRY_NOT_FOUND", level: "error", ref: "class-deity", message: tr(`Divindade: n\xE3o est\xE1 no cat\xE1logo atual (${state.origin.deity}).`, `Deity: not in the current catalog (${state.origin.deity}).`) });
+  const customDeity = state.origin.deity?.startsWith("custom:") ? state.origin.custom?.deity : void 0;
+  if (state.origin.deity && !deity && !customDeity) warnings.push({ code: "ENTRY_NOT_FOUND", level: "error", ref: "class-deity", message: tr(`Divindade: n\xE3o est\xE1 no cat\xE1logo atual (${state.origin.deity}).`, `Deity: not in the current catalog (${state.origin.deity}).`) });
   if (deityFeature) {
     if (!state.origin.deity) pending.push({ key: "class-deity", label: tr("Divindade", "Deity"), level: 1, missing: 1 });
     if (deity?.deity?.skill) subclassTrained.push({ ref: `skill:${deity.deity.skill}`, source: deity.name });
+    if (customDeity?.skill) subclassTrained.push({ ref: `skill:${customDeity.skill}`, source: customDeity.name });
+    if (customDeity) warnings.push({ code: "CUSTOM_DEITY", level: "info", ref: "class-deity", message: tr(
+      `${customDeity.name}: divindade da mesa. O Criador usa a per\xEDcia divina e a arma favorita informadas; a fonte divina, a santifica\xE7\xE3o e os dom\xEDnios ficam por conta da mesa.`,
+      `${customDeity.name}: table deity. The Builder uses the divine skill and favored weapon given; the divine font, sanctification and domains are up to the table.`
+    ) });
   }
   const sanctification = deity?.deity?.sanctification;
   if (deity && state.origin.sanctification && !(sanctification?.options ?? []).includes(state.origin.sanctification)) {
@@ -6386,6 +6520,8 @@ function compileSnapshot(state, baseCtx) {
     const choice2 = state.choices[key];
     if (at > level || !choice2 || !("id" in choice2)) return [];
     const entry2 = rules.get(choice2.id);
+    const featLore = entry2 ? featLoreGrant(entry2) : void 0;
+    if (featLore) return [{ ref: "", level: at, source: entry2.name, loreKey: `${key}/choice:lore`, increases: featLore.increases }];
     return (entry2?.rules ?? []).flatMap((r2) => {
       if (r2.key !== "ActiveEffectLike" || r2.mode !== "upgrade" || r2.predicate || r2.situational || typeof r2.path !== "string") return [];
       const paired = /^system\.skills\.\{item\|flags\.system\.rulesSelections\.([A-Za-z]+)\.skill\}\.rank$/.exec(r2.path)?.[1];
@@ -6398,7 +6534,8 @@ function compileSnapshot(state, baseCtx) {
       const flag = /^system\.skills\.\{item\|flags\.system\.rulesSelections\.([A-Za-z]+)\}\.rank$/.exec(r2.path)?.[1];
       const picked2 = flag ? state.choices[`${key}/choice:${flag}`] : void 0;
       const skill = fixed ?? (picked2 && "value" in picked2 ? picked2.value : void 0);
-      return skill ? [{ ref: `skill:${skill}`, level: at, source: entry2.name }] : [];
+      const dedication = (entry2.traits ?? []).some((t) => t.toLowerCase() === "dedication");
+      return skill ? [{ ref: `skill:${skill}`, level: at, source: entry2.name, ...dedication ? { swapKey: `${key}/choice:swap-${skill}` } : {} }] : [];
     });
   });
   const skills = compileSkills(state, background, cls, attrs.intAt1, attrs.intGains, cls?.class?.skillIncreaseLevels ?? [], pending, warnings, archetypeId, subclassTrained, featTrained);
@@ -6571,7 +6708,8 @@ function compileSnapshot(state, baseCtx) {
   const specialization = reached(/^greater weapon specialization$/i) ? 2 : reached(/^weapon specialization$/i) ? 1 : 0;
   const abp = flags.abp ? abpAt(level) : null;
   const weaponRanks = {};
-  if (deityWeaponRank > 0) for (const w of rules.get(state.origin.deity)?.deity?.favoredWeapon ?? []) weaponRanks[w.toLowerCase()] = deityWeaponRank;
+  const favored = rules.get(state.origin.deity)?.deity?.favoredWeapon ?? (state.origin.deity?.startsWith("custom:") && state.origin.custom?.deity?.weapon ? [state.origin.custom.deity.weapon] : []);
+  if (deityWeaponRank > 0) for (const w of favored) weaponRanks[w.toLowerCase()] = deityWeaponRank;
   for (const a of state.manual.adjustments ?? []) {
     const v = typeof a.effect.value === "number" ? a.effect.value : Number(a.effect.value);
     const t = (a.effect.target ?? "").toLowerCase();
@@ -7621,16 +7759,19 @@ function cleanOptions(v) {
   });
 }
 var SIZES = ["tiny", "small", "medium", "large", "huge", "gargantuan"];
+var DEITY_SKILLS = ["acrobatics", "arcana", "athletics", "crafting", "deception", "diplomacy", "intimidation", "medicine", "nature", "occultism", "performance", "religion", "society", "stealth", "survival", "thievery"];
 function cleanCustomOrigin(v) {
   if (!isObj(v)) return void 0;
   const named = (x) => isObj(x) && text(x.name, 80) ? x : null;
   const a = named(v.ancestry);
   const h = named(v.heritage);
   const b = named(v.background);
+  const d = named(v.deity);
   const out = compact({
     ancestry: a ? compact({ name: text(a.name, 80), hp: int(a.hp, 0, 20), size: typeof a.size === "string" && SIZES.includes(a.size) ? a.size : void 0, speed: int(a.speed, 0, 120) }) : void 0,
     heritage: h ? { name: text(h.name, 80) } : void 0,
-    background: b ? { name: text(b.name, 80) } : void 0
+    background: b ? { name: text(b.name, 80) } : void 0,
+    deity: d ? compact({ name: text(d.name, 80), skill: typeof d.skill === "string" && DEITY_SKILLS.includes(d.skill) ? d.skill : void 0, weapon: text(d.weapon, 40) }) : void 0
   });
   return Object.keys(out).length ? out : void 0;
 }
@@ -7886,6 +8027,8 @@ function importPathbuilder(b, ctx, opts = {}) {
   }
   if (!heritage && valid(b.heritage)) customOrigin.heritage = { name: b.heritage };
   if (!background && valid(b.background)) customOrigin.background = { name: b.background };
+  const deityEntry = valid(b.deity) ? find(b.deity, "deity") : void 0;
+  if (!deityEntry && valid(b.deity)) customOrigin.deity = { name: b.deity };
   const cls = find(b.class, "class");
   const bd = b.abilities.breakdown;
   const listedFlaws = ancestry?.ancestry?.flaws ?? [];
@@ -8012,7 +8155,7 @@ function importPathbuilder(b, ctx, opts = {}) {
       alternateBoosts: alternate || void 0,
       voluntaryFlaws: lower(bd?.ancestryFlaws).filter((f) => !listedFlaws.includes(f)),
       languages,
-      deity: find(b.deity, "deity")?.id
+      deity: deityEntry?.id ?? (customOrigin.deity ? customId(customOrigin.deity.name) : void 0)
     },
     class: { id: cls?.id, keyAttribute: lower(bd?.classBoosts)[0] ?? b.keyability },
     choices,
@@ -8094,10 +8237,29 @@ function importPathbuilder(b, ctx, opts = {}) {
   const lores = (b.lores ?? []).map(([n2, bonus]) => ({ ref: skillRef(`${n2} Lore`), rank: Math.round(bonus / 2) })).filter((l) => !auto.skills.lores.some((x) => x.key === l.ref));
   const freeSlots = auto.skillSlots.filter((s) => s.kind === "train" && !s.key.startsWith("class-skill-"));
   const queue = [...toTrain, ...lores.filter((l) => l.rank >= 1).map((l) => l.ref)];
-  for (const slot of freeSlots.filter((s) => s.loreOnly)) {
-    const take = queue.filter((r) => r.startsWith("lore:")).slice(0, slot.count);
+  const rankOf = (ref) => lores.find((l) => l.ref === ref)?.rank ?? 0;
+  const loreSlots = freeSlots.filter((s) => s.loreOnly).sort((x, y) => Number(x.key.includes("/choice:lore")) - Number(y.key.includes("/choice:lore")));
+  for (const slot of loreSlots) {
+    const avail = queue.filter((r) => r.startsWith("lore:"));
+    const take = (slot.key.includes("/choice:lore") ? [...avail].sort((x, y) => rankOf(y) - rankOf(x)) : avail).slice(0, slot.count);
     for (const r of take) queue.splice(queue.indexOf(r), 1);
     if (take.length) choices[slot.key] = { skills: take };
+  }
+  const deityTrains = customOrigin.deity && (cls?.class?.features ?? []).some((f) => /^deity\b/i.test(f.name));
+  const freeCount = freeSlots.filter((s) => !s.loreOnly).reduce((n2, s2) => n2 + s2.count, 0);
+  if (deityTrains && customOrigin.deity) {
+    const extra = queue.filter((r) => r.startsWith("skill:"))[freeCount];
+    if (extra) {
+      customOrigin.deity.skill = extra.slice(6);
+      queue.splice(queue.indexOf(extra), 1);
+      guesses.push(`per\xEDcia divina de ${customOrigin.deity.name} deduzida da ficha: ${extra.slice(6)}`);
+    }
+    const classCats = Object.entries(cls?.class?.attacks ?? {}).filter(([, r]) => (r ?? 0) >= 1).map(([k]) => k);
+    const favored = b.weapons.find((w) => w.prof && !classCats.includes(w.prof));
+    if (favored) {
+      customOrigin.deity.weapon = favored.name;
+      guesses.push(`arma favorita de ${customOrigin.deity.name} deduzida da ficha: ${favored.name}`);
+    }
   }
   for (const slot of freeSlots.filter((s) => !s.loreOnly)) {
     const take = queue.splice(0, slot.count);
@@ -8110,11 +8272,16 @@ function importPathbuilder(b, ctx, opts = {}) {
   for (const ref of queue) steps.unshift({ ref, to: 1 });
   steps.sort((a, b2) => a.to - b2.to);
   const used = /* @__PURE__ */ new Set();
-  const bgLores = new Set(choices["lore-background"]?.skills ?? []);
+  const autoSteps = /* @__PURE__ */ new Map();
   const bgAuto = (backgroundLoreGrant(background)?.increases ?? []).filter((l) => l <= b.level).length;
+  for (const ref of choices["lore-background"]?.skills ?? []) autoSteps.set(ref, bgAuto);
+  for (const slot of loreSlots.filter((s) => s.key.includes("/choice:lore"))) {
+    const featAuto = [3, 7, 15].filter((l) => l <= b.level).length;
+    for (const ref of choices[slot.key]?.skills ?? []) autoSteps.set(ref, (autoSteps.get(ref) ?? 0) + featAuto);
+  }
   for (const step2 of steps) {
     const minLevel = step2.to === 4 ? 15 : step2.to === 3 ? 7 : 1;
-    if (bgLores.has(step2.ref) && step2.to <= 1 + bgAuto) continue;
+    if (step2.to <= 1 + (autoSteps.get(step2.ref) ?? 0)) continue;
     const lvl = increases.find((l) => l >= minLevel && !used.has(l));
     if (lvl === void 0) {
       guesses.push(`aumento sem lugar: ${step2.ref} \u2192 ${step2.to}`);

@@ -120,6 +120,8 @@ function cleanOptions(v) {
 }
 
 const SIZES = ['tiny', 'small', 'medium', 'large', 'huge', 'gargantuan']
+// A perícia divina de uma divindade da mesa: uma das 16 perícias (Player Core pg. 226).
+const DEITY_SKILLS = ['acrobatics', 'arcana', 'athletics', 'crafting', 'deception', 'diplomacy', 'intimidation', 'medicine', 'nature', 'occultism', 'performance', 'religion', 'society', 'stealth', 'survival', 'thievery']
 
 function cleanCustomOrigin(v) {
     if (!isObj(v)) return undefined
@@ -127,10 +129,12 @@ function cleanCustomOrigin(v) {
     const a = named(v.ancestry)
     const h = named(v.heritage)
     const b = named(v.background)
+    const d = named(v.deity)
     const out = compact({
         ancestry: a ? compact({ name: text(a.name, 80), hp: int(a.hp, 0, 20), size: typeof a.size === 'string' && SIZES.includes(a.size) ? a.size : undefined, speed: int(a.speed, 0, 120) }) : undefined,
         heritage: h ? { name: text(h.name, 80) } : undefined,
         background: b ? { name: text(b.name, 80) } : undefined,
+        deity: d ? compact({ name: text(d.name, 80), skill: typeof d.skill === 'string' && DEITY_SKILLS.includes(d.skill) ? d.skill : undefined, weapon: text(d.weapon, 40) }) : undefined,
     })
     return Object.keys(out).length ? out : undefined
 }

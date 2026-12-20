@@ -87,6 +87,10 @@ export function importPathbuilder(b: BuildInfo, ctx: CompileContext, opts: { rec
     }
     if (!heritage && valid(b.heritage)) customOrigin.heritage = { name: b.heritage }
     if (!background && valid(b.background)) customOrigin.background = { name: b.background }
+    // Divindade da mesa (o "Ordem" do Woyd): caseira. A perícia divina e a arma favorita, que o export não traz, são
+    // deduzidas mais abaixo (a perícia treinada que sobra sem vaga; a arma que a classe não treina).
+    const deityEntry = valid(b.deity) ? find(b.deity, 'deity') : undefined
+    if (!deityEntry && valid(b.deity)) customOrigin.deity = { name: b.deity }
     const cls = find(b.class, 'class')
     const bd = b.abilities.breakdown
     const listedFlaws = ancestry?.ancestry?.flaws ?? []
@@ -228,7 +232,7 @@ export function importPathbuilder(b: BuildInfo, ctx: CompileContext, opts: { rec
             ...(Object.keys(customOrigin).length ? { custom: customOrigin } : {}),
             alternateBoosts: alternate || undefined,
             voluntaryFlaws: lower(bd?.ancestryFlaws).filter((f) => !listedFlaws.includes(f)), languages,
-            deity: find(b.deity, 'deity')?.id,
+            deity: deityEntry?.id ?? (customOrigin.deity ? customId(customOrigin.deity.name) : undefined),
         },
         class: { id: cls?.id, keyAttribute: lower(bd?.classBoosts)[0] ?? (b.keyability as AttributeKey) },
         choices, manual: {}, inventory: [], money: { ...b.money }, formulas: [], spellcasting: {}, companions: [],
@@ -319,11 +323,32 @@ export function importPathbuilder(b: BuildInfo, ctx: CompileContext, opts: { rec
         .filter((l) => !auto.skills.lores.some((x) => x.key === l.ref))
     const freeSlots = auto.skillSlots.filter((s) => s.kind === 'train' && !s.key.startsWith('class-skill-'))
     const queue = [...toTrain, ...lores.filter((l) => l.rank >= 1).map((l) => l.ref)]
-    // O slot só de Lore (o do background) pega o Lore primeiro; os outros, na ordem.
-    for (const slot of freeSlots.filter((s) => s.loreOnly)) {
-        const take = queue.filter((r) => r.startsWith('lore:')).slice(0, slot.count)
+    // O slot só de Lore do background pega o Lore primeiro, na ordem do export. O de talento (Additional Lore, que o
+    // export não diz qual é) pega o Lore de grau mais alto que sobrou: é o que sobe sozinho no 3º, 7º e 15º.
+    const rankOf = (ref: string) => lores.find((l) => l.ref === ref)?.rank ?? 0
+    const loreSlots = freeSlots.filter((s) => s.loreOnly).sort((x, y) => Number(x.key.includes('/choice:lore')) - Number(y.key.includes('/choice:lore')))
+    for (const slot of loreSlots) {
+        const avail = queue.filter((r) => r.startsWith('lore:'))
+        const take = (slot.key.includes('/choice:lore') ? [...avail].sort((x, y) => rankOf(y) - rankOf(x)) : avail).slice(0, slot.count)
         for (const r of take) queue.splice(queue.indexOf(r), 1)
         if (take.length) choices[slot.key] = { skills: take }
+    }
+    // A divindade da mesa treina a perícia divina (Player Core pg. 108): é a perícia que sobraria sem vaga livre.
+    const deityTrains = customOrigin.deity && (cls?.class?.features ?? []).some((f) => /^deity\b/i.test(f.name))
+    const freeCount = freeSlots.filter((s) => !s.loreOnly).reduce((n, s2) => n + s2.count, 0)
+    if (deityTrains && customOrigin.deity) {
+        const extra = queue.filter((r) => r.startsWith('skill:'))[freeCount]
+        if (extra) {
+            customOrigin.deity.skill = extra.slice(6)
+            queue.splice(queue.indexOf(extra), 1)
+            guesses.push(`perícia divina de ${customOrigin.deity.name} deduzida da ficha: ${extra.slice(6)}`)
+        }
+        const classCats = Object.entries(cls?.class?.attacks ?? {}).filter(([, r]) => (r ?? 0) >= 1).map(([k]) => k)
+        const favored = b.weapons.find((w) => w.prof && !classCats.includes(w.prof))
+        if (favored) {
+            customOrigin.deity.weapon = favored.name
+            guesses.push(`arma favorita de ${customOrigin.deity.name} deduzida da ficha: ${favored.name}`)
+        }
     }
     for (const slot of freeSlots.filter((s) => !s.loreOnly)) {
         const take = queue.splice(0, slot.count)
@@ -340,11 +365,17 @@ export function importPathbuilder(b: BuildInfo, ctx: CompileContext, opts: { rec
     const used = new Set<number>()
     // Os Lores do background com aumentos próprios (Reborn Soul) sobem sozinhos, um grau por nível concedido: esses
     // degraus não gastam aumento da classe.
-    const bgLores = new Set(((choices['lore-background'] as { skills?: string[] } | undefined)?.skills ?? []))
+    // Os do Additional Lore, também (contando os níveis que já tinham passado quando o talento entrou).
+    const autoSteps = new Map<string, number>()
     const bgAuto = (backgroundLoreGrant(background)?.increases ?? []).filter((l) => l <= b.level).length
+    for (const ref of ((choices['lore-background'] as { skills?: string[] } | undefined)?.skills ?? [])) autoSteps.set(ref, bgAuto)
+    for (const slot of loreSlots.filter((s) => s.key.includes('/choice:lore'))) {
+        const featAuto = [3, 7, 15].filter((l) => l <= b.level).length
+        for (const ref of ((choices[slot.key] as { skills?: string[] } | undefined)?.skills ?? [])) autoSteps.set(ref, (autoSteps.get(ref) ?? 0) + featAuto)
+    }
     for (const step of steps) {
         const minLevel = step.to === 4 ? 15 : step.to === 3 ? 7 : 1
-        if (bgLores.has(step.ref) && step.to <= 1 + bgAuto) continue
+        if (step.to <= 1 + (autoSteps.get(step.ref) ?? 0)) continue
         const lvl = increases.find((l) => l >= minLevel && !used.has(l))
         if (lvl === undefined) { guesses.push(`aumento sem lugar: ${step.ref} → ${step.to}`); continue }
         used.add(lvl)

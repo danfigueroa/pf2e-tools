@@ -1,5 +1,5 @@
 import { useContext, useEffect, useMemo, useState } from 'react';
-import { Box, Stack } from '@mui/material';
+import { Box, MenuItem, Stack, TextField } from '@mui/material';
 import { AutoAwesomeOutlined as DeityIcon, ChevronRight as OpenIcon } from '@mui/icons-material';
 import { ink } from '../../../theme';
 import { tr } from '../../../i18n';
@@ -85,14 +85,49 @@ export function DeityField({ state, update, index, mesaRules, canEdit, required,
     const keep = state.origin.sanctification && opts?.options.includes(state.origin.sanctification) ? state.origin.sanctification : null;
     setOrigin({ deity: id, sanctification: opts?.required && opts.options.length === 1 ? opts.options[0] : keep });
   };
-  const meta = deity
+  // Divindade da mesa (fora do catálogo, como o "Ordem" de Arton): nome, perícia divina e arma favorita à mão.
+  const custom = state.origin.deity?.startsWith('custom:') ? state.origin.custom?.deity : undefined;
+  const setCustom = (patch: Partial<NonNullable<NonNullable<BuildState['origin']['custom']>['deity']>>) => update((s) => {
+    const prev = s.origin.custom?.deity ?? { name: '' };
+    const next = { ...prev, ...patch };
+    const name = next.name.trim() || tr('Divindade da mesa', 'Table deity');
+    const slug = name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'deity';
+    return { ...s, origin: { ...s.origin, deity: `custom:${slug}`, sanctification: null, custom: { ...s.origin.custom, deity: { ...next, name } } } };
+  });
+  const meta = custom
+    ? [tr('Divindade da mesa', 'Table deity'), custom.skill ? SKILL_LABEL[custom.skill] ?? custom.skill : null, custom.weapon].filter(Boolean).join(' · ')
+    : deity
     ? [skillOf(deity), weaponOf(deity), current ? SANCT[current] : null].filter(Boolean).join(' · ') || undefined
     : required ? tr('Sua classe serve a uma divindade: escolha uma', 'Your class serves a deity: choose one') : tr('Opcional · pré-requisito de alguns talentos', 'Optional · a prerequisite for some feats');
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-      <Folio icon={<DeityIcon />} label={tr('Divindade', 'Deity')} todo={required && !deity} disabled={!canEdit} onClick={() => setOpen(true)}
-        name={deity?.name ?? tr('Escolher divindade', 'Choose a deity')} meta={meta} trailing={deity ? <OpenIcon sx={{ color: ink.secondary }} /> : undefined} />
+      <Folio icon={<DeityIcon />} label={tr('Divindade', 'Deity')} todo={required && !deity && !custom} disabled={!canEdit} onClick={() => setOpen(true)}
+        name={custom?.name ?? deity?.name ?? tr('Escolher divindade', 'Choose a deity')} meta={meta} trailing={deity || custom ? <OpenIcon sx={{ color: ink.secondary }} /> : undefined} />
+      {canEdit && !custom && (
+        <Box>
+          <Pill onClick={() => setCustom({ name: '' })}>{tr('Divindade da mesa (fora do catálogo)', 'Table deity (not in the catalog)')}</Pill>
+        </Box>
+      )}
+      {custom && (
+        <Box sx={[cardSx, { px: 1.75, py: 1.5, display: 'grid', gap: 1.25, gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }]}>
+          <TextField size="small" label={tr('Nome', 'Name')} defaultValue={custom.name} disabled={!canEdit}
+            onBlur={(e) => { if (e.target.value.trim() !== custom.name) setCustom({ name: e.target.value }); }} slotProps={{ htmlInput: { maxLength: 80 } }} />
+          <TextField select size="small" label={tr('Perícia divina', 'Divine skill')} value={custom.skill ?? ''} disabled={!canEdit}
+            onChange={(e) => setCustom({ skill: e.target.value || undefined })}>
+            <MenuItem value="">{tr('Nenhuma', 'None')}</MenuItem>
+            {SKILLS.map((sk) => <MenuItem key={sk.key} value={sk.key}>{sk.label}</MenuItem>)}
+          </TextField>
+          <TextField size="small" label={tr('Arma favorita', 'Favored weapon')} defaultValue={custom.weapon ?? ''} disabled={!canEdit}
+            onBlur={(e) => { if (e.target.value.trim() !== (custom.weapon ?? '')) setCustom({ weapon: e.target.value.trim() || undefined }); }} slotProps={{ htmlInput: { maxLength: 40 } }} />
+          {canEdit && (
+            <Box sx={{ gridColumn: '1 / -1' }}>
+              <Pill onClick={() => update((s) => ({ ...s, origin: { ...s.origin, deity: undefined, custom: s.origin.custom ? { ...s.origin.custom, deity: undefined } : undefined } }))}>
+                {tr('Trocar por uma do catálogo', 'Switch to a catalog deity')}</Pill>
+            </Box>
+          )}
+        </Box>
+      )}
       {deity && (
         <Box sx={[cardSx, { px: 1.75, py: 1.5, display: 'flex', flexDirection: 'column', gap: 1 }]}>
           {sanct && !forced && (
