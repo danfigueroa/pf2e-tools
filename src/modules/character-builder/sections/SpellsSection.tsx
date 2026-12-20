@@ -776,6 +776,15 @@ export function SpellsSection({ state, update, compiled, canEdit, core, index, m
             ? tr('Third Apparition e Fourth Apparition aumentam a reserva de foco em 1 ponto cada, até 3 (War of Immortals).', 'Third Apparition and Fourth Apparition each add 1 Focus Point to the pool, up to 3 (War of Immortals).')
             : tr('Um ponto por magia de foco, até 3 (Player Core pg. 298).', 'One point per focus spell, up to 3 (Player Core pg. 298).')}
         </Box>
+        {focus.traditionOptions && (
+          <Box data-builder-slot="focus-tradition" sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 0.75 }}>
+            <Box component="span" sx={{ fontSize: 14, fontWeight: 600 }}>{tr('Tradição das magias de foco', 'Focus spell tradition')}</Box>
+            {focus.traditionOptions.map((t) => (
+              <Pill key={t} look={focus.tradition === t ? 'sel' : focus.tradition ? 'default' : 'add'} disabled={!canEdit}
+                onClick={() => setChoice(update, 'focus-tradition', { value: t })}>{TRADITION_LABEL[t] ?? t}</Pill>
+            ))}
+          </Box>
+        )}
         {focus.choices.filter((c) => !c.chosen).map((c) => (
           <SlotCard key={c.key} slotKey={c.key} look="todo" kicker={tr(`Nível ${c.level || 1} · ${c.from}`, `Level ${c.level || 1} · ${c.from}`)}
             name={tr(`Escolher entre ${c.options.length} magias de foco`, `Choose one of ${c.options.length} focus spells`)} trailing={<PendCount n={1} />}

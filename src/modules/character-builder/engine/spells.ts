@@ -134,7 +134,16 @@ export interface FocusInfo {
     granted: { id: string; from: string }[]
     /** Concessões com escolha ("your choice of X or Y"): a aba Magias pergunta. */
     choices: FocusChoice[]
+    /** Tradição das magias de foco de quem não conjura (Monk: divina ou oculta, escolha `focus-tradition`). */
+    tradition?: string | null
+    traditionOptions?: string[]
 }
+
+/**
+ * Classe sem conjuração cujas magias de foco têm tradição à escolha: "When you gain your first qi spell, you decide
+ * whether your qi spells are divine or occult" (Monk, Player Core 2 pg. 119 e a página da classe).
+ */
+export const FOCUS_TRADITION_CHOICE: Record<string, string[]> = { monk: ['divine', 'occult'] }
 
 export interface FocusChoice {
     key: string
@@ -846,11 +855,24 @@ export function explainCaster(caster: Caster, level: number, name: (id: string) 
 }
 
 /** Foco: as magias de foco concedidas (pelo GrantItem de talentos e características) e o pool (Player Core pg. 298). */
-export function compileFocus(granted: RuleEntry[], level: number): FocusInfo {
+/**
+ * Reserva de foco: um ponto por magia de foco, até 3 (Player Core pg. 298). `pool` traz o que não vem de magia: o Psychic
+ * começa com 2 e o Clarity of Focus soma 1 (Dark Archive Remastered pp. 8–9, "Psi Cantrips and Amps"); `minimum`, a
+ * reserva de 1 que a Psi Development dá a quem não tem nenhuma (pg. 48; o legado somava 1 a quem já tinha).
+ */
+export function compileFocus(granted: RuleEntry[], level: number, extra: { pool?: number; minimum?: number } = {}): FocusInfo {
     const unique = [...new Map(granted.filter((s) => s.spell?.focus || (s.traits ?? []).includes('Focus')).map((s) => [s.id, s])).values()]
     const cantrips = unique.filter((s) => s.spell?.cantrip || (s.traits ?? []).includes('Cantrip'))
     const spells = unique.filter((s) => !cantrips.includes(s))
-    return { spells, cantrips, points: Math.min(3, spells.length), heightened: Math.ceil(level / 2), granted: [], choices: [] }
+    const points = Math.min(3, Math.max(extra.minimum ?? 0, (extra.pool ?? 0) + spells.length))
+    return { spells, cantrips, points, heightened: Math.ceil(level / 2), granted: [], choices: [] }
+}
+
+/** Pontos de foco que vêm de características e talentos, não de magias (ver `compileFocus`). */
+export function focusPoolExtras(features: { name: string; level: number }[], featNames: Set<string>, level: number): { pool: number; minimum: number } {
+    const has = (n: string) => features.some((f) => f.level <= level && f.name.toLowerCase() === n)
+    const pool = (has('psi cantrips and amps') ? 2 : 0) + (has('clarity of focus') ? 1 : 0)
+    return { pool, minimum: featNames.has('psi development') ? 1 : 0 }
 }
 
 /** Tabela de arquétipo (Player Core pg. 215): nível → rank do espaço, por patamar (Basic, Expert, Master). */

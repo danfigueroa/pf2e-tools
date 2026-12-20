@@ -627,6 +627,21 @@ function reconcileWithSheet(state: BuildState, b: BuildInfo, ctx: CompileContext
         }
     }
 
+    // 0c. Magia de foco à escolha (Qi Spells, Perfect Ki Adept): a opção que o export lista entre as de foco, pelo id ou
+    // pelo nome (o legado e o Remaster podem ter ids diferentes).
+    const exportedFocus = new Set(Object.values(b.focus ?? {}).flatMap((byAttr) => Object.values(byAttr))
+        .flatMap((f) => [...(f.focusCantrips ?? []), ...(f.focusSpells ?? [])]).map((n) => n.replace(/ \(Amped\)$/, '').toLowerCase()))
+    const sameSpell = (id: string) => { const e = ctx.rules.get(id); return !!e && (exportedFocus.has(e.name.toLowerCase())
+        || ctx.rules.named(e.name).some((x) => x.id !== e.id && exportedFocus.has(x.name.toLowerCase()))) }
+    const focusNow = compileBuild(state, ctx).focus
+    const exportedTradition = Object.keys(b.focus ?? {}).find((t) => focusNow.traditionOptions?.includes(t))
+    if (exportedTradition && !focusNow.tradition) state.choices = { ...state.choices, 'focus-tradition': { value: exportedTradition } }
+    for (const fc of focusNow.choices) {
+        if (fc.chosen) continue
+        const pick = fc.options.find(sameSpell) ?? fc.options.find((id) => (ctx.rules.get(id)?.replaces ?? '') !== '' && [...exportedFocus].some((n) => ctx.rules.byName(n, 'spell')?.aon?.id === ctx.rules.get(id)?.replaces))
+        if (pick) state.choices = { ...state.choices, [fc.key]: { id: pick } }
+    }
+
     // 1. Atributos (o modificador da ficha).
     let out = compileBuild(state, ctx)
     const override: Partial<Record<AttributeKey, number>> = {}

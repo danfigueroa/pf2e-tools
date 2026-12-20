@@ -20,7 +20,7 @@ import { backgroundLoreChoice, compileSkills, featLoreGrant, subclassSkill, type
 import { adoptedAncestries, versatileParent } from './ancestryAccess'
 import { archetypeFamily, compileFeats, featHistory, ownedPredicate, rankTarget, slugOf, type TakenFeat } from './feats'
 import type { PrereqContext } from './prereqs'
-import { checkSpellChoices, compileArchetypeCasters, compileCasters, compileFocus, compileInnate, focusGrants } from './spells'
+import { checkSpellChoices, compileArchetypeCasters, compileCasters, compileFocus, compileInnate, focusGrants, focusPoolExtras, FOCUS_TRADITION_CHOICE, type FocusInfo } from './spells'
 import {
     ADVANCED_SCHOOL_SPELL, adjustedClass, archetypeOfSubclass, BLOODRAGER, CLASS_ARCHETYPE, CLASS_ARCHETYPES, PALATINE_DETECTIVE,
     QUICK_IDENTIFICATION, RUNELORD, selectedClassArchetype, WAR_MAGE,
@@ -876,7 +876,16 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         if (!grants.granted.some((g) => g.id === id)) grants.granted.push({ id, from: e.name })
     }
     const focusIds = [...grants.granted.map((g) => g.id), ...Object.values(state.spellcasting.focus?.repertoire ?? {}).flat()]
-    const focus = { ...compileFocus(focusIds.map((id) => rules.get(id)).filter((e): e is RuleEntry => !!e), level), granted: grants.granted, choices: grants.choices }
+    const poolExtras = focusPoolExtras(c?.features ?? [], new Set(feats.taken.map((t) => t.entry.name.toLowerCase())), level)
+    const focus: FocusInfo = { ...compileFocus(focusIds.map((id) => rules.get(id)).filter((e): e is RuleEntry => !!e), level, poolExtras), granted: grants.granted, choices: grants.choices }
+    const focusOptions = FOCUS_TRADITION_CHOICE[(cls?.name ?? '').toLowerCase()]
+    if (focusOptions && (focus.spells.length || focus.cantrips.length)) {
+        used.add('focus-tradition')
+        const raw = state.choices['focus-tradition']
+        focus.traditionOptions = focusOptions
+        focus.tradition = raw && 'value' in raw && focusOptions.includes(raw.value) ? raw.value : null
+        if (!focus.tradition) pending.push({ key: 'focus-tradition', label: tr('Tradição das magias de foco', 'Focus spell tradition'), level: 1, missing: 1 })
+    }
 
     if (primary.length) {
         const extra = level >= 15 ? 2 : level >= 7 ? 1 : 0

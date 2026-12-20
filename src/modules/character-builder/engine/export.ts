@@ -128,6 +128,11 @@ export function exportBuild(state: BuildState, compiled: Compiled, ctx: ExportCo
         const k = `casting${c.tradition.charAt(0).toUpperCase()}${c.tradition.slice(1)}`
         proficiencies[k] = Math.max(proficiencies[k] ?? 0, c.rank * 2)
     }
+    // Magia inata (Player Core pg. 298): treinado no ataque e na CD dela, ou o grau maior que outra fonte da tradição dê.
+    for (const c of compiled.innate) if (c.tradition && c.spells.length) {
+        const k = `casting${c.tradition.charAt(0).toUpperCase()}${c.tradition.slice(1)}`
+        proficiencies[k] = Math.max(proficiencies[k] ?? 0, Math.max(1, c.rank) * 2)
+    }
     for (const s of SKILL_KEYS) proficiencies[s] = compiled.skills.rank[s] * 2
     // Conjuração inata ou de talento que o motor não calcula, trazida da Ficha por ajuste ("castingArcane").
     for (const a of state.manual.adjustments ?? []) {
@@ -238,7 +243,7 @@ export function exportBuild(state: BuildState, compiled: Compiled, ctx: ExportCo
             spells: spellLists(state.spellcasting[key]?.prepared, name),
         })
     })
-    const focusTradition = compiled.casters[0]?.tradition ?? cls?.class?.casting?.traditions?.[0] ?? null
+    const focusTradition = compiled.casters[0]?.tradition ?? cls?.class?.casting?.traditions?.[0] ?? compiled.focus.tradition ?? null
     const focusAttr = compiled.casters[0]?.attribute ?? compiled.keyAttribute ?? 'cha'
     const focus = focusTradition && (compiled.focus.spells.length || compiled.focus.cantrips.length)
         ? { [focusTradition]: { [focusAttr]: { abilityBonus: mod[focusAttr], proficiency: (compiled.casters[0]?.rank ?? pr.spell) * 2, itemBonus: 0,
@@ -248,7 +253,9 @@ export function exportBuild(state: BuildState, compiled: Compiled, ctx: ExportCo
     // também é o da tradição delas.
     if (focus && focusTradition) {
         const k = `casting${focusTradition.charAt(0).toUpperCase()}${focusTradition.slice(1)}`
-        proficiencies[k] = Math.max(proficiencies[k] ?? 0, pr.spell * 2)
+        // Quem não conjura fica treinado com a primeira magia de foco (Player Core 2, Monk: "you become trained in spell
+        // attack modifiers and spell DCs").
+        proficiencies[k] = Math.max(proficiencies[k] ?? 0, Math.max(compiled.focus.tradition ? 1 : 0, pr.spell) * 2)
     }
 
     // Companheiros.
