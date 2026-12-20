@@ -183,4 +183,17 @@ ok('xp e nível passam pelo sanitizador (rascunho antigo sem mudança)', () => {
     }
 })
 
+// --- Decisões novas × dívidas antigas (auditoria 2, Player Core pg. 29): pela chave e pela variação de `missing` ------------
+ok('mago 4 → 5: só o rank 3 e o acréscimo do grimório são novos; os ranks 0–2 continuam em aberto', () => {
+    const wiz = lists['core/classes'].find((e) => e.name === 'Wizard' && e.remaster)
+    const step = planAdvance({ ...emptyBuildState('W', ''), level: 4, class: { id: wiz.id, keyAttribute: 'int' } }, ctx, 5).steps[0]
+    const asks = Object.fromEntries(step.asks.map((x) => [x.key, x.missing]))
+    const carried = Object.fromEntries(step.carried.map((x) => [x.key, x.missing]))
+    assert.equal(asks['spells:class:3'], 2)
+    for (const k of ['spells:class:0', 'spells:class:1', 'spells:class:2']) { assert.ok(!(k in asks), k); assert.ok(carried[k] > 0, k) }
+    assert.equal(asks['spells:class:book:spells'], 2)
+    assert.ok(carried['spells:class:book:spells'] > 0)
+    assert.ok(!('class-feat-4' in asks) && carried['class-feat-4'] === 1, 'vaga do 4º não é decisão do 5º')
+})
+
 console.log(`Evolução de nível: ${n} conferências ok.`)

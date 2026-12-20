@@ -138,8 +138,14 @@ export function LevelAdvanceAssistant({ open, onClose, state, ctx, progression, 
                     )}
                     <Box sx={{ fontSize: 14 }}>
                       <b>{tr('Decisões novas', 'New decisions')}:</b>{' '}
-                      {current.asks.length ? current.asks.map((a) => a.label).join(' · ') : tr('nenhuma', 'none')}
+                      {current.asks.length ? current.asks.map((a) => (a.missing > 1 ? `${a.label} (+${a.missing})` : a.label)).join(' · ') : tr('nenhuma', 'none')}
                     </Box>
+                    {current.carried.length > 0 && (
+                      <Box sx={{ fontSize: 13, color: ink.secondary }}>
+                        <b>{tr('Continua em aberto', 'Still open')}:</b>{' '}
+                        {current.carried.map((a) => (a.missing > 1 ? `${a.label} (${a.missing})` : a.label)).join(' · ')}
+                      </Box>
+                    )}
                     {current.newWarnings.map((w) => <Notice key={`${w.code}${w.ref}`} tone="warn" icon={<WarnIcon />}>{w.message}</Notice>)}
                     {current.resolvedWarnings.length > 0 && (
                       <Box sx={{ fontSize: 13, color: ink.secondary }}>{tr(`${current.resolvedWarnings.length} aviso(s) resolvido(s) neste nível.`, `${current.resolvedWarnings.length} warning(s) resolved at this level.`)}</Box>

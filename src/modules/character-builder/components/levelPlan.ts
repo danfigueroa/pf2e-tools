@@ -12,8 +12,10 @@ export interface LevelStep {
     slotGains: string[]
     /** Características de classe do nível. */
     features: { name: string; id?: string }[]
-    /** Decisões novas do nível (slots de talento, escolhas de classe, perícias, boosts). */
+    /** Decisões novas do nível (slots de talento, escolhas de classe, perícias, boosts); `missing` = só o acréscimo. */
     asks: Pending[]
+    /** Pendências que já existiam antes deste nível e continuam em aberto. */
+    carried: Pending[]
     /** Avisos que não existiam no nível anterior (consequências: pré-requisito perdido, escolha órfã…). */
     newWarnings: Warning[]
     /** Avisos que sumiram neste nível. */
@@ -32,6 +34,24 @@ export interface LevelPlan {
 
 const warnKey = (w: Warning) => `${w.code}|${w.ref ?? ''}|${w.entryId ?? ''}`
 
+/**
+ * O que o nível acrescenta, pela chave estável e pela variação de `missing` entre os dois compilados: o campo `level` das
+ * pendências de magia é o nível atual, então uma dívida antiga (assinatura do rank 1) não pode passar por decisão nova.
+ */
+function newAsks(prev: Compiled, next: Compiled): { asks: Pending[]; carried: Pending[] } {
+    const before = new Map<string, number>()
+    for (const p of prev.pending) before.set(p.key, (before.get(p.key) ?? 0) + p.missing)
+    const asks: Pending[] = []
+    const carried: Pending[] = []
+    for (const p of next.pending) {
+        const had = before.get(p.key) ?? 0
+        before.set(p.key, Math.max(0, had - p.missing))
+        if (p.missing > had) asks.push({ ...p, missing: p.missing - had })
+        if (had > 0) carried.push({ ...p, missing: Math.min(had, p.missing) })
+    }
+    return { asks, carried }
+}
+
 /** Compila `state` em cada nível de `from + 1` até `to` (sem alterar o estado). */
 export function planAdvance(state: BuildState, ctx: CompileContext, to: number): LevelPlan {
     const from = state.level
@@ -47,7 +67,7 @@ export function planAdvance(state: BuildState, ctx: CompileContext, to: number):
             stats: statDiff(prev, next).filter((d) => d.label !== 'Nível' && d.label !== 'Level'),
             slotGains: slotGains(prev, next),
             features: next.classFeatures.filter((f) => f.level === level),
-            asks: next.pending.filter((p) => p.level === level),
+            ...newAsks(prev, next),
             newWarnings: next.warnings.filter((w) => !before.has(warnKey(w))),
             resolvedWarnings: prev.warnings.filter((w) => !after.has(warnKey(w))),
             pendingCount: next.pending.length,
