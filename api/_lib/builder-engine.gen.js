@@ -8182,7 +8182,8 @@ function importPathbuilder(b, ctx, opts = {}) {
   const specialKeys = new Set((b.specials ?? []).map((sp) => sp.toLowerCase().replace(/^hunter['’]s edge:\s*/, "").replace(/\s+(racket|instinct|methodology|muse|bloodline|order|mystery|patron|school|style|way|research field|doctrine)$/, "")));
   const types = Object.entries(CLASS_CHOICE_TYPES).filter(([, spec]) => spec.className.toLowerCase() === b.class.toLowerCase()).map(([t]) => t);
   for (const type of [...types, "mythic-calling"]) {
-    const option = (ctx.classOptions ?? []).filter((o) => o.type === type).find((o) => specialKeys.has(o.name.toLowerCase()) || (b.specials ?? []).includes(o.name));
+    const named = (ctx.classOptions ?? []).filter((o) => o.type === type && (specialKeys.has(o.name.toLowerCase()) || (b.specials ?? []).includes(o.name)));
+    const option = named.find((o) => !o.superseded) ?? named[0];
     if (option) choices[`class-choice:${type}`] = { id: option.id };
   }
   const covil = b.covil;
