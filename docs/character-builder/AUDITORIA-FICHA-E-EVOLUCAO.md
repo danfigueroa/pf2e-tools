@@ -1,0 +1,100 @@
+# Auditoria da Ficha Virtual e da evolução no Criador
+
+**Base examinada:** `main` em `5bedeaf`, em 20/12/2026. O primeiro problema a corrigir na Ficha é a distinção entre rolar com um poder e rerrolar com *Rewrite Fate*. No Criador, a primeira correção é fazer o cartão do próximo nível mostrar a mesma decisão de perícia que o motor já produz.
+
+**Resultado do nível 11.** O motor abriu `skill-increase-11` para os 51 IDs de classe da amostra local, incluindo IDs antigos que o índice redireciona. Também abriu a vaga em todas as seis fichas de nível 10 do elenco após importação. Já o cartão **Talentos → Nível 11 → Pede** consulta apenas vagas de talento. É possível, portanto, reproduzir uma omissão na interface sem haver perda da vaga. O rascunho, a tela usada pelo jogador, a versão em produção e o catálogo que seu aparelho carregou não foram identificados. A causa individual continua em aberto.
+
+## Criador de Personagens
+
+### 1. A prévia omite o aumento de perícia
+
+**Como distinguir os caminhos.** Com um Fighter 10 e a escolha do 11º vazia, o assistente de evolução calcula duas decisões para o nível 11, aumento de perícia e talento geral. A coluna **Pede** da trilha só lista o talento geral. Após o avanço, a aba Perícias renderiza a vaga abaixo da lista de perícias. O contador no topo soma somente os treinos, portanto pode desaparecer quando o aumento é a única pendência. A regra concede o aumento no 11º para o Fighter. Rogue e Investigator também o recebem, com progressão própria já desde o 2º nível. [Fighter](https://2e.aonprd.com/Classes.aspx?ID=35) · [Rogue](https://2e.aonprd.com/Classes.aspx?ID=37) · [Investigator](https://2e.aonprd.com/Classes.aspx?ID=59) · [Skill Increases, Player Core p. 92](https://2e.aonprd.com/Rules.aspx?ID=2109)
+
+**Causa e correção.** Em `sections/ProgressionSection.tsx`, `nextAsks` filtra `compiled.featSlots`. Em `sections/SkillsSection.tsx`, `trainLeft` filtra `kind === 'train'`. Usar o compilado do próximo nível como fonte da trilha, mostrar o estado de cada escolha e ligar o aumento à aba Perícias. Depois de confirmar o avanço, abrir o cartão por `data-builder-slot="skill-increase-11"`. Mostrar quantos aumentos e treinos ainda faltam. Manter a escolha já planejada visível como preenchida e preservar o fluxo existente de planejar talentos futuros.
+
+**Se o próprio cartão faltar em Perícias.** Conferir no rascunho o nível, o ID de classe, a presença de `choices['skill-increase-11']` e a versão das regras. Comparar em sequência a classe **resolvida** por `rulesIndex.get`, sua `skillIncreaseLevels`, `compiled.skillSlots`, `compiled.pending` e a versão publicada da ficha. Uma vaga preenchida sai de `pending` e continua em `skillSlots`. Uma tabela ausente chega a `compileSkills` como lista vazia em `engine/compile.ts`. Se esse caso ocorrer, sinalizar catálogo incompleto e recarregar a classe. Inserir um aumento fixo no 11º duplicaria a concessão das fichas que já funcionam.
+
+### 2. Pendências antigas de magia aparecem como decisões novas
+
+**Reprodução local.** Ao importar o preset de Thalos, o compilado do 10º tem cinco assinaturas em aberto, uma por rank de 1 a 5. No 11º continuam as mesmas cinco e surgem a escolha de magia e a assinatura do rank 6. O assistente inclui as sete entre as decisões do nível. No preset de Nathaniel, as duas vagas abertas em cada rank de 1 a 3 também reaparecem. O déficit de magias de grimório passa de 23 a 25, portanto cresceu em duas. Esses números descrevem o importador com a amostra local de catálogo, não a ficha publicada de cada jogador. O avanço deve identificar os benefícios adquiridos no nível alcançado. [Leveling Up, Player Core p. 29](https://2e.aonprd.com/Rules.aspx?ID=2065)
+
+**Causa e correção.** `engine/spells.ts` registra o nível atual em pendências de preparação, assinatura e livro. `components/levelPlan.ts` já compila os dois níveis, mas seleciona as decisões pelo campo `level` do segundo. Comparar por chave estável e pela variação de `missing` entre os dois compilados. Manter as dívidas anteriores acessíveis na revisão. Critério de aceite para Thalos: mostrar o rank 6 nas novas decisões e as cinco assinaturas anteriores no resumo do que continua em aberto. Para Nathaniel, explicar o acréscimo de duas no grimório, preservando o total.
+
+### 3. A vaga existe, mas o jogador não consegue escolher um Saber
+
+**Reprodução pela interface implementada.** Abrir um aumento vazio com um Saber treinado pelo antecedente. O cartão oferece as perícias gerais. Só acrescenta os Saberes que já estavam **nessa mesma vaga**, e o campo de novo Saber só aparece para treinos. `engine/skills.ts` aceita aumentar `lore:…`. Cada especialidade de Lore é uma perícia própria, inclusive para um aumento. [Lore, Player Core p. 240](https://2e.aonprd.com/Skills.aspx?ID=41)
+
+**Correção.** Em `sections/SkillsSection.tsx`, listar os Saberes disponíveis no nível da escolha, permitir treinar um novo Saber em aumento irrestrito e substituir a seleção se a vaga comportar apenas uma. Respeitar as restrições dos aumentos de classe, como *Stylish Tricks*. Testar Saber do antecedente treinado → especialista no 11º, Saber novo → treinado e exportação seguida de reabertura.
+
+### 4. Treino de um nível usa o resultado de níveis posteriores
+
+**Exemplo.** Escolher Medicina no aumento do 3º e depois revisar o treino inicial da classe. `SkillsSection.tsx` desabilita Medicina porque consulta o grau **final**. A sequência “treinado no 1º, especialista no 3º” é válida. Há também um problema de ordem em `engine/skills.ts`: todos os treinos por ganho de INT entram antes de qualquer aumento ordinário. Se o aumento do 3º já treinou Medicina, atribuir a mesma perícia ao treino por INT do 5º pode ser contabilizado como especialista sem apontar que o treino do 5º está desperdiçado. O benefício da INT é um **novo treino** e um idioma. [Leveling Up](https://2e.aonprd.com/Rules.aspx?ID=2065) · [Skill Increases](https://2e.aonprd.com/Rules.aspx?ID=2109)
+
+**Correção.** Calcular o grau anterior a cada escolha na ordem dos níveis, permitindo ordenar benefícios compatíveis do mesmo nível. Usar esse grau no seletor e na explicação. Em rascunho antigo com conflito, marcar o treino para revisão e preservar a escolha registrada. Testar a sequência nos dois sentidos de edição.
+
+## Ficha Virtual
+
+### 5. Personagem com chamado pode perder a faixa mítica inteira
+
+**Reprodução executada.** Compilar um Fighter 1 com a variante mítica ativa, escolher *Sage’s Calling* e exportar. O retrato contém o chamado em `specials` e em `covil.mythic.calling`. O único talento em `feats` é Shield Block. Na Ficha, `isMythicCharacter` devolve `false` e `mythicOptionFor(build, 'check')` devolve `null`. A faixa de pontos também depende dessa identificação. O primeiro chamado e o acesso aos pontos vêm com o poder mítico. [Mythic Rules, War of Immortals pp. 76–78](https://2e.aonprd.com/Rules.aspx?ID=3320)
+
+**Causa e correção.** O commit `789a1f2` recuperou *Rewrite Fate* para quem já tem um talento de tipo mítico sem a ação explícita em `specials`. O predicado em `character-viewer/helpers.ts` ainda examina apenas o tipo de `feats`. Reconhecer o chamado efetivamente adquirido e a marca estruturada do Criador, além das representações antigas do Pathbuilder. Em `engine/export.ts`, condicionar a marca ao nível de aquisição, como já ocorre ao exportar `specials`. Testar nível 1, ficha legada, chamado futuro planejado e personagem sem poder mítico.
+
+### 6. Rewrite Fate aparece antes da rolagem e em Percepção
+
+**Regra e comportamento observado no código.** O jogador decide gastar um ponto **depois** de ver o resultado de uma perícia ou salvaguarda e fica com o novo resultado. Em `components/RollDialog.tsx`, o botão fica ao lado da primeira rolagem e chama `checkRoll` diretamente. Percepção comum cai no contexto genérico `check`. Tanto a iniciativa por Percepção quanto *Sense Motive* também admitem o fallback de *Rewrite Fate* em `mythicUse.ts`. O poder que expressamente permite esses dois testes de Percepção é *Ears that Hear the Truth*. [Rewrite Fate, War of Immortals p. 78](https://2e.aonprd.com/Actions.aspx?ID=2983) · [Ears that Hear the Truth](https://2e.aonprd.com/Feats.aspx?ID=7272)
+
+**Correção.** Oferecer *Rewrite Fate* no resultado elegível, vincular a rerrolagem à original e conservar bônus, penalidades e a ação já paga. Usar o segundo resultado mesmo quando piorar. Identificar perícia, salvaguarda e Percepção explicitamente e impedir nova fortuna sobre teste já beneficiado por fortuna. Os poderes que autorizam proficiência mítica na primeira rolagem continuam disponíveis antes dela. Em Medicina, resolver a cura ou o dano uma única vez. Aceite: um ponto, uma ação quando devida e um único resultado válido no histórico e nas estatísticas.
+
+### 7. O chamado consta da ficha, mas sua ação carece de opção própria
+
+**Causa.** Em `mythicUse.ts`, a lista de chamados específicos contém somente *Sage’s Calling*. `skillActions.ts` também omite ações necessárias, como Track e Repair. Assim, abrir *Seek* com o Ceros ou *Shove* com o Brukuthur perde a autorização do chamado na primeira rolagem. Para Thalos, escolher Recall Knowledge com Arcana deveria oferecer *Dreamer’s Calling*. *Rewrite Fate* produz outro efeito e consome sua própria oportunidade de fortuna. O problema independe de tradução e ocorre mesmo com o nome canônico presente no preset.
+
+**Matriz de correção.** Os 15 chamados abaixo constam do catálogo local. Cada linha especifica quando oferecer o gasto inicial. As condições de recuperação do ponto também devem vir da página individual, pois podem exigir outra ação, alvo, local ou primeiro crítico do dia.
+
+| Chamado | Ações ou condições que a Ficha deve reconhecer | Fonte |
+| --- | --- | --- |
+| Acrobat | Balance, Maneuver in Flight, Tumble Through, Long Jump | [AON](https://2e.aonprd.com/MythicCallings.aspx?ID=1) |
+| Artisan | Craft ou Repair em objeto, incluindo veículo ou estrutura | [AON](https://2e.aonprd.com/MythicCallings.aspx?ID=2) |
+| Bookkeeper | Recall Knowledge ou Earn Income com Saber treinado | [AON](https://2e.aonprd.com/MythicCallings.aspx?ID=3) |
+| Caretaker | Treat Disease, Treat Poison, Treat Wounds e Battle Medicine | [AON](https://2e.aonprd.com/MythicCallings.aspx?ID=4) |
+| Demagogue | Coerce ou Make an Impression | [AON](https://2e.aonprd.com/MythicCallings.aspx?ID=5) |
+| Guardian | Disarm, Reposition ou Shove, contra oponente de qualquer tamanho nesse uso | [AON](https://2e.aonprd.com/MythicCallings.aspx?ID=6) |
+| Handler | Command an Animal | [AON](https://2e.aonprd.com/MythicCallings.aspx?ID=7) |
+| Hunter | Seek ou Track | [AON](https://2e.aonprd.com/MythicCallings.aspx?ID=8) |
+| Sage | Recall Knowledge, já reconhecido nos contextos implementados | [AON](https://2e.aonprd.com/MythicCallings.aspx?ID=9) |
+| Thespian | Perform ou Earn Income usando Performance | [AON](https://2e.aonprd.com/MythicCallings.aspx?ID=10) |
+| Thief | Pick a Lock ou Steal | [AON](https://2e.aonprd.com/MythicCallings.aspx?ID=11) |
+| Doomsayer | Repair, Administer First Aid ou Treat Wounds. Battle Medicine fica fora | [AON](https://2e.aonprd.com/MythicCallings.aspx?ID=13) |
+| Dreamer | Recall Knowledge com Arcana, Nature, Religion ou Occultism, ou Craft de obra de arte | [AON](https://2e.aonprd.com/MythicCallings.aspx?ID=14) |
+| Runelord | Identify Magic, Learn a Spell ou conjurar ritual | [AON](https://2e.aonprd.com/MythicCallings.aspx?ID=15) |
+| Saga | Teste de Performance ou Gather Information | [AON](https://2e.aonprd.com/MythicCallings.aspx?ID=16) |
+
+**Solução.** Resolver pelo poder adquirido, ação, perícia, grau e circunstância. Oferecer a confirmação do jogador quando a mesa determina o contexto, por exemplo se o objeto é uma obra de arte. Preservar a duração das atividades de exploração. Permitir escolher a fonte quando duas se aplicam com efeitos diferentes. Testar também *Prescience*: o talento vale para iniciativa, mas `INITIATIVE_CHECKS` só permite marcar Percepção e três perícias. Uma iniciativa com Engano autorizada pelo GM deve chegar ao mesmo diálogo. [Prescience](https://2e.aonprd.com/Feats.aspx?ID=7280)
+
+### 8. Dois talentos do elenco cobram o ponto e deixam a rolagem por fazer
+
+**Arc of Destruction.** Thalos tem o talento. `components/MythicFeatsRows.tsx` paga a reação e o ponto e mostra uma mensagem. Se o ataque inimigo falhar, o jogador tem direito ao contra-ataque mítico. O diálogo comum só oferece *Mythic Strike* a quem possui esse outro talento. Dar à reação paga uma continuação que peça o resultado do ataque inimigo e, quando couber, abra o Golpe com a arma ou munição correta. Não cobrar outro ponto nem ação de Golpe. Testar tanto o acerto inimigo quanto a falha. [Arc of Destruction](https://2e.aonprd.com/Feats.aspx?ID=7290)
+
+**We’ve Met Before.** Miranda e Thalos têm o talento. O mesmo botão paga o custo, mas não pede a criatura nem cria o Saber mítico utilizável por 24 horas. Registrar o alvo, oferecer o Saber temporário nas ações pertinentes e permitir encerrar seu efeito. Repetir um teste enquanto durar o benefício deve usar a proficiência já paga. [We’ve Met Before](https://2e.aonprd.com/Feats.aspx?ID=7276)
+
+### 9. O botão de novo dia também repõe pontos de sessão
+
+`components/MythicPointsBar.tsx` chama `points.resetAll()` e `onNewDay()` na mesma confirmação. O jogador que atravessa dois dias de aventura numa sessão pode repor três pontos ao renovar seus usos diários. Na regra padrão cada personagem mítico começa a **sessão** com três pontos, com máximo de três. Conservar a devolução individual e oferecer controles independentes para iniciar sessão e renovar usos diários. Testar dois dias na mesma sessão e duas sessões no mesmo dia da aventura. [Mythic Points, War of Immortals p. 76](https://2e.aonprd.com/Rules.aspx?ID=3320)
+
+## Etapas de entrega e verificação
+
+1. **Reproduzir a ficha afetada.** Usar cópia do rascunho e do retrato publicado, com versão do catálogo e tela relatada. Registrar, antes e depois do avanço, o trio vaga, escolha e pendência. Repetir com um dos seis presets como controle. Isso distingue uma omissão visual de uma falha de dados antes de qualquer alteração em ficha de jogador.
+2. **Corrigir a apresentação da evolução e o cálculo de pendências novas** (1–2). Comparar trilha, assistente, aba Perícias e revisão. Exercitar nível 10 → 11, nível já planejado, avanço de dois níveis e redução seguida de reavanço. Confirmar que o aumento aparece uma vez e que XP e escolhas sobrevivem à reabertura.
+3. **Corrigir a edição de perícias por nível** (3–4). Verificar perícia comum, Saber, treino por INT, sobreposição com antecedente e aumento restrito. Conferir os limites de mestre no 7º e lendário no 15º, o aviso de exceção da mesa e a paridade entre resumo e Ficha publicada.
+4. **Restabelecer identidade e economia míticas** (5–6 e 9). Testar as duas origens, Criador e Pathbuilder, com e sem talento adicional, saldo zero e somente leitura. Repetir a rerrolagem em teste com custo e confirmar o débito e o resultado do histórico.
+5. **Entregar os poderes específicos** (7–8). Começar pelos chamados e talentos presentes no elenco. Cobrir os 15 chamados da matriz com um caso válido e um inválido cada. Exercitar o fluxo de publicar, reabrir e rolar em português e inglês, no celular a 320 px e no painel do mapa.
+6. **Validar antes de liberar.** Acrescentar casos dos achados aos scripts existentes e conferir a versão efetivamente publicada. Fazer o ensaio com dados descartáveis de teste. Aceite final dos relatos: o jogador encontra e aplica a escolha no 11º e consegue identificar qual poder autoriza a primeira rolagem ou a rerrolagem e quanto foi gasto.
+
+## Evidência e limites
+
+- Para repetir a comparação das classes, usar o contexto de `scripts/check-builder-levelup.mjs` com `scripts/rules-data/fixture.json`, criar um `emptyBuildState` no nível 10 para cada ID de `core/classes` e procurar `skill-increase-11` em `planAdvance(state, ctx, 11).steps[0].asks`. Resultado **51/51 IDs**, incluindo pares legado/Remaster.
+- Para repetir com personagens completos, importar cada JSON de nível 10 de `public/characters` por `importFromCatalog`, com leitor local `read(path) => lists[path] ?? null`. Rodar `compileFromCatalog` no 10º e no 11º e comparar chaves e quantidades de `compiled.pending`. Resultado **6/6 com a vaga**: Brukuthur, Ceros, Eldarion, Ghan Buri, Nathaniel e Thalos.
+- Para repetir o caso mítico de nível 1, usar Fighter `class:class-35`, `options.mythic.enabled = true` e `class-choice:mythic-calling = { id: 'mythic-calling:mythic-calling-9' }`. Passar por `compileBuild → exportBuild → isMythicCharacter / mythicOptionFor` com as opções de classe da fixture.
+- Passaram `npm run build`, `npm run lint`, `node scripts/check-builder.mjs` (634 conferências), `node scripts/check-builder-levelup.mjs` (28), `node scripts/check-rolls.mjs` (23.798) e `node scripts/check-economy.mjs`. O último verifica os poderes enumerados em `MYTHIC_ROLL_FEATS` e a existência de um caminho para pagar o custo. Um teste verde ali pode coexistir com um chamado omitido ou um poder pago sem rolagem.
+- Os resultados de compilação e exportação acima foram executados localmente. A análise das telas seguiu os componentes e seus handlers. A navegação no navegador, o aparelho do jogador e o deploy de produção ficam como verificações de aceite. Esta auditoria cobre os fluxos de evolução, pendências, publicação e uso de proficiência mítica examinados. As correções propostas ainda precisam ser implementadas.
