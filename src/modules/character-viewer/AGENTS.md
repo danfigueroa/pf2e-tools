@@ -171,6 +171,8 @@ Seletor "Quantas ações você gasta". **As regras são um CATÁLOGO à mão** (
 Barrage/Magic Missile, Blazing Bolt/Scorching Ray, Ki/Qi Blast, Disorienting Flash, Concordant Choir, Rebuke Death, Banishing
 Touch. Fora do catálogo: só o seletor e o custo, com aviso — nunca número inventado. **Magia nova = entrada em `CATALOG` +
 casos no `check-rolls`.**
+- `Variant.rays` é o MÁXIMO de raios: o diálogo oferece de 1 até ele (um por alvo diferente), com o dano da versão
+  conjurada, porque contra um alvo só a versão de 2 ações ainda vale e rola um ataque só.
 - Fórmulas em (rank, ações). Healing Hands troca os d8 do Heal por d10 (`variantOptionsFor(build)`, só no diálogo).
 - Blazing Bolt: **um raio por ação, cada um com ataque e dano**, numa rolagem só (`TableRoll.rays`, sem `check`/`damage` no topo).
   O ✦ gasta uma vez. Spellstrike aceita ação variável com 1–2 ações, um raio só.

@@ -1514,6 +1514,11 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
     const nActions = range ? Math.min(range.max, Math.max(range.min, chosenActions ?? range.min)) : null
     const variantOpts = useMemo(() => variantOptionsFor(build), [build])
     const variant = nActions != null && castRank != null ? variantFor(request.name, castRank, nActions, variantOpts) : null
+    // Blazing Bolt: um raio por ação, cada um contra um alvo diferente; o jogador pode disparar menos (um alvo só, com
+    // o dano da versão de 2 ou 3 ações). `null` = todos os raios da versão (Player Core pg. 318).
+    const [rayChoice, setRayChoice] = useState<number | null>(null)
+    const maxRays = variant?.rays ?? 1
+    const rayCount = Math.min(rayChoice ?? maxRays, maxRays)
     const spellActions = range ? (nActions ?? range.min) : spell ? (actionCost(spell.actions) ?? 0) : 0
     const lackingSpell = actions.missing(spellActions)
     // Rolar também CONJURA: paga as ações e o recurso (slot, foco, Ponto Mítico). Marcar o slot
@@ -1793,12 +1798,24 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
                     )}
                     {attackParts && <SituationalNotes mods={mods} />}
                     {attackParts && <FortuneChips fortune={fortune} />}
+                    {attackParts && maxRays > 1 && (
+                        <Box>
+                            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: .5 }}>
+                                {tr('Raios (um por alvo diferente)', 'Rays (one per different target)')}</Typography>
+                            <Stack direction="row" useFlexGap sx={{ flexWrap: 'wrap', gap: 1 }}>
+                                {Array.from({ length: maxRays }, (_, i) => i + 1).map((n) => (
+                                    <Chip key={n} label={n} size="small" color={n === rayCount ? 'primary' : 'default'} variant={n === rayCount ? 'filled' : 'outlined'}
+                                        onClick={() => setRayChoice(n)} sx={{ minWidth: 40, minHeight: 32 }} />
+                                ))}
+                            </Stack>
+                        </Box>
+                    )}
                     {attackParts && <AdjustField label={tr("Ajuste no ataque", 'Attack adjustment')} value={adjust} onChange={setAdjust} />}
                     {extraTarget && (
                         <>
                             <AdjustField label={extraTarget.kind === 'healing' ? tr('Ajuste na cura', 'Healing adjustment') : tr('Ajuste no dano', 'Damage adjustment')} value={damageAdjust} onChange={setDamageAdjust} />
                             <ExtraDiceField onChange={(expr, valid) => { setExtraDice(expr); setDiceValid(valid) }} />
-                            {(variant?.rays ?? 1) > 1 && (damageAdjust !== 0 || extraDice) && (
+                            {rayCount > 1 && (damageAdjust !== 0 || extraDice) && (
                                 <Typography variant="caption" color="text.secondary">
                                     {tr('Com vários raios, o que você somou entra só no primeiro.', 'With several rays, what you added goes only into the first one.')}</Typography>
                             )}
@@ -1833,7 +1850,7 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
                     if (mode) energy.record(mode)
                     // Um raio por ação (Blazing Bolt): cada um com o próprio ataque e dano, mas numa
                     // rolagem só — um cartão com os raios e o total, não um popup por raio.
-                    const rays = attackParts ? (variant?.rays ?? 1) : 1
+                    const rays = attackParts ? rayCount : 1
                     if (attackParts && rays > 1) {
                         send(fortune.apply(raysRoll(who, {
                             name: request.name,
