@@ -226,7 +226,7 @@ O custo vem da **própria AON** (`actions`, `traits`, `trigger`, `frequency`, e 
 
 ## Mítico (`helpers.ts`, `useMythicPoints.ts`, `MythicPointsBar.tsx`)
 
-- Mítico = tem algum Mythic Feat. **Proficiência mítica (nível + 10) SUBSTITUI a proficiência**: `mythicProficiencyDelta`
+- Mítico = tem algum Mythic Feat, o chamado em `covil.mythic` (Criador) ou um chamado em `specials`, porque o poder mítico vem com o primeiro chamado, antes de qualquer talento. **Proficiência mítica (nível + 10) SUBSTITUI a proficiência**: `mythicProficiencyDelta`
   desconta o embutido (`level + rank`, ou zero se destreinado). Nunca +10 por cima.
 - Pool de 3 pontos (`MYTHIC_POINTS_MAX`, campo `mythic`), faixa fora das abas. Legenda única `MythicNote`.
 

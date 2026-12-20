@@ -27,8 +27,17 @@ export { MYTHIC_COLOR } from '../../theme/palette'
 export const MYTHIC_POINTS_MAX = 3
 
 // Personagem "mítico" = possui ao menos um talento do tipo Mythic Feat.
+/** Os 15 chamados míticos (War of Immortals pp. 79–81; Revenge of the Runelords Player's Guide pp. 17–18): ter um já é ter o poder mítico. */
+const MYTHIC_CALLING_RE = /^(acrobat|artisan|bookkeeper|caretaker|demagogue|doomsayer|dreamer|guardian|handler|hunter|runelord|saga|sage|thespian|thief)['’]s calling$/i
+
+/**
+ * Personagem mítico: tem um talento mítico, o chamado que o Criador marca em `covil.mythic` ou um chamado em `specials`
+ * (Pathbuilder). O primeiro chamado e os pontos vêm com o poder mítico (War of Immortals pp. 76–78), antes de qualquer talento.
+ */
 export function isMythicCharacter(build: BuildInfo): boolean {
-    return (build.feats ?? []).some((f) => /mythic/i.test(parseFeatEntry(f).type))
+    if ((build.feats ?? []).some((f) => /mythic/i.test(parseFeatEntry(f).type))) return true
+    if ((build as BuildInfo & { covil?: { mythic?: { calling?: string } | null } }).covil?.mythic?.calling) return true
+    return (build.specials ?? []).some((s) => MYTHIC_CALLING_RE.test(String(s).trim()))
 }
 
 /**

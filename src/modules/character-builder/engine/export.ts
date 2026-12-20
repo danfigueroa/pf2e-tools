@@ -326,7 +326,11 @@ export function exportBuild(state: BuildState, compiled: Compiled, ctx: ExportCo
             // Slot de cada talento escolhido (nome → chave), para "Trocar talento" na Ficha.
             slots: Object.fromEntries(compiled.taken.filter((t) => t.kind !== 'granted').map((t) => [t.entry.name, t.slot])),
             variants: compiled.featSlots.some((s) => s.kind === 'archetype') ? ['freeArchetype'] : [],
-            mythic: compiled.classChoices.find((c) => c.type === 'mythic-calling')?.chosen ? { calling: name(compiled.classChoices.find((c) => c.type === 'mythic-calling')!.chosen!) } : null,
+            // Só o chamado já adquirido (o poder mítico pode começar acima do nível atual, War of Immortals pg. 77).
+            mythic: (() => {
+                const calling = compiled.classChoices.find((c) => c.type === 'mythic-calling' && c.level <= compiled.level)
+                return calling?.chosen ? { calling: name(calling.chosen) } : null
+            })(),
             unarmed: eq.strikes.filter((s) => s.key === 'fist').map((s) => ({ name: s.name, die: s.die, attack: s.attack, damageBonus: s.damageBonus, damageType: s.damageType, traits: s.traits, ...(s.extraDamage.length ? { extraDamage: s.extraDamage } : {}) })),
         },
     }

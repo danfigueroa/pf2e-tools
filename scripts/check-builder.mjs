@@ -1794,6 +1794,24 @@ const synthFeat = (id, name, level, archetype, traits = ['Archetype'], extra = {
     expect('treino da INT e aumento no mesmo nível: especialista, sem aviso', [c.skills.rank.medicine, c.warnings.some((w) => w.code === 'SKILL_TRAIN_WASTED')], [2, false])
 }
 
+// Chamado mítico sem talento mítico (auditoria 5, War of Immortals pp. 76–78): a Ficha reconhece o mítico pelo chamado.
+{
+    console.log('Chamado mítico na Ficha')
+    const { exportBuild } = await import('../src/modules/character-builder/engine/export.ts')
+    const { isMythicCharacter } = await import('../src/modules/character-viewer/helpers.ts')
+    const { mythicOptionFor } = await import('../src/modules/character-viewer/mythicUse.ts')
+    const mctx = { rules, tables: fixture['core/tables'], classOptions: fixture['core/class-features'] }
+    const draft = (level, startLevel) => base({ level, class: { id: fighter.id, keyAttribute: 'str' }, options: { mythic: { enabled: true, ...(startLevel ? { startLevel } : {}) } },
+        choices: { 'class-choice:mythic-calling': { id: 'mythic-calling:mythic-calling-9' } } })
+    const sheetOf = (st) => exportBuild(st, compileBuild(st, mctx), { rules }).build
+    const one = sheetOf(draft(1))
+    expect('Fighter 1 com Sage\'s Calling: mítico na Ficha, com Rewrite Fate nos testes', [isMythicCharacter(one), !!mythicOptionFor(one, 'check')], [true, true])
+    const planned = sheetOf(draft(1, 5))
+    expect('chamado planejado para o 5º não marca o retrato do 1º', [planned.covil.mythic, isMythicCharacter(planned)], [null, false])
+    expect('personagem sem poder mítico', isMythicCharacter(sheetOf(base({ class: { id: fighter.id, keyAttribute: 'str' } }))), false)
+    expect('ficha do Pathbuilder com o chamado em specials', isMythicCharacter({ feats: [], specials: ["Sage's Calling"] }), true)
+}
+
 // Golpe desarmado (auditoria 10–11): Powerful Fist dá d6 ao punho (Player Core 2 pg. 114) e Sneak Attack/Precision
 // valem também no punho, que é ágil e de acuidade (Player Core pg. 154 e 164). O retrato leva os dois à Ficha.
 {
