@@ -99,7 +99,9 @@ export function fitsSlot(feat: RuleEntry, kind: FeatKind, ctx: { className?: str
     switch (kind) {
     // Talento de arquétipo também ocupa slot de classe (Player Core pg. 215: "archetype feats … class feat").
     case 'class': return (!!ctx.className && traits.has(ctx.className.toLowerCase())) || traits.has('archetype')
-    case 'archetype': return traits.has('archetype')
+    // Talento de classe que a página do arquétipo lista (Bastion: Shielded Stride, Reflexive Shield) é talento dele
+    // ("Additional Feats" do arquétipo, Bastion: Player Core 2, Archetypes.aspx?ID=240).
+    case 'archetype': return traits.has('archetype') || !!feat.feat?.archetype?.length
     case 'ancestry':
     case 'paragon': return ctx.ancestryTraits.some((t) => traits.has(t.toLowerCase()))
     case 'general': return traits.has('general')
