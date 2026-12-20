@@ -46,13 +46,10 @@
  },
  "Thalos Alba": {
   "prof.castingArcane": "conjurador inato ou de talento (ancestralidade, Mythic Magic…) ainda não calculado",
-  "prof.nature": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles",
-  "prof.occultism": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles",
   "focusPoints": "magias de foco legadas/caseiras fora do catálogo Remaster",
   "innate-prof Aeromancer": "Pathbuilder fora da regra: deixa a inata treinada; pelo Player Core pg. 298 ataque e CD de magia são uma estatística só, e vale o grau maior que a conjuração da classe ou do arquétipo já deu"
  },
  "Woyd": {
-  "prof.medicine": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles",
   "prof.religion": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles",
   "weapon Rapier": "arma legada/caseira fora do catálogo ou proficiência que depende de arquétipo/doutrina/atributo legado"
  }

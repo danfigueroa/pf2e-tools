@@ -10,7 +10,7 @@ import { tr } from '../../../i18n'
 import type { BuildState, Choice, InventoryEntry } from '../types'
 import type { RuleEntry } from '../rules/types'
 import { ANCESTRY_SIZE, ancestrySizeOptions, compileBuild } from './compile'
-import { SAVE_LABEL, SKILL_LABEL, skillRef } from './skills'
+import { backgroundLoreGrant, SAVE_LABEL, SKILL_LABEL, skillRef } from './skills'
 import { SKILL_KEYS, type AttributeKey, type CompileContext, type SkillKey } from './types'
 import { BLOODRAGER, CLASS_ARCHETYPE, CLASS_ARCHETYPES, PALATINE_DETECTIVE, RUNELORD, WAR_MAGE } from './classArchetypes'
 import { CLASS_CHOICE_TYPES, SAVE_CHOICE_FEATURES } from './classChoices'
@@ -338,8 +338,18 @@ export function importPathbuilder(b: BuildInfo, ctx: CompileContext, opts: { rec
     for (const ref of queue) steps.unshift({ ref, to: 1 })
     steps.sort((a, b2) => a.to - b2.to)
     const used = new Set<number>()
+    // Os Lores do background com aumentos próprios (Reborn Soul) sobem primeiro por esses aumentos, não pelos da classe.
+    const bgLores = new Set(((choices['lore-background'] as { skills?: string[] } | undefined)?.skills ?? []))
+    const bgLevels = (backgroundLoreGrant(background)?.increases ?? []).filter((l) => l <= b.level)
+    const usedBg = new Set<number>()
     for (const step of steps) {
         const minLevel = step.to === 4 ? 15 : step.to === 3 ? 7 : 1
+        const bgLvl = bgLores.has(step.ref) ? bgLevels.find((l) => l >= minLevel && !usedBg.has(l)) : undefined
+        if (bgLvl !== undefined) {
+            usedBg.add(bgLvl)
+            choices[`skill-increase-${bgLvl}-background`] = { skills: [step.ref] }
+            continue
+        }
         const lvl = increases.find((l) => l >= minLevel && !used.has(l))
         if (lvl === undefined) { guesses.push(`aumento sem lugar: ${step.ref} → ${step.to}`); continue }
         used.add(lvl)

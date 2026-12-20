@@ -8086,8 +8086,17 @@ function importPathbuilder(b, ctx, opts = {}) {
   for (const ref of queue) steps.unshift({ ref, to: 1 });
   steps.sort((a, b2) => a.to - b2.to);
   const used = /* @__PURE__ */ new Set();
+  const bgLores = new Set(choices["lore-background"]?.skills ?? []);
+  const bgLevels = (backgroundLoreGrant(background)?.increases ?? []).filter((l) => l <= b.level);
+  const usedBg = /* @__PURE__ */ new Set();
   for (const step2 of steps) {
     const minLevel = step2.to === 4 ? 15 : step2.to === 3 ? 7 : 1;
+    const bgLvl = bgLores.has(step2.ref) ? bgLevels.find((l) => l >= minLevel && !usedBg.has(l)) : void 0;
+    if (bgLvl !== void 0) {
+      usedBg.add(bgLvl);
+      choices[`skill-increase-${bgLvl}-background`] = { skills: [step2.ref] };
+      continue;
+    }
     const lvl = increases.find((l) => l >= minLevel && !used.has(l));
     if (lvl === void 0) {
       guesses.push(`aumento sem lugar: ${step2.ref} \u2192 ${step2.to}`);
