@@ -93,6 +93,12 @@
 - Decida se a runa de propriedade cabe pelo `runeFits` (o "Usage" da AON) e mostre o motivo; o que o texto não deixa conferir vira "o GM confere", porque recusar sem certeza é regra inventada.
 - Esconda no catálogo o grupo sem preço que tem variantes (`catalogItems`), porque comprar "Healing Potion" sem grau não diz quanto custa.
 - Trate a Ficha Virtual como a referência na importação: o que o motor não alcança vira ajuste à mão "Importado da Ficha Virtual" (`reconcileWithSheet`), e só sobe, porque rebaixar esconderia um número que a mesa usa.
+- Na importação, escolha a entrada não substituída quando o legado e o Remaster têm o mesmo nome (subclasse, talento), porque a legada não ganha as regras novas.
+- Leia as escolhas filhas do export (`childChoice`, coluna 6 = rótulo do pai), porque a ficha republicada pelo Criador não as traz e o reparo de rascunho precisa da última versão do Pathbuilder.
+- Chave de escolha filha guarda a flag do Foundry como vem (camelCase, `choice:druidicOrder`); a `SLOT_RE` dos dois sanitizadores aceita maiúscula, porque descartar apagava a escolha no primeiro salvamento.
+- Ligue talento caseiro (`custom:`) ao do catálogo com `relinkCustomFeats` só quando o nome casar com uma única entrada não substituída, porque ligar errado troca o efeito em silêncio.
+- Divindade da mesa (`origin.custom.deity`) não tem dados de culto: a fonte divina escolhida vale sozinha, senão vira órfã ao subir de nível.
+- Reparo em massa de rascunhos: `scripts/repair-cast-builds.mjs`, simulação por padrão, backup em `backups/` e recusa a queda de qualquer número; nunca republique a ficha no reparo.
 - Meça o motor no teste de paridade com `importPathbuilder(…, { reconcile: false })`, porque a reconciliação faria toda diferença sumir do `parity-known.json`.
 - Reconcilie com o índice da compilação do "Aplicar na mesa" (`importFromCatalog` compila antes), porque o índice da importação não traz as listas do `locate` e o número reconciliado mudaria ao aplicar.
 - Guarde como `custom:` (nome e, se houver, os números do export) a origem, o talento, a magia e o item que o catálogo não tem, e monte a entrada pelo `engine/custom.ts`, porque o retrato precisa levar o nome para a Ficha achar a relíquia, o talento e a magia.

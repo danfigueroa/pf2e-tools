@@ -101,13 +101,41 @@ e por herança entram na conta.
 
 | Achado | Correção | Commit |
 | --- | --- | --- |
-| 1 | — | — |
-| 2 | — | — |
-| 3 | — | — |
-| 4 | — | — |
-| 5 | — | — |
-| 6 | — | — |
-| 7 | — | — |
-| 8 | — | — |
-| 9 | — | — |
-| 10 | — | — |
+| 1 | Additional Lore pergunta o Lore, sobe sozinho no 3º, 7º e 15º (também quando escolhido depois desses níveis) e pode repetir | `becbf55`, `ed96154` |
+| 2 | Divindade do Cleric e divindade da mesa (perícia e arma informadas); perícia das ordens druídicas; escolhas filhas do export; perícia à escolha do antecedente (Scholar) e Skilled Human; escolhas com flag em camelCase não são mais apagadas ao salvar | `ed96154`, `e528731`, `99d05b9`, `308ca4f` |
+| 3 | Canny Acumen aplica a escolha | `becbf55` |
+| 4 | Conjuração inata no grau da tradição; tradição do foco do Monk; reserva de foco do Psychic | `fece997` |
+| 5 | Talento caseiro religado ao catálogo na compilação; nomes cortados pelo Pathbuilder; troca de treino das dedicações | `e528731`, `ed96154` |
+| 6 | Vaga de arquétipo aceita o talento de classe listado pelo arquétipo (Bastion) | `fcdd030` |
+| 7 | Consequência de 1 e 2: os pré-requisitos passam nos rascunhos reparados | — |
+| 8 | Grimório da importação; foco do Psychic. Assinaturas do Thalos e espaços do Nathaniel são escolhas que o Pathbuilder não exporta (pendência legítima) | `acfee6c`, `fece997` |
+| 9 | Herança versátil (Aiuvarin, Dromaar) e Adopted Ancestry dão os talentos e traços da ancestralidade; tamanho do Fleshwarp é escolha não exportada | `e528731` |
+| 10 | Idiomas do humano, do Multilingual e da Druid Dedication | `acfee6c` |
+| — | Subclasse do Remaster quando o legado tem o mesmo nome (Empiricism) | `c257344` |
+| — | Fonte divina com divindade da mesa não fica órfã ao subir de nível | `dfe9ada` |
+| — | Reparo dos rascunhos em produção | `d7f6bf1`, `f283227` |
+
+## Reparo dos rascunhos
+
+`scripts/repair-cast-builds.mjs` (simulação por padrão, `--apply` grava) refez os 10 rascunhos sem republicar as fichas,
+com backup de cada um em `backups/`, fora do git. Parte do rascunho e preserva inventário, magias, detalhes, histórico,
+as escolhas acima do nível da ficha e as perícias que o jogador já mexeu (Nathaniel). Religa talento e origem caseiros
+ao catálogo, refaz a distribuição de perícias com o importador atual (para a ficha republicada pelo Criador antigo, a
+partir da última versão do Pathbuilder, que ainda tem as escolhas filhas), acrescenta as escolhas novas e tira os ajustes
+"(da Ficha)" que o motor já calcula. Recusa o reparo que baixaria algum número. Depois do reparo, os 10 sobem até o 20º
+e voltam sem órfã, erro ou pré-requisito novo falhando.
+
+## O que fica
+
+- **Escolhas que o Pathbuilder não exporta**, pendentes para o jogador: Specialty Crafting, idiomas "None selected"
+  (Brukuthur, Miranda, Nathaniel), assinaturas do Thalos, espaços e grimório do Nathaniel, tamanho do Fleshwarp (Loki),
+  magia de foco do Perfect Ki Adept (Hearts Folly).
+- **Ajustes "(da Ficha)" que ficam**, porque o número publicado está acima do que a regra dá ou depende de efeito sem
+  regra estruturada: Arcanismo e Ofício (Nathaniel), Ofício (Brukuthur), Roubo (Loki, Weight of Experience fora do
+  catálogo), Fortitude (Miranda), Atletismo, Conjuração primal e Longbow (Hearts Folly, editados à mão no Pathbuilder) e
+  Rapier (Woyd, arma da divindade da mesa).
+- **Diferenças com o Pathbuilder registradas** em `scripts/rules-data/parity-known.json`: conjuração inata do Ceros e do
+  Thalos (o Pathbuilder usa outro grau), foco legado do Loki, Magus do Remaster sem Studious Spells (Loki,
+  `SPELL_NOT_KNOWN`).
+- **Talento de arquétipo caseiro dentro do app**: a lista de um arquétipo só carrega quando a dedicação já está ligada
+  ao catálogo, então uma dedicação caseira não se religa sozinha na compilação; o reparo resolveu os rascunhos atuais.
