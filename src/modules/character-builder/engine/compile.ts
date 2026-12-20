@@ -24,7 +24,7 @@ import {
     ADVANCED_SCHOOL_SPELL, adjustedClass, archetypeOfSubclass, BLOODRAGER, CLASS_ARCHETYPE, CLASS_ARCHETYPES, PALATINE_DETECTIVE,
     QUICK_IDENTIFICATION, RUNELORD, selectedClassArchetype, WAR_MAGE,
 } from './classArchetypes'
-import { armorClass, compileEquipment, GROUP_FEATURES } from './equipment'
+import { armorClass, BULK_LIMIT_BONUS, compileEquipment, GROUP_FEATURES } from './equipment'
 import { withCustom } from './custom'
 import { allowsBook } from '../mesaRules'
 import { abpAt, abpSkillBonus } from './abp'
@@ -726,7 +726,14 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         ...(feats.taken.some((t) => t.level <= level && /^monk dedication$/i.test(t.entry.name)) ? ['powerful fist'] : []),
     ]
     if (Object.keys(weaponRanks).length) proficiency.weapons = { ...weaponRanks }
-    const equipment = compileEquipment(state, rules, { level, mod, attacks: proficiency.attacks, groupRanks, specialization, abp, features: strikeFeatures, weaponRanks }, warnings)
+    // Limites de Volume: o tamanho da ancestralidade e os aumentos (Robust do Centaur, Hefty Hauler…).
+    const bulkBonuses = [
+        ...(/^centaur$/i.test(ancestry?.name ?? '') ? [{ label: 'Robust', value: BULK_LIMIT_BONUS.robust }] : []),
+        ...feats.taken.filter((t) => t.level <= level && BULK_LIMIT_BONUS[t.entry.name.toLowerCase()])
+            .map((t) => ({ label: t.entry.name, value: BULK_LIMIT_BONUS[t.entry.name.toLowerCase()] })),
+    ]
+    const equipment = compileEquipment(state, rules, { level, mod, attacks: proficiency.attacks, groupRanks, specialization, abp, features: strikeFeatures, weaponRanks,
+        size: ancestry?.ancestry?.size ?? null, bulkBonuses }, warnings)
     if (abp && equipment.armor) {
         equipment.armor.potency = abp.defense
         equipment.armor.resilient = 0

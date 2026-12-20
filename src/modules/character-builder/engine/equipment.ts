@@ -86,7 +86,9 @@ export interface Strike {
 export interface EquipmentResult {
     items: ResolvedItem[]
     /** `total` é o Volume efetivo, inteiro: dez itens leves fazem 1, e a sobra de leves (`light`, 0–9) não conta. */
-    bulk: { total: number; light: number; encumberedAt: number; max: number; coins: number }
+    bulk: { total: number; light: number; encumberedAt: number; max: number; coins: number; size: string
+        /** Aumentos dos dois limites (Robust, Hefty Hauler…), somados depois do multiplicador de tamanho. */
+        bonuses: { label: string; value: number }[] }
     invested: number
     money: { start: number; spent: number; remaining: number }
     armor: { item: ResolvedItem; category: string; ac: number; dexCap: number; potency: number; resilient: number; checkPenalty: number; speedPenalty: number; strengthMet: boolean; saveLabel?: string
@@ -101,6 +103,28 @@ const COINS_GP = (m: BuildState['money']) => m.pp * 10 + m.gp + m.sp / 10 + m.cp
 export const STARTING_GOLD = 15
 
 const bulkOf = (b: number | 'L' | undefined) => (b === 'L' ? 0.1 : typeof b === 'number' ? b : 0)
+
+/**
+ * Tabela 6-19 (Player Core pg. 270): o limite de Volume muda com o tamanho e criaturas grandes tratam itens volumosos como
+ * leves ou desprezíveis (Large: 1 → L, L → desprezível; Huge: 2 → L, 1 e L → desprezível; Gargantuan: 4 → L, 2 e menos
+ * → desprezível). Tiny tem metade do limite e trata o desprezível como L. Volume por unidade, em décimos (L = 1).
+ */
+const SIZE_BULK: Record<string, { limit: number; light?: number; negligible?: number }> = {
+    tiny: { limit: 0.5 }, large: { limit: 2, light: 1, negligible: 0.1 }, huge: { limit: 4, light: 2, negligible: 1 },
+    gargantuan: { limit: 8, light: 4, negligible: 2 },
+}
+function unitTenths(bulk: number | 'L' | undefined, size: string): number {
+    const b = bulkOf(bulk)
+    const conv = SIZE_BULK[size]
+    if (size === 'tiny') return bulk === 0 ? 1 : Math.round(b * 10)
+    if (conv?.negligible !== undefined && b <= conv.negligible) return 0
+    if (conv?.light !== undefined && b === conv.light) return 1
+    return Math.round(b * 10)
+}
+
+/** Aumentos dos dois limites de Volume, pelo nome na AON: Robust do Centaur (Howl of the Wild pg. 29), Hefty Hauler
+ *  (Player Core pg. 256), Hardy Traveler (Player Core pg. 65) e Beast of Burden (Howl of the Wild pg. 43). */
+export const BULK_LIMIT_BONUS: Record<string, number> = { robust: 2, 'hefty hauler': 2, 'hardy traveler': 1, 'beast of burden': 4 }
 const TRAIT = (t: string) => t.toLowerCase().split(' ')[0]
 const STRIKING_NAME = ['', 'Striking', 'Greater Striking', 'Major Striking']
 const RESILIENT_NAME = ['', 'resilient', 'greater resilient', 'major resilient']
@@ -222,6 +246,10 @@ export function compileEquipment(state: BuildState, rules: RulesIndex, ctx: {
     features?: string[]
     /** Proficiência numa arma só (nome minúsculo), por ajuste: vale o maior entre ela e a da categoria. */
     weaponRanks?: Record<string, Rank>
+    /** Tamanho efetivo do personagem (Medium sem ancestralidade). */
+    size?: string | null
+    /** Aumentos dos limites de Volume já resolvidos (nome da fonte e valor). */
+    bulkBonuses?: { label: string; value: number }[]
 }, warnings: Warning[]): EquipmentResult {
     const items = resolveItems(state, rules, warnings)
     const str = ctx.mod.str
@@ -231,11 +259,16 @@ export function compileEquipment(state: BuildState, rules: RulesIndex, ctx: {
     const coins = Math.floor((state.money.pp + state.money.gp + state.money.sp + state.money.cp) / 1000)
     // Em décimos inteiros (L = 1), para somar leves sem erro de ponto flutuante; a fração de Volume não conta (Player Core
     // pg. 269: dez itens leves = 1 Volume, frações arredondadas para baixo).
-    const tenths = items.reduce((sum, i) => sum + Math.round(i.bulk * 10), 0)
+    const size = (ctx.size ?? 'medium').toLowerCase()
+    const tenths = items.reduce((sum, i) => sum + (i.entry?.item ? unitTenths(i.entry.item.bulk, size) * i.qty : Math.round(i.bulk * 10)), 0)
     const total = Math.floor(tenths / 10) + coins
     const light = tenths % 10
-    const encumberedAt = 5 + str
-    const max = 10 + str
+    // Tamanho multiplica o limite (Tiny: metade, para baixo); os aumentos somam depois, nos dois limites.
+    const factor = SIZE_BULK[size]?.limit ?? 1
+    const bonuses = ctx.bulkBonuses ?? []
+    const extra = bonuses.reduce((sum, b) => sum + b.value, 0)
+    const encumberedAt = Math.floor((5 + str) * factor) + extra
+    const max = Math.floor((10 + str) * factor) + extra
     if (total > max) warnings.push({ code: 'OVER_BULK', level: 'warn', ref: 'equipment', message: tr(`Volume ${total} passa do máximo de ${max} (Player Core pg. 269).`, `Bulk ${total} is over the maximum of ${max} (Player Core pg. 269).`) })
     else if (total > encumberedAt) warnings.push({ code: 'ENCUMBERED', level: 'warn', ref: 'equipment', message: tr(`Volume ${total} acima de ${encumberedAt}: sobrecarregado (desajeitado 1, −10 pés).`, `Bulk ${total} over ${encumberedAt}: encumbered (clumsy 1, −10 feet).`) })
 
@@ -348,7 +381,7 @@ export function compileEquipment(state: BuildState, rules: RulesIndex, ctx: {
         if (strike) strikes.unshift(strike)
     }
 
-    return { items, bulk: { total, light, encumberedAt, max, coins }, invested, money: { start, spent, remaining }, armor, shield, strikes }
+    return { items, bulk: { total, light, encumberedAt, max, coins, size, bonuses }, invested, money: { start, spent, remaining }, armor, shield, strikes }
 }
 
 /** Partes da CA com a armadura (ou sem ela), para o resumo. */

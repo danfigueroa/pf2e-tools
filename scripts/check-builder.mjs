@@ -1025,6 +1025,32 @@ console.log('Equipamento: Ghan Buri (gabarito: export do Pathbuilder) e regras d
             expect(`10 + 10 leves passa do máximo (${how})`, carry(10, 10, stacked), [11, 0, ['OVER_BULK']])
         }
     }
+    // Tamanho e Robust (auditoria 16): Large dobra os limites e trata 1 Volume como L e L como desprezível (Player Core
+    // pg. 270); o Robust do Centaur soma 2 aos dois limites (Howl of the Wild pg. 29). Cada regra conferida à parte.
+    {
+        const sword = fixture['items/weapons'].find((w) => w.id === 'item:weapon-386')
+        const dagger = fixture['items/weapons'].find((w) => w.id === 'item:weapon-358')
+        const centaur = fixture['core/ancestries'].find((a) => a.id === 'ancestry:ancestry-73')
+        const giant = { ...centaur, id: 'ancestry:test-large', name: 'Teste Large', aon: { id: 'test-large' } }
+        const tiny = { ...centaur, id: 'ancestry:test-tiny', name: 'Teste Tiny', aon: { id: 'test-tiny' }, ancestry: { ...centaur.ancestry, size: 'Tiny' } }
+        const sizeRules = buildRulesIndex([...Object.values(fixture).filter(Array.isArray), [giant, tiny]], fixture['core/languages'])
+        const swords = (n) => [{ key: 'ls', item: sword.id, qty: n, acquired: 'found' }]
+        const lim = (anc) => { const r = compileBuild(base({ origin: { ancestry: anc.id } }), { rules: sizeRules }); return [r.equipment.bulk.encumberedAt, r.equipment.bulk.max, r.attributes.mod.str] }
+        const [hEnc, hMax, hStr] = lim(human)
+        expect('humano: 5 + FOR e 10 + FOR, sem aumento', [hEnc, hMax], [5 + hStr, 10 + hStr])
+        const [gEnc, gMax, gStr] = lim(giant)
+        expect('Large sem Robust: limites dobrados', [gEnc, gMax], [(5 + gStr) * 2, (10 + gStr) * 2])
+        const [cEnc, cMax, cStr] = lim(centaur)
+        expect('Centaur (Large + Robust): dobrados e +2', [cEnc, cMax], [(5 + cStr) * 2 + 2, (10 + cStr) * 2 + 2])
+        const [tEnc, tMax, tStr] = lim(tiny)
+        expect('Tiny: metade, para baixo', [tEnc, tMax], [Math.floor((5 + tStr) / 2), Math.floor((10 + tStr) / 2)])
+        const load = (anc, inv) => { const b = compileBuild(base({ origin: { ancestry: anc.id }, inventory: inv }), { rules: sizeRules }).equipment.bulk; return [b.total, b.light] }
+        expect('humano: 3 espadas longas = 3', load(human, swords(3)), [3, 0])
+        expect('Large: 3 espadas longas (1 cada) contam como 3 L', load(giant, swords(3)), [0, 3])
+        expect('Large: 10 espadas longas = 1', load(giant, swords(10)), [1, 0])
+        expect('Large: adaga (L) é desprezível', load(giant, [{ key: 'd', item: dagger.id, qty: 5, acquired: 'found' }]), [0, 0])
+        expect('Centaur carrega como Large', load(centaur, swords(3)), [0, 3])
+    }
     expect('mil moedas = 1 Volume (Player Core pg. 269)', compileBuild({ ...hf, money: { pp: 0, gp: 1999, sp: 0, cp: 0 } }, ctx).equipment.bulk.coins, 1)
     // Preço de runa (GM Core pg. 223–224): o item vale a base + cada runa no degrau atual; preços do catálogo da AON.
     // "Striking" é também o grupo sem preço: vale a variante com preço.

@@ -5408,6 +5408,21 @@ function propertyRuneSlots(potency, materialId, rules) {
 var ATTR_LABEL2 = { str: tr("FOR", "STR"), dex: tr("DES", "DEX"), con: "CON", int: "INT", wis: tr("SAB", "WIS"), cha: tr("CAR", "CHA") };
 var COINS_GP = (m) => m.pp * 10 + m.gp + m.sp / 10 + m.cp / 100;
 var bulkOf = (b) => b === "L" ? 0.1 : typeof b === "number" ? b : 0;
+var SIZE_BULK = {
+  tiny: { limit: 0.5 },
+  large: { limit: 2, light: 1, negligible: 0.1 },
+  huge: { limit: 4, light: 2, negligible: 1 },
+  gargantuan: { limit: 8, light: 4, negligible: 2 }
+};
+function unitTenths(bulk, size) {
+  const b = bulkOf(bulk);
+  const conv = SIZE_BULK[size];
+  if (size === "tiny") return bulk === 0 ? 1 : Math.round(b * 10);
+  if (conv?.negligible !== void 0 && b <= conv.negligible) return 0;
+  if (conv?.light !== void 0 && b === conv.light) return 1;
+  return Math.round(b * 10);
+}
+var BULK_LIMIT_BONUS = { robust: 2, "hefty hauler": 2, "hardy traveler": 1, "beast of burden": 4 };
 var TRAIT = (t) => t.toLowerCase().split(" ")[0];
 var STRIKING_NAME = ["", "Striking", "Greater Striking", "Major Striking"];
 var GRADE_LABEL = { low: "Low-Grade", standard: "Standard-Grade", high: "High-Grade" };
@@ -5530,11 +5545,15 @@ function compileEquipment(state, rules, ctx, warnings) {
   const str = ctx.mod.str;
   const features = new Set(ctx.features ?? []);
   const coins = Math.floor((state.money.pp + state.money.gp + state.money.sp + state.money.cp) / 1e3);
-  const tenths = items.reduce((sum, i) => sum + Math.round(i.bulk * 10), 0);
+  const size = (ctx.size ?? "medium").toLowerCase();
+  const tenths = items.reduce((sum, i) => sum + (i.entry?.item ? unitTenths(i.entry.item.bulk, size) * i.qty : Math.round(i.bulk * 10)), 0);
   const total = Math.floor(tenths / 10) + coins;
   const light = tenths % 10;
-  const encumberedAt = 5 + str;
-  const max = 10 + str;
+  const factor = SIZE_BULK[size]?.limit ?? 1;
+  const bonuses = ctx.bulkBonuses ?? [];
+  const extra = bonuses.reduce((sum, b) => sum + b.value, 0);
+  const encumberedAt = Math.floor((5 + str) * factor) + extra;
+  const max = Math.floor((10 + str) * factor) + extra;
   if (total > max) warnings.push({ code: "OVER_BULK", level: "warn", ref: "equipment", message: tr(`Volume ${total} passa do m\xE1ximo de ${max} (Player Core pg. 269).`, `Bulk ${total} is over the maximum of ${max} (Player Core pg. 269).`) });
   else if (total > encumberedAt) warnings.push({ code: "ENCUMBERED", level: "warn", ref: "equipment", message: tr(`Volume ${total} acima de ${encumberedAt}: sobrecarregado (desajeitado 1, \u221210 p\xE9s).`, `Bulk ${total} over ${encumberedAt}: encumbered (clumsy 1, \u221210 feet).`) });
   const invested = items.filter((i) => i.inv.invested).length;
@@ -5627,7 +5646,7 @@ function compileEquipment(state, rules, ctx, warnings) {
     if (features.has("sneak attack") && (ranged || finesse || low.includes("agile"))) {
       extraDamage.push(`${1 + [5, 11, 17].filter((l) => ctx.level >= l).length}d6 precision`);
     }
-    for (const extra of inv?.weapon?.extraDamage ?? []) if (!extraDamage.includes(extra)) extraDamage.push(extra);
+    for (const extra2 of inv?.weapon?.extraDamage ?? []) if (!extraDamage.includes(extra2)) extraDamage.push(extra2);
     const matEntry = inv?.material ? rules.get(inv.material.id) : void 0;
     const material = matEntry ? inv?.material?.grade ? `${matEntry.name} (${GRADE_LABEL[inv.material.grade]})` : matEntry.name : void 0;
     const display = [potency ? `+${potency}` : "", STRIKING_NAME[striking] ?? "", ...runes, material ?? "", name].filter(Boolean).join(" ");
@@ -5664,7 +5683,7 @@ function compileEquipment(state, rules, ctx, warnings) {
     const strike = weaponStrike("fist", fist.name, fist);
     if (strike) strikes.unshift(strike);
   }
-  return { items, bulk: { total, light, encumberedAt, max, coins }, invested, money: { start, spent, remaining }, armor, shield, strikes };
+  return { items, bulk: { total, light, encumberedAt, max, coins, size, bonuses }, invested, money: { start, spent, remaining }, armor, shield, strikes };
 }
 function armorClass(eq, ctx) {
   const cat = eq.armor?.category ?? "unarmored";
@@ -6510,7 +6529,22 @@ function compileSnapshot(state, baseCtx) {
     ...feats.taken.some((t) => t.level <= level && /^monk dedication$/i.test(t.entry.name)) ? ["powerful fist"] : []
   ];
   if (Object.keys(weaponRanks).length) proficiency.weapons = { ...weaponRanks };
-  const equipment = compileEquipment(state, rules, { level, mod, attacks: proficiency.attacks, groupRanks, specialization, abp, features: strikeFeatures, weaponRanks }, warnings);
+  const bulkBonuses = [
+    .../^centaur$/i.test(ancestry?.name ?? "") ? [{ label: "Robust", value: BULK_LIMIT_BONUS.robust }] : [],
+    ...feats.taken.filter((t) => t.level <= level && BULK_LIMIT_BONUS[t.entry.name.toLowerCase()]).map((t) => ({ label: t.entry.name, value: BULK_LIMIT_BONUS[t.entry.name.toLowerCase()] }))
+  ];
+  const equipment = compileEquipment(state, rules, {
+    level,
+    mod,
+    attacks: proficiency.attacks,
+    groupRanks,
+    specialization,
+    abp,
+    features: strikeFeatures,
+    weaponRanks,
+    size: ancestry?.ancestry?.size ?? null,
+    bulkBonuses
+  }, warnings);
   if (abp && equipment.armor) {
     equipment.armor.potency = abp.defense;
     equipment.armor.resilient = 0;
