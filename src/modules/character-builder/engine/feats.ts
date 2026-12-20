@@ -7,6 +7,7 @@
 // O resto já vem do catálogo em `unsupported` e vira aviso "efeito não calculado".
 // Dedicação: "can't select a different dedication feat until you complete your dedication by taking two other feats from
 // your current archetype" (Player Core pg. 215).
+import { REPEATABLE_FEATS } from './repeatableFeats'
 import { grantedActionName, grantedFeat } from './rulesIndex'
 import { BLOODRAGER, CLASS_ARCHETYPES } from './classArchetypes'
 import { tr } from '../../../i18n'
@@ -285,6 +286,14 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
                 if (target && value !== null) upgrade(target, value)
             }
         }
+        // A escolha é o próprio caminho e o efeito ficou fora do catálogo ("ActiveEffectLike:{item|…}" em `unsupported`):
+        // Canny Acumen (Player Core pg. 253), especialista na escolha e mestre no 17º.
+        const pathChoice = PATH_CHOICE_GRANTS[entry.name.toLowerCase()]
+        if (pathChoice && !limited) {
+            const target = selections[pathChoice.flag] ? rankTarget(selections[pathChoice.flag]) : null
+            const value = [...pathChoice.ranks].reverse().find(([at]) => level >= at)?.[1]
+            if (target && value) upgrade(target, value)
+        }
     }
 
     const take = (entry: RuleEntry, slot: string, slotLevel: number, kind: TakenFeat['kind'], depth: number, limited = false) => {
@@ -314,7 +323,7 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
             warnings.push({ code: 'WRONG_SLOT', level: 'warn', ref: slot.key, message: tr(`${entry.name} não é ${slot.label.toLowerCase()}.`, `${entry.name} is not a ${slot.label.toLowerCase()}.`) })
         }
         const before = seen.get(entry.id)
-        if (before && !/\b(special|more than once|multiple times)\b/i.test(entry.summary ?? '')) {
+        if (before && !REPEATABLE_FEATS.has(entry.name.toLowerCase()) && !/\b(special|more than once|multiple times)\b/i.test(entry.summary ?? '')) {
             warnings.push({ code: 'DUPLICATE_FEAT', level: 'info', ref: slot.key, message: tr(`${entry.name} já foi escolhido (${before}); confira se pode repetir.`, `${entry.name} was already chosen (${before}); check that it can repeat.`) })
         }
         seen.set(entry.id, `${slot.label} ${slot.level}`)
@@ -537,4 +546,9 @@ export function featHistory(taken: TakenFeat[], children: ChildSlot[], state: Bu
         }
         return acquisition(entry, context, bypass.has(slot), family)
     }
+}
+
+/** ChoiceSet cujo valor é o caminho do rank, com o efeito que o catálogo não estrutura: flag e [nível, rank]. */
+const PATH_CHOICE_GRANTS: Record<string, { flag: string; ranks: [number, Rank][] }> = {
+    'canny acumen': { flag: 'cannyAcumen', ranks: [[1, 2], [17, 3]] },
 }
