@@ -5946,9 +5946,22 @@ function sourceWarnings(entry2, ctx, ref, warnings) {
     if (entry2.background && backgroundLoreChoice(entry2) && (/^Lore\b/i.test(effect.trim()) || /\bLore for\b/i.test(effect))) continue;
     if (entry2.class && (/^attribute:/i.test(effect) || /skills? determined by your/i.test(effect))) continue;
     if (entry2.class && /\bfirearms and crossbows\b/i.test(effect) && (entry2.rules ?? []).some((r) => r.key === "MartialProficiency")) continue;
+    if (entry2.ancestry && effect === "CreatureSize" && ancestrySizeOptions(entry2).length) continue;
     if (silentEffect(effect)) continue;
     warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref, message: effectMessage(entry2.name, effect) });
   }
+}
+var ANCESTRY_SIZE = "ancestry-size";
+function ancestrySizeOptions(ancestry) {
+  for (const rule of ancestry?.rules ?? []) {
+    if (rule.key !== "ChoiceSet" || !Array.isArray(rule.choices)) continue;
+    const opts = rule.choices.filter((c) => typeof c.value?.size === "string" && typeof c.value?.hitPoints === "number").map((c) => {
+      const size = String(c.value.size).toLowerCase();
+      return { size, label: size[0].toUpperCase() + size.slice(1), hp: c.value.hitPoints };
+    });
+    if (opts.length) return opts;
+  }
+  return [];
 }
 function mythicDestinyWarnings(state, taken, level, warnings) {
   const destiny = (t) => (t.entry.traits ?? []).some((x) => /^destiny$/i.test(x));
@@ -6067,7 +6080,16 @@ function compileSnapshot(state, baseCtx) {
   if (heritage && ancestry && heritageOf && heritageOf.toLowerCase() !== ancestry.name.toLowerCase()) {
     warnings.push({ code: "HERITAGE_MISMATCH", level: "warn", ref: "heritage", message: tr(`${heritage.name} \xE9 heran\xE7a de ${heritageOf}, n\xE3o de ${ancestry.name}.`, `${heritage.name} is a ${heritageOf} heritage, not ${ancestry.name}.`) });
   }
-  if (ancestry && ancestry.ancestry?.hp === void 0) {
+  const sizeOptions = ancestrySizeOptions(ancestry);
+  const sizeChoice = state.choices[ANCESTRY_SIZE];
+  const chosenSize = sizeOptions.length && sizeChoice && "value" in sizeChoice ? sizeOptions.find((o) => o.size === sizeChoice.value) : void 0;
+  if (sizeOptions.length) {
+    if (chosenSize) used.add(ANCESTRY_SIZE);
+    else pending.push({ key: ANCESTRY_SIZE, label: tr(`${ancestry.name}: tamanho`, `${ancestry.name}: size`), level: 1, missing: 1 });
+  }
+  const ancestryHp = chosenSize ? chosenSize.hp : ancestry?.ancestry?.hp;
+  const ancestrySize = chosenSize ? chosenSize.label : ancestry?.ancestry?.size ?? null;
+  if (ancestry && ancestryHp === void 0 && !sizeOptions.length) {
     warnings.push({ code: "ANCESTRY_HP_UNKNOWN", level: "warn", ref: "ancestry", message: tr(`${ancestry.name}: o cat\xE1logo n\xE3o traz os PV da ancestralidade; o total sai sem eles.`, `${ancestry.name}: the catalog has no ancestry HP; the total leaves them out.`) });
   }
   const attrs = compileAttributes(state, ancestry, background, cls, pending, warnings);
@@ -6542,7 +6564,7 @@ function compileSnapshot(state, baseCtx) {
     abp,
     features: strikeFeatures,
     weaponRanks,
-    size: ancestry?.ancestry?.size ?? null,
+    size: ancestrySize,
     bulkBonuses
   }, warnings);
   if (abp && equipment.armor) {
@@ -6694,7 +6716,7 @@ function compileSnapshot(state, baseCtx) {
   const part = (label2, value) => ({ label: label2, value });
   const attrPart = (key) => part(attributeLabel(key), mod[key]);
   const hpParts = [
-    ...ancestry ? [part(tr("Ancestralidade", "Ancestry"), ancestry.ancestry?.hp ?? 0)] : [],
+    ...ancestry ? [part(tr("Ancestralidade", "Ancestry"), ancestryHp ?? 0)] : [],
     ...cls ? [part(tr(`Classe \xD7 ${level}`, `Class \xD7 ${level}`), (c?.hp ?? 0) * level), part(tr(`CON \xD7 ${level}`, `CON \xD7 ${level}`), mod.con * level)] : []
   ];
   const p = (rank) => part(rankName(rank), proficiencyBonus(rank, level));
@@ -6740,7 +6762,8 @@ function compileSnapshot(state, baseCtx) {
     skills: skills.result,
     stats,
     proficiency,
-    size: ancestry?.ancestry?.size ?? null,
+    size: ancestrySize,
+    ancestryHp: ancestryHp ?? null,
     senses,
     speeds: feats.mods.speeds,
     resistances: feats.mods.resistances,
@@ -7090,7 +7113,7 @@ function exportBuild(state, compiled, ctx) {
       }
     },
     attributes: {
-      ancestryhp: ancestry?.ancestry?.hp ?? 0,
+      ancestryhp: compiled.ancestryHp ?? ancestry?.ancestry?.hp ?? 0,
       classhp: cls?.class?.hp ?? 0,
       bonushp: compiled.stats.hp.parts.filter((p) => /^(Talentos|Feats)$/.test(p.label)).reduce((s, p) => s + p.value, 0),
       bonushpPerLevel: 0,
@@ -7833,6 +7856,8 @@ function importPathbuilder(b, ctx, opts = {}) {
     if (bd.backgroundBoosts?.length) choices["boosts-background"] = { boosts: lower(bd.backgroundBoosts) };
     for (const [lvl, list2] of Object.entries(bd.mapLevelledBoosts ?? {})) choices[`boosts-${lvl}`] = { boosts: lower(list2) };
   } else guesses.push("atributos sem mem\xF3ria dos boosts no export");
+  const exportedSize = String(b.sizeName ?? "").toLowerCase();
+  if (ancestrySizeOptions(ancestry).some((o) => o.size === exportedSize)) choices[ANCESTRY_SIZE] = { value: exportedSize };
   const languages = (b.languages ?? []).filter((l) => l !== "None selected" && !(ancestry?.ancestry?.languages ?? []).includes(l)).map((l) => rules.languages.find((x) => x.name === l || (x.legacyNames ?? []).includes(l))?.id).filter((x) => !!x);
   const parentByLabel = /* @__PURE__ */ new Map();
   for (const f of b.feats) {

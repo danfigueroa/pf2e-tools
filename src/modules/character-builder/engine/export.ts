@@ -284,7 +284,7 @@ export function exportBuild(state: BuildState, compiled: Compiled, ctx: ExportCo
             },
         } as BuildInfo['abilities'],
         attributes: {
-            ancestryhp: ancestry?.ancestry?.hp ?? 0, classhp: cls?.class?.hp ?? 0,
+            ancestryhp: compiled.ancestryHp ?? ancestry?.ancestry?.hp ?? 0, classhp: cls?.class?.hp ?? 0,
             bonushp: compiled.stats.hp.parts.filter((p) => /^(Talentos|Feats)$/.test(p.label)).reduce((s, p) => s + p.value, 0),
             bonushpPerLevel: 0, speed: ancestry?.ancestry?.speed ?? 0, speedBonus: compiled.stats.speed.total - (ancestry?.ancestry?.speed ?? 0),
         },

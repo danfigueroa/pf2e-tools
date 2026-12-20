@@ -97,6 +97,8 @@ function sourceWarnings(entry: RuleEntry, ctx: CompileContext, ref: string, warn
         if (entry.class && (/^attribute:/i.test(effect) || /skills? determined by your/i.test(effect))) continue
         // Armas de fogo e bestas do Gunslinger: o motor aplica pela MartialProficiency da classe (rank por grupo).
         if (entry.class && /\bfirearms and crossbows\b/i.test(effect) && (entry.rules ?? []).some((r) => r.key === 'MartialProficiency')) continue
+        // O tamanho à escolha (Awakened Animal) vira a decisão `ancestry-size`.
+        if (entry.ancestry && effect === 'CreatureSize' && ancestrySizeOptions(entry).length) continue
         if (silentEffect(effect)) continue
         warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref, message: effectMessage(entry.name, effect) })
     }
@@ -106,6 +108,20 @@ function sourceWarnings(entry: RuleEntry, ctx: CompileContext, ref: string, warn
  * Destino mítico (War of Immortals pg. 77): no 12º, o talento mítico extra é a dedicação de um destino (traço Destiny);
  * "Characters can have only one mythic destiny".
  */
+export const ANCESTRY_SIZE = 'ancestry-size'
+
+/** Tamanhos que a ancestralidade deixa escolher, lidos do ChoiceSet `{ size, hitPoints }` do Foundry. */
+export function ancestrySizeOptions(ancestry: RuleEntry | undefined): { size: string; label: string; hp: number }[] {
+    for (const rule of ancestry?.rules ?? []) {
+        if (rule.key !== 'ChoiceSet' || !Array.isArray(rule.choices)) continue
+        const opts = (rule.choices as { value?: { size?: unknown; hitPoints?: unknown } }[])
+            .filter((c) => typeof c.value?.size === 'string' && typeof c.value?.hitPoints === 'number')
+            .map((c) => { const size = String(c.value!.size).toLowerCase(); return { size, label: size[0].toUpperCase() + size.slice(1), hp: c.value!.hitPoints as number } })
+        if (opts.length) return opts
+    }
+    return []
+}
+
 function mythicDestinyWarnings(state: BuildState, taken: TakenFeat[], level: number, warnings: Warning[]) {
     const destiny = (t: TakenFeat) => (t.entry.traits ?? []).some((x) => /^destiny$/i.test(x))
     const at12 = taken.find((t) => t.slot === 'mythic-feat-12')
@@ -238,7 +254,18 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         warnings.push({ code: 'HERITAGE_MISMATCH', level: 'warn', ref: 'heritage', message: tr(`${heritage.name} é herança de ${heritageOf}, não de ${ancestry.name}.`, `${heritage.name} is a ${heritageOf} heritage, not ${ancestry.name}.`) })
     }
 
-    if (ancestry && ancestry.ancestry?.hp === undefined) {
+    // Ancestralidade que escolhe o tamanho, e com ele os PV (Awakened Animal, Howl of the Wild pg. 23): ChoiceSet do
+    // Foundry com `{ size, hitPoints }`. Decisão de origem `ancestry-size`; sem ela, pendência e nada de número suposto.
+    const sizeOptions = ancestrySizeOptions(ancestry)
+    const sizeChoice = state.choices[ANCESTRY_SIZE]
+    const chosenSize = sizeOptions.length && sizeChoice && 'value' in sizeChoice ? sizeOptions.find((o) => o.size === sizeChoice.value) : undefined
+    if (sizeOptions.length) {
+        if (chosenSize) used.add(ANCESTRY_SIZE)
+        else pending.push({ key: ANCESTRY_SIZE, label: tr(`${ancestry!.name}: tamanho`, `${ancestry!.name}: size`), level: 1, missing: 1 })
+    }
+    const ancestryHp = chosenSize ? chosenSize.hp : ancestry?.ancestry?.hp
+    const ancestrySize = chosenSize ? chosenSize.label : ancestry?.ancestry?.size ?? null
+    if (ancestry && ancestryHp === undefined && !sizeOptions.length) {
         warnings.push({ code: 'ANCESTRY_HP_UNKNOWN', level: 'warn', ref: 'ancestry', message: tr(`${ancestry.name}: o catálogo não traz os PV da ancestralidade; o total sai sem eles.`, `${ancestry.name}: the catalog has no ancestry HP; the total leaves them out.`) })
     }
 
@@ -733,7 +760,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             .map((t) => ({ label: t.entry.name, value: BULK_LIMIT_BONUS[t.entry.name.toLowerCase()] })),
     ]
     const equipment = compileEquipment(state, rules, { level, mod, attacks: proficiency.attacks, groupRanks, specialization, abp, features: strikeFeatures, weaponRanks,
-        size: ancestry?.ancestry?.size ?? null, bulkBonuses }, warnings)
+        size: ancestrySize, bulkBonuses }, warnings)
     if (abp && equipment.armor) {
         equipment.armor.potency = abp.defense
         equipment.armor.resilient = 0
@@ -863,7 +890,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     const part = (label: string, value: number) => ({ label, value })
     const attrPart = (key: keyof typeof mod) => part(attributeLabel(key), mod[key])
     const hpParts = [
-        ...(ancestry ? [part(tr('Ancestralidade', 'Ancestry'), ancestry.ancestry?.hp ?? 0)] : []),
+        ...(ancestry ? [part(tr('Ancestralidade', 'Ancestry'), ancestryHp ?? 0)] : []),
         ...(cls ? [part(tr(`Classe × ${level}`, `Class × ${level}`), (c?.hp ?? 0) * level), part(tr(`CON × ${level}`, `CON × ${level}`), mod.con * level)] : []),
     ]
     const p = (rank: Rank) => part(rankName(rank), proficiencyBonus(rank, level))
@@ -908,7 +935,8 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         skills: skills.result,
         stats,
         proficiency,
-        size: ancestry?.ancestry?.size ?? null,
+        size: ancestrySize,
+        ancestryHp: ancestryHp ?? null,
         senses,
         speeds: feats.mods.speeds,
         resistances: feats.mods.resistances,

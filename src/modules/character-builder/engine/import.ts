@@ -9,7 +9,7 @@ import { sanitizeBuildState } from '../sanitize'
 import { tr } from '../../../i18n'
 import type { BuildState, Choice, InventoryEntry } from '../types'
 import type { RuleEntry } from '../rules/types'
-import { compileBuild } from './compile'
+import { ANCESTRY_SIZE, ancestrySizeOptions, compileBuild } from './compile'
 import { SAVE_LABEL, SKILL_LABEL, skillRef } from './skills'
 import { SKILL_KEYS, type AttributeKey, type CompileContext, type SkillKey } from './types'
 import { BLOODRAGER, CLASS_ARCHETYPE, CLASS_ARCHETYPES, PALATINE_DETECTIVE, RUNELORD, WAR_MAGE } from './classArchetypes'
@@ -97,6 +97,9 @@ export function importPathbuilder(b: BuildInfo, ctx: CompileContext, opts: { rec
         if (bd.backgroundBoosts?.length) choices['boosts-background'] = { boosts: lower(bd.backgroundBoosts) }
         for (const [lvl, list] of Object.entries(bd.mapLevelledBoosts ?? {})) choices[`boosts-${lvl}`] = { boosts: lower(list as string[]) }
     } else guesses.push('atributos sem memória dos boosts no export')
+    // Tamanho à escolha da ancestralidade (Awakened Animal): o do export, se for uma das opções.
+    const exportedSize = String((b as BuildInfo & { sizeName?: string }).sizeName ?? '').toLowerCase()
+    if (ancestrySizeOptions(ancestry).some((o) => o.size === exportedSize)) choices[ANCESTRY_SIZE] = { value: exportedSize }
 
     const languages = (b.languages ?? []).filter((l) => l !== 'None selected' && !(ancestry?.ancestry?.languages ?? []).includes(l))
         .map((l) => rules.languages.find((x) => x.name === l || (x.legacyNames ?? []).includes(l))?.id).filter((x): x is string => !!x)

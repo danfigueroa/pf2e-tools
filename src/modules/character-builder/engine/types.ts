@@ -133,6 +133,8 @@ export interface Compiled {
         weapons?: Record<string, Rank>
     }
     size: string | null
+    /** PV da ancestralidade, já com a escolha de tamanho quando ela existe. */
+    ancestryHp: number | null
     senses: string[]
     /** Deslocamentos além do terrestre (nado, voo, escalada). */
     speeds: Record<string, number>

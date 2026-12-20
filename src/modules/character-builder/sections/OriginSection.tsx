@@ -17,7 +17,8 @@ import { cardSx, rarityBadge } from '../components/uiTokens';
 import { attributeLabel } from '../engine/attributes';
 import { ATTRIBUTES, type AttributeKey } from '../engine/types';
 import type { RuleEntry } from '../rules/types';
-import type { SectionProps } from './types';
+import { setChoice, type SectionProps } from './types';
+import { ANCESTRY_SIZE, ancestrySizeOptions } from '../engine/compile';
 
 type Picker = 'ancestry' | 'heritage' | 'background' | null;
 
@@ -113,8 +114,13 @@ export function OriginSection({ state, update, core, mesaRules, compiled, canEdi
   const [flawsOpen, setFlawsOpen] = useState(flaws.size > 0);
   const [languagePicker, setLanguagePicker] = useState(false);
   const left = languageSlots - chosen.size;
+  // Ancestralidade que escolhe o tamanho (Awakened Animal): os PV vêm com ele.
+  const sizeOptions = ancestrySizeOptions(ancestry);
+  const sizeChoice = state.choices[ANCESTRY_SIZE];
+  const chosenSize = sizeChoice && 'value' in sizeChoice ? sizeChoice.value : undefined;
+  const sizeLabel = (size: string) => ({ tiny: tr('Minúsculo', 'Tiny'), small: tr('Pequeno', 'Small'), medium: tr('Médio', 'Medium'), large: tr('Grande', 'Large') } as Record<string, string>)[size] ?? size;
   const ancestryMeta = ancestry?.ancestry
-    ? [ancestry.ancestry.hp !== undefined ? tr(`${ancestry.ancestry.hp} PV`, `${ancestry.ancestry.hp} HP`) : null, ancestry.ancestry.size,
+    ? [compiled.ancestryHp !== null ? tr(`${compiled.ancestryHp} PV`, `${compiled.ancestryHp} HP`) : null, compiled.size ? sizeLabel(compiled.size.toLowerCase()) : null,
       ancestry.ancestry.speed ? tr(`${ancestry.ancestry.speed} pés`, `${ancestry.ancestry.speed} ft`) : null, boostSummary(ancestry.ancestry.boosts)].filter(Boolean).join(' · ')
     : undefined;
   const backgroundMeta = background?.background
@@ -129,6 +135,22 @@ export function OriginSection({ state, update, core, mesaRules, compiled, canEdi
       <Folio slotKey="ancestry" icon={<AncestryIcon />} label={tr('Ancestralidade', 'Ancestry')} todo={!ancestry} disabled={!canEdit} onClick={() => setPicker('ancestry')}
         name={ancestry?.name ?? tr('Escolher ancestralidade', 'Choose an ancestry')}
         meta={ancestryMeta ?? tr('PV, tamanho, deslocamento, boosts e idiomas', 'HP, size, speed, boosts and languages')} trailing={ancestry ? chevron : undefined} />
+      {sizeOptions.length > 0 && (
+        <Box data-builder-slot={ANCESTRY_SIZE} sx={[cardSx, { px: 1.75, py: 1.5, display: 'flex', flexDirection: 'column', gap: 1 }]}>
+          <Label>{tr('Tamanho', 'Size')}{!chosenSize && <Pill look="lock" sx={{ ml: 1 }}>{tr('a escolher', 'to choose')}</Pill>}</Label>
+          <Typography sx={{ fontSize: 13, color: ink.secondary }}>
+            {tr('Escolha o tamanho do seu animal; os PV da ancestralidade vêm com ele.', 'Choose your animal’s size; the ancestry HP come with it.')}
+          </Typography>
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
+            {sizeOptions.map((o) => (
+              <Pill key={o.size} look={chosenSize === o.size ? 'sel' : 'default'} disabled={!canEdit}
+                onClick={() => setChoice(update, ANCESTRY_SIZE, chosenSize === o.size ? null : { value: o.size })}>
+                {tr(`${sizeLabel(o.size)} · ${o.hp} PV`, `${sizeLabel(o.size)} · ${o.hp} HP`)}
+              </Pill>
+            ))}
+          </Box>
+        </Box>
+      )}
       <Folio slotKey="heritage" icon={<HeritageIcon />} label={tr('Herança', 'Heritage')} todo={!heritage} disabled={!canEdit} onClick={() => setPicker('heritage')}
         name={heritage?.name ?? tr('Escolher herança', 'Choose a heritage')}
         meta={heritage ? [heritage.heritage?.ancestry ? null : tr('Herança versátil', 'Versatile heritage'), ...entryGrants(heritage)].filter(Boolean).join(' · ') || tr('Toque para ler a descrição', 'Tap to read the description') : tr('Da ancestralidade ou versátil', 'From the ancestry or versatile')}

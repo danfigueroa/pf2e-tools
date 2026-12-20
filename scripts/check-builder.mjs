@@ -1715,6 +1715,29 @@ const synthFeat = (id, name, level, archetype, traits = ['Archetype'], extra = {
     for (const skill of SKILLS) expect(`rótulo de ${skill.key} igual ao da Ficha`, SKILL_LABEL[skill.key], skill.label)
 }
 
+// Tamanho à escolha da ancestralidade (auditoria 13): Awakened Animal escolhe Tiny, Small, Medium ou Large, com 6, 6, 8
+// ou 10 PV de ancestralidade (Howl of the Wild pg. 23). Sem a decisão, pendência e sem PV supostos.
+{
+    console.log('Tamanho à escolha da ancestralidade')
+    const { exportBuild } = await import('../src/modules/character-builder/engine/export.ts')
+    const awakened = fixture['core/ancestries'].find((a) => a.id === 'ancestry:ancestry-72')
+    const draft = (choices = {}) => base({ origin: { ancestry: awakened.id }, class: { id: fighter.id }, choices: { 'boosts-1': { boosts: ['con'] }, ...choices } })
+    const open = compileBuild(draft(), ctx)
+    expect('rascunho antigo sem tamanho: pendência na Origem', [open.pending.some((p) => p.key === 'ancestry-size'), open.size], [true, 'Tiny'])
+    expect('…sem o aviso de PV ausentes nem de efeito não calculado', open.warnings.filter((w) => w.ref === 'ancestry' && /ANCESTRY_HP_UNKNOWN|UNSUPPORTED/.test(w.code)).length, 0)
+    for (const [size, hp] of [['tiny', 6], ['small', 6], ['medium', 8], ['large', 10]]) {
+        const state = draft({ 'ancestry-size': { value: size } })
+        const out = compileBuild(state, ctx)
+        const con = out.attributes.mod.con
+        const sheet = exportBuild(state, out, { rules }).build
+        expect(`Awakened Animal ${size}: ${hp} PV de ancestralidade, total = 10 + CON + ${hp}`, [out.size.toLowerCase(), out.ancestryHp, out.stats.hp.total, sheet.attributes.ancestryhp, sheet.sizeName.toLowerCase(), out.pending.some((p) => p.key === 'ancestry-size')],
+            [size, hp, 10 + con + hp, hp, size, false])
+    }
+    expect('tamanho fora das opções continua pendente', compileBuild(draft({ 'ancestry-size': { value: 'huge' } }), ctx).pending.some((p) => p.key === 'ancestry-size'), true)
+    const humanOut = compileBuild(base({ origin: { ancestry: human.id } }), ctx)
+    expect('humano (PV fixos): sem decisão de tamanho', [humanOut.ancestryHp, humanOut.size, humanOut.pending.some((p) => p.key === 'ancestry-size')], [human.ancestry.hp, human.ancestry.size, false])
+}
+
 // Golpe desarmado (auditoria 10–11): Powerful Fist dá d6 ao punho (Player Core 2 pg. 114) e Sneak Attack/Precision
 // valem também no punho, que é ágil e de acuidade (Player Core pg. 154 e 164). O retrato leva os dois à Ficha.
 {
