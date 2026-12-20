@@ -77,6 +77,9 @@ S('escolhas: cada forma', {
         'ancestry-feat-1/grant:feat': { id: 'feat:feat-1' },
     },
 })
+// A flag do ChoiceSet do Foundry é camelCase: a chave da escolha filha sobrevive ao salvar (auditoria das classes).
+S('chave de escolha com camelCase', { ...empty, choices: { 'ancestry-feat-1/choice:skillOne': { value: 'survival' }, 'archetype-feat-2/choice:druidicOrder': { id: 'druidic-order:druidic-order-10' }, 'Maiúscula-no-começo': { value: 'x' } } },
+    { ...empty, choices: { 'ancestry-feat-1/choice:skillOne': { value: 'survival' }, 'archetype-feat-2/choice:druidicOrder': { id: 'druidic-order:druidic-order-10' } } })
 S('variantes e mítico', { ...empty, options: { variants: { freeArchetype: true, foo: true, abp: 'sim' }, mythic: { enabled: true, rank: 11 } } },
     { ...empty, options: { variants: { freeArchetype: true }, mythic: { enabled: true } } })
 S('inventário: chave repetida e contêiner de si mesmo', {

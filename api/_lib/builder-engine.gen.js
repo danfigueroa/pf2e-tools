@@ -7780,7 +7780,7 @@ var COMPANION_KINDS = ["animal", "familiar", "eidolon", "construct", "other"];
 var DETAILS = ["age", "gender", "pronouns", "ethnicity", "nationality", "portrait"];
 var ID_RE = /^[a-z][a-z-]{0,30}:[a-z0-9][a-z0-9-]{0,60}$/;
 var REF_RE = ID_RE;
-var SLOT_RE = /^[a-z0-9][a-z0-9:/_-]{0,95}$/;
+var SLOT_RE = /^[a-z0-9][a-zA-Z0-9:/_-]{0,95}$/;
 var KEY_RE = /^[a-z0-9][a-z0-9:_-]{0,59}$/;
 var VERSION_RE = /^[0-9]{4}\.[0-9]{2}\.[0-9]{1,4}$/;
 var isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);

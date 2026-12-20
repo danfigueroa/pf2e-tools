@@ -21,7 +21,8 @@ const ID_RE = /^[a-z][a-z-]{0,30}:[a-z0-9][a-z0-9-]{0,60}$/
 /** `skill:athletics`, `lore:alcohol`, `weapon-group:sword`. */
 const REF_RE = ID_RE
 /** Chave de slot gerada pelo motor: `class-feat-2`, `class-choice:arcane-school`, `ancestry-feat-1/grant:feat`. */
-const SLOT_RE = /^[a-z0-9][a-z0-9:/_-]{0,95}$/
+// A flag do ChoiceSet vem do Foundry em camelCase ("choice:skillOne", "choice:druidicOrder"): maiúscula vale.
+const SLOT_RE = /^[a-z0-9][a-zA-Z0-9:/_-]{0,95}$/
 const KEY_RE = /^[a-z0-9][a-z0-9:_-]{0,59}$/
 const VERSION_RE = /^[0-9]{4}\.[0-9]{2}\.[0-9]{1,4}$/
 
