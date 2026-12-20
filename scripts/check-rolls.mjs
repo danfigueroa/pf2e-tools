@@ -1077,6 +1077,12 @@ eq(diceOf(vf('Magic Missile', 3, 2)), '4d4+4', 'Magic Missile rank 3, 2 ações:
 eq(diceOf(vf('Blazing Bolt', 2, 1)), '2d6', 'Blazing Bolt rank 2, 1 ação: 2d6')
 eq(diceOf(vf('Blazing Bolt', 2, 2)), '4d6', 'Blazing Bolt rank 2, 2 ações: 4d6')
 eq(diceOf(vf('Blazing Bolt', 2, 3)), '4d6', 'Blazing Bolt rank 2, 3 ações: 4d6')
+// Player Core p. 318: dados de cada acerto. O Thalos pode usar os dois ranks como assinatura.
+for (const [rank, expected] of [[4, '8d6'], [5, '10d6']]) {
+    const bolt = vf('Blazing Bolt', rank, 2)
+    eq(diceOf(bolt), expected, `Blazing Bolt rank ${rank}, 2 ações: ${expected} por raio`)
+    eq(bolt.rays, 2, `Blazing Bolt rank ${rank}, 2 ações: até dois alvos diferentes`)
+}
 eq(diceOf(vf('Scorching Ray', 3, 1)), '3d6', 'Scorching Ray rank 3, 1 ação: +1d6')
 eq(diceOf(vf('Scorching Ray', 3, 2)), '6d6', 'Scorching Ray rank 3, 2 ações: +2d6')
 eq([1, 2, 3].map((n) => vf('Blazing Bolt', 2, n).rays).join(','), '1,2,3', 'Um raio por ação')
