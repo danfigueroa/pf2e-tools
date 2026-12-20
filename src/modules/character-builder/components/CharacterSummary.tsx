@@ -141,8 +141,8 @@ export function CharacterSummary({ name, subtitle, portrait, compiled, head, ful
               {compiled.weaknesses.length > 0 && <Fact label={tr('Fraquezas', 'Weaknesses')}>{compiled.weaknesses.join(', ')}</Fact>}
               {compiled.immunities.length > 0 && <Fact label={tr('Imunidades', 'Immunities')}>{compiled.immunities.join(', ')}</Fact>}
               <Fact label={tr('Volume', 'Bulk')}>
-                {tr(`${bulk.total.toLocaleString(locale)} de ${bulk.max} (sobrecarregado acima de ${bulk.encumberedAt})`,
-                  `${bulk.total.toLocaleString(locale)} of ${bulk.max} (encumbered above ${bulk.encumberedAt})`)}
+                {tr(`${bulk.total.toLocaleString(locale)}${bulk.light ? ` + ${bulk.light} L` : ''} de ${bulk.max} (sobrecarregado acima de ${bulk.encumberedAt})`,
+                  `${bulk.total.toLocaleString(locale)}${bulk.light ? ` + ${bulk.light} L` : ''} of ${bulk.max} (encumbered above ${bulk.encumberedAt})`)}
               </Fact>
             </Box>
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>

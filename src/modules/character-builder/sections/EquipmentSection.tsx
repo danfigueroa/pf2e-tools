@@ -163,9 +163,10 @@ export function EquipmentSection({ state, update, compiled, canEdit, mesaRules, 
           onClick={canEdit ? () => setMoneyOpen((v) => !v) : undefined}>
           <Meter label={tr('Dinheiro gasto', 'Money spent')} tone={moneyTone} fraction={eq.money.start > 0 ? eq.money.spent / eq.money.start : 0} />
         </Gauge>
-        <Gauge icon={ICON_PATH.bulk} label={tr('Volume', 'Bulk')} tone={bulkTone} value={eq.bulk.total.toLocaleString(locale)}
+        <Gauge icon={ICON_PATH.bulk} label={tr('Volume', 'Bulk')} tone={bulkTone} value={`${eq.bulk.total.toLocaleString(locale)}${eq.bulk.light ? ` + ${eq.bulk.light} L` : ''}`}
           small={tr(`/ ${eq.bulk.encumberedAt} · máx. ${eq.bulk.max}`, `/ ${eq.bulk.encumberedAt} · max ${eq.bulk.max}`)}
-          foot={tr(`sobrecarregado acima de ${eq.bulk.encumberedAt} (5 + FOR)`, `encumbered over ${eq.bulk.encumberedAt} (5 + STR)`)}>
+          foot={tr(`sobrecarregado acima de ${eq.bulk.encumberedAt} (5 + FOR)${eq.bulk.light ? ` · mais ${10 - eq.bulk.light} leves somam 1` : ''}`,
+            `encumbered over ${eq.bulk.encumberedAt} (5 + STR)${eq.bulk.light ? ` · ${10 - eq.bulk.light} more light items add 1` : ''}`)}>
           <Meter label={tr('Volume carregado', 'Bulk carried')} tone={bulkTone} fraction={eq.bulk.max > 0 ? eq.bulk.total / eq.bulk.max : 1} mark={eq.bulk.max > 0 ? eq.bulk.encumberedAt / eq.bulk.max : undefined} />
         </Gauge>
         <Gauge icon={ICON_PATH.invested} label={tr('Investidos', 'Invested')} tone={investTone} value={String(eq.invested)} small="/ 10"

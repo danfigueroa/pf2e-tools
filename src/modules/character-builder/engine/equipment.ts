@@ -1,6 +1,7 @@
 import { relicRuneCapacity, chosenGifts } from '../../../pathbuilder/playerRelic'
 // Equipamento (MOTOR-DE-REGRAS §6, §7 e §12). Regras conferidas na AON, Remaster:
-// - Volume: 5 + FOR sem penalidade; acima disso, sobrecarregado; nunca mais que 10 + FOR (Player Core pg. 269). L = 1/10.
+// - Volume: 5 + FOR sem penalidade; acima disso, sobrecarregado; nunca mais que 10 + FOR (Player Core pg. 269). Dez itens
+//   leves = 1 Volume, e a sobra de leves não conta (Player Core pg. 269).
 //   Moedas: mil de qualquer tipo = 1 Volume, frações de mil arredondadas para baixo (Player Core pg. 269).
 // - Investidos: no máximo 10 (GM Core pg. 219).
 // - CA = 10 + DES (até o teto da armadura) + proficiência da categoria + bônus de item (armadura + potência) (Player Core
@@ -84,7 +85,8 @@ export interface Strike {
 
 export interface EquipmentResult {
     items: ResolvedItem[]
-    bulk: { total: number; encumberedAt: number; max: number; coins: number }
+    /** `total` é o Volume efetivo, inteiro: dez itens leves fazem 1, e a sobra de leves (`light`, 0–9) não conta. */
+    bulk: { total: number; light: number; encumberedAt: number; max: number; coins: number }
     invested: number
     money: { start: number; spent: number; remaining: number }
     armor: { item: ResolvedItem; category: string; ac: number; dexCap: number; potency: number; resilient: number; checkPenalty: number; speedPenalty: number; strengthMet: boolean; saveLabel?: string
@@ -227,7 +229,11 @@ export function compileEquipment(state: BuildState, rules: RulesIndex, ctx: {
 
     // Volume e moedas.
     const coins = Math.floor((state.money.pp + state.money.gp + state.money.sp + state.money.cp) / 1000)
-    const total = Math.floor(items.reduce((sum, i) => sum + i.bulk, 0) * 10) / 10 + coins
+    // Em décimos inteiros (L = 1), para somar leves sem erro de ponto flutuante; a fração de Volume não conta (Player Core
+    // pg. 269: dez itens leves = 1 Volume, frações arredondadas para baixo).
+    const tenths = items.reduce((sum, i) => sum + Math.round(i.bulk * 10), 0)
+    const total = Math.floor(tenths / 10) + coins
+    const light = tenths % 10
     const encumberedAt = 5 + str
     const max = 10 + str
     if (total > max) warnings.push({ code: 'OVER_BULK', level: 'warn', ref: 'equipment', message: tr(`Volume ${total} passa do máximo de ${max} (Player Core pg. 269).`, `Bulk ${total} is over the maximum of ${max} (Player Core pg. 269).`) })
@@ -342,7 +348,7 @@ export function compileEquipment(state: BuildState, rules: RulesIndex, ctx: {
         if (strike) strikes.unshift(strike)
     }
 
-    return { items, bulk: { total, encumberedAt, max, coins }, invested, money: { start, spent, remaining }, armor, shield, strikes }
+    return { items, bulk: { total, light, encumberedAt, max, coins }, invested, money: { start, spent, remaining }, armor, shield, strikes }
 }
 
 /** Partes da CA com a armadura (ou sem ela), para o resumo. */

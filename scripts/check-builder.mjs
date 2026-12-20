@@ -1003,6 +1003,28 @@ console.log('Equipamento: Ghan Buri (gabarito: export do Pathbuilder) e regras d
     expect('ABP: martelo sem runa com o ataque e os dados do +2 Striking', [abpHammer?.attack, abpHammer?.dice], [want.attack, 2])
     expect('ABP: CA igual à do Hero\'s Plate +1', abpOut.stats.ac.total, gb.acTotal.acTotal)
     expect('ABP: Percepção ganha +1 no nível 7+', abpOut.stats.perception.total - out.stats.perception.total, 1)
+    // Itens leves (auditoria 15): dez fazem 1 Volume e a sobra não conta (Player Core pg. 269). FOR +0: sobrecarregado acima
+    // de 5, máximo 10. Cinco espadas longas (1 cada) mais N adagas (L), numa pilha ou separadas.
+    {
+        const sword = fixture['items/weapons'].find((w) => w.id === 'item:weapon-386')
+        const dagger = fixture['items/weapons'].find((w) => w.id === 'item:weapon-358')
+        const carry = (swords, daggers, stacked) => {
+            const inv = [{ key: 'ls', item: sword.id, qty: swords, acquired: 'found' },
+                ...(stacked ? (daggers ? [{ key: 'dg', item: dagger.id, qty: daggers, acquired: 'found' }] : []) : Array.from({ length: daggers }, (_, i) => ({ key: `dg-${i}`, item: dagger.id, qty: 1, acquired: 'found' })))]
+            const r = compileBuild(base({ origin: { ancestry: human.id }, inventory: inv }), ctx)
+            return [r.equipment.bulk.total, r.equipment.bulk.light, ['ENCUMBERED', 'OVER_BULK'].filter((c) => r.warnings.some((w) => w.code === c))]
+        }
+        for (const stacked of [true, false]) {
+            const how = stacked ? 'numa pilha' : 'separadas'
+            expect(`5 + 0 leves (${how})`, carry(5, 0, stacked), [5, 0, []])
+            expect(`5 + 1 leve não sobrecarrega (${how})`, carry(5, 1, stacked), [5, 1, []])
+            expect(`5 + 9 leves não sobrecarrega (${how})`, carry(5, 9, stacked), [5, 9, []])
+            expect(`5 + 10 leves = 6, sobrecarregado (${how})`, carry(5, 10, stacked), [6, 0, ['ENCUMBERED']])
+            expect(`5 + 11 leves = 6 + 1 L (${how})`, carry(5, 11, stacked), [6, 1, ['ENCUMBERED']])
+            expect(`10 + 9 leves não passa do máximo (${how})`, carry(10, 9, stacked), [10, 9, ['ENCUMBERED']])
+            expect(`10 + 10 leves passa do máximo (${how})`, carry(10, 10, stacked), [11, 0, ['OVER_BULK']])
+        }
+    }
     expect('mil moedas = 1 Volume (Player Core pg. 269)', compileBuild({ ...hf, money: { pp: 0, gp: 1999, sp: 0, cp: 0 } }, ctx).equipment.bulk.coins, 1)
     // Preço de runa (GM Core pg. 223–224): o item vale a base + cada runa no degrau atual; preços do catálogo da AON.
     // "Striking" é também o grupo sem preço: vale a variante com preço.

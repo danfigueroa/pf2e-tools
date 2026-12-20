@@ -5530,7 +5530,9 @@ function compileEquipment(state, rules, ctx, warnings) {
   const str = ctx.mod.str;
   const features = new Set(ctx.features ?? []);
   const coins = Math.floor((state.money.pp + state.money.gp + state.money.sp + state.money.cp) / 1e3);
-  const total = Math.floor(items.reduce((sum, i) => sum + i.bulk, 0) * 10) / 10 + coins;
+  const tenths = items.reduce((sum, i) => sum + Math.round(i.bulk * 10), 0);
+  const total = Math.floor(tenths / 10) + coins;
+  const light = tenths % 10;
   const encumberedAt = 5 + str;
   const max = 10 + str;
   if (total > max) warnings.push({ code: "OVER_BULK", level: "warn", ref: "equipment", message: tr(`Volume ${total} passa do m\xE1ximo de ${max} (Player Core pg. 269).`, `Bulk ${total} is over the maximum of ${max} (Player Core pg. 269).`) });
@@ -5662,7 +5664,7 @@ function compileEquipment(state, rules, ctx, warnings) {
     const strike = weaponStrike("fist", fist.name, fist);
     if (strike) strikes.unshift(strike);
   }
-  return { items, bulk: { total, encumberedAt, max, coins }, invested, money: { start, spent, remaining }, armor, shield, strikes };
+  return { items, bulk: { total, light, encumberedAt, max, coins }, invested, money: { start, spent, remaining }, armor, shield, strikes };
 }
 function armorClass(eq, ctx) {
   const cat = eq.armor?.category ?? "unarmored";
