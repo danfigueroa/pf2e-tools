@@ -18,6 +18,7 @@ import {
 import { AutoFixHigh as MagusIcon } from '@mui/icons-material'
 import { MAGUS_COLOR, onSolid } from '../../../theme'
 import type { BuildInfo } from '../../../pathbuilder/types'
+import type { RollRequest } from './RollDialog'
 import { characterMaxHp } from '../helpers'
 import { actionsKeyFor, hpKeyFor, legacyCharKey } from '../charId'
 import { useActions } from './useActions'
@@ -40,6 +41,8 @@ interface Props {
     magus: MagusApi
     mythicPoints: MythicPointsApi
     conditions: ConditionsApi
+    /** Abre o diálogo de rolagem (o Golpe do Arc of Destruction, o Saber do We've Met Before). */
+    onRoll?: (req: RollRequest) => void
 }
 
 const chipSx = { height: 24, fontSize: '0.75rem', fontWeight: 600 }
@@ -53,7 +56,7 @@ const chipSx = { height: 24, fontSize: '0.75rem', fontWeight: 600 }
  * O PV e as condições são de quem usa o Divert Destiny, então a faixa ocupa o
  * mesmo lugar do `RageBar`: lê `useHpTracker` com o corte de Drenado.
  */
-export const MagusBar = ({ build, magus, mythicPoints, conditions }: Props) => {
+export const MagusBar = ({ build, magus, mythicPoints, conditions, onRoll }: Props) => {
     const who = useRollerIdentity(build)
     const { stored, effect } = magus
     const hp = useHpTracker(hpKeyFor(build), characterMaxHp(build, conditions.mods.hpMaxDelta), legacyCharKey(build))
@@ -214,7 +217,7 @@ export const MagusBar = ({ build, magus, mythicPoints, conditions }: Props) => {
                             </Button>
                         </FeatureRow>
                     )}
-                    <MythicFeatsRows build={build} magus={magus} mythicPoints={mythicPoints} conditions={conditions} />
+                    <MythicFeatsRows build={build} magus={magus} mythicPoints={mythicPoints} conditions={conditions} onRoll={onRoll} />
                     {hasFieryRebirthFeat(build) && (
                         <FeatureRow title="Fiery Rebirth">
                             <Typography variant="body2" color="text.secondary" sx={{ flex: 1, minWidth: 160 }}>

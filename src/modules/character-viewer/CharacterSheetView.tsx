@@ -478,7 +478,7 @@ const SheetBody = ({ build: source, publication, onReset, onRestore, mapPanel, o
             {hasInvestigatorFeatures(build) && <InvestigatorBar build={build} investigator={investigator} mods={mods} />}
             {hasMonasticArcherStance(build) && <MonkBar build={build} mods={mods} />}
             {hasMagusFeatures(build) && (
-                <MagusBar build={build} magus={magus} mythicPoints={mythicPoints} conditions={conditions} />
+                <MagusBar build={build} magus={magus} mythicPoints={mythicPoints} conditions={conditions} onRoll={readOnly ? undefined : openRoll} />
             )}
             {hasConservation(build) && <EnergyBar energy={energy} />}
             <AfflictionsBar afflictions={afflictions.afflictions} onRemove={afflictions.remove} />

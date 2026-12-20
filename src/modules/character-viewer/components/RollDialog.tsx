@@ -112,6 +112,8 @@ export interface StrikePreset {
     extrasOn?: Record<string, boolean>
     /** Modo de ataque de saída (arremessar a arma, para o Hunter's Aim). */
     mode?: AttackMode
+    /** O talento já pagou o Ponto Mítico e a reação (Arc of Destruction): rola com proficiência mítica sem cobrar de novo. */
+    mythicPaid?: boolean
 }
 
 /** O que tocar na ficha pede para rolar. */
@@ -1415,7 +1417,8 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
                 </Stack>
             </DialogContent>
             <RollActions
-                mythicOption={mythicOptionFor(build, 'strike')}
+                mythicOption={request.preset?.mythicPaid ? null : mythicOptionFor(build, 'strike')}
+                label={request.preset?.mythicPaid ? tr(`Rolar ✦ ${signed(plan.attackTotal + (plan.mythicDelta ?? 0))}`, `Roll ✦ ${signed(plan.attackTotal + (plan.mythicDelta ?? 0))}`) : undefined}
                 total={plan.attackTotal}
                 mythicDelta={plan.mythicDelta}
                 mythicPoints={mythicPoints}
@@ -1426,9 +1429,11 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
                 onRoll={(mythic) => {
                     if (prepay) actions.spend(prepay)
                     if (applying) po.applyChosen()
-                    if (asReaction) { if (!actions.stored.reacted) actions.toggleReaction() }
+                    const paid = !!request.preset?.mythicPaid
+                    if (paid) { /* a reação e o ponto já saíram pelo talento */ }
+                    else if (asReaction) { if (!actions.stored.reacted) actions.toggleReaction() }
                     else if (!takePrepaidStrike()) actions.spend(actionCostNow, actionKind)
-                    const mythicDelta = mythic ? plan.mythicDelta : null
+                    const mythicDelta = mythic || paid ? plan.mythicDelta : null
                     const noted = (r: TableRoll): TableRoll => {
                         const poisoned = simplePoison && poisonUsed ? withSimplePoison(r, simpleDice) : r
                         const withNote = rollNote ? { ...poisoned, note: rollNote } : poisoned

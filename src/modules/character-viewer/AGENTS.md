@@ -201,6 +201,10 @@ O custo vem da **própria AON** (`actions`, `traits`, `trigger`, `frequency`, e 
   Rewrite Fate vale para todo mítico (War of Immortals pg. 77), mesmo sem estar em `specials`: o Criador não o exporta.
 - Ação de perícia (`skillActions.ts`): chip opcional, desligado. Keen Recollection libera Recall Knowledge em qualquer perícia;
   Tamper exige o talento (`SkillAction.feat`).
+- Arc of Destruction e We've Met Before continuam depois de pagar: o primeiro pergunta se o Golpe inimigo errou e abre o Golpe
+  com `preset.mythicPaid` (proficiência mítica sem outro ponto nem ação); o segundo guarda o Saber da criatura por 24 h
+  (`pf2e:met-before:<slug>`, do aparelho) e rola com a proficiência já paga, porque pagar sem a rolagem que o talento dá tira
+  o efeito dele (War of Immortals pp. 81 e 83).
 - Talentos míticos do turno (`mythicFeats.ts` + `MythicFeatsRows.tsx`): Godspeed (liga Acelerado derivado e +3 m na Visão
   Geral; não chega ao mapa), Correct the Story, Arc of Destruction, Become Destiny, We've Met Before.
 - Não automatizado: cargas de cajado, imunidade de alvo, Hydra's Bond, Sparkling Targe, efeitos dentro das atividades.
