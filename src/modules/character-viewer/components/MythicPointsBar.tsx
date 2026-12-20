@@ -19,7 +19,7 @@ import { tr } from '../../../i18n'
 
 interface Props {
     points: MythicPointsApi
-    /** Novo dia também devolve as atividades de uso diário (`useUses`). */
+    /** Novo dia: devolve as atividades de uso diário (`useUses`); os pontos são da Nova sessão. */
     onNewDay?: () => void
     /** Há uso diário marcado: o Novo dia tem o que devolver mesmo com os pontos cheios. */
     dailyUsed?: boolean
@@ -34,7 +34,9 @@ interface Props {
  * tocar num gasto devolve.
  */
 export const MythicPointsBar = ({ points, onNewDay, dailyUsed = false }: Props) => {
-    const [confirmReset, setConfirmReset] = useState(false)
+    // Pontos Míticos são por SESSÃO (War of Immortals pg. 76); usos 1×/dia, pelo dia da aventura. Controles separados,
+    // porque dois dias numa sessão não repõem pontos, e duas sessões no mesmo dia não renovam os usos diários.
+    const [confirmReset, setConfirmReset] = useState<'session' | 'day' | null>(null)
 
     return (
         <>
@@ -70,10 +72,20 @@ export const MythicPointsBar = ({ points, onNewDay, dailyUsed = false }: Props) 
                                 size="small"
                                 variant="outlined"
                                 startIcon={<RestoreIcon />}
-                                disabled={points.used === 0 && !dailyUsed}
-                                onClick={() => setConfirmReset(true)}
+                                disabled={points.used === 0}
+                                onClick={() => setConfirmReset('session')}
                             >
-                                {tr('Novo dia', 'New day')}</Button>
+                                {tr('Nova sessão', 'New session')}</Button>
+                            {onNewDay && (
+                                <Button
+                                    size="small"
+                                    variant="outlined"
+                                    startIcon={<RestoreIcon />}
+                                    disabled={!dailyUsed}
+                                    onClick={() => setConfirmReset('day')}
+                                >
+                                    {tr('Novo dia', 'New day')}</Button>
+                            )}
                         </Stack>
                     </Stack>
 
@@ -82,19 +94,23 @@ export const MythicPointsBar = ({ points, onNewDay, dailyUsed = false }: Props) 
                 </CardContent>
             </Card>
 
-            <EmbedDialog open={confirmReset} onClose={() => setConfirmReset(false)}>
-                <DialogTitle>{tr('Começar um novo dia?', 'Start a new day?')}</DialogTitle>
+            <EmbedDialog open={confirmReset !== null} onClose={() => setConfirmReset(null)}>
+                <DialogTitle>{confirmReset === 'day' ? tr('Começar um novo dia?', 'Start a new day?') : tr('Começar uma nova sessão?', 'Start a new session?')}</DialogTitle>
                 <DialogContent>
                     <DialogContentText>
-                        {tr('Os ', 'The ')}{points.max} {tr('Pontos Míticos e os usos diários (1×/dia) voltam a ficar disponíveis. Como a ficha é compartilhada, isso vale para todos os jogadores.', 'Mythic Points and daily uses (1/day) become available again. Since the sheet is shared, this applies for every player.')}</DialogContentText>
+                        {confirmReset === 'day'
+                            ? tr('Os usos diários (1×/dia) voltam a ficar disponíveis. Os Pontos Míticos não: eles voltam no começo de cada sessão. Como a ficha é compartilhada, isso vale para todos os jogadores.',
+                                'Daily uses (1/day) become available again. Mythic Points don\'t: they come back at the start of each session. Since the sheet is shared, this applies for every player.')
+                            : tr(`Os ${points.max} Pontos Míticos voltam (War of Immortals pg. 76). Os usos diários não mudam. Como a ficha é compartilhada, isso vale para todos os jogadores.`,
+                                `The ${points.max} Mythic Points come back (War of Immortals pg. 76). Daily uses don't change. Since the sheet is shared, this applies for every player.`)}</DialogContentText>
                 </DialogContent>
                 <DialogActions>
-                    <Button color="inherit" onClick={() => setConfirmReset(false)}>{tr('Cancelar', 'Cancel')}</Button>
+                    <Button color="inherit" onClick={() => setConfirmReset(null)}>{tr('Cancelar', 'Cancel')}</Button>
                     <Button
                         variant="contained"
-                        onClick={() => { points.resetAll(); onNewDay?.(); setConfirmReset(false) }}
+                        onClick={() => { if (confirmReset === 'day') onNewDay?.(); else points.resetAll(); setConfirmReset(null) }}
                     >
-                        {tr('Novo dia', 'New day')}</Button>
+                        {confirmReset === 'day' ? tr('Novo dia', 'New day') : tr('Nova sessão', 'New session')}</Button>
                 </DialogActions>
             </EmbedDialog>
         </>

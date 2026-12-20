@@ -188,6 +188,8 @@ O custo vem da **própria AON** (`actions`, `traits`, `trigger`, `frequency`, e 
   Golpe com o talento ligado (`strikeRoutes.ts` → `StrikeRouteButton`, `RollRequest.preset`): quem cobra é o Golpe, ao
   rolar. Custo da AON; `fallback` só quando o pacote vem sem `actions`. `check-economy` falha se faltar rota.
 - "Uma vez por dia": campo `uses` (`{ nome: vezes }`); "Usada hoje ↺" devolve; o **Novo dia** zera e fica habilitado com qualquer uso marcado.
+- Pontos Míticos voltam na **Nova sessão**, separada do **Novo dia** na `MythicPointsBar`: os pontos são por sessão
+  (War of Immortals pg. 76), e misturar os dois repõe pontos a cada descanso.
 - Atividade que inclui um Golpe (Sudden Charge, Vicious Swing…): deixa o Golpe pago (`prepayStrike`, 90 s, `takePrepaidStrike`).
 - Item: "Usar/Beber" gasta a ação da AON; Desfazer devolve.
 - **✦ estrito** (`mythicUse.ts`): só onde um talento da ficha permite, com o nome dele — Rewrite Fate (perícia e
