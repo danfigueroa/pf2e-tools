@@ -1,10 +1,8 @@
 {
  "_doc": "Diferenças conhecidas da paridade (PLANO-DE-TESTES §1.1): importar o export do Pathbuilder, recompilar e exportar. O gabarito é a regra da AON; onde o Pathbuilder diverge dela, o motivo começa por \"Pathbuilder fora da regra:\". O check-builder falha se aparecer diferença que não está aqui. Ao resolver uma, apague a linha.",
- "Brukuthur, The Barbarian Android": {
-  "prof.castingArcane": "conjurador inato ou de talento (ancestralidade, Mythic Magic…) ainda não calculado"
- },
+ "Brukuthur, The Barbarian Android": {},
  "Cerosqualhanthallas": {
-  "prof.castingArcane": "conjurador inato ou de talento (ancestralidade, Mythic Magic…) ainda não calculado",
+  "prof.castingArcane": "Pathbuilder fora da regra: a inata usa o maior grau de ataque e CD de magia do personagem (Player Core pg. 298), e o Pathbuilder a deixa treinada",
   "innate-prof Pinch Time": "Pathbuilder fora da regra: deixa a inata treinada; pelo Player Core pg. 298 ataque e CD de magia são uma estatística só, e vale o grau maior que a conjuração da classe ou do arquétipo já deu"
  },
  "Eldarion": {},
@@ -22,21 +20,17 @@
   "weapon Special Unarmed (1d6)": "arma legada/caseira fora do catálogo ou proficiência que depende de arquétipo/doutrina/atributo legado"
  },
  "Loki": {
-  "prof.thievery": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles",
+  "prof.thievery": "Weight of Experience (talento Reincarnated de Season of Ghosts) fora do catálogo: o treino dele não entra",
   "perDay": "truque extra concedido por talento (não pela tabela da classe)",
-  "focusPoints": "magias de foco legadas/caseiras fora do catálogo Remaster"
+  "focusPoints": "Pathbuilder fora da regra: soma 1 pela Psychic Dedication legada; no Remaster a Psi Development só dá reserva a quem não tem (Dark Archive Remastered pg. 48), e o Loki tem 2 magias de foco"
  },
- "Miranda Stormblade": {
-  "prof.castingArcane": "conjurador inato ou de talento (ancestralidade, Mythic Magic…) ainda não calculado",
-  "prof.medicine": "ranks de perícia dados por talentos/características que o motor não modela (Additional Lore escala sozinho, perícia de arquétipo…) — o importador não acha aumento livre para eles"
- },
+ "Miranda Stormblade": {},
  "Nathaniel o Magus": {
   "weapon Longsword": "arma legada/caseira fora do catálogo ou proficiência que depende de arquétipo/doutrina/atributo legado",
   "prof.survival": "antecedente Scholar Remaster fora do recorte da fixture: o legado não traz a escolha de perícia"
  },
  "Thalos Alba": {
-  "prof.castingArcane": "conjurador inato ou de talento (ancestralidade, Mythic Magic…) ainda não calculado",
-  "focusPoints": "magias de foco legadas/caseiras fora do catálogo Remaster",
+  "prof.castingArcane": "Pathbuilder fora da regra: a inata usa o maior grau de ataque e CD de magia do personagem (Player Core pg. 298), e o Pathbuilder a deixa treinada",
   "innate-prof Aeromancer": "Pathbuilder fora da regra: deixa a inata treinada; pelo Player Core pg. 298 ataque e CD de magia são uma estatística só, e vale o grau maior que a conjuração da classe ou do arquétipo já deu"
  },
  "Woyd": {}

@@ -69,6 +69,9 @@ const STAT_SELECTORS = new Set(['perception', 'fortitude', 'reflex', 'will'])
 function numeric(value: unknown, level: number): number | null {
     if (typeof value === 'number') return value
     if (value === '@actor.level') return level
+    // "ternary(gte(@actor.level,5),2,1)": o Skilled Human vira especialista no 5º (Player Core pg. 43).
+    const t = typeof value === 'string' ? /^ternary\(gte\(@actor\.level,(\d+)\),(-?\d+),(-?\d+)\)$/.exec(value.replace(/\s+/g, '')) : null
+    if (t) return level >= Number(t[1]) ? Number(t[2]) : Number(t[3])
     return null
 }
 

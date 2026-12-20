@@ -700,6 +700,7 @@ function compileSkills(state, background, cls, intMod1, intGains, skillIncreaseL
       if (SKILL_SET.has(key)) rank[key] = value;
     } else lores.set(ref, value);
   };
+  const slots = [];
   const automatic = [];
   let overlaps = 0;
   const overlapRefs = [];
@@ -717,9 +718,15 @@ function compileSkills(state, background, cls, intMod1, intGains, skillIncreaseL
     if (ref.startsWith("lore:")) loreNames[ref.slice(5)] = name.replace(/\s*Lore$/i, "");
     train(ref, background?.name ?? "", true);
   }
+  const bgOptions = backgroundSkillOptions(background);
+  if (bgOptions) {
+    const key = "background-skill";
+    const chosen = choiceSkills(state, key).filter((s) => bgOptions.includes(s)).slice(0, 1);
+    slots.push({ key, label: tr(`${background.name}: per\xEDcia`, `${background.name}: skill`), level: 1, count: 1, options: bgOptions, kind: "train", chosen });
+    for (const ref of chosen) train(ref, background.name, true);
+  }
   for (const skill of cls?.class?.trainedSkills?.fixed ?? []) train(skillRef(skill), cls?.name ?? "", true);
   for (const t of subclassTrained) train(t.ref, t.source, true);
-  const slots = [];
   const loreGrant = backgroundLoreGrant(background);
   let backgroundLores = [];
   if (backgroundLoreChoice(background)) {
@@ -923,6 +930,14 @@ var subclassSkill = (entry2) => entry2?.type === "druidic-order" ? ORDER_SKILLS[
 var FEAT_LORES = { "additional lore": { increases: [3, 7, 15] } };
 var featLoreGrant = (feat) => FEAT_LORES[feat.name.toLowerCase()];
 var backgroundLoreGrant = (background) => background ? BACKGROUND_LORES[background.name.toLowerCase()] : void 0;
+function backgroundSkillOptions(background) {
+  const rules = background?.rules ?? [];
+  const set = rules.find((r) => r.key === "ChoiceSet" && r.flag === "skill" && Array.isArray(r.choices));
+  const trains = rules.some((r) => r.key === "ActiveEffectLike" && r.mode === "upgrade" && r.value === 1 && r.path === "system.skills.{item|flags.system.rulesSelections.skill}.rank");
+  if (!set || !trains) return void 0;
+  const options = set.choices.map((c) => typeof c.value === "string" && SKILL_SET.has(c.value) ? `skill:${c.value}` : "").filter(Boolean);
+  return options.length ? options : void 0;
+}
 function backgroundLoreChoice(background) {
   if (!background) return false;
   if (backgroundLoreGrant(background)) return true;
@@ -1820,6 +1835,8 @@ var STAT_SELECTORS = /* @__PURE__ */ new Set(["perception", "fortitude", "reflex
 function numeric(value, level) {
   if (typeof value === "number") return value;
   if (value === "@actor.level") return level;
+  const t = typeof value === "string" ? /^ternary\(gte\(@actor\.level,(\d+)\),(-?\d+),(-?\d+)\)$/.exec(value.replace(/\s+/g, "")) : null;
+  if (t) return level >= Number(t[1]) ? Number(t[2]) : Number(t[3]);
   return null;
 }
 function rankTarget(path) {
@@ -4525,6 +4542,7 @@ function knownSpells(cls, type, tradition, perDay, level, source) {
   if (WHOLE_LIST[slug]) return { kind: "list", name: tradition ? TRADITION_LIST[tradition] : tr("Lista da tradi\xE7\xE3o", "Tradition list"), source: WHOLE_LIST[slug] };
   return void 0;
 }
+var FOCUS_TRADITION_CHOICE = { monk: ["divine", "occult"] };
 var TIER_FEATS = {
   "feat-6099": "advanced",
   "feat-6108": "greater",
@@ -5131,11 +5149,17 @@ function checkFieldMismatch(state, casters, warnings) {
     });
   }
 }
-function compileFocus(granted, level) {
+function compileFocus(granted, level, extra = {}) {
   const unique = [...new Map(granted.filter((s) => s.spell?.focus || (s.traits ?? []).includes("Focus")).map((s) => [s.id, s])).values()];
   const cantrips = unique.filter((s) => s.spell?.cantrip || (s.traits ?? []).includes("Cantrip"));
   const spells = unique.filter((s) => !cantrips.includes(s));
-  return { spells, cantrips, points: Math.min(3, spells.length), heightened: Math.ceil(level / 2), granted: [], choices: [] };
+  const points = Math.min(3, Math.max(extra.minimum ?? 0, (extra.pool ?? 0) + spells.length));
+  return { spells, cantrips, points, heightened: Math.ceil(level / 2), granted: [], choices: [] };
+}
+function focusPoolExtras(features, featNames, level) {
+  const has = (n) => features.some((f) => f.level <= level && f.name.toLowerCase() === n);
+  const pool = (has("psi cantrips and amps") ? 2 : 0) + (has("clarity of focus") ? 1 : 0);
+  return { pool, minimum: featNames.has("psi development") ? 1 : 0 };
 }
 var ATTRIBUTE_WORDS = { strength: "str", dexterity: "dex", constitution: "con", intelligence: "int", wisdom: "wis", charisma: "cha" };
 function prerequisiteAttributes(text2) {
@@ -6904,7 +6928,16 @@ function compileSnapshot(state, baseCtx) {
     if (!grants.granted.some((g) => g.id === id2)) grants.granted.push({ id: id2, from: e.name });
   }
   const focusIds = [...grants.granted.map((g) => g.id), ...Object.values(state.spellcasting.focus?.repertoire ?? {}).flat()];
-  const focus = { ...compileFocus(focusIds.map((id2) => rules.get(id2)).filter((e) => !!e), level), granted: grants.granted, choices: grants.choices };
+  const poolExtras = focusPoolExtras(c?.features ?? [], new Set(feats.taken.map((t) => t.entry.name.toLowerCase())), level);
+  const focus = { ...compileFocus(focusIds.map((id2) => rules.get(id2)).filter((e) => !!e), level, poolExtras), granted: grants.granted, choices: grants.choices };
+  const focusOptions = FOCUS_TRADITION_CHOICE[(cls?.name ?? "").toLowerCase()];
+  if (focusOptions && (focus.spells.length || focus.cantrips.length)) {
+    used.add("focus-tradition");
+    const raw = state.choices["focus-tradition"];
+    focus.traditionOptions = focusOptions;
+    focus.tradition = raw && "value" in raw && focusOptions.includes(raw.value) ? raw.value : null;
+    if (!focus.tradition) pending.push({ key: "focus-tradition", label: tr("Tradi\xE7\xE3o das magias de foco", "Focus spell tradition"), level: 1, missing: 1 });
+  }
   if (primary.length) {
     const extra = level >= 15 ? 2 : level >= 7 ? 1 : 0;
     focus.points = Math.min(3, Math.max(focus.points + extra, primary.length));
@@ -7151,6 +7184,10 @@ function exportBuild(state, compiled, ctx) {
     const k = `casting${c.tradition.charAt(0).toUpperCase()}${c.tradition.slice(1)}`;
     proficiencies[k] = Math.max(proficiencies[k] ?? 0, c.rank * 2);
   }
+  for (const c of compiled.innate) if (c.tradition && c.spells.length) {
+    const k = `casting${c.tradition.charAt(0).toUpperCase()}${c.tradition.slice(1)}`;
+    proficiencies[k] = Math.max(proficiencies[k] ?? 0, Math.max(1, c.rank) * 2);
+  }
   for (const s of SKILL_KEYS) proficiencies[s] = compiled.skills.rank[s] * 2;
   for (const a of state.manual.adjustments ?? []) {
     const t = a.effect.target ?? "";
@@ -7293,7 +7330,7 @@ function exportBuild(state, compiled, ctx) {
       spells: spellLists(state.spellcasting[key]?.prepared, name)
     });
   });
-  const focusTradition = compiled.casters[0]?.tradition ?? cls?.class?.casting?.traditions?.[0] ?? null;
+  const focusTradition = compiled.casters[0]?.tradition ?? cls?.class?.casting?.traditions?.[0] ?? compiled.focus.tradition ?? null;
   const focusAttr = compiled.casters[0]?.attribute ?? compiled.keyAttribute ?? "cha";
   const focus = focusTradition && (compiled.focus.spells.length || compiled.focus.cantrips.length) ? { [focusTradition]: { [focusAttr]: {
     abilityBonus: mod[focusAttr],
@@ -7304,7 +7341,7 @@ function exportBuild(state, compiled, ctx) {
   } } } : void 0;
   if (focus && focusTradition) {
     const k = `casting${focusTradition.charAt(0).toUpperCase()}${focusTradition.slice(1)}`;
-    proficiencies[k] = Math.max(proficiencies[k] ?? 0, pr.spell * 2);
+    proficiencies[k] = Math.max(proficiencies[k] ?? 0, Math.max(compiled.focus.tradition ? 1 : 0, pr.spell) * 2);
   }
   const specialCompanions = compiled.companions.flatMap((c) => c.kind === "eidolon" || c.kind === "construct" ? [{ ...c, kind: c.kind, typeName: c.type ? name(c.type) : void 0, block: compiled.companionRequirements.find((r) => r.activeKey === c.key)?.special?.block }] : []);
   const pets = compiled.companions.filter((c) => c.kind === "animal").map((c) => companionPet(c, (id2) => rules.get(id2)));
@@ -8278,7 +8315,8 @@ function importPathbuilder(b, ctx, opts = {}) {
         const opts2 = child.options;
         const norm = (x) => x.toLowerCase();
         const byQualifier = q ? opts2.find((o) => norm(o.value) === q || norm(o.value).includes(`.${q}.`) || norm(o.label ?? "") === q) : void 0;
-        const bySpecial = byQualifier ? void 0 : opts2.find((o) => !usedSpecials.has(norm(o.value)) && (specialNames.has(norm(o.value)) || specialNames.has(norm(o.label ?? ""))));
+        const labelWords = (o) => (o.label ?? "").split(".").pop().replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
+        const bySpecial = byQualifier ? void 0 : opts2.find((o) => !usedSpecials.has(norm(o.value)) && (specialNames.has(norm(o.value)) || specialNames.has(norm(o.label ?? "")))) ?? opts2.find((o) => /^PF2E\./.test(o.label ?? "") && labelWords(o).includes(" ") && [...specialNames].some((n2) => n2.startsWith(labelWords(o))));
         const attrScore = (a) => b.abilities[a] ?? 0;
         const byAttribute = flag === "attribute" && opts2.every((o) => Object.values(ATTR2).includes(o.value)) ? [...opts2].sort((x, y) => attrScore(y.value) - attrScore(x.value))[0] : void 0;
         const pick = byQualifier ?? bySpecial ?? byAttribute ?? (opts2.every((o) => SKILL_KEYS.includes(o.value)) ? opts2.find((o) => want[o.value] >= 1 && !usedSpecials.has(o.value)) : void 0);
@@ -8289,6 +8327,13 @@ function importPathbuilder(b, ctx, opts = {}) {
         }
       }
     }
+  }
+  const bgOptions = backgroundSkillOptions(background);
+  if (bgOptions) {
+    const q = /\(([^)]+)\)$/.exec(b.background ?? "")?.[1]?.toLowerCase();
+    const pick = bgOptions.find((o) => o === `skill:${q}`) ?? bgOptions.find((o) => want[o.slice(6)] >= 1);
+    if (pick) choices["background-skill"] = { skills: [pick] };
+    if (pick && !q) guesses.push(`per\xEDcia do background deduzida da ficha: ${pick}`);
   }
   const auto = compileBuild(base2, ctx);
   const have = auto.skills.rank;
@@ -8301,7 +8346,7 @@ function importPathbuilder(b, ctx, opts = {}) {
   for (const slot of classSlots) for (const s of choices[slot.key]?.skills ?? []) trained.add(s.slice(6));
   const toTrain = SKILL_KEYS.filter((s) => want[s] >= 1 && !trained.has(s)).map((s) => `skill:${s}`);
   const lores = (b.lores ?? []).map(([n2, bonus]) => ({ ref: skillRef(`${n2} Lore`), rank: Math.round(bonus / 2) })).filter((l) => !auto.skills.lores.some((x) => x.key === l.ref));
-  const freeSlots = auto.skillSlots.filter((s) => s.kind === "train" && !s.key.startsWith("class-skill-"));
+  const freeSlots = auto.skillSlots.filter((s) => s.kind === "train" && !s.key.startsWith("class-skill-") && s.key !== "background-skill");
   const queue = [...toTrain, ...lores.filter((l) => l.rank >= 1).map((l) => l.ref)];
   const rankOf = (ref) => lores.find((l) => l.ref === ref)?.rank ?? 0;
   const loreSlots = freeSlots.filter((s) => s.loreOnly).sort((x, y) => Number(x.key.includes("/choice:lore")) - Number(y.key.includes("/choice:lore")));
@@ -8333,7 +8378,7 @@ function importPathbuilder(b, ctx, opts = {}) {
   }
   const increases = (cls?.class?.skillIncreaseLevels ?? []).filter((l) => l <= b.level);
   const steps = [];
-  for (const s of SKILL_KEYS) for (let r = 2; r <= want[s]; r++) steps.push({ ref: `skill:${s}`, to: r });
+  for (const s of SKILL_KEYS) for (let r = Math.max(2, have[s] + 1); r <= want[s]; r++) steps.push({ ref: `skill:${s}`, to: r });
   for (const l of lores) for (let r = 2; r <= l.rank; r++) steps.push({ ref: l.ref, to: r });
   for (const ref of queue) steps.unshift({ ref, to: 1 });
   const need = /* @__PURE__ */ new Map();
@@ -8580,6 +8625,19 @@ function reconcileWithSheet(state, b, ctx, guesses) {
         choice.chosen.push(pick.id);
       }
     }
+  }
+  const exportedFocus = new Set(Object.values(b.focus ?? {}).flatMap((byAttr) => Object.values(byAttr)).flatMap((f) => [...f.focusCantrips ?? [], ...f.focusSpells ?? []]).map((n) => n.replace(/ \(Amped\)$/, "").toLowerCase()));
+  const sameSpell = (id2) => {
+    const e = ctx.rules.get(id2);
+    return !!e && (exportedFocus.has(e.name.toLowerCase()) || ctx.rules.named(e.name).some((x) => x.id !== e.id && exportedFocus.has(x.name.toLowerCase())));
+  };
+  const focusNow = compileBuild(state, ctx).focus;
+  const exportedTradition = Object.keys(b.focus ?? {}).find((t) => focusNow.traditionOptions?.includes(t));
+  if (exportedTradition && !focusNow.tradition) state.choices = { ...state.choices, "focus-tradition": { value: exportedTradition } };
+  for (const fc of focusNow.choices) {
+    if (fc.chosen) continue;
+    const pick = fc.options.find(sameSpell) ?? fc.options.find((id2) => (ctx.rules.get(id2)?.replaces ?? "") !== "" && [...exportedFocus].some((n) => ctx.rules.byName(n, "spell")?.aon?.id === ctx.rules.get(id2)?.replaces));
+    if (pick) state.choices = { ...state.choices, [fc.key]: { id: pick } };
   }
   let out = compileBuild(state, ctx);
   const override = {};

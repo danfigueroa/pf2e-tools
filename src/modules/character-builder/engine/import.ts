@@ -10,7 +10,7 @@ import { tr } from '../../../i18n'
 import type { BuildState, Choice, InventoryEntry } from '../types'
 import type { RuleEntry } from '../rules/types'
 import { ANCESTRY_SIZE, ancestrySizeOptions, compileBuild } from './compile'
-import { backgroundLoreGrant, SAVE_LABEL, SKILL_LABEL, skillRef } from './skills'
+import { backgroundLoreGrant, backgroundSkillOptions, SAVE_LABEL, SKILL_LABEL, skillRef } from './skills'
 import { SKILL_KEYS, type AttributeKey, type CompileContext, type SkillKey } from './types'
 import { BLOODRAGER, CLASS_ARCHETYPE, CLASS_ARCHETYPES, PALATINE_DETECTIVE, RUNELORD, WAR_MAGE } from './classArchetypes'
 import { CLASS_CHOICE_TYPES, SAVE_CHOICE_FEATURES } from './classChoices'
@@ -298,7 +298,11 @@ export function importPathbuilder(b: BuildInfo, ctx: CompileContext, opts: { rec
                 // 1. O qualificador do pai no export. 2. Uma característica do export com o nome da opção (Terrain "Forest",
                 // as perícias do Natural Skill e do Skilled Human), sem repetir a que outra escolha já usou.
                 const byQualifier = q ? opts.find((o) => norm(o.value) === q || norm(o.value).includes(`.${q}.`) || norm(o.label ?? '') === q) : undefined
+                // Rótulo do Foundry ("PF2E.SpecificRule.HouseOfPerfection.UnfoldingWind"): a característica do export que
+                // começa por ele ("Unfolding Wind Rush", Student of Perfection Dedication).
+                const labelWords = (o: { label?: string }) => (o.label ?? '').split('.').pop()!.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()
                 const bySpecial = byQualifier ? undefined : opts.find((o) => !usedSpecials.has(norm(o.value)) && (specialNames.has(norm(o.value)) || specialNames.has(norm(o.label ?? ''))))
+                    ?? opts.find((o) => /^PF2E\./.test(o.label ?? '') && labelWords(o).includes(' ') && [...specialNames].some((n) => n.startsWith(labelWords(o))))
                 // O atributo de uma dedicação (Fighter Dedication: FOR ou DES) que o export não guarda: o maior da ficha.
                 const attrScore = (a: string) => (b.abilities as unknown as Record<string, number>)[a] ?? 0
                 const byAttribute = flag === 'attribute' && opts.every((o) => (Object.values(ATTR) as string[]).includes(o.value))
@@ -313,6 +317,14 @@ export function importPathbuilder(b: BuildInfo, ctx: CompileContext, opts: { rec
         }
     }
 
+    // Perícia à escolha do background: o qualificador do nome ("Scholar (Arcana)") ou uma treinada na ficha.
+    const bgOptions = backgroundSkillOptions(background)
+    if (bgOptions) {
+        const q = /\(([^)]+)\)$/.exec(b.background ?? '')?.[1]?.toLowerCase()
+        const pick = bgOptions.find((o) => o === `skill:${q}`) ?? bgOptions.find((o) => want[o.slice(6) as SkillKey] >= 1)
+        if (pick) choices['background-skill'] = { skills: [pick] }
+        if (pick && !q) guesses.push(`perícia do background deduzida da ficha: ${pick}`)
+    }
     // Perícias: o que a origem e a classe dão é automático; o resto vira treino livre e aumentos, do nível mais baixo.
     const auto = compileBuild(base, ctx)
     const have = auto.skills.rank
@@ -326,7 +338,7 @@ export function importPathbuilder(b: BuildInfo, ctx: CompileContext, opts: { rec
     const toTrain = SKILL_KEYS.filter((s) => want[s] >= 1 && !trained.has(s)).map((s) => `skill:${s}`)
     const lores = (b.lores ?? []).map(([n, bonus]) => ({ ref: skillRef(`${n} Lore`), rank: Math.round(bonus / 2) }))
         .filter((l) => !auto.skills.lores.some((x) => x.key === l.ref))
-    const freeSlots = auto.skillSlots.filter((s) => s.kind === 'train' && !s.key.startsWith('class-skill-'))
+    const freeSlots = auto.skillSlots.filter((s) => s.kind === 'train' && !s.key.startsWith('class-skill-') && s.key !== 'background-skill')
     const queue = [...toTrain, ...lores.filter((l) => l.rank >= 1).map((l) => l.ref)]
     // O slot só de Lore do background pega o Lore primeiro, na ordem do export. O de talento (Additional Lore, que o
     // export não diz qual é) pega o Lore de grau mais alto que sobrou: é o que sobe sozinho no 3º, 7º e 15º.
@@ -362,7 +374,8 @@ export function importPathbuilder(b: BuildInfo, ctx: CompileContext, opts: { rec
     // Aumentos: cada passo acima de treinado, nos níveis de aumento em ordem, respeitando os tetos (7 mestre, 15 lendário).
     const increases = (cls?.class?.skillIncreaseLevels ?? []).filter((l) => l <= b.level)
     const steps: { ref: string; to: number }[] = []
-    for (const s of SKILL_KEYS) for (let r = 2; r <= want[s]; r++) steps.push({ ref: `skill:${s}`, to: r })
+    // O grau que o motor já dá sozinho no nível da ficha (Skilled Human especialista no 5º) não gasta aumento.
+    for (const s of SKILL_KEYS) for (let r = Math.max(2, have[s] + 1); r <= want[s]; r++) steps.push({ ref: `skill:${s}`, to: r })
     for (const l of lores) for (let r = 2; r <= l.rank; r++) steps.push({ ref: l.ref, to: r })
     // Trainings left over (sem slot livre) também gastam aumento.
     for (const ref of queue) steps.unshift({ ref, to: 1 })

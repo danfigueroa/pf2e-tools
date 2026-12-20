@@ -1824,6 +1824,40 @@ const synthFeat = (id, name, level, archetype, traits = ['Archetype'], extra = {
     expect('Lore com acento: "Numéria" vira lore:numeria', skillRef('Numéria Lore'), 'lore:numeria')
 }
 
+// Auditoria das classes: antecedente com perícia à escolha, Skilled Human, reserva do Psychic e tradição do Monk.
+{
+    console.log('Antecedente, Skilled Human, foco do Psychic e do Monk')
+    const { exportBuild: exp } = await import('../src/modules/character-builder/engine/export.ts')
+    // Scholar (Player Core pg. 88): "trained in your choice of Arcana, Nature, Occultism, or Religion".
+    const scholar = { id: 'background:teste-scholar', name: 'Scholar', type: 'background', source: { id: 'source:source-216' }, aon: { id: 'teste-scholar' }, remaster: true, traits: [],
+        background: { boosts: ['int', 'wis'], skills: ['Academia Lore'], feats: [] },
+        rules: [{ key: 'ChoiceSet', flag: 'skill', choices: ['arcana', 'nature', 'occultism', 'religion'].map((value) => ({ value })) },
+            { key: 'ActiveEffectLike', mode: 'upgrade', path: 'system.skills.{item|flags.system.rulesSelections.skill}.rank', value: 1 }] }
+    const withScholar = { ...rules, get: (id) => (id === scholar.id ? scholar : rules.get(id)) }
+    const magus = find('core/classes', 'Magus')
+    const sch = (skill) => compileBuild(base({ origin: { ancestry: human.id, background: scholar.id }, class: { id: magus.id, keyAttribute: 'str' },
+        choices: { 'background-skill': { skills: [skill] } } }), { ...ctx, rules: withScholar })
+    const nature = sch('skill:nature'), arcana = sch('skill:arcana')
+    expect('Scholar: a perícia escolhida fica treinada', nature.skills.rank.nature, 1)
+    // O Magus treina Arcana (Player Core 2): a repetição vira um treino livre a mais.
+    expect('Scholar em Arcana num Magus: um treino livre a mais', arcana.skillSlots.find((sl) => sl.key === 'skills-1').count - nature.skillSlots.find((sl) => sl.key === 'skills-1').count, 1)
+    // Skilled Human (Player Core pg. 43): treinado na escolha e especialista no 5º.
+    const skilled = (level) => compileBuild({ ...hf, level, origin: { ...hf.origin, heritage: 'heritage:heritage-261' }, choices: { ...hf.choices, 'awarded:heritage-261/choice:skill': { value: 'religion' } } }, ctx).skills.rank.religion
+    expect('Skilled Human: treinado no 1º e especialista no 5º', [skilled(1), skilled(5)], [1, 2])
+    // Psychic (Dark Archive Remastered pp. 8–9): reserva de 2, mais 1 com o Clarity of Focus (5º).
+    const psychic = find('core/classes', 'Psychic')
+    const psy = (level) => compileBuild(base({ level, class: { id: psychic.id, keyAttribute: 'int' } }), ctxSpells).focus.points
+    expect('Psychic: 2 pontos de foco no 1º e 3 no 5º', [psy(1), psy(5)], [2, 3])
+    // Monk (Player Core 2 pg. 119): qi spells divinas ou ocultas, à escolha; treinado na CD e no ataque delas.
+    const monk = find('core/classes', 'Monk')
+    const monkState = (choices) => base({ level: 2, class: { id: monk.id, keyAttribute: 'str' }, choices: { 'class-feat-2': { id: 'feat:feat-5981' }, 'focus-choice:feat-5981': { id: 'spell:spell-2053' }, ...choices } })
+    const open = compileBuild(monkState({}), ctxSpells)
+    expect('Monk com Qi Spells: tradição das magias de foco pendente', open.pending.some((p) => p.key === 'focus-tradition'), true)
+    const occultState = monkState({ 'focus-tradition': { value: 'occult' } })
+    const occult = compileBuild(occultState, ctxSpells)
+    expect('Monk oculto: sem pendência e treinado em conjuração oculta', [occult.pending.some((p) => p.key === 'focus-tradition'), exp(occultState, occult, { rules: ctxSpells.rules }).build.proficiencies.castingOccult], [false, 2])
+}
+
 // Canny Acumen (auditoria das classes, 3; Player Core pg. 253): especialista na escolha e mestre no 17º.
 {
     console.log('Canny Acumen')

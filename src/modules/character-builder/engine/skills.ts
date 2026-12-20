@@ -99,6 +99,7 @@ export function compileSkills(state: BuildState, background: RuleEntry | undefin
     }
 
     // Automáticos: background e fixas da classe. Repetido = um treino livre a mais (Player Core pg. 225).
+    const slots: SkillSlot[] = []
     const automatic: { ref: string; source: string }[] = []
     let overlaps = 0
     const overlapRefs: string[] = []
@@ -116,12 +117,20 @@ export function compileSkills(state: BuildState, background: RuleEntry | undefin
         if (ref.startsWith('lore:')) loreNames[ref.slice(5)] = name.replace(/\s*Lore$/i, '')
         train(ref, background?.name ?? '', true)
     }
+    // Perícia à escolha do background (Scholar, Player Core pg. 88: "trained in your choice of Arcana, Nature, Occultism,
+    // or Religion"): vem antes da classe, para a repetição com ela virar treino livre.
+    const bgOptions = backgroundSkillOptions(background)
+    if (bgOptions) {
+        const key = 'background-skill'
+        const chosen = choiceSkills(state, key).filter((s) => bgOptions.includes(s)).slice(0, 1)
+        slots.push({ key, label: tr(`${background!.name}: perícia`, `${background!.name}: skill`), level: 1, count: 1, options: bgOptions, kind: 'train', chosen })
+        for (const ref of chosen) train(ref, background!.name, true)
+    }
     for (const skill of cls?.class?.trainedSkills?.fixed ?? []) train(skillRef(skill), cls?.name ?? '', true)
     // O treino da subclasse do 1º nível (racket Thief: Thievery) também é da classe: repetido com o background vira treino
     // livre (Player Core pg. 225, "Skills": "If you would become trained in a skill from your class… choose another").
     for (const t of subclassTrained) train(t.ref, t.source, true)
 
-    const slots: SkillSlot[] = []
     // Background cujo Lore é à escolha ("Lore for the city you lived in", Street Urchin): um treino de Lore, à escolha
     // (Player Core pg. 84: cada background treina em duas perícias, uma delas Lore).
     // Reborn Soul escolhe dois Lores e ganha aumentos só para eles (BACKGROUND_LORES).
@@ -366,6 +375,16 @@ export const featLoreGrant = (feat: RuleEntry) => FEAT_LORES[feat.name.toLowerCa
 export const backgroundLoreGrant = (background: RuleEntry | undefined) => (background ? BACKGROUND_LORES[background.name.toLowerCase()] : undefined)
 
 /** O background dá um Lore à escolha que a AON escreve só em texto (fica em `unsupported`, "Lore for …"). */
+/** As perícias entre as quais o background escolhe (ChoiceSet `skill` + treino pela escolha), ou nada. */
+export function backgroundSkillOptions(background: RuleEntry | undefined): string[] | undefined {
+    const rules = background?.rules ?? []
+    const set = rules.find((r) => r.key === 'ChoiceSet' && r.flag === 'skill' && Array.isArray(r.choices))
+    const trains = rules.some((r) => r.key === 'ActiveEffectLike' && r.mode === 'upgrade' && r.value === 1 && r.path === 'system.skills.{item|flags.system.rulesSelections.skill}.rank')
+    if (!set || !trains) return undefined
+    const options = (set.choices as { value?: unknown }[]).map((c) => (typeof c.value === 'string' && SKILL_SET.has(c.value) ? `skill:${c.value}` : '')).filter(Boolean)
+    return options.length ? options : undefined
+}
+
 export function backgroundLoreChoice(background: RuleEntry | undefined): boolean {
     if (!background) return false
     if (backgroundLoreGrant(background)) return true
