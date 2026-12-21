@@ -74,7 +74,8 @@ export function ClassSection({ state, update, core, mesaRules, canEdit, index, c
   const archetype = index.get(archetypeId);
   const cls = adjustedClass(baseClass, archetypeId);
   const available = core.archetypes.filter((a) => cls && CLASS_ARCHETYPES[a.id]?.className === cls.name);
-  const keys = cls?.class?.keyAttribute ?? [];
+  // As opções do motor: a subclasse abre atributo-chave alternativo (racket do Rogue).
+  const keys = compiled.boostGroups.find((g) => g.key === 'class-key')?.options ?? cls?.class?.keyAttribute ?? [];
   const setClass = (patch: Partial<typeof state.class>) => update((s) => ({ ...s, class: { ...s.class, ...patch } }));
   const classes = useMemo(() => pickerEditions(core.classes, mesaRules), [core.classes, mesaRules]);
   // Trocar de classe não apaga escolha nenhuma: o que sobra da classe antiga fica guardado, avisado e restaurável.
