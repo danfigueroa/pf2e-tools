@@ -1,0 +1,24 @@
+import { register } from 'node:module'
+import assert from 'node:assert/strict'
+register('./ts-loader.mjs', import.meta.url)
+const { armorClass, degreeOfSuccess, strikeDamage } = await import('../src/modules/initiative-tracker/resolution.ts')
+const { computeDamage } = await import('../src/modules/initiative-tracker/damage.ts')
+
+const ac = armorClass({ combatant: { ac: 20 }, mods: { total: { ac: -2 } }, shield: { acBonus: 2 } })
+assert.equal(ac, 20)
+for (const [die, total, expected] of [
+    [10, 10, 'critFail'], [10, 11, 'fail'], [10, 19, 'fail'], [10, 20, 'success'],
+    [10, 29, 'success'], [10, 30, 'critSuccess'], [20, 10, 'fail'], [20, 19, 'success'],
+    [20, 30, 'critSuccess'], [1, 30, 'success'], [1, 20, 'fail'], [1, 10, 'critFail'],
+    [0, 20, null], [21, 20, null], [1, NaN, null],
+]) assert.equal(degreeOfSuccess(die, total, ac), expected)
+const target = { current: 10, temp: 3, weaknesses: { fire: 5 }, resistances: { fire: 2 }, immunities: [] }
+for (const [degree, hit, save] of [['critFail', 0, 50], ['fail', 0, 25], ['success', 25, 12], ['critSuccess', 57, 0]]) {
+    assert.equal(strikeDamage(degree, 25, 57), hit)
+    const result = computeDamage({ amount: 25, type: 'fire', outcome: degree }, target)
+    assert.equal(result.afterMultiplier, save)
+    assert.equal(result.final, save ? save + 3 : 0)
+    assert.equal(result.currentAfter, Math.max(0, 10 - save))
+}
+assert.equal(strikeDamage('critSuccess', 25), 50)
+console.log('Graus, CA, ataques e salvaguardas básicas OK')
