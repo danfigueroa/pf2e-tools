@@ -80,3 +80,31 @@ const DAY_FMT = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo'
 
 /** O dia de jogo de um instante — o mesmo `diary_day` do banco. */
 export const diaryDayOf = (at: number) => DAY_FMT.format(new Date(at - 6 * 60 * 60 * 1000))
+
+/** Combate aplicado por (dia de jogo, personagem): `combat_stats` no banco. Desfeitos não contam. */
+export interface CombatDay {
+    day: string
+    slug: string
+    attacks: number
+    hits: number
+    crits: number
+    saves: number
+    saveFails: number
+    /** Dano aplicado (depois de resistência, fraqueza e escudo). */
+    damage: number
+    /** PV realmente perdidos pelos alvos, temporários consumidos e o que passou do zero. */
+    hpLost: number
+    tempLost: number
+    overkill: number
+}
+
+export async function fetchCombatStats(): Promise<CombatDay[] | null> {
+    try {
+        const r = await fetch(stateApi('?diary=combat'))
+        if (!r.ok) return null
+        const body = await r.json() as { combat?: CombatDay[] }
+        return Array.isArray(body.combat) ? body.combat : null
+    } catch {
+        return null
+    }
+}

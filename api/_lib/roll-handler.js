@@ -9,6 +9,7 @@
 //   GET  ?diary=days                    → os dias de jogo com rolagem (diário da sessão)
 //   GET  ?diary=<YYYY-MM-DD>            → as rolagens daquele dia de jogo, em ordem
 //   GET  ?diary=summary                 → o resumo por (dia, pessoa) de todos os dias (histórico da mesa)
+//   GET  ?diary=combat                  → combate aplicado por (dia, personagem): acertos, salvaguardas, dano, PV
 //   POST { action: 'roll-add', roll }   → grava uma rolagem já sorteada
 //   POST { action: 'share-add', share } → compartilha uma regra (talento, magia…)
 //                                          com a mesa; o GET a devolve em `shares`
@@ -19,7 +20,7 @@
 import { combatTargets } from './encounter-store.js'
 import { canEditSheet, forbidden, memberRole } from './access.js'
 import { isSupabaseConfigured } from './supabase.js'
-import { DAY_RE, addRoll, addShare, readDiaryDays, readDiaryRolls, readDiarySummary, readRolls, sanitizeRoll, sanitizeShare } from './roll-store.js'
+import { DAY_RE, addRoll, addShare, readDiaryDays, readDiaryRolls, readDiarySummary, readCombatStats, readRolls, sanitizeRoll, sanitizeShare } from './roll-store.js'
 import { recordFeat, safely } from './trophy-store.js'
 
 const ok = (body) => ({ status: 200, body: { ...body, storeReady: isSupabaseConfigured() } })
@@ -37,6 +38,7 @@ export async function handleRollRequest(mesa, method, query, body, ctx = {}) {
   if (method === 'GET' && query.diary) {
     if (query.diary === 'days') return ok({ days: await readDiaryDays(mesa) })
     if (query.diary === 'summary') return ok({ summary: await readDiarySummary(mesa) })
+    if (query.diary === 'combat') return ok({ combat: await readCombatStats(mesa) })
     if (!DAY_RE.test(String(query.diary))) return fail(400, 'Dia inválido')
     return ok({ day: query.diary, rolls: await readDiaryRolls(mesa, String(query.diary)) })
   }

@@ -384,3 +384,18 @@ export async function readDiarySummary(mesa) {
     best: summaryMark(s.best), worst: summaryMark(s.worst), biggestHit: summaryMark(s.biggestHit),
   }))
 }
+
+/**
+ * Combate por (dia, personagem): acertos, salvaguardas e o dano APLICADO pelo mestre, desfeitos fora
+ * (`combat_stats`). Sem banco não há aplicação transacional: lista vazia.
+ */
+export async function readCombatStats(mesa) {
+  const db = supabase()
+  if (!db) return []
+  const rows = check(await db.rpc('combat_stats', { p_mesa: mesa })) ?? []
+  const n = (v) => Number(v) || 0
+  return rows.map((r) => ({
+    day: r.day, slug: r.slug, attacks: n(r.attacks), hits: n(r.hits), crits: n(r.crits), saves: n(r.saves),
+    saveFails: n(r.saveFails), damage: n(r.damage), hpLost: n(r.hpLost), tempLost: n(r.tempLost), overkill: n(r.overkill),
+  }))
+}
