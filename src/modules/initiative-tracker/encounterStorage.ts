@@ -158,6 +158,7 @@ function sanitizeCombatant(raw: unknown): Combatant | null {
             aonUrl: typeof c.aonUrl === 'string' ? c.aonUrl : undefined,
             aonName: typeof c.aonName === 'string' ? c.aonName : undefined,
             scaleOverrides: scaleOverrides(c.scaleOverrides),
+            blockSpent: c.blockSpent === true,
             shield: npcShield(c.shield),
             tokenImage: typeof c.tokenImage === 'string' ? c.tokenImage : undefined,
             companionOf: typeof c.companionOf === 'string' ? c.companionOf : undefined,
@@ -175,6 +176,7 @@ function sanitizeCombatant(raw: unknown): Combatant | null {
         baseMaxHp: Math.max(1, num(c.baseMaxHp, 1)),
         klass: typeof c.klass === 'string' ? c.klass : undefined,
         presetFile: typeof c.presetFile === 'string' ? c.presetFile : undefined,
+        quickShieldBlock: c.quickShieldBlock === true,
         shieldItem: shieldItem(c.shieldItem),
     }
     return pc

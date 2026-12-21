@@ -164,6 +164,9 @@ export const CombatantVitals = ({ view, onBlocked, onEditShield }: {
                     {tr('Cura', 'Heal')}</Button>
             </Stack>
 
+            {canBlock && view.blockReaction === 'none' && (
+                <Typography variant="caption" color="warning.main">{tr('Reação já usada.', 'Reaction already used.')}</Typography>
+            )}
             {canBlock && (
                 <Stack direction="row" spacing={0.75} sx={{ mt: 0.75 }}>
                     <Tooltip title={tr("O próximo Dano passa pelo escudo: a Dureza segura, o resto vai para o PV e para o escudo. Só dano físico.", 'The next Damage goes through the shield: Hardness absorbs it, the rest goes to HP and the shield. Physical damage only.')}>

@@ -54,6 +54,7 @@ export interface PcCombatant extends CombatantBase {
      * mesmo da Ficha Virtual.
      */
     shieldItem?: ShieldItem
+    quickShieldBlock?: boolean
     /**
      * O que a Fúria deste bárbaro dá (`rageSpec`): a resistência e o Desajeitado
      * do Titan Mauler. Se ela está LIGADA é da mesa, campo `rage`. Encontro
@@ -78,6 +79,7 @@ export interface NpcShield {
 }
 
 export interface NpcCombatant extends CombatantBase {
+    blockSpent?: boolean
     kind: 'npc'
     maxHp: number
     current: number
@@ -189,6 +191,7 @@ export interface CombatantView {
      * caminho do dano comum) e para o escudo. `null` se não pode bloquear.
      * `destructive` é o Destructive Block, que só vale com o talento.
      */
+    blockReaction: import('../character-viewer/actions').BlockReaction
     blockDamage: (amount: number, destructive?: boolean) => BlockResult | null
     /** Estado exato do escudo — o "Desfazer". */
     restoreShield: (stored: ShieldStored) => void

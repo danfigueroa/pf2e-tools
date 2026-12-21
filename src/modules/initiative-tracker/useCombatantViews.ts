@@ -1,3 +1,4 @@
+import { actionBudget, applySpend, blockReactionSource, spendBlockReaction, type BlockReaction } from '../character-viewer/actions'
 import { useMemo, useRef } from 'react'
 import {
     applySave,
@@ -205,21 +206,43 @@ function buildView(
     }
     const shield = stats ? shieldView(stats, shieldStored) : null
 
+    const quick = combatant.kind === 'pc' && !!combatant.quickShieldBlock
+    const blockReaction: BlockReaction = slice ? blockReactionSource(slice.actions, quick)
+        : npc?.blockSpent ? 'none' : 'normal'
     const shieldApi = {
+        blockReaction,
         shield,
         setShieldRaised: (raised: boolean) => {
             if (!shield || (raised && shield.broken) || shield.raised === raised) return
+            if (raised && combatant.kind === 'pc') {
+                party.changeActions(combatant.slug, s => applySpend(s, actionBudget(mods), 1, 'any'))
+            }
             writeShield({ hp: shield.hp, raised })
         },
         blockDamage: (amount: number, destructive = false) => {
-            if (!shield?.canBlock) return null
+            if (!shield?.canBlock || amount <= 0) return null
+            if (combatant.kind === 'pc') {
+                party.changeActions(combatant.slug, s => spendBlockReaction(s, quick).stored)
+            } else {
+                dispatch({ type: 'patch', id: combatant.id, patch: { blockSpent: true } })
+            }
             const result = shieldBlock(amount, shield.stats, shield.hp, destructive)
             // Quebrou: deixa de estar erguido — quebrado não cumpre a função.
             writeShield({ hp: result.hpAfter, raised: !isBroken(result.hpAfter, shield.stats) })
             if (result.toCreature > 0) core.applyDamage(result.toCreature)
             return result
         },
-        restoreShield: (prev: ShieldStored) => writeShield(prev),
+        restoreShield: (prev: ShieldStored) => {
+            writeShield(prev)
+            if (combatant.kind === 'pc') {
+                party.changeActions(combatant.slug, s => {
+                    if (s.turn !== slice?.actions.turn || blockReaction === 'none') return s
+                    return blockReaction === 'shield' ? { ...s, shieldReacted: false } : { ...s, reacted: false }
+                })
+            } else {
+                dispatch({ type: 'patch', id: combatant.id, patch: { blockSpent: combatant.blockSpent } })
+            }
+        },
     }
 
     const applyTypedDamage = (amount: number, type: string) => {

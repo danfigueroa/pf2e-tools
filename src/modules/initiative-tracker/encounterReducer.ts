@@ -116,7 +116,7 @@ function advance(state: EncounterState, drop: string[]): EncounterState {
         const durations = tickDurations(c.durations, drop)
         // Aflição de MONSTRO desce aqui. A de personagem vive no estado da mesa
         // e é decrementada no handler de nextTurn, junto das durações dele.
-        return c.kind === 'npc' ? { ...c, durations, ...tickNpcAfflictions(c) } : { ...c, durations }
+        return c.kind === 'npc' ? { ...c, blockSpent: false, durations, ...tickNpcAfflictions(c) } : { ...c, durations }
     })
 
     return {
@@ -184,6 +184,7 @@ export function encounterReducer(state: EncounterState, action: EncounterAction)
             if (!source || source.kind !== 'npc') return state
             const copy: NpcCombatant = {
                 ...source,
+                blockSpent: false,
                 id: crypto.randomUUID(),
                 name: nextCopyName(state.combatants, source.name),
                 current: source.maxHp,
@@ -239,7 +240,10 @@ export function encounterReducer(state: EncounterState, action: EncounterAction)
         case 'start': {
             const order = activeOrder(state)
             if (order.length === 0) return state
-            return { ...state, combatId: action.combatId, round: 1, activeId: order[0].id }
+            return {
+                ...state, combatId: action.combatId, round: 1, activeId: order[0].id,
+                combatants: state.combatants.map(c => c.kind === 'npc' ? { ...c, blockSpent: false } : c),
+            }
         }
 
         case 'nextTurn':

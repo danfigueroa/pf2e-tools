@@ -6,6 +6,7 @@ import { NO_MODIFIERS } from '../character-viewer/conditions'
 import { parseResistanceStrings } from './defenses'
 import type { AonCreature } from '../../services/creatures'
 import type { NpcCombatant, NpcShield, PcCombatant } from './types'
+import { hasQuickShieldBlock } from '../character-viewer/fighter'
 import { shieldItemOf } from '../character-viewer/shield'
 import { rageSpec } from '../character-viewer/rage'
 import { tr } from '../../i18n'
@@ -82,6 +83,7 @@ export function pcFromBuild(
         immunities: [],
         defenseNotes: notes,
         presetFile: preset?.filename,
+        quickShieldBlock: hasQuickShieldBlock(build),
         shieldItem: shieldItemOf(build) ?? undefined,
         rage: rageSpec(build) ?? undefined,
         size: build.sizeName || undefined,
