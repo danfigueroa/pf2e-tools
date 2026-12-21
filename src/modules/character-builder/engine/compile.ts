@@ -691,7 +691,8 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     if (archetypeId === RUNELORD) extraLanguages.push('Thassilonian')
     // Idioma que o talento dá, sem gastar vaga: "You learn the Wildsong language" (Druid Dedication, Player Core pg. 216).
     for (const t of feats.taken) { const l = LANGUAGE_GRANTS[t.entry.name.toLowerCase()]; if (l) extraLanguages.push(l) }
-    const granted = new Set(extraLanguages.map((l) => l.toLowerCase()))
+    // O idioma da ancestralidade (Comum) e o que um talento dá não gastam vaga, mesmo guardados entre os escolhidos.
+    const granted = new Set([...extraLanguages, ...ancestryLanguages].map((l) => l.toLowerCase()))
     const chosenLanguages = (state.origin.languages ?? []).map((id) => rules.get(id)?.name ?? id)
     const countedLanguages = chosenLanguages.filter((n) => !granted.has(n.toLowerCase()))
     // Humano: "Additional languages equal to 1 + your Intelligence modifier (if it's positive)" (Player Core, Human).
