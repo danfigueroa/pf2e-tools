@@ -867,6 +867,34 @@ expect('Cleric conhece a lista divina inteira (Player Core pg. 108)', knownOf('C
     // Elven Weapon Familiarity (Player Core pg. 49): longbow, rapier e shortbow contam como simples (Monk expert no 5º).
     const elfMonk = compileBuild(base({ level: 5, class: { id: find('core/classes', 'Monk').id, keyAttribute: 'dex' }, choices: { 'ancestry-feat-1': { id: 'feat:feat-4407' } } }), { ...ctxSpells, rules })
     expect('Elven Weapon Familiarity: rapier no rank das simples', [elfMonk.proficiency.attacks.simple, elfMonk.proficiency.weapons?.rapier], [2, 2])
+    // Surki Weapon Familiarity (Howl of the Wild pg. 50): "one additional common weapon of your choice from the axe or hammer
+    // group" conta como simples se marcial. Regras copiadas do catálogo (o recorte não traz a lista do Surki).
+    const surki = { id: 'feat:feat-5387', name: 'Surki Weapon Familiarity', type: 'feat', level: 1, traits: ['Surki'], aon: { id: 'feat-5387' }, rules: [
+        { key: 'ChoiceSet', flag: 'weapon', choices: { filter: ['item:rarity:common', { or: ['item:group:axe', 'item:group:hammer'] }, { not: 'item:base:light-hammer' }], itemType: 'weapon', slugsAsValues: true } },
+        { key: 'MartialProficiency', slug: 'martial-surki-weapons', sameAs: 'simple', definition: [{ or: [{ and: ['item:group:pick', 'item:category:martial'] }, { and: ['item:base:{item|flags.system.rulesSelections.weapon}', 'item:category:martial'] }, 'item:base:light-hammer', 'item:base:sickle', 'item:base:scythe'] }] },
+    ] }
+    const surkiRules = buildRulesIndex([[surki], ...Object.values(fixture).filter(Array.isArray)], fixture['core/languages'])
+    const greataxe = fixture['items/weapons'].find((e) => e.name === 'Greataxe' && e.remaster !== false) ?? find('items/weapons', 'Greataxe')
+    const surkiWizard = (choices) => compileBuild(base({ level: 1, class: { id: find('core/classes', 'Wizard').id, keyAttribute: 'int' },
+        choices: { 'ancestry-feat-1': { id: surki.id }, ...choices } }), { ...ctxSpells, rules: surkiRules })
+    const { itemMatches: surkiMatches } = await import('../src/modules/character-builder/engine/itemPredicate.ts')
+    const sword = fixture['items/weapons'].find((e) => e.name === 'Longsword')
+    const surkiSlot = surkiWizard({}).featChildren.find((c) => c.key === 'ancestry-feat-1/choice:weapon')
+    expect('Surki: a arma é escolha que não vai para o inventário', [surkiSlot?.kind, surkiSlot?.grants, surkiMatches(greataxe, surkiSlot.itemFilter), surkiMatches(sword, surkiSlot.itemFilter)], ['item', false, true, false])
+    const surkiAxe = surkiWizard({ 'ancestry-feat-1/choice:weapon': { id: greataxe.id } })
+    expect('Surki: Wizard treinado no greataxe escolhido e nas fixas (sickle, scythe)', [surkiAxe.proficiency.weapons?.greataxe, surkiAxe.proficiency.weapons?.sickle, surkiAxe.proficiency.weapons?.scythe], [1, 1, 1])
+    expect('Surki sem escolha: nenhuma arma no lugar da escolha', Object.keys(surkiWizard({}).proficiency.weapons ?? {}).some((k) => k.includes('{')), false)
+    // Student of Archery (Spore War Player's Guide pg. 14): a arma à distância escolhida conta como simples se marcial.
+    const archery = { id: 'background:background-526', name: 'Student of Archery', type: 'background', rarity: 'rare', aon: { id: 'background-526' }, rules: [
+        { key: 'ChoiceSet', flag: 'weapon', choices: { filter: ['item:ranged', { nor: ['item:magical', 'item:trait:consumable'] }], itemType: 'weapon', slugsAsValues: true } },
+        { key: 'MartialProficiency', slug: 'martial-student-of-archery-weapon', sameAs: 'simple', definition: [{ or: ['item:base:{item|flags.system.rulesSelections.weapon}', 'item:category:martial'] }] },
+    ] }
+    const longbow = fixture['items/weapons'].find((e) => e.name === 'Longbow')
+    const archeryRules = buildRulesIndex([[archery], ...Object.values(fixture).filter(Array.isArray)], fixture['core/languages'])
+    const archer1 = (choices) => compileBuild(base({ level: 1, class: { id: find('core/classes', 'Wizard').id, keyAttribute: 'int' }, origin: { ...base().origin, background: archery.id }, choices }), { ...ctxSpells, rules: archeryRules })
+    const archerySlot = archer1({}).featChildren.find((c) => c.key === 'background/choice:weapon')
+    expect('Student of Archery: arma à distância escolhida no antecedente', [archerySlot?.kind, archerySlot?.grants, surkiMatches(longbow, archerySlot.itemFilter), surkiMatches(sword, archerySlot.itemFilter)], ['item', false, true, false])
+    expect('Student of Archery: Wizard treinado no longbow escolhido', archer1({ 'background/choice:weapon': { id: longbow.id } }).proficiency.weapons?.longbow, 1)
     const animistClass = find('core/classes', 'Animist')
     if (animistClass) expect('Animist: a conjuração mista calculada não avisa "casting: mixed"', compileBuild(base({ level: 1, class: { id: animistClass.id, keyAttribute: 'wis' } }), { ...ctxSpells, rules }).warnings.some((w) => /casting: mixed/.test(w.message)), false)
     // Barrow's Edge (Rival Academies pg. 17): a arma concedida é item, não talento; o motor avisa em vez de abrir vaga.
