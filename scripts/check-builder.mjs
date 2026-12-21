@@ -1761,6 +1761,14 @@ const synthFeat = (id, name, level, archetype, traits = ['Archetype'], extra = {
         h1.taken.some((t) => t.entry.id === 'feat:feat-5832'), h9.taken.some((t) => t.entry.id === 'feat:feat-5832')], [false, false, true])
     expect('Battle Harbinger: espaços da tabela própria e battle font de bane ou bless', [h1.casters[0].perDay.slice(0, 3), h19.casters[0].perDay.slice(7),
         h9.casters[1]?.name, h9.casters[1]?.perDay[5], h9.casters[1]?.accessible], [[5, 1, 0], [0, 2, 2, 0], 'Battle Font', 5, ['spell:spell-1447', 'spell:spell-1451']])
+    // Spellshot (Guns & Gears pg. 140): "You use Intelligence for your class DC"; o atributo-chave segue Destreza.
+    const gunslinger = find('core/classes', 'Gunslinger')
+    const spState = base({ level: 1, class: { id: gunslinger.id, keyAttribute: 'dex' }, choices: { 'class-choice:way': { id: 'way:way-5' } } })
+    const sp = compileBuild(spState, ctxSpells)
+    const spSheet = exportBuild(spState, sp, { rules: ctxSpells.rules, buildId: 'x' }).build
+    const { classDc } = await import('../src/modules/character-viewer/fighter.ts')
+    expect('Spellshot: CD de classe por Inteligência, atributo-chave Destreza, e a Ficha lê o mesmo', [sp.keyAttribute, sp.classDcAttribute,
+        sp.stats.classDC.parts.at(-1)?.label, spSheet.covil.classDcAttribute, classDc(spSheet) === sp.stats.classDC.total], ['dex', 'int', 'INT', 'int', true])
     // O racket abre o atributo-chave alternativo (Player Core pg. 162: "Dexterity or an option from rogue's racket").
     const keysOf = (racket) => compileBuild(base({ class: { id: rogue.id }, choices: { 'class-choice:racket': { id: racket } } }), ctxSpells).boostGroups.find((g) => g.key === 'class-key').options
     expect('atributo-chave do Rogue pelo racket: Ruffian, Scoundrel, Mastermind, Thief', ['racket:racket-7', 'racket:racket-8', 'racket:racket-6', 'racket:racket-9'].map(keysOf),
