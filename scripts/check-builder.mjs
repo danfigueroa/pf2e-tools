@@ -861,6 +861,8 @@ expect('Cleric conhece a lista divina inteira (Player Core pg. 108)', knownOf('C
     const swashFencer = compileBuild(base({ level: 3, class: { id: find('core/classes', 'Swashbuckler').id, keyAttribute: 'dex' }, choices: { 'class-choice:style': { id: 'style:style-9' } } }), { ...ctxSpells, rules })
     expect('Fencer: treinado em Deception pelo estilo', swashFencer.skills.rank.deception, 1)
     expect('Stylish Tricks: Deception entre as opções do 3º', swashFencer.skillSlots.find((s) => s.key === 'skill-increase-3-stylish')?.options.includes('skill:deception'), true)
+    const animistClass = find('core/classes', 'Animist')
+    if (animistClass) expect('Animist: a conjuração mista calculada não avisa "casting: mixed"', compileBuild(base({ level: 1, class: { id: animistClass.id, keyAttribute: 'wis' } }), { ...ctxSpells, rules }).warnings.some((w) => /casting: mixed/.test(w.message)), false)
     // Barrow's Edge (Rival Academies pg. 17): a arma concedida é item, não talento; o motor avisa em vez de abrir vaga.
     const barrow = compileBuild(base({ level: 1, class: { id: find('core/classes', 'Exemplar').id, keyAttribute: 'str' }, choices: { 'class-choice:ikon:1': { id: 'ikon:ikon-2' } } }), { ...ctxSpells, rules })
     expect("Barrow's Edge: a arma concedida não vira escolha de talento", barrow.featChildren.some((c) => c.key.endsWith('/choice:grantedIkon')), false)

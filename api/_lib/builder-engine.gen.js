@@ -6192,6 +6192,7 @@ function sourceWarnings(entry2, ctx, ref, warnings) {
     if (entry2.background && backgroundLoreChoice(entry2) && (/^Lore\b/i.test(effect.trim()) || /\bLore for\b/i.test(effect))) continue;
     if (entry2.class && (/^attribute:/i.test(effect) || /skills? determined by your/i.test(effect))) continue;
     if (entry2.class && /\bfirearms and crossbows\b/i.test(effect) && (entry2.rules ?? []).some((r) => r.key === "MartialProficiency")) continue;
+    if (entry2.class && effect === "casting: mixed" && entry2.name === "Animist") continue;
     if (entry2.ancestry && effect === "CreatureSize" && ancestrySizeOptions(entry2).length) continue;
     if (silentEffect(effect)) continue;
     warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref, message: effectMessage(entry2.name, effect) });

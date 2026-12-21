@@ -98,6 +98,8 @@ function sourceWarnings(entry: RuleEntry, ctx: CompileContext, ref: string, warn
         if (entry.class && (/^attribute:/i.test(effect) || /skills? determined by your/i.test(effect))) continue
         // Armas de fogo e bestas do Gunslinger: o motor aplica pela MartialProficiency da classe (rank por grupo).
         if (entry.class && /\bfirearms and crossbows\b/i.test(effect) && (entry.rules ?? []).some((r) => r.key === 'MartialProficiency')) continue
+        // Animist (Player Core 2 pg. 63–64): o preparado divino e o repertório das aparições são calculados em `spells.ts`.
+        if (entry.class && effect === 'casting: mixed' && entry.name === 'Animist') continue
         // O tamanho à escolha (Awakened Animal) vira a decisão `ancestry-size`.
         if (entry.ancestry && effect === 'CreatureSize' && ancestrySizeOptions(entry).length) continue
         if (silentEffect(effect)) continue
