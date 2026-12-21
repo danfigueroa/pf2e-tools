@@ -20,7 +20,8 @@ const fail = (status, error) => ({ status, body: { error } })
 /** Falso quando a requisição não é de encontro — aí segue para as outras rotas do `state`. */
 export function isEncounterRequest(method, query, body) {
     if (method === 'GET') return query.combatSaves !== undefined || query.encounter !== undefined || query.combatTargets !== undefined
-    if (method === 'POST') return ['encounter-save', 'combat-save-answer', 'combat-apply', 'combat-undo'].includes(body?.action)
+        || query.combatResults !== undefined
+    if (method === 'POST') return ['encounter-save', 'combat-save-answer', 'combat-apply', 'combat-undo', 'combat-result'].includes(body?.action)
     return false
 }
 
@@ -29,6 +30,31 @@ export function isEncounterRequest(method, query, body) {
  * com a cobrança ligada (`ctx.access.enforce`), jogador só lê.
  */
 export async function handleEncounterRequest(mesa, method, query, body, ctx = {}) {
+    // Resultado público dos impactos (note_combat_result / combat_results): nome, grau e dano aplicado, nunca CA nem PV.
+    if ((method === 'GET' && query.combatResults !== undefined) || (method === 'POST' && body?.action === 'combat-result')) {
+        const db = supabase()
+        if (!db) return ok({ results: [] })
+        const role = await memberRole(mesa, ctx.userId)
+        if (!role) return forbidden('Você não faz parte desta mesa')
+        if (method === 'GET') {
+            const { data, error } = await db.rpc('combat_results', { p_mesa: mesa, p_user: ctx.userId })
+            if (error) throw error
+            return ok({ results: data ?? [] })
+        }
+        if (role !== 'gm') return forbidden('Só o GM aplica o resultado')
+        const key = typeof body.key === 'string' && /^[a-z0-9.-]{1,80}$/.test(body.key) ? body.key : null
+        const targets = Array.isArray(body.targets) && body.targets.length > 0 && body.targets.length <= 80
+            ? body.targets.map(t => ({
+                id: typeof t?.id === 'string' ? t.id.slice(0, 64) : '',
+                ...(['critFail', 'fail', 'success', 'critSuccess'].includes(t?.degree) ? { degree: t.degree } : {}),
+                damage: Number.isInteger(t?.damage) && t.damage >= 0 && t.damage <= 99999 ? t.damage : -1,
+            })) : null
+        if (!key || !targets || targets.some(t => !t.id || t.damage < 0)) return fail(400, 'Pedido inválido')
+        const { data, error } = await db.rpc('note_combat_result', { p_mesa: mesa, p_user: ctx.userId, p_key: key, p_targets: targets })
+        if (error) throw error
+        return ok({ noted: data === true })
+    }
+
     // Aplicação transacional (apply_combat_changes): papel real de GM sempre, conferido de novo no banco.
     if (method === 'POST' && (body?.action === 'combat-apply' || body?.action === 'combat-undo')) {
         const db = supabase()
