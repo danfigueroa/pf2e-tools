@@ -197,6 +197,9 @@ export function sanitizeEncounter(raw: unknown): EncounterState {
 
     return {
         version: 1,
+        combatId: num(parsed.round) > 0 && typeof parsed.combatId === 'string'
+            && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(parsed.combatId)
+            ? parsed.combatId : undefined,
         round: Math.max(0, num(parsed.round)),
         // Um `activeId` que não existe mais deixaria o encontro sem turno ativo
         // e sem forma de avançar.

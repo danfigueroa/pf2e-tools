@@ -127,6 +127,8 @@ export type Combatant = PcCombatant | NpcCombatant
 
 export interface EncounterState {
     version: 1
+    /** Muda a cada início, mesmo quando o mapa e os participantes se repetem. */
+    combatId?: string
     /** 0 = combate ainda não iniciado. */
     round: number
     /** Id, nunca índice: sobrevive a inserção, remoção e reordenação. */

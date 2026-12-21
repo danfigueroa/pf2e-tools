@@ -63,7 +63,7 @@ export type EncounterAction =
     | { type: 'setInitiative'; id: string; value: number }
     | { type: 'sortByInitiative' }
     | { type: 'move'; id: string; dir: -1 | 1 }
-    | { type: 'start' }
+    | { type: 'start'; combatId: string }
     /** `drop`: condições do PRÓXIMO combatente que devem sumir junto com o tique. */
     | { type: 'nextTurn'; drop: string[] }
     | { type: 'prevTurn' }
@@ -239,7 +239,7 @@ export function encounterReducer(state: EncounterState, action: EncounterAction)
         case 'start': {
             const order = activeOrder(state)
             if (order.length === 0) return state
-            return { ...state, round: 1, activeId: order[0].id }
+            return { ...state, combatId: action.combatId, round: 1, activeId: order[0].id }
         }
 
         case 'nextTurn':

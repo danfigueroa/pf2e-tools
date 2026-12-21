@@ -457,7 +457,7 @@ export const InitiativePage = () => {
                 tokenOf={c => c.kind === 'pc' ? party.snapshot[c.slug]?.token : c.tokenImage}
                 onAdd={tab => { setAddTab(tab); setDialog('add') }}
                 onStart={() => {
-                    dispatch({ type: 'start' })
+                    dispatch({ type: 'start', combatId: crypto.randomUUID() })
                     // O primeiro da ordem começa o turno: se for personagem, as ações dele voltam.
                     const first = activeOrder(state)[0]
                     if (first?.kind === 'pc') party.startTurn(first.slug)
@@ -557,6 +557,7 @@ export const InitiativePage = () => {
             />
 
             <BulkDamageDialog
+                key={JSON.stringify([mapId, state.combatId, targets.map(v => v.combatant.id).sort()])}
                 open={dialog === 'damage'}
                 onClose={() => setDialog(null)}
                 targets={targets}
