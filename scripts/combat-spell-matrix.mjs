@@ -13,6 +13,18 @@ const { classifySpell } = await import('../src/dice/castPlan.ts')
 
 const JSON_PATH = new URL('./rules-data/combat-spells.json', import.meta.url)
 const DOC_PATH = new URL('../docs/combate/MATRIZ.md', import.meta.url)
+const CLIENT_PATH = new URL('../src/dice/combatSpellRules.json', import.meta.url)
+
+/** Para a ficha: nome canônico em minúsculas → [família, suporte, máximo de alvos, repete, elevações de alvos]. */
+function clientRules(rows) {
+    const out = {}
+    const ordered = [...rows].sort((a, b) => Number(!a.replacedBy) - Number(!b.replacedBy))
+    for (const r of ordered) {
+        if (r.family === 'utility' || r.family === 'unknown') continue
+        out[r.name.toLowerCase()] = [r.family, r.support, r.max ?? null, r.repeat ? 1 : 0, ...(r.heightenTargets ? [r.heightenTargets] : [])]
+    }
+    return Object.fromEntries(Object.entries(out).sort(([a], [b]) => a.localeCompare(b)))
+}
 
 async function fetchSpells() {
     const { createClient } = await import('@supabase/supabase-js')
@@ -115,4 +127,5 @@ else {
 const ids = new Set(rows.map(r => r.id))
 if (ids.size !== rows.length) throw new Error('ID repetido na matriz')
 writeFileSync(DOC_PATH, doc(rows))
+writeFileSync(CLIENT_PATH, JSON.stringify(clientRules(rows)).replace(/\],"/g, '],\n"') + '\n')
 console.log(`${rows.length} magias; ${tally(rows.filter(r => !r.replacedBy), r => r.support).map(([k, n]) => `${k} ${n}`).join(', ')}`)

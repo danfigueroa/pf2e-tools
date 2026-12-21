@@ -27,7 +27,7 @@ async function available(slug: string): Promise<Combat[]> {
 export interface ShotMode { shots: number; repeat: boolean }
 
 /** Seleção transitória desta abertura. A indisponibilidade do encontro não impede a rolagem livre. */
-export function useCombatTargets(slug: string, mode: 'strike' | 'area' | ShotMode | null) {
+export function useCombatTargets(slug: string, mode: 'strike' | 'area' | ShotMode | null, maxTargets: number | null = null) {
     const [combats, setCombats] = useState<Combat[]>([])
     const [chosen, setChosen] = useState('')
     const [selection, setSelection] = useState<TableRoll['targeting']>()
@@ -63,7 +63,9 @@ export function useCombatTargets(slug: string, mode: 'strike' | 'area' | ShotMod
     const shotsOk = !!rays && shots.every(Boolean) && (rays.repeat || new Set(shots).size === shots.length)
     const targeting: TableRoll['targeting'] = !current ? undefined
         : rays ? (shotsOk ? { combatId: chosen, ids: [...new Set(shots)], shots } : undefined)
-            : mode && selected.length && (area || selected.length === 1) ? { combatId: chosen, ids: selected } : undefined
+            : mode && selected.length && (area ? maxTargets == null || selected.length <= maxTargets : selected.length === 1)
+                ? { combatId: chosen, ids: selected } : undefined
+    const excess = area && maxTargets != null && selected.length > maxTargets
     const repeated = !!rays && !rays.repeat && shots.some((id, i) => id && shots.indexOf(id) !== i)
 
     const picker = mode && combats.length > 0 && <Stack spacing={1.5}>
@@ -82,8 +84,11 @@ export function useCombatTargets(slug: string, mode: 'strike' | 'area' | ShotMod
             {current.targets.map(t => <MenuItem key={t.id} value={t.id} sx={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{t.name}</MenuItem>)}
         </TextField>)}
         {current && !rays && <TextField select size="small" label={area ? tr('Alvos', 'Targets') : tr('Alvo', 'Target')}
-            value={area ? selected : selected[0] ?? ''} SelectProps={{ multiple: area }}
-            helperText={tr('Opcional. O mestre confere o dano na Iniciativa.', 'Optional. The GM reviews damage in Initiative.')}
+            value={area ? selected : selected[0] ?? ''} SelectProps={{ multiple: area }} error={excess}
+            helperText={excess
+                ? tr(`Esta magia alcança até ${maxTargets} alvo(s). Ajuste a escolha ou role sem alvo e peça a exceção ao mestre.`,
+                    `This spell reaches up to ${maxTargets} target(s). Adjust the choice or roll without targets and ask the GM for an exception.`)
+                : tr('Opcional. O mestre confere o dano na Iniciativa.', 'Optional. The GM reviews damage in Initiative.')}
             onChange={e => {
                 const value = e.target.value
                 setSelection({ combatId: chosen, ids: Array.isArray(value) ? value : value ? value.split(',') : [] })

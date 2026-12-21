@@ -186,3 +186,12 @@ const { expandRays, uniformType } = await import('../src/modules/initiative-trac
     assert.equal(recentDamage([{ ...mixed, targeting: { types: ['fire', ''] } }], true, 2).length, 0)
 }
 console.log('Revisão por raio e tipos por parcela OK')
+{
+    const client = JSON.parse(readFileSync(new URL('../src/dice/combatSpellRules.json', import.meta.url), 'utf8'))
+    assert.deepEqual(client['electric arc'].slice(0, 3), ['list', 'auto', 2])
+    assert.deepEqual(client.fear[4], [[3, 5]])
+    assert.equal(client['blazing bolt'][0], 'rays')
+    assert.equal(client['scorching ray'][0], 'rays')
+    assert.equal(client['magic missile'][3], 1)
+    console.log('Regras de alvo da ficha OK')
+}

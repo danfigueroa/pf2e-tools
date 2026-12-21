@@ -1,5 +1,6 @@
 import { basicDefense, physicalType } from '../../../dice/targeting'
 import { useCombatTargets } from './useCombatTargets'
+import { spellTargetRule } from '../../../dice/spellRules'
 import { useRollerIdentity } from '../playerDice'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -1529,7 +1530,10 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
     const maxRays = variant?.rays ?? 1
     const rayCount = Math.min(rayChoice ?? maxRays, maxRays)
     const shotMode = useMemo(() => ({ shots: rayCount, repeat: false }), [rayCount])
-    const targets = useCombatTargets(who.slug, hasAttack ? (rayCount === 1 ? 'strike' : shotMode) : basic ? 'area' : null)
+    // Limite de alvos pelo catálogo (Electric Arc: 2; Fear elevada: 5). Área sem limite numérico.
+    const targetRule = useMemo(() => spellTargetRule(request.name, castRank ?? null), [request.name, castRank])
+    const targets = useCombatTargets(who.slug, hasAttack ? (rayCount === 1 ? 'strike' : shotMode) : basic ? 'area' : null,
+        targetRule?.family === 'list' ? targetRule.max : null)
     const spellActions = range ? (nActions ?? range.min) : spell ? (actionCost(spell.actions) ?? 0) : 0
     const lackingSpell = actions.missing(spellActions)
     // Rolar também CONJURA: paga as ações e o recurso (slot, foco, Ponto Mítico). Marcar o slot
