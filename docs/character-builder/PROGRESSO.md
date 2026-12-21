@@ -654,6 +654,12 @@ desde então: progressão da doutrina do Cleric, conjuradores de arquétipo e "T
 
 O doomed ao sofrer dano da fraqueza fica para a mesa. De passagem, a aba Classe lia o atributo-chave do retrato da classe e não mostrava a alternativa do racket; agora usa as opções do motor (`4212c74`, telas em `c54dc90` e `04e2070`, testes em `8b41514`).
 
+**Arquétipos de classe, Seneschal** (passo 6, sétimo dos dez). Fecha os arquétipos de classe do Remaster; os do Secrets of Magic (legado) seguem com o aviso de não aplicado. No lugar da lição do patrono, a Witch ganha o truque de maldição manifest will e mais uma magia comum de 1º rank no familiar; o patrono segue dando tradição e perícia (War of Immortals pg. 62). Duas falhas antigas, achadas de passagem:
+- o truque de maldição do patrono não chegava à ficha, porque o Remaster não lhe dá o traço Focus;
+- a dedicação de arquétipo de classe não reconhecia o arquétipo escolhido como pré-requisito: "Seneschal Witch" reprovava, e "Warrior of legend" e "runelord" ficavam para conferir.
+
+Nenhuma ficha das mesas é de Witch (`30e7392`, `b91f12d`, `4557054`, testes em `5678824`).
+
 **Campo "Access" da AON (adiado, decisão do usuário em 2026-12-18)**
 - O que é: a linha "Access" de talentos, ancestralidades, itens e magias incomuns diz quem pode escolhê-los sem licença do GM (ser de tal nação, ter tal talento). O plano 4A pede mostrá-la no seletor.
 - Por que não está: o catálogo publicado não guarda esse campo. Trazê-lo pede mudar a importação (`api/_lib/rules-normalize.js` e `rules-packages.js`), regerar e republicar todo o catálogo de regras em produção e conferir que os dez personagens não mudam (`check-local-aon`, `check-builder-server`). O custo é desproporcional ao ganho agora: o seletor já mostra a raridade e avisa ao escolher incomum, e o GM libera pela exceção.
