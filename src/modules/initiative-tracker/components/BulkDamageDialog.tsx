@@ -69,14 +69,14 @@ export const BulkDamageDialog = ({ open, onClose, targets, onApply, proposal }: 
     const [outcomes, setOutcomes] = useState<Record<string, SaveOutcome>>({})
     const [blocks, setBlocks] = useState<Record<string, boolean>>({})
     const [destroys, setDestroys] = useState<Record<string, boolean>>({})
-    // Shield Block só segura dano físico (e o "sem tipo", que o GM usa para o golpe comum).
-    const blockable = BLOCKABLE_TYPES.has(type)
 
     const value = parseInt(amount, 10)
     const valid = Number.isSafeInteger(value) && value > 0
     const typeLabel = damageTypeLabel(type).toLowerCase()
 
     const checks = useTargetChecks(targets, setAmount, proposal)
+    // A salvaguarda básica não é um ataque. Sem tipo só vale como atalho no modo manual.
+    const blockable = BLOCKABLE_TYPES.has(type) && (checks.manual || (checks.attack && type !== 'untyped'))
     const rows = targets.map((view) => {
         const result = checks.resolve(view, valid ? value : 0)
         const outcome = result?.outcome ?? outcomes[view.combatant.id] ?? defaultOutcome
@@ -92,11 +92,14 @@ export const BulkDamageDialog = ({ open, onClose, targets, onApply, proposal }: 
             },
             view.defense,
         )
-        return { view, outcome, breakdown, blocking, destructive, result }
+        const needsDecision = checks.attack && blockable && view.shield?.canBlock
+            && breakdown.afterMultiplier > 0 && breakdown.final + breakdown.blocked > 0
+            && blocks[view.combatant.id] === undefined
+        return { view, outcome, breakdown, blocking, destructive, result, needsDecision }
     })
     const matches = !proposal || (proposal.targeting?.ids.length === targets.length
         && targets.every(t => proposal.targeting?.ids.includes(t.combatant.id)))
-    const ready = matches && valid && rows.length > 0 && rows.every(r => r.result?.ready ?? true)
+    const ready = matches && valid && rows.length > 0 && rows.every(r => !r.needsDecision && (r.result?.ready ?? true))
 
     const total = rows.reduce((sum, r) => sum + r.breakdown.final, 0)
 
@@ -140,7 +143,7 @@ export const BulkDamageDialog = ({ open, onClose, targets, onApply, proposal }: 
                         select
                         label={tr("Tipo", 'Type')}
                         value={type}
-                        onChange={(e) => setType(e.target.value)}
+                        onChange={(e) => { setType(e.target.value); setBlocks({}); setDestroys({}) }}
                         sx={{ flex: 1 }}
                     >
                         {DAMAGE_TYPES.map((t) => (
@@ -181,7 +184,7 @@ export const BulkDamageDialog = ({ open, onClose, targets, onApply, proposal }: 
                 <Divider sx={{ my: 1.5 }} />
 
                 <Stack spacing={1}>
-                    {rows.map(({ view, outcome, breakdown, blocking, destructive, result }) => (
+                    {rows.map(({ view, outcome, breakdown, blocking, destructive, result, needsDecision }) => (
                         <Box
                             key={view.combatant.id}
                             sx={{
@@ -198,7 +201,7 @@ export const BulkDamageDialog = ({ open, onClose, targets, onApply, proposal }: 
                                     <Typography
                                         sx={{ fontWeight: 700, color: breakdown.final > 0 ? HP_COLOR : ink.disabled }}
                                     >
-                                        −{breakdown.final} {tr('PV', 'HP')}</Typography>
+                                        −{view.current - breakdown.currentAfter} {tr('PV', 'HP')}</Typography>
                                 </Tooltip>
                                 <Typography variant="caption" sx={{ color: ink.secondary, whiteSpace: 'nowrap' }}>
                                     {view.current} → {breakdown.currentAfter}
@@ -228,7 +231,20 @@ export const BulkDamageDialog = ({ open, onClose, targets, onApply, proposal }: 
                                 ))}
                             </ToggleButtonGroup>}
 
-                            {breakdown.final + breakdown.blocked > 0 && view.shield?.canBlock && (
+                            {breakdown.final + breakdown.blocked > 0 && view.shield?.canBlock && blockable && (
+                                <Stack>
+                                    {view.blockReaction === 'none' && <Typography color="warning.main" variant="caption">
+                                        {tr('Reação já usada. Confira se há uma exceção.', 'Reaction already used. Check for an exception.')}
+                                    </Typography>}
+                                    {view.blockReaction === 'shield' && <Typography variant="caption">
+                                        {tr('Reação extra de Bloqueio Rápido disponível.', 'Quick Shield Block reaction available.')}
+                                    </Typography>}
+                                    {needsDecision && <Button variant="outlined" onClick={() => setBlocks(prev => ({ ...prev, [view.combatant.id]: false }))}>
+                                        {tr('Receber sem bloquear', 'Take damage without blocking')}
+                                    </Button>}
+                                </Stack>
+                            )}
+                            {breakdown.final + breakdown.blocked > 0 && view.shield?.canBlock && (blockable || checks.manual) && (
                                 <Tooltip title={blockable ? '' : tr('Bloqueio com Escudo só segura dano físico.', 'Shield Block only absorbs physical damage.')}>
                                     <FormControlLabel
                                         sx={{ mt: 0.25, mr: 0, '& .MuiFormControlLabel-label': { fontSize: '0.8rem' } }}

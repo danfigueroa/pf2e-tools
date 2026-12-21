@@ -160,5 +160,5 @@ export function useTargetChecks(targets: CombatantView[], setAmount: (v: string)
             outcome: !attack && degree ? degree : 'none' as const,
         }
     }
-    return { manual, controls, resolve, reset: () => select('direct') }
+    return { manual, attack, controls, resolve, reset: () => select('direct') }
 }
