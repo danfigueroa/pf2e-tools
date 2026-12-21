@@ -244,7 +244,7 @@ const CharacterTab = ({
                     {tr('Nenhuma ficha publicada na mesa ainda. Crie o personagem no Criador e aplique na mesa.', 'No sheets published at this table yet. Build the character in the Builder and apply it to the table.')}</Typography>
             )}
 
-            {/* Ficha fora da mesa (arquivo antigo do Pathbuilder): caminho secundário. */}
+            {/* Ficha fora da mesa (arquivo exportado do Criador): caminho secundário. */}
             <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, position: 'sticky', bottom: -14,
                 bgcolor: parchment.paper, py: 1, zIndex: 1, borderTop: '1px solid ' + gold.main + '55' }}>
                 <Box sx={{ display: characters.length % 2 ? { xs: 'block', sm: 'none' } : 'block' }}>{importButton}</Box>
@@ -294,7 +294,7 @@ const CharacterTab = ({
                     onAdd(built, false)
                     setError([
                         bad.length > 0
-                            ? tr(`Arquivo de ficha inválido (aceita o JSON do Criador ou do Pathbuilder): ${bad.join(', ')}.`, `Invalid sheet file (takes the Builder's or Pathbuilder's JSON): ${bad.join(', ')}.`)
+                            ? tr(`Arquivo de ficha inválido (aceita o JSON do Criador): ${bad.join(', ')}.`, `Invalid sheet file (takes the Builder's JSON): ${bad.join(', ')}.`)
                             : null,
                         repeated.length > 0 ? tr(`Já está no combate: ${repeated.join(', ')}.`, `Already in combat: ${repeated.join(', ')}.`) : null,
                     ].filter(Boolean).join(' '))

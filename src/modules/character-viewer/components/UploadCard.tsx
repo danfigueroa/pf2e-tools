@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import {
     Box,
     Button,
@@ -6,12 +6,11 @@ import {
     CardActionArea,
     TextField,
     CircularProgress,
-    Divider,
     LinearProgress,
     Typography,
     Alert,
 } from '@mui/material'
-import { CloudUpload as UploadIcon, PersonAddAlt1 as BuilderIcon } from '@mui/icons-material'
+import { PersonAddAlt1 as BuilderIcon } from '@mui/icons-material'
 import { Link } from 'react-router-dom'
 import { CAMPAIGN_PRESETS, loadPresetJson, type CharacterPreset } from '../campaignPresets'
 import { usePublishedSheets } from '../usePublishedSheets'
@@ -25,10 +24,8 @@ import { useMesaInfo } from '../../../services/auth'
 import { Landscape } from '../../../components/Landscape'
 import { tr } from '../../../i18n'
 
-/** De onde veio o JSON: arquivo enviado agora abre o diálogo de publicar. */
-export type JsonOrigin =
-    | { kind: 'file' }
-    | { kind: 'preset'; published: PublishedSheet | null }
+/** De onde veio o JSON: a ficha da mesa (`published`) ou o preset que ainda só existe como arquivo. */
+export type JsonOrigin = { kind: 'preset'; published: PublishedSheet | null }
 
 interface Props {
     onJson: (data: unknown, origin: JsonOrigin) => void
@@ -88,25 +85,13 @@ const DraftRow = ({ draft, canDrive, onResume }: { draft: SheetDraft; canDrive: 
 }
 
 export const UploadCard = ({ onJson, error, onResume }: Props) => {
-    const inputRef = useRef<HTMLInputElement>(null)
     const [loadingPreset, setLoadingPreset] = useState<string | null>(null)
-    const [showImport, setShowImport] = useState(false)
 
     const { ready, levelOf, find, extras, drafts, draftOf, ownerOf } = usePublishedSheets()
     const role = useRole()
     // O mesmo portão do servidor (`draft-step`): quem enviou, o dono da ficha que já existe, o GM.
     const canDrive = (d: SheetDraft) =>
         (role.userId !== null && d.createdBy === role.userId) || canEditSheet(role, ownerOf(d.slug))
-
-    const handleFile = async (file: File) => {
-        try {
-            const text = await file.text()
-            const json = JSON.parse(text)
-            onJson(json, { kind: 'file' })
-        } catch {
-            onJson({ __invalid: true }, { kind: 'file' })
-        }
-    }
 
     const handlePreset = async (preset: CharacterPreset) => {
         setLoadingPreset(preset.filename)
@@ -175,7 +160,7 @@ export const UploadCard = ({ onJson, error, onResume }: Props) => {
             {!ready && <LinearProgress />}
             {ready && !shown.length && <Typography role="status" sx={{ color: ink.secondary }}>
                 {characters.length ? tr('Nenhum personagem encontrado.', 'No matching characters.')
-                    : tr('Crie seu personagem no Criador e aplique a ficha nesta mesa ou importe um arquivo do Pathbuilder.', 'Build a character and apply the sheet to this table or import a Pathbuilder file.')}
+                    : tr('Crie seu personagem no Criador e aplique a ficha nesta mesa.', 'Build a character and apply the sheet to this table.')}
             </Typography>}
             <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 290px), 1fr))', gap: 1.5, mb: 3 }}>
                 {shown.map(c => (
@@ -199,38 +184,6 @@ export const UploadCard = ({ onJson, error, onResume }: Props) => {
                     </Card>
                 ))}
             </Box>
-                <input
-                    ref={inputRef}
-                    type="file"
-                    accept="application/json,.json"
-                    style={{ display: 'none' }}
-                    onChange={(e) => {
-                        const f = e.target.files?.[0]
-                        if (f) handleFile(f)
-                        if (inputRef.current) inputRef.current.value = ''
-                    }}
-                />
-
-                <Divider sx={{ mb: 1.5 }} />
-                <Box sx={{ textAlign: 'center' }}>
-                    <Button size="small" onClick={() => setShowImport((v) => !v)} aria-expanded={showImport}>
-                        {tr('Trazer uma ficha do Pathbuilder', 'Bring a sheet from Pathbuilder')}</Button>
-                </Box>
-                {showImport && (
-                    <Box sx={{ mt: 1.5, textAlign: 'center' }}>
-                        <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5, textAlign: 'left' }}>
-                            {tr('Para quem já tem o personagem no Pathbuilder: envie o export (JSON) uma vez. Ele vira um personagem do Criador, e daí em diante a ficha muda por lá.',
-                                'For a character you already have in Pathbuilder: upload its export (JSON) once. It becomes a Builder character, and from then on the sheet changes there.')}</Typography>
-                        <Button
-                            variant="outlined"
-                            startIcon={<UploadIcon />}
-                            onClick={() => inputRef.current?.click()}
-                            disabled={loadingPreset !== null}
-                        >
-                            {tr('Escolher arquivo JSON', 'Choose JSON file')}</Button>
-                    </Box>
-                )}
-
                 {error && (
                     <Alert severity="error" sx={{ mt: 3, textAlign: 'left' }}>
                         {error}

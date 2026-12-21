@@ -250,9 +250,9 @@ export function PlayerCard() {
         <ButtonBase component={Link} to={sheetLink(mine.slug)} sx={{ ...panelAction, flexGrow: { xs: 1, sm: 0 } }}>
           {tr('Abrir minha ficha', 'Open my sheet')}<ArrowIcon fontSize="small" />
         </ButtonBase>
-        <ButtonBase component={Link} to={`/personagens?importar=${encodeURIComponent(mine.slug)}`} sx={{ ...panelSecondary, flexGrow: { xs: 1, sm: 0 } }}>
+        {mine.buildId && <ButtonBase component={Link} to={`/personagens/${encodeURIComponent(mine.buildId)}`} sx={{ ...panelSecondary, flexGrow: { xs: 1, sm: 0 } }}>
           {tr('Editar no Criador', 'Edit in the Builder')}
-        </ButtonBase>
+        </ButtonBase>}
       </Box>
     </SessionPanel>
   );
@@ -730,8 +730,7 @@ export function TrophyShowcase() {
 }
 
 /**
- * Sem ficha na mesa (F8.1): o caminho é o Criador de Personagem; com rascunho, "Continuar rascunho". Trazer uma ficha
- * do Pathbuilder fica só como migração de quem já tem uma.
+ * Sem ficha na mesa (F8.1): o caminho é o Criador de Personagem; com rascunho, "Continuar rascunho".
  */
 function NoSheetCard({ userId }: { userId: string | null }) {
   const [draft, setDraft] = useState<{ id: string; name: string } | null>(null);
@@ -756,14 +755,11 @@ function NoSheetCard({ userId }: { userId: string | null }) {
       <FirstSteps>
         {draft
           ? tr('Retome seu rascunho no Criador. Quando terminar, aplique a ficha na mesa para jogar.', 'Resume your draft in the Builder. When you finish, apply the sheet to this table to play.')
-          : tr('Crie um personagem e aplique a ficha na mesa. Se já usa o Pathbuilder, importe o arquivo JSON na Ficha Virtual.', 'Create a character and apply the sheet to this table. Already using Pathbuilder? Import the JSON file in Virtual Sheet.')}
+          : tr('Crie um personagem e aplique a ficha na mesa.', 'Create a character and apply the sheet to this table.')}
       </FirstSteps>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
         <ButtonBase component={Link} to={draft ? `/personagens/${draft.id}` : '/personagens'} sx={panelAction}>
           {draft ? tr('Continuar rascunho', 'Continue draft') : tr('Criar personagem', 'Create character')}<ArrowIcon fontSize="small" />
-        </ButtonBase>
-        <ButtonBase component={Link} to="/ficha-virtual" sx={panelSecondary}>
-          {tr('Importar do Pathbuilder', 'Import from Pathbuilder')}
         </ButtonBase>
       </Box>
     </SessionPanel>

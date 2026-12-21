@@ -4,13 +4,10 @@ import { useSearchParams } from 'react-router-dom'
 
 import { normalizeBuild, parseCharacterJson, type BuildInfo } from '../../pathbuilder/types'
 import { UploadCard, type JsonOrigin } from './components/UploadCard'
-import { PublishDialog, type PublishBase } from './components/PublishDialog'
 import { PreparingDialog } from './components/PreparingDialog'
 import { usePublication } from './components/usePublication'
 import { createDraft, fetchPublished, type PublishedSheet, type SheetDraft } from '../../services/sheets'
 import { startPreparation } from '../../services/sheetPreparation'
-import { CAMPAIGN_PRESETS } from './campaignPresets'
-import { charSlugFromName } from './charId'
 import { CharacterSheetView } from './CharacterSheetView'
 import { curatedBase } from './combatGuides'
 import { characterDescriptionNames, companionAnimalNames } from './descriptionNames'
@@ -29,10 +26,6 @@ export const CharacterViewerPage = () => {
 
     const publication = usePublication()
     const { attach } = publication
-    // Arquivo enviado aguardando a escolha entre publicar e só ver.
-    const [pending, setPending] = useState<{ json: unknown; build: BuildInfo; base: PublishBase | null } | null>(null)
-    const [publishBusy, setPublishBusy] = useState(false)
-    const [publishError, setPublishError] = useState<string | null>(null)
     const [publishedNotice, setPublishedNotice] = useState<string | null>(null)
     // A publicação em preparo que o diálogo mostra (o preparo segue mesmo com ele fechado).
     const [preparing, setPreparing] = useState<{ slug: string; name: string; draft: SheetDraft | null } | null>(null)
@@ -99,28 +92,10 @@ export const CharacterViewerPage = () => {
             setError(e instanceof Error ? e.message : tr('JSON inválido.', 'Invalid JSON.'))
             return
         }
-        if (origin.kind === 'preset') {
-            show(b, origin.published)
-            // Toda ficha fica no banco: o preset que ainda só existe como arquivo é publicado ao ser aberto
-            // (guia e descrições seguem em segundo plano, como numa publicação normal).
-            if (!origin.published) void publishPreset(json, b)
-            return
-        }
-        // Arquivo enviado: compara com a versão que a mesa usa hoje (a
-        // publicada, senão o arquivo fixo da campanha) antes de oferecer publicar.
-        setPublishError(null)
-        const current = await fetchPublished(charSlugFromName(b.name))
-        let base: PublishBase | null = null
-        try {
-            if (current) {
-                base = { build: parseCharacterJson(current.json), from: 'published', publishedAt: current.publishedAt }
-            } else {
-                const preset = CAMPAIGN_PRESETS.find((p) => p.sheetName === b.name)
-                const res = preset ? await fetch(`/characters/${preset.filename}`) : null
-                if (res?.ok) base = { build: parseCharacterJson(await res.json()), from: 'static' }
-            }
-        } catch { /* sem base: o diálogo trata como personagem novo */ }
-        setPending({ json, build: b, base })
+        show(b, origin.published)
+        // Toda ficha fica no banco: o preset que ainda só existe como arquivo é publicado ao ser aberto
+        // (guia e descrições seguem em segundo plano, como numa publicação normal).
+        if (!origin.published) void publishPreset(json, b)
     }
 
     /**
@@ -143,22 +118,6 @@ export const CharacterViewerPage = () => {
             const draft = await draftOf(json, b)
             startPreparation(draft.slug, draft)
         } catch { /* sem rede: a ficha segue aberta e tenta de novo na próxima abertura */ }
-    }
-
-    const handlePublish = async () => {
-        if (!pending) return
-        setPublishBusy(true)
-        setPublishError(null)
-        try {
-            const draft = await draftOf(pending.json, pending.build)
-            setPending(null)
-            startPreparation(draft.slug, draft)
-            setPreparing({ slug: draft.slug, name: draft.name, draft })
-        } catch (e) {
-            setPublishError(e instanceof Error ? e.message : tr('Falha ao publicar', 'Failed to publish'))
-        } finally {
-            setPublishBusy(false)
-        }
     }
 
     /** O preparo terminou: a ficha está na mesa, completa — agora abre. */
@@ -192,18 +151,6 @@ export const CharacterViewerPage = () => {
         } catch { /* noop */ }
     }
 
-    const publishDialog = pending && (
-        <PublishDialog
-            open
-            incoming={pending.build}
-            base={pending.base}
-            busy={publishBusy}
-            error={publishError}
-            onPublish={handlePublish}
-            onCancel={() => setPending(null)}
-        />
-    )
-
     const publishSnackbar = (
         <Snackbar
             open={!!publishedNotice}
@@ -228,7 +175,6 @@ export const CharacterViewerPage = () => {
             ) : (
                 <UploadCard onJson={handleJson} error={error} onResume={(draft) => setPreparing({ slug: draft.slug, name: draft.name, draft })} />
             )}
-            {publishDialog}
             {preparing && (
                 <PreparingDialog
                     slug={preparing.slug}

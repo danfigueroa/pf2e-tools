@@ -52,11 +52,11 @@ export const NAV_ITEMS: NavItem[] = [
   { text: tr('Início', 'Home'), icon: <HomeIcon />, path: '/', section: 'jogo', keywords: ['inicio', 'home', 'painel', tr('grupo', 'group')] },
   {
     text: tr('Ficha Virtual', 'Virtual Sheet'), icon: <ViewerIcon />, path: '/ficha-virtual', section: 'jogo',
-    keywords: [tr('ficha', 'sheet'), tr('personagem', 'character'), 'pathbuilder', tr('magias', 'spells'), tr('talentos', 'feats'), 'inventario', 'pv', tr('publicar', 'publish')],
+    keywords: [tr('ficha', 'sheet'), tr('personagem', 'character'), tr('magias', 'spells'), tr('talentos', 'feats'), 'inventario', 'pv', tr('publicar', 'publish')],
   },
   {
     text: tr('Criador de Personagem', 'Character Builder'), icon: <BuilderIcon />, path: '/personagens', section: 'jogo',
-    keywords: [tr('criar', 'create'), 'criador', 'character builder', tr('novo personagem', 'new character'), 'level up', tr('subir de nivel', 'level up'), tr('personagens', 'characters'), 'pathbuilder'],
+    keywords: [tr('criar', 'create'), 'criador', 'character builder', tr('novo personagem', 'new character'), 'level up', tr('subir de nivel', 'level up'), tr('personagens', 'characters')],
   },
   {
     text: tr('Iniciativa', 'Initiative'), icon: <InitiativeIcon />, path: '/iniciativa', section: 'jogo',

@@ -20,7 +20,7 @@ const steps = [
     [MailOutline, tr('Receba um convite', 'Get an invite'), tr('Peça ao GM da mesa o link ou o código do convite.', 'Ask your GM for the invitation link or code.')],
     [GroupsOutlined, tr('Entre na mesa', 'Join the table'), tr('Abra o convite e escolha um usuário e uma senha ou entre com sua conta.', 'Open the invite and choose a username and password or sign in with your account.')],
   ] as const),
-  [StyleOutlined, tr('Prepare a sessão', 'Get ready to play'), tr('Monte um personagem ou importe sua ficha do Pathbuilder. Se for mestrar, prepare o primeiro encontro.', 'Build a character or import your Pathbuilder sheet. As GM, prepare the first encounter.')],
+  [StyleOutlined, tr('Prepare a sessão', 'Get ready to play'), tr('Monte um personagem. Se for mestrar, prepare o primeiro encontro.', 'Build a character. As GM, prepare the first encounter.')],
 ] as const;
 
 export function PublicLanding({ open, show }: { open: boolean; show: (creating: boolean) => void }) {

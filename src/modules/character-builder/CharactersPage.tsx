@@ -1,23 +1,21 @@
 import { BuilderSkin, Grimoire } from './components/Chapter';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link as RouterLink, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
 import {
   Alert, Box, Button, ButtonBase, Dialog, DialogActions, DialogContent, DialogTitle, Menu, MenuItem, Skeleton, Stack, TextField, Typography,
 } from '@mui/material';
 import {
-  Add as AddIcon, ChevronRight as OpenIcon, DownloadOutlined as ImportIcon, ExpandMore as MoreIcon, RestoreFromTrash as RestoreIcon,
+  Add as AddIcon, ChevronRight as OpenIcon, ExpandMore as MoreIcon, RestoreFromTrash as RestoreIcon,
   Tune as RulesIcon,
 } from '@mui/icons-material';
 import { useRole } from '../../services/auth';
 import { createBuild, fetchMesaRules, listBuilds, trashBuild } from '../../services/builds';
-import { listPublished, type PublishedSummary } from '../../services/sheets';
 import { chrome, displayFont, gold, green, ink, parchment, rule } from '../../theme';
 import { locale, tr } from '../../i18n';
 import { BuilderMode } from './BuilderMode';
-import { ImportFromSheet } from './ImportFromSheet';
 import { CatalogButton } from './components/CatalogBrowser';
 import { BuildMedallion } from './components/BuildMedallion';
-import { SectionHead, SlotCard, StateBadge, type PublishState } from './components/ui';
+import { SectionHead, StateBadge, type PublishState } from './components/ui';
 import { cardSx, pressSx, tint, warmShadow } from './components/uiTokens';
 import type { BuildHeader } from './types';
 
@@ -120,45 +118,6 @@ function NewBuildDialog({ open, onClose, startingLevel }: { open: boolean; onClo
   );
 }
 
-/** Importar uma ficha já publicada na mesa (vinda do Pathbuilder): vira um build com o mesmo slug. */
-function ImportDialog({ open, onClose, builds }: { open: boolean; onClose: () => void; builds: BuildHeader[] }) {
-  const navigate = useNavigate();
-  const { isGm, userId } = useRole();
-  const [sheets, setSheets] = useState<PublishedSummary[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    if (!open) return;
-    let alive = true;
-    setError(null);
-    listPublished().then((list) => alive && setSheets(list)).catch((e: unknown) => alive && setError(e instanceof Error ? e.message : String(e)));
-    return () => { alive = false; };
-  }, [open]);
-  const taken = new Set(builds.map((b) => b.slug));
-  const offered = (sheets ?? []).filter((sh) => !taken.has(sh.slug) && (isGm || !userId || sh.ownerId === userId))
-    .sort((a, b) => a.name.localeCompare(b.name, locale));
-  return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
-      <DialogTitle sx={{ fontFamily: displayFont }}>{tr('Importar ficha', 'Import a sheet')}</DialogTitle>
-      <DialogContent>
-        <Box sx={{ fontSize: 14, color: ink.secondary, mb: 1.5 }}>
-          {tr('Fichas já na mesa (enviadas do Pathbuilder) viram um personagem do Criador. A ficha da mesa não muda até você aplicar.',
-            'Sheets already at the table (uploaded from Pathbuilder) become a Builder character. The table sheet does not change until you apply.')}
-        </Box>
-        {error && <Alert severity="error">{error}</Alert>}
-        {!sheets && !error && <Stack spacing={1}>{[0, 1, 2].map((i) => <Skeleton key={i} variant="rounded" height={52} />)}</Stack>}
-        {sheets && offered.length === 0 && <Box sx={{ fontSize: 14 }}>{tr('Nenhuma ficha para importar.', 'No sheet to import.')}</Box>}
-        <Stack spacing={1}>
-          {offered.map((sh) => (
-            <SlotCard key={sh.slug} kicker={`${sh.className} ${sh.level}`} name={sh.name} onClick={() => { onClose(); navigate(`/personagens?importar=${encodeURIComponent(sh.slug)}`); }}
-              trailing={<OpenIcon sx={{ color: ink.secondary }} />} />
-          ))}
-        </Stack>
-      </DialogContent>
-      <DialogActions><Button onClick={onClose}>{tr('Fechar', 'Close')}</Button></DialogActions>
-    </Dialog>
-  );
-}
-
 type View = 'mine' | 'table' | 'trash';
 
 function BuildList() {
@@ -166,7 +125,6 @@ function BuildList() {
   const [builds, setBuilds] = useState<BuildHeader[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
-  const [importing, setImporting] = useState(false);
   const [startingLevel, setStartingLevel] = useState(1);
   const [ownerFilter, setOwnerFilter] = useState('');
   const [ownerMenu, setOwnerMenu] = useState<HTMLElement | null>(null);
@@ -226,7 +184,6 @@ function BuildList() {
       </Box>
       <Stack spacing={1.25} sx={{ width: 1, maxWidth: 300 }}>
         {newButton(true)}
-        <Button variant="outlined" startIcon={<ImportIcon />} onClick={() => setImporting(true)}>{tr('Importar ficha da mesa', 'Import a table sheet')}</Button>
         <CatalogButton variant="text">{tr('Explorar o catálogo', 'Browse the catalog')}</CatalogButton>
       </Stack>
     </Box>
@@ -268,7 +225,6 @@ function BuildList() {
               {tr('Regras de criação', 'Creation rules')}</Button>
           )}
           <CatalogButton size="small" />
-          <Button variant="outlined" size="small" startIcon={<ImportIcon />} onClick={() => setImporting(true)}>{tr('Importar ficha', 'Import sheet')}</Button>
           <Box sx={{ gridColumn: { xs: '1 / -1', md: 'auto' } }}>{newButton(true)}</Box>
         </Box>
       </Box>
@@ -352,7 +308,6 @@ function BuildList() {
       )}
 
       <NewBuildDialog open={creating} onClose={() => setCreating(false)} startingLevel={startingLevel} />
-      <ImportDialog open={importing} onClose={() => setImporting(false)} builds={builds ?? []} />
     </Box>
   );
 }
@@ -360,12 +315,8 @@ function BuildList() {
 /** `/personagens` (lista) e `/personagens/:buildId` (o editor, até a F7 virar o modo editar da Ficha). */
 export const CharactersPage = () => {
   const { buildId } = useParams();
-  const [params] = useSearchParams();
-  const importing = params.get('importar'); // i18n-ok: chave da URL
   return <BuilderSkin>
-    {importing && /^[a-z0-9-]{1,64}$/.test(importing)
-      ? <ImportFromSheet slug={importing} levelUp={params.get('subir') === '1'} />
-      : buildId ? <BuilderMode key={buildId} buildId={buildId} /> : <BuildList />}
+    {buildId ? <BuilderMode key={buildId} buildId={buildId} /> : <BuildList />}
   </BuilderSkin>;
 };
 

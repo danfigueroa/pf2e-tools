@@ -21,6 +21,8 @@ export interface PartyMember {
   className: string;
   level: number;
   ownerId: string | null;
+  /** O build do Criador que publicou a ficha; `null` até ela chegar (ou se veio de um preset). */
+  buildId: string | null;
   /** `null` até a ficha publicada chegar (o máximo depende dela). */
   hp: { current: number; max: number; temp: number } | null;
   /** "Amedrontado 1", "Ferido 2" — as marcadas, na ordem do catálogo. */
@@ -115,6 +117,7 @@ export function useParty(): { members: PartyMember[]; ready: boolean } {
       className: p.className,
       level: p.level,
       ownerId: p.ownerId,
+      buildId: build?.covil?.buildId ?? null,
       hp,
       conditions: conditionLabels(state?.conditions ?? {}),
       actions: state?.actions ?? null,

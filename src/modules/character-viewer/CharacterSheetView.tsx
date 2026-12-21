@@ -367,7 +367,7 @@ const SheetBody = ({ build: source, publication, onReset, onRestore, mapPanel, o
     const slug = charSlug(build)
     const descriptionNames = useMemo(() => characterDescriptionNames(build), [build])
     const isPublished = !!published
-    // Criador de Personagem: a ficha que veio dele abre o modo editar; a publicada sem build pode ser importada.
+    // Criador de Personagem: a ficha que veio dele abre o modo editar.
     const builderLink = useMemo(() => {
         if (readOnly || compact) return null
         const buildId = build.covil?.buildId
@@ -377,13 +377,8 @@ const SheetBody = ({ build: source, publication, onReset, onRestore, mapPanel, o
                 levelUp: build.level < 20 ? `/personagens/${buildId}?subir=1` : undefined,
             }
         }
-        // Ficha do Pathbuilder: o servidor já criou o build de mesmo slug; o `?importar=` só abre (ou importa, se faltar).
-        if (isPublished) {
-            const href = `/personagens?importar=${encodeURIComponent(slug)}`
-            return { href, label: tr('Editar no Criador', 'Edit in the Builder'), levelUp: build.level < 20 ? `${href}&subir=1` : undefined }
-        }
         return null
-    }, [build, readOnly, compact, isPublished, slug])
+    }, [build, readOnly, compact])
     useEffect(() => { void loadDescriptionBundle(slug) }, [slug])
     // Quem está na mesa vê que esta ficha está aberta (sidebar).
     useEffect(() => announceSheet(slug, build.name), [slug, build.name])
