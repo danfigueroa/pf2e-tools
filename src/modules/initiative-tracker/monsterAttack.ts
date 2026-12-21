@@ -1,8 +1,10 @@
 import type { TableRoll } from '../../dice/tableRoll'
 import { tr } from '../../i18n'
 import type { ScaledStrike } from '../monster-scaler/types'
-import { rollFormulaDetailed, rollMemorial } from './dice'
-import { DAMAGE_TYPES, type DamageType } from './defenses'
+import { parseFormula, rollFormulaDetailed, rollMemorial } from './dice'
+import { DAMAGE_TYPES, damageTypeLabel, type DamageType } from './defenses'
+import type { Degree } from './resolution'
+import { HP_COLOR } from '../../theme'
 
 export type DamageProposal = Pick<TableRoll, 'id' | 'by' | 'title' | 'sub' | 'damage' | 'check' | 'targeting'>
     & { damageType?: DamageType }
@@ -28,7 +30,29 @@ export function monsterAttack(combatId: string, by: string, target: string, stri
         targeting: { combatId, ids: [target] },
         check: { d20, mod: strike.bonus, total: d20 + strike.bonus, parts: [], mythic: false },
         damage: {
-            total, parts: [{ label: formula + ' · ' + rollMemorial(damage), total, flat: total, dice: [] }],
+            total, parts: [{ label: formula + ' · ' + rollMemorial(damage), total, flat: damage.flat,
+                dice: damage.rolls.map(value => ({ faces: parseFormula(formula)!.faces, value })) }],
         },
+    }
+}
+
+const ATTACK_DEGREE: Record<Degree, string> = {
+    critSuccess: tr('acerto crítico', 'critical hit'), success: tr('acerto', 'hit'), fail: tr('erro', 'miss'), critFail: tr('erro crítico', 'critical miss'),
+}
+
+/**
+ * O ataque de monstro aplicado, como a mesa o vê no feed: bônus, dados, alvo, grau e dano aplicado (decisão da mesa:
+ * o bônus pode aparecer). Sem `targeting` nem `slug`: não vira ação de combate nem conta para personagem.
+ */
+export function monsterFeedRoll(proposal: DamageProposal, lines: Array<{ name: string; degree?: Degree; damage: number }>): TableRoll {
+    const note = '→ ' + lines.map(l => `${l.name}${l.degree ? ` (${ATTACK_DEGREE[l.degree]})` : ''}: ${l.damage}`).join(' · ')
+    return {
+        id: proposal.id, at: Date.now(), by: proposal.by.slice(0, 40), color: HP_COLOR, title: proposal.title.slice(0, 60),
+        note: note.slice(0, 300),
+        ...(proposal.check ? { check: proposal.check } : {}),
+        // No feed, o rótulo é a fórmula e o tipo: os dados já aparecem como dados (o memorial é da prévia do mestre).
+        ...(proposal.damage ? { damage: { ...proposal.damage, parts: proposal.damage.parts.map(p => ({
+            ...p, label: [p.label.split(' · ')[0], proposal.damageType && damageTypeLabel(proposal.damageType)].filter(Boolean).join(' '),
+        })) } } : {}),
     }
 }

@@ -434,3 +434,18 @@ console.log('Revisão por raio e tipos por parcela OK')
     assert.ok(autoResolve({ ...strike, targeting: { ...strike.targeting, damageType: 'fire' } }, views, 'c1').ok)
     console.log('Bloqueio decidido pelo jogador OK')
 }
+{
+    // Ataque de monstro aplicado vai ao feed: bônus, dados, alvo, grau e dano; sem alvo nem personagem.
+    const { monsterAttack, monsterFeedRoll } = await import('../src/modules/initiative-tracker/monsterAttack.ts')
+    const { sanitizeTableRoll } = await import('../src/dice/tableRoll.ts')
+    const { sanitizeRoll } = await import('../api/_lib/roll-store.js')
+    const attack = monsterAttack('1ca0d480-bdc3-4911-9add-59667c63a673', 'Goblin Warrior', 'p', { name: 'Dogslicer', bonus: 8, damageFormula: '1d6+2', damage: { type: 'slashing' } })
+    assert.ok(attack)
+    const roll = monsterFeedRoll(attack, [{ name: 'Ana', degree: 'success', damage: 6 }])
+    for (const clean of [sanitizeTableRoll(roll), sanitizeRoll(roll)]) {
+        assert.ok(clean, 'feed aceita o ataque de monstro')
+        assert.equal(clean.check.mod, 8); assert.equal(clean.slug, undefined); assert.equal(clean.targeting, undefined)
+        assert.match(clean.note, /Ana \((acerto|hit)\): 6/)
+    }
+    console.log('Ataque de monstro no feed OK')
+}
