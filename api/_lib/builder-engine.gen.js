@@ -6827,6 +6827,7 @@ function compileSnapshot(state, baseCtx) {
     defenses: { ...c?.defenses ?? {} }
   };
   const has = /* @__PURE__ */ new Set();
+  if (archetype && baseClass) for (const n of [archetype.name, `${archetype.name} ${baseClass.name}`]) has.add(n.toLowerCase());
   const awarded = [];
   const features = [];
   const extraRanks = {};

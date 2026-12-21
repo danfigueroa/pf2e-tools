@@ -316,6 +316,9 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     }
     // 4b. Características de classe até o nível atual: proficiências lidas da AON (rank maior vence) e o que concedem.
     const has = new Set<string>()
+    // O arquétipo de classe escolhido no 1º nível é o pré-requisito da dedicação ("Seneschal Witch", "Warrior of legend",
+    // "runelord"): vale pelo nome do arquétipo e pelo nome seguido da classe.
+    if (archetype && baseClass) for (const n of [archetype.name, `${archetype.name} ${baseClass.name}`]) has.add(n.toLowerCase())
     const awarded: { entry: RuleEntry; level: number; source: string }[] = []
     const features: Compiled['classFeatures'] = []
     const extraRanks: Record<string, Rank> = {}
