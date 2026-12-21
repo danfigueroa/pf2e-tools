@@ -149,12 +149,15 @@ script). O resto eram escolhas que o Pathbuilder não registra, feitas pela regr
 
 Todos sobem até o 20º sem órfã e foram reaplicados na mesa.
 
-## O que fica
+## Decisões do GM
 
-- **Arco longo do Hearts Folly**: Astral sem runa de potência (GM Core pg. 224–225); decisão da mesa entre potência +1
-  e tirar a Astral.
-- **Exceções do GM** para os itens incomuns e raros já em jogo (Loki, Woyd, Miranda, Hearts Folly, incluindo o Hydra's
-  Bond na Arton 1515): pendentes de gravar nas regras da mesa.
+- Arco longo do Hearts Folly com potência +1, para comportar a Astral (GM Core pg. 224–225).
+- Itens incomuns e raros já em jogo (Loki, Woyd, Miranda e Hearts Folly, incluindo o Hydra's Bond) aprovados como
+  exceção de cada ficha nas regras da Arton 1515.
+
+O elenco das duas mesas está sem pendência e sem aviso.
+
+## O que fica
 
 - **Hydra's Bond do Thalos**: o livro não está liberado nas regras da Casa do Gordo (`SOURCE_NOT_ALLOWED`); liberar é
   decisão do GM.
