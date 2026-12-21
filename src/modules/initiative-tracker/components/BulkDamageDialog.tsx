@@ -1,3 +1,4 @@
+import type { TableRoll } from '../../../dice/tableRoll'
 import LocalFireDepartmentMark from '@mui/icons-material/LocalFireDepartment'
 import { useTargetChecks } from './useTargetChecks'
 import { useState } from 'react'
@@ -29,6 +30,7 @@ import type { CombatantView } from '../types'
 import { tr } from '../../../i18n'
 
 interface Props {
+    proposal?: TableRoll
     open: boolean
     onClose: () => void
     targets: CombatantView[]
@@ -57,11 +59,11 @@ const OUTCOME_ORDER: SaveOutcome[] = ['critFail', 'fail', 'success', 'critSucces
  * resistência, fraqueza e absorção por PV temporários — porque errar a conta
  * de um fireball em quatro alvos é caro de desfazer sem log.
  */
-export const BulkDamageDialog = ({ open, onClose, targets, onApply }: Props) => {
+export const BulkDamageDialog = ({ open, onClose, targets, onApply, proposal }: Props) => {
     const theme = useTheme()
     const fullScreen = useMediaQuery(theme.breakpoints.down('sm'))
 
-    const [amount, setAmount] = useState('')
+    const [amount, setAmount] = useState(proposal?.damage ? String(proposal.damage.total) : '')
     const [type, setType] = useState<string>('untyped')
     const [defaultOutcome, setDefaultOutcome] = useState<SaveOutcome>('none')
     const [outcomes, setOutcomes] = useState<Record<string, SaveOutcome>>({})
@@ -74,7 +76,7 @@ export const BulkDamageDialog = ({ open, onClose, targets, onApply }: Props) => 
     const valid = Number.isSafeInteger(value) && value > 0
     const typeLabel = damageTypeLabel(type).toLowerCase()
 
-    const checks = useTargetChecks(targets, setAmount)
+    const checks = useTargetChecks(targets, setAmount, proposal)
     const rows = targets.map((view) => {
         const result = checks.resolve(view, valid ? value : 0)
         const outcome = result?.outcome ?? outcomes[view.combatant.id] ?? defaultOutcome
@@ -92,7 +94,9 @@ export const BulkDamageDialog = ({ open, onClose, targets, onApply }: Props) => 
         )
         return { view, outcome, breakdown, blocking, destructive, result }
     })
-    const ready = valid && rows.length > 0 && rows.every(r => r.result?.ready ?? true)
+    const matches = !proposal || (proposal.targeting?.ids.length === targets.length
+        && targets.every(t => proposal.targeting?.ids.includes(t.combatant.id)))
+    const ready = matches && valid && rows.length > 0 && rows.every(r => r.result?.ready ?? true)
 
     const total = rows.reduce((sum, r) => sum + r.breakdown.final, 0)
 
@@ -145,6 +149,10 @@ export const BulkDamageDialog = ({ open, onClose, targets, onApply }: Props) => 
                     </TextField>
                 </Stack>
 
+                {proposal && <Typography sx={{ mb: 2, overflowWrap: 'anywhere' }}>
+                    {proposal.by} · {proposal.title} · {proposal.damage?.parts[0]?.label} · {proposal.sub}
+                    {!matches && tr(' Alvos alterados. Reabra a ação.', ' Targets changed. Reopen the action.')}
+                </Typography>}
                 {checks.controls}
                 {checks.manual && <>
                 <Typography variant="overline" sx={{ color: ink.secondary }}>

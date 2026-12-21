@@ -1,3 +1,7 @@
+import { useTableRolls } from '../../services/rolls'
+import { useRole } from '../../services/auth'
+import type { TableRoll } from '../../dice/tableRoll'
+import { recentDamage } from './resolution'
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import {
     Box,
@@ -96,6 +100,10 @@ export const InitiativePage = () => {
     const shieldCatalog = useShieldCatalog(shieldNames)
     const views = useCombatantViews(state, party, dispatch, collectDowned, setAutoDamage, shieldCatalog)
 
+    const { isGm } = useRole()
+    const { rolls } = useTableRolls()
+    const [proposal, setProposal] = useState<TableRoll | undefined>()
+    const [reviewed, setReviewed] = useState<string[]>([])
     const [selected, setSelected] = useState<Set<string>>(new Set())
     const [compact, setCompact] = useState(false)
     const [expanded, setExpanded] = useState<Set<string>>(new Set())
@@ -239,6 +247,11 @@ export const InitiativePage = () => {
         [views, selected],
     )
 
+    const proposals = isGm && state.combatId && state.activeId ? rolls.filter(r =>
+        r.targeting && r.targeting.combatId === state.combatId && !reviewed.includes(r.id)
+        && r.targeting.ids.every(id => viewsById.has(id))
+        && state.combatants.some(c => c.kind === 'pc' && c.slug === r.slug)
+        && recentDamage([r], !!r.check, Date.now()).length > 0) : []
     const active = state.combatants.find((c) => c.id === state.activeId) ?? null
     const { next, wraps } = peekNext(state)
 
@@ -469,6 +482,17 @@ export const InitiativePage = () => {
                 onEnd={() => setDialog('end')}
             />
 
+            {proposals.map(r => (
+                <Button key={r.id} fullWidth variant="outlined" sx={{ mb: 1, overflowWrap: 'anywhere' }}
+                    onClick={() => {
+                        setSelected(new Set(r.targeting!.ids))
+                        setProposal(r)
+                        setDialog('damage')
+                    }}>
+                    {tr('Conferir', 'Review')} · {r.by} · {r.title} → {r.targeting!.ids.map(id => viewsById.get(id)?.combatant.name).join(', ')}
+                </Button>
+            ))}
+
             {views.length > 0 && (
                 <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
                     {/* Coluna única de propósito: a ordem de turnos É a lista, e
@@ -528,7 +552,7 @@ export const InitiativePage = () => {
             {selected.size > 0 && (
                 <BulkActionBar
                     count={selected.size}
-                    onDamage={() => setDialog('damage')}
+                    onDamage={() => { setProposal(undefined); setDialog('damage') }}
                     onHeal={() => setDialog('heal')}
                     onCondition={() => setDialog('condition')}
                     onClear={() => setSelected(new Set())}
@@ -557,11 +581,15 @@ export const InitiativePage = () => {
             />
 
             <BulkDamageDialog
-                key={JSON.stringify([mapId, state.combatId, targets.map(v => v.combatant.id).sort()])}
-                open={dialog === 'damage'}
-                onClose={() => setDialog(null)}
+                key={JSON.stringify([mapId, state.combatId, proposal?.id, targets.map(v => v.combatant.id).sort()])}
+                proposal={proposal}
+                open={dialog === 'damage' && (!proposal || proposal.targeting?.combatId === state.combatId)}
+                onClose={() => { setProposal(undefined); setDialog(null) }}
                 targets={targets}
-                onApply={applyDamage}
+                onApply={entries => {
+                    if (proposal) setReviewed(prev => [...prev.slice(-29), proposal.id])
+                    applyDamage(entries)
+                }}
             />
 
             <BulkHealDialog

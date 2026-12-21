@@ -1,3 +1,4 @@
+import type { TableRoll } from '../../../dice/tableRoll'
 import { Button, MenuItem, Stack, TextField, Typography } from '@mui/material'
 import { useState } from 'react'
 import { useTableRolls } from '../../../services/rolls'
@@ -7,7 +8,7 @@ import { OUTCOME_LABELS } from '../damage'
 import { armorClass, recentDamage, degreeOfSuccess, strikeDamage, type Degree } from '../resolution'
 import type { CombatantView } from '../types'
 
-type Mode = 'direct' | 'strike' | SaveKey
+type Mode = 'choose' | 'direct' | 'strike' | SaveKey
 type Check = { die?: string; bonus?: string; override?: Degree }
 const integer = (value: string) => /^[+-]?\d+$/.test(value) ? Number(value) : NaN
 
@@ -20,11 +21,14 @@ function field(label: string, value: string, change: (v: string) => void, signed
         }} />
 }
 
-export function useTargetChecks(targets: CombatantView[], setAmount: (v: string) => void) {
-    const [mode, setMode] = useState<Mode>('direct')
-    const [checks, setChecks] = useState<Record<string, Check>>({})
+export function useTargetChecks(targets: CombatantView[], setAmount: (v: string) => void, proposal?: TableRoll) {
+    const [mode, setMode] = useState<Mode>(proposal?.check ? 'strike' : proposal ? 'choose' : 'direct')
+    const [checks, setChecks] = useState<Record<string, Check>>(() =>
+        proposal?.check && targets.length === 1 ? {
+            [targets[0].combatant.id]: { die: String(proposal.check.d20), bonus: String(proposal.check.mod) },
+        } : {})
     const [dc, setDc] = useState('')
-    const [crit, setCrit] = useState('')
+    const [crit, setCrit] = useState(proposal?.damage?.crit ? String(proposal.damage.crit.total) : '')
     const { rolls } = useTableRolls()
     const [source, setSource] = useState('')
     const manual = mode === 'direct'
@@ -46,17 +50,18 @@ export function useTargetChecks(targets: CombatantView[], setAmount: (v: string)
         }])))
     }
 
-    const candidates = manual ? [] : recentDamage(rolls, attack, Date.now())
+    const candidates = manual || proposal ? [] : recentDamage(rolls, attack, Date.now())
     const controls = <Stack spacing={1.5} mb={2}>
         <TextField select size="small" label={tr('Resolução', 'Resolution')} value={mode}
             onChange={e => select(e.target.value as Mode)}>
+            {mode === 'choose' && <MenuItem disabled value="choose">{tr('Escolha a salvaguarda', 'Choose a save')}</MenuItem>}
             <MenuItem value="direct">{tr('Dano manual', 'Manual damage')}</MenuItem>
             <MenuItem disabled={targets.length !== 1} value="strike">{tr('Ataque contra CA · 1 alvo', 'Attack vs. AC · 1 target')}</MenuItem>
             {SAVES.map(({ key, label }) => <MenuItem key={key} value={key}>
                 {tr(`Salvaguarda básica · ${label}`, `Basic save · ${label}`)}
             </MenuItem>)}
         </TextField>
-        {!manual && <>
+        {!manual && mode !== 'choose' && <>
             {candidates.length > 0 && <TextField select size="small" value=""
                 label={tr('Copiar rolagem recente', 'Copy recent roll')}
                 onChange={e => {
@@ -92,6 +97,7 @@ export function useTargetChecks(targets: CombatantView[], setAmount: (v: string)
 
     function resolve(view: CombatantView, amount: number) {
         if (mode === 'direct') return null
+        if (mode === 'choose') return { ready: false, fields: null, amount: 0, outcome: 'none' as const }
         const id = view.combatant.id
         const check = checks[id] ?? {}
         const base = mode === 'strike' ? undefined : view.combatant.saves?.[mode]
