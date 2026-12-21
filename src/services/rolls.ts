@@ -64,6 +64,22 @@ export function onFeedActivity(listener: () => void): () => void {
 }
 const noteActivity = () => activityListeners.forEach((l) => l())
 
+/**
+ * Cada rolagem que chegou a este aparelho DEPOIS da primeira leitura (inclusive as daqui, quando o servidor as
+ * devolve). A aplicação automática do combate só olha estas: nunca reaplica o que já estava no feed ao abrir.
+ */
+const arrivalListeners = new Set<(roll: TableRoll) => void>()
+export function onRollArrival(listener: (roll: TableRoll) => void): () => void {
+    arrivalListeners.add(listener)
+    return () => { arrivalListeners.delete(listener) }
+}
+const seenArrivals = new Set<string>()
+function noteArrival(roll: TableRoll) {
+    if (seenArrivals.has(roll.id)) return
+    seenArrivals.add(roll.id)
+    arrivalListeners.forEach((l) => l(roll))
+}
+
 function publish(server: TableRoll[] | null) {
     const base = server ?? snapshot.rolls.filter((r) => !pending.has(r.id))
     for (const r of base) pending.delete(r.id)
@@ -97,11 +113,14 @@ async function fetchRolls(): Promise<void> {
             if (body.rolls) {
                 const list = body.rolls.map(sanitizeTableRoll).filter((x): x is TableRoll => x !== null)
                 // Rolagem nova de fora: a mesa está ativa, acelera.
+                const fresh = snapshot.ready ? list.filter((x) => !snapshot.rolls.some((o) => o.id === x.id && !pending.has(o.id))) : []
                 if (snapshot.ready && list.some((x) => !snapshot.rolls.some((o) => o.id === x.id))) {
                     burst()
                     noteActivity()
                 }
+                if (!snapshot.ready) for (const x of list) seenArrivals.add(x.id)
                 publish(list)
+                fresh.forEach(noteArrival)
             } else if (!snapshot.ready) {
                 publish([])
             }
@@ -149,8 +168,10 @@ function receiveRoll(payload: unknown) {
     if (!roll) return
     const known = snapshot.rolls.some((x) => x.id === roll.id && !pending.has(x.id))
     pending.delete(roll.id)
+    const ready = snapshot.ready
     publish([roll, ...snapshot.rolls.filter((x) => x.id !== roll.id && !pending.has(x.id))])
     if (!known && !own.has(roll.id)) noteActivity()
+    if (!known && ready) noteArrival(roll)
 }
 
 function receiveShare(payload: unknown) {
