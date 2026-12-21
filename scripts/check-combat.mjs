@@ -33,3 +33,11 @@ const restored = sanitizeEncounter({ version: 1, combatants: [old, npc, scaled] 
 assert.equal(restored[0].saves, undefined)
 assert.deepEqual(restored[1].saves, { fortitude: -1, reflex: 0, will: 5 })
 assert.equal(restored[2].saves.reflex, 12)
+const { recentDamage } = await import('../src/modules/initiative-tracker/resolution.ts')
+const attack = { at: 1, check: { d20: 20, mod: 10 }, damage: { total: 25, crit: { total: 57 }, parts: [{}] } }
+const area = { at: 1, damage: { total: 25, basic: true, parts: [{}] } }
+const feed = [attack, area, { ...attack, damage: { ...attack.damage, parts: [{}, {}] } }, { ...attack, initiative: true }]
+assert.equal(recentDamage(feed, true, 2).length, 1)
+assert.equal(recentDamage(feed, false, 2).length, 1)
+assert.equal(recentDamage(feed, true, 600002).length, 0)
+console.log('Importação, persistência e seleção de rolagens OK')

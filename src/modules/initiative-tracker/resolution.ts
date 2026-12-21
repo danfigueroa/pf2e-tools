@@ -21,3 +21,13 @@ export function degreeOfSuccess(d20: number, total: number, dc: number): Degree 
 export function strikeDamage(degree: Degree, hit: number, critical = hit * 2) {
     return degree === 'critSuccess' ? critical : degree === 'success' ? hit : 0
 }
+
+/** O feed antigo não identifica tipos canônicos. O mestre confere o tipo e a CD. */
+export function recentDamage(rolls: readonly import('../../dice/tableRoll').TableRoll[], attack: boolean, now: number) {
+    return rolls.flatMap(({ id, at, by, title, check, damage, initiative, rays }) => {
+        if (initiative || rays || !damage || damage.total <= 0 || now - at > 600_000 || at > now + 60_000) return []
+        if (damage.parts.length !== 1 || damage.parts[0].persistent) return []
+        if (attack ? !check || !damage.crit || damage.basic : check || !damage.basic) return []
+        return [{ id, at, by, title, check, damage }]
+    }).slice(0, 5)
+}

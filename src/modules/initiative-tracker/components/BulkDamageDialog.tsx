@@ -74,7 +74,7 @@ export const BulkDamageDialog = ({ open, onClose, targets, onApply }: Props) => 
     const valid = Number.isSafeInteger(value) && value > 0
     const typeLabel = damageTypeLabel(type).toLowerCase()
 
-    const checks = useTargetChecks(targets)
+    const checks = useTargetChecks(targets, setAmount)
     const rows = targets.map((view) => {
         const result = checks.resolve(view, valid ? value : 0)
         const outcome = result?.outcome ?? outcomes[view.combatant.id] ?? defaultOutcome

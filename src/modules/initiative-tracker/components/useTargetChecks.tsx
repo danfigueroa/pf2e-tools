@@ -1,9 +1,10 @@
 import { Button, MenuItem, Stack, TextField, Typography } from '@mui/material'
 import { useState } from 'react'
-import { tr } from '../../../i18n'
+import { useTableRolls } from '../../../services/rolls'
+import { locale, tr } from '../../../i18n'
 import { SAVES, type SaveKey } from '../../character-viewer/checks'
 import { OUTCOME_LABELS } from '../damage'
-import { armorClass, degreeOfSuccess, strikeDamage, type Degree } from '../resolution'
+import { armorClass, recentDamage, degreeOfSuccess, strikeDamage, type Degree } from '../resolution'
 import type { CombatantView } from '../types'
 
 type Mode = 'direct' | 'strike' | SaveKey
@@ -19,15 +20,18 @@ function field(label: string, value: string, change: (v: string) => void, signed
         }} />
 }
 
-export function useTargetChecks(targets: CombatantView[]) {
+export function useTargetChecks(targets: CombatantView[], setAmount: (v: string) => void) {
     const [mode, setMode] = useState<Mode>('direct')
     const [checks, setChecks] = useState<Record<string, Check>>({})
     const [dc, setDc] = useState('')
     const [crit, setCrit] = useState('')
+    const { rolls } = useTableRolls()
+    const [source, setSource] = useState('')
     const manual = mode === 'direct'
     const attack = mode === 'strike'
 
     function select(next: Mode) {
+        setSource('')
         setMode(next)
         setChecks({})
         setDc('')
@@ -35,12 +39,14 @@ export function useTargetChecks(targets: CombatantView[]) {
     }
 
     function roll() {
+        setSource('')
         setChecks(Object.fromEntries(targets.map(({ combatant }) => [combatant.id, {
             bonus: checks[combatant.id]?.bonus,
             die: String(1 + Math.floor(Math.random() * 20)),
         }])))
     }
 
+    const candidates = manual ? [] : recentDamage(rolls, attack, Date.now())
     const controls = <Stack spacing={1.5} mb={2}>
         <TextField select size="small" label={tr('Resolução', 'Resolution')} value={mode}
             onChange={e => select(e.target.value as Mode)}>
@@ -51,6 +57,26 @@ export function useTargetChecks(targets: CombatantView[]) {
             </MenuItem>)}
         </TextField>
         {!manual && <>
+            {candidates.length > 0 && <TextField select size="small" value=""
+                label={tr('Copiar rolagem recente', 'Copy recent roll')}
+                onChange={e => {
+                    const item = candidates.find(r => r.id === e.target.value)
+                    if (!item || !targets.length) return
+                    setAmount(String(item.damage.total))
+                    setSource([item.by, item.title, item.damage.parts[0].label].join(' · '))
+                    setCrit(item.damage.crit ? String(item.damage.crit.total) : '')
+                    setChecks(item.check ? { [targets[0].combatant.id]: {
+                        die: String(item.check.d20), bonus: String(item.check.mod),
+                    } } : {})
+                    setDc('')
+                }}>
+                {candidates.map(r => <MenuItem key={r.id} value={r.id} sx={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>
+                    {new Date(r.at).toLocaleTimeString(locale)} · {r.by} · {r.title} · {r.damage.total}
+                </MenuItem>)}
+            </TextField>}
+            {source && <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
+                {source} · {tr('Confira o tipo de dano acima.', 'Check the damage type above.')}
+            </Typography>}
             <Typography variant="caption">
                 {tr('Use um único tipo de dano. Confira bônus situacionais, reações e efeitos especiais antes de aplicar.',
                     'Use a single damage type. Check situational bonuses, reactions and special effects before applying.')}
