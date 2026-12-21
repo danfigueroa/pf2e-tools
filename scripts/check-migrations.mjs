@@ -59,8 +59,9 @@ const pending = readdirSync(DIR)
     .sort()
     .filter((f) => !applied.has(f.split('_')[0]))
 
+const checkCombat = process.argv.includes('--combat')
 const checkSaas = process.argv.includes('--saas')
-if (pending.length === 0 && !checkSaas) {
+if (pending.length === 0 && !checkSaas && !checkCombat) {
     console.log('Nenhuma migration pendente.')
     process.exit(0)
 }
@@ -70,6 +71,7 @@ const script = [
     'begin;',
     ...pending.map((f) => `\\echo '→ ${f}'\n${readFileSync(join(DIR, f), 'utf8')}`),
     ...(checkSaas ? [readFileSync('scripts/check-saas.sql', 'utf8')] : []),
+    ...(checkCombat ? [readFileSync('scripts/check-combat.sql', 'utf8')] : []),
     'rollback;',
 ].join('\n')
 
