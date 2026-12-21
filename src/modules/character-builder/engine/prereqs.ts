@@ -89,8 +89,11 @@ function evalOne(raw: string, ctx: PrereqContext): PrereqPart {
     // Fonte divina do clérigo: qualquer uma das duas basta (Divine Font, Player Core pg. 108).
     if (/^(harmful font or healing font|healing font or harmful font)$/.test(lower) && ctx.has.has('divine font')) return { text, result: 'ok' }
     // Alternativas: basta uma.
-    if (/\bor\b/.test(lower) && !/^(trained|expert|master|legendary) in \w+ or \w+$/.test(lower)) {
-        const alts = lower.split(/\s*,\s*(?:or\b\s*)?|\s+\bor\b\s*/).map((a) => a.trim()).filter(Boolean)
+    // O "or" que sobra no começo ("Musetouched, or or another lineage feat", erro de digitação da AON em Celestial Magic)
+    // sai; sem duas alternativas, segue como requisito único, senão a mesma frase voltaria para cá sem fim.
+    const alts = /\bor\b/.test(lower) && !/^(trained|expert|master|legendary) in \w+ or \w+$/.test(lower)
+        ? lower.split(/\s*,\s*(?:or\b\s*)?|\s+\bor\b\s*/).map((a) => a.trim().replace(/^or\s+/, '')).filter(Boolean) : []
+    if (alts.length > 1) {
         // "master in Nature, Occultism, or Religion": a opção sem rank herda o da anterior.
         let prefix = ''
         const results = alts.map((a) => {

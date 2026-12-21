@@ -696,6 +696,9 @@ expect('treino em Medicina por ajuste aprova o Battle Medicine', bmAdj.warnings.
     expect('vírgula sem "or" continua exigindo os dois', res('master in Nature, master in Religion'), 'fail')
     expect('subclasse pelo nome da opção ("Giant instinct")', res('Giant instinct'), 'ok')
     expect('fonte divina: qualquer uma das duas', res('harmful font or healing font'), 'ok')
+    // Celestial Magic (feat-4558) na AON: "Angelkin, Lawbringer, Musetouched, or or another lineage feat…". Estourava a pilha.
+    expect('"or or" repetido da AON não entra em recursão e não aprova sozinho', res('Angelkin, Lawbringer, Musetouched, or or another lineage feat associated with celestials'), 'unknown')
+    expect('com uma das linhagens, aprova', evaluatePrereqs('Angelkin, Lawbringer, Musetouched, or or another lineage feat associated with celestials', { ...pctx, has: new Set(['musetouched']) }).result, 'ok')
     expect('"can\'t have a patron deity" com divindade reprova', res('can’t have a patron deity', { deity: 'deity:1' }), 'fail')
     // Dedicações legadas e de arquétipo (Bard Dedication legada: "Charisma 14"; Duelist, Bullet Dancer).
     expect('valor de atributo legado: "Charisma 14" = +2', [res('Charisma 14', { attribute: { cha: 2 } }), res('Charisma 14', { attribute: { cha: 1 } })], ['ok', 'fail'])

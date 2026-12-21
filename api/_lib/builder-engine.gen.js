@@ -1716,8 +1716,8 @@ function evalOne(raw, ctx) {
   const text = raw.trim();
   const lower = text.toLowerCase().replace(/\.$/, "");
   if (/^(harmful font or healing font|healing font or harmful font)$/.test(lower) && ctx.has.has("divine font")) return { text, result: "ok" };
-  if (/\bor\b/.test(lower) && !/^(trained|expert|master|legendary) in \w+ or \w+$/.test(lower)) {
-    const alts = lower.split(/\s*,\s*(?:or\b\s*)?|\s+\bor\b\s*/).map((a) => a.trim()).filter(Boolean);
+  const alts = /\bor\b/.test(lower) && !/^(trained|expert|master|legendary) in \w+ or \w+$/.test(lower) ? lower.split(/\s*,\s*(?:or\b\s*)?|\s+\bor\b\s*/).map((a) => a.trim().replace(/^or\s+/, "")).filter(Boolean) : [];
+  if (alts.length > 1) {
     let prefix = "";
     const results = alts.map((a) => {
       const m = /^((?:trained|expert|master|legendary) in )/.exec(a);
