@@ -24,3 +24,4 @@ antigo. O banco guarda toda rolagem (`rolls`); aqui só se agrupa.
 - Animação sem biblioteca: `useInView` (um `IntersectionObserver` compartilhado), `useAnimatedNumber`, só
   `transform`/`opacity` (`reveal`, `grow`), ranking por FLIP (`Leaderboard`), troféu que troca de dono brilha. Lista desenha 50
   por vez. Usa a `HistoryRow` de `components/RollFeed.tsx` ("Últimas rolagens").
+- "Combate aplicado" (`combat_stats`, `?diary=combat`) é conta separada do resumo de rolagens: só o que o mestre aplicou com alvos, desfeitos fora. Não a misture em `summarize`.

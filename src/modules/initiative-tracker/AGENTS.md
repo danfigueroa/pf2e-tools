@@ -122,3 +122,5 @@ Criaturas da AON que entram com o personagem — **não** são os `pets`/`famili
 - Confirme dano com rolagem por `applyReviewed` (chave = id da proposta): ele planeja com `planDamage` e grava pelo banco (`applyCombatChanges`). A chave impede aplicar duas vezes entre aparelhos; o cache `reviewedRolls` só organiza a lista.
 - Aplique sozinho só o que `autoResolve` aceita (ataque com d20 contra CA conhecida, projéteis; sem escudo que possa bloquear, teste simples, salvaguarda ou tipo desconhecido) e só para rolagens de `onRollArrival`: o feed que já estava aberto nunca é aplicado.
 - Desfaça aplicação feita pelo banco com `undoCombatChanges`: ele só reverte se todos os alvos seguem no "depois", então uma cura posterior nunca é apagada.
+- Ajuste todo grau de salvaguarda por `adjustSaveDegree` (Evasion e afins, gerados por `scripts/fetch-save-upgrades.mjs`): a revisão e o automático precisam dar o mesmo grau.
+- Depois de aplicar com rolagem, publique `noteCombatResult` (id, grau, dano aplicado): o nome sai do encontro no banco, e o jogador nunca recebe CA nem PV.

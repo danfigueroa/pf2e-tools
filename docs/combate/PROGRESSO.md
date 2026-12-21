@@ -87,4 +87,17 @@ Limites: o servidor confere o antes/depois mandado pelo GM, não recalcula o dan
 - 38ce588 — a Iniciativa aplica sozinha, em fila, cada impacto aceito pela mesma `applyReviewed` (chave idempotente), com aviso "Automático · …" e o botão "Desfazer último dano". Interruptor por aparelho do mestre (`pf2e:initiative:auto-apply`, ligado por padrão).
 - Navegador (Brave headless 320 px, modo local, feed simulado): Force Barrage antiga ficou em "Conferir"; Longsword nova (27 contra CA 20, 12 cortante) e Force Barrage nova aplicadas sozinhas, Goblin A 99 → 81.
 
-Falta (etapa 7): salvaguardas automáticas quando todos os defensores responderam, dano misto por instância, imunidade a crítico, evasão, cobertura, rerrolagens; etapa 8: estatísticas a partir de `combat_applications`; resultados públicos para jogadores; ações de criaturas com `castPlan`; teste com duas contas reais.
+
+## Etapa 7: salvaguardas, características e exceções
+
+- 022684b — `scripts/fetch-save-upgrades.mjs` gera `saveUpgrades.json` da base de regras (AON): 59 características e talentos que melhoram o grau ("When you roll a success on a Reflex save, you get a critical success instead": Evasion, Juggernaut, Resolve e equivalentes do Remaster). Marcas: `s` sucesso→crítico; `c` mexe na falha crítica ou no dano da falha (Improved Evasion, Greater Juggernaut…); `q` só sob condição. `c` e `q` vão para a revisão.
+- 77fd1fa — `PcCombatant.saveFeatures` (lido de `specials` e talentos em `pcFromBuild`, sanitizado em `encounterStorage`); `adjustSaveDegree` também na revisão manual (mostra a característica ou um aviso). PC adicionado antes disto não tem a lista: o automático manda para a revisão.
+- ace48ca — salvaguarda básica automática: na chegada, o aparelho do mestre rola UMA vez o d20 dos monstros (bônus + condições); espera a resposta de cada jogador (`fetchRollSaves`, relido a cada aviso `onSaveActivity` e a cada 5 s, prazo de 10 min) e aplica com `autoResolveSave` (AON 2297). Testado: exemplo da Fireball 25 (sucesso 12, falha 25, crítico 0, Evasion no ladino → 0); navegador com Fireball em dois goblins (sucesso nos dois, −12 cada).
+- 35ce80a — crítico contra alvo imune a acertos críticos vai para a revisão.
+
+## Etapa 8: resultado público e estatísticas
+
+- 530d20d, f24ef7e, d56c034 + migration `resultado_publico_de_combate` — `note_combat_result` guarda por impacto o grau e o dano aplicado de cada alvo, com o NOME lido do encontro no banco (o pedido só manda id); `combat_results` devolve a qualquer membro só isso e a fase. A Iniciativa publica depois de aplicar pela revisão ou pelo automático (inclusive o erro, que não grava PV). O histórico de rolagens ("Últimas rolagens") mostra "→ Ogro (acerto): 9", riscado se desfeito. Testado ao vivo em arton-1515 (dados apagados): jogador lê, não publica, e não vê PV.
+- Migration `estatisticas_de_combate` + e7c81d1, 54a9d29 — `combat_stats` por dia de jogo e personagem, só rolagens da sessão, desfeitos fora: ataques, acertos, críticos, salvaguardas forçadas e falhas, dano aplicado, PV realmente perdidos, temporários consumidos e excesso. Painel "Combate aplicado" na aba Ranking (todas as sessões) e Pessoas (uma sessão), conferido a 320 px. A conta do diário (`summarize`/`diary_summary`/`summarizeRolls`) não mudou.
+
+Falta: dano misto por tipo (hoje vai para a revisão; conferir na AON como meio dano e resistência se aplicam por instância antes de calcular), cobertura, rerrolagens; Evasion de monstros (o bloco da criatura não traz habilidades); ações de criaturas com `castPlan`; reações por defensor; reduzir `pending` da matriz; teste com duas contas reais.
