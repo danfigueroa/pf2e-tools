@@ -13,7 +13,7 @@
 // Sem banco, cai num Map de processo por mesa, como os outros stores.
 
 import { supabase } from './supabase.js'
-import { listMaps, isValidMapId } from './map-store.js'
+import { listMaps, isValidMapId, maskHp } from './map-store.js'
 
 export const MAX_ENCOUNTER_BYTES = 256 * 1024
 const MAX_COMBATANTS = 80
@@ -28,6 +28,8 @@ export function encounterKey(map) {
 export function isValidEncounter(state) {
     if (!state || typeof state !== 'object' || state.version !== 1) return false
     if (!Array.isArray(state.combatants) || state.combatants.length > MAX_COMBATANTS) return false
+    // Cópia de jogador (`publicEncounter`): gravá-la apagaria os números dos monstros.
+    if (state.combatants.some((c) => c?.hidden)) return false
     return JSON.stringify(state).length <= MAX_ENCOUNTER_BYTES
 }
 
@@ -77,6 +79,22 @@ const memoryStore = {
 const store = () => {
     const db = supabase()
     return db ? dbStore(db) : memoryStore
+}
+
+/**
+ * O encontro para quem não é mestre: do monstro, só nome, ordem, imagem, se caiu e a barra. Lista do que SAI, não do que
+ * se esconde: campo novo do encontro nasce privado. `hidden` impede que esta cópia seja gravada de volta.
+ */
+export function publicEncounter(row) {
+    if (!row?.state || !Array.isArray(row.state.combatants)) return row
+    const combatants = row.state.combatants.map((c) => {
+        if (c?.kind !== 'npc' || c.companionOf) return c
+        const { id, name, kind, initiative, delayed, defeated, tokenImage, tokenFit } = c
+        const hp = maskHp({ current: c.current, max: c.maxHp })
+        return { id, name, kind, initiative, delayed, defeated, tokenImage, tokenFit, current: hp.current, maxHp: hp.max, hidden: true }
+    })
+    const { version, combatId, round, activeId } = row.state
+    return { ...row, state: { version, combatId, round, activeId, combatants } }
 }
 
 /** `{ state, updatedAt }` do encontro, ou `null` quando ninguém o subiu ainda. */

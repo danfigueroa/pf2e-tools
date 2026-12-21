@@ -10,8 +10,8 @@
 
 import { isSupabaseConfigured, supabase } from './supabase.js'
 import { isValidSlug } from './table-store.js'
-import { forbidden, memberRole, canEditSheet } from './access.js'
-import { combatTargets, encounterKey, isValidEncounter, readEncounter, writeEncounter } from './encounter-store.js'
+import { forbidden, isGm, memberRole, canEditSheet } from './access.js'
+import { combatTargets, encounterKey, isValidEncounter, publicEncounter, readEncounter, writeEncounter } from './encounter-store.js'
 import { evaluate, safely } from './trophy-store.js'
 
 const ok = (body) => ({ status: 200, body: { ...body, storeReady: isSupabaseConfigured() } })
@@ -189,7 +189,10 @@ export async function handleEncounterRequest(mesa, method, query, body, ctx = {}
     }
     const key = encounterKey(method === 'GET' ? query.encounter : body?.map)
     if (key === null) return fail(400, 'Mapa inválido')
-    if (method === 'GET') return ok({ encounter: await readEncounter(mesa, key) })
+    if (method === 'GET') {
+        const row = await readEncounter(mesa, key)
+        return ok({ encounter: isGm(ctx.access, true) ? row : publicEncounter(row) })
+    }
     if (ctx.access?.enforce && ctx.access.role !== 'gm') return forbidden('Só o GM monta o encontro')
     if (!isValidEncounter(body?.state)) return fail(400, 'Encontro inválido')
     const base = body.base === undefined ? undefined : Number.isSafeInteger(body.base) && body.base >= 0 ? body.base : null

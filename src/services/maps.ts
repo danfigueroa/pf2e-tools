@@ -17,6 +17,7 @@
 import { useCallback, useSyncExternalStore } from 'react'
 import { ensureStateLive, onStateChange, saveField } from './tableState'
 import { listenMesaChannel } from './supabase'
+import { getAuthState, roleOf } from './auth'
 import { onFeedActivity } from './rolls'
 import type { HpStored } from '../modules/character-viewer/components/useHpTracker'
 import { sizeSquares, troopSide, type Cell, type ImageRect } from '../modules/battle-map/geometry'
@@ -490,19 +491,32 @@ function startLive(entry: Entry) {
     // Marca antes da promessa: duas montagens seguidas não abrem dois canais.
     entry.stopLive = () => {}
     startMesaMaps()
-    void listenMesaChannel(
-        `map:${entry.id}`,
-        {
-            field: (p) => applyRemoteField(entry, p as FieldMessage),
-            private: (p) => applyRemotePrivate(entry, p as { private?: unknown; rev?: unknown }),
-        },
-        (live) => {
+    // O mestre ouve também o canal só dele, por onde vêm o PV dos monstros e os mapas privados. A mesa recebe o PV em
+    // doze avos (`wound`); o mestre o ignora, senão a barra viraria número e voltaria para o encontro.
+    const gm = roleOf(getAuthState()).isGm
+    const open = { table: false, gm: !gm }
+    const field = (p: unknown) => applyRemoteField(entry, p as FieldMessage)
+    const join = (name: string, key: keyof typeof open, handlers: Record<string, (p: unknown) => void>) => listenMesaChannel(
+        name,
+        handlers,
+        (up) => {
+            open[key] = up
+            const live = open.table && open.gm
             entry.live = live
             // A cada (re)conexão, o mapa inteiro: o que mudou com o canal fechado.
             if (live && entry.listeners.size > 0) void loadMap(entry.id)
             schedulePoll(entry)
         },
-    ).then((stop) => {
+    )
+    void Promise.all([
+        join(`map:${entry.id}`, 'table', {
+            field,
+            ...(gm ? {} : { wound: field }),
+            private: (p) => applyRemotePrivate(entry, p as { private?: unknown; rev?: unknown }),
+        }),
+        gm ? join(`gm:map:${entry.id}`, 'gm', { field }) : null,
+    ]).then((stops) => {
+        const stop = stops.some(Boolean) ? () => stops.forEach((s) => s?.()) : null
         if (!stop) { entry.stopLive = null; return }
         // Saíram do mapa enquanto o canal abria.
         if (entry.listeners.size === 0) { stop(); entry.stopLive = null; entry.live = false; return }

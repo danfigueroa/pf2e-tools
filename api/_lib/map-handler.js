@@ -26,6 +26,7 @@ import { isSupabaseConfigured } from './supabase.js'
 import { canEditSheet, forbidden, isGm } from './access.js'
 import { deleteImages, isMapOwnedImage } from './images.js'
 import {
+    publicMap,
     MAX_MAP_FIELD_BYTES,
     MAX_TOKENS,
     clearDrawings,
@@ -110,7 +111,7 @@ export async function handleMapRequest(mesa, method, query, body, ctx = {}) {
             if (!stale) return ok(revs)
             const map = await readMap(mesa, id)
             if (map?.private && !gm) return ok({ ...revs, hidden: true })
-            return ok(map ? { ...revs, map } : revs)
+            return ok(map ? { ...revs, map: gm ? map : publicMap(map) } : revs)
         }
         const map = await readMap(mesa, id)
         if (!map) return fail(404, 'Mapa não encontrado')
@@ -119,7 +120,7 @@ export async function handleMapRequest(mesa, method, query, body, ctx = {}) {
             // continua sendo só o MGET, sem baixar o hash a cada volta.
             return { status: 403, body: { error: 'Mapa privado', private: true, rev: map.rev, tableRev: map.tableRev } }
         }
-        return ok({ map })
+        return ok({ map: gm ? map : publicMap(map) })
     }
 
     const action = body.action

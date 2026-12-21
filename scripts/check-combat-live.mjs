@@ -134,6 +134,52 @@ try {
     expect('mestre monta o encontro', (await post('gm', { action: 'encounter-save', map: mapId, state })).status, 200)
 
     if (!holdFile) {
+        console.log('Números dos monstros')
+        const enc = async (who) => (await call(who, 'GET', { encounter: mapId })).body.encounter.state.combatants
+        const ogre = (await enc('a')).find((c) => c.id === 'ogro')
+        expect('jogador recebe só o que é público', ogre, { id: 'ogro', name: 'Teste Ogro', kind: 'npc', initiative: 10, delayed: false, defeated: false, current: 8, maxHp: 12, hidden: true })
+        expect('personagem vai inteiro', (await enc('a')).find((c) => c.id === 'pa').ac, 15)
+        expect('mestre recebe tudo', (await enc('gm')).find((c) => c.id === 'ogro').maxHp, 60)
+        const copy = { version: 1, combatId, round: 2, activeId: 'pa', combatants: await enc('a') }
+        expect('cópia de jogador não é gravada nem pelo mestre', (await post('gm', { action: 'encounter-save', map: mapId, state: copy })).status, 400)
+
+        const heard = { gm: [], a: [] }
+        const joined = {}
+        const clients = []
+        const listen = async (who, topic) => {
+            const client = createClient(process.env.SUPABASE_URL, publishable, { auth: { persistSession: false, autoRefreshToken: false } })
+            clients.push(client)
+            await client.realtime.setAuth(users[who].token)
+            await new Promise((done) => {
+                const channel = client.channel(`mesa:${MESA}:${topic}`, { config: { private: true } })
+                for (const event of ['field', 'wound']) channel.on('broadcast', { event }, ({ payload }) => heard[who].push([event, payload.field, payload.value]))
+                channel.subscribe((status) => { joined[`${who} ${topic.split(':')[0]}`] = status; if (status !== 'CLOSED') done() })
+                setTimeout(done, 8000)
+            })
+        }
+        await Promise.all([listen('gm', `map:${mapId}`), listen('gm', `gm:map:${mapId}`), listen('a', `map:${mapId}`), listen('a', `gm:map:${mapId}`)])
+        expect('mestre entra nos dois canais', [joined['gm map'], joined['gm gm']], ['SUBSCRIBED', 'SUBSCRIBED'])
+        expect('jogador entra só no da mesa', [joined['a map'], joined['a gm'] === 'SUBSCRIBED'], ['SUBSCRIBED', false])
+        const sync = await post('gm', { action: 'map-sync', id: mapId, turn: null, hp: { ogro: { current: 40, max: 60, temp: 3 }, amigo: { current: 9, max: 20, temp: 0 } },
+            tokens: [{ id: 'ogro', kind: 'npc', name: 'Teste Ogro', size: 1 }, { id: 'amigo', kind: 'npc', name: 'Teste Amigo', size: 1, companionOf: slugs.a }] })
+        expect('mestre põe os tokens', sync.status, 200)
+        await post('gm', { action: 'map-write', id: mapId, fields: { 'hp:ogro': { current: 7, max: 60, temp: 0 } } })
+        const hpOf = async (who) => { const { hp } = (await call(who, 'GET', { map: mapId, gm: '1' })).body.map; return [hp.ogro, hp.amigo].map((h) => [h.current, h.max]) }
+        expect('mapa do jogador: monstro em doze avos, companheiro inteiro (mesmo pedindo gm=1)', await hpOf('a'), [[2, 12], [9, 20]])
+        expect('mapa do mestre: tudo', await hpOf('gm'), [[7, 60], [9, 20]])
+        await new Promise((r) => setTimeout(r, 2500))
+        const hps = (who) => heard[who].filter(([, f]) => f === 'hp:ogro').map(([e, , v]) => [e, v.current, v.max])
+        expect('tempo real: jogador só ouve os doze avos', [...new Set(hps('a').map((h) => h[0] + h[2]))], ['wound12'])
+        expect('tempo real: mestre ouve o PV', hps('gm').some(([e, c, m]) => e === 'field' && c === 7 && m === 60), true)
+        await post('gm', { action: 'map-visibility', id: mapId, private: true })
+        const before = heard.a.length
+        await post('gm', { action: 'map-write', id: mapId, fields: { 'pos:ogro': { x: 3, y: 3 } } })
+        await new Promise((r) => setTimeout(r, 1500))
+        expect('mapa privado: jogador não ouve nada', heard.a.length, before)
+        expect('mapa privado: mestre ouve', heard.gm.some(([, f]) => f === 'pos:ogro'), true)
+        await post('gm', { action: 'map-visibility', id: mapId, private: false })
+        await Promise.all(clients.map((c) => c.removeAllChannels()))
+
         console.log('Dano de vários tipos com salvaguarda')
         const mixed = roll(area([9, 6]), { ids: ['pa', 'pb', 'ogro'], save: 'reflex', dc: 20, types: ['bludgeoning', 'fire'] })
         expect('jogador rola', (await post('a', { action: 'roll-add', roll: mixed })).status, 200)

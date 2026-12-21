@@ -17,7 +17,7 @@ export interface CombatEntry {
     initiative: number
     kind: 'pc' | 'npc'
     slug: string | null
-    /** PV do monstro (o do personagem é da mesa, não do encontro). */
+    /** PV do monstro (o do personagem é da mesa, não do encontro). Para o jogador vem em doze avos: só a barra. */
     hp: { current: number; max: number } | null
     defeated: boolean
 }

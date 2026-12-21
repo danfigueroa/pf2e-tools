@@ -280,6 +280,22 @@ export async function readMap(mesa, id) {
     }
 }
 
+/**
+ * PV em doze avos: dá a barra e as faixas do mapa (½, ¼, os ⅔ e ⅓ do Troop caem exatos) sem dizer o número.
+ * Cópia de `masked_hp` (migration `numeros_do_monstro`), que faz o mesmo no tempo real.
+ */
+export function maskHp({ current, max } = {}) {
+    const [c, m] = [Number(current) || 0, Math.max(1, Number(max) || 1)]
+    return { current: c <= 0 ? 0 : c >= m ? 12 : Math.min(11, Math.ceil(12 * c / m)), max: 12, temp: 0 }
+}
+
+/** O mapa para quem não é mestre: PV de monstro em doze avos (o do companheiro de um personagem fica). */
+export const publicMap = (map) => map && ({
+    ...map,
+    hp: Object.fromEntries(Object.entries(map.hp).map(([tid, hp]) =>
+        [tid, map.tokens[tid]?.companionOf ? hp : { ...maskHp(hp), updatedAt: hp.updatedAt }])),
+})
+
 // --- Escrita -----------------------------------------------------------------
 
 /**

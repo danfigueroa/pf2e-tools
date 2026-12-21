@@ -31,6 +31,7 @@ import {
     Typography,
 } from '@mui/material'
 import { EncounterSkin } from './components/EncounterArt'
+import { PlayerInitiative } from './components/PlayerInitiative'
 import { displayFont, gold, ink } from '../../theme'
 import { ConditionsDialog } from '../character-viewer/components/ConditionsDialog'
 import { encounterReducer, activeOrder, peekNext } from './encounterReducer'
@@ -95,7 +96,7 @@ const REROLLED_MS = 5_000
 const summarize = (lines: Array<{ id: string; name: string; degree?: Degree; final: number }>) =>
     lines.map(l => `${l.name}${l.degree ? ` (${OUTCOME_LABELS[l.degree].toLowerCase()})` : ''} −${l.final}`).join(', ')
 
-export const InitiativePage = () => {
+const GmInitiative = () => {
     const [state, dispatch] = useReducer(encounterReducer, undefined, loadEncounter)
     const [mapId, setMapId] = useState<string | null>(currentMapId)
 
@@ -1023,3 +1024,9 @@ export const InitiativePage = () => {
         </EncounterSkin>
     )
 }
+
+/**
+ * Montar e conduzir o encontro é do mestre. O jogador recebe do servidor um encontro sem os números dos monstros, então
+ * vê uma tela só de leitura: nada daqui passa pelo `localStorage` nem pela sincronização do encontro.
+ */
+export const InitiativePage = () => useRole().isGm ? <GmInitiative /> : <PlayerInitiative />
