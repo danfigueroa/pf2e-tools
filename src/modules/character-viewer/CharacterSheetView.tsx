@@ -1,4 +1,5 @@
 import { RequestedSaves } from './components/RequestedSaves'
+import { RequestedBlocks } from './components/RequestedBlocks'
 import { SheetFavorites } from './components/SheetFavorites'
 import { MapSheet, type MapPanelState } from './components/MapSheet'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
@@ -454,6 +455,7 @@ const SheetBody = ({ build: source, publication, onReset, onRestore, mapPanel, o
     const resources = (
         <>
             {!readOnly && <RequestedSaves build={build} mods={mods} />}
+            {!readOnly && <RequestedBlocks build={build} />}
             <Box sx={{ display: 'grid', gap: 1.5, mb: 1.5, alignItems: 'start', '& .MuiCard-root': { borderRadius: 3 }, gridTemplateColumns: 'minmax(0,1fr)',
                 ...(!compact && { '@container (min-width: 835px)': { gridTemplateColumns: 'minmax(340px, 2fr) minmax(0, 3fr)' } }),
             }}>
