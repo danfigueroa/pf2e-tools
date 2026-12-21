@@ -1,5 +1,8 @@
 import { damageUndo } from './damageUndo'
-import { autoResolve } from './autoApply'
+import { autoResolve, autoResolveSave, basicSave, npcSaveBonus, type AutoResult, type SaveAnswer } from './autoApply'
+import type { Degree } from './resolution'
+import type { TableRoll } from '../../dice/tableRoll'
+import { fetchRollSaves, onSaveActivity } from '../../services/combatSaves'
 import { OUTCOME_LABELS } from './damage'
 import { onRollArrival } from '../../services/rolls'
 import { applyKey, planDamage, type DamageEntry } from './damagePlan'
@@ -79,6 +82,10 @@ function describeAutoDamage(event: AutoDamage): string {
 
 /** Preferência do aparelho do mestre (sem `mesaKey`): desligar a automação sem perder a revisão manual. */
 const AUTO_KEY = 'pf2e:initiative:auto-apply'
+
+/** "Ogro (sucesso) −12, Goblin (falha crítica) −50": o aviso da aplicação automática. */
+const summarize = (lines: Array<{ name: string; degree?: Degree; final: number }>) =>
+    lines.map(l => `${l.name}${l.degree ? ` (${OUTCOME_LABELS[l.degree].toLowerCase()})` : ''} −${l.final}`).join(', ')
 
 export const InitiativePage = () => {
     const [state, dispatch] = useReducer(encounterReducer, undefined, loadEncounter)
@@ -471,7 +478,63 @@ export const InitiativePage = () => {
     const autoCtx = useRef({ isGm, autoOn, state, viewsById })
     autoCtx.current = { isGm, autoOn, state, viewsById }
     const autoQueue = useRef(Promise.resolve())
+    const autoApplyResolved = useCallback(async (proposal: TableRoll, resolved: Extract<AutoResult, { ok: true }>) => {
+        setReviewed(rememberReview(proposal.id, reviewedRolls()))
+        const outcome = resolved.entries.length ? await applyRef.current(resolved.entries, proposal.id) : 'empty'
+        if (outcome === 'applied' || outcome === 'local' || outcome === 'empty') {
+            setToast({ text: tr(`Automático · ${proposal.title}: ${summarize(resolved.lines)}.`, `Automatic · ${proposal.title}: ${summarize(resolved.lines)}.`) })
+        }
+    }, [])
+
+    // Salvaguardas básicas esperando jogadores: o d20 dos monstros é rolado UMA vez, na chegada.
+    const pendingSaves = useRef(new Map<string, { roll: TableRoll; npc: Map<string, SaveAnswer>; until: number }>())
+    const [waitingSaves, setWaitingSaves] = useState(0)
+    const checkSaves = useCallback(() => {
+        autoQueue.current = autoQueue.current.then(async () => {
+            for (const [id, pending] of [...pendingSaves.current]) {
+                const { isGm: gm, autoOn: on, state: current, viewsById: byId } = autoCtx.current
+                if (!gm || !on || Date.now() > pending.until || reviewedRolls().includes(id)) { pendingSaves.current.delete(id); continue }
+                const answers = new Map(pending.npc)
+                const pcs = pending.roll.targeting!.ids.filter(t => byId.get(t)?.combatant.kind === 'pc')
+                if (pcs.length) {
+                    const saves = await fetchRollSaves(id)
+                    for (const save of saves ?? []) if (save.response) answers.set(save.target_id, save.response)
+                }
+                await new Promise((r) => setTimeout(r, 0))
+                const resolved = autoResolveSave(pending.roll, autoCtx.current.viewsById, current.combatId ?? null, answers)
+                if (!resolved.ok && 'waiting' in resolved) continue
+                pendingSaves.current.delete(id)
+                if (resolved.ok) await autoApplyResolved(pending.roll, resolved)
+            }
+            setWaitingSaves(pendingSaves.current.size)
+        }).catch(() => { /* fica na revisão */ })
+    }, [autoApplyResolved])
+    useEffect(() => onSaveActivity(checkSaves), [checkSaves])
+    useEffect(() => {
+        if (!waitingSaves) return
+        const timer = window.setInterval(checkSaves, 5000)
+        return () => window.clearInterval(timer)
+    }, [waitingSaves, checkSaves])
+
     useEffect(() => onRollArrival((roll) => {
+        const save = basicSave(roll)
+        if (save) {
+            const { isGm: gm, autoOn: on, state: current, viewsById: byId } = autoCtx.current
+            if (!gm || !on || !current.activeId || roll.targeting?.combatId !== current.combatId) return
+            if (!current.combatants.some(c => c.kind === 'pc' && c.slug === roll.slug)) return
+            const npc = new Map<string, SaveAnswer>()
+            for (const id of roll.targeting!.ids) {
+                const view = byId.get(id)
+                if (!view || view.combatant.kind === 'pc') continue
+                const bonus = npcSaveBonus(view, save.key)
+                if (bonus === null) return
+                npc.set(id, { die: 1 + Math.floor(Math.random() * 20), bonus })
+            }
+            pendingSaves.current.set(roll.id, { roll, npc, until: Date.now() + 600_000 })
+            setWaitingSaves(pendingSaves.current.size)
+            checkSaves()
+            return
+        }
         autoQueue.current = autoQueue.current.then(async () => {
             for (const proposal of expandRays(roll)) {
                 // Um respiro para a tela (e as views) refletirem o impacto anterior.
@@ -480,16 +543,10 @@ export const InitiativePage = () => {
                 if (!gm || !on || !current.activeId || reviewedRolls().includes(proposal.id)) continue
                 if (!current.combatants.some(c => c.kind === 'pc' && c.slug === roll.slug)) continue
                 const resolved = autoResolve(proposal, byId, current.combatId ?? null)
-                if (!resolved.ok) continue
-                setReviewed(rememberReview(proposal.id, reviewedRolls()))
-                const summary = resolved.lines.map(l => `${l.name}${l.degree ? ` (${OUTCOME_LABELS[l.degree].toLowerCase()})` : ''} −${l.final}`).join(', ')
-                const outcome = resolved.entries.length ? await applyRef.current(resolved.entries, proposal.id) : 'empty'
-                if (outcome === 'applied' || outcome === 'local' || outcome === 'empty') {
-                    setToast({ text: tr(`Automático · ${proposal.title}: ${summary}.`, `Automatic · ${proposal.title}: ${summary}.`) })
-                }
+                if (resolved.ok) await autoApplyResolved(proposal, resolved)
             }
         }).catch(() => { /* a rolagem segue no feed; o mestre aplica pela revisão */ })
-    }), [])
+    }), [checkSaves, autoApplyResolved])
 
     const undoLastDamage = async () => {
         const last = lastDamage
@@ -630,7 +687,8 @@ export const InitiativePage = () => {
                     setAutoOn(on)
                     try { localStorage.setItem(AUTO_KEY, on ? '1' : '0') } catch { /* só nesta sessão */ }
                 }} />} label={<Typography variant="body2">
-                    {tr('Aplicar sozinho o dano sem decisão pendente (ataque contra CA, projéteis)', 'Apply damage with no pending decision automatically (attacks vs. AC, missiles)')}
+                    {tr('Aplicar sozinho o dano sem decisão pendente (ataque contra CA, projéteis, salvaguarda básica)', 'Apply damage with no pending decision automatically (attacks vs. AC, missiles, basic saves)')}
+                    {waitingSaves > 0 && tr(` · aguardando ${waitingSaves} salvaguarda(s)`, ` · waiting for ${waitingSaves} save(s)`)}
                 </Typography>} />
             )}
 

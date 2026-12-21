@@ -5,6 +5,7 @@ import { computeDamage } from './damage'
 import type { DamageEntry } from './damagePlan'
 import { DAMAGE_TYPES } from './defenses'
 import { armorClass, autoHit, degreeOfSuccess, strikeDamage, uniformType, type Degree } from './resolution'
+import { adjustSaveDegree } from './saveUpgrades'
 import type { CombatantView } from './types'
 
 // Aplicação automática (etapa 7): só o que não pede decisão de ninguém. Qualquer dúvida devolve o motivo e a
@@ -49,6 +50,56 @@ export function autoResolve(roll: TableRoll, views: ReadonlyMap<string, Combatan
         }
         const final = computeDamage({ amount, type, outcome: 'none' }, view.defense).final
         lines.push({ name: view.combatant.name, degree, final })
+        if (final > 0) entries.push({ view, amount: final })
+    }
+    return { ok: true, entries, lines }
+}
+
+/** O d20 e o bônus de um defensor: o do jogador vem do servidor; o do monstro, o mestre rolou na chegada. */
+export type SaveAnswer = { die: number; bonus: number }
+
+export type SaveResult = AutoResult | { ok: false; waiting: true; reason: string }
+
+/** A salvaguarda básica que a rolagem pede, ou null se não é uma que o automático conheça. */
+export function basicSave(roll: TableRoll) {
+    const t = roll.targeting
+    if (!t?.save || !t.dc || !roll.damage?.basic || roll.check || roll.rays || t.shots) return null
+    return { key: t.save, dc: t.dc }
+}
+
+/** Bônus de salvaguarda do monstro agora (sem ele, o encontro é antigo: revisão). */
+export function npcSaveBonus(view: CombatantView, key: 'fortitude' | 'reflex' | 'will'): number | null {
+    const base = view.combatant.saves?.[key]
+    return typeof base === 'number' ? base + view.mods.total[key] : null
+}
+
+/**
+ * Salvaguarda básica em área (AON 2297): um dano para todos, cada alvo com o próprio grau, Evasion e afins
+ * incluídos. Espera enquanto falta resposta de jogador; qualquer outra dúvida vai para a revisão.
+ */
+export function autoResolveSave(roll: TableRoll, views: ReadonlyMap<string, CombatantView>, combatId: string | null,
+    answers: ReadonlyMap<string, SaveAnswer>): SaveResult {
+    const save = basicSave(roll)
+    const t = roll.targeting
+    if (!save || !t || !roll.damage) return fail(tr('salvaguarda não básica', 'not a basic save'))
+    if (t.combatId !== combatId) return fail(tr('fora deste combate', 'outside this combat'))
+    const type = t.damageType ?? uniformType(roll)
+    if (!type || type === 'untyped' || !(DAMAGE_TYPES as readonly string[]).includes(type)) return fail(tr('tipo de dano a conferir', 'damage type to check'))
+    const lines: Array<{ name: string; degree?: Degree; final: number }> = []
+    const entries: DamageEntry[] = []
+    for (const id of t.ids) {
+        const view = views.get(id)
+        if (!view) return fail(tr('alvo fora do encontro', 'target not in the encounter'))
+        if (view.current <= 0) return fail(tr('alvo já caído', 'target already down'))
+        const answer = answers.get(id)
+        if (!answer) return { ok: false, waiting: true, reason: tr('aguardando salvaguarda', 'waiting for a save') }
+        const rolled = degreeOfSuccess(answer.die, answer.die + answer.bonus, save.dc)
+        if (!rolled) return fail(tr('d20 inválido', 'invalid d20'))
+        const pc = view.combatant.kind === 'pc'
+        const adjusted = adjustSaveDegree(rolled, save.key, view.combatant.kind === 'pc' ? view.combatant.saveFeatures : [], pc)
+        if (adjusted.review) return fail(adjusted.review === 'features' ? tr('características de salvaguarda desconhecidas', 'unknown save features') : adjusted.review)
+        const final = computeDamage({ amount: roll.damage.total, type, outcome: adjusted.degree }, view.defense).final
+        lines.push({ name: view.combatant.name, degree: adjusted.degree, final })
         if (final > 0) entries.push({ view, amount: final })
     }
     return { ok: true, entries, lines }

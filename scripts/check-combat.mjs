@@ -318,3 +318,40 @@ console.log('Revisão por raio e tipos por parcela OK')
     assert.ok(r.ok && r.entries[0].amount === 7 && !r.lines[0].degree)
     console.log('Aplicação automática OK')
 }
+{
+    // Evasion e afins (AON: "When you roll a success on a Reflex save, you get a critical success instead").
+    const { adjustSaveDegree, saveFeaturesOf } = await import('../src/modules/initiative-tracker/saveUpgrades.ts')
+    assert.deepEqual(saveFeaturesOf(['Evasion', 'Sneak Attack', 'Juggernaut', 'Evasion']), ['Evasion', 'Juggernaut'])
+    assert.equal(adjustSaveDegree('success', 'reflex', ['Evasion'], true).degree, 'critSuccess')
+    assert.equal(adjustSaveDegree('success', 'will', ['Evasion'], true).degree, 'success')
+    assert.equal(adjustSaveDegree('fail', 'reflex', ['Evasion'], true).degree, 'fail')
+    assert.equal(adjustSaveDegree('success', 'fortitude', ['Juggernaut'], true).degree, 'critSuccess')
+    // Improved Evasion mexe na falha (meio dano): revisão. No sucesso, o Evasion básico vale.
+    assert.ok(adjustSaveDegree('fail', 'reflex', ['Evasion', 'Improved Evasion'], true).review)
+    assert.equal(adjustSaveDegree('success', 'reflex', ['Evasion', 'Improved Evasion'], true).degree, 'critSuccess')
+    // Personagem sem a lista (encontro antigo): revisão. Monstro sem lista: grau rolado.
+    assert.equal(adjustSaveDegree('success', 'reflex', undefined, true).review, 'features')
+    assert.equal(adjustSaveDegree('success', 'reflex', undefined, false).review, undefined)
+
+    const { autoResolveSave, basicSave } = await import('../src/modules/initiative-tracker/autoApply.ts')
+    const defense = { immunities: [], weaknesses: {}, resistances: {}, temp: 0, current: 40 }
+    const v = (id, kind, extra = {}) => ({ combatant: { id, kind, name: id, ac: 20, saves: { reflex: 10 }, ...(kind === 'pc' ? { slug: id, saveFeatures: ['Evasion'] } : {}) },
+        current: 40, temp: 0, maxHp: 40, mods: { total: { reflex: 0, ac: 0 } }, shield: null, conditions: {}, defense, ...extra })
+    const views = new Map([['g', v('g', 'npc')], ['r', v('r', 'pc')], ['o', v('o', 'pc', { combatant: { id: 'o', kind: 'pc', slug: 'o', name: 'o', ac: 20 } })]])
+    const fireball = (ids) => ({ id: 'fb', targeting: { combatId: 'c1', ids, save: 'reflex', dc: 20, damageType: 'fire' },
+        damage: { total: 25, basic: true, parts: [{ label: '6d6', total: 25 }] } })
+    assert.deepEqual(basicSave(fireball(['g'])), { key: 'reflex', dc: 20 })
+    // Exemplo do plano: 25 de fogo; sucesso 12, falha 25, crítico 0. Evasion transforma o sucesso do ladino em 0.
+    let r = autoResolveSave(fireball(['g', 'r']), views, 'c1', new Map([['g', { die: 5, bonus: 10 }]]))
+    assert.ok(!r.ok && r.waiting)
+    r = autoResolveSave(fireball(['g', 'r']), views, 'c1', new Map([['g', { die: 12, bonus: 10 }], ['r', { die: 11, bonus: 10 }]]))
+    assert.ok(r.ok)
+    assert.deepEqual(r.lines.map(l => [l.degree, l.final]), [['success', 12], ['critSuccess', 0]])
+    assert.equal(r.entries.length, 1)
+    r = autoResolveSave(fireball(['g']), views, 'c1', new Map([['g', { die: 1, bonus: 10 }]]))
+    assert.ok(r.ok && r.lines[0].degree === 'critFail' && r.lines[0].final === 50)
+    // PC adicionado antes da lista de características: revisão, não espera para sempre.
+    r = autoResolveSave(fireball(['o']), views, 'c1', new Map([['o', { die: 11, bonus: 10 }]]))
+    assert.ok(!r.ok && !r.waiting)
+    console.log('Salvaguardas automáticas OK')
+}

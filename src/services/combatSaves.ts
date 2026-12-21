@@ -18,6 +18,32 @@ let started = false
 let live = false
 const refresh = () => listeners.forEach(fn => fn())
 
+function startChannel() {
+    if (started || !isSupabaseConfigured) return
+    started = true
+    void listenMesaChannel('combat', { save: refresh }, connected => {
+        live = connected
+        if (live) refresh()
+    })
+}
+
+/** Alguém respondeu (ou o canal reabriu): quem espera respostas relê. Fora do React (aplicação automática). */
+export function onSaveActivity(listener: () => void): () => void {
+    listeners.add(listener)
+    startChannel()
+    return () => { listeners.delete(listener) }
+}
+
+/** As salvaguardas pedidas por uma rolagem (só o GM). `null` = não deu para ler. */
+export async function fetchRollSaves(rollId: string): Promise<SaveRequest[] | null> {
+    if (!isSupabaseConfigured) return null
+    try {
+        const r = await fetch(stateApi('?combatSaves=&rollId=' + encodeURIComponent(rollId)))
+        const body = r.ok ? await r.json() : null
+        return Array.isArray(body?.saves) ? body.saves : null
+    } catch { return null }
+}
+
 /** Uma única assinatura por aparelho. O aviso nunca leva números privados. */
 export function useCombatSaves(slug?: string, rollId?: string) {
     const query = slug ? '?combatSaves=' + encodeURIComponent(slug)
@@ -37,13 +63,7 @@ export function useCombatSaves(slug?: string, rollId?: string) {
             }
         }
         listeners.add(read)
-        if (!started) {
-            started = true
-            void listenMesaChannel('combat', { save: refresh }, connected => {
-                live = connected
-                if (live) refresh()
-            })
-        }
+        startChannel()
         const stop = listenEncounters(read, connected => { if (connected) void read() })
         void read()
         const timer = window.setInterval(() => {
