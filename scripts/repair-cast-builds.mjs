@@ -44,7 +44,8 @@ const reader = { read: (path) => { if (!lists.has(path)) lists.set(path, readPub
 // Chaves da distribuição de perícias (treinos e aumentos), com o nível de cada uma.
 const SKILL_KEY = /^(skills-1|skills-int-\d+|skill-increase-\d+|class-skill-\d+|lore-background|background-skill)$|\/choice:(lore|swap-[a-z]+)$/
 const levelOf = (key) => {
-    if (/^(skills-1|class-skill-\d+|lore-background|background-skill)$/.test(key) || /^(heritage|ancestry)\//.test(key)) return 1
+    // `awarded:<id da AON>` é concessão da origem (herança, antecedente): o número da chave é o id, não o nível.
+    if (/^(skills-1|class-skill-\d+|lore-background|background-skill)$/.test(key) || /^(heritage|ancestry)\//.test(key) || key.startsWith('awarded:')) return 1
     const m = /-(\d+)(?:\/|$)/.exec(key)
     return m ? Number(m[1]) : 1
 }
