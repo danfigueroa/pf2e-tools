@@ -1936,6 +1936,35 @@ const synthFeat = (id, name, level, archetype, traits = ['Archetype'], extra = {
     const greatsword = fixture['items/weapons'].find((e) => e.item?.hands === '2' && /^base /i.test(e.item?.subcategory ?? ''))
     expect('implemento Weapon: arma de uma mão concedida', [implSlot?.kind, itemMatches(longsword, implSlot.itemFilter), itemMatches(greatsword, implSlot.itemFilter)], ['item', true, false])
     expect('chave do inventário passa no sanitizador', serverSanitize.sanitizeBuildState({ ...base(), inventory: [{ key: grantInventoryKey(ikonKey), item: longsword.id, qty: 1, acquired: 'given' }] })?.inventory.length, 1)
+    // Magia escolhida em talento. Entradas sintéticas com a id da AON (o recorte não traz estes talentos); o suplemento
+    // inato e as escolhas de foco são pela id.
+    const synth = (aon, name, traits, level = 1) => ({ id: `feat:${aon}`, name, type: 'feat', level, traits, aon: { id: aon }, remaster: true,
+        rules: [{ key: 'ChoiceSet', flag: 'spell', choices: { filter: [], itemType: 'spell', slugsAsValues: true } }] })
+    const dragonSpit = synth('feat-941', 'Dragon Spit', ['Human'])
+    const diverse = synth('feat-6082', 'Diverse Mystery', ['Oracle'], 16)
+    const parallel = synth('feat-8323', 'Parallel Breakthrough', ['Psychic'], 6)
+    const spellRules = buildRulesIndex([[dragonSpit, diverse, parallel], ...Object.values(fixture).filter(Array.isArray)], fixture['core/languages'])
+    // Dragon Spit (Character Guide pg. 12): um truque entre acid splash, electric arc, produce flame e ray of frost, inato arcano à vontade.
+    const spit = (choices = {}) => compileBuild({ ...hf, choices: { ...hf.choices, 'ancestry-feat-1': { id: dragonSpit.id }, ...choices } }, { ...ctx, rules: spellRules })
+    const spit0 = spit()
+    const spitChoice = spit0.innate.find((i) => i.from === dragonSpit.id)?.choices[0]
+    expect('Dragon Spit: inata arcana com a lista do texto', [spit0.innate.find((i) => i.from === dragonSpit.id)?.tradition, spitChoice?.options?.includes('spell:spell-1509'), spitChoice?.options?.length], ['arcane', true, 5])
+    expect('Dragon Spit: sem o aviso de magia escolhida', spit0.warnings.some((w) => /magia escolhida não entra/.test(w.message)), false)
+    const spit1 = spit({ [`${spitChoice.key}:0`]: { id: 'spell:spell-1509' } })
+    expect('Dragon Spit: o truque escolhido entra nas inatas, à vontade', spit1.innate.find((i) => i.from === dragonSpit.id)?.spells.map((x) => [x.id, x.uses]), [['spell:spell-1509', 0]])
+    // Diverse Mystery (Player Core 2 pg. 143): revelação inicial ou avançada de outro mistério, como magia de foco.
+    const oracle = fixture['core/classes'].find((c) => c.name === 'Oracle' && c.remaster !== false)
+    const diverseAt = (choices = {}) => compileBuild(base({ level: 16, class: { id: oracle.id, keyAttribute: 'cha' },
+        choices: { 'class-choice:mystery': { id: 'mystery:mystery-12' }, 'class-feat-16': { id: diverse.id }, ...choices } }), { ...ctx, rules: spellRules, classOptions: fixture['core/class-features'] })
+    const diverseChoice = diverseAt().focus.choices.find((c) => c.key === 'focus-choice:feat-6082')
+    expect('Diverse Mystery: outros mistérios (não o próprio), sem a revelação maior', [diverseChoice?.options.includes('spell:spell-2069'), diverseChoice?.options.includes('spell:spell-2066'), diverseChoice?.options.includes('spell:spell-2071')], [true, false, false])
+    expect('Diverse Mystery: a revelação escolhida vira magia de foco', diverseAt({ 'focus-choice:feat-6082': { id: 'spell:spell-2069' } }).focus.granted.some((g) => g.id === 'spell:spell-2069'), true)
+    // Parallel Breakthrough (Dark Archive Remastered pg. 25): o truque único de superfície de outra mente consciente.
+    const psychic = fixture['core/classes'].find((c) => c.name === 'Psychic' && c.remaster !== false)
+    const parallelChoice = compileBuild(base({ level: 6, class: { id: psychic.id, keyAttribute: 'int' },
+        choices: { 'class-choice:conscious-mind': { id: 'conscious-mind:conscious-mind-7' }, 'class-feat-6': { id: parallel.id } } }), { ...ctx, rules: spellRules, classOptions: fixture['core/class-features'] })
+        .focus.choices.find((c) => c.key === 'focus-choice:feat-8323')
+    expect('Parallel Breakthrough: truque de superfície de outra mente, não da própria', [parallelChoice?.options.includes('spell:spell-2550'), parallelChoice?.options.includes('spell:spell-2547')], [true, false])
     // Talento guardado como caseiro que o catálogo tem: compila como o do catálogo.
     const relinked = fighterAt(2, { choices: { 'skill-feat-2': { id: 'custom:assurance', name: 'Assurance' } } })
     expect('caseiro "Assurance" religado ao do catálogo', relinked.taken.find((t) => t.slot === 'skill-feat-2')?.entry.id.startsWith('feat:'), true)
