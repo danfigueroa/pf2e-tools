@@ -48,7 +48,7 @@ export async function pingDatabase() {
  * O id de quem fez o pedido (`Authorization: Bearer <jwt>`), ou `null`. O JWT é
  * conferido LOCALMENTE, contra as chaves públicas do projeto (ES256, guardadas em
  * cache pelo SDK) — nenhuma ida ao Auth por pedido. Esta função só IDENTIFICA: quem
- * barra (401/403) é `access.js`, e só com `AUTH_REQUIRED=1`.
+ * barra (401/403) é `access.js`.
  */
 export async function requestUserId(req) {
     return (await requestIdentity(req))?.userId ?? null
@@ -56,7 +56,7 @@ export async function requestUserId(req) {
 
 /**
  * Quem fez o pedido, com o que a autorização precisa saber além do id: se a sessão
- * é anônima (a de antes do login, que o servidor com `AUTH_REQUIRED` recusa) e o
+ * é anônima (a de antes do login, que o servidor recusa) e o
  * e-mail. Mesma conferência local do JWT de `requestUserId`.
  */
 export async function requestIdentity(req) {

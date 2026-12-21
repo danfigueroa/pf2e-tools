@@ -49,6 +49,8 @@ async function makeUser(name, { anonymous = false } = {}) {
     const client = createClient(url, publishable, { auth: { persistSession: false, autoRefreshToken: false } })
     if (anonymous) {
         const { data, error } = await client.auth.signInAnonymously()
+        // O projeto não aceita mais sessão anônima: a recusa do Auth já é a resposta certa.
+        if (error?.code === 'anonymous_provider_disabled') return
         if (error) throw error
         users[name] = { id: data.user.id, token: data.session.access_token }
         return
@@ -111,11 +113,33 @@ try {
     await db.from('mesa_members').insert({ mesa: MESA, user_id: users.gm.id, role: 'gm' })
     forgetMember(MESA, users.gm.id)
 
-    process.env.AUTH_REQUIRED = '1'
+    // Sem variável nenhuma o servidor tem de estar FECHADO; e num deploy da Vercel o `0` não abre.
+    delete process.env.AUTH_REQUIRED
+    const { guardCatalog } = await import('../api/_lib/saas.js')
+    const catalog = async (token, admin) => (await guardCatalog({ headers: token ? { authorization: `Bearer ${token}` } : {} }, admin))?.status ?? 200
+
+    console.log('Fechado por padrão')
+    for (const vercel of [false, true]) {
+        if (vercel) { process.env.VERCEL = '1'; process.env.AUTH_REQUIRED = '0' }
+        const where = vercel ? ' (Vercel com AUTH_REQUIRED=0)' : ''
+        for (const query of [{ encounter: 'none' }, { maps: '1' }, { maps: '1', gm: '1' }, { rolls: '1' }, { sheets: '1' }, { char: slugs[0] }]) {
+            expect(`${Object.keys(query)[0]} sem token → 401${where}`, (await call({ query })).status, 401)
+        }
+        for (const body of [{ action: 'encounter-save', map: null, state: {} }, { char: slugs[0], field: 'hp', data: {} }, { action: 'map-create', name: 'x' },
+            { action: 'roll-add', roll: {} }, { action: 'sheet-publish', json: {} }]) {
+            expect(`${body.action ?? 'estado'} sem token → 401${where}`, (await call({ method: 'POST', query: { gm: '1' }, body })).status, 401)
+        }
+        expect(`catálogo sem token → 401${where}`, await catalog(), 401)
+        expect(`catálogo com token falso → 401${where}`, await catalog('abc.def.ghi'), 401)
+        expect(`catálogo com conta → 200${where}`, await catalog(users.a.token), 200)
+        expect(`limpar cache é só do admin → 403${where}`, await catalog(users.gm.token, true), 403)
+    }
+    delete process.env.VERCEL
+    delete process.env.AUTH_REQUIRED
 
     console.log('Portão')
     expect('sem token → 401', (await call({ query: { char: slugs[0] } })).status, 401)
-    expect('anônimo → 401', (await call({ token: users.anon.token, query: { char: slugs[0] } })).status, 401)
+    if (users.anon) expect('anônimo → 401', (await call({ token: users.anon.token, query: { char: slugs[0] } })).status, 401)
     expect('logado sem convite → 403', (await call({ token: users.out.token, query: { char: slugs[0] } })).status, 403)
     expect('GM lê → 200', (await call({ token: users.gm.token, query: { char: slugs[0] } })).status, 200)
 
@@ -217,14 +241,12 @@ try {
     expect('ficha sem dono: A escreve → 403', (await hp(users.a.token, slugs[1])).status, 403)
     expect('jogador não atribui', (await call({ token: users.a.token, method: 'POST', body: { action: 'sheet-assign', char: slugs[1], user: users.a.id } })).status, 403)
     // Aparelho do app antigo (anônimo) que ficou em `mesa_members` não pode ser dono.
-    await db.from('mesa_members').insert({ mesa: MESA, user_id: users.anon.id })
-    forgetMember(MESA, users.anon.id)
-    expect('GM atribui a um anônimo → 400', (await call({ token: users.gm.token, method: 'POST', body: { action: 'sheet-assign', char: slugs[1], user: users.anon.id } })).status, 400)
+    if (users.anon) await db.from('mesa_members').insert({ mesa: MESA, user_id: users.anon.id })
+    if (users.anon) expect('GM atribui a um anônimo → 400', (await call({ token: users.gm.token, method: 'POST', body: { action: 'sheet-assign', char: slugs[1], user: users.anon.id } })).status, 400)
     const listed = (await call({ token: users.gm.token, query: { members: '1' } })).body.members ?? []
-    expect('lista marca o anônimo', listed.find((m) => m.userId === users.anon.id)?.anonymous, true)
+    if (users.anon) expect('lista marca o anônimo', listed.find((m) => m.userId === users.anon.id)?.anonymous, true)
     expect('lista não marca a conta', listed.find((m) => m.userId === users.a.id)?.anonymous, false)
-    await db.from('mesa_members').delete().eq('mesa', MESA).eq('user_id', users.anon.id)
-    forgetMember(MESA, users.anon.id)
+    if (users.anon) await db.from('mesa_members').delete().eq('mesa', MESA).eq('user_id', users.anon.id)
     expect('GM atribui a A → 200', (await call({ token: users.gm.token, method: 'POST', body: { action: 'sheet-assign', char: slugs[1], user: users.a.id } })).status, 200)
     expect('depois de atribuída, A escreve → 200', (await hp(users.a.token, slugs[1])).status, 200)
 
@@ -515,7 +537,7 @@ try {
     expect('agora o GM pode se rebaixar → 200', (await call({ token: users.gm.token, method: 'POST', body: { action: 'member-set-role', user: users.gm.id, role: 'player' } })).status, 200)
     expect('ex-GM perde o poder (cache invalidado) → 403', (await call({ token: users.gm.token, method: 'POST', body: { action: 'invite-create' } })).status, 403)
 
-    console.log('Cobrança desligada (comportamento de antes)')
+    console.log('Cobrança desligada (só no backend local)')
     process.env.AUTH_REQUIRED = '0'
     expect('rolagem com alvo exige dono real', (await roll(users.b.token, slugs[0], { combatId: crypto.randomUUID(), ids: ['m'] })).status, 403)
     expect('defesa exige membro real', (await call({ query: { combatSaves: slugs[0] } })).status, 403)

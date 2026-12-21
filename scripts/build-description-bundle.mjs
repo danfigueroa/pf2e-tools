@@ -2,7 +2,7 @@
 // `public/descriptions/<slug>.json`, com magias, talentos, habilidades e itens.
 //
 //   node --env-file=.env scripts/build-description-bundle.mjs                 # presets do repositório
-//   node --env-file=.env scripts/build-description-bundle.mjs --published https://<app>.vercel.app
+//   PF2E_TOKEN=<jwt> node --env-file=.env scripts/build-description-bundle.mjs --published https://<app>.vercel.app
 //   node --env-file=.env scripts/build-description-bundle.mjs --all           # retraduz tudo
 //   node scripts/build-description-bundle.mjs --lang en                        # em inglês (sem tradução)
 //
@@ -83,7 +83,9 @@ const PASSES = 3
 // --- Quais fichas ------------------------------------------------------------
 
 async function getJson(url) {
-  const r = await fetch(url)
+  // As fichas exigem login: `PF2E_TOKEN` é o access token de uma conta da mesa.
+  const token = process.env.PF2E_TOKEN
+  const r = await fetch(url, token ? { headers: { authorization: `Bearer ${token}` } } : undefined)
   if (!r.ok) throw new Error(`${url} → ${r.status}`)
   return r.json()
 }

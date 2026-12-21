@@ -2,17 +2,17 @@
 // cima do RLS), então a autorização mora aqui e nos handlers — nunca no cliente, que só
 // esconde botões.
 //
-// `AUTH_REQUIRED=1` liga a cobrança. Desligada (o padrão), o servidor se comporta como
-// antes do login: ninguém é recusado e o `gm=1` da query continua valendo. É o interruptor
-// do rollout — o servidor sobe antes do cliente novo e só vira a chave quando a mesa já
-// entrou por convite. Sem Supabase configurado não há como autenticar, então também não cobra.
+// A cobrança vem LIGADA sempre que há banco: esquecer uma variável não pode abrir o servidor.
+// `AUTH_REQUIRED=0` a desliga só fora da Vercel, para o modo local sem login; num deploy é
+// ignorada. Sem Supabase configurado não há dados nem como autenticar, então não cobra.
 
 import { supabase, isSupabaseConfigured, requestIdentity } from './supabase.js'
 import { isPlatformAdminUser } from './rules-store.js'
 
 import { accountStatus, expired, publicAccounts } from './saas.js'
 
-export const authRequired = () => publicAccounts() || process.env.AUTH_REQUIRED === '1' && isSupabaseConfigured()
+export const authRequired = () => publicAccounts()
+    || isSupabaseConfigured() && (!!process.env.VERCEL || process.env.AUTH_REQUIRED !== '0')
 
 const MEMBER_TTL_MS = 30_000
 const OWNER_TTL_MS = 15_000

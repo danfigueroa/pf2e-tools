@@ -11,13 +11,14 @@ export async function accountStatus(id) {
 }
 
 export async function guardCatalog(req, admin = false) {
-    if (!publicAccounts()) return null
+    // Import tardio: access.js importa este arquivo.
+    const { authRequired, isPlatformAdmin } = await import('./access.js')
+    if (!authRequired()) return null
     try {
         const user = await requestIdentity(req)
         if (!user || user.anonymous) return { status: 401, body: { error: 'Entre na sua conta para continuar' } }
-        if (!(await accountStatus(user.userId))?.active) return expired()
+        if (publicAccounts() && !(await accountStatus(user.userId))?.active) return expired()
         if (admin) {
-            const { isPlatformAdmin } = await import('./access.js')
             if (!await isPlatformAdmin(user.userId)) return { status: 403, body: { error: 'Sem permissão' } }
         }
         return null
@@ -27,9 +28,8 @@ export async function guardCatalog(req, admin = false) {
 }
 
 export async function catalogAllowed(req, res, admin = false) {
-    if (!publicAccounts()) return true
-    res.setHeader('Cache-Control', 'private, no-store')
     const denied = await guardCatalog(req, admin)
+    if (publicAccounts() || denied) res.setHeader('Cache-Control', 'private, no-store')
     if (!denied) return true
     res.status(denied.status).json(localizeBody(denied.body, langOf(req.query)))
     return false
