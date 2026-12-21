@@ -194,7 +194,14 @@ acordo com a AON, sem depender de import.
    - documentação: `ANALISE-PATHBUILDER.md` vira histórico; regras dos `AGENTS.md` que citam import ou upload do
      Pathbuilder são reescritas.
 1. **Personagens de teste feitos do zero no Criador** (mesa `arton-1515`, slugs `teste-*`, apagados no fim), um por
-   classe fora do elenco, com o arquétipo e as subclasses mais comuns. Nada de importar ficha do Pathbuilder.
+   classe fora do elenco, com o arquétipo e as subclasses mais comuns. Nada de importar ficha do Pathbuilder. Feito
+   (`ffcf3fa`, `a8e4b7a`, `3a92b8b`): `node --env-file=.env scripts/check-builder-classes.mjs --doc`, resultado em
+   [CLASSES-DO-ZERO.md](CLASSES-DO-ZERO.md). Achados levados ao passo 2:
+   - ChoiceSet de magia ou arma (`choices.itemType` `spell`/`weapon`) vira escolha de talento: Diverse Mystery (Oracle,
+     uma magia de foco de oracle de rank ≤ 3) e a arma concedida do Barrow's Edge (Exemplar).
+   - ChoiceSet com `predicate` é pedido sempre: a arma concedida do Barrow's Edge só existe com a origem "granted".
+   - Opções de subclasse aparecem repetidas no seletor sem edição escolhida (Way of the Drifter, inovações do Inventor,
+     eidolons): conferir `pickerEditions` com as duas edições do mesmo nome.
 2. **Conferir cada classe contra a página dela na AON**: características por nível, vagas de talento, graduações de
    perícia, defesas e armas, espaços de magia, foco, subclasse e escolhas internas. Rodar
    `node --env-file=.env scripts/check-builder-walk.mjs --class <X> --all-branches` e levar cada erro para este documento
