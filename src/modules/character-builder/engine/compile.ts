@@ -22,7 +22,7 @@ import { archetypeFamily, compileFeats, featHistory, ownedPredicate, rankTarget,
 import type { PrereqContext } from './prereqs'
 import { checkSpellChoices, compileArchetypeCasters, compileCasters, compileFocus, compileInnate, CLASS_FOCUS, focusGrants, focusPoolExtras, FOCUS_TRADITION_CHOICE, type FocusInfo } from './spells'
 import {
-    ADVANCED_SCHOOL_SPELL, adjustedClass, archetypeOfSubclass, AVENGER, BATTLE_CREED, BLOODRAGER, chosenSubclasses, DEITY_SUBCLASSES, subclassAdjustedClass, SUBCLASS_CLASS_DC, SUBCLASS_DEDICATIONS, SUBCLASS_GRANTS, VINDICATION, CLASS_ARCHETYPE, CLASS_ARCHETYPES, PALATINE_DETECTIVE,
+    ADVANCED_SCHOOL_SPELL, adjustedClass, archetypeOfSubclass, AVENGER, BATTLE_CREED, BLOODRAGER, LIGHT_MORTAR, chosenSubclasses, DEITY_SUBCLASSES, subclassAdjustedClass, SUBCLASS_CLASS_DC, SUBCLASS_DEDICATIONS, SUBCLASS_GRANTS, VINDICATION, CLASS_ARCHETYPE, CLASS_ARCHETYPES, PALATINE_DETECTIVE,
     QUICK_IDENTIFICATION, RUNELORD, selectedClassArchetype, WAR_MAGE,
 } from './classArchetypes'
 import { armorClass, BULK_LIMIT_BONUS, compileEquipment, GROUP_FEATURES } from './equipment'
@@ -149,7 +149,7 @@ function mythicDestinyWarnings(state: BuildState, taken: TakenFeat[], level: num
 
 
 /** Dedicações de arquétipo de classe por subclasse cujos ajustes o motor aplica (sem o aviso genérico). */
-const MODELED_SUBCLASS_DEDICATIONS = new Set(['feat:feat-7232', 'feat:feat-7256', 'feat:feat-7505', 'feat:feat-3267'])
+const MODELED_SUBCLASS_DEDICATIONS = new Set(['feat:feat-7232', 'feat:feat-7256', 'feat:feat-7505', 'feat:feat-3267', 'feat:feat-7958'])
 
 /** Variantes oferecidas em MesaRules que o motor ainda não aplica. */
 const UNCALCULATED_VARIANTS: [VariantKey, string, string][] = [
@@ -1107,6 +1107,19 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             ...(feats.mods.speed ? [part(tr('Talentos', 'Feats'), feats.mods.speed)] : []),
             ...(equipment.armor?.speedPenalty ? [part(tr('Armadura', 'Armor'), equipment.armor.speedPenalty)] : []),
             ...(adjust.speed ? [part(tr('Ajuste', 'Adjustment'), adjust.speed)] : [])]),
+    }
+    // Light mortar do Munitions Master (Battlecry! pg. 64): CA e CD do Launch são a CD de classe; PV 10 + (2 + INT) por nível;
+    // Dureza 5/10/15/20 no 1º/5º/10º/15º; Reflexos e Fortitude treinados (expert no 10º, mestre no 15º) pela INT; 2d6 e mais
+    // um dado no 5º e a cada 4 níveis. A Ficha não tem bloco de arma de cerco: os números vão no aviso.
+    if (subclassIds.has(LIGHT_MORTAR) && cls?.name === 'Inventor' && stats.classDC) {
+        const hp = 10 + (2 + mod.int) * level
+        const hardness = level >= 15 ? 20 : level >= 10 ? 15 : level >= 5 ? 10 : 5
+        const save = mod.int + level + 2 * (level >= 15 ? 3 : level >= 10 ? 2 : 1)
+        const dice = 2 + [5, 9, 13, 17].filter((l) => level >= l).length
+        const dc = stats.classDC.total
+        warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: 'class', message: tr(
+            `Light mortar (Battlecry! pg. 64): CA ${dc}, PV ${hp} (limiar ${Math.floor(hp / 2)}), Dureza ${hardness}, Fortitude e Reflexos +${save}; Launch ${dice}d6 de concussão em explosão de 3 m, Reflexos básico CD ${dc}. A modificação escolhida fica por conta da ficha.`,
+            `Light mortar (Battlecry! pg. 64): AC ${dc}, HP ${hp} (BT ${Math.floor(hp / 2)}), Hardness ${hardness}, Fortitude and Reflex +${save}; Launch ${dice}d6 bludgeoning in a 10-foot burst, basic Reflex DC ${dc}. Note the chosen modification on the sheet.`) })
     }
 
     // Sentidos: os da ancestralidade e os `Sense` de herança, talentos e concessões.

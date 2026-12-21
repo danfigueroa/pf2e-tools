@@ -732,6 +732,7 @@ var SUBCLASS_KEY_ATTRIBUTES = {
   [AVENGER]: ["str"]
 };
 var BATTLE_CREED = "doctrine:doctrine-6";
+var LIGHT_MORTAR = "innovation:innovation-4";
 var VINDICATION = "hunters-edge:hunters-edge-7";
 var DEITY_SUBCLASSES = /* @__PURE__ */ new Set([AVENGER, VINDICATION]);
 var chosenSubclasses = (choices, className) => new Set(Object.entries(choices).flatMap(([k, c]) => {
@@ -748,6 +749,10 @@ function subclassAdjustedClass(cls, subclasses) {
   }
   if (subclasses.has(BATTLE_CREED) && cls.name === "Cleric") {
     c = { ...c, features: (c.features ?? []).filter((f) => f.name !== "Resolute Faith" && f.name !== "Miraculous Spell") };
+  }
+  if (subclasses.has(LIGHT_MORTAR) && cls.name === "Inventor") {
+    const moved = { "Inventive Expertise": 7, "Inventive Mastery": 15 };
+    c = { ...c, features: (c.features ?? []).map((f) => moved[f.name] ? { ...f, level: moved[f.name] } : f).sort((a, b) => a.level - b.level) };
   }
   if (subclasses.has(VINDICATION) && cls.name === "Ranger") {
     const fixed = (c.trainedSkills?.fixed ?? []).map((k) => k === "nature" ? "religion" : k);
@@ -6665,7 +6670,7 @@ function mythicDestinyWarnings(state, taken, level, warnings) {
     ) });
   }
 }
-var MODELED_SUBCLASS_DEDICATIONS = /* @__PURE__ */ new Set(["feat:feat-7232", "feat:feat-7256", "feat:feat-7505", "feat:feat-3267"]);
+var MODELED_SUBCLASS_DEDICATIONS = /* @__PURE__ */ new Set(["feat:feat-7232", "feat:feat-7256", "feat:feat-7505", "feat:feat-3267", "feat:feat-7958"]);
 var UNCALCULATED_VARIANTS = [
   ["pwl", "Proficiency without Level", "GM Core pg. 85"],
   ["dualClass", "Dual-Class PCs", "Gamemastery Guide pg. 192"],
@@ -7604,6 +7609,17 @@ function compileSnapshot(state, baseCtx) {
       ...adjust.speed ? [part(tr("Ajuste", "Adjustment"), adjust.speed)] : []
     ])
   };
+  if (subclassIds.has(LIGHT_MORTAR) && cls?.name === "Inventor" && stats.classDC) {
+    const hp = 10 + (2 + mod.int) * level;
+    const hardness = level >= 15 ? 20 : level >= 10 ? 15 : level >= 5 ? 10 : 5;
+    const save = mod.int + level + 2 * (level >= 15 ? 3 : level >= 10 ? 2 : 1);
+    const dice = 2 + [5, 9, 13, 17].filter((l) => level >= l).length;
+    const dc = stats.classDC.total;
+    warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref: "class", message: tr(
+      `Light mortar (Battlecry! pg. 64): CA ${dc}, PV ${hp} (limiar ${Math.floor(hp / 2)}), Dureza ${hardness}, Fortitude e Reflexos +${save}; Launch ${dice}d6 de concuss\xE3o em explos\xE3o de 3 m, Reflexos b\xE1sico CD ${dc}. A modifica\xE7\xE3o escolhida fica por conta da ficha.`,
+      `Light mortar (Battlecry! pg. 64): AC ${dc}, HP ${hp} (BT ${Math.floor(hp / 2)}), Hardness ${hardness}, Fortitude and Reflex +${save}; Launch ${dice}d6 bludgeoning in a 10-foot burst, basic Reflex DC ${dc}. Note the chosen modification on the sheet.`
+    ) });
+  }
   const senses = [...ancestry?.ancestry?.senses ?? []];
   for (const sense of feats.mods.senses) if (!senses.some((x) => sense.toLowerCase().startsWith(x.toLowerCase()))) senses.push(sense);
   for (const key of Object.keys(state.choices)) {

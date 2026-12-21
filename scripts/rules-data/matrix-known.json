@@ -14,5 +14,6 @@
  "Cleric|magia.porDia": [{"branch": "doctrine:doctrine-6", "reason": "Battle Harbinger Spells per Day (Divine Mysteries pg. 272): no máximo dois espaços nos dois ranks mais altos, sem o 10º; a tabela é a do arquétipo, não a do Cleric."}],
  "Cleric|graduação.classDC": [{"branch": "doctrine:doctrine-6", "reason": "Battle Harbinger: CD de classe expert no 5º (Lesser Creed), mestre no 15º (True) e lendária no 19º (Final Creed), Divine Mysteries pg. 272."}],
  "Cleric|graduação.will": [{"branch": "doctrine:doctrine-6", "reason": "Battle Harbinger: sem Resolute Faith; Vontade a mestre só no 15º (True Creed), Divine Mysteries pg. 272."}],
+ "Inventor|graduação.classDC": [{"levels": [7, 8, 15, 16], "branch": "innovation:innovation-4", "reason": "Munitions Master (Battlecry! pg. 64): Inventive Expertise no 7º em vez do 9º e Inventive Mastery no 15º em vez do 17º."}],
  "Cleric|graduação.defense.unarmored": [{"branch": "doctrine:doctrine-6", "reason": "Battle Harbinger, Final Creed (19º): defesa sem armadura a mestre (Divine Mysteries pg. 272)."}]
 }

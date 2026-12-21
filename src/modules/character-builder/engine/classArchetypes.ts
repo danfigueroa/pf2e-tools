@@ -80,6 +80,9 @@ export const SUBCLASS_KEY_ATTRIBUTES: Record<string, AttributeKey[]> = {
 /** Battle Harbinger (Divine Mysteries pg. 272): a doutrina Battle Creed faz do Cleric o arquétipo de classe. */
 export const BATTLE_CREED = 'doctrine:doctrine-6'
 
+/** Munitions Master (Battlecry! pg. 64): a inovação Light Mortar faz do Inventor o arquétipo de classe. */
+export const LIGHT_MORTAR = 'innovation:innovation-4'
+
 /** Vindicator (War of Immortals pg. 64): o hunter's edge Vindication faz do Ranger o arquétipo de classe. */
 export const VINDICATION = 'hunters-edge:hunters-edge-7'
 
@@ -107,6 +110,12 @@ export function subclassAdjustedClass(cls: RuleEntry | undefined, subclasses: Se
     if (subclasses.has(BATTLE_CREED) && cls.name === 'Cleric') {
         // "You don't gain the Resolute Faith class feature. You don't gain the Miraculous Spell class feature."
         c = { ...c, features: (c.features ?? []).filter((f) => f.name !== 'Resolute Faith' && f.name !== 'Miraculous Spell') }
+    }
+    if (subclasses.has(LIGHT_MORTAR) && cls.name === 'Inventor') {
+        // "Inventive Expertise: You gain this class feature at 7th level instead of 9th"; "Inventive Mastery: … at 15th level
+        // instead of 17th".
+        const moved: Record<string, number> = { 'Inventive Expertise': 7, 'Inventive Mastery': 15 }
+        c = { ...c, features: (c.features ?? []).map((f) => (moved[f.name] ? { ...f, level: moved[f.name] } : f)).sort((a, b) => a.level - b.level) }
     }
     if (subclasses.has(VINDICATION) && cls.name === 'Ranger') {
         // "You are trained in Religion instead of Nature."
