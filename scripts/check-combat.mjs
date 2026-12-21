@@ -355,3 +355,14 @@ console.log('Revisão por raio e tipos por parcela OK')
     assert.ok(!r.ok && !r.waiting)
     console.log('Salvaguardas automáticas OK')
 }
+{
+    // Resultado público: impactos na ordem numérica, sem nada além de nome, grau e dano.
+    const { resultsFor } = await import('../src/services/combatResults.ts')
+    const list = [{ roll: 'r', phase: 'applied', public: { 'r.10': [{ name: 'C', damage: 1 }], 'r.2': [{ name: 'B', degree: 'fail', damage: 25 }], 'r.1': [{ name: 'A', damage: 0 }] } }]
+    assert.deepEqual(resultsFor(list, 'r').targets.map(t => t.name), ['A', 'B', 'C'])
+    assert.equal(resultsFor(list, 'x'), null)
+    const { handleEncounterRequest, isEncounterRequest } = await import('../api/_lib/encounter-handler.js')
+    assert.ok(isEncounterRequest('GET', { combatResults: '1' }, null) && isEncounterRequest('POST', {}, { action: 'combat-result' }))
+    assert.deepEqual(JSON.parse(JSON.stringify((await handleEncounterRequest('arton-1515', 'GET', { combatResults: '1' }, null, {})))).status ?? 200, 200)
+    console.log('Resultado público OK')
+}

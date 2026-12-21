@@ -5,6 +5,7 @@ import { Close as CloseIcon } from '@mui/icons-material'
 import { DiceTray } from '../motion/DiceTray'
 import { gold, mapChrome, MYTHIC_COLOR, MYTHIC_ON_DARK, onFrame } from '../theme'
 import { isOwnRoll, useTableRolls } from '../services/rolls'
+import { resultsFor, useCombatResults, type ResultDegree } from '../services/combatResults'
 import { basicSaveLine, partFormula, rayCritTotal, rayTotal, rollSummaryText, type RolledPart, type RollRay, type TableRoll } from '../dice/tableRoll'
 import { locale, tr } from '../i18n'
 
@@ -249,8 +250,28 @@ export const RollFeedLayer = memo(function RollFeedLayer() {
 const timeOf = (at: number) =>
     at ? new Date(at).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : ''
 
+// O grau do ataque é do atacante (acerto, erro); o da salvaguarda, do defensor.
+const ATTACK_DEGREE: Record<ResultDegree, string> = {
+    critSuccess: tr('acerto crítico', 'critical hit'), success: tr('acerto', 'hit'), fail: tr('erro', 'miss'), critFail: tr('erro crítico', 'critical miss'),
+}
+const SAVE_DEGREE: Record<ResultDegree, string> = {
+    critSuccess: tr('sucesso crítico', 'critical success'), success: tr('sucesso', 'success'), fail: tr('falha', 'failure'), critFail: tr('falha crítica', 'critical failure'),
+}
+
+/** O que a mesa vê do que o mestre aplicou: alvo, grau e dano. Desfeito aparece riscado. */
+const ResultLines = ({ roll, result }: { roll: TableRoll; result: NonNullable<ReturnType<typeof resultsFor>> }) => {
+    const labels = roll.check || roll.rays ? ATTACK_DEGREE : SAVE_DEGREE
+    const undone = result.phase === 'undone'
+    return (
+        <Typography variant="body2" sx={{ mt: 0.5, textDecoration: undone ? 'line-through' : undefined, overflowWrap: 'anywhere' }}>
+            → {result.targets.map((t) => `${t.name}${t.degree ? ` (${labels[t.degree]})` : ''}: ${t.damage}`).join(' · ')}
+            {undone && tr(' (desfeito)', ' (undone)')}
+        </Typography>
+    )
+}
+
 /** Uma linha das últimas rolagens: sem animação, com a conta inteira. Também a do histórico de rolagens. */
-export const HistoryRow = ({ roll }: { roll: TableRoll }) => (
+export const HistoryRow = ({ roll, result }: { roll: TableRoll; result?: ReturnType<typeof resultsFor> }) => (
     <Box sx={{ py: 1.25 }}>
         <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1, flexWrap: 'wrap' }}>
             <Typography sx={{ fontWeight: 700 }}>{roll.by || tr('Alguém', 'Someone')}</Typography>
@@ -313,12 +334,14 @@ export const HistoryRow = ({ roll }: { roll: TableRoll }) => (
                 <b>{roll.free.total}</b> — {partFormula(roll.free)} [{roll.free.dice.map((d) => d.value).join(', ')}]
             </Typography>
         )}
+        {result && <ResultLines roll={roll} result={result} />}
     </Box>
 )
 
 /** As últimas rolagens da mesa, para conferir depois que o cartão sumiu. */
 export const RollHistoryDrawer = ({ open, onClose }: { open: boolean; onClose: () => void }) => {
     const { rolls, ready } = useTableRolls()
+    const results = useCombatResults(open && rolls.some((r) => r.targeting))
     const navigate = useNavigate()
     return (
         <Drawer anchor="right" open={open} onClose={onClose} PaperProps={{ sx: { width: 'min(400px, 100vw)' } }}>
@@ -333,7 +356,7 @@ export const RollHistoryDrawer = ({ open, onClose }: { open: boolean; onClose: (
                     </Typography>
                 ) : (
                     <Stack divider={<Divider flexItem />}>
-                        {rolls.map((r) => <HistoryRow key={r.id} roll={r} />)}
+                        {rolls.map((r) => <HistoryRow key={r.id} roll={r} result={r.targeting ? resultsFor(results, r.id) : null} />)}
                     </Stack>
                 )}
                 <Button fullWidth sx={{ my: 1.5 }} onClick={() => { onClose(); navigate('/historico') }}>
