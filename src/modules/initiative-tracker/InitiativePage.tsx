@@ -1,5 +1,8 @@
 import { damageUndo } from './damageUndo'
-import { rememberReview, reviewedRolls } from './reviewedRolls'
+import { applyKey, planDamage, type DamageEntry } from './damagePlan'
+import { isSupabaseConfigured } from '../../services/supabase'
+import { applyCombatChanges, undoCombatChanges, type CombatChange } from '../../services/combatApply'
+import { forgetReview, rememberReview, reviewedRolls } from './reviewedRolls'
 import { useTableRolls } from '../../services/rolls'
 import { useRole } from '../../services/auth'
 import { monsterAttack, type DamageProposal } from './monsterAttack'
@@ -27,7 +30,7 @@ import { useInitiativeRolls } from './useInitiativeRolls'
 import { useMapSync } from './useMapSync'
 import { EncounterMapPicker } from './components/EncounterMapPicker'
 import { deleteImage } from '../../services/images'
-import { loadCharacter, onConflict } from '../../services/tableState'
+import { adoptField, flushPending, loadCharacter, onConflict, readLocal, refresh as refreshCharacter } from '../../services/tableState'
 import { searchCreatures } from '../../services/creatures'
 import { sanitizeCompanions } from '../character-viewer/companions'
 import { npcFromCreature } from './importCharacter'
@@ -371,11 +374,13 @@ export const InitiativePage = () => {
     const [lastDamage, setLastDamage] = useState<{
         turn: string
         entries: ReturnType<typeof damageUndo>[]
+        /** Aplicado pelo banco (`apply_combat_changes`): o desfazer vai pelo banco e vale entre aparelhos. */
+        applied?: { key: string; changes: CombatChange[] }
     } | null>(null)
     const turn = JSON.stringify([mapId, state.combatId, state.round, state.activeId])
     const undoable = lastDamage?.turn === turn && lastDamage.entries.every(e => e.matches(viewsById.get(e.id)))
 
-    const applyDamage = (entries: Array<{ view: CombatantView; amount: number; blockFrom?: number; destructive?: boolean }>) => {
+    const applyDamage = (entries: DamageEntry[]) => {
         const undo: ReturnType<typeof damageUndo>[] = []
         const broke: string[] = []
         for (const { view, amount, blockFrom, destructive } of entries) {
@@ -392,6 +397,78 @@ export const InitiativePage = () => {
         }
         if (undo.length) setLastDamage({ turn, entries: undo })
         if (broke.length > 0) setToast({ text: tr(`Escudo quebrou: ${broke.join(', ')}.`, `Shield broke: ${broke.join(', ')}.`) })
+    }
+
+    /** As fatias de PV, escudo e ações que o banco devolveu: a tela e a versão vista seguem o banco. */
+    const adoptPcChanges = (changes: CombatChange[], side: 'before' | 'after', fields: Record<string, number> | undefined) => {
+        for (const c of changes) {
+            if (c.kind === 'pc') adoptField(c.slug, c.field, c[side], fields?.[`${c.slug}/${c.field}`])
+        }
+    }
+
+    /**
+     * Dano confirmado na revisão, numa transação só no banco: confere o "antes" de cada alvo, grava monstros e
+     * personagens juntos e guarda o inverso para o desfazer entre aparelhos. A mesma rolagem não aplica duas vezes,
+     * nem de dois aparelhos. Sem banco, sem rede ou fora de um mapa salvo, cai no caminho de sempre (com versão).
+     */
+    const applyReviewed = async (entries: DamageEntry[], id: string) => {
+        const key = applyKey(id)
+        if (!isGm || !isSupabaseConfigured || !key || !(await cloud.settle())) return applyDamage(entries)
+        await flushPending()
+        const plans = entries.map(entry => ({ entry, plan: planDamage(entry, entry.view.combatant.kind === 'pc' ? {
+            hp: readLocal(entry.view.combatant.slug, 'hp'),
+            shield: readLocal(entry.view.combatant.slug, 'shield'),
+            actions: readLocal(entry.view.combatant.slug, 'actions'),
+        } : null) }))
+        const changes = plans.flatMap(p => p.plan.changes)
+        if (!changes.length) return
+        // Sem resposta, repete com a MESMA chave: se a primeira chegou, a segunda volta "duplicate".
+        const result = await applyCombatChanges(key, mapId, changes) ?? await applyCombatChanges(key, mapId, changes)
+        if (!result || result.status === 'invalid' || result.status === 'forbidden') return applyDamage(entries)
+        if (result.status === 'duplicate') {
+            await cloud.reload()
+            setToast({ text: tr('Esse resultado já foi aplicado (por este ou outro aparelho).', 'That result was already applied (on this or another device).') })
+            return
+        }
+        if (result.status === 'conflict') {
+            await cloud.reload()
+            for (const { entry } of plans) if (entry.view.combatant.kind === 'pc') void refreshCharacter(entry.view.combatant.slug)
+            setReviewed(forgetReview(id))
+            setToast({ text: tr('Os PV mudaram em outro aparelho. Nada foi aplicado: confira e confirme de novo.', 'HP changed on another device. Nothing was applied: check and confirm again.') })
+            return
+        }
+        if (result.status !== 'applied') return
+        adoptPcChanges(changes, 'after', result.fields)
+        await cloud.reload()
+        const broke = plans.filter(p => p.plan.block?.broke || p.plan.block?.destroyed).map(p => p.entry.view.combatant.name)
+        for (const { entry, plan } of plans) if (plan.downed) collectDowned(entry.view.combatant.id)
+        setLastDamage({
+            turn,
+            entries: plans.map(({ entry, plan }) => damageUndo(entry.view, plan.toCreature, plan.block)),
+            applied: { key, changes },
+        })
+        if (broke.length > 0) setToast({ text: tr(`Escudo quebrou: ${broke.join(', ')}.`, `Shield broke: ${broke.join(', ')}.`) })
+    }
+
+    const undoLastDamage = async () => {
+        const last = lastDamage
+        setLastDamage(null)
+        if (!last) return
+        if (!last.applied) {
+            for (const entry of last.entries) entry.restore()
+            return
+        }
+        const result = await undoCombatChanges(last.applied.key)
+        if (result?.status === 'applied') {
+            adoptPcChanges(last.applied.changes, 'before', result.fields)
+            await cloud.reload()
+            return
+        }
+        await cloud.reload()
+        setToast({ text: result?.status === 'conflict'
+            ? tr('Os alvos mudaram depois do dano: o desfazer não mexeu em nada.', 'The targets changed after the damage: undo changed nothing.')
+            : result?.status === 'duplicate' ? tr('Esse dano já foi desfeito.', 'That damage was already undone.')
+            : tr('Não deu para desfazer agora. Tente de novo.', 'Could not undo right now. Try again.') })
     }
 
     /** Bloqueio feito no próprio cartão: avisa quando quebra, com "Desfazer". */
@@ -472,7 +549,7 @@ export const InitiativePage = () => {
                 <Typography variant="h3" component="h1" sx={{ flex: '1 1 auto', fontFamily: displayFont, fontWeight: 700 }}>
                     {tr('Iniciativa', 'Initiative')}
                 </Typography>
-                <EncounterMapPicker mapId={mapId} onChange={switchMap} cloud={cloud} />
+                <EncounterMapPicker mapId={mapId} onChange={switchMap} cloud={cloud.status} />
             </Box>
 
             <EncounterToolbar
@@ -502,10 +579,7 @@ export const InitiativePage = () => {
             />
 
             {isGm && undoable && lastDamage && (
-                <Button fullWidth variant="outlined" sx={{ mb: 1 }} onClick={() => {
-                    for (const entry of lastDamage.entries) entry.restore()
-                    setLastDamage(null)
-                }}>
+                <Button fullWidth variant="outlined" sx={{ mb: 1 }} onClick={() => { void undoLastDamage() }}>
                     {tr('Desfazer último dano', 'Undo last damage')} · {lastDamage.entries.reduce((n, e) => n + e.lost, 0)} {tr('PV', 'HP')}
                 </Button>
             )}
@@ -635,6 +709,8 @@ export const InitiativePage = () => {
                             return
                         }
                         setReviewed(rememberReview(proposal.id, reviewed))
+                        void applyReviewed(entries, proposal.id)
+                        return
                     }
                     applyDamage(entries)
                 }}

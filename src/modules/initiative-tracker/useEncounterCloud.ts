@@ -22,7 +22,7 @@
 // laço proibido de "efeito lê a mesa e escreve na mesa": o que sobe nunca volta
 // como mudança, porque a versão baixada vira a referência (`lastJson`).
 
-import { useCallback, useEffect, useRef, useState, type Dispatch } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch } from 'react'
 import type { EncounterAction } from './encounterReducer'
 import type { EncounterState } from './types'
 import { loadEncounterSync, sanitizeEncounter, saveEncounter, saveEncounterSync } from './encounterStorage'
@@ -31,6 +31,17 @@ import { currentUserId } from '../../services/supabase'
 
 /** `local`: sem nuvem (sem banco, ou ainda não deu para saber). */
 export type CloudStatus = 'local' | 'saving' | 'saved' | 'offline'
+
+export interface EncounterCloud {
+    status: CloudStatus
+    /**
+     * Sobe o que estiver na junção e espera: `true` só se a nuvem tem exatamente o encontro desta tela. A aplicação
+     * transacional do combate confere o "antes" com a nuvem, então precisa dela em dia.
+     */
+    settle: () => Promise<boolean>
+    /** Relê a nuvem: o aviso do Realtime de uma gravação do próprio usuário é ignorado. */
+    reload: () => Promise<void>
+}
 
 const PUSH_DELAY = 800
 
@@ -64,7 +75,7 @@ export function useEncounterCloud(
     dispatch: Dispatch<EncounterAction>,
     /** A nuvem venceu um encontro daqui que tinha mudanças: quem chama oferece o "Desfazer". */
     onReplaced: (previous: EncounterState, mapId: string | null) => void,
-): CloudStatus {
+): EncounterCloud {
     const [status, setStatus] = useState<CloudStatus>('local')
     const stateRef = useRef(state)
     stateRef.current = state
@@ -225,5 +236,14 @@ export function useEncounterCloud(
         return () => document.removeEventListener('visibilitychange', onHide)
     }, [flush])
 
-    return status
+    const settle = useCallback(async (): Promise<boolean> => {
+        const s = sync.current
+        flush()
+        for (let i = 0; i < 80 && (s.inFlight || s.reconciling); i++) await new Promise((r) => setTimeout(r, 100))
+        return s.ready && !s.inFlight && !s.timer && !s.reconciling
+            && JSON.stringify(stateRef.current) === s.lastJson && !loadEncounterSync(s.mapId).dirty
+    }, [flush])
+    const reload = useCallback(() => reconcile(sync.current.mapId), [reconcile])
+
+    return useMemo(() => ({ status, settle, reload }), [status, settle, reload])
 }
