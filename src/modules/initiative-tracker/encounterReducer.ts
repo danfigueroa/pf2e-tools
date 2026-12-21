@@ -64,6 +64,8 @@ export type EncounterAction =
     | { type: 'sortByInitiative' }
     | { type: 'move'; id: string; dir: -1 | 1 }
     | { type: 'start'; combatId: string }
+    /** Combate já em andamento, começado antes de existir o id: sem ele a ficha não oferece alvos. */
+    | { type: 'identify'; combatId: string }
     /** `drop`: condições do PRÓXIMO combatente que devem sumir junto com o tique. */
     | { type: 'nextTurn'; drop: string[] }
     | { type: 'prevTurn' }
@@ -245,6 +247,9 @@ export function encounterReducer(state: EncounterState, action: EncounterAction)
                 combatants: state.combatants.map(c => c.kind === 'npc' ? { ...c, blockSpent: false } : c),
             }
         }
+
+        case 'identify':
+            return state.combatId || state.round < 1 || !state.activeId ? state : { ...state, combatId: action.combatId }
 
         case 'nextTurn':
             return state.activeId === null ? state : advance(state, action.drop)

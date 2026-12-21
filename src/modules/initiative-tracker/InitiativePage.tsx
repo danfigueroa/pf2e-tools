@@ -177,6 +177,12 @@ export const InitiativePage = () => {
         })
     }, []))
 
+    // Só com a nuvem em dia: antes disso, a mudança brigaria com a versão que ainda vai baixar.
+    const unidentified = isGm && cloud.status === 'saved' && !state.combatId && state.round > 0 && !!state.activeId
+    useEffect(() => {
+        if (unidentified) dispatch({ type: 'identify', combatId: crypto.randomUUID() })
+    }, [unidentified])
+
     /** Cada mapa tem o seu encontro: guarda o atual e abre o do outro. */
     const switchMap = (next: string | null) => {
         if (next === mapId) return

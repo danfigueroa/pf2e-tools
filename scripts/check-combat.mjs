@@ -46,6 +46,11 @@ const start = state => encounterReducer(state, { type: 'start', combatId: crypto
 const first = start({ ...emptyEncounter(), combatants: [old, npc] })
 assert.ok(first.combatId)
 assert.equal(sanitizeEncounter(encounterReducer(first, { type: 'nextTurn', drop: [] })).combatId, first.combatId)
+// Combate começado antes de existir o id ganha um ao abrir; o que já tem não troca, e encontro parado não ganha.
+const oldFight = { ...first, combatId: undefined }
+assert.equal(encounterReducer(oldFight, { type: 'identify', combatId: 'novo' }).combatId, 'novo')
+assert.equal(encounterReducer(first, { type: 'identify', combatId: 'novo' }).combatId, first.combatId)
+assert.equal(encounterReducer({ ...oldFight, round: 0, activeId: null }, { type: 'identify', combatId: 'novo' }).combatId, undefined)
 assert.equal(sanitizeEncounter({ ...first, combatId: 'invalid' }).combatId, undefined)
 const ended = encounterReducer(first, { type: 'endEncounter' })
 assert.equal(ended.combatId, undefined)

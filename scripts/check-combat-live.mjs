@@ -1,6 +1,6 @@
 // Combate com CONTAS REAIS: um mestre e dois jogadores, cada um com o próprio token, contra o banco de verdade.
 //
-//   node --env-file=.env scripts/check-combat-live.mjs [--hold <arquivo>]
+//   node --env-file=.env scripts/check-combat-live.mjs [--hold <arquivo> [--old]]
 //
 // Usa a mesa `arton-1515` com slugs `teste-live-*` e APAGA tudo no fim, mesmo se uma checagem falhar.
 // `--hold`: grava os acessos no arquivo e mantém os dados de pé até ele sumir (ou 10 min), para conferir no navegador.
@@ -129,7 +129,8 @@ try {
     mapId = made.body.map?.id
     if (!mapId) throw new Error('mapa de teste não criado')
     await post('gm', { action: 'map-visibility', id: mapId, private: false })
-    const state = { version: 1, combatId, round: 2, activeId: 'pa', combatants }
+    // `--old`: combate começado antes de existir o `combatId`; a Iniciativa do mestre tem de dar um a ele.
+    const state = { version: 1, ...(process.argv.includes('--old') ? {} : { combatId }), round: 2, activeId: 'pa', combatants }
     expect('mestre monta o encontro', (await post('gm', { action: 'encounter-save', map: mapId, state })).status, 200)
 
     if (!holdFile) {
