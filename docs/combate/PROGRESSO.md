@@ -37,3 +37,8 @@ Build e lint passaram, check-rolls passou com 23.873 verificações e check-comb
 1. Completar a etapa 4 com tipo de dano canônico por parcela, inclusive dano misto, e suportar vários raios. Conservar o caminho manual quando faltar informação. Vincular também ações privadas do NPC, sem publicar o modificador.
 2. Expandir as solicitações a habilidades de monstro e à reação do jogador para escudo. Usar a fila persistente também para reabrir ações além da janela do feed e encerrar as que já receberam aplicação. Resolver a duplicação entre aparelhos antes de dispensar a confirmação.
 3. Seguir as etapas 5–8 do plano, em especial controle de versão nas escritas comuns, aplicação transacional, desfazer pelo mestre, resultados públicos e estatísticas. O feed não é autorização para gravar PV.
+
+## Complemento de planejamento das magias
+
+- 94f71cf — documentação das respostas compartilhadas, escudo e reversão local.
+- 1a06eab — [Magias com múltiplos alvos](MAGIAS.md) amplia as etapas 4–8. Começar pela matriz de cobertura do catálogo completo, incluindo suplementos, variantes e elevação. Os oito exemplos da AON são casos de teste. A relação entre disparo, alvo, teste e dano precisa ser implementada antes de habilitar o vínculo de vários raios. A seleção de áreas básicas já existe na forma de lista. Geometria, cadeias e agrupamento de projéteis continuam planejados.
