@@ -22,11 +22,40 @@ export function strikeDamage(degree: Degree, hit: number, critical = hit * 2) {
     return degree === 'critSuccess' ? critical : degree === 'success' ? hit : 0
 }
 
+type Roll = import('../../dice/tableRoll').TableRoll
+
+/** O tipo único das parcelas, quando a ficha mandou o tipo canônico de todas e não há persistente. */
+export function uniformType(roll: Pick<Roll, 'damage' | 'targeting'>): string | undefined {
+    const types = roll.targeting?.types
+    const parts = roll.damage?.parts ?? []
+    if (!types || types.length !== parts.length || parts.some(p => p.persistent)) return roll.targeting?.damageType
+    return types.every(t => t && t === types[0]) ? types[0] : undefined
+}
+
+/**
+ * Uma revisão por raio: o raio i vai contra `shots[i]`, com o próprio d20 e o próprio dano.
+ * O id do raio (`<rolagem>.<n>`) marca a revisão de cada um separadamente.
+ */
+export function expandRays(roll: Roll): Roll[] {
+    const { rays, targeting } = roll
+    if (!rays) return [roll]
+    if (!targeting?.shots || targeting.shots.length !== rays.length) return []
+    return rays.map((ray, i) => {
+        const types = targeting.types && ray.damage.parts.length === targeting.types.length ? targeting.types : undefined
+        const one = { ...roll, id: `${roll.id}.${i + 1}`, rays: undefined, check: ray.check, damage: ray.damage,
+            sub: [roll.sub, `${i + 1}/${rays.length}`].filter(Boolean).join(' · '),
+            targeting: { combatId: targeting.combatId, ids: [targeting.shots![i]], ...(types ? { types } : {}) } }
+        const type = uniformType(one)
+        return type ? { ...one, targeting: { ...one.targeting, damageType: type } } : one
+    })
+}
+
 /** O feed antigo não identifica tipos canônicos. O mestre confere o tipo e a CD. */
-export function recentDamage(rolls: readonly import('../../dice/tableRoll').TableRoll[], attack: boolean, now: number) {
-    return rolls.flatMap(({ id, at, by, title, check, damage, initiative, rays }) => {
+export function recentDamage(rolls: readonly Roll[], attack: boolean, now: number) {
+    return rolls.flatMap(({ id, at, by, title, check, damage, initiative, rays, targeting }) => {
         if (initiative || rays || !damage || damage.total <= 0 || now - at > 600_000 || at > now + 60_000) return []
-        if (damage.parts.length !== 1 || damage.parts[0].persistent) return []
+        // Várias parcelas só com o tipo canônico de cada uma, todas iguais (o diálogo aplica um tipo).
+        if (damage.parts.length !== 1 ? !uniformType({ damage, targeting }) : damage.parts[0].persistent) return []
         if (attack ? !check || !damage.crit || damage.basic : check || !damage.basic) return []
         return [{ id, at, by, title, check, damage }]
     }).slice(0, 5)

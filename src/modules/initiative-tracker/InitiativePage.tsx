@@ -3,7 +3,7 @@ import { rememberReview, reviewedRolls } from './reviewedRolls'
 import { useTableRolls } from '../../services/rolls'
 import { useRole } from '../../services/auth'
 import { monsterAttack, type DamageProposal } from './monsterAttack'
-import { recentDamage } from './resolution'
+import { expandRays, recentDamage } from './resolution'
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import {
     Box,
@@ -249,7 +249,7 @@ export const InitiativePage = () => {
         [views, selected],
     )
 
-    const proposals = isGm && state.combatId && state.activeId ? rolls.filter(r =>
+    const proposals = isGm && state.combatId && state.activeId ? rolls.flatMap(expandRays).filter(r =>
         r.targeting && r.targeting.combatId === state.combatId && !reviewed.includes(r.id)
         && r.targeting.ids.every(id => viewsById.has(id))
         && state.combatants.some(c => c.kind === 'pc' && c.slug === r.slug)

@@ -1,3 +1,4 @@
+import { uniformType } from '../resolution'
 import type { DamageProposal } from '../monsterAttack'
 import LocalFireDepartmentMark from '@mui/icons-material/LocalFireDepartment'
 import { useTargetChecks } from './useTargetChecks'
@@ -64,7 +65,7 @@ export const BulkDamageDialog = ({ open, onClose, targets, onApply, proposal }: 
     const fullScreen = useMediaQuery(theme.breakpoints.down('sm'))
 
     const [amount, setAmount] = useState(proposal?.damage ? String(proposal.damage.total) : '')
-    const [type, setType] = useState<string>(proposal?.damageType ?? DAMAGE_TYPES.find(t => t === proposal?.targeting?.damageType) ?? 'untyped')
+    const [type, setType] = useState<string>(proposal?.damageType ?? DAMAGE_TYPES.find(t => proposal && t === uniformType(proposal)) ?? 'untyped')
     const [defaultOutcome, setDefaultOutcome] = useState<SaveOutcome>('none')
     const [outcomes, setOutcomes] = useState<Record<string, SaveOutcome>>({})
     const [blocks, setBlocks] = useState<Record<string, boolean>>({})

@@ -168,3 +168,21 @@ assert.equal(classifySpell({ name: 'Bola de Fogo', rank: 3, traits: [], area: '2
 assert.equal(classifySpell({ name: 'X', rank: 1, traits: [], target: '1 creature', defense: 'AC and basic Fortitude', text: '2d6 fire damage' }).family, 'mixed')
 assert.ok(matrix.length > 2000 && new Set(matrix.map(r => r.id)).size === matrix.length)
 console.log('Matriz de magias e distribuição de disparos OK')
+const { expandRays, uniformType } = await import('../src/modules/initiative-tracker/resolution.ts')
+{
+    const ray = n => ({ check: { d20: n, mod: 10, total: n + 10 }, damage: { total: 7, crit: { total: 14 }, parts: [{ total: 7 }] } })
+    const cid = crypto.randomUUID()
+    const roll = { id: 'r', at: 1, by: 'X', title: 'Blazing Bolt', slug: 's', rays: [ray(5), ray(15)],
+        targeting: { combatId: cid, ids: ['a', 'b'], shots: ['b', 'a'], types: ['fire'] } }
+    const split = expandRays(roll)
+    assert.deepEqual(split.map(r => [r.id, r.targeting.ids[0], r.check.d20, r.targeting.damageType]), [['r.1', 'b', 5, 'fire'], ['r.2', 'a', 15, 'fire']])
+    assert.equal(recentDamage(split, true, 2).length, 2)
+    assert.deepEqual(expandRays({ ...roll, targeting: { ...roll.targeting, shots: ['a'] } }), [])
+    assert.equal(uniformType({ damage: { parts: [{}, {}] }, targeting: { types: ['fire', 'fire'] } }), 'fire')
+    assert.equal(uniformType({ damage: { parts: [{}, {}] }, targeting: { types: ['fire', 'cold'] } }), undefined)
+    assert.equal(uniformType({ damage: { parts: [{}, { persistent: true }] }, targeting: { types: ['fire', 'fire'] } }), undefined)
+    const mixed = { at: 1, check: { d20: 3 }, damage: { total: 9, crit: { total: 18 }, parts: [{}, {}] }, targeting: { types: ['fire', 'fire'] } }
+    assert.equal(recentDamage([mixed], true, 2).length, 1)
+    assert.equal(recentDamage([{ ...mixed, targeting: { types: ['fire', ''] } }], true, 2).length, 0)
+}
+console.log('Revisão por raio e tipos por parcela OK')
