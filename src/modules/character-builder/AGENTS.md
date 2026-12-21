@@ -11,6 +11,7 @@
 - Salve os rascunhos por mesa para isolá-los conforme as mesmas regras de acesso das fichas publicadas.
 - Publique somente após a confirmação em **Aplicar na mesa** para que sair do editor preserve a ficha que a mesa usa.
 - Converta pré-requisitos não cumpridos e efeitos sem suporte em avisos para permitir escolhas sem inventar números.
+- Trave o aumento de perícia acima do teto do nível (mestre do 7º, lendário do 15º; `blocked` da vaga) e descarte a escolha antiga que o ultrapassa, deixando a vaga em aberto com aviso, porque o teto é regra fechada do livro (decisão do usuário), não pré-requisito discutível.
 - Deixe o conteúdo caseiro da mesa para a F9 e use o catálogo atual de relíquias da Ficha para preservar os personagens publicados.
 - Valide o `BuildState` com `sanitize.ts` no cliente e `build-sanitize.js` no servidor, com os mesmos casos no `check-builder`, porque o servidor não importa TS.
 - Mude o formato do `BuildState` subindo `schema` e convertendo em `migrateBuildState` dos dois lados, para que builds antigos continuem abrindo.
