@@ -358,3 +358,5 @@ O custo vem da **própria AON** (`actions`, `traits`, `trigger`, `frequency`, e 
 - Mantenha a escolha de alvo opcional e restrita à abertura do diálogo e ao combate. Raios e projéteis só levam vínculo com destino em todos os índices (`targeting.shots`); faltando um, a rolagem vai livre.
 - Envie `targeting.types` com `partTypes` sobre os MESMOS componentes rolados: ele repete as junções de `fitParts`, senão o tipo cai na parcela errada.
 - Limite de alvos vem de `spellTargetRule` (gerado da matriz), nunca do texto traduzido; regenere com `scripts/combat-spell-matrix.mjs` após reimportar o catálogo.
+- Teste que só o texto da magia diz vem de `textTest` da mesma regra; nome novo só entra em `TEXT_CHECKED` (`castPlan.ts`) depois de lido na AON, porque o automático tira PV sem o mestre conferir.
+- Parcela que não é do lançamento (Sustentar, poça, crítico, extra contra um traço) fica desligada em `castParts.ts`, porque tudo que vai ligado soma no dano aplicado. O `check-heightening` confere os ids.
