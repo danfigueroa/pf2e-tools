@@ -99,7 +99,8 @@ export function useTargetChecks(targets: CombatantView[], setAmount: (v: string)
             {(failed || remote === null) && <Typography color="error">
                 {tr('Não foi possível confirmar a salvaguarda. Confira com o jogador.', 'Could not confirm the save. Check with the player.')}
             </Typography>}
-            {targets.some(t => !remote?.some(r => r.target_id === t.combatant.id)) &&
+            {/* A rolagem da ficha já traz o d20: sortear outro por cima trocaria o resultado do jogador. */}
+            {!(attack && proposal?.check) && targets.some(t => !remote?.some(r => r.target_id === t.combatant.id)) &&
                 <Button variant="outlined" onClick={roll} disabled={remote === undefined}>
                     {attack ? tr('Rolar ataque', 'Roll attack') : remote?.length
                         ? tr('Rolar pelos monstros', 'Roll for monsters') : tr('Rolar salvaguardas', 'Roll saves')}
