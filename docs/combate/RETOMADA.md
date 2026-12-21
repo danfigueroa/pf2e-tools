@@ -18,7 +18,7 @@ Execute o plano até concluir as etapas pendentes. Comece pelo estado atual do r
 
 ## Por onde continuar
 
-A revisão pelo mestre e o desfazer local já existem. As quatro migrations de combate (`acoes_de_combate`, `respostas_de_combate`, `disparos_de_combate`, `aplicacao_de_combate`) foram testadas com rollback e **não estão aplicadas**. Um registro capturado ou uma rolagem no feed não prova que os PV foram alterados. Nunca reaplique registros antigos ao iniciar a automação.
+A revisão pelo mestre e o desfazer local já existem. As migrations de combate estão **aplicadas em produção** (autorizado pelo usuário em 2026-12-21). Migration nova continua passando por `check-migrations --combat` antes do `db push`. Um registro capturado ou uma rolagem no feed não prova que os PV foram alterados. Nunca reaplique registros antigos ao iniciar a automação.
 
 Feito da etapa 4 (detalhes e hashes em PROGRESSO.md): matriz do catálogo ([MATRIZ.md](MATRIZ.md)), `castPlan`, vínculo raio → alvo e projétil → alvo, tipos por parcela, `combat_hits`, limite de alvos na ficha e revisão por raio ou por alvo na Iniciativa.
 
@@ -27,7 +27,7 @@ Próximos passos, em ordem:
 1. (Feito em be50637, ver PROGRESSO.md.) Na revisão de um raio, o botão Rolar ataque ainda sorteia outro d20 por cima do da ficha: esconder quando a proposta já traz o teste.
 2. Reduzir as entradas `pending` da matriz por fonte (comece por Player Core e Impossible Magic), sempre conferindo na AON e com teste por exceção. Cadeia (Chain Lightning), sobreposição (Falling Stars), alvo variável (Heal) e salvaguarda não básica com efeito por grau (Fear) ainda não têm fluxo próprio.
 3. Ações privadas de criaturas: usar `castPlan` no bloco do monstro (magias inatas e habilidades), sem publicar o modificador; respostas e reações por defensor; fila persistente (`combat_actions`/`combat_hits`) reabrindo pendências além da janela do feed.
-4. Etapa 6: versão nas gravações comuns, função transacional (`apply_combat_changes`/`undo_combat_changes`), rota e serviço já existem (ver PROGRESSO.md). **Comece por ligá-los à confirmação da revisão**, seguindo os quatro passos no fim de PROGRESSO.md. Depois registrar o memorial em `combat_actions.result` e o estado `applied`/`undone`. Só então ligar a escrita automática.
+4. Etapa 6 concluída (ver PROGRESSO.md): a revisão confirma pelo banco, desfaz entre aparelhos e registra memorial e fase. Próximo: a aplicação automática (etapa 7) só para rolagens novas e seguras, com a mesma chave.
 5. Etapas 7 e 8: dano misto por instância, exceções, resultados públicos e estatísticas. Confira os critérios de todas as etapas, inclusive as parcialmente implementadas.
 
 ## Como entregar e manter a continuidade
