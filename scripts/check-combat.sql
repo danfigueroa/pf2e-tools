@@ -44,6 +44,18 @@ begin
         then raise exception 'segunda resposta sobrescreveu a primeira'; end if;
     if not exists (select 1 from public.combat_actions where roll_id=rid||'-save' and phase='review' and revision=2)
         then raise exception 'não avançou para revisão'; end if;
+    if (select count(*) from public.combat_hits where roll_id=rid||'-save' and test='save' and damage_group=1) <> 2
+        then raise exception 'impactos da área'; end if;
+    -- Três raios em dois alvos: um impacto por raio, grupos de dano separados, ordem da conjuração.
+    insert into public.rolls(id,mesa,at,slug,roll) values (rid||'-rays','arton-1515',44,'teste-combate',
+        jsonb_build_object('id',rid||'-rays','slug','teste-combate','rays','[{},{},{}]'::jsonb,'targeting',
+            jsonb_build_object('combatId',cid,'ids','["m","p"]'::jsonb,'shots','["p","m","m"]'::jsonb)));
+    if (select string_agg(target_id||':'||damage_group, ',' order by hit) from public.combat_hits
+        where roll_id=rid||'-rays' and test='attack') is distinct from 'p:1,m:2,m:3' then raise exception 'raios'; end if;
+    insert into public.rolls(id,mesa,at,slug,roll) values (rid||'-bad','arton-1515',45,'teste-combate',
+        jsonb_build_object('id',rid||'-bad','slug','teste-combate','rays','[{},{}]'::jsonb,'targeting',
+            jsonb_build_object('combatId',cid,'ids','["m","p"]'::jsonb,'shots','["m"]'::jsonb)));
+    if exists (select 1 from public.combat_actions where roll_id=rid||'-bad') then raise exception 'raio sem alvo'; end if;
     delete from public.rolls where mesa='arton-1515' and id=rid;
     if exists (select 1 from public.combat_targets where roll_id=rid) then raise exception 'alvo órfão'; end if;
 end
