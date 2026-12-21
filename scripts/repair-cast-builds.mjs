@@ -43,11 +43,17 @@ const reader = { read: (path) => { if (!lists.has(path)) lists.set(path, readPub
 
 // Chaves da distribuição de perícias (treinos e aumentos), com o nível de cada uma.
 const SKILL_KEY = /^(skills-1|skills-int-\d+|skill-increase-\d+|class-skill-\d+|lore-background|background-skill)$|\/choice:(lore|swap-[a-z]+)$/
-const levelOf = (key) => {
-    // `awarded:<id da AON>` é concessão da origem (herança, antecedente): o número da chave é o id, não o nível.
-    if (/^(skills-1|class-skill-\d+|lore-background|background-skill)$/.test(key) || /^(heritage|ancestry)\//.test(key) || key.startsWith('awarded:')) return 1
-    const m = /-(\d+)(?:\/|$)/.exec(key)
-    return m ? Number(m[1]) : 1
+// Nível de uma chave de escolha, só pelos formatos de vaga conhecidos: número que é id (`awarded:heritage-262`,
+// `focus-choice:feat-902`, `innate:feat:feat-7292`) nunca vira nível. A escolha filha herda o nível da vaga-pai. Chave de
+// formato desconhecido para o script, em vez de ser descartada em silêncio.
+const SLOT_LEVEL = /^(?:(?:ancestry|archetype|class|general|skill|mythic|flexibility|paragon)-feat|skill-increase|skills-int|skills|class-skill|boosts|class-choice:(?:save|weapon-group))-(\d+)$/
+const LEVEL_ONE = /^(?:boosts-(?:ancestry|background)|lore-background|background-skill|class-choice:[a-z-]+|class-divine-font|focus-tradition|spell-attribute-[a-z-]+|spell-tradition|languages|heritage|ancestry|awarded:[a-z-]+-\d+|focus-choice:[a-z0-9:-]+|innate:[a-z0-9:-]+)$/
+export function levelOf(key) {
+    const parent = key.split('/')[0]
+    const m = SLOT_LEVEL.exec(parent)
+    if (m) return Number(m[1])
+    if (LEVEL_ONE.test(parent)) return 1
+    throw new Error(`chave de escolha sem nível conhecido: ${key}`)
 }
 // Chave mexida pelo jogador: o histórico guarda "<chave>: antes → depois".
 const editedKeys = (state) => new Set((state.history ?? []).filter((h) => h.by !== 'import').map((h) => /^([^:\s]+(?::[^:\s]+)?):/.exec(h.note ?? '')?.[1]).filter(Boolean))
@@ -111,11 +117,21 @@ for (const mesa of MESA_IDS.filter((m) => !onlyMesa || m === onlyMesa)) {
             const origin = { ...next.origin }
             // Origem guardada como caseira que o catálogo tem (antecedente legado importado antes de existir no catálogo).
             for (const field of ['ancestry', 'heritage', 'background']) {
-                if (!String(origin[field] ?? '').startsWith('custom:') || !fresh.origin[field] || String(fresh.origin[field]).startsWith('custom:')) continue
+                // Herança que o importador antigo não achou ficou só no texto caseiro, sem `origin.heritage` (Artisan Android).
+                if (origin[field] && !String(origin[field]).startsWith('custom:')) {
+                    if (origin.custom?.[field]) { const { [field]: _, ...rest } = origin.custom; origin.custom = Object.keys(rest).length ? rest : undefined }
+                    continue
+                }
+                if (!fresh.origin[field] || String(fresh.origin[field]).startsWith('custom:')) continue
                 notes.push(`origem religada: ${field} ${origin[field]} → ${fresh.origin[field]}`)
                 origin[field] = fresh.origin[field]
                 if (origin.custom) { const { [field]: _, ...rest } = origin.custom; origin.custom = Object.keys(rest).length ? rest : undefined }
                 for (const [k, v] of Object.entries(fresh.choices)) if (k.startsWith(`${field}`) && !(k in choices)) choices[k] = v
+            }
+            // Flaw voluntário: o do export (o antigo repetia o flaw da própria ancestralidade, Android: Carisma), salvo edição do jogador.
+            if (!edited.has('origin') && JSON.stringify(origin.voluntaryFlaws ?? []) !== JSON.stringify(fresh.origin.voluntaryFlaws ?? [])) {
+                notes.push(`flaws voluntários: ${JSON.stringify(origin.voluntaryFlaws ?? [])} → ${JSON.stringify(fresh.origin.voluntaryFlaws ?? [])}`)
+                origin.voluntaryFlaws = fresh.origin.voluntaryFlaws ?? []
             }
             if (!origin.deity && fresh.origin.deity) { origin.deity = fresh.origin.deity; notes.push(`divindade: ${fresh.origin.deity}`) }
             if (fresh.origin.custom?.deity && !origin.custom?.deity) origin.custom = { ...origin.custom, deity: fresh.origin.custom.deity }
@@ -135,6 +151,22 @@ for (const mesa of MESA_IDS.filter((m) => !onlyMesa || m === onlyMesa)) {
                 choices[sl.key] = { skills: [...(choices[sl.key]?.skills ?? []), `skill:${pick}`] }
                 notes.push(`vaga vazia ${sl.key} ← ${pick}`)
             }
+
+            // 3c. Magias: o rascunho antigo não tinha o grimório do Magus nem a preparação de alguns ranks. Só preenche o que
+            // falta (o que o jogador já escolheu fica), a partir do reimport.
+            const spellcasting = structuredClone(next.spellcasting ?? {})
+            const empty = (v) => v == null || (Array.isArray(v) && !v.length) || (typeof v === 'object' && !Array.isArray(v) && !Object.values(v).some((x) => Array.isArray(x) ? x.length : x))
+            for (const [key, caster] of Object.entries(fresh.spellcasting ?? {})) {
+                const mine = spellcasting[key] ?? (spellcasting[key] = {})
+                for (const [field, value] of Object.entries(caster)) {
+                    if (empty(value)) continue
+                    if (empty(mine[field])) { mine[field] = value; notes.push(`magias: ${key}.${field} do reimport`); continue }
+                    if (field === 'prepared' || field === 'repertoire') for (const [rank, list] of Object.entries(value)) {
+                        if (empty(mine[field][rank]) && !empty(list)) { mine[field][rank] = list; notes.push(`magias: ${key}.${field}[${rank}] do reimport`) }
+                    }
+                }
+            }
+            next = { ...next, spellcasting }
 
             // 4. Ajustes "(da Ficha)": fora o que o motor já calcula.
             const adjustments = draft.manual?.adjustments ?? []
