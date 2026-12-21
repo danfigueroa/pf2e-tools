@@ -25,9 +25,22 @@ const sizes = [
     { width: 440, label: tr('Normal', 'Normal'), icon: ViewWeek },
     { width: 720, label: tr('Expandido', 'Expanded'), icon: ViewAgenda },
 ]
-const bound = (px: number) => Math.round(Math.max(324, Math.min(900, px, window.innerWidth - 480)))
+const MODE_KEY = 'pf2e:map:sheet-mode'
+// O mapa guarda 480 px no desktop; no tablet, só 40% da tela (senão os três tamanhos davam a mesma largura).
+const mapReserve = () => Math.min(480, Math.max(240, window.innerWidth * 0.4))
+const bound = (px: number) => Math.round(Math.max(324, Math.min(900, px, window.innerWidth - mapReserve())))
 function initialWidth() {
     try { return bound(Number(localStorage.getItem(WIDTH_KEY)) || 440) } catch { return 440 }
+}
+/** Modo que a largura arrastada sugere. */
+const modeFor = (width: number) => width < 380 ? 0 : width >= Math.max(460, bound(600)) ? 2 : 1
+/** O modo escolhido é guardado à parte: tela estreita limita a largura, nunca o modo. */
+function initialMode() {
+    try {
+        const saved = Number(localStorage.getItem(MODE_KEY))
+        if (localStorage.getItem(MODE_KEY) !== null && [0, 1, 2].includes(saved)) return saved
+    } catch { /* sem storage */ }
+    return modeFor(initialWidth())
 }
 
 interface Props {
@@ -42,13 +55,26 @@ interface Props {
 /** Ficha compacta ao lado do mapa: o jogador acompanha o mapa e rola sem trocar de aba. */
 export const SheetPanel = ({ slug, onSlugChange, onCollapse, active, mine }: Props) => {
     const [width, setWidth] = useState(initialWidth)
+    const [mode, setModeState] = useState(initialMode)
     const armed = useArmed()
+    const setMode = (next: number) => {
+        setModeState(next)
+        try { localStorage.setItem(MODE_KEY, String(next)) } catch { /* só nesta visita */ }
+    }
+    /** Arrastar ou setas: a largura manda e o modo acompanha. */
     const resize = (px: number) => {
         const next = bound(px)
         setWidth(next)
+        setMode(modeFor(next))
         try { localStorage.setItem(WIDTH_KEY, String(next)) } catch { /* só nesta visita */ }
     }
-    const mode = width < 380 ? 0 : width >= Math.max(460, bound(600)) ? 2 : 1
+    /** Botão de tamanho: o modo vale mesmo quando a tela não comporta a largura dele. */
+    const pick = (i: number) => {
+        const next = bound(sizes[i].width)
+        setWidth(next)
+        setMode(i)
+        try { localStorage.setItem(WIDTH_KEY, String(next)) } catch { /* só nesta visita */ }
+    }
     useEffect(() => {
         const clamp = () => setWidth(initialWidth())
         window.addEventListener('resize', clamp)
@@ -118,9 +144,14 @@ export const SheetPanel = ({ slug, onSlugChange, onCollapse, active, mine }: Pro
             <Box role="separator" aria-label={tr('Largura da ficha', 'Sheet width')} aria-orientation="vertical" tabIndex={0}
                 aria-valuenow={width} aria-valuemin={324} aria-valuemax={bound(900)}
                 onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); e.preventDefault() }}
-                onPointerMove={e => { if (e.currentTarget.hasPointerCapture(e.pointerId)) setWidth(bound(window.innerWidth - e.clientX)) }}
+                onPointerMove={e => {
+                    if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
+                    const next = bound(window.innerWidth - e.clientX)
+                    setWidth(next)
+                    setModeState(modeFor(next))
+                }}
                 onPointerUp={e => resize(window.innerWidth - e.clientX)}
-                onPointerCancel={() => setWidth(initialWidth())}
+                onPointerCancel={() => { setWidth(initialWidth()); setModeState(initialMode()) }}
                 onKeyDown={e => {
                     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
                     e.preventDefault()
@@ -192,7 +223,7 @@ export const SheetPanel = ({ slug, onSlugChange, onCollapse, active, mine }: Pro
                 </Select>
                 {sizes.map(({ width: px, label, icon: Icon }, i) => (
                     <Tooltip key={px} title={label}>
-                        <IconButton size="small" aria-label={label} aria-pressed={mode === i} onClick={() => resize(px)}
+                        <IconButton size="small" aria-label={label} aria-pressed={mode === i} onClick={() => pick(i)}
                             sx={{ color: mode === i ? green.deepest : chrome.text, bgcolor: mode === i ? gold.bright : undefined,
                                 borderRadius: 1.5, '&:hover': { bgcolor: mode === i ? gold.bright : chrome.active } }}>
                             <Icon fontSize="small" />
