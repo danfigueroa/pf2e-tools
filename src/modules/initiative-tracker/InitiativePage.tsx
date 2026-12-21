@@ -1,4 +1,7 @@
 import { damageUndo } from './damageUndo'
+import { autoResolve } from './autoApply'
+import { OUTCOME_LABELS } from './damage'
+import { onRollArrival } from '../../services/rolls'
 import { applyKey, planDamage, type DamageEntry } from './damagePlan'
 import { isSupabaseConfigured } from '../../services/supabase'
 import { applyCombatChanges, undoCombatChanges, type CombatChange } from '../../services/combatApply'
@@ -17,7 +20,9 @@ import {
     DialogContent,
     DialogContentText,
     DialogTitle,
+    FormControlLabel,
     Snackbar,
+    Switch,
     Typography,
 } from '@mui/material'
 import { EncounterSkin } from './components/EncounterArt'
@@ -70,6 +75,10 @@ function describeAutoDamage(event: AutoDamage): string {
     })
     return tr(`${event.name} sofreu ${event.total} — ${event.source} (${parts.join(', ')})`, `${event.name} took ${event.total} — ${event.source} (${parts.join(', ')})`)
 }
+
+
+/** Preferência do aparelho do mestre (sem `mesaKey`): desligar a automação sem perder a revisão manual. */
+const AUTO_KEY = 'pf2e:initiative:auto-apply'
 
 export const InitiativePage = () => {
     const [state, dispatch] = useReducer(encounterReducer, undefined, loadEncounter)
@@ -411,9 +420,9 @@ export const InitiativePage = () => {
      * personagens juntos e guarda o inverso para o desfazer entre aparelhos. A mesma rolagem não aplica duas vezes,
      * nem de dois aparelhos. Sem banco, sem rede ou fora de um mapa salvo, cai no caminho de sempre (com versão).
      */
-    const applyReviewed = async (entries: DamageEntry[], id: string) => {
+    const applyReviewed = async (entries: DamageEntry[], id: string): Promise<'applied' | 'local' | 'duplicate' | 'conflict' | 'empty'> => {
         const key = applyKey(id)
-        if (!isGm || !isSupabaseConfigured || !key || !(await cloud.settle())) return applyDamage(entries)
+        if (!isGm || !isSupabaseConfigured || !key || !(await cloud.settle())) { applyDamage(entries); return 'local' }
         await flushPending()
         const plans = entries.map(entry => ({ entry, plan: planDamage(entry, entry.view.combatant.kind === 'pc' ? {
             hp: readLocal(entry.view.combatant.slug, 'hp'),
@@ -421,23 +430,23 @@ export const InitiativePage = () => {
             actions: readLocal(entry.view.combatant.slug, 'actions'),
         } : null) }))
         const changes = plans.flatMap(p => p.plan.changes)
-        if (!changes.length) return
+        if (!changes.length) return 'empty'
         // Sem resposta, repete com a MESMA chave: se a primeira chegou, a segunda volta "duplicate".
         const result = await applyCombatChanges(key, mapId, changes) ?? await applyCombatChanges(key, mapId, changes)
-        if (!result || result.status === 'invalid' || result.status === 'forbidden') return applyDamage(entries)
+        if (!result || result.status === 'invalid' || result.status === 'forbidden') { applyDamage(entries); return 'local' }
         if (result.status === 'duplicate') {
             await cloud.reload()
             setToast({ text: tr('Esse resultado já foi aplicado (por este ou outro aparelho).', 'That result was already applied (on this or another device).') })
-            return
+            return 'duplicate'
         }
         if (result.status === 'conflict') {
             await cloud.reload()
             for (const { entry } of plans) if (entry.view.combatant.kind === 'pc') void refreshCharacter(entry.view.combatant.slug)
             setReviewed(forgetReview(id))
             setToast({ text: tr('Os PV mudaram em outro aparelho. Nada foi aplicado: confira e confirme de novo.', 'HP changed on another device. Nothing was applied: check and confirm again.') })
-            return
+            return 'conflict'
         }
-        if (result.status !== 'applied') return
+        if (result.status !== 'applied') return 'local'
         adoptPcChanges(changes, 'after', result.fields)
         await cloud.reload()
         const broke = plans.filter(p => p.plan.block?.broke || p.plan.block?.destroyed).map(p => p.entry.view.combatant.name)
@@ -448,7 +457,39 @@ export const InitiativePage = () => {
             applied: { key, changes },
         })
         if (broke.length > 0) setToast({ text: tr(`Escudo quebrou: ${broke.join(', ')}.`, `Shield broke: ${broke.join(', ')}.`) })
+        return 'applied'
     }
+    const applyRef = useRef(applyReviewed)
+    applyRef.current = applyReviewed
+
+    // --- Aplicação automática (etapa 7) -------------------------------------
+    // Só rolagens que CHEGARAM depois de abrir a página (`onRollArrival`), nunca o feed antigo, e só o que
+    // `autoResolve` aceita sem decisão de ninguém. O resto fica na lista "Conferir". A chave da rolagem impede
+    // aplicar duas vezes, inclusive com dois aparelhos de mestre abertos. Uma fila: cada impacto é planejado sobre
+    // os PV que o anterior deixou.
+    const [autoOn, setAutoOn] = useState(() => localStorage.getItem(AUTO_KEY) !== '0')
+    const autoCtx = useRef({ isGm, autoOn, state, viewsById })
+    autoCtx.current = { isGm, autoOn, state, viewsById }
+    const autoQueue = useRef(Promise.resolve())
+    useEffect(() => onRollArrival((roll) => {
+        autoQueue.current = autoQueue.current.then(async () => {
+            for (const proposal of expandRays(roll)) {
+                // Um respiro para a tela (e as views) refletirem o impacto anterior.
+                await new Promise((r) => setTimeout(r, 0))
+                const { isGm: gm, autoOn: on, state: current, viewsById: byId } = autoCtx.current
+                if (!gm || !on || !current.activeId || reviewedRolls().includes(proposal.id)) continue
+                if (!current.combatants.some(c => c.kind === 'pc' && c.slug === roll.slug)) continue
+                const resolved = autoResolve(proposal, byId, current.combatId ?? null)
+                if (!resolved.ok) continue
+                setReviewed(rememberReview(proposal.id, reviewedRolls()))
+                const summary = resolved.lines.map(l => `${l.name}${l.degree ? ` (${OUTCOME_LABELS[l.degree].toLowerCase()})` : ''} −${l.final}`).join(', ')
+                const outcome = resolved.entries.length ? await applyRef.current(resolved.entries, proposal.id) : 'empty'
+                if (outcome === 'applied' || outcome === 'local' || outcome === 'empty') {
+                    setToast({ text: tr(`Automático · ${proposal.title}: ${summary}.`, `Automatic · ${proposal.title}: ${summary}.`) })
+                }
+            }
+        }).catch(() => { /* a rolagem segue no feed; o mestre aplica pela revisão */ })
+    }), [])
 
     const undoLastDamage = async () => {
         const last = lastDamage
@@ -582,6 +623,15 @@ export const InitiativePage = () => {
                 <Button fullWidth variant="outlined" sx={{ mb: 1 }} onClick={() => { void undoLastDamage() }}>
                     {tr('Desfazer último dano', 'Undo last damage')} · {lastDamage.entries.reduce((n, e) => n + e.lost, 0)} {tr('PV', 'HP')}
                 </Button>
+            )}
+
+            {isGm && state.combatId && (
+                <FormControlLabel sx={{ mb: 1, display: 'flex' }} control={<Switch size="small" checked={autoOn} onChange={(_, on) => {
+                    setAutoOn(on)
+                    try { localStorage.setItem(AUTO_KEY, on ? '1' : '0') } catch { /* só nesta sessão */ }
+                }} />} label={<Typography variant="body2">
+                    {tr('Aplicar sozinho o dano sem decisão pendente (ataque contra CA, projéteis)', 'Apply damage with no pending decision automatically (attacks vs. AC, missiles)')}
+                </Typography>} />
             )}
 
             {proposals.map(r => (
