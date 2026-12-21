@@ -234,6 +234,9 @@ export function resolveItems(state: BuildState, rules: RulesIndex, warnings: War
     })
 }
 
+/** Graus de uma família de itens na AON ("Elixir of Life (Lesser)", "Peachwood Weapon (Standard-Grade)"). */
+const GRADES = ['Minor', 'Lesser', 'Moderate', 'Greater', 'Major', 'True', 'Low-Grade', 'Standard-Grade', 'High-Grade']
+
 export function compileEquipment(state: BuildState, rules: RulesIndex, ctx: {
     level: number
     mod: Record<AttributeKey, number>
@@ -271,6 +274,13 @@ export function compileEquipment(state: BuildState, rules: RulesIndex, ctx: {
     const max = Math.floor((10 + str) * factor) + extra
     if (total > max) warnings.push({ code: 'OVER_BULK', level: 'warn', ref: 'equipment', message: tr(`Volume ${total} passa do máximo de ${max} (Player Core pg. 269).`, `Bulk ${total} is over the maximum of ${max} (Player Core pg. 269).`) })
     else if (total > encumberedAt) warnings.push({ code: 'ENCUMBERED', level: 'warn', ref: 'equipment', message: tr(`Volume ${total} acima de ${encumberedAt}: sobrecarregado (desajeitado 1, −10 pés).`, `Bulk ${total} over ${encumberedAt}: encumbered (clumsy 1, −10 feet).`) })
+
+    // Página do grupo sem grau (GM Core: "Elixir of Life" sem Minor, Lesser…): não tem preço nem efeito, e a Ficha não sabe
+    // quanto cura. O catálogo já a esconde; a que entrou antes pede a troca pelo grau.
+    const ungraded = items.filter((i) => i.entry?.item && !i.entry.item.price && !i.inv.customName
+        && GRADES.some((g) => rules.named(`${i.entry!.name} (${g})`).some((e) => !!e.item?.price)))
+    for (const i of ungraded) warnings.push({ code: 'ITEM_NO_GRADE', level: 'warn', ref: 'equipment', message: tr(
+        `${i.name} está sem grau: troque pelo grau certo (Minor, Lesser…), que tem preço e efeito.`, `${i.name} has no grade: replace it with the right grade (Minor, Lesser…), which has a price and an effect.`) })
 
     const invested = items.filter((i) => i.inv.invested).length
     if (invested > 10) warnings.push({ code: 'INVESTED_LIMIT', level: 'warn', ref: 'equipment', message: tr(`${invested} itens investidos; o limite é 10 (GM Core pg. 219).`, `${invested} invested items; the limit is 10 (GM Core pg. 219).`) })
