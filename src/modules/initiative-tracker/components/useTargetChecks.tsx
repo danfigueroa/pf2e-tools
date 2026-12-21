@@ -50,7 +50,7 @@ export function useTargetChecks(targets: CombatantView[], setAmount: (v: string)
         }])))
     }
 
-    const candidates = manual || proposal ? [] : recentDamage(rolls, attack, Date.now())
+    const candidates = manual || proposal ? [] : recentDamage(rolls.filter(r => !r.targeting), attack, Date.now())
     const controls = <Stack spacing={1.5} mb={2}>
         <TextField select size="small" label={tr('Resolução', 'Resolution')} value={mode}
             onChange={e => select(e.target.value as Mode)}>

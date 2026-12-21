@@ -1,3 +1,4 @@
+import { rememberReview, reviewedRolls } from './reviewedRolls'
 import { useTableRolls } from '../../services/rolls'
 import { useRole } from '../../services/auth'
 import { monsterAttack, type DamageProposal } from './monsterAttack'
@@ -103,7 +104,7 @@ export const InitiativePage = () => {
     const { isGm } = useRole()
     const { rolls } = useTableRolls()
     const [proposal, setProposal] = useState<DamageProposal | undefined>()
-    const [reviewed, setReviewed] = useState<string[]>([])
+    const [reviewed, setReviewed] = useState(reviewedRolls)
     const [selected, setSelected] = useState<Set<string>>(new Set())
     const [compact, setCompact] = useState(false)
     const [expanded, setExpanded] = useState<Set<string>>(new Set())
@@ -600,7 +601,14 @@ export const InitiativePage = () => {
                 onClose={() => { setProposal(undefined); setDialog(null) }}
                 targets={targets}
                 onApply={entries => {
-                    if (proposal) setReviewed(prev => [...prev.slice(-29), proposal.id])
+                    if (proposal && 'at' in proposal) {
+                        if (reviewedRolls().includes(proposal.id)) {
+                            setToast({ text: tr('Rolagem já conferida neste aparelho.', 'Roll already reviewed on this device.') })
+                            setReviewed(reviewedRolls())
+                            return
+                        }
+                        setReviewed(rememberReview(proposal.id, reviewed))
+                    }
                     applyDamage(entries)
                 }}
             />
