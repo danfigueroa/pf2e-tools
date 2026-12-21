@@ -27,6 +27,7 @@ import { Add, Remove, Casino as DiceIcon, WorkspacePremium, FitnessCenter, Backp
 import type { BuildInfo, SpellDescription, Weapon } from '../../../pathbuilder/types'
 import { chrome, displayFont, gold, green, greenInk, ink, rule, CONDITION_COLOR, MYTHIC_COLOR, PSYCHE_COLOR } from '../../../theme'
 import { characterMaxHp, signed, spellcasterStats } from '../helpers'
+import { defaultParts, partsByActions, skipsSave } from '../castParts'
 import { psycheApplies, psycheDamageBonus } from '../psyche'
 import { ampComponents, canAmpPsiCantrips, psiAmpFor } from '../psiAmps'
 import { convertTypes, hasConservation, isEnergySpell, type EnergyMode } from '../energy'
@@ -1536,7 +1537,7 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
     const [chosenActions, setChosenActions] = useState<number | null>(null)
     const nActions = range ? Math.min(range.max, Math.max(range.min, chosenActions ?? range.min)) : null
     // A salvaguarda chega TRADUZIDA ("Reflexos básico") — casa as duas línguas.
-    const basic = !!textSave || /\bbasic\b|básic/i.test(spell?.defense ?? '')
+    const basic = (!!textSave || /\bbasic\b|básic/i.test(spell?.defense ?? '')) && !skipsSave(request.name, nActions)
     const variantOpts = useMemo(() => variantOptionsFor(build), [build])
     const variant = nActions != null && castRank != null ? variantFor(request.name, castRank, nActions, variantOpts) : null
     // Blazing Bolt: um raio por ação, cada um contra um alvo diferente; o jogador pode disparar menos (um alvo só, com
@@ -1596,23 +1597,7 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
         return mode ? swapped.map((c) => (c.kind === 'damage' ? { ...c, types: convertTypes(c.types, mode) } : c)) : swapped
     }
     const components = variant?.components ?? buildComponents(ampOn)
-    // Dois componentes com a mesma fórmula e tipos diferentes costumam ser
-    // ALTERNATIVAS (Gouging Claw: cortante OU perfurante): só o primeiro liga.
-    // Persistente começa desligado: em magia ele costuma ser de um grau só (o
-    // 5d4 da Ignition é do sucesso crítico), e a prosa diz qual.
-    const defaultSelection = (list: ScaledComponent[]) => {
-        const on = new Set<number>()
-        const formulas = new Set<string>()
-        for (const c of list) {
-            if (c.uncertain || c.persistent) continue
-            const f = formatValue(c.value)
-            if (formulas.has(f)) continue
-            formulas.add(f)
-            on.add(c.id)
-        }
-        return on
-    }
-    const [selected, setSelected] = useState<Set<number>>(() => defaultSelection(components))
+    const [selected, setSelected] = useState<Set<number>>(() => defaultParts(request.name, components, nActions))
     const [map, setMap] = useState<0 | 1 | 2>(0)
     const [adjust, setAdjust] = useState(0)
 
@@ -1702,7 +1687,7 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
                                     if (v == null) return
                                     setChosenActions(v)
                                     const next = castRank != null ? variantFor(request.name, castRank, v, variantOpts)?.components : null
-                                    if (next) setSelected(defaultSelection(next))
+                                    if (next || partsByActions(request.name)) setSelected(defaultParts(request.name, next ?? components, v))
                                 }}
                                 fullWidth
                             >
@@ -1731,7 +1716,7 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
                                 onClick={() => {
                                     const next = !ampOn
                                     setAmpOn(next)
-                                    setSelected(defaultSelection(buildComponents(next)))
+                                    setSelected(defaultParts(request.name, buildComponents(next), nActions))
                                 }}
                                 sx={{ minHeight: 32 }}
                             />

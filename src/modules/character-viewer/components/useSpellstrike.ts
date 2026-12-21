@@ -1,30 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { fetchSpellDescription, getCachedSpell } from '../../../services/descriptions'
 import type { BuildInfo, SpellDescription } from '../../../pathbuilder/types'
-import { damageComponents, scaleSpell, type ScaledComponent } from '../heightening'
+import { damageComponents, scaleSpell } from '../heightening'
 import { actionRange, variantFor } from '../actionVariants'
+import { defaultParts } from '../castParts'
 import { legacyCharKey, slotsKeyFor } from '../charId'
 import { spellstrikeIssue, spellstrikeOptions, spellstrikeUsesAttack, type SpellstrikeOption } from '../spellstrike'
 import { useSpellSlots } from './useSpellSlots'
 import { ampComponents, canAmpPsiCantrips, psiAmpFor } from '../psiAmps'
-
-/**
- * Dano padrão: ligado o que não é persistente nem incerto, e de componentes com
- * a mesma fórmula só o primeiro (costumam ser ALTERNATIVAS — Gouging Claw:
- * cortante OU perfurante). Mesma regra do diálogo de magia.
- */
-export function defaultComponentSelection(list: ScaledComponent[]): Set<number> {
-    const on = new Set<number>()
-    const formulas = new Set<string>()
-    for (const c of list) {
-        if (c.uncertain || c.persistent) continue
-        const f = `${c.value.count}d${c.value.faces}+${c.value.flat}`
-        if (formulas.has(f)) continue
-        formulas.add(f)
-        on.add(c.id)
-    }
-    return on
-}
 
 /**
  * O que o Golpe precisa saber da magia escolhida para o Spellstrike: a lista de
@@ -80,7 +63,7 @@ export function useSpellstrike(build: BuildInfo, enabled: boolean, mythicPoints?
     // O que o jogador ligou vale para ESTA magia neste rank; trocar de magia volta ao padrão.
     const selectionKey = `${option?.id ?? ''}|${option?.rank ?? ''}|${spell ? 1 : 0}|${nActions ?? ''}|${ampOn ? 'amp' : ''}`
     const [picked, setPicked] = useState<{ key: string; on: Set<number> } | null>(null)
-    const selected = picked?.key === selectionKey ? picked.on : defaultComponentSelection(components)
+    const selected = picked?.key === selectionKey ? picked.on : defaultParts(option?.name ?? '', components, nActions)
     const toggle = (id: number) => {
         const next = new Set(selected)
         if (next.has(id)) next.delete(id)

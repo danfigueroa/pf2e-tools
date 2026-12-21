@@ -23,6 +23,25 @@ const { parseAonText } = await import('../api/_lib/aon-parse.js')
 const { buildScaling } = await import('../api/_lib/spell-scaling.js')
 const { scaleSpell, formatValue } = await import('../src/modules/character-viewer/heightening.ts')
 
+const { defaultParts, CAST_PARTS } = await import('../src/modules/character-viewer/castParts.ts')
+
+/** [magia, rank (null = base), ações, parcelas ligadas ao abrir o diálogo]: só o dano do lançamento vai para os PV do alvo. */
+const ON_CAST = [
+  ['Rend Magic', null, null, ['3d10']],
+  ['Sanguine Mist', null, null, ['6d6']],
+  ['Hydraulic Push', null, null, ['3d6']],
+  ['Ice Storm', 4, null, ['2d8', '2d8']],
+  ['Ice Storm', 6, null, ['3d8', '3d8']],
+  ['Mutilate', null, null, ['5d8']],
+  ['Holy Light', null, null, ['5d6']],
+  ['Live Wire', null, null, ['1d4', '1d4']],
+  ['Soul Cutter', null, 1, ['3d6']],
+  ['Soul Cutter', null, 2, ['6d6']],
+  ['Force Rain', null, 3, ['20']],
+  ['Gouging Claw', null, null, ['2d6']],
+  ['Fireball', null, null, ['6d6']],
+]
+
 /** [magia, rank conjurado, valores esperados por componente, na ordem da prosa] */
 const BOOK = [
   ['Fireball', 5, ['10d6']],
@@ -50,7 +69,7 @@ async function allSpells() {
       size: 5000,
       query: {
         bool: {
-          filter: [{ term: { category: 'spell' } }, { exists: { field: 'heighten' } }],
+          filter: [{ term: { category: 'spell' } }],
           must_not: [{ exists: { field: 'remaster_id' } }],
         },
       },
@@ -72,7 +91,7 @@ function spellOf(source) {
 
 const failures = []
 const spells = await allSpells()
-console.log(`${spells.size} magias com heightening no índice`)
+console.log(`${spells.size} magias no índice`)
 
 // 1. Casos do livro.
 for (const [name, rank, expected] of BOOK) {
@@ -83,6 +102,22 @@ for (const [name, rank, expected] of BOOK) {
   const ok = JSON.stringify(got) === JSON.stringify(expected)
   console.log(`${ok ? '✓' : '✗'} ${name} no ${rank}º: ${got.join(', ') || '(nada)'}${ok ? '' : `  — esperado ${expected.join(', ')}`}`)
   if (!ok) failures.push(`${name} no ${rank}º`)
+}
+
+// Parcelas do lançamento: o que o diálogo liga ao abrir, e todo id da tabela ainda existe no texto da AON.
+for (const [name, rank, actions, expected] of ON_CAST) {
+  const spell = spellOf(spells.get(name))
+  const list = scaleSpell(spell, rank ?? spell.level).components
+  const on = defaultParts(name, list, actions)
+  const got = list.filter((c) => on.has(c.id)).map((c) => formatValue(c.value))
+  if (JSON.stringify(got) !== JSON.stringify(expected)) failures.push(`${name} ao lançar: ${got.join(', ')}, esperado ${expected.join(', ')}`)
+}
+const lower = new Map([...spells].map(([name, source]) => [name.toLowerCase(), source]))
+for (const [name, entry] of Object.entries(CAST_PARTS)) {
+  const source = lower.get(name)
+  if (!source) { failures.push(`${name}: na tabela do lançamento, mas não no índice`); continue }
+  const ids = new Set(spellOf(source).scaling?.components.map((c) => c.id))
+  if ((Array.isArray(entry) ? entry : Object.values(entry).flat()).some((id) => !ids.has(id))) failures.push(`${name}: parcela do lançamento sumiu do texto`)
 }
 
 // 2–3. Identidade, monotonia e cobertura no índice inteiro.
