@@ -110,4 +110,6 @@ Limites: o servidor confere o antes/depois mandado pelo GM, não recalcula o dan
 
 - 2d86e107, 07b9a4c7 — ataque de monstro aplicado vai ao feed (decisão do usuário: o bônus pode aparecer): `monsterFeedRoll` leva bônus, d20, dados reais, tipo e a linha "→ alvo (grau): dano". Sem `targeting` nem `slug`, para não virar ação de combate nem contar para personagem. A aplicação passou a ser transacional (`applyTransactional` com a chave = id da prévia); duplicado e conflito não publicam. Conferido a 320px no feed. Efeito colateral: nas Estatísticas, essas rolagens contam pelo nome do monstro, como as do rolador livre do mapa.
 
+- 6e4983e4 — magia com cura ou PV temporários (Heal, Harm, Lay on Hands) ou da família `perTarget` não oferece alvos de combate: num aliado, o automático pediria a salvaguarda básica e aplicaria a cura como dano. O mestre aplica pela cura/dano manual.
+
 Falta: cobertura, rerrolagens; Evasion de monstros (o bloco da criatura não traz habilidades); ações de criaturas com `castPlan` e registro privado delas (para o pedido de bloqueio valer contra monstros); reduzir `pending` da matriz; teste com duas contas reais.
