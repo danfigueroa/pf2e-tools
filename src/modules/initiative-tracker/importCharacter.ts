@@ -1,7 +1,7 @@
 import type { BuildInfo } from '../../pathbuilder/types'
 import { charSlugFromName } from '../character-viewer/charId'
 import { totalHp } from '../character-viewer/helpers'
-import { perceptionCheck } from '../character-viewer/checks'
+import { perceptionCheck, saveCheck } from '../character-viewer/checks'
 import { NO_MODIFIERS } from '../character-viewer/conditions'
 import { parseResistanceStrings } from './defenses'
 import type { AonCreature } from '../../services/creatures'
@@ -55,6 +55,11 @@ export function pcFromBuild(
         klass: preset?.klass ?? build.class,
         level: build.level,
         initiative: 0,
+        saves: {
+            fortitude: saveCheck(build, 'fortitude', NO_MODIFIERS).total,
+            reflex: saveCheck(build, 'reflex', NO_MODIFIERS).total,
+            will: saveCheck(build, 'will', NO_MODIFIERS).total,
+        },
         ac: build.acTotal?.acTotal ?? 10,
         // Mesmo número da Ficha Virtual, bônus de item incluído (sem condições:
         // as do combatente são aplicadas no cartão).
@@ -95,6 +100,7 @@ export function npcFromCreature(creature: AonCreature, index = 0): NpcCombatant 
         level: creature.level,
         initiative: 0,
         ac: creature.ac,
+        saves: { fortitude: creature.saves.fort, reflex: creature.saves.ref, will: creature.saves.will },
         perception: creature.perception,
         maxHp,
         current: maxHp,
@@ -136,6 +142,7 @@ export function npcFromManual(input: {
     ac: number
     level: number
     initiative: number
+    saves?: NpcCombatant['saves']
     perception?: number
     /** Em inglês, como a AON manda ("Large") — vira a pegada do token no mapa. */
     size?: string
@@ -148,6 +155,7 @@ export function npcFromManual(input: {
         level: input.level,
         initiative: input.initiative,
         ac: input.ac,
+        saves: input.saves,
         perception: input.perception,
         maxHp,
         current: maxHp,

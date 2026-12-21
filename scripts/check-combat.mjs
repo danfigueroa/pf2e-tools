@@ -22,3 +22,14 @@ for (const [degree, hit, save] of [['critFail', 0, 50], ['fail', 0, 25], ['succe
 }
 assert.equal(strikeDamage('critSuccess', 25), 50)
 console.log('Graus, CA, ataques e salvaguardas básicas OK')
+const { sanitizeEncounter } = await import('../src/modules/initiative-tracker/encounterStorage.ts')
+const { npcFromManual, npcFromCreature } = await import('../src/modules/initiative-tracker/importCharacter.ts')
+const { npcFromScaled } = await import('../src/modules/monster-scaler/toCombatant.ts')
+const old = npcFromManual({ name: 'A', level: 1, ac: 12, maxHp: 20, initiative: 1 })
+const source = { name: 'B', hp: 20, saves: { fort: -1, ref: 0, will: 5 } }
+const npc = npcFromCreature(source)
+const scaled = npcFromScaled({ ...source, source, saves: { ...source.saves, ref: 12 } })
+const restored = sanitizeEncounter({ version: 1, combatants: [old, npc, scaled] }).combatants
+assert.equal(restored[0].saves, undefined)
+assert.deepEqual(restored[1].saves, { fortitude: -1, reflex: 0, will: 5 })
+assert.equal(restored[2].saves.reflex, 12)

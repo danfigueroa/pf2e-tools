@@ -25,6 +25,7 @@ import { loadPresetJson, presetKey, type CharacterPreset } from '../../character
 import { usePublishedSheets } from '../../character-viewer/usePublishedSheets'
 import { charSlugFromName } from '../../character-viewer/charId'
 import { parseCharacterJson } from '../../../pathbuilder/types'
+import { SAVES } from '../../character-viewer/checks'
 import { npcFromManual, pcFromBuild } from '../importCharacter'
 import { CREATURE_SIZES, type CreatureSize } from '../../battle-map/geometry'
 import { AonCreatureSearch } from './AonCreatureSearch'
@@ -309,6 +310,7 @@ const CharacterTab = ({
 const ManualTab = ({ onAdd }: { onAdd: (c: Combatant[]) => void }) => {
     const [name, setName] = useState('')
     const [hp, setHp] = useState('')
+    const [saves, setSaves] = useState<Record<string, string>>({})
     const [ac, setAc] = useState('')
     const [level, setLevel] = useState('')
     const [initiative, setInitiative] = useState('')
@@ -324,6 +326,9 @@ const ManualTab = ({ onAdd }: { onAdd: (c: Combatant[]) => void }) => {
         const base = {
             name: name.trim(),
             maxHp: parseInt(hp, 10),
+            saves: Object.fromEntries(Object.entries(saves)
+                .filter(([, value]) => /^[+-]?\d+$/.test(value) && Number.isSafeInteger(Number(value)))
+                .map(([key, value]) => [key, Number(value)])),
             ac: parseInt(ac, 10) || 10,
             level: parseInt(level, 10) || 0,
             initiative: parseInt(initiative, 10) || 0,
@@ -367,6 +372,12 @@ const ManualTab = ({ onAdd }: { onAdd: (c: Combatant[]) => void }) => {
                                 inputProps={{ inputMode: 'numeric' }} sx={{ fontWeight: 700, fontSize: 24, '& input': { textAlign: 'center', py: .25 } }} />
                         </Box>)}
                 </Box>
+                <Stack direction="row" spacing={1}>
+                    {SAVES.map(({ key, label }) => (
+                        <TextField key={key} size="small" label={label} value={saves[key] ?? ''}
+                            onChange={e => { if (/^[+-]?\d{0,3}$/.test(e.target.value)) setSaves({ ...saves, [key]: e.target.value }) }} />
+                    ))}
+                </Stack>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: .75, bgcolor: greenInk.main + '0E', px: 1.25, py: 1, borderRadius: 3 }}>
                     <Box sx={{ flex: 1, minWidth: 0, fontWeight: 600, overflowWrap: 'anywhere' }}>{tr('Quantidade', 'Amount')}</Box>
                     <IconButton disabled={count <= 1} aria-label={tr('Diminuir quantidade', 'Decrease amount')} onClick={() => setQuantity(String(count-1))}><Remove /></IconButton>

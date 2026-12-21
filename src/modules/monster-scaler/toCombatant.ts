@@ -30,6 +30,7 @@ export function npcFromScaled(
         level: monster.level,
         initiative: 0,
         ac: monster.ac,
+        saves: { fortitude: monster.saves.fort, reflex: monster.saves.ref, will: monster.saves.will },
         perception: monster.perception,
         maxHp,
         current: maxHp,

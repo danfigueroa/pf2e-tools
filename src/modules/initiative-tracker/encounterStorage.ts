@@ -122,8 +122,11 @@ function sanitizeCombatant(raw: unknown): Combatant | null {
     const c = raw as Record<string, unknown>
     if (typeof c.id !== 'string' || typeof c.name !== 'string') return null
 
+    const saves = Object.fromEntries(Object.entries(numberMap(c.saves)).filter(([key, value]) =>
+        ['fortitude', 'reflex', 'will'].includes(key) && Number.isSafeInteger(value)))
     const base = {
         id: c.id,
+        saves: Object.keys(saves).length ? saves : undefined,
         name: c.name,
         initiative: num(c.initiative),
         level: num(c.level),

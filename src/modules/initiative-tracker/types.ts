@@ -19,6 +19,8 @@ interface CombatantBase {
     /** Necessário para `computeConditionModifiers` (só Drenado usa nível). */
     level: number
     ac: number
+    /** Sem condições. Ausente em encontros antigos. */
+    saves?: Partial<Record<'fortitude' | 'reflex' | 'will', number>>
     /** Bônus de percepção, só como sugestão de iniciativa para o GM. */
     perception?: number
     delayed: boolean
