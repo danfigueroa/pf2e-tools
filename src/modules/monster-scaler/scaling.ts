@@ -485,7 +485,8 @@ export function scaleMonster(
     }
 
     // --- golpes ---
-    const parsedStrikes = source.statblock?.strikes ?? []
+    // A AON marca arma mágica com itálico em Markdown (`_greatsword_`): aqui o nome é texto puro.
+    const parsedStrikes = (source.statblock?.strikes ?? []).map((s) => ({ ...s, name: s.name.replace(/_/g, '').trim() }))
     const strikes: ScaledStrike[] = parsedStrikes.map((strike, index) => {
         const attackBase = strikeColumn(
             source.attackScales, index, parsedStrikes.length, STRIKE_ATTACK_TABLE, from, strike.bonus,
