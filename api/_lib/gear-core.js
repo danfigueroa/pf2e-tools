@@ -126,6 +126,11 @@ async function resolveGearUncached(names) {
   const specifics = await byNames('equipment', missing)
   const linked = []
   for (const name of missing) {
+    // O frasco versátil do Alchemist (Player Core 2 pg. 56) não é item da AON; lançado, é bomba de ácido.
+    if (/^versatile vial$/i.test(name)) {
+      linked.push({ name, s: { trait_raw: ['Acid', 'Alchemical', 'Bomb', 'Consumable', 'Infused', 'Splash'] }, base: 'Alchemical Bomb' })
+      continue
+    }
     const s = specifics.get(norm(name))
     // Bomba alquímica não tem `base_item`: o golpe é o da arma Alchemical Bomb (Player Core pg. 280).
     const base = s && (baseItemName(s) || (traitsOf(s).some((t) => /^bomb$/i.test(t)) ? 'Alchemical Bomb' : ''))
