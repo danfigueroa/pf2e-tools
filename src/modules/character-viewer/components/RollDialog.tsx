@@ -1539,7 +1539,10 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
         [missiles, rayCount])
     // Limite de alvos pelo catálogo (Electric Arc: 2; Fear elevada: 5). Área sem limite numérico.
     const targetRule = useMemo(() => spellTargetRule(request.name, castRank ?? null), [request.name, castRank])
-    const targets = useCombatTargets(who.slug, missiles ? shotMode : hasAttack ? (rayCount === 1 ? 'strike' : shotMode) : basic ? 'area' : null,
+    // Cura ou PV temporários (Heal, Harm, Lay on Hands) nunca viram proposta de dano: num aliado, o automático
+    // pediria a salvaguarda e tiraria PV. O alvo do tipo errado (morto-vivo) fica com o mestre, pelo dano manual.
+    const heals = baseComponents.some((c) => c.kind !== 'damage') || targetRule?.family === 'perTarget'
+    const targets = useCombatTargets(who.slug, heals ? null : missiles ? shotMode : hasAttack ? (rayCount === 1 ? 'strike' : shotMode) : basic ? 'area' : null,
         targetRule?.family === 'list' ? targetRule.max : null)
     const spellActions = range ? (nActions ?? range.min) : spell ? (actionCost(spell.actions) ?? 0) : 0
     const lackingSpell = actions.missing(spellActions)
