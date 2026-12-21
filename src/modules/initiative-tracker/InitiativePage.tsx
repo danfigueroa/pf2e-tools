@@ -3,14 +3,14 @@ import { autoResolve, autoResolveSave, basicSave, npcSaveBonus, type AutoResult,
 import type { Degree } from './resolution'
 import type { TableRoll } from '../../dice/tableRoll'
 import { fetchRollSaves, onSaveActivity } from '../../services/combatSaves'
-import { noteCombatResult } from '../../services/combatResults'
+import { fetchCombatPending, noteCombatResult } from '../../services/combatResults'
+import { sanitizeTableRoll } from '../../dice/tableRoll'
 import { OUTCOME_LABELS } from './damage'
-import { onRollArrival } from '../../services/rolls'
 import { applyKey, planDamage, type DamageEntry } from './damagePlan'
 import { isSupabaseConfigured } from '../../services/supabase'
 import { applyCombatChanges, undoCombatChanges, type CombatChange } from '../../services/combatApply'
 import { forgetReview, rememberReview, reviewedRolls } from './reviewedRolls'
-import { useTableRolls } from '../../services/rolls'
+import { onFeedActivity, onRollArrival, useTableRolls } from '../../services/rolls'
 import { useRole } from '../../services/auth'
 import { monsterAttack, type DamageProposal } from './monsterAttack'
 import { autoHit, expandRays, recentDamage } from './resolution'
@@ -274,12 +274,27 @@ export const InitiativePage = () => {
         [views, selected],
     )
 
-    const proposals = isGm && state.combatId && state.activeId ? rolls.flatMap(expandRays).filter(r =>
+    // As do banco que o feed já não mostra (ou de antes de recarregar): só revisão, sem a janela de 10 minutos.
+    const [queued, setQueued] = useState<TableRoll[]>([])
+    const queuedIds = useMemo(() => new Set(queued.map(r => r.id)), [queued])
+    useEffect(() => {
+        if (!isGm || !state.combatId) { setQueued([]); return }
+        let cancelled = false
+        const read = () => void fetchCombatPending(state.combatId!).then(list => {
+            if (!cancelled && list) setQueued(list.map(sanitizeTableRoll).filter((r): r is TableRoll => r !== null))
+        })
+        read()
+        const stop = onFeedActivity(() => setTimeout(read, 3000))
+        return () => { cancelled = true; stop() }
+    }, [isGm, state.combatId])
+    const reviewPool = useMemo(() => [...rolls, ...queued.filter(q => !rolls.some(r => r.id === q.id))], [rolls, queued])
+
+    const proposals = isGm && state.combatId && state.activeId ? reviewPool.flatMap(expandRays).filter(r =>
         r.targeting && r.targeting.combatId === state.combatId && !reviewed.includes(r.id)
         && r.targeting.ids.every(id => viewsById.has(id))
         && state.combatants.some(c => c.kind === 'pc' && c.slug === r.slug)
-        && (autoHit(r) ? Date.now() - r.at <= 600_000 && !!r.damage && r.damage.total > 0
-            : recentDamage([r], !!r.check, Date.now()).length > 0)) : []
+        && (autoHit(r) ? (queuedIds.has(r.id.split('.')[0]) || Date.now() - r.at <= 600_000) && !!r.damage && r.damage.total > 0
+            : recentDamage([{ ...r, at: queuedIds.has(r.id.split('.')[0]) ? Date.now() : r.at }], !!r.check, Date.now()).length > 0)) : []
     const active = state.combatants.find((c) => c.id === state.activeId) ?? null
     const { next, wraps } = peekNext(state)
 
