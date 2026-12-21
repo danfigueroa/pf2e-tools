@@ -9,7 +9,7 @@ export interface NpcFields { current?: number; temp?: number; shieldHp?: number;
 
 export type CombatChange =
     | { kind: 'npc'; id: string; before: NpcFields; after: NpcFields }
-    | { kind: 'pc'; slug: string; field: 'hp' | 'shield' | 'actions'; before: unknown; after: unknown }
+    | { kind: 'pc'; slug: string; field: 'hp' | 'shield' | 'actions'; before: unknown; after: unknown; /** O equivalente a um `before` ausente, para o desfazer. */ restore?: unknown }
 
 export type ApplyResult =
     | { status: 'applied'; encounter?: number; fields?: Record<string, number> }

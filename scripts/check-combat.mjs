@@ -665,6 +665,9 @@ console.log('Revisão por raio e tipos por parcela OK')
     const undo = damageUndo(pc, 0, null, 9)
     assert.equal(undo.lost, -5)
     assert.ok(undo.matches({ ...pc, current: 15 }) && !undo.matches({ ...pc, current: 14 }))
+    // Personagem nunca ferido não tem fatia gravada: o desfazer leva o valor equivalente.
+    const fresh = planDamage({ view: pc, amount: 5 }, { hp: undefined })
+    assert.deepEqual(fresh.changes, [{ kind: 'pc', slug: 'teste', field: 'hp', before: null, after: { current: 8, temp: 0 }, restore: { current: 10, temp: 3 } }])
     console.log('Cura por alvo OK')
 }
 {

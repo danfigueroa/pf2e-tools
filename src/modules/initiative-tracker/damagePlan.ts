@@ -62,13 +62,16 @@ export function planDamage(entry: DamageEntry, pc: PcStored | null): PlannedDama
     } else if (pc) {
         const slug = combatant.slug
         if (current !== view.current || temp !== view.temp) {
-            changes.push({ kind: 'pc', slug, field: 'hp', before: nullable(pc.hp), after: { current, temp } })
+            changes.push({ kind: 'pc', slug, field: 'hp', before: nullable(pc.hp), after: { current, temp },
+                ...(pc.hp == null ? { restore: { current: view.current, temp: view.temp } } : {}) })
         }
         if (block) {
             changes.push({ kind: 'pc', slug, field: 'shield', before: nullable(pc.shield),
-                after: { hp: block.hpAfter, raised: !isBroken(block.hpAfter, shield!.stats) } })
+                after: { hp: block.hpAfter, raised: !isBroken(block.hpAfter, shield!.stats) },
+                ...(pc.shield == null ? { restore: { hp: shield!.hp, raised: shield!.raised } } : {}) })
             const spent = spendBlockReaction(sanitizeActions(pc.actions), !!combatant.quickShieldBlock)
-            if (spent.source !== 'none') changes.push({ kind: 'pc', slug, field: 'actions', before: nullable(pc.actions), after: spent.stored })
+            if (spent.source !== 'none') changes.push({ kind: 'pc', slug, field: 'actions', before: nullable(pc.actions), after: spent.stored,
+                ...(pc.actions == null ? { restore: sanitizeActions(pc.actions) } : {}) })
         }
     }
     return { changes, toCreature: dmg, block, downed, lost: view.current - current }

@@ -441,7 +441,7 @@ export const InitiativePage = () => {
     /** As fatias de PV, escudo e ações que o banco devolveu: a tela e a versão vista seguem o banco. */
     const adoptPcChanges = (changes: CombatChange[], side: 'before' | 'after', fields: Record<string, number> | undefined) => {
         for (const c of changes) {
-            if (c.kind === 'pc') adoptField(c.slug, c.field, c[side], fields?.[`${c.slug}/${c.field}`])
+            if (c.kind === 'pc') adoptField(c.slug, c.field, side === 'before' ? c.before ?? c.restore : c.after, fields?.[`${c.slug}/${c.field}`])
         }
     }
 
