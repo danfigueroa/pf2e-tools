@@ -61,6 +61,38 @@ begin
             jsonb_build_object('combatId',cid,'ids','["m","p"]'::jsonb,'shots','["m","p","m"]'::jsonb)));
     if (select string_agg(target_id||':'||damage_group, ',' order by hit) from public.combat_hits
         where roll_id=rid||'-shards' and test='auto') is distinct from 'm:1,p:2,m:1' then raise exception 'projéteis'; end if;
+    -- Aplicação transacional: monstro m e PC p no mesmo impacto.
+    update public.encounters set state = jsonb_set(state, '{combatants,1}',
+        '{"id":"m","kind":"npc","current":40,"temp":3,"shield":{"hp":20,"raised":true}}') where mesa='arton-1515' and map_key=mk;
+    insert into public.character_state(mesa,slug,field,data,updated_at) values ('arton-1515','teste-combate','hp','{"current":30,"temp":0}',1);
+    payload := '[{"kind":"npc","id":"m","before":{"current":40,"temp":3,"shieldHp":20},"after":{"current":33,"temp":0,"shieldHp":10}},
+        {"kind":"pc","slug":"teste-combate","field":"hp","before":{"current":30,"temp":0},"after":{"current":22,"temp":0}}]';
+    if public.apply_combat_changes('arton-1515',player,'teste-a',mk,payload)->>'status' <> 'forbidden' then raise exception 'jogador aplicou'; end if;
+    answer := public.apply_combat_changes('arton-1515',gm,'teste-a',mk,payload);
+    if answer->>'status' <> 'applied' then raise exception 'não aplicou: %', answer; end if;
+    if public.apply_combat_changes('arton-1515',gm,'teste-a',mk,payload)->>'status' <> 'duplicate' then raise exception 'reaplicou'; end if;
+    if (select state #>> '{combatants,1,current}' || '/' || (state #>> '{combatants,1,shield,hp}') from public.encounters
+        where mesa='arton-1515' and map_key=mk) <> '33/10' then raise exception 'monstro'; end if;
+    if (select data->>'current' from public.character_state where mesa='arton-1515' and slug='teste-combate' and field='hp') <> '22'
+        then raise exception 'personagem'; end if;
+    -- Outro impacto calculado sobre o valor velho: conflito, nada muda.
+    answer := public.apply_combat_changes('arton-1515',gm,'teste-b',mk,payload);
+    if answer->>'status' <> 'conflict' or jsonb_array_length(answer->'targets') <> 2 then raise exception 'conflito: %', answer; end if;
+    if exists (select 1 from public.combat_applications where key='teste-b') then raise exception 'registrou conflito'; end if;
+    -- Cura concorrente no PC: o desfazer recusa e não mexe em ninguém.
+    update public.character_state set data='{"current":25,"temp":0}' where mesa='arton-1515' and slug='teste-combate' and field='hp';
+    if public.undo_combat_changes('arton-1515',gm,'teste-a')->>'status' <> 'conflict' then raise exception 'desfez sobre cura'; end if;
+    if (select state #>> '{combatants,1,current}' from public.encounters where mesa='arton-1515' and map_key=mk) <> '33'
+        then raise exception 'desfazer parcial'; end if;
+    update public.character_state set data='{"current":22,"temp":0}' where mesa='arton-1515' and slug='teste-combate' and field='hp';
+    if public.undo_combat_changes('arton-1515',gm,'teste-a')->>'status' <> 'applied' then raise exception 'não desfez'; end if;
+    if public.undo_combat_changes('arton-1515',gm,'teste-a')->>'status' <> 'duplicate' then raise exception 'desfez duas vezes'; end if;
+    if (select state #>> '{combatants,1,temp}' || '/' || (state #>> '{combatants,1,shield,hp}') from public.encounters
+        where mesa='arton-1515' and map_key=mk) <> '3/20' then raise exception 'restauração do monstro'; end if;
+    if (select data->>'current' from public.character_state where mesa='arton-1515' and slug='teste-combate' and field='hp') <> '30'
+        then raise exception 'restauração do personagem'; end if;
+    if public.apply_combat_changes('arton-1515',gm,'teste-c',mk,'[{"kind":"npc","id":"m","before":{"maxHp":1},"after":{"maxHp":999}}]')->>'status' <> 'invalid'
+        then raise exception 'campo fora da lista'; end if;
     delete from public.rolls where mesa='arton-1515' and id=rid;
     if exists (select 1 from public.combat_targets where roll_id=rid) then raise exception 'alvo órfão'; end if;
 end
