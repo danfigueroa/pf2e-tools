@@ -16,7 +16,8 @@
 // Vem ANTES da ficha publicada nos dois servidores: a rota da ficha aceita
 // qualquer POST com `action` e engoliria esta.
 
-import { canEditSheet, forbidden } from './access.js'
+import { combatTargets } from './encounter-store.js'
+import { canEditSheet, forbidden, memberRole } from './access.js'
 import { isSupabaseConfigured } from './supabase.js'
 import { DAY_RE, addRoll, addShare, readDiaryDays, readDiaryRolls, readDiarySummary, readRolls, sanitizeRoll, sanitizeShare } from './roll-store.js'
 import { recordFeat, safely } from './trophy-store.js'
@@ -59,6 +60,16 @@ export async function handleRollRequest(mesa, method, query, body, ctx = {}) {
     return forbidden('Só o dono da ficha ou o GM rola por este personagem')
   }
   if (!roll) return fail(400, 'Rolagem inválida')
+  if (roll.targeting) {
+    const role = isSupabaseConfigured() ? await memberRole(mesa, ctx.userId) : 'gm'
+    if (!role || !await canEditSheet({ enforce: true, role, userId: ctx.userId }, mesa, roll.slug)) {
+      return forbidden('Só o dono da ficha ou o GM rola por este personagem')
+    }
+    // O dano é apenas uma proposta. Conserve a rolagem livre se o encontro já mudou.
+    const { combatId, ids } = roll.targeting
+    const matches = (await combatTargets(mesa, roll.slug, role === 'gm')).filter(c => c.combatId === combatId)
+    if (matches.length !== 1 || !ids.every(id => matches[0].targets.some(t => t.id === id))) delete roll.targeting
+  }
   const rev = await addRoll(mesa, roll, ctx.userId ?? null)
   return ok({ rev, roll })
 }

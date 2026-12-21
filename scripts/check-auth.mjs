@@ -248,10 +248,11 @@ try {
 
     console.log('Rolagem por personagem')
     let rollN = 0
-    const roll = (token, slug) => call({
+    const roll = (token, slug, targeting) => call({
         token, method: 'POST',
         body: { action: 'roll-add', roll: {
             id: `teste-auth-${stamp}-${(rollN += 1)}`, color: '#336699', by: 'Teste', title: 'Teste',
+            ...(targeting ? { targeting, damage: { total: 5, parts: [{ total: 5, flat: 5, dice: [] }] } } : {}),
             ...(slug ? { slug } : {}), check: { d20: 10, mod: 5, total: 15, parts: [] },
         } },
     })
@@ -289,6 +290,10 @@ try {
             { id: 'tok-mon', kind: 'npc', name: 'Goblin', size: 1 },
         ] } })
         expect('GM põe os tokens no mapa → 200', sync.status, 200)
+        const targeted = id => roll(users.a.token, slugs[0], { combatId, ids: [id] })
+        expect('golpe vincula alvo do encontro', (await targeted('m')).body.roll?.targeting?.ids[0], 'm')
+        const stale = await targeted('ausente')
+        expect('alvo ausente mantém rolagem livre', !!stale.body.roll && !stale.body.roll.targeting, true)
         const move = (token, tid) => call({ token, method: 'POST', body: { action: 'map-write', id: boardId, fields: { [`pos:${tid}`]: { x: 5, y: 5 } } } })
         expect('A move o próprio token → 200', (await move(users.a.token, 'tok-a')).status, 200)
         expect('A move o companheiro dele → 200', (await move(users.a.token, 'tok-arm')).status, 200)
@@ -512,6 +517,7 @@ try {
 
     console.log('Cobrança desligada (comportamento de antes)')
     process.env.AUTH_REQUIRED = '0'
+    expect('rolagem com alvo exige dono real', (await roll(users.b.token, slugs[0], { combatId: crypto.randomUUID(), ids: ['m'] })).status, 403)
     expect('alvos exigem membro real', (await call({ query: { combatTargets: slugs[0] } })).status, 403)
     expect('alvos exigem dono real', (await call({ token: users.b.token, query: { combatTargets: slugs[0] } })).status, 403)
     expect('sem token passa → 200', (await call({ query: { char: slugs[0] } })).status, 200)

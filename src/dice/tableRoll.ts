@@ -87,6 +87,8 @@ export interface TableRoll {
     free?: RolledPart
     /** O jogador marcou este teste como a iniciativa dele: a Iniciativa aplica o total. */
     initiative?: true
+    /** Escolha da ficha, sem números privados. Não autoriza escrita de PV. */
+    targeting?: { combatId: string; ids: string[] }
     /** Uso de um poder sem dado (dádiva de relíquia, ativação): o cartão mostra só este texto, no mesmo quadro das rolagens. */
     use?: { text: string; /** A regra do poder (até 700 caracteres). */ desc?: string }
 }
@@ -211,6 +213,15 @@ export function sanitizeTableRoll(raw: unknown): TableRoll | null {
 
     // Iniciativa é um teste de d20: sem `check` a marca não tem número para levar.
     if (r.initiative === true && out.check) out.initiative = true
+    if (r.targeting !== undefined) {
+        const t = r.targeting as Record<string, unknown>
+        if (!t || typeof t.combatId !== 'string' || !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(t.combatId)
+            || !Array.isArray(t.ids) || !t.ids.length || t.ids.length > 80 || new Set(t.ids).size !== t.ids.length
+            || t.ids.some(id => typeof id !== 'string' || !/^[a-z0-9-]{1,64}$/i.test(id))
+            || !out.slug || out.initiative || out.rays || !out.damage
+            || (out.check ? t.ids.length !== 1 || out.damage.basic : !out.damage.basic)) return null
+        out.targeting = { combatId: t.combatId, ids: [...t.ids] }
+    }
 
     if (r.free !== undefined) {
         const part = sanitizePart(r.free, budget)

@@ -394,6 +394,18 @@ for (let i = 0; i < 200; i++) {
     const s = rolls.strikeRoll(who, ghanStrike, strikes.planStrike(party.ghan, ghanStrike, NO_MODIFIERS, opts()), null)
     ok(server.sanitizeRoll(s) !== null && table.sanitizeTableRoll(s) !== null, 'Golpe passa nas duas validações')
 }
+{
+    const strike = rolls.strikeRoll(who, ghanStrike, strikes.planStrike(party.ghan, ghanStrike, NO_MODIFIERS, opts()), null)
+    const combatId = crypto.randomUUID()
+    for (const sanitize of [table.sanitizeTableRoll, server.sanitizeRoll]) {
+        const target = ids => sanitize({ ...strike, targeting: { combatId, ids } })
+        eq(target(['a'])?.targeting?.ids[0], 'a', 'golpe preserva alvo')
+        for (const ids of [[], ['a', 'b'], [''], [1], ['a', 'a']]) ok(!target(ids), 'golpe recusa alvos inválidos')
+        const area = { ...strike, check: undefined, damage: { ...strike.damage, basic: true } }
+        ok(sanitize({ ...area, targeting: { combatId, ids: ['a', 'b'] } })?.targeting?.ids.length === 2, 'área preserva alvos')
+        ok(!sanitize({ ...area, targeting: { combatId, ids: ['a', 'a'] } }), 'área recusa duplicata')
+    }
+}
 // Teste não tem piso: d20 com penalidade grande pode dar negativo.
 const neg = rolls.checkRoll(who, 'X', [{ label: 'Penalidade', value: -30, kind: 'other' }], null)
 ok(neg.check.total < 0, 'teste com −30 não é cortado em 0')
