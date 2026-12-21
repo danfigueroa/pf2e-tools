@@ -10,7 +10,7 @@ as graduações de cada nível depois do 1º, os efeitos de cada característica
 | Classe | Ramos | Verificadas | Pendentes | Divergentes | Conferências que divergem |
 | --- | ---: | ---: | ---: | ---: | --- |
 | Alchemist | 4 | 0 | 100 | 0 | — |
-| Animist | 4 | 0 | 100 | 0 | — |
+| Animist | 4 | 100 | 0 | 0 | — |
 | Barbarian | 10 | 200 | 20 | 0 | — |
 | Bard | 6 | 140 | 0 | 0 | — |
 | Champion | 7 | 160 | 0 | 0 | — |
@@ -20,25 +20,25 @@ as graduações de cada nível depois do 1º, os efeitos de cada característica
 | Exemplar | 0 | 20 | 0 | 0 | — |
 | Fighter | 0 | 20 | 0 | 0 | agenda.class |
 | Guardian | 0 | 2 | 18 | 0 | — |
-| Gunslinger | 11 | 220 | 20 | 0 | — |
-| Inventor | 7 | 120 | 40 | 0 | — |
+| Gunslinger | 6 | 120 | 20 | 0 | — |
+| Inventor | 4 | 100 | 0 | 0 | — |
 | Investigator | 5 | 120 | 0 | 0 | agenda.skill |
 | Kineticist | 0 | 20 | 0 | 0 | — |
-| Magus | 15 | 120 | 200 | 0 | — |
+| Magus | 10 | 20 | 200 | 0 | — |
 | Monk | 0 | 20 | 0 | 0 | — |
 | Necromancer | 4 | 100 | 0 | 0 | — |
-| Oracle | 12 | 220 | 40 | 0 | — |
+| Oracle | 11 | 200 | 40 | 0 | — |
 | Psychic | 10 | 100 | 120 | 0 | — |
 | Ranger | 4 | 80 | 20 | 0 | — |
 | Rogue | 6 | 80 | 60 | 0 | graduação.defense.medium |
 | Runesmith | 0 | 20 | 0 | 0 | — |
 | Sorcerer | 18 | 120 | 260 | 0 | — |
-| Summoner | 26 | 20 | 520 | 0 | — |
+| Summoner | 15 | 240 | 80 | 0 | — |
 | Swashbuckler | 6 | 20 | 120 | 0 | agenda.skill |
-| Thaumaturge | 11 | 240 | 0 | 0 | — |
-| Witch | 17 | 360 | 0 | 0 | — |
+| Thaumaturge | 11 | 200 | 40 | 0 | — |
+| Witch | 16 | 340 | 0 | 0 | — |
 | Wizard | 34 | 660 | 40 | 0 | — |
-| **Total** | 229 | 3442 | 1718 | 0 | |
+| **Total** | 203 | 3462 | 1178 | 0 | |
 
 ## Efeitos estáticos que o motor não calcula
 
@@ -47,8 +47,6 @@ Cada linha mantém pendentes as células da classe a partir do nível indicado: 
 - **Alchemist**, nível 1: Alchemist: o app não calcula "Trained in alchemical bombs".
 - **Alchemist**, nível 7: Alchemical Weapon Expertise: o app não calcula "alchemical bombs → expert".
 - **Alchemist**, nível 15: Alchemical Weapon Mastery: o app não calcula "alchemical bombs → master".
-- **Animist**, nível 1: Animist: o app não calcula "casting: mixed".
-- **Inventor** (Construct), nível 1: Companheiro construto: o Criador não calcula PV, CA, salvaguardas, Golpes nem avanços; use o bloco da inovação na AON.
 - **Sorcerer** (Elemental), nível 1: Elemental: o app não calcula "Cantrip: see Elemental Influences below".
 - **Sorcerer** (Elemental), nível 1: Elemental: o app não calcula "1st: see Elemental Influences below".
 - **Sorcerer** (Elemental), nível 1: Elemental: o app não calcula "3rd: see Elemental Influences below".
@@ -56,7 +54,6 @@ Cada linha mantém pendentes as células da classe a partir do nível indicado: 
 - **Sorcerer** (Genie), nível 1: Genie: o app não calcula "2nd: variable".
 - **Sorcerer** (Genie), nível 1: Genie: o app não calcula "5th: variable".
 - **Sorcerer** (Genie), nível 1: Genie: o app não calcula "8th: variable".
-- **Summoner** (Aberrant), nível 1: Eidolon: o Criador guarda o tipo, mas não calcula CA, salvaguardas, Golpes nem evoluções; use o bloco do tipo na AON.
 
 ## Efeitos situacionais não conferidos
 
@@ -77,6 +74,7 @@ confirmar, uma a uma, que não mudam número fixo da ficha.
 - **Sorcerer**: Aesir, Angelic, Demonic, Draconic, Elemental, Genie, Hag, Harrow, Imperial, Nymph, Phoenix, Shadow, Wyrmblessed
 - **Summoner**: Aberrant, Fey, Psychopomp, Undead
 - **Swashbuckler**: Battledancer, Braggart, Fencer, Gymnast, Rascal, Wit
+- **Thaumaturge**: Shield: o item escolhido não entra sozinho; adicione-o no Equipamento., Weapon: o item escolhido não entra sozinho; adicione-o no Equipamento.
 - **Wizard**: Improved Familiar Attunement, School of Thassilonian Rune Magic
 
 ## Divergências conhecidas

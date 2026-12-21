@@ -16,13 +16,13 @@ magia de lista especial); **aviso** é o que o motor sinaliza no 20º. Cada linh
 | Champion | Justice | Sentinel | ✓, 0 pendência(s), 7 aviso(s) |
 | Commander | — | Fighter | ✓, 0 pendência(s), 8 aviso(s) |
 | Druid | Storm | Sorcerer | ✓, 0 pendência(s), 7 aviso(s) |
-| Exemplar | — | Champion | ✓, 1 pendência(s), 8 aviso(s) |
+| Exemplar | — | Champion | ✓, 0 pendência(s), 8 aviso(s) |
 | Guardian | — | Marshal | ✓, 0 pendência(s), 7 aviso(s) |
 | Gunslinger | Way of the Sniper | Rogue | ✓, 0 pendência(s), 8 aviso(s) |
 | Inventor | Weapon | Fighter | ✓, 0 pendência(s), 8 aviso(s) |
 | Kineticist | — | Fighter | ✓, 0 pendência(s), 7 aviso(s) |
 | Necromancer | Bone | Medic | ✓, 0 pendência(s), 7 aviso(s) |
-| Oracle | Cosmos | Cleric | ✓, 1 pendência(s), 7 aviso(s) |
+| Oracle | Cosmos | Cleric | ✓, 0 pendência(s), 7 aviso(s) |
 | Runesmith | — | Fighter | ✓, 0 pendência(s), 7 aviso(s) |
 | Sorcerer | Imperial | Wizard | ✓, 0 pendência(s), 7 aviso(s) |
 | Summoner | Dragon | Sentinel | ✓, 0 pendência(s), 7 aviso(s) |
@@ -94,7 +94,6 @@ magia de lista especial); **aviso** é o que o motor sinaliza no 20º. Cada linh
 
 ## Exemplar
 
-- Pendente desde o 1º: Barrow's Edge: escolha
 - Aviso no 20º: RARITY_ASK: Exemplar: raro — combine com o GM.
 - Aviso no 20º: RARITY_ASK: Arms that Cut the Waves: incomum — combine com o GM.
 - Aviso no 20º: RARITY_ASK: Become Shadow: incomum — combine com o GM.
@@ -158,7 +157,6 @@ magia de lista especial); **aviso** é o que o motor sinaliza no 20º. Cada linh
 
 ## Oracle
 
-- Pendente desde o 16º: Diverse Mystery: escolha
 - Aviso no 20º: RARITY_ASK: Arms that Cut the Waves: incomum — combine com o GM.
 - Aviso no 20º: RARITY_ASK: Become Shadow: incomum — combine com o GM.
 - Aviso no 20º: RARITY_ASK: Correct The Story: incomum — combine com o GM.

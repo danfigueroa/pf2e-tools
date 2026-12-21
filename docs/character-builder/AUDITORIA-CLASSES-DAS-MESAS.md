@@ -205,7 +205,19 @@ acordo com a AON, sem depender de import.
 2. **Conferir cada classe contra a página dela na AON**: características por nível, vagas de talento, graduações de
    perícia, defesas e armas, espaços de magia, foco, subclasse e escolhas internas. Rodar
    `node --env-file=.env scripts/check-builder-walk.mjs --class <X> --all-branches` e levar cada erro para este documento
-   com caso no `check-builder`.
+   com caso no `check-builder`. Feito: a matriz contra a tabela de avanço da AON
+   (29 classes, 203 ramos, 0 divergência), o passeio de todos os ramos (210, 0 problema) e as 20 classes do zero (0
+   pendência). Corrigido, cada um com caso no `check-builder`:
+   - treino de perícia do estilo do Swashbuckler e da linhagem do Sorcerer, que o predicado do Foundry escondia, e o
+     Stylish Tricks sem a perícia do estilo (`a8e4b7a`);
+   - ChoiceSet de magia ou arma (Diverse Mystery, ikon concedido do Exemplar, implemento Weapon/Shield do Thaumaturge)
+     vira aviso em vez de seletor de talento, e o ChoiceSet com predicado de outra escolha espera por ela (`ec86d09`);
+   - seletor sem o legado que tem Remaster homônimo (ways e inovações do Gunslinger e do Inventor, eidolons, estudos
+     híbridos, kits) nem a reimpressão Remaster repetida (Time, The Unseen Broker) (`25cf419`);
+   - Animist sem o aviso de conjuração mista, que o motor já calcula (`8064c0e`).
+   Ficam como aviso, por decisão de desenho: os efeitos situacionais das subclasses (a matriz os marca como pendentes).
+   Vão para o passo 4: as bombas do Alchemist (o catálogo não as traz como arma, então não há golpe; a graduação acompanha
+   a das armas simples, Player Core 2 pg. 56) e as magias variáveis das linhagens Elemental e Genie do Sorcerer (5.4).
 3. **Zerar os ajustes "(da Ficha)" do elenco** (lista acima), cada um com a regra da AON ou com a decisão do GM.
 4. **Lacunas de recurso**: comparar a seção 16 e as telas de [ANALISE-PATHBUILDER.md](ANALISE-PATHBUILDER.md) com o
    Criador e listar o que o Pathbuilder fazia e o Criador ainda não faz (criação do zero, armas e armaduras com runas e
