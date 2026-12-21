@@ -1864,6 +1864,41 @@ const synthFeat = (id, name, level, archetype, traits = ['Archetype'], extra = {
     const exported = exportBombs(bombState(1), b1, ctx).build
     const fireOut = exported.weapons.find((w) => w.name === fire.name)
     expect('exportação: bomba em weapons (pot = item, str = dados), fora do equipamento', [fireOut?.pot, fireOut?.str, exported.equipment.some(([n]) => n === fire.name)], [1, 'striking', false])
+    // Ikon de arma ou escudo (War of Immortals pg. 28: "a special item provided or created by your divinity"): a origem
+    // ("novo" ou "um que já tenho") é escolha; a arma nova é escolhida pelo filtro da ikon e entra no inventário como ganha.
+    const { grantInventoryKey, itemMatches } = await import('../src/modules/character-builder/engine/itemPredicate.ts')
+    const exemplar = find('core/classes', 'Exemplar')
+    const barrows = find('core/class-features', "Barrow's Edge")
+    const aegis = find('core/class-features', 'Mirrored Aegis')
+    const longsword = fixture['items/weapons'].find((e) => e.name === 'Longsword' && e.remaster !== false) ?? find('items/weapons', 'Longsword')
+    const bow = fixture['items/weapons'].find((e) => e.item?.weapon?.range && /^base /i.test(e.item?.subcategory ?? ''))
+    const steel = find('items/shields', 'Steel Shield')
+    const ikonKey = `awarded:${barrows.aon.id}/choice:grantedIkon`
+    const ikonAt = (choices, inventory = []) => compileBuild(base({ level: 1, class: { id: exemplar.id, keyAttribute: 'str' }, inventory,
+        choices: { 'class-choice:ikon:1': { id: barrows.id }, 'class-choice:ikon:2': { id: aegis.id }, ...choices } }), { ...ctx, classOptions: fixture['core/class-features'] })
+    const ik0 = ikonAt({})
+    const originKey = `awarded:${barrows.aon.id}/choice:barrows-edge-origin`
+    expect('Barrow\'s Edge: a origem vira escolha (novo ou um que já tenho)', ik0.featChildren.find((c) => c.key === originKey)?.options?.map((o) => o.value), ['granted', 'existing'])
+    expect('sem a origem, não pede a arma', ik0.featChildren.some((c) => c.key === ikonKey), false)
+    expect('o aviso genérico de item escolhido sai', ik0.warnings.some((w) => /item escolhido não entra/.test(w.message)), false)
+    const ikExisting = ikonAt({ [originKey]: { value: 'existing' } })
+    expect('origem "um que já tenho": não pede arma', ikExisting.featChildren.some((c) => c.key === ikonKey), false)
+    const ikNew = ikonAt({ [originKey]: { value: 'granted' } })
+    const ikonSlot = ikNew.featChildren.find((c) => c.key === ikonKey)
+    expect('origem "novo": pede a arma pelo filtro da ikon', [ikonSlot?.kind, ikonSlot?.itemFilter?.itemType, ikNew.pending.some((p) => p.key === ikonKey)], ['item', 'weapon', true])
+    expect('filtro: espada longa cabe (corpo a corpo, cortante, nível 0)', itemMatches(longsword, ikonSlot.itemFilter), true)
+    expect('filtro: arco não cabe (à distância)', itemMatches(bow, ikonSlot.itemFilter), false)
+    const ikChosen = (id, inv = true) => ikonAt({ [originKey]: { value: 'granted' }, [ikonKey]: { id } }, inv ? [{ key: grantInventoryKey(ikonKey), item: id, qty: 1, acquired: 'given' }] : [])
+    const withSword = ikChosen(longsword.id)
+    expect('a espada concedida vira golpe, sem aviso', [withSword.equipment.strikes.some((st) => st.key === grantInventoryKey(ikonKey)), withSword.warnings.filter((w) => /^ITEM_CHOICE/.test(w.code)).length], [true, 0])
+    expect('fora do filtro: avisa, não trava', ikChosen(bow.id).warnings.some((w) => w.code === 'ITEM_CHOICE_FILTER'), true)
+    expect('escolhida sem a linha no inventário: avisa', ikChosen(longsword.id, false).warnings.some((w) => w.code === 'ITEM_CHOICE_MISSING'), true)
+    const orphan = ikonAt({ [originKey]: { value: 'existing' } }, [{ key: grantInventoryKey(ikonKey), item: longsword.id, qty: 1, acquired: 'given' }])
+    expect('origem trocada com o item já no inventário: avisa que sobrou', orphan.warnings.some((w) => w.code === 'ITEM_CHOICE_ORPHAN'), true)
+    const aegisKey = `awarded:${aegis.aon.id}/choice:grantedIkon`
+    const aegisSlot = ikonAt({ [`awarded:${aegis.aon.id}/choice:mirrored-aegis-origin`]: { value: 'granted' } }).featChildren.find((c) => c.key === aegisKey)
+    expect('Mirrored Aegis: escudo pelo filtro', [aegisSlot?.itemFilter?.itemType, itemMatches(steel, aegisSlot.itemFilter), itemMatches(longsword, aegisSlot.itemFilter)], ['shield', true, false])
+    expect('chave do inventário passa no sanitizador', serverSanitize.sanitizeBuildState({ ...base(), inventory: [{ key: grantInventoryKey(ikonKey), item: longsword.id, qty: 1, acquired: 'given' }] })?.inventory.length, 1)
     // Talento guardado como caseiro que o catálogo tem: compila como o do catálogo.
     const relinked = fighterAt(2, { choices: { 'skill-feat-2': { id: 'custom:assurance', name: 'Assurance' } } })
     expect('caseiro "Assurance" religado ao do catálogo', relinked.taken.find((t) => t.slot === 'skill-feat-2')?.entry.id.startsWith('feat:'), true)
