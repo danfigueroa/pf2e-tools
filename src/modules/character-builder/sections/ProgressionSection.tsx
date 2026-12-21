@@ -34,8 +34,18 @@ const SAVES = [
   { value: 'will', label: tr('Vontade', 'Will') },
 ];
 
+/**
+ * Elemento da linhagem Elemental e tipo de gênio da Genie, pelo nome da AON (o Foundry chama o djinni de jaathoom, o
+ * shaitan de jabali, o efreeti de ifrit e o marid de faydhaan).
+ */
+const NAMED_OPTIONS: Record<string, string> = {
+  air: tr('Ar', 'Air'), earth: tr('Terra', 'Earth'), fire: tr('Fogo', 'Fire'), metal: tr('Metal', 'Metal'), water: tr('Água', 'Water'), wood: tr('Madeira', 'Wood'),
+  jaathoom: 'Djinni', jabali: 'Shaitan', ifrit: 'Efreeti', faydhaan: 'Marid', janni: 'Janni', // i18n-ok
+};
+
 /** Rótulo de opção de ChoiceSet: o Foundry manda chave de tradução ("PF2E.SavesWill"); o valor é mais legível. */
 function optionLabel(o: { value: string; label: string }): string {
+  if (NAMED_OPTIONS[o.value] && (o.label === o.value || o.label.startsWith('PF2E.'))) return NAMED_OPTIONS[o.value];
   if (o.label === 'PF2E.TraitArcane') return tr('Arcana', 'Arcane');
   if (o.label === 'PF2E.TraitDivine') return tr('Divina', 'Divine');
   if (!o.label.startsWith('PF2E.')) return o.label;
