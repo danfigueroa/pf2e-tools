@@ -95,6 +95,7 @@ export async function handleEncounterRequest(mesa, method, query, body, ctx = {}
             ? body.targets.map(t => ({
                 id: typeof t?.id === 'string' ? t.id.slice(0, 64) : '',
                 ...(['critFail', 'fail', 'success', 'critSuccess'].includes(t?.degree) ? { degree: t.degree } : {}),
+                ...(Number.isInteger(t?.healed) && t.healed >= 0 && t.healed <= 99999 ? { healed: t.healed } : {}),
                 damage: Number.isInteger(t?.damage) && t.damage >= 0 && t.damage <= 99999 ? t.damage : -1,
             })) : null
         if (!key || !targets || targets.some(t => !t.id || t.damage < 0)) return fail(400, 'Pedido inválido')
@@ -136,7 +137,7 @@ export async function handleEncounterRequest(mesa, method, query, body, ctx = {}
             || !['fortitude', 'reflex', 'will'].includes(save) || !Number.isInteger(dc) || dc < 1 || dc > 999)) return fail(400, 'Pedido inválido')
         const { data, error } = await db.rpc('request_monster_saves', {
             p_mesa: mesa, p_user: ctx.userId, p_key: key, p_title: targets.length ? title.trim() : null,
-            p_save: targets.length ? save : null, p_dc: targets.length ? dc : null, p_targets: targets.map(({ id, slug }) => ({ id, slug })),
+            p_save: targets.length ? save : null, p_dc: targets.length ? dc : null, p_targets: targets.map(({ id, slug }) => ({ id, slug })), p_chain: body.chain === true,
         })
         if (error) throw error
         return ok({ requested: data ?? 0 })
@@ -162,6 +163,11 @@ export async function handleEncounterRequest(mesa, method, query, body, ctx = {}
         }
         if (!isValidSlug(body.rollId) || !isValidSlug(body.targetId)
             || !Number.isInteger(body.bonus) || Math.abs(body.bonus) > 999) return fail(400, 'Pedido inválido')
+        if (body.reroll === true) {
+            const { data, error } = await db.rpc('reroll_combat_save', { ...args, p_key: body.rollId, p_target: body.targetId, p_bonus: body.bonus })
+            if (error) throw error
+            return data ? ok({ response: data }) : fail(409, 'Pedido inválido')
+        }
         const { data, error } = await db.rpc('answer_combat_save', {
             ...args, p_roll: body.rollId, p_target: body.targetId, p_bonus: body.bonus,
         })

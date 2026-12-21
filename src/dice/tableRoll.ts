@@ -169,6 +169,14 @@ function sanitizeDamage(raw: unknown, budget: { left: number }): TableRoll['dama
     return out
 }
 
+/** `{ heal, damage, type? }` da cura por alvo, ou undefined. */
+function sanitizeHeal(v: unknown): NonNullable<TableRoll['targeting']>['heal'] {
+    const h = v as Record<string, unknown> | null | undefined
+    const ok = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0 && (n as number) <= 99999
+    if (!h || typeof h !== 'object' || !ok(h.heal) || !ok(h.damage)) return undefined
+    return { heal: h.heal, damage: h.damage, ...(h.type === 'vitality' || h.type === 'void' ? { type: h.type } : {}) }
+}
+
 export function sanitizeTableRoll(raw: unknown): TableRoll | null {
     if (!raw || typeof raw !== 'object') return null
     const r = raw as Record<string, unknown>
@@ -221,6 +229,8 @@ export function sanitizeTableRoll(raw: unknown): TableRoll | null {
         // Um raio por índice, cada um num alvo da lista. A lista é o conjunto dos alvos, sem repetição.
         const shots = Array.isArray(t?.shots) ? t.shots as unknown[] : null
         const parts = rays ? rays[0].damage.parts : out.damage?.parts
+        // Cura por alvo (Heal): quanto cura e quanto fere (0 = só cura), e a energia que decide quem é ferido.
+        const heal = sanitizeHeal(t?.heal)
         if (!t || typeof t.combatId !== 'string' || !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(t.combatId)
             || !ids.length || ids.length > 80 || new Set(ids).size !== ids.length
             || ids.some(id => typeof id !== 'string' || !/^[a-z0-9-]{1,64}$/i.test(id))
@@ -231,7 +241,7 @@ export function sanitizeTableRoll(raw: unknown): TableRoll | null {
             // Projéteis que acertam sozinhos (Force Barrage): uma parcela por projétil, cada uma com o seu alvo.
             ? out.check || out.damage.basic || shots.length !== out.damage.parts.length || out.damage.parts.some(p => p.persistent)
                 || shots.some(id => !ids.includes(id)) || new Set(shots).size !== ids.length
-            : out.check ? ids.length !== 1 || out.damage.basic : !out.damage.basic))) return null
+            : out.check ? ids.length !== 1 || out.damage.basic || heal : heal ? out.damage.basic : !out.damage.basic))) return null
         out.targeting = { combatId: t.combatId, ids: [...ids] as string[] }
         if (shots) out.targeting.shots = [...shots] as string[]
         if (parts?.length === 1 && typeof t.damageType === 'string' && /^[a-z]{2,24}$/.test(t.damageType)) {
@@ -240,9 +250,14 @@ export function sanitizeTableRoll(raw: unknown): TableRoll | null {
         // Tipo canônico por parcela, na ordem das parcelas; '' = não identificado.
         if (parts && Array.isArray(t.types) && t.types.length === parts.length
             && t.types.every(v => v === '' || (typeof v === 'string' && /^[a-z]{2,24}$/.test(v)))) out.targeting.types = [...t.types] as string[]
-        if (out.damage?.basic && (t.save === 'reflex' || t.save === 'fortitude' || t.save === 'will')) {
+        if (heal && !shots && !rays) out.targeting.heal = heal
+        const covers = Array.isArray(t.covers) ? t.covers as unknown[] : []
+        if ((rays || out.check) && covers.length === (shots ?? ids).length && covers.some(c => c !== 0)
+            && covers.every(c => c === 0 || c === 1 || c === 2 || c === 4)) out.targeting.covers = [...covers] as Array<0 | 1 | 2 | 4>
+        if ((out.damage?.basic || out.targeting.heal) && (t.save === 'reflex' || t.save === 'fortitude' || t.save === 'will')) {
             out.targeting.save = t.save
-            if (t.chain === true) out.targeting.chain = true
+            if (out.damage?.basic && t.review === true) out.targeting.review = true
+            if (out.damage?.basic && t.chain === true) out.targeting.chain = true
             if (typeof t.dc === 'number' && Number.isInteger(t.dc) && t.dc > 0 && t.dc <= 999) out.targeting.dc = t.dc
         }
     }

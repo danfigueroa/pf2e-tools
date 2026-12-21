@@ -413,6 +413,17 @@ for (let i = 0; i < 200; i++) {
         eq(basic.targeting.dc, 30, 'CD da ficha')
         eq(basic.targeting.damageType, 'fire', 'tipo de dano da área')
         ok(!sanitize({ ...area, targeting: { combatId, ids: ['a', 'a'] } }), 'área recusa duplicata')
+        eq(sanitize({ ...area, targeting: { combatId, ids: ['a'], save: 'reflex', dc: 30, review: true } }).targeting.review, true, 'o mestre decide por alvo')
+        eq(basic.targeting.review, undefined, 'área comum não pede decisão por alvo')
+        const { basic: _basic, ...plain } = area.damage
+        const heal = (h, extra = {}) => sanitize({ ...area, damage: plain, ...extra, targeting: { combatId, ids: ['a', 'b'], save: 'fortitude', dc: 20, heal: h } })
+        eq(JSON.stringify(heal({ heal: 20, damage: 4, type: 'vitality', x: 1 })?.targeting.heal), '{"heal":20,"damage":4,"type":"vitality"}', 'cura por alvo')
+        eq(heal({ heal: 20, damage: 4 })?.targeting.dc, 20, 'CD do ramo de dano')
+        ok(!heal({ heal: -1, damage: 4 }) && !heal({ heal: 1.5, damage: 4 }), 'cura inválida cai')
+        ok(!heal({ heal: 20, damage: 4 }, { damage: { ...plain, basic: true } }), 'cura não é salvaguarda básica')
+        const covered = c => sanitize({ ...strike, targeting: { combatId, ids: ['a'], covers: c } })?.targeting?.covers
+        eq(covered([2])?.[0], 2, 'cobertura do alvo')
+        ok(!covered([3]) && !covered([0]) && !covered([2, 2]) && !covered('2'), 'cobertura inválida ou nula cai')
         const typed = sanitize({ ...strike, targeting: { combatId, ids: ['a'], types: strike.damage.parts.map((_, i) => i ? '' : 'slashing') } })
         eq(typed.targeting.types[0], 'slashing', 'tipo por parcela')
         ok(!sanitize({ ...strike, targeting: { combatId, ids: ['a'], types: ['Cortante'] } })?.targeting?.types, 'tipo traduzido não vale')

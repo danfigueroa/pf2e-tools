@@ -151,10 +151,32 @@ begin
     if answer is null or answer->>'bonus' <> '12' or (answer->>'die')::int not between 1 and 20
         or public.answer_monster_save('arton-1515',gm,'mon-1','p',99) is distinct from answer then raise exception 'resposta de salvaguarda'; end if;
     perform public.request_monster_saves('arton-1515',gm,'mon-2','Sopro','will',30,'[{"id":"p","slug":"teste-combate"}]');
-    if public.request_monster_saves('arton-1515',gm,'mon-2',null,null,null,'[]') <> 0 or public.request_monster_saves('arton-1515',gm,'mon-1',null,null,null,'[]') <> 0
-        then raise exception 'retirada'; end if;
-    -- Comando à parte: o mesmo `if` não enxerga o que a função dele apagou.
-    if (select string_agg(key, ',') from public.combat_monster_saves where key in ('mon-1','mon-2')) is distinct from 'mon-1' then raise exception 'retirada apagou a respondida ou deixou a aberta'; end if;
+    -- Rerrolagem: uma só, do dono ou do mestre, guarda o anterior; recusada depois de aplicada. Encerrar apaga o pedido.
+    if public.reroll_combat_save('arton-1515',gen_random_uuid(),'mon-1','p',5) is not null
+        or public.reroll_combat_save('arton-1515',player,'mon-2','p',5) is not null then raise exception 'rerrolagem indevida'; end if;
+    if (public.reroll_combat_save('arton-1515',player,'mon-1','p',15)->'was') is distinct from answer
+        or public.reroll_combat_save('arton-1515',player,'mon-1','p',15) is not null then raise exception 'rerrolagem'; end if;
+    answer := public.reroll_combat_save('arton-1515',player,rid||'-save','p',11);
+    if answer->>'bonus' <> '11' or answer->'was'->>'bonus' <> '10' then raise exception 'rerrolagem da ficha: %', answer; end if;
+    perform public.request_monster_saves('arton-1515',gm,'mon-2',null,null,null,'[]');
+    if exists (select 1 from public.combat_monster_saves where key = 'mon-2') then raise exception 'retirada'; end if;
+    -- Cadeia: o segundo personagem só recebe depois de o primeiro responder sem sucesso crítico.
+    insert into public.sheets(mesa,slug,owner_id,json,name,level,published_at) values ('arton-1515','teste-combate-2',player,'{}','Teste 2',1,42);
+    perform public.request_monster_saves('arton-1515',gm,'mon-3','Raio','reflex',30,
+        '[{"id":"p","slug":"teste-combate"},{"id":"q","slug":"teste-combate-2"}]',true);
+    if exists (select 1 from public.monster_saves('arton-1515',player,'teste-combate-2',null))
+        or (select count(*) from public.monster_saves('arton-1515',gm,null,'mon-3')) <> 2 then raise exception 'cadeia pediu cedo'; end if;
+    update public.combat_monster_saves set response='{"die":10,"bonus":5}' where key='mon-3' and target_id='p';
+    if not exists (select 1 from public.monster_saves('arton-1515',player,'teste-combate-2',null)) then raise exception 'cadeia não seguiu'; end if;
+    update public.combat_monster_saves set response='{"die":20,"bonus":10}' where key='mon-3' and target_id='p';
+    if exists (select 1 from public.monster_saves('arton-1515',player,'teste-combate-2',null)) then raise exception 'cadeia não parou'; end if;
+    if public.save_is_critical('{"die":1,"bonus":50}',20) or not public.save_is_critical('{"die":10,"bonus":20}',20)
+        or public.save_is_critical('{"die":9,"bonus":20}',20) then raise exception 'crítico'; end if;
+    -- Cura no resultado público; o impacto desfeito some quando outro da mesma ação vale.
+    if not public.note_combat_result('arton-1515',gm,rid||'.r1','[{"id":"p","damage":0,"healed":9}]')
+        or public.note_combat_result('arton-1515',gm,rid||'.r1','[{"id":"p","damage":0,"healed":-1}]') then raise exception 'cura pública'; end if;
+    if (select x->'public'->(rid||'.r1')->0->>'healed' from jsonb_array_elements(public.combat_results('arton-1515',player)) x
+        where x->>'roll' = rid) is distinct from '9' then raise exception 'cura não apareceu: %', public.combat_results('arton-1515',player); end if;
     -- Pendências: a rolagem rid já tem aplicação e sai; uma nova do mesmo combate aparece; jogador não lê.
     insert into public.rolls(id,mesa,at,slug,roll) values (rid||'-p','arton-1515',50,'teste-combate',
         jsonb_build_object('id',rid||'-p','slug','teste-combate','targeting',jsonb_build_object('combatId',cid,'ids','["m"]'::jsonb)));

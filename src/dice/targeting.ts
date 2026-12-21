@@ -10,6 +10,12 @@ export interface Targeting {
     types?: string[]
     save?: 'fortitude' | 'reflex' | 'will'
     dc?: number
+    /** Cobertura de cada alvo de ataque, na ordem de `shots` (raios) ou de `ids`: 0, 1, 2 ou 4. */
+    covers?: Array<0 | 1 | 2 | 4>
+    /** O mestre decide por alvo (Falling Stars: quem está no centro; Quench: só criatura de fogo). Nunca automático. */
+    review?: true
+    /** Cura por alvo: quanto cura, quanto fere (0 = só cura) e a energia. Vitalidade cura vivo e fere morto-vivo; vazio, o contrário. */
+    heal?: { heal: number; damage: number; type?: 'vitality' | 'void' }
     /** Cadeia (Chain Lightning): `ids` na ordem dos saltos; um sucesso crítico encerra e os seguintes não são atingidos. */
     chain?: true
 }

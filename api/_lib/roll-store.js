@@ -96,6 +96,13 @@ function sanitizeDamage(d, budget) {
   return out
 }
 
+/** `{ heal, damage, type? }` da cura por alvo, ou undefined. ESPELHO de `tableRoll.ts`. */
+function sanitizeHeal(h) {
+  const ok = (n) => Number.isInteger(n) && n >= 0 && n <= 99999
+  if (!h || typeof h !== 'object' || !ok(h.heal) || !ok(h.damage)) return undefined
+  return { heal: h.heal, damage: h.damage, ...(h.type === 'vitality' || h.type === 'void' ? { type: h.type } : {}) }
+}
+
 /** A rolagem limpa, ou `null` se algo não confere. `at` é sempre o do servidor. */
 export function sanitizeRoll(r) {
   if (!r || typeof r !== 'object') return null
@@ -140,6 +147,8 @@ export function sanitizeRoll(r) {
     // ESPELHO de `sanitizeTableRoll`: um raio por índice, cada um num alvo da lista sem repetição.
     const shots = Array.isArray(t?.shots) ? t.shots : null
     const parts = rays ? rays[0].damage.parts : out.damage?.parts
+    // Cura por alvo (Heal): quanto cura e quanto fere (0 = só cura), e a energia que decide quem é ferido.
+    const heal = sanitizeHeal(t?.heal)
     if (!t || typeof t.combatId !== 'string' || !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(t.combatId)
       || !ids.length || ids.length > 80 || new Set(ids).size !== ids.length
       || ids.some(id => typeof id !== 'string' || !/^[a-z0-9-]{1,64}$/i.test(id))
@@ -150,7 +159,7 @@ export function sanitizeRoll(r) {
         // Projéteis que acertam sozinhos (Force Barrage): uma parcela por projétil, cada uma com o seu alvo.
         ? out.check || out.damage.basic || shots.length !== out.damage.parts.length || out.damage.parts.some(p => p.persistent)
             || shots.some(id => !ids.includes(id)) || new Set(shots).size !== ids.length
-        : out.check ? ids.length !== 1 || out.damage.basic : !out.damage.basic))) return null
+        : out.check ? ids.length !== 1 || out.damage.basic || heal : heal ? out.damage.basic : !out.damage.basic))) return null
     out.targeting = { combatId: t.combatId, ids: [...ids] }
     if (shots) out.targeting.shots = [...shots]
     if (parts?.length === 1 && typeof t.damageType === 'string' && /^[a-z]{2,24}$/.test(t.damageType)) {
@@ -158,9 +167,14 @@ export function sanitizeRoll(r) {
     }
     if (parts && Array.isArray(t.types) && t.types.length === parts.length
       && t.types.every(v => v === '' || (typeof v === 'string' && /^[a-z]{2,24}$/.test(v)))) out.targeting.types = [...t.types]
-    if (out.damage?.basic && (t.save === 'reflex' || t.save === 'fortitude' || t.save === 'will')) {
+    if (heal && !shots && !rays) out.targeting.heal = heal
+    const covers = Array.isArray(t.covers) ? t.covers : []
+    if ((rays || out.check) && covers.length === (shots ?? ids).length && covers.some(c => c !== 0)
+        && covers.every(c => c === 0 || c === 1 || c === 2 || c === 4)) out.targeting.covers = [...covers]
+    if ((out.damage?.basic || out.targeting.heal) && (t.save === 'reflex' || t.save === 'fortitude' || t.save === 'will')) {
       out.targeting.save = t.save
-      if (t.chain === true) out.targeting.chain = true
+      if (out.damage?.basic && t.review === true) out.targeting.review = true
+      if (out.damage?.basic && t.chain === true) out.targeting.chain = true
       if (typeof t.dc === 'number' && Number.isInteger(t.dc) && t.dc > 0 && t.dc <= 999) out.targeting.dc = t.dc
     }
   }
