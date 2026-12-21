@@ -1022,6 +1022,19 @@ if (find('core/classes', 'Witch')) expect('Witch: o familiar é o livro (Player 
     const sorc = find('core/classes', 'Sorcerer')
     const s1 = compileBuild(base({ level: 1, class: { id: sorc.id, keyAttribute: 'cha' }, choices: { 'class-choice:bloodline': { id: 'bloodline:bloodline-19' } } }), ctxSpells)
     expect('Sorcerer Aberrant 1: só a magia inicial da linhagem (Player Core 2 pg. 149)', s1.focus.granted.length, 1)
+    // Dons pelo elemento (Player Core 2 pg. 151, "Elemental Influences") e pelo gênio (Advanced Player's Guide pg. 138).
+    const sorcAt = (level, bloodline, flag, value) => compileBuild(base({ level, class: { id: sorc.id, keyAttribute: 'cha' },
+        choices: { 'class-choice:bloodline': { id: `bloodline:${bloodline}` }, ...(value ? { [`awarded:${bloodline}/choice:${flag}`]: { value } } : {}) } }), ctxSpells)
+    const giftIds = (c) => (c.casters[0]?.granted ?? []).map((g) => `${g.rank}:${g.id.slice(6)}`).sort()
+    const noteCount = (c) => c.warnings.filter((w) => /variable|Elemental Influences/.test(w.message)).length
+    const el = sorcAt(7, 'bloodline-24', 'elementalBloodline', 'fire'), elNone = sorcAt(7, 'bloodline-24', 'elementalBloodline')
+    const elChild = elNone.featChildren.find((c) => c.key === 'awarded:bloodline-24/choice:elementalBloodline')
+    expect('Sorcerer Elemental: os seis elementos na escolha; fogo no 7º dá ignition, breathe fire e fireball; sem nota de "see Elemental Influences"',
+        [elChild?.options?.map((o) => o.value), giftIds(el), noteCount(el), elNone.pending.some((p) => p.key === elChild?.key)],
+        [['air', 'earth', 'fire', 'metal', 'water', 'wood'], ['0:spell-1565', '1:spell-1457', '2:spell-1651', '3:spell-1530', '4:spell-1732'], 0, true])
+    const gen = sorcAt(16, 'bloodline-11', 'genie', 'jabali')
+    expect('Sorcerer Genie (shaitan) no 16º: revealing light, wall of stone e earthquake nos 2º, 5º e 8º', giftIds(gen).filter((g) => /^[258]:/.test(g)),
+        ['2:spell-1653', '5:spell-1751', '8:spell-1507'])
     const witch = find('core/classes', 'Witch')
     const w1 = compileBuild(base({ level: 1, class: { id: witch.id, keyAttribute: 'int' } }), ctxSpells)
     expect('Witch: Hex Spells pede a escolha entre os dois hexes', w1.pending.some((p) => p.key === 'focus-choice:class-feature-773'), true)
