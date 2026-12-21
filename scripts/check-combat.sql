@@ -69,7 +69,10 @@ begin
         {"kind":"pc","slug":"teste-combate","field":"hp","before":{"current":30,"temp":0},"after":{"current":22,"temp":0}}]';
     if public.apply_combat_changes('arton-1515',player,'teste-a',mk,payload)->>'status' <> 'forbidden' then raise exception 'jogador aplicou'; end if;
     answer := public.apply_combat_changes('arton-1515',gm,'teste-a',mk,payload);
-    if answer->>'status' <> 'applied' then raise exception 'não aplicou: %', answer; end if;
+    if answer->>'status' <> 'applied' or (answer #>> '{fields,teste-combate/hp}') is null then raise exception 'não aplicou: %', answer; end if;
+    -- blockSpent nunca gravado compara como null.
+    if public.apply_combat_changes('arton-1515',gm,'teste-d',mk,'[{"kind":"npc","id":"m","before":{"blockSpent":null},"after":{"blockSpent":true}}]')->>'status' <> 'applied'
+        then raise exception 'campo ausente'; end if;
     if public.apply_combat_changes('arton-1515',gm,'teste-a',mk,payload)->>'status' <> 'duplicate' then raise exception 'reaplicou'; end if;
     if (select state #>> '{combatants,1,current}' || '/' || (state #>> '{combatants,1,shield,hp}') from public.encounters
         where mesa='arton-1515' and map_key=mk) <> '33/10' then raise exception 'monstro'; end if;
