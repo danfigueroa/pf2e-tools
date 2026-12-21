@@ -102,8 +102,10 @@ export function fitsSlot(feat: RuleEntry, kind: FeatKind, ctx: { className?: str
     // Talento de classe que a página do arquétipo lista (Bastion: Shielded Stride, Reflexive Shield) é talento dele
     // ("Additional Feats" do arquétipo, Bastion: Player Core 2, Archetypes.aspx?ID=240).
     case 'archetype': return traits.has('archetype') || !!feat.feat?.archetype?.length
+    // Universal Ancestry (Traits.aspx?ID=467): "A feat with this trait is available to all ancestries" (os reencarnados de
+    // Season of Ghosts pg. 318, Weight of Experience…); o catálogo os publica em `feats/other`.
     case 'ancestry':
-    case 'paragon': return ctx.ancestryTraits.some((t) => traits.has(t.toLowerCase()))
+    case 'paragon': return traits.has('universal ancestry') || ctx.ancestryTraits.some((t) => traits.has(t.toLowerCase()))
     case 'general': return traits.has('general')
     case 'skill': return traits.has('skill')
     case 'mythic': return traits.has('mythic')

@@ -1352,7 +1352,7 @@ function fitsSlot(feat, kind, ctx) {
       return traits.has("archetype") || !!feat.feat?.archetype?.length;
     case "ancestry":
     case "paragon":
-      return ctx.ancestryTraits.some((t) => traits.has(t.toLowerCase()));
+      return traits.has("universal ancestry") || ctx.ancestryTraits.some((t) => traits.has(t.toLowerCase()));
     case "general":
       return traits.has("general");
     case "skill":
@@ -7984,6 +7984,8 @@ function featListPaths(needs) {
     needs.mythic ? "feats/mythic" : null,
     needs.className ? `feats/class/${ruleListSlug(needs.className)}` : null,
     needs.ancestryName ? `feats/ancestry/${ruleListSlug(needs.ancestryName)}` : null,
+    // Os talentos de Universal Ancestry, que servem a qualquer ancestralidade, ficam na lista dos sem classe nem ancestralidade.
+    needs.ancestryName ? "feats/other" : null,
     needs.versatileHeritage ? `feats/ancestry/${ruleListSlug(needs.versatileHeritage)}` : null,
     ...[versatileParent(needs.versatileHeritage), ...needs.extraAncestries ?? []].filter((a) => !!a && a !== needs.ancestryName).map((a) => `feats/ancestry/${ruleListSlug(a)}`),
     ...needs.archetypes.map((a) => `feats/archetype/${ruleListSlug(a)}`),
