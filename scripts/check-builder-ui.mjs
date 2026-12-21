@@ -66,19 +66,37 @@ for (let pass = 0; pass < 4; pass++) state = await fill(state, (await compileFro
 const ready = (await compileFromCatalog(state, ctx)).compiled
 check('personagem de teste do 1º sem pendência', ready.pending.length === 0, ready.pending.map((p) => p.label).join(', '))
 
+// Exemplar 1º com Barrow's Edge, sem a origem nem a arma da ikon: a tela escolhe as duas (War of Immortals pg. 28).
+const exemplar = classes.find((c) => c.name === 'Exemplar')
+const barrows = (await list('core/class-features')).find((e) => e.name === "Barrow's Edge")
+const IKON_ORIGIN = `awarded:${barrows.aon.id}/choice:barrows-edge-origin`
+const IKON_ITEM = `awarded:${barrows.aon.id}/choice:grantedIkon`
+const exFill = makeAutofill({ list, pickerEditions, plan: { attrs: ['str', 'con', 'dex', 'wis', 'cha', 'int'], skills: ['athletics', 'religion', 'acrobatics', 'survival', 'medicine'] } })
+let exState = {
+    ...serverSanitize.emptyBuildState(`Teste UI Exemplar ${stamp}`, version), level: 1,
+    origin: { ancestry: human.id, heritage: heritage.id, background: background.id, languages: [], voluntaryFlaws: [] },
+    class: { id: exemplar.id, keyAttribute: 'str' }, choices: { 'class-choice:ikon:1': { id: barrows.id } },
+}
+for (let pass = 0; pass < 4; pass++) exState = await exFill(exState, (await compileFromCatalog(exState, ctx)).compiled, 1, 'Exemplar', { last: pass === 3 })
+exState = { ...exState, choices: Object.fromEntries(Object.entries(exState.choices).filter(([k]) => k !== IKON_ORIGIN && k !== IKON_ITEM)),
+    inventory: exState.inventory.filter((i) => !i.key.startsWith('grant:')) }
+const exReady = (await compileFromCatalog(exState, ctx)).compiled
+check('Exemplar de teste: só a origem da ikon pendente', exReady.pending.map((p) => p.key).join() === IKON_ORIGIN, exReady.pending.map((p) => p.label).join(', '))
+
 // --- Banco: usuário jogador e o build ------------------------------------------------------------------------------
 const db = supabase()
 const { routeState } = await import('../api/_lib/state-router.js')
 const { forgetMember } = await import('../api/_lib/access.js')
 const user = {}
 let buildId = null
+let exemplarId = null
 const children = []
 let profile = null
 
 async function cleanup() {
     for (const c of children) { try { c.kill('SIGTERM') } catch { /* já saiu */ } }
     if (profile) { await sleep(500); rmSync(profile, { recursive: true, force: true }) }
-    if (buildId) await db.from('character_build_versions').delete().eq('mesa', MESA).eq('build_id', buildId)
+    for (const id of [buildId, exemplarId]) if (id) await db.from('character_build_versions').delete().eq('mesa', MESA).eq('build_id', id)
     await db.from('mesa_events').delete().eq('mesa', MESA).like('data->>slug', slugLike)
     for (const table of ['character_state', 'character_notes', 'sheet_versions', 'sheets', 'sheet_drafts', 'sheet_description_sets', 'character_builds']) {
         await db.from(table).delete().eq('mesa', MESA).like('slug', slugLike)
@@ -323,6 +341,55 @@ try {
     await noSideScroll('aplicado')
     const sheet = await db.from('sheets').select('slug').eq('mesa', MESA).eq('slug', slug)
     check('ficha publicada', (sheet.data?.length ?? 0) === 1)
+
+    // 7. Ikon do Exemplar: a origem "Item novo" abre a escolha da arma, e a arma entra no inventário como ganha.
+    const exMade = await post({ action: 'build-create', name: `Teste UI Exemplar ${stamp}`, state: exState, className: 'Exemplar' })
+    exemplarId = exMade.body.build?.id ?? null
+    check('Exemplar criado na mesa', exMade.status === 200 && !!exemplarId)
+    await send('Page.navigate', { url: `${base}/personagens/${exemplarId}` })
+    check('Exemplar abre', await waitText('Subir de nível', 40000))
+    const opened = await evaluate(`(() => {
+        const label = [...document.querySelectorAll('label')].find((l) => l.offsetParent !== null && l.textContent.trim().startsWith("Barrow's Edge: origem"))
+        const box = label?.parentElement?.querySelector('[role=combobox]')
+        if (!box) return false
+        box.scrollIntoView({ block: 'center' })
+        box.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+        return true
+    })()`)
+    await sleep(600)
+    check('campo "Barrow\'s Edge: origem"', opened)
+    check('opção "Item novo, concedido"', await click('Item novo, concedido'))
+    await sleep(1200)
+    await shot('10-ikon-origem')
+    await noSideScroll('origem da ikon')
+    check('cartão "Barrow\'s Edge: arma concedida"', await click("Barrow's Edge: arma concedida", { contains: true }))
+    await sleep(1200)
+    const listed = await evaluate(`[...document.querySelectorAll('[role=dialog] [role=option]')].filter((e) => e.offsetParent !== null).map((e) => e.innerText.split('\\n')[0])`)
+    check('seletor só com armas do filtro (sem arco)', listed.length > 0 && !listed.some((n) => /bow\b/i.test(n)), `${listed.length} opções`)
+    await shot('11-ikon-seletor')
+    await noSideScroll('seletor da arma da ikon')
+    // A lista é virtual: a busca traz a espada para a tela.
+    await evaluate(`(() => {
+        const input = [...document.querySelectorAll('[role=dialog] input')].find((e) => e.offsetParent !== null)
+        if (!input) return false
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'Longsword')
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+        return true
+    })()`)
+    await sleep(800)
+    const sword = await evaluate(`(() => {
+        const row = [...document.querySelectorAll('[role=dialog] [role=option]')].find((e) => e.offsetParent !== null && /^Longsword\\b/.test(e.innerText))
+        row?.scrollIntoView({ block: 'center' }); row?.click(); return !!row
+    })()`)
+    await sleep(700)
+    check('Longsword escolhida', sword && ((await click('Escolher')) || (await click('Escolher mesmo assim'))))
+    await sleep(2500)
+    const exSaved = (await db.from('character_builds').select('state').eq('id', exemplarId).single()).data.state
+    const grant = exSaved.inventory.find((i) => i.key.startsWith('grant:'))
+    check('escolha e inventário gravados (ganho)', !!exSaved.choices[IKON_ITEM] && grant?.item === exSaved.choices[IKON_ITEM].id && grant?.acquired === 'given', JSON.stringify(grant ?? null))
+    const exAfter = (await compileFromCatalog(exSaved, ctx)).compiled
+    check('Exemplar sem pendência, com o golpe da espada', !exAfter.pending.length && exAfter.equipment.strikes.some((st) => st.key === grant?.key), exAfter.pending.map((p) => p.label).join(', '))
+    await shot('12-ikon-escolhida')
     if (args.includes('--keep-open')) await sleep(600000)
 } catch (error) {
     failed = true
