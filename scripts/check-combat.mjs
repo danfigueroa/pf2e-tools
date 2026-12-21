@@ -228,3 +228,17 @@ console.log('Revisão por raio e tipos por parcela OK')
     assert.equal((await post(undefined)).status, 200, 'cliente antigo sem versão continua gravando')
     console.log('Versão nas gravações do encontro OK')
 }
+{
+    // Etapa 6: fatias do personagem com versão. Cura concorrente com dano: o segundo recebe o valor da mesa.
+    const { writeField, readField } = await import('../api/_lib/table-store.js')
+    const mesa = 'arton-1515', slug = 'teste-versao'
+    const first = await writeField(mesa, slug, 'hp', { current: 30 }, null, 0)
+    assert.equal(typeof first, 'number')
+    assert.deepEqual((await writeField(mesa, slug, 'hp', { current: 1 }, null, 0)).conflict.data.current, 30)
+    const healed = await writeField(mesa, slug, 'hp', { current: 40 }, null, first)
+    const late = await writeField(mesa, slug, 'hp', { current: 20 }, null, first)
+    assert.deepEqual([late.conflict.updatedAt, late.conflict.data.current], [healed, 40])
+    assert.equal((await readField(mesa, slug, 'hp')).data.current, 40)
+    assert.equal(typeof await writeField(mesa, slug, 'hp', { current: 5 }), 'number', 'sem versão: a última vence')
+    console.log('Versão nas fatias do personagem OK')
+}

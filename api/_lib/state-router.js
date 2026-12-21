@@ -173,6 +173,7 @@ async function route({ req, method, query, body }) {
 
     if (method === 'POST') {
         const { char, field, data } = body || {}
+        // `base`: a versão da fatia que o aparelho viu (gravação com controle de versão).
         if (!isValidSlug(char)) return fail(400, 'Campo "char" inválido')
         if (!isValidField(field)) return fail(400, 'Campo "field" inválido')
         if (data === undefined) return fail(400, 'Campo "data" ausente')
@@ -183,7 +184,11 @@ async function route({ req, method, query, body }) {
             if (!(await canEditSheet(access, mesa, char))) return forbidden('Este personagem é de outra pessoa')
             // Passar item: o troféu "Generoso" conta quando o total passado cresce.
             const gaveBefore = field === 'gave' ? giftTotal((await readField(mesa, char, field))?.data) : 0
-            const updatedAt = await writeField(mesa, char, field, data, access.userId)
+            const base = body.base === undefined ? undefined : Number.isSafeInteger(body.base) && body.base >= 0 ? body.base : null
+            if (base === null) return fail(400, 'Pedido inválido')
+            const updatedAt = await writeField(mesa, char, field, data, access.userId, base)
+            // Outro aparelho gravou sobre a versão vista: nada mudou; volta o valor da mesa para o aparelho adotar.
+            if (typeof updatedAt === 'object') return { status: 409, body: { error: 'Mudou em outro aparelho', ...updatedAt.conflict } }
             if (field === 'gave' && giftTotal(data) > gaveBefore) {
                 await safely('item passado', async () => {
                     const owner = await ownerOf(mesa, char, access.userId)

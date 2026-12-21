@@ -161,19 +161,42 @@ export async function readField(mesa, slug, field) {
  * Grava uma fatia. Só o campo indicado é tocado — as outras fatias do mesmo
  * personagem não correm risco de serem sobrescritas. `by` = a sessão anônima de
  * quem escreveu (ou null): o cliente a usa para ignorar o eco da própria escrita.
- * @returns {Promise<number>} updatedAt gravado.
+ * Com `base` (o `updatedAt` que o aparelho viu; 0 = a fatia não existia), só grava se ela ainda for a atual
+ * e devolve `{ conflict: { data, updatedAt } }` quando outro aparelho gravou antes. Sem `base`, a última vence.
+ * @returns {Promise<number | { conflict: { data: unknown, updatedAt: number } }>} updatedAt gravado.
  */
-export async function writeField(mesa, slug, field, data, by = null) {
-    const updatedAt = Date.now()
+export async function writeField(mesa, slug, field, data, by = null, base = undefined) {
+    const updatedAt = base === undefined ? Date.now() : Math.max(Date.now(), base + 1)
     const db = supabase()
+    const conflict = async () => {
+        const current = await readField(mesa, slug, field)
+        return { conflict: { data: current?.data ?? null, updatedAt: current?.updatedAt ?? 0 } }
+    }
 
     if (!db) {
         const key = characterKey(mesa, slug)
         const current = memory.get(key) || {}
+        if (base !== undefined) {
+            const seen = current[field] ? JSON.parse(current[field]).updatedAt ?? 0 : 0
+            if (seen !== base) return conflict()
+        }
         current[field] = JSON.stringify({ ...envelope(data), updatedAt })
         memory.set(key, current)
         memoryRevs.set(mesa, memoryTableRev(mesa) + 1)
         return updatedAt
+    }
+
+    if (base === 0) {
+        const { error } = await db.from('character_state').insert({ mesa, slug, field, data, updated_at: updatedAt, updated_by: by })
+        if (error?.code === '23505') return conflict()
+        if (error) throw error
+        return updatedAt
+    }
+    if (base !== undefined) {
+        // Compara e grava num comando só.
+        const rows = check(await db.from('character_state').update({ data, updated_at: updatedAt, updated_by: by })
+            .eq('mesa', mesa).eq('slug', slug).eq('field', field).eq('updated_at', base).select('field'))
+        return rows.length === 1 ? updatedAt : conflict()
     }
 
     check(await db.from('character_state')
