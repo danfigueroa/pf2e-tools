@@ -234,6 +234,32 @@ acordo com a AON, sem depender de import.
 4. **Lacunas de recurso**: comparar a seção 16 e as telas de [ANALISE-PATHBUILDER.md](ANALISE-PATHBUILDER.md) com o
    Criador e listar o que o Pathbuilder fazia e o Criador ainda não faz (criação do zero, armas e armaduras com runas e
    materiais, equipamento e dinheiro, companheiros, condições). O que faltar entra no plano antes de dar a troca por
-   completa.
+   completa. Feito; o quadro está em [Lacunas de recurso](#lacunas-de-recurso-passo-4), e o que falta virou o passo 6.
 5. **Fechar o fluxo de subida de nível na interface** em celular (320 px): subir, preencher as pendências do nível,
    voltar um nível, trocar um talento antigo e aplicar na mesa.
+6. **Fechar as lacunas de recurso** (abaixo), na ordem da tabela: bombas como golpe, itens e magias concedidos por
+   escolha, talentos fora do catálogo, arquétipos de classe, magias variáveis de linhagem e, só se uma mesa pedir, as
+   variantes.
+
+## Lacunas de recurso (passo 4)
+
+Cada tela de [ANALISE-PATHBUILDER.md](ANALISE-PATHBUILDER.md) foi conferida contra o Criador de hoje. Já cobertos:
+criação do zero em todas as classes do catálogo (passo 1), atributos com override, perícias e Lores, seletor com motivo da
+inelegibilidade, escolhas aninhadas, armas e armaduras com runas fundamentais e de propriedade, materiais, overrides, dano
+extra e traços adicionais, escudo, contêineres, investidos, fórmulas, carga, dinheiro com comprar e dar, magias
+(preparado, espontâneo, inato, foco, rituais, espaços extras), companheiro animal, familiar, eidolon e construto,
+divindade, conteúdo da mesa (talento, item, antecedente, herança, magia, runa), conversão para o Remaster, navegador do
+catálogo, JSON para baixar e os ajustes manuais com motivo. Condições e buffs temporários ficam na Ficha, como o
+Pathbuilder já fazia fora do personagem. Os dez itens da seção 16 estão resolvidos no export do Criador.
+
+Falta:
+
+| Lacuna | Hoje | Regra | Plano |
+| --- | --- | --- | --- |
+| Bombas alquímicas como golpe | o catálogo traz as bombas sem dados de arma: não há golpe no Criador nem na Ficha | Alchemist treinado em bombas, expert e mestre com Alchemical Weapon Expertise e Mastery, junto das simples (Player Core 2 pg. 56) | importar os dados de arma dos consumíveis com traço Bomb e dar a graduação de bomba pela classe |
+| Item concedido por escolha | aviso (passo 2) | ikon concedido do Exemplar (Rival Academies), implemento Weapon/Shield do Thaumaturge (Dark Archive Remastered) | a escolha põe o item no inventário com `acquired: 'given'` |
+| Magia concedida por escolha de talento | aviso (passo 2) | Diverse Mystery (Oracle), Parallel Breakthrough, truques de Born of Elements, Arcane Tattoos, Dragon Spit | a escolha vira magia de foco ou inata do personagem |
+| Talentos de traço Universal Ancestry fora das listas | o Weight of Experience do Loki (Season of Ghosts pg. 319) não está no catálogo e virou aumento extra à mão | — | levantar na importação quantos talentos de ancestralidade universal faltam e onde listá-los |
+| Arquétipos de classe | Bloodrager, War Mage, Palatine Detective e Runelord | os demais do catálogo (Battlecry!, Impossible Magic e outros) | conferir um a um como os quatro |
+| Magias variáveis de linhagem | aviso (5.4) | Elemental (pelo elemento) e Genie (pelo tipo de gênio) do Sorcerer | magias pelo elemento ou gênio escolhido |
+| Variantes PwL, Dual Class, Gradual Boosts | a mesa pode ligar, o motor avisa que não calcula | GM Core pg. 85; Gamemastery Guide pp. 182 e 192 | só sob pedido de uma mesa (9.2, 9.4, 9.11) |
