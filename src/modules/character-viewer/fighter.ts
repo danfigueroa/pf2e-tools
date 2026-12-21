@@ -59,9 +59,9 @@ export const fieryRebirthHeal = (level: number): number => Math.max(0, level)
 /** Dano de fogo da explosão: 2 × o nível. */
 export const fieryRebirthDamage = (level: number): number => 2 * Math.max(0, level)
 
-/** CD de classe: 10 + nível (se treinado) + bônus de proficiência + atributo-chave. */
+/** CD de classe: 10 + nível (se treinado) + bônus de proficiência + atributo-chave (ou o que a ficha do Criador indica). */
 export function classDc(build: BuildInfo): number {
     const prof = build.proficiencies.classDC ?? 0
-    const key = (build.keyability || 'str').toLowerCase() as keyof BuildInfo['abilities']
+    const key = (build.covil?.classDcAttribute || build.keyability || 'str').toLowerCase() as keyof BuildInfo['abilities']
     return 10 + (prof > 0 ? build.level + prof : 0) + abilityMod(build.abilities[key] as number)
 }
