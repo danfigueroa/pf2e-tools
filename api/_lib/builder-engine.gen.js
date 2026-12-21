@@ -625,6 +625,29 @@ function adjustedClass(cls, archetype) {
     features: [{ level: 1, name: "War Magic" }, ...features]
   } };
 }
+var AVENGER = "racket:racket-10";
+var SUBCLASS_KEY_ATTRIBUTES = {
+  "racket:racket-1": ["str"],
+  "racket:racket-7": ["str"],
+  "racket:racket-2": ["cha"],
+  "racket:racket-8": ["cha"],
+  "racket:racket-5": ["int"],
+  "racket:racket-6": ["int"],
+  "racket:racket-4": ["int", "wis", "cha"],
+  [AVENGER]: ["str"]
+};
+var DEITY_SUBCLASSES = /* @__PURE__ */ new Set([AVENGER]);
+var chosenSubclasses = (choices) => new Set(Object.entries(choices).flatMap(([k, c]) => k.startsWith("class-choice:") && "id" in c ? [c.id] : []));
+function subclassAdjustedClass(cls, subclasses) {
+  if (!cls?.class) return cls;
+  let c = cls.class;
+  const keys = [...subclasses].flatMap((id) => SUBCLASS_KEY_ATTRIBUTES[id] ?? []);
+  if (keys.length && c.keyAttribute?.length) c = { ...c, keyAttribute: [.../* @__PURE__ */ new Set([...c.keyAttribute, ...keys])] };
+  if (subclasses.has(AVENGER) && cls.name === "Rogue") {
+    c = { ...c, trainedSkills: { ...c.trainedSkills, additional: 3 }, features: (c.features ?? []).filter((f) => f.name !== "Surprise Attack") };
+  }
+  return c === cls.class ? cls : { ...cls, class: c };
+}
 
 // src/modules/character-builder/engine/types.ts
 var ATTRIBUTES = ["str", "dex", "con", "int", "wis", "cha"];
@@ -2086,6 +2109,13 @@ function compileFeats(state, slots, rules, ctx, warnings) {
       if (rule.key === "ChoiceSet" && typeof rule.flag === "string") {
         if (!siblingPredicateHolds(rule.predicate, entry2, slot)) continue;
         const itemType = rule.choices && typeof rule.choices === "object" && !Array.isArray(rule.choices) ? rule.choices.itemType : void 0;
+        if (itemType === "deity") {
+          if (!state.origin.deity) warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref: slot, message: tr(
+            `${entry2.name}: escolha a divindade.`,
+            `${entry2.name}: choose a deity.`
+          ) });
+          continue;
+        }
         const weaponFilter = rule.choices;
         if (itemType === "weapon" && weaponFilter?.slugsAsValues === true && Array.isArray(weaponFilter.filter)) {
           if (!siblingPredicateHolds(rule.predicate, entry2, slot)) continue;
@@ -6572,6 +6602,7 @@ var SUBCLASS_DEDICATIONS = {
   "way:way-5": { dedication: "feat:feat-3267", source: "Guns & Gears pg. 140" },
   "way:way-11": { dedication: "feat:feat-8772", source: "Guns & Gears pg. 140" }
 };
+var MODELED_SUBCLASS_DEDICATIONS = /* @__PURE__ */ new Set(["feat:feat-7232"]);
 var UNCALCULATED_VARIANTS = [
   ["pwl", "Proficiency without Level", "GM Core pg. 85"],
   ["dualClass", "Dual-Class PCs", "Gamemastery Guide pg. 192"],
@@ -6579,7 +6610,9 @@ var UNCALCULATED_VARIANTS = [
 ];
 var BARDIC_LORE = /* @__PURE__ */ new Set(["feat:feat-4573", "feat:feat-179"]);
 var SUBCLASS_PROFICIENCIES = {
-  "racket:racket-7": [{ target: "medium", rank: 1 }]
+  "racket:racket-7": [{ target: "medium", rank: 1 }],
+  // War of Immortals pg. 58: "You're trained in … medium armor"; as subidas acompanham a armadura leve (abaixo).
+  [AVENGER]: [{ target: "medium", rank: 1 }]
 };
 var DOCTRINE_SUPPLEMENT = {
   "doctrine:doctrine-5": [{ level: 13, requires: "divine defense", proficiencies: [{ target: "light", rank: 2 }, { target: "medium", rank: 2 }] }]
@@ -6645,7 +6678,8 @@ function compileSnapshot(state, baseCtx) {
   const archetypeId = selectedClassArchetype(choice, baseClass);
   const spec = archetypeId ? CLASS_ARCHETYPES[archetypeId] : void 0;
   const archetype = rules.get(archetypeId);
-  const cls = adjustedClass(baseClass, archetypeId);
+  const subclassIds = chosenSubclasses(state.choices);
+  const cls = subclassAdjustedClass(adjustedClass(baseClass, archetypeId), subclassIds);
   if (archetypeId) {
     used.add(CLASS_ARCHETYPE);
     if (archetype) sourceWarnings(archetype, ctx, CLASS_ARCHETYPE, warnings);
@@ -6885,7 +6919,7 @@ function compileSnapshot(state, baseCtx) {
       return r2.key === "ActiveEffectLike" && r2.mode === "upgrade" && r2.value === 1 && path && subclassTrainingApplies(r2.predicate, cls?.name) ? [{ ref: `skill:${path[1]}`, source: entry2.name }] : [];
     });
   });
-  const deityFeature = (cls?.class?.features ?? []).some((f) => f.level <= level && /^deity\b/i.test(f.name));
+  const deityFeature = (cls?.class?.features ?? []).some((f) => f.level <= level && /^deity\b/i.test(f.name)) || [...subclassIds].some((id) => DEITY_SUBCLASSES.has(id));
   const deity = rules.get(state.origin.deity);
   const customDeity = state.origin.deity?.startsWith("custom:") ? state.origin.custom?.deity : void 0;
   if (state.origin.deity && !deity && !customDeity) warnings.push({ code: "ENTRY_NOT_FOUND", level: "error", ref: "class-deity", message: tr(`Divindade: n\xE3o est\xE1 no cat\xE1logo atual (${state.origin.deity}).`, `Deity: not in the current catalog (${state.origin.deity}).`) });
@@ -7010,7 +7044,7 @@ function compileSnapshot(state, baseCtx) {
       `${t.entry.name}: class archetype dedication, it goes in the 2nd-level class feat (Core Rulebook pg. 219).`
     ) });
   }
-  for (const t of classDedications.filter((t2) => !Object.values(CLASS_ARCHETYPES).some((a) => a.dedication === t2.entry.id))) {
+  for (const t of classDedications.filter((t2) => !Object.values(CLASS_ARCHETYPES).some((a) => a.dedication === t2.entry.id) && !MODELED_SUBCLASS_DEDICATIONS.has(t2.entry.id))) {
     warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref: t.slot, message: tr(
       `${t.entry.name}: o arqu\xE9tipo de classe troca caracter\xEDsticas da classe que o Criador n\xE3o aplica; confira a p\xE1gina do arqu\xE9tipo.`,
       `${t.entry.name}: the class archetype changes class features the Builder doesn't apply; check the archetype's page.`
@@ -7120,6 +7154,10 @@ function compileSnapshot(state, baseCtx) {
     } else if (target.startsWith("attack:")) upgrade(target.slice(7), best);
     else if (target.startsWith("defense:")) upgrade(target.slice(8), best);
     else upgrade(target, best);
+  }
+  if (subclassIds.has(AVENGER) && cls?.name === "Rogue") {
+    upgrade("medium", proficiency.defenses.light ?? 0);
+    upgrade("deity-weapon", Math.max(1, proficiency.attacks.simple ?? 0, proficiency.attacks.martial ?? 0));
   }
   const ancestryLanguages = ancestry?.ancestry?.languages ?? [];
   const extraLanguages = [];
@@ -7502,6 +7540,7 @@ function compileSnapshot(state, baseCtx) {
     featChildren: feats.children,
     taken: feats.taken,
     classFeatures: features,
+    deityRequired: deityFeature,
     classChoices,
     saveChoices,
     prereq: {

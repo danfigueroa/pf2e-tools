@@ -64,7 +64,7 @@ export function OriginSection({ state, update, core, mesaRules, compiled, canEdi
   const ancestry = index.get(state.origin.ancestry);
   const heritage = index.get(state.origin.heritage);
   const background = index.get(state.origin.background);
-  const deityRequired = compiled.classFeatures.some((f) => f.level === 1 && /^deity\b/i.test(f.name));
+  const deityRequired = compiled.deityRequired ?? compiled.classFeatures.some((f) => f.level === 1 && /^deity\b/i.test(f.name));
 
   // Heranças da ancestralidade escolhida e as versáteis (sem ancestralidade), que servem para qualquer uma.
   const heritages = useMemo(() => core.heritages.filter((h) => !h.heritage?.ancestry

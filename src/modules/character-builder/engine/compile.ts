@@ -22,7 +22,7 @@ import { archetypeFamily, compileFeats, featHistory, ownedPredicate, rankTarget,
 import type { PrereqContext } from './prereqs'
 import { checkSpellChoices, compileArchetypeCasters, compileCasters, compileFocus, compileInnate, focusGrants, focusPoolExtras, FOCUS_TRADITION_CHOICE, type FocusInfo } from './spells'
 import {
-    ADVANCED_SCHOOL_SPELL, adjustedClass, archetypeOfSubclass, BLOODRAGER, CLASS_ARCHETYPE, CLASS_ARCHETYPES, PALATINE_DETECTIVE,
+    ADVANCED_SCHOOL_SPELL, adjustedClass, archetypeOfSubclass, AVENGER, BLOODRAGER, chosenSubclasses, DEITY_SUBCLASSES, subclassAdjustedClass, CLASS_ARCHETYPE, CLASS_ARCHETYPES, PALATINE_DETECTIVE,
     QUICK_IDENTIFICATION, RUNELORD, selectedClassArchetype, WAR_MAGE,
 } from './classArchetypes'
 import { armorClass, BULK_LIMIT_BONUS, compileEquipment, GROUP_FEATURES } from './equipment'
@@ -159,6 +159,9 @@ const SUBCLASS_DEDICATIONS: Record<string, { dedication: string; source: string 
     'way:way-11': { dedication: 'feat:feat-8772', source: 'Guns & Gears pg. 140' },
 }
 
+/** Dedicações de arquétipo de classe por subclasse cujos ajustes o motor aplica (sem o aviso genérico). */
+const MODELED_SUBCLASS_DEDICATIONS = new Set(['feat:feat-7232'])
+
 /** Variantes oferecidas em MesaRules que o motor ainda não aplica. */
 const UNCALCULATED_VARIANTS: [VariantKey, string, string][] = [
     ['pwl', 'Proficiency without Level', 'GM Core pg. 85'],
@@ -174,6 +177,8 @@ const BARDIC_LORE = new Set(['feat:feat-4573', 'feat:feat-179'])
  */
 const SUBCLASS_PROFICIENCIES: Record<string, { target: string; rank: Rank }[]> = {
     'racket:racket-7': [{ target: 'medium', rank: 1 }],
+    // War of Immortals pg. 58: "You're trained in … medium armor"; as subidas acompanham a armadura leve (abaixo).
+    [AVENGER]: [{ target: 'medium', rank: 1 }],
 }
 
 /**
@@ -243,7 +248,8 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     const archetypeId = selectedClassArchetype(choice, baseClass)
     const spec = archetypeId ? CLASS_ARCHETYPES[archetypeId] : undefined
     const archetype = rules.get(archetypeId)
-    const cls = adjustedClass(baseClass, archetypeId)
+    const subclassIds = chosenSubclasses(state.choices)
+    const cls = subclassAdjustedClass(adjustedClass(baseClass, archetypeId), subclassIds)
     if (archetypeId) {
         used.add(CLASS_ARCHETYPE)
         if (archetype) sourceWarnings(archetype, ctx, CLASS_ARCHETYPE, warnings)
@@ -516,6 +522,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     // Divindade do Cleric e do Champion (Player Core pg. 108; Player Core 2 pg. 86): a característica "Deity" do 1º nível
     // pede a divindade e treina a perícia dela, como o treino da subclasse (repetida vira outra perícia à escolha).
     const deityFeature = (cls?.class?.features ?? []).some((f) => f.level <= level && /^deity\b/i.test(f.name))
+        || [...subclassIds].some((id) => DEITY_SUBCLASSES.has(id))
     const deity = rules.get(state.origin.deity)
     // Divindade da mesa (`custom:`): a perícia divina e a arma favorita vêm do que a ficha diz dela.
     const customDeity = state.origin.deity?.startsWith('custom:') ? state.origin.custom?.deity : undefined
@@ -635,7 +642,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             `${t.entry.name}: dedicação de arquétipo de classe, vai no talento de classe do nível 2 (Core Rulebook pg. 219).`,
             `${t.entry.name}: class archetype dedication, it goes in the 2nd-level class feat (Core Rulebook pg. 219).`) })
     }
-    for (const t of classDedications.filter((t) => !Object.values(CLASS_ARCHETYPES).some((a) => a.dedication === t.entry.id))) {
+    for (const t of classDedications.filter((t) => !Object.values(CLASS_ARCHETYPES).some((a) => a.dedication === t.entry.id) && !MODELED_SUBCLASS_DEDICATIONS.has(t.entry.id))) {
         warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: t.slot, message: tr(
             `${t.entry.name}: o arquétipo de classe troca características da classe que o Criador não aplica; confira a página do arquétipo.`,
             `${t.entry.name}: the class archetype changes class features the Builder doesn't apply; check the archetype's page.`) })
@@ -729,6 +736,12 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         } else if (target.startsWith('attack:')) upgrade(target.slice(7), best)
         else if (target.startsWith('defense:')) upgrade(target.slice(8), best)
         else upgrade(target, best)
+    }
+    if (subclassIds.has(AVENGER) && cls?.name === 'Rogue') {
+        // War of Immortals pg. 58: "When you gain light armor expertise, you also gain expert proficiency in medium armor"
+        // (e mestre com a maestria); a arma favorecida é treinada e sobe com as armas simples e marciais.
+        upgrade('medium', proficiency.defenses.light ?? 0)
+        upgrade('deity-weapon', Math.max(1, proficiency.attacks.simple ?? 0, proficiency.attacks.martial ?? 0) as Rank)
     }
 
     const ancestryLanguages = ancestry?.ancestry?.languages ?? []
@@ -1103,6 +1116,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         featChildren: feats.children,
         taken: feats.taken,
         classFeatures: features,
+        deityRequired: deityFeature,
         classChoices,
         saveChoices,
         prereq: { ...prereqContext(), focusPool: focus.points > 0, proficiency: { ...proficiency.attacks, ...proficiency.defenses },

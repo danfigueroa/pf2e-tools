@@ -87,7 +87,7 @@ export function ClassSection({ state, update, core, mesaRules, canEdit, index, c
   };
   const kept = useMemo(() => foreignClassChoices(state, cls, core.classes, (x) => index.get(x)), [state, cls, core.classes, index]);
   const subclasses = compiled.classChoices.filter((c) => c.level === 1);
-  const deityRequired = compiled.classFeatures.some((f) => f.level === 1 && /^deity\b/i.test(f.name));
+  const deityRequired = compiled.deityRequired ?? compiled.classFeatures.some((f) => f.level === 1 && /^deity\b/i.test(f.name));
   const chevron = <OpenIcon sx={{ color: ink.secondary }} />;
   const c = cls?.class;
   const tradition = c?.casting?.traditions?.length ? c.casting.traditions.join('/') : null;

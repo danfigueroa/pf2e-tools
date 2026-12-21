@@ -291,6 +291,12 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
                 // "granted", Rival Academies pg. 17): sem a outra, não pede nada.
                 if (!siblingPredicateHolds(rule.predicate, entry, slot)) continue
                 const itemType = rule.choices && typeof rule.choices === 'object' && !Array.isArray(rule.choices) ? (rule.choices as { itemType?: unknown }).itemType : undefined
+                // Divindade (racket Avenger, Mortal Herald Dedication): é a divindade da Origem, não uma escolha da entrada.
+                if (itemType === 'deity') {
+                    if (!state.origin.deity) warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: slot, message: tr(
+                        `${entry.name}: escolha a divindade.`, `${entry.name}: choose a deity.`) })
+                    continue
+                }
                 const weaponFilter = (rule.choices as { filter?: unknown; slugsAsValues?: unknown } | undefined)
                 if (itemType === 'weapon' && weaponFilter?.slugsAsValues === true && Array.isArray(weaponFilter.filter)) {
                     // A arma só é nomeada (Surki Weapon Familiarity, Howl of the Wild pg. 50): a familiaridade do

@@ -160,6 +160,8 @@ export interface Compiled {
     /** Ids que o motor procurou e não estão nas listas carregadas (talento concedido): quem carrega busca e recompila. */
     missingRefs: string[]
     classFeatures: { level: number; name: string; id?: string }[]
+    /** A classe ou a subclasse pede uma divindade (característica Deity; racket Avenger). */
+    deityRequired?: boolean
     /** Escolhas de classe (subclasse) e de salvaguarda (Path to Perfection). */
     classChoices: (ClassChoiceSlot & { chosen?: string; fixed?: boolean })[]
     saveChoices: { key: string; level: number; label: string; rank: Rank; chosen?: string }[]

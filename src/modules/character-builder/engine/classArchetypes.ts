@@ -1,7 +1,7 @@
 // Arquétipos de classe: a escolha de nível 1 muda a classe e exige sua dedicação no talento de classe do 2º nível.
 // Cada vínculo usa o id da entrada da AON, inclusive quando o instinto tem o mesmo nome do arquétipo.
 import type { Choice } from '../types'
-import type { RuleEntry } from '../rules/types'
+import type { AttributeKey, RuleEntry } from '../rules/types'
 
 export const CLASS_ARCHETYPE = 'class-archetype'
 export const BLOODRAGER = 'archetype:archetype-283'
@@ -57,4 +57,42 @@ export function adjustedClass(cls: RuleEntry | undefined, archetype: string | un
     return { ...cls, class: { ...c, defenses: { ...c.defenses, light: 1, medium: 1 },
         attacks: { ...c.attacks, martial: c.attacks?.simple },
         features: [{ level: 1, name: 'War Magic' }, ...features] } }
+}
+
+/** Avenger (War of Immortals pg. 58): o racket faz do Rogue o arquétipo de classe. */
+export const AVENGER = 'racket:racket-10'
+
+/**
+ * Atributo-chave alternativo da subclasse. Rogue: "Dexterity or an option from rogue's racket" (Player Core pg. 162);
+ * Ruffian, Scoundrel e Mastermind (Player Core pp. 165-166; os legados do Core Rulebook pg. 180 e do Advanced Player's
+ * Guide pg. 106), Avenger (War of Immortals pg. 58) e Eldritch Trickster ("the spellcasting ability score for the
+ * multiclass archetype you chose", Advanced Player's Guide pg. 106: os três atributos de conjuração).
+ */
+export const SUBCLASS_KEY_ATTRIBUTES: Record<string, AttributeKey[]> = {
+    'racket:racket-1': ['str'], 'racket:racket-7': ['str'],
+    'racket:racket-2': ['cha'], 'racket:racket-8': ['cha'],
+    'racket:racket-5': ['int'], 'racket:racket-6': ['int'],
+    'racket:racket-4': ['int', 'wis', 'cha'],
+    [AVENGER]: ['str'],
+}
+
+/** Subclasse que exige uma divindade, como a característica Deity do Cleric (Avenger: "You must choose a deity"). */
+export const DEITY_SUBCLASSES = new Set([AVENGER])
+
+/** Subclasses escolhidas no estado (`class-choice:<tipo>`). */
+export const chosenSubclasses = (choices: Record<string, Choice>) =>
+    new Set(Object.entries(choices).flatMap(([k, c]) => (k.startsWith('class-choice:') && 'id' in c ? [c.id] : [])))
+
+/** Ajustes da subclasse no retrato da classe: atributo-chave e, nos arquétipos de classe por subclasse, perícias e características. */
+export function subclassAdjustedClass(cls: RuleEntry | undefined, subclasses: Set<string>): RuleEntry | undefined {
+    if (!cls?.class) return cls
+    let c = cls.class
+    const keys = [...subclasses].flatMap((id) => SUBCLASS_KEY_ATTRIBUTES[id] ?? [])
+    if (keys.length && c.keyAttribute?.length) c = { ...c, keyAttribute: [...new Set([...c.keyAttribute, ...keys])] }
+    if (subclasses.has(AVENGER) && cls.name === 'Rogue') {
+        // "trained in Intimidation, Religion, Stealth, the divine skill … and … 3 plus your Intelligence modifier, instead of
+        // your normal starting skill proficiencies"; "You do not gain the surprise attack class feature".
+        c = { ...c, trainedSkills: { ...c.trainedSkills, additional: 3 }, features: (c.features ?? []).filter((f) => f.name !== 'Surprise Attack') }
+    }
+    return c === cls.class ? cls : { ...cls, class: c }
 }
