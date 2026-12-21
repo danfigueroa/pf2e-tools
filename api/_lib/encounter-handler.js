@@ -50,7 +50,13 @@ export async function handleEncounterRequest(mesa, method, query, body, ctx = {}
         if (!keyOk(body.key) || !isValidSlug(body.targetId)) return fail(400, 'Pedido inválido')
         if (body.action === 'combat-block-request') {
             if (role !== 'gm' || !Number.isInteger(body.damage) || body.damage < 1 || body.damage > 99999) return fail(400, 'Pedido inválido')
-            const { data, error } = await db.rpc('request_combat_block', { p_mesa: mesa, p_user: ctx.userId, p_key: body.key, p_target: body.targetId, p_damage: body.damage })
+            // Ataque de monstro: privado, sem `combat_targets`; o mestre manda a ficha do defensor e o título.
+            const direct = body.slug !== undefined
+            if (direct && (!isValidSlug(body.slug) || typeof body.title !== 'string' || !body.title.trim() || body.title.length > 120))
+                return fail(400, 'Pedido inválido')
+            const { data, error } = await db.rpc('request_combat_block', direct
+                ? { p_mesa: mesa, p_user: ctx.userId, p_key: body.key, p_target: body.targetId, p_damage: body.damage, p_slug: body.slug, p_title: body.title.trim() }
+                : { p_mesa: mesa, p_user: ctx.userId, p_key: body.key, p_target: body.targetId, p_damage: body.damage })
             if (error) throw error
             return ok({ requested: data === true })
         }

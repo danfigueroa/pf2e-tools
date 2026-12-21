@@ -19,9 +19,10 @@ const post = async (body: Record<string, unknown>) => {
 }
 
 /** Só o GM: `damage` é o dano antes do escudo, já com fraqueza e resistência. */
-export async function requestBlock(key: string, targetId: string, damage: number): Promise<boolean> {
+export async function requestBlock(key: string, targetId: string, damage: number,
+    direct?: { slug: string; title: string }): Promise<boolean> {
     if (!isSupabaseConfigured) return false
-    return (await post({ action: 'combat-block-request', key, targetId, damage }))?.requested === true
+    return (await post({ action: 'combat-block-request', key, targetId, damage, ...direct }))?.requested === true
 }
 
 /** Dono da ficha ou GM. Devolve a resposta que valeu (a primeira). */
