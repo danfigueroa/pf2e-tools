@@ -266,6 +266,17 @@ expect('pontuação do export com parcial = 19', attributeScore(4, true), 19)
 expect('INT que sobe no 5 e no 10 abre perícia e idioma', lvl10.pending.filter((p) => p.key.startsWith('skills-int-')).map((p) => p.key).sort(), ['skills-int-10', 'skills-int-5'])
 const over = compileBuild({ ...hf, choices: { ...hf.choices, 'skill-increase-3': { skills: ['skill:athletics'] }, 'skill-increase-5': { skills: ['skill:athletics'] } }, level: 5 }, ctx)
 expect('aumento de perícia para mestre antes do 7 avisa', over.warnings.some((w) => w.code === 'SKILL_RANK_CAP' && w.ref === 'skill-increase-5'), true)
+// Teto do aumento (Player Core pg. 164): mestre só do 7º, lendário só do 15º. A escolha acima do teto é descartada.
+const slotAt = (out, key) => out.skillSlots.find((sl) => sl.key === key)
+expect('…e não aplica: Atletismo fica especialista e o 5º volta a ficar em aberto', [over.skills.rank.athletics, over.pending.some((p) => p.key === 'skill-increase-5')], [2, true])
+expect('…o seletor do 5º trava Atletismo', slotAt(over, 'skill-increase-5').blocked?.includes('skill:athletics'), true)
+{
+    const up = (level) => compileBuild({ ...hf, level, choices: { ...hf.choices, 'skill-increase-3': { skills: ['skill:athletics'] }, 'skill-increase-7': { skills: ['skill:athletics'] }, 'skill-increase-11': { skills: ['skill:athletics'] }, 'skill-increase-15': { skills: ['skill:athletics'] } } }, ctx)
+    const at11 = up(11)
+    expect('mestre no 11º não vira lendário (Eldarion)', [at11.skills.rank.athletics, slotAt(at11, 'skill-increase-11').chosen, slotAt(at11, 'skill-increase-11').blocked?.includes('skill:athletics')], [3, [], true])
+    expect('…no 15º vira', up(15).skills.rank.athletics, 4)
+    expect('…o 7º não trava quem é especialista', slotAt(at11, 'skill-increase-7').blocked?.includes('skill:athletics') ?? false, false)
+}
 // Artist treina Crafting e o Alchemist também (fixa da classe): a repetição vira uma perícia livre (Player Core pg. 225).
 {
     const alchemist = find('core/classes', 'Alchemist')

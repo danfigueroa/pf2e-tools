@@ -66,7 +66,8 @@ export interface SkillSlot {
     loreOnly?: boolean
     kind: 'train' | 'increase'
     chosen: string[]
-    /** Treino: o que já estava treinado antes desta vaga, na ordem dos níveis (a tela trava só isso). */
+    /** Treino: o que já estava treinado antes desta vaga, na ordem dos níveis. Aumento: o que já está no teto do nível da
+     *  vaga. A tela trava só isso. */
     blocked?: string[]
     /** De onde vem a contagem (treinos livres do 1º nível: classe, INT e perícias repetidas), para a tela explicar. */
     sources?: { kind: 'class' | 'int' | 'overlap'; n: number; refs?: string[] }[]
@@ -293,18 +294,27 @@ export function compileSkills(state: BuildState, background: RuleEntry | undefin
             } else set(options[0], (get(options[0]) + 1) as Rank)
             continue
         }
-        const chosen = choiceSkills(state, key).slice(0, 1)
-        slots.push({ key, label, level, count: 1, options, kind: 'increase', chosen, ...(loreOnly ? { loreOnly } : {}) })
+        // Teto do nível (Player Core pg. 164, Skill Increases do Rogue): perícia já no teto não pode receber este aumento.
+        // A tela trava a opção (`blocked`); escolha antiga acima do teto é descartada e a vaga volta a ficar em aberto.
+        const cap = SKILL_INCREASE_CAP.find((c) => level >= c.level)?.rank ?? 2
+        const atCap = (ref: string) => get(ref) >= cap
+        const blocked = [...SKILL_KEYS.map((k) => `skill:${k}`), ...lores.keys()].filter(atCap)
+        const picked = choiceSkills(state, key).slice(0, 1)
+        const chosen = picked.filter((ref) => !atCap(ref))
+        for (const ref of picked.filter(atCap)) {
+            const next = Math.min(4, get(ref) + 1)
+            const name = ref.replace(/^\w+:/, '')
+            warnings.push({ code: 'SKILL_RANK_CAP', level: 'warn', ref: key, message: next > 4 || get(ref) >= 4
+                ? tr(`${label}: ${name} já é lendária; escolha outra perícia.`, `${label}: ${name} is already legendary; choose another skill.`)
+                : tr(`${label}: ${name} não sobe no nível ${level} — ${next === 3 ? 'mestre só a partir do 7º' : 'lendário só a partir do 15º'} (Player Core pg. 164). Escolha outra perícia.`,
+                    `${label}: ${name} can't go up at level ${level} — ${next === 3 ? 'master only from 7th' : 'legendary only from 15th'} (Player Core pg. 164). Choose another skill.`) })
+        }
+        slots.push({ key, label, level, count: 1, options, kind: 'increase', chosen, ...(blocked.length ? { blocked } : {}), ...(loreOnly ? { loreOnly } : {}) })
         for (const ref of chosen) {
             if ((options.length || loreOnly) && !options.includes(ref)) {
                 warnings.push({ code: 'SKILL_NOT_ALLOWED', level: 'warn', ref: key, message: tr(`${label}: perícia fora das opções.`, `${label}: skill outside the options.`) })
             }
-            const cap = SKILL_INCREASE_CAP.find((c) => level >= c.level)?.rank ?? 2
-            const next = Math.min(4, get(ref) + 1) as Rank
-            if (next > cap) {
-                warnings.push({ code: 'SKILL_RANK_CAP', level: 'warn', ref: key, message: tr(`Nível ${level}: ${next === 3 ? 'mestre só a partir do 7' : 'lendário só a partir do 15'} (Player Core pg. 92).`, `Level ${level}: ${next === 3 ? 'master only from 7th' : 'legendary only from 15th'} (Player Core pg. 92).`) })
-            }
-            set(ref, next)
+            set(ref, Math.min(4, get(ref) + 1) as Rank)
         }
     }
 

@@ -166,8 +166,9 @@ export function SkillsSection({ state, update, compiled, canEdit }: SectionProps
                 const key = ref.slice(6) as SkillKey;
                 // No treino, trava a perícia já treinada ANTES desta vaga (o motor diz, na ordem dos níveis); o grau final
                 // não serve: treinada no 1º e especialista no 3º é válido.
-                const taken = slot.kind === 'train' && !on && ref.startsWith('skill:')
-                  && (slot.blocked ? slot.blocked.includes(ref) : (rank[key] ?? 0) > 0);
+                // No aumento, trava a perícia que já está no teto do nível da vaga (mestre no 7º, lendário no 15º).
+                const taken = !on && (slot.kind === 'increase' ? !!slot.blocked?.includes(ref)
+                  : ref.startsWith('skill:') && (slot.blocked ? slot.blocked.includes(ref) : (rank[key] ?? 0) > 0));
                 return (
                   <Pill key={ref} look={on ? 'sel' : taken ? 'lock' : 'default'} disabled={taken}
                     onClick={canEdit && !taken ? () => pick(slot, ref) : undefined}>{refLabel(ref)}</Pill>

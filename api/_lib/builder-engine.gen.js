@@ -1029,24 +1029,31 @@ function compileSkills(state, background, cls, intMod1, intGains, skillIncreaseL
     featTrainUpTo(level);
     intTrainUpTo(level);
     if (auto) {
-      const cap = SKILL_INCREASE_CAP.find((c) => level >= c.level)?.rank ?? 2;
-      if (get(options[0]) >= cap) {
+      const cap2 = SKILL_INCREASE_CAP.find((c) => level >= c.level)?.rank ?? 2;
+      if (get(options[0]) >= cap2) {
         warnings.push({ code: "SKILL_RANK_CAP", level: "warn", ref: `skill-increase-${level}`, message: tr(`${label}: o aumento autom\xE1tico do n\xEDvel ${level} se perdeu, porque o Lore j\xE1 est\xE1 no teto do n\xEDvel. Use o aumento da classe em outra per\xEDcia.`, `${label}: the automatic increase at level ${level} was lost because the Lore is already at the level's cap. Use the class increase on another skill.`) });
       } else set(options[0], get(options[0]) + 1);
       continue;
     }
-    const chosen = choiceSkills(state, key).slice(0, 1);
-    slots.push({ key, label, level, count: 1, options, kind: "increase", chosen, ...loreOnly ? { loreOnly } : {} });
+    const cap = SKILL_INCREASE_CAP.find((c) => level >= c.level)?.rank ?? 2;
+    const atCap = (ref) => get(ref) >= cap;
+    const blocked = [...SKILL_KEYS.map((k) => `skill:${k}`), ...lores.keys()].filter(atCap);
+    const picked = choiceSkills(state, key).slice(0, 1);
+    const chosen = picked.filter((ref) => !atCap(ref));
+    for (const ref of picked.filter(atCap)) {
+      const next = Math.min(4, get(ref) + 1);
+      const name = ref.replace(/^\w+:/, "");
+      warnings.push({ code: "SKILL_RANK_CAP", level: "warn", ref: key, message: next > 4 || get(ref) >= 4 ? tr(`${label}: ${name} j\xE1 \xE9 lend\xE1ria; escolha outra per\xEDcia.`, `${label}: ${name} is already legendary; choose another skill.`) : tr(
+        `${label}: ${name} n\xE3o sobe no n\xEDvel ${level} \u2014 ${next === 3 ? "mestre s\xF3 a partir do 7\xBA" : "lend\xE1rio s\xF3 a partir do 15\xBA"} (Player Core pg. 164). Escolha outra per\xEDcia.`,
+        `${label}: ${name} can't go up at level ${level} \u2014 ${next === 3 ? "master only from 7th" : "legendary only from 15th"} (Player Core pg. 164). Choose another skill.`
+      ) });
+    }
+    slots.push({ key, label, level, count: 1, options, kind: "increase", chosen, ...blocked.length ? { blocked } : {}, ...loreOnly ? { loreOnly } : {} });
     for (const ref of chosen) {
       if ((options.length || loreOnly) && !options.includes(ref)) {
         warnings.push({ code: "SKILL_NOT_ALLOWED", level: "warn", ref: key, message: tr(`${label}: per\xEDcia fora das op\xE7\xF5es.`, `${label}: skill outside the options.`) });
       }
-      const cap = SKILL_INCREASE_CAP.find((c) => level >= c.level)?.rank ?? 2;
-      const next = Math.min(4, get(ref) + 1);
-      if (next > cap) {
-        warnings.push({ code: "SKILL_RANK_CAP", level: "warn", ref: key, message: tr(`N\xEDvel ${level}: ${next === 3 ? "mestre s\xF3 a partir do 7" : "lend\xE1rio s\xF3 a partir do 15"} (Player Core pg. 92).`, `Level ${level}: ${next === 3 ? "master only from 7th" : "legendary only from 15th"} (Player Core pg. 92).`) });
-      }
-      set(ref, next);
+      set(ref, Math.min(4, get(ref) + 1));
     }
   }
   featTrainUpTo(20);
