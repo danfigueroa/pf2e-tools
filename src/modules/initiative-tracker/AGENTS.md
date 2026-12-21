@@ -27,8 +27,8 @@
   `energy`. O que não vira número ("except cold iron") vai para `defenseNotes` (chip de aviso).
 - **Queda a 0 PV é sugestão**: Morrendo `1 + Ferido` para PC, Derrotado para monstro (detecção no `applyDamage` da view).
 - Catálogo de condições, modificadores e `ConditionsDialog` vêm **inteiros** do `character-viewer`. Não reescreva.
-- **O app rola só os dois danos que o RAW manda cair sozinhos** (estágio de aflição e persistente do fim do turno), sempre
-  com memorial e "Desfazer" (`AutoDamage`, aviso próprio no topo). Iniciativa é digitada (ou vem do feed); salvaguardas e
+- **O app rola automaticamente só os dois danos que o RAW manda cair sozinhos** (estágio de aflição e persistente do fim do turno), sempre
+  com memorial e "Desfazer" (`AutoDamage`, aviso próprio no topo). Iniciativa é digitada (ou vem do feed); fora do diálogo de dano, salvaguardas e
   testes planos são informados pelo GM.
 - **Iniciativa vinda da ficha** (`useInitiativeRolls` + `initiativeRolls.ts`): rolagem com `initiative` dá `setInitiative` ao
   PC de mesmo slug, UMA vez por id (no `localStorage`), só no encontro local; até 10 min de idade.
@@ -109,3 +109,8 @@ Criaturas da AON que entram com o personagem — **não** são os `pets`/`famili
 ## Ligação com o mapa
 
 `useMapSync`, encontro por mapa (`encounterStorage.ts`), `EncounterMapPicker`: ver `src/modules/battle-map/AGENTS.md`.
+
+## Resolução com alvos
+
+- Use `armorClass(view)` no cartão e na resolução para somar escudo e condições uma vez. Guarde salvaguardas sem condições e peça o bônus ausente em encontros antigos.
+- Role ataques e salvaguardas só a pedido no diálogo de dano. Aplique apenas na confirmação e ignore dano zero para não gastar bloqueio em erro. Confira com `node scripts/check-combat.mjs`.

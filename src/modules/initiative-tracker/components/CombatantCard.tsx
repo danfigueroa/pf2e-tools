@@ -1,3 +1,4 @@
+import { armorClass } from '../resolution'
 import { useEffect, useRef, useState } from 'react'
 import {
     Box, ButtonBase, LinearProgress,
@@ -315,7 +316,7 @@ export const CombatantCard = ({
                                                 animation: armed && !reduced ? `${pop} 360ms ease-out` : 'none',
                                             }}
                                         >
-                                            {combatant.ac + view.mods.total.ac + shieldAc}
+                                            {armorClass(view)}
                                         </Typography>
                                     </Stack>
                                 </Tooltip>

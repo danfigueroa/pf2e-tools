@@ -1,5 +1,6 @@
 import LocalFireDepartmentMark from '@mui/icons-material/LocalFireDepartment'
-import { useMemo, useState } from 'react'
+import { useTargetChecks } from './useTargetChecks'
+import { useState } from 'react'
 import {
     Box,
     Button,
@@ -70,16 +71,18 @@ export const BulkDamageDialog = ({ open, onClose, targets, onApply }: Props) => 
     const blockable = BLOCKABLE_TYPES.has(type)
 
     const value = parseInt(amount, 10)
-    const valid = Number.isFinite(value) && value > 0
+    const valid = Number.isSafeInteger(value) && value > 0
     const typeLabel = damageTypeLabel(type).toLowerCase()
 
-    const rows = useMemo(() => targets.map((view) => {
-        const outcome = outcomes[view.combatant.id] ?? defaultOutcome
+    const checks = useTargetChecks(targets)
+    const rows = targets.map((view) => {
+        const result = checks.resolve(view, valid ? value : 0)
+        const outcome = result?.outcome ?? outcomes[view.combatant.id] ?? defaultOutcome
         const blocking = blockable && !!view.shield?.canBlock && !!blocks[view.combatant.id]
         const destructive = blocking && !!view.shield?.stats.destructive && !!destroys[view.combatant.id]
         const breakdown = computeDamage(
             {
-                amount: valid ? value : 0,
+                amount: result?.amount ?? (valid ? value : 0),
                 type,
                 outcome,
                 blockHardness: blocking ? view.shield!.stats.hardness : null,
@@ -87,12 +90,14 @@ export const BulkDamageDialog = ({ open, onClose, targets, onApply }: Props) => 
             },
             view.defense,
         )
-        return { view, outcome, breakdown, blocking, destructive }
-    }), [targets, outcomes, defaultOutcome, value, valid, type, blocks, destroys, blockable])
+        return { view, outcome, breakdown, blocking, destructive, result }
+    })
+    const ready = valid && rows.length > 0 && rows.every(r => r.result?.ready ?? true)
 
     const total = rows.reduce((sum, r) => sum + r.breakdown.final, 0)
 
     const reset = () => {
+        checks.reset()
         setAmount('')
         setType('untyped')
         setDefaultOutcome('none')
@@ -102,7 +107,8 @@ export const BulkDamageDialog = ({ open, onClose, targets, onApply }: Props) => 
     }
 
     const handleApply = () => {
-        onApply(rows.map((r) => ({
+        if (!ready) return
+        onApply(rows.filter(r => r.breakdown.final + r.breakdown.blocked > 0).map((r) => ({
             view: r.view,
             amount: r.breakdown.final,
             blockFrom: r.blocking ? r.breakdown.final + r.breakdown.blocked : undefined,
@@ -113,7 +119,7 @@ export const BulkDamageDialog = ({ open, onClose, targets, onApply }: Props) => 
     }
 
     return (
-        <Dialog open={open} onClose={onClose} fullScreen={fullScreen} maxWidth="sm" fullWidth>
+        <Dialog open={open} onClose={() => { reset(); onClose() }} fullScreen={fullScreen} maxWidth="sm" fullWidth>
             <DialogTitle sx={{ fontWeight: 700 }}><LocalFireDepartmentMark sx={{ verticalAlign: 'middle', mr: 1 }} />{tr('Aplicar dano', 'Apply damage')}</DialogTitle>
 
             <DialogContent dividers sx={{ px: { xs: 1.5, sm: 3 } }}>
@@ -123,7 +129,7 @@ export const BulkDamageDialog = ({ open, onClose, targets, onApply }: Props) => 
                         label={tr("Dano", 'Damage')}
                         value={amount}
                         onChange={(e) => setAmount(e.target.value.replace(/\D/g, ''))}
-                        inputProps={{ inputMode: 'numeric' }}
+                        inputProps={{ inputMode: 'numeric', maxLength: 6 }}
                         sx={{ width: 110 }}
                     />
                     <TextField
@@ -139,6 +145,8 @@ export const BulkDamageDialog = ({ open, onClose, targets, onApply }: Props) => 
                     </TextField>
                 </Stack>
 
+                {checks.controls}
+                {checks.manual && <>
                 <Typography variant="overline" sx={{ color: ink.secondary }}>
                     {tr('Resultado para todos', 'Result for everyone')}</Typography>
                 <ToggleButtonGroup
@@ -161,10 +169,11 @@ export const BulkDamageDialog = ({ open, onClose, targets, onApply }: Props) => 
                     ))}
                 </ToggleButtonGroup>
 
+                </>}
                 <Divider sx={{ my: 1.5 }} />
 
                 <Stack spacing={1}>
-                    {rows.map(({ view, outcome, breakdown, blocking, destructive }) => (
+                    {rows.map(({ view, outcome, breakdown, blocking, destructive, result }) => (
                         <Box
                             key={view.combatant.id}
                             sx={{
@@ -188,7 +197,7 @@ export const BulkDamageDialog = ({ open, onClose, targets, onApply }: Props) => 
                                 </Typography>
                             </Stack>
 
-                            <ToggleButtonGroup
+                            {result ? result.fields : <ToggleButtonGroup
                                 exclusive
                                 fullWidth
                                 size="small"
@@ -209,9 +218,9 @@ export const BulkDamageDialog = ({ open, onClose, targets, onApply }: Props) => 
                                         {OUTCOME_SHORT[o]}
                                     </ToggleButton>
                                 ))}
-                            </ToggleButtonGroup>
+                            </ToggleButtonGroup>}
 
-                            {view.shield?.canBlock && (
+                            {breakdown.final + breakdown.blocked > 0 && view.shield?.canBlock && (
                                 <Tooltip title={blockable ? '' : tr('Bloqueio com Escudo só segura dano físico.', 'Shield Block only absorbs physical damage.')}>
                                     <FormControlLabel
                                         sx={{ mt: 0.25, mr: 0, '& .MuiFormControlLabel-label': { fontSize: '0.8rem' } }}
@@ -231,7 +240,7 @@ export const BulkDamageDialog = ({ open, onClose, targets, onApply }: Props) => 
                                 </Tooltip>
                             )}
 
-                            {blocking && view.shield?.stats.destructive && (
+                            {breakdown.final + breakdown.blocked > 0 && blocking && view.shield?.stats.destructive && (
                                 <Tooltip title={tr(`Destructive Block: o dobro da Dureza (${2 * view.shield.stats.hardness}) segura o dano, mas o escudo toma o dobro do dano antes da Dureza.`, `Destructive Block: twice the Hardness (${2 * view.shield.stats.hardness}) absorbs the damage, but the shield takes double the damage before Hardness.`)}>
                                     <FormControlLabel
                                         sx={{ ml: 2, mr: 0, '& .MuiFormControlLabel-label': { fontSize: '0.8rem' } }}
@@ -248,7 +257,7 @@ export const BulkDamageDialog = ({ open, onClose, targets, onApply }: Props) => 
                                 </Tooltip>
                             )}
 
-                            {valid && (
+                            {valid && (result?.ready ?? true) && (
                                 <Typography variant="caption" sx={{ color: ink.secondary, display: 'block', mt: 0.5 }}>
                                     {describeDamage(breakdown, typeLabel)}
                                 </Typography>
@@ -262,10 +271,10 @@ export const BulkDamageDialog = ({ open, onClose, targets, onApply }: Props) => 
                 <Typography variant="body2" sx={{ flex: 1, color: ink.secondary }}>
                     Total: <strong style={{ color: gold.deep }}>{total}</strong>
                 </Typography>
-                <Button onClick={onClose}>{tr('Cancelar', 'Cancel')}</Button>
+                <Button onClick={() => { reset(); onClose() }}>{tr('Cancelar', 'Cancel')}</Button>
                 <Button
                     variant="contained"
-                    disabled={!valid}
+                    disabled={!ready}
                     onClick={handleApply}
                     sx={{ backgroundColor: HP_COLOR, '&:hover': { backgroundColor: HP_HOVER } }}
                 >

@@ -1,0 +1,110 @@
+import { Button, MenuItem, Stack, TextField, Typography } from '@mui/material'
+import { useState } from 'react'
+import { tr } from '../../../i18n'
+import { SAVES, type SaveKey } from '../../character-viewer/checks'
+import { OUTCOME_LABELS } from '../damage'
+import { armorClass, degreeOfSuccess, strikeDamage, type Degree } from '../resolution'
+import type { CombatantView } from '../types'
+
+type Mode = 'direct' | 'strike' | SaveKey
+type Check = { die?: string; bonus?: string; override?: Degree }
+const integer = (value: string) => /^[+-]?\d+$/.test(value) ? Number(value) : NaN
+
+function field(label: string, value: string, change: (v: string) => void, signed = false) {
+    return <TextField fullWidth size="small" label={label} value={value}
+        inputProps={{ inputMode: signed ? 'text' : 'numeric' }}
+        onChange={e => {
+            const next = e.target.value
+            if ((signed ? /^[+-]?\d{0,4}$/ : /^\d{0,6}$/).test(next)) change(next)
+        }} />
+}
+
+export function useTargetChecks(targets: CombatantView[]) {
+    const [mode, setMode] = useState<Mode>('direct')
+    const [checks, setChecks] = useState<Record<string, Check>>({})
+    const [dc, setDc] = useState('')
+    const [crit, setCrit] = useState('')
+    const manual = mode === 'direct'
+    const attack = mode === 'strike'
+
+    function select(next: Mode) {
+        setMode(next)
+        setChecks({})
+        setDc('')
+        setCrit('')
+    }
+
+    function roll() {
+        setChecks(Object.fromEntries(targets.map(({ combatant }) => [combatant.id, {
+            bonus: checks[combatant.id]?.bonus,
+            die: String(1 + Math.floor(Math.random() * 20)),
+        }])))
+    }
+
+    const controls = <Stack spacing={1.5} mb={2}>
+        <TextField select size="small" label={tr('Resolução', 'Resolution')} value={mode}
+            onChange={e => select(e.target.value as Mode)}>
+            <MenuItem value="direct">{tr('Dano manual', 'Manual damage')}</MenuItem>
+            <MenuItem disabled={targets.length !== 1} value="strike">{tr('Ataque contra CA · 1 alvo', 'Attack vs. AC · 1 target')}</MenuItem>
+            {SAVES.map(({ key, label }) => <MenuItem key={key} value={key}>
+                {tr(`Salvaguarda básica · ${label}`, `Basic save · ${label}`)}
+            </MenuItem>)}
+        </TextField>
+        {!manual && <>
+            <Typography variant="caption">
+                {tr('Use um único tipo de dano. Confira bônus situacionais, reações e efeitos especiais antes de aplicar.',
+                    'Use a single damage type. Check situational bonuses, reactions and special effects before applying.')}
+            </Typography>
+            {attack ? field(tr('Dano crítico (padrão ×2)', 'Critical damage (default ×2)'), crit, setCrit)
+                : field(tr('CD da salvaguarda', 'Save DC'), dc, v => { setDc(v); setChecks(prev =>
+                    Object.fromEntries(Object.entries(prev).map(([id, c]) => [id, { ...c, override: undefined }]))) })}
+            <Button variant="outlined" onClick={roll}>
+                {attack ? tr('Rolar ataque', 'Roll attack') : tr('Rolar salvaguardas', 'Roll saves')}
+            </Button>
+        </>}
+    </Stack>
+
+    function resolve(view: CombatantView, amount: number) {
+        if (mode === 'direct') return null
+        const id = view.combatant.id
+        const check = checks[id] ?? {}
+        const base = mode === 'strike' ? undefined : view.combatant.saves?.[mode]
+        const modifier = base == null || mode === 'strike' ? '' : String(base + view.mods.total[mode])
+        const bonus = check.bonus ?? modifier
+        const die = integer(check.die ?? '')
+        const total = die + integer(bonus)
+        const difficulty = attack ? armorClass(view) : integer(dc)
+        const calculated = degreeOfSuccess(die, total, difficulty)
+        const degree = calculated && (check.override ?? calculated)
+        const update = (patch: Check) => setChecks(prev => ({ ...prev, [id]: { ...prev[id], override: undefined, ...patch } }))
+        const defense = attack ? tr('CA', 'AC') : tr('CD', 'DC')
+        const fields = <Stack spacing={1.25} mt={1.5}>
+            <Stack direction="row" spacing={1}>
+                {field('d20', check.die ?? '', die => update({ die }))}
+                {field(tr('Bônus total', 'Total modifier'), bonus, bonus => update({ bonus }), true)}
+            </Stack>
+            {calculated ? <>
+                <Typography variant="body2">
+                    {die} {Number(bonus) < 0 ? '−' : '+'} {Math.abs(Number(bonus))} = <strong>{total}</strong> vs. {defense} {difficulty} · {OUTCOME_LABELS[calculated]}
+                </Typography>
+                <TextField select size="small" label={tr('Ajustar grau', 'Adjust degree')} value={check.override ?? ''}
+                    SelectProps={{ displayEmpty: true }} InputLabelProps={{ shrink: true }}
+                    onChange={e => update({ override: (e.target.value || undefined) as Degree | undefined })}>
+                    <MenuItem value="">{tr('Usar cálculo', 'Use calculated result')}</MenuItem>
+                    {(['critFail', 'fail', 'success', 'critSuccess'] as const).map(d =>
+                        <MenuItem key={d} value={d}>{OUTCOME_LABELS[d]}</MenuItem>)}
+                </TextField>
+            </> : <Typography variant="caption">
+                {tr('Informe o d20 (1–20), o bônus e a defesa.', 'Enter the d20 (1–20), modifier and defense.')} {defense} {Number.isFinite(difficulty) ? difficulty : '—'}
+            </Typography>}
+            {view.combatant.defenseNotes?.length ? <Typography variant="caption">{view.combatant.defenseNotes.join(' · ')}</Typography> : null}
+        </Stack>
+        return {
+            ready: !!degree && (!attack || targets.length === 1),
+            fields,
+            amount: !degree ? 0 : attack ? strikeDamage(degree, amount, crit ? Number(crit) : undefined) : amount,
+            outcome: !attack && degree ? degree : 'none' as const,
+        }
+    }
+    return { manual, controls, resolve, reset: () => select('direct') }
+}
