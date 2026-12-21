@@ -22,7 +22,9 @@ A revisão pelo mestre e o desfazer local já existem. As migrations de combate 
 
 Feito da etapa 4 (detalhes e hashes em PROGRESSO.md): matriz do catálogo ([MATRIZ.md](MATRIZ.md)), `castPlan`, vínculo raio → alvo e projétil → alvo, tipos por parcela, `combat_hits`, limite de alvos na ficha e revisão por raio ou por alvo na Iniciativa.
 
-Próximos passos, em ordem:
+**Plano concluído.** Os passos abaixo ficam como registro; o fechamento e os limites estão no fim do [PROGRESSO.md](PROGRESSO.md).
+
+Passos, em ordem:
 
 1. (Feito em be50637, ver PROGRESSO.md.) Na revisão de um raio, o botão Rolar ataque ainda sorteia outro d20 por cima do da ficha: esconder quando a proposta já traz o teste.
 2. (Feito em 5ed6e2ec, 85e7a1ba e 6b163089.) A matriz não tem mais `pending`, e a ficha oferece alvos quando o teste só está no texto. A cadeia (Chain Lightning) para no primeiro sucesso crítico. Sobreposição (Falling Stars), alvo variável (Heal) e salvaguarda não básica com efeito por grau (Fear) ainda não têm fluxo próprio.

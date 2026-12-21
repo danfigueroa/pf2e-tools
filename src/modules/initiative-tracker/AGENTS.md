@@ -118,15 +118,20 @@ Criaturas da AON que entram com o personagem — **não** são os `pets`/`famili
 - Role ataques e salvaguardas só a pedido no diálogo de dano. Aplique apenas na confirmação e ignore dano zero para não gastar bloqueio em erro. Confira com `node scripts/check-combat.mjs`.
 - Use a reação exclusiva de Quick Shield Block antes da normal. Registre a ação de erguer e a reação de bloquear no campo actions do PC. NPC guarda blockSpent no encontro. Consulte a decisão por alvo após as defesas, antes de consumir temporários.
 - Expanda rolagens com `targeting.shots` por `expandRays`: um raio vira uma revisão própria (`<id>.<n>`), projéteis viram uma revisão por alvo com as parcelas somadas antes da mitigação. Não aplique o total dos raios a um alvo só.
-- Aceite várias parcelas só quando `uniformType` devolve um tipo; dano misto segue para conferência manual até a etapa 7.
+- Dano de vários tipos passa por `mixedDefense` com as parcelas (`DamagePart`): cada tipo encontra a própria defesa. Tipo sem termo canônico fica como nota e vai para a conferência.
+- Metade de 1 é 1 (Player Core pg. 407): use `computeDamage`/`scaleParts`, nunca `Math.floor` à parte.
+- Cura (`targeting.heal`) nunca é automática: o mestre escolhe curar, ferir ou nada por alvo (`HealTargetsDialog`), porque o app não sabe quem está disposto. `targeting.review` também vai sempre para a conferência.
+- Cobertura entra por `armorClass(view, cover)` e `coverSave`: é bônus de circunstância e não soma com o do escudo.
+- O automático espera `REROLL_MS` depois da última salvaguarda de jogador e `REROLLED_MS` depois de uma rerrolagem: aplicada, a salvaguarda não se rerrola mais e o cartão sai da ficha.
+- Ao planejar mudança num PC cuja fatia nunca foi gravada, mande `restore` com o valor equivalente: sem ele o desfazer não tem para onde voltar.
 - Confirme dano com rolagem por `applyReviewed` (chave = id da proposta): ele planeja com `planDamage` e grava pelo banco (`applyCombatChanges`). A chave impede aplicar duas vezes entre aparelhos; o cache `reviewedRolls` só organiza a lista.
 - Aplique sozinho só o que `autoResolve` aceita (ataque com d20 contra CA conhecida, projéteis; sem escudo que possa bloquear, teste simples, salvaguarda ou tipo desconhecido) e só para rolagens de `onRollArrival`: o feed que já estava aberto nunca é aplicado.
 - Desfaça aplicação feita pelo banco com `undoCombatChanges`: ele só reverte se todos os alvos seguem no "depois", então uma cura posterior nunca é apagada.
-- Ajuste todo grau de salvaguarda por `adjustSaveDegree` (Evasion e afins, gerados por `scripts/fetch-save-upgrades.mjs`): a revisão e o automático precisam dar o mesmo grau.
+- Ajuste todo grau de salvaguarda por `adjustSaveDegree` (Evasion e afins, gerados por `scripts/fetch-save-upgrades.mjs`; os da criatura vêm de `saveUpgrades`, lidos da prosa da AON): a revisão e o automático precisam dar o mesmo grau.
 - Depois de aplicar com rolagem, publique `noteCombatResult` (id, grau, dano aplicado): o nome sai do encontro no banco, e o jogador nunca recebe CA nem PV.
 - Em cadeia (`targeting.chain`), `ids` é a ordem dos saltos: nunca reordene pela iniciativa, porque o primeiro sucesso crítico decide quem não é atingido.
 - "Conferir" junta o feed às pendências do banco (`fetchCombatPending`). Nunca ligue o automático a essa lista: ela traz registros antigos.
 - Bloqueio com Escudo de personagem no automático é decisão do dono da ficha (`requestBlock`/`fetchBlocksFor`); nunca decida pelo jogador. Monstro com escudo fica com o mestre na revisão.
-- Magia e habilidade de monstro passam por `monsterCast.ts`: devolva `null` ou lista vazia quando o texto tiver mais de um número ou tipo de dano, porque o diálogo aplica um tipo só. Não afrouxe a leitura sem conferir com fichas reais da AON.
+- Magia e habilidade de monstro passam por `monsterCast.ts`: devolva `null` ou lista vazia quando o texto não disser com clareza quais parcelas saem juntas e de que tipo. Não afrouxe a leitura sem conferir com fichas reais da AON.
 - Peça a salvaguarda contra monstro por `requestMonsterSaves` antes de abrir o diálogo e retire com `withdrawMonsterSaves` ao fechar: sem isso o mestre rolaria pelo jogador, ou o pedido ficaria preso na ficha.
 - Ataque de monstro só vai ao feed depois de aplicado (`monsterFeedRoll`), sem `targeting` nem `slug`: com eles viraria ação de combate capturada e entraria em "Conferir".

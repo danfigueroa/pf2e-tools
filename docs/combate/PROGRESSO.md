@@ -124,4 +124,16 @@ Limite conhecido: `castParts` cobre as magias `auto`; as `assisted` com várias 
 - 89b265fb — a salvaguarda contra essas ações é pedida ao dono da ficha (`combat_monster_saves`, migration `20261221234500` aplicada em produção). O jogador vê criatura, ação e bônus, nunca a CD; o mestre pode assumir; a primeira resposta vale; fechar a prévia retira o que ninguém respondeu. Ficha sem dono: o mestre rola.
 - Testes: build, lint, check-rolls, check-combat, check-heightening, `check-migrations --combat`; as funções novas também com o papel `service_role`, em transação desfeita. Painel e diálogo no Brave a 320 px, PT e EN, com dados simulados. **Não testado**: o pedido chegando à ficha com duas contas reais, nem essa tela no navegador.
 
-Falta: cobertura, rerrolagens; Evasion de monstros; dano de dois tipos no diálogo (vale para monstro e ficha); fluxos de sobreposição (Falling Stars) e `perTarget` (Heal); pedido de salvaguarda da cadeia um salto por vez; teste com duas contas reais.
+## Fechamento do plano
+
+- 0d0d3cae — banco e servidor (migration `20261221235500`): cadeia pede uma salvaguarda por vez; `reroll_combat_save`; `healed` no resultado público; cobertura, cura e `review` no sanitizador; dano misto também pede salvaguarda ao jogador (antes a condição de parcela única a impedia).
+- acb73c78 — Evasion e afins da criatura, lidos da prosa da AON (`saveUpgradesOf`).
+- d5eefac8 — ficha: alvos em Heal, Harm, Lay on Hands e afins; energia da Falling Stars; cobertura por alvo e em Reflexos contra área; rerrolagem.
+- 0d7a6c76 — Iniciativa: dano de vários tipos com defesa por tipo, `HealTargetsDialog`, parcelas por alvo em áreas sobrepostas, golpes de monstro com dano extra, deadly/fatal e penalidade por ataque múltiplo. Corrige metade de 1, que virava 0, e vitality/void, que ignoravam os traços do alvo.
+- bcf7486e — desfazer a primeira gravação de PV, escudo ou reação de um personagem (migration `20261221235700`; era recusado). `check-combat-live.mjs`: mestre e dois jogadores reais.
+- 0ff6eb78 — o resultado da rerrolagem fica 5 s na ficha antes de o automático aplicar; diálogo de cura cabe em 320 px.
+- 870f10b7 — nome de golpe com itálico da AON (`_greatsword_`) sai limpo na ficha da criatura e no Escalar Monstro.
+
+Testes: build, lint, check-rolls (23.925), check-combat, check-combat-sync, check-combat-live, check-auth, check-economy, check-scaling, check-heightening, check-diary, `check-migrations --combat` antes de cada `db push`. Navegador (Brave, 320 px, sessões reais de mestre e de uma jogadora em arton-1515, dados apagados): pedido, rerrolagem, aplicação automática, cura com desfazer, parcelas por alvo, Heal e Falling Stars na ficha, golpe de monstro com penalidade. Rerrolagem, cura e parcelas também em inglês. O golpe com dano extra de outro tipo foi conferido só pelos testes de regra.
+
+Limites, por decisão: a cura espera o mestre; personagem conta como vivo; a Fortitude de um personagem ferido por Harm é rolada pelo mestre; a emanação do Heartbolt fica à parte; Pontos Heroicos não são contados; encontros criados antes disto não têm a Evasion da criatura (adicione-a de novo); a distância entre saltos da cadeia é só aviso; dano sem tipo canônico vai para a conferência.
