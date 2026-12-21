@@ -13,7 +13,7 @@
 // Sem banco, cai num Map de processo por mesa, como os outros stores.
 
 import { supabase } from './supabase.js'
-import { isValidMapId } from './map-store.js'
+import { listMaps, isValidMapId } from './map-store.js'
 
 export const MAX_ENCOUNTER_BYTES = 256 * 1024
 const MAX_COMBATANTS = 80
@@ -75,4 +75,39 @@ export async function writeEncounter(mesa, key, state, by = null) {
     const updatedAt = Date.now()
     await db.write(mesa, key, state, updatedAt, by)
     return updatedAt
+}
+
+
+/** Lista mínima para a ficha. Não reutilize o documento do GM como resposta. */
+export async function combatTargets(mesa, slug, gm) {
+    const { maps } = await listMaps(mesa, gm)
+    const names = new Map(maps.map(m => [m.id, m.name]))
+    names.set('', null)
+    const db = supabase()
+    let rows
+    if (db) {
+        const { data, error } = await db.from('encounters').select('map_key,state,updated_at')
+            .eq('mesa', mesa).in('map_key', [...names.keys()]).not('state->>combatId', 'is', null)
+        if (error) throw error
+        rows = data
+    } else {
+        rows = await Promise.all([...names.keys()].map(async key => {
+            const row = await readEncounter(mesa, key)
+            return { map_key: key, state: row?.state, updated_at: row?.updatedAt }
+        }))
+    }
+    return rows.flatMap(({ map_key: map, state, updated_at }) => {
+        if (!names.has(map) || !isValidEncounter(state) || !Number.isInteger(state.round) || state.round < 1
+            || typeof state.combatId !== 'string' || !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(state.combatId)) return []
+        const list = state.combatants
+        if (list.some(c => typeof c?.id !== 'string' || !/^[a-z0-9-]{1,64}$/i.test(c.id)
+            || typeof c.name !== 'string' || !['pc', 'npc'].includes(c.kind))
+            || new Set(list.map(c => c.id)).size !== list.length || !list.some(c => c.id === state.activeId)) return []
+        const sources = list.filter(c => c.kind === 'pc' && c.slug === slug)
+        if (sources.length !== 1) return []
+        return [{
+            map: map || null, mapName: names.get(map), combatId: state.combatId, updatedAt: Number(updated_at),
+            sourceId: sources[0].id, targets: list.map(c => ({ id: c.id, name: c.name.slice(0, 120) })),
+        }]
+    })
 }

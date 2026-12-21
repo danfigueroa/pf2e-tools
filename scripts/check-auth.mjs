@@ -265,6 +265,23 @@ try {
     const boardId = board.body.map?.id
     if (boardId) {
         createdMaps.push(boardId)
+        const combatId = crypto.randomUUID()
+        const targets = token => call({ token, query: { combatTargets: slugs[0] } })
+        const combat = await call({ token: users.gm.token, method: 'POST', body: {
+            action: 'encounter-save', map: boardId, state: {
+                version: 1, combatId, activeId: 'p', round: 2,
+                combatants: [{ id: 'p', name: 'Teste', slug: slugs[0], kind: 'pc' },
+                    { id: 'm', name: 'Teste monstro', kind: 'npc', ac: 25, current: 15, saves: { will: 4 } }],
+            },
+        } })
+        expect('GM inicia combate de teste', combat.status, 200)
+        expect('outro jogador não escolhe pela ficha', (await targets(users.b.token)).status, 403)
+        expect('mapa privado fora dos alvos', (await targets(users.a.token)).body.combats?.length, 0)
+        expect('GM vê combate privado', (await targets(users.gm.token)).body.combats?.[0]?.combatId, combatId)
+        await call({ token: users.gm.token, method: 'POST', body: { action: 'map-visibility', id: boardId, private: false } })
+        const target = (await targets(users.a.token)).body.combats?.[0]?.targets?.[1]
+        expect('dono vê nome do monstro', target?.name, 'Teste monstro')
+        expect('sem números privados', Object.keys(target ?? {}).sort().join(), 'id,name')
         const sync = await call({ token: users.gm.token, method: 'POST', body: { action: 'map-sync', id: boardId, turn: null, hp: {}, tokens: [
             { id: 'tok-a', kind: 'pc', name: 'A', slug: slugs[0], size: 1 },
             { id: 'tok-u', kind: 'pc', name: 'U', slug: slugs[1], size: 1 },
@@ -495,6 +512,8 @@ try {
 
     console.log('Cobrança desligada (comportamento de antes)')
     process.env.AUTH_REQUIRED = '0'
+    expect('alvos exigem membro real', (await call({ query: { combatTargets: slugs[0] } })).status, 403)
+    expect('alvos exigem dono real', (await call({ token: users.b.token, query: { combatTargets: slugs[0] } })).status, 403)
     expect('sem token passa → 200', (await call({ query: { char: slugs[0] } })).status, 200)
     expect('escrita sem dono passa → 200', (await hp(users.out.token, slugs[0])).status, 200)
     // A gestão de conta NÃO afrouxa com a flag: senão qualquer um se promoveria antes do cutover.

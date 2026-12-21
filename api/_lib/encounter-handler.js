@@ -9,8 +9,9 @@
 // qualquer POST com `action` e engoliria esta.
 
 import { isSupabaseConfigured } from './supabase.js'
-import { forbidden } from './access.js'
-import { encounterKey, isValidEncounter, readEncounter, writeEncounter } from './encounter-store.js'
+import { isValidSlug } from './table-store.js'
+import { forbidden, memberRole, canEditSheet } from './access.js'
+import { combatTargets, encounterKey, isValidEncounter, readEncounter, writeEncounter } from './encounter-store.js'
 import { evaluate, safely } from './trophy-store.js'
 
 const ok = (body) => ({ status: 200, body: { ...body, storeReady: isSupabaseConfigured() } })
@@ -18,7 +19,7 @@ const fail = (status, error) => ({ status, body: { error } })
 
 /** Falso quando a requisição não é de encontro — aí segue para as outras rotas do `state`. */
 export function isEncounterRequest(method, query, body) {
-    if (method === 'GET') return query.encounter !== undefined
+    if (method === 'GET') return query.encounter !== undefined || query.combatTargets !== undefined
     if (method === 'POST') return body?.action === 'encounter-save'
     return false
 }
@@ -28,6 +29,16 @@ export function isEncounterRequest(method, query, body) {
  * com a cobrança ligada (`ctx.access.enforce`), jogador só lê.
  */
 export async function handleEncounterRequest(mesa, method, query, body, ctx = {}) {
+    if (method === 'GET' && query.combatTargets !== undefined) {
+        const slug = query.combatTargets
+        if (!isValidSlug(slug)) return fail(400, 'Pedido inválido')
+        const role = isSupabaseConfigured() ? await memberRole(mesa, ctx.userId) : 'gm'
+        if (!role) return forbidden('Você não faz parte desta mesa')
+        if (!await canEditSheet({ enforce: true, role, userId: ctx.userId }, mesa, slug)) {
+            return forbidden('Esta ficha é de outra pessoa — só o dono ou o GM faz isso')
+        }
+        return ok({ combats: await combatTargets(mesa, slug, role === 'gm') })
+    }
     const key = encounterKey(method === 'GET' ? query.encounter : body?.map)
     if (key === null) return fail(400, 'Mapa inválido')
     if (method === 'GET') return ok({ encounter: await readEncounter(mesa, key) })

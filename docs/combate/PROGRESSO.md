@@ -11,3 +11,6 @@ Na Iniciativa, marque alvos → Dano → Resolução. Ataque contra CA com 1 alv
 - da4a79f — combatId novo a cada início. O diálogo descarta valores ao trocar mapa, combate ou conjunto de alvos. Combates antigos sem ID continuam manuais.
 
 Decisões confirmadas no plano. Próximo passo da etapa 3 é consultar alvos com papel real e sem números privados. A rota antiga de encontro ainda entrega o documento inteiro para a moldura e a Iniciativa. Tratar esses consumidores antes de garantir sigilo global. Não habilitar escrita automática com o modelo atual de última escrita vence.
+
+- 649b22c — decisões confirmadas pelo usuário. Aplicação automática com desfazer pelo mestre, solicitação de defesa ao jogador que o mestre pode assumir, nome/grau/dano aplicado para monstros.
+- Consulta GET /api/state?combatTargets=<slug> com mesa, autor e papel reais. Retorna combates ativos com o personagem, sem mapa ou em mapas visíveis. A revisão updatedAt é informativa e ainda não oferece exclusão de escrita. Testes locais e check-auth completos, inclusive mapa privado, jogador alheio e cobrança desligada. Próximo passo é a seleção no diálogo da ficha e a validação do vínculo no envio.

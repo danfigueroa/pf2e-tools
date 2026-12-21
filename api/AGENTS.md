@@ -261,3 +261,7 @@ histórico (`?diary=`) → `src/modules/session-diary/AGENTS.md`; rolagens e est
 - `event-handler.js`: `GET ?events=1`; eventos vêm de triggers (ver `src/layouts/AGENTS.md`).
 - Cada store tem **fallback em memória** (Map por mesa) para rodar sem credenciais.
 - `supabase.js`: chave `SUPABASE_SECRET_KEY` (passa por cima do RLS). Só o servidor escreve.
+
+## Combate com alvos
+
+- Use `GET ?combatTargets=<slug>` para a escolha na ficha. Confira membro e dono ou GM mesmo sem cobrança de login, filtre mapas privados e devolva só id e nome dos alvos. A lista não concede permissão para alterar PV.
