@@ -79,7 +79,8 @@ histórico (`?diary=`) → `src/modules/session-diary/AGENTS.md`; rolagens e est
 - `?items=`: traços e cura ("restores XdY+Z Hit Points", só com o traço `Healing`), `actions`. Busca por `name.keyword`, remaster.
 - `?shields=` (`shield-core.js` + `shield-parse.js`): base da categoria `shield`; específico pelo `base_item`. Na criatura,
   só "shield (Hardness…)" com "shield" logo antes, senão a dureza do próprio constructo vira escudo.
-- `?gear=` (`gear-core.js`): `trait_raw`, `weapon_type`, `group`, `check_penalty`, `strength`; específico segue o `base_item`.
+- `?gear=` (`gear-core.js`): `trait_raw`, `weapon_type`, `group`, `check_penalty`, `strength`; específico segue o `base_item`;
+  bomba alquímica (sem `base_item`) cai na arma Alchemical Bomb, que é a do golpe dela no Criador.
 - `?traitRules=a|b` (`resolveTraitRules`): regra de traço **em português**, `aon_lookups` `trait:v2` (em inglês, `traiten:v1`).
   Nome do vocabulário `TRAIT_PT` ou `translateTraitNames`. Só a regra **completamente traduzida** vai para o banco.
 - **Cache de consultas por nome** (`lookup-cache.js`, tabela global `aon_lookups`): `kind` versionado (`gear:v1`,

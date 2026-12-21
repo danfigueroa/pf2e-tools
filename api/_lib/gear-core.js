@@ -127,7 +127,8 @@ async function resolveGearUncached(names) {
   const linked = []
   for (const name of missing) {
     const s = specifics.get(norm(name))
-    const base = s && baseItemName(s)
+    // Bomba alquímica não tem `base_item`: o golpe é o da arma Alchemical Bomb (Player Core pg. 280).
+    const base = s && (baseItemName(s) || (traitsOf(s).some((t) => /^bomb$/i.test(t)) ? 'Alchemical Bomb' : ''))
     if (base) linked.push({ name, s, base })
   }
   const baseNames = [...new Set(linked.map((l) => l.base))]
