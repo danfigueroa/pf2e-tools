@@ -2,7 +2,10 @@ import { uniformType } from '../resolution'
 import type { DamageProposal } from '../monsterAttack'
 import LocalFireDepartmentMark from '@mui/icons-material/LocalFireDepartment'
 import { useTargetChecks } from './useTargetChecks'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { fetchBlocksFor, requestBlock } from '../../../services/combatBlocks'
+import { onSaveActivity } from '../../../services/combatSaves'
+import { applyKey } from '../damagePlan'
 import {
     Box,
     Button,
@@ -72,6 +75,24 @@ export const BulkDamageDialog = ({ open, onClose, targets, onApply, proposal }: 
     const [defaultOutcome, setDefaultOutcome] = useState<SaveOutcome>('none')
     const [outcomes, setOutcomes] = useState<Record<string, SaveOutcome>>({})
     const [blocks, setBlocks] = useState<Record<string, boolean>>({})
+    // Bloqueio perguntado ao dono da ficha: a primeira resposta (dele ou do mestre, por aqui) vale.
+    const [asked, setAsked] = useState<Record<string, 'waiting' | 'failed'>>({})
+    const askKey = proposal ? applyKey(proposal.id) : null
+    const waiting = Object.values(asked).includes('waiting')
+    useEffect(() => {
+        if (!open || !askKey || !waiting) return
+        let cancelled = false
+        const read = () => void fetchBlocksFor(askKey).then(list => {
+            if (cancelled || !list) return
+            const answered = list.filter(b => b.answer)
+            if (!answered.length) return
+            setBlocks(prev => ({ ...prev, ...Object.fromEntries(answered.map(b => [b.target_id, b.answer === 'block'])) }))
+            setAsked(prev => Object.fromEntries(Object.entries(prev).filter(([id]) => !answered.some(b => b.target_id === id))))
+        })
+        const stop = onSaveActivity(read)
+        const timer = window.setInterval(read, 3000)
+        return () => { cancelled = true; stop(); window.clearInterval(timer) }
+    }, [open, askKey, waiting])
     const [destroys, setDestroys] = useState<Record<string, boolean>>({})
 
     const value = parseInt(amount, 10)
@@ -114,6 +135,7 @@ export const BulkDamageDialog = ({ open, onClose, targets, onApply, proposal }: 
         setDefaultOutcome('none')
         setOutcomes({})
         setBlocks({})
+        setAsked({})
         setDestroys({})
     }
 
@@ -246,6 +268,18 @@ export const BulkDamageDialog = ({ open, onClose, targets, onApply, proposal }: 
                                     {needsDecision && <Button variant="outlined" onClick={() => setBlocks(prev => ({ ...prev, [view.combatant.id]: false }))}>
                                         {tr('Receber sem bloquear', 'Take damage without blocking')}
                                     </Button>}
+                                    {needsDecision && askKey && view.combatant.kind === 'pc' && view.blockReaction !== 'none' && (
+                                        asked[view.combatant.id] === 'waiting'
+                                            ? <Typography variant="caption" role="status">{tr('Aguardando a resposta do jogador na ficha…', 'Waiting for the player to answer on their sheet…')}</Typography>
+                                            : <Button variant="text" onClick={async () => {
+                                                const id = view.combatant.id
+                                                const slug = view.combatant.kind === 'pc' ? view.combatant.slug : ''
+                                                setAsked(prev => ({ ...prev, [id]: 'waiting' }))
+                                                const ok = await requestBlock(askKey, id, breakdown.final, { slug, title: (proposal?.title || tr('Ataque', 'Attack')).slice(0, 120) })
+                                                if (!ok) setAsked(prev => ({ ...prev, [id]: 'failed' }))
+                                            }}>{asked[view.combatant.id] === 'failed'
+                                                ? tr('Não deu para perguntar. Tentar de novo', 'Could not ask. Try again')
+                                                : tr('Perguntar ao jogador', 'Ask the player')}</Button>)}
                                 </Stack>
                             )}
                             {breakdown.final + breakdown.blocked > 0 && view.shield?.canBlock && (blockable || checks.manual) && (
