@@ -978,6 +978,13 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     const focusIds = [...grants.granted.map((g) => g.id), ...Object.values(state.spellcasting.focus?.repertoire ?? {}).flat()]
     const poolExtras = focusPoolExtras(c?.features ?? [], new Set(feats.taken.map((t) => t.entry.name.toLowerCase())), level)
     const focus: FocusInfo = { ...compileFocus(focusIds.map((id) => rules.get(id)).filter((e): e is RuleEntry => !!e), level, poolExtras), granted: grants.granted, choices: grants.choices }
+    // Parallel Breakthrough: a vaga oferece o truque único de superfície; a outra opção do talento fica à parte.
+    for (const t of feats.taken) {
+        if (t.level > level || !['feat-8323', 'feat-3669'].includes(t.entry.aon?.id ?? '')) continue
+        warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: `focus-choice:${t.entry.aon?.id}`, message: tr(
+            `${t.entry.name}: a vaga oferece o truque único das outras mentes; se preferir um truque comum com o amp, anote-o no repertório.`,
+            `${t.entry.name}: the slot offers the other minds' unique cantrips; if you prefer a common cantrip and its amp, note it in your repertoire.`) })
+    }
     const focusOptions = FOCUS_TRADITION_CHOICE[(cls?.name ?? '').toLowerCase()]
     if (focusOptions && (focus.spells.length || focus.cantrips.length)) {
         used.add('focus-tradition')

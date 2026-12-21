@@ -6,6 +6,7 @@ import { APPARITIONS, APPARITION_CASTER, apparitionSpellId } from './animist'
 //   and Spell DC", com a proficiência de Player Core pg. 11).
 // - Foco (Player Core pg. 298): pool = número de magias de foco que gastam ponto, até 3; truques de foco não contam.
 //   Magias de foco e truques são elevados à metade do nível, arredondada para cima.
+import { innateGrants } from './innateSupplement'
 import { BLOODRAGER, CLASS_ARCHETYPES } from './classArchetypes'
 import { FOCUS_GRANTS } from './focusGrants.gen'
 import { tr } from '../../../i18n'
@@ -195,8 +196,51 @@ export function focusGrants(state: BuildState, sources: { aon?: string; name: st
             else pending.push({ key, label: tr(`Magia de foco: ${name}`, `Focus spell: ${name}`), level: at, missing: 1 })
         }
     }
+    // Diverse Mystery (Player Core 2 pg. 143; Advanced Player's Guide pg. 81): "Select one revelation spell from a mystery
+    // other than your own. You can choose only an initial revelation spell or an advanced revelation spell." Na mesma edição
+    // do talento.
+    for (const { aon, name, level: at } of sources) {
+        const remaster = aon && DIVERSE_MYSTERY[aon]
+        if (remaster === undefined || at > level) continue
+        const own = new Set(sources.filter((x) => x.subclass && x.aon?.startsWith('mystery-')).map((x) => x.aon))
+        const options = Object.entries(FOCUS_GRANTS).filter(([id]) => id.startsWith('mystery-') && !own.has(id))
+            .flatMap(([, g]) => [...(g.initial ?? []), ...(g.advanced ?? [])])
+            .filter((id) => { const e = rules(id); return !e || (e.remaster !== false) === remaster })
+        const key = `focus-choice:${aon}`
+        used.add(key)
+        const raw = state.choices[key]
+        const chosen = raw && 'id' in raw ? raw.id : undefined
+        choices.push({ key, from: name, level: at, options: [...new Set(options)], chosen })
+        if (chosen) add(chosen, name)
+        else pending.push({ key, label: tr(`Magia de foco: ${name}`, `Focus spell: ${name}`), level: at, missing: 1 })
+    }
+    // Parallel Breakthrough (Dark Archive Remastered pg. 25): "a 1st-rank psi cantrip for a conscious mind other than your
+    // own; this can be either the unique surface cantrip or one of the common cantrips and the accompanying amp". Aqui, o
+    // truque único de superfície (o inicial sem nível mínimo) das outras mentes, na edição do talento.
+    for (const { aon, name, level: at } of sources) {
+        const remaster = aon && PARALLEL_BREAKTHROUGH[aon]
+        if (remaster === undefined || at > level) continue
+        const own = new Set(sources.filter((x) => x.subclass && x.aon?.startsWith('conscious-mind-')).map((x) => x.aon))
+        const options = Object.entries(FOCUS_GRANTS).filter(([id]) => id.startsWith('conscious-mind-') && !own.has(id)
+            && (rules(`conscious-mind:${id}`)?.remaster !== false) === remaster)
+            .flatMap(([, g]) => (g.initial ?? []).filter((id) => !g.atLevel?.[id]))
+        for (const id of options) if (!rules(id)) missing.add(id)
+        const key = `focus-choice:${aon}`
+        used.add(key)
+        const raw = state.choices[key]
+        const chosen = raw && 'id' in raw ? raw.id : undefined
+        choices.push({ key, from: name, level: at, options, chosen })
+        if (chosen) add(chosen, name)
+        else pending.push({ key, label: tr(`Magia de foco: ${name}`, `Focus spell: ${name}`), level: at, missing: 1 })
+    }
     return { granted, choices }
 }
+
+/** Parallel Breakthrough pela id da AON: verdadeiro na edição Remaster. */
+const PARALLEL_BREAKTHROUGH: Record<string, boolean> = { 'feat-8323': true, 'feat-3669': false }
+
+/** Diverse Mystery pela id da AON: verdadeiro na edição Remaster. */
+const DIVERSE_MYSTERY: Record<string, boolean> = { 'feat-6082': true, 'feat-1505': false }
 
 const TRADITIONS: Tradition[] = ['arcane', 'divine', 'occult', 'primal']
 /** Perícia → tradição (Player Core pg. 299, "Magical Traditions"). */
@@ -1089,11 +1133,12 @@ export function compileInnate(sources: { entry: RuleEntry; level: number }[], st
     const out: InnateCaster[] = []
     const seen = new Set<string>()
     for (const { entry, level: at } of sources) {
-        if (!entry.innate?.length || seen.has(entry.id)) continue
+        const grants = innateGrants(entry)
+        if (!grants?.length || seen.has(entry.id)) continue
         seen.add(entry.id)
         // Uma fonte pode dar duas tradições (Undead Hunter: divina e arcana): um conjurador por tradição.
         const byTradition = new Map<string, InnateCaster>()
-        entry.innate.forEach((grant, g) => {
+        grants.forEach((grant, g) => {
             if (grant.minLevel !== undefined && ctx.level < grant.minLevel) return
             const base = `${entry.id}:${g}`
             // Tradição: a do texto, a da lista, ou a escolhida pelo jogador.

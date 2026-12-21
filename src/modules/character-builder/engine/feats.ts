@@ -8,6 +8,7 @@
 // Dedicação: "can't select a different dedication feat until you complete your dedication by taking two other feats from
 // your current archetype" (Player Core pg. 215).
 import { REPEATABLE_FEATS } from './repeatableFeats'
+import { INNATE_SUPPLEMENT, innateGrants } from './innateSupplement'
 import { grantedActionName, grantedFeat } from './rulesIndex'
 import { BLOODRAGER, CLASS_ARCHETYPES } from './classArchetypes'
 import { tr } from '../../../i18n'
@@ -118,6 +119,9 @@ export function ownedPredicate(predicate: unknown, owned: ReadonlySet<string>): 
     const all = (list: unknown[]): boolean | null => { const r = list.map(atom); return r.includes(null) ? null : r.every(Boolean) }
     return atom(predicate)
 }
+
+/** Escolha de magia que outra parte do motor pede (Diverse Mystery e Parallel Breakthrough: `focusGrants`, pela vaga `focus-choice:<aon>`). */
+const SPELL_CHOICE_ELSEWHERE = new Set(['feat-6082', 'feat-1505', 'feat-8323', 'feat-3669'])
 
 const choiceKey = (slot: string, flag: string) => `${slot}/choice:${flag}`
 
@@ -298,6 +302,8 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
                         label: `${entry.name}: ${tr('arma', 'weapon')}`, chosen: raw && 'id' in raw ? raw.id : undefined })
                     continue
                 }
+                // Magia escolhida que a conjuração inata já pede (do texto da AON ou do suplemento): a vaga é a dela.
+                if (itemType === 'spell' && (innateGrants(entry)?.length || SPELL_CHOICE_ELSEWHERE.has(entry.aon?.id ?? ''))) continue
                 if (itemType === 'spell' || itemType === 'weapon' || itemType === 'shield') {
                     // Magia ou item concedido à escolha (Diverse Mystery, ikon concedido do Exemplar): o motor não concede
                     // magia nem item por talento; o jogador anota na Ficha ou no Equipamento.
@@ -455,6 +461,8 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
     for (const feat of taken) {
         for (const effect of feat.entry.unsupported ?? []) {
             if (silentEffect(effect)) continue
+            // A frase da inata que o suplemento estrutura (INNATE_SUPPLEMENT) já está nas magias.
+            if (INNATE_SUPPLEMENT[feat.entry.aon?.id ?? ''] && !/^[A-Z]\w+:/.test(effect)) continue
             warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: feat.slot, message: effectMessage(feat.entry.name, effect) })
         }
     }

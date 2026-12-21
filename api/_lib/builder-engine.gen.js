@@ -1669,6 +1669,70 @@ var REPEATABLE_FEATS = /* @__PURE__ */ new Set([
   "witch's armaments"
 ]);
 
+// src/modules/character-builder/engine/innateSupplement.ts
+var INNATE_SUPPLEMENT = {
+  // Born of Elements (Tian Xia Character Guide pg. 84): "Choose electric arc, frostbite, ignition, needle darts, timber,
+  // scatter scree, slashing gust, or spout. You can cast this spell as an innate primal cantrip at will."
+  "heritage-414": [{
+    uses: 0,
+    choose: 1,
+    cantrip: true,
+    tradition: "primal",
+    spells: ["spell-1509", "spell-1539", "spell-1565", "spell-1375", "spell-1412", "spell-2021", "spell-1321", "spell-2031"]
+  }],
+  // Arcane Tattoos (Character Guide pg. 11): shield, tanglefoot, daze, electric arc, ghost sound, chill touch ou sigil,
+  // "as an innate arcane spell at will"; tanglefoot e chill touch pelos sucessores Remaster (tangle vine, void warp).
+  "feat-938": [{
+    uses: 0,
+    choose: 1,
+    cantrip: true,
+    tradition: "arcane",
+    spells: ["spell-1671", "spell-1713", "spell-1482", "spell-1509", "spell-132", "spell-1745", "spell-1673"]
+  }],
+  // Dragon Spit (Character Guide pg. 12): acid splash, electric arc, produce flame ou ray of frost, "as an innate arcane
+  // spell at will"; o Foundry soma ignition, o sucessor Remaster de produce flame.
+  "feat-941": [{
+    uses: 0,
+    choose: 1,
+    cantrip: true,
+    tradition: "arcane",
+    spells: ["spell-3", "spell-1509", "spell-236", "spell-245", "spell-1565"]
+  }],
+  // Merge with the Source (Howl of the Wild pg. 33): uma vez por dia como inata de 7º rank; divina (angel, daemon, demon,
+  // devil form) para Faithspeaker, primal (elemental, plant form) para Greenspeaker. A tradição é do jogador.
+  "feat-5341": [{
+    uses: 1,
+    rank: 7,
+    choose: 1,
+    list: { traditions: ["divine", "primal"] },
+    spells: ["spell-2629", "spell-2668", "spell-2674", "spell-2675", "spell-1510", "spell-1637"]
+  }],
+  // Hag Magic (Player Core pg. 77): "one common spell of 4th rank or lower from those available to a coven", uma vez por
+  // dia como inata oculta de 4º rank. As da cova e as das bruxas listadas até o 4º rank (spellwrack e mariner's curse
+  // passam do teto).
+  "feat-4541": [{
+    uses: 1,
+    rank: 4,
+    choose: 1,
+    tradition: "occult",
+    spells: [
+      "spell-1445",
+      "spell-1463",
+      "spell-1465",
+      "spell-1466",
+      "spell-1503",
+      "spell-1568",
+      "spell-1615",
+      "spell-1506",
+      "spell-1560",
+      "spell-1756",
+      "spell-1558",
+      "spell-1620"
+    ]
+  }]
+};
+var innateGrants = (entry2) => entry2.innate?.length ? entry2.innate : INNATE_SUPPLEMENT[entry2.aon?.id ?? ""];
+
 // src/modules/character-builder/engine/prereqs.ts
 var SUBCLASS_WORDS = /^(.+?) (instinct|order|muse|mystery|patron|racket|bloodline|doctrine|style|way|methodology|school|cause|innovation|implement|research field|hunter['’]s edge|edge|conscious mind|subconscious mind|ikon|lesson|practice|hybrid study)$/;
 var RANKS = { trained: 1, expert: 2, master: 3, legendary: 4 };
@@ -1880,6 +1944,7 @@ function ownedPredicate(predicate, owned) {
   };
   return atom(predicate);
 }
+var SPELL_CHOICE_ELSEWHERE = /* @__PURE__ */ new Set(["feat-6082", "feat-1505", "feat-8323", "feat-3669"]);
 var choiceKey = (slot, flag) => `${slot}/choice:${flag}`;
 function grantedItemFilter(entry2, rule) {
   if (rule.key !== "ChoiceSet" || typeof rule.flag !== "string" || !rule.choices || typeof rule.choices !== "object" || Array.isArray(rule.choices)) return null;
@@ -2038,6 +2103,7 @@ function compileFeats(state, slots, rules, ctx, warnings) {
           });
           continue;
         }
+        if (itemType === "spell" && (innateGrants(entry2)?.length || SPELL_CHOICE_ELSEWHERE.has(entry2.aon?.id ?? ""))) continue;
         if (itemType === "spell" || itemType === "weapon" || itemType === "shield") {
           warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref: slot, message: itemType === "spell" ? tr(`${entry2.name}: a magia escolhida n\xE3o entra sozinha; anote-a na Ficha.`, `${entry2.name}: the chosen spell isn't added automatically; note it on the sheet.`) : tr(`${entry2.name}: o item escolhido n\xE3o entra sozinho; adicione-o no Equipamento.`, `${entry2.name}: the chosen item isn't added automatically; add it in Equipment.`) });
           continue;
@@ -2171,6 +2237,7 @@ function compileFeats(state, slots, rules, ctx, warnings) {
   for (const feat of taken) {
     for (const effect of feat.entry.unsupported ?? []) {
       if (silentEffect(effect)) continue;
+      if (INNATE_SUPPLEMENT[feat.entry.aon?.id ?? ""] && !/^[A-Z]\w+:/.test(effect)) continue;
       warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref: feat.slot, message: effectMessage(feat.entry.name, effect) });
     }
   }
@@ -4688,8 +4755,40 @@ function focusGrants(state, sources, level, rules, pending, used, missing) {
       else pending.push({ key, label: tr(`Magia de foco: ${name}`, `Focus spell: ${name}`), level: at, missing: 1 });
     }
   }
+  for (const { aon, name, level: at } of sources) {
+    const remaster = aon && DIVERSE_MYSTERY[aon];
+    if (remaster === void 0 || at > level) continue;
+    const own = new Set(sources.filter((x) => x.subclass && x.aon?.startsWith("mystery-")).map((x) => x.aon));
+    const options = Object.entries(FOCUS_GRANTS).filter(([id]) => id.startsWith("mystery-") && !own.has(id)).flatMap(([, g]) => [...g.initial ?? [], ...g.advanced ?? []]).filter((id) => {
+      const e = rules(id);
+      return !e || e.remaster !== false === remaster;
+    });
+    const key = `focus-choice:${aon}`;
+    used.add(key);
+    const raw = state.choices[key];
+    const chosen = raw && "id" in raw ? raw.id : void 0;
+    choices.push({ key, from: name, level: at, options: [...new Set(options)], chosen });
+    if (chosen) add(chosen, name);
+    else pending.push({ key, label: tr(`Magia de foco: ${name}`, `Focus spell: ${name}`), level: at, missing: 1 });
+  }
+  for (const { aon, name, level: at } of sources) {
+    const remaster = aon && PARALLEL_BREAKTHROUGH[aon];
+    if (remaster === void 0 || at > level) continue;
+    const own = new Set(sources.filter((x) => x.subclass && x.aon?.startsWith("conscious-mind-")).map((x) => x.aon));
+    const options = Object.entries(FOCUS_GRANTS).filter(([id]) => id.startsWith("conscious-mind-") && !own.has(id) && rules(`conscious-mind:${id}`)?.remaster !== false === remaster).flatMap(([, g]) => (g.initial ?? []).filter((id) => !g.atLevel?.[id]));
+    for (const id of options) if (!rules(id)) missing.add(id);
+    const key = `focus-choice:${aon}`;
+    used.add(key);
+    const raw = state.choices[key];
+    const chosen = raw && "id" in raw ? raw.id : void 0;
+    choices.push({ key, from: name, level: at, options, chosen });
+    if (chosen) add(chosen, name);
+    else pending.push({ key, label: tr(`Magia de foco: ${name}`, `Focus spell: ${name}`), level: at, missing: 1 });
+  }
   return { granted, choices };
 }
+var PARALLEL_BREAKTHROUGH = { "feat-8323": true, "feat-3669": false };
+var DIVERSE_MYSTERY = { "feat-6082": true, "feat-1505": false };
 var TRADITIONS = ["arcane", "divine", "occult", "primal"];
 var SKILL_TRADITION = { arcana: "arcane", nature: "primal", occultism: "occult", religion: "divine" };
 var SPELLBOOK_CLASSES = /* @__PURE__ */ new Set(["wizard", "magus"]);
@@ -5408,10 +5507,11 @@ function compileInnate(sources, state, ctx, pending, warnings, used, missing) {
   const out = [];
   const seen = /* @__PURE__ */ new Set();
   for (const { entry: entry2, level: at } of sources) {
-    if (!entry2.innate?.length || seen.has(entry2.id)) continue;
+    const grants = innateGrants(entry2);
+    if (!grants?.length || seen.has(entry2.id)) continue;
     seen.add(entry2.id);
     const byTradition = /* @__PURE__ */ new Map();
-    entry2.innate.forEach((grant, g) => {
+    grants.forEach((grant, g) => {
       if (grant.minLevel !== void 0 && ctx.level < grant.minLevel) return;
       const base2 = `${entry2.id}:${g}`;
       let tradition = grant.tradition ?? grant.list?.tradition ?? null;
@@ -7274,6 +7374,13 @@ function compileSnapshot(state, baseCtx) {
   const focusIds = [...grants.granted.map((g) => g.id), ...Object.values(state.spellcasting.focus?.repertoire ?? {}).flat()];
   const poolExtras = focusPoolExtras(c?.features ?? [], new Set(feats.taken.map((t) => t.entry.name.toLowerCase())), level);
   const focus = { ...compileFocus(focusIds.map((id) => rules.get(id)).filter((e) => !!e), level, poolExtras), granted: grants.granted, choices: grants.choices };
+  for (const t of feats.taken) {
+    if (t.level > level || !["feat-8323", "feat-3669"].includes(t.entry.aon?.id ?? "")) continue;
+    warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref: `focus-choice:${t.entry.aon?.id}`, message: tr(
+      `${t.entry.name}: a vaga oferece o truque \xFAnico das outras mentes; se preferir um truque comum com o amp, anote-o no repert\xF3rio.`,
+      `${t.entry.name}: the slot offers the other minds' unique cantrips; if you prefer a common cantrip and its amp, note it in your repertoire.`
+    ) });
+  }
   const focusOptions = FOCUS_TRADITION_CHOICE[(cls?.name ?? "").toLowerCase()];
   if (focusOptions && (focus.spells.length || focus.cantrips.length)) {
     used.add("focus-tradition");
