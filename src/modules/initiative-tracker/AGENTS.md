@@ -124,3 +124,4 @@ Criaturas da AON que entram com o personagem — **não** são os `pets`/`famili
 - Desfaça aplicação feita pelo banco com `undoCombatChanges`: ele só reverte se todos os alvos seguem no "depois", então uma cura posterior nunca é apagada.
 - Ajuste todo grau de salvaguarda por `adjustSaveDegree` (Evasion e afins, gerados por `scripts/fetch-save-upgrades.mjs`): a revisão e o automático precisam dar o mesmo grau.
 - Depois de aplicar com rolagem, publique `noteCombatResult` (id, grau, dano aplicado): o nome sai do encontro no banco, e o jogador nunca recebe CA nem PV.
+- "Conferir" junta o feed às pendências do banco (`fetchCombatPending`). Nunca ligue o automático a essa lista: ela traz registros antigos.

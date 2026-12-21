@@ -26,7 +26,7 @@ Próximos passos, em ordem:
 
 1. (Feito em be50637, ver PROGRESSO.md.) Na revisão de um raio, o botão Rolar ataque ainda sorteia outro d20 por cima do da ficha: esconder quando a proposta já traz o teste.
 2. Reduzir as entradas `pending` da matriz por fonte (comece por Player Core e Impossible Magic), sempre conferindo na AON e com teste por exceção. Cadeia (Chain Lightning), sobreposição (Falling Stars), alvo variável (Heal) e salvaguarda não básica com efeito por grau (Fear) ainda não têm fluxo próprio.
-3. Ações privadas de criaturas: usar `castPlan` no bloco do monstro (magias inatas e habilidades), sem publicar o modificador; respostas e reações por defensor; fila persistente (`combat_actions`/`combat_hits`) reabrindo pendências além da janela do feed.
+3. Ações privadas de criaturas: usar `castPlan` no bloco do monstro (magias inatas e habilidades), sem publicar o modificador; respostas e reações por defensor (pedir o Bloqueio com Escudo ao jogador, como a salvaguarda). A fila persistente já existe (`combat_pending`, ver PROGRESSO.md).
 4. Etapa 6 concluída (ver PROGRESSO.md): a revisão confirma pelo banco, desfaz entre aparelhos e registra memorial e fase. Próximo: a aplicação automática (etapa 7) só para rolagens novas e seguras, com a mesma chave.
 5. Etapas 7 e 8 em boa parte feitas (automático para ataque, projéteis e salvaguarda básica; Evasion e afins; resultado público; estatísticas — ver PROGRESSO.md). Restante: dano misto por instância, exceções, resultados públicos e estatísticas. Confira os critérios de todas as etapas, inclusive as parcialmente implementadas.
 
