@@ -2292,7 +2292,8 @@ function compileFeats(state, slots, rules, ctx, warnings) {
           child.kind = "skill";
           child.options = [...new Set(rule.choices.map((c) => skillOf(c)))].map((v) => ({ value: v, label: v }));
         } else if (Array.isArray(rule.choices)) {
-          child.options = rule.choices.filter((c) => typeof c.value === "string").map((c) => ({ value: c.value, label: typeof c.label === "string" ? c.label : c.value }));
+          const valueOf2 = (c) => typeof c.value === "string" ? c.value : c.value && typeof c.value === "object" && typeof c.value.slug === "string" ? c.value.slug : void 0;
+          child.options = rule.choices.filter((c) => valueOf2(c)).map((c) => ({ value: valueOf2(c), label: typeof c.label === "string" && typeof c.value === "string" ? c.label : valueOf2(c) }));
         } else if (rule.choices && typeof rule.choices === "object") {
           const spec = rule.choices;
           if (spec.config === "skills") {

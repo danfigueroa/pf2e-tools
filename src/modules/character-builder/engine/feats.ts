@@ -330,9 +330,13 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
                     child.kind = 'skill'
                     child.options = [...new Set((rule.choices as { value?: unknown }[]).map((c) => skillOf(c)!))].map((v) => ({ value: v, label: v }))
                 } else if (Array.isArray(rule.choices)) {
+                    // Valor objeto com `slug` (elemento da linhagem Elemental, Player Core 2 pg. 151: { slug, damageType }):
+                    // a escolha é o slug.
+                    const valueOf = (c: { value?: unknown }) => typeof c.value === 'string' ? c.value
+                        : c.value && typeof c.value === 'object' && typeof (c.value as { slug?: unknown }).slug === 'string' ? (c.value as { slug: string }).slug : undefined
                     child.options = (rule.choices as { value?: unknown; label?: unknown }[])
-                        .filter((c) => typeof c.value === 'string')
-                        .map((c) => ({ value: c.value as string, label: typeof c.label === 'string' ? c.label : (c.value as string) }))
+                        .filter((c) => valueOf(c))
+                        .map((c) => ({ value: valueOf(c)!, label: typeof c.label === 'string' && typeof c.value === 'string' ? c.label : valueOf(c)! }))
                 } else if (rule.choices && typeof rule.choices === 'object') {
                     const spec = rule.choices as { config?: string; filter?: unknown[] }
                     if (spec.config === 'skills') {
