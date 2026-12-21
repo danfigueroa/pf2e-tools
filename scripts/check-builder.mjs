@@ -1965,7 +1965,7 @@ const synthFeat = (id, name, level, archetype, traits = ['Archetype'], extra = {
     // importação pega o grau com preço de mesmo nome ("Bands of Force" de 500 po, não o grupo).
     const { catalogItems } = await import('../src/modules/character-builder/components/equipmentModel.ts')
     const { importPathbuilder } = await import('../src/modules/character-builder/engine/import.ts')
-    const it = (id, name, extra = {}) => ({ id, name, type: 'equipment', level: 1, rarity: 'common', traits: ['Consumable', 'Healing'], aon: { id: id.split(':')[1] }, remaster: true, item: { category: 'Alchemical Items', bulk: 'L', ...extra } })
+    const it = (id, name, extra = {}) => ({ id, name, type: 'equipment', level: 1, rarity: 'common', traits: ['Consumable', 'Healing'], aon: { id: id.split(':')[1] }, source: { id: 'source:source-227', page: 1 }, remaster: true, item: { category: 'Alchemical Items', bulk: 'L', ...extra } })
     const group = it('item:equipment-3308', 'Elixir of Life')
     const twin = it('item:equipment-2887', 'Elixir of Life')
     const lesser = it('item:equipment-3308-3194', 'Elixir of Life (Lesser)', { price: { gp: 30 }, parent: group.id })
@@ -1978,6 +1978,9 @@ const synthFeat = (id, name, level, archetype, traits = ['Archetype'], extra = {
     expect('motor: o elixir sem grau no inventário avisa, o Lesser não', owned.warnings.filter((w) => w.code === 'ITEM_NO_GRADE').map((w) => w.message.split(' ')[0] + ' ' + w.message.split(' ')[1] + ' ' + w.message.split(' ')[2]), ['Elixir of Life'])
     const loki = JSON.parse(readFileSync(new URL('../public/characters/loki7.json', import.meta.url), 'utf8')).build
     const imported = importPathbuilder(loki, { rules: itemRules, mesaRules: castMesa, tables, classOptions: fixture['core/class-features'] }, { reconcile: false }).state
+    const elixirPb = { ...loki, equipment: [['Elixir of Life', 2]] }
+    const elixirImported = importPathbuilder(elixirPb, { rules: itemRules, mesaRules: castMesa, tables, classOptions: fixture['core/class-features'] }, { reconcile: false }).state
+    expect('importação: elixir sem grau não vira um grau qualquer', elixirImported.inventory.some((i) => i.item === lesser.id), false)
     expect('importação: Bands of Force vira o grau com preço, não o grupo', imported.inventory.find((i) => /3058/.test(i.item))?.item, bands.id)
 }
 

@@ -278,7 +278,7 @@ export function compileEquipment(state: BuildState, rules: RulesIndex, ctx: {
     // Página do grupo sem grau (GM Core: "Elixir of Life" sem Minor, Lesser…): não tem preço nem efeito, e a Ficha não sabe
     // quanto cura. O catálogo já a esconde; a que entrou antes pede a troca pelo grau.
     const ungraded = items.filter((i) => i.entry?.item && !i.entry.item.price && !i.inv.customName
-        && GRADES.some((g) => rules.named(`${i.entry!.name} (${g})`).some((e) => !!e.item?.price)))
+        && GRADES.some((g) => rules.named(`${i.entry!.name} (${g})`).some((e) => e.name === `${i.entry!.name} (${g})` && !!e.item?.price)))
     for (const i of ungraded) warnings.push({ code: 'ITEM_NO_GRADE', level: 'warn', ref: 'equipment', message: tr(
         `${i.name} está sem grau: troque pelo grau certo (Minor, Lesser…), que tem preço e efeito.`, `${i.name} has no grade: replace it with the right grade (Minor, Lesser…), which has a price and an effect.`) })
 

@@ -5764,7 +5764,7 @@ function compileEquipment(state, rules, ctx, warnings) {
   const max = Math.floor((10 + str) * factor) + extra;
   if (total > max) warnings.push({ code: "OVER_BULK", level: "warn", ref: "equipment", message: tr(`Volume ${total} passa do m\xE1ximo de ${max} (Player Core pg. 269).`, `Bulk ${total} is over the maximum of ${max} (Player Core pg. 269).`) });
   else if (total > encumberedAt) warnings.push({ code: "ENCUMBERED", level: "warn", ref: "equipment", message: tr(`Volume ${total} acima de ${encumberedAt}: sobrecarregado (desajeitado 1, \u221210 p\xE9s).`, `Bulk ${total} over ${encumberedAt}: encumbered (clumsy 1, \u221210 feet).`) });
-  const ungraded = items.filter((i) => i.entry?.item && !i.entry.item.price && !i.inv.customName && GRADES.some((g) => rules.named(`${i.entry.name} (${g})`).some((e) => !!e.item?.price)));
+  const ungraded = items.filter((i) => i.entry?.item && !i.entry.item.price && !i.inv.customName && GRADES.some((g) => rules.named(`${i.entry.name} (${g})`).some((e) => e.name === `${i.entry.name} (${g})` && !!e.item?.price)));
   for (const i of ungraded) warnings.push({ code: "ITEM_NO_GRADE", level: "warn", ref: "equipment", message: tr(
     `${i.name} est\xE1 sem grau: troque pelo grau certo (Minor, Lesser\u2026), que tem pre\xE7o e efeito.`,
     `${i.name} has no grade: replace it with the right grade (Minor, Lesser\u2026), which has a price and an effect.`
@@ -8460,8 +8460,8 @@ function importPathbuilder(b, ctx, opts = {}) {
   };
   const LETTER = { B: "Bludgeoning", P: "Piercing", S: "Slashing" };
   const itemByName = (name) => {
-    const all = rules.named(name).filter((x) => x.item && !x.superseded);
-    return all.find((x) => x.item?.price && x.remaster) ?? all.find((x) => x.item?.price) ?? rules.byName(name);
+    const all = rules.named(name).filter((x) => x.name.toLowerCase() === name.toLowerCase() && x.item && !x.superseded);
+    return all.find((x) => x.item?.price && x.remaster) ?? all.find((x) => x.item?.price) ?? all.find((x) => x.remaster) ?? all[0] ?? rules.byName(name);
   };
   const dexMod = Math.floor((b.abilities.dex - 10) / 2);
   const sheetWeapon = /* @__PURE__ */ new Map();

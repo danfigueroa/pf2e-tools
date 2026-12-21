@@ -450,8 +450,9 @@ export function importPathbuilder(b: BuildInfo, ctx: CompileContext, opts: { rec
     // Item pelo nome: o grau com preço, não a página do grupo de mesmo nome ("Bands of Force" sem preço ao lado do
     // "Bands of Force" de 500 po), que não tem preço nem efeito.
     const itemByName = (name: string) => {
-        const all = rules.named(name).filter((x) => x.item && !x.superseded)
-        return all.find((x) => x.item?.price && x.remaster) ?? all.find((x) => x.item?.price) ?? rules.byName(name)
+        const all = rules.named(name).filter((x) => x.name.toLowerCase() === name.toLowerCase() && x.item && !x.superseded)
+        // O nome legado não decide o grau: a AON dá "Elixir of Life" como nome legado de todos os graus.
+        return all.find((x) => x.item?.price && x.remaster) ?? all.find((x) => x.item?.price) ?? all.find((x) => x.remaster) ?? all[0] ?? rules.byName(name)
     }
     const dexMod = Math.floor(((b.abilities as unknown as Record<string, number>).dex - 10) / 2)
     const sheetWeapon = new Map<string, BuildInfo['weapons'][number]>()
