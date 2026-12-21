@@ -16,14 +16,18 @@ A rota antiga de encontro ainda entrega o documento inteiro para a moldura e a I
 - c9c8ad0 — Consulta GET /api/state?combatTargets=<slug> com mesa, autor e papel reais. Retorna combates ativos com o personagem, sem mapa ou em mapas visíveis. A revisão updatedAt é informativa e ainda não oferece exclusão de escrita. Testes locais e check-auth completos, inclusive mapa privado, jogador alheio e cobrança desligada.
 - a914e6c — TableRoll.targeting com combatId e ids, dois sanitizadores, dono e presença no encontro revalidados no servidor. Alvo obsoleto mantém rolagem livre. check-auth passou de novo com esses casos e limpeza.
 - 6bd672b e 3f2006c — seleção opcional por combate na ficha. Um alvo para ataque simples, vários para salvaguarda básica. Sem vínculo em Flurry, Spellstrike e vários raios.
-- 1d47b16 — na Iniciativa, o mestre toca em Conferir para abrir a prévia com os alvos e valores do feed. Teste no navegador a 320 px com feed simulado e dois monstros, PV 99/99 → 42/99. A lista usa as últimas 30 rolagens e dez minutos. A dispensa após aplicar só dura enquanto a página estiver aberta. **Ao recarregar, confira se já aplicou.**
+- 1d47b16 — na Iniciativa, o mestre toca em Conferir para abrir a prévia com os alvos e valores do feed. Teste no navegador a 320 px com feed simulado e dois monstros, PV 99/99 → 42/99. A lista usa as últimas 30 rolagens e dez minutos. A dispensa passou a ser gravada no aparelho em 542f9d9.
 - 9126258 — na ficha AON dentro do cartão do monstro, escolher alvo e rolar golpe simples usando bônus, tipo e fórmula ajustados. Prévia privada com modificador editável. Só tipos reconhecidos e sem efeitos adicionais. Esta via ainda não grava rolagem do NPC nem notifica o jogador.
 - 540c106 — migration de captura transacional pelo INSERT de rolls. combat_actions e combat_targets, uma ação por roll_id, sem reaplicar rolagens antigas. Validada com rollback via node --env-file=.env scripts/check-migrations.mjs --combat. Não aplicada. O estado captured não comprova aplicação de dano.
 
+- 7e8d676 — registro da integração e testes.
+- 87ac486 — a CD do conjurador, o teste básico inequívoco em PT ou EN e o tipo simples seguem em targeting. Armas físicas com um único tipo e componentes de magia de tipo único podem vir preenchidos. Para dano misto e habilidade com várias defesas, conferir manualmente. O diálogo de Golpe real de Ghan Buri foi exercitado em modo local no Brave com API simulada, confirmando o envio do combatId e do id escolhido.
+- 542f9d9 — as últimas 60 revisões ficam no aparelho por mesa e rolagens com alvo saem da cópia manual. **Em outro aparelho, confira se já aplicou.** Testado após recarregar a Iniciativa a 320 px. O cache não é um bloqueio entre mestres e não resolve conflitos de gravação.
+
 ## Retomada
 
-Build e lint passaram, check-rolls passou com 23.867 verificações e check-combat passou. O Vite avisa sobre chunks grandes. O teste do navegador cobriu o lado do mestre com feed simulado. Falta teste com duas contas reais. Nenhum push.
+Build e lint passaram, check-rolls passou com 23.873 verificações e check-combat passou. O Vite avisa sobre chunks grandes. O teste do navegador cobriu o lado do mestre com feed simulado. Falta teste com duas contas reais. Nenhum push.
 
-1. Completar a etapa 4 com tipo de dano canônico por parcela, salvaguarda e CD estruturadas. Hoje o mestre escolhe tipo, salvaguarda e CD. Conservar o caminho manual quando faltar informação. Vincular também ações privadas do NPC, sem publicar o modificador.
+1. Completar a etapa 4 com tipo de dano canônico por parcela, inclusive dano misto, e suportar vários raios. Conservar o caminho manual quando faltar informação. Vincular também ações privadas do NPC, sem publicar o modificador.
 2. Persistir solicitações e respostas por defensor. Reler por canal privado, com primeira resposta válida do dono ou mestre. Não transformar capturas anteriores em solicitações. Falta resolver a duplicação entre aparelhos antes de dispensar a confirmação.
 3. Seguir as etapas 5–8 do plano, em especial controle de versão nas escritas comuns, aplicação transacional, desfazer pelo mestre, resultados públicos e estatísticas. O feed não é autorização para gravar PV.
