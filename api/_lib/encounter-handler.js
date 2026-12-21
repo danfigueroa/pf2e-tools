@@ -20,7 +20,7 @@ const fail = (status, error) => ({ status, body: { error } })
 /** Falso quando a requisição não é de encontro — aí segue para as outras rotas do `state`. */
 export function isEncounterRequest(method, query, body) {
     if (method === 'GET') return query.combatSaves !== undefined || query.encounter !== undefined || query.combatTargets !== undefined
-        || query.combatResults !== undefined
+        || query.combatResults !== undefined || query.combatPending !== undefined
     if (method === 'POST') return ['encounter-save', 'combat-save-answer', 'combat-apply', 'combat-undo', 'combat-result'].includes(body?.action)
     return false
 }
@@ -30,6 +30,18 @@ export function isEncounterRequest(method, query, body) {
  * com a cobrança ligada (`ctx.access.enforce`), jogador só lê.
  */
 export async function handleEncounterRequest(mesa, method, query, body, ctx = {}) {
+    // Pendências do combate (combat_pending): só o GM, só para a revisão.
+    if (method === 'GET' && query.combatPending !== undefined) {
+        const db = supabase()
+        if (!db) return ok({ pending: [] })
+        if (await memberRole(mesa, ctx.userId) !== 'gm') return forbidden()
+        const combat = String(query.combatPending)
+        if (!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(combat)) return fail(400, 'Pedido inválido')
+        const { data, error } = await db.rpc('combat_pending', { p_mesa: mesa, p_user: ctx.userId, p_combat: combat })
+        if (error) throw error
+        return ok({ pending: data ?? [] })
+    }
+
     // Resultado público dos impactos (note_combat_result / combat_results): nome, grau e dano aplicado, nunca CA nem PV.
     if ((method === 'GET' && query.combatResults !== undefined) || (method === 'POST' && body?.action === 'combat-result')) {
         const db = supabase()

@@ -60,3 +60,16 @@ export function resultsFor(list: CombatResult[], rollId: string): { phase: strin
     const keys = Object.keys(item.public).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
     return { phase: item.phase, targets: keys.flatMap((k) => item.public![k]) }
 }
+
+/**
+ * As rolagens do combate que ninguém aplicou (só o GM): reabrem "Conferir" além da janela do feed e depois de
+ * recarregar. Passam pelo mesmo `sanitizeTableRoll` do feed. Nunca vão para o automático.
+ */
+export async function fetchCombatPending(combatId: string): Promise<unknown[] | null> {
+    if (!isSupabaseConfigured) return null
+    try {
+        const r = await fetch(stateApi('?combatPending=' + encodeURIComponent(combatId)))
+        const body = r.ok ? await r.json() : null
+        return Array.isArray(body?.pending) ? body.pending : null
+    } catch { return null }
+}

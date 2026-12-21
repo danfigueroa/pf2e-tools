@@ -401,3 +401,10 @@ console.log('Revisão por raio e tipos por parcela OK')
     assert.ok(!autoResolve(strike(10, 22), new Map([['o', { ...ogre, shield: { canBlock: true } }]]), 'c1').ok)
     console.log('Dano misto OK')
 }
+{
+    const { handleEncounterRequest, isEncounterRequest } = await import('../api/_lib/encounter-handler.js')
+    assert.ok(isEncounterRequest('GET', { combatPending: 'x' }, null))
+    const r = await handleEncounterRequest('arton-1515', 'GET', { combatPending: '1ca0d480-bdc3-4911-9add-59667c63a673' }, null, {})
+    assert.deepEqual(r.body.pending, [])
+    console.log('Pendências do combate OK')
+}
