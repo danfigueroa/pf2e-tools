@@ -6,12 +6,19 @@ import { useTableRolls } from '../../../services/rolls'
 import { locale, tr } from '../../../i18n'
 import { SAVES, type SaveKey } from '../../character-viewer/checks'
 import { OUTCOME_LABELS } from '../damage'
-import { adjustSaveDegree } from '../saveUpgrades'
-import { armorClass, recentDamage, degreeOfSuccess, strikeDamage, type Degree } from '../resolution'
+import { adjustSaveDegree, defenderUpgrades } from '../saveUpgrades'
+import { armorClass, coverSave, recentDamage, degreeOfSuccess, strikeDamage, type Cover, type Degree } from '../resolution'
 import type { CombatantView } from '../types'
 
+const COVERS: Array<{ value: Cover; label: string }> = [
+    { value: 0, label: tr('Sem cobertura', 'No cover') },
+    { value: 1, label: tr('Parcial (+1 na CA)', 'Lesser (+1 to AC)') },
+    { value: 2, label: tr('Padrão (+2)', 'Standard (+2)') },
+    { value: 4, label: tr('Maior (+4)', 'Greater (+4)') },
+]
+
 type Mode = 'choose' | 'direct' | 'strike' | SaveKey
-type Check = { die?: string; bonus?: string; override?: Degree }
+type Check = { die?: string; bonus?: string; override?: Degree; cover?: Cover }
 const integer = (value: string) => /^[+-]?\d+$/.test(value) ? Number(value) : NaN
 
 function field(label: string, value: string, change: (v: string) => void, signed = false) {
@@ -27,7 +34,8 @@ export function useTargetChecks(targets: CombatantView[], setAmount: (v: string)
     const [mode, setMode] = useState<Mode>(proposal?.check ? 'strike' : proposal && proposal.damage?.basic ? proposal.targeting?.save ?? 'choose' : 'direct')
     const [checks, setChecks] = useState<Record<string, Check>>(() =>
         proposal?.check && targets.length === 1 ? {
-            [targets[0].combatant.id]: { die: String(proposal.check.d20), bonus: String(proposal.check.mod) },
+            [targets[0].combatant.id]: { die: String(proposal.check.d20), bonus: String(proposal.check.mod),
+                cover: proposal.targeting?.covers?.[0] },
         } : {})
     const [dc, setDc] = useState(proposal?.targeting?.dc ? String(proposal.targeting.dc) : '')
     const [crit, setCrit] = useState(proposal?.damage?.crit ? String(proposal.damage.crit.total) : '')
@@ -53,6 +61,7 @@ export function useTargetChecks(targets: CombatantView[], setAmount: (v: string)
         setChecks(Object.fromEntries(targets.filter(t =>
             !remote?.some(r => r.target_id === t.combatant.id)).map(({ combatant }) => [combatant.id, {
             bonus: checks[combatant.id]?.bonus,
+            cover: checks[combatant.id]?.cover,
             die: String(1 + Math.floor(Math.random() * 20)),
         }])))
     }
@@ -90,8 +99,8 @@ export function useTargetChecks(targets: CombatantView[], setAmount: (v: string)
                 {source} · {tr('Confira o tipo de dano acima.', 'Check the damage type above.')}
             </Typography>}
             <Typography variant="caption">
-                {tr('Use um único tipo de dano. Confira bônus situacionais, reações e efeitos especiais antes de aplicar.',
-                    'Use a single damage type. Check situational bonuses, reactions and special effects before applying.')}
+                {tr('Confira bônus situacionais, reações e efeitos especiais antes de aplicar.',
+                    'Check situational bonuses, reactions and special effects before applying.')}
             </Typography>
             {attack ? field(tr('Dano crítico (padrão ×2)', 'Critical damage (default ×2)'), crit, setCrit)
                 : field(tr('CD da salvaguarda', 'Save DC'), dc, v => { setDc(v); setChecks(prev =>
@@ -119,12 +128,15 @@ export function useTargetChecks(targets: CombatantView[], setAmount: (v: string)
         const request = remote?.find(r => r.target_id === id)
         const bonus = request?.response ? String(request.response.bonus) : check.bonus ?? modifier
         const die = request ? request.response?.die ?? NaN : integer(check.die ?? '')
-        const total = die + integer(bonus)
-        const difficulty = attack ? armorClass(view) : integer(dc)
+        // A resposta do jogador já traz a cobertura que ele escolheu na ficha.
+        const cover = request?.response ? 0 : check.cover ?? 0
+        const shelter = attack ? 0 : coverSave(cover, mode)
+        const total = die + integer(bonus) + shelter
+        const difficulty = attack ? armorClass(view, cover) : integer(dc)
         const rolled = degreeOfSuccess(die, total, difficulty)
         // Evasion, Juggernaut, Resolve…: o grau depois das características do defensor (o mesmo do automático).
         const adjusted = rolled && !attack ? adjustSaveDegree(rolled, mode as SaveKey,
-            view.combatant.kind === 'pc' ? view.combatant.saveFeatures : [], view.combatant.kind === 'pc') : null
+            defenderUpgrades(view.combatant), view.combatant.kind === 'pc') : null
         const calculated = adjusted?.degree ?? rolled
         const degree = calculated && (check.override ?? calculated)
         const update = (patch: Check) => setChecks(prev => ({ ...prev, [id]: { ...prev[id], override: undefined, ...patch } }))
@@ -134,18 +146,22 @@ export function useTargetChecks(targets: CombatantView[], setAmount: (v: string)
                 {!request && field('d20', check.die ?? '', die => update({ die }))}
                 {field(tr('Bônus total', 'Total modifier'), bonus, bonus => update({ bonus }), true)}
             </Stack>}
+            {(attack || mode === 'reflex') && !request?.response && <TextField select size="small" label={tr('Cobertura do alvo', 'Target\'s cover')} value={cover}
+                onChange={e => update({ cover: Number(e.target.value) as Cover })}>
+                {COVERS.filter(c => attack || c.value !== 1).map(c => <MenuItem key={c.value} value={c.value}>{c.label}</MenuItem>)}
+            </TextField>}
             {request && !request.response && <Button variant="outlined"
                 disabled={taking || !Number.isFinite(integer(bonus)) || Math.abs(integer(bonus)) > 999}
                 onClick={async () => {
                     setTaking(true)
-                    setFailed(!await answerCombatSave(request, integer(bonus)))
+                    setFailed(!await answerCombatSave(request, integer(bonus) + shelter))
                     setTaking(false)
                 }}>
                 {tr('Aguardando jogador · Assumir e rolar', 'Waiting for player · Take over and roll')}
             </Button>}
             {calculated ? <>
                 <Typography variant="body2">
-                    {die} {Number(bonus) < 0 ? '−' : '+'} {Math.abs(Number(bonus))} = <strong>{total}</strong> vs. {defense} {difficulty} · {OUTCOME_LABELS[calculated]}
+                    {die} {Number(bonus) < 0 ? '−' : '+'} {Math.abs(Number(bonus))}{shelter > 0 && ` + ${shelter} (${tr('cobertura', 'cover')})`} = <strong>{total}</strong> vs. {defense} {difficulty} · {OUTCOME_LABELS[calculated]}
                     {adjusted?.feature && !adjusted.review && ` (${adjusted.feature})`}
                 </Typography>
                 {adjusted?.review && <Typography variant="caption" color="warning.main">

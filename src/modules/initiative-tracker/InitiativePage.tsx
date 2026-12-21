@@ -14,7 +14,7 @@ import { forgetReview, rememberReview, reviewedRolls } from './reviewedRolls'
 import { onFeedActivity, onRollArrival, postRoll, useTableRolls } from '../../services/rolls'
 import { useRole } from '../../services/auth'
 import { monsterAttack, monsterFeedRoll, type DamageProposal } from './monsterAttack'
-import { autoHit, expandRays, recentDamage } from './resolution'
+import { expandRays, reviewable } from './resolution'
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import {
     Box,
@@ -53,6 +53,7 @@ import { damageTypeLabel } from './defenses'
 import { EncounterToolbar } from './components/EncounterToolbar'
 import { CombatantCard } from './components/CombatantCard'
 import { BulkActionBar } from './components/BulkActionBar'
+import { HealTargetsDialog } from './components/HealTargetsDialog'
 import { BulkDamageDialog } from './components/BulkDamageDialog'
 import { BulkHealDialog } from './components/BulkHealDialog'
 import { BulkConditionDialog } from './components/BulkConditionDialog'
@@ -86,6 +87,9 @@ function describeAutoDamage(event: AutoDamage): string {
 const AUTO_KEY = 'pf2e:initiative:auto-apply'
 
 /** "Ogro (sucesso) −12, Goblin (falha crítica) −50": o aviso da aplicação automática. */
+/** Quanto o automático espera depois da última salvaguarda de jogador, para a rerrolagem. */
+const REROLL_MS = 12_000
+
 const summarize = (lines: Array<{ id: string; name: string; degree?: Degree; final: number }>) =>
     lines.map(l => `${l.name}${l.degree ? ` (${OUTCOME_LABELS[l.degree].toLowerCase()})` : ''} −${l.final}`).join(', ')
 
@@ -294,8 +298,7 @@ export const InitiativePage = () => {
         r.targeting && r.targeting.combatId === state.combatId && !reviewed.includes(r.id)
         && r.targeting.ids.every(id => viewsById.has(id))
         && state.combatants.some(c => c.kind === 'pc' && c.slug === r.slug)
-        && (autoHit(r) ? (queuedIds.has(r.id.split('.')[0]) || Date.now() - r.at <= 600_000) && !!r.damage && r.damage.total > 0
-            : recentDamage([{ ...r, at: queuedIds.has(r.id.split('.')[0]) ? Date.now() : r.at }], !!r.check, Date.now()).length > 0)) : []
+        && reviewable({ ...r, at: queuedIds.has(r.id.split('.')[0]) ? Date.now() : r.at }, Date.now())) : []
     const active = state.combatants.find((c) => c.id === state.activeId) ?? null
     const { next, wraps } = peekNext(state)
 
@@ -416,8 +419,11 @@ export const InitiativePage = () => {
     const applyDamage = (entries: DamageEntry[]) => {
         const undo: ReturnType<typeof damageUndo>[] = []
         const broke: string[] = []
-        for (const { view, amount, blockFrom, destructive } of entries) {
-            if (blockFrom !== undefined) {
+        for (const { view, amount, blockFrom, destructive, heal } of entries) {
+            if (heal) {
+                undo.push(damageUndo(view, 0, null, heal))
+                view.applyHealing(heal)
+            } else if (blockFrom !== undefined) {
                 const result = view.blockDamage(blockFrom, destructive)
                 undo.push(damageUndo(view, result?.toCreature ?? blockFrom, result))
                 if (result?.broke || result?.destroyed) broke.push(view.combatant.name)
@@ -444,7 +450,7 @@ export const InitiativePage = () => {
      * personagens juntos e guarda o inverso para o desfazer entre aparelhos. A mesma rolagem não aplica duas vezes,
      * nem de dois aparelhos. Sem banco, sem rede ou fora de um mapa salvo, cai no caminho de sempre (com versão).
      */
-    type Summary = Array<{ id: string; degree?: Degree; damage: number }>
+    type Summary = Array<{ id: string; degree?: Degree; damage: number; healed?: number }>
     const applyReviewed = async (entries: DamageEntry[], id: string, summary?: Summary): Promise<'applied' | 'local' | 'duplicate' | 'conflict' | 'empty'> => {
         const outcome = await applyTransactional(entries, id)
         // A mesa vê nome, grau e dano aplicado (também do erro, que não grava nada).
@@ -485,7 +491,7 @@ export const InitiativePage = () => {
         for (const { entry, plan } of plans) if (plan.downed) collectDowned(entry.view.combatant.id)
         setLastDamage({
             turn,
-            entries: plans.map(({ entry, plan }) => damageUndo(entry.view, plan.toCreature, plan.block)),
+            entries: plans.map(({ entry, plan }) => damageUndo(entry.view, plan.toCreature, plan.block, entry.heal)),
             applied: { key, changes },
         })
         if (broke.length > 0) setToast({ text: tr(`Escudo quebrou: ${broke.join(', ')}.`, `Shield broke: ${broke.join(', ')}.`) })
@@ -515,7 +521,7 @@ export const InitiativePage = () => {
     // Bloqueio com Escudo esperando o dono da ficha (o mestre pode assumir pela revisão).
     const pendingBlocks = useRef(new Map<string, { roll: TableRoll; until: number }>())
     // Salvaguardas básicas esperando jogadores: o d20 dos monstros é rolado UMA vez, na chegada.
-    const pendingSaves = useRef(new Map<string, { roll: TableRoll; npc: Map<string, SaveAnswer>; until: number }>())
+    const pendingSaves = useRef(new Map<string, { roll: TableRoll; npc: Map<string, SaveAnswer>; until: number; answered?: number }>())
     const [waitingSaves, setWaitingSaves] = useState(0)
     const checkSaves = useCallback(() => {
         autoQueue.current = autoQueue.current.then(async () => {
@@ -523,14 +529,23 @@ export const InitiativePage = () => {
                 const { isGm: gm, autoOn: on, state: current, viewsById: byId } = autoCtx.current
                 if (!gm || !on || Date.now() > pending.until || reviewedRolls().includes(id)) { pendingSaves.current.delete(id); continue }
                 const answers = new Map(pending.npc)
+                let rerollable = false
                 const pcs = pending.roll.targeting!.ids.filter(t => byId.get(t)?.combatant.kind === 'pc')
                 if (pcs.length) {
                     const saves = await fetchRollSaves(id)
-                    for (const save of saves ?? []) if (save.response) answers.set(save.target_id, save.response)
+                    for (const save of saves ?? []) if (save.response) {
+                        answers.set(save.target_id, save.response)
+                        if (!save.response.was) rerollable = true
+                    }
                 }
                 await new Promise((r) => setTimeout(r, 0))
                 const resolved = autoResolveSave(pending.roll, autoCtx.current.viewsById, current.combatId ?? null, answers)
                 if (!resolved.ok && 'waiting' in resolved) continue
+                // Quem respondeu ainda pode rerrolar (fortuna): o dano espera um pouco depois da última resposta.
+                if (rerollable) {
+                    pending.answered ??= Date.now()
+                    if (Date.now() - pending.answered < REROLL_MS) continue
+                }
                 pendingSaves.current.delete(id)
                 if (resolved.ok) await autoApplyResolved(pending.roll, resolved)
             }
@@ -722,7 +737,7 @@ export const InitiativePage = () => {
 
             {isGm && undoable && lastDamage && (
                 <Button fullWidth variant="outlined" sx={{ mb: 1 }} onClick={() => { void undoLastDamage() }}>
-                    {tr('Desfazer último dano', 'Undo last damage')} · {lastDamage.entries.reduce((n, e) => n + e.lost, 0)} {tr('PV', 'HP')}
+                    {lastDamage.entries.some(e => e.lost < 0) ? tr('Desfazer última cura', 'Undo last healing') : tr('Desfazer último dano', 'Undo last damage')} · {lastDamage.entries.reduce((n, e) => n + Math.abs(e.lost), 0)} {tr('PV', 'HP')}
                 </Button>
             )}
 
@@ -758,8 +773,8 @@ export const InitiativePage = () => {
                             view={view}
                             monsterActions={isGm && state.combatId && state.activeId && view.combatant.kind === 'npc' ? {
                                 targets: state.combatants,
-                                attack: (id, strike) => {
-                                    const attack = monsterAttack(state.combatId!, view.combatant.name, id, strike)
+                                attack: (id, strike, map) => {
+                                    const attack = monsterAttack(state.combatId!, view.combatant.name, id, strike, map)
                                     if (!attack) {
                                         setToast({ text: tr('Fórmula não reconhecida. Use dano manual.', 'Unknown formula. Use manual damage.') })
                                         return
@@ -777,7 +792,8 @@ export const InitiativePage = () => {
                                         // diálogo já abrir aguardando, em vez de oferecer ao mestre rolar por ele.
                                         const { save, dc } = next.targeting ?? {}
                                         if (save && dc) await requestMonsterSaves(next.id, `${next.by} · ${next.title}`, save, dc,
-                                            state.combatants.flatMap(c => c.kind === 'pc' && ids.includes(c.id) ? [{ id: c.id, slug: c.slug }] : []))
+                                            state.combatants.flatMap(c => c.kind === 'pc' && ids.includes(c.id) ? [{ id: c.id, slug: c.slug }] : [])
+                                                .sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)), !!cast.chain)
                                         setProposal(next)
                                         setSelected(new Set(ids))
                                         setDialog('damage')
@@ -862,10 +878,22 @@ export const InitiativePage = () => {
                 existingSlugs={slugs}
             />
 
+            {proposal?.targeting?.heal && 'at' in proposal && <HealTargetsDialog
+                key={proposal.id}
+                proposal={proposal}
+                open={dialog === 'damage' && proposal.targeting.combatId === state.combatId}
+                onClose={() => { setProposal(undefined); setDialog(null) }}
+                targets={targets}
+                onApply={(entries, summary) => {
+                    setReviewed(rememberReview(proposal.id, reviewedRolls()))
+                    void applyReviewed(entries, proposal.id, summary)
+                }}
+            />}
+
             <BulkDamageDialog
                 key={JSON.stringify([mapId, state.combatId, proposal?.id, targets.map(v => v.combatant.id).sort()])}
                 proposal={proposal}
-                open={dialog === 'damage' && (!proposal || proposal.targeting?.combatId === state.combatId)}
+                open={dialog === 'damage' && !proposal?.targeting?.heal && (!proposal || proposal.targeting?.combatId === state.combatId)}
                 onClose={() => {
                     if (proposal && !('at' in proposal) && proposal.targeting?.save) withdrawMonsterSaves(proposal.id)
                     setProposal(undefined)

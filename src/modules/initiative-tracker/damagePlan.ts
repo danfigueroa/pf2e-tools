@@ -8,7 +8,9 @@ import type { CombatantView } from './types'
 // escudo quebrado deixa de estar erguido, reação gasta (Quick Shield Block antes da normal). O banco grava só se o
 // "antes" ainda for o atual (`apply_combat_changes`).
 
-export interface DamageEntry { view: CombatantView; amount: number; blockFrom?: number; destructive?: boolean }
+export interface DamageEntry { view: CombatantView; amount: number; blockFrom?: number; destructive?: boolean
+    /** PV devolvidos no lugar do dano (`amount` 0), já com o teto dos PV máximos. */
+    heal?: number }
 
 /** Fatias do personagem como estão gravadas (cruas): o banco as compara com o "antes". */
 export interface PcStored { hp: unknown; shield: unknown; actions: unknown }
@@ -39,7 +41,8 @@ export function planDamage(entry: DamageEntry, pc: PcStored | null): PlannedDama
         }
     }
     const absorbed = Math.min(view.temp, dmg)
-    const current = Math.max(0, view.current - (dmg - absorbed))
+    const current = entry.heal ? Math.max(view.current, Math.min(view.maxHp, view.current + Math.floor(entry.heal)))
+        : Math.max(0, view.current - (dmg - absorbed))
     const temp = view.temp - absorbed
     const downed = view.current > 0 && current === 0
     const changes: CombatChange[] = []

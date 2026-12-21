@@ -44,8 +44,9 @@ export default function MonsterCastPanel({ monster, actions }: { monster: Scaled
     const on = parts ?? list?.on ?? new Set<number>()
     const count = option?.spell ? missileCount(option.spell, used) : 0
     const shots = Math.min(missiles ?? count, count)
-    const types = list ? damageTypes(list.all.filter(c => on.has(c.id))) : []
-    const cast = option?.ability ?? (option?.spell && loaded?.spell ? monsterSpellCast(option.spell, loaded.spell, used, on, shots, type) : null)
+    const types = list ? damageTypes(list.all.filter(c => on.has(c.id))) : option?.ability?.choices ?? []
+    const ability = option?.ability && { ...option.ability, type: types.find(t => t === type) ?? option.ability.type }
+    const cast = ability ?? (option?.spell && loaded?.spell ? monsterSpellCast(option.spell, loaded.spell, used, on, shots, type) : null)
     const ids = picked.filter(id => actions.targets.some(t => t.id === id))
     const excess = !!cast && cast.maxTargets !== null && ids.length > cast.maxTargets
     const nameOf = (id: string) => actions.targets.find(t => t.id === id)?.name
@@ -70,18 +71,19 @@ export default function MonsterCastPanel({ monster, actions }: { monster: Scaled
                 color={on.has(c.id) ? 'primary' : 'default'} variant={on.has(c.id) ? 'filled' : 'outlined'} aria-pressed={on.has(c.id)}
                 onClick={() => { const next = new Set(on); if (!next.delete(c.id)) next.add(c.id); setParts(next) }} />)}
         </Stack>}
-        {cast && types.length > 1 && <TextField select size="small" label={tr('Tipo de dano', 'Damage type')} value={cast.type}
+        {cast && types.length > 1 && <TextField select size="small" label={tr('Tipo de dano', 'Damage type')} value={types.find(t => t === type) ?? types[0]}
             onChange={e => setType(types.find(t => t === e.target.value))}>
             {types.map(t => <MenuItem key={t} value={t}>{damageTypeLabel(t)}</MenuItem>)}
         </TextField>}
         {option && (cast || loaded) && (cast ? <Typography variant="caption" sx={{ overflowWrap: 'anywhere' }}>
-            {cast.formulas.join(' + ')} {damageTypeLabel(cast.type).toLowerCase()}
+            {cast.types ? cast.formulas.map((f, i) => `${f} ${damageTypeLabel(cast.types![i]).toLowerCase()}`).join(' + ')
+                : `${cast.formulas.join(' + ')} ${damageTypeLabel(cast.type).toLowerCase()}`}
             {cast.save && ` · ${tr('CD', 'DC')} ${cast.save.dc} ${{ fortitude: 'Fortitude', reflex: tr('Reflexos', 'Reflex'), will: tr('Vontade', 'Will') }[cast.save.key]}`}
             {cast.attack !== undefined && ` · ${tr('ataque', 'attack')} ${cast.attack >= 0 ? '+' : ''}${cast.attack}`}
             {cast.notes.length > 0 && ` · ${cast.notes.join(' · ')}`}
         </Typography> : <Typography variant="caption">
             {loaded && !loaded.spell ? tr('Não foi possível carregar a magia. Use o dano manual.', 'Couldn\'t load the spell. Use manual damage.')
-                : tr('Esta magia não causa dano direto, mistura tipos ou não tem um teste único. Use o dano manual.', 'This spell deals no direct damage, mixes types or has no single check. Use manual damage.')}
+                : tr('Esta magia não causa dano direto, tem um tipo de dano sem equivalente ou não tem um teste único. Use o dano manual.', 'This spell deals no direct damage, has a damage type with no equivalent or has no single check. Use manual damage.')}
         </Typography>)}
         <TextField select size="small" label={tr('Alvos', 'Targets')} value={ids} error={excess}
             SelectProps={{ multiple: true, renderValue: () => ids.map(nameOf).join(cast?.chain ? ' → ' : ', ') }}

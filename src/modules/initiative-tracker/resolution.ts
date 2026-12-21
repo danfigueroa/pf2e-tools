@@ -1,12 +1,22 @@
+import { canonicalDamageType } from './defenses'
 import type { SaveOutcome } from './damage'
 import type { CombatantView } from './types'
 
 export type Degree = Exclude<SaveOutcome, 'none'>
 const degrees: Degree[] = ['critFail', 'fail', 'success', 'critSuccess']
 
-export function armorClass(view: CombatantView) {
-    return view.combatant.ac + view.mods.total.ac + (view.shield?.acBonus ?? 0)
+/**
+ * Cobertura do alvo contra ESTE atacante (Player Core pg. 424): 1 parcial, 2 padrão, 4 maior. É bônus de circunstância,
+ * como o do escudo erguido: os dois não somam, vale o maior.
+ */
+export type Cover = 0 | 1 | 2 | 4
+
+export function armorClass(view: CombatantView, cover: Cover = 0) {
+    return view.combatant.ac + view.mods.total.ac + Math.max(view.shield?.acBonus ?? 0, cover)
 }
+
+/** Reflexos contra ÁREA: padrão +2, maior +4; a parcial só vale para a CA. */
+export const coverSave = (cover: Cover, save: string) => (save === 'reflex' && cover >= 2 ? cover : 0)
 
 /** AON 2286. Usar o d20 mantido. Ajustes de habilidades vêm depois do natural. */
 export function degreeOfSuccess(d20: number, total: number, dc: number): Degree | null {
@@ -33,6 +43,30 @@ export function uniformType(roll: Pick<Roll, 'damage' | 'targeting'>): string | 
 }
 
 /**
+ * As parcelas imediatas de uma rolagem de vários tipos, com o tipo canônico de cada uma ('untyped' = o mestre confere),
+ * ou null se é de um tipo só ou se a ficha não mandou os tipos.
+ */
+export function typedParts(roll: Pick<Roll, 'damage' | 'targeting'>): Array<{ type: string; amount: number }> | null {
+    const list = immediateParts(roll)
+    return new Set(list.map(p => p.type)).size > 1 ? list : null
+}
+
+/** As parcelas imediatas (persistente vai para o cartão do alvo); vazio se a ficha não mandou os tipos. */
+export function immediateParts(roll: Pick<Roll, 'damage' | 'targeting'>): Array<{ type: string; amount: number }> {
+    const types = roll.targeting?.types
+    const parts = roll.damage?.parts ?? []
+    if (!types || types.length !== parts.length) return []
+    return parts.flatMap((p, i) => (p.persistent ? [] : [{ type: canonicalDamageType(types[i]) ?? 'untyped', amount: p.total }]))
+}
+
+/** Uma rolagem com alvos que o mestre pode conferir agora: dano, cura por alvo, projétil, ataque ou salvaguarda básica. */
+export function reviewable(roll: Roll, now: number): boolean {
+    const { damage, targeting } = roll
+    return !!targeting && !roll.rays && !roll.initiative && !!damage && damage.total > 0
+        && now - roll.at <= 600_000 && roll.at <= now + 60_000 && (!roll.check || !!damage.crit)
+}
+
+/**
  * Uma revisão por raio: o raio i vai contra `shots[i]`, com o próprio d20 e o próprio dano.
  * O id do raio (`<rolagem>.<n>`) marca a revisão de cada um separadamente.
  */
@@ -45,7 +79,8 @@ export function expandRays(roll: Roll): Roll[] {
         const types = targeting.types && ray.damage.parts.length === targeting.types.length ? targeting.types : undefined
         const one = { ...roll, id: `${roll.id}.${i + 1}`, rays: undefined, check: ray.check, damage: ray.damage,
             sub: [roll.sub, `${i + 1}/${rays.length}`].filter(Boolean).join(' · '),
-            targeting: { combatId: targeting.combatId, ids: [targeting.shots![i]], ...(types ? { types } : {}) } }
+            targeting: { combatId: targeting.combatId, ids: [targeting.shots![i]], ...(types ? { types } : {}),
+                ...(targeting.covers?.[i] ? { covers: [targeting.covers[i]] } : {}) } }
         const type = uniformType(one)
         return type ? { ...one, targeting: { ...one.targeting, damageType: type } } : one
     })

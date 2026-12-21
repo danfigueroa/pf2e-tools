@@ -101,13 +101,25 @@ function bestKey(map: Record<string, number>, type: string): [string, number] | 
  * quando várias casam com o mesmo tipo; a resistência que casa com vários tipos (física contra cortante + perfurante)
  * vale contra o tipo que o alvo escolher, isto é, o que mais reduz.
  */
-export function mixedDamage(parts: ReadonlyArray<{ type: string; amount: number }>, target: { immunities: string[]; weaknesses: Record<string, number>; resistances: Record<string, number> }): number {
+export function mixedDamage(parts: readonly DamagePart[], target: Defenses): number {
+    return mixedDefense(parts, target).final
+}
+
+// O Remaster só renomeou estes dois; alinhamento (bem, mal…) não tem equivalente e fica com o mestre.
+const RENAMED: Record<string, DamageType> = { positive: 'vitality', negative: 'void' }
+export const canonicalDamageType = (t: string): DamageType | undefined => RENAMED[t] ?? DAMAGE_TYPES.find(d => d === t)
+
+export interface DamagePart { type: string; amount: number }
+interface Defenses { immunities: string[]; weaknesses: Record<string, number>; resistances: Record<string, number> }
+
+/** A conta de `mixedDamage` aberta, para o memorial. `immune` = imune a todos os tipos. */
+export function mixedDefense(parts: readonly DamagePart[], target: Defenses): { immune: boolean; weakness: number; resistance: number; final: number } {
     const byType = new Map<string, number>()
     for (const { type, amount } of parts) {
         if (amount <= 0 || isImmune(target.immunities, type)) continue
         byType.set(type, (byType.get(type) ?? 0) + amount)
     }
-    if (byType.size === 0) return 0
+    if (byType.size === 0) return { immune: parts.some(p => p.amount > 0), weakness: 0, resistance: 0, final: 0 }
     const base = [...byType.values()].reduce((n, v) => n + v, 0)
     const weak = new Map<string, number>()
     const resist = new Map<string, { value: number; cap: number }>()
@@ -119,5 +131,17 @@ export function mixedDamage(parts: ReadonlyArray<{ type: string; amount: number 
     }
     const weakness = [...weak.values()].reduce((n, v) => n + v, 0)
     const resistance = [...resist.values()].reduce((n, r) => n + Math.min(r.value, r.cap), 0)
-    return Math.max(0, base + weakness - resistance)
+    return { immune: false, weakness, resistance, final: Math.max(0, base + weakness - resistance) }
+}
+
+/**
+ * Vitalidade só fere morto-vivo e vazio só fere vivos (Player Core pg. 407: "Vitality damage harms only undead
+ * creatures", "Void damage saps life, damaging only living creatures"); construto não é nem um nem outro. Pelos traços
+ * da criatura; sem traços (encontro antigo, monstro à mão) não supõe nada. Fraqueza publicada ao tipo prevalece.
+ */
+export function lifeImmunities(traits: readonly string[] | undefined, weaknesses: Record<string, number>): string[] {
+    if (!traits?.length) return []
+    const has = (t: string) => traits.some(x => x.toLowerCase() === t)
+    const out = has('undead') ? ['void'] : has('construct') ? ['void', 'vitality'] : ['vitality']
+    return out.filter(t => !weaknesses[t])
 }

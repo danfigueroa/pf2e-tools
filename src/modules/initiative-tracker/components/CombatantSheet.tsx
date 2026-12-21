@@ -1,5 +1,4 @@
-import type { MonsterActions } from '../monsterAttack'
-import { DAMAGE_TYPES } from '../defenses'
+import { mapPenalty, rollableStrike, strikeRiders, type MonsterActions } from '../monsterAttack'
 // A ficha completa do monstro, aberta dentro do cartão do combate.
 //
 // O mestre já escolheu esta criatura na AON; abrir outra aba no meio do turno
@@ -28,6 +27,7 @@ import type { NpcCombatant } from '../types'
 import { tr } from '../../../i18n'
 
 // O leitor de magias (elevação, ações variáveis) só desce quando o mestre abre a ficha de um monstro em combate.
+const signed = (n: number) => (n >= 0 ? `+${n}` : `−${-n}`)
 const MonsterCastPanel = lazy(() => import('./MonsterCastPanel'))
 
 interface Props {
@@ -41,6 +41,7 @@ interface Props {
 
 export function CombatantSheet({ npc, aonName, modified, actions }: Props) {
     const [target, setTarget] = useState('')
+    const [map, setMap] = useState(0)
     const [monster, setMonster] = useState<ScaledMonster | null>(null)
     const [failed, setFailed] = useState(false)
 
@@ -87,7 +88,7 @@ export function CombatantSheet({ npc, aonName, modified, actions }: Props) {
         )
     }
 
-    const strikes = monster.strikes.filter(s => s.damageFormula && !s.damage?.riders && DAMAGE_TYPES.some(t => t === s.damage?.type))
+    const strikes = monster.strikes.filter(rollableStrike)
     const chosen = actions?.targets.some(t => t.id === target) ? target : ''
     return (
         <Box sx={{ mt: 1 }}>
@@ -95,10 +96,15 @@ export function CombatantSheet({ npc, aonName, modified, actions }: Props) {
                 <TextField select size="small" label={tr('Alvo do golpe', 'Strike target')} value={chosen} onChange={e => setTarget(e.target.value)}>
                     {actions.targets.map(t => <MenuItem key={t.id} value={t.id}>{t.name}</MenuItem>)}
                 </TextField>
+                <TextField select size="small" label={tr('Penalidade de ataques múltiplos', 'Multiple attack penalty')} value={map} onChange={e => setMap(Number(e.target.value))}>
+                    <MenuItem value={0}>{tr('1º ataque', '1st attack')}</MenuItem>
+                    <MenuItem value={1}>{tr('2º ataque (−5, ágil −4)', '2nd attack (−5, agile −4)')}</MenuItem>
+                    <MenuItem value={2}>{tr('3º ataque ou mais (−10, ágil −8)', '3rd attack or later (−10, agile −8)')}</MenuItem>
+                </TextField>
                 <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
                     {strikes.map((strike, i) => <Button key={i} variant="outlined" disabled={!chosen}
-                        onClick={() => actions.attack(chosen, strike)}>
-                        {tr('Rolar', 'Roll')} · {strike.name} · {strike.damageFormula}
+                        onClick={() => actions.attack(chosen, strike, map)}>
+                        {tr('Rolar', 'Roll')} · {strike.name} {signed(strike.bonus + mapPenalty(strike, map))} · {[strike.damageFormula, ...strikeRiders(strike.damage?.riders).parts.map(p => p.formula)].join(' + ')}
                     </Button>)}
                 </Box>
             </Stack>}

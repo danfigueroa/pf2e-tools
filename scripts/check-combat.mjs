@@ -78,7 +78,24 @@ const preview = monsterAttack(first.combatId, 'Teste', player.id, bite)
 assert.equal(preview.check.total, 15 + preview.check.d20)
 assert.ok(preview.damage.total >= 5 && preview.damage.total <= 15)
 assert.equal(preview.targeting.ids[0], player.id)
-assert.equal(monsterAttack(first.combatId, 'Teste', player.id, { ...bite, damage: { ...bite.damage, riders: 'plus poison' } }), null)
+{
+    const { strikeRiders, mapPenalty } = await import('../src/modules/initiative-tracker/monsterAttack.ts')
+    assert.deepEqual(strikeRiders('plus 2d6 fire and Grab'), { parts: [{ formula: '2d6', type: 'fire' }], notes: ['Grab'] })
+    assert.deepEqual(strikeRiders('plus 1d6 negative, 1d4 persistent bleed, and 1d6 evil'), { parts: [{ formula: '1d6', type: 'void' }], notes: ['1d4 persistent bleed', '1d6 evil'] })
+    assert.deepEqual(strikeRiders(null), { parts: [], notes: [] })
+    assert.deepEqual([mapPenalty({ traits: [] }, 1), mapPenalty({ traits: ['agile'] }, 2), mapPenalty({ traits: ['agile'] }, 0) + 0], [-5, -8, 0])
+    const fire = monsterAttack(first.combatId, 'Teste', player.id, { ...bite, traits: ['agile', 'deadly d10'], damage: { ...bite.damage, riders: 'plus 2d6 fire and Grab' } }, 1)
+    assert.equal(fire.check.mod, 11)
+    assert.deepEqual(fire.targeting.types, ['piercing', 'fire'])
+    assert.equal(fire.damage.total, fire.damage.parts[0].total + fire.damage.parts[1].total)
+    assert.ok(fire.damage.crit.total > 2 * fire.damage.total && fire.damage.crit.total <= 2 * fire.damage.total + 10)
+    assert.match(fire.sub, /Grab/)
+    // Fatal d12 em 2d6+3: [2d12+3]×2 + 1d12.
+    for (let i = 0; i < 50; i++) {
+        const fatal = monsterAttack(first.combatId, 'Teste', player.id, { ...bite, traits: ['fatal d12'] })
+        assert.ok(fatal.damage.crit.total >= 11 && fatal.damage.crit.total <= 66)
+    }
+}
 console.log('Golpe da criatura OK')
 
 {
@@ -92,9 +109,19 @@ console.log('Golpe da criatura OK')
     assert.deepEqual(brief(ability('A cloud deals 7d6 negative damage (DC 24 basic Fortitude save).')), ['7d6 void fortitude 24'])
     const troop = 'Each enemy in a 5-foot emanation (DC 21 basic Reflex save). The damage depends on the number of actions. 1d8 bludgeoning damage 2d8+5 bludgeoning damage 2d8+10 bludgeoning damage'
     assert.deepEqual(brief(ability(troop, 'Single Action to Three Actions')), ['1d8 bludgeoning reflex 21', '2d8+5 bludgeoning reflex 21', '2d8+10 bludgeoning reflex 21'])
-    // Fora: dois tipos, tipo à escolha, só persistente, número por alvo, salvaguarda não básica, duas CDs, tropa sem ações lidas.
-    for (const text of ['It deals 5d6 fire damage and 3d12 bludgeoning damage (DC 28 basic Reflex save).',
-        'A volley deals 2d8+4 piercing or bludgeoning damage with a DC 25 basic Reflex save.',
+    // Dois tipos somados e tipo à escolha.
+    const two = ability('It deals 5d6 fire damage and 3d12 bludgeoning damage (DC 28 basic Reflex save).')[0]
+    assert.deepEqual([two.formulas, two.types], [['5d6', '3d12'], ['fire', 'bludgeoning']])
+    const joined = ability('It deals 3d6 bludgeoning and 3d6 cold damage (DC 28 basic Reflex save).')[0]
+    assert.deepEqual(joined.types, ['bludgeoning', 'cold'])
+    const pick = ability('A volley deals 2d8+4 piercing or bludgeoning damage with a DC 25 basic Reflex save.')[0]
+    assert.deepEqual([pick.type, pick.choices, pick.types], ['piercing', ['piercing', 'bludgeoning'], undefined])
+    const rolledTwo = M.castProposal(first.combatId, 'Teste', two, [player.id])
+    assert.deepEqual(rolledTwo.targeting.types, ['fire', 'bludgeoning'])
+    assert.equal(rolledTwo.damage.total, rolledTwo.damage.parts[0].total + rolledTwo.damage.parts[1].total)
+    // Fora: três números sem ligação, só persistente, número por alvo, salvaguarda não básica, duas CDs, tropa sem ações lidas.
+    for (const text of ['It deals 5d6 fire damage, and creatures nearby take 3d6 cold damage (DC 28 basic Reflex save).',
+        'It deals 1d6 evil damage (DC 25 basic Reflex save).',
         'Each enemy takes 1d6 persistent bleed damage (DC 16 basic Reflex save).',
         'It takes 5d6 slashing damage for each limb (maximum 15d6), with a DC 30 basic Fortitude save.',
         'It deals 5d6 fire damage (DC 28 Reflex save).',
@@ -115,7 +142,7 @@ console.log('Golpe da criatura OK')
     const bolt = cast('Chain Lightning', text([part(['electricity'], 8, 12)], { defense: 'Reflexos básico' }))
     assert.deepEqual([bolt.save, bolt.chain, bolt.maxTargets], [{ key: 'reflex', dc: 30 }, true, null])
     const both = text([part(['bludgeoning'], 2, 8), part(['cold'], 2, 6, 1)], { defense: 'basic Reflex' })
-    assert.equal(cast('Fireball', both), null)
+    assert.equal(new Set(cast('Fireball', both).types).size, 2)
     const thrown = text([part(['bludgeoning', 'piercing', 'slashing'], 7, 6)], { traits: ['attack'] })
     assert.deepEqual([cast('Telekinetic Projectile', thrown).type, cast('Telekinetic Projectile', thrown, null, 1, 'slashing').type, cast('Telekinetic Projectile', thrown).attack], ['bludgeoning', 'slashing', 22])
     const range = { actions: 'Single Action to Three Actions' }
@@ -566,4 +593,95 @@ console.log('Revisão por raio e tipos por parcela OK')
         assert.match(clean.note, /Ana \((acerto|hit)\): 6/)
     }
     console.log('Ataque de monstro no feed OK')
+}
+
+{
+    // Metade de 1 continua 1 (AON 2307); parcelas repartidas do total; vitalidade e vazio pelos traços.
+    const { scaleParts } = await import('../src/modules/initiative-tracker/damage.ts')
+    const { lifeImmunities, canonicalDamageType } = await import('../src/modules/initiative-tracker/defenses.ts')
+    const none = { immunities: [], weaknesses: {}, resistances: {}, temp: 0, current: 50 }
+    assert.equal(computeDamage({ amount: 1, type: 'fire', outcome: 'success' }, none).final, 1)
+    assert.equal(computeDamage({ amount: 3, type: 'fire', outcome: 'success' }, none).final, 1)
+    assert.equal(computeDamage({ amount: 1, type: 'fire', outcome: 'critSuccess' }, none).final, 0)
+    const parts = [{ type: 'slashing', amount: 5 }, { type: 'fire', amount: 4 }]
+    assert.deepEqual(scaleParts(parts, 18).map(p => p.amount), [10, 8])
+    assert.deepEqual(scaleParts(parts, 4).map(p => p.amount), [2, 2])
+    assert.deepEqual(scaleParts([{ type: 'a', amount: 5 }, { type: 'b', amount: 5 }], 5).map(p => p.amount), [3, 2])
+    assert.deepEqual(scaleParts(parts, 25).map(p => p.amount), [17, 8])
+    assert.deepEqual(scaleParts(parts, 0).map(p => p.amount), [0, 0])
+    for (let a = 0; a < 12; a++) for (let b = 1; b < 12; b++) for (const total of [a + b, 2 * (a + b), Math.max(1, Math.floor((a + b) / 2))])
+        assert.equal(scaleParts([{ type: 'x', amount: a }, { type: 'y', amount: b }], total).reduce((n, p) => n + p.amount, 0), total)
+    const wet = { ...none, resistances: { fire: 3 }, weaknesses: { slashing: 2 } }
+    assert.equal(computeDamage({ amount: 9, type: 'slashing', parts, outcome: 'success' }, wet).final, 4) // 2+2 → +2 −2
+    assert.deepEqual(lifeImmunities(['Undead'], {}), ['void'])
+    assert.deepEqual(lifeImmunities(['Human'], {}), ['vitality'])
+    assert.deepEqual(lifeImmunities(['Construct'], {}), ['void', 'vitality'])
+    assert.deepEqual(lifeImmunities(undefined, {}), [])
+    assert.deepEqual(lifeImmunities(['Human'], { vitality: 5 }), [])
+    assert.deepEqual([canonicalDamageType('negative'), canonicalDamageType('good')], ['void', undefined])
+    console.log('Mínimo de 1, parcelas, vitalidade e vazio OK')
+}
+{
+    // Cobertura (AON 2372): circunstância, não soma com o escudo; Reflexos só padrão e maior.
+    const { armorClass: ca, coverSave, expandRays } = await import('../src/modules/initiative-tracker/resolution.ts')
+    const { autoResolve } = await import('../src/modules/initiative-tracker/autoApply.ts')
+    const view = { combatant: { id: 'o', kind: 'npc', name: 'O', ac: 18, immunities: [] }, current: 40, temp: 0, maxHp: 40, mods: { total: { ac: 0 } },
+        shield: null, conditions: {}, defense: { immunities: [], weaknesses: {}, resistances: {}, temp: 0, current: 40 } }
+    assert.deepEqual([ca(view, 1), ca(view, 4), ca({ ...view, shield: { acBonus: 2 } }, 1), ca({ ...view, shield: { acBonus: 2 } }, 4)], [19, 22, 20, 22])
+    assert.deepEqual([coverSave(1, 'reflex'), coverSave(2, 'reflex'), coverSave(4, 'reflex'), coverSave(4, 'will')], [0, 2, 4, 0])
+    const strike = covers => ({ id: 'c', targeting: { combatId: 'c1', ids: ['o'], damageType: 'fire', ...(covers ? { covers } : {}) },
+        check: { d20: 10, mod: 9, total: 19, mythic: false }, damage: { total: 9, parts: [{ label: '', total: 9 }], crit: { total: 18 } } })
+    const views = new Map([['o', view]])
+    assert.equal(autoResolve(strike(), views, 'c1').entries.length, 1)
+    assert.equal(autoResolve(strike([2]), views, 'c1').entries.length, 0)
+    const one = { check: { d20: 10, mod: 9, total: 19 }, damage: { total: 9, parts: [{ total: 9 }] } }
+    const rays = expandRays({ id: 'r', rays: [one, one], targeting: { combatId: 'c1', ids: ['a', 'b'], shots: ['a', 'b'], covers: [0, 4] } })
+    assert.deepEqual(rays.map(r => r.targeting.covers), [undefined, [4]])
+    console.log('Cobertura OK')
+}
+{
+    // Cura por alvo: os dois ramos (AON Heal 1554, Harm 1552, Lay on Hands 2047) e o padrão por traço.
+    const { healBranches, healTargets } = await import('../src/dice/perTargetSpells.ts')
+    const { healDefault } = await import('../src/modules/initiative-tracker/healTargets.ts')
+    const { autoResolve } = await import('../src/modules/initiative-tracker/autoApply.ts')
+    const { planDamage } = await import('../src/modules/initiative-tracker/damagePlan.ts')
+    const { damageUndo } = await import('../src/modules/initiative-tracker/damageUndo.ts')
+    assert.deepEqual(healBranches('Heal', 3, 2, 36), { heal: 36, damage: 12, type: 'vitality' })
+    assert.deepEqual(healBranches('Heal', 3, 3, 14), { heal: 14, damage: 14, type: 'vitality' })
+    assert.deepEqual(healBranches('Harm', 3, 2, 14), { heal: 38, damage: 14, type: 'void' })
+    assert.deepEqual(healBranches('Lay on Hands', 4, null, 11), { heal: 24, damage: 11, type: 'vitality' })
+    assert.deepEqual(healBranches('Soothe', 1, null, 9), { heal: 9, damage: 0 })
+    assert.deepEqual([healTargets('Heal', 3), healTargets('Heal', 2), healTargets('Lay on Hands', null)], [null, 1, 1])
+    const npc = (...traits) => ({ kind: 'npc', traits })
+    const vital = { heal: 9, damage: 9, type: 'vitality' }, dark = { heal: 9, damage: 9, type: 'void' }
+    assert.deepEqual([npc('Human'), npc('Undead'), npc('Construct'), { kind: 'pc' }].map(c => healDefault(c, vital)), ['heal', 'damage', 'none', 'heal'])
+    assert.deepEqual([npc('Human'), npc('Undead'), npc('Construct'), { kind: 'pc' }].map(c => healDefault(c, dark)), ['damage', 'heal', 'none', 'damage'])
+    const roll = { id: 'h', targeting: { combatId: 'c1', ids: ['p'], heal: dark, damageType: 'void' }, damage: { total: 9, parts: [{ total: 9 }] } }
+    assert.ok(!autoResolve(roll, new Map(), 'c1').ok)
+    const pc = { combatant: { id: 'p', kind: 'pc', slug: 'teste' }, current: 10, temp: 3, maxHp: 15, shield: null }
+    const plan = planDamage({ view: pc, amount: 0, heal: 9 }, { hp: { current: 10, temp: 3 } })
+    assert.deepEqual(plan.changes, [{ kind: 'pc', slug: 'teste', field: 'hp', before: { current: 10, temp: 3 }, after: { current: 15, temp: 3 } }])
+    assert.equal(plan.downed, false)
+    const undo = damageUndo(pc, 0, null, 9)
+    assert.equal(undo.lost, -5)
+    assert.ok(undo.matches({ ...pc, current: 15 }) && !undo.matches({ ...pc, current: 14 }))
+    console.log('Cura por alvo OK')
+}
+{
+    // Evasion de criatura, lida da prosa (textos da AON) e aplicada ao grau.
+    const { saveUpgradesOf } = await import('../api/_lib/creature-parse.js')
+    const { adjustSaveDegree } = await import('../src/modules/initiative-tracker/saveUpgrades.ts')
+    const read = (name, text, ability = 'X') => saveUpgradesOf(name, [{ name: ability, text }]).map(u => u.save + ':' + u.flags)
+    assert.deepEqual(read('Giant Eagle', 'When a giant eagle rolls a success on a Reflex save, it gets a critical success instead.'), ['reflex:s'])
+    assert.deepEqual(read('Pirate', 'When the pirate rolls a success on a Will save against a fear effect, they get a critical success instead.'), ['will:q'])
+    assert.deepEqual(read('Uri Zandivar', 'If Uri rolls a success on a Will saving throw, he gets a critical success instead; if he rolls a critical failure on a Will save, he gets a failure instead.'), ['will:sc'])
+    assert.deepEqual(read('Crucidaemon', 'Whenever a crucidaemon rolls a saving throw against a trap hazard, its degree of success is one better than it rolled.'), ['all:a'])
+    assert.deepEqual(read('Bastion Archon', "The creature's save result is one degree of success worse than the result it rolled."), [])
+    const evasion = [{ name: 'Evasion', save: 'reflex', flags: 's' }]
+    assert.deepEqual(adjustSaveDegree('success', 'reflex', evasion, false), { degree: 'critSuccess', feature: 'Evasion' })
+    assert.equal(adjustSaveDegree('success', 'will', evasion, false).degree, 'success')
+    assert.equal(adjustSaveDegree('fail', 'reflex', [{ name: 'T', save: 'all', flags: 'a' }], false).review, 'T')
+    const kept = sanitizeEncounter({ version: 1, combatants: [{ ...npc, saveUpgrades: [...evasion, { name: 1 }] }] }).combatants[0]
+    assert.deepEqual(kept.saveUpgrades, evasion)
+    console.log('Evasion de criatura OK')
 }

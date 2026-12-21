@@ -1,4 +1,3 @@
-import { uniformType } from '../resolution'
 import type { DamageProposal } from '../monsterAttack'
 import LocalFireDepartmentMark from '@mui/icons-material/LocalFireDepartment'
 import { useTargetChecks } from './useTargetChecks'
@@ -10,6 +9,7 @@ import {
     Box,
     Button,
     Checkbox,
+    Chip,
     Dialog,
     DialogActions,
     DialogContent,
@@ -29,8 +29,8 @@ import {
 import { gold, HP_COLOR, rule, ink, parchment, SHIELD_COLOR, HP_HOVER } from '../../../theme'
 import { BLOCKABLE_TYPES, isBroken } from '../../character-viewer/shield'
 import { DAMAGE_TYPES, damageTypeLabel } from '../defenses'
-import { chainReach, type Degree } from '../resolution'
-import { computeDamage, describeDamage, OUTCOME_LABELS, type SaveOutcome } from '../damage'
+import { chainReach, immediateParts, typedParts, uniformType, type Degree } from '../resolution'
+import { computeDamage, describeDamage, scaleParts, OUTCOME_LABELS, type SaveOutcome } from '../damage'
 import type { CombatantView } from '../types'
 import { tr } from '../../../i18n'
 
@@ -73,8 +73,13 @@ export const BulkDamageDialog = ({ open, onClose, targets: chosen, onApply, prop
     const theme = useTheme()
     const fullScreen = useMediaQuery(theme.breakpoints.down('sm'))
 
-    const [amount, setAmount] = useState(proposal?.damage ? String(proposal.damage.total) : '')
-    const [type, setType] = useState<string>(proposal?.damageType ?? DAMAGE_TYPES.find(t => proposal && t === uniformType(proposal)) ?? 'untyped')
+    // Vários tipos no mesmo efeito: a primeira linha é `amount`/`type`, as outras ficam em `extra`.
+    const mixed = proposal ? typedParts(proposal) : null
+    const [amount, setAmount] = useState(mixed ? String(mixed[0].amount) : proposal?.damage ? String(proposal.damage.total) : '')
+    const [extra, setExtra] = useState<Array<{ amount: string; type: string }>>(() => mixed?.slice(1).map(p => ({ amount: String(p.amount), type: p.type })) ?? [])
+    /** Parcelas que NÃO atingem o alvo (Falling Stars: quem está fora do centro; extra só contra certo traço). */
+    const [spared, setSpared] = useState<Record<string, number[]>>({})
+    const [type, setType] = useState<string>(mixed?.[0].type ?? proposal?.damageType ?? DAMAGE_TYPES.find(t => proposal && t === uniformType(proposal)) ?? (proposal && immediateParts(proposal)[0]?.type) ?? 'untyped')
     const [defaultOutcome, setDefaultOutcome] = useState<SaveOutcome>('none')
     const [outcomes, setOutcomes] = useState<Record<string, SaveOutcome>>({})
     const [blocks, setBlocks] = useState<Record<string, boolean>>({})
@@ -98,22 +103,34 @@ export const BulkDamageDialog = ({ open, onClose, targets: chosen, onApply, prop
     }, [open, askKey, waiting])
     const [destroys, setDestroys] = useState<Record<string, boolean>>({})
 
-    const value = parseInt(amount, 10)
-    const valid = Number.isSafeInteger(value) && value > 0
-    const typeLabel = damageTypeLabel(type).toLowerCase()
+    const parts = [{ amount, type }, ...extra].map(p => ({ type: p.type, amount: parseInt(p.amount, 10) }))
+    const value = parts.reduce((n, p) => n + p.amount, 0)
+    const valid = parts.every(p => Number.isSafeInteger(p.amount) && p.amount >= 0) && value > 0
+    const typeLabel = [...new Set(parts.map(p => damageTypeLabel(p.type).toLowerCase()))].join(' + ')
+    const setPart = (i: number, patch: { amount?: string; type?: string }) => {
+        if (patch.type !== undefined) { setBlocks({}); setDestroys({}) }
+        if (i > 0) { setExtra(prev => prev.map((p, j) => (j === i - 1 ? { ...p, ...patch } : p))); return }
+        if (patch.amount !== undefined) setAmount(patch.amount)
+        if (patch.type !== undefined) setType(patch.type)
+    }
 
-    const checks = useTargetChecks(targets, setAmount, proposal)
+    const checks = useTargetChecks(targets, v => { setAmount(v); setExtra([]); setSpared({}) }, proposal)
     // A salvaguarda básica não é um ataque. Sem tipo só vale como atalho no modo manual.
-    const blockable = BLOCKABLE_TYPES.has(type) && (checks.manual || (checks.attack && type !== 'untyped'))
+    const physical = (list: typeof parts) => list.some(p => BLOCKABLE_TYPES.has(p.type) && (checks.manual || (checks.attack && p.type !== 'untyped')))
     const all = targets.map((view) => {
-        const result = checks.resolve(view, valid ? value : 0)
+        const mine = parts.filter((_, i) => !spared[view.combatant.id]?.includes(i))
+        const sum = valid ? mine.reduce((n, p) => n + p.amount, 0) : 0
+        const blockable = physical(mine)
+        const result = checks.resolve(view, sum)
+        const dealt = result?.amount ?? sum
         const outcome = result?.outcome ?? outcomes[view.combatant.id] ?? defaultOutcome
         const blocking = blockable && !!view.shield?.canBlock && !!blocks[view.combatant.id]
         const destructive = blocking && !!view.shield?.stats.destructive && !!destroys[view.combatant.id]
         const breakdown = computeDamage(
             {
-                amount: result?.amount ?? (valid ? value : 0),
-                type,
+                amount: dealt,
+                type: mine[0]?.type ?? type,
+                parts: valid && mine.length > 1 ? scaleParts(mine, dealt) : undefined,
                 outcome,
                 blockHardness: blocking ? view.shield!.stats.hardness : null,
                 blockDestructive: destructive,
@@ -123,7 +140,7 @@ export const BulkDamageDialog = ({ open, onClose, targets: chosen, onApply, prop
         const needsDecision = checks.attack && blockable && view.shield?.canBlock
             && breakdown.afterMultiplier > 0 && breakdown.final + breakdown.blocked > 0
             && blocks[view.combatant.id] === undefined
-        return { view, outcome, breakdown, blocking, destructive, result, needsDecision }
+        return { view, outcome, breakdown, blocking, destructive, result, needsDecision, blockable }
     })
     // Depois de um sucesso crítico a cadeia acaba: os seguintes não rolam, não sofrem dano nem entram no resultado.
     const rows = jumps ? all.slice(0, chainReach(all.map(r => r.result?.degree))) : all
@@ -136,6 +153,8 @@ export const BulkDamageDialog = ({ open, onClose, targets: chosen, onApply, prop
     const reset = () => {
         checks.reset()
         setAmount('')
+        setExtra([])
+        setSpared({})
         setType('untyped')
         setDefaultOutcome('none')
         setOutcomes({})
@@ -161,30 +180,35 @@ export const BulkDamageDialog = ({ open, onClose, targets: chosen, onApply, prop
             <DialogTitle sx={{ fontWeight: 700 }}><LocalFireDepartmentMark sx={{ verticalAlign: 'middle', mr: 1 }} />{tr('Aplicar dano', 'Apply damage')}</DialogTitle>
 
             <DialogContent dividers sx={{ px: { xs: 1.5, sm: 3 } }}>
-                <Stack direction="row" spacing={1.5} sx={{ mb: 2 }}>
+                {[{ amount, type }, ...extra].map((part, i) => <Stack key={i} direction="row" spacing={1.5} sx={{ mb: i === extra.length ? 1 : 1.5 }}>
                     <TextField
-                        autoFocus={!fullScreen}
+                        autoFocus={!fullScreen && i === 0}
                         label={tr("Dano", 'Damage')}
-                        value={amount}
-                        onChange={(e) => setAmount(e.target.value.replace(/\D/g, ''))}
+                        value={part.amount}
+                        onChange={(e) => setPart(i, { amount: e.target.value.replace(/\D/g, '') })}
                         inputProps={{ inputMode: 'numeric', maxLength: 6 }}
                         sx={{ width: 110 }}
                     />
                     <TextField
                         select
                         label={tr("Tipo", 'Type')}
-                        value={type}
-                        onChange={(e) => { setType(e.target.value); setBlocks({}); setDestroys({}) }}
-                        sx={{ flex: 1 }}
+                        value={part.type}
+                        onChange={(e) => setPart(i, { type: e.target.value })}
+                        sx={{ flex: 1, minWidth: 0 }}
                     >
                         {DAMAGE_TYPES.map((t) => (
                             <MenuItem key={t} value={t}>{damageTypeLabel(t)}</MenuItem>
                         ))}
                     </TextField>
-                </Stack>
+                    {i > 0 && <Button aria-label={tr('Remover parcela', 'Remove part')} sx={{ minWidth: 40, px: 0 }}
+                        onClick={() => { setExtra(prev => prev.filter((_, j) => j !== i - 1)); setSpared({}) }}>×</Button>}
+                </Stack>)}
+                {extra.length < 7 && <Button size="small" sx={{ mb: 1.5 }} onClick={() => setExtra(prev => [...prev, { amount: '', type: 'untyped' }])}>
+                    {tr('Somar outro tipo de dano', 'Add another damage type')}
+                </Button>}
 
                 {proposal && <Typography sx={{ mb: 2, overflowWrap: 'anywhere' }}>
-                    {proposal.by} · {proposal.title} · {proposal.damage?.parts[0]?.label} · {proposal.sub}
+                    {proposal.by} · {proposal.title} · {proposal.damage?.parts.map(p => p.label).join(' + ')} · {proposal.sub}
                     {!matches && tr(' Alvos alterados. Reabra a ação.', ' Targets changed. Reopen the action.')}
                 </Typography>}
                 {jumps && <Typography variant="body2" sx={{ mb: 2, overflowWrap: 'anywhere' }}>
@@ -220,7 +244,7 @@ export const BulkDamageDialog = ({ open, onClose, targets: chosen, onApply, prop
                 <Divider sx={{ my: 1.5 }} />
 
                 <Stack spacing={1}>
-                    {rows.map(({ view, outcome, breakdown, blocking, destructive, result, needsDecision }) => (
+                    {rows.map(({ view, outcome, breakdown, blocking, destructive, result, needsDecision, blockable }) => (
                         <Box
                             key={view.combatant.id}
                             sx={{
@@ -244,6 +268,18 @@ export const BulkDamageDialog = ({ open, onClose, targets: chosen, onApply, prop
                                 </Typography>
                             </Stack>
 
+                            {parts.length > 1 && !checks.attack && <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, my: 0.75 }}
+                                role="group" aria-label={tr('Parcelas que atingem este alvo', 'Parts that hit this target')}>
+                                {parts.map((p, i) => {
+                                    const off = spared[view.combatant.id]?.includes(i) ?? false
+                                    return <Chip key={i} size="small" aria-pressed={!off} color={off ? 'default' : 'primary'} variant={off ? 'outlined' : 'filled'}
+                                        label={`${Number.isFinite(p.amount) ? p.amount : '—'} ${damageTypeLabel(p.type).toLowerCase()}`} sx={{ minHeight: 32 }}
+                                        onClick={() => setSpared(prev => {
+                                            const old = prev[view.combatant.id] ?? []
+                                            return { ...prev, [view.combatant.id]: off ? old.filter(x => x !== i) : [...old, i] }
+                                        })} />
+                                })}
+                            </Box>}
                             {result ? result.fields : <ToggleButtonGroup
                                 exclusive
                                 fullWidth
@@ -350,7 +386,7 @@ export const BulkDamageDialog = ({ open, onClose, targets: chosen, onApply, prop
                     onClick={handleApply}
                     sx={{ backgroundColor: HP_COLOR, '&:hover': { backgroundColor: HP_HOVER } }}
                 >
-                    {tr('Aplicar a ', 'Apply to ')}{targets.length} {targets.length === 1 ? tr('alvo', 'target') : tr('alvos', 'targets')}
+                    {tr('Aplicar a ', 'Apply to ')}{rows.length} {rows.length === 1 ? tr('alvo', 'target') : tr('alvos', 'targets')}
                 </Button>
             </DialogActions>
         </Dialog>

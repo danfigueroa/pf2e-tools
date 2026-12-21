@@ -1,4 +1,4 @@
-import { defenseValue, isImmune } from './defenses'
+import { defenseValue, isImmune, mixedDefense, type DamagePart } from './defenses'
 import { blockSplit } from '../character-viewer/shield'
 import type { TargetDefense } from './types'
 import { tr } from '../../i18n'
@@ -20,6 +20,27 @@ const MULTIPLIERS: Record<SaveOutcome, number> = {
     success: 0.5,
     critSuccess: 0,
     none: 1,
+}
+
+/** Metade arredonda para baixo, mas 1 de dano pela metade continua 1 (Player Core pg. 407, AON 2307). */
+const multiply = (base: number, multiplier: number) =>
+    multiplier === 0.5 && base === 1 ? 1 : Math.floor(base * multiplier)
+
+/**
+ * Leva as parcelas para um novo total. Dobro: cada uma dobra, e o que passar do dobro (dados só do crítico) fica na
+ * primeira, a da arma. Metade: a regra divide o TOTAL; o ponto que sobra dos arredondamentos volta às primeiras ímpares.
+ */
+export function scaleParts(parts: readonly DamagePart[], total: number): DamagePart[] {
+    const sum = parts.reduce((n, p) => n + p.amount, 0)
+    if (total <= 0 || sum <= 0) return parts.map(p => ({ ...p, amount: 0 }))
+    const factor = total >= 2 * sum ? 2 : total < sum ? 0.5 : 1
+    const out = parts.map(p => ({ ...p, amount: Math.floor(p.amount * factor) }))
+    let rest = total - out.reduce((n, p) => n + p.amount, 0)
+    if (factor !== 0.5) out[0].amount += rest
+    else for (let i = 0; rest > 0 && i < parts.length; i++) {
+        if (parts[i].amount * factor > out[i].amount) { out[i].amount += 1; rest -= 1 }
+    }
+    return out
 }
 
 export interface DamageBreakdown {
@@ -58,6 +79,8 @@ export function computeDamage(
     input: {
         amount: number
         type: string
+        /** Vários tipos no mesmo efeito: `amount` é o total deles e `type` não conta. */
+        parts?: readonly DamagePart[]
         outcome: SaveOutcome
         /** Dureza do escudo que bloqueia; `null`/ausente = sem bloqueio. */
         blockHardness?: number | null
@@ -68,13 +91,14 @@ export function computeDamage(
 ): DamageBreakdown {
     const base = Math.max(0, Math.floor(input.amount))
     const multiplier = MULTIPLIERS[input.outcome]
-    const afterMultiplier = Math.floor(base * multiplier)
+    const afterMultiplier = multiply(base, multiplier)
+    const mixed = input.parts && input.parts.length > 1 ? mixedDefense(scaleParts(input.parts, afterMultiplier), target) : null
 
-    const immune = isImmune(target.immunities, input.type)
-    const weakness = immune || afterMultiplier <= 0 ? 0 : defenseValue(target.weaknesses, input.type)
-    const resistance = immune || afterMultiplier <= 0 ? 0 : defenseValue(target.resistances, input.type)
+    const immune = mixed ? mixed.immune : isImmune(target.immunities, input.type)
+    const weakness = mixed ? mixed.weakness : immune || afterMultiplier <= 0 ? 0 : defenseValue(target.weaknesses, input.type)
+    const resistance = mixed ? mixed.resistance : immune || afterMultiplier <= 0 ? 0 : defenseValue(target.resistances, input.type)
 
-    const afterDefense = immune ? 0 : Math.max(0, afterMultiplier + weakness - resistance)
+    const afterDefense = mixed ? mixed.final : immune ? 0 : Math.max(0, afterMultiplier + weakness - resistance)
     const split = input.blockHardness != null
         ? blockSplit(afterDefense, input.blockHardness, !!input.blockDestructive)
         : null

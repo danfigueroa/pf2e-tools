@@ -1,16 +1,17 @@
 // Magias e habilidades de monstro como proposta de dano PRIVADA do mestre. Nada daqui vai ao feed antes de aplicado
 // (`monsterFeedRoll`), e nada se aplica sozinho: tudo abre no diálogo de dano. O que não dá para ler com segurança
-// (dois tipos, dano por grau, salvaguarda não básica) fica fora da lista e segue pelo dano manual.
+// (dano por grau, tipo sem nome canônico, salvaguarda não básica) fica fora da lista e segue pelo dano manual.
 import type { SpellDescription } from '../../pathbuilder/types'
 import type { CastFamily } from '../../dice/castPlan'
 import { basicDefense, type Targeting } from '../../dice/targeting'
+import { energyChoice } from '../../dice/perTargetSpells'
 import { spellTargetRule } from '../../dice/spellRules'
 import { tr } from '../../i18n'
 import { actionRange, variantFor } from '../character-viewer/actionVariants'
 import { defaultParts, skipsSave } from '../character-viewer/castParts'
 import { damageComponents, formatValue, scaleSpell, type ScaledComponent } from '../character-viewer/heightening'
 import type { ScaledAbility, ScaledSpellBlock } from '../monster-scaler/types'
-import { DAMAGE_TYPES, type DamageType } from './defenses'
+import { canonicalDamageType, DAMAGE_TYPES, type DamageType } from './defenses'
 import { parseFormula, rollFormulaDetailed, rollMemorial } from './dice'
 import type { DamageProposal } from './monsterAttack'
 
@@ -19,9 +20,15 @@ type Save = NonNullable<Targeting['save']>
 /** Uma ação pronta para rolar: ou ataque, ou salvaguarda básica, ou acerto sozinho (sem nenhum dos dois). */
 export interface MonsterCast {
     name: string
-    /** Fórmulas somadas, todas do mesmo tipo. */
     formulas: string[]
+    /** Tipo da primeira fórmula, e das outras quando não há `types`. */
     type: DamageType
+    /** Vários tipos no mesmo efeito: o de cada fórmula, na ordem. */
+    types?: DamageType[]
+    /** "piercing or bludgeoning": o mestre escolhe entre estes. */
+    choices?: DamageType[]
+    /** Áreas sobrepostas (Falling Stars): o mestre desliga, por alvo, as parcelas que não o atingem. */
+    review?: true
     attack?: number
     save?: { key: Save; dc: number }
     chain?: true
@@ -32,7 +39,7 @@ export interface MonsterCast {
 
 export interface MonsterSpell { name: string; rank: number; dc: number | null; attack: number | null }
 
-const DAMAGE_FAMILIES: ReadonlySet<CastFamily> = new Set(['single', 'rays', 'missiles', 'list', 'area', 'chain'])
+const DAMAGE_FAMILIES: ReadonlySet<CastFamily> = new Set(['single', 'rays', 'missiles', 'list', 'area', 'chain', 'overlap'])
 const isHarm = (name: string) => name.trim().toLowerCase() === 'harm'
 
 /** As magias da ficha que podem virar proposta de dano. Constante, ritual e grupo sem rank lido ficam de fora. */
@@ -51,15 +58,14 @@ export function monsterSpells(blocks: readonly ScaledSpellBlock[]): MonsterSpell
 }
 
 const actionsNote = (n: number) => (n === 1 ? tr('1 ação', '1 action') : tr(`${n} ações`, `${n} actions`))
-// O Remaster só renomeou estes dois; alinhamento (bem, mal…) não tem equivalente e fica com o mestre.
-const RENAMED: Record<string, DamageType> = { positive: 'vitality', negative: 'void' }
-const canonicalType = (t: string): DamageType | undefined => RENAMED[t] ?? DAMAGE_TYPES.find(d => d === t)
 
 /** Componentes que a magia oferece neste rank e número de ações; o mestre pode trocar os ligados. */
 export function spellParts(spell: MonsterSpell, text: SpellDescription, actions: number | null): { all: ScaledComponent[]; on: Set<number> } {
     const variant = actions != null ? variantFor(spell.name, spell.rank, actions) : null
     const scaled = scaleSpell(text, spell.rank)
-    const all = variant?.missiles ? [variant.missiles.each] : variant?.components ?? (scaled ? damageComponents(scaled) : [])
+    const energy = energyChoice(spell.name)
+    const all = (variant?.missiles ? [variant.missiles.each] : variant?.components ?? (scaled ? damageComponents(scaled) : []))
+        .map(c => energy && c.id === energy.part ? { ...c, types: energy.types } : c)
     return { all, on: defaultParts(spell.name, all, actions) }
 }
 
@@ -67,36 +73,43 @@ export function spellParts(spell: MonsterSpell, text: SpellDescription, actions:
 export const missileCount = (spell: MonsterSpell, actions: number | null): number =>
     (actions != null ? variantFor(spell.name, spell.rank, actions)?.missiles?.count : 0) ?? 0
 
-/**
- * O tipo do dano ligado: um só, uma escolha (Telekinetic Projectile: contundente, perfurante OU cortante) ou, sem tipo
- * no texto, "sem tipo". Lista vazia = parcelas de tipos diferentes, que o diálogo de um tipo só não resolve.
- */
-export function damageTypes(chosen: readonly ScaledComponent[]): DamageType[] {
-    const lists = new Set(chosen.map(c => c.types.join('|')))
-    if (lists.size !== 1) return []
-    const types = chosen[0].types.map(canonicalType)
-    return !types.length ? ['untyped'] : types.every(t => t !== undefined) ? types : []
+/** O tipo de um componente: o escolhido, se o texto dá opções; 'untyped' sem tipo no texto; undefined = sem nome canônico. */
+function typeOf(c: ScaledComponent, picked?: DamageType): DamageType | undefined {
+    const types = c.types.map(canonicalDamageType)
+    if (types.some(t => t === undefined)) return undefined
+    return types.find(t => t === picked) ?? types[0] ?? 'untyped'
 }
 
-/** null = não dá para montar com segurança (dois tipos, sem dano, defesa ambígua, falta a CD ou o ataque). */
+/**
+ * Os tipos que o mestre pode escolher (Telekinetic Projectile: contundente, perfurante OU cortante); um só = não há
+ * escolha. Lista vazia = algum tipo sem nome canônico.
+ */
+export function damageTypes(chosen: readonly ScaledComponent[]): DamageType[] {
+    if (!chosen.length || chosen.some(c => !typeOf(c))) return []
+    const options = chosen.find(c => c.types.length > 1)
+    return options ? options.types.map(t => canonicalDamageType(t)!) : [typeOf(chosen[0])!]
+}
+
+/** null = não dá para montar com segurança (tipo sem nome canônico, sem dano, defesa ambígua, falta a CD ou o ataque). */
 export function monsterSpellCast(spell: MonsterSpell, text: SpellDescription, actions: number | null,
     on: ReadonlySet<number>, missiles = 1, picked?: DamageType): MonsterCast | null {
     const rule = spellTargetRule(spell.name, spell.rank)
     if (!rule) return null
     const chosen = spellParts(spell, text, actions).all.filter(c => on.has(c.id) && !c.uncertain && !c.persistent)
     if (!chosen.length || chosen.some(c => c.kind !== 'damage')) return null
-    const types = damageTypes(chosen)
-    const type = types.find(t => t === picked) ?? types[0]
-    if (!type) return null
+    const types = chosen.map(c => typeOf(c, picked))
+    const type = types[0]
+    if (!type || types.some(t => !t)) return null
+    const mixed = new Set(types).size > 1
     const range = actionRange(text.actions)
     const count = missileCount(spell, actions)
     const each = chosen.map(c => formatValue(c.value))
     const cast: MonsterCast = {
-        name: spell.name, type, maxTargets: 1,
+        name: spell.name, type, maxTargets: 1, ...(mixed ? { types: types as DamageType[] } : {}),
         formulas: count ? Array.from({ length: Math.min(count, Math.max(1, missiles)) }, () => each).flat() : each,
         notes: [`rank ${spell.rank}`, ...(range && actions ? [actionsNote(actions)] : [])],
     }
-    if (rule.family === 'missiles') return cast
+    if (rule.family === 'missiles') return mixed ? null : cast
     const attacks = rule.textTest === 'attack' || (text.traits ?? []).some(t => t.toLowerCase() === 'attack')
     if (attacks) return spell.attack === null ? null : { ...cast, attack: spell.attack }
     if (skipsSave(spell.name, actions)) return { ...cast, maxTargets: null }
@@ -106,32 +119,45 @@ export function monsterSpellCast(spell: MonsterSpell, text: SpellDescription, ac
     if (isHarm(spell.name)) cast.notes.push(tr('só criaturas vivas; morto-vivo é curado', 'living creatures only; undead are healed'))
     return {
         ...cast, save: { key: save, dc: spell.dc },
-        maxTargets: isHarm(spell.name) ? (actions === 3 ? null : 1) : rule.family === 'area' || rule.family === 'chain' ? null : rule.max,
+        maxTargets: isHarm(spell.name) ? (actions === 3 ? null : 1) : rule.family === 'area' || rule.family === 'chain' || rule.family === 'overlap' ? null : rule.max,
+        ...(rule.family === 'overlap' ? { review: true as const } : {}),
         ...(rule.family === 'chain' ? { chain: true as const } : {}),
     }
 }
 
-const TYPES = [...DAMAGE_TYPES.filter(t => t !== 'untyped' && t !== 'precision'), ...Object.keys(RENAMED)].join('|')
+const TYPES = [...DAMAGE_TYPES.filter(t => t !== 'untyped' && t !== 'precision'), 'positive', 'negative'].join('|')
 const DICE = String.raw`\d+\s*d\s*\d+(?:\s*[+-]\s*\d+)?`
-const TYPED = new RegExp(String.raw`(${DICE})\s+(${TYPES})\s+damage\b`, 'i')
+// "3d6 bludgeoning and 3d6 cold damage", "5d6 fire damage plus 3d12 bludgeoning damage", "2d8 piercing or slashing damage".
+const PART = String.raw`(?:${DICE})\s+(?:${TYPES})(?:(?:,\s*|,?\s+or\s+)(?:${TYPES}))*`
+const TYPED = new RegExp(String.raw`(${PART})(?:\s+damage)?(?:,?\s+(?:and|plus)\s+(?:an additional\s+)?(${PART}))?\s+damage\b`, 'i')
+const ONE = new RegExp(String.raw`^(${DICE})\s+(.+)$`, 'i')
 const PERSISTENT = new RegExp(String.raw`(?:${DICE}|\b\d+)\s+persistent\b|\bpersistent\s+(?:\w+\s+)?damage`, 'gi')
 const NUMBERS = new RegExp(String.raw`${DICE}|\b\d+\s+(?:(?:${TYPES})\s+)?damage\b`, 'gi')
 const TIME = /\b\d+d\d+\s+(?:rounds?|minutes?|hours?|days?|weeks?)\b/gi
 const SAVE = /\bDC\s*(\d+)\s+basic\s+(Reflex|Fortitude|Will)\b/gi
 
-/** O único dano tipado da frase, ou null se não houver ou houver mais de um número de dano. */
-function onlyDamage(sentence: string): { formula: string; type: DamageType } | null {
+type AbilityDamage = Pick<MonsterCast, 'formulas' | 'type' | 'types' | 'choices'>
+
+/** O dano da frase (um tipo, dois somados, ou um à escolha), ou null se sobra algum número de dano sem explicação. */
+function onlyDamage(sentence: string): AbilityDamage | null {
     const text = sentence.replace(PERSISTENT, ' ').replace(TIME, ' ')
     const hit = TYPED.exec(text)
-    if (!hit || (text.match(NUMBERS) ?? []).length !== 1) return null
+    const parts = hit ? [hit[1], hit[2]].filter(Boolean).map(part => {
+        const [, formula, list] = ONE.exec(part)!
+        return { formula: formula.replace(/\s+/g, ''), types: list.toLowerCase().split(/,\s*or\s+|,\s*|\s+or\s+/).map(t => canonicalDamageType(t)!) }
+    }) : []
+    if (!hit || (text.match(NUMBERS) ?? []).length !== parts.length) return null
     // "damage depends on", "4d6 fire damage or cold damage": o número ou o tipo é escolha.
     if (/^\s*(?:or|,\s*(?:or|plus)|per|for (?:each|every))\b/i.test(text.slice(hit.index + hit[0].length))) return null
-    const type = hit[2].toLowerCase()
-    return { formula: hit[1].replace(/\s+/g, ''), type: RENAMED[type] ?? type as DamageType }
+    const damage = { formulas: parts.map(p => p.formula), type: parts[0].types[0] }
+    if (parts.length === 1) return parts[0].types.length > 1 ? { ...damage, choices: parts[0].types } : damage
+    // Escolha dentro de uma soma: fica com o mestre.
+    if (parts.some(p => p.types.length > 1)) return null
+    return { ...damage, types: parts.map(p => p.types[0]) }
 }
 
 /**
- * Habilidade com um dano só e uma salvaguarda básica só ("deals 15d6 fire damage in a 50-foot cone (DC 36 basic Reflex
+ * Habilidade com um dano (de um ou dois tipos) e uma salvaguarda básica só ("deals 15d6 fire damage in a 50-foot cone (DC 36 basic Reflex
  * save)"). O dano vale se estiver na frase da CD ou na anterior; o resto do texto (condições, recarga) é do mestre.
  */
 export function monsterAbilityCast(ability: Pick<ScaledAbility, 'name' | 'text'>): MonsterCast | null {
@@ -143,7 +169,7 @@ export function monsterAbilityCast(ability: Pick<ScaledAbility, 'name' | 'text'>
     const damage = onlyDamage(sentences[at]) ?? (!inSave && at > 0 ? onlyDamage(sentences[at - 1]) : null)
     if (!damage) return null
     return {
-        name: ability.name, formulas: [damage.formula], type: damage.type, maxTargets: null,
+        name: ability.name, ...damage, maxTargets: null,
         save: { key: saves[0][2].toLowerCase() as Save, dc: Number(saves[0][1]) },
         notes: [
             ...(/\bpersistent\b/i.test(ability.text) ? [tr('persistente à parte', 'persistent damage separately')] : []),
@@ -178,16 +204,19 @@ export function castProposal(combatId: string, by: string, cast: MonsterCast, id
     if (!rolls.length || rolls.some(r => !r.roll)) return null
     const dice = rolls.flatMap(r => r.roll!.rolls.map(value => ({ faces: r.faces, value })))
     const flat = rolls.reduce((n, r) => n + r.roll!.flat, 0)
-    const total = Math.max(1, dice.reduce((n, d) => n + d.value, flat))
+    const split = !!cast.types && new Set(cast.types).size > 1
+    const total = split ? rolls.reduce((n, r) => n + r.roll!.total, 0) : Math.max(1, dice.reduce((n, d) => n + d.value, flat))
     const d20 = 1 + Math.floor(Math.random() * 20)
     return {
-        id: crypto.randomUUID(), by, title: cast.name, damageType: cast.type,
+        id: crypto.randomUUID(), by, title: cast.name, ...(split ? {} : { damageType: cast.type }),
         sub: [...cast.notes, tr('confira efeitos extras na ficha', 'check extra effects on the sheet')].join(' · '),
-        targeting: { combatId, ids, ...(cast.save ? { save: cast.save.key, dc: cast.save.dc } : {}), ...(cast.chain ? { chain: true as const } : {}) },
+        targeting: { combatId, ids, ...(split ? { types: cast.types } : {}), ...(cast.review ? { review: true as const } : {}), ...(cast.save ? { save: cast.save.key, dc: cast.save.dc } : {}), ...(cast.chain ? { chain: true as const } : {}) },
         ...(cast.attack !== undefined ? { check: { d20, mod: cast.attack, total: d20 + cast.attack, parts: [], mythic: false } } : {}),
         damage: {
             total, ...(cast.save ? { basic: true } : {}),
-            parts: [{ label: cast.formulas.join(' + ') + ' · ' + rollMemorial({ total, rolls: dice.map(d => d.value), flat }), total, flat, dice }],
+            parts: split ? rolls.map((r, i) => ({ label: `${cast.formulas[i]} · ${rollMemorial(r.roll!)}`, total: r.roll!.total, flat: r.roll!.flat,
+                dice: r.roll!.rolls.map(value => ({ faces: r.faces, value })) }))
+                : [{ label: cast.formulas.join(' + ') + ' · ' + rollMemorial({ total, rolls: dice.map(d => d.value), flat }), total, flat, dice }],
         },
     }
 }

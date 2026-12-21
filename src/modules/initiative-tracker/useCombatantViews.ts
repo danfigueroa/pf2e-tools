@@ -1,3 +1,4 @@
+import { lifeImmunities } from './defenses'
 import { actionBudget, applySpend, blockReactionSource, spendBlockReaction, type BlockReaction } from '../character-viewer/actions'
 import { useMemo, useRef } from 'react'
 import {
@@ -155,7 +156,8 @@ function buildView(
     const defense: TargetDefense = {
         resistances,
         weaknesses: combatant.weaknesses,
-        immunities: combatant.immunities,
+        immunities: combatant.kind === 'npc'
+            ? [...combatant.immunities, ...lifeImmunities(combatant.traits, combatant.weaknesses)] : combatant.immunities,
         current: vitals.current,
         temp: vitals.temp,
     }

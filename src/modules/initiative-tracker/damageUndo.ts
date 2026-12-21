@@ -2,9 +2,9 @@ import type { CombatantView } from './types'
 import type { BlockResult } from '../character-viewer/shield'
 
 /** A revisão local só pode voltar enquanto a vítima continuar como a deixamos. */
-export function damageUndo(view: CombatantView, amount: number, block?: BlockResult | null) {
+export function damageUndo(view: CombatantView, amount: number, block?: BlockResult | null, heal = 0) {
     const { current, temp, shield, maxHp, combatant } = view
-    const hpAfter = Math.max(0, current - Math.max(0, amount - temp))
+    const hpAfter = heal ? Math.max(current, Math.min(maxHp, current + heal)) : Math.max(0, current - Math.max(0, amount - temp))
     const tempAfter = Math.max(0, temp - amount)
     return {
         id: combatant.id,
