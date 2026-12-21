@@ -48,6 +48,18 @@ const dbStore = (db) => {
         write: async (mesa, key, state, updatedAt, by) => {
             check(await db.from('encounters').upsert({ mesa, map_key: key, state, updated_at: updatedAt, updated_by: by }))
         },
+        // Compara e grava num comando só: o UPDATE com a versão vista não pisa numa gravação concorrente.
+        writeIf: async (mesa, key, state, updatedAt, by, base) => {
+            if (base === 0) {
+                const { error } = await db.from('encounters').insert({ mesa, map_key: key, state, updated_at: updatedAt, updated_by: by })
+                if (error?.code === '23505') return false
+                if (error) throw error
+                return true
+            }
+            const rows = check(await db.from('encounters').update({ state, updated_at: updatedAt, updated_by: by })
+                .eq('mesa', mesa).eq('map_key', key).eq('updated_at', base).select('map_key'))
+            return rows.length === 1
+        },
     }
 }
 
@@ -55,6 +67,11 @@ const memoryStore = {
     read: async (mesa, key) => memory.get(`${mesa}|${key}`) ?? null,
     mapExists: async () => true,
     write: async (mesa, key, state, updatedAt) => { memory.set(`${mesa}|${key}`, { state, updatedAt }) },
+    writeIf: async (mesa, key, state, updatedAt, _by, base) => {
+        if ((memory.get(`${mesa}|${key}`)?.updatedAt ?? 0) !== base) return false
+        memory.set(`${mesa}|${key}`, { state, updatedAt })
+        return true
+    },
 }
 
 const store = () => {
@@ -68,13 +85,23 @@ export const readEncounter = (mesa, key) => store().read(mesa, key)
 /**
  * Grava o encontro e devolve o `updatedAt` (ms, do servidor), ou `null` se o
  * mapa não existe mais — o encontro de um mapa apagado não volta a nascer.
+ * Com `base` (a versão que o aparelho viu; 0 = nenhuma), só grava se ela ainda for a atual;
+ * senão devolve `{ conflict: <versão atual> }` e nada muda.
  */
-export async function writeEncounter(mesa, key, state, by = null) {
+export async function writeEncounter(mesa, key, state, by = null, base = undefined) {
     const db = store()
     if (key && !(await db.mapExists(mesa, key))) return null
-    const updatedAt = Date.now()
-    await db.write(mesa, key, state, updatedAt, by)
-    return updatedAt
+    if (base === undefined) {
+        // Cliente antigo, sem versão: a última escrita vence, como antes.
+        const updatedAt = Date.now()
+        await db.write(mesa, key, state, updatedAt, by)
+        return updatedAt
+    }
+    // Sempre maior que a versão vista, mesmo com relógio igual ou atrasado.
+    const updatedAt = Math.max(Date.now(), base + 1)
+    if (await db.writeIf(mesa, key, state, updatedAt, by, base)) return updatedAt
+    const current = await db.read(mesa, key)
+    return { conflict: current?.updatedAt ?? 0 }
 }
 
 

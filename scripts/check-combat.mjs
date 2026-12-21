@@ -206,3 +206,25 @@ console.log('Revisão por raio e tipos por parcela OK')
     assert.deepEqual(expandRays({ ...roll, targeting: { ...roll.targeting, shots: ['a'] } }), [])
     console.log('Revisão de projéteis por alvo OK')
 }
+{
+    // Etapa 6: gravação comum com versão. Dois aparelhos sobre a mesma versão: só o primeiro grava.
+    const { writeEncounter, readEncounter } = await import('../api/_lib/encounter-store.js')
+    const { handleEncounterRequest } = await import('../api/_lib/encounter-handler.js')
+    const mesa = 'arton-1515'
+    const { createMap } = await import('../api/_lib/map-store.js')
+    const board = await createMap(mesa, 'teste-versao')
+    const a = { version: 1, round: 0, combatants: [{ id: 'a' }] }
+    const first = await writeEncounter(mesa, board.id, a, null, 0)
+    assert.equal(typeof first, 'number')
+    assert.deepEqual(await writeEncounter(mesa, board.id, { ...a, round: 9 }, null, 0), { conflict: first })
+    const second = await writeEncounter(mesa, board.id, { ...a, round: 1 }, null, first)
+    assert.ok(second > first)
+    assert.deepEqual(await writeEncounter(mesa, board.id, { ...a, round: 2 }, null, first), { conflict: second })
+    assert.equal((await readEncounter(mesa, board.id)).state.round, 1)
+    const post = (base) => handleEncounterRequest(mesa, 'POST', {}, { action: 'encounter-save', map: board.id, state: a, base }, {})
+    assert.equal((await post(first)).status, 409)
+    assert.equal((await post(-1)).status, 400)
+    assert.equal((await post(second)).status, 200)
+    assert.equal((await post(undefined)).status, 200, 'cliente antigo sem versão continua gravando')
+    console.log('Versão nas gravações do encontro OK')
+}

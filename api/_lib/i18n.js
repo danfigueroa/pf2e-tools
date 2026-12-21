@@ -108,6 +108,7 @@ const EXACT = new Map(Object.entries({
   'Magia não encontrada': 'Spell not found',
   'Mapa inválido': 'Invalid map',
   'Mapa não encontrado': 'Map not found',
+  'O encontro mudou em outro aparelho': 'The encounter changed on another device',
   'Mapa privado': 'Private map',
   'Mapas demais — apague os que já foram jogados': 'Too many maps — delete the ones already played',
   'Método não permitido': 'Method not allowed',

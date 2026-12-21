@@ -3,7 +3,7 @@
 // 12 funções serverless do plano Hobby (ver AGENTS.md).
 //
 //   GET  ?encounter=<mapId|none>                  → { encounter: { state, updatedAt } | null }
-//   POST { action: 'encounter-save', map, state } → { updatedAt }  (`map` null = "Sem mapa")
+//   POST { action: 'encounter-save', map, state, base? } → { updatedAt } | 409 { updatedAt }  (`map` null = "Sem mapa"; `base` = versão vista)
 //
 // Vem ANTES da ficha publicada nos dois servidores: a rota da ficha aceita
 // qualquer POST com `action` e engoliria esta.
@@ -67,8 +67,11 @@ export async function handleEncounterRequest(mesa, method, query, body, ctx = {}
     if (method === 'GET') return ok({ encounter: await readEncounter(mesa, key) })
     if (ctx.access?.enforce && ctx.access.role !== 'gm') return forbidden('Só o GM monta o encontro')
     if (!isValidEncounter(body?.state)) return fail(400, 'Encontro inválido')
-    const updatedAt = await writeEncounter(mesa, key, body.state, ctx.userId ?? null)
+    const base = body.base === undefined ? undefined : Number.isSafeInteger(body.base) && body.base >= 0 ? body.base : null
+    if (base === null) return fail(400, 'Pedido inválido')
+    const updatedAt = await writeEncounter(mesa, key, body.state, ctx.userId ?? null, base)
     if (updatedAt === null) return fail(404, 'Mapa não encontrado')
+    if (typeof updatedAt === 'object') return { status: 409, body: { error: 'O encontro mudou em outro aparelho', updatedAt: updatedAt.conflict } }
     // O feito do combate é gravado pelo banco (trigger); aqui só se avalia, para o aviso sair já.
     if (body.state?.round === 1) await safely('combate', () => evaluate(mesa, ctx.userId))
     return ok({ updatedAt })
