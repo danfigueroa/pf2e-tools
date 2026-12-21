@@ -40,14 +40,18 @@ export async function fetchCloudEncounter(mapId: string | null): Promise<CloudEn
     }
 }
 
-/** Sobe o encontro. Devolve o `updatedAt` do servidor, ou `null` se não gravou. */
-export async function pushCloudEncounter(mapId: string | null, state: unknown): Promise<number | null> {
+/**
+ * Sobe o encontro sobre a versão `base` vista da nuvem (0 = nenhuma). Devolve o `updatedAt` do servidor,
+ * `'conflict'` se outro aparelho gravou depois dela (nada mudou), ou `null` se não gravou.
+ */
+export async function pushCloudEncounter(mapId: string | null, state: unknown, base: number): Promise<number | 'conflict' | null> {
     try {
         const r = await fetch(stateApi(), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', ...authHeaderNow() },
-            body: JSON.stringify({ action: 'encounter-save', map: mapId, state }),
+            body: JSON.stringify({ action: 'encounter-save', map: mapId, state, base }),
         })
+        if (r.status === 409) return 'conflict'
         if (!r.ok) return null
         const body = await r.json() as { updatedAt?: number; storeReady?: boolean }
         return body.storeReady && typeof body.updatedAt === 'number' ? body.updatedAt : null

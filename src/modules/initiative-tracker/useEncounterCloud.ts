@@ -82,8 +82,14 @@ export function useEncounterCloud(
         const json = JSON.stringify(snapshot)
         s.inFlight = true
         if (s.mapId === target) setStatus('saving')
-        const updatedAt = await pushCloudEncounter(target, snapshot)
+        const updatedAt = await pushCloudEncounter(target, snapshot, loadEncounterSync(target).cloudAt)
         s.inFlight = false
+        if (updatedAt === 'conflict') {
+            // Outro aparelho gravou sobre a versão que vimos: nada foi sobrescrito. A releitura baixa a dele e
+            // oferece o "Desfazer" com a daqui (continua marcada como mexida).
+            if (s.mapId === target) void reconcileRef.current(target)
+            return
+        }
         if (updatedAt === null) {
             // Continua marcado como mexido: sobe na próxima mudança ou reconexão.
             if (s.mapId === target) setStatus('offline')
