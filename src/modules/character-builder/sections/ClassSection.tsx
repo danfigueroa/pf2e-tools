@@ -19,7 +19,7 @@ import { ClassSwitchDialog } from '../components/ClassSwitchDialog';
 import { foreignClassChoices, switchClass, type ClassSwitch } from '../classGuide';
 import { pickerEditions } from '../remaster';
 import { Notice } from '../components/ui';
-import { adjustedClass, CLASS_ARCHETYPE, CLASS_ARCHETYPES, selectedClassArchetype } from '../engine/classArchetypes';
+import { adjustedClass, CLASS_ARCHETYPE, CLASS_ARCHETYPES, CURSED_WEAKNESS, CURSED_WEAKNESS_TYPES, selectedClassArchetype, WARRIOR_OF_LEGEND } from '../engine/classArchetypes';
 import { setChoice, type SectionProps } from './types';
 
 const ranks = (record: Partial<Record<string, number>> | undefined, labels: Record<string, string>) =>
@@ -48,6 +48,8 @@ const classFacts = (e: RuleEntry) => {
 const SAVE_KEYS = ['fortitude', 'reflex', 'will'] as const;
 
 /** Seletor segmentado (atributo-chave): dois a três botões do mesmo tamanho. */
+const WEAKNESS_LABEL: Record<string, string> = { bludgeoning: tr('Contundente', 'Bludgeoning'), piercing: tr('Perfurante', 'Piercing'), slashing: tr('Cortante', 'Slashing') };
+
 const Segmented = ({ options, value, onChange, disabled }: { options: { value: string; label: string }[]; value?: string; onChange: (v: string) => void; disabled?: boolean }) => (
   <Box role="radiogroup" sx={{ display: 'grid', gridAutoFlow: 'column', gridAutoColumns: 'minmax(0, 1fr)', bgcolor: parchment.sunken, borderRadius: '8px', p: '3px', gap: '3px' }}>
     {options.map((o) => {
@@ -160,6 +162,15 @@ export function ClassSection({ state, update, core, mesaRules, canEdit, index, c
           onClick={() => setPicker('archetype')}
           meta={tr('A dedicação ocupa o talento de classe do nível 2.', 'Its dedication uses the 2nd-level class feat slot.')}
           trailing={canEdit && archetype ? <Button size="small" onClick={(e) => { e.stopPropagation(); setChoice(update, CLASS_ARCHETYPE, null); }}>{tr('Remover', 'Remove')}</Button> : chevron} />
+      )}
+
+      {archetypeId === WARRIOR_OF_LEGEND && (
+        <Box data-builder-slot={CURSED_WEAKNESS} sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+          <Label>{tr('Fraqueza amaldiçoada', 'Cursed weakness')}</Label>
+          <Segmented options={CURSED_WEAKNESS_TYPES.map((t) => ({ value: t, label: WEAKNESS_LABEL[t] }))} disabled={!canEdit}
+            value={(() => { const raw = state.choices[CURSED_WEAKNESS]; return raw && 'value' in raw ? raw.value : undefined; })()}
+            onChange={(t) => setChoice(update, CURSED_WEAKNESS, { value: t })} />
+        </Box>
       )}
 
       {freeArchetype && (
