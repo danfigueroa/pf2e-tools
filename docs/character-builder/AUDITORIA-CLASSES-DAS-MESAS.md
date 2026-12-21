@@ -236,7 +236,15 @@ acordo com a AON, sem depender de import.
    materiais, equipamento e dinheiro, companheiros, condições). O que faltar entra no plano antes de dar a troca por
    completa. Feito; o quadro está em [Lacunas de recurso](#lacunas-de-recurso-passo-4), e o que falta virou o passo 6.
 5. **Fechar o fluxo de subida de nível na interface** em celular (320 px): subir, preencher as pendências do nível,
-   voltar um nível, trocar um talento antigo e aplicar na mesa.
+   voltar um nível, trocar um talento antigo e aplicar na mesa. Feito pelo `scripts/check-builder-ui.mjs`, que faz o
+   caminho inteiro pela tela a 320 px no Brave headless, com um Fighter de teste na `arton-1515` (31 verificações,
+   nenhuma rolagem lateral, nenhum resíduo). Achados, já consertados:
+   - No último nível, o assistente de evolução dizia "Próximo nível" e levava ao resumo: agora diz "Ver resumo".
+   - Ao reduzir nível, as escolhas guardadas apareciam pela chave interna (`class-feat-2`): agora aparecem pelo slot e
+     pelo nome do talento.
+   - A vaga de arquétipo livre aceitava sem aviso um talento de classe que um arquétipo lista (Assisting Shot, do
+     Archer) mesmo sem a dedicação daquele arquétipo. Pela regra (Player Core pg. 215) ele só conta como talento de
+     arquétipo com a dedicação, e agora o motor avisa (`ARCHETYPE_NO_DEDICATION`). Nenhum personagem das mesas tem o aviso.
 6. **Fechar as lacunas de recurso** (abaixo), na ordem da tabela: bombas como golpe, itens e magias concedidos por
    escolha, talentos fora do catálogo, arquétipos de classe, magias variáveis de linhagem e, só se uma mesa pedir, as
    variantes.
