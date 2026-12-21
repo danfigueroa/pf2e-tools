@@ -5,6 +5,7 @@ import { Close as CloseIcon } from '@mui/icons-material'
 import { DiceTray } from '../motion/DiceTray'
 import { gold, mapChrome, MYTHIC_COLOR, MYTHIC_ON_DARK, onFrame } from '../theme'
 import { isOwnRoll, useTableRolls } from '../services/rolls'
+import { isSupabaseConfigured } from '../services/supabase'
 import { resultsFor, useCombatResults, type ResultDegree } from '../services/combatResults'
 import { basicSaveLine, partFormula, rayCritTotal, rayTotal, rollSummaryText, type RolledPart, type RollRay, type TableRoll } from '../dice/tableRoll'
 import { locale, tr } from '../i18n'
@@ -93,8 +94,27 @@ const RaysBlock = ({ rays, color, kind = 'ray' }: { rays: RollRay[]; color: stri
 }
 
 /** O cartão de uma rolagem, com a bandeja animada. */
+/** Quanto o cartão espera o resultado antes de mostrar o dano assim mesmo (o mestre pode estar fora da Iniciativa). */
+const VERDICT_MS = 6_000
+
 const RollCard = ({ roll, onClose }: { roll: TableRoll; onClose: () => void }) => {
-    const dmg = roll.damage ? damageDice(roll.damage.parts) : null
+    const targeted = !!roll.targeting && isSupabaseConfigured
+    const [waiting, setWaiting] = useState(targeted)
+    const [settled, setSettled] = useState(false)
+    const results = useCombatResults(targeted, settled ? 20_000 : waiting ? 1_500 : 5_000)
+    const result = targeted ? resultsFor(results, roll.id) : null
+    useEffect(() => {
+        if (!waiting) return
+        const timer = setTimeout(() => setWaiting(false), VERDICT_MS)
+        return () => clearTimeout(timer)
+    }, [waiting])
+    const known = !!result
+    useEffect(() => { if (known) { setSettled(true); setWaiting(false) } }, [known])
+    // Ataque contra um alvo: primeiro o acerto, depois o dano. Erro não mostra dano nenhum.
+    const degree = roll.check ? result?.targets[0]?.degree : undefined
+    const missed = degree === 'fail' || degree === 'critFail'
+    const checking = !!roll.check && !!roll.damage && waiting && !result
+    const dmg = roll.damage && !missed && !checking ? damageDice(roll.damage.parts) : null
     const persistent = roll.damage?.parts.filter((p) => p.persistent) ?? []
     return (
         <Box
@@ -145,16 +165,19 @@ const RollCard = ({ roll, onClose }: { roll: TableRoll; onClose: () => void }) =
                 </Box>
             )}
 
+            {checking && <Caption color={gold.bright}>{tr('Conferindo o acerto…', 'Checking the hit…')}</Caption>}
+            {result && <ResultLines roll={roll} result={result} />}
+
             {roll.damage && dmg && (
                 <Box sx={{ mt: 1 }}>
                     {roll.check && <Divider sx={{ borderColor: `${gold.main}55`, mb: 0.75 }} />}
-                    <Caption color={gold.bright}>{roll.check ? tr('Dano se acertar', 'Damage on a hit') : tr('Dano', 'Damage')}</Caption>
+                    <Caption color={gold.bright}>{roll.check && !degree && roll.slug ? tr('Dano se acertar', 'Damage on a hit') : tr('Dano', 'Damage')}</Caption>
                     <DiceTray dice={dmg.dice} flat={dmg.flat} total={roll.damage.total} color={roll.color} compact={!!roll.check} />
                     <Caption>{roll.damage.parts.filter((p) => !p.persistent).map((p) => `${p.label} ${p.total}`).join(' · ')}</Caption>
                     {persistent.map((p, i) => (
                         <Caption key={i}>+ {p.label}: {p.total} {tr(' no fim de cada turno', ' at the end of each turn')}</Caption>
                     ))}
-                    {roll.damage.crit && (
+                    {roll.damage.crit && degree !== 'success' && (
                         <Caption color={gold.bright}>
                             <b>{tr('Crítico: ', 'Critical: ')}{roll.damage.crit.total}</b>
                             {roll.damage.crit.note ? ` (${roll.damage.crit.note})` : ''}

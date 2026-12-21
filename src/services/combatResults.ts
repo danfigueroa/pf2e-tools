@@ -39,17 +39,17 @@ async function refresh(): Promise<void> {
     return inflight
 }
 
-/** Releitura a cada atividade do feed e a cada 20 s enquanto alguém mostra os resultados. */
-export function useCombatResults(enabled: boolean): CombatResult[] {
+/** Releitura a cada atividade do feed e a cada `every` ms enquanto alguém mostra os resultados. */
+export function useCombatResults(enabled: boolean, every = 20000): CombatResult[] {
     const [list, setList] = useState(cache)
     useEffect(() => {
         if (!enabled || !isSupabaseConfigured) return
         listeners.add(setList)
         void refresh()
         const stop = onFeedActivity(() => { setTimeout(() => void refresh(), 4000) })
-        const timer = window.setInterval(() => { if (!document.hidden) void refresh() }, 20000)
+        const timer = window.setInterval(() => { if (!document.hidden) void refresh() }, every)
         return () => { listeners.delete(setList); stop(); window.clearInterval(timer) }
-    }, [enabled])
+    }, [enabled, every])
     return list
 }
 
