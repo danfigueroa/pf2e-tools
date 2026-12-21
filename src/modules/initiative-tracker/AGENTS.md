@@ -127,4 +127,6 @@ Criaturas da AON que entram com o personagem — **não** são os `pets`/`famili
 - Em cadeia (`targeting.chain`), `ids` é a ordem dos saltos: nunca reordene pela iniciativa, porque o primeiro sucesso crítico decide quem não é atingido.
 - "Conferir" junta o feed às pendências do banco (`fetchCombatPending`). Nunca ligue o automático a essa lista: ela traz registros antigos.
 - Bloqueio com Escudo de personagem no automático é decisão do dono da ficha (`requestBlock`/`fetchBlocksFor`); nunca decida pelo jogador. Monstro com escudo fica com o mestre na revisão.
+- Magia e habilidade de monstro passam por `monsterCast.ts`: devolva `null` ou lista vazia quando o texto tiver mais de um número ou tipo de dano, porque o diálogo aplica um tipo só. Não afrouxe a leitura sem conferir com fichas reais da AON.
+- Peça a salvaguarda contra monstro por `requestMonsterSaves` antes de abrir o diálogo e retire com `withdrawMonsterSaves` ao fechar: sem isso o mestre rolaria pelo jogador, ou o pedido ficaria preso na ficha.
 - Ataque de monstro só vai ao feed depois de aplicado (`monsterFeedRoll`), sem `targeting` nem `slug`: com eles viraria ação de combate capturada e entraria em "Conferir".
