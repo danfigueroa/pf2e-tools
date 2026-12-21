@@ -44,3 +44,17 @@ Build e lint passaram, check-rolls passou com 23.873 verificações e check-comb
 - 1a06eab — [Magias com múltiplos alvos](MAGIAS.md) amplia as etapas 4–8. Começar pela matriz de cobertura do catálogo completo, incluindo suplementos, variantes e elevação. Os oito exemplos da AON são casos de teste. A relação entre disparo, alvo, teste e dano precisa ser implementada antes de habilitar o vínculo de vários raios. A seleção de áreas básicas já existe na forma de lista. Geometria, cadeias e agrupamento de projéteis continuam planejados.
 
 - 9afc356 — registro da ampliação do plano de magias. Para iniciar outra sessão, leia o [guia de retomada](RETOMADA.md).
+
+## Etapa 4 das magias: matriz, disparos e tipos por parcela
+
+- 62a4d62 — `src/dice/castPlan.ts` classifica cada magia por família (single, rays, missiles, list, area, chain, overlap, perTarget, nonBasic, mixed, utility, unknown) e suporte (auto, assisted, pending), só pelos campos em inglês da AON. `castPlan` aplica ações, disparos e círculo; `checkDistribution` e `groupByTarget` conferem a distribuição. `scripts/combat-spell-matrix.mjs` lê `rules_entries` (só leitura) e grava `scripts/rules-data/combat-spells.json` e [MATRIZ.md](MATRIZ.md): 2.798 magias, 1.874 atuais, 987 com teste ou dano (174 auto, 532 assistidas, 281 pendentes). Os oito exemplos de MAGIAS.md têm teste em check-combat.
+- 33378bf — `targeting.shots` (alvo de cada raio, pelo índice) e `targeting.types` (tipo canônico por parcela, '' quando incerto), nos dois sanitizadores. `ids` continua sem repetição; cada alvo precisa de pelo menos um disparo.
+- add3285 e 700a158 — migration `disparos_de_combate` (não aplicada): `combat_hits` com impacto, alvo, teste (attack, save, auto) e grupo de dano. Raios têm um grupo por raio, área compartilha o grupo 1, projéteis agrupam por alvo. Captura inválida preserva só a rolagem. As três migrations de combate passaram em `check-migrations --combat` com rollback.
+- 0f4cc9e — na ficha, um seletor por raio do Blazing Bolt, recusando alvo repetido; `partTypes` acompanha `fitParts`.
+- 8e2b1ee — na Iniciativa, cada raio abre a própria revisão (`<id>.<n>`) com o d20 e o dano dele. Várias parcelas do mesmo tipo canônico passam a ser revisáveis.
+- f360df0 — `src/dice/combatSpellRules.json` (gerado da matriz, 36 KB no chunk da ficha) limita os alvos: Electric Arc até 2, Fear até 5 do 3º círculo em diante. Excesso explica a regra e deixa rolar sem alvo.
+- af9e540 e b6af71f — Force Barrage com até 8 projéteis: um destino por projétil, uma parcela de 1d4+1 cada. A Iniciativa abre uma revisão por alvo com a soma antes de resistências (14 e 7 contra resistência 5 a força → 9 e 2). Com extra do jogador ou mais de 8 projéteis, a rolagem vai sem alvo.
+
+Testes: build e lint, check-rolls (23.901), check-combat completo, check-migrations --combat. **Não validado no navegador nesta sessão** (320 px, PT/EN, duas janelas): fazer antes de confiar na interface dos raios e projéteis.
+
+Limitações conhecidas: cadeia, sobreposição, alvo variável (Heal) e salvaguarda não básica seguem pela revisão manual; habilidades e magias de criaturas ainda não usam a matriz; o primeiro raio leva o extra do jogador, então os demais raios ficam sem `types`.

@@ -18,11 +18,17 @@ Execute o plano até concluir as etapas pendentes. Comece pelo estado atual do r
 
 ## Por onde continuar
 
-No ponto de partida deste guia, a revisão pelo mestre e o desfazer local já existem. As duas migrations de combate foram testadas com rollback. Verifique o estado de implantação antes de depender delas. Um registro capturado ou uma rolagem no feed não prova que os PV foram alterados. Nunca reaplique registros antigos ao iniciar a automação.
+A revisão pelo mestre e o desfazer local já existem. As três migrations de combate (`acoes_de_combate`, `respostas_de_combate`, `disparos_de_combate`) foram testadas com rollback e **não estão aplicadas**. Um registro capturado ou uma rolagem no feed não prova que os PV foram alterados. Nunca reaplique registros antigos ao iniciar a automação.
 
-- Comece pela matriz de cobertura em MAGIAS.md e pelo vínculo entre disparo, alvo, teste e parcela de dano da etapa 4. Reutilize o catálogo, o cálculo de elevação e as rolagens existentes. Confira fontes e exceções na AON. Entregue casos funcionais e testes junto da classificação.
-- Prossiga com ações privadas de criaturas, respostas e reações por defensor, fila persistente e integração com o mapa. Valide os fluxos nos dois sentidos entre jogador e mestre.
-- Antes de ativar a escrita automática, implemente controle de versão inclusive nas gravações comuns, aplicação transacional idempotente e reversão segura entre aparelhos. Depois complete as exceções, os resultados públicos e as estatísticas das etapas 7 e 8. Confira os critérios de todas as etapas, inclusive as parcialmente implementadas.
+Feito da etapa 4 (detalhes e hashes em PROGRESSO.md): matriz do catálogo ([MATRIZ.md](MATRIZ.md)), `castPlan`, vínculo raio → alvo e projétil → alvo, tipos por parcela, `combat_hits`, limite de alvos na ficha e revisão por raio ou por alvo na Iniciativa.
+
+Próximos passos, em ordem:
+
+1. Validar no navegador a 320 px, em PT e EN, os seletores por raio e por projétil e a revisão na Iniciativa (modo local sem credenciais e feed simulado). Corrigir o que aparecer.
+2. Reduzir as entradas `pending` da matriz por fonte (comece por Player Core e Impossible Magic), sempre conferindo na AON e com teste por exceção. Cadeia (Chain Lightning), sobreposição (Falling Stars), alvo variável (Heal) e salvaguarda não básica com efeito por grau (Fear) ainda não têm fluxo próprio.
+3. Ações privadas de criaturas: usar `castPlan` no bloco do monstro (magias inatas e habilidades), sem publicar o modificador; respostas e reações por defensor; fila persistente (`combat_actions`/`combat_hits`) reabrindo pendências além da janela do feed.
+4. Etapa 6: controle de versão também nas gravações comuns do encontro e de `character_state`, aplicação transacional idempotente por impacto e grupo de dano, desfazer entre aparelhos. Só depois ligar a escrita automática.
+5. Etapas 7 e 8: dano misto por instância, exceções, resultados públicos e estatísticas. Confira os critérios de todas as etapas, inclusive as parcialmente implementadas.
 
 ## Como entregar e manter a continuidade
 

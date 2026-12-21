@@ -34,6 +34,8 @@ Cobrir também efeitos sustentados, áreas móveis, entrada na área, início ou
 
 ## Implementação por entregas
 
+Andamento: entregas 1 a 3 começaram para raios, projéteis, listas e áreas básicas (ver PROGRESSO.md). A matriz gerada está em [MATRIZ.md](MATRIZ.md).
+
 1. **Catálogo e motor.** Reaproveitar `actionVariants.ts`, `heightening.ts`, `rolls.ts` e `RollDialog.tsx`. Derivar um plano da conjuração por ID e variante. Representar separadamente quantas ações foram gastas, quantos disparos foram feitos, quantos alvos distintos foram escolhidos, quantos testes existem e quantas vezes se rola o dano. Cada regra declara o que compartilha e o que repete.
 2. **Persistência e validação.** Manter uma linha por defensor em `combat_targets`. Acrescentar por migration nova a relação ordenada entre conjuração, índice do disparo ou ocorrência, alvo, teste e grupo de dano. Permitir vários disparos para o mesmo defensor quando a regra permitir. Separar respostas por teste quando uma criatura puder fazer mais de um. Preservar a ordem mesmo se a iniciativa mudar. Não usar a ordem em que as respostas chegaram.
 3. **Ficha, criatura e feed.** Hoje `TableRoll.rays` já leva ataques separados, mas `targeting.ids` exige IDs únicos e os sanitizadores recusam o vínculo com raios. Evoluir os contratos TS e JS juntos, mantendo compatibilidade com o feed antigo. Mapear explicitamente cada índice ao alvo. Não replicar o dano total por raio. Usar referência à ação para listas grandes. Permitir distribuição sem mapa antes de integrar a geometria.

@@ -355,4 +355,6 @@ O custo vem da **própria AON** (`actions`, `traits`, `trigger`, `frequency`, e 
 - Guarde favoritos em `SheetFavorites` por mesa, conta e personagem no aparelho. Filtre somente as linhas exibidas no mapa para preservar índices de conjuradores, totais de espaços e custos das ações.
 - Trate as magias de rank do bloco espontâneo de aparições do Animist como assinaturas até a vaga de Supreme Incarnation e preserve a reserva de foco da classe, porque o Pathbuilder pode omitir assinaturas e os Pontos de Foco sobem no 7º e 15º níveis (War of Immortals pg. 10–12).
 
-- Mantenha a escolha de alvo opcional e restrita à abertura do diálogo e ao combate. Não anexe os mesmos alvos a um ataque com vários raios sem atribuição por raio.
+- Mantenha a escolha de alvo opcional e restrita à abertura do diálogo e ao combate. Raios e projéteis só levam vínculo com destino em todos os índices (`targeting.shots`); faltando um, a rolagem vai livre.
+- Envie `targeting.types` com `partTypes` sobre os MESMOS componentes rolados: ele repete as junções de `fitParts`, senão o tipo cai na parcela errada.
+- Limite de alvos vem de `spellTargetRule` (gerado da matriz), nunca do texto traduzido; regenere com `scripts/combat-spell-matrix.mjs` após reimportar o catálogo.
