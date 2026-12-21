@@ -675,6 +675,8 @@ Os valores do Foundry para o gênio são os nomes novos (jaathoom = djinni, jaba
 - some o `castingPrimal` 2, que vinha sem conjurador primal nenhum;
 - Shortbow expert, como o Longbow, pela Monastic Archer Stance.
 
+**Teto do aumento de perícia** (achado na mesa: o Eldarion, mestre em Stealth, ficava lendário no 11º). O aviso existia, mas a escolha valia. A aba Perícias trava a perícia que já está no teto do nível (mestre a partir do 7º, lendário a partir do 15º, Player Core pg. 164), e o motor descarta a escolha antiga acima do teto, com a vaga de volta em aberto e um aviso (`483c013`, `fac6f57`).
+
 **Campo "Access" da AON (adiado, decisão do usuário em 2026-12-18)**
 - O que é: a linha "Access" de talentos, ancestralidades, itens e magias incomuns diz quem pode escolhê-los sem licença do GM (ser de tal nação, ter tal talento). O plano 4A pede mostrá-la no seletor.
 - Por que não está: o catálogo publicado não guarda esse campo. Trazê-lo pede mudar a importação (`api/_lib/rules-normalize.js` e `rules-packages.js`), regerar e republicar todo o catálogo de regras em produção e conferir que os dez personagens não mudam (`check-local-aon`, `check-builder-server`). O custo é desproporcional ao ganho agora: o seletor já mostra a raridade e avisa ao escolher incomum, e o GM libera pela exceção.

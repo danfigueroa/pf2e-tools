@@ -135,6 +135,7 @@ Registro do que subiu nas áreas sem `PROGRESSO.md` próprio, com os commits.
 
 - A busca distingue o mapa ativo dos privados (`8299808`). O tabuleiro sem imagem ganhou uma grade mais legível (`2656e62`). A barra reúne as ferramentas, a ordem destaca o turno atual e Esc cancela o gesto em andamento (`8d10d92`).
 - A ficha guarda favoritos por conta, mesa e personagem no navegador (`ac6f056`). O painel redimensionável abre o combate rápido com acesso à ficha completa, aos recursos e às rolagens (`52fa50b`).
+- **2026-12-21 — Botões de tamanho da ficha no tablet.** Num tablet, os botões compacto, normal e expandido não mudavam nada: o modo vinha da largura, e a largura era limitada à tela menos 480 px, o que dava a mesma largura nos três. O modo passou a ser guardado à parte, e o mapa reserva no máximo 40% da tela (`5687044`, `79bdf57`).
 - O [plano de UX](PLANO-UX.md) reserva para a etapa 7 os moldes de magia, o alcance dos ataques, a centralização da câmera e os efeitos de cura e dano nos tokens (`8cf1312`).
 
 ## Iniciativa — preparação e condução do encontro
