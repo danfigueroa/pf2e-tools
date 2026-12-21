@@ -1,3 +1,4 @@
+import type { MonsterActions } from '../monsterAttack'
 import { armorClass } from '../resolution'
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -51,6 +52,7 @@ import { pop, pulseAnimation, useArmed, useReducedMotion, type Pulse } from '../
 import { tr } from '../../../i18n'
 
 interface Props {
+    monsterActions?: MonsterActions
     view: CombatantView
     token?: string
     compact: boolean
@@ -83,7 +85,7 @@ interface Props {
 }
 
 export const CombatantCard = ({
-    view, token, compact, expanded, onExpand,
+    monsterActions, view, token, compact, expanded, onExpand,
     selected,
     onToggleSelect,
     onSetInitiative,
@@ -384,7 +386,7 @@ export const CombatantCard = ({
                 <CombatantPersistent persistent={view.persistent} onChange={view.setPersistent} />
 
                 {npc && aonName && sheetOpen && (
-                    <CombatantSheet npc={npc} aonName={aonName} modified={view.mods.active.length > 0} />
+                    <CombatantSheet actions={monsterActions} npc={npc} aonName={aonName} modified={view.mods.active.length > 0} />
                 )}
 
                 {(combatant.defenseNotes?.length || npc?.traits?.length) ? (

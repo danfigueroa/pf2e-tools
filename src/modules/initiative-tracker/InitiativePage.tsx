@@ -1,6 +1,6 @@
 import { useTableRolls } from '../../services/rolls'
 import { useRole } from '../../services/auth'
-import type { TableRoll } from '../../dice/tableRoll'
+import { monsterAttack, type DamageProposal } from './monsterAttack'
 import { recentDamage } from './resolution'
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import {
@@ -102,7 +102,7 @@ export const InitiativePage = () => {
 
     const { isGm } = useRole()
     const { rolls } = useTableRolls()
-    const [proposal, setProposal] = useState<TableRoll | undefined>()
+    const [proposal, setProposal] = useState<DamageProposal | undefined>()
     const [reviewed, setReviewed] = useState<string[]>([])
     const [selected, setSelected] = useState<Set<string>>(new Set())
     const [compact, setCompact] = useState(false)
@@ -502,6 +502,19 @@ export const InitiativePage = () => {
                         <CombatantCard
                             key={view.combatant.id}
                             view={view}
+                            monsterActions={isGm && state.combatId && state.activeId && view.combatant.kind === 'npc' ? {
+                                targets: state.combatants,
+                                attack: (id, strike) => {
+                                    const attack = monsterAttack(state.combatId!, view.combatant.name, id, strike)
+                                    if (!attack) {
+                                        setToast({ text: tr('Fórmula não reconhecida. Use dano manual.', 'Unknown formula. Use manual damage.') })
+                                        return
+                                    }
+                                    setProposal(attack)
+                                    setSelected(new Set([id]))
+                                    setDialog('damage')
+                                },
+                            } : undefined}
                             token={view.combatant.kind === 'pc' ? party.snapshot[view.combatant.slug]?.token : view.combatant.tokenImage}
                             compact={compact}
                             expanded={expanded.has(view.combatant.id)}

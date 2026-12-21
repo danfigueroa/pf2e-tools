@@ -1,4 +1,4 @@
-import type { TableRoll } from '../../../dice/tableRoll'
+import type { DamageProposal } from '../monsterAttack'
 import { Button, MenuItem, Stack, TextField, Typography } from '@mui/material'
 import { useState } from 'react'
 import { useTableRolls } from '../../../services/rolls'
@@ -21,7 +21,7 @@ function field(label: string, value: string, change: (v: string) => void, signed
         }} />
 }
 
-export function useTargetChecks(targets: CombatantView[], setAmount: (v: string) => void, proposal?: TableRoll) {
+export function useTargetChecks(targets: CombatantView[], setAmount: (v: string) => void, proposal?: DamageProposal) {
     const [mode, setMode] = useState<Mode>(proposal?.check ? 'strike' : proposal ? 'choose' : 'direct')
     const [checks, setChecks] = useState<Record<string, Check>>(() =>
         proposal?.check && targets.length === 1 ? {

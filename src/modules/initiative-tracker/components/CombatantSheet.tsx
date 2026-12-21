@@ -1,3 +1,5 @@
+import type { MonsterActions } from '../monsterAttack'
+import { DAMAGE_TYPES } from '../defenses'
 // A ficha completa do monstro, aberta dentro do cartão do combate.
 //
 // O mestre já escolheu esta criatura na AON; abrir outra aba no meio do turno
@@ -15,7 +17,7 @@
 // componente só existe enquanto aberto, e reabrir bate no cache — instantâneo.
 
 import { useEffect, useState } from 'react'
-import { Alert, Box, Button, CircularProgress, Stack, Typography } from '@mui/material'
+import { Alert, Box, Button, MenuItem, TextField, CircularProgress, Stack, Typography } from '@mui/material'
 import { OpenInNew as LinkIcon } from '@mui/icons-material'
 import { ink } from '../../../theme'
 import { fetchMonster } from '../../../services/monster'
@@ -26,6 +28,7 @@ import type { NpcCombatant } from '../types'
 import { tr } from '../../../i18n'
 
 interface Props {
+    actions?: MonsterActions
     npc: NpcCombatant
     /** Nome na AON, já resolvido por `aonNameOf`. */
     aonName: string
@@ -33,7 +36,8 @@ interface Props {
     modified: boolean
 }
 
-export function CombatantSheet({ npc, aonName, modified }: Props) {
+export function CombatantSheet({ npc, aonName, modified, actions }: Props) {
+    const [target, setTarget] = useState('')
     const [monster, setMonster] = useState<ScaledMonster | null>(null)
     const [failed, setFailed] = useState(false)
 
@@ -80,8 +84,21 @@ export function CombatantSheet({ npc, aonName, modified }: Props) {
         )
     }
 
+    const strikes = monster.strikes.filter(s => s.damageFormula && !s.damage?.riders && DAMAGE_TYPES.some(t => t === s.damage?.type))
+    const chosen = actions?.targets.some(t => t.id === target) ? target : ''
     return (
         <Box sx={{ mt: 1 }}>
+            {actions && strikes.length > 0 && <Stack spacing={1} sx={{ py: 1 }}>
+                <TextField select size="small" label={tr('Alvo do golpe', 'Strike target')} value={chosen} onChange={e => setTarget(e.target.value)}>
+                    {actions.targets.map(t => <MenuItem key={t.id} value={t.id}>{t.name}</MenuItem>)}
+                </TextField>
+                <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+                    {strikes.map((strike, i) => <Button key={i} variant="outlined" disabled={!chosen}
+                        onClick={() => actions.attack(chosen, strike)}>
+                        {tr('Rolar', 'Roll')} · {strike.name} · {strike.damageFormula}
+                    </Button>)}
+                </Box>
+            </Stack>}
             {/* A ficha é a REFERÊNCIA publicada, não o estado vivo: ela traz a
                 CA impressa, enquanto o cartão acima mostra a CA já com as
                 condições. Enquanto não há condição os dois números são o mesmo
