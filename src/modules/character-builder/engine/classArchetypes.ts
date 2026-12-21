@@ -10,6 +10,9 @@ export const WAR_MAGE = 'archetype:archetype-331'
 export const PALATINE_DETECTIVE = 'archetype:archetype-306'
 export const RUNELORD = 'archetype:archetype-303'
 export const WARRIOR_OF_LEGEND = 'archetype:archetype-286'
+export const SENESCHAL = 'archetype:archetype-284'
+/** Manifest will (War of Immortals pg. 63), o truque de maldição do Seneschal no lugar do patrono. */
+export const MANIFEST_WILL = 'spell:spell-2147'
 /** Fraqueza amaldiçoada do Warrior of Legend (War of Immortals pg. 66): escolha entre os três tipos físicos. */
 export const CURSED_WEAKNESS = 'class-archetype:weakness'
 export const CURSED_WEAKNESS_TYPES = ['bludgeoning', 'piercing', 'slashing'] as const
@@ -38,6 +41,8 @@ export const CLASS_ARCHETYPES: Record<string, ClassArchetype> = {
     [RUNELORD]: { className: 'Wizard', dedication: 'feat:feat-7482', subclass: 'arcane-school:arcane-school-25' },
     // War of Immortals pg. 66 (Archetypes.aspx?ID=286).
     [WARRIOR_OF_LEGEND]: { className: 'Fighter', dedication: 'feat:feat-7261' },
+    // War of Immortals pg. 62 (Archetypes.aspx?ID=284).
+    [SENESCHAL]: { className: 'Witch', dedication: 'feat:feat-7247' },
 }
 
 /** O arquétipo cuja subclasse é esta (a subclasse só vale com ele). */

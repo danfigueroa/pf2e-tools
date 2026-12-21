@@ -684,6 +684,8 @@ var WAR_MAGE = "archetype:archetype-331";
 var PALATINE_DETECTIVE = "archetype:archetype-306";
 var RUNELORD = "archetype:archetype-303";
 var WARRIOR_OF_LEGEND = "archetype:archetype-286";
+var SENESCHAL = "archetype:archetype-284";
+var MANIFEST_WILL = "spell:spell-2147";
 var CURSED_WEAKNESS = "class-archetype:weakness";
 var CURSED_WEAKNESS_TYPES = ["bludgeoning", "piercing", "slashing"];
 var DIEHARD = "feat:feat-5140";
@@ -699,7 +701,9 @@ var CLASS_ARCHETYPES = {
   // Rival Academies pg. 114 (Archetypes.aspx?ID=303): a School of Thassilonian Rune Magic como escola arcana.
   [RUNELORD]: { className: "Wizard", dedication: "feat:feat-7482", subclass: "arcane-school:arcane-school-25" },
   // War of Immortals pg. 66 (Archetypes.aspx?ID=286).
-  [WARRIOR_OF_LEGEND]: { className: "Fighter", dedication: "feat:feat-7261" }
+  [WARRIOR_OF_LEGEND]: { className: "Fighter", dedication: "feat:feat-7261" },
+  // War of Immortals pg. 62 (Archetypes.aspx?ID=284).
+  [SENESCHAL]: { className: "Witch", dedication: "feat:feat-7247" }
 };
 var archetypeOfSubclass = (id) => id ? Object.entries(CLASS_ARCHETYPES).find(([, a]) => a.subclass === id)?.[0] : void 0;
 function selectedClassArchetype(choice, cls) {
@@ -5106,7 +5110,15 @@ function compileCasters(state, cls, ctx, pending, warnings, used) {
   }
   const accessible = [];
   let patronChoice;
-  if (slug === "witch") {
+  if (slug === "witch" && ctx.classArchetype === SENESCHAL) {
+    if (book) {
+      book.spells = (book.spells ?? 0) + 1;
+      book.note = tr(
+        "Uma das magias de 1\xBA rank \xE9 a que o familiar aprende no lugar da li\xE7\xE3o do patrono (comum, \xE0 sua escolha).",
+        "One of the 1st-rank spells is the one your familiar learns instead of your patron's lesson (common, your choice)."
+      );
+    }
+  } else if (slug === "witch") {
     const patron = subclasses.find((e) => e.type === "patron");
     const options2 = (PATRON_SPELLS[patron?.aon?.id ?? ""] ?? []).map((id) => `spell:spell-${id}`);
     if (patron && options2.length) {
@@ -7487,7 +7499,8 @@ function compileSnapshot(state, baseCtx) {
     deity,
     spells,
     spellByName: (name) => rules.byName(name, "spell"),
-    taken: feats.taken.map((t) => t.entry)
+    taken: feats.taken.map((t) => t.entry),
+    classArchetype: archetypeId
   }, pending, warnings, used);
   casters.push(...compileArchetypeCasters(state, feats.taken, {
     level,
@@ -7524,10 +7537,15 @@ function compileSnapshot(state, baseCtx) {
   const focusSources = [
     // O id do catálogo é `tipo:aon_id`: a característica vale mesmo fora das listas carregadas.
     ...(c?.features ?? []).map((f) => ({ aon: f.id?.split(":")[1], name: f.name, level: f.level })),
-    ...classChoices.flatMap((slot) => slot.chosen && slot.type !== "apparition" ? [{ aon: slot.chosen.split(":")[1], name: rules.get(slot.chosen)?.name ?? slot.chosen, level: slot.level, subclass: true }] : []),
-    ...feats.taken.filter((t) => t.entry.type !== "apparition").map((t) => ({ aon: t.entry.aon?.id, name: t.entry.name, level: 0 }))
+    // O Seneschal perde o truque de maldição do patrono (War of Immortals pg. 62); o manifest will entra abaixo.
+    ...classChoices.flatMap((slot) => slot.chosen && slot.type !== "apparition" && !(archetypeId === SENESCHAL && slot.type === "patron") ? [{ aon: slot.chosen.split(":")[1], name: rules.get(slot.chosen)?.name ?? slot.chosen, level: slot.level, subclass: true }] : []),
+    ...feats.taken.filter((t) => t.entry.type !== "apparition" && !(archetypeId === SENESCHAL && t.entry.type === "patron")).map((t) => ({ aon: t.entry.aon?.id, name: t.entry.name, level: 0 }))
   ];
   const grants = focusGrants(state, focusSources, level, (id) => rules.get(id), pending, used, missingRefs);
+  if (archetypeId === SENESCHAL) {
+    if (!rules.get(MANIFEST_WILL)) missingRefs.add(MANIFEST_WILL);
+    grants.granted.push({ id: MANIFEST_WILL, from: "Seneschal" });
+  }
   for (const e of primary) {
     const vessel = APPARITIONS[e.aon?.id ?? e.id.split(":")[1]]?.vessel;
     if (!vessel) continue;

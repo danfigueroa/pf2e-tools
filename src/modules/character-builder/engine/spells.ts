@@ -7,7 +7,7 @@ import { APPARITIONS, APPARITION_CASTER, apparitionSpellId } from './animist'
 // - Foco (Player Core pg. 298): pool = número de magias de foco que gastam ponto, até 3; truques de foco não contam.
 //   Magias de foco e truques são elevados à metade do nível, arredondada para cima.
 import { innateGrants } from './innateSupplement'
-import { BATTLE_CREED, BLOODRAGER, CLASS_ARCHETYPES } from './classArchetypes'
+import { BATTLE_CREED, BLOODRAGER, CLASS_ARCHETYPES, SENESCHAL } from './classArchetypes'
 import { FOCUS_GRANTS } from './focusGrants.gen'
 import { tr } from '../../../i18n'
 import type { BuildState, CasterChoices } from '../types'
@@ -320,6 +320,8 @@ export function compileCasters(state: BuildState, cls: RuleEntry | undefined, ct
     spells?: (id: string) => RuleEntry | undefined
     spellByName?: (name: string) => RuleEntry | undefined
     taken?: RuleEntry[]
+    /** Arquétipo de classe escolhido no 1º nível (Seneschal troca a lição do patrono). */
+    classArchetype?: string
 }, pending: Pending[], warnings: Warning[], used: Set<string>): Caster[] {
     const casting = cls?.class?.casting
     if (!cls || !casting) return []
@@ -398,7 +400,15 @@ export function compileCasters(state: BuildState, cls: RuleEntry | undefined, ct
     }
     const accessible: string[] = []
     let patronChoice: Caster['patronChoice']
-    if (slug === 'witch') {
+    if (slug === 'witch' && ctx.classArchetype === SENESCHAL) {
+        // War of Immortals pg. 62: "Instead of your patron's lesson … your familiar learns one common 1st-rank spell of your
+        // choice from your spell list": a magia da lição vira mais uma escolha livre do familiar.
+        if (book) {
+            book.spells = (book.spells ?? 0) + 1
+            book.note = tr('Uma das magias de 1º rank é a que o familiar aprende no lugar da lição do patrono (comum, à sua escolha).',
+                'One of the 1st-rank spells is the one your familiar learns instead of your patron\'s lesson (common, your choice).')
+        }
+    } else if (slug === 'witch') {
         const patron = subclasses.find((e) => e.type === 'patron')
         const options = (PATRON_SPELLS[patron?.aon?.id ?? ''] ?? []).map((id) => `spell:spell-${id}`)
         if (patron && options.length) {

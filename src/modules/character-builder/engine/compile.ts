@@ -22,7 +22,7 @@ import { archetypeFamily, compileFeats, featHistory, ownedPredicate, rankTarget,
 import type { PrereqContext } from './prereqs'
 import { checkSpellChoices, compileArchetypeCasters, compileCasters, compileFocus, compileInnate, CLASS_FOCUS, focusGrants, focusPoolExtras, FOCUS_TRADITION_CHOICE, type FocusInfo } from './spells'
 import {
-    ADVANCED_SCHOOL_SPELL, adjustedClass, archetypeOfSubclass, AVENGER, BATTLE_CREED, BLOODRAGER, LIGHT_MORTAR, chosenSubclasses, DEITY_SUBCLASSES, subclassAdjustedClass, SUBCLASS_CLASS_DC, SUBCLASS_DEDICATIONS, SUBCLASS_GRANTS, VINDICATION, CLASS_ARCHETYPE, CLASS_ARCHETYPES, CURSED_WEAKNESS, CURSED_WEAKNESS_TYPES, DIEHARD, PALATINE_DETECTIVE, WARRIOR_OF_LEGEND,
+    ADVANCED_SCHOOL_SPELL, adjustedClass, archetypeOfSubclass, AVENGER, BATTLE_CREED, BLOODRAGER, LIGHT_MORTAR, chosenSubclasses, DEITY_SUBCLASSES, subclassAdjustedClass, SUBCLASS_CLASS_DC, SUBCLASS_DEDICATIONS, SUBCLASS_GRANTS, VINDICATION, CLASS_ARCHETYPE, CLASS_ARCHETYPES, CURSED_WEAKNESS, CURSED_WEAKNESS_TYPES, DIEHARD, MANIFEST_WILL, PALATINE_DETECTIVE, SENESCHAL, WARRIOR_OF_LEGEND,
     QUICK_IDENTIFICATION, RUNELORD, selectedClassArchetype, WAR_MAGE,
 } from './classArchetypes'
 import { armorClass, BULK_LIMIT_BONUS, compileEquipment, GROUP_FEATURES } from './equipment'
@@ -989,7 +989,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     const subclassSlots = Object.fromEntries(classChoices.flatMap((slot) => slot.chosen ? [[slot.chosen, slot.key]] : []))
     const casters = compileCasters(state, cls, {
         level, keyAttribute, mod, spellRank: proficiency.spell, table: ctx.tables?.spellSlots, subclasses, subclassSlots,
-        deity, spells, spellByName: (name) => rules.byName(name, 'spell'), taken: feats.taken.map((t) => t.entry),
+        deity, spells, spellByName: (name) => rules.byName(name, 'spell'), taken: feats.taken.map((t) => t.entry), classArchetype: archetypeId,
     }, pending, warnings, used)
     casters.push(...compileArchetypeCasters(state, feats.taken, {
         level, mod, keyAttribute, spellRank: proficiency.spell, classArchetype: archetypeId, table: ctx.tables?.spellSlots?.archetype, classByName: (n) => rules.byName(n, 'class'),
@@ -1020,10 +1020,17 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     const focusSources = [
         // O id do catálogo é `tipo:aon_id`: a característica vale mesmo fora das listas carregadas.
         ...(c?.features ?? []).map((f) => ({ aon: f.id?.split(':')[1], name: f.name, level: f.level })),
-        ...classChoices.flatMap((slot) => slot.chosen && slot.type !== 'apparition' ? [{ aon: slot.chosen.split(':')[1], name: rules.get(slot.chosen)?.name ?? slot.chosen, level: slot.level, subclass: true }] : []),
-        ...feats.taken.filter((t) => t.entry.type !== 'apparition').map((t) => ({ aon: t.entry.aon?.id, name: t.entry.name, level: 0 })),
+        // O Seneschal perde o truque de maldição do patrono (War of Immortals pg. 62); o manifest will entra abaixo.
+        ...classChoices.flatMap((slot) => slot.chosen && slot.type !== 'apparition' && !(archetypeId === SENESCHAL && slot.type === 'patron')
+            ? [{ aon: slot.chosen.split(':')[1], name: rules.get(slot.chosen)?.name ?? slot.chosen, level: slot.level, subclass: true }] : []),
+        ...feats.taken.filter((t) => t.entry.type !== 'apparition' && !(archetypeId === SENESCHAL && t.entry.type === 'patron'))
+            .map((t) => ({ aon: t.entry.aon?.id, name: t.entry.name, level: 0 })),
     ]
     const grants = focusGrants(state, focusSources, level, (id) => rules.get(id), pending, used, missingRefs)
+    if (archetypeId === SENESCHAL) {
+        if (!rules.get(MANIFEST_WILL)) missingRefs.add(MANIFEST_WILL)
+        grants.granted.push({ id: MANIFEST_WILL, from: 'Seneschal' })
+    }
     for (const e of primary) {
         const vessel = APPARITIONS[e.aon?.id ?? e.id.split(':')[1]]?.vessel
         if (!vessel) continue
