@@ -116,6 +116,23 @@ export function partTypes(components: ScaledComponent[], extraType?: string): st
     })
 }
 
+/**
+ * O tipo canônico de cada parcela do Golpe (`rollStrikeDamage` + `fitParts`): a arma e cada dano extra ligado.
+ * Precisão é do mesmo tipo do ataque que ela aumenta (AON 2301). Arma de tipo duplo ou desconhecido fica ''.
+ */
+export function strikePartTypes(weaponType: string | undefined, extras: ReadonlyArray<{ type: string; precision: boolean; persistent: boolean }>): string[] {
+    const weapon = weaponType && CANONICAL_TYPE.test(weaponType) ? weaponType : ''
+    const fake: RolledPart[] = [{ label: weapon, dice: [], flat: 0, total: 0 },
+        ...extras.map((e): RolledPart => {
+            const type = e.precision ? weapon : e.type.toLowerCase()
+            return { label: CANONICAL_TYPE.test(type) ? type : '', dice: [], flat: 0, total: 0, persistent: e.persistent }
+        })]
+    return fitParts(fake).map((p) => {
+        const set = new Set(p.label.split(' + '))
+        return set.size === 1 ? [...set][0] : ''
+    })
+}
+
 function d20Check(parts: CheckPart[], mythic: boolean): NonNullable<TableRoll['check']> {
     const d20 = rollDie(20)
     const mod = sum(parts)

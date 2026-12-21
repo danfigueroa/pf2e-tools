@@ -59,7 +59,7 @@ import {
 } from '../strikes'
 import { damageComponents, formatValue, componentLabel, scaleSpell, type ScaledComponent } from '../heightening'
 import { itemDisplayName } from '../customRunes'
-import { MAX_DAMAGE_PARTS, assuranceRoll, checkRoll, partTypes, extraSpellComponents, flurryRoll, isMythicAttackSpell, mapLabel, mythicSpellAttack, raysRoll, treatWoundsRoll, spellRoll, spellstrikeRoll, strikeRoll, withSimplePoison, type SpellAttackInfo } from '../rolls'
+import { MAX_DAMAGE_PARTS, assuranceRoll, checkRoll, partTypes, strikePartTypes, extraSpellComponents, flurryRoll, isMythicAttackSpell, mapLabel, mythicSpellAttack, raysRoll, treatWoundsRoll, spellRoll, spellstrikeRoll, strikeRoll, withSimplePoison, type SpellAttackInfo } from '../rolls'
 import type { TableRoll } from '../../../dice/tableRoll'
 import { RollFrame, RollTitle } from './RollFrame'
 import { CASCADE_TYPES, hasLaughingShadow, hasSpellstrike, isStudiousSpell, laughingShadowDamage, withLaughingShadow } from '../magus'
@@ -894,8 +894,11 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
     const actionCostNow = asReaction ? 0 : spellstriking || aiming ? 2 : 1
     // O Flurry e o Ki Strike são ações próprias (não são "Golpe ou Andar"): a ação extra do Acelerado não os paga.
     const targets = useCombatTargets(who.slug, flurrying || spellstriking ? null : 'strike')
+    // Com dano extra (runa, Ataque Furtivo), o tipo de cada parcela: a Iniciativa aplica cada fraqueza e resistência.
+    const strikeTypes = plan.extras.length ? strikePartTypes(physicalType(strike.damageType), plan.extras) : undefined
     const send = useSend(mythicPoints, onClose, targets.targeting && {
         ...targets.targeting, damageType: physicalType(strike.damageType),
+        ...(strikeTypes?.some(Boolean) ? { types: strikeTypes } : {}),
     })
     const actionKind: ActionKind = spellstriking || aiming || flurrying || kiOn ? 'any' : 'move-attack'
     // Aplicar o veneno custa 1 ação à parte (paga primeiro, de qualquer tipo); o Golpe vem depois.

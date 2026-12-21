@@ -436,6 +436,11 @@ for (let i = 0; i < 200; i++) {
     const many = Array.from({ length: 10 }, (_, i) => comp([i % 2 ? 'fire' : 'cold']))
     eq(rolls.partTypes(many).length, 8, 'junção de parcelas acompanha fitParts')
     eq(rolls.partTypes(many)[7], '', 'parcela juntada de tipos diferentes')
+    // Golpe: arma + runa de fogo + Ataque Furtivo (precisão herda o tipo da arma) + persistente.
+    const st = rolls.strikePartTypes('slashing', [{ type: 'fire', precision: false, persistent: false },
+        { type: 'precision', precision: true, persistent: false }, { type: 'bleed', precision: false, persistent: true }])
+    eq(JSON.stringify(st), JSON.stringify(['slashing', 'fire', 'slashing', 'bleed']), 'tipos do Golpe por parcela')
+    eq(rolls.strikePartTypes(undefined, [{ type: 'fire', precision: true, persistent: false }])[1], '', 'precisão de arma de tipo desconhecido')
 }
 // Teste não tem piso: d20 com penalidade grande pode dar negativo.
 const neg = rolls.checkRoll(who, 'X', [{ label: 'Penalidade', value: -30, kind: 'other' }], null)
