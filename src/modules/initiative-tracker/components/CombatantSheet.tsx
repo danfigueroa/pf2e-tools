@@ -16,7 +16,7 @@ import { DAMAGE_TYPES } from '../defenses'
 // AON, pela mesma razão que `pcFromBuild` não guarda o `BuildInfo` inteiro. O
 // componente só existe enquanto aberto, e reabrir bate no cache — instantâneo.
 
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Alert, Box, Button, MenuItem, TextField, CircularProgress, Stack, Typography } from '@mui/material'
 import { OpenInNew as LinkIcon } from '@mui/icons-material'
 import { ink } from '../../../theme'
@@ -26,6 +26,9 @@ import { MonsterStatBlock } from '../../monster-scaler/components/MonsterStatBlo
 import type { ScaledMonster } from '../../monster-scaler/types'
 import type { NpcCombatant } from '../types'
 import { tr } from '../../../i18n'
+
+// O leitor de magias (elevação, ações variáveis) só desce quando o mestre abre a ficha de um monstro em combate.
+const MonsterCastPanel = lazy(() => import('./MonsterCastPanel'))
 
 interface Props {
     actions?: MonsterActions
@@ -99,6 +102,7 @@ export function CombatantSheet({ npc, aonName, modified, actions }: Props) {
                     </Button>)}
                 </Box>
             </Stack>}
+            {actions && <Suspense fallback={null}><MonsterCastPanel monster={monster} actions={actions} /></Suspense>}
             {/* A ficha é a REFERÊNCIA publicada, não o estado vivo: ela traz a
                 CA impressa, enquanto o cartão acima mostra a CA já com as
                 condições. Enquanto não há condição os dois números são o mesmo

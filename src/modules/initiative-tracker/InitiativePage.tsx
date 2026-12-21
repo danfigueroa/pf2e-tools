@@ -768,6 +768,16 @@ export const InitiativePage = () => {
                                     setSelected(new Set([id]))
                                     setDialog('damage')
                                 },
+                                cast: (ids, cast) => {
+                                    // Só ao clicar: o leitor de magias mora no chunk do painel.
+                                    void import('./monsterCast').then(({ castProposal }) => {
+                                        const next = castProposal(state.combatId!, view.combatant.name, cast, ids)
+                                        if (!next) return
+                                        setProposal(next)
+                                        setSelected(new Set(ids))
+                                        setDialog('damage')
+                                    })
+                                },
                             } : undefined}
                             token={view.combatant.kind === 'pc' ? party.snapshot[view.combatant.slug]?.token : view.combatant.tokenImage}
                             compact={compact}

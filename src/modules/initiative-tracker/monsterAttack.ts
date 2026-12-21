@@ -4,6 +4,8 @@ import type { ScaledStrike } from '../monster-scaler/types'
 import { parseFormula, rollFormulaDetailed, rollMemorial } from './dice'
 import { DAMAGE_TYPES, damageTypeLabel, type DamageType } from './defenses'
 import type { Degree } from './resolution'
+import type { MonsterCast } from './monsterCast'
+import { OUTCOME_LABELS } from './damage'
 import { HP_COLOR } from '../../theme'
 
 export type DamageProposal = Pick<TableRoll, 'id' | 'by' | 'title' | 'sub' | 'damage' | 'check' | 'targeting'>
@@ -12,6 +14,7 @@ export type DamageProposal = Pick<TableRoll, 'id' | 'by' | 'title' | 'sub' | 'da
 export interface MonsterActions {
     targets: { id: string; name: string }[]
     attack: (target: string, strike: ScaledStrike) => void
+    cast: (targets: string[], cast: MonsterCast) => void
 }
 
 /** Prévia privada do GM. O bônus publicado nunca vai ao feed da mesa. */
@@ -41,11 +44,13 @@ const ATTACK_DEGREE: Record<Degree, string> = {
 }
 
 /**
- * O ataque de monstro aplicado, como a mesa o vê no feed: bônus, dados, alvo, grau e dano aplicado (decisão da mesa:
+ * O ataque, a magia ou a habilidade de monstro já aplicada, como a mesa o vê no feed: bônus, dados, alvo, grau e dano aplicado (decisão da mesa:
  * o bônus pode aparecer). Sem `targeting` nem `slug`: não vira ação de combate nem conta para personagem.
  */
 export function monsterFeedRoll(proposal: DamageProposal, lines: Array<{ name: string; degree?: Degree; damage: number }>): TableRoll {
-    const note = '→ ' + lines.map(l => `${l.name}${l.degree ? ` (${ATTACK_DEGREE[l.degree]})` : ''}: ${l.damage}`).join(' · ')
+    // Na salvaguarda o grau é o de quem se defende: "sucesso crítico", nunca "acerto crítico".
+    const degree = (d: Degree) => proposal.check ? ATTACK_DEGREE[d] : OUTCOME_LABELS[d].toLowerCase()
+    const note = '→ ' + lines.map(l => `${l.name}${l.degree ? ` (${degree(l.degree)})` : ''}: ${l.damage}`).join(' · ')
     return {
         id: proposal.id, at: Date.now(), by: proposal.by.slice(0, 40), color: HP_COLOR, title: proposal.title.slice(0, 60),
         note: note.slice(0, 300),

@@ -1,4 +1,4 @@
-import rules from './combatSpellRules.json'
+import rules from './combatSpellRules.json' with { type: 'json' }
 import type { CastFamily, CastSupport, SaveKey } from './castPlan'
 
 // Gerado por scripts/combat-spell-matrix.mjs. Nome canônico em inglês, nunca o traduzido.

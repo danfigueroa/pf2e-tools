@@ -80,6 +80,59 @@ assert.ok(preview.damage.total >= 5 && preview.damage.total <= 15)
 assert.equal(preview.targeting.ids[0], player.id)
 assert.equal(monsterAttack(first.combatId, 'Teste', player.id, { ...bite, damage: { ...bite.damage, riders: 'plus poison' } }), null)
 console.log('Golpe da criatura OK')
+
+{
+    const M = await import('../src/modules/initiative-tracker/monsterCast.ts')
+    const { monsterFeedRoll } = await import('../src/modules/initiative-tracker/monsterAttack.ts')
+    const ability = (text, actions = 'Two Actions') => M.monsterAbilityCasts({ name: 'Teste', text, actions })
+    const brief = (casts) => casts.map(c => `${c.formulas.join('+')} ${c.type} ${c.save.key} ${c.save.dc}`)
+    // Textos da AON: Ancient Black Dragon, baforada com persistente à parte, tropa por ações.
+    assert.deepEqual(brief(ability("The dragon breathes a spray of acid that deals 17d6 acid damage in a 100-foot line (DC 39 basic Reflex save). It can't use Breath Weapon again for 1d4 rounds.")), ['17d6 acid reflex 39'])
+    assert.deepEqual(brief(ability('The creature takes 3d12+10 piercing damage plus 1d4 persistent bleed damage (DC 33 basic Fortitude save).')), ['3d12+10 piercing fortitude 33'])
+    assert.deepEqual(brief(ability('A cloud deals 7d6 negative damage (DC 24 basic Fortitude save).')), ['7d6 void fortitude 24'])
+    const troop = 'Each enemy in a 5-foot emanation (DC 21 basic Reflex save). The damage depends on the number of actions. 1d8 bludgeoning damage 2d8+5 bludgeoning damage 2d8+10 bludgeoning damage'
+    assert.deepEqual(brief(ability(troop, 'Single Action to Three Actions')), ['1d8 bludgeoning reflex 21', '2d8+5 bludgeoning reflex 21', '2d8+10 bludgeoning reflex 21'])
+    // Fora: dois tipos, tipo à escolha, só persistente, número por alvo, salvaguarda não básica, duas CDs, tropa sem ações lidas.
+    for (const text of ['It deals 5d6 fire damage and 3d12 bludgeoning damage (DC 28 basic Reflex save).',
+        'A volley deals 2d8+4 piercing or bludgeoning damage with a DC 25 basic Reflex save.',
+        'Each enemy takes 1d6 persistent bleed damage (DC 16 basic Reflex save).',
+        'It takes 5d6 slashing damage for each limb (maximum 15d6), with a DC 30 basic Fortitude save.',
+        'It deals 5d6 fire damage (DC 28 Reflex save).',
+        'It deals 5d6 fire damage (DC 28 basic Reflex save). Later it deals 5d6 fire damage (DC 30 basic Will save).', troop]) {
+        assert.deepEqual(ability(text), [], text)
+    }
+
+    const block = (names) => [{ kind: 'innate', dc: 30, attack: 22, groups: [{ kind: 'rank', rank: 6, label: null, spells: names.map(name => ({ name, note: null })) },
+        { kind: 'constant', rank: 6, label: null, spells: [{ name: 'Fireball', note: null }] }] }]
+    // Medo (grau a grau) e cura não entram; constante não se conjura.
+    assert.deepEqual(M.monsterSpells(block(['Fireball', 'Fear', 'Heal', 'Harm', 'Chain Lightning'])).map(s => s.name), ['Fireball', 'Harm', 'Chain Lightning'])
+    const part = (types, count, faces, id = 0) => ({ id, kind: 'damage', formula: `${count}d${faces}`, types, persistent: false, count, faces, flat: 0, nth: 0, occurrences: 1 })
+    const text = (components, rest) => ({ name: 'x', level: 6, description: 'x', scaling: { components, rules: [] }, heightenedEntries: [], actions: 'Two Actions', traits: [], ...rest })
+    const cast = (name, t, actions = null, missiles, type) => {
+        const s = M.monsterSpells(block([name]))[0]
+        return M.monsterSpellCast(s, t, actions, M.spellParts(s, t, actions).on, missiles, type)
+    }
+    const bolt = cast('Chain Lightning', text([part(['electricity'], 8, 12)], { defense: 'Reflexos básico' }))
+    assert.deepEqual([bolt.save, bolt.chain, bolt.maxTargets], [{ key: 'reflex', dc: 30 }, true, null])
+    const both = text([part(['bludgeoning'], 2, 8), part(['cold'], 2, 6, 1)], { defense: 'basic Reflex' })
+    assert.equal(cast('Fireball', both), null)
+    const thrown = text([part(['bludgeoning', 'piercing', 'slashing'], 7, 6)], { traits: ['attack'] })
+    assert.deepEqual([cast('Telekinetic Projectile', thrown).type, cast('Telekinetic Projectile', thrown, null, 1, 'slashing').type, cast('Telekinetic Projectile', thrown).attack], ['bludgeoning', 'slashing', 22])
+    const range = { actions: 'Single Action to Three Actions' }
+    const barrage = cast('Force Barrage', text([part(['force'], 1, 4)], range), 3, 4)
+    assert.deepEqual([barrage.formulas, barrage.save, barrage.attack], [['1d4+1', '1d4+1', '1d4+1', '1d4+1'], undefined, undefined])
+    assert.deepEqual([1, 3].map(n => { const c = cast('Harm', text([], range), n); return [c.type, c.save.key, c.maxTargets] }), [['void', 'fortitude', 1], ['void', 'fortitude', null]])
+
+    // Prévia privada: alvo a mais não rola; no feed, só depois de aplicada, sem alvos nem CD.
+    assert.equal(M.castProposal(first.combatId, 'Teste', cast('Harm', text([], range), 1), ['a', 'b']), null)
+    const p = M.castProposal(first.combatId, 'Teste', bolt, ['b', 'a'])
+    assert.deepEqual([p.targeting.ids, p.targeting.chain, p.damage.basic, p.check], [['b', 'a'], true, true, undefined])
+    assert.ok(p.damage.total >= 8 && p.damage.total <= 96)
+    const feed = monsterFeedRoll(p, [{ name: 'Ana', degree: 'critSuccess', damage: 0 }])
+    assert.deepEqual([feed.targeting, feed.slug, feed.sub], [undefined, undefined, undefined])
+    assert.ok(/sucesso crítico/.test(feed.note) && !/acerto/.test(feed.note))
+    console.log('Magias e habilidades de criatura OK')
+}
 const { basicDefense, physicalType } = await import('../src/dice/targeting.ts')
 assert.equal(basicDefense('Reflexos básicos'), 'reflex')
 assert.equal(basicDefense('basic Will'), 'will')
