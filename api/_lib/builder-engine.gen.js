@@ -1929,6 +1929,17 @@ function compileFeats(state, slots, rules, ctx, warnings) {
     if ((mods2.ranks[target] ?? 0) < rank) mods2.ranks[target] = rank;
   };
   const owned = [];
+  const siblingPredicateHolds = (predicate, entry2, slot) => {
+    if (!Array.isArray(predicate)) return true;
+    return predicate.every((term) => {
+      if (typeof term !== "string") return true;
+      const sep = term.lastIndexOf(":");
+      const sibling = sep > 0 ? (entry2.rules ?? []).find((r) => r.key === "ChoiceSet" && r.rollOption === term.slice(0, sep)) : void 0;
+      if (!sibling || typeof sibling.flag !== "string") return true;
+      const raw = state.choices[choiceKey(slot, sibling.flag)];
+      return !!raw && "value" in raw && raw.value === term.slice(sep + 1);
+    });
+  };
   const apply = (entry2, slot, slotLevel, depth, limited = false) => {
     const selections = {};
     const hadHuntPrey = hasHuntPrey;
@@ -1940,6 +1951,12 @@ function compileFeats(state, slots, rules, ctx, warnings) {
       if (rule.situational) continue;
       if (limited && !(rule.key === "ActiveEffectLike" && typeof rule.path === "string" && /^system\.skills\./.test(rule.path))) continue;
       if (rule.key === "ChoiceSet" && typeof rule.flag === "string") {
+        if (!siblingPredicateHolds(rule.predicate, entry2, slot)) continue;
+        const itemType = rule.choices && typeof rule.choices === "object" && !Array.isArray(rule.choices) ? rule.choices.itemType : void 0;
+        if (itemType === "spell" || itemType === "weapon" || itemType === "shield") {
+          warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref: slot, message: itemType === "spell" ? tr(`${entry2.name}: a magia escolhida n\xE3o entra sozinha; anote-a na Ficha.`, `${entry2.name}: the chosen spell isn't added automatically; note it on the sheet.`) : tr(`${entry2.name}: o item escolhido n\xE3o entra sozinho; adicione-o no Equipamento.`, `${entry2.name}: the chosen item isn't added automatically; add it in Equipment.`) });
+          continue;
+        }
         const key = choiceKey(slot, rule.flag);
         const raw = state.choices[key];
         const chosen = raw && ("value" in raw ? raw.value : "id" in raw ? raw.id : void 0);

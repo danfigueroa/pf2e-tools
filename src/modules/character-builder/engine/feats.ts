@@ -187,6 +187,21 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
     // Upgrade que depende de ter um talento ou característica (Ranger Expertise: "feat:initiate-warden"): fica para o fim,
     // quando tudo o que o personagem tem já entrou.
     const owned: { path: string; value: unknown; predicate: unknown }[] = []
+    /**
+     * O predicado do ChoiceSet que aponta outra escolha da mesma entrada ("barrows-edge-origin:granted"): vale só com
+     * aquela opção escolhida. Outro predicado (ou a escolha irmã sem `flag`, que o motor não pede) não barra nada.
+     */
+    const siblingPredicateHolds = (predicate: unknown, entry: RuleEntry, slot: string): boolean => {
+        if (!Array.isArray(predicate)) return true
+        return predicate.every((term) => {
+            if (typeof term !== 'string') return true
+            const sep = term.lastIndexOf(':')
+            const sibling = sep > 0 ? (entry.rules ?? []).find((r) => r.key === 'ChoiceSet' && r.rollOption === term.slice(0, sep)) : undefined
+            if (!sibling || typeof sibling.flag !== 'string') return true
+            const raw = state.choices[choiceKey(slot, sibling.flag)]
+            return !!raw && 'value' in raw && raw.value === term.slice(sep + 1)
+        })
+    }
     const apply = (entry: RuleEntry, slot: string, slotLevel: number, depth: number, limited = false) => {
         const selections: Record<string, string> = {}
         const hadHuntPrey = hasHuntPrey
@@ -199,6 +214,18 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
             if (rule.situational) continue
             if (limited && !(rule.key === 'ActiveEffectLike' && typeof rule.path === 'string' && /^system\.skills\./.test(rule.path))) continue
             if (rule.key === 'ChoiceSet' && typeof rule.flag === 'string') {
+                // Escolha que só existe depois de outra da mesma entrada (Barrow's Edge: a arma concedida só com a origem
+                // "granted", Rival Academies pg. 17): sem a outra, não pede nada.
+                if (!siblingPredicateHolds(rule.predicate, entry, slot)) continue
+                const itemType = rule.choices && typeof rule.choices === 'object' && !Array.isArray(rule.choices) ? (rule.choices as { itemType?: unknown }).itemType : undefined
+                if (itemType === 'spell' || itemType === 'weapon' || itemType === 'shield') {
+                    // Magia ou item concedido à escolha (Diverse Mystery, ikon concedido do Exemplar): o motor não concede
+                    // magia nem item por talento; o jogador anota na Ficha ou no Equipamento.
+                    warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: slot, message: itemType === 'spell'
+                        ? tr(`${entry.name}: a magia escolhida não entra sozinha; anote-a na Ficha.`, `${entry.name}: the chosen spell isn't added automatically; note it on the sheet.`)
+                        : tr(`${entry.name}: o item escolhido não entra sozinho; adicione-o no Equipamento.`, `${entry.name}: the chosen item isn't added automatically; add it in Equipment.`) })
+                    continue
+                }
                 const key = choiceKey(slot, rule.flag)
                 const raw = state.choices[key]
                 const chosen = raw && ('value' in raw ? raw.value : 'id' in raw ? raw.id : undefined)

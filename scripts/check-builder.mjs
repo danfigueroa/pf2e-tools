@@ -854,6 +854,10 @@ expect('Cleric conhece a lista divina inteira (Player Core pg. 108)', knownOf('C
     const swashFencer = compileBuild(base({ level: 3, class: { id: find('core/classes', 'Swashbuckler').id, keyAttribute: 'dex' }, choices: { 'class-choice:style': { id: 'style:style-9' } } }), { ...ctxSpells, rules })
     expect('Fencer: treinado em Deception pelo estilo', swashFencer.skills.rank.deception, 1)
     expect('Stylish Tricks: Deception entre as opções do 3º', swashFencer.skillSlots.find((s) => s.key === 'skill-increase-3-stylish')?.options.includes('skill:deception'), true)
+    // Barrow's Edge (Rival Academies pg. 17): a arma concedida é item, não talento; o motor avisa em vez de abrir vaga.
+    const barrow = compileBuild(base({ level: 1, class: { id: find('core/classes', 'Exemplar').id, keyAttribute: 'str' }, choices: { 'class-choice:ikon:1': { id: 'ikon:ikon-2' } } }), { ...ctxSpells, rules })
+    expect("Barrow's Edge: a arma concedida não vira escolha de talento", barrow.featChildren.some((c) => c.key.endsWith('/choice:grantedIkon')), false)
+    expect("Barrow's Edge: a arma concedida avisa", barrow.warnings.some((w) => w.code === 'UNSUPPORTED_EFFECT' && /Barrow's Edge/.test(w.message)), true)
     const imperial = compileBuild(base({ level: 1, class: { id: find('core/classes', 'Sorcerer').id, keyAttribute: 'cha' }, choices: { 'class-choice:bloodline': { id: 'bloodline:bloodline-27' } } }), { ...ctxSpells, rules })
     expect('Imperial: treinado em Arcana e Society pela linhagem', [imperial.skills.rank.arcana, imperial.skills.rank.society], [1, 1])
     expect('a arma favorecida não deixa aviso de efeito não calculado', chosen.warnings.some((w) => w.ref === 'class-deity' && w.code === 'UNSUPPORTED_EFFECT'), false)
