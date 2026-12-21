@@ -108,6 +108,17 @@ begin
     if public.undo_combat_changes('arton-1515',gm,rid||'.1')->>'status' <> 'applied' then raise exception 'desfazer impacto 1'; end if;
     if not exists (select 1 from public.combat_actions where roll_id=rid and phase='undone'
         and result #>> array['applications',rid||'.1','undoneBy'] = gm::text) then raise exception 'fase desfeita'; end if;
+    -- Resultado público: nome vem do encontro; jogador não grava; alvo fora da ação e grau inválido recusados.
+    update public.encounters set state = jsonb_set(jsonb_set(state, '{combatants,1,name}', '"Ogro"'), '{combatants,0,name}', '"Ana"') where mesa='arton-1515' and map_key=mk;
+    if public.note_combat_result('arton-1515',player,rid||'.1','[{"id":"m","degree":"success","damage":12}]') then raise exception 'jogador publicou'; end if;
+    if public.note_combat_result('arton-1515',gm,rid||'.1','[{"id":"x","damage":12}]') then raise exception 'alvo fora'; end if;
+    if public.note_combat_result('arton-1515',gm,rid||'.1','[{"id":"m","degree":"great","damage":12}]') then raise exception 'grau inválido'; end if;
+    if not public.note_combat_result('arton-1515',gm,rid||'.1','[{"id":"m","degree":"success","damage":12},{"id":"p","damage":0}]')
+        then raise exception 'não publicou'; end if;
+    answer := public.combat_results('arton-1515',player);
+    if answer #>> array['0','public',rid||'.1','0','name'] <> 'Ogro' or answer #>> array['0','public',rid||'.1','1','damage'] <> '0'
+        or answer::text ~ '"current"|"ac"|"before"' then raise exception 'público: %', answer; end if;
+    if jsonb_array_length(public.combat_results('arton-1515',gen_random_uuid())) <> 0 then raise exception 'estranho leu'; end if;
     delete from public.rolls where mesa='arton-1515' and id=rid;
     if exists (select 1 from public.combat_targets where roll_id=rid) then raise exception 'alvo órfão'; end if;
 end
