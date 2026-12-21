@@ -5747,6 +5747,7 @@ function resolveItems(state, rules, warnings) {
     };
   });
 }
+var GRADES = ["Minor", "Lesser", "Moderate", "Greater", "Major", "True", "Low-Grade", "Standard-Grade", "High-Grade"];
 function compileEquipment(state, rules, ctx, warnings) {
   const items = resolveItems(state, rules, warnings);
   const str = ctx.mod.str;
@@ -5763,6 +5764,11 @@ function compileEquipment(state, rules, ctx, warnings) {
   const max = Math.floor((10 + str) * factor) + extra;
   if (total > max) warnings.push({ code: "OVER_BULK", level: "warn", ref: "equipment", message: tr(`Volume ${total} passa do m\xE1ximo de ${max} (Player Core pg. 269).`, `Bulk ${total} is over the maximum of ${max} (Player Core pg. 269).`) });
   else if (total > encumberedAt) warnings.push({ code: "ENCUMBERED", level: "warn", ref: "equipment", message: tr(`Volume ${total} acima de ${encumberedAt}: sobrecarregado (desajeitado 1, \u221210 p\xE9s).`, `Bulk ${total} over ${encumberedAt}: encumbered (clumsy 1, \u221210 feet).`) });
+  const ungraded = items.filter((i) => i.entry?.item && !i.entry.item.price && !i.inv.customName && GRADES.some((g) => rules.named(`${i.entry.name} (${g})`).some((e) => !!e.item?.price)));
+  for (const i of ungraded) warnings.push({ code: "ITEM_NO_GRADE", level: "warn", ref: "equipment", message: tr(
+    `${i.name} est\xE1 sem grau: troque pelo grau certo (Minor, Lesser\u2026), que tem pre\xE7o e efeito.`,
+    `${i.name} has no grade: replace it with the right grade (Minor, Lesser\u2026), which has a price and an effect.`
+  ) });
   const invested = items.filter((i) => i.inv.invested).length;
   if (invested > 10) warnings.push({ code: "INVESTED_LIMIT", level: "warn", ref: "equipment", message: tr(`${invested} itens investidos; o limite \xE9 10 (GM Core pg. 219).`, `${invested} invested items; the limit is 10 (GM Core pg. 219).`) });
   const spent = Math.round(items.filter((i) => i.inv.acquired === "bought").reduce((sum, i) => sum + i.price + i.runePrice, 0) * 100) / 100;
@@ -8453,10 +8459,14 @@ function importPathbuilder(b, ctx, opts = {}) {
     return display && !d.includes(n2) && !d.includes(n2.replace(/\s+armor$/, "")) ? display : void 0;
   };
   const LETTER = { B: "Bludgeoning", P: "Piercing", S: "Slashing" };
+  const itemByName = (name) => {
+    const all = rules.named(name).filter((x) => x.item && !x.superseded);
+    return all.find((x) => x.item?.price && x.remaster) ?? all.find((x) => x.item?.price) ?? rules.byName(name);
+  };
   const dexMod = Math.floor((b.abilities.dex - 10) / 2);
   const sheetWeapon = /* @__PURE__ */ new Map();
   for (const w of b.weapons ?? []) {
-    const e = rules.byName(w.name);
+    const e = itemByName(w.name);
     const k = key();
     sheetWeapon.set(k, w);
     const runes = { potency: w.pot || 0, striking: STRIKING2[w.str ?? ""] ?? 0, property: runeIds(w.runes) };
@@ -8479,7 +8489,7 @@ function importPathbuilder(b, ctx, opts = {}) {
     });
   }
   for (const a of b.armor ?? []) {
-    const e = rules.byName(a.name);
+    const e = itemByName(a.name);
     const runes = { potency: a.pot || 0, resilient: RESILIENT2[a.res ?? ""] ?? 0, reinforcing: reinforcing(a.runes), property: runeIds(a.runes) };
     if (e) {
       const invested = !!a.worn && (e.traits ?? []).includes("Invested");
@@ -8502,7 +8512,7 @@ function importPathbuilder(b, ctx, opts = {}) {
     });
   }
   for (const [name, qty, ...rest] of b.equipment ?? []) {
-    const e = rules.byName(name);
+    const e = itemByName(name);
     if (!e) {
       notFound.push(name);
       inventory.push({ key: key(), item: customId(name), qty: qty || 1, acquired: "given", customName: name });

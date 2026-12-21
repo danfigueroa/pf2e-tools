@@ -1959,5 +1959,27 @@ const synthFeat = (id, name, level, archetype, traits = ['Archetype'], extra = {
     expect('patrulheiro 11 (Precision): 2d8 na adaga e no punho', ranger.strikes.map((s) => s.extraDamage), [['2d8 precision'], ['2d8 precision']])
 }
 
+{
+    // Família de itens com grau (GM Core / Player Core 2): a página do grupo não tem preço nem cura. A AON tem duas páginas
+    // do "Elixir of Life" (uma é pai dos graus, a outra não): o catálogo esconde as duas, o motor avisa quem já tem, e a
+    // importação pega o grau com preço de mesmo nome ("Bands of Force" de 500 po, não o grupo).
+    const { catalogItems } = await import('../src/modules/character-builder/components/equipmentModel.ts')
+    const { importPathbuilder } = await import('../src/modules/character-builder/engine/import.ts')
+    const it = (id, name, extra = {}) => ({ id, name, type: 'equipment', level: 1, rarity: 'common', traits: ['Consumable', 'Healing'], aon: { id: id.split(':')[1] }, remaster: true, item: { category: 'Alchemical Items', bulk: 'L', ...extra } })
+    const group = it('item:equipment-3308', 'Elixir of Life')
+    const twin = it('item:equipment-2887', 'Elixir of Life')
+    const lesser = it('item:equipment-3308-3194', 'Elixir of Life (Lesser)', { price: { gp: 30 }, parent: group.id })
+    const bandsGroup = it('item:equipment-3058', 'Bands of Force')
+    const bands = it('item:equipment-3058-2984', 'Bands of Force', { price: { gp: 500 }, parent: bandsGroup.id })
+    const extra = [group, twin, lesser, bandsGroup, bands]
+    expect('catálogo: só os graus com preço, sem as duas páginas do grupo', catalogItems(extra).map((e) => e.name), ['Elixir of Life (Lesser)', 'Bands of Force'])
+    const itemRules = buildRulesIndex([...Object.values(fixture).filter(Array.isArray), extra], fixture['core/languages'])
+    const owned = compileBuild(base({ inventory: [{ key: 'i1', item: twin.id, qty: 2, acquired: 'bought' }, { key: 'i2', item: lesser.id, qty: 1, acquired: 'bought' }] }), { ...ctxSpells, rules: itemRules })
+    expect('motor: o elixir sem grau no inventário avisa, o Lesser não', owned.warnings.filter((w) => w.code === 'ITEM_NO_GRADE').map((w) => w.message.split(' ')[0] + ' ' + w.message.split(' ')[1] + ' ' + w.message.split(' ')[2]), ['Elixir of Life'])
+    const loki = JSON.parse(readFileSync(new URL('../public/characters/loki7.json', import.meta.url), 'utf8')).build
+    const imported = importPathbuilder(loki, { rules: itemRules, mesaRules: castMesa, tables, classOptions: fixture['core/class-features'] }, { reconcile: false }).state
+    expect('importação: Bands of Force vira o grau com preço, não o grupo', imported.inventory.find((i) => /3058/.test(i.item))?.item, bands.id)
+}
+
 console.log(failures === 0 ? `\n${passed} conferências ok.` : `\n${failures} falha(s), ${passed} ok.`)
 process.exit(failures === 0 ? 0 : 1)

@@ -447,10 +447,16 @@ export function importPathbuilder(b: BuildInfo, ctx: CompileContext, opts: { rec
         return display && !d.includes(n) && !d.includes(n.replace(/\s+armor$/, '')) ? display : undefined
     }
     const LETTER: Record<string, string> = { B: 'Bludgeoning', P: 'Piercing', S: 'Slashing' }
+    // Item pelo nome: o grau com preço, não a página do grupo de mesmo nome ("Bands of Force" sem preço ao lado do
+    // "Bands of Force" de 500 po), que não tem preço nem efeito.
+    const itemByName = (name: string) => {
+        const all = rules.named(name).filter((x) => x.item && !x.superseded)
+        return all.find((x) => x.item?.price && x.remaster) ?? all.find((x) => x.item?.price) ?? rules.byName(name)
+    }
     const dexMod = Math.floor(((b.abilities as unknown as Record<string, number>).dex - 10) / 2)
     const sheetWeapon = new Map<string, BuildInfo['weapons'][number]>()
     for (const w of b.weapons ?? []) {
-        const e = rules.byName(w.name)
+        const e = itemByName(w.name)
         const k = key()
         sheetWeapon.set(k, w)
         const runes = { potency: w.pot || 0, striking: STRIKING[w.str ?? ''] ?? 0, property: runeIds(w.runes) }
@@ -464,7 +470,7 @@ export function importPathbuilder(b: BuildInfo, ctx: CompileContext, opts: { rec
             custom: { weapon: { name: w.name.slice(0, 80), die: /^d(4|6|8|10|12)$/.test(w.die) ? w.die : 'd4', damageType: (LETTER[w.damageType] ?? w.damageType ?? '').slice(0, 20), category } } })
     }
     for (const a of b.armor ?? []) {
-        const e = rules.byName(a.name)
+        const e = itemByName(a.name)
         const runes = { potency: a.pot || 0, resilient: RESILIENT[a.res ?? ''] ?? 0, reinforcing: reinforcing(a.runes), property: runeIds(a.runes) }
         if (e) {
             const invested = !!a.worn && (e.traits ?? []).includes('Invested')
@@ -480,7 +486,7 @@ export function importPathbuilder(b: BuildInfo, ctx: CompileContext, opts: { rec
             ...(category ? { custom: { armor: { category, ac, ...(cap !== undefined ? { dexCap: cap } : {}) } } } : {}) })
     }
     for (const [name, qty, ...rest] of b.equipment ?? []) {
-        const e = rules.byName(name)
+        const e = itemByName(name)
         if (!e) {
             notFound.push(name)
             inventory.push({ key: key(), item: customId(name), qty: qty || 1, acquired: 'given', customName: name })
