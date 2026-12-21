@@ -125,7 +125,15 @@ partir da última versão do Pathbuilder, que ainda tem as escolhas filhas), acr
 "(da Ficha)" que o motor já calcula. Recusa o reparo que baixaria algum número. Depois do reparo, os 10 sobem até o 20º
 e voltam sem órfã, erro ou pré-requisito novo falhando.
 
+As 10 fichas foram aplicadas na mesa depois do reparo. O Thalos subiu ao 11º com as escolhas feitas pela regra do
+Psychic (Dark Archive Remastered): Toughness no talento geral, Sociedade no aumento de perícia, Cast into Time no
+repertório de rank 6 (a Frozen Fog vem da Oscillating Wave) e, como assinaturas, as magias de dano da mente consciente
+mais Cast into Time. O jogador pode trocar qualquer uma no Criador.
+
 ## O que fica
+
+- **Hydra's Bond do Thalos**: o livro não está liberado nas regras da Casa do Gordo (`SOURCE_NOT_ALLOWED`); liberar é
+  decisão do GM.
 
 - **Escolhas que o Pathbuilder não exporta**, pendentes para o jogador: Specialty Crafting, idiomas "None selected"
   (Brukuthur, Miranda, Nathaniel), assinaturas do Thalos, espaços e grimório do Nathaniel, tamanho do Fleshwarp (Loki),
