@@ -9,6 +9,12 @@ export const BLOODRAGER = 'archetype:archetype-283'
 export const WAR_MAGE = 'archetype:archetype-331'
 export const PALATINE_DETECTIVE = 'archetype:archetype-306'
 export const RUNELORD = 'archetype:archetype-303'
+export const WARRIOR_OF_LEGEND = 'archetype:archetype-286'
+/** Fraqueza amaldiçoada do Warrior of Legend (War of Immortals pg. 66): escolha entre os três tipos físicos. */
+export const CURSED_WEAKNESS = 'class-archetype:weakness'
+export const CURSED_WEAKNESS_TYPES = ['bludgeoning', 'piercing', 'slashing'] as const
+/** Diehard (Player Core pg. 254), talento de bônus do Warrior of Legend. */
+export const DIEHARD = 'feat:feat-5140'
 /** Advanced School Spell (Player Core pg. 203): o Runelord ganha de bônus no 8º nível. */
 export const ADVANCED_SCHOOL_SPELL = 'feat:feat-5036'
 /** Quick Identification (Player Core pg. 248): a metodologia Esoterica concede. */
@@ -17,7 +23,8 @@ export const QUICK_IDENTIFICATION = 'feat:feat-5195'
 interface ClassArchetype {
     className: string
     dedication: string
-    subclass: string
+    /** Subclasse concedida; o Warrior of Legend não troca subclasse nenhuma. */
+    subclass?: string
 }
 
 export const CLASS_ARCHETYPES: Record<string, ClassArchetype> = {
@@ -29,6 +36,8 @@ export const CLASS_ARCHETYPES: Record<string, ClassArchetype> = {
     [PALATINE_DETECTIVE]: { className: 'Investigator', dedication: 'feat:feat-7557', subclass: 'methodology:methodology-9' },
     // Rival Academies pg. 114 (Archetypes.aspx?ID=303): a School of Thassilonian Rune Magic como escola arcana.
     [RUNELORD]: { className: 'Wizard', dedication: 'feat:feat-7482', subclass: 'arcane-school:arcane-school-25' },
+    // War of Immortals pg. 66 (Archetypes.aspx?ID=286).
+    [WARRIOR_OF_LEGEND]: { className: 'Fighter', dedication: 'feat:feat-7261' },
 }
 
 /** O arquétipo cuja subclasse é esta (a subclasse só vale com ele). */
@@ -46,6 +55,14 @@ export function adjustedClass(cls: RuleEntry | undefined, archetype: string | un
     const c = cls.class
     if (archetype === BLOODRAGER) {
         return { ...cls, class: { ...c, trainedSkills: { fixed: ['athletics', 'medicine'], additional: 2 } } }
+    }
+    if (archetype === WARRIOR_OF_LEGEND) {
+        // War of Immortals pg. 66: "You aren't trained in heavy armor … You don't gain Shield Block as a class feature. You are
+        // trained in both Acrobatics and Athletics, rather than one or the other."
+        const skills = { ...c.trainedSkills, fixed: [...new Set([...(c.trainedSkills?.fixed ?? []), 'acrobatics', 'athletics'])] }
+        delete skills.choices
+        return { ...cls, class: { ...c, defenses: { ...c.defenses, heavy: 0 }, trainedSkills: skills,
+            features: (c.features ?? []).filter((f) => f.name !== 'Shield Block') } }
     }
     if (archetype === RUNELORD) {
         // Rival Academies pg. 114: "Instead of an arcane thesis, you gain a personal rune."

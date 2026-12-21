@@ -683,6 +683,10 @@ var BLOODRAGER = "archetype:archetype-283";
 var WAR_MAGE = "archetype:archetype-331";
 var PALATINE_DETECTIVE = "archetype:archetype-306";
 var RUNELORD = "archetype:archetype-303";
+var WARRIOR_OF_LEGEND = "archetype:archetype-286";
+var CURSED_WEAKNESS = "class-archetype:weakness";
+var CURSED_WEAKNESS_TYPES = ["bludgeoning", "piercing", "slashing"];
+var DIEHARD = "feat:feat-5140";
 var ADVANCED_SCHOOL_SPELL = "feat:feat-5036";
 var QUICK_IDENTIFICATION = "feat:feat-5195";
 var CLASS_ARCHETYPES = {
@@ -693,7 +697,9 @@ var CLASS_ARCHETYPES = {
   // Divine Mysteries pg. 288 (Archetypes.aspx?ID=306): a metodologia Esoterica no lugar das outras.
   [PALATINE_DETECTIVE]: { className: "Investigator", dedication: "feat:feat-7557", subclass: "methodology:methodology-9" },
   // Rival Academies pg. 114 (Archetypes.aspx?ID=303): a School of Thassilonian Rune Magic como escola arcana.
-  [RUNELORD]: { className: "Wizard", dedication: "feat:feat-7482", subclass: "arcane-school:arcane-school-25" }
+  [RUNELORD]: { className: "Wizard", dedication: "feat:feat-7482", subclass: "arcane-school:arcane-school-25" },
+  // War of Immortals pg. 66 (Archetypes.aspx?ID=286).
+  [WARRIOR_OF_LEGEND]: { className: "Fighter", dedication: "feat:feat-7261" }
 };
 var archetypeOfSubclass = (id) => id ? Object.entries(CLASS_ARCHETYPES).find(([, a]) => a.subclass === id)?.[0] : void 0;
 function selectedClassArchetype(choice, cls) {
@@ -705,6 +711,16 @@ function adjustedClass(cls, archetype) {
   const c = cls.class;
   if (archetype === BLOODRAGER) {
     return { ...cls, class: { ...c, trainedSkills: { fixed: ["athletics", "medicine"], additional: 2 } } };
+  }
+  if (archetype === WARRIOR_OF_LEGEND) {
+    const skills = { ...c.trainedSkills, fixed: [.../* @__PURE__ */ new Set([...c.trainedSkills?.fixed ?? [], "acrobatics", "athletics"])] };
+    delete skills.choices;
+    return { ...cls, class: {
+      ...c,
+      defenses: { ...c.defenses, heavy: 0 },
+      trainedSkills: skills,
+      features: (c.features ?? []).filter((f) => f.name !== "Shield Block")
+    } };
   }
   if (archetype === RUNELORD) {
     const features2 = (c.features ?? []).map((f) => f.name === "Arcane Thesis" ? { ...f, name: "Personal Rune" } : f);
@@ -6880,6 +6896,7 @@ function compileSnapshot(state, baseCtx) {
   };
   if (archetypeId === RUNELORD) grant(ADVANCED_SCHOOL_SPELL, 8, "Runelord");
   if (archetypeId === PALATINE_DETECTIVE) grant(QUICK_IDENTIFICATION, 1, "Esoterica");
+  if (archetypeId === WARRIOR_OF_LEGEND) grant(DIEHARD, 1, "Warrior of Legend");
   for (const id of subclassIds) for (const g of SUBCLASS_GRANTS[id] ?? []) if (g.level <= level) grant(g.id, g.level, g.source);
   if (subclassIds.has(BATTLE_CREED) && cls?.name === "Cleric") {
     warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref: "class-deity", message: tr(
@@ -6889,7 +6906,7 @@ function compileSnapshot(state, baseCtx) {
   }
   const classChoices = classChoiceSlots(cls, ctx.classOptions ?? []).map((slot) => {
     const raw = state.choices[slot.key];
-    const fixed = spec?.subclass.startsWith(slot.type + ":") ? spec.subclass : void 0;
+    const fixed = spec?.subclass?.startsWith(slot.type + ":") ? spec.subclass : void 0;
     const saved = raw && "id" in raw ? raw.id : void 0;
     const chosen = fixed ?? saved;
     if (fixed && saved && fixed !== saved) {
@@ -7249,6 +7266,7 @@ function compileSnapshot(state, baseCtx) {
     upgrade("medium", proficiency.defenses.light ?? 0);
     upgrade("deity-weapon", Math.max(1, proficiency.attacks.simple ?? 0, proficiency.attacks.martial ?? 0));
   }
+  if (archetypeId === WARRIOR_OF_LEGEND) proficiency.defenses.heavy = 0;
   if (subclassIds.has(VINDICATION) && cls?.name === "Ranger") {
     upgrade("deity-weapon", Math.max(1, proficiency.attacks.martial ?? 0));
     warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref: "class-deity", message: tr(
@@ -7324,6 +7342,15 @@ function compileSnapshot(state, baseCtx) {
   for (const ref of c?.features ?? []) {
     const spec2 = GROUP_FEATURES.find((g) => g.name.test(ref.name));
     if (!spec2) continue;
+    if (archetypeId === WARRIOR_OF_LEGEND) {
+      if (ref.level > level) continue;
+      for (const group of ["spear", "polearm"]) {
+        const cur = groupRanks[group] ?? {};
+        for (const [cat, r2] of Object.entries(spec2.ranks)) cur[cat] = Math.max(cur[cat] ?? 0, r2);
+        groupRanks[group] = cur;
+      }
+      continue;
+    }
     const key = `class-choice:weapon-group-${ref.level}`;
     const raw = state.choices[key];
     const chosen = raw && "value" in raw ? raw.value.toLowerCase() : void 0;
@@ -7586,6 +7613,14 @@ function compileSnapshot(state, baseCtx) {
     ...abp?.perception && key === "perception" ? [part(tr("Pot\xEAncia (ABP)", "Potency (ABP)"), abp.perception)] : [],
     ...adjust.items[key] ? [part(tr("Item (ajuste)", "Item (adjustment)"), adjust.items[key])] : []
   ];
+  const cursedWeakness = [];
+  if (archetypeId === WARRIOR_OF_LEGEND) {
+    used.add(CURSED_WEAKNESS);
+    const raw = state.choices[CURSED_WEAKNESS];
+    const type = raw && "value" in raw && CURSED_WEAKNESS_TYPES.includes(raw.value) ? raw.value : void 0;
+    if (type) cursedWeakness.push(`${type} ${Math.max(1, Math.floor(level / 2))}`);
+    else pending.push({ key: CURSED_WEAKNESS, label: tr("Fraqueza amaldi\xE7oada", "Cursed weakness"), level: 1, missing: 1 });
+  }
   const stats = {
     hp: stat([
       ...hpParts,
@@ -7637,7 +7672,7 @@ function compileSnapshot(state, baseCtx) {
     senses,
     speeds: feats.mods.speeds,
     resistances: feats.mods.resistances,
-    weaknesses: feats.mods.weaknesses,
+    weaknesses: [...feats.mods.weaknesses, ...cursedWeakness],
     immunities: feats.mods.immunities,
     languages: [.../* @__PURE__ */ new Set([...ancestryLanguages, ...chosenLanguages, ...extraLanguages])],
     languageSlots: languageSlots + chosenLanguages.length - countedLanguages.length,

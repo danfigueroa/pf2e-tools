@@ -22,7 +22,7 @@ import { archetypeFamily, compileFeats, featHistory, ownedPredicate, rankTarget,
 import type { PrereqContext } from './prereqs'
 import { checkSpellChoices, compileArchetypeCasters, compileCasters, compileFocus, compileInnate, CLASS_FOCUS, focusGrants, focusPoolExtras, FOCUS_TRADITION_CHOICE, type FocusInfo } from './spells'
 import {
-    ADVANCED_SCHOOL_SPELL, adjustedClass, archetypeOfSubclass, AVENGER, BATTLE_CREED, BLOODRAGER, LIGHT_MORTAR, chosenSubclasses, DEITY_SUBCLASSES, subclassAdjustedClass, SUBCLASS_CLASS_DC, SUBCLASS_DEDICATIONS, SUBCLASS_GRANTS, VINDICATION, CLASS_ARCHETYPE, CLASS_ARCHETYPES, PALATINE_DETECTIVE,
+    ADVANCED_SCHOOL_SPELL, adjustedClass, archetypeOfSubclass, AVENGER, BATTLE_CREED, BLOODRAGER, LIGHT_MORTAR, chosenSubclasses, DEITY_SUBCLASSES, subclassAdjustedClass, SUBCLASS_CLASS_DC, SUBCLASS_DEDICATIONS, SUBCLASS_GRANTS, VINDICATION, CLASS_ARCHETYPE, CLASS_ARCHETYPES, CURSED_WEAKNESS, CURSED_WEAKNESS_TYPES, DIEHARD, PALATINE_DETECTIVE, WARRIOR_OF_LEGEND,
     QUICK_IDENTIFICATION, RUNELORD, selectedClassArchetype, WAR_MAGE,
 } from './classArchetypes'
 import { armorClass, BULK_LIMIT_BONUS, compileEquipment, GROUP_FEATURES } from './equipment'
@@ -399,6 +399,8 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     if (archetypeId === RUNELORD) grant(ADVANCED_SCHOOL_SPELL, 8, 'Runelord')
     // Divine Mysteries pg. 288 (Esoterica): "you gain the Quick Identification skill feat".
     if (archetypeId === PALATINE_DETECTIVE) grant(QUICK_IDENTIFICATION, 1, 'Esoterica')
+    // War of Immortals pg. 66: "You gain Diehard as a bonus feat".
+    if (archetypeId === WARRIOR_OF_LEGEND) grant(DIEHARD, 1, 'Warrior of Legend')
     for (const id of subclassIds) for (const g of SUBCLASS_GRANTS[id] ?? []) if (g.level <= level) grant(g.id, g.level, g.source)
     if (subclassIds.has(BATTLE_CREED) && cls?.name === 'Cleric') {
         warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: 'class-deity', message: tr(
@@ -408,7 +410,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     // A subclasse entra como concessão, com efeitos e escolhas filhas.
     const classChoices: Compiled['classChoices'] = classChoiceSlots(cls, ctx.classOptions ?? []).map((slot) => {
         const raw = state.choices[slot.key]
-        const fixed = spec?.subclass.startsWith(slot.type + ':') ? spec.subclass : undefined
+        const fixed = spec?.subclass?.startsWith(slot.type + ':') ? spec.subclass : undefined
         const saved = raw && 'id' in raw ? raw.id : undefined
         const chosen = fixed ?? saved
         if (fixed && saved && fixed !== saved) {
@@ -759,6 +761,9 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         upgrade('medium', proficiency.defenses.light ?? 0)
         upgrade('deity-weapon', Math.max(1, proficiency.attacks.simple ?? 0, proficiency.attacks.martial ?? 0) as Rank)
     }
+    // War of Immortals pg. 66: "The armor expertise and armor mastery class features only improve your proficiency rank for
+    // light armor, medium armor, and unarmored defense."
+    if (archetypeId === WARRIOR_OF_LEGEND) proficiency.defenses.heavy = 0
     if (subclassIds.has(VINDICATION) && cls?.name === 'Ranger') {
         // War of Immortals pg. 64: "You are trained in your deity's favored weapon … If your deity's favored weapon is an
         // advanced weapon, your proficiency with it is equal to your proficiency with martial weapons."
@@ -846,6 +851,17 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     for (const ref of c?.features ?? []) {
         const spec = GROUP_FEATURES.find((g) => g.name.test(ref.name))
         if (!spec) continue
+        if (archetypeId === WARRIOR_OF_LEGEND) {
+            // War of Immortals pg. 66: "Your fighter weapon mastery and weapon legend class features grant you increased
+            // proficiency in both spears and polearms, but you can't choose any other weapon group".
+            if (ref.level > level) continue
+            for (const group of ['spear', 'polearm']) {
+                const cur = groupRanks[group] ?? {}
+                for (const [cat, r] of Object.entries(spec.ranks) as [keyof typeof spec.ranks, Rank][]) cur[cat] = Math.max(cur[cat] ?? 0, r) as Rank
+                groupRanks[group] = cur
+            }
+            continue
+        }
         const key = `class-choice:weapon-group-${ref.level}`
         const raw = state.choices[key]
         const chosen = raw && 'value' in raw ? raw.value.toLowerCase() : undefined
@@ -1091,6 +1107,16 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         ...(abp?.perception && key === 'perception' ? [part(tr('Potência (ABP)', 'Potency (ABP)'), abp.perception)] : []),
         ...(adjust.items[key] ? [part(tr('Item (ajuste)', 'Item (adjustment)'), adjust.items[key])] : []),
     ]
+    // Fraqueza amaldiçoada do Warrior of Legend (War of Immortals pg. 66): "weakness to this damage type equal to half your
+    // level (minimum 1)"; o doomed 2 ao sofrer dano dela fica para a mesa.
+    const cursedWeakness: string[] = []
+    if (archetypeId === WARRIOR_OF_LEGEND) {
+        used.add(CURSED_WEAKNESS)
+        const raw = state.choices[CURSED_WEAKNESS]
+        const type = raw && 'value' in raw && (CURSED_WEAKNESS_TYPES as readonly string[]).includes(raw.value) ? raw.value : undefined
+        if (type) cursedWeakness.push(`${type} ${Math.max(1, Math.floor(level / 2))}`)
+        else pending.push({ key: CURSED_WEAKNESS, label: tr('Fraqueza amaldiçoada', 'Cursed weakness'), level: 1, missing: 1 })
+    }
     const stats: Compiled['stats'] = {
         hp: stat([...hpParts, ...(adjust.hp ? [part(tr('Ajuste', 'Adjustment'), adjust.hp)] : []), ...(feats.mods.hp ? [part(tr('Talentos', 'Feats'), feats.mods.hp)] : []),
             ...(feats.mods.hpPerLevel ? [part(tr(`Talentos × ${level}`, `Feats × ${level}`), feats.mods.hpPerLevel * level)] : [])]),
@@ -1143,7 +1169,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         senses,
         speeds: feats.mods.speeds,
         resistances: feats.mods.resistances,
-        weaknesses: feats.mods.weaknesses,
+        weaknesses: [...feats.mods.weaknesses, ...cursedWeakness],
         immunities: feats.mods.immunities,
         languages: [...new Set([...ancestryLanguages, ...chosenLanguages, ...extraLanguages])],
         languageSlots: languageSlots + chosenLanguages.length - countedLanguages.length,
