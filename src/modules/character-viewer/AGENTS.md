@@ -346,6 +346,7 @@ O custo vem da **própria AON** (`actions`, `traits`, `trigger`, `frequency`, e 
 
 - Ficha aplicada pelo Criador traz `build.covil` (`buildId`, avisos, ids, desarmados); a Ficha ignora o que não lê, porque o núcleo é o mesmo `BuildInfo` do Pathbuilder e os presets antigos continuam valendo.
 - Mostre "Editar no Criador" só quando houver `covil.buildId`, para o dono ou o GM e fora do painel do mapa, porque editar é do dono e a ficha sem build não tem o que abrir.
+- Calcule a CD de classe pelo `covil.classDcAttribute` quando houver (Spellshot: Inteligência) e pelo `keyability` só sem ele, porque o formato do Pathbuilder só tem um atributo-chave.
 - Leia os desarmados da ficha do Criador de `covil.unarmed` (o motor já calculou) e caia no catálogo do `unarmed.ts` só sem ele, porque os presets do Pathbuilder não exportam desarmado nenhum.
 - Resolva talentos caseiros por ID na mesa atual e use a mesma identificação ao preparar as descrições, porque um talento oficial pode ter o mesmo nome.
 
