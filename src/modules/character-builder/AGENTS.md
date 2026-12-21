@@ -99,6 +99,7 @@
 - Ligue talento caseiro (`custom:`) ao do catálogo com `relinkCustomFeats` só quando o nome casar com uma única entrada não substituída, porque ligar errado troca o efeito em silêncio.
 - Divindade da mesa (`origin.custom.deity`) não tem dados de culto: a fonte divina escolhida vale sozinha, senão vira órfã ao subir de nível.
 - Reparo em massa de rascunhos: `scripts/repair-cast-builds.mjs`, simulação por padrão, backup em `backups/` e recusa a queda de qualquer número; nunca republique a ficha no reparo.
+- Item por nome na importação: nome exato e o grau com preço, nunca a página do grupo nem o nome legado, porque a AON dá o nome do grupo como legado a todos os graus e a página do grupo não tem preço nem efeito (a Ficha consome o elixir sem curar).
 - Meça o motor no teste de paridade com `importPathbuilder(…, { reconcile: false })`, porque a reconciliação faria toda diferença sumir do `parity-known.json`.
 - Reconcilie com o índice da compilação do "Aplicar na mesa" (`importFromCatalog` compila antes), porque o índice da importação não traz as listas do `locate` e o número reconciliado mudaria ao aplicar.
 - Guarde como `custom:` (nome e, se houver, os números do export) a origem, o talento, a magia e o item que o catálogo não tem, e monte a entrada pelo `engine/custom.ts`, porque o retrato precisa levar o nome para a Ficha achar a relíquia, o talento e a magia.
