@@ -48,6 +48,7 @@
 - Guarde o arquétipo de classe em `choices["class-archetype"]` e derive a subclasse concedida no motor, para que remover o arquétipo recupere as escolhas anteriores.
 - Arquétipo de classe escolhido pela subclasse (Avenger) ajusta o retrato da classe em `subclassAdjustedClass` e entra em `MODELED_SUBCLASS_DEDICATIONS`; o atributo-chave alternativo da subclasse vai em `SUBCLASS_KEY_ATTRIBUTES`. Escolha de divindade do Foundry (`itemType: deity`) é a divindade da Origem, e `deityRequired` diz à tela quando pedi-la.
 - Foco de classe que não conjura (warden, qi, devoção) leva tradição e atributo de `CLASS_FOCUS`; sem eles, a exportação não sabe onde pôr as magias e elas somem da ficha.
+- Dom de linhagem que depende de escolha da própria linhagem (elemento, gênio) mora em `BLOODLINE_VARIABLE` (`bloodlineGifts.ts`), com as ids do Remaster; a nota "variable" da linhagem só some para quem está lá.
 - Conte truque de maldição (traços Hex e Cantrip) como foco mesmo sem o traço Focus, porque o Remaster tirou o traço deles e o do patrono sumia da ficha.
 - Arquétipo de classe sem subclasse (Warrior of Legend, Seneschal) entra em `CLASS_ARCHETYPES` sem `subclass`; o nome do arquétipo escolhido conta como pré-requisito da dedicação.
 - Converta somente referências de catálogo ligadas por ID da AON e confirmadas pelo jogador em Detalhes, porque homônimos e textos livres podem pertencer a escolhas diferentes.

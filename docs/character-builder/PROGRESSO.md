@@ -660,6 +660,14 @@ O doomed ao sofrer dano da fraqueza fica para a mesa. De passagem, a aba Classe 
 
 Nenhuma ficha das mesas é de Witch (`30e7392`, `b91f12d`, `4557054`, testes em `5678824`).
 
+**Magias variáveis de linhagem** (passo 6, oitavo dos dez). A Elemental (Player Core 2 pg. 151) ganha o truque e as magias de 1º, 3º e 6º rank pelo elemento. A Genie (Advanced Player's Guide pg. 138, legado) ganha as de 2º, 5º e 8º pelo tipo de gênio, nas versões do Remaster:
+- Scintillating Pattern → Confusing Colors;
+- Glitterdust → Revealing Light;
+- Maze → Quandary;
+- Horrid Wilting → Desiccate.
+
+Os valores do Foundry para o gênio são os nomes novos (jaathoom = djinni, jabali = shaitan, ifrit = efreeti, faydhaan = marid); a aba mostra o nome da AON. A escolha do elemento vinha sem opção nenhuma, porque o ChoiceSet traz objetos `{ slug, damageType }`; agora o slug é a opção. Nenhum build das mesas usa essas linhagens (`d2324d8`, `2fa24af`, tela em `ee54f0f`, testes em `cf40e6d`).
+
 **Campo "Access" da AON (adiado, decisão do usuário em 2026-12-18)**
 - O que é: a linha "Access" de talentos, ancestralidades, itens e magias incomuns diz quem pode escolhê-los sem licença do GM (ser de tal nação, ter tal talento). O plano 4A pede mostrá-la no seletor.
 - Por que não está: o catálogo publicado não guarda esse campo. Trazê-lo pede mudar a importação (`api/_lib/rules-normalize.js` e `rules-packages.js`), regerar e republicar todo o catálogo de regras em produção e conferir que os dez personagens não mudam (`check-local-aon`, `check-builder-server`). O custo é desproporcional ao ganho agora: o seletor já mostra a raridade e avisa ao escolher incomum, e o GM libera pela exceção.
