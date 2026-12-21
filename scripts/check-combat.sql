@@ -96,6 +96,18 @@ begin
         then raise exception 'restauração do personagem'; end if;
     if public.apply_combat_changes('arton-1515',gm,'teste-c',mk,'[{"kind":"npc","id":"m","before":{"maxHp":1},"after":{"maxHp":999}}]')->>'status' <> 'invalid'
         then raise exception 'campo fora da lista'; end if;
+    -- Memorial e fase da ação: dois impactos da mesma rolagem; desfeitos na ordem inversa.
+    if public.apply_combat_changes('arton-1515',gm,rid||'.1',mk,'[{"kind":"npc","id":"m","before":{"current":40},"after":{"current":35}}]')->>'status' <> 'applied'
+        or public.apply_combat_changes('arton-1515',gm,rid||'.2',mk,'[{"kind":"npc","id":"m","before":{"current":35},"after":{"current":30}}]')->>'status' <> 'applied'
+        then raise exception 'impactos'; end if;
+    if not exists (select 1 from public.combat_actions where roll_id=rid and phase='applied'
+        and result->'applications' ? (rid||'.1') and result #>> array['applications',rid||'.2','changes','0','after','current'] = '30')
+        then raise exception 'memorial'; end if;
+    if public.undo_combat_changes('arton-1515',gm,rid||'.2')->>'status' <> 'applied' then raise exception 'desfazer impacto'; end if;
+    if (select phase from public.combat_actions where roll_id=rid) <> 'applied' then raise exception 'fase parcial'; end if;
+    if public.undo_combat_changes('arton-1515',gm,rid||'.1')->>'status' <> 'applied' then raise exception 'desfazer impacto 1'; end if;
+    if not exists (select 1 from public.combat_actions where roll_id=rid and phase='undone'
+        and result #>> array['applications',rid||'.1','undoneBy'] = gm::text) then raise exception 'fase desfeita'; end if;
     delete from public.rolls where mesa='arton-1515' and id=rid;
     if exists (select 1 from public.combat_targets where roll_id=rid) then raise exception 'alvo órfão'; end if;
 end
