@@ -4,6 +4,7 @@
 // magias (grimório, preparadas, repertório, assinaturas). Só escolhe entrada comum, sem ChoiceSet próprio, que passa no
 // pré-requisito; o que não souber preencher fica pendente, e o relatório mostra.
 import { sanitizeBuildState } from '../src/modules/character-builder/sanitize.ts'
+import { grantInventoryKey, itemMatches } from '../src/modules/character-builder/engine/itemPredicate.ts'
 
 export const ATTRS = ['str', 'dex', 'con', 'int', 'wis', 'cha']
 export const SKILLS = ['acrobatics', 'arcana', 'athletics', 'crafting', 'deception', 'diplomacy', 'intimidation', 'medicine', 'nature',
@@ -244,6 +245,7 @@ export function makeAutofill({ list, pickerEditions, plan = {} }) {
         for (const s of compiled.saveChoices.filter((s) => s.level === level && !s.chosen)) choices[s.key] = { value: 'reflex' }
         for (const g of compiled.groupChoices.filter((g) => g.level === level && !g.chosen)) choices[g.key] = { value: 'sword' }
         // Escolhas filhas (ChoiceSet do talento, da herança, do antecedente): valor ou perícia, a primeira opção livre.
+        const granted = []
         for (const child of (compiled.featChildren ?? []).filter((c) => c.level <= level && !c.chosen && !choices[c.key])) {
             if (child.kind === 'feat' && child.filter?.optionType) {
                 // Opção de classe pela etiqueta (linhagem do Sorcerer Dedication, causa do Champion Dedication…).
@@ -274,6 +276,16 @@ export function makeAutofill({ list, pickerEditions, plan = {} }) {
                 pick ??= maybe
                 if (pick) choices[child.key] = { id: pick.id }
                 else if (process.env.AUTOFILL_DEBUG) console.log(`[autofill] filha ${child.key}: nenhum talento (${JSON.stringify(child.filter)})`)
+                continue
+            }
+            if (child.kind === 'item' && child.itemFilter) {
+                // Arma ou escudo concedido (ikon, Verdant Weapon): o primeiro comum do filtro, também no inventário como ganho.
+                const pool = pickerEditions(await list(child.itemFilter.itemType === 'shield' ? 'items/shields' : 'items/weapons'), null)
+                const pick = pool.find((e) => (e.rarity ?? 'common') === 'common' && itemMatches(e, child.itemFilter))
+                if (pick) {
+                    choices[child.key] = { id: pick.id }
+                    granted.push({ key: grantInventoryKey(child.key), item: pick.id, qty: 1, acquired: 'given' })
+                }
                 continue
             }
             const options = child.options ?? []
@@ -317,6 +329,7 @@ export function makeAutofill({ list, pickerEditions, plan = {} }) {
         // Tradição que só o jogador decide (o motor não a tirou da subclasse): na última passada, a primeira das quatro.
         if (last) for (const p of compiled.pending.filter((p) => /^spell-tradition/.test(p.key) && !choices[p.key])) choices[p.key] = { value: 'arcane' }
         const companions = await fillCompanions(state, compiled)
-        return sanitizeBuildState({ ...state, origin, choices, spellcasting, companions })
+        const inventory = [...(state.inventory ?? []).filter((i) => !granted.some((g) => g.key === i.key)), ...granted]
+        return sanitizeBuildState({ ...state, origin, choices, spellcasting, companions, inventory })
     }
 }
