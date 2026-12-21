@@ -20,8 +20,9 @@ const fail = (status, error) => ({ status, body: { error } })
 /** Falso quando a requisição não é de encontro — aí segue para as outras rotas do `state`. */
 export function isEncounterRequest(method, query, body) {
     if (method === 'GET') return query.combatSaves !== undefined || query.encounter !== undefined || query.combatTargets !== undefined
-        || query.combatResults !== undefined || query.combatPending !== undefined
-    if (method === 'POST') return ['encounter-save', 'combat-save-answer', 'combat-apply', 'combat-undo', 'combat-result'].includes(body?.action)
+        || query.combatResults !== undefined || query.combatPending !== undefined || query.combatBlocks !== undefined
+    if (method === 'POST') return ['encounter-save', 'combat-save-answer', 'combat-apply', 'combat-undo', 'combat-result',
+        'combat-block-request', 'combat-block-answer'].includes(body?.action)
     return false
 }
 
@@ -30,6 +31,35 @@ export function isEncounterRequest(method, query, body) {
  * com a cobrança ligada (`ctx.access.enforce`), jogador só lê.
  */
 export async function handleEncounterRequest(mesa, method, query, body, ctx = {}) {
+    // Bloqueio com Escudo pedido a quem defende (request_combat_block / combat_block_requests / answer_combat_block).
+    if ((method === 'GET' && query.combatBlocks !== undefined)
+        || (method === 'POST' && (body?.action === 'combat-block-request' || body?.action === 'combat-block-answer'))) {
+        const db = supabase()
+        if (!db) return ok({ blocks: [] })
+        const role = await memberRole(mesa, ctx.userId)
+        if (!role) return forbidden('Você não faz parte desta mesa')
+        const keyOk = (k) => typeof k === 'string' && /^[a-z0-9.-]{1,80}$/.test(k)
+        if (method === 'GET') {
+            const slug = query.combatBlocks || null
+            const key = query.key || null
+            if (slug ? !isValidSlug(slug) || key : !keyOk(key)) return fail(400, 'Pedido inválido')
+            const { data, error } = await db.rpc('combat_block_requests', { p_mesa: mesa, p_user: ctx.userId, p_slug: slug, p_key: key })
+            if (error) throw error
+            return ok({ blocks: data ?? [] })
+        }
+        if (!keyOk(body.key) || !isValidSlug(body.targetId)) return fail(400, 'Pedido inválido')
+        if (body.action === 'combat-block-request') {
+            if (role !== 'gm' || !Number.isInteger(body.damage) || body.damage < 1 || body.damage > 99999) return fail(400, 'Pedido inválido')
+            const { data, error } = await db.rpc('request_combat_block', { p_mesa: mesa, p_user: ctx.userId, p_key: body.key, p_target: body.targetId, p_damage: body.damage })
+            if (error) throw error
+            return ok({ requested: data === true })
+        }
+        if (!['block', 'take'].includes(body.answer)) return fail(400, 'Pedido inválido')
+        const { data, error } = await db.rpc('answer_combat_block', { p_mesa: mesa, p_user: ctx.userId, p_key: body.key, p_target: body.targetId, p_answer: body.answer })
+        if (error) throw error
+        return data ? ok({ answer: data }) : fail(409, 'Pedido inválido')
+    }
+
     // Pendências do combate (combat_pending): só o GM, só para a revisão.
     if (method === 'GET' && query.combatPending !== undefined) {
         const db = supabase()

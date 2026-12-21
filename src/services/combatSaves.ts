@@ -21,7 +21,7 @@ const refresh = () => listeners.forEach(fn => fn())
 function startChannel() {
     if (started || !isSupabaseConfigured) return
     started = true
-    void listenMesaChannel('combat', { save: refresh }, connected => {
+    void listenMesaChannel('combat', { save: refresh, block: refresh }, connected => {
         live = connected
         if (live) refresh()
     })
