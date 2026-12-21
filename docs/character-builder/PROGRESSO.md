@@ -668,6 +668,8 @@ Nenhuma ficha das mesas é de Witch (`30e7392`, `b91f12d`, `4557054`, testes em 
 
 Os valores do Foundry para o gênio são os nomes novos (jaathoom = djinni, jabali = shaitan, ifrit = efreeti, faydhaan = marid); a aba mostra o nome da AON. A escolha do elemento vinha sem opção nenhuma, porque o ChoiceSet traz objetos `{ slug, damageType }`; agora o slug é a opção. Nenhum build das mesas usa essas linhagens (`d2324d8`, `2fa24af`, tela em `ee54f0f`, testes em `cf40e6d`).
 
+**Passo 6 fechado.** Os três arquétipos de classe que sobram ficam com o aviso na dedicação, por decisão: Elementalist (troca a lista de magias pela elemental), Flexible Spellcaster (coleção de magias e tabela própria de espaços) e Wellspring Mage (um espaço a menos por rank e espaços temporários por teste). Nenhuma mesa os usa, e a Ficha não tem onde pôr a coleção nem os espaços temporários. As variantes (PwL, Dual Class, Gradual Boosts) seguem só sob pedido de uma mesa.
+
 **Campo "Access" da AON (adiado, decisão do usuário em 2026-12-18)**
 - O que é: a linha "Access" de talentos, ancestralidades, itens e magias incomuns diz quem pode escolhê-los sem licença do GM (ser de tal nação, ter tal talento). O plano 4A pede mostrá-la no seletor.
 - Por que não está: o catálogo publicado não guarda esse campo. Trazê-lo pede mudar a importação (`api/_lib/rules-normalize.js` e `rules-packages.js`), regerar e republicar todo o catálogo de regras em produção e conferir que os dez personagens não mudam (`check-local-aon`, `check-builder-server`). O custo é desproporcional ao ganho agora: o seletor já mostra a raridade e avisa ao escolher incomum, e o GM libera pela exceção.
