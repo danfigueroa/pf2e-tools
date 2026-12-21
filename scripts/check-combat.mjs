@@ -229,6 +229,12 @@ console.log('Revisão por raio e tipos por parcela OK')
     assert.equal(client['blazing bolt'][0], 'rays')
     assert.equal(client['scorching ray'][0], 'rays')
     assert.equal(client['magic missile'][3], 1)
+    // O teste que só o texto diz chega à ficha; indirect não, porque a ficha não limita alvo de dano que vem depois.
+    assert.deepEqual(client['shatter mind'], ['area', 'auto', null, 0, 0, 'will'])
+    assert.deepEqual(client.inkshot, ['single', 'auto', 1, 0, 0, 'attack'])
+    assert.deepEqual(client['force bolt'], ['missiles', 'auto', 1, 1])
+    assert.equal(client['toxic cloud'], undefined)
+    assert.ok(Object.values(client).every(r => !r[5] || r[1] === 'auto'))
     console.log('Regras de alvo da ficha OK')
 }
 {
@@ -240,6 +246,12 @@ console.log('Revisão por raio e tipos por parcela OK')
     const split = expandRays(roll)
     assert.deepEqual(split.map(r => [r.targeting.ids[0], r.damage.total, r.targeting.damageType, autoHit(r)]), [['a', 14, 'force', true], ['b', 7, 'force', true]])
     assert.deepEqual(expandRays({ ...roll, targeting: { ...roll.targeting, shots: ['a'] } }), [])
+    // Force Bolt: um projétil, um alvo, sem teste.
+    const bolt = { ...roll, color: '#112233', title: 'Force Bolt', damage: { total: 4, parts: [part(4)] },
+        targeting: { ...roll.targeting, ids: ['a'], shots: ['a'], types: ['force'] } }
+    const { sanitizeTableRoll } = await import('../src/dice/tableRoll.ts')
+    assert.deepEqual(sanitizeTableRoll(bolt)?.targeting?.shots, ['a'])
+    assert.deepEqual(expandRays(bolt).map(r => [r.targeting.ids[0], r.damage.total, autoHit(r)]), [['a', 4, true]])
     console.log('Revisão de projéteis por alvo OK')
 }
 {

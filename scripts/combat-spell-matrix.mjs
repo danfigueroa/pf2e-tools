@@ -15,13 +15,15 @@ const JSON_PATH = new URL('./rules-data/combat-spells.json', import.meta.url)
 const DOC_PATH = new URL('../docs/combate/MATRIZ.md', import.meta.url)
 const CLIENT_PATH = new URL('../src/dice/combatSpellRules.json', import.meta.url)
 
-/** Para a ficha: nome canônico em minúsculas → [família, suporte, máximo de alvos, repete, elevações de alvos]. */
+/** Para a ficha: nome canônico em minúsculas → [família, suporte, máximo de alvos, repete, elevações
+ *  de alvos ou 0, teste que a ficha não vê na linha Defense nem no traço attack]. */
 function clientRules(rows) {
     const out = {}
     const ordered = [...rows].sort((a, b) => Number(!a.replacedBy) - Number(!b.replacedBy))
     for (const r of ordered) {
         if (r.family === 'utility' || r.family === 'unknown' || r.family === 'indirect') continue
-        out[r.name.toLowerCase()] = [r.family, r.support, r.max ?? null, r.repeat ? 1 : 0, ...(r.heightenTargets ? [r.heightenTargets] : [])]
+        out[r.name.toLowerCase()] = [r.family, r.support, r.max ?? null, r.repeat ? 1 : 0,
+            ...(r.heightenTargets || r.textTest ? [r.heightenTargets ?? 0] : []), ...(r.textTest ? [r.textTest] : [])]
     }
     return Object.fromEntries(Object.entries(out).sort(([a], [b]) => a.localeCompare(b)))
 }
@@ -51,6 +53,10 @@ function row(entry) {
         target: d.target, area: areaOf(entry.markdown), defense: d.saving_throw ?? d.defense, text: body(entry.markdown),
     }
     const rule = classifySpell(source)
+    // O teste que só o texto (ou a CA na linha Defense, sem o traço attack) diz, nas que a leitura liberou.
+    const textTest = rule.support !== 'auto' ? null
+        : rule.test === 'attack' && !source.traits.some(t => t.toLowerCase() === 'attack') ? 'attack'
+            : rule.test === 'save' && rule.basic && !source.defense ? rule.save : null
     const out = {
         id: entry.aon_id, name: entry.name, rank: entry.level, type: d.spell_type ?? null,
         source: d.primary_source_raw ?? null, remaster: entry.remaster, replacedBy: entry.replaced_by ?? null,
@@ -58,6 +64,7 @@ function row(entry) {
         family: rule.family, support: rule.support, test: rule.test, save: rule.save ?? null, basic: rule.basic,
         min: rule.minTargets, max: rule.maxTargets ?? null, repeat: rule.repeat, damage: rule.damage, order: rule.order,
         ...(rule.heightenTargets ? { heightenTargets: rule.heightenTargets } : {}),
+        ...(textTest ? { textTest } : {}),
         notes: rule.notes,
     }
     // Enxuto: sem nulos, falsos e listas vazias.

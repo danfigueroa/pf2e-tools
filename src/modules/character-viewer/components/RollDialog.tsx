@@ -1499,6 +1499,13 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
 
 // ── Magia ────────────────────────────────────────────────────────────────────
 
+/** O mesmo texto da linha Defense traduzida, para a magia que só diz a salvaguarda no corpo. */
+const BASIC_SAVE_LABEL = {
+    fortitude: tr('Fortitude básico', 'basic Fortitude'),
+    reflex: tr('Reflexos básico', 'basic Reflex'),
+    will: tr('Vontade básico', 'basic Will'),
+}
+
 const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Extract<RollRequest, { kind: 'spell' }>>) => {
     const who = useRollerIdentity(build)
     const { spell, castRank } = request
@@ -1508,10 +1515,12 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
         [build, request.attack, request.name],
     )
     const traits = (spell?.traits ?? []).map((t) => t.toLowerCase())
+    // Limite de alvos pelo catálogo (Electric Arc: 2; Fear elevada: 5) e o teste que só o texto diz (Shatter Mind, Inkshot).
+    const targetRule = useMemo(() => spellTargetRule(request.name, castRank ?? null), [request.name, castRank])
+    const textSave = targetRule?.textTest !== 'attack' ? targetRule?.textTest : undefined
     // Sem descrição (o "Atq" do cartão do conjurador): é o ataque genérico.
-    const hasAttack = !!attack && (!spell || traits.includes('attack'))
-    // A salvaguarda chega TRADUZIDA ("Reflexos básico") — casa as duas línguas.
-    const basic = /\bbasic\b|básic/i.test(spell?.defense ?? '')
+    const hasAttack = !!attack && (!spell || traits.includes('attack') || targetRule?.textTest === 'attack')
+    const defenseText = spell?.defense || (textSave ? BASIC_SAVE_LABEL[textSave] : null)
 
     const scaled = spell && castRank != null ? scaleSpell(spell, castRank) : null
     const baseComponents = scaled ? damageComponents(scaled) : []
@@ -1526,6 +1535,8 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
     const range = spell ? actionRange(spell.actions) : null
     const [chosenActions, setChosenActions] = useState<number | null>(null)
     const nActions = range ? Math.min(range.max, Math.max(range.min, chosenActions ?? range.min)) : null
+    // A salvaguarda chega TRADUZIDA ("Reflexos básico") — casa as duas línguas.
+    const basic = !!textSave || /\bbasic\b|básic/i.test(spell?.defense ?? '')
     const variantOpts = useMemo(() => variantOptionsFor(build), [build])
     const variant = nActions != null && castRank != null ? variantFor(request.name, castRank, nActions, variantOpts) : null
     // Blazing Bolt: um raio por ação, cada um contra um alvo diferente; o jogador pode disparar menos (um alvo só, com
@@ -1535,14 +1546,14 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
     const rayCount = Math.min(rayChoice ?? maxRays, maxRays)
     // Force Barrage: um destino por projétil, repetível. Mais projéteis que parcelas cabem na rolagem = rolagem livre.
     const missiles = variant?.missiles && variant.missiles.count > 1 && variant.missiles.count <= MAX_DAMAGE_PARTS ? variant.missiles : null
-    const shotMode = useMemo(() => (missiles ? { shots: missiles.count, repeat: true, missiles: true } : { shots: rayCount, repeat: false }),
-        [missiles, rayCount])
-    // Limite de alvos pelo catálogo (Electric Arc: 2; Fear elevada: 5). Área sem limite numérico.
-    const targetRule = useMemo(() => spellTargetRule(request.name, castRank ?? null), [request.name, castRank])
+    // Force Bolt: acerta sozinho um alvo, como um projétil só.
+    const bolt = !variant && targetRule?.family === 'missiles' && targetRule.max === 1
+    const shotMode = useMemo(() => (bolt ? { shots: 1, repeat: true, missiles: true } : missiles ? { shots: missiles.count, repeat: true, missiles: true } : { shots: rayCount, repeat: false }),
+        [bolt, missiles, rayCount])
     // Cura ou PV temporários (Heal, Harm, Lay on Hands) nunca viram proposta de dano: num aliado, o automático
     // pediria a salvaguarda e tiraria PV. O alvo do tipo errado (morto-vivo) fica com o mestre, pelo dano manual.
     const heals = baseComponents.some((c) => c.kind !== 'damage') || targetRule?.family === 'perTarget'
-    const targets = useCombatTargets(who.slug, heals ? null : missiles ? shotMode : hasAttack ? (rayCount === 1 ? 'strike' : shotMode) : basic ? 'area' : null,
+    const targets = useCombatTargets(who.slug, heals ? null : missiles || bolt ? shotMode : hasAttack ? (rayCount === 1 ? 'strike' : shotMode) : basic ? 'area' : null,
         targetRule?.family === 'list' ? targetRule.max : null)
     const spellActions = range ? (nActions ?? range.min) : spell ? (actionCost(spell.actions) ?? 0) : 0
     const lackingSpell = actions.missing(spellActions)
@@ -1637,7 +1648,7 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
     const rollComponents = shards ?? [...rolled, ...userExtra]
     const send = useSend(mythicPoints, onClose, targets.targeting && {
         ...targets.targeting,
-        save: basic ? basicDefense(spell?.defense ?? undefined) : undefined,
+        save: basic ? textSave ?? basicDefense(spell?.defense ?? undefined) : undefined,
         dc: basic ? request.dc : undefined,
         damageType: extraTarget?.kind === 'damage' && extraTarget.types.length === 1 ? extraTarget.types[0] : undefined,
         types: partTypes(rollComponents, extraTarget?.types.length === 1 ? extraTarget.types[0] : undefined),
@@ -1646,7 +1657,7 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
     const sub = [
         castRank != null ? `rank ${castRank}` : null,
         attackParts && map ? mapLabel(map) : null,
-        basic && spell?.defense ? tr(`salvaguarda: ${spell.defense}`, `save: ${spell.defense}`) : null,
+        basic && defenseText ? tr(`salvaguarda: ${defenseText}`, `save: ${defenseText}`) : null,
         ampOn && ampDef ? tr('amplificada', 'amped') : null,
         mode ? tr('energia: ', 'energy: ') + (mode === 'add' ? tr('adicionando (fogo)', 'adding (fire)') : tr('removendo (frio)', 'removing (cold)')) : null,
         psycheTarget ? tr(`psique liberada +${psycheBonus}`, `psyche unleashed +${psycheBonus}`) : null,
