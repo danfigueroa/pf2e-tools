@@ -36,7 +36,8 @@ const fetchList = async (list) => {
 const names = new Set(['bloodrager', 'war mage', 'bloodrager dedication', 'war mage dedication',
     'rising blood magic', 'surging blood magic', 'exultant blood magic',
     'palatine detective', 'palatine detective dedication', 'runelord', 'runelord dedication', 'advanced school spell', 'quick identification', 'glaive', 'trident', 'avenger dedication',
-    'shory aeromancer'])
+    'shory aeromancer', 'alchemical bomb', "alchemist's fire (lesser)", "alchemist's fire (moderate)", 'glue bomb (lesser)',
+    'alchemical weapon expertise', 'alchemical weapon mastery'])
 const add = (value) => typeof value === 'string' && value.trim() && names.add(value.trim().toLowerCase())
 for (const file of readdirSync(CAST).filter((f) => f.endsWith('.json'))) {
     const build = JSON.parse(readFileSync(resolve(CAST, file), 'utf8')).build

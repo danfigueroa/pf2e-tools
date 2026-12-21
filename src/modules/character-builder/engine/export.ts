@@ -173,7 +173,8 @@ export function exportBuild(state: BuildState, compiled: Compiled, ctx: ExportCo
             runes: [...(i.inv.runes?.reinforcing ? [`Reinforcing (${REINFORCING_NAME[i.inv.runes.reinforcing]})`] : []), ...capacity.activeEtched.map(name), ...capacity.activeGifts.map((g) => g.name)], grade: '',
         }
     })
-    const equipment: [string, number, string?][] = eq.items.filter((i) => !i.base?.item?.weapon && !i.base?.item?.armor && !i.base?.item?.shield)
+    // A bomba que virou golpe sai só em `weapons`, como as armas.
+    const equipment: [string, number, string?][] = eq.items.filter((i) => !i.base?.item?.weapon && !i.base?.item?.armor && !i.base?.item?.shield && !eq.strikes.some((s) => s.key === i.key))
         .map((i, idx) => {
             recordRelic(i, 'equipment', idx)
             return i.inv.invested ? [i.name, i.qty, 'Invested'] : [i.name, i.qty]

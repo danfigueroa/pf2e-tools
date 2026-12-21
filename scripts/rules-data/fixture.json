@@ -20584,6 +20584,129 @@
     "summary": "Your methodology emphasizes chemical and alchemical analysis, collecting information from unusual particles and fluids found on the scene. You …"
    },
    {
+    "id": "class-feature:class-feature-13",
+    "name": "Alchemical Weapon Expertise",
+    "type": "class-feature",
+    "level": 7,
+    "rarity": "common",
+    "source": {
+     "id": "source:source-1",
+     "page": 66
+    },
+    "aon": {
+     "id": "class-feature-13",
+     "url": "/Classes.aspx?ID=1"
+    },
+    "remaster": false,
+    "summary": "You’ve trained to more effectively wield the weapons you find in your lab. Your proficiency ranks for simple weapons, unarmed attacks, and alchemical …",
+    "unsupported": [
+     "proficiency: alchemical bombs → expert"
+    ],
+    "classOption": {
+     "class": "Alchemist"
+    },
+    "classFeature": {
+     "proficiencies": [
+      {
+       "rank": 2,
+       "target": "simple"
+      },
+      {
+       "rank": 2,
+       "target": "unarmed"
+      }
+     ]
+    }
+   },
+   {
+    "id": "class-feature:class-feature-826",
+    "name": "Alchemical Weapon Expertise",
+    "type": "class-feature",
+    "level": 7,
+    "rarity": "common",
+    "source": {
+     "id": "source:source-227",
+     "page": 56
+    },
+    "aon": {
+     "id": "class-feature-826",
+     "url": "/Classes.aspx?ID=56"
+    },
+    "remaster": true,
+    "replaces": "class-1",
+    "summary": "You’ve trained to more effectively wield the weapons you find in your lab. Your proficiency ranks for simple weapons, alchemical bombs, and unarmed …",
+    "rules": [
+     {
+      "key": "ActiveEffectLike",
+      "mode": "upgrade",
+      "path": "system.proficiencies.attacks.weapon-base-alchemical-bomb.rank",
+      "value": 2
+     }
+    ],
+    "unsupported": [
+     "proficiency: alchemical bombs → expert"
+    ],
+    "classOption": {
+     "class": "Alchemist"
+    },
+    "classFeature": {
+     "proficiencies": [
+      {
+       "rank": 2,
+       "target": "simple"
+      },
+      {
+       "rank": 2,
+       "target": "unarmed"
+      }
+     ]
+    }
+   },
+   {
+    "id": "class-feature:class-feature-836",
+    "name": "Alchemical Weapon Mastery",
+    "type": "class-feature",
+    "level": 15,
+    "rarity": "common",
+    "source": {
+     "id": "source:source-227",
+     "page": 56
+    },
+    "aon": {
+     "id": "class-feature-836",
+     "url": "/Classes.aspx?ID=56"
+    },
+    "remaster": true,
+    "replaces": "class-1",
+    "summary": "You’ve mastered full capability with your weapons. Your proficiency ranks for simple weapons, alchemical bombs, and unarmed attacks increase to …",
+    "rules": [
+     {
+      "key": "ActiveEffectLike",
+      "mode": "upgrade",
+      "path": "system.proficiencies.attacks.weapon-base-alchemical-bomb.rank",
+      "value": 3
+     }
+    ],
+    "unsupported": [
+     "proficiency: alchemical bombs → master"
+    ],
+    "classOption": {
+     "class": "Alchemist"
+    },
+    "classFeature": {
+     "proficiencies": [
+      {
+       "rank": 3,
+       "target": "simple"
+      },
+      {
+       "rank": 3,
+       "target": "unarmed"
+      }
+     ]
+    }
+   },
+   {
     "id": "class-kit:class-kit-1",
     "name": "Alchemist Kit",
     "type": "class-kit",
@@ -66660,6 +66783,70 @@
   ],
   "items/weapons": [
    {
+    "id": "item:weapon-431",
+    "name": "Alchemical Bomb",
+    "type": "weapon",
+    "level": 0,
+    "rarity": "common",
+    "source": {
+     "id": "source:source-216",
+     "page": 280
+    },
+    "aon": {
+     "id": "weapon-431",
+     "url": "/Weapons.aspx?ID=431"
+    },
+    "remaster": true,
+    "replaces": "weapon-73",
+    "summary": "These bombs come in a variety of types and levels of power, but no matter the variety, you throw the bomb at the target and it explodes, unleashing …",
+    "item": {
+     "category": "Weapons",
+     "subcategory": "Base Weapons",
+     "bulk": "L",
+     "hands": "1",
+     "weapon": {
+      "group": "Bomb",
+      "range": 20,
+      "category": "Martial"
+     }
+    }
+   },
+   {
+    "id": "item:weapon-73",
+    "name": "Alchemical Bomb",
+    "type": "weapon",
+    "level": 0,
+    "rarity": "common",
+    "traits": [
+     "Varies"
+    ],
+    "source": {
+     "id": "source:source-1",
+     "page": 282
+    },
+    "aon": {
+     "id": "weapon-73",
+     "url": "/Weapons.aspx?ID=73"
+    },
+    "remaster": false,
+    "summary": "These bombs come in a variety of types and levels of power, but no matter the variety, you throw the bomb at the target and it explodes, unleashing …",
+    "item": {
+     "category": "Weapons",
+     "subcategory": "Base Weapons",
+     "bulk": "L",
+     "hands": "1",
+     "weapon": {
+      "group": "Bomb",
+      "range": 20,
+      "category": "Martial",
+      "traitsRaw": [
+       "Varies"
+      ]
+     }
+    },
+    "superseded": true
+   },
+   {
     "id": "item:weapon-434",
     "name": "Composite Longbow",
     "type": "weapon",
@@ -69535,6 +69722,104 @@
   ],
   "items/consumables": [
    {
+    "id": "item:equipment-3287-3122",
+    "name": "Alchemist's Fire (Lesser)",
+    "type": "equipment",
+    "level": 1,
+    "rarity": "common",
+    "traits": [
+     "Alchemical",
+     "Bomb",
+     "Consumable",
+     "Fire",
+     "Splash"
+    ],
+    "source": {
+     "id": "source:source-227",
+     "page": 283
+    },
+    "aon": {
+     "id": "equipment-3287-3122",
+     "url": "/Equipment.aspx?ID=3287"
+    },
+    "remaster": true,
+    "replaces": "equipment-75",
+    "legacyNames": [
+     "Alchemist's Fire"
+    ],
+    "summary": "The bomb deals 1d8 fire damage, 1 persistent fire damage, and 1 fire splash damage.",
+    "actions": "1",
+    "item": {
+     "category": "Alchemical Items",
+     "subcategory": "Alchemical Bombs",
+     "traitsRaw": [
+      "Alchemical",
+      "Bomb",
+      "Consumable",
+      "Fire",
+      "Splash"
+     ],
+     "price": {
+      "gp": 3
+     },
+     "bulk": "L",
+     "usage": "held in 1 hand",
+     "parent": "item:equipment-3287"
+    },
+    "previousNames": [
+     "Alchemist's Fire"
+    ]
+   },
+   {
+    "id": "item:equipment-3287-3123",
+    "name": "Alchemist's Fire (Moderate)",
+    "type": "equipment",
+    "level": 3,
+    "rarity": "common",
+    "traits": [
+     "Alchemical",
+     "Bomb",
+     "Consumable",
+     "Fire",
+     "Splash"
+    ],
+    "source": {
+     "id": "source:source-227",
+     "page": 283
+    },
+    "aon": {
+     "id": "equipment-3287-3123",
+     "url": "/Equipment.aspx?ID=3287"
+    },
+    "remaster": true,
+    "replaces": "equipment-75",
+    "legacyNames": [
+     "Alchemist's Fire"
+    ],
+    "summary": "You gain a +1 item bonus to attack rolls. The bomb deals 2d8 fire damage, 2 persistent fire damage, and 2 fire splash damage.",
+    "actions": "1",
+    "item": {
+     "category": "Alchemical Items",
+     "subcategory": "Alchemical Bombs",
+     "traitsRaw": [
+      "Alchemical",
+      "Bomb",
+      "Consumable",
+      "Fire",
+      "Splash"
+     ],
+     "price": {
+      "gp": 10
+     },
+     "bulk": "L",
+     "usage": "held in 1 hand",
+     "parent": "item:equipment-3287"
+    },
+    "previousNames": [
+     "Alchemist's Fire"
+    ]
+   },
+   {
     "id": "item:equipment-3491",
     "name": "Breath of the Mantis God",
     "type": "equipment",
@@ -69664,6 +69949,73 @@
      "bulk": "L",
      "usage": "held in 2 hands"
     }
+   },
+   {
+    "id": "item:equipment-3295-3153",
+    "name": "Glue Bomb (Lesser)",
+    "type": "equipment",
+    "level": 1,
+    "rarity": "common",
+    "traits": [
+     "Alchemical",
+     "Bomb",
+     "Consumable"
+    ],
+    "source": {
+     "id": "source:source-227",
+     "page": 285
+    },
+    "aon": {
+     "id": "equipment-3295-3153",
+     "url": "/Equipment.aspx?ID=3295"
+    },
+    "remaster": true,
+    "replaces": "equipment-78",
+    "legacyNames": [
+     "Tanglefoot Bag"
+    ],
+    "summary": "The target takes a –10-foot penalty, and the Escape DC is 17.",
+    "actions": "1",
+    "rules": [
+     {
+      "key": "Note",
+      "text": "PF2E.BombNotes.TanglefootBag.Lesser.success",
+      "title": "{item|name}",
+      "outcome": [
+       "success"
+      ],
+      "selector": "{item|_id}-attack",
+      "situational": true
+     },
+     {
+      "key": "Note",
+      "text": "PF2E.BombNotes.TanglefootBag.Lesser.criticalSuccess",
+      "title": "{item|name}",
+      "outcome": [
+       "criticalSuccess"
+      ],
+      "selector": "{item|_id}-attack",
+      "situational": true
+     }
+    ],
+    "item": {
+     "category": "Alchemical Items",
+     "subcategory": "Alchemical Bombs",
+     "traitsRaw": [
+      "Alchemical",
+      "Bomb",
+      "Consumable"
+     ],
+     "price": {
+      "gp": 3
+     },
+     "bulk": "L",
+     "usage": "held in 1 hand",
+     "parent": "item:equipment-3295"
+    },
+    "previousNames": [
+     "Tanglefoot Bag"
+    ]
    },
    {
     "id": "item:equipment-2943-2813",
@@ -79549,6 +79901,2533 @@
     "feat": {}
    }
   ],
+  "feats/class/cleric": [
+   {
+    "id": "feat:feat-265",
+    "name": "Domain Initiate",
+    "type": "feat",
+    "level": 1,
+    "rarity": "common",
+    "traits": [
+     "Cleric"
+    ],
+    "source": {
+     "id": "source:source-1",
+     "page": 121
+    },
+    "aon": {
+     "id": "feat-265",
+     "url": "/Feats.aspx?ID=265"
+    },
+    "remaster": false,
+    "summary": "Your deity bestows a special spell related to their powers.",
+    "feat": {
+     "archetype": [
+      "Soul Warden",
+      "Vindicator"
+     ]
+    },
+    "superseded": true
+   },
+   {
+    "id": "feat:feat-4644",
+    "name": "Domain Initiate",
+    "type": "feat",
+    "level": 1,
+    "rarity": "common",
+    "traits": [
+     "Cleric"
+    ],
+    "source": {
+     "id": "source:source-216",
+     "page": 113
+    },
+    "aon": {
+     "id": "feat-4644",
+     "url": "/Feats.aspx?ID=4644"
+    },
+    "remaster": true,
+    "replaces": "feat-265",
+    "summary": "Your deity bestows a special spell related to their powers.",
+    "rules": [
+     {
+      "key": "ChoiceSet",
+      "flag": "domainInitiate",
+      "prompt": "PF2E.SpecificRule.Prompt.DeitysDomain",
+      "choices": "system.details.deities.domains"
+     }
+    ],
+    "unsupported": [
+     "ActiveEffectLike:flags.system.soulWarden"
+    ],
+    "feat": {
+     "archetype": [
+      "Soul Warden",
+      "Vindicator"
+     ]
+    }
+   },
+   {
+    "id": "feat:feat-267",
+    "name": "Healing Hands",
+    "type": "feat",
+    "level": 1,
+    "rarity": "common",
+    "traits": [
+     "Cleric"
+    ],
+    "source": {
+     "id": "source:source-1",
+     "page": 121
+    },
+    "aon": {
+     "id": "feat-267",
+     "url": "/Feats.aspx?ID=267"
+    },
+    "remaster": false,
+    "summary": "Your positive energy is even more vibrant and restorative.",
+    "prerequisites": {
+     "text": "healing font"
+    },
+    "feat": {},
+    "superseded": true
+   },
+   {
+    "id": "feat:feat-4646",
+    "name": "Healing Hands",
+    "type": "feat",
+    "level": 1,
+    "rarity": "common",
+    "traits": [
+     "Cleric"
+    ],
+    "source": {
+     "id": "source:source-216",
+     "page": 114
+    },
+    "aon": {
+     "id": "feat-4646",
+     "url": "/Feats.aspx?ID=4646"
+    },
+    "remaster": true,
+    "replaces": "feat-267",
+    "summary": "Your vitality is even more vibrant and restorative.",
+    "prerequisites": {
+     "text": "healing font"
+    },
+    "rules": [
+     {
+      "key": "DamageDice",
+      "override": {
+       "dieSize": "d10"
+      },
+      "selector": [
+       "spell-damage",
+       "spell-healing"
+      ],
+      "predicate": [
+       "item:slug:heal"
+      ],
+      "situational": true
+     }
+    ],
+    "feat": {}
+   },
+   {
+    "id": "feat:feat-3639",
+    "name": "Holy Light",
+    "type": "feat",
+    "level": 10,
+    "rarity": "uncommon",
+    "traits": [
+     "Champion",
+     "Cleric",
+     "Concentrate",
+     "Divine",
+     "Evocation",
+     "Light",
+     "Uncommon"
+    ],
+    "source": {
+     "id": "source:source-123",
+     "page": 85
+    },
+    "aon": {
+     "id": "feat-3639",
+     "url": "/Feats.aspx?ID=3639"
+    },
+    "remaster": false,
+    "summary": "You raise your arms to the sky and pray fervently, surrounding yourself in a beacon of holy light.",
+    "actions": "2",
+    "prerequisites": {
+     "text": "you follow a good-aligned deity"
+    },
+    "feat": {}
+   },
+   {
+    "id": "feat:feat-1698",
+    "name": "Rapid Response",
+    "type": "feat",
+    "level": 2,
+    "rarity": "common",
+    "traits": [
+     "Cleric"
+    ],
+    "source": {
+     "id": "source:source-39",
+     "page": 122
+    },
+    "aon": {
+     "id": "feat-1698",
+     "url": "/Feats.aspx?ID=1698"
+    },
+    "remaster": false,
+    "summary": "You work quickly and efficiently in times of danger to deliver needed assistance.",
+    "actions": "reaction",
+    "feat": {},
+    "superseded": true
+   },
+   {
+    "id": "feat:feat-4651",
+    "name": "Rapid Response",
+    "type": "feat",
+    "level": 2,
+    "rarity": "common",
+    "traits": [
+     "Cleric"
+    ],
+    "source": {
+     "id": "source:source-216",
+     "page": 115
+    },
+    "aon": {
+     "id": "feat-4651",
+     "url": "/Feats.aspx?ID=4651"
+    },
+    "remaster": true,
+    "replaces": "feat-1698",
+    "summary": "You work quickly in emergencies.",
+    "actions": "reaction",
+    "rules": [
+     {
+      "key": "RollOption",
+      "option": "rapid-response",
+      "toggleable": true,
+      "situational": true
+     },
+     {
+      "key": "FlatModifier",
+      "type": "circumstance",
+      "value": 10,
+      "selector": "speed",
+      "predicate": [
+       "rapid-response"
+      ],
+      "situational": true
+     }
+    ],
+    "feat": {}
+   },
+   {
+    "id": "feat:feat-181",
+    "name": "Reach Spell",
+    "type": "feat",
+    "level": 1,
+    "rarity": "common",
+    "traits": [
+     "Bard",
+     "Cleric",
+     "Concentrate",
+     "Druid",
+     "Metamagic",
+     "Oracle",
+     "Sorcerer",
+     "Witch",
+     "Wizard",
+     "Spellshape"
+    ],
+    "source": {
+     "id": "source:source-39",
+     "page": 79
+    },
+    "aon": {
+     "id": "feat-181",
+     "url": "/Feats.aspx?ID=181"
+    },
+    "remaster": false,
+    "summary": "You can extend your spells’ range.",
+    "actions": "1",
+    "feat": {},
+    "superseded": true
+   },
+   {
+    "id": "feat:feat-4577",
+    "name": "Reach Spell",
+    "type": "feat",
+    "level": 1,
+    "rarity": "common",
+    "traits": [
+     "Bard",
+     "Cleric",
+     "Concentrate",
+     "Druid",
+     "Oracle",
+     "Sorcerer",
+     "Spellshape",
+     "Witch",
+     "Wizard",
+     "Metamagic"
+    ],
+    "source": {
+     "id": "source:source-216",
+     "page": 101
+    },
+    "aon": {
+     "id": "feat-4577",
+     "url": "/Feats.aspx?ID=4577"
+    },
+    "remaster": true,
+    "replaces": "feat-181",
+    "summary": "You can extend your spells’ range.",
+    "actions": "1",
+    "rules": [
+     {
+      "key": "RollOption",
+      "label": "PF2E.TraitSpellshape",
+      "option": "spellshape",
+      "mergeable": true,
+      "placement": "spellcasting",
+      "suboptions": [
+       {
+        "label": "{item|name}",
+        "value": "reach-spell"
+       }
+      ],
+      "toggleable": true,
+      "situational": true
+     }
+    ],
+    "unsupported": [
+     "ItemAlteration"
+    ],
+    "feat": {}
+   },
+   {
+    "id": "feat:feat-4660",
+    "name": "Sacred Ground",
+    "type": "feat",
+    "level": 4,
+    "rarity": "common",
+    "traits": [
+     "Cleric",
+     "Consecration",
+     "Divine",
+     "Exploration"
+    ],
+    "source": {
+     "id": "source:source-216",
+     "page": 116
+    },
+    "aon": {
+     "id": "feat-4660",
+     "url": "/Feats.aspx?ID=4660"
+    },
+    "remaster": true,
+    "summary": "You pray continuously for 1 minute to call a subtle shadow of your deity’s realm over a 30-foot burst centered on you.",
+    "prerequisites": {
+     "text": "harmful font or healing font"
+    },
+    "unsupported": [
+     "ItemAlteration"
+    ],
+    "feat": {}
+   },
+   {
+    "id": "feat:feat-283",
+    "name": "Selective Energy",
+    "type": "feat",
+    "level": 6,
+    "rarity": "common",
+    "traits": [
+     "Cleric"
+    ],
+    "source": {
+     "id": "source:source-1",
+     "page": 123
+    },
+    "aon": {
+     "id": "feat-283",
+     "url": "/Feats.aspx?ID=283"
+    },
+    "remaster": false,
+    "summary": "As you call down divine power, you can prevent some enemies from benefiting or some allies from being hurt.",
+    "feat": {},
+    "superseded": true
+   },
+   {
+    "id": "feat:feat-4665",
+    "name": "Selective Energy",
+    "type": "feat",
+    "level": 6,
+    "rarity": "common",
+    "traits": [
+     "Cleric"
+    ],
+    "source": {
+     "id": "source:source-216",
+     "page": 117
+    },
+    "aon": {
+     "id": "feat-4665",
+     "url": "/Feats.aspx?ID=4665"
+    },
+    "remaster": true,
+    "replaces": "feat-283",
+    "summary": "As you call down divine power, you can prevent some enemies from benefiting or some allies from being hurt.",
+    "unsupported": [
+     "ItemAlteration"
+    ],
+    "feat": {}
+   },
+   {
+    "id": "feat:feat-194",
+    "name": "Steady Spellcasting",
+    "type": "feat",
+    "level": 6,
+    "rarity": "common",
+    "traits": [
+     "Bard",
+     "Cleric",
+     "Druid",
+     "Oracle",
+     "Psychic",
+     "Sorcerer",
+     "Witch",
+     "Wizard"
+    ],
+    "source": {
+     "id": "source:source-129",
+     "page": 26
+    },
+    "aon": {
+     "id": "feat-194",
+     "url": "/Feats.aspx?ID=194"
+    },
+    "remaster": false,
+    "summary": "You don’t lose spells easily.",
+    "feat": {
+     "archetype": [
+      "Hellknight"
+     ]
+    },
+    "superseded": true
+   },
+   {
+    "id": "feat:feat-4602",
+    "name": "Steady Spellcasting",
+    "type": "feat",
+    "level": 6,
+    "rarity": "common",
+    "traits": [
+     "Bard",
+     "Cleric",
+     "Druid",
+     "Necromancer",
+     "Oracle",
+     "Psychic",
+     "Sorcerer",
+     "Witch",
+     "Wizard"
+    ],
+    "source": {
+     "id": "source:source-216",
+     "page": 103
+    },
+    "aon": {
+     "id": "feat-4602",
+     "url": "/Feats.aspx?ID=4602"
+    },
+    "remaster": true,
+    "replaces": "feat-194",
+    "summary": "You don’t lose spells easily. If a reaction would disrupt your spellcasting action, attempt a DC 15 flat check. If you succeed, your action isn’t disrupted.",
+    "feat": {
+     "archetype": [
+      "Hellknight"
+     ]
+    }
+   }
+  ],
+  "feats/class/fighter": [
+   {
+    "id": "feat:feat-388",
+    "name": "Blind-Fight",
+    "type": "feat",
+    "level": 8,
+    "rarity": "common",
+    "traits": [
+     "Fighter",
+     "Investigator",
+     "Ranger",
+     "Rogue"
+    ],
+    "source": {
+     "id": "source:source-39",
+     "page": 63
+    },
+    "aon": {
+     "id": "feat-388",
+     "url": "/Feats.aspx?ID=388"
+    },
+    "remaster": false,
+    "summary": "Your battle instincts make you more aware of concealed and invisible opponents.",
+    "prerequisites": {
+     "text": "master in Perception"
+    },
+    "feat": {
+     "archetype": [
+      "Horizon Walker",
+      "Exorcist",
+      "Eagle Knight",
+      "Hellbreaker"
+     ]
+    },
+    "superseded": true
+   },
+   {
+    "id": "feat:feat-4809",
+    "name": "Blind-Fight",
+    "type": "feat",
+    "level": 8,
+    "rarity": "common",
+    "traits": [
+     "Fighter",
+     "Investigator",
+     "Ranger",
+     "Rogue"
+    ],
+    "source": {
+     "id": "source:source-216",
+     "page": 145
+    },
+    "aon": {
+     "id": "feat-4809",
+     "url": "/Feats.aspx?ID=4809"
+    },
+    "remaster": true,
+    "replaces": "feat-388",
+    "summary": "Your battle instincts make you more aware of concealed and invisible opponents.",
+    "prerequisites": {
+     "text": "master in Perception"
+    },
+    "feat": {
+     "archetype": [
+      "Horizon Walker",
+      "Exorcist",
+      "Eagle Knight",
+      "Hellbreaker"
+     ]
+    }
+   },
+   {
+    "id": "feat:feat-3623",
+    "name": "Devoted Guardian",
+    "type": "feat",
+    "level": 2,
+    "rarity": "uncommon",
+    "traits": [
+     "Champion",
+     "Fighter",
+     "Uncommon"
+    ],
+    "source": {
+     "id": "source:source-123",
+     "page": 82
+    },
+    "aon": {
+     "id": "feat-3623",
+     "url": "/Feats.aspx?ID=3623"
+    },
+    "remaster": false,
+    "summary": "You adopt a wide stance, ready to defend both yourself and your chosen ward.",
+    "actions": "1",
+    "feat": {}
+   },
+   {
+    "id": "feat:feat-357",
+    "name": "Exacting Strike",
+    "type": "feat",
+    "level": 1,
+    "rarity": "common",
+    "traits": [
+     "Fighter",
+     "Press"
+    ],
+    "source": {
+     "id": "source:source-1",
+     "page": 144
+    },
+    "aon": {
+     "id": "feat-357",
+     "url": "/Feats.aspx?ID=357"
+    },
+    "remaster": false,
+    "summary": "You make a controlled attack, fully accounting for your momentum.",
+    "actions": "1",
+    "feat": {},
+    "superseded": true
+   },
+   {
+    "id": "feat:feat-4770",
+    "name": "Exacting Strike",
+    "type": "feat",
+    "level": 1,
+    "rarity": "common",
+    "traits": [
+     "Fighter",
+     "Press"
+    ],
+    "source": {
+     "id": "source:source-216",
+     "page": 140
+    },
+    "aon": {
+     "id": "feat-4770",
+     "url": "/Feats.aspx?ID=4770"
+    },
+    "remaster": true,
+    "replaces": "feat-357",
+    "summary": "You make a controlled follow-up attack, fully accounting for your momentum.",
+    "actions": "1",
+    "feat": {}
+   },
+   {
+    "id": "feat:feat-402",
+    "name": "Fearsome Brute",
+    "type": "feat",
+    "level": 10,
+    "rarity": "common",
+    "traits": [
+     "Fighter"
+    ],
+    "source": {
+     "id": "source:source-1",
+     "page": 151
+    },
+    "aon": {
+     "id": "feat-402",
+     "url": "/Feats.aspx?ID=402"
+    },
+    "remaster": false,
+    "summary": "Fear makes your foes weak and more vulnerable to your attacks.",
+    "feat": {
+     "archetype": [
+      "Hellknight"
+     ]
+    },
+    "superseded": true
+   },
+   {
+    "id": "feat:feat-4826",
+    "name": "Fearsome Brute",
+    "type": "feat",
+    "level": 10,
+    "rarity": "common",
+    "traits": [
+     "Fighter"
+    ],
+    "source": {
+     "id": "source:source-216",
+     "page": 147
+    },
+    "aon": {
+     "id": "feat-4826",
+     "url": "/Feats.aspx?ID=4826"
+    },
+    "remaster": true,
+    "replaces": "feat-402",
+    "summary": "Fear makes your foes weak and more vulnerable to your attacks.",
+    "rules": [
+     {
+      "key": "FlatModifier",
+      "slug": "fearsome-brute",
+      "type": "circumstance",
+      "value": "2 * @target.conditions.frightened.badge.value",
+      "selector": "strike-damage",
+      "predicate": [
+       "target:condition:frightened"
+      ],
+      "situational": true
+     }
+    ],
+    "unsupported": [
+     "AdjustModifier"
+    ],
+    "feat": {
+     "archetype": [
+      "Hellknight"
+     ]
+    }
+   },
+   {
+    "id": "feat:feat-374",
+    "name": "Quick Reversal",
+    "type": "feat",
+    "level": 4,
+    "rarity": "common",
+    "traits": [
+     "Fighter",
+     "Flourish",
+     "Press"
+    ],
+    "source": {
+     "id": "source:source-1",
+     "page": 146
+    },
+    "aon": {
+     "id": "feat-374",
+     "url": "/Feats.aspx?ID=374"
+    },
+    "remaster": false,
+    "summary": "You turn your foes’ flanking against them with a quick reverse.",
+    "actions": "1",
+    "feat": {},
+    "superseded": true
+   },
+   {
+    "id": "feat:feat-4792",
+    "name": "Quick Reversal",
+    "type": "feat",
+    "level": 4,
+    "rarity": "common",
+    "traits": [
+     "Fighter",
+     "Flourish",
+     "Press"
+    ],
+    "source": {
+     "id": "source:source-216",
+     "page": 143
+    },
+    "aon": {
+     "id": "feat-4792",
+     "url": "/Feats.aspx?ID=4792"
+    },
+    "remaster": true,
+    "replaces": "feat-374",
+    "summary": "You turn your foes’ flanking against them with a quick reverse.",
+    "actions": "1",
+    "feat": {}
+   },
+   {
+    "id": "feat:feat-394",
+    "name": "Quick Shield Block",
+    "type": "feat",
+    "level": 8,
+    "rarity": "common",
+    "traits": [
+     "Champion",
+     "Fighter"
+    ],
+    "source": {
+     "id": "source:source-1",
+     "page": 149
+    },
+    "aon": {
+     "id": "feat-394",
+     "url": "/Feats.aspx?ID=394"
+    },
+    "remaster": false,
+    "summary": "You can bring your shield into place with hardly a thought.",
+    "prerequisites": {
+     "text": "Shield Block"
+    },
+    "feat": {
+     "archetype": [
+      "Bastion",
+      "Viking"
+     ]
+    },
+    "superseded": true
+   },
+   {
+    "id": "feat:feat-4816",
+    "name": "Quick Shield Block",
+    "type": "feat",
+    "level": 8,
+    "rarity": "common",
+    "traits": [
+     "Champion",
+     "Fighter"
+    ],
+    "source": {
+     "id": "source:source-216",
+     "page": 147
+    },
+    "aon": {
+     "id": "feat-4816",
+     "url": "/Feats.aspx?ID=4816"
+    },
+    "remaster": true,
+    "replaces": "feat-394",
+    "summary": "You can bring your shield into place with hardly a thought.",
+    "prerequisites": {
+     "text": "Shield Block"
+    },
+    "feat": {
+     "archetype": [
+      "Bastion",
+      "Viking"
+     ]
+    }
+   },
+   {
+    "id": "feat:feat-360",
+    "name": "Reactive Shield",
+    "type": "feat",
+    "level": 1,
+    "rarity": "common",
+    "traits": [
+     "Fighter"
+    ],
+    "source": {
+     "id": "source:source-1",
+     "page": 145
+    },
+    "aon": {
+     "id": "feat-360",
+     "url": "/Feats.aspx?ID=360"
+    },
+    "remaster": false,
+    "summary": "You can snap your shield into place just as you would take a blow, avoiding the hit at the last second.",
+    "actions": "reaction",
+    "feat": {
+     "archetype": [
+      "Viking"
+     ]
+    },
+    "superseded": true
+   },
+   {
+    "id": "feat:feat-4772",
+    "name": "Reactive Shield",
+    "type": "feat",
+    "level": 1,
+    "rarity": "common",
+    "traits": [
+     "Fighter",
+     "Guardian"
+    ],
+    "source": {
+     "id": "source:source-216",
+     "page": 140
+    },
+    "aon": {
+     "id": "feat-4772",
+     "url": "/Feats.aspx?ID=4772"
+    },
+    "remaster": true,
+    "replaces": "feat-360",
+    "summary": "You can snap your shield into place just as you would take a blow, avoiding the hit at the last second.",
+    "actions": "reaction",
+    "feat": {
+     "archetype": [
+      "Viking"
+     ]
+    }
+   },
+   {
+    "id": "feat:feat-383",
+    "name": "Reflexive Shield",
+    "type": "feat",
+    "level": 6,
+    "rarity": "common",
+    "traits": [
+     "Fighter"
+    ],
+    "source": {
+     "id": "source:source-1",
+     "page": 148
+    },
+    "aon": {
+     "id": "feat-383",
+     "url": "/Feats.aspx?ID=383"
+    },
+    "remaster": false,
+    "summary": "You can use your shield to fend off the worst of area effects and other damage.",
+    "feat": {
+     "archetype": [
+      "Bastion",
+      "Golden Legionnaire"
+     ]
+    },
+    "superseded": true
+   },
+   {
+    "id": "feat:feat-4803",
+    "name": "Reflexive Shield",
+    "type": "feat",
+    "level": 6,
+    "rarity": "common",
+    "traits": [
+     "Fighter",
+     "Guardian"
+    ],
+    "source": {
+     "id": "source:source-216",
+     "page": 145
+    },
+    "aon": {
+     "id": "feat-4803",
+     "url": "/Feats.aspx?ID=4803"
+    },
+    "remaster": true,
+    "replaces": "feat-383",
+    "summary": "You can use your shield to fend off explosions and the like.",
+    "rules": [
+     {
+      "key": "FlatModifier",
+      "type": "circumstance",
+      "value": "@actor.system.attributes.shield.ac",
+      "selector": "reflex",
+      "predicate": [
+       "self:effect:raise-a-shield"
+      ],
+      "situational": true
+     }
+    ],
+    "feat": {
+     "archetype": [
+      "Bastion",
+      "Golden Legionnaire"
+     ]
+    }
+   },
+   {
+    "id": "feat:feat-229",
+    "name": "Shield Warden",
+    "type": "feat",
+    "level": 6,
+    "rarity": "common",
+    "traits": [
+     "Champion",
+     "Fighter"
+    ],
+    "source": {
+     "id": "source:source-1",
+     "page": 112
+    },
+    "aon": {
+     "id": "feat-229",
+     "url": "/Feats.aspx?ID=229"
+    },
+    "remaster": false,
+    "summary": "You use your shield to protect your allies as well as yourself.",
+    "prerequisites": {
+     "text": "[Champion] divine ally (shield); [Champion] tenets of good; [Fighter] Shield Block"
+    },
+    "feat": {
+     "archetype": [
+      "Knight Vigilant",
+      "Bastion",
+      "Ulfen Guard",
+      "Golden Legionnaire"
+     ]
+    },
+    "superseded": true
+   },
+   {
+    "id": "feat:feat-4807",
+    "name": "Shield Warden",
+    "type": "feat",
+    "level": 6,
+    "rarity": "common",
+    "traits": [
+     "Champion",
+     "Commander",
+     "Fighter"
+    ],
+    "source": {
+     "id": "source:source-216",
+     "page": 145
+    },
+    "aon": {
+     "id": "feat-4807",
+     "url": "/Feats.aspx?ID=4807"
+    },
+    "remaster": true,
+    "replaces": "feat-229",
+    "summary": "When you have a shield raised, you can use your Shield Block reaction when an attack is made against an ally adjacent to you.",
+    "prerequisites": {
+     "text": "Shield Block"
+    },
+    "feat": {
+     "archetype": [
+      "Knight Vigilant",
+      "Bastion",
+      "Ulfen Guard",
+      "Golden Legionnaire"
+     ]
+    }
+   },
+   {
+    "id": "feat:feat-375",
+    "name": "Shielded Stride",
+    "type": "feat",
+    "level": 4,
+    "rarity": "common",
+    "traits": [
+     "Fighter"
+    ],
+    "source": {
+     "id": "source:source-1",
+     "page": 146
+    },
+    "aon": {
+     "id": "feat-375",
+     "url": "/Feats.aspx?ID=375"
+    },
+    "remaster": false,
+    "summary": "When your shield is up, your enemies’ blows can’t touch you.",
+    "feat": {
+     "archetype": [
+      "Bastion",
+      "Viking"
+     ]
+    },
+    "superseded": true
+   },
+   {
+    "id": "feat:feat-4793",
+    "name": "Shielded Stride",
+    "type": "feat",
+    "level": 4,
+    "rarity": "common",
+    "traits": [
+     "Fighter"
+    ],
+    "source": {
+     "id": "source:source-216",
+     "page": 143
+    },
+    "aon": {
+     "id": "feat-4793",
+     "url": "/Feats.aspx?ID=4793"
+    },
+    "remaster": true,
+    "replaces": "feat-375",
+    "summary": "When your shield is up, your enemies’ blows can’t touch you.",
+    "feat": {
+     "archetype": [
+      "Bastion",
+      "Viking"
+     ]
+    }
+   },
+   {
+    "id": "feat:feat-4794",
+    "name": "Slam Down",
+    "type": "feat",
+    "level": 4,
+    "rarity": "common",
+    "traits": [
+     "Fighter",
+     "Flourish"
+    ],
+    "source": {
+     "id": "source:source-216",
+     "page": 143
+    },
+    "aon": {
+     "id": "feat-4794",
+     "url": "/Feats.aspx?ID=4794"
+    },
+    "remaster": true,
+    "replaces": "feat-372",
+    "legacyNames": [
+     "Knockdown"
+    ],
+    "summary": "You make an attack to knock a foe off balance, then follow up immediately with a sweep to topple them.",
+    "actions": "2",
+    "prerequisites": {
+     "text": "Trained in Athletics"
+    },
+    "feat": {
+     "archetype": [
+      "Mauler",
+      "Thlipit Contestant",
+      "Rivethun Invoker"
+     ],
+     "skill": [
+      "Athletics",
+      "Athletics"
+     ]
+    },
+    "previousNames": [
+     "Knockdown"
+    ]
+   },
+   {
+    "id": "feat:feat-134",
+    "name": "Sudden Charge",
+    "type": "feat",
+    "level": 1,
+    "rarity": "common",
+    "traits": [
+     "Barbarian",
+     "Fighter",
+     "Flourish",
+     "Open"
+    ],
+    "source": {
+     "id": "source:source-1",
+     "page": 88
+    },
+    "aon": {
+     "id": "feat-134",
+     "url": "/Feats.aspx?ID=134"
+    },
+    "remaster": false,
+    "summary": "With a quick sprint, you dash up to your foe and swing.",
+    "actions": "2",
+    "feat": {},
+    "superseded": true
+   },
+   {
+    "id": "feat:feat-4774",
+    "name": "Sudden Charge",
+    "type": "feat",
+    "level": 1,
+    "rarity": "common",
+    "traits": [
+     "Barbarian",
+     "Fighter",
+     "Flourish"
+    ],
+    "source": {
+     "id": "source:source-216",
+     "page": 141
+    },
+    "aon": {
+     "id": "feat-4774",
+     "url": "/Feats.aspx?ID=4774"
+    },
+    "remaster": true,
+    "replaces": "feat-134",
+    "summary": "With a quick sprint, you dash up to your foe and swing.",
+    "actions": "2",
+    "feat": {}
+   },
+   {
+    "id": "feat:feat-4775",
+    "name": "Vicious Swing",
+    "type": "feat",
+    "level": 1,
+    "rarity": "common",
+    "traits": [
+     "Fighter",
+     "Flourish"
+    ],
+    "source": {
+     "id": "source:source-216",
+     "page": 141
+    },
+    "aon": {
+     "id": "feat-4775",
+     "url": "/Feats.aspx?ID=4775"
+    },
+    "remaster": true,
+    "replaces": "feat-359",
+    "legacyNames": [
+     "Power Attack"
+    ],
+    "summary": "You unleash a particularly powerful attack that clobbers your foe but leaves you a bit unsteady.",
+    "actions": "2",
+    "rules": [
+     {
+      "key": "DamageDice",
+      "selector": "melee-strike-damage",
+      "predicate": [
+       "vicious-swing"
+      ],
+      "diceNumber": "ternary(gte(@actor.level,18),3,ternary(gte(@actor.level,10),2,1))",
+      "situational": true
+     },
+     {
+      "key": "RollOption",
+      "domain": "damage",
+      "option": "vicious-swing",
+      "toggleable": true,
+      "situational": true
+     }
+    ],
+    "feat": {
+     "archetype": [
+      "Mauler",
+      "Battle Harbinger"
+     ]
+    },
+    "previousNames": [
+     "Power Attack"
+    ]
+   }
+  ],
+  "feats/class/investigator": [
+   {
+    "id": "feat:feat-388",
+    "name": "Blind-Fight",
+    "type": "feat",
+    "level": 8,
+    "rarity": "common",
+    "traits": [
+     "Fighter",
+     "Investigator",
+     "Ranger",
+     "Rogue"
+    ],
+    "source": {
+     "id": "source:source-39",
+     "page": 63
+    },
+    "aon": {
+     "id": "feat-388",
+     "url": "/Feats.aspx?ID=388"
+    },
+    "remaster": false,
+    "summary": "Your battle instincts make you more aware of concealed and invisible opponents.",
+    "prerequisites": {
+     "text": "master in Perception"
+    },
+    "feat": {
+     "archetype": [
+      "Horizon Walker",
+      "Exorcist",
+      "Eagle Knight",
+      "Hellbreaker"
+     ]
+    },
+    "superseded": true
+   },
+   {
+    "id": "feat:feat-4809",
+    "name": "Blind-Fight",
+    "type": "feat",
+    "level": 8,
+    "rarity": "common",
+    "traits": [
+     "Fighter",
+     "Investigator",
+     "Ranger",
+     "Rogue"
+    ],
+    "source": {
+     "id": "source:source-216",
+     "page": 145
+    },
+    "aon": {
+     "id": "feat-4809",
+     "url": "/Feats.aspx?ID=4809"
+    },
+    "remaster": true,
+    "replaces": "feat-388",
+    "summary": "Your battle instincts make you more aware of concealed and invisible opponents.",
+    "prerequisites": {
+     "text": "master in Perception"
+    },
+    "feat": {
+     "archetype": [
+      "Horizon Walker",
+      "Exorcist",
+      "Eagle Knight",
+      "Hellbreaker"
+     ]
+    }
+   },
+   {
+    "id": "feat:feat-1457",
+    "name": "Detective's Readiness",
+    "type": "feat",
+    "level": 4,
+    "rarity": "common",
+    "traits": [
+     "Investigator"
+    ],
+    "source": {
+     "id": "source:source-39",
+     "page": 61
+    },
+    "aon": {
+     "id": "feat-1457",
+     "url": "/Feats.aspx?ID=1457"
+    },
+    "remaster": false,
+    "summary": "When you're on a case, you stay watchful and resolute to avoid tricks your suspect might pull.",
+    "feat": {},
+    "superseded": true
+   },
+   {
+    "id": "feat:feat-5947",
+    "name": "Detective's Readiness",
+    "type": "feat",
+    "level": 4,
+    "rarity": "common",
+    "traits": [
+     "Investigator"
+    ],
+    "source": {
+     "id": "source:source-227",
+     "page": 108
+    },
+    "aon": {
+     "id": "feat-5947",
+     "url": "/Feats.aspx?ID=5947"
+    },
+    "remaster": true,
+    "replaces": "feat-1457",
+    "summary": "When you're on a case, you stay watchful and resolute to avoid tricks your suspect might pull.",
+    "rules": [
+     {
+      "key": "FlatModifier",
+      "slug": "pursue-a-lead",
+      "type": "circumstance",
+      "value": 1,
+      "selector": "saving-throw",
+      "predicate": [
+       "pursue-a-lead"
+      ],
+      "situational": true
+     }
+    ],
+    "unsupported": [
+     "ItemAlteration"
+    ],
+    "feat": {}
+   },
+   {
+    "id": "feat:feat-1447",
+    "name": "Known Weaknesses",
+    "type": "feat",
+    "level": 1,
+    "rarity": "common",
+    "traits": [
+     "Investigator"
+    ],
+    "source": {
+     "id": "source:source-39",
+     "page": 60
+    },
+    "aon": {
+     "id": "feat-1447",
+     "url": "/Feats.aspx?ID=1447"
+    },
+    "remaster": false,
+    "summary": "Whenever you Devise a Stratagem, you can also attempt a check to Recall Knowledge as part of that action.",
+    "feat": {},
+    "superseded": true
+   },
+   {
+    "id": "feat:feat-5936",
+    "name": "Known Weaknesses",
+    "type": "feat",
+    "level": 1,
+    "rarity": "common",
+    "traits": [
+     "Investigator"
+    ],
+    "source": {
+     "id": "source:source-227",
+     "page": 106
+    },
+    "aon": {
+     "id": "feat-5936",
+     "url": "/Feats.aspx?ID=5936"
+    },
+    "remaster": true,
+    "replaces": "feat-1447",
+    "summary": "Whenever you Devise a Stratagem, you can also attempt a check to Recall Knowledge as part of that action before rolling the d20.",
+    "unsupported": [
+     "ItemAlteration"
+    ],
+    "feat": {}
+   },
+   {
+    "id": "feat:feat-1454",
+    "name": "Shared Stratagem",
+    "type": "feat",
+    "level": 2,
+    "rarity": "common",
+    "traits": [
+     "Investigator"
+    ],
+    "source": {
+     "id": "source:source-39",
+     "page": 61
+    },
+    "aon": {
+     "id": "feat-1454",
+     "url": "/Feats.aspx?ID=1454"
+    },
+    "remaster": false,
+    "summary": "The plans you make include your allies as well as yourself.",
+    "feat": {},
+    "superseded": true
+   },
+   {
+    "id": "feat:feat-5944",
+    "name": "Shared Stratagem",
+    "type": "feat",
+    "level": 2,
+    "rarity": "common",
+    "traits": [
+     "Investigator"
+    ],
+    "source": {
+     "id": "source:source-227",
+     "page": 107
+    },
+    "aon": {
+     "id": "feat-5944",
+     "url": "/Feats.aspx?ID=5944"
+    },
+    "remaster": true,
+    "replaces": "feat-1454",
+    "summary": "The plans you make include your allies as well as yourself.",
+    "rules": [
+     {
+      "key": "Note",
+      "text": "PF2E.SpecificRule.Investigator.SharedStratagem.Note",
+      "title": "{item|name}",
+      "outcome": [
+       "success",
+       "criticalSuccess"
+      ],
+      "selector": "strike-attack-roll",
+      "predicate": [
+       "target:mark:devise-a-stratagem"
+      ],
+      "situational": true
+     }
+    ],
+    "feat": {}
+   },
+   {
+    "id": "feat:feat-1449",
+    "name": "That's Odd",
+    "type": "feat",
+    "level": 1,
+    "rarity": "common",
+    "traits": [
+     "Investigator"
+    ],
+    "source": {
+     "id": "source:source-39",
+     "page": 60
+    },
+    "aon": {
+     "id": "feat-1449",
+     "url": "/Feats.aspx?ID=1449"
+    },
+    "remaster": false,
+    "summary": "When you enter a new location, such as a room or corridor, you immediately notice one thing out of the ordinary.",
+    "feat": {},
+    "superseded": true
+   },
+   {
+    "id": "feat:feat-5938",
+    "name": "That's Odd",
+    "type": "feat",
+    "level": 1,
+    "rarity": "common",
+    "traits": [
+     "Investigator"
+    ],
+    "source": {
+     "id": "source:source-227",
+     "page": 107
+    },
+    "aon": {
+     "id": "feat-5938",
+     "url": "/Feats.aspx?ID=5938"
+    },
+    "remaster": true,
+    "replaces": "feat-1449",
+    "summary": "When you enter a new location, such as a room or corridor, you immediately notice one thing out of the ordinary.",
+    "feat": {}
+   },
+   {
+    "id": "feat:feat-1464",
+    "name": "Thorough Research",
+    "type": "feat",
+    "level": 6,
+    "rarity": "common",
+    "traits": [
+     "Investigator"
+    ],
+    "source": {
+     "id": "source:source-39",
+     "page": 63
+    },
+    "aon": {
+     "id": "feat-1464",
+     "url": "/Feats.aspx?ID=1464"
+    },
+    "remaster": false,
+    "summary": "When you succeed at a Recall Knowledge check, you learn an additional fact about the subject.",
+    "feat": {
+     "archetype": [
+      "Vindicator"
+     ]
+    },
+    "superseded": true
+   },
+   {
+    "id": "feat:feat-5954",
+    "name": "Thorough Research",
+    "type": "feat",
+    "level": 6,
+    "rarity": "common",
+    "traits": [
+     "Investigator"
+    ],
+    "source": {
+     "id": "source:source-227",
+     "page": 109
+    },
+    "aon": {
+     "id": "feat-5954",
+     "url": "/Feats.aspx?ID=5954"
+    },
+    "remaster": true,
+    "replaces": "feat-1464",
+    "summary": "You have comprehensive knowledge in your fields of interest.",
+    "rules": [
+     {
+      "key": "Note",
+      "text": "{item|description}",
+      "title": "{item|name}",
+      "outcome": [
+       "success",
+       "criticalSuccess"
+      ],
+      "selector": "skill-check",
+      "predicate": [
+       "action:recall-knowledge"
+      ],
+      "situational": true
+     }
+    ],
+    "feat": {
+     "archetype": [
+      "Vindicator"
+     ]
+    }
+   }
+  ],
+  "feats/class/magus": [
+   {
+    "id": "feat:feat-7469",
+    "name": "Crosscurrent Counter",
+    "type": "feat",
+    "level": 8,
+    "rarity": "uncommon",
+    "traits": [
+     "Magus",
+     "Uncommon",
+     "Water"
+    ],
+    "source": {
+     "id": "source:source-235",
+     "page": 83
+    },
+    "aon": {
+     "id": "feat-7469",
+     "url": "/Feats.aspx?ID=7469"
+    },
+    "remaster": true,
+    "summary": "You counter the creature with the power of elemental water, a tendril of it encasing your limb or weapon.",
+    "actions": "reaction",
+    "feat": {}
+   },
+   {
+    "id": "feat:feat-2849",
+    "name": "Expansive Spellstrike",
+    "type": "feat",
+    "level": 2,
+    "rarity": "common",
+    "traits": [
+     "Magus"
+    ],
+    "source": {
+     "id": "source:source-96",
+     "page": 43
+    },
+    "aon": {
+     "id": "feat-2849",
+     "url": "/Feats.aspx?ID=2849"
+    },
+    "remaster": false,
+    "summary": "You can blast the energy of a spell out around the target of your attack.",
+    "prerequisites": {
+     "text": "Spellstrike"
+    },
+    "feat": {},
+    "superseded": true
+   },
+   {
+    "id": "feat:feat-9047",
+    "name": "Expansive Spellstrike",
+    "type": "feat",
+    "level": 2,
+    "rarity": "common",
+    "traits": [
+     "Magus"
+    ],
+    "source": {
+     "id": "source:source-355",
+     "page": 17
+    },
+    "aon": {
+     "id": "feat-9047",
+     "url": "/Feats.aspx?ID=9047"
+    },
+    "remaster": true,
+    "replaces": "feat-2849",
+    "summary": "You can blast the energy of a spell out around the target of your attack.",
+    "prerequisites": {
+     "text": "Spellstrike"
+    },
+    "feat": {}
+   },
+   {
+    "id": "feat:feat-2850",
+    "name": "Force Fang",
+    "type": "feat",
+    "level": 2,
+    "rarity": "common",
+    "traits": [
+     "Magus"
+    ],
+    "source": {
+     "id": "source:source-96",
+     "page": 43
+    },
+    "aon": {
+     "id": "feat-2850",
+     "url": "/Feats.aspx?ID=2850"
+    },
+    "remaster": false,
+    "summary": "You can turn your attack into an unerring blur of force.",
+    "prerequisites": {
+     "text": "focus pool"
+    },
+    "feat": {},
+    "superseded": true
+   },
+   {
+    "id": "feat:feat-9048",
+    "name": "Force Fang",
+    "type": "feat",
+    "level": 2,
+    "rarity": "common",
+    "traits": [
+     "Magus"
+    ],
+    "source": {
+     "id": "source:source-355",
+     "page": 18
+    },
+    "aon": {
+     "id": "feat-9048",
+     "url": "/Feats.aspx?ID=9048"
+    },
+    "remaster": true,
+    "replaces": "feat-2850",
+    "summary": "You can turn your attack into an unerring blur of force.",
+    "feat": {}
+   },
+   {
+    "id": "feat:feat-5832",
+    "name": "Reactive Strike",
+    "type": "feat",
+    "level": 6,
+    "rarity": "common",
+    "traits": [
+     "Barbarian",
+     "Champion",
+     "Commander",
+     "Exemplar",
+     "Guardian",
+     "Magus",
+     "Swashbuckler"
+    ],
+    "source": {
+     "id": "source:source-227",
+     "page": 80
+    },
+    "aon": {
+     "id": "feat-5832",
+     "url": "/Feats.aspx?ID=5832"
+    },
+    "remaster": true,
+    "replaces": "feat-145",
+    "legacyNames": [
+     "Attack of Opportunity"
+    ],
+    "summary": "You lash out at a foe that leaves an opening.",
+    "actions": "reaction",
+    "feat": {
+     "archetype": [
+      "Marshal",
+      "Golden Legionnaire"
+     ]
+    },
+    "previousNames": [
+     "Attack of Opportunity"
+    ]
+   },
+   {
+    "id": "feat:feat-2865",
+    "name": "Runic Impression",
+    "type": "feat",
+    "level": 8,
+    "rarity": "common",
+    "traits": [
+     "Magus"
+    ],
+    "source": {
+     "id": "source:source-96",
+     "page": 46
+    },
+    "aon": {
+     "id": "feat-2865",
+     "url": "/Feats.aspx?ID=2865"
+    },
+    "remaster": false,
+    "summary": "You can temporarily replicate the effects of a property rune for your weapon or unarmed attacks.",
+    "prerequisites": {
+     "text": "focus pool"
+    },
+    "feat": {},
+    "superseded": true
+   },
+   {
+    "id": "feat:feat-9068",
+    "name": "Runic Impression",
+    "type": "feat",
+    "level": 8,
+    "rarity": "common",
+    "traits": [
+     "Magus"
+    ],
+    "source": {
+     "id": "source:source-355",
+     "page": 21
+    },
+    "aon": {
+     "id": "feat-9068",
+     "url": "/Feats.aspx?ID=9068"
+    },
+    "remaster": true,
+    "replaces": "feat-2865",
+    "summary": "You can temporarily replicate the effects of a property rune for your weapon or unarmed attacks. ",
+    "prerequisites": {
+     "text": "focus pool"
+    },
+    "feat": {}
+   },
+   {
+    "id": "feat:feat-2852",
+    "name": "Spirit Sheath",
+    "type": "feat",
+    "level": 2,
+    "rarity": "common",
+    "traits": [
+     "Arcane",
+     "Conjuration",
+     "Extradimensional",
+     "Magus"
+    ],
+    "source": {
+     "id": "source:source-96",
+     "page": 44
+    },
+    "aon": {
+     "id": "feat-2852",
+     "url": "/Feats.aspx?ID=2852"
+    },
+    "remaster": false,
+    "summary": "You've magically constructed an extradimensional sheath for your weapon that you access through your clothing, typically through a pocket, sleeve, or seam.",
+    "feat": {},
+    "superseded": true
+   },
+   {
+    "id": "feat:feat-9050",
+    "name": "Spirit Sheath",
+    "type": "feat",
+    "level": 2,
+    "rarity": "common",
+    "traits": [
+     "Arcane",
+     "Extradimensional",
+     "Magus"
+    ],
+    "source": {
+     "id": "source:source-355",
+     "page": 18
+    },
+    "aon": {
+     "id": "feat-9050",
+     "url": "/Feats.aspx?ID=9050"
+    },
+    "remaster": true,
+    "replaces": "feat-2852",
+    "summary": "You’ve magically constructed an extradimensional sheath for your weapon that you access through your clothing, typically through a pocket, sleeve, or seam. ",
+    "feat": {}
+   }
+  ],
+  "feats/class/monk": [
+   {
+    "id": "feat:feat-5991",
+    "name": "Deflect Projectile",
+    "type": "feat",
+    "level": 4,
+    "rarity": "common",
+    "traits": [
+     "Monk"
+    ],
+    "source": {
+     "id": "source:source-227",
+     "page": 121
+    },
+    "aon": {
+     "id": "feat-5991",
+     "url": "/Feats.aspx?ID=5991"
+    },
+    "remaster": true,
+    "replaces": "feat-443",
+    "legacyNames": [
+     "Deflect Arrow"
+    ],
+    "summary": "You gain a +4 circumstance bonus to AC against the triggering attack.",
+    "actions": "reaction",
+    "rules": [
+     {
+      "key": "RollOption",
+      "domain": "ac",
+      "option": "deflect-projectile",
+      "toggleable": true,
+      "situational": true
+     },
+     {
+      "key": "FlatModifier",
+      "type": "circumstance",
+      "value": 4,
+      "selector": "ac",
+      "predicate": [
+       "deflect-projectile",
+       "item:damage:category:physical",
+       "item:ranged",
+       {
+        "gte": [
+         "hands-free",
+         1
+        ]
+       },
+       {
+        "not": "self:condition:off-guard"
+       }
+      ],
+      "situational": true
+     }
+    ],
+    "feat": {},
+    "previousNames": [
+     "Deflect Arrow"
+    ]
+   },
+   {
+    "id": "feat:feat-433",
+    "name": "Ki Strike",
+    "type": "feat",
+    "level": 1,
+    "rarity": "common",
+    "traits": [
+     "Monk"
+    ],
+    "source": {
+     "id": "source:source-1",
+     "page": 158
+    },
+    "aon": {
+     "id": "feat-433",
+     "url": "/Feats.aspx?ID=433"
+    },
+    "remaster": false,
+    "summary": "Your study of the flow of mystical energy allows you to harness it into your physical strikes.",
+    "feat": {},
+    "superseded": true
+   },
+   {
+    "id": "feat:feat-1734",
+    "name": "Monastic Archer Stance",
+    "type": "feat",
+    "level": 1,
+    "rarity": "common",
+    "traits": [
+     "Monk",
+     "Stance"
+    ],
+    "source": {
+     "id": "source:source-39",
+     "page": 128
+    },
+    "aon": {
+     "id": "feat-1734",
+     "url": "/Feats.aspx?ID=1734"
+    },
+    "remaster": false,
+    "summary": "You enter a specialized stance for a unique martial art centered around the use of a bow.",
+    "actions": "1",
+    "feat": {},
+    "superseded": true
+   },
+   {
+    "id": "feat:feat-5978",
+    "name": "Monastic Archer Stance",
+    "type": "feat",
+    "level": 1,
+    "rarity": "common",
+    "traits": [
+     "Monk",
+     "Stance"
+    ],
+    "source": {
+     "id": "source:source-227",
+     "page": 118
+    },
+    "aon": {
+     "id": "feat-5978",
+     "url": "/Feats.aspx?ID=5978"
+    },
+    "remaster": true,
+    "replaces": "feat-1734",
+    "summary": "You enter a specialized stance for a unique martial art centered around the use of a bow.",
+    "actions": "1",
+    "rules": [
+     {
+      "key": "MartialProficiency",
+      "slug": "monastic-archery",
+      "label": "PF2E.SpecificRule.MartialProficiency.MonasticArchery",
+      "definition": [
+       "item:group:bow",
+       {
+        "or": [
+         "item:base:longbow",
+         "item:base:shortbow",
+         {
+          "and": [
+           "item:trait:monk",
+           {
+            "or": [
+             "item:category:simple",
+             "item:category:martial"
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "key": "ActiveEffectLike",
+      "mode": "upgrade",
+      "path": "system.proficiencies.attacks.monastic-archery.rank",
+      "value": 2,
+      "predicate": [
+       "feature:expert-strikes"
+      ],
+      "situational": true
+     },
+     {
+      "key": "ActiveEffectLike",
+      "mode": "upgrade",
+      "path": "system.proficiencies.attacks.monastic-archery.rank",
+      "value": 3,
+      "predicate": [
+       "feature:master-strikes"
+      ],
+      "situational": true
+     }
+    ],
+    "feat": {}
+   },
+   {
+    "id": "feat:feat-5981",
+    "name": "Qi Spells",
+    "type": "feat",
+    "level": 1,
+    "rarity": "common",
+    "traits": [
+     "Monk"
+    ],
+    "source": {
+     "id": "source:source-227",
+     "page": 119
+    },
+    "aon": {
+     "id": "feat-5981",
+     "url": "/Feats.aspx?ID=5981"
+    },
+    "remaster": true,
+    "replaces": "feat-432",
+    "legacyNames": [
+     "Ki Rush",
+     "Ki Strike"
+    ],
+    "summary": "You have cultivated your qi to produce magical effects.",
+    "feat": {
+     "archetype": [
+      "Bullet Dancer"
+     ]
+    },
+    "previousNames": [
+     "Ki Rush",
+     "Ki Strike"
+    ]
+   },
+   {
+    "id": "feat:feat-447",
+    "name": "Stand Still",
+    "type": "feat",
+    "level": 4,
+    "rarity": "common",
+    "traits": [
+     "Monk"
+    ],
+    "source": {
+     "id": "source:source-1",
+     "page": 160
+    },
+    "aon": {
+     "id": "feat-447",
+     "url": "/Feats.aspx?ID=447"
+    },
+    "remaster": false,
+    "summary": "You strike out when your foe tries to flee.",
+    "actions": "reaction",
+    "feat": {},
+    "superseded": true
+   },
+   {
+    "id": "feat:feat-5996",
+    "name": "Stand Still",
+    "type": "feat",
+    "level": 4,
+    "rarity": "common",
+    "traits": [
+     "Monk"
+    ],
+    "source": {
+     "id": "source:source-227",
+     "page": 121
+    },
+    "aon": {
+     "id": "feat-5996",
+     "url": "/Feats.aspx?ID=5996"
+    },
+    "remaster": true,
+    "replaces": "feat-447",
+    "summary": "You strike out when your foe tries to flee.",
+    "actions": "reaction",
+    "feat": {}
+   },
+   {
+    "id": "feat:feat-5989",
+    "name": "Stunning Blows",
+    "type": "feat",
+    "level": 2,
+    "rarity": "common",
+    "traits": [
+     "Monk"
+    ],
+    "source": {
+     "id": "source:source-227",
+     "page": 121
+    },
+    "aon": {
+     "id": "feat-5989",
+     "url": "/Feats.aspx?ID=5989"
+    },
+    "remaster": true,
+    "replaces": "feat-442",
+    "legacyNames": [
+     "Stunning Fist"
+    ],
+    "summary": "The focused power of your flurry threatens to overwhelm your opponent.",
+    "prerequisites": {
+     "text": "flurry of blows"
+    },
+    "rules": [
+     {
+      "key": "RollOption",
+      "domain": "damage",
+      "option": "stunning-blows",
+      "toggleable": true,
+      "situational": true
+     },
+     {
+      "key": "Note",
+      "text": "PF2E.SpecificRule.Monk.StunningFist.Note",
+      "title": "{item|name}",
+      "selector": "strike-damage",
+      "predicate": [
+       "stunning-blows"
+      ],
+      "situational": true
+     }
+    ],
+    "feat": {},
+    "previousNames": [
+     "Stunning Fist"
+    ]
+   }
+  ],
+  "feats/class/psychic": [
+   {
+    "id": "feat:feat-3664",
+    "name": "Homing Beacon",
+    "type": "feat",
+    "level": 4,
+    "rarity": "common",
+    "traits": [
+     "Amp",
+     "Psychic"
+    ],
+    "source": {
+     "id": "source:source-129",
+     "page": 24
+    },
+    "aon": {
+     "id": "feat-3664",
+     "url": "/Feats.aspx?ID=3664"
+    },
+    "remaster": false,
+    "summary": "As your spell strikes a target, you plant a beacon in the target's mind that announces its presence to those nearby.",
+    "feat": {},
+    "superseded": true
+   },
+   {
+    "id": "feat:feat-8318",
+    "name": "Homing Beacon",
+    "type": "feat",
+    "level": 4,
+    "rarity": "common",
+    "traits": [
+     "Amp",
+     "Psychic"
+    ],
+    "source": {
+     "id": "source:source-293",
+     "page": 24
+    },
+    "aon": {
+     "id": "feat-8318",
+     "url": "/Feats.aspx?ID=8318"
+    },
+    "remaster": true,
+    "replaces": "feat-3664",
+    "summary": "As your spell strikes a target, you plant a beacon in the target's mind that announces its presence to those nearby.",
+    "rules": [
+     {
+      "key": "RollOption",
+      "label": "PF2E.SpecificRule.Psychic.Amp.AlternateAmp",
+      "option": "alternate-amp",
+      "priority": 51,
+      "mergeable": true,
+      "placement": "spellcasting",
+      "disabledIf": [
+       {
+        "not": "amp-spell"
+       }
+      ],
+      "suboptions": [
+       {
+        "label": "{item|name}",
+        "value": "homing-beacon"
+       }
+      ],
+      "toggleable": true,
+      "situational": true,
+      "disabledValue": false
+     }
+    ],
+    "unsupported": [
+     "ItemAlteration"
+    ],
+    "feat": {}
+   },
+   {
+    "id": "feat:feat-3660",
+    "name": "Mental Balm",
+    "type": "feat",
+    "level": 2,
+    "rarity": "common",
+    "traits": [
+     "Amp",
+     "Emotion",
+     "Mental",
+     "Psychic"
+    ],
+    "source": {
+     "id": "source:source-129",
+     "page": 24
+    },
+    "aon": {
+     "id": "feat-3660",
+     "url": "/Feats.aspx?ID=3660"
+    },
+    "remaster": false,
+    "summary": "Your spells release soothing mental waves.",
+    "feat": {},
+    "superseded": true
+   },
+   {
+    "id": "feat:feat-8314",
+    "name": "Mental Balm",
+    "type": "feat",
+    "level": 2,
+    "rarity": "common",
+    "traits": [
+     "Amp",
+     "Emotion",
+     "Mental",
+     "Psychic"
+    ],
+    "source": {
+     "id": "source:source-293",
+     "page": 24
+    },
+    "aon": {
+     "id": "feat-8314",
+     "url": "/Feats.aspx?ID=8314"
+    },
+    "remaster": true,
+    "replaces": "feat-3660",
+    "summary": "Your spells release soothing mental waves.",
+    "rules": [
+     {
+      "key": "RollOption",
+      "label": "PF2E.SpecificRule.Psychic.Amp.AlternateAmp",
+      "option": "alternate-amp",
+      "priority": 51,
+      "mergeable": true,
+      "placement": "spellcasting",
+      "disabledIf": [
+       {
+        "not": "amp-spell"
+       }
+      ],
+      "suboptions": [
+       {
+        "label": "{item|name}",
+        "value": "mental-balm"
+       }
+      ],
+      "toggleable": true,
+      "situational": true,
+      "disabledValue": false
+     }
+    ],
+    "unsupported": [
+     "ItemAlteration"
+    ],
+    "feat": {}
+   },
+   {
+    "id": "feat:feat-3674",
+    "name": "Mental Static",
+    "type": "feat",
+    "level": 8,
+    "rarity": "common",
+    "traits": [
+     "Enchantment",
+     "Mental",
+     "Nonlethal",
+     "Occult",
+     "Psychic"
+    ],
+    "source": {
+     "id": "source:source-129",
+     "page": 27
+    },
+    "aon": {
+     "id": "feat-3674",
+     "url": "/Feats.aspx?ID=3674"
+    },
+    "remaster": false,
+    "summary": "Your thoughts sting back when a lesser mind tries to invade your own.",
+    "actions": "reaction",
+    "feat": {},
+    "superseded": true
+   },
+   {
+    "id": "feat:feat-8328",
+    "name": "Mental Static",
+    "type": "feat",
+    "level": 8,
+    "rarity": "common",
+    "traits": [
+     "Mental",
+     "Nonlethal",
+     "Occult",
+     "Psychic"
+    ],
+    "source": {
+     "id": "source:source-293",
+     "page": 27
+    },
+    "aon": {
+     "id": "feat-8328",
+     "url": "/Feats.aspx?ID=8328"
+    },
+    "remaster": true,
+    "replaces": "feat-3674",
+    "summary": "Your thoughts sting back when a lesser mind tries to invade your own.",
+    "actions": "reaction",
+    "feat": {}
+   },
+   {
+    "id": "feat:feat-3661",
+    "name": "Psi Burst",
+    "type": "feat",
+    "level": 2,
+    "rarity": "common",
+    "traits": [
+     "Concentrate",
+     "Evocation",
+     "Mindshift",
+     "Occult",
+     "Psyche",
+     "Psychic"
+    ],
+    "source": {
+     "id": "source:source-129",
+     "page": 24
+    },
+    "aon": {
+     "id": "feat-3661",
+     "url": "/Feats.aspx?ID=3661"
+    },
+    "remaster": false,
+    "summary": "With a passing thought, you direct violent psychic energies at a nearby creature.",
+    "actions": "1",
+    "feat": {},
+    "superseded": true
+   },
+   {
+    "id": "feat:feat-8315",
+    "name": "Psi Burst",
+    "type": "feat",
+    "level": 2,
+    "rarity": "common",
+    "traits": [
+     "Concentrate",
+     "Mindshift",
+     "Occult",
+     "Psyche",
+     "Psychic"
+    ],
+    "source": {
+     "id": "source:source-293",
+     "page": 24
+    },
+    "aon": {
+     "id": "feat-8315",
+     "url": "/Feats.aspx?ID=8315"
+    },
+    "remaster": true,
+    "replaces": "feat-3661",
+    "summary": "With a passing thought, you direct violent psychic energies at a nearby creature.",
+    "actions": "1",
+    "unsupported": [
+     "ItemAlteration"
+    ],
+    "feat": {}
+   },
+   {
+    "id": "feat:feat-3670",
+    "name": "Sixth Sense",
+    "type": "feat",
+    "level": 6,
+    "rarity": "common",
+    "traits": [
+     "Divination",
+     "Occult",
+     "Psychic"
+    ],
+    "source": {
+     "id": "source:source-129",
+     "page": 26
+    },
+    "aon": {
+     "id": "feat-3670",
+     "url": "/Feats.aspx?ID=3670"
+    },
+    "remaster": false,
+    "summary": "Your psychic abilities also allow you to detect the lingering thoughts of spirits and similar entities.",
+    "feat": {},
+    "superseded": true
+   },
+   {
+    "id": "feat:feat-8324",
+    "name": "Sixth Sense",
+    "type": "feat",
+    "level": 6,
+    "rarity": "common",
+    "traits": [
+     "Occult",
+     "Psychic"
+    ],
+    "source": {
+     "id": "source:source-293",
+     "page": 26
+    },
+    "aon": {
+     "id": "feat-8324",
+     "url": "/Feats.aspx?ID=8324"
+    },
+    "remaster": true,
+    "replaces": "feat-3670",
+    "summary": "Your psychic abilities also allow you to detect the lingering thoughts of spirits and similar entities.",
+    "feat": {}
+   },
+   {
+    "id": "feat:feat-194",
+    "name": "Steady Spellcasting",
+    "type": "feat",
+    "level": 6,
+    "rarity": "common",
+    "traits": [
+     "Bard",
+     "Cleric",
+     "Druid",
+     "Oracle",
+     "Psychic",
+     "Sorcerer",
+     "Witch",
+     "Wizard"
+    ],
+    "source": {
+     "id": "source:source-129",
+     "page": 26
+    },
+    "aon": {
+     "id": "feat-194",
+     "url": "/Feats.aspx?ID=194"
+    },
+    "remaster": false,
+    "summary": "You don’t lose spells easily.",
+    "feat": {
+     "archetype": [
+      "Hellknight"
+     ]
+    },
+    "superseded": true
+   },
+   {
+    "id": "feat:feat-4602",
+    "name": "Steady Spellcasting",
+    "type": "feat",
+    "level": 6,
+    "rarity": "common",
+    "traits": [
+     "Bard",
+     "Cleric",
+     "Druid",
+     "Necromancer",
+     "Oracle",
+     "Psychic",
+     "Sorcerer",
+     "Witch",
+     "Wizard"
+    ],
+    "source": {
+     "id": "source:source-216",
+     "page": 103
+    },
+    "aon": {
+     "id": "feat-4602",
+     "url": "/Feats.aspx?ID=4602"
+    },
+    "remaster": true,
+    "replaces": "feat-194",
+    "summary": "You don’t lose spells easily. If a reaction would disrupt your spellcasting action, attempt a DC 15 flat check. If you succeed, your action isn’t disrupted.",
+    "feat": {
+     "archetype": [
+      "Hellknight"
+     ]
+    }
+   },
+   {
+    "id": "feat:feat-3676",
+    "name": "Thoughtsense",
+    "type": "feat",
+    "level": 8,
+    "rarity": "common",
+    "traits": [
+     "Divination",
+     "Mental",
+     "Occult",
+     "Psychic"
+    ],
+    "source": {
+     "id": "source:source-129",
+     "page": 27
+    },
+    "aon": {
+     "id": "feat-3676",
+     "url": "/Feats.aspx?ID=3676"
+    },
+    "remaster": false,
+    "summary": "You can detect the flickers of mental activity let off by all thinking creatures.",
+    "feat": {},
+    "superseded": true
+   },
+   {
+    "id": "feat:feat-8330",
+    "name": "Thoughtsense",
+    "type": "feat",
+    "level": 8,
+    "rarity": "common",
+    "traits": [
+     "Mental",
+     "Psychic"
+    ],
+    "source": {
+     "id": "source:source-293",
+     "page": 27
+    },
+    "aon": {
+     "id": "feat-8330",
+     "url": "/Feats.aspx?ID=8330"
+    },
+    "remaster": true,
+    "replaces": "feat-3676",
+    "summary": "You can detect the flickers of mental activity let off by all thinking creatures.",
+    "rules": [
+     {
+      "key": "Sense",
+      "range": 30,
+      "acuity": "imprecise",
+      "selector": "thoughtsense",
+      "predicate": [
+       "self:effect:unleash-psyche"
+      ]
+     }
+    ],
+    "feat": {}
+   }
+  ],
   "feats/class/ranger": [
    {
     "id": "feat:feat-1770",
@@ -80501,2533 +83380,6 @@
     "previousNames": [
      "Sneak Savant"
     ]
-   }
-  ],
-  "feats/class/fighter": [
-   {
-    "id": "feat:feat-388",
-    "name": "Blind-Fight",
-    "type": "feat",
-    "level": 8,
-    "rarity": "common",
-    "traits": [
-     "Fighter",
-     "Investigator",
-     "Ranger",
-     "Rogue"
-    ],
-    "source": {
-     "id": "source:source-39",
-     "page": 63
-    },
-    "aon": {
-     "id": "feat-388",
-     "url": "/Feats.aspx?ID=388"
-    },
-    "remaster": false,
-    "summary": "Your battle instincts make you more aware of concealed and invisible opponents.",
-    "prerequisites": {
-     "text": "master in Perception"
-    },
-    "feat": {
-     "archetype": [
-      "Horizon Walker",
-      "Exorcist",
-      "Eagle Knight",
-      "Hellbreaker"
-     ]
-    },
-    "superseded": true
-   },
-   {
-    "id": "feat:feat-4809",
-    "name": "Blind-Fight",
-    "type": "feat",
-    "level": 8,
-    "rarity": "common",
-    "traits": [
-     "Fighter",
-     "Investigator",
-     "Ranger",
-     "Rogue"
-    ],
-    "source": {
-     "id": "source:source-216",
-     "page": 145
-    },
-    "aon": {
-     "id": "feat-4809",
-     "url": "/Feats.aspx?ID=4809"
-    },
-    "remaster": true,
-    "replaces": "feat-388",
-    "summary": "Your battle instincts make you more aware of concealed and invisible opponents.",
-    "prerequisites": {
-     "text": "master in Perception"
-    },
-    "feat": {
-     "archetype": [
-      "Horizon Walker",
-      "Exorcist",
-      "Eagle Knight",
-      "Hellbreaker"
-     ]
-    }
-   },
-   {
-    "id": "feat:feat-3623",
-    "name": "Devoted Guardian",
-    "type": "feat",
-    "level": 2,
-    "rarity": "uncommon",
-    "traits": [
-     "Champion",
-     "Fighter",
-     "Uncommon"
-    ],
-    "source": {
-     "id": "source:source-123",
-     "page": 82
-    },
-    "aon": {
-     "id": "feat-3623",
-     "url": "/Feats.aspx?ID=3623"
-    },
-    "remaster": false,
-    "summary": "You adopt a wide stance, ready to defend both yourself and your chosen ward.",
-    "actions": "1",
-    "feat": {}
-   },
-   {
-    "id": "feat:feat-357",
-    "name": "Exacting Strike",
-    "type": "feat",
-    "level": 1,
-    "rarity": "common",
-    "traits": [
-     "Fighter",
-     "Press"
-    ],
-    "source": {
-     "id": "source:source-1",
-     "page": 144
-    },
-    "aon": {
-     "id": "feat-357",
-     "url": "/Feats.aspx?ID=357"
-    },
-    "remaster": false,
-    "summary": "You make a controlled attack, fully accounting for your momentum.",
-    "actions": "1",
-    "feat": {},
-    "superseded": true
-   },
-   {
-    "id": "feat:feat-4770",
-    "name": "Exacting Strike",
-    "type": "feat",
-    "level": 1,
-    "rarity": "common",
-    "traits": [
-     "Fighter",
-     "Press"
-    ],
-    "source": {
-     "id": "source:source-216",
-     "page": 140
-    },
-    "aon": {
-     "id": "feat-4770",
-     "url": "/Feats.aspx?ID=4770"
-    },
-    "remaster": true,
-    "replaces": "feat-357",
-    "summary": "You make a controlled follow-up attack, fully accounting for your momentum.",
-    "actions": "1",
-    "feat": {}
-   },
-   {
-    "id": "feat:feat-402",
-    "name": "Fearsome Brute",
-    "type": "feat",
-    "level": 10,
-    "rarity": "common",
-    "traits": [
-     "Fighter"
-    ],
-    "source": {
-     "id": "source:source-1",
-     "page": 151
-    },
-    "aon": {
-     "id": "feat-402",
-     "url": "/Feats.aspx?ID=402"
-    },
-    "remaster": false,
-    "summary": "Fear makes your foes weak and more vulnerable to your attacks.",
-    "feat": {
-     "archetype": [
-      "Hellknight"
-     ]
-    },
-    "superseded": true
-   },
-   {
-    "id": "feat:feat-4826",
-    "name": "Fearsome Brute",
-    "type": "feat",
-    "level": 10,
-    "rarity": "common",
-    "traits": [
-     "Fighter"
-    ],
-    "source": {
-     "id": "source:source-216",
-     "page": 147
-    },
-    "aon": {
-     "id": "feat-4826",
-     "url": "/Feats.aspx?ID=4826"
-    },
-    "remaster": true,
-    "replaces": "feat-402",
-    "summary": "Fear makes your foes weak and more vulnerable to your attacks.",
-    "rules": [
-     {
-      "key": "FlatModifier",
-      "slug": "fearsome-brute",
-      "type": "circumstance",
-      "value": "2 * @target.conditions.frightened.badge.value",
-      "selector": "strike-damage",
-      "predicate": [
-       "target:condition:frightened"
-      ],
-      "situational": true
-     }
-    ],
-    "unsupported": [
-     "AdjustModifier"
-    ],
-    "feat": {
-     "archetype": [
-      "Hellknight"
-     ]
-    }
-   },
-   {
-    "id": "feat:feat-374",
-    "name": "Quick Reversal",
-    "type": "feat",
-    "level": 4,
-    "rarity": "common",
-    "traits": [
-     "Fighter",
-     "Flourish",
-     "Press"
-    ],
-    "source": {
-     "id": "source:source-1",
-     "page": 146
-    },
-    "aon": {
-     "id": "feat-374",
-     "url": "/Feats.aspx?ID=374"
-    },
-    "remaster": false,
-    "summary": "You turn your foes’ flanking against them with a quick reverse.",
-    "actions": "1",
-    "feat": {},
-    "superseded": true
-   },
-   {
-    "id": "feat:feat-4792",
-    "name": "Quick Reversal",
-    "type": "feat",
-    "level": 4,
-    "rarity": "common",
-    "traits": [
-     "Fighter",
-     "Flourish",
-     "Press"
-    ],
-    "source": {
-     "id": "source:source-216",
-     "page": 143
-    },
-    "aon": {
-     "id": "feat-4792",
-     "url": "/Feats.aspx?ID=4792"
-    },
-    "remaster": true,
-    "replaces": "feat-374",
-    "summary": "You turn your foes’ flanking against them with a quick reverse.",
-    "actions": "1",
-    "feat": {}
-   },
-   {
-    "id": "feat:feat-394",
-    "name": "Quick Shield Block",
-    "type": "feat",
-    "level": 8,
-    "rarity": "common",
-    "traits": [
-     "Champion",
-     "Fighter"
-    ],
-    "source": {
-     "id": "source:source-1",
-     "page": 149
-    },
-    "aon": {
-     "id": "feat-394",
-     "url": "/Feats.aspx?ID=394"
-    },
-    "remaster": false,
-    "summary": "You can bring your shield into place with hardly a thought.",
-    "prerequisites": {
-     "text": "Shield Block"
-    },
-    "feat": {
-     "archetype": [
-      "Bastion",
-      "Viking"
-     ]
-    },
-    "superseded": true
-   },
-   {
-    "id": "feat:feat-4816",
-    "name": "Quick Shield Block",
-    "type": "feat",
-    "level": 8,
-    "rarity": "common",
-    "traits": [
-     "Champion",
-     "Fighter"
-    ],
-    "source": {
-     "id": "source:source-216",
-     "page": 147
-    },
-    "aon": {
-     "id": "feat-4816",
-     "url": "/Feats.aspx?ID=4816"
-    },
-    "remaster": true,
-    "replaces": "feat-394",
-    "summary": "You can bring your shield into place with hardly a thought.",
-    "prerequisites": {
-     "text": "Shield Block"
-    },
-    "feat": {
-     "archetype": [
-      "Bastion",
-      "Viking"
-     ]
-    }
-   },
-   {
-    "id": "feat:feat-360",
-    "name": "Reactive Shield",
-    "type": "feat",
-    "level": 1,
-    "rarity": "common",
-    "traits": [
-     "Fighter"
-    ],
-    "source": {
-     "id": "source:source-1",
-     "page": 145
-    },
-    "aon": {
-     "id": "feat-360",
-     "url": "/Feats.aspx?ID=360"
-    },
-    "remaster": false,
-    "summary": "You can snap your shield into place just as you would take a blow, avoiding the hit at the last second.",
-    "actions": "reaction",
-    "feat": {
-     "archetype": [
-      "Viking"
-     ]
-    },
-    "superseded": true
-   },
-   {
-    "id": "feat:feat-4772",
-    "name": "Reactive Shield",
-    "type": "feat",
-    "level": 1,
-    "rarity": "common",
-    "traits": [
-     "Fighter",
-     "Guardian"
-    ],
-    "source": {
-     "id": "source:source-216",
-     "page": 140
-    },
-    "aon": {
-     "id": "feat-4772",
-     "url": "/Feats.aspx?ID=4772"
-    },
-    "remaster": true,
-    "replaces": "feat-360",
-    "summary": "You can snap your shield into place just as you would take a blow, avoiding the hit at the last second.",
-    "actions": "reaction",
-    "feat": {
-     "archetype": [
-      "Viking"
-     ]
-    }
-   },
-   {
-    "id": "feat:feat-383",
-    "name": "Reflexive Shield",
-    "type": "feat",
-    "level": 6,
-    "rarity": "common",
-    "traits": [
-     "Fighter"
-    ],
-    "source": {
-     "id": "source:source-1",
-     "page": 148
-    },
-    "aon": {
-     "id": "feat-383",
-     "url": "/Feats.aspx?ID=383"
-    },
-    "remaster": false,
-    "summary": "You can use your shield to fend off the worst of area effects and other damage.",
-    "feat": {
-     "archetype": [
-      "Bastion",
-      "Golden Legionnaire"
-     ]
-    },
-    "superseded": true
-   },
-   {
-    "id": "feat:feat-4803",
-    "name": "Reflexive Shield",
-    "type": "feat",
-    "level": 6,
-    "rarity": "common",
-    "traits": [
-     "Fighter",
-     "Guardian"
-    ],
-    "source": {
-     "id": "source:source-216",
-     "page": 145
-    },
-    "aon": {
-     "id": "feat-4803",
-     "url": "/Feats.aspx?ID=4803"
-    },
-    "remaster": true,
-    "replaces": "feat-383",
-    "summary": "You can use your shield to fend off explosions and the like.",
-    "rules": [
-     {
-      "key": "FlatModifier",
-      "type": "circumstance",
-      "value": "@actor.system.attributes.shield.ac",
-      "selector": "reflex",
-      "predicate": [
-       "self:effect:raise-a-shield"
-      ],
-      "situational": true
-     }
-    ],
-    "feat": {
-     "archetype": [
-      "Bastion",
-      "Golden Legionnaire"
-     ]
-    }
-   },
-   {
-    "id": "feat:feat-229",
-    "name": "Shield Warden",
-    "type": "feat",
-    "level": 6,
-    "rarity": "common",
-    "traits": [
-     "Champion",
-     "Fighter"
-    ],
-    "source": {
-     "id": "source:source-1",
-     "page": 112
-    },
-    "aon": {
-     "id": "feat-229",
-     "url": "/Feats.aspx?ID=229"
-    },
-    "remaster": false,
-    "summary": "You use your shield to protect your allies as well as yourself.",
-    "prerequisites": {
-     "text": "[Champion] divine ally (shield); [Champion] tenets of good; [Fighter] Shield Block"
-    },
-    "feat": {
-     "archetype": [
-      "Knight Vigilant",
-      "Bastion",
-      "Ulfen Guard",
-      "Golden Legionnaire"
-     ]
-    },
-    "superseded": true
-   },
-   {
-    "id": "feat:feat-4807",
-    "name": "Shield Warden",
-    "type": "feat",
-    "level": 6,
-    "rarity": "common",
-    "traits": [
-     "Champion",
-     "Commander",
-     "Fighter"
-    ],
-    "source": {
-     "id": "source:source-216",
-     "page": 145
-    },
-    "aon": {
-     "id": "feat-4807",
-     "url": "/Feats.aspx?ID=4807"
-    },
-    "remaster": true,
-    "replaces": "feat-229",
-    "summary": "When you have a shield raised, you can use your Shield Block reaction when an attack is made against an ally adjacent to you.",
-    "prerequisites": {
-     "text": "Shield Block"
-    },
-    "feat": {
-     "archetype": [
-      "Knight Vigilant",
-      "Bastion",
-      "Ulfen Guard",
-      "Golden Legionnaire"
-     ]
-    }
-   },
-   {
-    "id": "feat:feat-375",
-    "name": "Shielded Stride",
-    "type": "feat",
-    "level": 4,
-    "rarity": "common",
-    "traits": [
-     "Fighter"
-    ],
-    "source": {
-     "id": "source:source-1",
-     "page": 146
-    },
-    "aon": {
-     "id": "feat-375",
-     "url": "/Feats.aspx?ID=375"
-    },
-    "remaster": false,
-    "summary": "When your shield is up, your enemies’ blows can’t touch you.",
-    "feat": {
-     "archetype": [
-      "Bastion",
-      "Viking"
-     ]
-    },
-    "superseded": true
-   },
-   {
-    "id": "feat:feat-4793",
-    "name": "Shielded Stride",
-    "type": "feat",
-    "level": 4,
-    "rarity": "common",
-    "traits": [
-     "Fighter"
-    ],
-    "source": {
-     "id": "source:source-216",
-     "page": 143
-    },
-    "aon": {
-     "id": "feat-4793",
-     "url": "/Feats.aspx?ID=4793"
-    },
-    "remaster": true,
-    "replaces": "feat-375",
-    "summary": "When your shield is up, your enemies’ blows can’t touch you.",
-    "feat": {
-     "archetype": [
-      "Bastion",
-      "Viking"
-     ]
-    }
-   },
-   {
-    "id": "feat:feat-4794",
-    "name": "Slam Down",
-    "type": "feat",
-    "level": 4,
-    "rarity": "common",
-    "traits": [
-     "Fighter",
-     "Flourish"
-    ],
-    "source": {
-     "id": "source:source-216",
-     "page": 143
-    },
-    "aon": {
-     "id": "feat-4794",
-     "url": "/Feats.aspx?ID=4794"
-    },
-    "remaster": true,
-    "replaces": "feat-372",
-    "legacyNames": [
-     "Knockdown"
-    ],
-    "summary": "You make an attack to knock a foe off balance, then follow up immediately with a sweep to topple them.",
-    "actions": "2",
-    "prerequisites": {
-     "text": "Trained in Athletics"
-    },
-    "feat": {
-     "archetype": [
-      "Mauler",
-      "Thlipit Contestant",
-      "Rivethun Invoker"
-     ],
-     "skill": [
-      "Athletics",
-      "Athletics"
-     ]
-    },
-    "previousNames": [
-     "Knockdown"
-    ]
-   },
-   {
-    "id": "feat:feat-134",
-    "name": "Sudden Charge",
-    "type": "feat",
-    "level": 1,
-    "rarity": "common",
-    "traits": [
-     "Barbarian",
-     "Fighter",
-     "Flourish",
-     "Open"
-    ],
-    "source": {
-     "id": "source:source-1",
-     "page": 88
-    },
-    "aon": {
-     "id": "feat-134",
-     "url": "/Feats.aspx?ID=134"
-    },
-    "remaster": false,
-    "summary": "With a quick sprint, you dash up to your foe and swing.",
-    "actions": "2",
-    "feat": {},
-    "superseded": true
-   },
-   {
-    "id": "feat:feat-4774",
-    "name": "Sudden Charge",
-    "type": "feat",
-    "level": 1,
-    "rarity": "common",
-    "traits": [
-     "Barbarian",
-     "Fighter",
-     "Flourish"
-    ],
-    "source": {
-     "id": "source:source-216",
-     "page": 141
-    },
-    "aon": {
-     "id": "feat-4774",
-     "url": "/Feats.aspx?ID=4774"
-    },
-    "remaster": true,
-    "replaces": "feat-134",
-    "summary": "With a quick sprint, you dash up to your foe and swing.",
-    "actions": "2",
-    "feat": {}
-   },
-   {
-    "id": "feat:feat-4775",
-    "name": "Vicious Swing",
-    "type": "feat",
-    "level": 1,
-    "rarity": "common",
-    "traits": [
-     "Fighter",
-     "Flourish"
-    ],
-    "source": {
-     "id": "source:source-216",
-     "page": 141
-    },
-    "aon": {
-     "id": "feat-4775",
-     "url": "/Feats.aspx?ID=4775"
-    },
-    "remaster": true,
-    "replaces": "feat-359",
-    "legacyNames": [
-     "Power Attack"
-    ],
-    "summary": "You unleash a particularly powerful attack that clobbers your foe but leaves you a bit unsteady.",
-    "actions": "2",
-    "rules": [
-     {
-      "key": "DamageDice",
-      "selector": "melee-strike-damage",
-      "predicate": [
-       "vicious-swing"
-      ],
-      "diceNumber": "ternary(gte(@actor.level,18),3,ternary(gte(@actor.level,10),2,1))",
-      "situational": true
-     },
-     {
-      "key": "RollOption",
-      "domain": "damage",
-      "option": "vicious-swing",
-      "toggleable": true,
-      "situational": true
-     }
-    ],
-    "feat": {
-     "archetype": [
-      "Mauler",
-      "Battle Harbinger"
-     ]
-    },
-    "previousNames": [
-     "Power Attack"
-    ]
-   }
-  ],
-  "feats/class/monk": [
-   {
-    "id": "feat:feat-5991",
-    "name": "Deflect Projectile",
-    "type": "feat",
-    "level": 4,
-    "rarity": "common",
-    "traits": [
-     "Monk"
-    ],
-    "source": {
-     "id": "source:source-227",
-     "page": 121
-    },
-    "aon": {
-     "id": "feat-5991",
-     "url": "/Feats.aspx?ID=5991"
-    },
-    "remaster": true,
-    "replaces": "feat-443",
-    "legacyNames": [
-     "Deflect Arrow"
-    ],
-    "summary": "You gain a +4 circumstance bonus to AC against the triggering attack.",
-    "actions": "reaction",
-    "rules": [
-     {
-      "key": "RollOption",
-      "domain": "ac",
-      "option": "deflect-projectile",
-      "toggleable": true,
-      "situational": true
-     },
-     {
-      "key": "FlatModifier",
-      "type": "circumstance",
-      "value": 4,
-      "selector": "ac",
-      "predicate": [
-       "deflect-projectile",
-       "item:damage:category:physical",
-       "item:ranged",
-       {
-        "gte": [
-         "hands-free",
-         1
-        ]
-       },
-       {
-        "not": "self:condition:off-guard"
-       }
-      ],
-      "situational": true
-     }
-    ],
-    "feat": {},
-    "previousNames": [
-     "Deflect Arrow"
-    ]
-   },
-   {
-    "id": "feat:feat-433",
-    "name": "Ki Strike",
-    "type": "feat",
-    "level": 1,
-    "rarity": "common",
-    "traits": [
-     "Monk"
-    ],
-    "source": {
-     "id": "source:source-1",
-     "page": 158
-    },
-    "aon": {
-     "id": "feat-433",
-     "url": "/Feats.aspx?ID=433"
-    },
-    "remaster": false,
-    "summary": "Your study of the flow of mystical energy allows you to harness it into your physical strikes.",
-    "feat": {},
-    "superseded": true
-   },
-   {
-    "id": "feat:feat-1734",
-    "name": "Monastic Archer Stance",
-    "type": "feat",
-    "level": 1,
-    "rarity": "common",
-    "traits": [
-     "Monk",
-     "Stance"
-    ],
-    "source": {
-     "id": "source:source-39",
-     "page": 128
-    },
-    "aon": {
-     "id": "feat-1734",
-     "url": "/Feats.aspx?ID=1734"
-    },
-    "remaster": false,
-    "summary": "You enter a specialized stance for a unique martial art centered around the use of a bow.",
-    "actions": "1",
-    "feat": {},
-    "superseded": true
-   },
-   {
-    "id": "feat:feat-5978",
-    "name": "Monastic Archer Stance",
-    "type": "feat",
-    "level": 1,
-    "rarity": "common",
-    "traits": [
-     "Monk",
-     "Stance"
-    ],
-    "source": {
-     "id": "source:source-227",
-     "page": 118
-    },
-    "aon": {
-     "id": "feat-5978",
-     "url": "/Feats.aspx?ID=5978"
-    },
-    "remaster": true,
-    "replaces": "feat-1734",
-    "summary": "You enter a specialized stance for a unique martial art centered around the use of a bow.",
-    "actions": "1",
-    "rules": [
-     {
-      "key": "MartialProficiency",
-      "slug": "monastic-archery",
-      "label": "PF2E.SpecificRule.MartialProficiency.MonasticArchery",
-      "definition": [
-       "item:group:bow",
-       {
-        "or": [
-         "item:base:longbow",
-         "item:base:shortbow",
-         {
-          "and": [
-           "item:trait:monk",
-           {
-            "or": [
-             "item:category:simple",
-             "item:category:martial"
-            ]
-           }
-          ]
-         }
-        ]
-       }
-      ]
-     },
-     {
-      "key": "ActiveEffectLike",
-      "mode": "upgrade",
-      "path": "system.proficiencies.attacks.monastic-archery.rank",
-      "value": 2,
-      "predicate": [
-       "feature:expert-strikes"
-      ],
-      "situational": true
-     },
-     {
-      "key": "ActiveEffectLike",
-      "mode": "upgrade",
-      "path": "system.proficiencies.attacks.monastic-archery.rank",
-      "value": 3,
-      "predicate": [
-       "feature:master-strikes"
-      ],
-      "situational": true
-     }
-    ],
-    "feat": {}
-   },
-   {
-    "id": "feat:feat-5981",
-    "name": "Qi Spells",
-    "type": "feat",
-    "level": 1,
-    "rarity": "common",
-    "traits": [
-     "Monk"
-    ],
-    "source": {
-     "id": "source:source-227",
-     "page": 119
-    },
-    "aon": {
-     "id": "feat-5981",
-     "url": "/Feats.aspx?ID=5981"
-    },
-    "remaster": true,
-    "replaces": "feat-432",
-    "legacyNames": [
-     "Ki Rush",
-     "Ki Strike"
-    ],
-    "summary": "You have cultivated your qi to produce magical effects.",
-    "feat": {
-     "archetype": [
-      "Bullet Dancer"
-     ]
-    },
-    "previousNames": [
-     "Ki Rush",
-     "Ki Strike"
-    ]
-   },
-   {
-    "id": "feat:feat-447",
-    "name": "Stand Still",
-    "type": "feat",
-    "level": 4,
-    "rarity": "common",
-    "traits": [
-     "Monk"
-    ],
-    "source": {
-     "id": "source:source-1",
-     "page": 160
-    },
-    "aon": {
-     "id": "feat-447",
-     "url": "/Feats.aspx?ID=447"
-    },
-    "remaster": false,
-    "summary": "You strike out when your foe tries to flee.",
-    "actions": "reaction",
-    "feat": {},
-    "superseded": true
-   },
-   {
-    "id": "feat:feat-5996",
-    "name": "Stand Still",
-    "type": "feat",
-    "level": 4,
-    "rarity": "common",
-    "traits": [
-     "Monk"
-    ],
-    "source": {
-     "id": "source:source-227",
-     "page": 121
-    },
-    "aon": {
-     "id": "feat-5996",
-     "url": "/Feats.aspx?ID=5996"
-    },
-    "remaster": true,
-    "replaces": "feat-447",
-    "summary": "You strike out when your foe tries to flee.",
-    "actions": "reaction",
-    "feat": {}
-   },
-   {
-    "id": "feat:feat-5989",
-    "name": "Stunning Blows",
-    "type": "feat",
-    "level": 2,
-    "rarity": "common",
-    "traits": [
-     "Monk"
-    ],
-    "source": {
-     "id": "source:source-227",
-     "page": 121
-    },
-    "aon": {
-     "id": "feat-5989",
-     "url": "/Feats.aspx?ID=5989"
-    },
-    "remaster": true,
-    "replaces": "feat-442",
-    "legacyNames": [
-     "Stunning Fist"
-    ],
-    "summary": "The focused power of your flurry threatens to overwhelm your opponent.",
-    "prerequisites": {
-     "text": "flurry of blows"
-    },
-    "rules": [
-     {
-      "key": "RollOption",
-      "domain": "damage",
-      "option": "stunning-blows",
-      "toggleable": true,
-      "situational": true
-     },
-     {
-      "key": "Note",
-      "text": "PF2E.SpecificRule.Monk.StunningFist.Note",
-      "title": "{item|name}",
-      "selector": "strike-damage",
-      "predicate": [
-       "stunning-blows"
-      ],
-      "situational": true
-     }
-    ],
-    "feat": {},
-    "previousNames": [
-     "Stunning Fist"
-    ]
-   }
-  ],
-  "feats/class/magus": [
-   {
-    "id": "feat:feat-7469",
-    "name": "Crosscurrent Counter",
-    "type": "feat",
-    "level": 8,
-    "rarity": "uncommon",
-    "traits": [
-     "Magus",
-     "Uncommon",
-     "Water"
-    ],
-    "source": {
-     "id": "source:source-235",
-     "page": 83
-    },
-    "aon": {
-     "id": "feat-7469",
-     "url": "/Feats.aspx?ID=7469"
-    },
-    "remaster": true,
-    "summary": "You counter the creature with the power of elemental water, a tendril of it encasing your limb or weapon.",
-    "actions": "reaction",
-    "feat": {}
-   },
-   {
-    "id": "feat:feat-2849",
-    "name": "Expansive Spellstrike",
-    "type": "feat",
-    "level": 2,
-    "rarity": "common",
-    "traits": [
-     "Magus"
-    ],
-    "source": {
-     "id": "source:source-96",
-     "page": 43
-    },
-    "aon": {
-     "id": "feat-2849",
-     "url": "/Feats.aspx?ID=2849"
-    },
-    "remaster": false,
-    "summary": "You can blast the energy of a spell out around the target of your attack.",
-    "prerequisites": {
-     "text": "Spellstrike"
-    },
-    "feat": {},
-    "superseded": true
-   },
-   {
-    "id": "feat:feat-9047",
-    "name": "Expansive Spellstrike",
-    "type": "feat",
-    "level": 2,
-    "rarity": "common",
-    "traits": [
-     "Magus"
-    ],
-    "source": {
-     "id": "source:source-355",
-     "page": 17
-    },
-    "aon": {
-     "id": "feat-9047",
-     "url": "/Feats.aspx?ID=9047"
-    },
-    "remaster": true,
-    "replaces": "feat-2849",
-    "summary": "You can blast the energy of a spell out around the target of your attack.",
-    "prerequisites": {
-     "text": "Spellstrike"
-    },
-    "feat": {}
-   },
-   {
-    "id": "feat:feat-2850",
-    "name": "Force Fang",
-    "type": "feat",
-    "level": 2,
-    "rarity": "common",
-    "traits": [
-     "Magus"
-    ],
-    "source": {
-     "id": "source:source-96",
-     "page": 43
-    },
-    "aon": {
-     "id": "feat-2850",
-     "url": "/Feats.aspx?ID=2850"
-    },
-    "remaster": false,
-    "summary": "You can turn your attack into an unerring blur of force.",
-    "prerequisites": {
-     "text": "focus pool"
-    },
-    "feat": {},
-    "superseded": true
-   },
-   {
-    "id": "feat:feat-9048",
-    "name": "Force Fang",
-    "type": "feat",
-    "level": 2,
-    "rarity": "common",
-    "traits": [
-     "Magus"
-    ],
-    "source": {
-     "id": "source:source-355",
-     "page": 18
-    },
-    "aon": {
-     "id": "feat-9048",
-     "url": "/Feats.aspx?ID=9048"
-    },
-    "remaster": true,
-    "replaces": "feat-2850",
-    "summary": "You can turn your attack into an unerring blur of force.",
-    "feat": {}
-   },
-   {
-    "id": "feat:feat-5832",
-    "name": "Reactive Strike",
-    "type": "feat",
-    "level": 6,
-    "rarity": "common",
-    "traits": [
-     "Barbarian",
-     "Champion",
-     "Commander",
-     "Exemplar",
-     "Guardian",
-     "Magus",
-     "Swashbuckler"
-    ],
-    "source": {
-     "id": "source:source-227",
-     "page": 80
-    },
-    "aon": {
-     "id": "feat-5832",
-     "url": "/Feats.aspx?ID=5832"
-    },
-    "remaster": true,
-    "replaces": "feat-145",
-    "legacyNames": [
-     "Attack of Opportunity"
-    ],
-    "summary": "You lash out at a foe that leaves an opening.",
-    "actions": "reaction",
-    "feat": {
-     "archetype": [
-      "Marshal",
-      "Golden Legionnaire"
-     ]
-    },
-    "previousNames": [
-     "Attack of Opportunity"
-    ]
-   },
-   {
-    "id": "feat:feat-2865",
-    "name": "Runic Impression",
-    "type": "feat",
-    "level": 8,
-    "rarity": "common",
-    "traits": [
-     "Magus"
-    ],
-    "source": {
-     "id": "source:source-96",
-     "page": 46
-    },
-    "aon": {
-     "id": "feat-2865",
-     "url": "/Feats.aspx?ID=2865"
-    },
-    "remaster": false,
-    "summary": "You can temporarily replicate the effects of a property rune for your weapon or unarmed attacks.",
-    "prerequisites": {
-     "text": "focus pool"
-    },
-    "feat": {},
-    "superseded": true
-   },
-   {
-    "id": "feat:feat-9068",
-    "name": "Runic Impression",
-    "type": "feat",
-    "level": 8,
-    "rarity": "common",
-    "traits": [
-     "Magus"
-    ],
-    "source": {
-     "id": "source:source-355",
-     "page": 21
-    },
-    "aon": {
-     "id": "feat-9068",
-     "url": "/Feats.aspx?ID=9068"
-    },
-    "remaster": true,
-    "replaces": "feat-2865",
-    "summary": "You can temporarily replicate the effects of a property rune for your weapon or unarmed attacks. ",
-    "prerequisites": {
-     "text": "focus pool"
-    },
-    "feat": {}
-   },
-   {
-    "id": "feat:feat-2852",
-    "name": "Spirit Sheath",
-    "type": "feat",
-    "level": 2,
-    "rarity": "common",
-    "traits": [
-     "Arcane",
-     "Conjuration",
-     "Extradimensional",
-     "Magus"
-    ],
-    "source": {
-     "id": "source:source-96",
-     "page": 44
-    },
-    "aon": {
-     "id": "feat-2852",
-     "url": "/Feats.aspx?ID=2852"
-    },
-    "remaster": false,
-    "summary": "You've magically constructed an extradimensional sheath for your weapon that you access through your clothing, typically through a pocket, sleeve, or seam.",
-    "feat": {},
-    "superseded": true
-   },
-   {
-    "id": "feat:feat-9050",
-    "name": "Spirit Sheath",
-    "type": "feat",
-    "level": 2,
-    "rarity": "common",
-    "traits": [
-     "Arcane",
-     "Extradimensional",
-     "Magus"
-    ],
-    "source": {
-     "id": "source:source-355",
-     "page": 18
-    },
-    "aon": {
-     "id": "feat-9050",
-     "url": "/Feats.aspx?ID=9050"
-    },
-    "remaster": true,
-    "replaces": "feat-2852",
-    "summary": "You’ve magically constructed an extradimensional sheath for your weapon that you access through your clothing, typically through a pocket, sleeve, or seam. ",
-    "feat": {}
-   }
-  ],
-  "feats/class/investigator": [
-   {
-    "id": "feat:feat-388",
-    "name": "Blind-Fight",
-    "type": "feat",
-    "level": 8,
-    "rarity": "common",
-    "traits": [
-     "Fighter",
-     "Investigator",
-     "Ranger",
-     "Rogue"
-    ],
-    "source": {
-     "id": "source:source-39",
-     "page": 63
-    },
-    "aon": {
-     "id": "feat-388",
-     "url": "/Feats.aspx?ID=388"
-    },
-    "remaster": false,
-    "summary": "Your battle instincts make you more aware of concealed and invisible opponents.",
-    "prerequisites": {
-     "text": "master in Perception"
-    },
-    "feat": {
-     "archetype": [
-      "Horizon Walker",
-      "Exorcist",
-      "Eagle Knight",
-      "Hellbreaker"
-     ]
-    },
-    "superseded": true
-   },
-   {
-    "id": "feat:feat-4809",
-    "name": "Blind-Fight",
-    "type": "feat",
-    "level": 8,
-    "rarity": "common",
-    "traits": [
-     "Fighter",
-     "Investigator",
-     "Ranger",
-     "Rogue"
-    ],
-    "source": {
-     "id": "source:source-216",
-     "page": 145
-    },
-    "aon": {
-     "id": "feat-4809",
-     "url": "/Feats.aspx?ID=4809"
-    },
-    "remaster": true,
-    "replaces": "feat-388",
-    "summary": "Your battle instincts make you more aware of concealed and invisible opponents.",
-    "prerequisites": {
-     "text": "master in Perception"
-    },
-    "feat": {
-     "archetype": [
-      "Horizon Walker",
-      "Exorcist",
-      "Eagle Knight",
-      "Hellbreaker"
-     ]
-    }
-   },
-   {
-    "id": "feat:feat-1457",
-    "name": "Detective's Readiness",
-    "type": "feat",
-    "level": 4,
-    "rarity": "common",
-    "traits": [
-     "Investigator"
-    ],
-    "source": {
-     "id": "source:source-39",
-     "page": 61
-    },
-    "aon": {
-     "id": "feat-1457",
-     "url": "/Feats.aspx?ID=1457"
-    },
-    "remaster": false,
-    "summary": "When you're on a case, you stay watchful and resolute to avoid tricks your suspect might pull.",
-    "feat": {},
-    "superseded": true
-   },
-   {
-    "id": "feat:feat-5947",
-    "name": "Detective's Readiness",
-    "type": "feat",
-    "level": 4,
-    "rarity": "common",
-    "traits": [
-     "Investigator"
-    ],
-    "source": {
-     "id": "source:source-227",
-     "page": 108
-    },
-    "aon": {
-     "id": "feat-5947",
-     "url": "/Feats.aspx?ID=5947"
-    },
-    "remaster": true,
-    "replaces": "feat-1457",
-    "summary": "When you're on a case, you stay watchful and resolute to avoid tricks your suspect might pull.",
-    "rules": [
-     {
-      "key": "FlatModifier",
-      "slug": "pursue-a-lead",
-      "type": "circumstance",
-      "value": 1,
-      "selector": "saving-throw",
-      "predicate": [
-       "pursue-a-lead"
-      ],
-      "situational": true
-     }
-    ],
-    "unsupported": [
-     "ItemAlteration"
-    ],
-    "feat": {}
-   },
-   {
-    "id": "feat:feat-1447",
-    "name": "Known Weaknesses",
-    "type": "feat",
-    "level": 1,
-    "rarity": "common",
-    "traits": [
-     "Investigator"
-    ],
-    "source": {
-     "id": "source:source-39",
-     "page": 60
-    },
-    "aon": {
-     "id": "feat-1447",
-     "url": "/Feats.aspx?ID=1447"
-    },
-    "remaster": false,
-    "summary": "Whenever you Devise a Stratagem, you can also attempt a check to Recall Knowledge as part of that action.",
-    "feat": {},
-    "superseded": true
-   },
-   {
-    "id": "feat:feat-5936",
-    "name": "Known Weaknesses",
-    "type": "feat",
-    "level": 1,
-    "rarity": "common",
-    "traits": [
-     "Investigator"
-    ],
-    "source": {
-     "id": "source:source-227",
-     "page": 106
-    },
-    "aon": {
-     "id": "feat-5936",
-     "url": "/Feats.aspx?ID=5936"
-    },
-    "remaster": true,
-    "replaces": "feat-1447",
-    "summary": "Whenever you Devise a Stratagem, you can also attempt a check to Recall Knowledge as part of that action before rolling the d20.",
-    "unsupported": [
-     "ItemAlteration"
-    ],
-    "feat": {}
-   },
-   {
-    "id": "feat:feat-1454",
-    "name": "Shared Stratagem",
-    "type": "feat",
-    "level": 2,
-    "rarity": "common",
-    "traits": [
-     "Investigator"
-    ],
-    "source": {
-     "id": "source:source-39",
-     "page": 61
-    },
-    "aon": {
-     "id": "feat-1454",
-     "url": "/Feats.aspx?ID=1454"
-    },
-    "remaster": false,
-    "summary": "The plans you make include your allies as well as yourself.",
-    "feat": {},
-    "superseded": true
-   },
-   {
-    "id": "feat:feat-5944",
-    "name": "Shared Stratagem",
-    "type": "feat",
-    "level": 2,
-    "rarity": "common",
-    "traits": [
-     "Investigator"
-    ],
-    "source": {
-     "id": "source:source-227",
-     "page": 107
-    },
-    "aon": {
-     "id": "feat-5944",
-     "url": "/Feats.aspx?ID=5944"
-    },
-    "remaster": true,
-    "replaces": "feat-1454",
-    "summary": "The plans you make include your allies as well as yourself.",
-    "rules": [
-     {
-      "key": "Note",
-      "text": "PF2E.SpecificRule.Investigator.SharedStratagem.Note",
-      "title": "{item|name}",
-      "outcome": [
-       "success",
-       "criticalSuccess"
-      ],
-      "selector": "strike-attack-roll",
-      "predicate": [
-       "target:mark:devise-a-stratagem"
-      ],
-      "situational": true
-     }
-    ],
-    "feat": {}
-   },
-   {
-    "id": "feat:feat-1449",
-    "name": "That's Odd",
-    "type": "feat",
-    "level": 1,
-    "rarity": "common",
-    "traits": [
-     "Investigator"
-    ],
-    "source": {
-     "id": "source:source-39",
-     "page": 60
-    },
-    "aon": {
-     "id": "feat-1449",
-     "url": "/Feats.aspx?ID=1449"
-    },
-    "remaster": false,
-    "summary": "When you enter a new location, such as a room or corridor, you immediately notice one thing out of the ordinary.",
-    "feat": {},
-    "superseded": true
-   },
-   {
-    "id": "feat:feat-5938",
-    "name": "That's Odd",
-    "type": "feat",
-    "level": 1,
-    "rarity": "common",
-    "traits": [
-     "Investigator"
-    ],
-    "source": {
-     "id": "source:source-227",
-     "page": 107
-    },
-    "aon": {
-     "id": "feat-5938",
-     "url": "/Feats.aspx?ID=5938"
-    },
-    "remaster": true,
-    "replaces": "feat-1449",
-    "summary": "When you enter a new location, such as a room or corridor, you immediately notice one thing out of the ordinary.",
-    "feat": {}
-   },
-   {
-    "id": "feat:feat-1464",
-    "name": "Thorough Research",
-    "type": "feat",
-    "level": 6,
-    "rarity": "common",
-    "traits": [
-     "Investigator"
-    ],
-    "source": {
-     "id": "source:source-39",
-     "page": 63
-    },
-    "aon": {
-     "id": "feat-1464",
-     "url": "/Feats.aspx?ID=1464"
-    },
-    "remaster": false,
-    "summary": "When you succeed at a Recall Knowledge check, you learn an additional fact about the subject.",
-    "feat": {
-     "archetype": [
-      "Vindicator"
-     ]
-    },
-    "superseded": true
-   },
-   {
-    "id": "feat:feat-5954",
-    "name": "Thorough Research",
-    "type": "feat",
-    "level": 6,
-    "rarity": "common",
-    "traits": [
-     "Investigator"
-    ],
-    "source": {
-     "id": "source:source-227",
-     "page": 109
-    },
-    "aon": {
-     "id": "feat-5954",
-     "url": "/Feats.aspx?ID=5954"
-    },
-    "remaster": true,
-    "replaces": "feat-1464",
-    "summary": "You have comprehensive knowledge in your fields of interest.",
-    "rules": [
-     {
-      "key": "Note",
-      "text": "{item|description}",
-      "title": "{item|name}",
-      "outcome": [
-       "success",
-       "criticalSuccess"
-      ],
-      "selector": "skill-check",
-      "predicate": [
-       "action:recall-knowledge"
-      ],
-      "situational": true
-     }
-    ],
-    "feat": {
-     "archetype": [
-      "Vindicator"
-     ]
-    }
-   }
-  ],
-  "feats/class/psychic": [
-   {
-    "id": "feat:feat-3664",
-    "name": "Homing Beacon",
-    "type": "feat",
-    "level": 4,
-    "rarity": "common",
-    "traits": [
-     "Amp",
-     "Psychic"
-    ],
-    "source": {
-     "id": "source:source-129",
-     "page": 24
-    },
-    "aon": {
-     "id": "feat-3664",
-     "url": "/Feats.aspx?ID=3664"
-    },
-    "remaster": false,
-    "summary": "As your spell strikes a target, you plant a beacon in the target's mind that announces its presence to those nearby.",
-    "feat": {},
-    "superseded": true
-   },
-   {
-    "id": "feat:feat-8318",
-    "name": "Homing Beacon",
-    "type": "feat",
-    "level": 4,
-    "rarity": "common",
-    "traits": [
-     "Amp",
-     "Psychic"
-    ],
-    "source": {
-     "id": "source:source-293",
-     "page": 24
-    },
-    "aon": {
-     "id": "feat-8318",
-     "url": "/Feats.aspx?ID=8318"
-    },
-    "remaster": true,
-    "replaces": "feat-3664",
-    "summary": "As your spell strikes a target, you plant a beacon in the target's mind that announces its presence to those nearby.",
-    "rules": [
-     {
-      "key": "RollOption",
-      "label": "PF2E.SpecificRule.Psychic.Amp.AlternateAmp",
-      "option": "alternate-amp",
-      "priority": 51,
-      "mergeable": true,
-      "placement": "spellcasting",
-      "disabledIf": [
-       {
-        "not": "amp-spell"
-       }
-      ],
-      "suboptions": [
-       {
-        "label": "{item|name}",
-        "value": "homing-beacon"
-       }
-      ],
-      "toggleable": true,
-      "situational": true,
-      "disabledValue": false
-     }
-    ],
-    "unsupported": [
-     "ItemAlteration"
-    ],
-    "feat": {}
-   },
-   {
-    "id": "feat:feat-3660",
-    "name": "Mental Balm",
-    "type": "feat",
-    "level": 2,
-    "rarity": "common",
-    "traits": [
-     "Amp",
-     "Emotion",
-     "Mental",
-     "Psychic"
-    ],
-    "source": {
-     "id": "source:source-129",
-     "page": 24
-    },
-    "aon": {
-     "id": "feat-3660",
-     "url": "/Feats.aspx?ID=3660"
-    },
-    "remaster": false,
-    "summary": "Your spells release soothing mental waves.",
-    "feat": {},
-    "superseded": true
-   },
-   {
-    "id": "feat:feat-8314",
-    "name": "Mental Balm",
-    "type": "feat",
-    "level": 2,
-    "rarity": "common",
-    "traits": [
-     "Amp",
-     "Emotion",
-     "Mental",
-     "Psychic"
-    ],
-    "source": {
-     "id": "source:source-293",
-     "page": 24
-    },
-    "aon": {
-     "id": "feat-8314",
-     "url": "/Feats.aspx?ID=8314"
-    },
-    "remaster": true,
-    "replaces": "feat-3660",
-    "summary": "Your spells release soothing mental waves.",
-    "rules": [
-     {
-      "key": "RollOption",
-      "label": "PF2E.SpecificRule.Psychic.Amp.AlternateAmp",
-      "option": "alternate-amp",
-      "priority": 51,
-      "mergeable": true,
-      "placement": "spellcasting",
-      "disabledIf": [
-       {
-        "not": "amp-spell"
-       }
-      ],
-      "suboptions": [
-       {
-        "label": "{item|name}",
-        "value": "mental-balm"
-       }
-      ],
-      "toggleable": true,
-      "situational": true,
-      "disabledValue": false
-     }
-    ],
-    "unsupported": [
-     "ItemAlteration"
-    ],
-    "feat": {}
-   },
-   {
-    "id": "feat:feat-3674",
-    "name": "Mental Static",
-    "type": "feat",
-    "level": 8,
-    "rarity": "common",
-    "traits": [
-     "Enchantment",
-     "Mental",
-     "Nonlethal",
-     "Occult",
-     "Psychic"
-    ],
-    "source": {
-     "id": "source:source-129",
-     "page": 27
-    },
-    "aon": {
-     "id": "feat-3674",
-     "url": "/Feats.aspx?ID=3674"
-    },
-    "remaster": false,
-    "summary": "Your thoughts sting back when a lesser mind tries to invade your own.",
-    "actions": "reaction",
-    "feat": {},
-    "superseded": true
-   },
-   {
-    "id": "feat:feat-8328",
-    "name": "Mental Static",
-    "type": "feat",
-    "level": 8,
-    "rarity": "common",
-    "traits": [
-     "Mental",
-     "Nonlethal",
-     "Occult",
-     "Psychic"
-    ],
-    "source": {
-     "id": "source:source-293",
-     "page": 27
-    },
-    "aon": {
-     "id": "feat-8328",
-     "url": "/Feats.aspx?ID=8328"
-    },
-    "remaster": true,
-    "replaces": "feat-3674",
-    "summary": "Your thoughts sting back when a lesser mind tries to invade your own.",
-    "actions": "reaction",
-    "feat": {}
-   },
-   {
-    "id": "feat:feat-3661",
-    "name": "Psi Burst",
-    "type": "feat",
-    "level": 2,
-    "rarity": "common",
-    "traits": [
-     "Concentrate",
-     "Evocation",
-     "Mindshift",
-     "Occult",
-     "Psyche",
-     "Psychic"
-    ],
-    "source": {
-     "id": "source:source-129",
-     "page": 24
-    },
-    "aon": {
-     "id": "feat-3661",
-     "url": "/Feats.aspx?ID=3661"
-    },
-    "remaster": false,
-    "summary": "With a passing thought, you direct violent psychic energies at a nearby creature.",
-    "actions": "1",
-    "feat": {},
-    "superseded": true
-   },
-   {
-    "id": "feat:feat-8315",
-    "name": "Psi Burst",
-    "type": "feat",
-    "level": 2,
-    "rarity": "common",
-    "traits": [
-     "Concentrate",
-     "Mindshift",
-     "Occult",
-     "Psyche",
-     "Psychic"
-    ],
-    "source": {
-     "id": "source:source-293",
-     "page": 24
-    },
-    "aon": {
-     "id": "feat-8315",
-     "url": "/Feats.aspx?ID=8315"
-    },
-    "remaster": true,
-    "replaces": "feat-3661",
-    "summary": "With a passing thought, you direct violent psychic energies at a nearby creature.",
-    "actions": "1",
-    "unsupported": [
-     "ItemAlteration"
-    ],
-    "feat": {}
-   },
-   {
-    "id": "feat:feat-3670",
-    "name": "Sixth Sense",
-    "type": "feat",
-    "level": 6,
-    "rarity": "common",
-    "traits": [
-     "Divination",
-     "Occult",
-     "Psychic"
-    ],
-    "source": {
-     "id": "source:source-129",
-     "page": 26
-    },
-    "aon": {
-     "id": "feat-3670",
-     "url": "/Feats.aspx?ID=3670"
-    },
-    "remaster": false,
-    "summary": "Your psychic abilities also allow you to detect the lingering thoughts of spirits and similar entities.",
-    "feat": {},
-    "superseded": true
-   },
-   {
-    "id": "feat:feat-8324",
-    "name": "Sixth Sense",
-    "type": "feat",
-    "level": 6,
-    "rarity": "common",
-    "traits": [
-     "Occult",
-     "Psychic"
-    ],
-    "source": {
-     "id": "source:source-293",
-     "page": 26
-    },
-    "aon": {
-     "id": "feat-8324",
-     "url": "/Feats.aspx?ID=8324"
-    },
-    "remaster": true,
-    "replaces": "feat-3670",
-    "summary": "Your psychic abilities also allow you to detect the lingering thoughts of spirits and similar entities.",
-    "feat": {}
-   },
-   {
-    "id": "feat:feat-194",
-    "name": "Steady Spellcasting",
-    "type": "feat",
-    "level": 6,
-    "rarity": "common",
-    "traits": [
-     "Bard",
-     "Cleric",
-     "Druid",
-     "Oracle",
-     "Psychic",
-     "Sorcerer",
-     "Witch",
-     "Wizard"
-    ],
-    "source": {
-     "id": "source:source-129",
-     "page": 26
-    },
-    "aon": {
-     "id": "feat-194",
-     "url": "/Feats.aspx?ID=194"
-    },
-    "remaster": false,
-    "summary": "You don’t lose spells easily.",
-    "feat": {
-     "archetype": [
-      "Hellknight"
-     ]
-    },
-    "superseded": true
-   },
-   {
-    "id": "feat:feat-4602",
-    "name": "Steady Spellcasting",
-    "type": "feat",
-    "level": 6,
-    "rarity": "common",
-    "traits": [
-     "Bard",
-     "Cleric",
-     "Druid",
-     "Necromancer",
-     "Oracle",
-     "Psychic",
-     "Sorcerer",
-     "Witch",
-     "Wizard"
-    ],
-    "source": {
-     "id": "source:source-216",
-     "page": 103
-    },
-    "aon": {
-     "id": "feat-4602",
-     "url": "/Feats.aspx?ID=4602"
-    },
-    "remaster": true,
-    "replaces": "feat-194",
-    "summary": "You don’t lose spells easily. If a reaction would disrupt your spellcasting action, attempt a DC 15 flat check. If you succeed, your action isn’t disrupted.",
-    "feat": {
-     "archetype": [
-      "Hellknight"
-     ]
-    }
-   },
-   {
-    "id": "feat:feat-3676",
-    "name": "Thoughtsense",
-    "type": "feat",
-    "level": 8,
-    "rarity": "common",
-    "traits": [
-     "Divination",
-     "Mental",
-     "Occult",
-     "Psychic"
-    ],
-    "source": {
-     "id": "source:source-129",
-     "page": 27
-    },
-    "aon": {
-     "id": "feat-3676",
-     "url": "/Feats.aspx?ID=3676"
-    },
-    "remaster": false,
-    "summary": "You can detect the flickers of mental activity let off by all thinking creatures.",
-    "feat": {},
-    "superseded": true
-   },
-   {
-    "id": "feat:feat-8330",
-    "name": "Thoughtsense",
-    "type": "feat",
-    "level": 8,
-    "rarity": "common",
-    "traits": [
-     "Mental",
-     "Psychic"
-    ],
-    "source": {
-     "id": "source:source-293",
-     "page": 27
-    },
-    "aon": {
-     "id": "feat-8330",
-     "url": "/Feats.aspx?ID=8330"
-    },
-    "remaster": true,
-    "replaces": "feat-3676",
-    "summary": "You can detect the flickers of mental activity let off by all thinking creatures.",
-    "rules": [
-     {
-      "key": "Sense",
-      "range": 30,
-      "acuity": "imprecise",
-      "selector": "thoughtsense",
-      "predicate": [
-       "self:effect:unleash-psyche"
-      ]
-     }
-    ],
-    "feat": {}
-   }
-  ],
-  "feats/class/cleric": [
-   {
-    "id": "feat:feat-265",
-    "name": "Domain Initiate",
-    "type": "feat",
-    "level": 1,
-    "rarity": "common",
-    "traits": [
-     "Cleric"
-    ],
-    "source": {
-     "id": "source:source-1",
-     "page": 121
-    },
-    "aon": {
-     "id": "feat-265",
-     "url": "/Feats.aspx?ID=265"
-    },
-    "remaster": false,
-    "summary": "Your deity bestows a special spell related to their powers.",
-    "feat": {
-     "archetype": [
-      "Soul Warden",
-      "Vindicator"
-     ]
-    },
-    "superseded": true
-   },
-   {
-    "id": "feat:feat-4644",
-    "name": "Domain Initiate",
-    "type": "feat",
-    "level": 1,
-    "rarity": "common",
-    "traits": [
-     "Cleric"
-    ],
-    "source": {
-     "id": "source:source-216",
-     "page": 113
-    },
-    "aon": {
-     "id": "feat-4644",
-     "url": "/Feats.aspx?ID=4644"
-    },
-    "remaster": true,
-    "replaces": "feat-265",
-    "summary": "Your deity bestows a special spell related to their powers.",
-    "rules": [
-     {
-      "key": "ChoiceSet",
-      "flag": "domainInitiate",
-      "prompt": "PF2E.SpecificRule.Prompt.DeitysDomain",
-      "choices": "system.details.deities.domains"
-     }
-    ],
-    "unsupported": [
-     "ActiveEffectLike:flags.system.soulWarden"
-    ],
-    "feat": {
-     "archetype": [
-      "Soul Warden",
-      "Vindicator"
-     ]
-    }
-   },
-   {
-    "id": "feat:feat-267",
-    "name": "Healing Hands",
-    "type": "feat",
-    "level": 1,
-    "rarity": "common",
-    "traits": [
-     "Cleric"
-    ],
-    "source": {
-     "id": "source:source-1",
-     "page": 121
-    },
-    "aon": {
-     "id": "feat-267",
-     "url": "/Feats.aspx?ID=267"
-    },
-    "remaster": false,
-    "summary": "Your positive energy is even more vibrant and restorative.",
-    "prerequisites": {
-     "text": "healing font"
-    },
-    "feat": {},
-    "superseded": true
-   },
-   {
-    "id": "feat:feat-4646",
-    "name": "Healing Hands",
-    "type": "feat",
-    "level": 1,
-    "rarity": "common",
-    "traits": [
-     "Cleric"
-    ],
-    "source": {
-     "id": "source:source-216",
-     "page": 114
-    },
-    "aon": {
-     "id": "feat-4646",
-     "url": "/Feats.aspx?ID=4646"
-    },
-    "remaster": true,
-    "replaces": "feat-267",
-    "summary": "Your vitality is even more vibrant and restorative.",
-    "prerequisites": {
-     "text": "healing font"
-    },
-    "rules": [
-     {
-      "key": "DamageDice",
-      "override": {
-       "dieSize": "d10"
-      },
-      "selector": [
-       "spell-damage",
-       "spell-healing"
-      ],
-      "predicate": [
-       "item:slug:heal"
-      ],
-      "situational": true
-     }
-    ],
-    "feat": {}
-   },
-   {
-    "id": "feat:feat-3639",
-    "name": "Holy Light",
-    "type": "feat",
-    "level": 10,
-    "rarity": "uncommon",
-    "traits": [
-     "Champion",
-     "Cleric",
-     "Concentrate",
-     "Divine",
-     "Evocation",
-     "Light",
-     "Uncommon"
-    ],
-    "source": {
-     "id": "source:source-123",
-     "page": 85
-    },
-    "aon": {
-     "id": "feat-3639",
-     "url": "/Feats.aspx?ID=3639"
-    },
-    "remaster": false,
-    "summary": "You raise your arms to the sky and pray fervently, surrounding yourself in a beacon of holy light.",
-    "actions": "2",
-    "prerequisites": {
-     "text": "you follow a good-aligned deity"
-    },
-    "feat": {}
-   },
-   {
-    "id": "feat:feat-1698",
-    "name": "Rapid Response",
-    "type": "feat",
-    "level": 2,
-    "rarity": "common",
-    "traits": [
-     "Cleric"
-    ],
-    "source": {
-     "id": "source:source-39",
-     "page": 122
-    },
-    "aon": {
-     "id": "feat-1698",
-     "url": "/Feats.aspx?ID=1698"
-    },
-    "remaster": false,
-    "summary": "You work quickly and efficiently in times of danger to deliver needed assistance.",
-    "actions": "reaction",
-    "feat": {},
-    "superseded": true
-   },
-   {
-    "id": "feat:feat-4651",
-    "name": "Rapid Response",
-    "type": "feat",
-    "level": 2,
-    "rarity": "common",
-    "traits": [
-     "Cleric"
-    ],
-    "source": {
-     "id": "source:source-216",
-     "page": 115
-    },
-    "aon": {
-     "id": "feat-4651",
-     "url": "/Feats.aspx?ID=4651"
-    },
-    "remaster": true,
-    "replaces": "feat-1698",
-    "summary": "You work quickly in emergencies.",
-    "actions": "reaction",
-    "rules": [
-     {
-      "key": "RollOption",
-      "option": "rapid-response",
-      "toggleable": true,
-      "situational": true
-     },
-     {
-      "key": "FlatModifier",
-      "type": "circumstance",
-      "value": 10,
-      "selector": "speed",
-      "predicate": [
-       "rapid-response"
-      ],
-      "situational": true
-     }
-    ],
-    "feat": {}
-   },
-   {
-    "id": "feat:feat-181",
-    "name": "Reach Spell",
-    "type": "feat",
-    "level": 1,
-    "rarity": "common",
-    "traits": [
-     "Bard",
-     "Cleric",
-     "Concentrate",
-     "Druid",
-     "Metamagic",
-     "Oracle",
-     "Sorcerer",
-     "Witch",
-     "Wizard",
-     "Spellshape"
-    ],
-    "source": {
-     "id": "source:source-39",
-     "page": 79
-    },
-    "aon": {
-     "id": "feat-181",
-     "url": "/Feats.aspx?ID=181"
-    },
-    "remaster": false,
-    "summary": "You can extend your spells’ range.",
-    "actions": "1",
-    "feat": {},
-    "superseded": true
-   },
-   {
-    "id": "feat:feat-4577",
-    "name": "Reach Spell",
-    "type": "feat",
-    "level": 1,
-    "rarity": "common",
-    "traits": [
-     "Bard",
-     "Cleric",
-     "Concentrate",
-     "Druid",
-     "Oracle",
-     "Sorcerer",
-     "Spellshape",
-     "Witch",
-     "Wizard",
-     "Metamagic"
-    ],
-    "source": {
-     "id": "source:source-216",
-     "page": 101
-    },
-    "aon": {
-     "id": "feat-4577",
-     "url": "/Feats.aspx?ID=4577"
-    },
-    "remaster": true,
-    "replaces": "feat-181",
-    "summary": "You can extend your spells’ range.",
-    "actions": "1",
-    "rules": [
-     {
-      "key": "RollOption",
-      "label": "PF2E.TraitSpellshape",
-      "option": "spellshape",
-      "mergeable": true,
-      "placement": "spellcasting",
-      "suboptions": [
-       {
-        "label": "{item|name}",
-        "value": "reach-spell"
-       }
-      ],
-      "toggleable": true,
-      "situational": true
-     }
-    ],
-    "unsupported": [
-     "ItemAlteration"
-    ],
-    "feat": {}
-   },
-   {
-    "id": "feat:feat-4660",
-    "name": "Sacred Ground",
-    "type": "feat",
-    "level": 4,
-    "rarity": "common",
-    "traits": [
-     "Cleric",
-     "Consecration",
-     "Divine",
-     "Exploration"
-    ],
-    "source": {
-     "id": "source:source-216",
-     "page": 116
-    },
-    "aon": {
-     "id": "feat-4660",
-     "url": "/Feats.aspx?ID=4660"
-    },
-    "remaster": true,
-    "summary": "You pray continuously for 1 minute to call a subtle shadow of your deity’s realm over a 30-foot burst centered on you.",
-    "prerequisites": {
-     "text": "harmful font or healing font"
-    },
-    "unsupported": [
-     "ItemAlteration"
-    ],
-    "feat": {}
-   },
-   {
-    "id": "feat:feat-283",
-    "name": "Selective Energy",
-    "type": "feat",
-    "level": 6,
-    "rarity": "common",
-    "traits": [
-     "Cleric"
-    ],
-    "source": {
-     "id": "source:source-1",
-     "page": 123
-    },
-    "aon": {
-     "id": "feat-283",
-     "url": "/Feats.aspx?ID=283"
-    },
-    "remaster": false,
-    "summary": "As you call down divine power, you can prevent some enemies from benefiting or some allies from being hurt.",
-    "feat": {},
-    "superseded": true
-   },
-   {
-    "id": "feat:feat-4665",
-    "name": "Selective Energy",
-    "type": "feat",
-    "level": 6,
-    "rarity": "common",
-    "traits": [
-     "Cleric"
-    ],
-    "source": {
-     "id": "source:source-216",
-     "page": 117
-    },
-    "aon": {
-     "id": "feat-4665",
-     "url": "/Feats.aspx?ID=4665"
-    },
-    "remaster": true,
-    "replaces": "feat-283",
-    "summary": "As you call down divine power, you can prevent some enemies from benefiting or some allies from being hurt.",
-    "unsupported": [
-     "ItemAlteration"
-    ],
-    "feat": {}
-   },
-   {
-    "id": "feat:feat-194",
-    "name": "Steady Spellcasting",
-    "type": "feat",
-    "level": 6,
-    "rarity": "common",
-    "traits": [
-     "Bard",
-     "Cleric",
-     "Druid",
-     "Oracle",
-     "Psychic",
-     "Sorcerer",
-     "Witch",
-     "Wizard"
-    ],
-    "source": {
-     "id": "source:source-129",
-     "page": 26
-    },
-    "aon": {
-     "id": "feat-194",
-     "url": "/Feats.aspx?ID=194"
-    },
-    "remaster": false,
-    "summary": "You don’t lose spells easily.",
-    "feat": {
-     "archetype": [
-      "Hellknight"
-     ]
-    },
-    "superseded": true
-   },
-   {
-    "id": "feat:feat-4602",
-    "name": "Steady Spellcasting",
-    "type": "feat",
-    "level": 6,
-    "rarity": "common",
-    "traits": [
-     "Bard",
-     "Cleric",
-     "Druid",
-     "Necromancer",
-     "Oracle",
-     "Psychic",
-     "Sorcerer",
-     "Witch",
-     "Wizard"
-    ],
-    "source": {
-     "id": "source:source-216",
-     "page": 103
-    },
-    "aon": {
-     "id": "feat-4602",
-     "url": "/Feats.aspx?ID=4602"
-    },
-    "remaster": true,
-    "replaces": "feat-194",
-    "summary": "You don’t lose spells easily. If a reaction would disrupt your spellcasting action, attempt a DC 15 flat check. If you succeed, your action isn’t disrupted.",
-    "feat": {
-     "archetype": [
-      "Hellknight"
-     ]
-    }
    }
   ]
  }

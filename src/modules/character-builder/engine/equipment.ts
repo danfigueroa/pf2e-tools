@@ -126,6 +126,21 @@ function unitTenths(bulk: number | 'L' | undefined, size: string): number {
  *  (Player Core pg. 256), Hardy Traveler (Player Core pg. 65) e Beast of Burden (Howl of the Wild pg. 43). */
 export const BULK_LIMIT_BONUS: Record<string, number> = { robust: 2, 'hefty hauler': 2, 'hardy traveler': 1, 'beast of burden': 4 }
 const TRAIT = (t: string) => t.toLowerCase().split(' ')[0]
+
+/**
+ * Números de uma bomba alquímica, lidos da frase fixa da versão na AON ("You gain a +1 item bonus to attack rolls. The
+ * bomb deals 2d8 fire damage, 2 persistent fire damage, and 2 fire splash damage."; GM Core pg. 244). A entrada sem versão
+ * (o item-mãe) e a bomba sem dano (Glue Bomb) devolvem `null`.
+ */
+export function bombStats(summary: string): { count: number; faces: number; type: string; item: number; persistent?: number; splash?: number } | null {
+    const hit = /\bdeals (\d+)d(\d+) ([a-z]+) damage/i.exec(summary)
+    if (!hit) return null
+    const type = hit[3].toLowerCase()
+    const persistent = /(\d+) persistent ([a-z]+) damage/i.exec(summary)
+    const splash = /(\d+) ([a-z]+ )?splash damage/i.exec(summary)
+    return { count: Number(hit[1]), faces: Number(hit[2]), type, item: Number(/\+(\d+) item bonus to attack/i.exec(summary)?.[1] ?? 0),
+        persistent: persistent ? Number(persistent[1]) : undefined, splash: splash ? Number(splash[1]) : undefined }
+}
 const STRIKING_NAME = ['', 'Striking', 'Greater Striking', 'Major Striking']
 const RESILIENT_NAME = ['', 'resilient', 'greater resilient', 'major resilient']
 
@@ -380,11 +395,40 @@ export function compileEquipment(state: BuildState, rules: RulesIndex, ctx: {
             potency, striking, runes, material, extraDamage,
         }
     }
+    // Bombas alquímicas (Player Core pg. 280): o golpe da arma Alchemical Bomb (marcial, grupo Bomb, 20 pés, sem Thrown:
+    // DES no ataque e nada de FOR no dano), com o dano e o bônus de item da versão.
+    const bombWeapon = rules.byName('Alchemical Bomb', 'weapon')
+    const splashes: string[] = []
     for (const item of items) {
-        if (!item.base?.item?.weapon) continue
+        if (!item.base?.item?.weapon) {
+            if (!item.entry?.traits?.some((t) => /^bomb$/i.test(t)) || !bombWeapon?.item?.weapon) continue
+            const bomb = bombStats(item.entry.summary ?? '')
+            if (!bomb) continue
+            const base: RuleEntry = { ...bombWeapon, item: { ...bombWeapon.item, weapon: { ...bombWeapon.item.weapon,
+                die: `d${bomb.faces}`, damageType: bomb.type.replace(/\b\w/, (c) => c.toUpperCase()), traitsRaw: item.entry.traits ?? [] } } }
+            const strike = weaponStrike(item.key, item.name, base, item.inv)
+            if (!strike) continue
+            // Bônus de item da bomba: não soma com a potência (ABP ou runa), vale o maior.
+            if (bomb.item > strike.potency) {
+                strike.attack += bomb.item - strike.potency
+                strike.attackParts = [...strike.attackParts.filter((p) => p.label !== tr('Potência', 'Potency')), { label: tr('Item', 'Item'), value: bomb.item }]
+            }
+            strike.dice = bomb.count
+            strike.striking = bomb.count - 1
+            // O bônus de item vai como potência: a Ficha deduz a graduação de ataque − nível − atributo − potência.
+            strike.potency = Math.max(bomb.item, strike.potency)
+            strike.display = item.inv.customName ?? item.name
+            if (bomb.persistent) strike.extraDamage = [`${bomb.persistent} persistent ${bomb.type}`, ...strike.extraDamage]
+            if (bomb.splash) splashes.push(`${item.name}: ${bomb.splash}`)
+            strikes.push(strike)
+            continue
+        }
         const strike = weaponStrike(item.key, item.name, item.base, item.inv)
         if (strike) strikes.push(strike)
     }
+    if (splashes.length) warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: 'equipment', message: tr(
+        `Respingo das bombas, que a Ficha não soma (acerta o alvo e quem está a 1,5 m, também no erro por pouco): ${splashes.join('; ')}.`,
+        `Bomb splash, which the Sheet does not add (hits the target and anyone within 5 feet, also on a near miss): ${splashes.join('; ')}.`) })
     const fist = rules.byName('Fist', 'weapon') ?? rules.byName('Fist')
     if (fist?.item?.weapon) {
         const strike = weaponStrike('fist', fist.name, fist)

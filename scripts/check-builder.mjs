@@ -1838,6 +1838,26 @@ const synthFeat = (id, name, level, archetype, traits = ['Archetype'], extra = {
     expect('Shielded Stride sem a Bastion Dedication: avisa', bastion.warnings.some((w) => w.code === 'ARCHETYPE_NO_DEDICATION' && w.ref === 'archetype-feat-4'), true)
     const bastionDed = fighterAt(4, { choices: { 'archetype-feat-2': { id: find('feats/archetype/bastion', 'Bastion Dedication').id }, 'archetype-feat-4': { id: 'feat:feat-4793' } } })
     expect('Shielded Stride com a Bastion Dedication: sem aviso', bastionDed.warnings.some((w) => w.code === 'ARCHETYPE_NO_DEDICATION'), false)
+    // Bombas alquímicas (Player Core pg. 280; Alchemist, Player Core 2 pg. 56): golpe da arma Alchemical Bomb, com o
+    // dano e o bônus de item da versão; treinado no 1º, expert no 7º e mestre no 15º.
+    const { exportBuild: exportBombs } = await import('../src/modules/character-builder/engine/export.ts')
+    const alchemist = find('core/classes', 'Alchemist')
+    const fire = find('items/consumables', "Alchemist's Fire (Moderate)")
+    const glue = find('items/consumables', 'Glue Bomb (Lesser)')
+    const bombState = (level) => base({ level, class: { id: alchemist.id, keyAttribute: 'int' },
+        inventory: [{ key: 'fire', item: fire.id, qty: 3, acquired: 'bought' }, { key: 'glue', item: glue.id, qty: 1, acquired: 'bought' }] })
+    const bombsAt = (level) => compileBuild(bombState(level), ctx)
+    const b1 = bombsAt(1)
+    const fireStrike = b1.equipment.strikes.find((st) => st.key === 'fire')
+    expect('Alchemist 1º: treinado em alchemical bomb', b1.proficiency.weapons?.['alchemical bomb'], 1)
+    expect('Alchemist\'s Fire (Moderate): +1 de item, 2d8 de fogo, 2 persistente', [fireStrike?.attack, fireStrike?.dice, fireStrike?.die, fireStrike?.damageType, fireStrike?.damageBonus, fireStrike?.extraDamage],
+        [3 + 1, 2, 'd8', 'Fire', 0, ['2 persistent fire']])
+    expect('Glue Bomb, sem dano: não vira golpe', b1.equipment.strikes.some((st) => st.key === 'glue'), false)
+    expect('"Trained in alchemical bombs" não vira aviso', b1.warnings.some((w) => /alchemical bombs/i.test(w.message)), false)
+    expect('Alchemist 7º e 15º: expert e mestre em alchemical bomb', [bombsAt(7).proficiency.weapons?.['alchemical bomb'], bombsAt(15).proficiency.weapons?.['alchemical bomb']], [2, 3])
+    const exported = exportBombs(bombState(1), b1, ctx).build
+    const fireOut = exported.weapons.find((w) => w.name === fire.name)
+    expect('exportação: bomba em weapons (pot = item, str = dados), fora do equipamento', [fireOut?.pot, fireOut?.str, exported.equipment.some(([n]) => n === fire.name)], [1, 'striking', false])
     // Talento guardado como caseiro que o catálogo tem: compila como o do catálogo.
     const relinked = fighterAt(2, { choices: { 'skill-feat-2': { id: 'custom:assurance', name: 'Assurance' } } })
     expect('caseiro "Assurance" religado ao do catálogo', relinked.taken.find((t) => t.slot === 'skill-feat-2')?.entry.id.startsWith('feat:'), true)

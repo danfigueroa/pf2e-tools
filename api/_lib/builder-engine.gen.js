@@ -5653,6 +5653,21 @@ function unitTenths(bulk, size) {
 }
 var BULK_LIMIT_BONUS = { robust: 2, "hefty hauler": 2, "hardy traveler": 1, "beast of burden": 4 };
 var TRAIT = (t) => t.toLowerCase().split(" ")[0];
+function bombStats(summary) {
+  const hit = /\bdeals (\d+)d(\d+) ([a-z]+) damage/i.exec(summary);
+  if (!hit) return null;
+  const type = hit[3].toLowerCase();
+  const persistent = /(\d+) persistent ([a-z]+) damage/i.exec(summary);
+  const splash = /(\d+) ([a-z]+ )?splash damage/i.exec(summary);
+  return {
+    count: Number(hit[1]),
+    faces: Number(hit[2]),
+    type,
+    item: Number(/\+(\d+) item bonus to attack/i.exec(summary)?.[1] ?? 0),
+    persistent: persistent ? Number(persistent[1]) : void 0,
+    splash: splash ? Number(splash[1]) : void 0
+  };
+}
 var STRIKING_NAME = ["", "Striking", "Greater Striking", "Major Striking"];
 var GRADE_LABEL = { low: "Low-Grade", standard: "Standard-Grade", high: "High-Grade" };
 var REINFORCING_NAME = ["", "Minor", "Lesser", "Moderate", "Greater", "Major", "Supreme"];
@@ -5908,11 +5923,41 @@ function compileEquipment(state, rules, ctx, warnings) {
       extraDamage
     };
   };
+  const bombWeapon = rules.byName("Alchemical Bomb", "weapon");
+  const splashes = [];
   for (const item of items) {
-    if (!item.base?.item?.weapon) continue;
+    if (!item.base?.item?.weapon) {
+      if (!item.entry?.traits?.some((t) => /^bomb$/i.test(t)) || !bombWeapon?.item?.weapon) continue;
+      const bomb = bombStats(item.entry.summary ?? "");
+      if (!bomb) continue;
+      const base2 = { ...bombWeapon, item: { ...bombWeapon.item, weapon: {
+        ...bombWeapon.item.weapon,
+        die: `d${bomb.faces}`,
+        damageType: bomb.type.replace(/\b\w/, (c) => c.toUpperCase()),
+        traitsRaw: item.entry.traits ?? []
+      } } };
+      const strike2 = weaponStrike(item.key, item.name, base2, item.inv);
+      if (!strike2) continue;
+      if (bomb.item > strike2.potency) {
+        strike2.attack += bomb.item - strike2.potency;
+        strike2.attackParts = [...strike2.attackParts.filter((p) => p.label !== tr("Pot\xEAncia", "Potency")), { label: tr("Item", "Item"), value: bomb.item }];
+      }
+      strike2.dice = bomb.count;
+      strike2.striking = bomb.count - 1;
+      strike2.potency = Math.max(bomb.item, strike2.potency);
+      strike2.display = item.inv.customName ?? item.name;
+      if (bomb.persistent) strike2.extraDamage = [`${bomb.persistent} persistent ${bomb.type}`, ...strike2.extraDamage];
+      if (bomb.splash) splashes.push(`${item.name}: ${bomb.splash}`);
+      strikes.push(strike2);
+      continue;
+    }
     const strike = weaponStrike(item.key, item.name, item.base, item.inv);
     if (strike) strikes.push(strike);
   }
+  if (splashes.length) warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref: "equipment", message: tr(
+    `Respingo das bombas, que a Ficha n\xE3o soma (acerta o alvo e quem est\xE1 a 1,5 m, tamb\xE9m no erro por pouco): ${splashes.join("; ")}.`,
+    `Bomb splash, which the Sheet does not add (hits the target and anyone within 5 feet, also on a near miss): ${splashes.join("; ")}.`
+  ) });
   const fist = rules.byName("Fist", "weapon") ?? rules.byName("Fist");
   if (fist?.item?.weapon) {
     const strike = weaponStrike("fist", fist.name, fist);
@@ -7324,7 +7369,7 @@ function exportBuild(state, compiled, ctx) {
       grade: ""
     };
   });
-  const equipment = eq.items.filter((i) => !i.base?.item?.weapon && !i.base?.item?.armor && !i.base?.item?.shield).map((i, idx) => {
+  const equipment = eq.items.filter((i) => !i.base?.item?.weapon && !i.base?.item?.armor && !i.base?.item?.shield && !eq.strikes.some((s) => s.key === i.key)).map((i, idx) => {
     recordRelic(i, "equipment", idx);
     return i.inv.invested ? [i.name, i.qty, "Invested"] : [i.name, i.qty];
   });
