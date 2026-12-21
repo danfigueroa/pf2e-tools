@@ -1731,6 +1731,23 @@ const synthFeat = (id, name, level, archetype, traits = ['Archetype'], extra = {
     expect('Avenger: armadura média e chicote da divindade acompanham leve e armas no 1º e no 13º',
         [a1.proficiency.defenses.medium, a1.proficiency.weapons?.whip, a13.proficiency.defenses.medium, a13.proficiency.weapons?.whip], [1, 1, 2, 3])
     expect('Avenger: a divindade do racket é a da Origem, sem escolha filha', a1.featChildren.some((ch) => /choice:deity$/.test(ch.key)), false)
+    // Vindicator (War of Immortals pg. 64): Religião no lugar de Natureza, divindade, arma favorecida no rank marcial, magias
+    // warden divinas e a dedicação no 2º.
+    const { exportBuild } = await import('../src/modules/character-builder/engine/export.ts')
+    const ranger = find('core/classes', 'Ranger')
+    const vind = { ...synthFeat('feat-7256', 'Vindicator Dedication', 2, ['Vindicator'], ['Archetype', 'Class', 'Dedication']) }
+    const vRules = buildRulesIndex([[vind], ...Object.values(fixture).filter(Array.isArray)], fixture['core/languages'])
+    const vState = base({ level: 2, class: { id: ranger.id, keyAttribute: 'dex' }, origin: { ...base({}).origin, deity: calistria },
+        spellcasting: { focus: { repertoire: { 1: ['spell:spell-1863'] } } },
+        choices: { 'class-choice:hunters-edge': { id: 'hunters-edge:hunters-edge-7' }, 'class-feat-2': { id: vind.id } } })
+    const v = compileBuild(vState, { ...ctxSpells, rules: vRules })
+    const vSheet = exportBuild(vState, v, { rules: vRules, buildId: 'x' }).build
+    expect('Vindicator: Religião em vez de Natureza, divindade exigida, chicote treinado, warden divina, sem aviso de troca não modelada', [
+        v.automaticSkills.some((x) => x.ref === 'skill:religion'), v.automaticSkills.some((x) => x.ref === 'skill:nature'), v.deityRequired,
+        v.proficiency.weapons?.whip, Object.keys(vSheet.focus ?? {}), v.featSlots.find((x) => x.key === 'class-feat-2')?.requiredFeat,
+        v.warnings.some((w) => w.code === 'UNSUPPORTED_EFFECT' && w.ref === 'class-feat-2')], [true, false, true, 1, ['divine'], vind.id, false])
+    const { needsOf } = await import('../src/modules/character-builder/engine/catalog.ts')
+    expect('a dedicação exigida pela subclasse entra nas referências do catálogo', needsOf(vState, { classes: [ranger], ancestries: [], heritages: [], archetypes: [] }, null).references.includes('feat:feat-7256'), true)
     // O racket abre o atributo-chave alternativo (Player Core pg. 162: "Dexterity or an option from rogue's racket").
     const keysOf = (racket) => compileBuild(base({ class: { id: rogue.id }, choices: { 'class-choice:racket': { id: racket } } }), ctxSpells).boostGroups.find((g) => g.key === 'class-key').options
     expect('atributo-chave do Rogue pelo racket: Ruffian, Scoundrel, Mastermind, Thief', ['racket:racket-7', 'racket:racket-8', 'racket:racket-6', 'racket:racket-9'].map(keysOf),
