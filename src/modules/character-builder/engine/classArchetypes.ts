@@ -135,3 +135,6 @@ export const SUBCLASS_GRANTS: Record<string, { id: string; level: number; source
     // Moderate Creed: "You gain Reactive Strike as a cleric feat" (Divine Mysteries pg. 272; Reactive Strike, Player Core pg. 144).
     [BATTLE_CREED]: [{ id: 'feat:feat-5832', level: 9, source: 'Moderate Creed' }],
 }
+
+/** Atributo da CD de classe que a subclasse troca: Spellshot, "You use Intelligence for your class DC" (Guns & Gears pg. 140). */
+export const SUBCLASS_CLASS_DC: Record<string, AttributeKey> = { 'way:way-5': 'int', 'way:way-11': 'int' }

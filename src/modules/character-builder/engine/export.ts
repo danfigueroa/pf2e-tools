@@ -332,6 +332,8 @@ export function exportBuild(state: BuildState, compiled: Compiled, ctx: ExportCo
             legacyRelics: state.options.legacyRelics ?? (Number(state.schema) === 1),
             ...(relics.length ? { relics } : {}),
             schema: 1, buildId: ctx.buildId, rulesVersion: state.rulesVersion,
+            // CD de classe por outro atributo que o chave (Spellshot, Guns & Gears pg. 140).
+            ...(compiled.classDcAttribute ? { classDcAttribute: compiled.classDcAttribute } : {}),
             warnings: compiled.warnings.filter((w) => w.level !== 'info').slice(0, 40).map((w) => ({ code: w.code, message: w.message })),
             ...(Object.keys(homebrewFeats).length ? { homebrewFeats } : {}),
             ids: Object.fromEntries(Object.entries(state.choices).flatMap(([k, v]) => ('id' in v ? [[k, v.id]] : []))),

@@ -145,6 +145,8 @@ export interface Compiled {
     /** Idiomas à escolha (INT do 1º nível + aumentos de INT). */
     languageSlots: number
     keyAttribute: AttributeKey | null
+    /** Atributo da CD de classe quando não é o atributo-chave (Spellshot: Inteligência). */
+    classDcAttribute?: AttributeKey
     pending: Pending[]
     warnings: Warning[]
     /** Chaves de `choices` que algum slot usa (as outras são órfãs). */

@@ -22,7 +22,7 @@ import { archetypeFamily, compileFeats, featHistory, ownedPredicate, rankTarget,
 import type { PrereqContext } from './prereqs'
 import { checkSpellChoices, compileArchetypeCasters, compileCasters, compileFocus, compileInnate, CLASS_FOCUS, focusGrants, focusPoolExtras, FOCUS_TRADITION_CHOICE, type FocusInfo } from './spells'
 import {
-    ADVANCED_SCHOOL_SPELL, adjustedClass, archetypeOfSubclass, AVENGER, BATTLE_CREED, BLOODRAGER, chosenSubclasses, DEITY_SUBCLASSES, subclassAdjustedClass, SUBCLASS_DEDICATIONS, SUBCLASS_GRANTS, VINDICATION, CLASS_ARCHETYPE, CLASS_ARCHETYPES, PALATINE_DETECTIVE,
+    ADVANCED_SCHOOL_SPELL, adjustedClass, archetypeOfSubclass, AVENGER, BATTLE_CREED, BLOODRAGER, chosenSubclasses, DEITY_SUBCLASSES, subclassAdjustedClass, SUBCLASS_CLASS_DC, SUBCLASS_DEDICATIONS, SUBCLASS_GRANTS, VINDICATION, CLASS_ARCHETYPE, CLASS_ARCHETYPES, PALATINE_DETECTIVE,
     QUICK_IDENTIFICATION, RUNELORD, selectedClassArchetype, WAR_MAGE,
 } from './classArchetypes'
 import { armorClass, BULK_LIMIT_BONUS, compileEquipment, GROUP_FEATURES } from './equipment'
@@ -149,7 +149,7 @@ function mythicDestinyWarnings(state: BuildState, taken: TakenFeat[], level: num
 
 
 /** Dedicações de arquétipo de classe por subclasse cujos ajustes o motor aplica (sem o aviso genérico). */
-const MODELED_SUBCLASS_DEDICATIONS = new Set(['feat:feat-7232', 'feat:feat-7256', 'feat:feat-7505'])
+const MODELED_SUBCLASS_DEDICATIONS = new Set(['feat:feat-7232', 'feat:feat-7256', 'feat:feat-7505', 'feat:feat-3267'])
 
 /** Variantes oferecidas em MesaRules que o motor ainda não aplica. */
 const UNCALCULATED_VARIANTS: [VariantKey, string, string][] = [
@@ -299,6 +299,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     for (const g of attrs.groups) if (g.key !== 'class-key') used.add(g.key)
     const mod = attrs.result.mod
     const keyAttribute = attrs.groups.find((g) => g.key === 'class-key')?.fixed[0] ?? attrs.groups.find((g) => g.key === 'class-key')?.chosen[0] ?? null
+    const classDcAttribute = [...subclassIds].map((id) => SUBCLASS_CLASS_DC[id]).find(Boolean) ?? keyAttribute
 
     // 4. Proficiências iniciais da classe (características por nível entram na F4).
     const c = cls?.class
@@ -1101,7 +1102,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         reflex: stat([p(proficiency.reflex), attrPart('dex'), ...featPart('reflex')]),
         will: stat([p(proficiency.will), attrPart('wis'), ...featPart('will')]),
         perception: stat([p(proficiency.perception), attrPart('wis'), ...featPart('perception')]),
-        classDC: cls && keyAttribute ? stat([p(proficiency.classDC), attrPart(keyAttribute)], 10) : null,
+        classDC: cls && classDcAttribute ? stat([p(proficiency.classDC), attrPart(classDcAttribute)], 10) : null,
         speed: stat([...(ancestry?.ancestry?.speed !== undefined ? [part(tr('Ancestralidade', 'Ancestry'), ancestry.ancestry.speed)] : []),
             ...(feats.mods.speed ? [part(tr('Talentos', 'Feats'), feats.mods.speed)] : []),
             ...(equipment.armor?.speedPenalty ? [part(tr('Armadura', 'Armor'), equipment.armor.speedPenalty)] : []),
@@ -1134,6 +1135,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         languages: [...new Set([...ancestryLanguages, ...chosenLanguages, ...extraLanguages])],
         languageSlots: languageSlots + chosenLanguages.length - countedLanguages.length,
         keyAttribute,
+        ...(classDcAttribute && classDcAttribute !== keyAttribute ? { classDcAttribute } : {}),
         pending: pending.sort((a, b) => a.level - b.level),
         // A ancestralidade e a herança passam pelos dois caminhos (origem e concessões): um aviso igual sai uma vez só.
         warnings: warnings.filter((w, i) => warnings.findIndex((x) => x.code === w.code && x.message === w.message) === i),

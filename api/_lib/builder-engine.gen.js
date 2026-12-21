@@ -767,6 +767,7 @@ var SUBCLASS_GRANTS = {
   // Moderate Creed: "You gain Reactive Strike as a cleric feat" (Divine Mysteries pg. 272; Reactive Strike, Player Core pg. 144).
   [BATTLE_CREED]: [{ id: "feat:feat-5832", level: 9, source: "Moderate Creed" }]
 };
+var SUBCLASS_CLASS_DC = { "way:way-5": "int", "way:way-11": "int" };
 
 // src/modules/character-builder/engine/types.ts
 var ATTRIBUTES = ["str", "dex", "con", "int", "wis", "cha"];
@@ -6664,7 +6665,7 @@ function mythicDestinyWarnings(state, taken, level, warnings) {
     ) });
   }
 }
-var MODELED_SUBCLASS_DEDICATIONS = /* @__PURE__ */ new Set(["feat:feat-7232", "feat:feat-7256", "feat:feat-7505"]);
+var MODELED_SUBCLASS_DEDICATIONS = /* @__PURE__ */ new Set(["feat:feat-7232", "feat:feat-7256", "feat:feat-7505", "feat:feat-3267"]);
 var UNCALCULATED_VARIANTS = [
   ["pwl", "Proficiency without Level", "GM Core pg. 85"],
   ["dualClass", "Dual-Class PCs", "Gamemastery Guide pg. 192"],
@@ -6790,6 +6791,7 @@ function compileSnapshot(state, baseCtx) {
   for (const g of attrs.groups) if (g.key !== "class-key") used.add(g.key);
   const mod = attrs.result.mod;
   const keyAttribute = attrs.groups.find((g) => g.key === "class-key")?.fixed[0] ?? attrs.groups.find((g) => g.key === "class-key")?.chosen[0] ?? null;
+  const classDcAttribute = [...subclassIds].map((id) => SUBCLASS_CLASS_DC[id]).find(Boolean) ?? keyAttribute;
   const c = cls?.class;
   const r = (v) => v ?? 0;
   const proficiency = {
@@ -7594,7 +7596,7 @@ function compileSnapshot(state, baseCtx) {
     reflex: stat([p(proficiency.reflex), attrPart("dex"), ...featPart("reflex")]),
     will: stat([p(proficiency.will), attrPart("wis"), ...featPart("will")]),
     perception: stat([p(proficiency.perception), attrPart("wis"), ...featPart("perception")]),
-    classDC: cls && keyAttribute ? stat([p(proficiency.classDC), attrPart(keyAttribute)], 10) : null,
+    classDC: cls && classDcAttribute ? stat([p(proficiency.classDC), attrPart(classDcAttribute)], 10) : null,
     speed: stat([
       ...ancestry?.ancestry?.speed !== void 0 ? [part(tr("Ancestralidade", "Ancestry"), ancestry.ancestry.speed)] : [],
       ...feats.mods.speed ? [part(tr("Talentos", "Feats"), feats.mods.speed)] : [],
@@ -7624,6 +7626,7 @@ function compileSnapshot(state, baseCtx) {
     languages: [.../* @__PURE__ */ new Set([...ancestryLanguages, ...chosenLanguages, ...extraLanguages])],
     languageSlots: languageSlots + chosenLanguages.length - countedLanguages.length,
     keyAttribute,
+    ...classDcAttribute && classDcAttribute !== keyAttribute ? { classDcAttribute } : {},
     pending: pending.sort((a, b) => a.level - b.level),
     // A ancestralidade e a herança passam pelos dois caminhos (origem e concessões): um aviso igual sai uma vez só.
     warnings: warnings.filter((w, i) => warnings.findIndex((x) => x.code === w.code && x.message === w.message) === i),
@@ -8027,6 +8030,8 @@ function exportBuild(state, compiled, ctx) {
       schema: 1,
       buildId: ctx.buildId,
       rulesVersion: state.rulesVersion,
+      // CD de classe por outro atributo que o chave (Spellshot, Guns & Gears pg. 140).
+      ...compiled.classDcAttribute ? { classDcAttribute: compiled.classDcAttribute } : {},
       warnings: compiled.warnings.filter((w) => w.level !== "info").slice(0, 40).map((w) => ({ code: w.code, message: w.message })),
       ...Object.keys(homebrewFeats).length ? { homebrewFeats } : {},
       ids: Object.fromEntries(Object.entries(state.choices).flatMap(([k, v]) => "id" in v ? [[k, v.id]] : [])),

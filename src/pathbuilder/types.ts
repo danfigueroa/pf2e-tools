@@ -333,6 +333,8 @@ export interface HomebrewFeatRef {
 export interface BuildInfo {
   covil?: {
     buildId?: string
+    /** Atributo da CD de classe quando não é o `keyability` (Spellshot: Inteligência). */
+    classDcAttribute?: string
     companions?: { key: string; kind: 'eidolon' | 'construct'; name: string; type?: string; typeName?: string; block?: CompanionBlock; choices?: Record<string, unknown> }[]
     ids?: Record<string, string>
     slots?: Record<string, string>
