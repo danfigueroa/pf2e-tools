@@ -420,6 +420,12 @@ for (let i = 0; i < 200; i++) {
         ok(!sanitize({ ...bolt, targeting: { combatId, ids: ['a', 'b'], shots: ['a', 'b'] } }), 'raios a menos')
         ok(!sanitize({ ...bolt, targeting: { combatId, ids: ['a', 'b', 'c'], shots: ['a', 'b', 'd'] } }), 'raio fora da lista')
         ok(!sanitize({ ...bolt, targeting: { combatId, ids: ['a', 'b', 'c'], shots: ['a', 'b', 'b'] } }), 'alvo sem raio')
+        const part = strike.damage.parts[0]
+        const shards = { ...strike, check: undefined, damage: { parts: [part, part, part], total: 3 * part.total } }
+        eq(sanitize({ ...shards, targeting: { combatId, ids: ['a', 'b'], shots: ['a', 'b', 'a'] } })?.targeting?.shots?.[2], 'a', 'projéteis por alvo')
+        ok(!sanitize({ ...shards, targeting: { combatId, ids: ['a', 'b'], shots: ['a', 'b'] } }), 'projétil sem alvo')
+        ok(!sanitize({ ...shards, damage: { ...shards.damage, basic: true }, targeting: { combatId, ids: ['a', 'b'], shots: ['a', 'b', 'a'] } }), 'projétil não tem salvaguarda')
+        ok(!sanitize({ ...strike, targeting: { combatId, ids: ['a'], shots: ['a'] } }), 'projétil não tem ataque')
     }
 }
 {

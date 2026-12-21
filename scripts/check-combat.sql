@@ -56,6 +56,11 @@ begin
         jsonb_build_object('id',rid||'-bad','slug','teste-combate','rays','[{},{}]'::jsonb,'targeting',
             jsonb_build_object('combatId',cid,'ids','["m","p"]'::jsonb,'shots','["m"]'::jsonb)));
     if exists (select 1 from public.combat_actions where roll_id=rid||'-bad') then raise exception 'raio sem alvo'; end if;
+    insert into public.rolls(id,mesa,at,slug,roll) values (rid||'-shards','arton-1515',46,'teste-combate',
+        jsonb_build_object('id',rid||'-shards','slug','teste-combate','damage','{"parts":[{},{},{}]}'::jsonb,'targeting',
+            jsonb_build_object('combatId',cid,'ids','["m","p"]'::jsonb,'shots','["m","p","m"]'::jsonb)));
+    if (select string_agg(target_id||':'||damage_group, ',' order by hit) from public.combat_hits
+        where roll_id=rid||'-shards' and test='auto') is distinct from 'm:1,p:2,m:1' then raise exception 'projéteis'; end if;
     delete from public.rolls where mesa='arton-1515' and id=rid;
     if exists (select 1 from public.combat_targets where roll_id=rid) then raise exception 'alvo órfão'; end if;
 end

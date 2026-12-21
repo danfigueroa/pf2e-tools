@@ -219,7 +219,7 @@ export function sanitizeTableRoll(raw: unknown): TableRoll | null {
         const ids = Array.isArray(t?.ids) ? t.ids as unknown[] : []
         const rays = out.rays
         // Um raio por índice, cada um num alvo da lista. A lista é o conjunto dos alvos, sem repetição.
-        const shots = rays && Array.isArray(t?.shots) ? t.shots as unknown[] : null
+        const shots = Array.isArray(t?.shots) ? t.shots as unknown[] : null
         const parts = rays ? rays[0].damage.parts : out.damage?.parts
         if (!t || typeof t.combatId !== 'string' || !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(t.combatId)
             || !ids.length || ids.length > 80 || new Set(ids).size !== ids.length
@@ -227,7 +227,11 @@ export function sanitizeTableRoll(raw: unknown): TableRoll | null {
             || !out.slug || out.initiative
             || (rays ? !shots || shots.length !== rays.length || out.check || out.damage
                 || shots.some(id => !ids.includes(id)) || new Set(shots).size !== ids.length
-                : !out.damage || (out.check ? ids.length !== 1 || out.damage.basic : !out.damage.basic))) return null
+                : !out.damage || (shots
+            // Projéteis que acertam sozinhos (Force Barrage): uma parcela por projétil, cada uma com o seu alvo.
+            ? out.check || out.damage.basic || shots.length !== out.damage.parts.length || out.damage.parts.some(p => p.persistent)
+                || shots.some(id => !ids.includes(id)) || new Set(shots).size !== ids.length
+            : out.check ? ids.length !== 1 || out.damage.basic : !out.damage.basic))) return null
         out.targeting = { combatId: t.combatId, ids: [...ids] as string[] }
         if (shots) out.targeting.shots = [...shots] as string[]
         if (parts?.length === 1 && typeof t.damageType === 'string' && /^[a-z]{2,24}$/.test(t.damageType)) {

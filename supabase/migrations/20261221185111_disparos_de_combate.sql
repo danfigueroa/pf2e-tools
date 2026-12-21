@@ -35,6 +35,12 @@ begin
         or jsonb_array_length(targeting->'shots') <> rays
         or exists (select 1 from jsonb_array_elements_text(targeting->'shots') s(id)
             where not (targeting->'ids') ? s.id)) then return null; end if;
+    -- Projéteis: um índice por parcela de dano, todos dentro da lista.
+    if rays = 0 and jsonb_typeof(targeting->'shots') = 'array' and (new.roll ? 'check'
+        or jsonb_typeof(new.roll #> '{damage,parts}') is distinct from 'array'
+        or jsonb_array_length(targeting->'shots') <> jsonb_array_length(new.roll #> '{damage,parts}')
+        or exists (select 1 from jsonb_array_elements_text(targeting->'shots') s(id)
+            where not (targeting->'ids') ? s.id)) then return null; end if;
     -- Se a iniciativa mudou entre a validação e o INSERT, preservar só a rolagem.
     begin
         select * into strict e from public.encounters
@@ -57,6 +63,12 @@ begin
         insert into public.combat_hits(mesa, roll_id, hit, target_id, test, damage_group)
             select new.mesa, new.id, s.ord, s.id, 'attack', s.ord
             from jsonb_array_elements_text(targeting->'shots') with ordinality s(id, ord);
+    elsif jsonb_typeof(targeting->'shots') = 'array' then
+        -- Projéteis automáticos: o dano soma por alvo antes da mitigação, então o grupo é o alvo.
+        insert into public.combat_hits(mesa, roll_id, hit, target_id, test, damage_group)
+            select new.mesa, new.id, s.ord, s.id, 'auto', t.ord
+            from jsonb_array_elements_text(targeting->'shots') with ordinality s(id, ord)
+            join jsonb_array_elements_text(targeting->'ids') with ordinality t(id, ord) on t.id = s.id;
     elsif new.roll ? 'check' then
         insert into public.combat_hits(mesa, roll_id, hit, target_id, test, damage_group)
             values (new.mesa, new.id, 1, targeting->'ids'->>0, 'attack', 1);
