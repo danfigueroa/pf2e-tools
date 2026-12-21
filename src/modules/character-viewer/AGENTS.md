@@ -362,3 +362,5 @@ O custo vem da **própria AON** (`actions`, `traits`, `trigger`, `frequency`, e 
 - Limite de alvos vem de `spellTargetRule` (gerado da matriz), nunca do texto traduzido; regenere com `scripts/combat-spell-matrix.mjs` após reimportar o catálogo.
 - Teste que só o texto da magia diz vem de `textTest` da mesma regra; nome novo só entra em `TEXT_CHECKED` (`castPlan.ts`) depois de lido na AON, porque o automático tira PV sem o mestre conferir.
 - Parcela que não é do lançamento (Sustentar, poça, crítico, extra contra um traço) fica desligada em `castParts.ts`, porque tudo que vai ligado soma no dano aplicado. O `check-heightening` confere os ids.
+- Toda rolagem de ataque ou magia no `RollDialog` oferece alvo (`useCombatTargets`), na ficha solta e no painel do mapa: é ali que o jogador fica, não na Iniciativa. O que o app não resolve (perícia, magia sem dano) usa o modo `mention`, que leva só o nome à mesa. Sem combate válido, o seletor diz por quê em vez de sumir.
+- Parcela que entra depois do plano do Golpe (veneno, magia do Spellstrike) passa o tipo no terceiro argumento do `send`: sem um tipo por parcela, o servidor descarta todos e nada se aplica sozinho.

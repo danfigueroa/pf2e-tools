@@ -134,6 +134,8 @@ Criaturas da AON que entram com o personagem — **não** são os `pets`/`famili
 - Bloqueio com Escudo de personagem no automático é decisão do dono da ficha (`requestBlock`/`fetchBlocksFor`); nunca decida pelo jogador. Monstro com escudo fica com o mestre na revisão.
 - Magia e habilidade de monstro passam por `monsterCast.ts`: devolva `null` ou lista vazia quando o texto não disser com clareza quais parcelas saem juntas e de que tipo. Não afrouxe a leitura sem conferir com fichas reais da AON.
 - Peça a salvaguarda contra monstro por `requestMonsterSaves` antes de abrir o diálogo e retire com `withdrawMonsterSaves` ao fechar: sem isso o mestre rolaria pelo jogador, ou o pedido ficaria preso na ficha.
-- Ataque de monstro só vai ao feed depois de aplicado (`monsterFeedRoll`), sem `targeting` nem `slug`: com eles viraria ação de combate capturada e entraria em "Conferir".
+- Rolagem de monstro (`rollMonster`) vai à mesa no clique: d20, grau e, só no acerto, o dano (`monsterFeedRoll`, sem `targeting` nem `slug`, senão viraria ação de combate capturada). O que não pede decisão se aplica sozinho; salvaguarda e bloqueio esperam o jogador e saem num segundo cartão (`monsterResultRoll`). O diálogo de dano é só para decisão do mestre. A CD do monstro nunca vai à mesa.
+- Parcela publicada tem de fechar a conta (dados + fixo = total) e usar dado comum (`feedPart`): o servidor recusa a rolagem inteira, sem aviso.
+- O "antes" da aplicação transacional vem de `storedField`, nunca de `readLocal`: o cache do aparelho pode estar vazio e todo dano viraria conflito.
 - Jogador vê `PlayerInitiative` (só leitura, por `combatStatus`): o encontro dele vem sem números e não pode passar por `localStorage` nem por `useEncounterCloud`.
 - Combate em andamento sem `combatId` ganha um por `identify` ao abrir a Iniciativa do mestre: sem ele a ficha não oferece alvos.

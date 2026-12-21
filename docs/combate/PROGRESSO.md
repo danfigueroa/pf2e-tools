@@ -141,3 +141,16 @@ Limites, por decisão: a cura espera o mestre; personagem conta como vivo; a For
 O sigilo do encontro inteiro foi resolvido junto com o login obrigatório: ver "Segurança" em [HISTORICO.md](../HISTORICO.md).
 
 - bcb169ee — combate começado antes desta versão não tinha `combatId`, e a ficha não oferecia alvos. A Iniciativa do mestre dá um a ele ao abrir.
+
+## Rolagem à vista da mesa (2026-12-21)
+
+Pedido da mesa: o jogador ataca pela ficha (solta ou no mapa), e nada do monstro sai pronto num formulário privado.
+
+- 688abdb3 — o "antes" do PV vinha do cache do aparelho; vazio, todo dano num personagem já ferido virava conflito e reabria a revisão.
+- 8f27712b — alvo no Spellstrike, no Flurry, em perícias e em magias sem dano (nestas duas, só o nome vai à mesa). O veneno simples leva o tipo, e o dano dele se aplica. Sem combate válido, o seletor diz por quê.
+- 1e5480ea — com alvo, o cartão mostra o d20, confere o acerto e só então mostra o dano. Espera até 6 s: se o mestre não estiver na Iniciativa, volta ao "Dano se acertar".
+- 27dea749 — monstro: o clique rola, publica e aplica. As condições do atacante e a cobertura entram na conta. Salvaguarda e bloqueio esperam o jogador e saem num segundo cartão.
+
+Testes: build, lint, check-rolls, check-combat, check-combat-live, e navegador com contas reais de mestre e jogador (ficha no mapa a 1280 px, ficha solta a 320 px).
+
+Limites: o app não resolve perícia contra CD, ataque mágico sem dano nem salvaguarda não básica; a magia de salvaguarda dentro do Spellstrike, o crítico com vários tipos cujo total não é o dobro exato e o Flurry no mesmo alvo com resistência ou fraqueza ficam em "Conferir".
