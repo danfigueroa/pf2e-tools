@@ -216,16 +216,27 @@ export function sanitizeTableRoll(raw: unknown): TableRoll | null {
     if (r.initiative === true && out.check) out.initiative = true
     if (r.targeting !== undefined) {
         const t = r.targeting as Record<string, unknown>
+        const ids = Array.isArray(t?.ids) ? t.ids as unknown[] : []
+        const rays = out.rays
+        // Um raio por índice, cada um num alvo da lista. A lista é o conjunto dos alvos, sem repetição.
+        const shots = rays && Array.isArray(t?.shots) ? t.shots as unknown[] : null
+        const parts = rays ? rays[0].damage.parts : out.damage?.parts
         if (!t || typeof t.combatId !== 'string' || !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(t.combatId)
-            || !Array.isArray(t.ids) || !t.ids.length || t.ids.length > 80 || new Set(t.ids).size !== t.ids.length
-            || t.ids.some(id => typeof id !== 'string' || !/^[a-z0-9-]{1,64}$/i.test(id))
-            || !out.slug || out.initiative || out.rays || !out.damage
-            || (out.check ? t.ids.length !== 1 || out.damage.basic : !out.damage.basic)) return null
-        out.targeting = { combatId: t.combatId, ids: [...t.ids] }
-        if (out.damage.parts.length === 1 && typeof t.damageType === 'string' && /^[a-z]{2,24}$/.test(t.damageType)) {
+            || !ids.length || ids.length > 80 || new Set(ids).size !== ids.length
+            || ids.some(id => typeof id !== 'string' || !/^[a-z0-9-]{1,64}$/i.test(id))
+            || !out.slug || out.initiative
+            || (rays ? !shots || shots.length !== rays.length || out.check || out.damage
+                || shots.some(id => !ids.includes(id)) || new Set(shots).size !== ids.length
+                : !out.damage || (out.check ? ids.length !== 1 || out.damage.basic : !out.damage.basic))) return null
+        out.targeting = { combatId: t.combatId, ids: [...ids] as string[] }
+        if (shots) out.targeting.shots = [...shots] as string[]
+        if (parts?.length === 1 && typeof t.damageType === 'string' && /^[a-z]{2,24}$/.test(t.damageType)) {
             out.targeting.damageType = t.damageType
         }
-        if (out.damage.basic && (t.save === 'reflex' || t.save === 'fortitude' || t.save === 'will')) {
+        // Tipo canônico por parcela, na ordem das parcelas; '' = não identificado.
+        if (parts && Array.isArray(t.types) && t.types.length === parts.length
+            && t.types.every(v => v === '' || (typeof v === 'string' && /^[a-z]{2,24}$/.test(v)))) out.targeting.types = [...t.types] as string[]
+        if (out.damage?.basic && (t.save === 'reflex' || t.save === 'fortitude' || t.save === 'will')) {
             out.targeting.save = t.save
             if (typeof t.dc === 'number' && Number.isInteger(t.dc) && t.dc > 0 && t.dc <= 999) out.targeting.dc = t.dc
         }

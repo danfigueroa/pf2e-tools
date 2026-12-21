@@ -409,6 +409,17 @@ for (let i = 0; i < 200; i++) {
         eq(basic.targeting.dc, 30, 'CD da ficha')
         eq(basic.targeting.damageType, 'fire', 'tipo de dano da área')
         ok(!sanitize({ ...area, targeting: { combatId, ids: ['a', 'a'] } }), 'área recusa duplicata')
+        const typed = sanitize({ ...strike, targeting: { combatId, ids: ['a'], types: strike.damage.parts.map((_, i) => i ? '' : 'slashing') } })
+        eq(typed.targeting.types[0], 'slashing', 'tipo por parcela')
+        ok(!sanitize({ ...strike, targeting: { combatId, ids: ['a'], types: ['Cortante'] } })?.targeting?.types, 'tipo traduzido não vale')
+        const ray = { check: strike.check, damage: strike.damage }
+        const bolt = { ...strike, check: undefined, damage: undefined, rays: [ray, ray, ray] }
+        eq(sanitize({ ...bolt, targeting: { combatId, ids: ['a', 'b', 'c'], shots: ['a', 'b', 'c'] } })?.targeting?.shots?.[2], 'c', 'raio por alvo')
+        eq(sanitize({ ...bolt, targeting: { combatId, ids: ['a', 'b'], shots: ['a', 'a', 'b'] } })?.targeting?.shots?.[1], 'a', 'raios repetidos no mesmo alvo')
+        ok(!sanitize({ ...bolt, targeting: { combatId, ids: ['a', 'b', 'c'] } }), 'raios sem índice')
+        ok(!sanitize({ ...bolt, targeting: { combatId, ids: ['a', 'b'], shots: ['a', 'b'] } }), 'raios a menos')
+        ok(!sanitize({ ...bolt, targeting: { combatId, ids: ['a', 'b', 'c'], shots: ['a', 'b', 'd'] } }), 'raio fora da lista')
+        ok(!sanitize({ ...bolt, targeting: { combatId, ids: ['a', 'b', 'c'], shots: ['a', 'b', 'b'] } }), 'alvo sem raio')
     }
 }
 // Teste não tem piso: d20 com penalidade grande pode dar negativo.

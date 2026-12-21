@@ -1,7 +1,13 @@
 export interface Targeting {
     combatId: string
+    /** Conjunto de alvos, sem repetição. */
     ids: string[]
+    /** Rolagem com `rays`: o alvo de cada raio, pelo índice. */
+    shots?: string[]
+    /** Tipo canônico de uma parcela única (formato antigo). */
     damageType?: string
+    /** Tipo canônico por parcela de dano, na ordem; '' = não identificado. */
+    types?: string[]
     save?: 'fortitude' | 'reflex' | 'will'
     dc?: number
 }
