@@ -636,7 +636,8 @@ var SUBCLASS_KEY_ATTRIBUTES = {
   "racket:racket-4": ["int", "wis", "cha"],
   [AVENGER]: ["str"]
 };
-var DEITY_SUBCLASSES = /* @__PURE__ */ new Set([AVENGER]);
+var VINDICATION = "hunters-edge:hunters-edge-7";
+var DEITY_SUBCLASSES = /* @__PURE__ */ new Set([AVENGER, VINDICATION]);
 var chosenSubclasses = (choices) => new Set(Object.entries(choices).flatMap(([k, c]) => k.startsWith("class-choice:") && "id" in c ? [c.id] : []));
 function subclassAdjustedClass(cls, subclasses) {
   if (!cls?.class) return cls;
@@ -646,8 +647,20 @@ function subclassAdjustedClass(cls, subclasses) {
   if (subclasses.has(AVENGER) && cls.name === "Rogue") {
     c = { ...c, trainedSkills: { ...c.trainedSkills, additional: 3 }, features: (c.features ?? []).filter((f) => f.name !== "Surprise Attack") };
   }
+  if (subclasses.has(VINDICATION) && cls.name === "Ranger") {
+    const fixed = (c.trainedSkills?.fixed ?? []).map((k) => k === "nature" ? "religion" : k);
+    c = { ...c, trainedSkills: { ...c.trainedSkills, fixed } };
+  }
   return c === cls.class ? cls : { ...cls, class: c };
 }
+var SUBCLASS_DEDICATIONS = {
+  "racket:racket-10": { dedication: "feat:feat-7232", source: "War of Immortals pg. 58" },
+  "hunters-edge:hunters-edge-7": { dedication: "feat:feat-7256", source: "War of Immortals pg. 64" },
+  "doctrine:doctrine-6": { dedication: "feat:feat-7505", source: "Divine Mysteries pg. 272" },
+  "innovation:innovation-4": { dedication: "feat:feat-7958", source: "Battlecry! pg. 64" },
+  "way:way-5": { dedication: "feat:feat-3267", source: "Guns & Gears pg. 140" },
+  "way:way-11": { dedication: "feat:feat-8772", source: "Guns & Gears pg. 140" }
+};
 
 // src/modules/character-builder/engine/types.ts
 var ATTRIBUTES = ["str", "dex", "con", "int", "wis", "cha"];
@@ -2110,7 +2123,7 @@ function compileFeats(state, slots, rules, ctx, warnings) {
         if (!siblingPredicateHolds(rule.predicate, entry2, slot)) continue;
         const itemType = rule.choices && typeof rule.choices === "object" && !Array.isArray(rule.choices) ? rule.choices.itemType : void 0;
         if (itemType === "deity") {
-          if (!state.origin.deity) warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref: slot, message: tr(
+          if (!state.origin.deity && entry2.type === "feat") warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref: slot, message: tr(
             `${entry2.name}: escolha a divindade.`,
             `${entry2.name}: choose a deity.`
           ) });
@@ -6600,14 +6613,7 @@ function mythicDestinyWarnings(state, taken, level, warnings) {
     ) });
   }
 }
-var SUBCLASS_DEDICATIONS = {
-  "racket:racket-10": { dedication: "feat:feat-7232", source: "War of Immortals pg. 58" },
-  "doctrine:doctrine-6": { dedication: "feat:feat-7505", source: "Divine Mysteries pg. 272" },
-  "innovation:innovation-4": { dedication: "feat:feat-7958", source: "Battlecry! pg. 64" },
-  "way:way-5": { dedication: "feat:feat-3267", source: "Guns & Gears pg. 140" },
-  "way:way-11": { dedication: "feat:feat-8772", source: "Guns & Gears pg. 140" }
-};
-var MODELED_SUBCLASS_DEDICATIONS = /* @__PURE__ */ new Set(["feat:feat-7232"]);
+var MODELED_SUBCLASS_DEDICATIONS = /* @__PURE__ */ new Set(["feat:feat-7232", "feat:feat-7256"]);
 var UNCALCULATED_VARIANTS = [
   ["pwl", "Proficiency without Level", "GM Core pg. 85"],
   ["dualClass", "Dual-Class PCs", "Gamemastery Guide pg. 192"],
@@ -7164,6 +7170,13 @@ function compileSnapshot(state, baseCtx) {
     upgrade("medium", proficiency.defenses.light ?? 0);
     upgrade("deity-weapon", Math.max(1, proficiency.attacks.simple ?? 0, proficiency.attacks.martial ?? 0));
   }
+  if (subclassIds.has(VINDICATION) && cls?.name === "Ranger") {
+    upgrade("deity-weapon", Math.max(1, proficiency.attacks.martial ?? 0));
+    warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref: "class-deity", message: tr(
+      "Vindicator: com arma favorecida simples ou ataque desarmado de dado menor que d6, voc\xEA ganha Deadly Simplicity (War of Immortals pg. 64); anote-o como talento concedido.",
+      "Vindicator: with a simple favored weapon or an unarmed attack with a damage die smaller than d6, you gain Deadly Simplicity (War of Immortals pg. 64); add it as a granted feat."
+    ) });
+  }
   const ancestryLanguages = ancestry?.ancestry?.languages ?? [];
   const extraLanguages = [];
   if (archetypeId === RUNELORD) extraLanguages.push("Thassilonian");
@@ -7435,7 +7448,7 @@ function compileSnapshot(state, baseCtx) {
   const classFocus = CLASS_FOCUS[(cls?.name ?? "").toLowerCase()];
   if (classFocus && (focus.spells.length || focus.cantrips.length)) {
     focus.attribute = classFocus.attribute;
-    if (classFocus.tradition) focus.tradition = classFocus.tradition;
+    if (classFocus.tradition) focus.tradition = subclassIds.has(VINDICATION) && cls?.name === "Ranger" ? "divine" : classFocus.tradition;
   }
   if (primary.length) {
     const extra = level >= 15 ? 2 : level >= 7 ? 1 : 0;
@@ -8067,7 +8080,12 @@ function needsOf(state, core, mesaRules, extra = {}) {
   const chosen = state.choices["spell-tradition"];
   const own = list.length === 1 ? list : chosen && "value" in chosen ? [chosen.value] : [];
   return {
-    references: [.../* @__PURE__ */ new Set([...chosenRuleIds(state), ...extra.references ?? []])].sort(),
+    // A dedicação que a subclasse exige no 2º nível (Vindicator, Battle Harbinger…) vem com a lista dela, para o botão de escolher.
+    references: [.../* @__PURE__ */ new Set([
+      ...chosenRuleIds(state),
+      ...extra.references ?? [],
+      ...[...chosenSubclasses(state.choices)].flatMap((id) => SUBCLASS_DEDICATIONS[id] ? [SUBCLASS_DEDICATIONS[id].dedication] : [])
+    ])].sort(),
     className: cls?.name,
     ancestryName: anc?.name,
     versatileHeritage: her && !her.heritage?.ancestry ? her.name : void 0,

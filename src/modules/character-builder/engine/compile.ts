@@ -22,7 +22,7 @@ import { archetypeFamily, compileFeats, featHistory, ownedPredicate, rankTarget,
 import type { PrereqContext } from './prereqs'
 import { checkSpellChoices, compileArchetypeCasters, compileCasters, compileFocus, compileInnate, CLASS_FOCUS, focusGrants, focusPoolExtras, FOCUS_TRADITION_CHOICE, type FocusInfo } from './spells'
 import {
-    ADVANCED_SCHOOL_SPELL, adjustedClass, archetypeOfSubclass, AVENGER, BLOODRAGER, chosenSubclasses, DEITY_SUBCLASSES, subclassAdjustedClass, CLASS_ARCHETYPE, CLASS_ARCHETYPES, PALATINE_DETECTIVE,
+    ADVANCED_SCHOOL_SPELL, adjustedClass, archetypeOfSubclass, AVENGER, BLOODRAGER, chosenSubclasses, DEITY_SUBCLASSES, subclassAdjustedClass, SUBCLASS_DEDICATIONS, VINDICATION, CLASS_ARCHETYPE, CLASS_ARCHETYPES, PALATINE_DETECTIVE,
     QUICK_IDENTIFICATION, RUNELORD, selectedClassArchetype, WAR_MAGE,
 } from './classArchetypes'
 import { armorClass, BULK_LIMIT_BONUS, compileEquipment, GROUP_FEATURES } from './equipment'
@@ -147,20 +147,9 @@ function mythicDestinyWarnings(state: BuildState, taken: TakenFeat[], level: num
     }
 }
 
-/**
- * Arquétipos de classe que entram pela subclasse e que o motor não modela como escolha própria (CLASS_ARCHETYPES):
- * cada um diz "You must select X Dedication as your 2nd-level class feat". A troca das características não é calculada.
- */
-const SUBCLASS_DEDICATIONS: Record<string, { dedication: string; source: string }> = {
-    'racket:racket-10': { dedication: 'feat:feat-7232', source: 'War of Immortals pg. 58' },
-    'doctrine:doctrine-6': { dedication: 'feat:feat-7505', source: 'Divine Mysteries pg. 272' },
-    'innovation:innovation-4': { dedication: 'feat:feat-7958', source: 'Battlecry! pg. 64' },
-    'way:way-5': { dedication: 'feat:feat-3267', source: 'Guns & Gears pg. 140' },
-    'way:way-11': { dedication: 'feat:feat-8772', source: 'Guns & Gears pg. 140' },
-}
 
 /** Dedicações de arquétipo de classe por subclasse cujos ajustes o motor aplica (sem o aviso genérico). */
-const MODELED_SUBCLASS_DEDICATIONS = new Set(['feat:feat-7232'])
+const MODELED_SUBCLASS_DEDICATIONS = new Set(['feat:feat-7232', 'feat:feat-7256'])
 
 /** Variantes oferecidas em MesaRules que o motor ainda não aplica. */
 const UNCALCULATED_VARIANTS: [VariantKey, string, string][] = [
@@ -743,6 +732,14 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         upgrade('medium', proficiency.defenses.light ?? 0)
         upgrade('deity-weapon', Math.max(1, proficiency.attacks.simple ?? 0, proficiency.attacks.martial ?? 0) as Rank)
     }
+    if (subclassIds.has(VINDICATION) && cls?.name === 'Ranger') {
+        // War of Immortals pg. 64: "You are trained in your deity's favored weapon … If your deity's favored weapon is an
+        // advanced weapon, your proficiency with it is equal to your proficiency with martial weapons."
+        upgrade('deity-weapon', Math.max(1, proficiency.attacks.martial ?? 0) as Rank)
+        warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: 'class-deity', message: tr(
+            'Vindicator: com arma favorecida simples ou ataque desarmado de dado menor que d6, você ganha Deadly Simplicity (War of Immortals pg. 64); anote-o como talento concedido.',
+            'Vindicator: with a simple favored weapon or an unarmed attack with a damage die smaller than d6, you gain Deadly Simplicity (War of Immortals pg. 64); add it as a granted feat.') })
+    }
 
     const ancestryLanguages = ancestry?.ancestry?.languages ?? []
     const extraLanguages: string[] = []
@@ -1009,7 +1006,8 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     const classFocus = CLASS_FOCUS[(cls?.name ?? '').toLowerCase()]
     if (classFocus && (focus.spells.length || focus.cantrips.length)) {
         focus.attribute = classFocus.attribute
-        if (classFocus.tradition) focus.tradition = classFocus.tradition
+        // Vindicator (War of Immortals pg. 64): "You learn warden spells as divine spells instead of primal spells".
+        if (classFocus.tradition) focus.tradition = subclassIds.has(VINDICATION) && cls?.name === 'Ranger' ? 'divine' : classFocus.tradition
     }
 
     if (primary.length) {

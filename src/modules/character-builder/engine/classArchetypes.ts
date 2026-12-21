@@ -76,8 +76,11 @@ export const SUBCLASS_KEY_ATTRIBUTES: Record<string, AttributeKey[]> = {
     [AVENGER]: ['str'],
 }
 
-/** Subclasse que exige uma divindade, como a característica Deity do Cleric (Avenger: "You must choose a deity"). */
-export const DEITY_SUBCLASSES = new Set([AVENGER])
+/** Vindicator (War of Immortals pg. 64): o hunter's edge Vindication faz do Ranger o arquétipo de classe. */
+export const VINDICATION = 'hunters-edge:hunters-edge-7'
+
+/** Subclasse que exige uma divindade, como a característica Deity do Cleric ("You must choose a deity"). */
+export const DEITY_SUBCLASSES = new Set([AVENGER, VINDICATION])
 
 /** Subclasses escolhidas no estado (`class-choice:<tipo>`). */
 export const chosenSubclasses = (choices: Record<string, Choice>) =>
@@ -94,5 +97,24 @@ export function subclassAdjustedClass(cls: RuleEntry | undefined, subclasses: Se
         // your normal starting skill proficiencies"; "You do not gain the surprise attack class feature".
         c = { ...c, trainedSkills: { ...c.trainedSkills, additional: 3 }, features: (c.features ?? []).filter((f) => f.name !== 'Surprise Attack') }
     }
+    if (subclasses.has(VINDICATION) && cls.name === 'Ranger') {
+        // "You are trained in Religion instead of Nature."
+        const fixed = (c.trainedSkills?.fixed ?? []).map((k) => (k === 'nature' ? 'religion' : k))
+        c = { ...c, trainedSkills: { ...c.trainedSkills, fixed } }
+    }
     return c === cls.class ? cls : { ...cls, class: c }
+}
+
+/**
+ * Arquétipos de classe que entram pela subclasse e que o motor não modela como escolha própria (CLASS_ARCHETYPES):
+ * cada um diz "You must select X Dedication as your 2nd-level class feat". Os ajustes dos que estão em
+ * `MODELED_SUBCLASS_DEDICATIONS` (compile.ts) são aplicados; os outros avisam na dedicação.
+ */
+export const SUBCLASS_DEDICATIONS: Record<string, { dedication: string; source: string }> = {
+    'racket:racket-10': { dedication: 'feat:feat-7232', source: 'War of Immortals pg. 58' },
+    'hunters-edge:hunters-edge-7': { dedication: 'feat:feat-7256', source: 'War of Immortals pg. 64' },
+    'doctrine:doctrine-6': { dedication: 'feat:feat-7505', source: 'Divine Mysteries pg. 272' },
+    'innovation:innovation-4': { dedication: 'feat:feat-7958', source: 'Battlecry! pg. 64' },
+    'way:way-5': { dedication: 'feat:feat-3267', source: 'Guns & Gears pg. 140' },
+    'way:way-11': { dedication: 'feat:feat-8772', source: 'Guns & Gears pg. 140' },
 }

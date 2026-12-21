@@ -293,7 +293,8 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
                 const itemType = rule.choices && typeof rule.choices === 'object' && !Array.isArray(rule.choices) ? (rule.choices as { itemType?: unknown }).itemType : undefined
                 // Divindade (racket Avenger, Mortal Herald Dedication): é a divindade da Origem, não uma escolha da entrada.
                 if (itemType === 'deity') {
-                    if (!state.origin.deity) warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: slot, message: tr(
+                    // A subclasse (racket Avenger) já pede a divindade como a característica Deity; o talento avisa.
+                    if (!state.origin.deity && entry.type === 'feat') warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: slot, message: tr(
                         `${entry.name}: escolha a divindade.`, `${entry.name}: choose a deity.`) })
                     continue
                 }
