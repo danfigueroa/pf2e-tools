@@ -99,9 +99,9 @@ async function cleanup() {
 const combatId = crypto.randomUUID()
 const base = { initiative: 10, level: 1, ac: 15, delayed: false, defeated: false, durations: {}, resistances: {}, weaknesses: {}, immunities: [], defenseNotes: [], saves: { fortitude: 5, reflex: 5, will: 5 } }
 const combatants = [
-    { ...base, id: 'pa', kind: 'pc', slug: slugs.a, name: 'Teste Ana', saveFeatures: [] },
-    { ...base, id: 'pb', kind: 'pc', slug: slugs.b, name: 'Teste Bia', saveFeatures: [] },
-    { ...base, id: 'ogro', kind: 'npc', name: 'Teste Ogro', maxHp: 60, current: 40, temp: 0, conditions: {}, traits: ['Giant'], saveUpgrades: [{ name: 'Evasion', save: 'reflex', flags: 's' }] },
+    { ...base, id: 'pa', kind: 'pc', slug: slugs.a, name: 'Teste Ana', baseMaxHp: 15, saveFeatures: [] },
+    { ...base, id: 'pb', kind: 'pc', slug: slugs.b, name: 'Teste Bia', baseMaxHp: 15, saveFeatures: [] },
+    { ...base, id: 'ogro', kind: 'npc', name: 'Teste Ogro', aonName: 'Fire Giant', maxHp: 60, current: 40, temp: 0, conditions: {}, traits: ['Giant'], saveUpgrades: [{ name: 'Evasion', save: 'reflex', flags: 's' }] },
     { ...base, id: 'zumbi', kind: 'npc', name: 'Teste Zumbi', maxHp: 50, current: 50, temp: 0, conditions: {}, traits: ['Undead'] },
 ]
 let n = 0
@@ -121,7 +121,9 @@ try {
         await must(db.from('sheets').insert({ mesa: MESA, slug: slugs[who], owner_id: users[who].id, name: `Teste Live ${who.toUpperCase()} ${stamp}`, class_name: 'Wizard', level: 1, published_at: Date.now(),
             json: { success: true, build: { name: `Teste Live ${who.toUpperCase()} ${stamp}`, class: 'Wizard', level: 1, ancestry: 'Human', keyability: 'int',
                 abilities: { str: 10, dex: 14, con: 12, int: 18, wis: 12, cha: 10 }, attributes: { ancestryhp: 8, classhp: 6, bonushp: 0, bonushpPerLevel: 0, speed: 25 },
-                proficiencies: { classDC: 2, perception: 2, fortitude: 2, reflex: 2, will: 4, castingArcane: 2 } } } }))
+                proficiencies: { classDC: 2, perception: 2, fortitude: 2, reflex: 2, will: 4, castingArcane: 2, castingDivine: 2 },
+                spellCasters: [{ name: 'Cleric', magicTradition: 'divine', spellcastingType: 'spontaneous', ability: 'wis', proficiency: 2, focusPoints: 0,
+                    innate: false, perDay: [5, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0], spells: [{ spellLevel: 1, list: ['Heal'] }], prepared: [], blendedSpells: [] }] } } }))
     }
     const made = await post('gm', { action: 'map-create', name: `Teste live ${stamp}` })
     mapId = made.body.map?.id

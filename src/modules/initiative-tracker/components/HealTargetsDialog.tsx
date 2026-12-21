@@ -79,18 +79,18 @@ export function HealTargetsDialog({ proposal, open, onClose, targets, onApply }:
                             {(['heal', 'damage', 'none'] as const).map(a => <ToggleButton key={a} value={a} disabled={a === 'damage' && !branch.damage}>{FULL[a]}</ToggleButton>)}
                         </ToggleButtonGroup>
                         {action === 'damage' && <>
-                            <Stack direction="row" spacing={1}>
+                            <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.4fr)', gap: 1 }}>
                                 <TextField size="small" label="d20" value={die} inputProps={{ inputMode: 'numeric', maxLength: 2 }}
                                     onChange={e => update(id, { die: e.target.value.replace(/\D/g, '') })} />
                                 <TextField size="small" label={tr('Bônus total', 'Total modifier')} value={bonus}
                                     onChange={e => { if (/^[+-]?\d{0,3}$/.test(e.target.value)) update(id, { bonus: e.target.value }) }} />
-                                <TextField select size="small" label={tr('Grau', 'Degree')} value={check.override ?? ''} sx={{ flex: 1, minWidth: 0 }}
+                                <TextField select size="small" label={tr('Grau', 'Degree')} value={check.override ?? ''} sx={{ gridColumn: '1 / -1' }}
                                     SelectProps={{ displayEmpty: true }} InputLabelProps={{ shrink: true }}
                                     onChange={e => update(id, { override: (e.target.value || undefined) as Degree | undefined })}>
                                     <MenuItem value="">{adjusted ? OUTCOME_LABELS[adjusted.degree] : '—'}</MenuItem>
                                     {(['critFail', 'fail', 'success', 'critSuccess'] as const).map(d => <MenuItem key={d} value={d}>{OUTCOME_LABELS[d]}</MenuItem>)}
                                 </TextField>
-                            </Stack>
+                            </Box>
                             {adjusted?.review && <Typography variant="caption" color="warning.main" sx={{ display: 'block' }}>
                                 {adjusted.review === 'features' ? tr('Confira Evasion e afins na ficha.', 'Check Evasion and similar features on the sheet.')
                                     : tr(`${adjusted.review} muda esta salvaguarda: confira o grau.`, `${adjusted.review} changes this save: check the degree.`)}

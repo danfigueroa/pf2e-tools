@@ -86,10 +86,12 @@ function describeAutoDamage(event: AutoDamage): string {
 /** Preferência do aparelho do mestre (sem `mesaKey`): desligar a automação sem perder a revisão manual. */
 const AUTO_KEY = 'pf2e:initiative:auto-apply'
 
-/** "Ogro (sucesso) −12, Goblin (falha crítica) −50": o aviso da aplicação automática. */
 /** Quanto o automático espera depois da última salvaguarda de jogador, para a rerrolagem. */
 const REROLL_MS = 12_000
+/** E depois de uma rerrolagem: aplicar na hora tiraria o cartão da ficha antes de o jogador ler o resultado novo. */
+const REROLLED_MS = 5_000
 
+/** "Ogro (sucesso) −12, Goblin (falha crítica) −50": o aviso da aplicação automática. */
 const summarize = (lines: Array<{ id: string; name: string; degree?: Degree; final: number }>) =>
     lines.map(l => `${l.name}${l.degree ? ` (${OUTCOME_LABELS[l.degree].toLowerCase()})` : ''} −${l.final}`).join(', ')
 
@@ -521,7 +523,7 @@ export const InitiativePage = () => {
     // Bloqueio com Escudo esperando o dono da ficha (o mestre pode assumir pela revisão).
     const pendingBlocks = useRef(new Map<string, { roll: TableRoll; until: number }>())
     // Salvaguardas básicas esperando jogadores: o d20 dos monstros é rolado UMA vez, na chegada.
-    const pendingSaves = useRef(new Map<string, { roll: TableRoll; npc: Map<string, SaveAnswer>; until: number; answered?: number }>())
+    const pendingSaves = useRef(new Map<string, { roll: TableRoll; npc: Map<string, SaveAnswer>; until: number; answered?: number; rerolls?: number; rerolledAt?: number }>())
     const [waitingSaves, setWaitingSaves] = useState(0)
     const checkSaves = useCallback(() => {
         autoQueue.current = autoQueue.current.then(async () => {
@@ -530,14 +532,17 @@ export const InitiativePage = () => {
                 if (!gm || !on || Date.now() > pending.until || reviewedRolls().includes(id)) { pendingSaves.current.delete(id); continue }
                 const answers = new Map(pending.npc)
                 let rerollable = false
+                let rerolls = 0
                 const pcs = pending.roll.targeting!.ids.filter(t => byId.get(t)?.combatant.kind === 'pc')
                 if (pcs.length) {
                     const saves = await fetchRollSaves(id)
                     for (const save of saves ?? []) if (save.response) {
                         answers.set(save.target_id, save.response)
-                        if (!save.response.was) rerollable = true
+                        if (save.response.was) rerolls += 1
+                        else rerollable = true
                     }
                 }
+                if (rerolls > (pending.rerolls ?? 0)) { pending.rerolls = rerolls; pending.rerolledAt = Date.now() }
                 await new Promise((r) => setTimeout(r, 0))
                 const resolved = autoResolveSave(pending.roll, autoCtx.current.viewsById, current.combatId ?? null, answers)
                 if (!resolved.ok && 'waiting' in resolved) continue
@@ -546,6 +551,7 @@ export const InitiativePage = () => {
                     pending.answered ??= Date.now()
                     if (Date.now() - pending.answered < REROLL_MS) continue
                 }
+                if (Date.now() - (pending.rerolledAt ?? 0) < REROLLED_MS) continue
                 pendingSaves.current.delete(id)
                 if (resolved.ok) await autoApplyResolved(pending.roll, resolved)
             }
