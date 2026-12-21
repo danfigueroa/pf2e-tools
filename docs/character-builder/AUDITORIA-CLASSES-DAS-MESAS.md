@@ -163,10 +163,7 @@ O Criador substitui o Pathbuilder por inteiro (decisão do usuário): todo perso
 plataforma, e o Pathbuilder não volta. A referência de correção é só a AON; a ficha do Pathbuilder deixa de ser gabarito.
 Não existe mais importador: todo personagem do elenco já é um build do Criador.
 
-- **Ajustes "(da Ficha)" que ficam**: números que vieram editados à mão no Pathbuilder e que o motor só preserva:
-  Arcanismo e Ofício (Nathaniel), Ofício (Brukuthur), Roubo (Loki, Weight of Experience fora do catálogo), Fortitude
-  (Miranda), Atletismo, Conjuração primal e Longbow (Hearts Folly) e Rapier (Woyd, arma da divindade da mesa). Cada um
-  vira regra do motor, escolha real do jogador ou decisão do GM registrada; nenhum fica como número solto.
+- **Ajustes "(da Ficha)"**: zerados no passo 3 da próxima sessão (abaixo).
 - **`scripts/rules-data/parity-known.json`**: as diferenças com o Pathbuilder (conjuração inata do Ceros e do Thalos,
   foco legado do Loki, Magus sem Studious Spells) já seguem a AON; o arquivo passa a ser só teste de regressão do retrato.
 - **Talento de arquétipo caseiro dentro do app**: a lista de um arquétipo só carrega quando a dedicação já está ligada
@@ -218,7 +215,22 @@ acordo com a AON, sem depender de import.
    Ficam como aviso, por decisão de desenho: os efeitos situacionais das subclasses (a matriz os marca como pendentes).
    Vão para o passo 4: as bombas do Alchemist (o catálogo não as traz como arma, então não há golpe; a graduação acompanha
    a das armas simples, Player Core 2 pg. 56) e as magias variáveis das linhagens Elemental e Genie do Sorcerer (5.4).
-3. **Zerar os ajustes "(da Ficha)" do elenco** (lista acima), cada um com a regra da AON ou com a decisão do GM.
+3. **Zerar os ajustes "(da Ficha)" do elenco** (lista acima), cada um com a regra da AON ou com a decisão do GM. Feito: nenhum
+   build do elenco tem ajuste. O motor passou a ler a proficiência de arma nomeada (`bbb9c3c`), e os rascunhos foram
+   corrigidos com backup em `backups/ajustes-da-ficha-*.json`:
+   - **Woyd, Rapier**: o motor já dá a arma favorecida da divindade da mesa (Cleric, Player Core pg. 112). Ajuste tirado.
+   - **Miranda, Fortitude**: o motor já dá a especialista (Canny Acumen, achado 3). Ajuste tirado.
+   - **Hearts Folly, Longbow**: Monastic Archer Stance (Player Core 2 pg. 118) treina longbow e shortbow e sobe com o
+     Expert Strikes; o motor agora calcula. **Conjuração primal**: sem nenhuma magia primal, não há proficiência de
+     conjuração primal (resto do Pathbuilder); sai.
+   - **Nathaniel, Arcanismo e Ofício mestres**: a ficha do 10º mostra os dois mestres e Sobrevivência e Furtividade só
+     treinadas, e o importador tinha posto os aumentos do 3º e do 5º nelas. Refeito pela ficha: aumentos do 3º ao 9º em
+     Ofício, Arcanismo, Arcanismo e Ofício (o Magical Crafting do 4º pede Ofício especialista), Sobrevivência no treino
+     livre do 1º e Furtividade no treino da INT do 5º, no lugar de Acrobacia e Medicina, que eram escolhas do reparo e não
+     do jogador. A ficha publicada muda quando o build for aplicado de novo.
+   - **Loki, Roubo**: o "Reincarnation Feat" caseiro é o Weight of Experience (Season of Ghosts pg. 319, raro, fora do
+     catálogo): treinado numa perícia à escolha. Virou um aumento extra no 1º em Roubo, que acompanha a progressão no
+     lugar do rank congelado.
 4. **Lacunas de recurso**: comparar a seção 16 e as telas de [ANALISE-PATHBUILDER.md](ANALISE-PATHBUILDER.md) com o
    Criador e listar o que o Pathbuilder fazia e o Criador ainda não faz (criação do zero, armas e armaduras com runas e
    materiais, equipamento e dinheiro, companheiros, condições). O que faltar entra no plano antes de dar a troca por
