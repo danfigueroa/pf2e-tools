@@ -122,3 +122,49 @@ assert.ok(!undo.matches({ ...after, shield: { ...after.shield, hp: 11 } }))
 undo.restore()
 assert.deepEqual(restoredFields, [{hp:20,raised:true},{hp:30,temp:3}])
 console.log('Desfazer e recusa após edição concorrente OK')
+const { classifySpell, castPlan, checkDistribution, groupByTarget, parseTargets } = await import('../src/dice/castPlan.ts')
+const { readFileSync } = await import('node:fs')
+const matrix = JSON.parse(readFileSync(new URL('./rules-data/combat-spells.json', import.meta.url), 'utf8'))
+const spell = name => matrix.find(r => r.name === name && !r.replacedBy)
+const ruleOf = r => ({ family: r.family, test: r.test, save: r.save, basic: !!r.basic, minTargets: r.min, maxTargets: r.max ?? null,
+    heightenTargets: r.heightenTargets, repeat: !!r.repeat, damage: r.damage, order: r.order, hasDamage: r.damage !== 'none' || r.family === 'missiles', support: r.support, notes: r.notes ?? [] })
+assert.deepEqual(parseTargets('1 or 2 creatures'), { min: 1, max: 2, creatures: true })
+assert.deepEqual(parseTargets('up to 5 creatures'), { min: 1, max: 5, creatures: true })
+assert.equal(parseTargets('1 creature, plus any number of additional creatures').max, null)
+assert.equal(parseTargets('1 ally and 1 enemy'), null)
+// Blazing Bolt: um raio por ação, alvos diferentes, dano por raio. Duas ações num alvo só = um ataque de 4d6.
+const bolt = castPlan(ruleOf(spell('Blazing Bolt')), { rank: 2, actions: 3, shots: 3 })
+assert.deepEqual([bolt.family, bolt.shots, bolt.maxTargets, bolt.damageRolls, bolt.support], ['rays', 3, 3, 'perShot', 'auto'])
+assert.equal(checkDistribution(bolt, ['a', 'b', 'c']), null)
+assert.equal(checkDistribution(bolt, ['a', 'a', 'b']), 'repeated-target')
+assert.equal(checkDistribution(castPlan(ruleOf(spell('Blazing Bolt')), { rank: 2, actions: 2, shots: 1 }), ['a']), null)
+// Force Barrage: seis projéteis no círculo 3, quatro em A e dois em B, somados antes da resistência.
+const barrage = castPlan(ruleOf(spell('Force Barrage')), { rank: 3, actions: 3, shots: 6 })
+assert.ok(barrage.repeat && barrage.groupBeforeMitigation)
+const shots = ['a', 'a', 'a', 'a', 'b', 'b']
+assert.equal(checkDistribution(barrage, shots), null)
+const grouped = groupByTarget(shots, [4, 3, 3, 4, 3, 4])
+assert.deepEqual([...grouped.values()], [14, 7])
+assert.deepEqual([...grouped.values()].map(n => computeDamage({ amount: n, type: 'force', outcome: 'none' },
+    { current: 50, temp: 0, weaknesses: {}, resistances: { force: 5 }, immunities: [] }).final), [9, 2])
+// Electric Arc: uma ou duas criaturas, Reflexos básico cada.
+const arc = castPlan(ruleOf(spell('Electric Arc')), { rank: 1 })
+assert.deepEqual([arc.family, arc.save, arc.basic, arc.maxTargets], ['list', 'reflex', true, 2])
+assert.equal(checkDistribution(arc, ['a']), null)
+assert.equal(checkDistribution(arc, ['a', 'b', 'c']), 'too-many-targets')
+// Fireball: um dano compartilhado, quatro graus independentes.
+const fireball = castPlan(ruleOf(spell('Fireball')), { rank: 3 })
+assert.deepEqual([fireball.family, fireball.damageRolls, fireball.maxTargets, fireball.support], ['area', 'once', null, 'auto'])
+assert.deepEqual(['critSuccess', 'success', 'fail', 'critFail'].map(outcome =>
+    computeDamage({ amount: 25, type: 'fire', outcome }, { current: 99, temp: 0, weaknesses: {}, resistances: {}, immunities: [] }).final), [0, 12, 25, 50])
+// Cadeia, sobreposição, alvo variável e salvaguarda não básica ficam assistidas.
+assert.deepEqual([spell('Chain Lightning').family, spell('Chain Lightning').order, spell('Chain Lightning').support], ['chain', 'sequential', 'assisted'])
+assert.equal(spell('Falling Stars').family, 'overlap')
+assert.deepEqual([spell('Heal').family, spell('Heal').save], ['perTarget', 'fortitude'])
+const fear = ruleOf(spell('Fear'))
+assert.deepEqual([fear.family, fear.basic, castPlan(fear, { rank: 1 }).maxTargets, castPlan(fear, { rank: 3 }).maxTargets], ['nonBasic', false, 1, 5])
+// Nada é automático por nome traduzido ou defesa composta.
+assert.equal(classifySpell({ name: 'Bola de Fogo', rank: 3, traits: [], area: '20-foot burst', defense: 'Reflexos básico', text: '6d6 fire damage' }).support, 'pending')
+assert.equal(classifySpell({ name: 'X', rank: 1, traits: [], target: '1 creature', defense: 'AC and basic Fortitude', text: '2d6 fire damage' }).family, 'mixed')
+assert.ok(matrix.length > 2000 && new Set(matrix.map(r => r.id)).size === matrix.length)
+console.log('Matriz de magias e distribuição de disparos OK')
