@@ -454,7 +454,7 @@ const SheetBody = ({ build: source, publication, onReset, onRestore, mapPanel, o
     const [diceOpen, setDiceOpen] = useState(false)
     const resources = (
         <>
-            {!readOnly && <RequestedSaves build={build} mods={mods} />}
+            {!readOnly && <RequestedSaves build={build} mods={mods} mythicPoints={mythicPoints} />}
             {!readOnly && <RequestedBlocks build={build} />}
             <Box sx={{ display: 'grid', gap: 1.5, mb: 1.5, alignItems: 'start', '& .MuiCard-root': { borderRadius: 3 }, gridTemplateColumns: 'minmax(0,1fr)',
                 ...(!compact && { '@container (min-width: 835px)': { gridTemplateColumns: 'minmax(340px, 2fr) minmax(0, 3fr)' } }),

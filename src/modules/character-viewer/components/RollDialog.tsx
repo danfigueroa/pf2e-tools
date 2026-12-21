@@ -1,5 +1,7 @@
 import { basicDefense, physicalType } from '../../../dice/targeting'
 import { useCombatTargets } from './useCombatTargets'
+import { energyChoice, healBranches, healsOrHarms, healTargets, pickedSave } from '../../../dice/perTargetSpells'
+import { translateDamageType } from '../../transformation-statblock/i18n'
 import { spellTargetRule } from '../../../dice/spellRules'
 import { useRollerIdentity } from '../playerDice'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -305,9 +307,17 @@ const RollActions = ({ mythicOption, total, mythicDelta, mythicPoints, alreadyMy
 }
 
 /** Manda para a mesa e gasta o ponto no mesmo gesto. */
-function useSend(mythicPoints: MythicPointsApi, onClose: () => void, targeting?: TableRoll['targeting']) {
+function useSend(mythicPoints: MythicPointsApi, onClose: () => void, targeting?: TableRoll['targeting'],
+    /** Cura por alvo: os dois ramos saem do total rolado. */
+    branches?: (total: number) => NonNullable<TableRoll['targeting']>['heal']) {
     return (roll: TableRoll, mythic: boolean) => {
         if (mythic) mythicPoints.spend()
+        if (targeting && branches) {
+            const heal = roll.damage && !roll.check && !roll.rays && roll.damage.total > 0 ? branches(roll.damage.total) : undefined
+            void postRoll(heal ? { ...roll, targeting: { ...targeting, heal } } : roll)
+            onClose()
+            return
+        }
         // Raios só levam o vínculo quando cada raio tem destino; o servidor confere de novo.
         const targeted = targeting && (roll.rays ? targeting.shots?.length === roll.rays.length
             : targeting.shots ? roll.damage && !roll.check && !roll.damage.basic && roll.damage.parts.length === targeting.shots.length
@@ -1518,13 +1528,16 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
     const traits = (spell?.traits ?? []).map((t) => t.toLowerCase())
     // Limite de alvos pelo catálogo (Electric Arc: 2; Fear elevada: 5) e o teste que só o texto diz (Shatter Mind, Inkshot).
     const targetRule = useMemo(() => spellTargetRule(request.name, castRank ?? null), [request.name, castRank])
-    const textSave = targetRule?.textTest !== 'attack' ? targetRule?.textTest : undefined
+    const textSave = (targetRule?.textTest !== 'attack' ? targetRule?.textTest : undefined) ?? pickedSave(request.name)
     // Sem descrição (o "Atq" do cartão do conjurador): é o ataque genérico.
     const hasAttack = !!attack && (!spell || traits.includes('attack') || targetRule?.textTest === 'attack')
     const defenseText = spell?.defense || (textSave ? BASIC_SAVE_LABEL[textSave] : null)
 
     const scaled = spell && castRank != null ? scaleSpell(spell, castRank) : null
-    const baseComponents = scaled ? damageComponents(scaled) : []
+    // Falling Stars: a energia das estrelas é escolha de quem conjura, dita em outra frase.
+    const energyPick = energyChoice(request.name)
+    const [energyType, setEnergyType] = useState(energyPick?.types[0])
+    const baseComponents = (scaled ? damageComponents(scaled) : []).map((c) => (energyPick && c.id === energyPick.part ? { ...c, types: [energyType!] } : c))
 
     // Amp do psi cantrip (1 Ponto de Foco) e Conservation of Energy: os dois
     // mexem no dano antes de qualquer outra coisa.
@@ -1553,9 +1566,14 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
         [bolt, missiles, rayCount])
     // Cura ou PV temporários (Heal, Harm, Lay on Hands) nunca viram proposta de dano: num aliado, o automático
     // pediria a salvaguarda e tiraria PV. O alvo do tipo errado (morto-vivo) fica com o mestre, pelo dano manual.
-    const heals = baseComponents.some((c) => c.kind !== 'damage') || targetRule?.family === 'perTarget'
-    const targets = useCombatTargets(who.slug, heals ? null : missiles || bolt ? shotMode : hasAttack ? (rayCount === 1 ? 'strike' : shotMode) : basic ? 'area' : null,
-        targetRule?.family === 'list' ? targetRule.max : null, targetRule?.family === 'chain')
+    // Cura vai com os dois ramos (`targeting.heal`): o mestre decide por alvo quem é curado, ferido ou ignorado.
+    const healOne = healsOrHarms(request.name)
+    const pureHeal = baseComponents.length > 0 && baseComponents.every((c) => c.kind === 'healing')
+    const healing = healOne || pureHeal
+    const heals = baseComponents.some((c) => c.kind !== 'damage')
+    const targets = useCombatTargets(who.slug, healing ? 'area' : heals ? null : missiles || bolt ? shotMode : hasAttack ? (rayCount === 1 ? 'strike' : shotMode) : basic ? 'area' : null,
+        healOne ? healTargets(request.name, nActions) : pureHeal ? request.name.toLowerCase() === 'rebuke death' ? nActions : null
+            : targetRule?.family === 'list' || targetRule?.family === 'perTarget' ? targetRule.max : null, targetRule?.family === 'chain')
     const spellActions = range ? (nActions ?? range.min) : spell ? (actionCost(spell.actions) ?? 0) : 0
     const lackingSpell = actions.missing(spellActions)
     // Rolar também CONJURA: paga as ações e o recurso (slot, foco, Ponto Mítico). Marcar o slot
@@ -1631,13 +1649,21 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
     const shards = missiles && targets.targeting?.shots && !userExtra.length
         ? Array.from({ length: missiles.count }, (_, i): ScaledComponent => ({ ...missiles.each, id: 9800 + i })) : null
     const rollComponents = shards ?? [...rolled, ...userExtra]
-    const send = useSend(mythicPoints, onClose, targets.targeting && {
+    // Cura e dano ligados juntos somariam os dois ramos num total só: aí a rolagem vai sem alvo.
+    const oneBranch = new Set(rollComponents.filter((c) => !c.persistent).map((c) => c.kind)).size === 1
+    const picksTargets = targetRule?.family === 'overlap' || !!pickedSave(request.name)
+    const sendHeal = useSend(mythicPoints, onClose, oneBranch && targets.targeting ? { ...targets.targeting, save: 'fortitude', dc: request.dc } : undefined,
+        (total) => healBranches(request.name, castRank ?? spell?.level ?? 1, nActions, total))
+    const sendDamage = useSend(mythicPoints, onClose, targets.targeting && {
         ...targets.targeting,
+        ...(picksTargets ? { review: true as const } : {}),
         save: basic ? textSave ?? basicDefense(spell?.defense ?? undefined) : undefined,
         dc: basic ? request.dc : undefined,
         damageType: extraTarget?.kind === 'damage' && extraTarget.types.length === 1 ? extraTarget.types[0] : undefined,
         types: partTypes(rollComponents, extraTarget?.types.length === 1 ? extraTarget.types[0] : undefined),
     })
+
+    const send = healing ? sendHeal : sendDamage
 
     const sub = [
         castRank != null ? `rank ${castRank}` : null,
@@ -1654,6 +1680,11 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
             <DialogContent>
                 <Stack spacing={1.5} sx={{ pt: 0.5 }}>
                     {targets.picker}
+                    {energyPick && (
+                        <TextField select size="small" label={tr('Energia escolhida', 'Chosen energy')} value={energyType} onChange={(e) => setEnergyType(e.target.value)}>
+                            {energyPick.types.map((t) => <MenuItem key={t} value={t}>{translateDamageType(t)}</MenuItem>)}
+                        </TextField>
+                    )}
                     {attackParts && (
                         <>
                             <Box>
@@ -1900,7 +1931,8 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
                         attackParts,
                         mythicDelta: mythic && attackParts ? attack!.mythicDelta : null,
                         components: rollComponents,
-                        basic,
+                        // Com alvos, quem é ferido e com que salvaguarda o mestre decide por alvo.
+                        basic: basic && !(healing && targets.targeting && oneBranch),
                     })), mythic && !!attackParts)
                 }}
             />

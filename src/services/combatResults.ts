@@ -6,11 +6,11 @@ import { onFeedActivity } from './rolls'
 // O que a mesa vê de cada impacto aplicado: nome do alvo, grau e dano. Os números privados ficam no servidor.
 
 export type ResultDegree = 'critFail' | 'fail' | 'success' | 'critSuccess'
-export interface PublicTarget { name: string; degree?: ResultDegree; damage: number }
+export interface PublicTarget { name: string; degree?: ResultDegree; damage: number; healed?: number }
 export interface CombatResult { roll: string; phase: string; public: Record<string, PublicTarget[]> | null }
 
 /** Só o GM. O nome de cada alvo é lido do encontro no servidor. */
-export async function noteCombatResult(key: string, targets: Array<{ id: string; degree?: ResultDegree; damage: number }>): Promise<boolean> {
+export async function noteCombatResult(key: string, targets: Array<{ id: string; degree?: ResultDegree; damage: number; healed?: number }>): Promise<boolean> {
     if (!isSupabaseConfigured) return false
     try {
         const r = await fetch(stateApi(), {

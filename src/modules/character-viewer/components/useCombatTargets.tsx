@@ -6,6 +6,8 @@ import { listenEncounters } from '../../../services/encounters'
 import { stateApi } from '../../../services/mesa'
 import { isSupabaseConfigured } from '../../../services/supabase'
 
+type Cover = 0 | 1 | 2 | 4
+
 interface Combat {
     combatId: string
     mapName: string | null
@@ -32,6 +34,8 @@ export function useCombatTargets(slug: string, mode: 'strike' | 'area' | ShotMod
     const [chosen, setChosen] = useState('')
     const [selection, setSelection] = useState<TableRoll['targeting']>()
     const [shotIds, setShotIds] = useState<string[]>([])
+    /** Cobertura por alvo (Player Core pg. 424), só no ataque contra a CA. */
+    const [cover, setCover] = useState<Record<string, Cover>>({})
     const active = !!mode
     useEffect(() => {
         if (!active || !slug) return
@@ -61,10 +65,13 @@ export function useCombatTargets(slug: string, mode: 'strike' | 'area' | ShotMod
     // Raios: todos os disparos com destino válido; sem repetição se a magia não deixa. Faltando um, a rolagem sai livre.
     const shots = rays ? Array.from({ length: rays.shots }, (_, i) => shotIds[i] ?? '').map(id => valid(id) ? id : '') : []
     const shotsOk = !!rays && shots.every(Boolean) && (rays.repeat || new Set(shots).size === shots.length)
+    const attacked = mode === 'strike' ? selected.slice(0, 1) : rays && !rays.missiles && shotsOk ? shots : []
+    const covers = attacked.map(id => cover[id] ?? 0)
+    const covered = covers.some(c => c !== 0) ? { covers } : {}
     const targeting: TableRoll['targeting'] = !current ? undefined
-        : rays ? (shotsOk ? { combatId: chosen, ids: [...new Set(shots)], shots } : undefined)
+        : rays ? (shotsOk ? { combatId: chosen, ids: [...new Set(shots)], shots, ...covered } : undefined)
             : mode && selected.length && (area ? maxTargets == null || selected.length <= maxTargets : selected.length === 1)
-                ? { combatId: chosen, ids: selected, ...(area && chain ? { chain: true as const } : {}) } : undefined
+                ? { combatId: chosen, ids: selected, ...(area && chain ? { chain: true as const } : {}), ...covered } : undefined
     const excess = area && maxTargets != null && selected.length > maxTargets
     const repeated = !!rays && !rays.repeat && shots.some((id, i) => id && shots.indexOf(id) !== i)
 
@@ -99,6 +106,14 @@ export function useCombatTargets(slug: string, mode: 'strike' | 'area' | ShotMod
             {!area && <MenuItem value="">{tr('Sem alvo', 'No target')}</MenuItem>}
             {current.targets.map(t => <MenuItem key={t.id} value={t.id} sx={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{t.name}</MenuItem>)}
         </TextField>}
+        {[...new Set(attacked)].map(id => <TextField key={'cover-' + id} select size="small" value={cover[id] ?? 0}
+            label={attacked.length > 1 ? tr(`Cobertura · ${current?.targets.find(t => t.id === id)?.name}`, `Cover · ${current?.targets.find(t => t.id === id)?.name}`) : tr('Cobertura do alvo', 'Target\'s cover')}
+            onChange={e => setCover(prev => ({ ...prev, [id]: Number(e.target.value) as Cover }))}>
+            <MenuItem value={0}>{tr('Sem cobertura', 'No cover')}</MenuItem>
+            <MenuItem value={1}>{tr('Parcial (+1 na CA)', 'Lesser (+1 to AC)')}</MenuItem>
+            <MenuItem value={2}>{tr('Padrão (+2 na CA)', 'Standard (+2 to AC)')}</MenuItem>
+            <MenuItem value={4}>{tr('Maior (+4 na CA)', 'Greater (+4 to AC)')}</MenuItem>
+        </TextField>)}
     </Stack>
     return { picker, targeting }
 }

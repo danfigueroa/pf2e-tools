@@ -13,7 +13,7 @@ export const CAST_PARTS: Record<string, number[] | Record<number, number[]>> = {
     'planar collision': [0, 1], 'rend magic': [0], 'sanguine mist': [0], "vindicator's mark": [0],
     'voracious gestalt': [0], 'winter bolt': [0],
     // Outro teste, outra vítima ou número que não é dano da magia.
-    "deity's strike": [0], 'frog tongue': [0], 'horizon thunder sphere': [0], 'inner radiance torrent': [0],
+    "deity's strike": [0], 'frog tongue': [0], 'horizon thunder sphere': [0], heartbolt: [0], 'inner radiance torrent': [0],
     mutilate: [1], 'psychic outburst': [0], 'weapon tide': [0],
     // O texto dá o crítico primeiro; o diálogo já dobra o do sucesso.
     'briny bolt': [1], 'hydraulic push': [1],

@@ -11,7 +11,8 @@ export interface SaveRequest {
     save_key: NonNullable<Targeting['save']>
     /** null = contra monstro: a CD é privada do mestre. */
     dc: number | null
-    response: { die: number; bonus: number } | null
+    /** `was` = o resultado trocado pela rerrolagem (uma só por salvaguarda). */
+    response: { die: number; bonus: number; was?: { die: number; bonus: number } } | null
 }
 
 const listeners = new Set<() => void>()
@@ -89,10 +90,10 @@ const post = (body: Record<string, unknown>) => fetch(stateApi(), {
 
 /** Só o GM: pede aos donos das fichas a salvaguarda contra uma magia ou habilidade de monstro. Falhou = o mestre rola. */
 export async function requestMonsterSaves(key: string, title: string, save: SaveRequest['save_key'], dc: number,
-    targets: Array<{ id: string; slug: string }>): Promise<number> {
+    targets: Array<{ id: string; slug: string }>, chain = false): Promise<number> {
     if (!isSupabaseConfigured || !targets.length) return 0
     try {
-        const r = await post({ action: 'combat-save-request', key, title: title.slice(0, 120), save, dc, targets })
+        const r = await post({ action: 'combat-save-request', key, title: title.slice(0, 120), save, dc, targets, chain })
         return r.ok ? Number((await r.json()).requested) || 0 : 0
     } catch { return 0 }
 }
@@ -102,9 +103,9 @@ export function withdrawMonsterSaves(key: string): void {
     if (isSupabaseConfigured) void post({ action: 'combat-save-request', key, targets: [] }).catch(() => undefined)
 }
 
-export async function answerCombatSave(request: SaveRequest, bonus: number): Promise<boolean> {
+export async function answerCombatSave(request: SaveRequest, bonus: number, reroll = false): Promise<boolean> {
     try {
-        const r = await post({ action: 'combat-save-answer', rollId: request.roll_id, targetId: request.target_id, bonus })
+        const r = await post({ action: 'combat-save-answer', rollId: request.roll_id, targetId: request.target_id, bonus, ...(reroll ? { reroll } : {}) })
         return r.ok && !!(await r.json()).response
     } catch { return false } finally { refresh() }
 }

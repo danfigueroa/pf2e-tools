@@ -264,7 +264,7 @@ const ResultLines = ({ roll, result }: { roll: TableRoll; result: NonNullable<Re
     const undone = result.phase === 'undone'
     return (
         <Typography variant="body2" sx={{ mt: 0.5, textDecoration: undone ? 'line-through' : undefined, overflowWrap: 'anywhere' }}>
-            → {result.targets.map((t) => `${t.name}${t.degree ? ` (${labels[t.degree]})` : ''}: ${t.damage}`).join(' · ')}
+            → {result.targets.map((t) => `${t.name}${t.degree ? ` (${labels[t.degree]})` : ''}: ${t.healed != null ? tr(`curou ${t.healed}`, `healed ${t.healed}`) : t.damage}`).join(' · ')}
             {undone && tr(' (desfeito)', ' (undone)')}
         </Typography>
     )
