@@ -14,7 +14,9 @@
 // AON, pela mesma razão que `pcFromBuild` não guarda o `BuildInfo` inteiro. O
 // componente só existe enquanto aberto, e reabrir bate no cache — instantâneo.
 
-import { mapPenalty, rollableStrike, strikeRiders, type MonsterActions } from '../monsterAttack'
+import { mapPenalty, rollableStrike, strikeModifiers, strikeRiders, type MonsterActions } from '../monsterAttack'
+import type { Cover } from '../resolution'
+import type { ConditionModifiers } from '../../character-viewer/conditions'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { Alert, Box, Button, MenuItem, TextField, CircularProgress, Stack, Typography } from '@mui/material'
 import { OpenInNew as LinkIcon } from '@mui/icons-material'
@@ -37,11 +39,13 @@ interface Props {
     aonName: string
     /** Há condição ativa mexendo nos números? Ver o aviso lá embaixo. */
     modified: boolean
+    mods?: Pick<ConditionModifiers, 'total'>
 }
 
-export function CombatantSheet({ npc, aonName, modified, actions }: Props) {
+export function CombatantSheet({ npc, aonName, modified, mods, actions }: Props) {
     const [target, setTarget] = useState('')
     const [map, setMap] = useState(0)
+    const [cover, setCover] = useState<Cover>(0)
     const [monster, setMonster] = useState<ScaledMonster | null>(null)
     const [failed, setFailed] = useState(false)
 
@@ -101,10 +105,16 @@ export function CombatantSheet({ npc, aonName, modified, actions }: Props) {
                     <MenuItem value={1}>{tr('2º ataque (−5, ágil −4)', '2nd attack (−5, agile −4)')}</MenuItem>
                     <MenuItem value={2}>{tr('3º ataque ou mais (−10, ágil −8)', '3rd attack or later (−10, agile −8)')}</MenuItem>
                 </TextField>
+                <TextField select size="small" label={tr('Cobertura do alvo', 'Target\'s cover')} value={cover} onChange={e => setCover(Number(e.target.value) as Cover)}>
+                    <MenuItem value={0}>{tr('Sem cobertura', 'No cover')}</MenuItem>
+                    <MenuItem value={1}>{tr('Parcial (+1 na CA)', 'Lesser (+1 to AC)')}</MenuItem>
+                    <MenuItem value={2}>{tr('Padrão (+2 na CA)', 'Standard (+2 to AC)')}</MenuItem>
+                    <MenuItem value={4}>{tr('Maior (+4 na CA)', 'Greater (+4 to AC)')}</MenuItem>
+                </TextField>
                 <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
                     {strikes.map((strike, i) => <Button key={i} variant="outlined" disabled={!chosen}
-                        onClick={() => actions.attack(chosen, strike, map)}>
-                        {tr('Rolar', 'Roll')} · {strike.name} {signed(strike.bonus + mapPenalty(strike, map))} · {[strike.damageFormula, ...strikeRiders(strike.damage?.riders).parts.map(p => p.formula)].join(' + ')}
+                        onClick={() => { actions.attack(chosen, strike, map, cover); setCover(0) }}>
+                        {tr('Rolar', 'Roll')} · {strike.name} {signed(strike.bonus + mapPenalty(strike, map) + strikeModifiers(strike, mods).attack)} · {[strike.damageFormula, ...strikeRiders(strike.damage?.riders).parts.map(p => p.formula)].join(' + ')}
                     </Button>)}
                 </Box>
             </Stack>}

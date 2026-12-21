@@ -93,7 +93,7 @@ export default function MonsterCastPanel({ monster, actions }: { monster: Scaled
             {actions.targets.map(t => <MenuItem key={t.id} value={t.id} sx={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{t.name}</MenuItem>)}
         </TextField>
         <Button variant="outlined" disabled={!cast || !ids.length || excess} onClick={() => cast && actions.cast(ids, cast)}>
-            {tr('Rolar dano', 'Roll damage')}
+            {tr('Rolar para a mesa', 'Roll for the table')}
         </Button>
     </Stack>
 }

@@ -155,13 +155,14 @@ console.log('Golpe da criatura OK')
     assert.deepEqual([barrage.formulas, barrage.save, barrage.attack], [['1d4+1', '1d4+1', '1d4+1', '1d4+1'], undefined, undefined])
     assert.deepEqual([1, 3].map(n => { const c = cast('Harm', text([], range), n); return [c.type, c.save.key, c.maxTargets] }), [['void', 'fortitude', 1], ['void', 'fortitude', null]])
 
-    // Prévia privada: alvo a mais não rola; no feed, só depois de aplicada, sem alvos nem CD.
+    // Prévia privada: alvo a mais não rola; no feed, sem vínculo de alvos nem CD.
     assert.equal(M.castProposal(first.combatId, 'Teste', cast('Harm', text([], range), 1), ['a', 'b']), null)
     const p = M.castProposal(first.combatId, 'Teste', bolt, ['b', 'a'])
     assert.deepEqual([p.targeting.ids, p.targeting.chain, p.damage.basic, p.check], [['b', 'a'], true, true, undefined])
     assert.ok(p.damage.total >= 8 && p.damage.total <= 96)
     const feed = monsterFeedRoll(p, [{ name: 'Ana', degree: 'critSuccess', damage: 0 }])
-    assert.deepEqual([feed.targeting, feed.slug, feed.sub], [undefined, undefined, undefined])
+    assert.deepEqual([feed.targeting, feed.slug, feed.sub], [undefined, undefined, 'salvaguarda básica: Reflexos'])
+    assert.ok(!/\b(CD|DC)\b/.test(JSON.stringify(feed)), 'a CD do monstro não vai à mesa')
     assert.ok(/sucesso crítico/.test(feed.note) && !/acerto/.test(feed.note))
     // Pedido de salvaguarda: sem banco, a rota não pede nada e o mestre rola.
     const { isEncounterRequest, handleEncounterRequest } = await import('../api/_lib/encounter-handler.js')
@@ -595,8 +596,39 @@ console.log('Revisão por raio e tipos por parcela OK')
     for (const clean of [sanitizeTableRoll(roll), sanitizeRoll(roll)]) {
         assert.ok(clean, 'feed aceita o ataque de monstro')
         assert.equal(clean.check.mod, 8); assert.equal(clean.slug, undefined); assert.equal(clean.targeting, undefined)
-        assert.match(clean.note, /Ana \((acerto|hit)\): 6/)
+        assert.match(clean.note, /Ana \((acerto|hit)\): −6 (PV|HP)/)
     }
+    // Erro não mostra dano; acerto não anuncia crítico; o crítico dobrado mostra o número que vale.
+    const shown = (degree) => monsterFeedRoll(attack, [{ name: 'Ana', degree }])
+    assert.equal(shown('fail').damage, undefined)
+    assert.equal(shown('critFail').damage, undefined)
+    assert.ok(shown('fail').check && sanitizeRoll(shown('fail')), 'o erro ainda mostra o d20')
+    assert.equal(shown('success').damage.crit, undefined)
+    assert.equal(shown('critSuccess').damage.crit.total, 2 * attack.damage.total)
+    // Dado de verdade: d20 e dano variam de uma rolagem para a outra.
+    const { monsterResultRoll, strikeModifiers } = await import('../src/modules/initiative-tracker/monsterAttack.ts')
+    const strike = { category: 'melee', traits: [], name: 'Bite', bonus: 27, damageFormula: '3d10+16', damage: { type: 'piercing' } }
+    const many = Array.from({ length: 200 }, () => monsterAttack('1ca0d480-bdc3-4911-9add-59667c63a673', 'Hydra', 'p', strike))
+    assert.ok(new Set(many.map(m => m.check.d20)).size >= 15 && new Set(many.map(m => m.damage.total)).size >= 10)
+    assert.ok(many.every(m => m.damage.total >= 19 && m.damage.total <= 46 && m.targeting.damageType === 'piercing'))
+    // Dano que sobe ao mínimo de 1 e dado incomum (d3) também chegam à mesa: o servidor recusa conta que não fecha.
+    for (const damageFormula of ['1d6-9', '2d3+1']) {
+        const odd = monsterFeedRoll(monsterAttack('1ca0d480-bdc3-4911-9add-59667c63a673', 'Rato', 'p', { ...strike, damageFormula }), [{ name: 'Ana', degree: 'success' }])
+        assert.ok(sanitizeRoll(odd)?.damage.total >= 1 && sanitizeTableRoll(odd), damageFormula)
+    }
+    // Condições do atacante: Força no corpo a corpo (e no dano), Destreza na acuidade e à distância.
+    const mods = { total: { attackStr: -2, attackDex: -1, damageStr: -2 } }
+    assert.deepEqual([strikeModifiers(strike, mods), strikeModifiers({ ...strike, traits: ['Finesse'] }, mods), strikeModifiers({ ...strike, category: 'ranged' }, mods)],
+        [{ attack: -2, damage: -2 }, { attack: -1, damage: -2 }, { attack: -1, damage: 0 }])
+    const weak = Array.from({ length: 200 }, () => monsterAttack('1ca0d480-bdc3-4911-9add-59667c63a673', 'Hydra', 'p', strike, 0, { mods, cover: 2 }))
+    assert.ok(weak.every(m => m.check.mod === 25 && m.damage.total >= 17 && m.damage.total <= 44 && m.targeting.covers[0] === 2))
+    const result = monsterResultRoll({ ...attack, check: undefined }, Array.from({ length: 6 }, (_, i) => ({ name: `Personagem de nome comprido ${i}`, degree: 'fail', damage: 10 })))
+    assert.ok(sanitizeRoll(result)?.use.desc.includes('comprido 5') && sanitizeTableRoll(result)?.use.text.includes('60'))
+    // Flurry no mesmo alvo: com resistência ou fraqueza, o mestre junta o dano dos dois Golpes.
+    const { flurryNeedsReview } = await import('../src/modules/initiative-tracker/resolution.ts')
+    const view = (resistances) => new Map([['p', { combatant: { resistances, weaknesses: {} } }]])
+    const flurry = { title: 'Flurry of Blows — Punho', rays: [{}, {}], targeting: { ids: ['p'], shots: ['p', 'p'] } }
+    assert.deepEqual([flurryNeedsReview(flurry, view({})), flurryNeedsReview(flurry, view({ physical: 5 })), flurryNeedsReview({ ...flurry, title: 'Blazing Bolt' }, view({ fire: 5 }))], [false, true, false])
     console.log('Ataque de monstro no feed OK')
 }
 

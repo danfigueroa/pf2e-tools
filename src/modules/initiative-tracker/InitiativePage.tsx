@@ -13,8 +13,8 @@ import { applyCombatChanges, undoCombatChanges, type CombatChange } from '../../
 import { forgetReview, rememberReview, reviewedRolls } from './reviewedRolls'
 import { onFeedActivity, onRollArrival, postRoll, useTableRolls } from '../../services/rolls'
 import { useRole } from '../../services/auth'
-import { monsterAttack, monsterFeedRoll, type DamageProposal } from './monsterAttack'
-import { expandRays, reviewable } from './resolution'
+import { monsterAttack, monsterFeedRoll, monsterResultRoll, type DamageProposal, type MonsterLine } from './monsterAttack'
+import { armorClass, degreeOfSuccess, expandRays, flurryNeedsReview, reviewable } from './resolution'
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import {
     Box,
@@ -134,6 +134,8 @@ const GmInitiative = () => {
     const { rolls } = useTableRolls()
     const [proposal, setProposal] = useState<DamageProposal | undefined>()
     const [reviewed, setReviewed] = useState(reviewedRolls)
+    /** Rolagens de monstro já à vista da mesa que esperam um jogador ou uma decisão do mestre. */
+    const [monsterOpen, setMonsterOpen] = useState<DamageProposal[]>([])
     const [selected, setSelected] = useState<Set<string>>(new Set())
     const [compact, setCompact] = useState(false)
     const [expanded, setExpanded] = useState<Set<string>>(new Set())
@@ -527,10 +529,82 @@ const GmInitiative = () => {
         }
     }, [])
 
+    // --- Rolagem de monstro ---------------------------------------------------
+    // O mestre rola e a mesa vê na hora: o d20, o grau contra a CA e, só no acerto, o dano. O dano sem decisão pendente cai
+    // sozinho, como o dos jogadores; o resto espera a resposta do jogador ou abre a revisão.
+    const closeMonster = useCallback((id: string) => setMonsterOpen(prev => prev.filter(p => p.id !== id)), [])
+    const reviewMonster = (p: DamageProposal) => {
+        setMonsterOpen(prev => prev.some(o => o.id === p.id) ? prev : [...prev, p])
+        setSelected(new Set(p.targeting!.ids))
+        setProposal(p)
+        setDialog('damage')
+    }
+    const applyMonster = async (p: DamageProposal, resolved: Extract<AutoResult, { ok: true }>, announce: boolean) => {
+        const outcome = await applyTransactional(resolved.entries, p.id)
+        if (outcome === 'conflict') { reviewMonster(p); return }
+        closeMonster(p.id)
+        if (outcome === 'duplicate') return
+        if (announce) void postRoll(monsterResultRoll(p, resolved.lines.map(l => ({ name: l.name, degree: l.degree, damage: l.final }))))
+        setToast({ text: [`${p.by} · ${p.title}: ${summarize(resolved.lines)}`, p.sub].filter(Boolean).join(' · ') })
+    }
+    const monsterRef = useRef({ applyMonster, reviewMonster })
+    monsterRef.current = { applyMonster, reviewMonster }
+    /** O mesmo formato das rolagens da mesa, para as mesmas regras do automático. */
+    const asRoll = (p: DamageProposal): TableRoll => ({ ...p, at: Date.now(), color: '#000000' })
+    const rollMonster = async (p: DamageProposal) => {
+        const ids = p.targeting!.ids
+        const nameOf = (id: string) => viewsById.get(id)?.combatant.name ?? '?'
+        const view = viewsById.get(ids[0])
+        const degree = p.check && view && view.combatant.ac > 0
+            ? degreeOfSuccess(p.check.d20, p.check.total, armorClass(view, p.targeting!.covers?.[0])) ?? undefined : undefined
+        const publish = (lines: MonsterLine[]) => void postRoll(monsterFeedRoll(p, lines))
+        if (degree === 'fail' || degree === 'critFail') {
+            publish([{ name: nameOf(ids[0]), degree }])
+            // Errou por engano (bônus de circunstância esquecido): o mestre ainda pode ajustar e aplicar.
+            setToast({ text: `${p.by} · ${p.title} → ${nameOf(ids[0])}: ${degree === 'fail' ? tr('errou', 'miss') : tr('erro crítico', 'critical miss')}.`,
+                label: tr('Ajustar', 'Adjust'), action: () => reviewMonster(p) })
+            return
+        }
+        const save = basicSave(asRoll(p))
+        if (save) {
+            publish(ids.map(id => ({ name: nameOf(id) })))
+            // A salvaguarda é do jogador (o mestre pode assumir pela revisão).
+            const pcs = state.combatants.flatMap(c => c.kind === 'pc' && ids.includes(c.id) ? [{ id: c.id, slug: c.slug }] : [])
+                .sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id))
+            const asked = await requestMonsterSaves(p.id, `${p.by} · ${p.title}`, save.key, save.dc, pcs, !!p.targeting!.chain)
+            const npc = new Map<string, SaveAnswer>()
+            for (const id of ids) {
+                const target = viewsById.get(id)
+                if (!target || target.combatant.kind === 'pc') continue
+                const bonus = npcSaveBonus(target, save.key)
+                if (bonus !== null) npc.set(id, { die: 1 + Math.floor(Math.random() * 20), bonus })
+            }
+            if (!autoOn || asked < pcs.length || npc.size + pcs.length < ids.length) { reviewMonster(p); return }
+            setMonsterOpen(prev => [...prev, p])
+            pendingSaves.current.set(p.id, { roll: asRoll(p), monster: p, npc, until: Date.now() + 600_000 })
+            setWaitingSaves(pendingSaves.current.size + pendingBlocks.current.size)
+            checkSaves()
+            return
+        }
+        const resolved = autoOn ? autoResolve(asRoll(p), viewsById, state.combatId ?? null) : null
+        publish(resolved?.ok ? resolved.lines.map(l => ({ name: l.name, degree: l.degree, damage: l.final })) : ids.map(id => ({ name: nameOf(id), degree })))
+        if (resolved?.ok) { await applyMonster(p, resolved, false); return }
+        const blocker = resolved?.block && viewsById.get(resolved.block.id)?.combatant
+        if (resolved?.block && blocker?.kind === 'pc'
+            && await requestBlock(applyKey(p.id)!, resolved.block.id, resolved.block.damage, { slug: blocker.slug, title: `${p.by} · ${p.title}`.slice(0, 120) })) {
+            setMonsterOpen(prev => [...prev, p])
+            pendingBlocks.current.set(p.id, { roll: asRoll(p), monster: p, until: Date.now() + 600_000 })
+            setWaitingSaves(pendingSaves.current.size + pendingBlocks.current.size)
+            setToast({ text: tr(`${blocker.name} decide na ficha se bloqueia com o escudo.`, `${blocker.name} decides on their sheet whether to Shield Block.`) })
+            return
+        }
+        reviewMonster(p)
+    }
+
     // Bloqueio com Escudo esperando o dono da ficha (o mestre pode assumir pela revisão).
-    const pendingBlocks = useRef(new Map<string, { roll: TableRoll; until: number }>())
+    const pendingBlocks = useRef(new Map<string, { roll: TableRoll; monster?: DamageProposal; until: number }>())
     // Salvaguardas básicas esperando jogadores: o d20 dos monstros é rolado UMA vez, na chegada.
-    const pendingSaves = useRef(new Map<string, { roll: TableRoll; npc: Map<string, SaveAnswer>; until: number; answered?: number; rerolls?: number; rerolledAt?: number }>())
+    const pendingSaves = useRef(new Map<string, { roll: TableRoll; monster?: DamageProposal; npc: Map<string, SaveAnswer>; until: number; answered?: number; rerolls?: number; rerolledAt?: number }>())
     const [waitingSaves, setWaitingSaves] = useState(0)
     const checkSaves = useCallback(() => {
         autoQueue.current = autoQueue.current.then(async () => {
@@ -560,7 +634,10 @@ const GmInitiative = () => {
                 }
                 if (Date.now() - (pending.rerolledAt ?? 0) < REROLLED_MS) continue
                 pendingSaves.current.delete(id)
-                if (resolved.ok) await autoApplyResolved(pending.roll, resolved)
+                if (pending.monster) {
+                    if (resolved.ok) await monsterRef.current.applyMonster(pending.monster, resolved, true)
+                    else monsterRef.current.reviewMonster(pending.monster)
+                } else if (resolved.ok) await autoApplyResolved(pending.roll, resolved)
             }
             for (const [id, pending] of [...pendingBlocks.current]) {
                 const { isGm: gm, autoOn: on, state: current } = autoCtx.current
@@ -572,7 +649,10 @@ const GmInitiative = () => {
                 const resolved = autoResolve(pending.roll, autoCtx.current.viewsById, current.combatId ?? null, decisions)
                 if (!resolved.ok && resolved.block) continue
                 pendingBlocks.current.delete(id)
-                if (resolved.ok) await autoApplyResolved(pending.roll, resolved)
+                if (pending.monster) {
+                    if (resolved.ok) await monsterRef.current.applyMonster(pending.monster, resolved, true)
+                    else monsterRef.current.reviewMonster(pending.monster)
+                } else if (resolved.ok) await autoApplyResolved(pending.roll, resolved)
             }
             setWaitingSaves(pendingSaves.current.size + pendingBlocks.current.size)
         }).catch(() => { /* fica na revisão */ })
@@ -604,6 +684,7 @@ const GmInitiative = () => {
             return
         }
         autoQueue.current = autoQueue.current.then(async () => {
+            if (flurryNeedsReview(roll, autoCtx.current.viewsById)) return
             for (const proposal of expandRays(roll)) {
                 // Um respiro para a tela (e as views) refletirem o impacto anterior.
                 await new Promise((r) => setTimeout(r, 0))
@@ -764,6 +845,21 @@ const GmInitiative = () => {
                 </Typography>} />
             )}
 
+            {monsterOpen.map(p => (
+                <Box key={p.id} sx={{ display: 'flex', gap: 1, mb: 1 }}>
+                    <Button fullWidth variant="outlined" sx={{ minWidth: 0, overflowWrap: 'anywhere' }} onClick={() => reviewMonster(p)}>
+                        {tr('Conferir', 'Review')} · {p.by} · {p.title} → {p.targeting!.ids.map(id => viewsById.get(id)?.combatant.name).join(', ')}
+                    </Button>
+                    <Button color="inherit" onClick={() => {
+                        if (p.targeting?.save) withdrawMonsterSaves(p.id)
+                        pendingSaves.current.delete(p.id)
+                        pendingBlocks.current.delete(p.id)
+                        setWaitingSaves(pendingSaves.current.size + pendingBlocks.current.size)
+                        closeMonster(p.id)
+                    }}>{tr('Descartar', 'Discard')}</Button>
+                </Box>
+            ))}
+
             {proposals.map(r => (
                 <Button key={r.id} fullWidth variant="outlined" sx={{ mb: 1, overflowWrap: 'anywhere' }}
                     onClick={() => {
@@ -786,30 +882,19 @@ const GmInitiative = () => {
                             view={view}
                             monsterActions={isGm && state.combatId && state.activeId && view.combatant.kind === 'npc' ? {
                                 targets: state.combatants,
-                                attack: (id, strike, map) => {
-                                    const attack = monsterAttack(state.combatId!, view.combatant.name, id, strike, map)
+                                attack: (id, strike, map, cover) => {
+                                    const attack = monsterAttack(state.combatId!, view.combatant.name, id, strike, map, { mods: view.mods, cover })
                                     if (!attack) {
                                         setToast({ text: tr('Fórmula não reconhecida. Use dano manual.', 'Unknown formula. Use manual damage.') })
                                         return
                                     }
-                                    setProposal(attack)
-                                    setSelected(new Set([id]))
-                                    setDialog('damage')
+                                    void rollMonster(attack)
                                 },
                                 cast: (ids, cast) => {
                                     // Só ao clicar: o leitor de magias mora no chunk do painel.
-                                    void import('./monsterCast').then(async ({ castProposal }) => {
-                                        const next = castProposal(state.combatId!, view.combatant.name, cast, ids)
-                                        if (!next) return
-                                        // A salvaguarda é do jogador (o mestre pode assumir). Espera o pedido entrar para o
-                                        // diálogo já abrir aguardando, em vez de oferecer ao mestre rolar por ele.
-                                        const { save, dc } = next.targeting ?? {}
-                                        if (save && dc) await requestMonsterSaves(next.id, `${next.by} · ${next.title}`, save, dc,
-                                            state.combatants.flatMap(c => c.kind === 'pc' && ids.includes(c.id) ? [{ id: c.id, slug: c.slug }] : [])
-                                                .sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)), !!cast.chain)
-                                        setProposal(next)
-                                        setSelected(new Set(ids))
-                                        setDialog('damage')
+                                    void import('./monsterCast').then(({ castProposal, withCastModifiers }) => {
+                                        const next = castProposal(state.combatId!, view.combatant.name, withCastModifiers(cast, view.mods), ids)
+                                        if (next) void rollMonster(next)
                                     })
                                 },
                             } : undefined}
@@ -908,7 +993,6 @@ const GmInitiative = () => {
                 proposal={proposal}
                 open={dialog === 'damage' && !proposal?.targeting?.heal && (!proposal || proposal.targeting?.combatId === state.combatId)}
                 onClose={() => {
-                    if (proposal && !('at' in proposal) && proposal.targeting?.save) withdrawMonsterSaves(proposal.id)
                     setProposal(undefined)
                     setDialog(null)
                 }}
@@ -924,12 +1008,16 @@ const GmInitiative = () => {
                         void applyReviewed(entries, proposal.id, summary)
                         return
                     }
-                    // Ataque de monstro: aplica pela transação (chave = id da prévia) e vai ao feed com o resultado.
+                    // Rolagem de monstro: a mesa já viu os dados; agora vê o resultado que o mestre confirmou.
                     if (proposal && applyKey(proposal.id)) {
                         const attack = proposal
+                        pendingSaves.current.delete(attack.id)
+                        pendingBlocks.current.delete(attack.id)
                         void applyTransactional(entries, attack.id).then(outcome => {
-                            if (outcome !== 'applied' && outcome !== 'empty' && outcome !== 'local') return
-                            void postRoll(monsterFeedRoll(attack, (summary ?? []).map(l => ({
+                            if (outcome === 'conflict') return
+                            closeMonster(attack.id)
+                            if (outcome === 'duplicate') return
+                            void postRoll(monsterResultRoll(attack, (summary ?? []).map(l => ({
                                 name: viewsById.get(l.id)?.combatant.name ?? '?', degree: l.degree, damage: l.damage,
                             }))))
                         })

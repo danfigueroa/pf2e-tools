@@ -386,7 +386,7 @@ export const CombatantCard = ({
                 <CombatantPersistent persistent={view.persistent} onChange={view.setPersistent} />
 
                 {npc && aonName && sheetOpen && (
-                    <CombatantSheet actions={monsterActions} npc={npc} aonName={aonName} modified={view.mods.active.length > 0} />
+                    <CombatantSheet actions={monsterActions} npc={npc} aonName={aonName} modified={view.mods.active.length > 0} mods={view.mods} />
                 )}
 
                 {(combatant.defenseNotes?.length || npc?.traits?.length) ? (

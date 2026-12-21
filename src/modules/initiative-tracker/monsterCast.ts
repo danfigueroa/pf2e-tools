@@ -1,5 +1,4 @@
-// Magias e habilidades de monstro como proposta de dano PRIVADA do mestre. Nada daqui vai ao feed antes de aplicado
-// (`monsterFeedRoll`), e nada se aplica sozinho: tudo abre no diálogo de dano. O que não dá para ler com segurança
+// Magias e habilidades de monstro como rolagem de dano. A Iniciativa publica (`monsterFeedRoll`) e aplica. O que não dá para ler com segurança
 // (dano por grau, tipo sem nome canônico, salvaguarda não básica) fica fora da lista e segue pelo dano manual.
 import type { SpellDescription } from '../../pathbuilder/types'
 import type { CastFamily } from '../../dice/castPlan'
@@ -9,6 +8,7 @@ import { spellTargetRule } from '../../dice/spellRules'
 import { tr } from '../../i18n'
 import { actionRange, variantFor } from '../character-viewer/actionVariants'
 import { defaultParts, skipsSave } from '../character-viewer/castParts'
+import type { ConditionModifiers } from '../character-viewer/conditions'
 import { damageComponents, formatValue, scaleSpell, type ScaledComponent } from '../character-viewer/heightening'
 import type { ScaledAbility, ScaledSpellBlock } from '../monster-scaler/types'
 import { canonicalDamageType, DAMAGE_TYPES, type DamageType } from './defenses'
@@ -30,6 +30,8 @@ export interface MonsterCast {
     /** Áreas sobrepostas (Falling Stars): o mestre desliga, por alvo, as parcelas que não o atingem. */
     review?: true
     attack?: number
+    /** Magia (e não habilidade): a CD é a de conjuração. */
+    spell?: true
     save?: { key: Save; dc: number }
     chain?: true
     /** null = sem limite de alvos. */
@@ -105,7 +107,7 @@ export function monsterSpellCast(spell: MonsterSpell, text: SpellDescription, ac
     const count = missileCount(spell, actions)
     const each = chosen.map(c => formatValue(c.value))
     const cast: MonsterCast = {
-        name: spell.name, type, maxTargets: 1, ...(mixed ? { types: types as DamageType[] } : {}),
+        name: spell.name, spell: true, type, maxTargets: 1, ...(mixed ? { types: types as DamageType[] } : {}),
         formulas: count ? Array.from({ length: Math.min(count, Math.max(1, missiles)) }, () => each).flat() : each,
         notes: [`rank ${spell.rank}`, ...(range && actions ? [actionsNote(actions)] : [])],
     }
@@ -197,7 +199,14 @@ export function monsterAbilityCasts(ability: Pick<ScaledAbility, 'name' | 'text'
     return casts.map((c, i) => ({ ...c!, notes: [actionsNote(range.min + i), ...c!.notes] }))
 }
 
-/** Rola o dano (e o d20, se for ataque) na prévia privada. */
+/** As condições do monstro (Amedrontado, Estupefato) no ataque mágico e na CD. */
+export const withCastModifiers = (cast: MonsterCast, mods: Pick<ConditionModifiers, 'total'>): MonsterCast => ({
+    ...cast,
+    ...(cast.attack !== undefined ? { attack: cast.attack + mods.total.attackSpell } : {}),
+    ...(cast.save ? { save: { ...cast.save, dc: cast.save.dc + (cast.spell ? mods.total.spellDc : mods.total.classDc) } } : {}),
+})
+
+/** Rola o dano (e o d20, se for ataque). Quem publica e aplica é a Iniciativa. */
 export function castProposal(combatId: string, by: string, cast: MonsterCast, ids: string[]): DamageProposal | null {
     if (!ids.length || (cast.maxTargets !== null && ids.length > cast.maxTargets)) return null
     const rolls = cast.formulas.map(formula => ({ faces: parseFormula(formula)?.faces ?? 0, roll: rollFormulaDetailed(formula) }))
@@ -210,7 +219,7 @@ export function castProposal(combatId: string, by: string, cast: MonsterCast, id
     return {
         id: crypto.randomUUID(), by, title: cast.name, ...(split ? {} : { damageType: cast.type }),
         sub: [...cast.notes, tr('confira efeitos extras na ficha', 'check extra effects on the sheet')].join(' · '),
-        targeting: { combatId, ids, ...(split ? { types: cast.types } : {}), ...(cast.review ? { review: true as const } : {}), ...(cast.save ? { save: cast.save.key, dc: cast.save.dc } : {}), ...(cast.chain ? { chain: true as const } : {}) },
+        targeting: { combatId, ids, ...(split ? { types: cast.types } : { damageType: cast.type }), ...(cast.review ? { review: true as const } : {}), ...(cast.save ? { save: cast.save.key, dc: cast.save.dc } : {}), ...(cast.chain ? { chain: true as const } : {}) },
         ...(cast.attack !== undefined ? { check: { d20, mod: cast.attack, total: d20 + cast.attack, parts: [], mythic: false } } : {}),
         damage: {
             total, ...(cast.save ? { basic: true } : {}),
