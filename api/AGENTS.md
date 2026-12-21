@@ -136,7 +136,7 @@ histórico (`?diary=`) → `src/modules/session-diary/AGENTS.md`; rolagens e est
 
 - `resolveAccess` = identidade (JWT conferido localmente, `requestIdentity`) + papel, cache de 30 s. `gate`: 401 sem sessão,
   403 fora da mesa. Cada handler decide por `ctx.access`.
-- `AUTH_REQUIRED=1` liga a cobrança; desligada, comporta-se como antes do login. Sem Supabase não cobra.
+- **O servidor nasce fechado**: com banco configurado, toda rota de `/api/state` exige conta e papel, e o catálogo da AON exige conta. Só `/api/health` é aberto. `AUTH_REQUIRED=0` abre o backend local e é ignorado na Vercel: esquecer uma variável não pode expor a mesa. Rota nova fica atrás de `gate` ou `catalogAllowed`, com o caso sem token no `check-auth`.
   **Exceções que exigem o papel real sempre**: gestão de conta, Diário de Campanha, permissões da Wiki.
 - GM-only no estado: criar/renomear/revelar/ativar/apagar mapa, limpar desenhos, `map-sync`, campos `meta`/`hp:`/`fit:`,
   gravar o encontro. Jogador: desenhar, pingar, rolar livre, mover **só o próprio token** (`pos:` do PC com `slug` dele ou
@@ -267,4 +267,5 @@ histórico (`?diary=`) → `src/modules/session-diary/AGENTS.md`; rolagens e est
 - Use `GET ?combatTargets=<slug>` para a escolha na ficha. Confira membro e dono ou GM mesmo sem cobrança de login, filtre mapas privados e devolva só id e nome dos alvos. A lista não concede permissão para alterar PV.
 - Use `combatSaves` com o slug do defensor ou com rollId para o mestre. A resposta passa por `answer_combat_save` com o usuário da sessão. Não aceite um d20 enviado pelo cliente nessa rota.
 - Magia ou habilidade de monstro não tem rolagem no banco: o pedido vai por `combat-save-request` (`request_monster_saves`) e a resposta pela mesma rota. `monster_saves` devolve a CD só ao mestre; nunca a mande ao jogador.
+- Número de monstro só sai para o mestre: encontro por `publicEncounter` (lista do que SAI, então campo novo nasce privado) e mapa por `publicMap` (PV em doze avos, `maskHp`). Encontro com combatente `hidden` é recusado na gravação: seria a cópia de um jogador apagando os números.
 - Rerrolagem usa a mesma rota com `reroll: true` (`reroll_combat_save`): uma por salvaguarda, recusada depois de aplicada, e o d20 também é do banco.

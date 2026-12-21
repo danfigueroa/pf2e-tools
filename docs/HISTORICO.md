@@ -153,3 +153,19 @@ Registro do que subiu nas áreas sem `PROGRESSO.md` próprio, com os commits.
 ## Instruções dos agentes — auditoria
 
 - O `AGENTS.md` da raiz perdeu a contagem de arquivos que importam cores (estava desatualizada) e a data do rollout do login, mantendo só o estado atual (`ee719d4`).
+
+## Segurança
+
+- **2026-12-21 — Servidor fechado.** A tela pedia login, mas a API não: sem conta dava para ler encontros, mapas, rolagens e
+  fichas e, pelo código, gravar neles; `gm=1` na query bastava para passar por mestre nas rotas antigas. A chave
+  `AUTH_REQUIRED` nunca tinha sido ligada. Agora o servidor nasce fechado e a chave só abre o backend local (`5bfcdc59`). O
+  catálogo da AON também exige conta, e limpar o cache, admin da plataforma. Antes do corte: 11 membros com conta, toda
+  ficha com dono, nenhuma rolagem sem conta em 30 dias.
+- Sessão anônima desligada no Auth e negada no Realtime, nos arquivos e em `mesa_members` (`da140bd8`, migration
+  `20261221235900`). As 137 contas anônimas antigas continuam no banco, sem acesso; a limpeza de 180 dias as leva.
+- Números dos monstros só para o mestre (`a53ce8a4`, migration `20261222000500`): encontro, mapa e tempo real. O jogador
+  recebe nome, ordem e PV em doze avos (a barra que já via); a Iniciativa dele virou só leitura. Campo de mapa privado
+  também saía pelo tempo real para quem soubesse o id, e passou ao canal do mestre.
+- Não se sabe se alguém usou a abertura: não foi feita análise dos registros de acesso.
+- Testes: `check-auth` (sem token, token falso, `gm=1`, Vercel com `AUTH_REQUIRED=0`), `check-combat-live` com mestre e
+  jogadores reais no Realtime, e navegador a 320 px.

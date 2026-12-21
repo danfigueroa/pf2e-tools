@@ -135,3 +135,5 @@ Criaturas da AON que entram com o personagem — **não** são os `pets`/`famili
 - Magia e habilidade de monstro passam por `monsterCast.ts`: devolva `null` ou lista vazia quando o texto não disser com clareza quais parcelas saem juntas e de que tipo. Não afrouxe a leitura sem conferir com fichas reais da AON.
 - Peça a salvaguarda contra monstro por `requestMonsterSaves` antes de abrir o diálogo e retire com `withdrawMonsterSaves` ao fechar: sem isso o mestre rolaria pelo jogador, ou o pedido ficaria preso na ficha.
 - Ataque de monstro só vai ao feed depois de aplicado (`monsterFeedRoll`), sem `targeting` nem `slug`: com eles viraria ação de combate capturada e entraria em "Conferir".
+- Jogador vê `PlayerInitiative` (só leitura, por `combatStatus`): o encontro dele vem sem números e não pode passar por `localStorage` nem por `useEncounterCloud`.
+- Combate em andamento sem `combatId` ganha um por `identify` ao abrir a Iniciativa do mestre: sem ele a ficha não oferece alvos.

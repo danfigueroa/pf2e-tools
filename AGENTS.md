@@ -162,13 +162,14 @@ Usuário + senha, sem e-mail (conta fictícia `<usuário>@covil.local`, decisão
 `mesa_members.role` (`player` | `gm`); entra-se por convite. **Ficha tem dono** (`sheets.owner_id`): só o dono e o GM
 publicam por cima, restauram e escrevem o estado do personagem; ler é de qualquer membro.
 - **Estado do rollout**: contas criadas e toda ficha com dono. A migration
-  `contas_e_mesas_publicas` tira o `insert`/`update` direto de `mesa_members` do `authenticated`. **Falta o cutover**:
-  `AUTH_REQUIRED=1`, apagar `mesa_members` anônimos e desligar `enable_anonymous_sign_ins`.
+  `contas_e_mesas_publicas` tira o `insert`/`update` direto de `mesa_members` do `authenticated`. O servidor
+  nasce fechado (`authRequired` em `access.js`): `AUTH_REQUIRED=0` só vale no backend local. Sessão anônima está desligada no
+  Auth e negada nas policies; as linhas anônimas antigas de `mesa_members` não dão acesso a nada (falta só apagá-las).
 - **Abertura pública (SaaS)**: atrás de `SAAS_ENABLED`/`VITE_SAAS_ENABLED`, desligadas. Contas por e-mail, mesas criadas
   pelos usuários, teste de 7 dias, vitalícios e Stripe só em sandbox. Ativação: `docs/saas/IMPLANTACAO.md`.
 - **Gestão de conta (membros, papéis, senhas, convites), Diário de Campanha e permissões da Wiki exigem o papel real
   SEMPRE**, mesmo com `AUTH_REQUIRED` desligado.
-- Os endpoints da AON (`feat`, `search`, `spell`…) seguem abertos (`gateLogin` existe em `access.js`, falta aplicar).
+- Os endpoints da AON (`feat`, `search`, `spell`…) exigem conta (`catalogAllowed`); limpar o cache, admin da plataforma. Só `/api/health` é aberto.
 - Detalhe: `api/AGENTS.md` (servidor), `src/services/AGENTS.md` (cliente), `src/modules/character-viewer/AGENTS.md` (ficha
   só leitura).
 
@@ -197,7 +198,7 @@ publicam por cima, restauram e escrevem o estado do personagem; ler é de qualqu
 - Campo de texto longo editado por digitação: **não controlado** (`defaultValue` + ref). Controlado, o textarea do MUI entra
   em laço de remedida ("Maximum update depth exceeded").
 - Conferir no navegador: o Chrome headless do macOS não desce de 500px — carregue a página num `<iframe>` da largura certa,
-  servido pelo Vite. Sem login: `VITE_SUPABASE_URL= VITE_SUPABASE_PUBLISHABLE_KEY= npx vite` (modo local).
+  servido pelo Vite. Sem login: `VITE_SUPABASE_URL= VITE_SUPABASE_PUBLISHABLE_KEY= npx vite` (modo local), com `AUTH_REQUIRED=0 npm run dev:api`.
 
 ## Marca
 

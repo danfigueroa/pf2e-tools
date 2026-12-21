@@ -325,7 +325,7 @@ npm run preview    # serve o build
 | `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` | Login e Realtime no navegador                                     |
 | `SUPABASE_DB_PASSWORD`, `SUPABASE_DB_URL`         | Scripts de migration e o backup semanal (pooler em modo sessão)      |
 | `BACKUP_PASSPHRASE`                               | Criptografia do backup (o repositório é público)                     |
-| `AUTH_REQUIRED=1`                                 | Liga a cobrança de login e papel no servidor                         |
+| `AUTH_REQUIRED=0`                                 | Abre o backend local sem login (ignorado na Vercel; o padrão é fechado) |
 
 -   **Sem Supabase o app funciona** em modo local: sem login, com todas as permissões, e tudo fica no aparelho.
     Para abrir assim mesmo com o `.env` preenchido: `VITE_SUPABASE_URL= VITE_SUPABASE_PUBLISHABLE_KEY= npx vite`.
@@ -500,7 +500,6 @@ publicadas), `seed-presets.mjs`, `grant-gm.mjs`.
 
 -   Criador de Personagem: conjuradores de arquétipo e inatos, doutrina do Cleric, ABP e o aceite com as mesas
 
--   **Fechar o login de vez** (`AUTH_REQUIRED=1`, fim das sessões anônimas antigas) e exigir login também nos endpoints da AON
 
 ### 📅 Planejado
 

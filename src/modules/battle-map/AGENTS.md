@@ -57,10 +57,10 @@ não vale aqui; o toque que existe (pinça, alvos maiores) fica, mas não é req
 - **Quem é GM vem da conta** (`useRole`), sempre GM no mapa: camada do mapa, números dos monstros, mapas privados,
   criar/apagar/ativar. Jogador vê PC com números e monstro só com a barra ("Ferido/Muito ferido…"). Não existe mais "Modo GM".
 - **Mapa novo nasce privado** (decisão do usuário). O servidor não entrega privado a quem não é GM (`?maps=`, `?map=`,
-  `?mapRev=`); com `AUTH_REQUIRED` decide pelo papel, antes dele pelo `gm=1`. "Levar a mesa" revela junto (`map-activate`);
+  `?mapRev=`); decide pelo papel; o `gm=1` da query não vale nada sozinho. "Levar a mesa" revela junto (`map-activate`);
   esconder o mapa ativo tira a mesa dele — `activeId` nunca aponta para privado. `setMapPrivate` não sobe revisão sem mudança.
   Quem está num privado vê "Mapa ainda não revelado" e segue no poll barato (`hiddenRevs`, `hidden: true`).
-- Acesso GM por entrada do store (`useMapData(id, gm)`). **A Iniciativa sempre lê como GM.**
+- Acesso GM por entrada do store (`useMapData(id, gm)`). **A Iniciativa sempre lê como GM.** O mestre ouve também `gm:map:<id>`; o evento `wound` (PV em doze avos) é só do jogador.
 
 ## Ferramentas
 

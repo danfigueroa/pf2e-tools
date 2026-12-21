@@ -138,4 +138,6 @@ Testes: build, lint, check-rolls (23.925), check-combat, check-combat-sync, chec
 
 Limites, por decisão: a cura espera o mestre; personagem conta como vivo; a Fortitude de um personagem ferido por Harm é rolada pelo mestre; a emanação do Heartbolt fica à parte; Pontos Heroicos não são contados; encontros criados antes disto não têm a Evasion da criatura (adicione-a de novo); a distância entre saltos da cadeia é só aviso; dano sem tipo canônico vai para a conferência.
 
-**Pendente, depende do cutover do login:** `GET ?encounter=` entrega o documento inteiro (PV, CA e salvaguardas dos monstros) a quem pedir, inclusive sem conta, porque `AUTH_REQUIRED` está desligado em produção. As rotas novas do combate já protegem esses números. Não esconda os campos antes do cutover: sem login o servidor não distingue o mestre, e a tela dele regravaria o encontro sem os dados. Depois dele, devolver a jogador só id, nome, tipo, ordem e derrotado, e adaptar a Iniciativa, a Início e a sidebar.
+O sigilo do encontro inteiro foi resolvido junto com o login obrigatório: ver "Segurança" em [HISTORICO.md](../HISTORICO.md).
+
+- bcb169ee — combate começado antes desta versão não tinha `combatId`, e a ficha não oferecia alvos. A Iniciativa do mestre dá um a ele ao abrir.
