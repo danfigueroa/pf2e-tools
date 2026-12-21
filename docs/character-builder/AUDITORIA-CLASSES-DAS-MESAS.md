@@ -159,18 +159,35 @@ O elenco das duas mesas está sem pendência e sem aviso.
 
 ## O que fica
 
-- **Hydra's Bond do Thalos**: o livro não está liberado nas regras da Casa do Gordo (`SOURCE_NOT_ALLOWED`); liberar é
-  decisão do GM.
+O Criador substitui o Pathbuilder por inteiro (decisão do usuário): todo personagem passa a ser feito e atualizado na
+plataforma, e o Pathbuilder não volta. A referência de correção é só a AON; a ficha do Pathbuilder deixa de ser gabarito.
 
-- **Escolhas que o Pathbuilder não exporta**, pendentes para o jogador: Specialty Crafting, idiomas "None selected"
-  (Brukuthur, Miranda, Nathaniel), assinaturas do Thalos, espaços e grimório do Nathaniel, tamanho do Fleshwarp (Loki),
-  magia de foco do Perfect Ki Adept (Hearts Folly).
-- **Ajustes "(da Ficha)" que ficam**, porque o número publicado está acima do que a regra dá ou depende de efeito sem
-  regra estruturada: Arcanismo e Ofício (Nathaniel), Ofício (Brukuthur), Roubo (Loki, Weight of Experience fora do
-  catálogo), Fortitude (Miranda), Atletismo, Conjuração primal e Longbow (Hearts Folly, editados à mão no Pathbuilder) e
-  Rapier (Woyd, arma da divindade da mesa).
-- **Diferenças com o Pathbuilder registradas** em `scripts/rules-data/parity-known.json`: conjuração inata do Ceros e do
-  Thalos (o Pathbuilder usa outro grau), foco legado do Loki, Magus do Remaster sem Studious Spells (Loki,
-  `SPELL_NOT_KNOWN`).
+- **Ajustes "(da Ficha)" que ficam**: números que vieram editados à mão no Pathbuilder e que o motor só preserva:
+  Arcanismo e Ofício (Nathaniel), Ofício (Brukuthur), Roubo (Loki, Weight of Experience fora do catálogo), Fortitude
+  (Miranda), Atletismo, Conjuração primal e Longbow (Hearts Folly) e Rapier (Woyd, arma da divindade da mesa). Cada um
+  vira regra do motor, escolha real do jogador ou decisão do GM registrada; nenhum fica como número solto.
+- **`scripts/rules-data/parity-known.json`**: as diferenças com o Pathbuilder (conjuração inata do Ceros e do Thalos,
+  foco legado do Loki, Magus sem Studious Spells) já seguem a AON; o arquivo passa a ser só teste de regressão do retrato.
 - **Talento de arquétipo caseiro dentro do app**: a lista de um arquétipo só carrega quando a dedicação já está ligada
   ao catálogo, então uma dedicação caseira não se religa sozinha na compilação; o reparo resolveu os rascunhos atuais.
+- **Escolhas feitas pela regra no lugar dos jogadores** (idiomas, Specialty Crafting, grimórios do Loki e do Nathaniel):
+  válidas, mas cada jogador confere as suas.
+
+## Próxima sessão: o resto das classes, sem Pathbuilder
+
+Objetivo: qualquer personagem de qualquer classe do catálogo nasce, sobe do 1º ao 20º e é editado só no Criador, de
+acordo com a AON, sem depender de import.
+
+1. **Personagens de teste feitos do zero no Criador** (mesa `arton-1515`, slugs `teste-*`, apagados no fim), um por
+   classe fora do elenco, com o arquétipo e as subclasses mais comuns. Nada de importar ficha do Pathbuilder.
+2. **Conferir cada classe contra a página dela na AON**: características por nível, vagas de talento, graduações de
+   perícia, defesas e armas, espaços de magia, foco, subclasse e escolhas internas. Rodar
+   `node --env-file=.env scripts/check-builder-walk.mjs --class <X> --all-branches` e levar cada erro para este documento
+   com caso no `check-builder`.
+3. **Zerar os ajustes "(da Ficha)" do elenco** (lista acima), cada um com a regra da AON ou com a decisão do GM.
+4. **Lacunas de recurso**: comparar a seção 16 e as telas de [ANALISE-PATHBUILDER.md](ANALISE-PATHBUILDER.md) com o
+   Criador e listar o que o Pathbuilder fazia e o Criador ainda não faz (criação do zero, armas e armaduras com runas e
+   materiais, equipamento e dinheiro, companheiros, condições). O que faltar entra no plano antes de dar a troca por
+   completa.
+5. **Fechar o fluxo de subida de nível na interface** em celular (320 px): subir, preencher as pendências do nível,
+   voltar um nível, trocar um talento antigo e aplicar na mesa.
