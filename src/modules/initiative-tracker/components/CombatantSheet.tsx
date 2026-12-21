@@ -1,4 +1,3 @@
-import { mapPenalty, rollableStrike, strikeRiders, type MonsterActions } from '../monsterAttack'
 // A ficha completa do monstro, aberta dentro do cartão do combate.
 //
 // O mestre já escolheu esta criatura na AON; abrir outra aba no meio do turno
@@ -15,6 +14,7 @@ import { mapPenalty, rollableStrike, strikeRiders, type MonsterActions } from '.
 // AON, pela mesma razão que `pcFromBuild` não guarda o `BuildInfo` inteiro. O
 // componente só existe enquanto aberto, e reabrir bate no cache — instantâneo.
 
+import { mapPenalty, rollableStrike, strikeRiders, type MonsterActions } from '../monsterAttack'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { Alert, Box, Button, MenuItem, TextField, CircularProgress, Stack, Typography } from '@mui/material'
 import { OpenInNew as LinkIcon } from '@mui/icons-material'

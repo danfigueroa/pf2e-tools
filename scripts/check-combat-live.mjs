@@ -123,7 +123,7 @@ try {
                 abilities: { str: 10, dex: 14, con: 12, int: 18, wis: 12, cha: 10 }, attributes: { ancestryhp: 8, classhp: 6, bonushp: 0, bonushpPerLevel: 0, speed: 25 },
                 proficiencies: { classDC: 2, perception: 2, fortitude: 2, reflex: 2, will: 4, castingArcane: 2, castingDivine: 2 },
                 spellCasters: [{ name: 'Cleric', magicTradition: 'divine', spellcastingType: 'spontaneous', ability: 'wis', proficiency: 2, focusPoints: 0,
-                    innate: false, perDay: [5, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0], spells: [{ spellLevel: 1, list: ['Heal'] }], prepared: [], blendedSpells: [] }] } } }))
+                    innate: false, perDay: [5, 3, 0, 0, 0, 0, 0, 0, 0, 0, 1], spells: [{ spellLevel: 1, list: ['Heal'] }, { spellLevel: 10, list: ['Falling Stars'] }], prepared: [], blendedSpells: [] }] } } }))
     }
     const made = await post('gm', { action: 'map-create', name: `Teste live ${stamp}` })
     mapId = made.body.map?.id
