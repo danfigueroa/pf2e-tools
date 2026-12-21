@@ -195,7 +195,7 @@ export function LevelAdvanceAssistant({ open, onClose, state, ctx, progression, 
           <>
             <Button variant="outlined" sx={{ flex: 1 }} disabled={step === 0} onClick={() => setStep((n) => Math.max(0, n - 1))}>{tr('Voltar', 'Back')}</Button>
             {!last
-              ? <Button variant="contained" sx={{ flex: 1.4 }} onClick={() => setStep((n) => n + 1)}>{tr('Próximo nível', 'Next level')}</Button>
+              ? <Button variant="contained" sx={{ flex: 1.4 }} onClick={() => setStep((n) => n + 1)}>{step === preview.steps.length ? tr('Ver resumo', 'See summary') : tr('Próximo nível', 'Next level')}</Button>
               : <Button variant="contained" sx={{ flex: 1.4 }} disabled={lacksXp} onClick={confirmUp}>{tr(`Subir para o nível ${to}`, `Level up to ${to}`)}</Button>}
           </>
         )}
