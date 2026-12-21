@@ -1704,7 +1704,7 @@ const synthFeat = (id, name, level, archetype, traits = ['Archetype'], extra = {
     const rogue = find('core/classes', 'Rogue')
     const avenger = { ...synthFeat('feat-7232', 'Avenger Dedication', 2, ['Avenger'], ['Archetype', 'Class', 'Dedication']) }
     const munitions = { ...synthFeat('feat-7958', 'Munitions Master Dedication', 2, ['Munitions Master'], ['Archetype', 'Class', 'Dedication']) }
-    const legend = { ...synthFeat('feat-7261', 'Warrior Of Legend Dedication', 2, ['Warrior Of Legend'], ['Archetype', 'Class', 'Dedication']) }
+    const legend = { ...synthFeat('feat-7247', 'Seneschal Witch Dedication', 2, ['Seneschal'], ['Archetype', 'Class', 'Dedication']) }
     const aRules = buildRulesIndex([[avenger, munitions, legend], ...Object.values(fixture).filter(Array.isArray)], fixture['core/languages'])
     const run = (choices) => compileBuild(base({ level: 4, class: { id: rogue.id, keyAttribute: 'dex' }, choices: { 'class-choice:racket': { id: 'racket:racket-10' }, ...choices } }), { ...ctxSpells, rules: aRules })
     const codes = (c) => c.warnings.filter((w) => w.code === 'CLASS_DEDICATION' || w.code === 'CLASS_ARCHETYPE_SLOT').map((w) => `${w.code}@${w.ref}`)
@@ -1777,6 +1777,20 @@ const synthFeat = (id, name, level, archetype, traits = ['Archetype'], extra = {
     const at = (c, name) => c.classFeatures.find((f) => f.name === name)?.level
     expect('Munitions Master: Inventive Expertise no 7º e Inventive Mastery no 15º', [at(m7, 'Inventive Expertise'), at(m7, 'Inventive Mastery')], [7, 15])
     expect('Munitions Master: light mortar com CA = CD de classe e 5d6 no 15º', m15.warnings.some((w) => w.message.includes(`CA ${m15.stats.classDC.total}`) && w.message.includes('5d6')), true)
+    // Warrior of Legend (War of Immortals pg. 66): sem armadura pesada nem Shield Block, Acrobatics e Athletics, Diehard,
+    // fraqueza amaldiçoada (metade do nível, mínimo 1) e as maestrias de arma em lanças e hastes ao mesmo tempo.
+    const fighter = find('core/classes', 'Fighter')
+    const wol = (lvl, choices = {}) => compileBuild(base({ level: lvl, class: { id: fighter.id, keyAttribute: 'str' },
+        inventory: [{ key: 'g', item: 'item:weapon-375', qty: 1, acquired: 'bought', equipped: true }, { key: 'l', item: 'item:weapon-386', qty: 1, acquired: 'bought' }],
+        choices: { 'class-archetype': { id: 'archetype:archetype-286' }, ...choices } }), { ...ctxSpells, rules: wRules })
+    const wRules = buildRulesIndex([[synthFeat('feat-5140', 'Diehard', 1, [], ['General'])], ...Object.values(fixture).filter(Array.isArray)], fixture['core/languages'])
+    const w1 = wol(1), w13 = wol(13, { 'class-archetype:weakness': { value: 'slashing' } })
+    const attackOf = (c, name) => c.equipment.strikes.find((x) => x.name === name)?.attack
+    expect('Warrior of Legend: sem pesada nem Shield Block, Acrobatics e Athletics, Diehard, fraqueza pendente', [w1.proficiency.defenses.heavy, w1.classFeatures.some((f) => f.name === 'Shield Block'),
+        w1.automaticSkills.filter((x) => /acrobatics|athletics/.test(x.ref)).length, w1.taken.some((t) => t.entry.name === 'Diehard'), w1.pending.some((p) => p.key === 'class-archetype:weakness')],
+        [0, false, 2, true, true])
+    expect('Warrior of Legend no 13º: fraqueza 6, armadura pesada segue sem treino, glaive (haste) lendária, 2 acima da espada longa mestre', [w13.weaknesses, w13.proficiency.defenses.heavy,
+        attackOf(w13, 'Glaive') - attackOf(w13, 'Longsword'), w13.groupChoices.length], [['slashing 6'], 0, 2, 0])
     // O racket abre o atributo-chave alternativo (Player Core pg. 162: "Dexterity or an option from rogue's racket").
     const keysOf = (racket) => compileBuild(base({ class: { id: rogue.id }, choices: { 'class-choice:racket': { id: racket } } }), ctxSpells).boostGroups.find((g) => g.key === 'class-key').options
     expect('atributo-chave do Rogue pelo racket: Ruffian, Scoundrel, Mastermind, Thief', ['racket:racket-7', 'racket:racket-8', 'racket:racket-6', 'racket:racket-9'].map(keysOf),
