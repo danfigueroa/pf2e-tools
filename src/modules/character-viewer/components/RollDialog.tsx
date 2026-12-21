@@ -1555,7 +1555,7 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
     // pediria a salvaguarda e tiraria PV. O alvo do tipo errado (morto-vivo) fica com o mestre, pelo dano manual.
     const heals = baseComponents.some((c) => c.kind !== 'damage') || targetRule?.family === 'perTarget'
     const targets = useCombatTargets(who.slug, heals ? null : missiles || bolt ? shotMode : hasAttack ? (rayCount === 1 ? 'strike' : shotMode) : basic ? 'area' : null,
-        targetRule?.family === 'list' ? targetRule.max : null)
+        targetRule?.family === 'list' ? targetRule.max : null, targetRule?.family === 'chain')
     const spellActions = range ? (nActions ?? range.min) : spell ? (actionCost(spell.actions) ?? 0) : 0
     const lackingSpell = actions.missing(spellActions)
     // Rolar também CONJURA: paga as ações e o recurso (slot, foco, Ponto Mítico). Marcar o slot

@@ -160,6 +160,7 @@ export function sanitizeRoll(r) {
       && t.types.every(v => v === '' || (typeof v === 'string' && /^[a-z]{2,24}$/.test(v)))) out.targeting.types = [...t.types]
     if (out.damage?.basic && (t.save === 'reflex' || t.save === 'fortitude' || t.save === 'will')) {
       out.targeting.save = t.save
+      if (t.chain === true) out.targeting.chain = true
       if (typeof t.dc === 'number' && Number.isInteger(t.dc) && t.dc > 0 && t.dc <= 999) out.targeting.dc = t.dc
     }
   }

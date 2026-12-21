@@ -406,6 +406,18 @@ console.log('Revisão por raio e tipos por parcela OK')
     // PC adicionado antes da lista de características: revisão, não espera para sempre.
     r = autoResolveSave(fireball(['o']), views, 'c1', new Map([['o', { die: 11, bonus: 10 }]]))
     assert.ok(!r.ok && !r.waiting)
+    // Cadeia A → B → C (Player Core pg. 319): sucesso crítico em B encerra; C não espera resposta, não sofre dano nem aparece.
+    const chain = (ids) => ({ ...fireball(ids), targeting: { ...fireball(ids).targeting, chain: true } })
+    const three = new Map([...views, ['c', v('c', 'npc')], ['b', v('b', 'npc')]])
+    r = autoResolveSave(chain(['g', 'b', 'c']), three, 'c1', new Map([['g', { die: 5, bonus: 10 }], ['b', { die: 20, bonus: 10 }]]))
+    assert.deepEqual(r.ok && r.lines.map(l => [l.id, l.final]), [['g', 25], ['b', 0]])
+    // Evasion faz do sucesso um crítico: também encerra. A mesma sequência em área comum segue esperando o C.
+    r = autoResolveSave(chain(['r', 'c']), three, 'c1', new Map([['r', { die: 11, bonus: 10 }]]))
+    assert.deepEqual(r.ok && r.lines.map(l => l.id), ['r'])
+    r = autoResolveSave(fireball(['r', 'c']), three, 'c1', new Map([['r', { die: 11, bonus: 10 }]]))
+    assert.ok(!r.ok && r.waiting)
+    const { chainReach } = await import('../src/modules/initiative-tracker/resolution.ts')
+    assert.deepEqual([chainReach(['fail', 'critSuccess', 'fail']), chainReach(['fail', undefined, 'critFail']), chainReach([])], [2, 3, 0])
     console.log('Salvaguardas automáticas OK')
 }
 {

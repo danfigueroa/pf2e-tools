@@ -27,7 +27,7 @@ async function available(slug: string): Promise<Combat[]> {
 export interface ShotMode { shots: number; repeat: boolean; missiles?: boolean }
 
 /** Seleção transitória desta abertura. A indisponibilidade do encontro não impede a rolagem livre. */
-export function useCombatTargets(slug: string, mode: 'strike' | 'area' | ShotMode | null, maxTargets: number | null = null) {
+export function useCombatTargets(slug: string, mode: 'strike' | 'area' | ShotMode | null, maxTargets: number | null = null, chain = false) {
     const [combats, setCombats] = useState<Combat[]>([])
     const [chosen, setChosen] = useState('')
     const [selection, setSelection] = useState<TableRoll['targeting']>()
@@ -64,7 +64,7 @@ export function useCombatTargets(slug: string, mode: 'strike' | 'area' | ShotMod
     const targeting: TableRoll['targeting'] = !current ? undefined
         : rays ? (shotsOk ? { combatId: chosen, ids: [...new Set(shots)], shots } : undefined)
             : mode && selected.length && (area ? maxTargets == null || selected.length <= maxTargets : selected.length === 1)
-                ? { combatId: chosen, ids: selected } : undefined
+                ? { combatId: chosen, ids: selected, ...(area && chain ? { chain: true as const } : {}) } : undefined
     const excess = area && maxTargets != null && selected.length > maxTargets
     const repeated = !!rays && !rays.repeat && shots.some((id, i) => id && shots.indexOf(id) !== i)
 
@@ -84,10 +84,13 @@ export function useCombatTargets(slug: string, mode: 'strike' | 'area' | ShotMod
             {current.targets.map(t => <MenuItem key={t.id} value={t.id} sx={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{t.name}</MenuItem>)}
         </TextField>)}
         {current && !rays && <TextField select size="small" label={area ? tr('Alvos', 'Targets') : tr('Alvo', 'Target')}
-            value={area ? selected : selected[0] ?? ''} SelectProps={{ multiple: area }} error={excess}
+            value={area ? selected : selected[0] ?? ''}
+            SelectProps={{ multiple: area, ...(chain ? { renderValue: () => selected.map(id => current.targets.find(t => t.id === id)?.name).join(' → ') } : {}) }} error={excess}
             helperText={excess
                 ? tr(`Esta magia alcança até ${maxTargets} alvo(s). Ajuste a escolha ou role sem alvo e peça a exceção ao mestre.`,
                     `This spell reaches up to ${maxTargets} target(s). Adjust the choice or roll without targets and ask the GM for an exception.`)
+                : chain ? tr('Escolha na ordem dos saltos, cada um a até 9 m do anterior. A cadeia acaba no primeiro sucesso crítico.',
+                    'Choose in jump order, each within 30 feet of the last. The chain ends at the first critical success.')
                 : tr('Opcional. O mestre confere o dano na Iniciativa.', 'Optional. The GM reviews damage in Initiative.')}
             onChange={e => {
                 const value = e.target.value

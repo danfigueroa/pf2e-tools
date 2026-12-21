@@ -10,6 +10,8 @@ export interface Targeting {
     types?: string[]
     save?: 'fortitude' | 'reflex' | 'will'
     dc?: number
+    /** Cadeia (Chain Lightning): `ids` na ordem dos saltos; um sucesso crítico encerra e os seguintes não são atingidos. */
+    chain?: true
 }
 
 /** Só as formas inequívocas. Um texto com duas defesas fica para o mestre. */

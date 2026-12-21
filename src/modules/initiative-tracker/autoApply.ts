@@ -110,7 +110,8 @@ export function npcSaveBonus(view: CombatantView, key: 'fortitude' | 'reflex' | 
 
 /**
  * Salvaguarda básica em área (AON 2297): um dano para todos, cada alvo com o próprio grau, Evasion e afins
- * incluídos. Espera enquanto falta resposta de jogador; qualquer outra dúvida vai para a revisão.
+ * incluídos. Espera enquanto falta resposta de jogador; qualquer outra dúvida vai para a revisão. Cadeia: na ordem dos
+ * saltos, para no primeiro sucesso crítico, sem esperar nem ferir quem viria depois.
  */
 export function autoResolveSave(roll: TableRoll, views: ReadonlyMap<string, CombatantView>, combatId: string | null,
     answers: ReadonlyMap<string, SaveAnswer>): SaveResult {
@@ -136,6 +137,7 @@ export function autoResolveSave(roll: TableRoll, views: ReadonlyMap<string, Comb
         const final = computeDamage({ amount: roll.damage.total, type, outcome: adjusted.degree }, view.defense).final
         lines.push({ id: view.combatant.id, name: view.combatant.name, degree: adjusted.degree, final })
         if (final > 0) entries.push({ view, amount: final })
+        if (t.chain && adjusted.degree === 'critSuccess') break
     }
     return { ok: true, entries, lines }
 }

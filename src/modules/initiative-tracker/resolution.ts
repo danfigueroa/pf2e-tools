@@ -71,6 +71,15 @@ function groupShots(roll: Roll): Roll[] {
     })
 }
 
+/**
+ * Quantos alvos a cadeia alcança, na ordem dos saltos (Player Core pg. 319): "The chain ends if any one of the targets
+ * critically succeeds at its save". Quem teve o sucesso crítico foi alcançado; os seguintes, não.
+ */
+export function chainReach(degrees: ReadonlyArray<Degree | undefined>): number {
+    const end = degrees.indexOf('critSuccess')
+    return end < 0 ? degrees.length : end + 1
+}
+
 /** Rolagem de projéteis já agrupada por alvo: sem ataque nem salvaguarda. */
 export const autoHit = (roll: Pick<Roll, 'check' | 'damage' | 'rays'>) => !roll.rays && !roll.check && !!roll.damage && !roll.damage.basic
 

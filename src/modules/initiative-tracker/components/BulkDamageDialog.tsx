@@ -29,7 +29,7 @@ import {
 import { gold, HP_COLOR, rule, ink, parchment, SHIELD_COLOR, HP_HOVER } from '../../../theme'
 import { BLOCKABLE_TYPES, isBroken } from '../../character-viewer/shield'
 import { DAMAGE_TYPES, damageTypeLabel } from '../defenses'
-import type { Degree } from '../resolution'
+import { chainReach, type Degree } from '../resolution'
 import { computeDamage, describeDamage, OUTCOME_LABELS, type SaveOutcome } from '../damage'
 import type { CombatantView } from '../types'
 import { tr } from '../../../i18n'
@@ -66,7 +66,10 @@ const OUTCOME_ORDER: SaveOutcome[] = ['critFail', 'fail', 'success', 'critSucces
  * resistência, fraqueza e absorção por PV temporários — porque errar a conta
  * de um fireball em quatro alvos é caro de desfazer sem log.
  */
-export const BulkDamageDialog = ({ open, onClose, targets, onApply, proposal }: Props) => {
+export const BulkDamageDialog = ({ open, onClose, targets: chosen, onApply, proposal }: Props) => {
+    // Cadeia: os cartões seguem a ordem dos saltos, não a da iniciativa.
+    const jumps = proposal?.targeting?.chain ? proposal.targeting.ids : null
+    const targets = jumps ? [...chosen].sort((a, b) => jumps.indexOf(a.combatant.id) - jumps.indexOf(b.combatant.id)) : chosen
     const theme = useTheme()
     const fullScreen = useMediaQuery(theme.breakpoints.down('sm'))
 
@@ -102,7 +105,7 @@ export const BulkDamageDialog = ({ open, onClose, targets, onApply, proposal }: 
     const checks = useTargetChecks(targets, setAmount, proposal)
     // A salvaguarda básica não é um ataque. Sem tipo só vale como atalho no modo manual.
     const blockable = BLOCKABLE_TYPES.has(type) && (checks.manual || (checks.attack && type !== 'untyped'))
-    const rows = targets.map((view) => {
+    const all = targets.map((view) => {
         const result = checks.resolve(view, valid ? value : 0)
         const outcome = result?.outcome ?? outcomes[view.combatant.id] ?? defaultOutcome
         const blocking = blockable && !!view.shield?.canBlock && !!blocks[view.combatant.id]
@@ -122,6 +125,8 @@ export const BulkDamageDialog = ({ open, onClose, targets, onApply, proposal }: 
             && blocks[view.combatant.id] === undefined
         return { view, outcome, breakdown, blocking, destructive, result, needsDecision }
     })
+    // Depois de um sucesso crítico a cadeia acaba: os seguintes não rolam, não sofrem dano nem entram no resultado.
+    const rows = jumps ? all.slice(0, chainReach(all.map(r => r.result?.degree))) : all
     const matches = !proposal || (proposal.targeting?.ids.length === targets.length
         && targets.every(t => proposal.targeting?.ids.includes(t.combatant.id)))
     const ready = matches && valid && rows.length > 0 && rows.every(r => !r.needsDecision && (r.result?.ready ?? true))
@@ -181,6 +186,11 @@ export const BulkDamageDialog = ({ open, onClose, targets, onApply, proposal }: 
                 {proposal && <Typography sx={{ mb: 2, overflowWrap: 'anywhere' }}>
                     {proposal.by} · {proposal.title} · {proposal.damage?.parts[0]?.label} · {proposal.sub}
                     {!matches && tr(' Alvos alterados. Reabra a ação.', ' Targets changed. Reopen the action.')}
+                </Typography>}
+                {jumps && <Typography variant="body2" sx={{ mb: 2, overflowWrap: 'anywhere' }}>
+                    {tr('Cadeia: ', 'Chain: ')}{targets.map(t => t.combatant.name).join(' → ')}
+                    {rows.length < all.length && tr(`. Encerrada em ${rows[rows.length - 1].view.combatant.name}, que teve sucesso crítico.`,
+                        `. Ended at ${rows[rows.length - 1].view.combatant.name}, who critically succeeded.`)}
                 </Typography>}
                 {checks.controls}
                 {checks.manual && <>

@@ -406,6 +406,10 @@ for (let i = 0; i < 200; i++) {
         const basic = sanitize({ ...area, damage: { ...area.damage, parts: area.damage.parts.slice(0, 1) },
             targeting: { combatId, ids: ['a'], save: 'reflex', dc: 30, damageType: 'fire' } })
         eq(basic.targeting.save, 'reflex', 'salvaguarda estruturada')
+        const jumps = sanitize({ ...area, targeting: { combatId, ids: ['b', 'a'], save: 'reflex', dc: 30, chain: true } })
+        eq(jumps.targeting.chain, true, 'cadeia preservada')
+        eq(jumps.targeting.ids.join(), 'b,a', 'ordem dos saltos preservada')
+        eq(basic.targeting.chain, undefined, 'área comum não é cadeia')
         eq(basic.targeting.dc, 30, 'CD da ficha')
         eq(basic.targeting.damageType, 'fire', 'tipo de dano da área')
         ok(!sanitize({ ...area, targeting: { combatId, ids: ['a', 'a'] } }), 'área recusa duplicata')
