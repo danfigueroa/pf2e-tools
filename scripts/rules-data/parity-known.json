@@ -3,7 +3,7 @@
  "Brukuthur, The Barbarian Android": {},
  "Cerosqualhanthallas": {
   "prof.castingArcane": "Pathbuilder fora da regra: a inata usa o maior grau de ataque e CD de magia do personagem (Player Core pg. 298), e o Pathbuilder a deixa treinada",
-  "innate-prof Pinch Time": "Pathbuilder fora da regra: deixa a inata treinada; pelo Player Core pg. 298 ataque e CD de magia são uma estatística só, e vale o grau maior que a conjuração da classe ou do arquétipo já deu"
+  "innate-prof Pinch Time": "Pathbuilder fora da regra: deixa a inata treinada; pelo Player Core pg. 298 ataque e CD de magia são uma estatística só, e pela pg. 403 só o atributo muda por fonte, então vale o grau maior que a conjuração da classe ou do arquétipo já deu"
  },
  "Eldarion": {},
  "Ghan Buri": {},
@@ -31,7 +31,7 @@
  },
  "Thalos Alba": {
   "prof.castingArcane": "Pathbuilder fora da regra: a inata usa o maior grau de ataque e CD de magia do personagem (Player Core pg. 298), e o Pathbuilder a deixa treinada",
-  "innate-prof Aeromancer": "Pathbuilder fora da regra: deixa a inata treinada; pelo Player Core pg. 298 ataque e CD de magia são uma estatística só, e vale o grau maior que a conjuração da classe ou do arquétipo já deu"
+  "innate-prof Aeromancer": "Pathbuilder fora da regra: deixa a inata treinada; pelo Player Core pg. 298 ataque e CD de magia são uma estatística só, e pela pg. 403 só o atributo muda por fonte, então vale o grau maior que a conjuração da classe ou do arquétipo já deu"
  },
  "Woyd": {}
 }

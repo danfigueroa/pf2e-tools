@@ -571,8 +571,10 @@ try {
         const allowedWeapons = Object.keys(known[original.name] ?? {}).filter((k) => k.startsWith('weapon ')).map((k) => k.slice(7))
         expect(`${label}: ataques das armas iguais (fora as conhecidas)`, n.weapons.filter((w) => !allowedWeapons.includes(w.split(':')[0])), o.weapons.filter((w) => !allowedWeapons.includes(w.split(':')[0])))
         const byName = (list) => [...list].sort((x, y) => (x.name < y.name ? -1 : 1))
-        const shared = (list, other) => byName(list.filter((c) => other.some((x) => x.name === c.name)))
-        expect(`${label}: conjuradores (inclusive de arquétipo) com a mesma CD/ataque da ficha antiga`, shared(n.casters, o.casters), shared(o.casters, n.casters))
+        // Inata com grau conhecido diferente (parity-known.json, `innate-prof <nome>`) fica fora, como as armas conhecidas.
+        const allowedCasters = Object.keys(known[original.name] ?? {}).filter((k) => k.startsWith('innate-prof ')).map((k) => k.slice(12))
+        const shared = (list, other) => byName(list.filter((c) => !allowedCasters.includes(c.name) && other.some((x) => x.name === c.name)))
+        expect(`${label}: conjuradores (inclusive de arquétipo) com a mesma CD/ataque da ficha antiga (fora as conhecidas)`, shared(n.casters, o.casters), shared(o.casters, n.casters))
         const applied = await post('owner', { action: 'build-apply', id: full.id, sheet: cli.sheet, names: NAMES, version: DESC_VERSION, companions: [], rev: full.rev })
         expect(`${label}: aplicar na mesa`, [applied.status, applied.body.draft?.slug], [200, slug])
         const done = await finishDraft('owner', slug)
