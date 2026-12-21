@@ -227,7 +227,7 @@ acordo com a AON, sem depender de import.
      treinadas, e o importador tinha posto os aumentos do 3º e do 5º nelas. Refeito pela ficha: aumentos do 3º ao 9º em
      Ofício, Arcanismo, Arcanismo e Ofício (o Magical Crafting do 4º pede Ofício especialista), Sobrevivência no treino
      livre do 1º e Furtividade no treino da INT do 5º, no lugar de Acrobacia e Medicina, que eram escolhas do reparo e não
-     do jogador. A ficha publicada muda quando o build for aplicado de novo.
+     do jogador. Build reaplicado na mesa, a pedido do usuário; a ficha publicada já tem essas perícias.
    - **Loki, Roubo**: o "Reincarnation Feat" caseiro é o Weight of Experience (Season of Ghosts pg. 319, raro, fora do
      catálogo): treinado numa perícia à escolha. Virou um aumento extra no 1º em Roubo, que acompanha a progressão no
      lugar do rank congelado.
