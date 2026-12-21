@@ -131,6 +131,11 @@ console.log('Golpe da criatura OK')
     const feed = monsterFeedRoll(p, [{ name: 'Ana', degree: 'critSuccess', damage: 0 }])
     assert.deepEqual([feed.targeting, feed.slug, feed.sub], [undefined, undefined, undefined])
     assert.ok(/sucesso crítico/.test(feed.note) && !/acerto/.test(feed.note))
+    // Pedido de salvaguarda: sem banco, a rota não pede nada e o mestre rola.
+    const { isEncounterRequest, handleEncounterRequest } = await import('../api/_lib/encounter-handler.js')
+    const ask = { action: 'combat-save-request', key: p.id, title: 'x', save: 'reflex', dc: 30, targets: [{ id: 'a', slug: 'teste-a' }] }
+    assert.ok(isEncounterRequest('POST', {}, ask))
+    assert.equal((await handleEncounterRequest('arton-1515', 'POST', {}, ask)).body.requested, 0)
     console.log('Magias e habilidades de criatura OK')
 }
 const { basicDefense, physicalType } = await import('../src/dice/targeting.ts')

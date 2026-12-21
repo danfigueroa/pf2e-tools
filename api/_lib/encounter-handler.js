@@ -22,7 +22,7 @@ export function isEncounterRequest(method, query, body) {
     if (method === 'GET') return query.combatSaves !== undefined || query.encounter !== undefined || query.combatTargets !== undefined
         || query.combatResults !== undefined || query.combatPending !== undefined || query.combatBlocks !== undefined
     if (method === 'POST') return ['encounter-save', 'combat-save-answer', 'combat-apply', 'combat-undo', 'combat-result',
-        'combat-block-request', 'combat-block-answer'].includes(body?.action)
+        'combat-block-request', 'combat-block-answer', 'combat-save-request'].includes(body?.action)
     return false
 }
 
@@ -124,6 +124,23 @@ export async function handleEncounterRequest(mesa, method, query, body, ctx = {}
         if (error) throw error
         return ok({ result: data })
     }
+    // Magia ou habilidade de monstro: o mestre pede a salvaguarda ao dono da ficha (request_monster_saves). Lista vazia retira.
+    if (method === 'POST' && body?.action === 'combat-save-request') {
+        const db = supabase()
+        if (!db) return ok({ requested: 0 })
+        if (await memberRole(mesa, ctx.userId) !== 'gm') return forbidden()
+        const { key, title, save, dc, targets } = body
+        if (!isValidSlug(key) || !Array.isArray(targets) || targets.length > 80
+            || !targets.every(t => isValidSlug(t?.id) && isValidSlug(t?.slug))) return fail(400, 'Pedido inválido')
+        if (targets.length && (typeof title !== 'string' || !title.trim() || title.length > 120
+            || !['fortitude', 'reflex', 'will'].includes(save) || !Number.isInteger(dc) || dc < 1 || dc > 999)) return fail(400, 'Pedido inválido')
+        const { data, error } = await db.rpc('request_monster_saves', {
+            p_mesa: mesa, p_user: ctx.userId, p_key: key, p_title: targets.length ? title.trim() : null,
+            p_save: targets.length ? save : null, p_dc: targets.length ? dc : null, p_targets: targets.map(({ id, slug }) => ({ id, slug })),
+        })
+        if (error) throw error
+        return ok({ requested: data ?? 0 })
+    }
     if ((method === 'GET' && query.combatSaves !== undefined) || (method === 'POST' && body?.action === 'combat-save-answer')) {
         const db = supabase()
         if (!db) return ok({ saves: [] })
@@ -135,9 +152,13 @@ export async function handleEncounterRequest(mesa, method, query, body, ctx = {}
             const roll = query.rollId || null
             if (slug ? !isValidSlug(slug) || roll : !isValidSlug(roll)) return fail(400, 'Pedido inválido')
             if (roll && role !== 'gm') return forbidden()
-            const { data, error } = await db.rpc('combat_saves', { ...args, p_slug: slug, p_roll: roll })
-            if (error) throw error
-            return ok({ saves: data })
+            // As da rolagem do feed e as pedidas contra monstro (estas sem CD para o jogador).
+            const [rolls, monsters] = await Promise.all([
+                db.rpc('combat_saves', { ...args, p_slug: slug, p_roll: roll }),
+                db.rpc('monster_saves', { ...args, p_slug: slug, p_key: roll }),
+            ])
+            if (rolls.error || monsters.error) throw rolls.error ?? monsters.error
+            return ok({ saves: [...monsters.data ?? [], ...rolls.data ?? []] })
         }
         if (!isValidSlug(body.rollId) || !isValidSlug(body.targetId)
             || !Number.isInteger(body.bonus) || Math.abs(body.bonus) > 999) return fail(400, 'Pedido inválido')
@@ -145,7 +166,10 @@ export async function handleEncounterRequest(mesa, method, query, body, ctx = {}
             ...args, p_roll: body.rollId, p_target: body.targetId, p_bonus: body.bonus,
         })
         if (error) throw error
-        return data ? ok({ response: data }) : fail(409, 'Pedido inválido')
+        if (data) return ok({ response: data })
+        const monster = await db.rpc('answer_monster_save', { ...args, p_key: body.rollId, p_target: body.targetId, p_bonus: body.bonus })
+        if (monster.error) throw monster.error
+        return monster.data ? ok({ response: monster.data }) : fail(409, 'Pedido inválido')
     }
     if (method === 'GET' && query.combatTargets !== undefined) {
         const slug = query.combatTargets

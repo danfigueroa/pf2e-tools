@@ -9,7 +9,8 @@ export interface SaveRequest {
     target_id: string
     title: string
     save_key: NonNullable<Targeting['save']>
-    dc: number
+    /** null = contra monstro: a CD é privada do mestre. */
+    dc: number | null
     response: { die: number; bonus: number } | null
 }
 
@@ -82,12 +83,28 @@ export function useCombatSaves(slug?: string, rollId?: string) {
     return snapshot?.query === query ? snapshot.saves : undefined
 }
 
+const post = (body: Record<string, unknown>) => fetch(stateApi(), {
+    method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaderNow() }, body: JSON.stringify(body),
+})
+
+/** Só o GM: pede aos donos das fichas a salvaguarda contra uma magia ou habilidade de monstro. Falhou = o mestre rola. */
+export async function requestMonsterSaves(key: string, title: string, save: SaveRequest['save_key'], dc: number,
+    targets: Array<{ id: string; slug: string }>): Promise<number> {
+    if (!isSupabaseConfigured || !targets.length) return 0
+    try {
+        const r = await post({ action: 'combat-save-request', key, title: title.slice(0, 120), save, dc, targets })
+        return r.ok ? Number((await r.json()).requested) || 0 : 0
+    } catch { return 0 }
+}
+
+/** Prévia fechada: tira das fichas o que ninguém respondeu. */
+export function withdrawMonsterSaves(key: string): void {
+    if (isSupabaseConfigured) void post({ action: 'combat-save-request', key, targets: [] }).catch(() => undefined)
+}
+
 export async function answerCombatSave(request: SaveRequest, bonus: number): Promise<boolean> {
     try {
-        const r = await fetch(stateApi(), {
-            method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaderNow() },
-            body: JSON.stringify({ action: 'combat-save-answer', rollId: request.roll_id, targetId: request.target_id, bonus }),
-        })
+        const r = await post({ action: 'combat-save-answer', rollId: request.roll_id, targetId: request.target_id, bonus })
         return r.ok && !!(await r.json()).response
     } catch { return false } finally { refresh() }
 }

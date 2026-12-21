@@ -2,7 +2,7 @@ import { damageUndo } from './damageUndo'
 import { autoResolve, autoResolveSave, basicSave, npcSaveBonus, type AutoResult, type SaveAnswer } from './autoApply'
 import type { Degree } from './resolution'
 import type { TableRoll } from '../../dice/tableRoll'
-import { fetchRollSaves, onSaveActivity } from '../../services/combatSaves'
+import { fetchRollSaves, onSaveActivity, requestMonsterSaves, withdrawMonsterSaves } from '../../services/combatSaves'
 import { fetchBlocksFor, requestBlock } from '../../services/combatBlocks'
 import { fetchCombatPending, noteCombatResult } from '../../services/combatResults'
 import { sanitizeTableRoll } from '../../dice/tableRoll'
@@ -770,9 +770,14 @@ export const InitiativePage = () => {
                                 },
                                 cast: (ids, cast) => {
                                     // Só ao clicar: o leitor de magias mora no chunk do painel.
-                                    void import('./monsterCast').then(({ castProposal }) => {
+                                    void import('./monsterCast').then(async ({ castProposal }) => {
                                         const next = castProposal(state.combatId!, view.combatant.name, cast, ids)
                                         if (!next) return
+                                        // A salvaguarda é do jogador (o mestre pode assumir). Espera o pedido entrar para o
+                                        // diálogo já abrir aguardando, em vez de oferecer ao mestre rolar por ele.
+                                        const { save, dc } = next.targeting ?? {}
+                                        if (save && dc) await requestMonsterSaves(next.id, `${next.by} · ${next.title}`, save, dc,
+                                            state.combatants.flatMap(c => c.kind === 'pc' && ids.includes(c.id) ? [{ id: c.id, slug: c.slug }] : []))
                                         setProposal(next)
                                         setSelected(new Set(ids))
                                         setDialog('damage')
@@ -861,7 +866,11 @@ export const InitiativePage = () => {
                 key={JSON.stringify([mapId, state.combatId, proposal?.id, targets.map(v => v.combatant.id).sort()])}
                 proposal={proposal}
                 open={dialog === 'damage' && (!proposal || proposal.targeting?.combatId === state.combatId)}
-                onClose={() => { setProposal(undefined); setDialog(null) }}
+                onClose={() => {
+                    if (proposal && !('at' in proposal) && proposal.targeting?.save) withdrawMonsterSaves(proposal.id)
+                    setProposal(undefined)
+                    setDialog(null)
+                }}
                 targets={targets}
                 onApply={(entries, summary) => {
                     if (proposal && 'at' in proposal) {

@@ -137,6 +137,24 @@ begin
     if not exists (select 1 from public.combat_block_requests('arton-1515',player,'teste-combate',null) x where x.key='abc-1' and x.title='Garra' and x.damage=7)
         then raise exception 'pedido de monstro na ficha'; end if;
     if public.answer_combat_block('arton-1515',player,'abc-1','p','take') <> 'take' then raise exception 'resposta (monstro)'; end if;
+    -- Salvaguarda contra monstro: só GM pede, só ficha com dono, CD só para o GM, primeira resposta vale, retirada poupa a respondida.
+    if public.request_monster_saves('arton-1515',player,'mon-1','Sopro','reflex',30,'[{"id":"p","slug":"teste-combate"}]') is not null
+        then raise exception 'jogador pediu salvaguarda'; end if;
+    if public.request_monster_saves('arton-1515',gm,'mon-1','Sopro','reflex',30,
+        '[{"id":"p","slug":"teste-combate"},{"id":"x","slug":"teste-sem-ficha"}]') <> 1 then raise exception 'pedido de salvaguarda'; end if;
+    if not exists (select 1 from public.monster_saves('arton-1515',player,'teste-combate',null) x where x.roll_id='mon-1' and x.title='Sopro' and x.dc is null)
+        or (select x.dc from public.monster_saves('arton-1515',gm,null,'mon-1') x) <> 30
+        or exists (select 1 from public.monster_saves('arton-1515',player,null,'mon-1'))
+        or exists (select 1 from public.monster_saves('arton-1515',gen_random_uuid(),'teste-combate',null)) then raise exception 'lista de salvaguarda'; end if;
+    if public.answer_monster_save('arton-1515',gen_random_uuid(),'mon-1','p',5) is not null then raise exception 'estranho respondeu salvaguarda'; end if;
+    answer := public.answer_monster_save('arton-1515',player,'mon-1','p',12);
+    if answer is null or answer->>'bonus' <> '12' or (answer->>'die')::int not between 1 and 20
+        or public.answer_monster_save('arton-1515',gm,'mon-1','p',99) is distinct from answer then raise exception 'resposta de salvaguarda'; end if;
+    perform public.request_monster_saves('arton-1515',gm,'mon-2','Sopro','will',30,'[{"id":"p","slug":"teste-combate"}]');
+    if public.request_monster_saves('arton-1515',gm,'mon-2',null,null,null,'[]') <> 0 or public.request_monster_saves('arton-1515',gm,'mon-1',null,null,null,'[]') <> 0
+        then raise exception 'retirada'; end if;
+    -- Comando à parte: o mesmo `if` não enxerga o que a função dele apagou.
+    if (select string_agg(key, ',') from public.combat_monster_saves where key in ('mon-1','mon-2')) is distinct from 'mon-1' then raise exception 'retirada apagou a respondida ou deixou a aberta'; end if;
     -- Pendências: a rolagem rid já tem aplicação e sai; uma nova do mesmo combate aparece; jogador não lê.
     insert into public.rolls(id,mesa,at,slug,roll) values (rid||'-p','arton-1515',50,'teste-combate',
         jsonb_build_object('id',rid||'-p','slug','teste-combate','targeting',jsonb_build_object('combatId',cid,'ids','["m"]'::jsonb)));

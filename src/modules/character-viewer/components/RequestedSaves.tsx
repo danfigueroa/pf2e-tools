@@ -20,7 +20,7 @@ export function RequestedSaves({ build, mods }: { build: BuildInfo; mods: Condit
             const answer = r.response
             return <Alert severity={answer ? 'success' : 'info'} key={r.roll_id + '/' + r.target_id}
                 sx={{ '& .MuiAlert-message': { minWidth: 0, overflowWrap: 'anywhere' } }}>
-                <Typography variant="body2">{r.title} · {check.label} · {tr('CD', 'DC')} {r.dc}</Typography>
+                <Typography variant="body2">{r.title} · {check.label}{r.dc !== null && ` · ${tr('CD', 'DC')} ${r.dc}`}</Typography>
                 {answer ? <strong>{answer.die} {signed(answer.bonus)} = {answer.die + answer.bonus}</strong> :
                     <Button disabled={busy} variant="contained" sx={{ mt: 1 }} onClick={async () => {
                         setBusy(true)
