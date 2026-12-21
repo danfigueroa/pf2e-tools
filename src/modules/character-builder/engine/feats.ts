@@ -23,8 +23,10 @@ export interface ChildSlot {
     parent: string
     label: string
     level: number
-    kind: 'value' | 'skill' | 'feat'
+    kind: 'value' | 'skill' | 'feat' | 'item'
     options?: { value: string; label: string }[]
+    /** Item concedido: o filtro do ChoiceSet (`itemType` e termos `item:*` do Foundry). */
+    itemFilter?: { itemType: 'weapon' | 'shield'; terms: unknown[] }
     /** Talento: filtro lido do ChoiceSet. */
     filter?: { maxLevel?: number; category?: string; traits: string[]
         /** Opção de classe (`core/class-features`) pela etiqueta do Foundry: escola, ordem, musa, linhagem… */
@@ -117,6 +119,49 @@ export function ownedPredicate(predicate: unknown, owned: ReadonlySet<string>): 
 
 const choiceKey = (slot: string, flag: string) => `${slot}/choice:${flag}`
 
+type Rule = NonNullable<RuleEntry['rules']>[number]
+/** Filtro de item do ChoiceSet que o próprio GrantItem da entrada concede ("{item|flags.system.rulesSelections.<flag>}"). */
+function grantedItemFilter(entry: RuleEntry, rule: Rule): { itemType: 'weapon' | 'shield'; terms: unknown[] } | null {
+    if (rule.key !== 'ChoiceSet' || typeof rule.flag !== 'string' || !rule.choices || typeof rule.choices !== 'object' || Array.isArray(rule.choices)) return null
+    const spec = rule.choices as { itemType?: unknown; filter?: unknown }
+    if ((spec.itemType !== 'weapon' && spec.itemType !== 'shield') || !Array.isArray(spec.filter)) return null
+    const ref = `{item|flags.system.rulesSelections.${rule.flag}}`
+    return (entry.rules ?? []).some((r) => r.key === 'GrantItem' && r.uuid === ref) ? { itemType: spec.itemType, terms: spec.filter } : null
+}
+
+/**
+ * As escolhas sem `flag` (só `rollOption`) de que depende um item concedido: "receber um novo ou usar um que já tem" e
+ * "desarmado ou arma" das ikons (War of Immortals pp. 31–36) e da Verdant Weapon. Viram escolha de valor.
+ */
+function itemOrigins(entry: RuleEntry): Set<string> {
+    const rules = entry.rules ?? []
+    const wanted = new Set<string>()
+    const add = (predicate: unknown) => {
+        if (Array.isArray(predicate)) for (const t of predicate) if (typeof t === 'string' && t.includes(':')) wanted.add(t.slice(0, t.lastIndexOf(':')))
+    }
+    for (const r of rules) if (grantedItemFilter(entry, r)) add(r.predicate)
+    for (let grew = true; grew;) {
+        grew = false
+        for (const r of rules) {
+            if (r.key === 'ChoiceSet' && typeof r.rollOption === 'string' && wanted.has(r.rollOption) && Array.isArray(r.predicate)) {
+                const before = wanted.size
+                add(r.predicate)
+                if (wanted.size > before) grew = true
+            }
+        }
+    }
+    return new Set(rules.filter((r) => r.key === 'ChoiceSet' && typeof r.flag !== 'string' && typeof r.rollOption === 'string'
+        && wanted.has(r.rollOption) && Array.isArray(r.choices)).map((r) => r.rollOption as string))
+}
+
+/** Rótulo das opções de origem (as do Foundry são chaves de tradução). */
+const ORIGIN_LABELS: Record<string, () => string> = {
+    granted: () => tr('Item novo, concedido', 'New item, granted'),
+    existing: () => tr('Um item que já tenho', 'An item I already own'),
+    unarmed: () => tr('Ataque desarmado', 'Unarmed attack'),
+    weapon: () => tr('Arma', 'Weapon'),
+}
+
 /**
  * Etiqueta do Foundry (`item:tag:<classe>-<opção>`) → tipo da opção de classe no catálogo. Sem isto o filtro saía vazio
  * e a escolha oferecia qualquer talento ou item (Wizard Dedication, Player Core pg. 223: escolha de escola).
@@ -197,8 +242,9 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
             if (typeof term !== 'string') return true
             const sep = term.lastIndexOf(':')
             const sibling = sep > 0 ? (entry.rules ?? []).find((r) => r.key === 'ChoiceSet' && r.rollOption === term.slice(0, sep)) : undefined
-            if (!sibling || typeof sibling.flag !== 'string') return true
-            const raw = state.choices[choiceKey(slot, sibling.flag)]
+            const flag = typeof sibling?.flag === 'string' ? sibling.flag : sibling && itemOrigins(entry).has(sibling.rollOption as string) ? sibling.rollOption as string : null
+            if (!flag) return true
+            const raw = state.choices[choiceKey(slot, flag)]
             return !!raw && 'value' in raw && raw.value === term.slice(sep + 1)
         })
     }
@@ -213,6 +259,27 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
             }
             if (rule.situational) continue
             if (limited && !(rule.key === 'ActiveEffectLike' && typeof rule.path === 'string' && /^system\.skills\./.test(rule.path))) continue
+            if (rule.key === 'ChoiceSet' && typeof rule.flag !== 'string' && typeof rule.rollOption === 'string' && itemOrigins(entry).has(rule.rollOption)) {
+                if (!siblingPredicateHolds(rule.predicate, entry, slot)) continue
+                const key = choiceKey(slot, rule.rollOption)
+                const raw = state.choices[key]
+                const options = (rule.choices as { value?: unknown }[]).filter((c) => typeof c.value === 'string')
+                    .map((c) => ({ value: c.value as string, label: ORIGIN_LABELS[c.value as string]?.() ?? (c.value as string) }))
+                children.push({ key, parent: slot, label: `${entry.name}: ${tr('origem', 'origin')}`, level: slotLevel, kind: 'value', options,
+                    chosen: raw && 'value' in raw ? raw.value : undefined })
+                continue
+            }
+            const itemFilter = grantedItemFilter(entry, rule)
+            if (itemFilter && typeof rule.flag === 'string') {
+                // Item concedido pela escolha (ikon, Verdant Weapon): o seletor põe a arma ou o escudo no inventário.
+                if (!siblingPredicateHolds(rule.predicate, entry, slot)) continue
+                const key = choiceKey(slot, rule.flag)
+                const raw = state.choices[key]
+                children.push({ key, parent: slot, level: slotLevel, kind: 'item', itemFilter,
+                    label: `${entry.name}: ${itemFilter.itemType === 'shield' ? tr('escudo concedido', 'granted shield') : tr('arma concedida', 'granted weapon')}`,
+                    chosen: raw && 'id' in raw ? raw.id : undefined })
+                continue
+            }
             if (rule.key === 'ChoiceSet' && typeof rule.flag === 'string') {
                 // Escolha que só existe depois de outra da mesma entrada (Barrow's Edge: a arma concedida só com a origem
                 // "granted", Rival Academies pg. 17): sem a outra, não pede nada.

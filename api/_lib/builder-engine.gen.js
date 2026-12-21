@@ -1881,6 +1881,40 @@ function ownedPredicate(predicate, owned) {
   return atom(predicate);
 }
 var choiceKey = (slot, flag) => `${slot}/choice:${flag}`;
+function grantedItemFilter(entry2, rule) {
+  if (rule.key !== "ChoiceSet" || typeof rule.flag !== "string" || !rule.choices || typeof rule.choices !== "object" || Array.isArray(rule.choices)) return null;
+  const spec = rule.choices;
+  if (spec.itemType !== "weapon" && spec.itemType !== "shield" || !Array.isArray(spec.filter)) return null;
+  const ref = `{item|flags.system.rulesSelections.${rule.flag}}`;
+  return (entry2.rules ?? []).some((r) => r.key === "GrantItem" && r.uuid === ref) ? { itemType: spec.itemType, terms: spec.filter } : null;
+}
+function itemOrigins(entry2) {
+  const rules = entry2.rules ?? [];
+  const wanted = /* @__PURE__ */ new Set();
+  const add = (predicate) => {
+    if (Array.isArray(predicate)) {
+      for (const t of predicate) if (typeof t === "string" && t.includes(":")) wanted.add(t.slice(0, t.lastIndexOf(":")));
+    }
+  };
+  for (const r of rules) if (grantedItemFilter(entry2, r)) add(r.predicate);
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const r of rules) {
+      if (r.key === "ChoiceSet" && typeof r.rollOption === "string" && wanted.has(r.rollOption) && Array.isArray(r.predicate)) {
+        const before = wanted.size;
+        add(r.predicate);
+        if (wanted.size > before) grew = true;
+      }
+    }
+  }
+  return new Set(rules.filter((r) => r.key === "ChoiceSet" && typeof r.flag !== "string" && typeof r.rollOption === "string" && wanted.has(r.rollOption) && Array.isArray(r.choices)).map((r) => r.rollOption));
+}
+var ORIGIN_LABELS = {
+  granted: () => tr("Item novo, concedido", "New item, granted"),
+  existing: () => tr("Um item que j\xE1 tenho", "An item I already own"),
+  unarmed: () => tr("Ataque desarmado", "Unarmed attack"),
+  weapon: () => tr("Arma", "Weapon")
+};
 var TAG_OPTION = {
   "wizard-arcane-school": "arcane-school",
   "druid-order": "druidic-order",
@@ -1931,13 +1965,14 @@ function compileFeats(state, slots, rules, ctx, warnings) {
   const owned = [];
   const siblingPredicateHolds = (predicate, entry2, slot) => {
     if (!Array.isArray(predicate)) return true;
-    return predicate.every((term) => {
-      if (typeof term !== "string") return true;
-      const sep = term.lastIndexOf(":");
-      const sibling = sep > 0 ? (entry2.rules ?? []).find((r) => r.key === "ChoiceSet" && r.rollOption === term.slice(0, sep)) : void 0;
-      if (!sibling || typeof sibling.flag !== "string") return true;
-      const raw = state.choices[choiceKey(slot, sibling.flag)];
-      return !!raw && "value" in raw && raw.value === term.slice(sep + 1);
+    return predicate.every((term2) => {
+      if (typeof term2 !== "string") return true;
+      const sep = term2.lastIndexOf(":");
+      const sibling = sep > 0 ? (entry2.rules ?? []).find((r) => r.key === "ChoiceSet" && r.rollOption === term2.slice(0, sep)) : void 0;
+      const flag = typeof sibling?.flag === "string" ? sibling.flag : sibling && itemOrigins(entry2).has(sibling.rollOption) ? sibling.rollOption : null;
+      if (!flag) return true;
+      const raw = state.choices[choiceKey(slot, flag)];
+      return !!raw && "value" in raw && raw.value === term2.slice(sep + 1);
     });
   };
   const apply = (entry2, slot, slotLevel, depth, limited = false) => {
@@ -1950,6 +1985,38 @@ function compileFeats(state, slots, rules, ctx, warnings) {
       }
       if (rule.situational) continue;
       if (limited && !(rule.key === "ActiveEffectLike" && typeof rule.path === "string" && /^system\.skills\./.test(rule.path))) continue;
+      if (rule.key === "ChoiceSet" && typeof rule.flag !== "string" && typeof rule.rollOption === "string" && itemOrigins(entry2).has(rule.rollOption)) {
+        if (!siblingPredicateHolds(rule.predicate, entry2, slot)) continue;
+        const key = choiceKey(slot, rule.rollOption);
+        const raw = state.choices[key];
+        const options = rule.choices.filter((c) => typeof c.value === "string").map((c) => ({ value: c.value, label: ORIGIN_LABELS[c.value]?.() ?? c.value }));
+        children.push({
+          key,
+          parent: slot,
+          label: `${entry2.name}: ${tr("origem", "origin")}`,
+          level: slotLevel,
+          kind: "value",
+          options,
+          chosen: raw && "value" in raw ? raw.value : void 0
+        });
+        continue;
+      }
+      const itemFilter = grantedItemFilter(entry2, rule);
+      if (itemFilter && typeof rule.flag === "string") {
+        if (!siblingPredicateHolds(rule.predicate, entry2, slot)) continue;
+        const key = choiceKey(slot, rule.flag);
+        const raw = state.choices[key];
+        children.push({
+          key,
+          parent: slot,
+          level: slotLevel,
+          kind: "item",
+          itemFilter,
+          label: `${entry2.name}: ${itemFilter.itemType === "shield" ? tr("escudo concedido", "granted shield") : tr("arma concedida", "granted weapon")}`,
+          chosen: raw && "id" in raw ? raw.id : void 0
+        });
+        continue;
+      }
       if (rule.key === "ChoiceSet" && typeof rule.flag === "string") {
         if (!siblingPredicateHolds(rule.predicate, entry2, slot)) continue;
         const itemType = rule.choices && typeof rule.choices === "object" && !Array.isArray(rule.choices) ? rule.choices.itemType : void 0;
@@ -4560,13 +4627,13 @@ var TRADITION_LIST = {
   primal: tr("Lista primal", "Primal list")
 };
 function knownSpells(cls, type, tradition, perDay, level, source) {
-  const slug = cls.name.toLowerCase();
+  const slug2 = cls.name.toLowerCase();
   if (type === "spontaneous") {
-    return { kind: "repertoire", name: tr("Repert\xF3rio", "Repertoire"), source: source ?? "", perRank: [...perDay], note: REPERTOIRE_NOTE[slug] };
+    return { kind: "repertoire", name: tr("Repert\xF3rio", "Repertoire"), source: source ?? "", perRank: [...perDay], note: REPERTOIRE_NOTE[slug2] };
   }
-  const book = BOOKS[slug];
+  const book = BOOKS[slug2];
   if (book) return { kind: "book", name: book.name, source: book.source, cantrips: book.cantrips, spells: book.spells + 2 * Math.max(0, level - 1), note: book.note };
-  if (WHOLE_LIST[slug]) return { kind: "list", name: tradition ? TRADITION_LIST[tradition] : tr("Lista da tradi\xE7\xE3o", "Tradition list"), source: WHOLE_LIST[slug] };
+  if (WHOLE_LIST[slug2]) return { kind: "list", name: tradition ? TRADITION_LIST[tradition] : tr("Lista da tradi\xE7\xE3o", "Tradition list"), source: WHOLE_LIST[slug2] };
   return void 0;
 }
 var FOCUS_TRADITION_CHOICE = { monk: ["divine", "occult"] };
@@ -4689,7 +4756,7 @@ function compileCasters(state, cls, ctx, pending, warnings, used) {
     warnings.push({ code: "UNSUPPORTED_CASTING", level: "info", ref: "spells", message: tr(`Sem tabela de magias por dia para ${cls.name}.`, `No spell slot table for ${cls.name}.`) });
     return [];
   }
-  const slug = cls.name.toLowerCase();
+  const slug2 = cls.name.toLowerCase();
   const subclasses = ctx.subclasses ?? [];
   const options = casting.traditions;
   let tradition = options.length === 1 ? options[0] : subclasses.map((entry2) => subclassTradition(entry2, state, ctx.subclassSlots?.[entry2.id])).find((t) => t && options.includes(t)) ?? null;
@@ -4725,7 +4792,7 @@ function compileCasters(state, cls, ctx, pending, warnings, used) {
   let restricted;
   const school = subclasses.find((e) => e.type === "arcane-school");
   if (book && school?.id === "arcane-school:arcane-school-21") book.spells = (book.spells ?? 0) + 1;
-  if (slug === "wizard" && book) {
+  if (slug2 === "wizard" && book) {
     const slots = Array(11).fill(0);
     slots[1] = (book.spells ?? 0) - 2 * (ctx.level - 1);
     for (let level = 2; level <= ctx.level; level++) {
@@ -4735,7 +4802,7 @@ function compileCasters(state, cls, ctx, pending, warnings, used) {
     }
     book.learnSlots = slots;
   }
-  if (slug === "wizard" && book && school?.curriculum?.length) {
+  if (slug2 === "wizard" && book && school?.curriculum?.length) {
     const optionsByRank = Object.fromEntries(school.curriculum.map(({ rank, spells }) => [rank, spells.map((id) => `spell:${id}`)]));
     const learnByRank = { 1: 2 };
     for (const [r, n] of perDay.entries()) if (r > 1 && r < 10 && n > 0) learnByRank[r] = 1;
@@ -4745,7 +4812,7 @@ function compileCasters(state, cls, ctx, pending, warnings, used) {
   }
   const accessible = [];
   let patronChoice;
-  if (slug === "witch") {
+  if (slug2 === "witch") {
     const patron = subclasses.find((e) => e.type === "patron");
     const options2 = (PATRON_SPELLS[patron?.aon?.id ?? ""] ?? []).map((id) => `spell:spell-${id}`);
     if (patron && options2.length) {
@@ -4758,11 +4825,11 @@ function compileCasters(state, cls, ctx, pending, warnings, used) {
       else pending.push({ key, label: tr("Magia da li\xE7\xE3o do patrono", "Patron lesson spell"), level: 1, missing: 1 });
     }
   }
-  if (slug === "necromancer") {
+  if (slug2 === "necromancer") {
     granted.push({ id: "spell:spell-1552", rank: 1, from: cls.name });
     if (book) book.spells = (book.spells ?? 1) - 1;
   }
-  if (slug === "cleric") {
+  if (slug2 === "cleric") {
     const legacyRefs = { Charm: "spell:spell-1463", Enthrall: "spell:spell-1516", Mislead: "spell:spell-1605" };
     for (const name of ctx.deity?.deity?.clericSpells ?? []) {
       const id = ctx.spellByName?.(name)?.id ?? legacyRefs[name];
@@ -4787,7 +4854,7 @@ function compileCasters(state, cls, ctx, pending, warnings, used) {
     perDay,
     dc: 10 + prof + ctx.mod[attribute],
     attack: prof + ctx.mod[attribute],
-    spellbook: type === "prepared" && SPELLBOOK_CLASSES.has(slug),
+    spellbook: type === "prepared" && SPELLBOOK_CLASSES.has(slug2),
     source: row.source,
     known,
     ...granted.length ? { granted } : {},
@@ -4801,7 +4868,7 @@ function compileCasters(state, cls, ctx, pending, warnings, used) {
     caster.signatureRanks = castableRanks(caster);
     resolveSignatures(caster, state, ctx.spells, warnings, /unlimited signature/i.test(signatureFeature?.name ?? ""));
   }
-  const font = slug === "cleric" ? divineFont(caster, state, ctx.deity, ctx.level, ctx.taken ?? [], ctx.spells, pending, warnings, used) : void 0;
+  const font = slug2 === "cleric" ? divineFont(caster, state, ctx.deity, ctx.level, ctx.taken ?? [], ctx.spells, pending, warnings, used) : void 0;
   if (animist) {
     const apparition = {
       ...caster,
@@ -5202,8 +5269,8 @@ function compileArchetypeCasters(state, taken, ctx, pending, warnings, used) {
     const casting = bloodrager ? { className: "Bloodrager", type: "spontaneous", attribute: "cha", cantrips: 2, tradition: void 0 } : entry2.feat?.casting;
     if (!casting?.type || !casting.className) continue;
     const cls = casting.className;
-    const slug = cls.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-    const key = `archetype:${slug}`;
+    const slug2 = cls.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+    const key = `archetype:${slug2}`;
     let tradition = casting.tradition ?? null;
     if (bloodrager) {
       const skill = state.choices[`${slot}/choice:skill`];
@@ -5217,7 +5284,7 @@ function compileArchetypeCasters(state, taken, ctx, pending, warnings, used) {
       const subclass = ctx.subclassFor?.(slot);
       if (subclass) tradition = subclassTradition(subclass, state, slot) ?? null;
       const options = casting.traditions ?? ctx.classByName(cls)?.class?.casting?.traditions ?? [];
-      const choiceKey2 = `spell-tradition-${slug}`;
+      const choiceKey2 = `spell-tradition-${slug2}`;
       used.add(choiceKey2);
       if (!tradition && options.length === 1) tradition = options[0];
       if (!tradition) {
@@ -5231,7 +5298,7 @@ function compileArchetypeCasters(state, taken, ctx, pending, warnings, used) {
     if (casting.attribute) attribute = casting.attribute;
     else if (casting.attributes?.length) {
       const pool = casting.attributes;
-      const choiceKey2 = `spell-attribute-${slug}`;
+      const choiceKey2 = `spell-attribute-${slug2}`;
       used.add(choiceKey2);
       const raw = state.choices[choiceKey2];
       const picked = raw && "value" in raw ? pool.find((a) => a === raw.value) : void 0;
@@ -5245,7 +5312,7 @@ function compileArchetypeCasters(state, taken, ctx, pending, warnings, used) {
         const pool = qualified.length ? qualified : options;
         const best = Math.max(...pool.map((a) => ctx.mod[a]));
         const top = pool.filter((a) => ctx.mod[a] === best);
-        const choiceKey2 = `spell-attribute-${slug}`;
+        const choiceKey2 = `spell-attribute-${slug2}`;
         used.add(choiceKey2);
         const raw = state.choices[choiceKey2];
         const picked = raw && "value" in raw ? pool.find((a) => a === raw.value) : void 0;
@@ -6124,6 +6191,75 @@ function allowsBook(entry2, rules) {
   return (!restrictsSources(rules) || rules.sources.allow.includes(entry2.source.id)) && !(rules.sources.deny ?? []).includes(entry2.source.id);
 }
 
+// src/modules/character-builder/engine/itemPredicate.ts
+var slug = (value) => value.normalize("NFKD").replace(new RegExp("\\p{M}", "gu"), "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+function facts(entry2) {
+  const w = entry2.item?.weapon;
+  const traits = (entry2.traits ?? []).map(slug);
+  const range = typeof w?.range === "number" ? w.range : 0;
+  return {
+    level: entry2.level ?? 0,
+    type: entry2.type,
+    traits,
+    rarity: (entry2.rarity ?? "common").toLowerCase(),
+    group: w?.group ? slug(w.group) : void 0,
+    base: slug(entry2.name),
+    damage: w?.damageType ? slug(w.damageType) : void 0,
+    hands: String(entry2.item?.hands ?? ""),
+    range,
+    // Arma ou escudo base não tem runa nem traço mágico; os específicos têm nível ou o traço.
+    magical: traits.includes("magical") || !/^base /i.test(entry2.item?.subcategory ?? "base ")
+  };
+}
+function term(f, t) {
+  const [, ...parts] = t.split(":");
+  const [kind, ...rest] = parts;
+  const value = rest.join(":");
+  switch (kind) {
+    case "level":
+      return f.level === Number(value);
+    case "melee":
+      return f.type === "weapon" && !f.range;
+    case "ranged":
+      return f.range > 0;
+    case "magical":
+      return f.magical;
+    case "trait":
+      return f.traits.includes(value);
+    case "group":
+      return f.group === value;
+    case "base":
+      return f.base === value;
+    case "rarity":
+      return f.rarity === value;
+    case "type":
+      return f.type === value;
+    case "damage":
+      return rest[0] === "type" && f.damage === rest[1];
+    case "usage":
+      return rest[0] === "hands" && f.hands === rest[1];
+    default:
+      return true;
+  }
+}
+function holds(f, p) {
+  if (typeof p === "string") return p.startsWith("item:") ? term(f, p) : true;
+  if (!p || typeof p !== "object") return true;
+  const o = p;
+  if ("not" in o) return !holds(f, o.not);
+  if (Array.isArray(o.nor)) return !o.nor.some((x) => holds(f, x));
+  if (Array.isArray(o.or)) return o.or.some((x) => holds(f, x));
+  if (Array.isArray(o.and)) return o.and.every((x) => holds(f, x));
+  if (Array.isArray(o.gte) && o.gte[0] === "item:range-increment") return f.range >= Number(o.gte[1]);
+  return true;
+}
+function itemMatches(entry2, filter) {
+  if (entry2.type !== filter.itemType) return false;
+  const f = facts(entry2);
+  return filter.terms.every((p) => holds(f, p));
+}
+var grantInventoryKey = (choiceKey2) => `grant:${choiceKey2.toLowerCase().replace(/[^a-z0-9:_-]+/g, ":")}`.slice(0, 60);
+
 // src/modules/character-builder/engine/classChoices.ts
 var CLASS_CHOICE_TYPES = {
   "arcane-school": { className: "Wizard", label: tr("Escola arcana", "Arcane school"), feature: /arcane school/i },
@@ -6462,9 +6598,9 @@ function compileSnapshot(state, baseCtx) {
   const featureOwned = [];
   const customDefs = [...(cls?.rules ?? []).filter((r2) => r2.key === "MartialProficiency")];
   for (const r2 of cls?.rules ?? []) {
-    const slug = r2.key === "ActiveEffectLike" && r2.mode === "upgrade" && !r2.predicate && typeof r2.path === "string" ? /^system\.proficiencies\.attacks\.(weapon-base-[a-z-]+)\.rank$/.exec(r2.path)?.[1] : void 0;
+    const slug2 = r2.key === "ActiveEffectLike" && r2.mode === "upgrade" && !r2.predicate && typeof r2.path === "string" ? /^system\.proficiencies\.attacks\.(weapon-base-[a-z-]+)\.rank$/.exec(r2.path)?.[1] : void 0;
     const v = typeof r2.value === "number" ? r2.value : Number(r2.value);
-    if (slug && Number.isFinite(v)) upgrade(slug, v);
+    if (slug2 && Number.isFinite(v)) upgrade(slug2, v);
   }
   for (const ref of c?.features ?? []) {
     const entry2 = ref.id ? rules.get(ref.id) : void 0;
@@ -6479,11 +6615,11 @@ function compileSnapshot(state, baseCtx) {
     for (const r2 of entry2.rules ?? []) {
       if (r2.key === "MartialProficiency") customDefs.push(r2);
       else if (r2.key === "ActiveEffectLike" && r2.mode === "upgrade" && !r2.predicate && typeof r2.path === "string") {
-        const slug = /^system\.proficiencies\.attacks\.([a-z-]+)\.rank$/.exec(r2.path)?.[1];
+        const slug2 = /^system\.proficiencies\.attacks\.([a-z-]+)\.rank$/.exec(r2.path)?.[1];
         const v = typeof r2.value === "number" ? r2.value : Number(r2.value);
-        if (slug && !["simple", "martial", "advanced", "unarmed"].includes(slug) && Number.isFinite(v)) {
-          upgrade(slug, v);
-          customUpgrades[slug] = Math.max(customUpgrades[slug] ?? 0, v);
+        if (slug2 && !["simple", "martial", "advanced", "unarmed"].includes(slug2) && Number.isFinite(v)) {
+          upgrade(slug2, v);
+          customUpgrades[slug2] = Math.max(customUpgrades[slug2] ?? 0, v);
         }
       }
     }
@@ -6788,6 +6924,29 @@ function compileSnapshot(state, baseCtx) {
   for (const child of feats.children) {
     used.add(child.key);
     if (!child.chosen) pending.push({ key: child.key, label: child.label, level: child.level, missing: 1 });
+    if (child.kind !== "item" || !child.chosen || !child.itemFilter || child.level > level) continue;
+    const item = rules.get(child.chosen);
+    if (item && !itemMatches(item, child.itemFilter)) {
+      warnings.push({ code: "ITEM_CHOICE_FILTER", level: "warn", ref: child.key, message: tr(
+        `${child.label}: ${item.name} n\xE3o est\xE1 entre as op\xE7\xF5es da regra.`,
+        `${child.label}: ${item.name} is not among the rule's options.`
+      ) });
+    }
+    if (!state.inventory.some((i) => i.key === grantInventoryKey(child.key))) {
+      warnings.push({ code: "ITEM_CHOICE_MISSING", level: "info", ref: child.key, message: tr(
+        `${child.label}: o item escolhido n\xE3o est\xE1 no Equipamento; escolha-o de novo para adicion\xE1-lo.`,
+        `${child.label}: the chosen item is not in Equipment; choose it again to add it.`
+      ) });
+    }
+  }
+  const grantKeys = new Set(feats.children.filter((c2) => c2.kind === "item" && c2.chosen).map((c2) => grantInventoryKey(c2.key)));
+  for (const inv of state.inventory) {
+    if (!inv.key.startsWith("grant:") || grantKeys.has(inv.key)) continue;
+    const name = inv.customName ?? rules.get(inv.item)?.name ?? inv.item;
+    warnings.push({ code: "ITEM_CHOICE_ORPHAN", level: "info", ref: inv.key, message: tr(
+      `${name} foi concedido por uma escolha que n\xE3o existe mais; apague-o no Equipamento se n\xE3o for ficar.`,
+      `${name} was granted by a choice that no longer exists; delete it in Equipment if it should go.`
+    ) });
   }
   if (archetypeId === RUNELORD) {
     warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref: CLASS_ARCHETYPE, message: tr(
@@ -6872,9 +7031,9 @@ function compileSnapshot(state, baseCtx) {
         }
       } else plain = false;
     }
-    const slug = typeof def.slug === "string" ? def.slug : "";
+    const slug2 = typeof def.slug === "string" ? def.slug : "";
     const base2 = typeof def.value === "number" ? def.value : 0;
-    const rank = Math.max(base2, feats.mods.ranks[`attack:${slug}`] ?? 0, extraRanks[slug] ?? 0);
+    const rank = Math.max(base2, feats.mods.ranks[`attack:${slug2}`] ?? 0, extraRanks[slug2] ?? 0);
     if (!plain || !groups.length || !rank) continue;
     for (const g of groups) {
       const cur = groupRanks[g] ?? {};
@@ -6923,17 +7082,17 @@ function compileSnapshot(state, baseCtx) {
     };
     walk(def.definition);
     if (!bases.length) continue;
-    const slug = typeof def.slug === "string" ? def.slug : "";
+    const slug2 = typeof def.slug === "string" ? def.slug : "";
     const same = typeof def.sameAs === "string" && ["simple", "martial", "advanced", "unarmed"].includes(def.sameAs) ? proficiency.attacks[def.sameAs] ?? 0 : 0;
-    const rank = Math.max(same, def.sameAs ? 0 : typeof def.value === "number" ? def.value : 1, feats.mods.ranks[`attack:${slug}`] ?? 0, extraRanks[slug] ?? 0);
+    const rank = Math.max(same, def.sameAs ? 0 : typeof def.value === "number" ? def.value : 1, feats.mods.ranks[`attack:${slug2}`] ?? 0, extraRanks[slug2] ?? 0);
     for (const b of bases) if (rank > (weaponRanks[b] ?? 0)) weaponRanks[b] = rank;
   }
   const baseRanks = [
     ...Object.entries(extraRanks),
     ...Object.entries(feats.mods.ranks).filter(([k]) => k.startsWith("attack:")).map(([k, v]) => [k.slice(7), v])
   ];
-  for (const [slug, rank] of baseRanks) {
-    const base2 = /^weapon-base-([a-z-]+)$/.exec(slug)?.[1]?.replace(/-/g, " ");
+  for (const [slug2, rank] of baseRanks) {
+    const base2 = /^weapon-base-([a-z-]+)$/.exec(slug2)?.[1]?.replace(/-/g, " ");
     if (base2 && rank > (weaponRanks[base2] ?? 0)) weaponRanks[base2] = rank;
   }
   for (const a of state.manual.adjustments ?? []) {
@@ -7214,8 +7373,8 @@ function compileSnapshot(state, baseCtx) {
 function subclassTrainingApplies(predicate, className) {
   if (predicate === void 0 || predicate === null) return true;
   if (!Array.isArray(predicate)) return false;
-  const slug = (className ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "-");
-  return predicate.every((p) => typeof p === "string" && p === `class:${slug}` || !!p && typeof p === "object" && typeof p.not === "string" && /^parent:granter:slug:crossblooded-evolution/.test(p.not));
+  const slug2 = (className ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  return predicate.every((p) => typeof p === "string" && p === `class:${slug2}` || !!p && typeof p === "object" && typeof p.not === "string" && /^parent:granter:slug:crossblooded-evolution/.test(p.not));
 }
 
 // src/modules/character-builder/engine/export.ts

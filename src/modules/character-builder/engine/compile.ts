@@ -31,6 +31,7 @@ import { allowsBook } from '../mesaRules'
 import { abpAt, abpSkillBonus } from './abp'
 import { featSlots, variantFlags } from './slots'
 import { effectMessage, orphanMessage, silentEffect } from './warnText'
+import { grantInventoryKey, itemMatches } from './itemPredicate'
 import { classChoiceSlots, SAVE_CHOICE_FEATURES, UNCOUNTED_CHOICE_TYPES } from './classChoices'
 import { SKILL_ATTRIBUTE, type CompileContext, type Compiled, type Pending, type Rank, type SkillKey, type Stat, type Warning } from './types'
 
@@ -659,6 +660,28 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     for (const child of feats.children) {
         used.add(child.key)
         if (!child.chosen) pending.push({ key: child.key, label: child.label, level: child.level, missing: 1 })
+        if (child.kind !== 'item' || !child.chosen || !child.itemFilter || child.level > level) continue
+        // A arma ou o escudo da ikon (War of Immortals pg. 28: "a special item provided or created by your divinity") e
+        // da Verdant Weapon entra no inventário como ganho; fora do filtro, avisa (a mesa decide).
+        const item = rules.get(child.chosen)
+        if (item && !itemMatches(item, child.itemFilter)) {
+            warnings.push({ code: 'ITEM_CHOICE_FILTER', level: 'warn', ref: child.key, message: tr(
+                `${child.label}: ${item.name} não está entre as opções da regra.`, `${child.label}: ${item.name} is not among the rule's options.`) })
+        }
+        if (!state.inventory.some((i) => i.key === grantInventoryKey(child.key))) {
+            warnings.push({ code: 'ITEM_CHOICE_MISSING', level: 'info', ref: child.key, message: tr(
+                `${child.label}: o item escolhido não está no Equipamento; escolha-o de novo para adicioná-lo.`,
+                `${child.label}: the chosen item is not in Equipment; choose it again to add it.`) })
+        }
+    }
+    // Item concedido cuja escolha saiu (outra origem, outra ikon): continua no inventário, mas não é mais da regra.
+    const grantKeys = new Set(feats.children.filter((c) => c.kind === 'item' && c.chosen).map((c) => grantInventoryKey(c.key)))
+    for (const inv of state.inventory) {
+        if (!inv.key.startsWith('grant:') || grantKeys.has(inv.key)) continue
+        const name = inv.customName ?? rules.get(inv.item)?.name ?? inv.item
+        warnings.push({ code: 'ITEM_CHOICE_ORPHAN', level: 'info', ref: inv.key, message: tr(
+            `${name} foi concedido por uma escolha que não existe mais; apague-o no Equipamento se não for ficar.`,
+            `${name} was granted by a choice that no longer exists; delete it in Equipment if it should go.`) })
     }
     if (archetypeId === RUNELORD) {
         warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: CLASS_ARCHETYPE, message: tr(
