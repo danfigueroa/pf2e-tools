@@ -118,4 +118,6 @@ Limites: o servidor confere o antes/depois mandado pelo GM, não recalcula o dan
 
 Limite conhecido: `castParts` cobre as magias `auto`; as `assisted` com várias parcelas seguem a regra geral do diálogo, e o jogador escolhe os chips.
 
-Falta: cobertura, rerrolagens; Evasion de monstros (o bloco da criatura não traz habilidades); ações de criaturas com `castPlan` e registro privado delas; fluxos de cadeia, sobreposição e `perTarget`; teste com duas contas reais.
+- 407b440f — cadeia (Chain Lightning, Player Core pg. 319): `targeting.chain` com `ids` na ordem dos saltos, nos dois sanitizadores. Antes passava como área comum e feria quem vinha depois de um sucesso crítico. O automático para no primeiro sucesso crítico (Evasion conta) sem esperar os seguintes; a revisão do mestre ordena os cartões pelos saltos e tira os não alcançados do dano e do resultado público. Conferido no Brave a 320 px, PT e EN, com dados simulados. Limite: o pedido de salvaguarda ainda chega à ficha de todos os jogadores da cadeia, inclusive de quem ela pode não alcançar; a resposta deles é ignorada. A distância de 9 m entre saltos é só aviso.
+
+Falta: cobertura, rerrolagens; Evasion de monstros (o bloco da criatura não traz habilidades); ações de criaturas com `castPlan` e registro privado delas; fluxos de sobreposição (Falling Stars, hoje na revisão por ter dois tipos) e `perTarget` (Heal); pedido de salvaguarda da cadeia um salto por vez; teste com duas contas reais.

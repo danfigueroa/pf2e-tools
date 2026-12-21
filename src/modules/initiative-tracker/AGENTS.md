@@ -124,6 +124,7 @@ Criaturas da AON que entram com o personagem — **não** são os `pets`/`famili
 - Desfaça aplicação feita pelo banco com `undoCombatChanges`: ele só reverte se todos os alvos seguem no "depois", então uma cura posterior nunca é apagada.
 - Ajuste todo grau de salvaguarda por `adjustSaveDegree` (Evasion e afins, gerados por `scripts/fetch-save-upgrades.mjs`): a revisão e o automático precisam dar o mesmo grau.
 - Depois de aplicar com rolagem, publique `noteCombatResult` (id, grau, dano aplicado): o nome sai do encontro no banco, e o jogador nunca recebe CA nem PV.
+- Em cadeia (`targeting.chain`), `ids` é a ordem dos saltos: nunca reordene pela iniciativa, porque o primeiro sucesso crítico decide quem não é atingido.
 - "Conferir" junta o feed às pendências do banco (`fetchCombatPending`). Nunca ligue o automático a essa lista: ela traz registros antigos.
 - Bloqueio com Escudo de personagem no automático é decisão do dono da ficha (`requestBlock`/`fetchBlocksFor`); nunca decida pelo jogador. Monstro com escudo fica com o mestre na revisão.
 - Ataque de monstro só vai ao feed depois de aplicado (`monsterFeedRoll`), sem `targeting` nem `slug`: com eles viraria ação de combate capturada e entraria em "Conferir".
