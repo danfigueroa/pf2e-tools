@@ -130,6 +130,13 @@ begin
     if public.answer_combat_block('arton-1515',gen_random_uuid(),rid||'.1','p','block') is not null then raise exception 'estranho respondeu'; end if;
     if public.answer_combat_block('arton-1515',player,rid||'.1','p','block') <> 'block'
         or public.answer_combat_block('arton-1515',gm,rid||'.1','p','take') <> 'block' then raise exception 'primeira resposta'; end if;
+    -- Ataque de monstro (privado, sem combat_targets): título próprio, só ficha com dono, só GM.
+    if public.request_combat_block('arton-1515',player,'abc-1','p',7,'teste-combate','Garra') then raise exception 'jogador pediu (monstro)'; end if;
+    if public.request_combat_block('arton-1515',gm,'abc-1','p',7,'teste-sem-ficha','Garra') then raise exception 'sem ficha'; end if;
+    if not public.request_combat_block('arton-1515',gm,'abc-1','p',7,'teste-combate','Garra') then raise exception 'pedido de monstro'; end if;
+    if not exists (select 1 from public.combat_block_requests('arton-1515',player,'teste-combate',null) x where x.key='abc-1' and x.title='Garra' and x.damage=7)
+        then raise exception 'pedido de monstro na ficha'; end if;
+    if public.answer_combat_block('arton-1515',player,'abc-1','p','take') <> 'take' then raise exception 'resposta (monstro)'; end if;
     -- Pendências: a rolagem rid já tem aplicação e sai; uma nova do mesmo combate aparece; jogador não lê.
     insert into public.rolls(id,mesa,at,slug,roll) values (rid||'-p','arton-1515',50,'teste-combate',
         jsonb_build_object('id',rid||'-p','slug','teste-combate','targeting',jsonb_build_object('combatId',cid,'ids','["m"]'::jsonb)));
