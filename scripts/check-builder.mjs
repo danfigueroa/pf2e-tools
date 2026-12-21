@@ -861,6 +861,12 @@ expect('Cleric conhece a lista divina inteira (Player Core pg. 108)', knownOf('C
     const swashFencer = compileBuild(base({ level: 3, class: { id: find('core/classes', 'Swashbuckler').id, keyAttribute: 'dex' }, choices: { 'class-choice:style': { id: 'style:style-9' } } }), { ...ctxSpells, rules })
     expect('Fencer: treinado em Deception pelo estilo', swashFencer.skills.rank.deception, 1)
     expect('Stylish Tricks: Deception entre as opções do 3º', swashFencer.skillSlots.find((s) => s.key === 'skill-increase-3-stylish')?.options.includes('skill:deception'), true)
+    // Monastic Archer Stance (Player Core 2 pg. 118): treinado em longbow e shortbow; expert com Expert Strikes (Monk 5º).
+    const archer = (level) => compileBuild(base({ level, class: { id: find('core/classes', 'Monk').id, keyAttribute: 'dex' }, choices: { 'class-feat-1': { id: 'feat:feat-5978' } } }), { ...ctxSpells, rules }).proficiency.weapons ?? {}
+    expect('Monastic Archer Stance: longbow e shortbow treinados no 1º, expert no 5º', [archer(1).longbow, archer(1).shortbow, archer(5).longbow], [1, 1, 2])
+    // Elven Weapon Familiarity (Player Core pg. 49): longbow, rapier e shortbow contam como simples (Monk expert no 5º).
+    const elfMonk = compileBuild(base({ level: 5, class: { id: find('core/classes', 'Monk').id, keyAttribute: 'dex' }, choices: { 'ancestry-feat-1': { id: 'feat:feat-4407' } } }), { ...ctxSpells, rules })
+    expect('Elven Weapon Familiarity: rapier no rank das simples', [elfMonk.proficiency.attacks.simple, elfMonk.proficiency.weapons?.rapier], [2, 2])
     const animistClass = find('core/classes', 'Animist')
     if (animistClass) expect('Animist: a conjuração mista calculada não avisa "casting: mixed"', compileBuild(base({ level: 1, class: { id: animistClass.id, keyAttribute: 'wis' } }), { ...ctxSpells, rules }).warnings.some((w) => /casting: mixed/.test(w.message)), false)
     // Barrow's Edge (Rival Academies pg. 17): a arma concedida é item, não talento; o motor avisa em vez de abrir vaga.

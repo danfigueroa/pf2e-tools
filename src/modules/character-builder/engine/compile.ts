@@ -784,6 +784,24 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     // A arma favorecida da divindade (Player Core pg. 108 e 112): todas as que a divindade lista, no rank da classe/doutrina.
     const favored = rules.get(state.origin.deity)?.deity?.favoredWeapon ?? (state.origin.deity?.startsWith('custom:') && state.origin.custom?.deity?.weapon ? [state.origin.custom.deity.weapon] : [])
     if (deityWeaponRank > 0) for (const w of favored) weaponRanks[w.toLowerCase()] = deityWeaponRank
+    // MartialProficiency que nomeia armas ("item:base:longbow"): Monastic Archer Stance (Player Core 2 pg. 118, treinado em
+    // longbow e shortbow e expert/mestre com Expert/Master Strikes) e as familiaridades (Elven Weapon Familiarity, Player
+    // Core pg. 49: longbow, rapier e shortbow contam como simples). O Foundry põe `value` 1 quando a regra não diz.
+    for (const def of [...customDefs, ...feats.taken.flatMap((t) => (t.entry.rules ?? []).filter((r) => r.key === 'MartialProficiency' && !r.predicate))]) {
+        const bases: string[] = []
+        const walk = (p: unknown) => {
+            if (typeof p === 'string') { const b = /^item:base:([a-z-]+)$/.exec(p)?.[1]; if (b) bases.push(b.replace(/-/g, ' ')) }
+            else if (Array.isArray(p)) p.forEach(walk)
+            else if (p && typeof p === 'object') Object.values(p).forEach(walk)
+        }
+        walk(def.definition)
+        if (!bases.length) continue
+        const slug = typeof def.slug === 'string' ? def.slug : ''
+        const same = typeof def.sameAs === 'string' && ['simple', 'martial', 'advanced', 'unarmed'].includes(def.sameAs)
+            ? proficiency.attacks[def.sameAs as 'simple' | 'martial' | 'advanced' | 'unarmed'] ?? 0 : 0
+        const rank = Math.max(same, def.sameAs ? 0 : typeof def.value === 'number' ? def.value : 1, feats.mods.ranks[`attack:${slug}`] ?? 0, extraRanks[slug] ?? 0) as Rank
+        for (const b of bases) if (rank > (weaponRanks[b] ?? 0)) weaponRanks[b] = rank
+    }
     for (const a of state.manual.adjustments ?? []) {
         const v = typeof a.effect.value === 'number' ? a.effect.value : Number(a.effect.value)
         const t = (a.effect.target ?? '').toLowerCase()

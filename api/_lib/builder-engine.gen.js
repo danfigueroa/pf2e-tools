@@ -6825,6 +6825,22 @@ function compileSnapshot(state, baseCtx) {
   const weaponRanks = {};
   const favored = rules.get(state.origin.deity)?.deity?.favoredWeapon ?? (state.origin.deity?.startsWith("custom:") && state.origin.custom?.deity?.weapon ? [state.origin.custom.deity.weapon] : []);
   if (deityWeaponRank > 0) for (const w of favored) weaponRanks[w.toLowerCase()] = deityWeaponRank;
+  for (const def of [...customDefs, ...feats.taken.flatMap((t) => (t.entry.rules ?? []).filter((r2) => r2.key === "MartialProficiency" && !r2.predicate))]) {
+    const bases = [];
+    const walk = (p2) => {
+      if (typeof p2 === "string") {
+        const b = /^item:base:([a-z-]+)$/.exec(p2)?.[1];
+        if (b) bases.push(b.replace(/-/g, " "));
+      } else if (Array.isArray(p2)) p2.forEach(walk);
+      else if (p2 && typeof p2 === "object") Object.values(p2).forEach(walk);
+    };
+    walk(def.definition);
+    if (!bases.length) continue;
+    const slug = typeof def.slug === "string" ? def.slug : "";
+    const same = typeof def.sameAs === "string" && ["simple", "martial", "advanced", "unarmed"].includes(def.sameAs) ? proficiency.attacks[def.sameAs] ?? 0 : 0;
+    const rank = Math.max(same, def.sameAs ? 0 : typeof def.value === "number" ? def.value : 1, feats.mods.ranks[`attack:${slug}`] ?? 0, extraRanks[slug] ?? 0);
+    for (const b of bases) if (rank > (weaponRanks[b] ?? 0)) weaponRanks[b] = rank;
+  }
   for (const a of state.manual.adjustments ?? []) {
     const v = typeof a.effect.value === "number" ? a.effect.value : Number(a.effect.value);
     const t = (a.effect.target ?? "").toLowerCase();
