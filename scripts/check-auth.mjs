@@ -518,6 +518,8 @@ try {
     console.log('Cobrança desligada (comportamento de antes)')
     process.env.AUTH_REQUIRED = '0'
     expect('rolagem com alvo exige dono real', (await roll(users.b.token, slugs[0], { combatId: crypto.randomUUID(), ids: ['m'] })).status, 403)
+    expect('defesa exige membro real', (await call({ query: { combatSaves: slugs[0] } })).status, 403)
+    expect('só o mestre consulta o grupo de defesas', (await call({ token: users.b.token, query: { combatSaves: '', rollId: 'teste-save' } })).status, 403)
     expect('alvos exigem membro real', (await call({ query: { combatTargets: slugs[0] } })).status, 403)
     expect('alvos exigem dono real', (await call({ token: users.b.token, query: { combatTargets: slugs[0] } })).status, 403)
     expect('sem token passa → 200', (await call({ query: { char: slugs[0] } })).status, 200)

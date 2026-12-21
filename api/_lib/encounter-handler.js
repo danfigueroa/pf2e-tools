@@ -8,7 +8,7 @@
 // Vem ANTES da ficha publicada nos dois servidores: a rota da ficha aceita
 // qualquer POST com `action` e engoliria esta.
 
-import { isSupabaseConfigured } from './supabase.js'
+import { isSupabaseConfigured, supabase } from './supabase.js'
 import { isValidSlug } from './table-store.js'
 import { forbidden, memberRole, canEditSheet } from './access.js'
 import { combatTargets, encounterKey, isValidEncounter, readEncounter, writeEncounter } from './encounter-store.js'
@@ -19,8 +19,8 @@ const fail = (status, error) => ({ status, body: { error } })
 
 /** Falso quando a requisição não é de encontro — aí segue para as outras rotas do `state`. */
 export function isEncounterRequest(method, query, body) {
-    if (method === 'GET') return query.encounter !== undefined || query.combatTargets !== undefined
-    if (method === 'POST') return body?.action === 'encounter-save'
+    if (method === 'GET') return query.combatSaves !== undefined || query.encounter !== undefined || query.combatTargets !== undefined
+    if (method === 'POST') return body?.action === 'encounter-save' || body?.action === 'combat-save-answer'
     return false
 }
 
@@ -29,6 +29,29 @@ export function isEncounterRequest(method, query, body) {
  * com a cobrança ligada (`ctx.access.enforce`), jogador só lê.
  */
 export async function handleEncounterRequest(mesa, method, query, body, ctx = {}) {
+    if ((method === 'GET' && query.combatSaves !== undefined) || (method === 'POST' && body?.action === 'combat-save-answer')) {
+        const db = supabase()
+        if (!db) return ok({ saves: [] })
+        const role = await memberRole(mesa, ctx.userId)
+        if (!role) return forbidden('Você não faz parte desta mesa')
+        const args = { p_mesa: mesa, p_user: ctx.userId }
+        if (method === 'GET') {
+            const slug = query.combatSaves || null
+            const roll = query.rollId || null
+            if (slug ? !isValidSlug(slug) || roll : !isValidSlug(roll)) return fail(400, 'Pedido inválido')
+            if (roll && role !== 'gm') return forbidden()
+            const { data, error } = await db.rpc('combat_saves', { ...args, p_slug: slug, p_roll: roll })
+            if (error) throw error
+            return ok({ saves: data })
+        }
+        if (!isValidSlug(body.rollId) || !isValidSlug(body.targetId)
+            || !Number.isInteger(body.bonus) || Math.abs(body.bonus) > 999) return fail(400, 'Pedido inválido')
+        const { data, error } = await db.rpc('answer_combat_save', {
+            ...args, p_roll: body.rollId, p_target: body.targetId, p_bonus: body.bonus,
+        })
+        if (error) throw error
+        return data ? ok({ response: data }) : fail(409, 'Pedido inválido')
+    }
     if (method === 'GET' && query.combatTargets !== undefined) {
         const slug = query.combatTargets
         if (!isValidSlug(slug)) return fail(400, 'Pedido inválido')
