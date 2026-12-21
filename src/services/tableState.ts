@@ -86,6 +86,15 @@ type Snapshot = Record<string, unknown>
 const snapshots = new Map<string, Snapshot>()
 const snapshotListeners = new Map<string, Set<(s: Snapshot) => void>>()
 
+/**
+ * A fatia crua como a MESA a tem: o que veio do servidor, com as edições daqui. O `readLocal` sozinho não serve para
+ * comparar com o banco: a leitura inteira do personagem não passa pelo cache do aparelho.
+ */
+export function storedField(slug: string, field: string): unknown | null {
+    const snapshot = snapshots.get(slug)
+    return snapshot ? snapshot[field] ?? null : readLocal(slug, field)
+}
+
 /** Avisa os hooks de um personagem que chegou estado novo do servidor. */
 export function subscribeSnapshot(slug: string, listener: (s: Snapshot) => void): () => void {
     let set = snapshotListeners.get(slug)
@@ -384,7 +393,7 @@ function applyRemote(msg: StateMessage) {
     // Antes da comparação com o cache: o mapa pode estar com um valor mais velho
     // que o deste aparelho (ele lê os PCs por conta própria).
     noteChange(slug, field, data)
-    if (JSON.stringify(readLocal(slug, field)) === JSON.stringify(data)) return
+    if (JSON.stringify(storedField(slug, field)) === JSON.stringify(data)) return
     writeLocal(slug, field, data)
     const snapshot = snapshots.get(slug)
     if (snapshot) snapshot[field] = data

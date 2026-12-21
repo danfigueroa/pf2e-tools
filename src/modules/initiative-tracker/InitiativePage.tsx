@@ -41,7 +41,7 @@ import { useInitiativeRolls } from './useInitiativeRolls'
 import { useMapSync } from './useMapSync'
 import { EncounterMapPicker } from './components/EncounterMapPicker'
 import { deleteImage } from '../../services/images'
-import { adoptField, flushPending, loadCharacter, onConflict, readLocal, refresh as refreshCharacter } from '../../services/tableState'
+import { adoptField, flushPending, loadCharacter, onConflict, storedField, refresh as refreshCharacter } from '../../services/tableState'
 import { searchCreatures } from '../../services/creatures'
 import { sanitizeCompanions } from '../character-viewer/companions'
 import { npcFromCreature } from './importCharacter'
@@ -472,9 +472,9 @@ const GmInitiative = () => {
         if (!isGm || !isSupabaseConfigured || !key || !(await cloud.settle())) { applyDamage(entries); return 'local' }
         await flushPending()
         const plans = entries.map(entry => ({ entry, plan: planDamage(entry, entry.view.combatant.kind === 'pc' ? {
-            hp: readLocal(entry.view.combatant.slug, 'hp'),
-            shield: readLocal(entry.view.combatant.slug, 'shield'),
-            actions: readLocal(entry.view.combatant.slug, 'actions'),
+            hp: storedField(entry.view.combatant.slug, 'hp'),
+            shield: storedField(entry.view.combatant.slug, 'shield'),
+            actions: storedField(entry.view.combatant.slug, 'actions'),
         } : null) }))
         const changes = plans.flatMap(p => p.plan.changes)
         if (!changes.length) return 'empty'
