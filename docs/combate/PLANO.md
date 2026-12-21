@@ -10,6 +10,10 @@ Decisões da mesa e transição
 - Aplicar automaticamente com desfazer pelo mestre. A prévia confirmada é uma etapa transitória até existir aplicação transacional. Reação possível, defesa condicional, teste plano pendente, rerrolagem ou regra desconhecida levam à revisão. Enviar a solicitação ao jogador defensor. O mestre pode assumir. A primeira resposta válida encerra a pendência, inclusive se ambos responderem ao mesmo tempo.
 - Ocultar números privados de NPCs dos jogadores. Exibir nome, grau de sucesso e dano aplicado. Omitir CA, bônus, PV e o memorial privado inclusive do feed e dos erros. Não inferir visibilidade a partir do nome ou da ordem de iniciativa.
 
+## Magias e habilidades com vários alvos
+
+O [plano de magias](MAGIAS.md) detalha as etapas 4 a 8 para personagens e criaturas. Levantar o catálogo inteiro e classificar cada variante por seleção, distribuição, ordem dos testes e agrupamento do dano. Incluir raios independentes, projéteis concentrados, listas de criaturas, áreas, sobreposições, cadeias, cura e efeitos por grau. Usar os exemplos como testes de regras reutilizáveis.
+
 ## Sequência de entrega
 
 Cada etapa deve produzir commits pequenos, teste reproduzível e atualização de PROGRESSO.md. A parte local já deve ser útil antes da integração de rede.
