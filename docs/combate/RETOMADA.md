@@ -24,7 +24,7 @@ Feito da etapa 4 (detalhes e hashes em PROGRESSO.md): matriz do catálogo ([MATR
 
 Próximos passos, em ordem:
 
-1. Validar no navegador a 320 px, em PT e EN, os seletores por raio e por projétil e a revisão na Iniciativa (modo local sem credenciais e feed simulado). Corrigir o que aparecer.
+1. (Feito em be50637, ver PROGRESSO.md.) Na revisão de um raio, o botão Rolar ataque ainda sorteia outro d20 por cima do da ficha: esconder quando a proposta já traz o teste.
 2. Reduzir as entradas `pending` da matriz por fonte (comece por Player Core e Impossible Magic), sempre conferindo na AON e com teste por exceção. Cadeia (Chain Lightning), sobreposição (Falling Stars), alvo variável (Heal) e salvaguarda não básica com efeito por grau (Fear) ainda não têm fluxo próprio.
 3. Ações privadas de criaturas: usar `castPlan` no bloco do monstro (magias inatas e habilidades), sem publicar o modificador; respostas e reações por defensor; fila persistente (`combat_actions`/`combat_hits`) reabrindo pendências além da janela do feed.
 4. Etapa 6: controle de versão também nas gravações comuns do encontro e de `character_state`, aplicação transacional idempotente por impacto e grupo de dano, desfazer entre aparelhos. Só depois ligar a escrita automática.
@@ -34,5 +34,6 @@ Próximos passos, em ordem:
 
 - Faça commits pequenos e frequentes diretamente na main, com mensagens em português e sem atribuição à IA. Não faça push. A cada entrega, atualize PROGRESSO.md com hashes, comportamento entregue, testes, limitações e próximo passo concreto. Faça commit da documentação também.
 - O .env aponta para produção. Prefira testes locais sem credenciais. Para testes remotos, use apenas arton-1515, slugs teste-* e limpe os dados. Valide migrations novas em transação com rollback. Não aplique mudanças em produção por conta deste guia.
+- Para testar a interface sem tocar no banco: modo local (`VITE_SUPABASE_URL= VITE_SUPABASE_PUBLISHABLE_KEY= npx vite` + `npm run dev:api`) e interceptação de `/api/*` pelo CDP (`Fetch.enable`), respondendo POST localmente e servindo `?rolls=1` e `?encounter=` simulados. O backend local lê e escreveria em produção.
 - Rode build, lint, check-combat, check-rolls e os testes específicos de cada área conforme AGENTS.md. Para as migrations de combate, use também `node --env-file=.env scripts/check-migrations.mjs --combat`. Valide a interface a 320 px, em PT e EN, e teste concorrência, reconexão, reações e desfazer. Distinga testes simulados dos realizados com duas contas.
 - Ao encerrar ou se aproximar do limite de contexto, deixe um ponto de retomada atualizado e commitado. Informe o que funciona, o que falta, os testes executados e o último commit. Não marque como concluído o que foi apenas planejado ou validado isoladamente.

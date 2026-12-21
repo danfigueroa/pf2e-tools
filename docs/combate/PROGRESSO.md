@@ -55,6 +55,8 @@ Build e lint passaram, check-rolls passou com 23.873 verificações e check-comb
 - f360df0 — `src/dice/combatSpellRules.json` (gerado da matriz, 36 KB no chunk da ficha) limita os alvos: Electric Arc até 2, Fear até 5 do 3º círculo em diante. Excesso explica a regra e deixa rolar sem alvo.
 - af9e540 e b6af71f — Force Barrage com até 8 projéteis: um destino por projétil, uma parcela de 1d4+1 cada. A Iniciativa abre uma revisão por alvo com a soma antes de resistências (14 e 7 contra resistência 5 a força → 9 e 2). Com extra do jogador ou mais de 8 projéteis, a rolagem vai sem alvo.
 
-Testes: build e lint, check-rolls (23.901), check-combat completo, check-migrations --combat. **Não validado no navegador nesta sessão** (320 px, PT/EN, duas janelas): fazer antes de confiar na interface dos raios e projéteis.
+Testes: build e lint, check-rolls (23.901), check-combat completo, check-migrations --combat.
+
+- be50637 — validação no Brave headless a 320 px, modo local, com fichas publicadas reais (Thalos, Nathaniel, Cerosqualhanthallas) e feed e encontro simulados pela interceptação de rede (nenhum POST saiu do navegador). Blazing Bolt de 3 ações: três seletores, aviso de alvo repetido, envio com `shots` e `types`, três revisões na Iniciativa, o raio 1/3 aplicado (25 contra CA 20, 99 → 84) e os outros dois seguem pendentes. Force Barrage de 3 ações: dois projéteis em A e um em B viram duas revisões, A com a soma (6) em dano direto de força. Electric Arc com três alvos mostra o limite de 2 e vai sem vínculo. Conferido em EN e PT. Corrigidos o rótulo dos projéteis e o "e" do custo em inglês. Não foi teste com duas contas nem com o banco.
 
 Limitações conhecidas: cadeia, sobreposição, alvo variável (Heal) e salvaguarda não básica seguem pela revisão manual; habilidades e magias de criaturas ainda não usam a matriz; o primeiro raio leva o extra do jogador, então os demais raios ficam sem `types`.
