@@ -100,7 +100,10 @@ não vale aqui; o toque que existe (pinça, alvos maiores) fica, mas não é req
 ## Tela dividida: mapa + ficha (`SheetPanel.tsx`, `sheetChoice.ts`)
 
 - Carregue a `CharacterSheetView` por `React.lazy` com `mapPanel` para compartilhar cálculos e permissões entre o combate rápido e a ficha completa. Guarde a largura por aparelho em `pf2e:map:sheet-width`. Chaves próprias (`pf2e:map:sheet-open`,
-  `pf2e:map:sheet`) — as da Ficha Virtual colidiriam. Overlays presos ao painel (`EmbedContext`); a gaveta de descrição ocupa
+  `pf2e:map:sheet`) — as da Ficha Virtual colidiriam.
+- **O modo da ficha (compacto/normal/expandido) é estado próprio** (`pf2e:map:sheet-mode`); os botões o escolhem e a
+  largura só o segue quando é arrastada. Derivado da largura, ficava preso no compacto no tablet, onde a largura é limitada.
+  O mapa reserva `min(480, 40% da tela)` (`mapReserve`). Overlays presos ao painel (`EmbedContext`); a gaveta de descrição ocupa
   a largura do painel. Seletor com `TokenBadge` (grade de cartões sem escolha; `Select` com escolha).
 - PC com a ficha aberta em outro aparelho ganha o ponto verde (`online`). Popover de PC tem "Ver ficha".
 - A página sangra até a borda; o `MainLayout` some em `/mapa` e o botão "Menu" abre a gaveta.
