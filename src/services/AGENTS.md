@@ -30,7 +30,10 @@ Lado servidor de cada um: `api/AGENTS.md`. Banco e canais: `supabase/AGENTS.md`.
 
 PV, slots, foco, pontos míticos, condições… são **da mesa, não do navegador**. Ler é de qualquer membro; escrever, do dono e do GM.
 - **Uma linha por fatia** (`hp`, `slots`, `conditions`, …, `pet:<kind>:<slug>#<i>`): dois jogadores editando fatias
-  diferentes não se atropelam; na mesma fatia a última escrita vence. **Campo novo = `FIELD_RE` + migration do CHECK**,
+  diferentes não se atropelam. `hp`, `shield`, `actions` e `conditions` sobem com `base` (a versão sobre a qual a edição
+  foi feita): o servidor recusa com 409 se outro aparelho gravou antes, e o cliente adota o valor da mesa e avisa
+  (`onConflict`). Uma subida por fatia de cada vez, senão o aparelho conflita consigo mesmo; confira com
+  `node scripts/check-combat-sync.mjs`. As demais fatias seguem "a última vence". **Campo novo = `FIELD_RE` + migration do CHECK**,
   senão o POST volta "Campo inválido" e o estado fica só no `localStorage`.
 - Chave entregue aos hooks: `"<slug>/<campo>"` (o serviço corta no primeiro `/`). Slug = nome normalizado (`charId.ts`),
   sem nível (level-up não pode orfanar o estado). `noCharKey` (slug vazio) não vai à rede.

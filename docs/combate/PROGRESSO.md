@@ -60,3 +60,13 @@ Testes: build e lint, check-rolls (23.901), check-combat completo, check-migrati
 - be50637 — validação no Brave headless a 320 px, modo local, com fichas publicadas reais (Thalos, Nathaniel, Cerosqualhanthallas) e feed e encontro simulados pela interceptação de rede (nenhum POST saiu do navegador). Blazing Bolt de 3 ações: três seletores, aviso de alvo repetido, envio com `shots` e `types`, três revisões na Iniciativa, o raio 1/3 aplicado (25 contra CA 20, 99 → 84) e os outros dois seguem pendentes. Force Barrage de 3 ações: dois projéteis em A e um em B viram duas revisões, A com a soma (6) em dano direto de força. Electric Arc com três alvos mostra o limite de 2 e vai sem vínculo. Conferido em EN e PT. Corrigidos o rótulo dos projéteis e o "e" do custo em inglês. Não foi teste com duas contas nem com o banco.
 
 Limitações conhecidas: cadeia, sobreposição, alvo variável (Heal) e salvaguarda não básica seguem pela revisão manual; habilidades e magias de criaturas ainda não usam a matriz; o primeiro raio leva o extra do jogador, então os demais raios ficam sem `types`.
+
+## Etapa 6: versão nas gravações comuns
+
+- 582b373 — a revisão de um ataque que já traz o d20 da ficha não oferece sortear outro.
+- d7d13bf e 2d96480 — o encontro sobe com `base`; o servidor grava com comparação no mesmo comando (`update … eq updated_at` ou `insert` na versão 0) e devolve 409 com a versão atual. O cliente reconcilia pelo fluxo de conflito existente. Sem `base`, a última escrita ainda vence (clientes em cache).
+- fc7d0a1, 322d41e e 3bc422e — `hp`, `shield`, `actions` e `conditions` do personagem também sobem com `base`, a versão em que a edição foi feita. Subida serializada por fatia, com a edição seguinte rebaseada na versão recém-gravada. No 409 o aparelho adota o valor da mesa e avisa: indicador de sincronia na ficha e toast na Iniciativa.
+
+Testes: check-combat (memória), `scripts/check-combat-sync.mjs` (cliente com fetch simulado), teste no banco em arton-1515 com mapa e slug `teste-*` apagados no fim (duas gravações simultâneas na mesma versão: exatamente uma grava, nos dois casos), check-auth completo. Não houve teste com dois aparelhos reais.
+
+Ainda falta na etapa 6: a aplicação transacional idempotente do resultado (PV, temporários, escudo, reação, memorial antes/depois) numa função do banco, com chave por impacto e grupo de dano, e o desfazer por evento compensatório entre aparelhos. Hoje a confirmação da revisão continua aplicando pelo caminho comum, agora protegido contra sobrescrita cega.

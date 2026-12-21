@@ -35,7 +35,9 @@
 
 ## O encontro na nuvem (`useEncounterCloud`, `services/encounters.ts`, `encounter-store.js`)
 
-- Um documento por (mesa, mapa); `map_key` '' = "Sem mapa". Última escrita vence; dois GMs veem o MESMO encontro.
+- Um documento por (mesa, mapa); `map_key` '' = "Sem mapa"; dois GMs veem o MESMO encontro. A subida leva `base` (o
+  `cloudAt` visto): o servidor só grava sobre ela e devolve 409 ao aparelho atrasado, que reconcilia (baixa e oferece
+  "Desfazer"). Pedido sem `base` (cliente antigo) ainda sobrescreve.
 - **Quem vence não depende de relógio**: `EncounterSync` (`pf2e:initiative:sync:<mapa>`) guarda o `updatedAt` visto e se
   houve mudança local. Nuvem vazia recebe; igual + mexido sobe; mudou + não mexido baixa; **mudou E mexido**: baixa e oferece
   "Desfazer" com a daqui. Encontro sem registro conta como mexido.
