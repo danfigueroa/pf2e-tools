@@ -2,7 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { Box, Button, CircularProgress, Tooltip, Typography } from '@mui/material'
 import { Sync as SyncIcon, CloudOff as OfflineIcon } from '@mui/icons-material'
 import { gold, status as statusColor } from '../../../theme/palette'
-import { getStatus, refresh, subscribeStatus } from '../../../services/tableState'
+import { getStatus, onConflict, refresh, subscribeStatus } from '../../../services/tableState'
 import { charSlug } from '../charId'
 import type { BuildInfo } from '../../../pathbuilder/types'
 import { VIEW_OK } from '../sheetAccess'
@@ -50,6 +50,12 @@ export const SyncStatus = ({ build }: Props) => {
         }
     }
 
+    // Edição recusada porque outro aparelho mudou a mesma fatia antes: o valor da mesa ficou na tela.
+    const slug = charSlug(build)
+    const [conflictAt, setConflictAt] = useState(0)
+    useEffect(() => onConflict((s) => { if (s === slug) setConflictAt(Date.now()) }), [slug])
+    const conflict = conflictAt > 0 && now - conflictAt < 60_000
+
     const offline = sync.phase === 'offline'
     const saving = sync.phase === 'saving'
     const loading = busy || sync.phase === 'loading'
@@ -58,7 +64,12 @@ export const SyncStatus = ({ build }: Props) => {
     let tone: string
     let hint: string
 
-    if (offline) {
+    if (conflict) {
+        label = tr('Mudou em outro aparelho', 'Changed on another device')
+        tone = statusColor.warning
+        hint = tr('Outro aparelho alterou PV, escudo, ações ou condições antes da sua alteração subir. A ficha mostra o valor da mesa; refaça a sua se ainda valer.',
+            'Another device changed HP, shield, actions or conditions before your change went up. The sheet shows the table\'s value; redo yours if it still applies.')
+    } else if (offline) {
         label = tr('Só neste aparelho', 'Only on this device')
         tone = statusColor.warning
         hint = tr('Sem contato com o servidor. As alterações ficam salvas aqui e sobem quando a conexão voltar.', 'No contact with the server. Changes are saved here and go up when the connection comes back.')

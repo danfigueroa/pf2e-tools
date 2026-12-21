@@ -169,6 +169,7 @@ export function loadCharacter(slug: string, force = false): Promise<Snapshot> {
                 if (entry.slug === slug) snapshot[entry.field] = entry.data
             }
             publishSnapshot(slug, snapshot)
+            loadedSlugs.add(slug)
             setStatus({
                 phase: 'idle',
                 lastSyncedAt: Date.now(),
@@ -225,8 +226,30 @@ export async function refresh(slug: string): Promise<void> {
 // --- Escrita ---------------------------------------------------------------
 
 const timers = new Map<string, ReturnType<typeof setTimeout>>()
-/** Valor mais recente por fatia; a última edição da janela é a que sobe. */
-const pending = new Map<string, { slug: string; field: string; data: unknown }>()
+/**
+ * Valor mais recente por fatia; a última edição da janela é a que sobe. `base` = a versão da mesa sobre a qual a
+ * edição foi feita (só nas fatias versionadas): o servidor recusa se outro aparelho gravou depois dela.
+ */
+const pending = new Map<string, { slug: string; field: string; data: unknown; base?: number }>()
+/** Fatias que o combate altera: gravação com versão. As demais seguem "a última vence". */
+const VERSIONED = new Set(['hp', 'shield', 'actions', 'conditions'])
+/** Personagens já lidos do servidor: fatia ausente neles é versão 0 (ainda não existe). */
+const loadedSlugs = new Set<string>()
+/** Uma subida por fatia de cada vez: a seguinte usa a versão que a anterior gravou. */
+const flushing = new Map<string, boolean>()
+
+function baseFor(slug: string, field: string): number | undefined {
+    if (!VERSIONED.has(field)) return undefined
+    const seen = lastSeen.get(`${slug}/${field}`)
+    return seen ?? (loadedSlugs.has(slug) ? 0 : undefined)
+}
+
+const conflictListeners = new Set<(slug: string, field: string) => void>()
+/** Uma edição daqui foi recusada porque outro aparelho mudou a mesma fatia antes: o valor da mesa ficou. */
+export function onConflict(listener: (slug: string, field: string) => void): () => void {
+    conflictListeners.add(listener)
+    return () => { conflictListeners.delete(listener) }
+}
 
 /**
  * Grava uma fatia. Otimista: o cache local é atualizado na hora e a subida é
@@ -244,7 +267,9 @@ export function saveField(slug: string, field: string, data: unknown): void {
     const id = `${slug}/${field}`
     fieldListeners.get(id)?.forEach((l) => l(data))
     noteChange(slug, field, data)
-    pending.set(id, { slug, field, data })
+    // Edições seguidas na mesma janela partem da mesma versão da mesa.
+    const previous = pending.get(id)
+    pending.set(id, { slug, field, data, base: previous ? previous.base : baseFor(slug, field) })
 
     const existing = timers.get(id)
     if (existing) clearTimeout(existing)
@@ -255,22 +280,34 @@ async function flush(id: string): Promise<void> {
     timers.delete(id)
     const entry = pending.get(id)
     if (!entry) return
+    if (flushing.get(id) !== undefined) { flushing.set(id, true); return }
+    flushing.set(id, false)
 
     setStatus({ phase: 'saving' })
     try {
         const r = await fetch(stateApi(), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', ...authHeaderNow() },
-            body: JSON.stringify({ char: entry.slug, field: entry.field, data: entry.data }),
+            body: JSON.stringify({ char: entry.slug, field: entry.field, data: entry.data,
+                ...(entry.base !== undefined ? { base: entry.base } : {}) }),
         })
+        if (r.status === 409) {
+            const current = await r.json() as { data?: unknown; updatedAt?: number }
+            if (pending.get(id) === entry) pending.delete(id)
+            adoptConflict(entry.slug, entry.field, current.data, current.updatedAt)
+            setStatus({ phase: 'idle', lastSyncedAt: Date.now() })
+            return
+        }
         if (!r.ok) throw new Error(String(r.status))
         const body = await r.json() as { storeReady?: boolean; updatedAt?: number }
         // A transmissão desta escrita (ou de uma anterior, atrasada) não pode
         // voltar a tela para trás.
         noteSeen(id, body.updatedAt)
         // Só descarta o pendente se ainda for o valor que subiu: uma edição
-        // durante a requisição precisa continuar na fila.
-        if (pending.get(id) === entry) pending.delete(id)
+        // durante a requisição precisa continuar na fila, agora sobre a versão que acabou de ser gravada.
+        const next = pending.get(id)
+        if (next === entry) pending.delete(id)
+        else if (next && next.base !== undefined && typeof body.updatedAt === 'number') next.base = body.updatedAt
         setStatus({
             phase: 'idle',
             lastSyncedAt: Date.now(),
@@ -279,7 +316,26 @@ async function flush(id: string): Promise<void> {
     } catch {
         // Fica pendente: a próxima edição da mesma fatia reagenda a subida.
         setStatus({ phase: 'offline' })
+    } finally {
+        const again = flushing.get(id)
+        flushing.delete(id)
+        if (again && pending.has(id)) void flush(id)
     }
+}
+
+/** A versão da mesa venceu: a tela volta a ela e quem ouve conflitos avisa. */
+function adoptConflict(slug: string, field: string, data: unknown, updatedAt: number | undefined) {
+    const id = `${slug}/${field}`
+    if (typeof updatedAt === 'number') lastSeen.set(id, updatedAt)
+    if (data !== undefined && data !== null) {
+        writeLocal(slug, field, data)
+        const snapshot = snapshots.get(slug)
+        if (snapshot) snapshot[field] = data
+        fieldListeners.get(id)?.forEach((l) => l(data))
+        noteChange(slug, field, data)
+        snapshotListeners.get(slug)?.forEach((l) => l({ [field]: data }))
+    }
+    conflictListeners.forEach((l) => l(slug, field))
 }
 
 /** Reenvia o que ficou pendente por falha de rede. */

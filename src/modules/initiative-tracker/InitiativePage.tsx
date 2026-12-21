@@ -27,7 +27,7 @@ import { useInitiativeRolls } from './useInitiativeRolls'
 import { useMapSync } from './useMapSync'
 import { EncounterMapPicker } from './components/EncounterMapPicker'
 import { deleteImage } from '../../services/images'
-import { loadCharacter } from '../../services/tableState'
+import { loadCharacter, onConflict } from '../../services/tableState'
 import { searchCreatures } from '../../services/creatures'
 import { sanitizeCompanions } from '../character-viewer/companions'
 import { npcFromCreature } from './importCharacter'
@@ -115,6 +115,11 @@ export const InitiativePage = () => {
     const [afflictionsFor, setAfflictionsFor] = useState<string | null>(null)
     const [persistentFor, setPersistentFor] = useState<string | null>(null)
     const [toast, setToast] = useState<{ text: string; action?: () => void; label?: string } | null>(null)
+    // PV, escudo, ações ou condições de um PC mudaram em outro aparelho antes desta gravação: o valor da mesa ficou.
+    useEffect(() => onConflict((slug) => setToast({
+        text: tr(`Mudou em outro aparelho: ${slug}. Confira os PV e refaça se ainda valer.`,
+            `Changed on another device: ${slug}. Check HP and redo it if it still applies.`),
+    })), [])
 
     // A iniciativa que o jogador rolou pela ficha vira a dele no encontro.
     useInitiativeRolls(state.combatants, useCallback((u) => {
