@@ -244,10 +244,14 @@ export function exportBuild(state: BuildState, compiled: Compiled, ctx: ExportCo
             spells: spellLists(state.spellcasting[key]?.prepared, name),
         })
     })
-    const focusTradition = compiled.casters[0]?.tradition ?? cls?.class?.casting?.traditions?.[0] ?? compiled.focus.tradition ?? null
-    const focusAttr = compiled.casters[0]?.attribute ?? compiled.keyAttribute ?? 'cha'
+    // Foco de classe que não conjura (CLASS_FOCUS: warden, qi, devoção) usa a tradição e o atributo dela, treinado com a
+    // primeira magia, mesmo com um conjurador de arquétipo; senão, o do conjurador.
+    const classFocus = compiled.focus.attribute
+    const focusTradition = classFocus ? compiled.focus.tradition ?? null : compiled.casters[0]?.tradition ?? cls?.class?.casting?.traditions?.[0] ?? compiled.focus.tradition ?? null
+    const focusAttr = compiled.focus.attribute ?? compiled.casters[0]?.attribute ?? compiled.keyAttribute ?? 'cha'
+    const focusRank = classFocus ? Math.max(1, pr.spell) : compiled.casters[0]?.rank ?? pr.spell
     const focus = focusTradition && (compiled.focus.spells.length || compiled.focus.cantrips.length)
-        ? { [focusTradition]: { [focusAttr]: { abilityBonus: mod[focusAttr], proficiency: (compiled.casters[0]?.rank ?? pr.spell) * 2, itemBonus: 0,
+        ? { [focusTradition]: { [focusAttr]: { abilityBonus: mod[focusAttr], proficiency: focusRank * 2, itemBonus: 0,
             focusCantrips: compiled.focus.cantrips.map((s) => s.name), focusSpells: compiled.focus.spells.map((s) => s.name) } } }
         : undefined
     // Magias de foco de classe sem conjuração (warden spells do Ranger, Player Core pg. 152): o rank de magia da classe

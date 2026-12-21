@@ -20,7 +20,7 @@ import { backgroundLoreChoice, compileSkills, featLoreGrant, subclassSkill, type
 import { adoptedAncestries, versatileParent } from './ancestryAccess'
 import { archetypeFamily, compileFeats, featHistory, ownedPredicate, rankTarget, slugOf, type TakenFeat } from './feats'
 import type { PrereqContext } from './prereqs'
-import { checkSpellChoices, compileArchetypeCasters, compileCasters, compileFocus, compileInnate, focusGrants, focusPoolExtras, FOCUS_TRADITION_CHOICE, type FocusInfo } from './spells'
+import { checkSpellChoices, compileArchetypeCasters, compileCasters, compileFocus, compileInnate, CLASS_FOCUS, focusGrants, focusPoolExtras, FOCUS_TRADITION_CHOICE, type FocusInfo } from './spells'
 import {
     ADVANCED_SCHOOL_SPELL, adjustedClass, archetypeOfSubclass, AVENGER, BLOODRAGER, chosenSubclasses, DEITY_SUBCLASSES, subclassAdjustedClass, CLASS_ARCHETYPE, CLASS_ARCHETYPES, PALATINE_DETECTIVE,
     QUICK_IDENTIFICATION, RUNELORD, selectedClassArchetype, WAR_MAGE,
@@ -1005,6 +1005,11 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         focus.traditionOptions = focusOptions
         focus.tradition = raw && 'value' in raw && focusOptions.includes(raw.value) ? raw.value : null
         if (!focus.tradition) pending.push({ key: 'focus-tradition', label: tr('Tradição das magias de foco', 'Focus spell tradition'), level: 1, missing: 1 })
+    }
+    const classFocus = CLASS_FOCUS[(cls?.name ?? '').toLowerCase()]
+    if (classFocus && (focus.spells.length || focus.cantrips.length)) {
+        focus.attribute = classFocus.attribute
+        if (classFocus.tradition) focus.tradition = classFocus.tradition
     }
 
     if (primary.length) {

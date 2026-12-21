@@ -138,6 +138,8 @@ export interface FocusInfo {
     /** Tradição das magias de foco de quem não conjura (Monk: divina ou oculta, escolha `focus-tradition`). */
     tradition?: string | null
     traditionOptions?: string[]
+    /** Atributo das magias de foco de classe que não conjura (`CLASS_FOCUS`). */
+    attribute?: AttributeKey
 }
 
 /**
@@ -145,6 +147,18 @@ export interface FocusInfo {
  * whether your qi spells are divine or occult" (Monk, Player Core 2 pg. 119 e a página da classe).
  */
 export const FOCUS_TRADITION_CHOICE: Record<string, string[]> = { monk: ['divine', 'occult'] }
+
+/**
+ * Magias de foco de classe que não conjura: tradição e atributo, treinado com a primeira. Ranger: "Your warden spells are
+ * primal spells … Your spellcasting attribute is Wisdom" (Player Core, Warden Spells); Monk: "your key spellcasting
+ * attribute is Wisdom", tradição à escolha (Player Core 2, Qi Spells); Champion: "Your devotion spells are divine spells.
+ * Your spellcasting attribute is Charisma" (Player Core 2, Devotion Spells).
+ */
+export const CLASS_FOCUS: Record<string, { tradition?: Tradition; attribute: AttributeKey }> = {
+    ranger: { tradition: 'primal', attribute: 'wis' },
+    monk: { attribute: 'wis' },
+    champion: { tradition: 'divine', attribute: 'cha' },
+}
 
 export interface FocusChoice {
     key: string

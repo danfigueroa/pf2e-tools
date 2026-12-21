@@ -4752,6 +4752,11 @@ function knownSpells(cls, type, tradition, perDay, level, source) {
   return void 0;
 }
 var FOCUS_TRADITION_CHOICE = { monk: ["divine", "occult"] };
+var CLASS_FOCUS = {
+  ranger: { tradition: "primal", attribute: "wis" },
+  monk: { attribute: "wis" },
+  champion: { tradition: "divine", attribute: "cha" }
+};
 var TIER_FEATS = {
   "feat-6099": "advanced",
   "feat-6108": "greater",
@@ -7427,6 +7432,11 @@ function compileSnapshot(state, baseCtx) {
     focus.tradition = raw && "value" in raw && focusOptions.includes(raw.value) ? raw.value : null;
     if (!focus.tradition) pending.push({ key: "focus-tradition", label: tr("Tradi\xE7\xE3o das magias de foco", "Focus spell tradition"), level: 1, missing: 1 });
   }
+  const classFocus = CLASS_FOCUS[(cls?.name ?? "").toLowerCase()];
+  if (classFocus && (focus.spells.length || focus.cantrips.length)) {
+    focus.attribute = classFocus.attribute;
+    if (classFocus.tradition) focus.tradition = classFocus.tradition;
+  }
   if (primary.length) {
     const extra = level >= 15 ? 2 : level >= 7 ? 1 : 0;
     focus.points = Math.min(3, Math.max(focus.points + extra, primary.length));
@@ -7826,11 +7836,13 @@ function exportBuild(state, compiled, ctx) {
       spells: spellLists(state.spellcasting[key]?.prepared, name)
     });
   });
-  const focusTradition = compiled.casters[0]?.tradition ?? cls?.class?.casting?.traditions?.[0] ?? compiled.focus.tradition ?? null;
-  const focusAttr = compiled.casters[0]?.attribute ?? compiled.keyAttribute ?? "cha";
+  const classFocus = compiled.focus.attribute;
+  const focusTradition = classFocus ? compiled.focus.tradition ?? null : compiled.casters[0]?.tradition ?? cls?.class?.casting?.traditions?.[0] ?? compiled.focus.tradition ?? null;
+  const focusAttr = compiled.focus.attribute ?? compiled.casters[0]?.attribute ?? compiled.keyAttribute ?? "cha";
+  const focusRank = classFocus ? Math.max(1, pr.spell) : compiled.casters[0]?.rank ?? pr.spell;
   const focus = focusTradition && (compiled.focus.spells.length || compiled.focus.cantrips.length) ? { [focusTradition]: { [focusAttr]: {
     abilityBonus: mod[focusAttr],
-    proficiency: (compiled.casters[0]?.rank ?? pr.spell) * 2,
+    proficiency: focusRank * 2,
     itemBonus: 0,
     focusCantrips: compiled.focus.cantrips.map((s) => s.name),
     focusSpells: compiled.focus.spells.map((s) => s.name)
