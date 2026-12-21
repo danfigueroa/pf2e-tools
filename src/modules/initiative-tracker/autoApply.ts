@@ -16,7 +16,7 @@ import type { CombatantView } from './types'
 const FLAT_CHECK = ['concealed', 'hidden', 'undetected', 'invisible']
 
 export type AutoResult =
-    | { ok: true; entries: DamageEntry[]; lines: Array<{ name: string; degree?: Degree; final: number }> }
+    | { ok: true; entries: DamageEntry[]; lines: Array<{ id: string; name: string; degree?: Degree; final: number }> }
     | { ok: false; reason: string }
 
 const fail = (reason: string): AutoResult => ({ ok: false, reason })
@@ -31,7 +31,7 @@ export function autoResolve(roll: TableRoll, views: ReadonlyMap<string, Combatan
     if (!type || type === 'untyped' || !(DAMAGE_TYPES as readonly string[]).includes(type)) return fail(tr('tipo de dano a conferir', 'damage type to check'))
     const targets = t.ids.map((id) => views.get(id))
     if (!targets.length || targets.some((v) => !v)) return fail(tr('alvo fora do encontro', 'target not in the encounter'))
-    const lines: Array<{ name: string; degree?: Degree; final: number }> = []
+    const lines: Array<{ id: string; name: string; degree?: Degree; final: number }> = []
     const entries: DamageEntry[] = []
     for (const view of targets as CombatantView[]) {
         if (view.current <= 0) return fail(tr('alvo já caído', 'target already down'))
@@ -49,7 +49,7 @@ export function autoResolve(roll: TableRoll, views: ReadonlyMap<string, Combatan
             return fail(tr('sem teste conhecido', 'no known check'))
         }
         const final = computeDamage({ amount, type, outcome: 'none' }, view.defense).final
-        lines.push({ name: view.combatant.name, degree, final })
+        lines.push({ id: view.combatant.id, name: view.combatant.name, degree, final })
         if (final > 0) entries.push({ view, amount: final })
     }
     return { ok: true, entries, lines }
@@ -85,7 +85,7 @@ export function autoResolveSave(roll: TableRoll, views: ReadonlyMap<string, Comb
     if (t.combatId !== combatId) return fail(tr('fora deste combate', 'outside this combat'))
     const type = t.damageType ?? uniformType(roll)
     if (!type || type === 'untyped' || !(DAMAGE_TYPES as readonly string[]).includes(type)) return fail(tr('tipo de dano a conferir', 'damage type to check'))
-    const lines: Array<{ name: string; degree?: Degree; final: number }> = []
+    const lines: Array<{ id: string; name: string; degree?: Degree; final: number }> = []
     const entries: DamageEntry[] = []
     for (const id of t.ids) {
         const view = views.get(id)
@@ -99,7 +99,7 @@ export function autoResolveSave(roll: TableRoll, views: ReadonlyMap<string, Comb
         const adjusted = adjustSaveDegree(rolled, save.key, view.combatant.kind === 'pc' ? view.combatant.saveFeatures : [], pc)
         if (adjusted.review) return fail(adjusted.review === 'features' ? tr('características de salvaguarda desconhecidas', 'unknown save features') : adjusted.review)
         const final = computeDamage({ amount: roll.damage.total, type, outcome: adjusted.degree }, view.defense).final
-        lines.push({ name: view.combatant.name, degree: adjusted.degree, final })
+        lines.push({ id: view.combatant.id, name: view.combatant.name, degree: adjusted.degree, final })
         if (final > 0) entries.push({ view, amount: final })
     }
     return { ok: true, entries, lines }

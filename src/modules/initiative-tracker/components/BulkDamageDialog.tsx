@@ -26,6 +26,7 @@ import {
 import { gold, HP_COLOR, rule, ink, parchment, SHIELD_COLOR, HP_HOVER } from '../../../theme'
 import { BLOCKABLE_TYPES, isBroken } from '../../character-viewer/shield'
 import { DAMAGE_TYPES, damageTypeLabel } from '../defenses'
+import type { Degree } from '../resolution'
 import { computeDamage, describeDamage, OUTCOME_LABELS, type SaveOutcome } from '../damage'
 import type { CombatantView } from '../types'
 import { tr } from '../../../i18n'
@@ -40,7 +41,9 @@ interface Props {
      * refaz a conta do bloqueio (`view.blockDamage`) para gastar o escudo junto.
      * `destructive` é o Destructive Block.
      */
-    onApply: (entries: Array<{ view: CombatantView; amount: number; blockFrom?: number; destructive?: boolean }>) => void
+    onApply: (entries: Array<{ view: CombatantView; amount: number; blockFrom?: number; destructive?: boolean }>,
+        /** Todos os alvos, inclusive os que não tomaram dano: o grau e o dano aplicado, para o resultado público. */
+        summary: Array<{ id: string; degree?: Degree; damage: number }>) => void
 }
 
 /** Botões curtos: no celular "Sucesso crítico" não cabe em quatro colunas. */
@@ -121,7 +124,7 @@ export const BulkDamageDialog = ({ open, onClose, targets, onApply, proposal }: 
             amount: r.breakdown.final,
             blockFrom: r.blocking ? r.breakdown.final + r.breakdown.blocked : undefined,
             destructive: r.destructive,
-        })))
+        })), rows.map(r => ({ id: r.view.combatant.id, degree: r.result?.degree, damage: r.breakdown.final })))
         reset()
         onClose()
     }

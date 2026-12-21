@@ -3,6 +3,7 @@ import { autoResolve, autoResolveSave, basicSave, npcSaveBonus, type AutoResult,
 import type { Degree } from './resolution'
 import type { TableRoll } from '../../dice/tableRoll'
 import { fetchRollSaves, onSaveActivity } from '../../services/combatSaves'
+import { noteCombatResult } from '../../services/combatResults'
 import { OUTCOME_LABELS } from './damage'
 import { onRollArrival } from '../../services/rolls'
 import { applyKey, planDamage, type DamageEntry } from './damagePlan'
@@ -84,7 +85,7 @@ function describeAutoDamage(event: AutoDamage): string {
 const AUTO_KEY = 'pf2e:initiative:auto-apply'
 
 /** "Ogro (sucesso) −12, Goblin (falha crítica) −50": o aviso da aplicação automática. */
-const summarize = (lines: Array<{ name: string; degree?: Degree; final: number }>) =>
+const summarize = (lines: Array<{ id: string; name: string; degree?: Degree; final: number }>) =>
     lines.map(l => `${l.name}${l.degree ? ` (${OUTCOME_LABELS[l.degree].toLowerCase()})` : ''} −${l.final}`).join(', ')
 
 export const InitiativePage = () => {
@@ -427,7 +428,15 @@ export const InitiativePage = () => {
      * personagens juntos e guarda o inverso para o desfazer entre aparelhos. A mesma rolagem não aplica duas vezes,
      * nem de dois aparelhos. Sem banco, sem rede ou fora de um mapa salvo, cai no caminho de sempre (com versão).
      */
-    const applyReviewed = async (entries: DamageEntry[], id: string): Promise<'applied' | 'local' | 'duplicate' | 'conflict' | 'empty'> => {
+    type Summary = Array<{ id: string; degree?: Degree; damage: number }>
+    const applyReviewed = async (entries: DamageEntry[], id: string, summary?: Summary): Promise<'applied' | 'local' | 'duplicate' | 'conflict' | 'empty'> => {
+        const outcome = await applyTransactional(entries, id)
+        // A mesa vê nome, grau e dano aplicado (também do erro, que não grava nada).
+        const key = applyKey(id)
+        if (key && summary?.length && (outcome === 'applied' || outcome === 'empty')) void noteCombatResult(key, summary)
+        return outcome
+    }
+    const applyTransactional = async (entries: DamageEntry[], id: string): Promise<'applied' | 'local' | 'duplicate' | 'conflict' | 'empty'> => {
         const key = applyKey(id)
         if (!isGm || !isSupabaseConfigured || !key || !(await cloud.settle())) { applyDamage(entries); return 'local' }
         await flushPending()
@@ -480,7 +489,8 @@ export const InitiativePage = () => {
     const autoQueue = useRef(Promise.resolve())
     const autoApplyResolved = useCallback(async (proposal: TableRoll, resolved: Extract<AutoResult, { ok: true }>) => {
         setReviewed(rememberReview(proposal.id, reviewedRolls()))
-        const outcome = resolved.entries.length ? await applyRef.current(resolved.entries, proposal.id) : 'empty'
+        const summary = resolved.lines.map(l => ({ id: l.id, degree: l.degree, damage: l.final }))
+        const outcome = await applyRef.current(resolved.entries, proposal.id, summary)
         if (outcome === 'applied' || outcome === 'local' || outcome === 'empty') {
             setToast({ text: tr(`Automático · ${proposal.title}: ${summarize(resolved.lines)}.`, `Automatic · ${proposal.title}: ${summarize(resolved.lines)}.`) })
         }
@@ -809,7 +819,7 @@ export const InitiativePage = () => {
                 open={dialog === 'damage' && (!proposal || proposal.targeting?.combatId === state.combatId)}
                 onClose={() => { setProposal(undefined); setDialog(null) }}
                 targets={targets}
-                onApply={entries => {
+                onApply={(entries, summary) => {
                     if (proposal && 'at' in proposal) {
                         if (reviewedRolls().includes(proposal.id)) {
                             setToast({ text: tr('Rolagem já conferida neste aparelho.', 'Roll already reviewed on this device.') })
@@ -817,7 +827,7 @@ export const InitiativePage = () => {
                             return
                         }
                         setReviewed(rememberReview(proposal.id, reviewed))
-                        void applyReviewed(entries, proposal.id)
+                        void applyReviewed(entries, proposal.id, summary)
                         return
                     }
                     applyDamage(entries)

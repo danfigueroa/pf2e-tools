@@ -170,6 +170,7 @@ export function useTargetChecks(targets: CombatantView[], setAmount: (v: string)
             fields,
             amount: !degree ? 0 : attack ? strikeDamage(degree, amount, crit ? Number(crit) : undefined) : amount,
             outcome: !attack && degree ? degree : 'none' as const,
+            degree: degree || undefined,
         }
     }
     return { manual, attack, controls, resolve, reset: () => select('direct') }
