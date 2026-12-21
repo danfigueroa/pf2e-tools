@@ -58,3 +58,5 @@ O Redis e o Vercel Blob saíram; os stores do servidor mantiveram as mesmas fun�
 - **Conexão direta**: `db.<ref>.supabase.co` é só IPv6; fora daqui use o pooler em modo sessão,
   `aws-1-sa-east-1.pooler.supabase.com:5432` (o `aws-0` recusa). A CLI mascara a chave secreta sem `--reveal`.
 - O `.env` local tem as chaves de **produção**: teste na mesa `arton-1515` com slugs `teste-*` e apague.
+
+- Trate `combat_actions.phase = 'captured'` só como registro da rolagem. Nunca reaplique dano de capturas ao reconectar. Valide o vínculo com `check-migrations.mjs --combat` dentro do rollback.

@@ -354,3 +354,5 @@ O custo vem da **própria AON** (`actions`, `traits`, `trigger`, `frequency`, e 
 
 - Guarde favoritos em `SheetFavorites` por mesa, conta e personagem no aparelho. Filtre somente as linhas exibidas no mapa para preservar índices de conjuradores, totais de espaços e custos das ações.
 - Trate as magias de rank do bloco espontâneo de aparições do Animist como assinaturas até a vaga de Supreme Incarnation e preserve a reserva de foco da classe, porque o Pathbuilder pode omitir assinaturas e os Pontos de Foco sobem no 7º e 15º níveis (War of Immortals pg. 10–12).
+
+- Mantenha a escolha de alvo opcional e restrita à abertura do diálogo e ao combate. Não anexe os mesmos alvos a um ataque com vários raios sem atribuição por raio.
