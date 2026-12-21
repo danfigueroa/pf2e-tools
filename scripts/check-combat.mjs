@@ -195,3 +195,14 @@ console.log('Revisão por raio e tipos por parcela OK')
     assert.equal(client['magic missile'][3], 1)
     console.log('Regras de alvo da ficha OK')
 }
+{
+    const { autoHit } = await import('../src/modules/initiative-tracker/resolution.ts')
+    const part = n => ({ total: n, dice: [], flat: n })
+    const roll = { id: 'f', at: 1, by: 'X', title: 'Force Barrage', slug: 's',
+        damage: { total: 21, parts: [4, 3, 3, 4, 3, 4].map(part) },
+        targeting: { combatId: crypto.randomUUID(), ids: ['a', 'b'], shots: ['a', 'a', 'a', 'a', 'b', 'b'], types: Array(6).fill('force') } }
+    const split = expandRays(roll)
+    assert.deepEqual(split.map(r => [r.targeting.ids[0], r.damage.total, r.targeting.damageType, autoHit(r)]), [['a', 14, 'force', true], ['b', 7, 'force', true]])
+    assert.deepEqual(expandRays({ ...roll, targeting: { ...roll.targeting, shots: ['a'] } }), [])
+    console.log('Revisão de projéteis por alvo OK')
+}

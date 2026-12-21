@@ -3,7 +3,7 @@ import { rememberReview, reviewedRolls } from './reviewedRolls'
 import { useTableRolls } from '../../services/rolls'
 import { useRole } from '../../services/auth'
 import { monsterAttack, type DamageProposal } from './monsterAttack'
-import { expandRays, recentDamage } from './resolution'
+import { autoHit, expandRays, recentDamage } from './resolution'
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import {
     Box,
@@ -253,7 +253,8 @@ export const InitiativePage = () => {
         r.targeting && r.targeting.combatId === state.combatId && !reviewed.includes(r.id)
         && r.targeting.ids.every(id => viewsById.has(id))
         && state.combatants.some(c => c.kind === 'pc' && c.slug === r.slug)
-        && recentDamage([r], !!r.check, Date.now()).length > 0) : []
+        && (autoHit(r) ? Date.now() - r.at <= 600_000 && !!r.damage && r.damage.total > 0
+            : recentDamage([r], !!r.check, Date.now()).length > 0)) : []
     const active = state.combatants.find((c) => c.id === state.activeId) ?? null
     const { next, wraps } = peekNext(state)
 

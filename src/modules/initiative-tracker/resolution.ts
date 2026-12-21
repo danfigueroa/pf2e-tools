@@ -38,6 +38,7 @@ export function uniformType(roll: Pick<Roll, 'damage' | 'targeting'>): string | 
  */
 export function expandRays(roll: Roll): Roll[] {
     const { rays, targeting } = roll
+    if (!rays && targeting?.shots && roll.damage && !roll.check) return groupShots(roll)
     if (!rays) return [roll]
     if (!targeting?.shots || targeting.shots.length !== rays.length) return []
     return rays.map((ray, i) => {
@@ -49,6 +50,29 @@ export function expandRays(roll: Roll): Roll[] {
         return type ? { ...one, targeting: { ...one.targeting, damageType: type } } : one
     })
 }
+
+/**
+ * Projéteis automáticos (Force Barrage): uma revisão por alvo com a soma das parcelas dele, antes de qualquer
+ * mitigação (Player Core pg. 332). Sem teste: o diálogo aplica o dano direto.
+ */
+function groupShots(roll: Roll): Roll[] {
+    const { targeting, damage } = roll
+    if (!targeting?.shots || !damage || targeting.shots.length !== damage.parts.length) return []
+    return targeting.ids.map((id, i) => {
+        const indexes = targeting.shots!.flatMap((shot, j) => (shot === id ? [j] : []))
+        const parts = indexes.map(j => damage.parts[j])
+        const types = targeting.types ? indexes.map(j => targeting.types![j]) : undefined
+        const total = parts.reduce((n, p) => n + p.total, 0)
+        const one = { ...roll, id: `${roll.id}.${i + 1}`, damage: { parts, total },
+            sub: [roll.sub, `${indexes.length}×`].filter(Boolean).join(' · '),
+            targeting: { combatId: targeting.combatId, ids: [id], ...(types ? { types } : {}) } }
+        const type = uniformType(one)
+        return type ? { ...one, targeting: { ...one.targeting, damageType: type } } : one
+    })
+}
+
+/** Rolagem de projéteis já agrupada por alvo: sem ataque nem salvaguarda. */
+export const autoHit = (roll: Pick<Roll, 'check' | 'damage' | 'rays'>) => !roll.rays && !roll.check && !!roll.damage && !roll.damage.basic
 
 /** O feed antigo não identifica tipos canônicos. O mestre confere o tipo e a CD. */
 export function recentDamage(rolls: readonly Roll[], attack: boolean, now: number) {
