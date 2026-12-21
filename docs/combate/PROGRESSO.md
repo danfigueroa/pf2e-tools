@@ -42,3 +42,5 @@ Build e lint passaram, check-rolls passou com 23.873 verificações e check-comb
 
 - 94f71cf — documentação das respostas compartilhadas, escudo e reversão local.
 - 1a06eab — [Magias com múltiplos alvos](MAGIAS.md) amplia as etapas 4–8. Começar pela matriz de cobertura do catálogo completo, incluindo suplementos, variantes e elevação. Os oito exemplos da AON são casos de teste. A relação entre disparo, alvo, teste e dano precisa ser implementada antes de habilitar o vínculo de vários raios. A seleção de áreas básicas já existe na forma de lista. Geometria, cadeias e agrupamento de projéteis continuam planejados.
+
+- 9afc356 — registro da ampliação do plano de magias. Para iniciar outra sessão, leia o [guia de retomada](RETOMADA.md).
