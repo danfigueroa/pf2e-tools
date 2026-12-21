@@ -40,11 +40,33 @@ export function legacyLinks(entries: RuleEntry[]): RemasterLink[] {
     return [...links.values()]
 }
 
+const GENERIC_TYPES = new Set(['feat', 'class-feature', 'feature', 'action', 'spell', 'item', 'equipment'])
+
 /** O seletor: Remaster, conteúdo da mesa e o legado sem sucessor Remaster de livro não vetado (o legado vale enquanto o Remaster não o substituir). */
 export function pickerEditions(entries: RuleEntry[], rules: MesaRules | null, exceptions?: ReadonlySet<string>): RuleEntry[] {
     const replaced = new Set(legacyLinks(entries).map((row) => row.id))
-    return entries.filter((e) => e.remaster || e.source.id === 'mesa' ||
-        (!e.superseded && !replaced.has(e.id) && (exceptions?.has(e.id) || !rules || allowsLegacyBook(rules, e.source.id))))
+    // A AON não liga o legado ao sucessor em todo tipo (ways e inovações do Guns & Gears Remastered, eidolons e estudos
+    // híbridos do Impossible Magic, kits do Player Core): o Remaster homônimo do mesmo tipo também substitui.
+    // Só nas opções de classe com tipo próprio: "Weapon Expertise" de duas classes é a mesma palavra, não a mesma regra.
+    const byName = (e: RuleEntry) => (e.type && !GENERIC_TYPES.has(e.type) ? `${e.type}|${e.name.toLowerCase()}` : undefined)
+    const remastered = new Set(entries.filter((e) => e.remaster && e.source.id !== 'mesa').map(byName).filter(Boolean))
+    for (const e of entries) if (!e.remaster && remastered.has(byName(e))) replaced.add(e.id)
+    // A mesma regra reimpressa em dois livros Remaster vira dois documentos na AON (Time e The Unseen Broker: Divine
+    // Mysteries e Dark Archive Remastered): fica o mais recente, de id maior.
+    const aonNumber = (e: RuleEntry) => Number(/-(\d+)$/.exec(e.aon.id ?? '')?.[1] ?? 0)
+    const newest = new Map<string, RuleEntry>()
+    const reprinted = new Set<string>()
+    for (const e of entries) {
+        const key = byName(e)
+        if (!e.remaster || e.source.id === 'mesa' || !key) continue
+        const kept = newest.get(key)
+        if (!kept) { newest.set(key, e); continue }
+        const [older, newer] = aonNumber(e) > aonNumber(kept) ? [kept, e] : [e, kept]
+        reprinted.add(older.id)
+        newest.set(key, newer)
+    }
+    return entries.filter((e) => !reprinted.has(e.id) && (e.remaster || e.source.id === 'mesa' ||
+        (!e.superseded && !replaced.has(e.id) && (exceptions?.has(e.id) || !rules || allowsLegacyBook(rules, e.source.id)))))
 }
 
 /** Percorra só campos de referência. Chaves de instância, qualificadores, texto livre e histórico são do jogador. */

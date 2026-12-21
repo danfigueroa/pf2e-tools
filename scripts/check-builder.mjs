@@ -536,6 +536,13 @@ console.log('F9.10: vínculos da AON nos pacotes')
     expect('seletor omite o legado substituído e mantém homônimo sem vínculo', [offer(settings).includes('feat:feat-1'), offer(settings).includes(old.id)], [false, true])
     expect('legado sem sucessor vale por padrão, inclusive sem as regras carregadas; o veto o tira', [offer(noBooks).includes(old.id), offer(null).includes(old.id), offer({ ...noBooks, sources: { allow: [], deny: [old.source.id] } }).includes(old.id)], [true, true, false])
     expect('exceção do personagem libera o livro vetado para esta escolha', offer({ ...noBooks, sources: { allow: [], deny: [old.source.id] } }, new Set([old.id])).includes(old.id), true)
+    // Way of the Drifter: G&G (way-7, legado) e G&G Remastered (way-1) sem vínculo na AON; Time: o mesmo mistério Remaster
+    // em Divine Mysteries (mystery-22) e Dark Archive Remastered (mystery-23).
+    const opt = (id, type, name, remaster) => ({ id: `${type}:${id}`, type, name, remaster, source: { id: remaster ? remasterBook : legacyBook }, aon: { id } })
+    const ways = [opt('way-1', 'way', 'Way of the Drifter', true), opt('way-7', 'way', 'Way of the Drifter', false), opt('way-8', 'way', 'Way of the Pistolero', false)]
+    expect('seletor: o Remaster homônimo do mesmo tipo substitui o legado sem vínculo', pickerEditions(ways, null).map((e) => e.id), ['way:way-1', 'way:way-8'])
+    expect('seletor: a reimpressão Remaster fica só a mais recente', pickerEditions([opt('mystery-22', 'mystery', 'Time', true), opt('mystery-23', 'mystery', 'Time', true)], null).map((e) => e.id), ['mystery:mystery-23'])
+    expect('seletor: característica genérica homônima não se substitui', pickerEditions([opt('class-feature-1', 'class-feature', 'Weapon Expertise', true), opt('class-feature-2', 'class-feature', 'Weapon Expertise', true)], null).length, 2)
     expect('pacote anterior usa legacy_id e rejeita referência a outra categoria', legacyLinks([revised, { ...revised, id: 'feat:feat-12', replaces: 'class-1' }]).map((l) => l.id), ['feat:feat-1'])
 
     const legacy = 'spell:spell-1', next = 'spell:spell-2'
