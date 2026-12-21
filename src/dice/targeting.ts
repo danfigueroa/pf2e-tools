@@ -1,0 +1,24 @@
+export interface Targeting {
+    combatId: string
+    ids: string[]
+    damageType?: string
+    save?: 'fortitude' | 'reflex' | 'will'
+    dc?: number
+}
+
+/** Só as formas inequívocas. Um texto com duas defesas fica para o mestre. */
+export function basicDefense(text: string | undefined): Targeting['save'] {
+    const value = text?.trim().toLowerCase()
+    if (!value) return undefined
+    if (/^(basic reflex|reflexos básic[oa]s?)$/.test(value)) return 'reflex'
+    if (/^(basic fortitude|fortitude básic[oa])$/.test(value)) return 'fortitude'
+    if (/^(basic will|vontade básic[oa])$/.test(value)) return 'will'
+}
+
+export function physicalType(label: string): string | undefined {
+    switch (label.toLowerCase()) {
+        case 'contundente': case 'bludgeoning': return 'bludgeoning' // i18n-ok
+        case 'perfurante': case 'piercing': return 'piercing' // i18n-ok
+        case 'cortante': case 'slashing': return 'slashing' // i18n-ok
+    }
+}

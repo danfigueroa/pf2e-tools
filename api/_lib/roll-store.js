@@ -141,6 +141,13 @@ export function sanitizeRoll(r) {
       || !out.slug || out.initiative || out.rays || !out.damage
       || (out.check ? t.ids.length !== 1 || out.damage.basic : !out.damage.basic)) return null
     out.targeting = { combatId: t.combatId, ids: [...t.ids] }
+    if (out.damage.parts.length === 1 && typeof t.damageType === 'string' && /^[a-z]{2,24}$/.test(t.damageType)) {
+      out.targeting.damageType = t.damageType
+    }
+    if (out.damage.basic && (t.save === 'reflex' || t.save === 'fortitude' || t.save === 'will')) {
+      out.targeting.save = t.save
+      if (typeof t.dc === 'number' && Number.isInteger(t.dc) && t.dc > 0 && t.dc <= 999) out.targeting.dc = t.dc
+    }
   }
 
   if (r.free !== undefined) {

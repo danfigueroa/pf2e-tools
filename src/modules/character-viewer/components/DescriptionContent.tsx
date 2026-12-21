@@ -599,7 +599,7 @@ const SpellRollButton = ({ spell, caster, castRank, name, cast, onRoll }: {
         <Button
             variant="contained"
             startIcon={<DiceIcon />}
-            onClick={() => onRoll({ kind: 'spell', name, attack: caster?.attackInfo ?? null, spell, castRank, psychic: caster?.psychic, cast })}
+            onClick={() => onRoll({ kind: 'spell', name, dc: caster?.dc, attack: caster?.attackInfo ?? null, spell, castRank, psychic: caster?.psychic, cast })}
             sx={{ mb: 2, minHeight: 48, borderRadius: 2, fontWeight: 700 }}
             fullWidth
         >

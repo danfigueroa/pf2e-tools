@@ -403,6 +403,11 @@ for (let i = 0; i < 200; i++) {
         for (const ids of [[], ['a', 'b'], [''], [1], ['a', 'a']]) ok(!target(ids), 'golpe recusa alvos inválidos')
         const area = { ...strike, check: undefined, damage: { ...strike.damage, basic: true } }
         ok(sanitize({ ...area, targeting: { combatId, ids: ['a', 'b'] } })?.targeting?.ids.length === 2, 'área preserva alvos')
+        const basic = sanitize({ ...area, damage: { ...area.damage, parts: area.damage.parts.slice(0, 1) },
+            targeting: { combatId, ids: ['a'], save: 'reflex', dc: 30, damageType: 'fire' } })
+        eq(basic.targeting.save, 'reflex', 'salvaguarda estruturada')
+        eq(basic.targeting.dc, 30, 'CD da ficha')
+        eq(basic.targeting.damageType, 'fire', 'tipo de dano da área')
         ok(!sanitize({ ...area, targeting: { combatId, ids: ['a', 'a'] } }), 'área recusa duplicata')
     }
 }

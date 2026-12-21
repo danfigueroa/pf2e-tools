@@ -22,12 +22,12 @@ function field(label: string, value: string, change: (v: string) => void, signed
 }
 
 export function useTargetChecks(targets: CombatantView[], setAmount: (v: string) => void, proposal?: DamageProposal) {
-    const [mode, setMode] = useState<Mode>(proposal?.check ? 'strike' : proposal ? 'choose' : 'direct')
+    const [mode, setMode] = useState<Mode>(proposal?.check ? 'strike' : proposal ? proposal.targeting?.save ?? 'choose' : 'direct')
     const [checks, setChecks] = useState<Record<string, Check>>(() =>
         proposal?.check && targets.length === 1 ? {
             [targets[0].combatant.id]: { die: String(proposal.check.d20), bonus: String(proposal.check.mod) },
         } : {})
-    const [dc, setDc] = useState('')
+    const [dc, setDc] = useState(proposal?.targeting?.dc ? String(proposal.targeting.dc) : '')
     const [crit, setCrit] = useState(proposal?.damage?.crit ? String(proposal.damage.crit.total) : '')
     const { rolls } = useTableRolls()
     const [source, setSource] = useState('')

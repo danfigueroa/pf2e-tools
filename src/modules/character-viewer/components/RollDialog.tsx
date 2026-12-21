@@ -1,3 +1,4 @@
+import { basicDefense, physicalType } from '../../../dice/targeting'
 import { useCombatTargets } from './useCombatTargets'
 import { useRollerIdentity } from '../playerDice'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -124,6 +125,7 @@ export type RollRequest =
     | { kind: 'unarmed'; attack: UnarmedAttack; nickname?: string; preset?: StrikePreset }
     | {
         kind: 'spell'
+        dc?: number
         name: string
         /** `null` = o bloco não tem os números do ataque. */
         attack: SpellAttackInfo | null
@@ -888,7 +890,9 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
     const actionCostNow = asReaction ? 0 : spellstriking || aiming ? 2 : 1
     // O Flurry e o Ki Strike são ações próprias (não são "Golpe ou Andar"): a ação extra do Acelerado não os paga.
     const targets = useCombatTargets(who.slug, flurrying || spellstriking ? null : 'strike')
-    const send = useSend(mythicPoints, onClose, targets.targeting)
+    const send = useSend(mythicPoints, onClose, targets.targeting && {
+        ...targets.targeting, damageType: physicalType(strike.damageType),
+    })
     const actionKind: ActionKind = spellstriking || aiming || flurrying || kiOn ? 'any' : 'move-attack'
     // Aplicar o veneno custa 1 ação à parte (paga primeiro, de qualquer tipo); o Golpe vem depois.
     // Uma atividade que inclui o Golpe (Sudden Charge, Vicious Swing…) já o pagou: este Golpe não cobra.
@@ -1523,7 +1527,6 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
     const maxRays = variant?.rays ?? 1
     const rayCount = Math.min(rayChoice ?? maxRays, maxRays)
     const targets = useCombatTargets(who.slug, hasAttack ? (rayCount === 1 ? 'strike' : null) : basic ? 'area' : null)
-    const send = useSend(mythicPoints, onClose, targets.targeting)
     const spellActions = range ? (nActions ?? range.min) : spell ? (actionCost(spell.actions) ?? 0) : 0
     const lackingSpell = actions.missing(spellActions)
     // Rolar também CONJURA: paga as ações e o recurso (slot, foco, Ponto Mítico). Marcar o slot
@@ -1611,6 +1614,12 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
     const [diceValid, setDiceValid] = useState(true)
     const extraTarget = chosen.find((c) => (c.kind === 'damage' || c.kind === 'healing') && !c.persistent)
     const userExtra = extraTarget ? extraSpellComponents(extraTarget.kind, extraDice, damageAdjust) : []
+    const send = useSend(mythicPoints, onClose, targets.targeting && {
+        ...targets.targeting,
+        save: basic ? basicDefense(spell?.defense ?? undefined) : undefined,
+        dc: basic ? request.dc : undefined,
+        damageType: extraTarget?.kind === 'damage' && extraTarget.types.length === 1 ? extraTarget.types[0] : undefined,
+    })
 
     const sub = [
         castRank != null ? `rank ${castRank}` : null,

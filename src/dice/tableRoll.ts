@@ -1,3 +1,4 @@
+import type { Targeting } from './targeting'
 import { tr } from '../i18n'
 // A rolagem que viaja pela mesa: a ficha rola, o feed (`services/rolls.ts`)
 // leva, e todo aparelho aberto na plataforma mostra — no Mapa, numa ficha, na
@@ -88,7 +89,7 @@ export interface TableRoll {
     /** O jogador marcou este teste como a iniciativa dele: a Iniciativa aplica o total. */
     initiative?: true
     /** Escolha da ficha, sem números privados. Não autoriza escrita de PV. */
-    targeting?: { combatId: string; ids: string[] }
+    targeting?: Targeting
     /** Uso de um poder sem dado (dádiva de relíquia, ativação): o cartão mostra só este texto, no mesmo quadro das rolagens. */
     use?: { text: string; /** A regra do poder (até 700 caracteres). */ desc?: string }
 }
@@ -221,6 +222,13 @@ export function sanitizeTableRoll(raw: unknown): TableRoll | null {
             || !out.slug || out.initiative || out.rays || !out.damage
             || (out.check ? t.ids.length !== 1 || out.damage.basic : !out.damage.basic)) return null
         out.targeting = { combatId: t.combatId, ids: [...t.ids] }
+        if (out.damage.parts.length === 1 && typeof t.damageType === 'string' && /^[a-z]{2,24}$/.test(t.damageType)) {
+            out.targeting.damageType = t.damageType
+        }
+        if (out.damage.basic && (t.save === 'reflex' || t.save === 'fortitude' || t.save === 'will')) {
+            out.targeting.save = t.save
+            if (typeof t.dc === 'number' && Number.isInteger(t.dc) && t.dc > 0 && t.dc <= 999) out.targeting.dc = t.dc
+        }
     }
 
     if (r.free !== undefined) {
