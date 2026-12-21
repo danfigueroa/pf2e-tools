@@ -119,6 +119,14 @@ begin
     if answer #>> array['0','public',rid||'.1','0','name'] <> 'Ogro' or answer #>> array['0','public',rid||'.1','1','damage'] <> '0'
         or answer::text ~ '"current"|"ac"|"before"' then raise exception 'público: %', answer; end if;
     if jsonb_array_length(public.combat_results('arton-1515',gen_random_uuid())) <> 0 then raise exception 'estranho leu'; end if;
+    -- Estatísticas: o impacto .1 foi desfeito e sai; o .3 conta com PV, temporários e grau.
+    update public.rolls set in_session = true where mesa='arton-1515' and id=rid;
+    if public.apply_combat_changes('arton-1515',gm,rid||'.3',mk,'[{"kind":"npc","id":"m","before":{"current":40,"temp":3},"after":{"current":35,"temp":0}}]')->>'status' <> 'applied'
+        or not public.note_combat_result('arton-1515',gm,rid||'.3','[{"id":"m","degree":"success","damage":8}]') then raise exception 'impacto 3'; end if;
+    answer := (select x from jsonb_array_elements(public.combat_stats('arton-1515')) x where x->>'slug' = 'teste-combate');
+    if answer is null or (answer->>'damage')::int <> 8 or (answer->>'hpLost')::int <> 5 or (answer->>'tempLost')::int <> 3
+        or (answer->>'overkill')::int <> 0 or (answer->>'saves')::int <> 1 or (answer->>'attacks')::int <> 0
+        then raise exception 'estatísticas: %', answer; end if;
     delete from public.rolls where mesa='arton-1515' and id=rid;
     if exists (select 1 from public.combat_targets where roll_id=rid) then raise exception 'alvo órfão'; end if;
 end
