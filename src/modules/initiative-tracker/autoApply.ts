@@ -17,7 +17,10 @@ const FLAT_CHECK = ['concealed', 'hidden', 'undetected', 'invisible']
 
 export type AutoResult =
     | { ok: true; entries: DamageEntry[]; lines: Array<{ id: string; name: string; degree?: Degree; final: number }> }
-    | { ok: false; reason: string }
+    | { ok: false; reason: string; block?: { id: string; damage: number } }
+
+/** A decisão de Bloqueio com Escudo de cada personagem (pedida ao dono da ficha). */
+export type BlockDecisions = ReadonlyMap<string, 'block' | 'take'>
 
 const fail = (reason: string): AutoResult => ({ ok: false, reason })
 
@@ -30,7 +33,8 @@ function mixedParts(roll: TableRoll): Array<{ type: string; amount: number }> | 
     return parts.map((p, i) => ({ type: types[i], amount: p.total }))
 }
 
-export function autoResolve(roll: TableRoll, views: ReadonlyMap<string, CombatantView>, combatId: string | null): AutoResult {
+export function autoResolve(roll: TableRoll, views: ReadonlyMap<string, CombatantView>, combatId: string | null,
+    decisions: BlockDecisions = new Map()): AutoResult {
     const t = roll.targeting
     const damage = roll.damage
     if (!t || !damage || t.combatId !== combatId) return fail(tr('fora deste combate', 'outside this combat'))
@@ -58,8 +62,21 @@ export function autoResolve(roll: TableRoll, views: ReadonlyMap<string, Combatan
             if (degree === 'critSuccess' && view.combatant.immunities.some((i) => /critical hits?/i.test(i))) return fail(tr('imune a acerto crítico', 'immune to critical hits'))
             amount = strikeDamage(degree, damage.total, damage.crit?.total)
             // Pode bloquear: a reação é do defensor (ou do mestre), nunca automática.
-            if (amount > 0 && view.shield?.canBlock && (mixed ? mixed.some((p) => BLOCKABLE_TYPES.has(p.type)) : BLOCKABLE_TYPES.has(type!)))
-                return fail(tr('Bloqueio com Escudo possível', 'Shield Block possible'))
+            const canBlock = amount > 0 && !!view.shield?.canBlock && view.blockReaction !== 'none'
+                && (mixed ? mixed.some((p) => BLOCKABLE_TYPES.has(p.type)) : BLOCKABLE_TYPES.has(type!))
+            if (canBlock) {
+                // Monstro: o mestre decide na revisão. Personagem: o dono da ficha decide (ou o mestre assume).
+                if (view.combatant.kind !== 'pc' || mixed) return fail(tr('Bloqueio com Escudo possível', 'Shield Block possible'))
+                const decision = decisions.get(view.combatant.id)
+                const before = computeDamage({ amount, type: type!, outcome: 'none' }, view.defense).final
+                if (!decision) return { ok: false, reason: tr('aguardando Bloqueio com Escudo', 'waiting for Shield Block'), block: { id: view.combatant.id, damage: before } }
+                if (decision === 'block' && before > 0) {
+                    const final = computeDamage({ amount, type: type!, outcome: 'none', blockHardness: view.shield!.stats.hardness }, view.defense).final
+                    lines.push({ id: view.combatant.id, name: view.combatant.name, degree, final })
+                    entries.push({ view, amount: final, blockFrom: before })
+                    continue
+                }
+            }
             // O crítico da ficha traz só o total: com vários tipos, a parte de cada um não se separa.
             if (mixed && degree === 'critSuccess') return fail(tr('crítico com vários tipos', 'critical with several types'))
         } else if (!autoHit(roll)) {

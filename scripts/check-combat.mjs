@@ -408,3 +408,29 @@ console.log('Revisão por raio e tipos por parcela OK')
     assert.deepEqual(r.body.pending, [])
     console.log('Pendências do combate OK')
 }
+{
+    // Bloqueio com Escudo do personagem: pede a decisão; "receber" aplica cheio; "bloquear" passa blockFrom.
+    const { autoResolve } = await import('../src/modules/initiative-tracker/autoApply.ts')
+    const { planDamage } = await import('../src/modules/initiative-tracker/damagePlan.ts')
+    const stats = { name: 'Steel Shield', bonus: 2, hardness: 5, maxHp: 20, bt: 10, canBlock: true, destructive: false }
+    const shield = { stats, hp: 20, raised: true, broken: false, destroyed: false, acBonus: 2, canBlock: true }
+    const pc = { combatant: { id: 'p', kind: 'pc', slug: 'ana', name: 'Ana', ac: 18, immunities: [] }, current: 30, temp: 0, maxHp: 30,
+        mods: { total: { ac: 0 } }, shield, blockReaction: 'normal', conditions: {}, defense: { immunities: [], weaknesses: {}, resistances: {}, temp: 0, current: 30 } }
+    const views = new Map([['p', pc]])
+    const strike = { id: 'r', targeting: { combatId: 'c1', ids: ['p'], damageType: 'slashing' },
+        check: { d20: 12, mod: 10, total: 22, mythic: false }, damage: { total: 12, parts: [{ label: '', total: 12 }], crit: { total: 24 } } }
+    let r = autoResolve(strike, views, 'c1')
+    assert.ok(!r.ok && r.block.id === 'p' && r.block.damage === 12)
+    r = autoResolve(strike, views, 'c1', new Map([['p', 'take']]))
+    assert.ok(r.ok && r.entries[0].amount === 12 && r.entries[0].blockFrom === undefined)
+    r = autoResolve(strike, views, 'c1', new Map([['p', 'block']]))
+    assert.ok(r.ok && r.entries[0].blockFrom === 12 && r.lines[0].final === 7)
+    const plan = planDamage(r.entries[0], { hp: { current: 30, temp: 0 }, shield: { hp: 20, raised: true }, actions: { used: 0, quickUsed: false, reacted: false, shieldReacted: false, turn: 1 } })
+    assert.deepEqual(plan.changes.find(c => c.field === 'hp').after, { current: 23, temp: 0 })
+    assert.equal(plan.changes.find(c => c.field === 'actions').after.reacted, true)
+    // Sem reação, erro ou dano de fogo: não pergunta.
+    assert.ok(autoResolve(strike, new Map([['p', { ...pc, blockReaction: 'none' }]]), 'c1').ok)
+    assert.ok(autoResolve({ ...strike, check: { d20: 2, mod: 10, total: 12, mythic: false } }, views, 'c1').ok)
+    assert.ok(autoResolve({ ...strike, targeting: { ...strike.targeting, damageType: 'fire' } }, views, 'c1').ok)
+    console.log('Bloqueio decidido pelo jogador OK')
+}

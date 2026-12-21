@@ -3,6 +3,7 @@ import { autoResolve, autoResolveSave, basicSave, npcSaveBonus, type AutoResult,
 import type { Degree } from './resolution'
 import type { TableRoll } from '../../dice/tableRoll'
 import { fetchRollSaves, onSaveActivity } from '../../services/combatSaves'
+import { fetchBlocksFor, requestBlock } from '../../services/combatBlocks'
 import { fetchCombatPending, noteCombatResult } from '../../services/combatResults'
 import { sanitizeTableRoll } from '../../dice/tableRoll'
 import { OUTCOME_LABELS } from './damage'
@@ -511,6 +512,8 @@ export const InitiativePage = () => {
         }
     }, [])
 
+    // Bloqueio com Escudo esperando o dono da ficha (o mestre pode assumir pela revisão).
+    const pendingBlocks = useRef(new Map<string, { roll: TableRoll; until: number }>())
     // Salvaguardas básicas esperando jogadores: o d20 dos monstros é rolado UMA vez, na chegada.
     const pendingSaves = useRef(new Map<string, { roll: TableRoll; npc: Map<string, SaveAnswer>; until: number }>())
     const [waitingSaves, setWaitingSaves] = useState(0)
@@ -531,7 +534,19 @@ export const InitiativePage = () => {
                 pendingSaves.current.delete(id)
                 if (resolved.ok) await autoApplyResolved(pending.roll, resolved)
             }
-            setWaitingSaves(pendingSaves.current.size)
+            for (const [id, pending] of [...pendingBlocks.current]) {
+                const { isGm: gm, autoOn: on, state: current } = autoCtx.current
+                if (!gm || !on || Date.now() > pending.until || reviewedRolls().includes(id)) { pendingBlocks.current.delete(id); continue }
+                const answers = await fetchBlocksFor(applyKey(id)!)
+                const decisions = new Map((answers ?? []).filter(b => b.answer).map(b => [b.target_id, b.answer!]))
+                if (!decisions.size) continue
+                await new Promise((r) => setTimeout(r, 0))
+                const resolved = autoResolve(pending.roll, autoCtx.current.viewsById, current.combatId ?? null, decisions)
+                if (!resolved.ok && resolved.block) continue
+                pendingBlocks.current.delete(id)
+                if (resolved.ok) await autoApplyResolved(pending.roll, resolved)
+            }
+            setWaitingSaves(pendingSaves.current.size + pendingBlocks.current.size)
         }).catch(() => { /* fica na revisão */ })
     }, [autoApplyResolved])
     useEffect(() => onSaveActivity(checkSaves), [checkSaves])
@@ -556,7 +571,7 @@ export const InitiativePage = () => {
                 npc.set(id, { die: 1 + Math.floor(Math.random() * 20), bonus })
             }
             pendingSaves.current.set(roll.id, { roll, npc, until: Date.now() + 600_000 })
-            setWaitingSaves(pendingSaves.current.size)
+            setWaitingSaves(pendingSaves.current.size + pendingBlocks.current.size)
             checkSaves()
             return
         }
@@ -569,6 +584,10 @@ export const InitiativePage = () => {
                 if (!current.combatants.some(c => c.kind === 'pc' && c.slug === roll.slug)) continue
                 const resolved = autoResolve(proposal, byId, current.combatId ?? null)
                 if (resolved.ok) await autoApplyResolved(proposal, resolved)
+                else if (resolved.block && applyKey(proposal.id) && await requestBlock(applyKey(proposal.id)!, resolved.block.id, resolved.block.damage)) {
+                    pendingBlocks.current.set(proposal.id, { roll: proposal, until: Date.now() + 600_000 })
+                    setWaitingSaves(pendingSaves.current.size + pendingBlocks.current.size)
+                }
             }
         }).catch(() => { /* a rolagem segue no feed; o mestre aplica pela revisão */ })
     }), [checkSaves, autoApplyResolved])
@@ -713,7 +732,7 @@ export const InitiativePage = () => {
                     try { localStorage.setItem(AUTO_KEY, on ? '1' : '0') } catch { /* só nesta sessão */ }
                 }} />} label={<Typography variant="body2">
                     {tr('Aplicar sozinho o dano sem decisão pendente (ataque contra CA, projéteis, salvaguarda básica)', 'Apply damage with no pending decision automatically (attacks vs. AC, missiles, basic saves)')}
-                    {waitingSaves > 0 && tr(` · aguardando ${waitingSaves} salvaguarda(s)`, ` · waiting for ${waitingSaves} save(s)`)}
+                    {waitingSaves > 0 && tr(` · aguardando ${waitingSaves} resposta(s) de jogador`, ` · waiting for ${waitingSaves} player answer(s)`)}
                 </Typography>} />
             )}
 
