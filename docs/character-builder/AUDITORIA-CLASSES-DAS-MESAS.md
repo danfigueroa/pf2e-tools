@@ -161,6 +161,7 @@ O elenco das duas mesas está sem pendência e sem aviso.
 
 O Criador substitui o Pathbuilder por inteiro (decisão do usuário): todo personagem passa a ser feito e atualizado na
 plataforma, e o Pathbuilder não volta. A referência de correção é só a AON; a ficha do Pathbuilder deixa de ser gabarito.
+Não existe mais importador: todo personagem do elenco já é um build do Criador.
 
 - **Ajustes "(da Ficha)" que ficam**: números que vieram editados à mão no Pathbuilder e que o motor só preserva:
   Arcanismo e Ofício (Nathaniel), Ofício (Brukuthur), Roubo (Loki, Weight of Experience fora do catálogo), Fortitude
@@ -178,6 +179,19 @@ plataforma, e o Pathbuilder não volta. A referência de correção é só a AON
 Objetivo: qualquer personagem de qualquer classe do catálogo nasce, sobe do 1º ao 20º e é editado só no Criador, de
 acordo com a AON, sem depender de import.
 
+0. **Remover a entrada do Pathbuilder.** O elenco inteiro já é build do Criador; nada mais entra por arquivo do
+   Pathbuilder. Tirar:
+   - a interface: `ImportFromSheet.tsx` e o bloco "Fichas já na mesa (enviadas do Pathbuilder)" de `CharactersPage.tsx`;
+     o botão "Trazer uma ficha do Pathbuilder" de `UploadCard.tsx` (Ficha Virtual); a menção ao JSON do Pathbuilder no
+     `AddCombatantDialog.tsx` (Iniciativa); a palavra-chave `pathbuilder` da busca em `navigation.tsx`;
+   - o motor: `engine/import.ts`, `engine/importCatalog.ts` e o que só eles usam; regerar `builder-engine.gen.js`;
+   - os scripts: `repair-cast-builds.mjs` (cumpriu o papel) e as partes de `check-builder*.mjs` e
+     `build-rules-fixture.mjs` que montam o caso a partir de JSON do Pathbuilder. Reescrever esses casos como
+     `BuildState` feito à mão, sem perder conferência (o total do `check-builder` não pode cair sem motivo escrito);
+   - ficam: `src/pathbuilder/` (é o formato `BuildInfo` que a Ficha, a Iniciativa e o servidor leem, e o nome da pasta é
+     histórico), as fichas publicadas e os presets de `public/characters/`, que a Ficha ainda lê;
+   - documentação: `ANALISE-PATHBUILDER.md` vira histórico; regras dos `AGENTS.md` que citam import ou upload do
+     Pathbuilder são reescritas.
 1. **Personagens de teste feitos do zero no Criador** (mesa `arton-1515`, slugs `teste-*`, apagados no fim), um por
    classe fora do elenco, com o arquétipo e as subclasses mais comuns. Nada de importar ficha do Pathbuilder.
 2. **Conferir cada classe contra a página dela na AON**: características por nível, vagas de talento, graduações de

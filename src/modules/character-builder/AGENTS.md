@@ -6,8 +6,8 @@
 - Complemente a mecânica e a progressão com dados estruturados de licença compatível do sistema PF2e do Foundry, em commit fixo, para cobrir efeitos ausentes na AON.
 - Leia somente os JSONs do pacote do Foundry em diretório isolado para manter a ingestão reproduzível e evitar executar código externo.
 - Siga o levantamento de [fontes e cobertura](../../../docs/character-builder/FONTES-DE-DADOS.md#como-conferir-o-escopo-de-uma-entrega) para identificar opções de outros livros e testar as exceções antes de concluir a entrega. Cite livro e página no código para tornar os cálculos verificáveis.
-- Trate o Criador como substituto integral do Pathbuilder: todo personagem nasce e sobe de nível aqui, e a correção se mede só pela AON, porque as mesas não usam mais o Pathbuilder. O importador serve só para migrar fichas antigas.
-- Salve escolhas em `BuildState` e compile um retrato compatível com `BuildInfo` para preservar a Ficha, o estado da mesa e as fichas antigas.
+- Trate o Criador como substituto integral do Pathbuilder: todo personagem nasce, sobe de nível e é editado aqui, e a correção se mede só pela AON, porque as mesas não usam mais o Pathbuilder. Não crie nem mantenha entrada de arquivo do Pathbuilder (importador, upload, reimport); o importador está marcado para remoção.
+- Salve escolhas em `BuildState` e compile um retrato no formato `BuildInfo`, porque a Ficha, a Iniciativa e o servidor leem esse formato.
 - Salve os rascunhos por mesa para isolá-los conforme as mesmas regras de acesso das fichas publicadas.
 - Publique somente após a confirmação em **Aplicar na mesa** para que sair do editor preserve a ficha que a mesa usa.
 - Converta pré-requisitos não cumpridos e efeitos sem suporte em avisos para permitir escolhas sem inventar números.
