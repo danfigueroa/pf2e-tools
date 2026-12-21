@@ -119,6 +119,13 @@ begin
     if answer #>> array['0','public',rid||'.1','0','name'] <> 'Ogro' or answer #>> array['0','public',rid||'.1','1','damage'] <> '0'
         or answer::text ~ '"current"|"ac"|"before"' then raise exception 'público: %', answer; end if;
     if jsonb_array_length(public.combat_results('arton-1515',gen_random_uuid())) <> 0 then raise exception 'estranho leu'; end if;
+    -- Pendências: a rolagem rid já tem aplicação e sai; uma nova do mesmo combate aparece; jogador não lê.
+    insert into public.rolls(id,mesa,at,slug,roll) values (rid||'-p','arton-1515',50,'teste-combate',
+        jsonb_build_object('id',rid||'-p','slug','teste-combate','targeting',jsonb_build_object('combatId',cid,'ids','["m"]'::jsonb)));
+    if not exists (select 1 from jsonb_array_elements(public.combat_pending('arton-1515',gm,cid)) x where x->>'id' = rid||'-p' and (x->>'at')::int = 50)
+        or exists (select 1 from jsonb_array_elements(public.combat_pending('arton-1515',gm,cid)) x where x->>'id' = rid)
+        then raise exception 'pendências: %', public.combat_pending('arton-1515',gm,cid); end if;
+    if jsonb_array_length(public.combat_pending('arton-1515',player,cid)) <> 0 then raise exception 'jogador leu pendências'; end if;
     -- Estatísticas: o impacto .1 foi desfeito e sai; o .3 conta com PV, temporários e grau.
     update public.rolls set in_session = true where mesa='arton-1515' and id=rid;
     if public.apply_combat_changes('arton-1515',gm,rid||'.3',mk,'[{"kind":"npc","id":"m","before":{"current":40,"temp":3},"after":{"current":35,"temp":0}}]')->>'status' <> 'applied'
