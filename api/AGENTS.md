@@ -265,3 +265,4 @@ histórico (`?diary=`) → `src/modules/session-diary/AGENTS.md`; rolagens e est
 ## Combate com alvos
 
 - Use `GET ?combatTargets=<slug>` para a escolha na ficha. Confira membro e dono ou GM mesmo sem cobrança de login, filtre mapas privados e devolva só id e nome dos alvos. A lista não concede permissão para alterar PV.
+- Use `combatSaves` com o slug do defensor ou com rollId para o mestre. A resposta passa por `answer_combat_save` com o usuário da sessão. Não aceite um d20 enviado pelo cliente nessa rota.

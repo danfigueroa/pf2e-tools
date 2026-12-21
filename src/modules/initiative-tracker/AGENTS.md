@@ -114,3 +114,4 @@ Criaturas da AON que entram com o personagem — **não** são os `pets`/`famili
 
 - Use `armorClass(view)` no cartão e na resolução para somar escudo e condições uma vez. Guarde salvaguardas sem condições e peça o bônus ausente em encontros antigos.
 - Role ataques e salvaguardas só a pedido no diálogo de dano. Aplique apenas na confirmação e ignore dano zero para não gastar bloqueio em erro. Confira com `node scripts/check-combat.mjs`.
+- Use a reação exclusiva de Quick Shield Block antes da normal. Registre a ação de erguer e a reação de bloquear no campo actions do PC. NPC guarda blockSpent no encontro. Consulte a decisão por alvo após as defesas, antes de consumir temporários.
