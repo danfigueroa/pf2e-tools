@@ -11,6 +11,7 @@
 // As três chaves são da mesa (`mesaKey`): o encontro "Sem mapa" e o mapa aberto
 // de uma mesa não aparecem na outra, mesmo com o GM no mesmo navegador.
 
+import { saveFeaturesOf } from './saveUpgrades'
 import { CONDITIONS_BY_ID } from '../character-viewer/conditions'
 import { sanitizeAfflictions } from './afflictions'
 import { sanitizePersistent } from './persistentDamage'
@@ -177,6 +178,8 @@ function sanitizeCombatant(raw: unknown): Combatant | null {
         klass: typeof c.klass === 'string' ? c.klass : undefined,
         presetFile: typeof c.presetFile === 'string' ? c.presetFile : undefined,
         quickShieldBlock: c.quickShieldBlock === true,
+        saveFeatures: Array.isArray(c.saveFeatures)
+            ? saveFeaturesOf(c.saveFeatures.filter((n: unknown): n is string => typeof n === 'string').slice(0, 40)) : undefined,
         shieldItem: shieldItem(c.shieldItem),
     }
     return pc

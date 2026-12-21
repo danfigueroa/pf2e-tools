@@ -6,6 +6,7 @@ import { useTableRolls } from '../../../services/rolls'
 import { locale, tr } from '../../../i18n'
 import { SAVES, type SaveKey } from '../../character-viewer/checks'
 import { OUTCOME_LABELS } from '../damage'
+import { adjustSaveDegree } from '../saveUpgrades'
 import { armorClass, recentDamage, degreeOfSuccess, strikeDamage, type Degree } from '../resolution'
 import type { CombatantView } from '../types'
 
@@ -120,7 +121,11 @@ export function useTargetChecks(targets: CombatantView[], setAmount: (v: string)
         const die = request ? request.response?.die ?? NaN : integer(check.die ?? '')
         const total = die + integer(bonus)
         const difficulty = attack ? armorClass(view) : integer(dc)
-        const calculated = degreeOfSuccess(die, total, difficulty)
+        const rolled = degreeOfSuccess(die, total, difficulty)
+        // Evasion, Juggernaut, Resolve…: o grau depois das características do defensor (o mesmo do automático).
+        const adjusted = rolled && !attack ? adjustSaveDegree(rolled, mode as SaveKey,
+            view.combatant.kind === 'pc' ? view.combatant.saveFeatures : [], view.combatant.kind === 'pc') : null
+        const calculated = adjusted?.degree ?? rolled
         const degree = calculated && (check.override ?? calculated)
         const update = (patch: Check) => setChecks(prev => ({ ...prev, [id]: { ...prev[id], override: undefined, ...patch } }))
         const defense = attack ? tr('CA', 'AC') : tr('CD', 'DC')
@@ -141,7 +146,13 @@ export function useTargetChecks(targets: CombatantView[], setAmount: (v: string)
             {calculated ? <>
                 <Typography variant="body2">
                     {die} {Number(bonus) < 0 ? '−' : '+'} {Math.abs(Number(bonus))} = <strong>{total}</strong> vs. {defense} {difficulty} · {OUTCOME_LABELS[calculated]}
+                    {adjusted?.feature && !adjusted.review && ` (${adjusted.feature})`}
                 </Typography>
+                {adjusted?.review && <Typography variant="caption" color="warning.main">
+                    {adjusted.review === 'features'
+                        ? tr('Personagem adicionado antes da leitura de Evasão e afins: confira o grau ou readicione.', 'Character added before Evasion and similar features were read: check the degree or add them again.')
+                        : tr(`${adjusted.review} muda esta salvaguarda: confira o grau e o dano.`, `${adjusted.review} changes this save: check the degree and damage.`)}
+                </Typography>}
                 <TextField select size="small" label={tr('Ajustar grau', 'Adjust degree')} value={check.override ?? ''}
                     SelectProps={{ displayEmpty: true }} InputLabelProps={{ shrink: true }}
                     onChange={e => update({ override: (e.target.value || undefined) as Degree | undefined })}>

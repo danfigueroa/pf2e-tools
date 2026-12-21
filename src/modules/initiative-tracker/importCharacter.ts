@@ -1,4 +1,5 @@
-import type { BuildInfo } from '../../pathbuilder/types'
+import { parseFeatEntry, type BuildInfo } from '../../pathbuilder/types'
+import { saveFeaturesOf } from './saveUpgrades'
 import { charSlugFromName } from '../character-viewer/charId'
 import { totalHp } from '../character-viewer/helpers'
 import { perceptionCheck, saveCheck } from '../character-viewer/checks'
@@ -84,6 +85,7 @@ export function pcFromBuild(
         defenseNotes: notes,
         presetFile: preset?.filename,
         quickShieldBlock: hasQuickShieldBlock(build),
+        saveFeatures: saveFeaturesOf([...(build.specials ?? []), ...(build.feats ?? []).map((f) => parseFeatEntry(f).name)]),
         shieldItem: shieldItemOf(build) ?? undefined,
         rage: rageSpec(build) ?? undefined,
         size: build.sizeName || undefined,

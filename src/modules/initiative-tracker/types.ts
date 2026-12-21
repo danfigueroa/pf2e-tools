@@ -55,6 +55,8 @@ export interface PcCombatant extends CombatantBase {
      */
     shieldItem?: ShieldItem
     quickShieldBlock?: boolean
+    /** Evasion, Juggernaut, Resolve… (`saveFeaturesOf`). Ausente em encontro antigo: o automático manda para a revisão. */
+    saveFeatures?: string[]
     /**
      * O que a Fúria deste bárbaro dá (`rageSpec`): a resistência e o Desajeitado
      * do Titan Mauler. Se ela está LIGADA é da mesa, campo `rage`. Encontro
