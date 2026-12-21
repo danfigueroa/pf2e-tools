@@ -110,6 +110,8 @@ const EXACT = new Map(Object.entries({
   'Mapa não encontrado': 'Map not found',
   'O encontro mudou em outro aparelho': 'The encounter changed on another device',
   'Mudou em outro aparelho': 'Changed on another device',
+  'Sem banco: aplique pelo caminho manual': 'No database: apply it the manual way',
+  'Só o GM aplica o resultado': 'Only the GM applies the result',
   'Mapa privado': 'Private map',
   'Mapas demais — apague os que já foram jogados': 'Too many maps — delete the ones already played',
   'Método não permitido': 'Method not allowed',

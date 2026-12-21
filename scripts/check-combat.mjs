@@ -242,3 +242,10 @@ console.log('Revisão por raio e tipos por parcela OK')
     assert.equal(typeof await writeField(mesa, slug, 'hp', { current: 5 }), 'number', 'sem versão: a última vence')
     console.log('Versão nas fatias do personagem OK')
 }
+{
+    const { handleEncounterRequest, isEncounterRequest } = await import('../api/_lib/encounter-handler.js')
+    assert.ok(isEncounterRequest('POST', {}, { action: 'combat-apply' }) && isEncounterRequest('POST', {}, { action: 'combat-undo' }))
+    // Sem banco não há transação: a aplicação recusa e o caminho manual continua.
+    assert.equal((await handleEncounterRequest('arton-1515', 'POST', {}, { action: 'combat-apply', key: 'r.1', map: null, changes: [{}] }, {})).status, 503)
+    console.log('Rota de aplicação transacional OK')
+}

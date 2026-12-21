@@ -20,7 +20,7 @@ const fail = (status, error) => ({ status, body: { error } })
 /** Falso quando a requisição não é de encontro — aí segue para as outras rotas do `state`. */
 export function isEncounterRequest(method, query, body) {
     if (method === 'GET') return query.combatSaves !== undefined || query.encounter !== undefined || query.combatTargets !== undefined
-    if (method === 'POST') return body?.action === 'encounter-save' || body?.action === 'combat-save-answer'
+    if (method === 'POST') return ['encounter-save', 'combat-save-answer', 'combat-apply', 'combat-undo'].includes(body?.action)
     return false
 }
 
@@ -29,6 +29,27 @@ export function isEncounterRequest(method, query, body) {
  * com a cobrança ligada (`ctx.access.enforce`), jogador só lê.
  */
 export async function handleEncounterRequest(mesa, method, query, body, ctx = {}) {
+    // Aplicação transacional (apply_combat_changes): papel real de GM sempre, conferido de novo no banco.
+    if (method === 'POST' && (body?.action === 'combat-apply' || body?.action === 'combat-undo')) {
+        const db = supabase()
+        if (!db) return fail(503, 'Sem banco: aplique pelo caminho manual')
+        if (await memberRole(mesa, ctx.userId) !== 'gm') return forbidden('Só o GM aplica o resultado')
+        const key = typeof body.key === 'string' && /^[a-z0-9.-]{1,80}$/.test(body.key) ? body.key : null
+        if (!key) return fail(400, 'Pedido inválido')
+        if (body.action === 'combat-undo') {
+            const { data, error } = await db.rpc('undo_combat_changes', { p_mesa: mesa, p_user: ctx.userId, p_key: key })
+            if (error) throw error
+            return ok({ result: data })
+        }
+        const map = encounterKey(body.map)
+        if (map === null || !Array.isArray(body.changes) || !body.changes.length || body.changes.length > 80
+            || JSON.stringify(body.changes).length > 32 * 1024) return fail(400, 'Pedido inválido')
+        const { data, error } = await db.rpc('apply_combat_changes', {
+            p_mesa: mesa, p_user: ctx.userId, p_key: key, p_map: map, p_changes: body.changes,
+        })
+        if (error) throw error
+        return ok({ result: data })
+    }
     if ((method === 'GET' && query.combatSaves !== undefined) || (method === 'POST' && body?.action === 'combat-save-answer')) {
         const db = supabase()
         if (!db) return ok({ saves: [] })
