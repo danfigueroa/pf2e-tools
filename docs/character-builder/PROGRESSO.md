@@ -670,6 +670,11 @@ Os valores do Foundry para o gênio são os nomes novos (jaathoom = djinni, jaba
 
 **Passo 6 fechado.** Os três arquétipos de classe que sobram ficam com o aviso na dedicação, por decisão: Elementalist (troca a lista de magias pela elemental), Flexible Spellcaster (coleção de magias e tabela própria de espaços) e Wellspring Mage (um espaço a menos por rank e espaços temporários por teste). Nenhuma mesa os usa, e a Ficha não tem onde pôr a coleção nem os espaços temporários. As variantes (PwL, Dual Class, Gradual Boosts) seguem só sob pedido de uma mesa.
 
+**Hearts Folly republicada** (arton-1515, autorizado pelo usuário), pelo mesmo caminho do "Aplicar na mesa": compilação no servidor, rascunho e passos de preparo, com o dono de sempre. Mudanças na ficha:
+- qi por Sabedoria, treinado, no lugar de Força sem treino;
+- some o `castingPrimal` 2, que vinha sem conjurador primal nenhum;
+- Shortbow expert, como o Longbow, pela Monastic Archer Stance.
+
 **Campo "Access" da AON (adiado, decisão do usuário em 2026-12-18)**
 - O que é: a linha "Access" de talentos, ancestralidades, itens e magias incomuns diz quem pode escolhê-los sem licença do GM (ser de tal nação, ter tal talento). O plano 4A pede mostrá-la no seletor.
 - Por que não está: o catálogo publicado não guarda esse campo. Trazê-lo pede mudar a importação (`api/_lib/rules-normalize.js` e `rules-packages.js`), regerar e republicar todo o catálogo de regras em produção e conferir que os dez personagens não mudam (`check-local-aon`, `check-builder-server`). O custo é desproporcional ao ganho agora: o seletor já mostra a raridade e avisa ao escolher incomum, e o GM libera pela exceção.
