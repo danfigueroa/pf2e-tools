@@ -1965,6 +1965,13 @@ const synthFeat = (id, name, level, archetype, traits = ['Archetype'], extra = {
         choices: { 'class-choice:conscious-mind': { id: 'conscious-mind:conscious-mind-7' }, 'class-feat-6': { id: parallel.id } } }), { ...ctx, rules: spellRules, classOptions: fixture['core/class-features'] })
         .focus.choices.find((c) => c.key === 'focus-choice:feat-8323')
     expect('Parallel Breakthrough: truque de superfície de outra mente, não da própria', [parallelChoice?.options.includes('spell:spell-2550'), parallelChoice?.options.includes('spell:spell-2547')], [true, false])
+    // Universal Ancestry (Traits.aspx?ID=467: "available to all ancestries"): Weight of Experience (Season of Ghosts pg. 319)
+    // na vaga de ancestralidade de um humano, com o treino e o Assurance na perícia escolhida.
+    const { featListPaths: listPaths } = await import('../src/modules/character-builder/engine/catalog.ts')
+    expect('feats/other entra nas listas de quem tem ancestralidade', listPaths({ ancestryName: 'Human', archetypes: [] }).includes('feats/other'), true)
+    const woe = compileBuild({ ...hf, choices: { ...hf.choices, 'ancestry-feat-1': { id: 'feat:feat-8195' }, 'ancestry-feat-1/choice:skill': { value: 'thievery' } } }, ctx)
+    expect('Weight of Experience: cabe na vaga de ancestralidade, treina a perícia e dá Assurance',
+        [woe.warnings.some((w) => w.code === 'WRONG_SLOT' && w.ref === 'ancestry-feat-1'), woe.skills.rank.thievery >= 1, woe.taken.some((t) => t.entry.name === 'Assurance')], [false, true, true])
     // Talento guardado como caseiro que o catálogo tem: compila como o do catálogo.
     const relinked = fighterAt(2, { choices: { 'skill-feat-2': { id: 'custom:assurance', name: 'Assurance' } } })
     expect('caseiro "Assurance" religado ao do catálogo', relinked.taken.find((t) => t.slot === 'skill-feat-2')?.entry.id.startsWith('feat:'), true)
