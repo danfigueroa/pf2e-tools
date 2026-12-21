@@ -53,8 +53,11 @@ salvaguarda ou em Percepção à escolha, e mestre no 17º. A Fortitude da Miran
 
 ### 4. Proficiência de conjuração inata
 
-Quem conjura magia inata usa a proficiência de conjuração da tradição: treinado, no mínimo
-([Innate Spells, Player Core pg. 298](https://2e.aonprd.com/Rules.aspx?ID=2232)). O retrato deixa `castingArcane`, `castingOccult` e
+Quem conjura magia inata fica treinado, no mínimo, em ataque e CD de magia
+([Innate Spells, Player Core pg. 298](https://2e.aonprd.com/Rules.aspx?ID=2232)). Esse grau é um só para todas as
+magias do personagem; só o atributo muda por fonte ([Spell Attack Rolls, Player Core pg. 403](https://2e.aonprd.com/Rules.aspx?ID=2292)).
+Por isso o Pinch Time do Ceros usa o expert do arquétipo de Druida (CD 24), e não o treinado do Pathbuilder (CD 22);
+a diferença está no `parity-known.json` e o `check-builder-server` a pula. O retrato deixa `castingArcane`, `castingOccult` e
 `castingPrimal` em 0 quando a inata vem de talento: Arcane Sense, Pinch Time, Radiant Circuitry e os talentos do
 Student of Perfection. Afeta Brukuthur, Ceros, Miranda, Thalos e Hearts Folly.
 
