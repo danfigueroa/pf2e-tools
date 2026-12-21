@@ -108,3 +108,17 @@ assert.equal(spendBlockReaction(quick.stored, true).source, 'normal')
 const monsterTurn = encounterReducer({ ...first, combatants: first.combatants.map(c => ({...c, blockSpent: true})) }, { type: 'nextTurn', drop: [] })
 assert.equal(monsterTurn.combatants.find(c => c.id === monsterTurn.activeId).blockSpent, false)
 console.log('Escudo, resistência, temporários, quebra, destruição e reações OK')
+const { damageUndo } = await import('../src/modules/initiative-tracker/damageUndo.ts')
+const restoredFields = []
+const before = { current: 30, temp: 3, maxHp: 30, combatant: old, shield: { hp: 20, raised: true, stats: shield },
+    blockReaction: 'normal', restoreShield: s => restoredFields.push(s), setVitals: (hp, temp) => restoredFields.push({hp,temp}) }
+const undo = damageUndo(before, 10, blocked)
+const after = { ...before, current: 23, temp: 0, shield: { hp: 10, raised: false, stats: shield }, blockReaction: 'none' }
+assert.equal(undo.lost, 7)
+assert.equal(undo.absorbed, 3)
+assert.ok(undo.matches(after))
+assert.ok(!undo.matches({ ...after, current: 24 }))
+assert.ok(!undo.matches({ ...after, shield: { ...after.shield, hp: 11 } }))
+undo.restore()
+assert.deepEqual(restoredFields, [{hp:20,raised:true},{hp:30,temp:3}])
+console.log('Desfazer e recusa após edição concorrente OK')

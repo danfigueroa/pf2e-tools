@@ -1,3 +1,4 @@
+import { damageUndo } from './damageUndo'
 import { rememberReview, reviewedRolls } from './reviewedRolls'
 import { useTableRolls } from '../../services/rolls'
 import { useRole } from '../../services/auth'
@@ -361,18 +362,29 @@ export const InitiativePage = () => {
 
     // --- Ações em lote -------------------------------------------------------
 
+    const [lastDamage, setLastDamage] = useState<{
+        turn: string
+        entries: ReturnType<typeof damageUndo>[]
+    } | null>(null)
+    const turn = JSON.stringify([mapId, state.combatId, state.round, state.activeId])
+    const undoable = lastDamage?.turn === turn && lastDamage.entries.every(e => e.matches(viewsById.get(e.id)))
+
     const applyDamage = (entries: Array<{ view: CombatantView; amount: number; blockFrom?: number; destructive?: boolean }>) => {
+        const undo: ReturnType<typeof damageUndo>[] = []
         const broke: string[] = []
         for (const { view, amount, blockFrom, destructive } of entries) {
             if (blockFrom !== undefined) {
                 const result = view.blockDamage(blockFrom, destructive)
+                undo.push(damageUndo(view, result?.toCreature ?? blockFrom, result))
                 if (result?.broke || result?.destroyed) broke.push(view.combatant.name)
                 // Sem resultado o escudo não podia bloquear mais: cai o dano cheio.
                 if (!result) view.applyDamage(blockFrom)
             } else {
+                undo.push(damageUndo(view, amount))
                 view.applyDamage(amount)
             }
         }
+        if (undo.length) setLastDamage({ turn, entries: undo })
         if (broke.length > 0) setToast({ text: tr(`Escudo quebrou: ${broke.join(', ')}.`, `Shield broke: ${broke.join(', ')}.`) })
     }
 
@@ -482,6 +494,15 @@ export const InitiativePage = () => {
                 onRefresh={() => { void party.refresh(); void refreshCompanions() }}
                 onEnd={() => setDialog('end')}
             />
+
+            {isGm && undoable && lastDamage && (
+                <Button fullWidth variant="outlined" sx={{ mb: 1 }} onClick={() => {
+                    for (const entry of lastDamage.entries) entry.restore()
+                    setLastDamage(null)
+                }}>
+                    {tr('Desfazer último dano', 'Undo last damage')} · {lastDamage.entries.reduce((n, e) => n + e.lost, 0)} {tr('PV', 'HP')}
+                </Button>
+            )}
 
             {proposals.map(r => (
                 <Button key={r.id} fullWidth variant="outlined" sx={{ mb: 1, overflowWrap: 'anywhere' }}
