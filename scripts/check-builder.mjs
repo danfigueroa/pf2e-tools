@@ -1748,10 +1748,27 @@ const synthFeat = (id, name, level, archetype, traits = ['Archetype'], extra = {
         v.warnings.some((w) => w.code === 'UNSUPPORTED_EFFECT' && w.ref === 'class-feat-2')], [true, false, true, 1, ['divine'], vind.id, false])
     const { needsOf } = await import('../src/modules/character-builder/engine/catalog.ts')
     expect('a dedicação exigida pela subclasse entra nas referências do catálogo', needsOf(vState, { classes: [ranger], ancestries: [], heritages: [], archetypes: [] }, null).references.includes('feat:feat-7256'), true)
+    // Battle Harbinger (Divine Mysteries pg. 272): creeds por nível, sem Resolute Faith nem Miraculous Spell, a tabela própria
+    // de espaços e a battle font (bane ou bless) no lugar da fonte divina.
+    const cleric = find('core/classes', 'Cleric')
+    const harb = (lvl) => compileBuild(base({ level: lvl, class: { id: cleric.id, keyAttribute: 'wis' }, origin: { ...base({}).origin, deity: calistria },
+        choices: { 'class-choice:doctrine': { id: 'doctrine:doctrine-6' } } }), ctxSpells)
+    const [h1, h9, h13, h19] = [1, 9, 13, 19].map(harb)
+    const pr = (c) => [c.proficiency.fortitude, c.proficiency.will, c.proficiency.classDC, c.proficiency.spell, c.proficiency.attacks.martial, c.proficiency.defenses.medium, c.proficiency.weapons?.whip]
+    expect('Battle Harbinger: creeds no 1º, 9º, 13º e 19º', [pr(h1), pr(h9), pr(h13), pr(h19)],
+        [[2, 2, 1, 1, 1, 1, 1], [2, 2, 2, 1, 2, 1, 2], [3, 2, 2, 2, 2, 2, 3], [3, 3, 4, 2, 2, 3, 3]])
+    expect('Battle Harbinger: sem Resolute Faith nem Miraculous Spell; Reactive Strike no 9º', [h19.classFeatures.some((f) => /Resolute Faith|Miraculous Spell/.test(f.name)),
+        h1.taken.some((t) => t.entry.id === 'feat:feat-5832'), h9.taken.some((t) => t.entry.id === 'feat:feat-5832')], [false, false, true])
+    expect('Battle Harbinger: espaços da tabela própria e battle font de bane ou bless', [h1.casters[0].perDay.slice(0, 3), h19.casters[0].perDay.slice(7),
+        h9.casters[1]?.name, h9.casters[1]?.perDay[5], h9.casters[1]?.accessible], [[5, 1, 0], [0, 2, 2, 0], 'Battle Font', 5, ['spell:spell-1447', 'spell:spell-1451']])
     // O racket abre o atributo-chave alternativo (Player Core pg. 162: "Dexterity or an option from rogue's racket").
     const keysOf = (racket) => compileBuild(base({ class: { id: rogue.id }, choices: { 'class-choice:racket': { id: racket } } }), ctxSpells).boostGroups.find((g) => g.key === 'class-key').options
     expect('atributo-chave do Rogue pelo racket: Ruffian, Scoundrel, Mastermind, Thief', ['racket:racket-7', 'racket:racket-8', 'racket:racket-6', 'racket:racket-9'].map(keysOf),
         [['dex', 'str'], ['dex', 'cha'], ['dex', 'int'], ['dex']])
+    const wizard = find('core/classes', 'Wizard')
+    const stale = compileBuild(base({ level: 9, class: { id: wizard.id }, choices: { 'class-choice:racket': { id: 'racket:racket-7' }, 'class-choice:doctrine': { id: 'doctrine:doctrine-6' } } }), ctxSpells)
+    expect('escolha de subclasse de outra classe guardada no estado não vale (Wizard com racket e doutrina antigos)',
+        [stale.boostGroups.find((g) => g.key === 'class-key').options, stale.taken.some((t) => t.entry.id === 'feat:feat-5832')], [['int'], false])
 }
 
 // Eidolon e construto sem configuração pedem a escolha em Companheiros.
