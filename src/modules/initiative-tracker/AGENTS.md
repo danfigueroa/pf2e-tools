@@ -119,3 +119,6 @@ Criaturas da AON que entram com o personagem — **não** são os `pets`/`famili
 - Use a reação exclusiva de Quick Shield Block antes da normal. Registre a ação de erguer e a reação de bloquear no campo actions do PC. NPC guarda blockSpent no encontro. Consulte a decisão por alvo após as defesas, antes de consumir temporários.
 - Expanda rolagens com `targeting.shots` por `expandRays`: um raio vira uma revisão própria (`<id>.<n>`), projéteis viram uma revisão por alvo com as parcelas somadas antes da mitigação. Não aplique o total dos raios a um alvo só.
 - Aceite várias parcelas só quando `uniformType` devolve um tipo; dano misto segue para conferência manual até a etapa 7.
+- Confirme dano com rolagem por `applyReviewed` (chave = id da proposta): ele planeja com `planDamage` e grava pelo banco (`applyCombatChanges`). A chave impede aplicar duas vezes entre aparelhos; o cache `reviewedRolls` só organiza a lista.
+- Aplique sozinho só o que `autoResolve` aceita (ataque com d20 contra CA conhecida, projéteis; sem escudo que possa bloquear, teste simples, salvaguarda ou tipo desconhecido) e só para rolagens de `onRollArrival`: o feed que já estava aberto nunca é aplicado.
+- Desfaça aplicação feita pelo banco com `undoCombatChanges`: ele só reverte se todos os alvos seguem no "depois", então uma cura posterior nunca é apagada.

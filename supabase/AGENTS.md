@@ -60,3 +60,4 @@ O Redis e o Vercel Blob saíram; os stores do servidor mantiveram as mesmas fun�
 - O `.env` local tem as chaves de **produção**: teste na mesa `arton-1515` com slugs `teste-*` e apague.
 
 - Trate `combat_actions.phase = 'captured'` só como registro da rolagem. Nunca reaplique dano de capturas ao reconectar. Valide o vínculo com `check-migrations.mjs --combat` dentro do rollback.
+- Grave resultado de combate só por `apply_combat_changes`/`undo_combat_changes`: conferem o "antes" de cada alvo, travam em ordem estável e registram em `combat_applications` (o gatilho escreve o memorial em `combat_actions`).

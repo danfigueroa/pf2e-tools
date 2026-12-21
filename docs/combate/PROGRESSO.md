@@ -79,3 +79,12 @@ Testes: check-combat (memória), `scripts/check-combat-sync.mjs` (cliente com fe
 - memorial_de_combate — gatilho em `combat_applications` grava em `combat_actions.result.applications[<chave>]` quem, quando, o antes/depois e o desfazer; fase `applied` enquanto houver impacto não desfeito, `undone` quando todos forem desfeitos. Testado com dois raios desfeitos na ordem inversa.
 
 Limites: o servidor confere o antes/depois mandado pelo GM, não recalcula o dano (o cálculo vem de `computeDamage` no cliente); desfazer de uma fatia de PC que não existia antes é recusado como inválido.
+
+## Etapa 7 (início): aplicação automática
+
+- daa8b5f — `onRollArrival` no `rolls.ts`: só rolagens que chegam depois da primeira leitura do feed.
+- c6bb14b — `autoApply.ts`/`autoResolve`: aceita ataque com d20 contra CA conhecida (grau por AON 2286, crítico da ficha) e projéteis agrupados; recusa com motivo quando há escudo que pode bloquear dano físico, ocultação/escondido/não detectado/invisível, alvo caído, outro combate, tipo desconhecido ou salvaguarda. Testes em `check-combat.mjs`.
+- 38ce588 — a Iniciativa aplica sozinha, em fila, cada impacto aceito pela mesma `applyReviewed` (chave idempotente), com aviso "Automático · …" e o botão "Desfazer último dano". Interruptor por aparelho do mestre (`pf2e:initiative:auto-apply`, ligado por padrão).
+- Navegador (Brave headless 320 px, modo local, feed simulado): Force Barrage antiga ficou em "Conferir"; Longsword nova (27 contra CA 20, 12 cortante) e Force Barrage nova aplicadas sozinhas, Goblin A 99 → 81.
+
+Falta (etapa 7): salvaguardas automáticas quando todos os defensores responderam, dano misto por instância, imunidade a crítico, evasão, cobertura, rerrolagens; etapa 8: estatísticas a partir de `combat_applications`; resultados públicos para jogadores; ações de criaturas com `castPlan`; teste com duas contas reais.

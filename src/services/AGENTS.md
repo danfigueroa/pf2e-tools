@@ -102,3 +102,4 @@ PV, slots, foco, pontos míticos, condições… são **da mesa, não do navegad
 - `gifts.ts`, `notes.ts`, `sheets.ts`, `sheetPreparation.ts`, `sheetNotices.ts`: ver `src/modules/character-viewer/AGENTS.md`.
 - `notifications.ts`, `combatStatus.ts`: ver `src/layouts/AGENTS.md`. `encounters.ts`: Iniciativa. `maps.ts`, `mapLive.ts`: Mapa.
 - Em combatSaves, releia a lista autorizada ao receber aviso de defesa e a cada reconexão. O canal combat não carrega o valor da salvaguarda.
+- Fatia gravada pelo servidor em nome deste aparelho (aplicação de combate) entra com `adoptField` e a versão devolvida: o eco do Realtime do próprio usuário é ignorado.
