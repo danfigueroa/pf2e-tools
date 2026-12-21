@@ -1697,7 +1697,28 @@ const synthFeat = (id, name, level, archetype, traits = ['Archetype'], extra = {
         codes(run({ 'class-feat-2': { id: avenger.id }, 'class-feat-4': { id: munitions.id } }))],
         [[], ['CLASS_DEDICATION@class-feat-2'], ['CLASS_ARCHETYPE_SLOT@class-feat-4'], ['CLASS_ARCHETYPE_SLOT@class-feat-4', 'CLASS_ARCHETYPE_SLOT@class-feat-4']])
     expect('o slot do 2º pede a dedicação do Avenger', run({}).featSlots.find((x) => x.key === 'class-feat-2')?.requiredFeat, avenger.id)
-    expect('arquétipo de classe não modelado avisa que a troca de características não é aplicada', run({ 'class-feat-2': { id: avenger.id } }).warnings.some((w) => w.code === 'UNSUPPORTED_EFFECT' && w.ref === 'class-feat-2'), true)
+    expect('arquétipo de classe não modelado avisa que a troca de características não é aplicada; o Avenger, modelado, não',
+        [run({ 'class-feat-2': { id: munitions.id } }).warnings.some((w) => w.code === 'UNSUPPORTED_EFFECT' && w.ref === 'class-feat-2'),
+            run({ 'class-feat-2': { id: avenger.id } }).warnings.some((w) => w.code === 'UNSUPPORTED_EFFECT' && w.ref === 'class-feat-2')], [true, false])
+    // Ajustes do Avenger (War of Immortals pg. 58): 3 + INT perícias em vez de 7 + INT, sem Surprise Attack, divindade
+    // exigida com a perícia divina, armadura média acompanhando a leve e a arma favorecida acompanhando simples e marciais.
+    const calistria = 'deity:deity-279'
+    const adj = (lvl, deity) => compileBuild(base({ level: lvl, class: { id: rogue.id, keyAttribute: 'str' }, origin: { ...base({}).origin, ...(deity ? { deity } : {}) },
+        choices: { 'class-choice:racket': { id: 'racket:racket-10' } } }), { ...ctxSpells, rules: aRules })
+    const a1 = adj(1, calistria), a13 = adj(13, calistria)
+    const plainRogue = compileBuild(base({ level: 1, class: { id: rogue.id, keyAttribute: 'dex' }, choices: { 'class-choice:racket': { id: 'racket:racket-9' } } }), ctxSpells)
+    expect('Avenger: 4 perícias a menos que o Thief, sem Surprise Attack, Força como atributo-chave',
+        [plainRogue.skillSlots.find((x) => x.key === 'skills-1').count - a1.skillSlots.find((x) => x.key === 'skills-1').count,
+            a1.classFeatures.some((f) => f.name === 'Surprise Attack'), a1.keyAttribute], [4, false, 'str'])
+    expect('Avenger: divindade exigida (pendente sem ela) e a perícia divina treinada', [adj(1).deityRequired, adj(1).pending.some((p) => p.key === 'class-deity'),
+        a1.automaticSkills.some((x) => x.ref === 'skill:deception')], [true, true, true])
+    expect('Avenger: armadura média e chicote da divindade acompanham leve e armas no 1º e no 13º',
+        [a1.proficiency.defenses.medium, a1.proficiency.weapons?.whip, a13.proficiency.defenses.medium, a13.proficiency.weapons?.whip], [1, 1, 2, 3])
+    expect('Avenger: a divindade do racket é a da Origem, sem escolha filha', a1.featChildren.some((ch) => /choice:deity$/.test(ch.key)), false)
+    // O racket abre o atributo-chave alternativo (Player Core pg. 162: "Dexterity or an option from rogue's racket").
+    const keysOf = (racket) => compileBuild(base({ class: { id: rogue.id }, choices: { 'class-choice:racket': { id: racket } } }), ctxSpells).boostGroups.find((g) => g.key === 'class-key').options
+    expect('atributo-chave do Rogue pelo racket: Ruffian, Scoundrel, Mastermind, Thief', ['racket:racket-7', 'racket:racket-8', 'racket:racket-6', 'racket:racket-9'].map(keysOf),
+        [['dex', 'str'], ['dex', 'cha'], ['dex', 'int'], ['dex']])
 }
 
 // Eidolon e construto sem configuração pedem a escolha em Companheiros.
