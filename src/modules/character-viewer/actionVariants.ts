@@ -46,6 +46,8 @@ export interface Variant {
     components: ScaledComponent[] | null
     /** Quantos ataques/projéteis a escolha dá (raios do Blazing Bolt): cada um rola o seu ataque. */
     rays: number
+    /** Projéteis que acertam sozinhos (Force Barrage): cada um pode ir a um alvo; o dano soma por alvo. */
+    missiles?: { count: number; each: ScaledComponent }
     /** Efeitos que mudam com as ações (alvos, área, condições), em português. */
     notes: string[]
 }
@@ -118,10 +120,10 @@ const CATALOG: Record<string, { base: number; make: Maker }> = {
         base: 1,
         make: (r, n) => {
             const shots = n * (1 + Math.floor((r - 1) / 2))
-            return variant(
+            return { ...variant(
                 [dmg('force', shots, 4, shots)],
                 [tr(`${shots} projétil${shots === 1 ? '' : 'eis'} (1d4+1 cada, acerto automático). Escolha o alvo de cada um; no mesmo alvo o dano soma.`, `${shots} missile${shots === 1 ? '' : 's'} (1d4+1 each, automatic hit). Choose each one's target; on the same target the damage adds up.`)],
-            )
+            ), missiles: { count: shots, each: dmg('force', 1, 4, 1) } }
         },
     },
     // Scorching Ray / Blazing Bolt: um raio por ação (cada um com ataque), 2d6 com 1 ação e 4d6 com 2 ou 3;

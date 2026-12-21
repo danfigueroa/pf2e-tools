@@ -59,7 +59,7 @@ import {
 } from '../strikes'
 import { damageComponents, formatValue, componentLabel, scaleSpell, type ScaledComponent } from '../heightening'
 import { itemDisplayName } from '../customRunes'
-import { assuranceRoll, checkRoll, partTypes, extraSpellComponents, flurryRoll, isMythicAttackSpell, mapLabel, mythicSpellAttack, raysRoll, treatWoundsRoll, spellRoll, spellstrikeRoll, strikeRoll, withSimplePoison, type SpellAttackInfo } from '../rolls'
+import { MAX_DAMAGE_PARTS, assuranceRoll, checkRoll, partTypes, extraSpellComponents, flurryRoll, isMythicAttackSpell, mapLabel, mythicSpellAttack, raysRoll, treatWoundsRoll, spellRoll, spellstrikeRoll, strikeRoll, withSimplePoison, type SpellAttackInfo } from '../rolls'
 import type { TableRoll } from '../../../dice/tableRoll'
 import { RollFrame, RollTitle } from './RollFrame'
 import { CASCADE_TYPES, hasLaughingShadow, hasSpellstrike, isStudiousSpell, laughingShadowDamage, withLaughingShadow } from '../magus'
@@ -309,7 +309,8 @@ function useSend(mythicPoints: MythicPointsApi, onClose: () => void, targeting?:
         if (mythic) mythicPoints.spend()
         // Raios só levam o vínculo quando cada raio tem destino; o servidor confere de novo.
         const targeted = targeting && (roll.rays ? targeting.shots?.length === roll.rays.length
-            : roll.damage && !targeting.shots && (roll.check || roll.damage.basic))
+            : targeting.shots ? roll.damage && !roll.check && !roll.damage.basic && roll.damage.parts.length === targeting.shots.length
+                : roll.damage && (roll.check || roll.damage.basic))
         void postRoll(targeted ? { ...roll, targeting } : roll)
         onClose()
     }
@@ -1529,10 +1530,13 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
     const [rayChoice, setRayChoice] = useState<number | null>(null)
     const maxRays = variant?.rays ?? 1
     const rayCount = Math.min(rayChoice ?? maxRays, maxRays)
-    const shotMode = useMemo(() => ({ shots: rayCount, repeat: false }), [rayCount])
+    // Force Barrage: um destino por projétil, repetível. Mais projéteis que parcelas cabem na rolagem = rolagem livre.
+    const missiles = variant?.missiles && variant.missiles.count > 1 && variant.missiles.count <= MAX_DAMAGE_PARTS ? variant.missiles : null
+    const shotMode = useMemo(() => (missiles ? { shots: missiles.count, repeat: true } : { shots: rayCount, repeat: false }),
+        [missiles, rayCount])
     // Limite de alvos pelo catálogo (Electric Arc: 2; Fear elevada: 5). Área sem limite numérico.
     const targetRule = useMemo(() => spellTargetRule(request.name, castRank ?? null), [request.name, castRank])
-    const targets = useCombatTargets(who.slug, hasAttack ? (rayCount === 1 ? 'strike' : shotMode) : basic ? 'area' : null,
+    const targets = useCombatTargets(who.slug, missiles ? shotMode : hasAttack ? (rayCount === 1 ? 'strike' : shotMode) : basic ? 'area' : null,
         targetRule?.family === 'list' ? targetRule.max : null)
     const spellActions = range ? (nActions ?? range.min) : spell ? (actionCost(spell.actions) ?? 0) : 0
     const lackingSpell = actions.missing(spellActions)
@@ -1621,12 +1625,16 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
     const [diceValid, setDiceValid] = useState(true)
     const extraTarget = chosen.find((c) => (c.kind === 'damage' || c.kind === 'healing') && !c.persistent)
     const userExtra = extraTarget ? extraSpellComponents(extraTarget.kind, extraDice, damageAdjust) : []
+    // Projéteis distribuídos: uma parcela de 1d4+1 por projétil, na ordem dos destinos. Com extra do jogador, vai sem alvo.
+    const shards = missiles && targets.targeting?.shots && !userExtra.length
+        ? Array.from({ length: missiles.count }, (_, i): ScaledComponent => ({ ...missiles.each, id: 9800 + i })) : null
+    const rollComponents = shards ?? [...rolled, ...userExtra]
     const send = useSend(mythicPoints, onClose, targets.targeting && {
         ...targets.targeting,
         save: basic ? basicDefense(spell?.defense ?? undefined) : undefined,
         dc: basic ? request.dc : undefined,
         damageType: extraTarget?.kind === 'damage' && extraTarget.types.length === 1 ? extraTarget.types[0] : undefined,
-        types: partTypes([...rolled, ...userExtra], extraTarget?.types.length === 1 ? extraTarget.types[0] : undefined),
+        types: partTypes(rollComponents, extraTarget?.types.length === 1 ? extraTarget.types[0] : undefined),
     })
 
     const sub = [
@@ -1889,7 +1897,7 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
                         sub: sub || undefined,
                         attackParts,
                         mythicDelta: mythic && attackParts ? attack!.mythicDelta : null,
-                        components: [...rolled, ...userExtra],
+                        components: rollComponents,
                         basic,
                     })), mythic && !!attackParts)
                 }}
