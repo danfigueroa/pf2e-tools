@@ -220,7 +220,10 @@ const armorWord = (c: string) => ({ light: tr('leve', 'light'), medium: tr('méd
 export function catalogItems(entries: RuleEntry[]): RuleEntry[] {
     const items = entries.filter((e) => e.item && !e.superseded)
     const parents = new Set(items.map((e) => e.item?.parent).filter(Boolean))
-    return items.filter((e) => !parents.has(e.id))
+    // A AON tem uma segunda página do grupo, sem preço e sem filhos (GM Core: "Elixir of Life" ao lado do de Player Core 2):
+    // some também, senão o jogador compra o elixir sem grau, de graça e sem a cura.
+    const groupNames = new Set(items.filter((e) => parents.has(e.id)).map((e) => e.name.toLowerCase()))
+    return items.filter((e) => !parents.has(e.id) && !(!e.item?.price && groupNames.has(e.name.toLowerCase())))
 }
 
 /** Itens que se empilham na mesma linha (quantidade), em vez de virarem linhas novas. */
