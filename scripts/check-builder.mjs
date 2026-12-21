@@ -849,6 +849,13 @@ expect('Cleric conhece a lista divina inteira (Player Core pg. 108)', knownOf('C
     const rogue = find('core/classes', 'Rogue')
     const ruffian = compileBuild(base({ level: 1, class: { id: rogue.id, keyAttribute: 'dex' }, choices: { 'class-choice:racket': { id: 'racket:racket-7' } } }), { ...ctxSpells, rules })
     expect('Ruffian: treinado em armadura média no 1º', ruffian.proficiency.defenses.medium, 1)
+    // Fencer (Player Core 2 pg. 161: "You are trained in Deception") e Imperial (pg. 152: "Bloodline Skills Arcana,
+    // Society"): o Foundry põe "class:swashbuckler" e "não veio do Crossblooded Evolution" como predicado do treino.
+    const swashFencer = compileBuild(base({ level: 3, class: { id: find('core/classes', 'Swashbuckler').id, keyAttribute: 'dex' }, choices: { 'class-choice:style': { id: 'style:style-9' } } }), { ...ctxSpells, rules })
+    expect('Fencer: treinado em Deception pelo estilo', swashFencer.skills.rank.deception, 1)
+    expect('Stylish Tricks: Deception entre as opções do 3º', swashFencer.skillSlots.find((s) => s.key === 'skill-increase-3-stylish')?.options.includes('skill:deception'), true)
+    const imperial = compileBuild(base({ level: 1, class: { id: find('core/classes', 'Sorcerer').id, keyAttribute: 'cha' }, choices: { 'class-choice:bloodline': { id: 'bloodline:bloodline-27' } } }), { ...ctxSpells, rules })
+    expect('Imperial: treinado em Arcana e Society pela linhagem', [imperial.skills.rank.arcana, imperial.skills.rank.society], [1, 1])
     expect('a arma favorecida não deixa aviso de efeito não calculado', chosen.warnings.some((w) => w.ref === 'class-deity' && w.code === 'UNSUPPORTED_EFFECT'), false)
     const { deriveRuleData: derive } = await import('../api/_lib/rules-derived.js')
     expect('classe da AON: arma da divindade e armadura que a doutrina muda sem aviso', derive('class', { attack_proficiency: ["Trained in the favored weapon of your deity. If your deity's favored weapon is uncommon, you also gain access to that weapon."], defense_proficiency: ['Untrained in all armor, though your doctrine might alter this'] }, {}),

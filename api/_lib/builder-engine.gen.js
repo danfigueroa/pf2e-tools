@@ -6523,7 +6523,7 @@ function compileSnapshot(state, baseCtx) {
     if (fixed) return [{ ref: `skill:${fixed}`, source: entry2.name }];
     return (entry2?.rules ?? []).flatMap((r2) => {
       const path = typeof r2.path === "string" ? /^system\.skills\.([a-z]+)\.rank$/.exec(r2.path) : null;
-      return r2.key === "ActiveEffectLike" && r2.mode === "upgrade" && r2.value === 1 && path && !r2.predicate && !r2.situational ? [{ ref: `skill:${path[1]}`, source: entry2.name }] : [];
+      return r2.key === "ActiveEffectLike" && r2.mode === "upgrade" && r2.value === 1 && path && subclassTrainingApplies(r2.predicate, cls?.name) ? [{ ref: `skill:${path[1]}`, source: entry2.name }] : [];
     });
   });
   const deityFeature = (cls?.class?.features ?? []).some((f) => f.level <= level && /^deity\b/i.test(f.name));
@@ -7081,6 +7081,12 @@ function compileSnapshot(state, baseCtx) {
     skillBonus: feats.mods.skill,
     skillPenalty: armorSkillPenalty(equipment.armor)
   };
+}
+function subclassTrainingApplies(predicate, className) {
+  if (predicate === void 0 || predicate === null) return true;
+  if (!Array.isArray(predicate)) return false;
+  const slug = (className ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  return predicate.every((p) => typeof p === "string" && p === `class:${slug}` || !!p && typeof p === "object" && typeof p.not === "string" && /^parent:granter:slug:crossblooded-evolution/.test(p.not));
 }
 
 // src/modules/character-builder/engine/export.ts

@@ -495,7 +495,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         if (fixed) return [{ ref: `skill:${fixed}`, source: entry!.name }]
         return (entry?.rules ?? []).flatMap((r) => {
             const path = typeof r.path === 'string' ? /^system\.skills\.([a-z]+)\.rank$/.exec(r.path) : null
-            return r.key === 'ActiveEffectLike' && r.mode === 'upgrade' && r.value === 1 && path && !r.predicate && !r.situational
+            return r.key === 'ActiveEffectLike' && r.mode === 'upgrade' && r.value === 1 && path && subclassTrainingApplies(r.predicate, cls?.name)
                 ? [{ ref: `skill:${path[1]}`, source: entry!.name }] : []
         })
     })
@@ -1024,4 +1024,19 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         skillBonus: feats.mods.skill,
         skillPenalty: armorSkillPenalty(equipment.armor),
     }
+}
+
+/**
+ * O treino de perícia da subclasse escolhida na classe vale com o predicado que só diz isso: "class:swashbuckler" nos
+ * estilos (Player Core 2 pg. 161, Fencer: "You are trained in Deception"; o mesmo em Braggart, Gymnast e Wit) e "não veio
+ * do Crossblooded Evolution" nas linhagens (Player Core 2 pg. 152, Imperial: "Bloodline Skills Arcana, Society").
+ * Outro predicado (situação de rolagem) segue fora. O `situational` do Foundry nesses dois casos não muda o treino.
+ */
+export function subclassTrainingApplies(predicate: unknown, className: string | undefined): boolean {
+    if (predicate === undefined || predicate === null) return true
+    if (!Array.isArray(predicate)) return false
+    const slug = (className ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-')
+    return predicate.every((p) => (typeof p === 'string' && p === `class:${slug}`)
+        || (!!p && typeof p === 'object' && typeof (p as { not?: unknown }).not === 'string'
+            && /^parent:granter:slug:crossblooded-evolution/.test((p as { not: string }).not)))
 }
