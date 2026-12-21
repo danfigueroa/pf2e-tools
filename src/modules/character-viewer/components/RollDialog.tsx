@@ -62,7 +62,7 @@ import {
 } from '../strikes'
 import { damageComponents, formatValue, componentLabel, scaleSpell, type ScaledComponent } from '../heightening'
 import { itemDisplayName } from '../customRunes'
-import { MAX_DAMAGE_PARTS, assuranceRoll, checkRoll, partTypes, strikePartTypes, extraSpellComponents, flurryRoll, isMythicAttackSpell, mapLabel, mythicSpellAttack, raysRoll, treatWoundsRoll, spellRoll, spellstrikeRoll, strikeRoll, withSimplePoison, type SpellAttackInfo } from '../rolls'
+import { MAX_DAMAGE_PARTS, assuranceRoll, checkRoll, powerUseRoll, partTypes, strikePartTypes, extraSpellComponents, flurryRoll, isMythicAttackSpell, mapLabel, mythicSpellAttack, raysRoll, treatWoundsRoll, spellRoll, spellstrikeRoll, strikeRoll, withSimplePoison, type SpellAttackInfo } from '../rolls'
 import type { TableRoll } from '../../../dice/tableRoll'
 import { RollFrame, RollTitle } from './RollFrame'
 import { CASCADE_TYPES, hasLaughingShadow, hasSpellstrike, isStudiousSpell, laughingShadowDamage, withLaughingShadow } from '../magus'
@@ -309,12 +309,17 @@ const RollActions = ({ mythicOption, total, mythicDelta, mythicPoints, alreadyMy
 /** Manda para a mesa e gasta o ponto no mesmo gesto. */
 function useSend(mythicPoints: MythicPointsApi, onClose: () => void, targeting?: TableRoll['targeting'],
     /** Cura por alvo: os dois ramos saem do total rolado. */
-    branches?: (total: number) => NonNullable<TableRoll['targeting']>['heal']) {
-    return (roll: TableRoll, mythic: boolean) => {
+    branches?: (total: number) => NonNullable<TableRoll['targeting']>['heal'],
+    /** Alvos escolhidos: se a rolagem sair sem vínculo, a mesa ainda lê contra quem foi. */
+    names: readonly string[] = []) {
+    const free = (roll: TableRoll): TableRoll => names.length
+        ? { ...roll, note: [roll.note, `${names.length > 1 ? tr('Alvos', 'Targets') : tr('Alvo', 'Target')}: ${names.join(', ')}`].filter(Boolean).join(' · ') } : roll
+    /** `types`: o tipo de cada parcela, quando só se sabe ao rolar (veneno, Spellstrike). */
+    return (roll: TableRoll, mythic: boolean, types?: string[]) => {
         if (mythic) mythicPoints.spend()
         if (targeting && branches) {
             const heal = roll.damage && !roll.check && !roll.rays && roll.damage.total > 0 ? branches(roll.damage.total) : undefined
-            void postRoll(heal ? { ...roll, targeting: { ...targeting, heal } } : roll)
+            void postRoll(heal ? { ...roll, targeting: { ...targeting, heal } } : free(roll))
             onClose()
             return
         }
@@ -322,7 +327,7 @@ function useSend(mythicPoints: MythicPointsApi, onClose: () => void, targeting?:
         const targeted = targeting && (roll.rays ? targeting.shots?.length === roll.rays.length
             : targeting.shots ? roll.damage && !roll.check && !roll.damage.basic && roll.damage.parts.length === targeting.shots.length
                 : roll.damage && (roll.check || roll.damage.basic))
-        void postRoll(targeted ? { ...roll, targeting } : roll)
+        void postRoll(targeted ? { ...roll, targeting: { ...targeting, ...(types ? { types } : {}) } } : free(roll))
         onClose()
     }
 }
@@ -401,7 +406,8 @@ const CheckBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
     ]
     const total = sumParts(parts)
     const who = useRollerIdentity(build)
-    const send = useSend(mythicPoints, onClose)
+    const targets = useCombatTargets(who.slug, skillAction && skillAction.actions > 0 && !healMode ? 'mention' : null)
+    const send = useSend(mythicPoints, onClose, undefined, undefined, targets.names)
     // Qual talento libera o ✦ desta rolagem: Ears na Percepção de iniciativa e no Sense Motive,
     // Feet/Arms no salto e na natação, Prescience na iniciativa, os chamados nas ações deles (abaixo),
     // Rewrite Fate nos demais testes.
@@ -795,6 +801,9 @@ const StratagemD20Box = ({ d20, attack, plainAttack, strategicDice, cost, lackin
 // O estratagema do Investigador e o que vem com ele são da rodada, não da arma: nada disso fica lembrado.
 const SITUATIONAL_KEYS = [STRATAGEM_KEY, LEAD_KEY, KNOWN_WEAKNESSES_KEY, SHARED_STRATAGEM_KEY, DRAGON_STRIKE_KEY, FLURRY_KEY, KI_KEY, STUNNING_KEY, ...KI_TYPES.map(kiTypeKey)]
 
+/** Flurry of Blows: dois Golpes, no mesmo alvo ou em dois. */
+const FLURRY_SHOTS = { shots: 2, repeat: true, strikes: true }
+
 const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Extract<RollRequest, { kind: 'weapon' | 'unarmed' }>>) => {
     const who = useRollerIdentity(build)
     const weapon = request.kind === 'weapon' ? request.weapon : null
@@ -904,13 +913,13 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
         : null
     const actionCostNow = asReaction ? 0 : spellstriking || aiming ? 2 : 1
     // O Flurry e o Ki Strike são ações próprias (não são "Golpe ou Andar"): a ação extra do Acelerado não os paga.
-    const targets = useCombatTargets(who.slug, flurrying || spellstriking ? null : 'strike')
+    const targets = useCombatTargets(who.slug, flurrying ? FLURRY_SHOTS : 'strike')
     // Com dano extra (runa, Ataque Furtivo), o tipo de cada parcela: a Iniciativa aplica cada fraqueza e resistência.
     const strikeTypes = plan.extras.length ? strikePartTypes(physicalType(strike.damageType), plan.extras) : undefined
     const send = useSend(mythicPoints, onClose, targets.targeting && {
         ...targets.targeting, damageType: physicalType(strike.damageType),
         ...(strikeTypes?.some(Boolean) ? { types: strikeTypes } : {}),
-    })
+    }, undefined, targets.names)
     const actionKind: ActionKind = spellstriking || aiming || flurrying || kiOn ? 'any' : 'move-attack'
     // Aplicar o veneno custa 1 ação à parte (paga primeiro, de qualquer tipo); o Golpe vem depois.
     // Uma atividade que inclui o Golpe (Sudden Charge, Vicious Swing…) já o pagou: este Golpe não cobra.
@@ -1471,12 +1480,15 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
                         return fortune.apply(withNote)
                     }
                     if (kiOn) monkSlots.spendFocus()
+                    // Uma por parcela da rolagem, na mesma ordem.
+                    const partList = strikePartTypes(physicalType(strike.damageType), plan.extras)
                     if (flurrying && secondPlan) {
                         send(noted(flurryRoll(who, strike, [plan, secondPlan], sub)), false)
                         return
                     }
                     if (!spellstriking || !ss.option || !ss.spell) {
-                        send(noted(strikeRoll(who, strike, plan, mythicDelta, sub)), mythic)
+                        send(noted(strikeRoll(who, strike, plan, mythicDelta, sub)), mythic,
+                            simplePoison && poisonUsed ? [...partList, 'poison'] : undefined)
                         return
                     }
                     ss.spend()
@@ -1501,7 +1513,12 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
                         name: ss.option.name,
                         components: ss.chosen,
                         usesAttack: ss.usesAttack,
-                    })), mythic)
+                    })), mythic, [
+                        ...partList,
+                        // Magia de salvaguarda: sem tipo, o automático não aplica e o mestre confere a salvaguarda.
+                        ...(ss.usesAttack ? partTypes(ss.chosen) : ss.chosen.map(() => '')),
+                        ...(simplePoison && poisonUsed ? ['poison'] : []),
+                    ])
                 }}
             />
         </>
@@ -1571,7 +1588,7 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
     const pureHeal = baseComponents.length > 0 && baseComponents.every((c) => c.kind === 'healing')
     const healing = healOne || pureHeal
     const heals = baseComponents.some((c) => c.kind !== 'damage')
-    const targets = useCombatTargets(who.slug, healing ? 'area' : heals ? null : missiles || bolt ? shotMode : hasAttack ? (rayCount === 1 ? 'strike' : shotMode) : basic ? 'area' : null,
+    const targets = useCombatTargets(who.slug, healing ? 'area' : heals ? 'mention' : missiles || bolt ? shotMode : hasAttack ? (rayCount === 1 ? 'strike' : shotMode) : basic ? 'area' : spell ? 'mention' : null,
         healOne ? healTargets(request.name, nActions) : pureHeal ? request.name.toLowerCase() === 'rebuke death' ? nActions : null
             : targetRule?.family === 'list' || targetRule?.family === 'perTarget' ? targetRule.max : null, targetRule?.family === 'chain')
     const spellActions = range ? (nActions ?? range.min) : spell ? (actionCost(spell.actions) ?? 0) : 0
@@ -1653,7 +1670,7 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
     const oneBranch = new Set(rollComponents.filter((c) => !c.persistent).map((c) => c.kind)).size === 1
     const picksTargets = targetRule?.family === 'overlap' || !!pickedSave(request.name)
     const sendHeal = useSend(mythicPoints, onClose, oneBranch && targets.targeting ? { ...targets.targeting, save: 'fortitude', dc: request.dc } : undefined,
-        (total) => healBranches(request.name, castRank ?? spell?.level ?? 1, nActions, total))
+        (total) => healBranches(request.name, castRank ?? spell?.level ?? 1, nActions, total), targets.names)
     const sendDamage = useSend(mythicPoints, onClose, targets.targeting && {
         ...targets.targeting,
         ...(picksTargets ? { review: true as const } : {}),
@@ -1661,7 +1678,7 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
         dc: basic ? request.dc : undefined,
         damageType: extraTarget?.kind === 'damage' && extraTarget.types.length === 1 ? extraTarget.types[0] : undefined,
         types: partTypes(rollComponents, extraTarget?.types.length === 1 ? extraTarget.types[0] : undefined),
-    })
+    }, undefined, targets.names)
 
     const send = healing ? sendHeal : sendDamage
 
@@ -1910,7 +1927,14 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
                         magus.setCascadeType(type ?? 'force')
                         magus.setCascade(true)
                     }
-                    if (castOnly) { onClose(); return }
+                    if (castOnly) {
+                        // Sem dado a rolar, a mesa ainda vê a conjuração: contra quem, qual defesa e a CD.
+                        void postRoll(powerUseRoll(who, request.name,
+                            targets.names.length ? `→ ${targets.names.join(', ')}`.slice(0, 120) : tr('conjurou', 'cast'),
+                            [sub, defenseText && !basic ? `${defenseText}${request.dc ? tr(` · CD ${request.dc}`, ` · DC ${request.dc}`) : ''}` : null].filter(Boolean).join(' · ') || undefined))
+                        onClose()
+                        return
+                    }
                     if (mode) energy.record(mode)
                     // Um raio por ação (Blazing Bolt): cada um com o próprio ataque e dano, mas numa
                     // rolagem só — um cartão com os raios e o total, não um popup por raio.

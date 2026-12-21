@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { MenuItem, Stack, TextField } from '@mui/material'
+import { MenuItem, Stack, TextField, Typography } from '@mui/material'
 import type { TableRoll } from '../../../dice/tableRoll'
 import { tr } from '../../../i18n'
 import { listenEncounters } from '../../../services/encounters'
@@ -26,12 +26,15 @@ async function available(slug: string): Promise<Combat[]> {
 }
 
 /** Raios: um destino por disparo. `repeat` = a magia deixa repetir o alvo. */
-export interface ShotMode { shots: number; repeat: boolean; missiles?: boolean }
+export interface ShotMode { shots: number; repeat: boolean; missiles?: boolean; strikes?: boolean }
 
-/** Seleção transitória desta abertura. A indisponibilidade do encontro não impede a rolagem livre. */
-export function useCombatTargets(slug: string, mode: 'strike' | 'area' | ShotMode | null, maxTargets: number | null = null, chain = false) {
+/**
+ * `mention`: magia sem dano nem salvaguarda básica, perícia. O app não resolve o efeito, mas a mesa vê contra quem foi.
+ * Seleção transitória desta abertura. A indisponibilidade do encontro não impede a rolagem livre. */
+export function useCombatTargets(slug: string, mode: 'strike' | 'area' | 'mention' | ShotMode | null, maxTargets: number | null = null, chain = false) {
     const [combats, setCombats] = useState<Combat[]>([])
     const [chosen, setChosen] = useState('')
+    const [loaded, setLoaded] = useState(false)
     const [selection, setSelection] = useState<TableRoll['targeting']>()
     const [shotIds, setShotIds] = useState<string[]>([])
     /** Cobertura por alvo (Player Core pg. 424), só no ataque contra a CA. */
@@ -45,6 +48,7 @@ export function useCombatTargets(slug: string, mode: 'strike' | 'area' | ShotMod
             const data = await available(slug).catch(() => [])
             if (current !== revision) return
             setCombats(data)
+            setLoaded(true)
             setChosen(prev => data.some(c => c.combatId === prev) ? prev : data.length === 1 ? data[0].combatId : '')
         }
         void refresh()
@@ -61,7 +65,8 @@ export function useCombatTargets(slug: string, mode: 'strike' | 'area' | ShotMod
     const valid = (id: string) => !!current?.targets.some(t => t.id === id)
     const rays = typeof mode === 'object' && mode ? mode : null
     const selected = (selection?.combatId === chosen ? selection.ids : []).filter(valid)
-    const area = mode === 'area'
+    const mention = mode === 'mention'
+    const area = mode === 'area' || mention
     // Raios: todos os disparos com destino válido; sem repetição se a magia não deixa. Faltando um, a rolagem sai livre.
     const shots = rays ? Array.from({ length: rays.shots }, (_, i) => shotIds[i] ?? '').map(id => valid(id) ? id : '') : []
     const shotsOk = !!rays && shots.every(Boolean) && (rays.repeat || new Set(shots).size === shots.length)
@@ -69,19 +74,25 @@ export function useCombatTargets(slug: string, mode: 'strike' | 'area' | ShotMod
     const covers = attacked.map(id => cover[id] ?? 0)
     const covered = covers.some(c => c !== 0) ? { covers } : {}
     const targeting: TableRoll['targeting'] = !current ? undefined
+        : mention ? undefined
         : rays ? (shotsOk ? { combatId: chosen, ids: [...new Set(shots)], shots, ...covered } : undefined)
             : mode && selected.length && (area ? maxTargets == null || selected.length <= maxTargets : selected.length === 1)
                 ? { combatId: chosen, ids: selected, ...(area && chain ? { chain: true as const } : {}), ...covered } : undefined
     const excess = area && maxTargets != null && selected.length > maxTargets
     const repeated = !!rays && !rays.repeat && shots.some((id, i) => id && shots.indexOf(id) !== i)
 
-    const picker = mode && combats.length > 0 && <Stack spacing={1.5}>
+    /** Os nomes escolhidos: vão à mesa quando a rolagem não leva o vínculo. */
+    const names = [...new Set(rays ? shots : selected)].flatMap(id => current?.targets.find(t => t.id === id)?.name ?? [])
+
+    const picker = mode && loaded && combats.length === 0 ? <Typography variant="caption" color="text.secondary">
+        {tr('Sem alvos: este personagem não está em um combate em andamento na Iniciativa.', 'No targets: this character isn\'t in an ongoing encounter in Initiative.')}
+    </Typography> : mode && combats.length > 0 && <Stack spacing={1.5}>
         {combats.length > 1 && <TextField select size="small" label={tr('Combate', 'Encounter')} value={chosen}
             onChange={e => { setChosen(e.target.value); setSelection(undefined); setShotIds([]) }}>
             {combats.map(c => <MenuItem key={c.combatId} value={c.combatId}>{c.mapName ?? tr('Sem mapa', 'No map')}</MenuItem>)}
         </TextField>}
         {current && rays && shots.map((id, i) => <TextField key={i} select size="small" value={id}
-            label={rays.missiles ? tr(`Projétil ${i + 1}`, `Missile ${i + 1}`) : tr(`Raio ${i + 1}`, `Ray ${i + 1}`)}
+            label={rays.strikes ? tr(`Alvo do ${i + 1}º Golpe`, `Strike ${i + 1} target`) : rays.missiles ? tr(`Projétil ${i + 1}`, `Missile ${i + 1}`) : tr(`Raio ${i + 1}`, `Ray ${i + 1}`)}
             error={repeated && shots.indexOf(id) !== i}
             helperText={i === shots.length - 1 ? (repeated
                 ? tr('Cada raio precisa de um alvo diferente.', 'Each ray needs a different target.')
@@ -98,7 +109,8 @@ export function useCombatTargets(slug: string, mode: 'strike' | 'area' | ShotMod
                     `This spell reaches up to ${maxTargets} target(s). Adjust the choice or roll without targets and ask the GM for an exception.`)
                 : chain ? tr('Escolha na ordem dos saltos, cada um a até 9 m do anterior. A cadeia acaba no primeiro sucesso crítico.',
                     'Choose in jump order, each within 30 feet of the last. The chain ends at the first critical success.')
-                : tr('Opcional. O mestre confere o dano na Iniciativa.', 'Optional. The GM reviews damage in Initiative.')}
+                : mention ? tr('Opcional. A mesa vê o alvo; o mestre decide o efeito.', 'Optional. The table sees the target; the GM decides the effect.')
+                : tr('Opcional. O app confere o resultado e aplica o dano na Iniciativa.', 'Optional. The app checks the result and applies damage in Initiative.')}
             onChange={e => {
                 const value = e.target.value
                 setSelection({ combatId: chosen, ids: Array.isArray(value) ? value : value ? value.split(',') : [] })
@@ -115,5 +127,5 @@ export function useCombatTargets(slug: string, mode: 'strike' | 'area' | ShotMod
             <MenuItem value={4}>{tr('Maior (+4 na CA)', 'Greater (+4 to AC)')}</MenuItem>
         </TextField>)}
     </Stack>
-    return { picker, targeting }
+    return { picker, targeting, names }
 }
