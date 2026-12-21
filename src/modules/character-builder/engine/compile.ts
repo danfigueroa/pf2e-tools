@@ -31,7 +31,7 @@ import { allowsBook } from '../mesaRules'
 import { abpAt, abpSkillBonus } from './abp'
 import { featSlots, variantFlags } from './slots'
 import { effectMessage, orphanMessage, silentEffect } from './warnText'
-import { grantInventoryKey, itemMatches } from './itemPredicate'
+import { grantInventoryKey, itemMatches, itemSlug } from './itemPredicate'
 import { classChoiceSlots, SAVE_CHOICE_FEATURES, UNCOUNTED_CHOICE_TYPES } from './classChoices'
 import { SKILL_ATTRIBUTE, type CompileContext, type Compiled, type Pending, type Rank, type SkillKey, type Stat, type Warning } from './types'
 
@@ -657,6 +657,16 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         const choice = state.choices[slot.key]
         if (!choice) pending.push({ key: slot.key, label: slot.label, level: slot.level, missing: 1 })
     }
+    // Antecedente que nomeia uma arma (Student of Archery, Spore War Player's Guide pg. 14: "Choose a ranged weapon…
+    // if your choice is a martial weapon, you treat it as a simple weapon"): a escolha é do antecedente, fora dos talentos.
+    for (const rule of background?.rules ?? []) {
+        const spec = rule.choices as { filter?: unknown; itemType?: unknown; slugsAsValues?: unknown } | undefined
+        if (rule.key !== 'ChoiceSet' || typeof rule.flag !== 'string' || spec?.itemType !== 'weapon' || spec.slugsAsValues !== true || !Array.isArray(spec.filter)) continue
+        const key = `background/choice:${rule.flag}`
+        const raw = state.choices[key]
+        feats.children.push({ key, parent: 'background', label: `${background!.name}: ${tr('arma', 'weapon')}`, level: 1, kind: 'item', grants: false,
+            itemFilter: { itemType: 'weapon', terms: spec.filter }, chosen: raw && 'id' in raw ? raw.id : undefined })
+    }
     for (const child of feats.children) {
         used.add(child.key)
         if (!child.chosen) pending.push({ key: child.key, label: child.label, level: child.level, missing: 1 })
@@ -668,14 +678,14 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             warnings.push({ code: 'ITEM_CHOICE_FILTER', level: 'warn', ref: child.key, message: tr(
                 `${child.label}: ${item.name} não está entre as opções da regra.`, `${child.label}: ${item.name} is not among the rule's options.`) })
         }
-        if (!state.inventory.some((i) => i.key === grantInventoryKey(child.key))) {
+        if (child.grants && !state.inventory.some((i) => i.key === grantInventoryKey(child.key))) {
             warnings.push({ code: 'ITEM_CHOICE_MISSING', level: 'info', ref: child.key, message: tr(
                 `${child.label}: o item escolhido não está no Equipamento; escolha-o de novo para adicioná-lo.`,
                 `${child.label}: the chosen item is not in Equipment; choose it again to add it.`) })
         }
     }
     // Item concedido cuja escolha saiu (outra origem, outra ikon): continua no inventário, mas não é mais da regra.
-    const grantKeys = new Set(feats.children.filter((c) => c.kind === 'item' && c.chosen).map((c) => grantInventoryKey(c.key)))
+    const grantKeys = new Set(feats.children.filter((c) => c.kind === 'item' && c.grants && c.chosen).map((c) => grantInventoryKey(c.key)))
     for (const inv of state.inventory) {
         if (!inv.key.startsWith('grant:') || grantKeys.has(inv.key)) continue
         const name = inv.customName ?? rules.get(inv.item)?.name ?? inv.item
@@ -752,9 +762,21 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     // 6. Equipamento: grupo de arma escolhido (Fighter Weapon Mastery e Weapon Legend, Player Core pg. 136), especialização
     // pelas características alcançadas, armadura, escudo e golpes.
     const groupRanks: Record<string, Partial<Record<'simple' | 'martial' | 'advanced' | 'unarmed', Rank>>> = {}
+    // MartialProficiency dos talentos, com a arma escolhida no lugar de "{item|flags.system.rulesSelections.<flag>}"
+    // (Surki Weapon Familiarity: a base da arma escolhida, pelo slug do nome).
+    const martialSources = [...feats.taken.map((t) => ({ slot: t.slot, rules: t.entry.rules ?? [] })), { slot: 'background', rules: background?.rules ?? [] }]
+    const martialDefs = martialSources.flatMap((t) => t.rules.filter((r) => r.key === 'MartialProficiency' && !r.predicate).map((r) => {
+        const text = JSON.stringify(r)
+        if (!text.includes('{item|flags.system.rulesSelections.')) return r
+        return JSON.parse(text.replace(/\{item\|flags\.system\.rulesSelections\.([\w-]+)\}/g, (_, flag: string) => {
+            const raw = state.choices[`${t.slot}/choice:${flag}`]
+            const name = raw && 'id' in raw ? rules.get(raw.id)?.name : undefined
+            return name ? itemSlug(name) : `{${flag}}`
+        })) as typeof r
+    }))
     // MartialProficiency do Foundry com categoria e grupos fixos ("item:category:simple" + "item:group:firearm"): vira rank
     // por grupo, como o grupo escolhido do Fighter. Definição por traço (Elven Weapon Familiarity) fica de fora.
-    for (const def of [...customDefs, ...feats.taken.flatMap((t) => (t.entry.rules ?? []).filter((r) => r.key === 'MartialProficiency' && !r.predicate))]) {
+    for (const def of [...customDefs, ...martialDefs]) {
         const parts = Array.isArray(def.definition) ? def.definition : []
         const cats = parts.flatMap((p) => (typeof p === 'string' ? [/^item:category:(simple|martial|advanced|unarmed)$/.exec(p)?.[1]] : [])).filter(Boolean) as ('simple' | 'martial' | 'advanced' | 'unarmed')[]
         const groups: string[] = []
@@ -821,7 +843,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     // MartialProficiency que nomeia armas ("item:base:longbow"): Monastic Archer Stance (Player Core 2 pg. 118, treinado em
     // longbow e shortbow e expert/mestre com Expert/Master Strikes) e as familiaridades (Elven Weapon Familiarity, Player
     // Core pg. 49: longbow, rapier e shortbow contam como simples). O Foundry põe `value` 1 quando a regra não diz.
-    for (const def of [...customDefs, ...feats.taken.flatMap((t) => (t.entry.rules ?? []).filter((r) => r.key === 'MartialProficiency' && !r.predicate))]) {
+    for (const def of [...customDefs, ...martialDefs]) {
         const bases: string[] = []
         const walk = (p: unknown) => {
             if (typeof p === 'string') { const b = /^item:base:([a-z-]+)$/.exec(p)?.[1]; if (b) bases.push(b.replace(/-/g, ' ')) }

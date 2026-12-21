@@ -3,21 +3,22 @@
 // Só os termos que esses filtros usam; termo desconhecido não barra (o app deixa escolher além e avisa).
 import type { RuleEntry } from '../rules/types'
 
-const slug = (value: string) => value.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+/** Slug da base pelo nome, como o Foundry ("Bo Staff" → "bo-staff"). */
+export const itemSlug = (value: string) => value.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 
 /** Os fatos que os termos `item:*` consultam. */
 function facts(entry: RuleEntry) {
     const w = entry.item?.weapon
-    const traits = (entry.traits ?? []).map(slug)
+    const traits = (entry.traits ?? []).map(itemSlug)
     const range = typeof w?.range === 'number' ? w.range : 0
     return {
         level: entry.level ?? 0,
         type: entry.type,
         traits,
         rarity: (entry.rarity ?? 'common').toLowerCase(),
-        group: w?.group ? slug(w.group) : undefined,
-        base: slug(entry.name),
-        damage: w?.damageType ? slug(w.damageType) : undefined,
+        group: w?.group ? itemSlug(w.group) : undefined,
+        base: itemSlug(entry.name),
+        damage: w?.damageType ? itemSlug(w.damageType) : undefined,
         hands: String(entry.item?.hands ?? ''),
         range,
         // Arma ou escudo base não tem runa nem traço mágico; os específicos têm nível ou o traço.

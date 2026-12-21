@@ -27,6 +27,8 @@ export interface ChildSlot {
     options?: { value: string; label: string }[]
     /** Item concedido: o filtro do ChoiceSet (`itemType` e termos `item:*` do Foundry). */
     itemFilter?: { itemType: 'weapon' | 'shield'; terms: unknown[] }
+    /** Item: a escolha põe o item no inventário (ikon); falso quando só nomeia a arma (familiaridade do Surki). */
+    grants?: boolean
     /** Talento: filtro lido do ChoiceSet. */
     filter?: { maxLevel?: number; category?: string; traits: string[]
         /** Opção de classe (`core/class-features`) pela etiqueta do Foundry: escola, ordem, musa, linhagem… */
@@ -275,7 +277,7 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
                 if (!siblingPredicateHolds(rule.predicate, entry, slot)) continue
                 const key = choiceKey(slot, rule.flag)
                 const raw = state.choices[key]
-                children.push({ key, parent: slot, level: slotLevel, kind: 'item', itemFilter,
+                children.push({ key, parent: slot, level: slotLevel, kind: 'item', itemFilter, grants: true,
                     label: `${entry.name}: ${itemFilter.itemType === 'shield' ? tr('escudo concedido', 'granted shield') : tr('arma concedida', 'granted weapon')}`,
                     chosen: raw && 'id' in raw ? raw.id : undefined })
                 continue
@@ -285,6 +287,17 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
                 // "granted", Rival Academies pg. 17): sem a outra, não pede nada.
                 if (!siblingPredicateHolds(rule.predicate, entry, slot)) continue
                 const itemType = rule.choices && typeof rule.choices === 'object' && !Array.isArray(rule.choices) ? (rule.choices as { itemType?: unknown }).itemType : undefined
+                const weaponFilter = (rule.choices as { filter?: unknown; slugsAsValues?: unknown } | undefined)
+                if (itemType === 'weapon' && weaponFilter?.slugsAsValues === true && Array.isArray(weaponFilter.filter)) {
+                    // A arma só é nomeada (Surki Weapon Familiarity, Howl of the Wild pg. 50): a familiaridade do
+                    // MartialProficiency usa a base escolhida no lugar de "{item|flags.system.rulesSelections.<flag>}".
+                    if (!siblingPredicateHolds(rule.predicate, entry, slot)) continue
+                    const key = choiceKey(slot, rule.flag)
+                    const raw = state.choices[key]
+                    children.push({ key, parent: slot, level: slotLevel, kind: 'item', grants: false, itemFilter: { itemType: 'weapon', terms: weaponFilter.filter },
+                        label: `${entry.name}: ${tr('arma', 'weapon')}`, chosen: raw && 'id' in raw ? raw.id : undefined })
+                    continue
+                }
                 if (itemType === 'spell' || itemType === 'weapon' || itemType === 'shield') {
                     // Magia ou item concedido à escolha (Diverse Mystery, ikon concedido do Exemplar): o motor não concede
                     // magia nem item por talento; o jogador anota na Ficha ou no Equipamento.
