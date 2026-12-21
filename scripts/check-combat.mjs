@@ -249,3 +249,36 @@ console.log('Revisão por raio e tipos por parcela OK')
     assert.equal((await handleEncounterRequest('arton-1515', 'POST', {}, { action: 'combat-apply', key: 'r.1', map: null, changes: [{}] }, {})).status, 503)
     console.log('Rota de aplicação transacional OK')
 }
+{
+    // O "antes" e o "depois" que a revisão manda ao banco: a mesma conta das views, sem gravar.
+    const { planDamage, applyKey } = await import('../src/modules/initiative-tracker/damagePlan.ts')
+    const stats = { name: 'Steel Shield', bonus: 2, hardness: 5, maxHp: 20, bt: 10, canBlock: true, destructive: false }
+    const shield = { stats, hp: 20, raised: true, broken: false, destroyed: false, acBonus: 2, canBlock: true }
+    const npc = { id: 'm', kind: 'npc', name: 'Ogro', current: 40, temp: 3, shield: { ...stats, hp: 20, raised: true } }
+    const npcView = { combatant: npc, current: 40, temp: 3, maxHp: 50, shield }
+    let p = planDamage({ view: npcView, amount: 10 }, null)
+    assert.deepEqual(p.changes, [{ kind: 'npc', id: 'm', before: { current: 40, temp: 3 }, after: { current: 33, temp: 0 } }])
+    // Bloqueio: Dureza 5 de 20, 15 no escudo (quebra, abaixa) e na criatura; reação gasta; blockSpent nunca gravado = null.
+    p = planDamage({ view: npcView, amount: 20, blockFrom: 20 }, null)
+    assert.deepEqual(p.changes[0].before, { current: 40, temp: 3, shieldHp: 20, shieldRaised: true, blockSpent: null })
+    assert.deepEqual(p.changes[0].after, { current: 28, temp: 0, shieldHp: 5, shieldRaised: false, blockSpent: true })
+    assert.ok(p.block.broke && p.toCreature === 15)
+    // Personagem: as fatias cruas vão como "antes"; Quick Shield Block gasta a reação extra primeiro.
+    const pc = { id: 'p', kind: 'pc', slug: 'teste-pc', name: 'Ana', quickShieldBlock: true }
+    const pcView = { combatant: pc, current: 12, temp: 0, maxHp: 30, shield }
+    const actions = { used: 1, quickUsed: false, reacted: false, shieldReacted: false, turn: 4 }
+    p = planDamage({ view: pcView, amount: 0, blockFrom: 30 }, { hp: { current: 12, temp: 0 }, shield: { hp: 20, raised: true }, actions })
+    assert.deepEqual(p.changes.map(c => c.field), ['hp', 'shield', 'actions'])
+    assert.deepEqual(p.changes[0].after, { current: 0, temp: 0 })
+    assert.ok(p.downed && p.lost === 12)
+    assert.equal(p.changes[2].after.shieldReacted, true)
+    assert.equal(p.changes[2].after.reacted, false)
+    // Fatia de PV nunca gravada: "antes" null.
+    p = planDamage({ view: pcView, amount: 4 }, { hp: undefined, shield: null, actions: null })
+    assert.equal(p.changes[0].before, null)
+    // Zero de dano: nada a gravar.
+    assert.equal(planDamage({ view: npcView, amount: 0 }, null).changes.length, 0)
+    assert.equal(applyKey('0f9a-b.2'), '0f9a-b.2')
+    assert.equal(applyKey('Ab_c'), null)
+    console.log('Plano da aplicação transacional OK')
+}

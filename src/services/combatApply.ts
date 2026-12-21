@@ -12,7 +12,7 @@ export type CombatChange =
     | { kind: 'pc'; slug: string; field: 'hp' | 'shield' | 'actions'; before: unknown; after: unknown }
 
 export type ApplyResult =
-    | { status: 'applied'; encounter?: number }
+    | { status: 'applied'; encounter?: number; fields?: Record<string, number> }
     | { status: 'duplicate' | 'forbidden' | 'invalid' }
     | { status: 'conflict'; targets: string[] }
 

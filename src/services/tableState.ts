@@ -325,8 +325,18 @@ async function flush(id: string): Promise<void> {
 
 /** A versão da mesa venceu: a tela volta a ela e quem ouve conflitos avisa. */
 function adoptConflict(slug: string, field: string, data: unknown, updatedAt: number | undefined) {
+    adoptField(slug, field, data, updatedAt)
+    conflictListeners.forEach((l) => l(slug, field))
+}
+
+/**
+ * Uma fatia que o SERVIDOR gravou por este aparelho (a aplicação transacional do combate): o eco do Realtime é
+ * ignorado por ser do mesmo usuário, então a tela e a versão vista são atualizadas aqui. Edição local na fila vence.
+ */
+export function adoptField(slug: string, field: string, data: unknown, updatedAt: number | undefined) {
     const id = `${slug}/${field}`
-    if (typeof updatedAt === 'number') lastSeen.set(id, updatedAt)
+    if (typeof updatedAt === 'number' && updatedAt > (lastSeen.get(id) ?? 0)) lastSeen.set(id, updatedAt)
+    if (pending.has(id)) return
     if (data !== undefined && data !== null) {
         writeLocal(slug, field, data)
         const snapshot = snapshots.get(slug)
@@ -335,7 +345,6 @@ function adoptConflict(slug: string, field: string, data: unknown, updatedAt: nu
         noteChange(slug, field, data)
         snapshotListeners.get(slug)?.forEach((l) => l({ [field]: data }))
     }
-    conflictListeners.forEach((l) => l(slug, field))
 }
 
 /** Reenvia o que ficou pendente por falha de rede. */
