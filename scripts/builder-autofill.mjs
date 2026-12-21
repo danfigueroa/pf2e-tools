@@ -284,7 +284,7 @@ export function makeAutofill({ list, pickerEditions, plan = {} }) {
                 const pick = pool.find((e) => (e.rarity ?? 'common') === 'common' && itemMatches(e, child.itemFilter))
                 if (pick) {
                     choices[child.key] = { id: pick.id }
-                    granted.push({ key: grantInventoryKey(child.key), item: pick.id, qty: 1, acquired: 'given' })
+                    if (child.grants) granted.push({ key: grantInventoryKey(child.key), item: pick.id, qty: 1, acquired: 'given' })
                 }
                 continue
             }

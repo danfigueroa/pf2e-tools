@@ -187,7 +187,7 @@ export function ProgressionSection(props: ProgressionProps) {
       if (saved && !entries.some((e) => e.id === saved.id)) entries.push(saved);
       return (
         <ContentPicker open title={child.label} subtitle={subtitle(child.level)} entries={entries} value={child.chosen}
-          onPick={(id) => pickGrantedItem(child.key, id)} onClose={() => setPicking(null)} mesaRules={mesaRules}
+          onPick={(id) => (child.grants ? pickGrantedItem(child.key, id) : setChoice(update, child.key, { id }))} onClose={() => setPicking(null)} mesaRules={mesaRules}
           emptyText={tr('Abrindo a lista de itens…', 'Loading the item list…')} />
       );
     }
