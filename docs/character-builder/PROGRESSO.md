@@ -608,6 +608,8 @@ desde então: progressão da doutrina do Cleric, conjuradores de arquétipo e "T
 
 **Itens com grau** (achado na mesa: o Elixir of Life do Nathaniel foi consumido sem curar). A AON tem uma segunda página do grupo, sem preço, sem cura e sem filhos, que escapava do catálogo (26 itens, quase todos alquímicos): escondida (`8bb9548`). Item sem grau no inventário avisa `ITEM_NO_GRADE` (`8fcae69`). A importação pega o grau com preço de mesmo nome (Bands of Force, Healer's Gloves, Clockwork Shield, Cloak of Illusions, Arachnid Harness), e o nome legado, que a AON dá a todos os graus do elixir, não escolhe grau (`3f30fd9`, `92af68e`). Os rascunhos de Ceros, Nathaniel, Loki e Miranda foram religados ao grau com preço, com backup; o retrato não mudou.
 
+**Pendências do elenco zeradas.** Idioma da ancestralidade não conta (`140a877`), tamanho à escolha importado (`e97ad0e`), nível das chaves no reparo só por formato de vaga (`6eaf728`). As escolhas que o Pathbuilder não registra foram feitas pela regra e estão na auditoria.
+
 **Campo "Access" da AON (adiado, decisão do usuário em 2026-12-18)**
 - O que é: a linha "Access" de talentos, ancestralidades, itens e magias incomuns diz quem pode escolhê-los sem licença do GM (ser de tal nação, ter tal talento). O plano 4A pede mostrá-la no seletor.
 - Por que não está: o catálogo publicado não guarda esse campo. Trazê-lo pede mudar a importação (`api/_lib/rules-normalize.js` e `rules-packages.js`), regerar e republicar todo o catálogo de regras em produção e conferir que os dez personagens não mudam (`check-local-aon`, `check-builder-server`). O custo é desproporcional ao ganho agora: o seletor já mostra a raridade e avisa ao escolher incomum, e o GM libera pela exceção.

@@ -130,7 +130,31 @@ Psychic (Dark Archive Remastered): Toughness no talento geral, Sociedade no aume
 repertório de rank 6 (a Frozen Fog vem da Oscillating Wave) e, como assinaturas, as magias de dano da mente consciente
 mais Cast into Time. O jogador pode trocar qualquer uma no Criador.
 
+## Pendências zeradas
+
+Erros achados ao zerar as pendências: o Comum da ancestralidade guardado entre os escolhidos contava como idioma a mais
+(`140a877`); o tamanho à escolha do Fleshwarp não era importado (`e97ad0e`); o script de reparo tirava o nível do primeiro
+número da chave e descartava escolhas com id (`6eaf728`; agora só formatos de vaga conhecidos, e chave desconhecida para o
+script). O resto eram escolhas que o Pathbuilder não registra, feitas pela regra:
+
+| Personagem | Escolha |
+| --- | --- |
+| Brukuthur | herança Artisan Android ligada ao catálogo; flaw de Carisma repetido tirado; Specialty Crafting: Blacksmithing; idiomas Draconic e Dwarven |
+| Ghan Buri | Specialty Crafting: Blacksmithing; aumento do 11º em Intimidação (Ofício lendário só no 15º, Player Core pg. 92) |
+| Hearts Folly | magias de foco do export; Specialty Crafting: Woodworking; um idioma (Orcish), o que a regra dá |
+| Miranda | idiomas Draconic, Dwarven, Elven, Gnomish e Halfling |
+| Woyd | os 5 idiomas comuns; os 3 incomuns sem acesso saíram |
+| Loki | tamanho Medium; Figment fora (6 truques preparados para 5 espaços); grimório completo (8 truques, 17 magias) |
+| Nathaniel | Scholar: Arcanismo; Sociedade no lugar do Arcanismo repetido da Wizard Dedication; Acrobacia no treino livre do Arcanismo repetido no 1º; grimório completo (8 truques, 25 magias) e espaços de rank 1, 2, 3 e 6 preparados |
+
+Todos sobem até o 20º sem órfã e foram reaplicados na mesa.
+
 ## O que fica
+
+- **Arco longo do Hearts Folly**: Astral sem runa de potência (GM Core pg. 224–225); decisão da mesa entre potência +1
+  e tirar a Astral.
+- **Exceções do GM** para os itens incomuns e raros já em jogo (Loki, Woyd, Miranda, Hearts Folly, incluindo o Hydra's
+  Bond na Arton 1515): pendentes de gravar nas regras da mesa.
 
 - **Hydra's Bond do Thalos**: o livro não está liberado nas regras da Casa do Gordo (`SOURCE_NOT_ALLOWED`); liberar é
   decisão do GM.
