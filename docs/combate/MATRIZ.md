@@ -6,66 +6,50 @@ A classificação é de `src/dice/castPlan.ts` e usa só os campos em inglês. E
 Remaster ficam no JSON com `replacedBy` e não entram nas contagens abaixo. Legado sem substituta conta como atual.
 
 - Magias no catálogo: 2798 (1874 atuais, 924 legadas substituídas).
-- Com teste ou dano em combate: 987. Utilitárias, sem teste nem dano: 887.
+- Com teste ou dano em combate: 1015. Utilitárias, sem teste nem dano: 859.
 
 ## Suporte
 
 `auto` resolve sem decisão do mestre depois de escolhidos os alvos. `assisted` mostra o grau e pede o efeito ou a
-escolha ao mestre. `pending` exige conferir a fonte antes de automatizar e segue pela revisão manual.
+escolha ao mestre. `pending` exige conferir a fonte antes de automatizar e segue pela revisão manual. Magia nova cujo teste ou dano só
+aparece no texto cai aqui ou em `assisted` até alguém ler e registrar o nome em `castPlan.ts`.
 
-- assisted: 532
-- pending: 281
-- auto: 174
+- assisted: 816
+- auto: 199
 
 ## Famílias
 
 - nonBasic: 518
-- unknown: 248
-- area: 103
-- single: 62
-- list: 34
-- mixed: 16
-- perTarget: 2
+- indirect: 185
+- area: 105
+- mixed: 89
+- single: 71
+- list: 31
+- perTarget: 11
+- missiles: 2
 - rays: 1
 - chain: 1
 - overlap: 1
-- missiles: 1
 
 ## Família e suporte
 
 - nonBasic · assisted: 518
-- unknown · pending: 248
-- area · auto: 93
-- single · auto: 54
-- list · auto: 25
-- mixed · pending: 14
-- area · pending: 10
-- list · pending: 9
-- single · assisted: 8
-- mixed · assisted: 2
-- perTarget · assisted: 2
+- indirect · assisted: 185
+- area · auto: 103
+- mixed · assisted: 89
+- single · auto: 62
+- list · auto: 31
+- perTarget · assisted: 11
+- single · assisted: 9
+- missiles · auto: 2
+- area · assisted: 2
 - rays · auto: 1
 - chain · assisted: 1
 - overlap · assisted: 1
-- missiles · auto: 1
 
 ## Fontes com mais entradas pendentes
 
-- Impossible Magic: 56
-- Player Core: 42
-- Rage of Elements: 20
-- Player Core 2: 19
-- Divine Mysteries: 15
-- Secrets of Magic: 9
-- War of Immortals: 9
-- Howl of the Wild: 8
-- Battlecry!: 8
-- Dark Archive (Remastered): 8
-- Impossible Lands: 6
-- Rival Academies: 6
-- Advanced Player's Guide: 6
-- Core Rulebook: 5
-- Kingmaker Companion Guide: 5
+Nenhuma entrada pendente.
 
 ## Casos de referência
 

@@ -18,6 +18,7 @@ export type CastFamily =
     | 'perTarget'   // dano, cura ou nada conforme o alvo (Heal)
     | 'nonBasic'    // salvaguarda não básica ou efeito por grau (Fear)
     | 'mixed'       // ataque e salvaguarda, ou várias defesas
+    | 'indirect'    // dano depois, por outro gatilho (invocação, forma, muralha, aura, golpe reforçado): o mestre aplica
     | 'utility'     // sem teste nem dano: fora da resolução de combate
     | 'unknown'
 
@@ -96,7 +97,50 @@ export function parseHeightenTargets(text: string | undefined): Array<[number, n
     return out
 }
 
-const hasDamage = (text: string) => /\b\d+d\d+(?:\s*\+\s*\d+)?\s+(?:\w+\s+){0,3}damage\b|\bdeals? (?:\w+\s+){0,3}damage\b/i.test(text)
+/** Texto sem links, tags nem ênfase: "[mental](/Traits.aspx?ID=647) damage" → "mental damage". */
+const plain = (text: string) => text.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/<[^>]+>/g, ' ').replace(/[*_]/g, '')
+const sentences = (text: string) => plain(text).split(/(?<=[.!?])\s+|\n+/)
+
+/** "2d6 fire damage", "50 damage", "deals void damage" — e não "resistance 5 to fire damage" nem "+2 bonus to damage". */
+const NOT_LINK = '(?!(?:to|against|from|of|or|all|the|when|if|bonus|penalty|rounds?|minutes?|feet)\\b)\\w+\\s+'
+const DAMAGE = new RegExp(`(?<![+–-])\\b\\d+(?:d\\d+)?(?:\\s*\\+\\s*\\d+)?\\s+(?:${NOT_LINK}){0,3}damage\\b|\\bdeal(?:s|ing)? (?:${NOT_LINK}){0,3}damage\\b`, 'i')
+const hasDamage = (text: string) => DAMAGE.test(plain(text))
+
+/** Dano que só acontece depois, por outro gatilho: entrar ou começar o turno na área, a forma ou a invocação
+ *  atacando, golpes reforçados, reações. O lançamento em si não fere ninguém. */
+const LATER = /\b(?:any time|trigger(?:s|ed|ing)?|contingency|enters?|(?:begins?|starts?|ends?) (?:its|their) turn|moves? (?:on the ground )?(?:through|into)|each time|whenever|the first time|Sustain|(?:your|its|their) (?:\w+ )?Strikes?|Strikes? deals?|unarmed attacks?|battle form|you gain the following|summon|reaction)\b/i
+/** "When you Cast or Sustain this Spell…", "when it's created": fere já no lançamento, mesmo que também depois. */
+const ON_CAST = /\bwhen you cast\b|\bwhen it(?:'|’)s created\b/i
+const damageNow = (text: string) => sentences(text).some(s => hasDamage(s) && (ON_CAST.test(s) || !LATER.test(s)))
+
+/** Salvaguarda básica dita só no texto (sem linha Defense), na frase do dano que acontece no lançamento. */
+function textSave(text: string): SaveKey | null {
+    const found = new Set<SaveKey>()
+    for (const s of sentences(text)) {
+        if (!hasDamage(s) || (LATER.test(s) && !ON_CAST.test(s))) continue
+        const m = /\bbasic (Fortitude|Reflex|Will)\b/i.exec(s)
+        if (m) found.add(m[1].toLowerCase() as SaveKey)
+    }
+    return found.size === 1 ? [...found][0] : null
+}
+
+/** Ataque de magia dito só no texto: "make a spell attack roll… on a hit". */
+const textAttack = (text: string) => /\bspell attack roll\b/i.test(plain(text)) && /\b(?:if you hit|on a hit|you hit)\b/i.test(plain(text))
+
+/** Área dita só no texto: "all creatures in a 10-foot burst", "within a 20-foot emanation", "creatures in the area". */
+const textArea = (text: string) => /\b(?:creatures?|enem(?:y|ies)) (?:in|within) (?:a|the) (?:\d+-foot )?(?:burst|cone|line|emanation|area)\b/i.test(plain(text))
+
+/** O efeito é uma ação do familiar, companheiro ou eidolon, não do lançamento. */
+const MINION = /^your (?:familiar|companion|eidolon)\b/i
+
+/**
+ * Magias sem linha Defense cujo teste, alvo e dano no lançamento foram lidos na AON e não têm escolha de efeito.
+ * Só estas ficam automáticas pelo texto; as demais, inclusive as novas do catálogo, ficam com o mestre.
+ */
+const TEXT_CHECKED = new Set([
+    'aqueous blast', 'scorching blast', 'inkshot', 'flense', 'blinding foam', 'boomerang shot',
+    'untwisting iron roots', 'ember doppelgänger', 'shatter mind', 'entreat the many',
+])
 
 /**
  * Exceções conferidas na AON, por nome canônico (Remaster e o nome legado que a mesma entrada substitui).
@@ -116,7 +160,65 @@ const RULES: Record<string, Partial<CastRule>> = {
     // Player Core pg. 335 / 339. Cura o vivo disposto, fere o morto-vivo (ou o inverso).
     heal: { family: 'perTarget', test: 'save', save: 'fortitude', basic: true, damage: 'shared', hasDamage: true },
     harm: { family: 'perTarget', test: 'save', save: 'fortitude', basic: true, damage: 'shared', hasDamage: true },
+    // Player Core pg. 387. Acerta sozinho um alvo: um projétil só.
+    'force bolt': { family: 'missiles', test: 'auto', repeat: true, damage: 'grouped', minTargets: 1, maxTargets: 1 },
+    // O raio cai num inimigo à escolha no lançamento e a cada Sustentar; Reflexos básico dito só no texto.
+    'for love, for lightning': { family: 'list', test: 'save', save: 'reflex', basic: true, minTargets: 1, maxTargets: 1, support: 'auto' },
+    // O dano extra só vale contra alvo profano (unholy): somar ou não é do mestre.
+    'moonlight ray': { family: 'single', test: 'attack', damage: 'perShot', minTargets: 1, maxTargets: 1 },
+    // Ataque de magia imobiliza; só quem ficou preso faz a salvaguarda do dano.
+    'unbreaking wave containment': { family: 'mixed' },
+    // Golpe com a arma e salvaguarda básica no cone, no mesmo efeito.
+    'thunderous strike': { family: 'mixed' },
+    // Cratera na saída (não básica) e explosão na chegada (básica).
+    'proximal shift': { family: 'mixed' },
+    // Uma de várias opções a cada lançamento ou Sustentar.
+    'dancing fountain': { family: 'mixed' }, 'storm lord': { family: 'mixed' }, 'elemental confluence': { family: 'mixed' },
+    'control sand': { family: 'mixed' }, 'transmute rock and mud': { family: 'mixed' }, "ibex's harvest": { family: 'mixed' },
+    'phantasmal protagonist': { family: 'mixed' },
+    // Cada alvo é atacado ou protegido, à escolha.
+    'call the ten': { family: 'perTarget' },
+    // Só fere mortos-vivos, ou só criaturas de fogo, dentro da área.
+    'hallowed ground': { family: 'perTarget' }, quench: { family: 'perTarget' },
+    // 6d10 em vez de 6d6 contra quem tem a vítima nomeada: o dano varia por alvo.
+    'remember the lost': { family: 'perTarget' },
+    // O dano vem do desabamento, da gema destruída, da explosão do gás ou do Amp ao atravessar alguém.
+    earthquake: { family: 'indirect' }, 'shattering gem': { family: 'indirect' }, 'flammable fumes': { family: 'indirect' },
+    'ghostly shift': { family: 'indirect' }, 'personal runewell': { family: 'indirect' },
 }
+
+/**
+ * Lidas na AON, sempre com o mestre. O nome entra aqui quando o texto engana o classificador: sem a leitura a magia
+ * fica `pending`. DELAYED fere depois (golpe reforçado, muralha, invocação); COMPLEX fere no lançamento, mas com alvo,
+ * tipo ou grau que a ficha não resolve; NO_DAMAGE cita dano sem ferir criatura inimiga.
+ */
+const DELAYED = new Set([
+    "bandit's doom", "blackfinger's blades", 'blazing blade', 'bone flense', 'bonewall bulwark', 'bottle the storm',
+    'celestial brand', 'chromatic image', 'chromatic wall', 'clawsong', 'clinging shadows stance', 'corrosive muck',
+    'draconic barrage', 'dust storm', 'echoing weapon', 'elemental absorption', 'elemental tempest',
+    'elemental zone', 'entropic wheel', 'ephemeral hazards', 'extract poison', 'flame dancer', 'flame wisp',
+    'force fling', 'forceful hand', 'fractious echo', 'fulminating impact', 'fungal hyphae', 'ghostly tragedy',
+    'glass shield', 'illusory creature', 'infuse vitality', 'iron gut', 'ki cutting sight', 'lashing rope',
+    'manifest will', 'mystic beacon', 'necrotic radiation', 'one with the land', 'organsight', 'pollen pods',
+    'precious gleam', 'precious metals', 'rebounding barrier', 'serrate', 'shadow illusion', 'shambling horror',
+    'share life', 'skeletal lancers', 'spirit object', 'steel fortifications', "sun's fury", 'swallow light',
+    'tacky pine sap', 'thrall charge', 'tree of seasons', "trickster's mirrors", 'umbral extraction',
+    'umbral mindtheft', 'unblinking flame emblem', 'undertow', 'upheaval', 'vital luminance', 'wall of fire',
+    'wall of ice', 'wall of mirrors', 'wall of virtue', 'weapon surge', 'web', 'wild winds stance',
+])
+const COMPLEX = new Set([
+    'blood feast', 'brine dragon bile', 'crystallized vapors', 'diadem of divine radiance', 'doom mark',
+    'falling sky', 'fatal aria', 'flurry of claws', 'heat metal', 'horde of underlings', 'impaling briars',
+    "nature's enmity", 'pernicious poltergeist', 'pierce the sky', 'power word kill', "ranger's bramble",
+    'ravenous darkness', 'retributive pain', 'rusting grasp', 'sea surge', 'sign of conviction', 'signal skyrocket',
+    'slashing gust', 'song of the fallen', 'spectral blade', 'spiritual armament', 'spiritual guardian',
+    'splinter volley', 'sun blade', 'torturous trauma', 'unseasonable squall', 'weapon of judgment',
+    'wrathful storm',
+])
+const NO_DAMAGE = new Set([
+    'blood duplicate', 'cauterize wounds', 'drop dead', 'ethereal jaunt', 'marvelous mount', 'prestidigitation',
+    'purging toxins', 'reflective scales', 'return to essence', 'shatter', "spellmaster's ward",
+])
 
 export function classifySpell(spell: SpellSource): CastRule {
     const text = spell.text ?? ''
@@ -135,33 +237,82 @@ export function classifySpell(spell: SpellSource): CastRule {
     if (heightenTargets.length) rule.heightenTargets = heightenTargets
     if (defense.ambiguous) notes.push('defense-text')
 
-    const special = RULES[spell.name.trim().toLowerCase()]
+    const assisted = (family: CastFamily, note: string): CastRule => {
+        rule.family = family
+        rule.support = 'assisted'
+        notes.push(note)
+        return rule
+    }
+    const key = spell.name.trim().toLowerCase().replace(/’/g, "'")
+    const special = RULES[key]
     if (special) {
         Object.assign(rule, special)
-        rule.support = special.family === 'rays' || special.family === 'missiles' ? 'auto' : 'assisted'
+        rule.support = special.support ?? (special.family === 'rays' || special.family === 'missiles' ? 'auto' : 'assisted')
         if (special.family === 'rays') rule.damage = 'perShot'
         if (special.family === 'chain') notes.push('chain-condition')
         if (special.family === 'overlap') notes.push('overlap-once')
         if (special.family === 'perTarget') notes.push('target-kind')
         if (special.family === 'missiles') notes.push('group-before-mitigation')
+        if (special.family === 'mixed') notes.push('several-effects')
+        if (special.family === 'indirect') notes.push('indirect-damage')
         return rule
     }
 
-    if (defense.ambiguous) {
-        rule.family = 'mixed'
-        rule.support = damage ? 'pending' : 'assisted'
+    // Arrive no lançamento e Depart no fim do turno seguinte, cada um com o próprio teste.
+    if (traits.includes('incarnate')) return assisted('mixed', 'arrive-depart')
+    // Duas defesas, ou "see text" (Shadow Raid: Reflexos ou Vontade, à escolha do alvo).
+    if (defense.ambiguous) return assisted('mixed', 'several-defenses')
+    if (DELAYED.has(key)) return assisted('indirect', 'indirect-damage')
+    if (COMPLEX.has(key)) return assisted('mixed', 'several-effects')
+    if (damage && NO_DAMAGE.has(key)) {
+        rule.family = 'utility'
+        rule.support = 'none'
+        rule.damage = 'none'
+        rule.hasDamage = false
         return rule
     }
+    if (damage) {
+        // Cura o vivo e fere o morto-vivo (Lay on Hands, Heartbolt): como Heal.
+        if (/\bliving creature or (?:1 |one )?(?:willing )?undead\b|\bundead creature or (?:1 |one )?(?:willing )?living\b/i.test(spell.target ?? ''))
+            return assisted('perTarget', 'target-kind')
+        // Forma de combate, garras, corpo em chamas: o dano é dos ataques seguintes.
+        if (defense.test === 'none' && (traits.includes('polymorph') || traits.includes('morph') || MINION.test(spell.target ?? '')))
+            return assisted('indirect', 'indirect-damage')
+        // Só fere depois. Ataque contra a CA fere no lançamento (Rend Magic), e a salvaguarda não básica já fica com o mestre.
+        if ((defense.test === 'none' || defense.basic) && !traits.includes('attack') && (!damageNow(text) || traits.includes('contingency')))
+            return assisted('indirect', 'indirect-damage')
+        // Dano ou tipo sorteado ou lido numa tabela (Rainbow Fumarole, Chthonian Wrath, Prismatic Spray).
+        if (/<table/i.test(text)) return assisted('mixed', 'table-effects')
+    }
     if (defense.test === 'none' && !traits.includes('attack')) {
-        rule.family = damage ? 'unknown' : 'utility'
-        rule.support = damage ? 'pending' : 'none'
-        if (damage) notes.push('damage-without-defense')
+        if (!damage) {
+            rule.family = 'utility'
+            rule.support = 'none'
+            return rule
+        }
+        const checked = TEXT_CHECKED.has(key)
+        const save = textSave(text)
+        if (save) {
+            rule.test = 'save'
+            rule.save = save
+            rule.basic = true
+            rule.family = spell.area || textArea(text) ? 'area' : targets?.creatures ? 'list' : 'unknown'
+            if (rule.family === 'area') rule.maxTargets = null
+            notes.push('save-in-text')
+        } else if (textAttack(text) && (!targets || targets.max === 1)) {
+            rule.test = 'attack'
+            rule.damage = 'perShot'
+            rule.family = 'single'
+            rule.maxTargets = 1
+            notes.push('attack-in-text')
+        } else notes.push('damage-without-defense')
+        rule.support = checked && rule.family !== 'unknown' ? 'auto' : rule.family === 'unknown' ? 'pending' : 'assisted'
         return rule
     }
     if (traits.includes('attack') || defense.test === 'attack') {
         rule.test = 'attack'
         rule.damage = damage ? 'perShot' : 'none'
-        const one = targets && targets.max === 1
+        const one = (targets && targets.max === 1) || (!spell.target && /\b(?:against|at|on) (?:a|one|1) (?:single )?creature\b|\bagainst the target's AC\b/i.test(plain(text)))
         rule.family = one ? 'single' : 'unknown'
         // Ataque com efeito extra além do dano (agarrar, empurrar) fica com o mestre.
         rule.support = one && damage ? 'auto' : one ? 'assisted' : 'pending'
@@ -185,10 +336,17 @@ export function classifySpell(spell: SpellSource): CastRule {
         if (targets) notes.push('area-and-targets')
         return rule
     }
+    if (!targets && textArea(text)) {
+        rule.family = 'area'
+        rule.maxTargets = null
+        rule.support = damage ? 'auto' : 'pending'
+        notes.push('area-manual')
+        return rule
+    }
     if (targets?.creatures || targets?.max === 1) {
         rule.family = 'list'
+        // "Any number of living creatures" (Desiccate): sem limite, mas com alvos ditos.
         rule.support = damage ? 'auto' : 'pending'
-        if (rule.maxTargets == null) rule.support = 'pending'
         return rule
     }
     rule.support = 'pending'

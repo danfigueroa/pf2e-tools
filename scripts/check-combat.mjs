@@ -163,8 +163,44 @@ assert.equal(spell('Falling Stars').family, 'overlap')
 assert.deepEqual([spell('Heal').family, spell('Heal').save], ['perTarget', 'fortitude'])
 const fear = ruleOf(spell('Fear'))
 assert.deepEqual([fear.family, fear.basic, castPlan(fear, { rank: 1 }).maxTargets, castPlan(fear, { rank: 3 }).maxTargets], ['nonBasic', false, 1, 5])
+// Exceções lidas na AON: [família, suporte] de cada nome.
+for (const [names, family, support] of [
+    // Fere no lançamento e o texto (ou a linha Defense com link) diz o teste inteiro.
+    [['Lament', 'Phantom Orchestra', 'Blazing Dive', 'Necrotic Bomb', 'Pain Of Ages', 'Echo Jump', 'Visions of Danger',
+        'Shatter Mind', 'Entreat the Many', 'Untwisting Iron Roots', 'Ember Doppelgänger'], 'area', 'auto'],
+    [['Execute', 'Implosion', 'Desiccate', 'Blood in the Water', 'For Love, For Lightning'], 'list', 'auto'],
+    [['Inkshot', 'Aqueous Blast', 'Boomerang Shot', 'Biting Words', 'Rend Magic'], 'single', 'auto'],
+    [['Force Bolt'], 'missiles', 'auto'],
+    // Só fere quem entra, começa ou termina o turno na área, ou por gatilho.
+    [['Toxic Cloud', 'Frozen Fog', 'Acid Storm', 'Awaken Entropy', 'Suspended Retribution', 'Needle of Vengeance', 'Wall of Fire',
+        'Personal Runewell', 'Shattering Gem', 'Earthquake', 'Ghostly Shift', 'Flammable Fumes', 'Dragon Form',
+        "Patron's Protector", 'Sudden Swarm', 'Thundering Dominance'], 'indirect', 'assisted'],
+    // Várias defesas, opções, tabela, ou Arrive e Depart.
+    [['Shadow Raid', 'Summon Stampede', 'Rainbow Fumarole', 'Chthonian Wrath', 'Prismatic Spray', 'Storm Lord', 'Proximal Shift',
+        'Thunderous Strike', 'Unbreaking Wave Containment', 'Incarnate Draconic Legion', 'Dehydrate'], 'mixed', 'assisted'],
+    // O dano depende de quem é o alvo.
+    [['Lay on Hands', 'Heartbolt', 'Quench', 'Hallowed Ground', 'Call the Ten', 'Remember the Lost'], 'perTarget', 'assisted'],
+    [['Moonlight Ray'], 'single', 'assisted'],
+    [['Stormburst', 'Fiendish Rift', 'Interstellar Void'], 'nonBasic', 'assisted'],
+    [['Resist Energy', 'Prestidigitation', 'Enlarge'], 'utility', undefined],
+]) for (const name of names) {
+    const r = spell(name)
+    assert.ok(r, name)
+    assert.deepEqual([r.family, support && r.support], [family, support], name)
+}
+assert.equal(matrix.filter(r => !r.replacedBy && r.support === 'pending').length, 0)
+{
+    // Teste dito só no texto, em magia que ninguém leu: nunca automático. Com a mesma regra na linha Defense, sim.
+    const text = 'Each creature in the area takes 6d6 fire damage with a basic Reflex save.'
+    const base = { name: 'Magia Nova', rank: 3, traits: [], area: '20-foot burst', text }
+    assert.deepEqual([classifySpell(base).save, classifySpell(base).support], ['reflex', 'assisted'])
+    assert.equal(classifySpell({ ...base, defense: 'basic Reflex' }).support, 'auto')
+    assert.equal(classifySpell({ ...base, text: 'You take 2d6 fire damage.' , area: undefined }).support, 'pending')
+    assert.equal(classifySpell({ ...base, text: 'You gain resistance 5 to fire damage and a +2 status bonus to damage rolls.' }).family, 'utility')
+    assert.equal(classifySpell({ ...base, text: 'You deal 3d4 [mental](/Traits.aspx?ID=106) damage.' }).hasDamage, true)
+}
 // Nada é automático por nome traduzido ou defesa composta.
-assert.equal(classifySpell({ name: 'Bola de Fogo', rank: 3, traits: [], area: '20-foot burst', defense: 'Reflexos básico', text: '6d6 fire damage' }).support, 'pending')
+assert.notEqual(classifySpell({ name: 'Bola de Fogo', rank: 3, traits: [], area: '20-foot burst', defense: 'Reflexos básico', text: '6d6 fire damage' }).support, 'auto')
 assert.equal(classifySpell({ name: 'X', rank: 1, traits: [], target: '1 creature', defense: 'AC and basic Fortitude', text: '2d6 fire damage' }).family, 'mixed')
 assert.ok(matrix.length > 2000 && new Set(matrix.map(r => r.id)).size === matrix.length)
 console.log('Matriz de magias e distribuição de disparos OK')

@@ -20,7 +20,7 @@ function clientRules(rows) {
     const out = {}
     const ordered = [...rows].sort((a, b) => Number(!a.replacedBy) - Number(!b.replacedBy))
     for (const r of ordered) {
-        if (r.family === 'utility' || r.family === 'unknown') continue
+        if (r.family === 'utility' || r.family === 'unknown' || r.family === 'indirect') continue
         out[r.name.toLowerCase()] = [r.family, r.support, r.max ?? null, r.repeat ? 1 : 0, ...(r.heightenTargets ? [r.heightenTargets] : [])]
     }
     return Object.fromEntries(Object.entries(out).sort(([a], [b]) => a.localeCompare(b)))
@@ -94,7 +94,8 @@ Remaster ficam no JSON com \`replacedBy\` e não entram nas contagens abaixo. Le
 ## Suporte
 
 \`auto\` resolve sem decisão do mestre depois de escolhidos os alvos. \`assisted\` mostra o grau e pede o efeito ou a
-escolha ao mestre. \`pending\` exige conferir a fonte antes de automatizar e segue pela revisão manual.
+escolha ao mestre. \`pending\` exige conferir a fonte antes de automatizar e segue pela revisão manual. Magia nova cujo teste ou dano só
+aparece no texto cai aqui ou em \`assisted\` até alguém ler e registrar o nome em \`castPlan.ts\`.
 
 ${sup.map(line).join('\n')}
 
@@ -108,7 +109,7 @@ ${famSup.map(line).join('\n')}
 
 ## Fontes com mais entradas pendentes
 
-${sources.map(line).join('\n')}
+${sources.map(line).join('\n') || 'Nenhuma entrada pendente.'}
 
 ## Casos de referência
 
