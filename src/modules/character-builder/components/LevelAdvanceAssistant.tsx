@@ -46,6 +46,14 @@ export function LevelAdvanceAssistant({ open, onClose, state, ctx, progression, 
   const preview = useMemo(() => (open && dir === 'up' && from < MAX_LEVEL ? planAdvance(state, ctx, to) : null), [open, dir, state, ctx, from, to]);
   const full = useMemo(() => (open && dir === 'down' ? compileBuild({ ...state, level: MAX_LEVEL }, ctx) : null), [open, dir, state, ctx]);
   const above = useMemo(() => (full ? choicesAbove(state, full, downTo) : []), [full, state, downTo]);
+  // A escolha guardada pelo nome do slot e do que foi escolhido, não pela chave interna ("class-feat-2").
+  const aboveLabel = (key: string) => {
+    if (!full) return key;
+    const slot = full.featSlots.find((s) => s.key === key)?.label ?? full.skillSlots.find((s) => s.key === key)?.label
+      ?? full.classChoices.find((c) => c.key === key)?.label ?? full.featChildren.find((c) => c.key === key)?.label;
+    const chosen = full.taken.find((t) => t.slot === key)?.entry.name;
+    return slot && chosen ? `${slot}: ${chosen}` : chosen ?? slot ?? key;
+  };
 
   const cost = (to - from) * progression.xpPerLevel;
   const lacksXp = mode === 'xp' && xpTotal < cost;
@@ -182,7 +190,7 @@ export function LevelAdvanceAssistant({ open, onClose, state, ctx, progression, 
             {above.length > 0 ? (
               <Notice tone="warn" icon={<WarnIcon />}>
                 {tr(`${above.length} escolha(s) de nível acima ficam guardadas, não são apagadas. Elas voltam quando você subir de novo.`, `${above.length} choice(s) above this level stay saved, not deleted. They return when you level up again.`)}
-                <Box component="span" sx={{ fontSize: 12 }}>{above.map((a) => `${a.key} (${tr('nível', 'level')} ${a.level})`).join(' · ')}</Box>
+                <Box component="span" sx={{ fontSize: 12 }}>{above.map((a) => `${aboveLabel(a.key)} (${tr('nível', 'level')} ${a.level})`).join(' · ')}</Box>
               </Notice>
             ) : <Box sx={{ fontSize: 14, color: ink.secondary }}>{tr('Nenhuma escolha de nível acima.', 'No choice above that level.')}</Box>}
           </Box>
