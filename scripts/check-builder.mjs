@@ -1836,6 +1836,9 @@ const synthFeat = (id, name, level, archetype, traits = ['Archetype'], extra = {
     const multi = fighterAt(2, { origin: { ancestry: human.id, background: artist.id, languages: [lang('Elven'), lang('Dwarven'), lang('Orcish')] }, choices: { 'skills-1': { skills: ['skill:society', 'skill:survival', 'lore:warfare'] }, 'skill-feat-2': { id: 'feat:feat-5181' } } })
     expect('Multilingual: 3 idiomas sem pendência nem aviso', [multi.pending.some((p) => p.key === 'languages'), multi.warnings.some((w) => w.code === 'LANGUAGE_TOO_MANY')], [false, false])
     const wild = fighterAt(2, { origin: { ancestry: human.id, background: artist.id, languages: [lang('Elven'), lang('Wildsong')] }, choices: { 'archetype-feat-2': { id: 'feat:feat-5073' } } })
+    // O Comum da ancestralidade guardado entre os escolhidos (rascunho antigo do Loki) não gasta vaga.
+    const withCommon = compileBuild({ ...hf, origin: { ...hf.origin, languages: [lang('Common'), lang('Elven')] } }, ctx)
+    expect('Comum da ancestralidade entre os escolhidos não conta como idioma a mais', withCommon.warnings.some((w) => w.code === 'LANGUAGE_TOO_MANY'), false)
     expect('Druid Dedication: Wildsong não gasta vaga', [wild.warnings.some((w) => w.code === 'LANGUAGE_TOO_MANY'), wild.languages.includes('Wildsong')], [false, true])
 }
 

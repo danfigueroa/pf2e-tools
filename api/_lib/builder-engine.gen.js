@@ -6735,7 +6735,7 @@ function compileSnapshot(state, baseCtx) {
     const l = LANGUAGE_GRANTS[t.entry.name.toLowerCase()];
     if (l) extraLanguages.push(l);
   }
-  const granted = new Set(extraLanguages.map((l) => l.toLowerCase()));
+  const granted = new Set([...extraLanguages, ...ancestryLanguages].map((l) => l.toLowerCase()));
   const chosenLanguages = (state.origin.languages ?? []).map((id2) => rules.get(id2)?.name ?? id2);
   const countedLanguages = chosenLanguages.filter((n) => !granted.has(n.toLowerCase()));
   const society = skills.result.rank.society;
@@ -8335,13 +8335,14 @@ function importPathbuilder(b, ctx, opts = {}) {
         const byQualifier = q ? opts2.find((o) => norm(o.value) === q || norm(o.value).includes(`.${q}.`) || norm(o.label ?? "") === q) : void 0;
         const labelWords = (o) => (o.label ?? "").split(".").pop().replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
         const bySpecial = byQualifier ? void 0 : opts2.find((o) => !usedSpecials.has(norm(o.value)) && (specialNames.has(norm(o.value)) || specialNames.has(norm(o.label ?? "")))) ?? opts2.find((o) => /^PF2E\./.test(o.label ?? "") && labelWords(o).includes(" ") && [...specialNames].some((n2) => n2.startsWith(labelWords(o))));
+        const bySize = sizeName ? opts2.find((o) => /ActorSize/.test(o.label ?? "") && labelWords(o).endsWith(` ${sizeName}`)) : void 0;
         const attrScore = (a) => b.abilities[a] ?? 0;
         const byAttribute = flag === "attribute" && opts2.every((o) => Object.values(ATTR2).includes(o.value)) ? [...opts2].sort((x, y) => attrScore(y.value) - attrScore(x.value))[0] : void 0;
-        const pick = byQualifier ?? bySpecial ?? byAttribute ?? (opts2.every((o) => SKILL_KEYS.includes(o.value)) ? opts2.find((o) => want[o.value] >= 1 && !usedSpecials.has(o.value)) : void 0);
+        const pick = byQualifier ?? bySpecial ?? bySize ?? byAttribute ?? (opts2.every((o) => SKILL_KEYS.includes(o.value)) ? opts2.find((o) => want[o.value] >= 1 && !usedSpecials.has(o.value)) : void 0);
         if (pick) {
           usedSpecials.add(norm(pick.value));
           choices[child.key] = { value: pick.value };
-          if (!byQualifier && !bySpecial) guesses.push(`escolha deduzida da ficha (${byAttribute ? "atributo maior" : "per\xEDcia treinada"}): ${child.key}`);
+          if (!byQualifier && !bySpecial && !bySize) guesses.push(`escolha deduzida da ficha (${byAttribute ? "atributo maior" : "per\xEDcia treinada"}): ${child.key}`);
         }
       }
     }

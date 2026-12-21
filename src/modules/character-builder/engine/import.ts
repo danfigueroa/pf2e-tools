@@ -305,15 +305,17 @@ export function importPathbuilder(b: BuildInfo, ctx: CompileContext, opts: { rec
                 const labelWords = (o: { label?: string }) => (o.label ?? '').split('.').pop()!.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()
                 const bySpecial = byQualifier ? undefined : opts.find((o) => !usedSpecials.has(norm(o.value)) && (specialNames.has(norm(o.value)) || specialNames.has(norm(o.label ?? ''))))
                     ?? opts.find((o) => /^PF2E\./.test(o.label ?? '') && labelWords(o).includes(' ') && [...specialNames].some((n) => n.startsWith(labelWords(o))))
+                // Tamanho à escolha da ancestralidade ("PF2E.ActorSizeMedium" → "med", Fleshwarp): o tamanho do export.
+                const bySize = sizeName ? opts.find((o) => /ActorSize/.test(o.label ?? '') && labelWords(o).endsWith(` ${sizeName}`)) : undefined
                 // O atributo de uma dedicação (Fighter Dedication: FOR ou DES) que o export não guarda: o maior da ficha.
                 const attrScore = (a: string) => (b.abilities as unknown as Record<string, number>)[a] ?? 0
                 const byAttribute = flag === 'attribute' && opts.every((o) => (Object.values(ATTR) as string[]).includes(o.value))
                     ? [...opts].sort((x, y) => attrScore(y.value) - attrScore(x.value))[0] : undefined
-                const pick = byQualifier ?? bySpecial ?? byAttribute ?? (opts.every((o) => SKILL_KEYS.includes(o.value as SkillKey)) ? opts.find((o) => want[o.value as SkillKey] >= 1 && !usedSpecials.has(o.value)) : undefined)
+                const pick = byQualifier ?? bySpecial ?? bySize ?? byAttribute ?? (opts.every((o) => SKILL_KEYS.includes(o.value as SkillKey)) ? opts.find((o) => want[o.value as SkillKey] >= 1 && !usedSpecials.has(o.value)) : undefined)
                 if (pick) {
                     usedSpecials.add(norm(pick.value))
                     choices[child.key] = { value: pick.value }
-                    if (!byQualifier && !bySpecial) guesses.push(`escolha deduzida da ficha (${byAttribute ? 'atributo maior' : 'perícia treinada'}): ${child.key}`)
+                    if (!byQualifier && !bySpecial && !bySize) guesses.push(`escolha deduzida da ficha (${byAttribute ? 'atributo maior' : 'perícia treinada'}): ${child.key}`)
                 }
             }
         }
