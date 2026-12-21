@@ -282,3 +282,39 @@ console.log('Revisão por raio e tipos por parcela OK')
     assert.equal(applyKey('Ab_c'), null)
     console.log('Plano da aplicação transacional OK')
 }
+{
+    // Aplicação automática: só o que não pede decisão; o resto devolve o motivo e fica na revisão.
+    const { autoResolve } = await import('../src/modules/initiative-tracker/autoApply.ts')
+    const defense = { immunities: [], weaknesses: {}, resistances: { fire: 5 }, temp: 0, current: 40 }
+    const view = (id, extra = {}) => ({ combatant: { id, kind: 'npc', name: id.toUpperCase(), ac: 20 }, current: 40, temp: 0, maxHp: 40,
+        mods: { total: { ac: 0 } }, shield: null, conditions: {}, defense, ...extra })
+    const views = new Map([['a', view('a')], ['b', view('b', { shield: { canBlock: true, acBonus: 2 } })],
+        ['c', view('c', { conditions: { concealed: 1 } })], ['d', view('d', { current: 0 })]])
+    const strike = (ids, d20, total, type = 'slashing', crit = 30) => ({ id: 'r', targeting: { combatId: 'c1', ids, damageType: type },
+        check: { d20, mod: total - d20, total, mythic: false }, damage: { total: 15, parts: [{ label: '', total: 15 }], crit: { total: crit } } })
+    let r = autoResolve(strike(['a'], 12, 25), views, 'c1')
+    assert.ok(r.ok && r.entries[0].amount === 15 && r.lines[0].degree === 'success')
+    r = autoResolve(strike(['a'], 20, 21), views, 'c1')
+    assert.ok(r.ok && r.entries[0].amount === 30 && r.lines[0].degree === 'critSuccess')
+    // Erro: nada a gravar, mas resolvido (sai da revisão).
+    r = autoResolve(strike(['a'], 2, 15), views, 'c1')
+    assert.ok(r.ok && r.entries.length === 0 && r.lines[0].final === 0)
+    // Resistência a fogo 5.
+    r = autoResolve(strike(['a'], 12, 25, 'fire'), views, 'c1')
+    assert.ok(r.ok && r.entries[0].amount === 10)
+    // Escudo que pode bloquear dano físico: revisão. Dano de fogo não é bloqueável: automático.
+    assert.ok(!autoResolve(strike(['b'], 12, 30), views, 'c1').ok)
+    assert.ok(autoResolve(strike(['b'], 12, 30, 'fire'), views, 'c1').ok)
+    // Ocultação, alvo caído, outro combate, tipo desconhecido, salvaguarda básica: revisão.
+    assert.ok(!autoResolve(strike(['c'], 12, 25), views, 'c1').ok)
+    assert.ok(!autoResolve(strike(['d'], 12, 25), views, 'c1').ok)
+    assert.ok(!autoResolve(strike(['a'], 12, 25), views, 'c2').ok)
+    assert.ok(!autoResolve(strike(['a'], 12, 25, 'untyped'), views, 'c1').ok)
+    assert.ok(!autoResolve({ id: 'f', targeting: { combatId: 'c1', ids: ['a'], save: 'reflex', dc: 20, damageType: 'fire' },
+        damage: { total: 20, basic: true, parts: [{ label: '', total: 20 }] } }, views, 'c1').ok)
+    // Projéteis já agrupados por alvo (Force Barrage): direto, sem teste.
+    r = autoResolve({ id: 'm.1', targeting: { combatId: 'c1', ids: ['a'], damageType: 'force' },
+        damage: { total: 7, parts: [{ label: '', total: 3 }, { label: '', total: 4 }] } }, views, 'c1')
+    assert.ok(r.ok && r.entries[0].amount === 7 && !r.lines[0].degree)
+    console.log('Aplicação automática OK')
+}
