@@ -27,7 +27,7 @@ async function available(slug: string): Promise<Combat[]> {
 export function useCombatTargets(slug: string, mode: 'strike' | 'area' | null) {
     const [combats, setCombats] = useState<Combat[]>([])
     const [chosen, setChosen] = useState('')
-    const [ids, setIds] = useState<string[]>([])
+    const [selection, setSelection] = useState<TableRoll['targeting']>()
     useEffect(() => {
         if (!mode || !slug) return
         let revision = 0
@@ -49,14 +49,14 @@ export function useCombatTargets(slug: string, mode: 'strike' | 'area' | null) {
     }, [slug, mode])
 
     const current = combats.find(c => c.combatId === chosen)
-    const selected = ids.filter(id => current?.targets.some(t => t.id === id))
+    const selected = (selection?.combatId === chosen ? selection.ids : []).filter(id => current?.targets.some(t => t.id === id))
     const area = mode === 'area'
     const targeting = mode && current && selected.length && (area || selected.length === 1)
         ? { combatId: chosen, ids: selected } : undefined
 
     const picker = mode && combats.length > 0 && <Stack spacing={1.5}>
         {combats.length > 1 && <TextField select size="small" label={tr('Combate', 'Encounter')} value={chosen}
-            onChange={e => { setChosen(e.target.value); setIds([]) }}>
+            onChange={e => { setChosen(e.target.value); setSelection(undefined) }}>
             {combats.map(c => <MenuItem key={c.combatId} value={c.combatId}>{c.mapName ?? tr('Sem mapa', 'No map')}</MenuItem>)}
         </TextField>}
         {current && <TextField select size="small" label={area ? tr('Alvos', 'Targets') : tr('Alvo', 'Target')}
@@ -64,11 +64,11 @@ export function useCombatTargets(slug: string, mode: 'strike' | 'area' | null) {
             helperText={tr('Opcional. O mestre confere o dano na Iniciativa.', 'Optional. The GM reviews damage in Initiative.')}
             onChange={e => {
                 const value = e.target.value
-                setIds(Array.isArray(value) ? value : value ? value.split(',') : [])
+                setSelection({ combatId: chosen, ids: Array.isArray(value) ? value : value ? value.split(',') : [] })
             }}>
             {!area && <MenuItem value="">{tr('Sem alvo', 'No target')}</MenuItem>}
             {current.targets.map(t => <MenuItem key={t.id} value={t.id} sx={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{t.name}</MenuItem>)}
         </TextField>}
     </Stack>
-    return { picker, targeting: targeting satisfies TableRoll['targeting'] }
+    return { picker, targeting }
 }
