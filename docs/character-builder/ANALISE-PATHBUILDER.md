@@ -1,5 +1,9 @@
 # Análise do Pathbuilder 2e
 
+> **Histórico.** A entrada do Pathbuilder no app foi removida e o Criador é a única origem de personagem. Este
+> levantamento fica como referência das telas e recursos do Pathbuilder para comparar lacunas (passo 4 da
+> [auditoria das classes](AUDITORIA-CLASSES-DAS-MESAS.md#próxima-sessão-o-resto-das-classes-sem-pathbuilder)).
+
 Levantamento feito em 2026-11-24 no app web (`pathbuilder2e.com/app.html`, versão **Feylines 112.0**, conta logada,
 Remaster ligado), criando um personagem de teste (Humano Guerreiro/Mago nível 1, não salvo). Complementado pelos 10 JSONs
 do elenco (`public/characters/*.json`) e pelo que a Ficha Virtual já consome.

@@ -6,7 +6,7 @@
 - Complemente a mecânica e a progressão com dados estruturados de licença compatível do sistema PF2e do Foundry, em commit fixo, para cobrir efeitos ausentes na AON.
 - Leia somente os JSONs do pacote do Foundry em diretório isolado para manter a ingestão reproduzível e evitar executar código externo.
 - Siga o levantamento de [fontes e cobertura](../../../docs/character-builder/FONTES-DE-DADOS.md#como-conferir-o-escopo-de-uma-entrega) para identificar opções de outros livros e testar as exceções antes de concluir a entrega. Cite livro e página no código para tornar os cálculos verificáveis.
-- Trate o Criador como substituto integral do Pathbuilder: todo personagem nasce, sobe de nível e é editado aqui, e a correção se mede só pela AON, porque as mesas não usam mais o Pathbuilder. Não crie nem mantenha entrada de arquivo do Pathbuilder (importador, upload, reimport); o importador está marcado para remoção.
+- Trate o Criador como substituto integral do Pathbuilder: todo personagem nasce, sobe de nível e é editado aqui, e a correção se mede só pela AON, porque as mesas não usam mais o Pathbuilder. Não crie entrada de arquivo do Pathbuilder (importador, upload, reimport): ela foi removida.
 - Salve escolhas em `BuildState` e compile um retrato no formato `BuildInfo`, porque a Ficha, a Iniciativa e o servidor leem esse formato.
 - Salve os rascunhos por mesa para isolá-los conforme as mesmas regras de acesso das fichas publicadas.
 - Publique somente após a confirmação em **Aplicar na mesa** para que sair do editor preserve a ficha que a mesa usa.
@@ -28,7 +28,7 @@
 - Mexeu na trava de dedicação, nos pré-requisitos ou nas listas de arquétipo? Rode `node --env-file=.env scripts/check-builder-archetypes.mjs --doc`, que confere a trava nos 354 arquétipos do catálogo publicado. Exceção à trava só entra com o texto da AON (livro e página) no `DEDICATION_LOCK` de `feats.ts` e no gabarito do script, os dois, porque um confere o outro.
 - Filtro de ChoiceSet com `item:tag:<classe>-<opção>` vira tipo de opção de classe por `TAG_OPTION` (`engine/feats.ts`); etiqueta nova sem mapa volta a oferecer qualquer talento, então acrescente-a lá.
 - Listas de magia que o editor e o servidor carregam saem de `spellTraditions` (`engine/catalog.ts`): concessão que escolhe "de qualquer lista" precisa das quatro, senão a busca esconde as magias das outras tradições.
-- Mexeu no importador ou nas listas do catálogo? Rode `node --env-file=.env scripts/check-builder-catalog.mjs --doc`: faltante "investigar" é entrada perdida (as sem nome e as de livro fora do catálogo são esperadas).
+- Mexeu nas listas do catálogo? Rode `node --env-file=.env scripts/check-builder-catalog.mjs --doc`: faltante "investigar" é entrada perdida (as sem nome e as de livro fora do catálogo são esperadas).
 - Confira toda mudança de slot contra o M2 do `check-builder` (slots dos 10 personagens iguais aos do export), porque slot a mais vira pendência fantasma para a mesa inteira.
 - Gere a ficha só por `engine/export.ts` (CONTRATO-FICHA) e confira com a paridade do `check-builder`, porque a Ficha, a Iniciativa e o servidor leem esse retrato como se fosse do Pathbuilder.
 - Aplique na mesa só pelo `build-apply`, que usa o slug estável do build e o mesmo preparo da publicação, porque o slug pelo nome quebraria o estado da mesa ao renomear.
@@ -93,18 +93,13 @@
 - Some no gasto o preço de cada runa no degrau atual, nunca a soma dos degraus, porque o upgrade custa a diferença (GM Core pg. 223–224).
 - Decida se a runa de propriedade cabe pelo `runeFits` (o "Usage" da AON) e mostre o motivo; o que o texto não deixa conferir vira "o GM confere", porque recusar sem certeza é regra inventada.
 - Esconda no catálogo o grupo sem preço que tem variantes (`catalogItems`), porque comprar "Healing Potion" sem grau não diz quanto custa.
-- Trate a Ficha Virtual como a referência na importação: o que o motor não alcança vira ajuste à mão "Importado da Ficha Virtual" (`reconcileWithSheet`), e só sobe, porque rebaixar esconderia um número que a mesa usa.
-- Na importação, escolha a entrada não substituída quando o legado e o Remaster têm o mesmo nome (subclasse, talento), porque a legada não ganha as regras novas.
-- Leia as escolhas filhas do export (`childChoice`, coluna 6 = rótulo do pai), porque a ficha republicada pelo Criador não as traz e o reparo de rascunho precisa da última versão do Pathbuilder.
 - Chave de escolha filha guarda a flag do Foundry como vem (camelCase, `choice:druidicOrder`); a `SLOT_RE` dos dois sanitizadores aceita maiúscula, porque descartar apagava a escolha no primeiro salvamento.
 - Ligue talento caseiro (`custom:`) ao do catálogo com `relinkCustomFeats` só quando o nome casar com uma única entrada não substituída, porque ligar errado troca o efeito em silêncio.
 - Divindade da mesa (`origin.custom.deity`) não tem dados de culto: a fonte divina escolhida vale sozinha, senão vira órfã ao subir de nível.
-- Reparo em massa de rascunhos: `scripts/repair-cast-builds.mjs`, simulação por padrão, backup em `backups/` e recusa a queda de qualquer número; nunca republique a ficha no reparo.
-- Item por nome na importação: nome exato e o grau com preço, nunca a página do grupo nem o nome legado, porque a AON dá o nome do grupo como legado a todos os graus e a página do grupo não tem preço nem efeito (a Ficha consome o elixir sem curar).
-- Meça o motor no teste de paridade com `importPathbuilder(…, { reconcile: false })`, porque a reconciliação faria toda diferença sumir do `parity-known.json`.
-- Reconcilie com o índice da compilação do "Aplicar na mesa" (`importFromCatalog` compila antes), porque o índice da importação não traz as listas do `locate` e o número reconciliado mudaria ao aplicar.
-- Guarde como `custom:` (nome e, se houver, os números do export) a origem, o talento, a magia e o item que o catálogo não tem, e monte a entrada pelo `engine/custom.ts`, porque o retrato precisa levar o nome para a Ficha achar a relíquia, o talento e a magia.
-- Exporte o `extraDamage` do golpe (runas, Precision, Sneak Attack e o que a importação guardou na arma), porque a Ficha soma o dano do acerto só por ele.
+- Os casos do elenco nos testes partem dos `BuildState` congelados em `scripts/rules-data/cast-states.json` (`engine` sem ajustes, `reconciled` com os ajustes "(da Ficha)", `noMesa` sem regras da mesa); edite-os à mão, porque não há mais importador para regerá-los. O export de `public/characters/` segue como gabarito dos números.
+- Meça o motor na paridade pelo estado `engine`, porque os ajustes fariam toda diferença sumir do `parity-known.json`.
+- Guarde como `custom:` (nome e, se houver, os números) a origem, o talento, a magia e o item que o catálogo não tem, e monte a entrada pelo `engine/custom.ts`, porque o retrato precisa levar o nome para a Ficha achar a relíquia, o talento e a magia.
+- Exporte o `extraDamage` do golpe (runas, Precision, Sneak Attack e o que ficou guardado na arma), porque a Ficha soma o dano do acerto só por ele.
 - Guarde a relíquia criada em `inventory[].relic` e publique o vínculo em `covil.relics` para duas cópias do mesmo item poderem ter dádivas diferentes.
 - Preserve as dádivas e runas caseiras já atribuídas pela Ficha ao editar um personagem antigo. Aplique as escolhas do jogador só nas posições alteradas.
 - Mostre nome, aspectos e descrição completa de cada dádiva antes de gravar a escolha para que o jogador possa comparar poderes e runas.

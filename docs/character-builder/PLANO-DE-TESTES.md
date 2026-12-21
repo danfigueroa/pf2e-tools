@@ -14,16 +14,16 @@ node scripts/check-builder.mjs --verbose
 Sai ≠ 0 se qualquer caso falhar. Entra na tabela "Mexeu em → Rode" do `AGENTS.md` raiz ("motor do Criador, catálogo de
 regras, export").
 
-### 1.1 Paridade com o elenco (regressão da importação, o critério CA-01)
+### 1.1 Paridade com o elenco (o critério CA-01)
 
-**O gabarito do motor é a regra da AON, não o Pathbuilder.** O export do elenco serve para conferir que a importação
-leva a ficha de quem migra sem perder nada. Onde o Pathbuilder diverge da AON, o motor segue a AON e a diferença fica
+**O gabarito do motor é a regra da AON, não o Pathbuilder.** O export do elenco serve para conferir que o personagem
+da mesa não perde nada. Onde o Pathbuilder diverge da AON, o motor segue a AON e a diferença fica
 no `parity-known.json` com o motivo começando por "Pathbuilder fora da regra:" e o livro e a página da regra. Caso novo
 nas unidades (§1.2) cita livro e página, nunca o número do Pathbuilder.
 
 Para cada `public/characters/*.json` (10 personagens) e `ardagar8.json`:
 
-1. `importPathbuilder(json) → BuildState`.
+1. O `BuildState` congelado em `scripts/rules-data/cast-states.json` (o importador do Pathbuilder saiu; edite-o à mão).
 2. `compileBuild(state, rules) → build`.
 3. Comparar com `normalizeBuild(json.build)` campo a campo:
    - `abilities` (e `breakdown`), `attributes`, `proficiencies`, `lores`, `acTotal`, `mods`, `resistances`,

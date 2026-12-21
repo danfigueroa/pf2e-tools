@@ -179,7 +179,8 @@ Não existe mais importador: todo personagem do elenco já é um build do Criado
 Objetivo: qualquer personagem de qualquer classe do catálogo nasce, sobe do 1º ao 20º e é editado só no Criador, de
 acordo com a AON, sem depender de import.
 
-0. **Remover a entrada do Pathbuilder.** O elenco inteiro já é build do Criador; nada mais entra por arquivo do
+0. **Remover a entrada do Pathbuilder.** Feito (`02e17f8`, `27aeceb`, `581960e`, `c5ca3df`); os casos de teste do elenco
+   são os `BuildState` de `scripts/rules-data/cast-states.json`. O elenco inteiro já é build do Criador; nada mais entra por arquivo do
    Pathbuilder. Tirar:
    - a interface: `ImportFromSheet.tsx` e o bloco "Fichas já na mesa (enviadas do Pathbuilder)" de `CharactersPage.tsx`;
      o botão "Trazer uma ficha do Pathbuilder" de `UploadCard.tsx` (Ficha Virtual); a menção ao JSON do Pathbuilder no

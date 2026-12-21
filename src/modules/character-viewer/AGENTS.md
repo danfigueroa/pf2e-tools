@@ -15,7 +15,7 @@ export novo. Regra se confere na AON; o que não fecha vira aviso.
 - Filtre só a apresentação das magias e dos itens para que a busca não altere totais de slots, chaves ou índices de gastos.
 
 - `CharacterSheetView` (usado pela página e pelo painel do mapa) é um invólucro que decide o acesso (`canEditSheet` com o
-  `ownerId`) e fornece o contexto (`sheetAccess.ts`) **acima** do corpo (`SheetBody`). A página só cuida de upload, publicação e restore.
+  `ownerId`) e fornece o contexto (`sheetAccess.ts`) **acima** do corpo (`SheetBody`). A página só cuida de abrir, publicar o preset e restaurar.
 - O acordeão monta **só a seção aberta** (`unmountOnExit`). As seções são `memo`: **prop nova numa seção precisa ser estável**
   (`useMemo`, setters), senão o `memo` vira enfeite.
 - **Diálogo novo na ficha usa `EmbedDialog`**, não `Dialog`: dentro do painel do mapa os overlays ficam presos ao painel
@@ -41,11 +41,11 @@ Três camadas: `useSharedState` não escreve; `RollTrigger` vira texto e o `Roll
 
 ## Publicação (cliente)
 
-- `usePublication.ts`, `PublishDialog.tsx` (diff contra a versão da mesa, `sheetDiff.ts`), `PreparingDialog.tsx`,
+- `usePublication.ts`, `PreparingDialog.tsx`,
   `PublishedBar.tsx`, `services/sheets.ts`, `services/sheetPreparation.ts`.
-- **Toda ficha vai para o banco** (decisão do usuário): só Publicar ou Cancelar. Ficha igual à já publicada dispensa.
-  Preset aberto não publicado é publicado sozinho (`publishPreset`, em segundo plano).
-- "Publicar" cria um **rascunho** e abre o preparo; a ficha só abre quando completa. **Quem conduz é o navegador de quem
+- **Toda ficha vai para o banco** (decisão do usuário). Preset aberto não publicado é publicado sozinho (`publishPreset`,
+  em segundo plano); o resto chega pelo "Aplicar na mesa" do Criador. A Ficha não aceita arquivo enviado.
+- A publicação cria um **rascunho** e abre o preparo; a ficha só abre quando completa. **Quem conduz é o navegador de quem
   publicou**: `sheetPreparation.ts` tem um laço por ficha na aba, independente do diálogo (fechar não para). Aba fechada: o
   `UploadCard` mostra "Em preparo" com "Continuar" para quem enviou, o dono e o GM. Em `waiting`, espera `retryIn` e tenta
   de novo, sem desistir. Barra: `progressView`.
@@ -57,7 +57,7 @@ Três camadas: `useSharedState` não escreve; `RollTrigger` vira texto e o `Roll
 
 ## Presets e personagens
 
-- Ficha nova no dia a dia: o jogador cria no **Criador** e aplica na mesa; o upload do Pathbuilder é só migração. Para virar preset fixo: JSON em `public/characters/`, entrada em
+- Ficha nova: o jogador cria no **Criador** e aplica na mesa. Para virar preset fixo: JSON em `public/characters/`, entrada em
   `PRESETS_BY_MESA` (`campaignPresets.ts`) com `sheetName` = `build.name`, guia curado opcional em `combatGuides.ts`,
   `build-description-bundle`, e `seed-presets.mjs`.
 - **Os presets alimentam três módulos** (Ficha, Iniciativa, Transformação), todos por `loadPresetJson` (publicada > arquivo).
@@ -344,9 +344,9 @@ O custo vem da **própria AON** (`actions`, `traits`, `trigger`, `frequency`, e 
 
 ## Ficha vinda do Criador de Personagem
 
-- Ficha aplicada pelo Criador traz `build.covil` (`buildId`, avisos, ids, desarmados); a Ficha ignora o que não lê, porque o núcleo é o mesmo `BuildInfo` do Pathbuilder e o upload antigo continua valendo.
-- Mostre "Editar no Criador" quando houver `covil.buildId`, e "Importar para o Criador" na ficha publicada sem ele, só para o dono ou o GM e fora do painel do mapa, porque editar é do dono e a importação herda o slug da ficha.
-- Leia os desarmados da ficha do Criador de `covil.unarmed` (o motor já calculou) e caia no catálogo do `unarmed.ts` só sem ele, porque a ficha de upload do Pathbuilder não exporta desarmado nenhum.
+- Ficha aplicada pelo Criador traz `build.covil` (`buildId`, avisos, ids, desarmados); a Ficha ignora o que não lê, porque o núcleo é o mesmo `BuildInfo` do Pathbuilder e os presets antigos continuam valendo.
+- Mostre "Editar no Criador" só quando houver `covil.buildId`, para o dono ou o GM e fora do painel do mapa, porque editar é do dono e a ficha sem build não tem o que abrir.
+- Leia os desarmados da ficha do Criador de `covil.unarmed` (o motor já calculou) e caia no catálogo do `unarmed.ts` só sem ele, porque os presets do Pathbuilder não exportam desarmado nenhum.
 - Resolva talentos caseiros por ID na mesa atual e use a mesma identificação ao preparar as descrições, porque um talento oficial pode ter o mesmo nome.
 
 ## Favoritos da ficha

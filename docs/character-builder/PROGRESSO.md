@@ -610,6 +610,8 @@ desde então: progressão da doutrina do Cleric, conjuradores de arquétipo e "T
 
 **Pendências do elenco zeradas.** Idioma da ancestralidade não conta (`140a877`), tamanho à escolha importado (`e97ad0e`), nível das chaves no reparo só por formato de vaga (`6eaf728`). As escolhas que o Pathbuilder não registra foram feitas pela regra e estão na auditoria.
 
+**Entrada do Pathbuilder removida** (passo 0 da [próxima sessão](AUDITORIA-CLASSES-DAS-MESAS.md#próxima-sessão-o-resto-das-classes-sem-pathbuilder)). Os testes partem dos estados do elenco congelados em `scripts/rules-data/cast-states.json` (`02e17f8`): o `check-builder` passou de 727 para 718 conferências, todas as 9 que saíram testavam só exportar e reimportar (Animist, Bloodrager, War Mage, Runelord, relíquia, grau de item), e o `check-builder-server` deixou a reimportação e põe o elenco na mesa por `build-create` e Aplicar na mesa. Saíram a interface (`27aeceb`: importar no Criador, envio de JSON e diálogo de publicar na Ficha, `?importar=`, textos da Iniciativa, Início e vitrine), a conversão de ficha publicada em build no servidor (`581960e`) e o importador do motor com os scripts que o usavam (`c5ca3df`). O `check-builder-server` segue com uma falha que já existia: Pinch Time do Ceros com CD 24 contra 22 da ficha antiga (achado 4 da auditoria).
+
 **Campo "Access" da AON (adiado, decisão do usuário em 2026-12-18)**
 - O que é: a linha "Access" de talentos, ancestralidades, itens e magias incomuns diz quem pode escolhê-los sem licença do GM (ser de tal nação, ter tal talento). O plano 4A pede mostrá-la no seletor.
 - Por que não está: o catálogo publicado não guarda esse campo. Trazê-lo pede mudar a importação (`api/_lib/rules-normalize.js` e `rules-packages.js`), regerar e republicar todo o catálogo de regras em produção e conferir que os dez personagens não mudam (`check-local-aon`, `check-builder-server`). O custo é desproporcional ao ganho agora: o seletor já mostra a raridade e avisa ao escolher incomum, e o GM libera pela exceção.
@@ -630,7 +632,7 @@ desde então: progressão da doutrina do Cleric, conjuradores de arquétipo e "T
 **Ficha e plataforma**
 - 9.1: migrar `customRunes.ts` e `homebrewGear.ts` para o conteúdo da mesa (a Ficha ainda não lê caseiro do banco além do talento).
 - 10.4: páginas de regra seguem vindo da AON (os livros legados entraram no catálogo na 9.20).
-- 10.2: aposentar consertos do `normalizeBuild` só quando nenhuma ficha vier mais de upload do Pathbuilder.
+- 10.2: aposentar consertos do `normalizeBuild` só quando nenhum preset de `public/characters/` depender deles (o upload do Pathbuilder saiu).
 - 3.10: nomes de conteúdo traduzidos (ancestralidades, classes); dependem do pipeline de descrições.
 - 1B.10 (opcional): pré-traduzir um livro pela fila de descrições.
 - Cache `translations` consertado (2026-12-07, autorizado pelo usuário): das 16.733 traduções do LLM, 1.860 reprovavam nas conferências da carga (1.423 em metros, 252 com inglês na prosa, 159 iguais ao inglês). O `scripts/repair-translation-cache.mjs` as refez pela fila em disco (Haiku; o Sonnet nas 78 que o Haiku não passou) e regravou 1.833, só as de `source = 'llm'`, com backup das linhas antigas. Sobram 27, quase todas listas de nomes próprios iguais nas duas línguas. Para a sujeira não voltar, o servidor só grava no cache o trecho que passa nas mesmas conferências (`7f84e79`, `8c17ca3`), e o metadado de magia que o glossário `translateMetadata` deixava misturado vai ao tradutor no lote da prosa (`ca43d34`).

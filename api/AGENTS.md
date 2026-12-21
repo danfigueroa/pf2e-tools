@@ -248,9 +248,9 @@ histórico (`?diary=`) → `src/modules/session-diary/AGENTS.md`; rolagens e est
   não importada), a AON de sempre. A busca sem categoria (a rede de segurança) fica só na AON, porque o catálogo
   devolveria toda entrada homônima de qualquer categoria. `RULES_LOCAL=0` desliga. Mudou a escolha ou a importação? Rode
   `scripts/check-local-aon.mjs`: com e sem o catálogo, a mesma entrada e o mesmo texto no elenco inteiro.
-- **Ficha do Pathbuilder promovida vira build** (`importSheetToBuild`, chamado no `finish` do `sheet-draft.js` quando a
-  ficha não veio do Criador): cria o build de mesmo slug ou troca as escolhas do existente, mantendo os detalhes, e liga
-  como aplicado, porque a Ficha e o Criador alimentam um ao outro. Fichas antigas: `scripts/import-sheets-to-builder.mjs`.
+- **Ficha só vira build pelo Criador**: o `finish` do `sheet-draft.js` liga ao build a ficha que traz `covil.buildId`;
+  a que não traz (preset de `public/characters/`) é só promovida. Não reponha a conversão de ficha em build, porque a
+  entrada do Pathbuilder foi removida e o Criador é a única origem de personagem.
 - **O motor vem de `builder-engine.gen.js`, gerado** por `node scripts/build-engine.mjs` a partir de
   `src/modules/character-builder/engine/` (o servidor não importa TS). Regere ao mudar o motor; o `check-builder` falha com
   o pacote velho. Nunca edite o `.gen.js`.
