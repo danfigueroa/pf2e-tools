@@ -1,3 +1,4 @@
+import { useCombatTargets } from './useCombatTargets'
 import { useRollerIdentity } from '../playerDice'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -300,10 +301,11 @@ const RollActions = ({ mythicOption, total, mythicDelta, mythicPoints, alreadyMy
 }
 
 /** Manda para a mesa e gasta o ponto no mesmo gesto. */
-function useSend(mythicPoints: MythicPointsApi, onClose: () => void) {
+function useSend(mythicPoints: MythicPointsApi, onClose: () => void, targeting?: TableRoll['targeting']) {
     return (roll: TableRoll, mythic: boolean) => {
         if (mythic) mythicPoints.spend()
-        void postRoll(roll)
+        const targeted = targeting && roll.damage && !roll.rays && (roll.check || roll.damage.basic)
+        void postRoll(targeted ? { ...roll, targeting } : roll)
         onClose()
     }
 }
@@ -778,7 +780,6 @@ const SITUATIONAL_KEYS = [STRATAGEM_KEY, LEAD_KEY, KNOWN_WEAKNESSES_KEY, SHARED_
 
 const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Extract<RollRequest, { kind: 'weapon' | 'unarmed' }>>) => {
     const who = useRollerIdentity(build)
-    const send = useSend(mythicPoints, onClose)
     const weapon = request.kind === 'weapon' ? request.weapon : null
     const homebrew = weapon ? homebrewGear(build, weapon.name) : null
     const gearNames = useMemo(() => (weapon && !homebrew ? [weapon.name] : []), [weapon, homebrew])
@@ -886,6 +887,8 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
         : null
     const actionCostNow = asReaction ? 0 : spellstriking || aiming ? 2 : 1
     // O Flurry e o Ki Strike são ações próprias (não são "Golpe ou Andar"): a ação extra do Acelerado não os paga.
+    const targets = useCombatTargets(who.slug, flurrying || spellstriking ? null : 'strike')
+    const send = useSend(mythicPoints, onClose, targets.targeting)
     const actionKind: ActionKind = spellstriking || aiming || flurrying || kiOn ? 'any' : 'move-attack'
     // Aplicar o veneno custa 1 ação à parte (paga primeiro, de qualquer tipo); o Golpe vem depois.
     // Uma atividade que inclui o Golpe (Sudden Charge, Vicious Swing…) já o pagou: este Golpe não cobra.
@@ -941,6 +944,7 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
             </RollTitle>
             <DialogContent>
                 <Stack spacing={1.5} sx={{ pt: 0.5 }}>
+                    {targets.picker}
                     {rules && rules.profiles.length > 0 && (
                         <ToggleButtonGroup
                             exclusive
@@ -1486,7 +1490,6 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
 
 const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Extract<RollRequest, { kind: 'spell' }>>) => {
     const who = useRollerIdentity(build)
-    const send = useSend(mythicPoints, onClose)
     const { spell, castRank } = request
     // Magia mítica que manda atacar com proficiência mítica (Banishing Touch): o bloco não sabe disso.
     const attack = useMemo(
@@ -1519,6 +1522,8 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
     const [rayChoice, setRayChoice] = useState<number | null>(null)
     const maxRays = variant?.rays ?? 1
     const rayCount = Math.min(rayChoice ?? maxRays, maxRays)
+    const targets = useCombatTargets(who.slug, hasAttack ? (rayCount === 1 ? 'strike' : null) : basic ? 'area' : null)
+    const send = useSend(mythicPoints, onClose, targets.targeting)
     const spellActions = range ? (nActions ?? range.min) : spell ? (actionCost(spell.actions) ?? 0) : 0
     const lackingSpell = actions.missing(spellActions)
     // Rolar também CONJURA: paga as ações e o recurso (slot, foco, Ponto Mítico). Marcar o slot
@@ -1621,6 +1626,7 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
             <RollTitle color={who.color}>{request.name}{castRank != null ? ` (rank ${castRank})` : ''}</RollTitle>
             <DialogContent>
                 <Stack spacing={1.5} sx={{ pt: 0.5 }}>
+                    {targets.picker}
                     {attackParts && (
                         <>
                             <Box>
