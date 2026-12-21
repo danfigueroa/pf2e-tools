@@ -42,6 +42,9 @@ export function autoResolve(roll: TableRoll, views: ReadonlyMap<string, Combatan
             if (t.ids.length !== 1 || !(view.combatant.ac > 0)) return fail(tr('CA desconhecida', 'unknown AC'))
             degree = degreeOfSuccess(roll.check.d20, roll.check.total, armorClass(view)) ?? undefined
             if (!degree) return fail(tr('d20 inválido', 'invalid d20'))
+            // Imune a acertos críticos (AON: o crítico vira acerto comum, mas o dano extra exclusivo do crítico da
+            // ficha não se separa daqui): o mestre confere.
+            if (degree === 'critSuccess' && view.combatant.immunities.some((i) => /critical hits?/i.test(i))) return fail(tr('imune a acerto crítico', 'immune to critical hits'))
             amount = strikeDamage(degree, damage.total, damage.crit?.total)
             // Pode bloquear: a reação é do defensor (ou do mestre), nunca automática.
             if (amount > 0 && BLOCKABLE_TYPES.has(type) && view.shield?.canBlock) return fail(tr('Bloqueio com Escudo possível', 'Shield Block possible'))

@@ -286,7 +286,7 @@ console.log('Revisão por raio e tipos por parcela OK')
     // Aplicação automática: só o que não pede decisão; o resto devolve o motivo e fica na revisão.
     const { autoResolve } = await import('../src/modules/initiative-tracker/autoApply.ts')
     const defense = { immunities: [], weaknesses: {}, resistances: { fire: 5 }, temp: 0, current: 40 }
-    const view = (id, extra = {}) => ({ combatant: { id, kind: 'npc', name: id.toUpperCase(), ac: 20 }, current: 40, temp: 0, maxHp: 40,
+    const view = (id, extra = {}) => ({ combatant: { id, kind: 'npc', name: id.toUpperCase(), ac: 20, immunities: [] }, current: 40, temp: 0, maxHp: 40,
         mods: { total: { ac: 0 } }, shield: null, conditions: {}, defense, ...extra })
     const views = new Map([['a', view('a')], ['b', view('b', { shield: { canBlock: true, acBonus: 2 } })],
         ['c', view('c', { conditions: { concealed: 1 } })], ['d', view('d', { current: 0 })]])
@@ -305,6 +305,11 @@ console.log('Revisão por raio e tipos por parcela OK')
     // Escudo que pode bloquear dano físico: revisão. Dano de fogo não é bloqueável: automático.
     assert.ok(!autoResolve(strike(['b'], 12, 30), views, 'c1').ok)
     assert.ok(autoResolve(strike(['b'], 12, 30, 'fire'), views, 'c1').ok)
+    // Crítico contra imune a crítico: revisão; acerto comum segue automático.
+    const golem = view('g', { combatant: { id: 'g', kind: 'npc', name: 'G', ac: 20, immunities: ['critical hits'] } })
+    const withGolem = new Map([...views, ['g', golem]])
+    assert.ok(!autoResolve(strike(['g'], 20, 21), withGolem, 'c1').ok)
+    assert.ok(autoResolve(strike(['g'], 12, 25), withGolem, 'c1').ok)
     // Ocultação, alvo caído, outro combate, tipo desconhecido, salvaguarda básica: revisão.
     assert.ok(!autoResolve(strike(['c'], 12, 25), views, 'c1').ok)
     assert.ok(!autoResolve(strike(['d'], 12, 25), views, 'c1').ok)
