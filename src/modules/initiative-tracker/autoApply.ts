@@ -3,7 +3,7 @@ import { tr } from '../../i18n'
 import { BLOCKABLE_TYPES } from '../character-viewer/shield'
 import { computeDamage } from './damage'
 import type { DamageEntry } from './damagePlan'
-import { DAMAGE_TYPES } from './defenses'
+import { DAMAGE_TYPES, mixedDamage } from './defenses'
 import { armorClass, autoHit, degreeOfSuccess, strikeDamage, uniformType, type Degree } from './resolution'
 import { adjustSaveDegree } from './saveUpgrades'
 import type { CombatantView } from './types'
@@ -21,6 +21,15 @@ export type AutoResult =
 
 const fail = (reason: string): AutoResult => ({ ok: false, reason })
 
+/** As parcelas com o tipo canônico de cada uma (`targeting.types`), ou null se falta tipo ou há persistente. */
+function mixedParts(roll: TableRoll): Array<{ type: string; amount: number }> | null {
+    const parts = roll.damage?.parts ?? []
+    const types = roll.targeting?.types
+    if (!types || types.length !== parts.length || parts.length < 2) return null
+    if (parts.some((p, i) => p.persistent || !types[i] || types[i] === 'untyped' || !(DAMAGE_TYPES as readonly string[]).includes(types[i]))) return null
+    return parts.map((p, i) => ({ type: types[i], amount: p.total }))
+}
+
 export function autoResolve(roll: TableRoll, views: ReadonlyMap<string, CombatantView>, combatId: string | null): AutoResult {
     const t = roll.targeting
     const damage = roll.damage
@@ -28,7 +37,9 @@ export function autoResolve(roll: TableRoll, views: ReadonlyMap<string, Combatan
     if (roll.rays) return fail(tr('raios vão por impacto', 'rays go per hit'))
     if (damage.basic || t.save) return fail(tr('salvaguarda dos alvos', 'targets roll saves'))
     const type = t.damageType ?? uniformType(roll)
-    if (!type || type === 'untyped' || !(DAMAGE_TYPES as readonly string[]).includes(type)) return fail(tr('tipo de dano a conferir', 'damage type to check'))
+    // Vários tipos (runa de fogo num Golpe cortante): só com o tipo canônico de cada parcela e sem persistente.
+    const mixed = !type ? mixedParts(roll) : null
+    if (!mixed && (!type || type === 'untyped' || !(DAMAGE_TYPES as readonly string[]).includes(type))) return fail(tr('tipo de dano a conferir', 'damage type to check'))
     const targets = t.ids.map((id) => views.get(id))
     if (!targets.length || targets.some((v) => !v)) return fail(tr('alvo fora do encontro', 'target not in the encounter'))
     const lines: Array<{ id: string; name: string; degree?: Degree; final: number }> = []
@@ -47,11 +58,15 @@ export function autoResolve(roll: TableRoll, views: ReadonlyMap<string, Combatan
             if (degree === 'critSuccess' && view.combatant.immunities.some((i) => /critical hits?/i.test(i))) return fail(tr('imune a acerto crítico', 'immune to critical hits'))
             amount = strikeDamage(degree, damage.total, damage.crit?.total)
             // Pode bloquear: a reação é do defensor (ou do mestre), nunca automática.
-            if (amount > 0 && BLOCKABLE_TYPES.has(type) && view.shield?.canBlock) return fail(tr('Bloqueio com Escudo possível', 'Shield Block possible'))
+            if (amount > 0 && view.shield?.canBlock && (mixed ? mixed.some((p) => BLOCKABLE_TYPES.has(p.type)) : BLOCKABLE_TYPES.has(type!)))
+                return fail(tr('Bloqueio com Escudo possível', 'Shield Block possible'))
+            // O crítico da ficha traz só o total: com vários tipos, a parte de cada um não se separa.
+            if (mixed && degree === 'critSuccess') return fail(tr('crítico com vários tipos', 'critical with several types'))
         } else if (!autoHit(roll)) {
             return fail(tr('sem teste conhecido', 'no known check'))
         }
-        const final = computeDamage({ amount, type, outcome: 'none' }, view.defense).final
+        const final = !mixed ? computeDamage({ amount, type: type!, outcome: 'none' }, view.defense).final
+            : amount > 0 ? mixedDamage(mixed, view.defense) : 0
         lines.push({ id: view.combatant.id, name: view.combatant.name, degree, final })
         if (final > 0) entries.push({ view, amount: final })
     }

@@ -371,3 +371,33 @@ console.log('Revisão por raio e tipos por parcela OK')
     assert.deepEqual(JSON.parse(JSON.stringify((await handleEncounterRequest('arton-1515', 'GET', { combatResults: '1' }, null, {})))).status ?? 200, 200)
     console.log('Resultado público OK')
 }
+{
+    // Dano misto (AON 2309/2312): imunidade, fraqueza e resistência, cada uma uma vez por efeito.
+    const { mixedDamage } = await import('../src/modules/initiative-tracker/defenses.ts')
+    const none = { immunities: [], weaknesses: {}, resistances: {} }
+    assert.equal(mixedDamage([{ type: 'slashing', amount: 9 }, { type: 'fire', amount: 4 }], none), 13)
+    // Ferro frio + fogo + cortante: as três fraquezas, cada uma uma vez (exemplo da AON).
+    assert.equal(mixedDamage([{ type: 'slashing', amount: 9 }, { type: 'fire', amount: 4 }], { ...none, weaknesses: { fire: 5, slashing: 2 } }), 20)
+    // Fraqueza física com cortante + perfurante: soma uma vez.
+    assert.equal(mixedDamage([{ type: 'slashing', amount: 5 }, { type: 'piercing', amount: 5 }], { ...none, weaknesses: { physical: 3 } }), 13)
+    // Resistência física 5 contra cortante 3 + perfurante 4: vale uma vez, contra o perfurante (reduz 4).
+    assert.equal(mixedDamage([{ type: 'slashing', amount: 3 }, { type: 'piercing', amount: 4 }], { ...none, resistances: { physical: 5 } }), 3)
+    // Imune a fogo: só a parte de fogo some; resistência a fogo não reduz o cortante.
+    assert.equal(mixedDamage([{ type: 'slashing', amount: 9 }, { type: 'fire', amount: 4 }], { ...none, immunities: ['fire'] }), 9)
+    assert.equal(mixedDamage([{ type: 'slashing', amount: 9 }, { type: 'fire', amount: 4 }], { ...none, resistances: { fire: 10 } }), 9)
+
+    const { autoResolve } = await import('../src/modules/initiative-tracker/autoApply.ts')
+    const defense = { immunities: [], weaknesses: {}, resistances: { fire: 10 }, temp: 0, current: 40 }
+    const ogre = { combatant: { id: 'o', kind: 'npc', name: 'O', ac: 18, immunities: [] }, current: 40, temp: 0, maxHp: 40,
+        mods: { total: { ac: 0 } }, shield: null, conditions: {}, defense }
+    const views = new Map([['o', ogre]])
+    const strike = (d20, total) => ({ id: 'flaming', targeting: { combatId: 'c1', ids: ['o'], types: ['slashing', 'fire'] },
+        check: { d20, mod: total - d20, total, mythic: false },
+        damage: { total: 13, parts: [{ label: '', total: 9 }, { label: '', total: 4 }], crit: { total: 30 } } })
+    const r = autoResolve(strike(10, 22), views, 'c1')
+    assert.ok(r.ok && r.entries[0].amount === 9)
+    // Crítico com vários tipos e escudo erguido diante de parte física: revisão.
+    assert.ok(!autoResolve(strike(20, 22), views, 'c1').ok)
+    assert.ok(!autoResolve(strike(10, 22), new Map([['o', { ...ogre, shield: { canBlock: true } }]]), 'c1').ok)
+    console.log('Dano misto OK')
+}

@@ -27,7 +27,7 @@ const UMBRELLAS: Record<string, string[]> = {
 }
 
 /** As chaves de defesa que se aplicam a um tipo de dano, da mais específica à mais ampla. */
-function keysFor(type: string): string[] {
+export function keysFor(type: string): string[] {
     const t = type.toLowerCase()
     const keys = [t, 'all']
     for (const [umbrella, members] of Object.entries(UMBRELLAS)) {
@@ -83,4 +83,41 @@ export function parseResistanceStrings(entries: string[]): {
 export function damageTypeLabel(type: string): string {
     const label = type === 'untyped' ? tr('sem tipo', 'untyped') : translateDamageType(type)
     return label.charAt(0).toUpperCase() + label.slice(1)
+}
+
+/** A chave de defesa (tipo, categoria ou 'all') de maior valor que casa com o tipo, ou null. */
+function bestKey(map: Record<string, number>, type: string): [string, number] | null {
+    let best: [string, number] | null = null
+    for (const key of keysFor(type)) {
+        const value = map[key]
+        if (typeof value === 'number' && value > 0 && (!best || value > best[1])) best = [key, value]
+    }
+    return best
+}
+
+/**
+ * Dano de vários tipos num só efeito, sem multiplicador (acerto comum, projéteis). AON 2309 e 2312: imunidade, depois
+ * fraqueza, depois resistência. Cada fraqueza e cada resistência do alvo vale UMA vez por efeito, a de maior valor
+ * quando várias casam com o mesmo tipo; a resistência que casa com vários tipos (física contra cortante + perfurante)
+ * vale contra o tipo que o alvo escolher, isto é, o que mais reduz.
+ */
+export function mixedDamage(parts: ReadonlyArray<{ type: string; amount: number }>, target: { immunities: string[]; weaknesses: Record<string, number>; resistances: Record<string, number> }): number {
+    const byType = new Map<string, number>()
+    for (const { type, amount } of parts) {
+        if (amount <= 0 || isImmune(target.immunities, type)) continue
+        byType.set(type, (byType.get(type) ?? 0) + amount)
+    }
+    if (byType.size === 0) return 0
+    const base = [...byType.values()].reduce((n, v) => n + v, 0)
+    const weak = new Map<string, number>()
+    const resist = new Map<string, { value: number; cap: number }>()
+    for (const [type, amount] of byType) {
+        const w = bestKey(target.weaknesses, type)
+        if (w) weak.set(w[0], w[1])
+        const r = bestKey(target.resistances, type)
+        if (r) resist.set(r[0], { value: r[1], cap: Math.max(resist.get(r[0])?.cap ?? 0, amount) })
+    }
+    const weakness = [...weak.values()].reduce((n, v) => n + v, 0)
+    const resistance = [...resist.values()].reduce((n, r) => n + Math.min(r.value, r.cap), 0)
+    return Math.max(0, base + weakness - resistance)
 }
