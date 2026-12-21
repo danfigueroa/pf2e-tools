@@ -18,7 +18,7 @@ import {
 } from '@mui/material'
 import { Hero } from '../../components/Backstage'
 import { HistoryRow } from '../../components/RollFeed'
-import { diaryDayOf, fetchDiaryDays, fetchDiaryRolls, fetchDiarySummary, type DiaryDay } from '../../services/diary'
+import { diaryDayOf, fetchDiaryDays, fetchDiaryRolls, fetchDiarySummary, fetchCombatStats, type CombatDay, type DiaryDay } from '../../services/diary'
 import { onFeedActivity } from '../../services/rolls'
 import type { TableRoll } from '../../dice/tableRoll'
 import { gold, chrome, green, greenInk, parchment, rule, displayFont } from '../../theme'
@@ -33,6 +33,7 @@ import { AwardGrid } from './components/AwardGrid'
 import { D20Histogram } from './components/D20Histogram'
 import { Leaderboard } from './components/Leaderboard'
 import { PersonCard } from './components/PersonCard'
+import { CombatStats } from './components/CombatStats'
 import { SessionTimeline } from './components/SessionTimeline'
 import { StatsArt } from './components/StatsArt'
 import { StatCounters } from './components/StatCounters'
@@ -60,6 +61,7 @@ export const SessionDiaryPage = () => {
     const linked = /^\d{4}-\d{2}-\d{2}$/.test(params.get('dia') ?? '') ? params.get('dia') : null // i18n-ok: chave
     const [days, setDays] = useState<DiaryDay[] | null>(null)
     const [summary, setSummary] = useState<DaySummary[] | null>(null)
+    const [combat, setCombat] = useState<CombatDay[]>([])
     const [scope, setScope] = useState<Scope | null>(linked ? 'session' : null)
     const [day, setDay] = useState<string | null>(linked)
     const [rolls, setRolls] = useState<TableRoll[] | null>(null)
@@ -84,6 +86,7 @@ export const SessionDiaryPage = () => {
             setScope((current) => current ?? (list[0]?.day === diaryDayOf(Date.now()) ? 'session' : 'table'))
         })
         void fetchDiarySummary().then((rows) => { if (!cancelled) { setSummaryError(!rows); setSummary(rows ?? []) } })
+        void fetchCombatStats().then((rows) => { if (!cancelled && rows) setCombat(rows) })
         return () => { cancelled = true }
     }, [])
 
@@ -115,6 +118,7 @@ export const SessionDiaryPage = () => {
                 const today = diaryDayOf(Date.now())
                 void fetchDiaryDays().then((list) => { if (list) setDays(list) })
                 void fetchDiarySummary().then((rows) => { if (rows) { setSummary(rows); setSummaryError(false) } })
+                void fetchCombatStats().then((rows) => { if (rows) setCombat(rows) })
                 if (dayRef.current === today) {
                     void fetchDiaryRolls(today).then((list) => { if (list && dayRef.current === today) { setRolls(list); setDayError(false) } })
                 } else if (dayRef.current === null) {
@@ -253,6 +257,10 @@ export const SessionDiaryPage = () => {
                     {panel === 'people' && <Section title="Ranking" hint={tr("Escolha o que comparar.", 'Choose what to compare.')}>
                         <Leaderboard people={tablePeople} scope="table" />
                     </Section>}
+                    {panel === 'people' && combat.length > 0 && <Section title={tr('Combate aplicado', 'Applied combat')}
+                        hint={tr('O que o mestre aplicou com alvos, sem o que foi desfeito.', 'What the GM applied with targets, minus anything undone.')}>
+                        <CombatStats rows={combat} day={null} people={tablePeople} />
+                    </Section>}
                     {panel === 'dice' && <Section title={tr("O d20 é justo?", 'Is the d20 fair?')}>
                         <D20Histogram people={tablePeople} tableHist={tableSum.hist} />
                     </Section>}
@@ -285,6 +293,10 @@ export const SessionDiaryPage = () => {
                                 sectionRef.current?.scrollIntoView({ block: 'start', behavior: reduced ? 'instant' : 'smooth' })
                             }} />)}
                         </Box>
+                    </Section>}
+                    {panel === 'people' && day && combat.some(r => r.day === day) && <Section title={tr('Combate aplicado', 'Applied combat')}
+                        hint={tr('O que o mestre aplicou com alvos, sem o que foi desfeito.', 'What the GM applied with targets, minus anything undone.')}>
+                        <CombatStats rows={combat} day={day} people={people} />
                     </Section>}
                     {panel === 'dice' && <Section title={tr("O d20 da noite", 'The night\'s d20')}>
                         <D20Histogram people={people} tableHist={sessionSum.hist} />
