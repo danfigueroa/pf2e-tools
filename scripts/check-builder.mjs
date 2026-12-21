@@ -1704,7 +1704,8 @@ const synthFeat = (id, name, level, archetype, traits = ['Archetype'], extra = {
     const rogue = find('core/classes', 'Rogue')
     const avenger = { ...synthFeat('feat-7232', 'Avenger Dedication', 2, ['Avenger'], ['Archetype', 'Class', 'Dedication']) }
     const munitions = { ...synthFeat('feat-7958', 'Munitions Master Dedication', 2, ['Munitions Master'], ['Archetype', 'Class', 'Dedication']) }
-    const aRules = buildRulesIndex([[avenger, munitions], ...Object.values(fixture).filter(Array.isArray)], fixture['core/languages'])
+    const legend = { ...synthFeat('feat-7261', 'Warrior Of Legend Dedication', 2, ['Warrior Of Legend'], ['Archetype', 'Class', 'Dedication']) }
+    const aRules = buildRulesIndex([[avenger, munitions, legend], ...Object.values(fixture).filter(Array.isArray)], fixture['core/languages'])
     const run = (choices) => compileBuild(base({ level: 4, class: { id: rogue.id, keyAttribute: 'dex' }, choices: { 'class-choice:racket': { id: 'racket:racket-10' }, ...choices } }), { ...ctxSpells, rules: aRules })
     const codes = (c) => c.warnings.filter((w) => w.code === 'CLASS_DEDICATION' || w.code === 'CLASS_ARCHETYPE_SLOT').map((w) => `${w.code}@${w.ref}`)
     expect('Avenger: dedicação no 2º sem aviso; outra no 2º avisa; a dedicação no 4º avisa; dois arquétipos de classe avisam', [
@@ -1714,7 +1715,7 @@ const synthFeat = (id, name, level, archetype, traits = ['Archetype'], extra = {
         [[], ['CLASS_DEDICATION@class-feat-2'], ['CLASS_ARCHETYPE_SLOT@class-feat-4'], ['CLASS_ARCHETYPE_SLOT@class-feat-4', 'CLASS_ARCHETYPE_SLOT@class-feat-4']])
     expect('o slot do 2º pede a dedicação do Avenger', run({}).featSlots.find((x) => x.key === 'class-feat-2')?.requiredFeat, avenger.id)
     expect('arquétipo de classe não modelado avisa que a troca de características não é aplicada; o Avenger, modelado, não',
-        [run({ 'class-feat-2': { id: munitions.id } }).warnings.some((w) => w.code === 'UNSUPPORTED_EFFECT' && w.ref === 'class-feat-2'),
+        [run({ 'class-feat-2': { id: legend.id } }).warnings.some((w) => w.code === 'UNSUPPORTED_EFFECT' && w.ref === 'class-feat-2'),
             run({ 'class-feat-2': { id: avenger.id } }).warnings.some((w) => w.code === 'UNSUPPORTED_EFFECT' && w.ref === 'class-feat-2')], [true, false])
     // Ajustes do Avenger (War of Immortals pg. 58): 3 + INT perícias em vez de 7 + INT, sem Surprise Attack, divindade
     // exigida com a perícia divina, armadura média acompanhando a leve e a arma favorecida acompanhando simples e marciais.
@@ -1769,6 +1770,13 @@ const synthFeat = (id, name, level, archetype, traits = ['Archetype'], extra = {
     const { classDc } = await import('../src/modules/character-viewer/fighter.ts')
     expect('Spellshot: CD de classe por Inteligência, atributo-chave Destreza, e a Ficha lê o mesmo', [sp.keyAttribute, sp.classDcAttribute,
         sp.stats.classDC.parts.at(-1)?.label, spSheet.covil.classDcAttribute, classDc(spSheet) === sp.stats.classDC.total], ['dex', 'int', 'INT', 'int', true])
+    // Munitions Master (Battlecry! pg. 64): Inventive Expertise no 7º e Inventive Mastery no 15º; números do light mortar no aviso.
+    const inventor = find('core/classes', 'Inventor')
+    const mm = (lvl) => compileBuild(base({ level: lvl, class: { id: inventor.id, keyAttribute: 'int' }, choices: { 'class-choice:innovation': { id: 'innovation:innovation-4' } } }), ctxSpells)
+    const [m7, m15] = [7, 15].map(mm)
+    const at = (c, name) => c.classFeatures.find((f) => f.name === name)?.level
+    expect('Munitions Master: Inventive Expertise no 7º e Inventive Mastery no 15º', [at(m7, 'Inventive Expertise'), at(m7, 'Inventive Mastery')], [7, 15])
+    expect('Munitions Master: light mortar com CA = CD de classe e 5d6 no 15º', m15.warnings.some((w) => w.message.includes(`CA ${m15.stats.classDC.total}`) && w.message.includes('5d6')), true)
     // O racket abre o atributo-chave alternativo (Player Core pg. 162: "Dexterity or an option from rogue's racket").
     const keysOf = (racket) => compileBuild(base({ class: { id: rogue.id }, choices: { 'class-choice:racket': { id: racket } } }), ctxSpells).boostGroups.find((g) => g.key === 'class-key').options
     expect('atributo-chave do Rogue pelo racket: Ruffian, Scoundrel, Mastermind, Thief', ['racket:racket-7', 'racket:racket-8', 'racket:racket-6', 'racket:racket-9'].map(keysOf),
