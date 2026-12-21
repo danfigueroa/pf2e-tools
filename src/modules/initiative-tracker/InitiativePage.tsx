@@ -11,9 +11,9 @@ import { applyKey, planDamage, type DamageEntry } from './damagePlan'
 import { isSupabaseConfigured } from '../../services/supabase'
 import { applyCombatChanges, undoCombatChanges, type CombatChange } from '../../services/combatApply'
 import { forgetReview, rememberReview, reviewedRolls } from './reviewedRolls'
-import { onFeedActivity, onRollArrival, useTableRolls } from '../../services/rolls'
+import { onFeedActivity, onRollArrival, postRoll, useTableRolls } from '../../services/rolls'
 import { useRole } from '../../services/auth'
-import { monsterAttack, type DamageProposal } from './monsterAttack'
+import { monsterAttack, monsterFeedRoll, type DamageProposal } from './monsterAttack'
 import { autoHit, expandRays, recentDamage } from './resolution'
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import {
@@ -862,6 +862,17 @@ export const InitiativePage = () => {
                         }
                         setReviewed(rememberReview(proposal.id, reviewed))
                         void applyReviewed(entries, proposal.id, summary)
+                        return
+                    }
+                    // Ataque de monstro: aplica pela transação (chave = id da prévia) e vai ao feed com o resultado.
+                    if (proposal && applyKey(proposal.id)) {
+                        const attack = proposal
+                        void applyTransactional(entries, attack.id).then(outcome => {
+                            if (outcome !== 'applied' && outcome !== 'empty' && outcome !== 'local') return
+                            void postRoll(monsterFeedRoll(attack, (summary ?? []).map(l => ({
+                                name: viewsById.get(l.id)?.combatant.name ?? '?', degree: l.degree, damage: l.damage,
+                            }))))
+                        })
                         return
                     }
                     applyDamage(entries)
