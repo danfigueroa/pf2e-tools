@@ -1682,6 +1682,22 @@ const synthFeat = (id, name, level, archetype, traits = ['Archetype'], extra = {
         view(run(mesa({ allow: ['source:source-1'] }))), view(run(mesa({ deny: ['source:source-77'] })))], [[false, true], [false, true], [true, false], [true, false]])
 }
 
+// Foco de classe que não conjura: warden do Ranger (Player Core: "primal spells … Wisdom", treinado com a primeira) e qi do
+// Monk ("your key spellcasting attribute is Wisdom", Player Core 2). Sem a tradição, o foco do Ranger não saía na ficha.
+{
+    const { exportBuild } = await import('../src/modules/character-builder/engine/export.ts')
+    const ranger = find('core/classes', 'Ranger'), monk = find('core/classes', 'Monk')
+    const focusOf = (cls, key, extra = {}) => {
+        const state = base({ level: 1, class: { id: cls.id, keyAttribute: key }, spellcasting: { focus: { repertoire: { 1: ['spell:spell-1863'] } } }, ...extra })
+        const compiled = compileBuild(state, ctxSpells)
+        return exportBuild(state, compiled, { rules: ctxSpells.rules, buildId: 'x' }).build
+    }
+    const r = focusOf(ranger, 'dex', { choices: { 'class-choice:hunters-edge': { id: 'hunters-edge:hunters-edge-1' } } })
+    expect('Ranger: magia warden sai primal, por Sabedoria, treinada', [Object.keys(r.focus ?? {}), Object.keys(r.focus?.primal ?? {}), r.focus?.primal?.wis?.proficiency, r.proficiencies.castingPrimal], [['primal'], ['wis'], 2, 2])
+    const m = focusOf(monk, 'str', { choices: { 'focus-tradition': { value: 'occult' } } })
+    expect('Monk: qi pela tradição escolhida e por Sabedoria, treinado (não pelo atributo-chave)', [Object.keys(m.focus ?? {}), Object.keys(m.focus?.occult ?? {}), m.focus?.occult?.wis?.proficiency], [['occult'], ['wis'], 2])
+}
+
 // Arquétipo de classe pela subclasse (Avenger, War of Immortals pg. 58): a dedicação é o talento de classe do 2º; fora
 // dele avisa, e só um arquétipo de classe (Core Rulebook pg. 219).
 {
