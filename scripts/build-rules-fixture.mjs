@@ -4,8 +4,9 @@
 //   node --env-file=.env scripts/build-rules-fixture.mjs [versão]   # sem versão: a mais recente
 //
 // Entram inteiras as listas pequenas que o motor sempre lê (classes, ancestralidades, idiomas, tabelas, livros). Das
-// outras, só o que os 10 personagens do elenco usam (pelo nome ou nome legado) e as características de classe que a
-// progressão das classes deles aponta. Regere quando o catálogo mudar e confira o diff.
+// outras, só o que o elenco usa: os ids que os estados do Criador (`rules-data/cast-states.json`) citam, os nomes dos
+// exports de `public/characters/` (o gabarito do check-builder: ações, arquétipos e itens pelo nome ou nome legado), os
+// nomes fixos abaixo e as características de classe que a progressão das classes deles aponta. Regere quando o catálogo mudar e confira o diff.
 
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
@@ -13,7 +14,8 @@ import { fileURLToPath } from 'node:url'
 import { latestRuleCatalogVersion } from '../api/_lib/rules-store.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
-const OUT = resolve(HERE, 'rules-data/fixture.json')
+const OUT = resolve(HERE, process.env.FIXTURE_OUT ?? 'rules-data/fixture.json')
+const STATES = resolve(HERE, 'rules-data/cast-states.json')
 const CAST = resolve(HERE, '../public/characters')
 const WHOLE = ['core/classes', 'core/ancestries', 'core/languages', 'core/sources', 'core/tables']
 const FILTERED = ['core/heritages', 'core/backgrounds', 'core/class-features', 'core/deities', 'core/archetypes',
@@ -30,15 +32,14 @@ const fetchList = async (list) => {
     return res.json()
 }
 
-// Nomes que o elenco usa, em minúsculas (o Pathbuilder grava o nome canônico em inglês).
+// Nomes que os casos à mão do check-builder usam, em minúsculas ("Aeromancer" no export: PATHBUILDER_NAMES em engine/custom.ts).
 const names = new Set(['bloodrager', 'war mage', 'bloodrager dedication', 'war mage dedication',
     'rising blood magic', 'surging blood magic', 'exultant blood magic',
     'palatine detective', 'palatine detective dedication', 'runelord', 'runelord dedication', 'advanced school spell', 'quick identification', 'glaive', 'trident', 'avenger dedication',
-    // "Aeromancer" no export do Pathbuilder (PATHBUILDER_NAMES em engine/import.ts).
     'shory aeromancer'])
 const add = (value) => typeof value === 'string' && value.trim() && names.add(value.trim().toLowerCase())
-const builds = readdirSync(CAST).filter((file) => file.endsWith('.json')).map((file) => JSON.parse(readFileSync(resolve(CAST, file), 'utf8')).build)
-for (const build of builds) {
+for (const file of readdirSync(CAST).filter((f) => f.endsWith('.json'))) {
+    const build = JSON.parse(readFileSync(resolve(CAST, file), 'utf8')).build
     for (const key of ['class', 'dualClass', 'ancestry', 'heritage', 'background', 'deity']) add(build[key])
     for (const feat of build.feats) add(Array.isArray(feat) ? feat[0] : feat?.name)
     for (const special of build.specials) add(special)
@@ -50,13 +51,17 @@ for (const build of builds) {
     for (const weapon of build.weapons) add(weapon.name)
     for (const armor of build.armor) add(armor.name)
 }
+// Os ids que os estados do elenco citam (escolhas, inventário, magias): `tipo:prefixo-123`.
+const states = JSON.parse(readFileSync(STATES, 'utf8'))
+const ids = new Set(JSON.stringify(states).match(/"[a-z-]+:[a-z-]+-\d+(?:-\d+)?"/g)?.map((id) => id.slice(1, -1)) ?? [])
+const stateClasses = new Set(Object.values(states.cast).map((c) => c.reconciled.class?.id).filter(Boolean))
 
 const lists = {}
 for (const list of WHOLE) lists[list] = await fetchList(list)
-const castClasses = new Set(builds.map((build) => build.class.toLowerCase()))
+const castClasses = new Set(lists['core/classes'].filter((entry) => stateClasses.has(entry.id)).map((entry) => entry.name.toLowerCase()))
 const featureIds = new Set(lists['core/classes'].filter((entry) => castClasses.has(entry.name.toLowerCase()))
     .flatMap((entry) => entry.class?.features ?? []).map((feature) => feature.id).filter(Boolean))
-const used = (entry) => names.has(entry.name.toLowerCase()) || (entry.legacyNames ?? []).some((name) => names.has(name.toLowerCase()))
+const used = (entry) => ids.has(entry.id) || names.has(entry.name.toLowerCase()) || (entry.legacyNames ?? []).some((name) => names.has(name.toLowerCase()))
     || featureIds.has(entry.id)
 // Talentos de ancestralidade e de arquétipo: varre todas as listas do manifesto e guarda só o que o elenco usa.
 const manifest = await fetchList('manifest')
@@ -84,5 +89,9 @@ writeFileSync(OUT, `${JSON.stringify({ version, generatedFrom: 'Storage rules/<v
 const counts = Object.entries(lists).map(([list, entries]) => `${list} ${Array.isArray(entries) ? entries.length : 'obj'}`)
 const found = new Set(Object.values(lists).filter(Array.isArray).flat().flatMap((entry) => [entry.name, ...(entry.legacyNames ?? [])].map((name) => name?.toLowerCase())))
 const missing = [...names].filter((name) => !found.has(name)).sort()
+const kept = new Set(Object.values(lists).filter(Array.isArray).flat().map((entry) => entry.id))
+// As chaves de escolha (`class-choice:save-7`) também casam o padrão: não são entradas do catálogo.
+const lost = [...ids].filter((id) => !kept.has(id) && !/^[a-z-]+-choice:/.test(id)).sort()
 console.log(`fixture ${version}: ${(readFileSync(OUT).length / 1024).toFixed(0)} KB\n  ${counts.join('\n  ')}`)
-console.log(`Nomes do elenco sem entrada no recorte (${missing.length}): ${missing.join(', ')}`)
+console.log(`Nomes sem entrada no recorte (${missing.length}): ${missing.join(', ')}`)
+console.log(`Ids dos estados do elenco sem entrada no recorte (${lost.length}): ${lost.join(', ')}`)

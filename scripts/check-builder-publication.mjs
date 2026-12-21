@@ -7,7 +7,6 @@ register('./ts-loader.mjs', import.meta.url)
 
 const { compileBuild } = await import('../src/modules/character-builder/engine/compile.ts')
 const { exportBuild } = await import('../src/modules/character-builder/engine/export.ts')
-const { importPathbuilder } = await import('../src/modules/character-builder/engine/import.ts')
 const { buildRulesIndex } = await import('../src/modules/character-builder/engine/rulesIndex.ts')
 const { emptyBuildState, sanitizeBuildState } = await import('../src/modules/character-builder/sanitize.ts')
 const server = await import('../api/_lib/build-sanitize.js')
@@ -28,12 +27,13 @@ const publish = (state) => {
     assert.deepEqual(parseCharacterJson(doc), doc.build)
     return { build: doc.build, compiled }
 }
-const importDraft = (build) => importPathbuilder(build, ctx, { reconcile: false }).state
+// Rascunhos do elenco congelados quando o importador do Pathbuilder saiu (o export segue como a ficha antiga da mesa).
+const castDraft = (file) => structuredClone(read('./rules-data/cast-states.json').cast[file].noMesa)
 
 // Player Core pp. 108–109. The legacy Woyd sheet uses Heal with the homebrew deity Ordem.
 {
     const old = parseCharacterJson(read('../public/characters/woyd7.json'))
-    const draft = importDraft(old)
+    const draft = castDraft('woyd7.json')
     assert.deepEqual(draft.choices['class-divine-font'], { value: 'heal' })
     const { build, compiled } = publish(draft)
     const [font, cleric] = build.spellCasters
@@ -60,8 +60,6 @@ const importDraft = (build) => importPathbuilder(build, ctx, { reconcile: false 
     }
     const { build } = publish(draft)
     assert.deepEqual(signatureRanksFor(build, build.spellCasters[0]), [{ name: 'Enfeeble', learnedRank: 2, ranks: [1, 2] }])
-    assert.deepEqual(importDraft(build).spellcasting.class.signature, [spell.id])
-    assert.deepEqual(publish(importDraft(build)).build.spellCasters, build.spellCasters)
 }
 
 // Player Core pp. 194–195. As cópias comuns e o espaço de currículo são consumidos por chaves diferentes.
@@ -87,13 +85,11 @@ const importDraft = (build) => importPathbuilder(build, ctx, { reconcile: false 
     assert.deepEqual(common.spells, [{ spellLevel: 1, list: [spell.name, spell.name] }])
     assert.deepEqual(restricted.spells, [{ spellLevel: 1, list: [spell.name] }])
     assert.notEqual(slotKey(0, common.name, 1, spell.name), slotKey(1, restricted.name, 1, spell.name))
-    assert.deepEqual(importDraft(build).spellcasting, draft.spellcasting)
     const raw = { ...build, covil: undefined, spellCasters: [{
         ...common, spells: [{ spellLevel: 1, list: [other.name] }], prepared: common.spells,
     }] }
     const normalized = parseCharacterJson({ success: true, build: raw })
     assert.deepEqual(normalized.spellCasters[0].spells, common.spells)
-    assert.deepEqual(importDraft(normalized).spellcasting.class.spellbook, [other.id])
 }
 
 // O catálogo histórico do Thalos só vale quando a ficha não declara suas assinaturas.
@@ -101,14 +97,13 @@ const importDraft = (build) => importPathbuilder(build, ctx, { reconcile: false 
     const old = parseCharacterJson(read('../public/characters/thalos10.json'))
     const source = old.spellCasters[0]
     assert.equal(signatureRanksFor(old, source).length, 5)
-    const draft = importDraft(old)
+    const draft = castDraft('thalos10.json')
     assert.equal(draft.spellcasting.class.signature, undefined)
     const legacy = publish(draft).build
     assert.equal(signatureRanksFor(legacy, legacy.spellCasters[0]).length, 5)
     draft.spellcasting.class.signature = []
     const explicit = publish(draft).build
     assert.deepEqual(signatureRanksFor(explicit, explicit.spellCasters[0]), [])
-    assert.deepEqual(importDraft(explicit).spellcasting.class.signature, [])
 }
 
 console.log('Publicação do Criador: Fonte Divina, consumo por origem e assinaturas conferidos.')

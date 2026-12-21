@@ -56,7 +56,6 @@ assert.equal(lower.options.find(({ key }) => key === 'construct-breakthrough').v
 const { lists } = JSON.parse(readFileSync(new URL('./rules-data/fixture.json', import.meta.url), 'utf8'))
 const { buildRulesIndex } = await import('../src/modules/character-builder/engine/rulesIndex.ts')
 const { compileBuild } = await import('../src/modules/character-builder/engine/compile.ts')
-const { importPathbuilder } = await import('../src/modules/character-builder/engine/import.ts')
 const { exportBuild } = await import('../src/modules/character-builder/engine/export.ts')
 const { emptyBuildState } = await import('../src/modules/character-builder/sanitize.ts')
 const feats = ['Prototype Companion', 'Advanced Construct Companion', 'Incredible Construct Companion', 'Paragon Companion']
@@ -86,9 +85,6 @@ const [published] = retrato.covil.companions
 assert.equal(published.block.hp, 192)
 assert.equal(published.block.speeds.land, 40)
 assert.match(published.block.strikes[1].damage, /\+ 1d6 /)
-const reopened = importPathbuilder(retrato, context, { reconcile: false }).state
-const compiledAgain = compileBuild(reopened, context)
-assert.deepEqual(exportBuild(reopened, compiledAgain, context).build.covil.companions, retrato.covil.companions)
 const suspended = compileBuild({ ...innovationState, choices: {} }, context)
 assert.equal(suspended.companions.length, 0)
 assert.equal(exportBuild(innovationState, suspended, context).build.covil.companions?.length ?? 0, 0)

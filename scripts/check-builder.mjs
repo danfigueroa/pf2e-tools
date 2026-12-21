@@ -202,6 +202,9 @@ const { readFileSync, readdirSync } = await import('node:fs')
 const fixture = JSON.parse(readFileSync(new URL('./rules-data/fixture.json', import.meta.url), 'utf8')).lists
 const { buildRulesIndex } = await import('../src/modules/character-builder/engine/rulesIndex.ts')
 const rules = buildRulesIndex(Object.values(fixture).filter(Array.isArray), fixture['core/languages'])
+// Estados do Criador do elenco, congelados quando o importador do Pathbuilder saiu (engine = sem ajustes; reconciled = com
+// os ajustes "(da Ficha)"). O gabarito dos números continua sendo o export de public/characters/.
+const castStates = JSON.parse(readFileSync(new URL('./rules-data/cast-states.json', import.meta.url), 'utf8')).cast
 // Como o `byName` do motor: o Remaster vence o legado homônimo.
 const find = (list, name) => fixture[list].find((e) => e.name === name && e.remaster) ?? fixture[list].find((e) => e.name === name)
 const ctx = { rules }
@@ -380,7 +383,6 @@ console.log('Conjuração do Animist (War of Immortals pg. 10–11)')
     expect('Medium pode manter duas primárias ao liberar Dual Invocation', [false, true].map((dual) => primaryApparitions({ choices }, [witness, lament], dual).map((e) => e.id)), [[lament.id], [lament.id, witness.id]])
     expect('a lista da AON tem 14 aparições com truque, nove ranks e uma magia de receptáculo', Object.values(APPARITIONS).map((a) => [a.spells.length, !!a.vessel]), Array.from({ length: 14 }, () => [10, true]))
     const { exportBuild } = await import('../src/modules/character-builder/engine/export.ts')
-    const { importPathbuilder } = await import('../src/modules/character-builder/engine/import.ts')
     const { normalizeBuild } = await import('../src/pathbuilder/types.ts')
     const { signatureRanksFor } = await import('../src/modules/character-viewer/signatureSpells.ts')
     const animist = { ...find('core/classes', 'Cleric'), ...cls, id: 'class:class-64', type: 'class',
@@ -407,10 +409,6 @@ console.log('Conjuração do Animist (War of Immortals pg. 10–11)')
     expect('Ficha conserva o foco de classe e a elevação com os espaços de aparição', [
         sheet.focusPoints, signatureRanksFor(sheet, sheet.spellCasters[1]).every((sig) => sig.ranks.includes(10)),
     ], [3, true])
-    const restored = importPathbuilder(sheet, animistCtx, { reconcile: false }).state
-    expect('Round trip mantém a primária, a segunda e o repertório gerado', [
-        restored.choices['animist-primary'], restored.choices['animist-primary-second'], restored.spellcasting['class:apparition'],
-    ], [choices['animist-primary'], choices['animist-primary-second'], undefined])
 }
 
 console.log('Arcane Breadth e afins (Player Core pg. 223)')
@@ -1126,10 +1124,10 @@ console.log('Exceção do GM (F8.5): incomum avisa; liberado para o personagem, 
     }
 }
 
-console.log('Paridade com o elenco (importar → recompilar → exportar) e invariantes do contrato (CONTRATO-FICHA §8)')
+console.log('Paridade com o elenco (estado congelado → compilar → exportar) e invariantes do contrato (CONTRATO-FICHA §8)')
 {
     const SKILLS = ['acrobatics', 'arcana', 'athletics', 'crafting', 'deception', 'diplomacy', 'intimidation', 'medicine', 'nature', 'occultism', 'performance', 'religion', 'society', 'stealth', 'survival', 'thievery']
-    const { importPathbuilder, PATHBUILDER_NAMES } = await import('../src/modules/character-builder/engine/import.ts')
+    const { PATHBUILDER_NAMES } = await import('../src/modules/character-builder/engine/custom.ts')
     const { exportBuild } = await import('../src/modules/character-builder/engine/export.ts')
     const { parseCharacterJson } = await import('../src/pathbuilder/types.ts')
     const known = JSON.parse(readFileSync(new URL('./rules-data/parity-known.json', import.meta.url), 'utf8'))
@@ -1137,8 +1135,8 @@ console.log('Paridade com o elenco (importar → recompilar → exportar) e inva
     let resolved = 0
     for (const file of readdirSync(new URL('../public/characters/', import.meta.url)).filter((x) => x.endsWith('.json'))) {
         const b = JSON.parse(readFileSync(new URL(`../public/characters/${file}`, import.meta.url), 'utf8')).build
-        const { state } = importPathbuilder(b, pctx, { reconcile: false })
-        expect(`${b.name}: o estado importado passa no sanitizador`, serverSanitize.sanitizeBuildState(state) !== null, true)
+        const state = castStates[file].engine
+        expect(`${b.name}: o estado congelado passa no sanitizador`, serverSanitize.sanitizeBuildState(state) !== null, true)
         const out = compileBuild(state, pctx)
         const doc = exportBuild(state, out, { rules })
         let parsed = null
@@ -1175,15 +1173,15 @@ console.log('Paridade com o elenco (importar → recompilar → exportar) e inva
         const gone = Object.keys(allowed).filter((k) => !diffs.includes(k))
         resolved += gone.length
         if (gone.length) console.log(`  resolvida(s) em ${b.name}: ${gone.join(', ')}`)
-        // Com a reconciliação (o padrão da importação), o que o motor não calcula vira ajuste e os números batem com a Ficha.
-        const rec = importPathbuilder(b, pctx).state
+        // Com os ajustes "(da Ficha)", o que o motor não calcula vira ajuste e os números batem com a Ficha.
+        const rec = castStates[file].reconciled
         const recDoc = exportBuild(rec, compileBuild(rec, pctx), { rules }).build
         const mods = (ab) => ['str', 'dex', 'con', 'int', 'wis', 'cha'].map((k) => Math.floor((ab[k] - 10) / 2))
-        expect(`${b.name}: importado, os modificadores batem com a Ficha`, mods(recDoc.abilities), mods(b.abilities))
-        expect(`${b.name}: importado, a CA não fica abaixo da Ficha`, recDoc.acTotal.acTotal >= b.acTotal.acTotal, true)
-        expect(`${b.name}: importado, nenhuma perícia abaixo da Ficha`, SKILLS.filter((k) => (recDoc.proficiencies[k] ?? 0) < (b.proficiencies[k] ?? 0)), [])
-        expect(`${b.name}: importado, toda arma da Ficha continua no retrato`, b.weapons.filter((w) => !recDoc.weapons.some((x) => x.name === w.name)).map((w) => w.name), [])
-        expect(`${b.name}: importado, todo item da Ficha continua no retrato`, b.equipment.filter(([n]) => !recDoc.equipment.some(([x]) => x === n) && !recDoc.armor.some((a) => a.name === n)).map(([n]) => n), [])
+        expect(`${b.name}: com ajustes, os modificadores batem com a Ficha`, mods(recDoc.abilities), mods(b.abilities))
+        expect(`${b.name}: com ajustes, a CA não fica abaixo da Ficha`, recDoc.acTotal.acTotal >= b.acTotal.acTotal, true)
+        expect(`${b.name}: com ajustes, nenhuma perícia abaixo da Ficha`, SKILLS.filter((k) => (recDoc.proficiencies[k] ?? 0) < (b.proficiencies[k] ?? 0)), [])
+        expect(`${b.name}: com ajustes, toda arma da Ficha continua no retrato`, b.weapons.filter((w) => !recDoc.weapons.some((x) => x.name === w.name)).map((w) => w.name), [])
+        expect(`${b.name}: com ajustes, todo item da Ficha continua no retrato`, b.equipment.filter(([n]) => !recDoc.equipment.some(([x]) => x === n) && !recDoc.armor.some((a) => a.name === n)).map(([n]) => n), [])
     }
     if (resolved) console.log(`  (${resolved} diferença(s) conhecida(s) já resolvida(s): apague-as do parity-known.json)`)
 }
@@ -1192,7 +1190,6 @@ console.log('Paridade com o elenco (importar → recompilar → exportar) e inva
 {
     console.log('Arquétipos de classe (War of Immortals pg. 60 e Battlecry! pg. 68)')
     const { exportBuild } = await import('../src/modules/character-builder/engine/export.ts')
-    const { importPathbuilder } = await import('../src/modules/character-builder/engine/import.ts')
     const draft = (cls, arch, level, choices = {}) => base({ class: { id: cls.id }, level,
         choices: { 'class-archetype': { id: rules.byName(arch, 'archetype').id }, ...choices } })
     const barbarian = find('core/classes', 'Barbarian')
@@ -1210,10 +1207,6 @@ console.log('Paridade com o elenco (importar → recompilar → exportar) e inva
     const overlapping = compile(draft(barbarian, 'Bloodrager', 2, { ...picks, 'skills-1': { skills: ['skill:religion'] },
         'skills-dedication-2': { skills: ['skill:nature'] } }))
     expect('treino repetido da dedicação dá uma perícia livre', overlapping.skills.rank.nature, 1)
-    const bloodSheet = exportBuild(draft(barbarian, 'Bloodrager', 2, picks), two, { rules }).build
-    const imported = compile(importPathbuilder(bloodSheet, ctxSpells).state)
-    expect('reimporta a tradição antes de reconstruir os treinos livres', [imported.casters[0].tradition,
-        imported.skillSlots.some((s) => s.key === 'skills-dedication-2')], ['divine', false])
     const full = compile(draft(barbarian, 'Bloodrager', 20, { ...picks, 'class-feat-4': { id: 'feat:feat-7241' },
         'class-feat-12': { id: 'feat:feat-7245' }, 'class-feat-18': { id: 'feat:feat-7246' } }))
     expect('Exultant Blood Magic dobra os espaços de rank 1–8 e mantém os truques', [full.casters[0].rank, full.casters[0].perDay], [3, [2,2,2,2,2,2,2,2,2,0,0]])
@@ -1230,11 +1223,9 @@ console.log('Paridade com o elenco (importar → recompilar → exportar) e inva
         sheet.specials.includes('School of Battle Magic'), sheet.specials.includes(previous.name), sheet.specials.includes('Arcane Thesis'),
         sheet.specials.includes('Arcane Bond'), warOut.classFeatures.some((f) => f.name === 'Defensive Robes')], [true,true,false,false,false,false])
     expect('Shield Block concedido e Additional Lore (Warfare) progride', [sheet.feats.some((f) => f[0] === 'Shield Block'), sheet.lores.find(([n]) => n === 'Warfare')], [true, ['Warfare', 6]])
-    expect('exportar e reimportar recupera o arquétipo', importPathbuilder(sheet, ctxSpells).state.choices['class-archetype'], war.choices['class-archetype'])
     expect('remover o arquétipo recupera a escola anterior', compile({ ...war, choices: { 'class-choice:arcane-school': { id: previous.id } } }).classChoices[0].chosen, previous.id)
     const otherLore = compile({ ...war, choices: { ...war.choices, 'skills-1': { skills: ['lore:warfare'] }, 'skills-dedication-2': { skills: ['lore:sailing'] } } })
     expect('treino anterior em Warfare Lore concede outro Lore', otherLore.skills.lores.find((l) => l.key === 'lore:sailing')?.rank, 1)
-    expect('retrato próprio preserva a escola guardada', importPathbuilder(sheet, ctxSpells).state.choices['class-choice:arcane-school'], { id: previous.id })
     const changed = compile({ ...war, class: { id: fighter.id } })
     expect('trocar a classe desativa o arquétipo e preserva a escolha como órfã', [changed.classFeatures.some((f) => f.name === 'War Magic'),
         changed.warnings.some((w) => w.code === 'ORPHAN_CHOICE' && w.ref === 'class-archetype')], [false,true])
@@ -1254,7 +1245,6 @@ console.log('Paridade com o elenco (importar → recompilar → exportar) e inva
         runeOut.classFeatures.some((f) => f.name === 'Personal Rune'), runeOut.classFeatures.some((f) => f.name === 'Arcane Thesis'),
         runeSheet.feats.some((f) => f[0] === 'Advanced School Spell')], [true, true, false, true])
     expect('Runelord: sem Advanced School Spell antes do 8º', compile({ ...rune, level: 7 }).taken.some((t) => t.entry.id === 'feat:feat-5036'), false)
-    expect('Runelord: exportar e reimportar recupera o arquétipo', importPathbuilder(runeSheet, ctxSpells).state.choices['class-archetype'], rune.choices['class-archetype'])
     const thassWithout = compile(base({ class: { id: wizard.id }, level: 1, choices: { 'class-choice:arcane-school': { id: 'arcane-school:arcane-school-25' } } }))
     expect('escola Thassilonian sem o arquétipo avisa', thassWithout.warnings.some((w) => w.code === 'CLASS_ARCHETYPE_REQUIRED'), true)
 
@@ -1276,8 +1266,6 @@ console.log('Paridade com o elenco (importar → recompilar → exportar) e inva
     expect('api/_lib/builder-engine.gen.js em dia (node scripts/build-engine.mjs)', readFileSync(ENGINE_OUT, 'utf8') === await bundleEngine(), true)
     const gen = await import('../api/_lib/builder-engine.gen.js')
     const { compileFromCatalog } = await import('../src/modules/character-builder/engine/catalog.ts')
-    const { importPathbuilder } = await import('../src/modules/character-builder/engine/import.ts')
-    const pctx = { rules, mesaRules: castMesa, tables, classOptions: fixture['core/class-features'] }
     // `core/locations` do recorte: a primeira lista de cada entrada fora do núcleo (como o `rules-packages.js`).
     const locations = {}
     for (const [path, list] of Object.entries(fixture)) {
@@ -1289,7 +1277,7 @@ console.log('Paridade com o elenco (importar → recompilar → exportar) e inva
     const unresolved = (sheet) => JSON.stringify(sheet).match(/"(feat|spell|deity):[a-z]+-\d+"/g) ?? []
     for (const file of readdirSync(new URL('../public/characters/', import.meta.url)).filter((x) => x.endsWith('.json'))) {
         const b = JSON.parse(readFileSync(new URL(`../public/characters/${file}`, import.meta.url), 'utf8')).build
-        const { state } = importPathbuilder(b, pctx)
+        const state = castStates[file].reconciled
         const ts = (await compileFromCatalog(state, { reader, mesaRules: castMesa, buildId: 'b' })).sheet.build
         const server = (await gen.compileFromCatalog(state, { reader, mesaRules: castMesa, buildId: 'b' })).sheet.build
         expect(`${b.name}: pacote do servidor = motor TS`, JSON.stringify(server) === JSON.stringify(ts), true)
@@ -1378,7 +1366,6 @@ console.log('Relíquias do GM Core e traços de equipamento')
     const { RELIC_OPTIONS } = await import('../src/pathbuilder/relicOptions.ts')
     const { chosenGifts, RELIC_STAGES, RELIC_ASPECTS, LEGACY_RELIC_ASPECTS } = await import('../src/pathbuilder/playerRelic.ts')
     const { exportBuild } = await import('../src/modules/character-builder/engine/export.ts')
-    const { importPathbuilder } = await import('../src/modules/character-builder/engine/import.ts')
     const { relicsOf } = await import('../src/modules/character-viewer/relics.ts')
     const { normalizeBuild } = await import('../src/pathbuilder/types.ts')
     const flaming = RELIC_OPTIONS.find((g) => g.rune === 'Flaming')
@@ -1429,9 +1416,6 @@ console.log('Relíquias do GM Core e traços de equipamento')
     const doc = exportBuild({ ...draft, level: 5 }, active, ctx).build
     expect('personagem novo com nome parecido não herda relíquia da mesa', relicsOf(doc).map((r) => r.id), ['player:relic-a'])
     expect('retrato normalizado é idempotente', normalizeBuild(normalizeBuild(doc)), normalizeBuild(doc))
-    const imported = importPathbuilder(doc, ctx, { reconcile: false }).state
-    expect('reimportação conserva o hospedeiro e as dádivas', imported.inventory.filter((i) => i.relic).map((i) => i.relic), [{ ...seed, id: host.key }])
-    expect('runa concedida não vira gravação paga ao reimportar', imported.inventory[0].runes.property, [])
     const nathaniel = { ...doc, name: 'Nathaniel', covil: { ...doc.covil, legacyRelics: true, relics: [
         { ...doc.covil.relics[0], seed: { ...seed, legacyId: 'zarroc-sheilvean' } },
     ] } }
@@ -1964,10 +1948,8 @@ const synthFeat = (id, name, level, archetype, traits = ['Archetype'], extra = {
 
 {
     // Família de itens com grau (GM Core / Player Core 2): a página do grupo não tem preço nem cura. A AON tem duas páginas
-    // do "Elixir of Life" (uma é pai dos graus, a outra não): o catálogo esconde as duas, o motor avisa quem já tem, e a
-    // importação pega o grau com preço de mesmo nome ("Bands of Force" de 500 po, não o grupo).
+    // do "Elixir of Life" (uma é pai dos graus, a outra não): o catálogo esconde as duas e o motor avisa quem já tem.
     const { catalogItems } = await import('../src/modules/character-builder/components/equipmentModel.ts')
-    const { importPathbuilder } = await import('../src/modules/character-builder/engine/import.ts')
     const it = (id, name, extra = {}) => ({ id, name, type: 'equipment', level: 1, rarity: 'common', traits: ['Consumable', 'Healing'], aon: { id: id.split(':')[1] }, source: { id: 'source:source-227', page: 1 }, remaster: true, item: { category: 'Alchemical Items', bulk: 'L', ...extra } })
     const group = it('item:equipment-3308', 'Elixir of Life')
     const twin = it('item:equipment-2887', 'Elixir of Life')
@@ -1979,12 +1961,6 @@ const synthFeat = (id, name, level, archetype, traits = ['Archetype'], extra = {
     const itemRules = buildRulesIndex([...Object.values(fixture).filter(Array.isArray), extra], fixture['core/languages'])
     const owned = compileBuild(base({ inventory: [{ key: 'i1', item: twin.id, qty: 2, acquired: 'bought' }, { key: 'i2', item: lesser.id, qty: 1, acquired: 'bought' }] }), { ...ctxSpells, rules: itemRules })
     expect('motor: o elixir sem grau no inventário avisa, o Lesser não', owned.warnings.filter((w) => w.code === 'ITEM_NO_GRADE').map((w) => w.message.split(' ')[0] + ' ' + w.message.split(' ')[1] + ' ' + w.message.split(' ')[2]), ['Elixir of Life'])
-    const loki = JSON.parse(readFileSync(new URL('../public/characters/loki7.json', import.meta.url), 'utf8')).build
-    const imported = importPathbuilder(loki, { rules: itemRules, mesaRules: castMesa, tables, classOptions: fixture['core/class-features'] }, { reconcile: false }).state
-    const elixirPb = { ...loki, equipment: [['Elixir of Life', 2]] }
-    const elixirImported = importPathbuilder(elixirPb, { rules: itemRules, mesaRules: castMesa, tables, classOptions: fixture['core/class-features'] }, { reconcile: false }).state
-    expect('importação: elixir sem grau não vira um grau qualquer', elixirImported.inventory.some((i) => i.item === lesser.id), false)
-    expect('importação: Bands of Force vira o grau com preço, não o grupo', imported.inventory.find((i) => /3058/.test(i.item))?.item, bands.id)
 }
 
 console.log(failures === 0 ? `\n${passed} conferências ok.` : `\n${failures} falha(s), ${passed} ok.`)

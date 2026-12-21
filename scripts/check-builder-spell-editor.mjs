@@ -213,11 +213,11 @@ const cases = [
         assert.equal(run2([]).warnings.find((w) => w.code === 'SPELL_ORPHAN')?.ref, 'spells:orphan:archetype:psychic')
         assert.deepEqual(run2([dedication]).warnings, on.warnings)
     }],
-    // Importados do elenco (public/characters): Woyd (Cleric) e Cerosqualhanthallas (arquétipo de Druid) trazem `spellbook`
-    // gravado pela importação em fonte de lista inteira; isso não é campo errado. Nenhum dos 10 pode avisar órfã ou campo errado.
-    ['Os 10 do elenco importados não geram SPELL_FIELD_MISMATCH nem SPELL_ORPHAN', async () => {
+    // Estados do elenco (rules-data/cast-states.json): Woyd (Cleric) e Cerosqualhanthallas (arquétipo de Druid) trazem `spellbook`
+    // em fonte de lista inteira; isso não é campo errado. Nenhum dos 10 pode avisar órfã ou campo errado.
+    ['Os 10 do elenco não geram SPELL_FIELD_MISMATCH nem SPELL_ORPHAN', async () => {
         const { buildRulesIndex } = await import('../src/modules/character-builder/engine/rulesIndex.ts')
-        const { importPathbuilder } = await import('../src/modules/character-builder/engine/import.ts')
+        const cast = JSON.parse(readFileSync(new URL('./rules-data/cast-states.json', import.meta.url), 'utf8')).cast
         const { compileBuild } = await import('../src/modules/character-builder/engine/compile.ts')
         const fixture = JSON.parse(readFileSync(new URL('./rules-data/fixture.json', import.meta.url), 'utf8')).lists
         const rules = buildRulesIndex(Object.values(fixture).filter(Array.isArray), fixture['core/languages'])
@@ -229,19 +229,19 @@ const cases = [
         let sawBookInList = 0
         for (const file of files) {
             const b = JSON.parse(readFileSync(new URL(`../public/characters/${file}`, import.meta.url), 'utf8')).build
-            const { state } = importPathbuilder(b, ctx)
+            const state = cast[file].reconciled
             const out = compileBuild(state, ctx)
             const bad = out.warnings.filter((w) => w.code === 'SPELL_FIELD_MISMATCH' || w.code === 'SPELL_ORPHAN')
             assert.deepEqual(bad.map((w) => `${b.name}: ${w.code} ${w.ref}`), [])
             for (const c of out.casters) if (c.known?.kind === 'list' && (state.spellcasting[c.key]?.spellbook ?? []).length) sawBookInList++
         }
-        assert.ok(sawBookInList >= 1, 'o elenco deveria ter ao menos um preparado de lista inteira com spellbook importado')
+        assert.ok(sawBookInList >= 1, 'o elenco deveria ter ao menos um preparado de lista inteira com spellbook')
     }],
     // CD e ataque de fonte de arquétipo (Player Core pg. 403, https://2e.aonprd.com/Rules.aspx?ID=2292: uma graduação só em ataque
     // e CD de magia; por fonte só muda o atributo). Expected escrito à mão; `spellRank` é o `proficiency.spell` da compilação.
     ['CD de arquétipo usa a maior graduação (classe x arquétipo) e o atributo certo: Cerosqualhanthallas, Nathaniel e Loki', async () => {
         const { buildRulesIndex } = await import('../src/modules/character-builder/engine/rulesIndex.ts')
-        const { importPathbuilder } = await import('../src/modules/character-builder/engine/import.ts')
+        const cast = JSON.parse(readFileSync(new URL('./rules-data/cast-states.json', import.meta.url), 'utf8')).cast
         const { compileBuild } = await import('../src/modules/character-builder/engine/compile.ts')
         const fixture = JSON.parse(readFileSync(new URL('./rules-data/fixture.json', import.meta.url), 'utf8')).lists
         const rules = buildRulesIndex(Object.values(fixture).filter(Array.isArray), fixture['core/languages'])
@@ -249,8 +249,7 @@ const cases = [
         const mesaRules = { ...store.DEFAULT_MESA_RULES, variants: { ...store.DEFAULT_MESA_RULES.variants, freeArchetype: true, mythic: { enabled: true, progression: 'level' } } }
         const ctx = { mesaRules, rules, tables: fixture['core/tables'], classOptions: fixture['core/class-features'] }
         const archetype = (file) => {
-            const b = JSON.parse(readFileSync(new URL(`../public/characters/${file}`, import.meta.url), 'utf8')).build
-            const { state } = importPathbuilder(b, ctx)
+            const state = cast[file].reconciled
             const out = compileBuild(state, ctx)
             return { out, caster: out.casters.find((c) => c.key.startsWith('archetype:')), state }
         }
@@ -266,20 +265,11 @@ const cases = [
         const loki = archetype('loki7.json')
         assert.deepEqual([loki.caster.key, loki.caster.attribute, loki.caster.dc, loki.caster.attack], ['archetype:psychic', 'cha', 22, 12])
         assert.deepEqual(loki.caster.attributeChoice.options, ['int', 'cha'])
-        // Ida e volta: escolher Int → exportar → importar mantém a escolha (CD 10 + 7 + 2 + 2 = 21; ataque +11).
-        const { exportBuild } = await import('../src/modules/character-builder/engine/export.ts')
+        // Escolher Int (CD 10 + 7 + 2 + 2 = 21; ataque +11).
         const chosen = { ...loki.state, choices: { ...loki.state.choices, 'spell-attribute-psychic': { value: 'int' } } }
         const chosenOut = compileBuild(chosen, ctx)
         const asInt = chosenOut.casters.find((c) => c.key === 'archetype:psychic')
         assert.deepEqual([asInt.attribute, asInt.dc, asInt.attack], ['int', 21, 11])
-        const sheet = exportBuild(chosen, chosenOut, { rules }).build
-        const back = importPathbuilder(sheet, ctx, { reconcile: false }).state
-        assert.deepEqual(back.choices['spell-attribute-psychic'], { value: 'int' })
-        const backCaster = compileBuild(back, ctx).casters.find((c) => c.key === 'archetype:psychic')
-        assert.deepEqual([backCaster.attribute, backCaster.dc, backCaster.attack], ['int', 21, 11])
-        // Dedicação com atributo fixo não grava escolha na importação (Cerosqualhanthallas: Archetype Druid).
-        const cerosBack = importPathbuilder(exportBuild(ceros.state, ceros.out, { rules }).build, ctx, { reconcile: false }).state
-        assert.equal(cerosBack.choices['spell-attribute-druid'], undefined)
     }],
     // Fronteira: só Int satisfaz o pré-requisito "Intelligence +2 or Charisma +2" (Psychic Dedication, Dark Archive Remastered pg. 48,
     // https://2e.aonprd.com/Feats.aspx?ID=8391). Int +2, Car +1 e atributo-chave Car: vale Int, sem escolha, e a escolha guardada é ignorada.

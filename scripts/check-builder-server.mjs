@@ -29,7 +29,6 @@ const { serverSheet } = await import('../api/_lib/build-compile.js')
 const serverSanitize = await import('../api/_lib/build-sanitize.js')
 
 const { compileFromCatalog } = await import('../src/modules/character-builder/engine/catalog.ts')
-const { importFromCatalog } = await import('../src/modules/character-builder/engine/importCatalog.ts')
 const { emptyBuildState, sanitizeBuildState } = await import('../src/modules/character-builder/sanitize.ts')
 const { parseCharacterJson } = await import('../src/pathbuilder/types.ts')
 const { characterDescriptionNames } = await import('../src/modules/character-viewer/descriptionNames.ts')
@@ -173,6 +172,8 @@ const catalogCtx = async (buildId) => ({
 /** O retrato como o cliente compila (o fonte TS), do mesmo catálogo que o servidor lê. */
 const clientCompile = async (state, buildId) => compileFromCatalog(state, await catalogCtx(buildId))
 const readJson = (file) => JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8'))
+// Estados do Criador do elenco, congelados quando o importador do Pathbuilder saiu (com os ajustes "(da Ficha)").
+const castState = (file) => roundtrip(readJson('./rules-data/cast-states.json').cast[file].reconciled)
 
 // --- Rascunho de publicação -------------------------------------------------------------------------------------
 
@@ -246,16 +247,15 @@ try {
     console.log(`Catálogo ${version}, mesa ${MESA}, carimbo ${stamp}`)
 
     // ---- 1. Woyd: a cadeia inteira ----------------------------------------------------------------------------------
-    // Mythic Magic (War of Immortals pg. 83): qualquer tradição. O Nathaniel (Magus arcano) importa as três magias do
-    // export (o Pathbuilder o exporta como conjurador comum) e troca uma pela Heal, da lista divina.
+    // Mythic Magic (War of Immortals pg. 83): qualquer tradição. O Nathaniel (Magus arcano) tem as três magias escolhidas
+    // e troca uma pela Heal, da lista divina.
     console.log('Nathaniel: Mythic Magic com magia de outra tradição')
     {
-        const nathOld = readJson('../public/characters/nathaniel10.json')
         const ctx = await catalogCtx()
-        const { state } = await importFromCatalog(nathOld, { reader, mesaRules: ctx.mesaRules, homebrew: [] })
+        const state = castState('nathaniel10.json')
         const key = 'innate:feat:feat-7292:0'
-        const imported = [0, 1, 2].map((n) => state.choices[`${key}:${n}`]?.id)
-        expect('as três magias do Mythic Magic vêm do export', imported.every(Boolean), true)
+        const chosen = [0, 1, 2].map((n) => state.choices[`${key}:${n}`]?.id)
+        expect('as três magias do Mythic Magic estão escolhidas', chosen.every(Boolean), true)
         const heal = (await readList('spells/divine')).find((x) => x.name === 'Heal' && x.remaster !== false)
         const out = await compileFromCatalog({ ...state, choices: { ...state.choices, [`${key}:0`]: { id: heal.id } } }, { reader, mesaRules: ctx.mesaRules })
         const spell = out.compiled.innate.flatMap((c) => c.spells).find((x) => x.id === heal.id)
@@ -266,9 +266,8 @@ try {
     const woydName = `Teste Cadeia ${stamp}`
     const woydSlug = buildSlugFromName(woydName)
     const woydOld = readJson('../public/characters/woyd7.json')
-    const imported = await importFromCatalog(woydOld, { reader, mesaRules: (await catalogCtx()).mesaRules, homebrew: [] })
-    const draftState = { ...imported.state, name: woydName }
-    expect('estado importado passa nos dois sanitizadores', serverSanitize.sanitizeBuildState(roundtrip(draftState)), sanitizeBuildState(draftState))
+    const draftState = { ...castState('woyd7.json'), name: woydName }
+    expect('estado do elenco passa nos dois sanitizadores', serverSanitize.sanitizeBuildState(roundtrip(draftState)), sanitizeBuildState(draftState))
     ok('sanitizador do cliente aceita o rascunho', sanitizeBuildState(draftState))
 
     // Salvar rascunho
@@ -534,8 +533,8 @@ try {
         expect('Mago: a magia fora do currículo fica visível no espaço (a mesa decide)', ineligible.build.spellCasters[1]?.spells, [{ spellLevel: 1, list: [alarm.name] }])
     }
 
-    // ---- 4. O elenco: os dez personagens antigos entram pela publicação e viram builds ---------------------------------------
-    console.log('Elenco antigo: publicação do Pathbuilder → build do Criador → retrato do servidor')
+    // ---- 4. O elenco: os dez personagens viram builds e são aplicados na mesa -----------------------------------------
+    console.log('Elenco: build do Criador → retrato do servidor → aplicar na mesa')
     const known = readJson('./rules-data/parity-known.json')
     const SKILLS = ['acrobatics', 'arcana', 'athletics', 'crafting', 'deception', 'diplomacy', 'intimidation', 'medicine', 'nature', 'occultism', 'performance', 'religion', 'society', 'stealth', 'survival', 'thievery']
     const mods = (ab) => ['str', 'dex', 'con', 'int', 'wis', 'cha'].map((k) => Math.floor((ab[k] - 10) / 2))
@@ -543,28 +542,23 @@ try {
     expect('o elenco tem dez personagens', cast.length, 10)
     const castBySlug = {}
     for (const file of cast) {
-        const raw = readJson(`../public/characters/${file}`)
-        const original = parseCharacterJson(raw)
+        // O export antigo de public/characters/ é o gabarito dos números; o estado congelado é o personagem.
+        const original = parseCharacterJson(readJson(`../public/characters/${file}`))
         const label = original.name
-        const sheet = roundtrip(raw)
-        sheet.build.name = `Teste ${file.replace(/\d*\.json$/, '')} ${stamp}`
-        const slug = buildSlugFromName(sheet.build.name)
-        const made = await post('owner', { action: 'draft-create', sheet, names: NAMES, version: DESC_VERSION, companions: [] })
-        expect(`${label}: draft-create`, [made.status, made.body.draft?.slug], [200, slug])
-        const done = await finishDraft('owner', slug)
-        expect(`${label}: preparo termina`, [done.status, done.body.state], [200, 'ready'])
-        const row = (await db.from('character_builds').select('id, rev, published_rev, owner_id').eq('mesa', MESA).eq('slug', slug).maybeSingle()).data
-        ok(`${label}: a publicação criou o build de mesmo slug`, row)
+        const name = `Teste ${file.replace(/\d*\.json$/, '')} ${stamp}`
+        const slug = buildSlugFromName(name)
+        const made = await post('owner', { action: 'build-create', name, state: { ...castState(file), name }, className: original.class })
+        expect(`${label}: build-create`, [made.status, made.body.build?.slug], [200, slug])
+        const row = made.body.build
         if (!row) continue
         buildIds.add(row.id)
-        expect(`${label}: build ligado (published_rev = rev) e do mesmo dono`, [row.published_rev, row.owner_id], [row.rev, users.owner.id])
         const full = (await get('owner', { build: row.id })).body.build
         expect(`${label}: o estado do build passa no sanitizador do servidor`, serverSanitize.sanitizeBuildState(roundtrip(full.state)) !== null, true)
         const srv = await serverSheet(MESA, full)
         const cli = await clientCompile(full.state, full.id)
         expect(`${label}: retrato do servidor = cliente`, roundtrip(srv.sheet), roundtrip(cli.sheet))
         const b = srv.sheet.build
-        // Importado com a reconciliação: nada abaixo da Ficha antiga (mesmos critérios do check-builder).
+        // Com os ajustes: nada abaixo da Ficha antiga (mesmos critérios do check-builder).
         expect(`${label}: modificadores iguais aos da ficha antiga`, mods(b.abilities), mods(original.abilities))
         ok(`${label}: CA não fica abaixo`, b.acTotal.acTotal >= original.acTotal.acTotal)
         expect(`${label}: nenhuma perícia abaixo`, SKILLS.filter((k) => (b.proficiencies[k] ?? 0) < (original.proficiencies[k] ?? 0)), [])
@@ -578,9 +572,13 @@ try {
         expect(`${label}: ataques das armas iguais (fora as conhecidas)`, n.weapons.filter((w) => !allowedWeapons.includes(w.split(':')[0])), o.weapons.filter((w) => !allowedWeapons.includes(w.split(':')[0])))
         const byName = (list) => [...list].sort((x, y) => (x.name < y.name ? -1 : 1))
         const shared = (list, other) => byName(list.filter((c) => other.some((x) => x.name === c.name)))
-        expect(`${label}: conjuradores (inclusive de arquétipo) com a mesma CD/ataque do Pathbuilder`, shared(n.casters, o.casters), shared(o.casters, n.casters))
+        expect(`${label}: conjuradores (inclusive de arquétipo) com a mesma CD/ataque da ficha antiga`, shared(n.casters, o.casters), shared(o.casters, n.casters))
+        const applied = await post('owner', { action: 'build-apply', id: full.id, sheet: cli.sheet, names: NAMES, version: DESC_VERSION, companions: [], rev: full.rev })
+        expect(`${label}: aplicar na mesa`, [applied.status, applied.body.draft?.slug], [200, slug])
+        const done = await finishDraft('owner', slug)
+        expect(`${label}: preparo termina`, [done.status, done.body.state], [200, 'ready'])
         const published = await readSheet('owner', slug)
-        expect(`${label}: a ficha publicada é a do Pathbuilder (compatível)`, mechanical(published.json.build).level, original.level)
+        expect(`${label}: a ficha publicada é a do build`, [mechanical(published.json.build).level, published.json.build.covil?.buildId], [original.level, row.id])
         castBySlug[original.name] = { slug, id: row.id }
     }
 
@@ -590,7 +588,7 @@ try {
     if (thalos) {
         console.log('Thalos: assinatura ausente × lista vazia, reaplicada pelo Criador')
         const full = (await get('owner', { build: thalos.id })).body.build
-        expect('Thalos importado: assinatura ausente', full.state.spellcasting?.class?.signature, undefined)
+        expect('Thalos: assinatura ausente no estado', full.state.spellcasting?.class?.signature, undefined)
         const legacyBuild = (await serverSheet(MESA, full)).sheet.build
         // O catálogo histórico casa pelo nome "thalos…": o teste renomeia a ficha, então confere que o retrato NÃO declara
         // assinaturas (é o que deixa o catálogo valer para o Thalos de verdade) e o caso do nome real fica no check-builder-publication.
@@ -608,25 +606,7 @@ try {
         expect('Thalos: o preparo termina', (await finishDraft('owner', thalos.slug)).body.state, 'ready')
         const pubT = parseCharacterJson((await readSheet('owner', thalos.slug)).json)
         expect('Thalos publicado pelo Criador: nenhuma assinatura', signatureRanksFor(pubT, pubT.spellCasters[0]), [])
-        expect('Thalos: o slug segue o do Pathbuilder', (await db.from('sheets').select('slug').eq('mesa', MESA).eq('slug', thalos.slug)).data?.length, 1)
-    }
-
-    // ---- 5. Importação Pathbuilder de uma ficha que já tem build (reimportar) ----------------------------------------
-    console.log('Importação Pathbuilder sobre ficha já ligada ao Criador')
-    const loki = castBySlug.Loki
-    ok('Loki foi publicado no elenco', loki)
-    if (loki) {
-        const before = await buildRow(loki.id)
-        const raw = readJson('../public/characters/loki7.json')
-        raw.build.name = `Teste loki ${stamp}`
-        raw.build.age = 'idade nova'
-        const made = await post('owner', { action: 'draft-create', sheet: raw, names: NAMES, version: DESC_VERSION, companions: [] })
-        expect('reimportar: draft-create', [made.status, made.body.draft?.slug], [200, loki.slug])
-        expect('reimportar: o preparo termina', (await finishDraft('owner', loki.slug)).body.state, 'ready')
-        const after2 = await buildRow(loki.id)
-        expect('reimportar: o mesmo build é atualizado (sem duplicar)', (await db.from('character_builds').select('id').eq('mesa', MESA).eq('slug', loki.slug)).data?.length, 1)
-        expect('reimportar: o rev avança e fica publicado', [after2.rev > before.rev, after2.published_rev], [true, after2.rev])
-        expect('reimportar: o campo alterado (idade) chegou ao build', [before.state?.details?.age !== 'idade nova', after2.state?.details?.age], [true, 'idade nova'])
+        expect('Thalos: uma só ficha no slug do build', (await db.from('sheets').select('slug').eq('mesa', MESA).eq('slug', thalos.slug)).data?.length, 1)
     }
 
     // O GM aplica por cima da ficha de outra pessoa; outro jogador não.

@@ -52,9 +52,7 @@ const later = stateAt(20, { 'class-feat-2': choice(dependent), 'class-feat-4': c
 const result = (compiled, slot) => compiled.taken.find((feat) => feat.slot === slot)?.prereq.result
 
 if (process.argv.includes('--bench')) {
-    const { importPathbuilder } = await import('../src/modules/character-builder/engine/import.ts')
-    const fixture = JSON.parse(readFileSync(new URL('../public/characters/ghanburi10.json', import.meta.url), 'utf8')).build
-    const imported = importPathbuilder(fixture, ctx, { reconcile: false }).state
+    const imported = JSON.parse(readFileSync(new URL('./rules-data/cast-states.json', import.meta.url), 'utf8')).cast['ghanburi10.json'].noMesa
     const bench = (state) => {
         for (let i = 0; i < 30; i++) compileBuild(state, ctx)
         const durations = Array.from({ length: 101 }, (_, i) => {

@@ -1,11 +1,11 @@
-// Player Core pp. 178, 195 e 207–211. Ardagar é o export do elenco com um urso selvagem e barda leve.
+// Player Core pp. 178, 195 e 207–211. Ardagar é o export do elenco com um urso selvagem e barda leve (estado congelado em
+// rules-data/cast-states.json; o export é o gabarito).
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { register } from 'node:module'
 register('./ts-loader.mjs', import.meta.url)
 const { buildRulesIndex } = await import('../src/modules/character-builder/engine/rulesIndex.ts')
 const { compileBuild } = await import('../src/modules/character-builder/engine/compile.ts')
-const { importPathbuilder } = await import('../src/modules/character-builder/engine/import.ts')
 const { companionPet } = await import('../src/modules/character-builder/engine/export.ts')
 const { compileCompanions } = await import('../src/modules/character-builder/engine/companions.ts')
 const { computeCompanion } = await import('../src/modules/character-viewer/companionStats.ts')
@@ -17,7 +17,7 @@ const rules = buildRulesIndex([...Object.values(lists).filter(Array.isArray), [
 ]], lists['core/languages'])
 const ctx = { rules, tables: lists['core/tables'], classOptions: lists['core/class-features'] }
 const ardagar = json('../ardagar8.json').build
-const { state } = importPathbuilder(ardagar, ctx, { reconcile: false })
+const state = json('./rules-data/cast-states.json').ardagar
 const [bear] = compileBuild(state, ctx).companions
 assert.ok(bear)
 const original = ardagar.pets[0]
