@@ -21,7 +21,7 @@ as graduações de cada nível depois do 1º, os efeitos de cada característica
 | Fighter | 0 | 20 | 0 | 0 | agenda.class |
 | Guardian | 0 | 2 | 18 | 0 | — |
 | Gunslinger | 6 | 120 | 20 | 0 | — |
-| Inventor | 4 | 100 | 0 | 0 | — |
+| Inventor | 4 | 80 | 20 | 0 | graduação.classDC |
 | Investigator | 5 | 120 | 0 | 0 | agenda.skill |
 | Kineticist | 0 | 20 | 0 | 0 | — |
 | Magus | 10 | 20 | 200 | 0 | — |
@@ -38,7 +38,7 @@ as graduações de cada nível depois do 1º, os efeitos de cada característica
 | Thaumaturge | 11 | 240 | 0 | 0 | — |
 | Witch | 16 | 340 | 0 | 0 | — |
 | Wizard | 34 | 660 | 40 | 0 | — |
-| **Total** | 203 | 3542 | 1098 | 0 | |
+| **Total** | 203 | 3522 | 1118 | 0 | |
 
 ## Efeitos estáticos que o motor não calcula
 
@@ -63,6 +63,7 @@ confirmar, uma a uma, que não mudam número fixo da ficha.
 - **Commander**: Commander
 - **Guardian**: Diehard
 - **Gunslinger**: Way of the Spellshot
+- **Inventor**: Light mortar (Battlecry! pg. 64): CA 14, PV 13 (limiar 6), Dureza 5, Fortitude e Reflexos +4; Launch 2d6 de concussão em explosão de 3 m, Reflexos básico CD 14. A modificação escolhida fica por conta da ficha., Light mortar (Battlecry! pg. 64): CA 15, PV 16 (limiar 8), Dureza 5, Fortitude e Reflexos +5; Launch 2d6 de concussão em explosão de 3 m, Reflexos básico CD 15. A modificação escolhida fica por conta da ficha., Light mortar (Battlecry! pg. 64): CA 16, PV 19 (limiar 9), Dureza 5, Fortitude e Reflexos +6; Launch 2d6 de concussão em explosão de 3 m, Reflexos básico CD 16. A modificação escolhida fica por conta da ficha., Light mortar (Battlecry! pg. 64): CA 17, PV 22 (limiar 11), Dureza 5, Fortitude e Reflexos +7; Launch 2d6 de concussão em explosão de 3 m, Reflexos básico CD 17. A modificação escolhida fica por conta da ficha., Light mortar (Battlecry! pg. 64): CA 18, PV 25 (limiar 12), Dureza 10, Fortitude e Reflexos +8; Launch 3d6 de concussão em explosão de 3 m, Reflexos básico CD 18. A modificação escolhida fica por conta da ficha., Light mortar (Battlecry! pg. 64): CA 19, PV 28 (limiar 14), Dureza 10, Fortitude e Reflexos +9; Launch 3d6 de concussão em explosão de 3 m, Reflexos básico CD 19. A modificação escolhida fica por conta da ficha., Light mortar (Battlecry! pg. 64): CA 22, PV 31 (limiar 15), Dureza 10, Fortitude e Reflexos +10; Launch 3d6 de concussão em explosão de 3 m, Reflexos básico CD 22. A modificação escolhida fica por conta da ficha., Light mortar (Battlecry! pg. 64): CA 23, PV 34 (limiar 17), Dureza 10, Fortitude e Reflexos +11; Launch 3d6 de concussão em explosão de 3 m, Reflexos básico CD 23. A modificação escolhida fica por conta da ficha., Light mortar (Battlecry! pg. 64): CA 24, PV 37 (limiar 18), Dureza 10, Fortitude e Reflexos +12; Launch 4d6 de concussão em explosão de 3 m, Reflexos básico CD 24. A modificação escolhida fica por conta da ficha., Light mortar (Battlecry! pg. 64): CA 25, PV 40 (limiar 20), Dureza 15, Fortitude e Reflexos +15; Launch 4d6 de concussão em explosão de 3 m, Reflexos básico CD 25. A modificação escolhida fica por conta da ficha., Light mortar (Battlecry! pg. 64): CA 26, PV 43 (limiar 21), Dureza 15, Fortitude e Reflexos +16; Launch 4d6 de concussão em explosão de 3 m, Reflexos básico CD 26. A modificação escolhida fica por conta da ficha., Light mortar (Battlecry! pg. 64): CA 27, PV 46 (limiar 23), Dureza 15, Fortitude e Reflexos +17; Launch 4d6 de concussão em explosão de 3 m, Reflexos básico CD 27. A modificação escolhida fica por conta da ficha., Light mortar (Battlecry! pg. 64): CA 28, PV 49 (limiar 24), Dureza 15, Fortitude e Reflexos +18; Launch 5d6 de concussão em explosão de 3 m, Reflexos básico CD 28. A modificação escolhida fica por conta da ficha., Light mortar (Battlecry! pg. 64): CA 29, PV 52 (limiar 26), Dureza 15, Fortitude e Reflexos +19; Launch 5d6 de concussão em explosão de 3 m, Reflexos básico CD 29. A modificação escolhida fica por conta da ficha., Light mortar (Battlecry! pg. 64): CA 32, PV 55 (limiar 27), Dureza 20, Fortitude e Reflexos +22; Launch 5d6 de concussão em explosão de 3 m, Reflexos básico CD 32. A modificação escolhida fica por conta da ficha., Light mortar (Battlecry! pg. 64): CA 33, PV 58 (limiar 29), Dureza 20, Fortitude e Reflexos +23; Launch 5d6 de concussão em explosão de 3 m, Reflexos básico CD 33. A modificação escolhida fica por conta da ficha., Light mortar (Battlecry! pg. 64): CA 34, PV 61 (limiar 30), Dureza 20, Fortitude e Reflexos +24; Launch 6d6 de concussão em explosão de 3 m, Reflexos básico CD 34. A modificação escolhida fica por conta da ficha., Light mortar (Battlecry! pg. 64): CA 35, PV 64 (limiar 32), Dureza 20, Fortitude e Reflexos +25; Launch 6d6 de concussão em explosão de 3 m, Reflexos básico CD 35. A modificação escolhida fica por conta da ficha., Light mortar (Battlecry! pg. 64): CA 36, PV 67 (limiar 33), Dureza 20, Fortitude e Reflexos +26; Launch 6d6 de concussão em explosão de 3 m, Reflexos básico CD 36. A modificação escolhida fica por conta da ficha., Light mortar (Battlecry! pg. 64): CA 37, PV 70 (limiar 35), Dureza 20, Fortitude e Reflexos +27; Launch 6d6 de concussão em explosão de 3 m, Reflexos básico CD 37. A modificação escolhida fica por conta da ficha.
 - **Magus**: Aloof Firmament, Inexorable Iron, Laughing Shadow, Resurgent Maelstrom, Sparkling Targe, Starlit Span, Twisting Tree, Twofold Tine, Unfurling Brocade, Volatile Spark
 - **Oracle**: Nudge the Scales
 - **Psychic**: The Distant Grasp, The Infinite Eye, The Oscillating Wave, The Silent Whisper, The Tangible Dream, The Unbound Step
@@ -103,6 +104,7 @@ confirmar, uma a uma, que não mudam número fixo da ficha.
 - `Cleric|magia.porDia` (ramo `doctrine:doctrine-6`): Battle Harbinger Spells per Day (Divine Mysteries pg. 272): no máximo dois espaços nos dois ranks mais altos, sem o 10º; a tabela é a do arquétipo, não a do Cleric.
 - `Cleric|graduação.classDC` (ramo `doctrine:doctrine-6`): Battle Harbinger: CD de classe expert no 5º (Lesser Creed), mestre no 15º (True) e lendária no 19º (Final Creed), Divine Mysteries pg. 272.
 - `Cleric|graduação.will` (ramo `doctrine:doctrine-6`): Battle Harbinger: sem Resolute Faith; Vontade a mestre só no 15º (True Creed), Divine Mysteries pg. 272.
+- `Inventor|graduação.classDC` (níveis 7, 8, 15, 16) (ramo `innovation:innovation-4`): Munitions Master (Battlecry! pg. 64): Inventive Expertise no 7º em vez do 9º e Inventive Mastery no 15º em vez do 17º.
 - `Cleric|graduação.defense.unarmored` (ramo `doctrine:doctrine-6`): Battle Harbinger, Final Creed (19º): defesa sem armadura a mestre (Divine Mysteries pg. 272).
 
 ## Erros do catálogo publicado à espera da importação
