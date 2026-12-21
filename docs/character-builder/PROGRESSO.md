@@ -644,6 +644,16 @@ desde então: progressão da doutrina do Cleric, conjuradores de arquétipo e "T
 
 **Arquétipos de classe, Munitions Master** (passo 6, quinta lacuna, quinto dos dez). A inovação Light Mortar antecipa o Inventive Expertise para o 7º e o Inventive Mastery para o 15º (Battlecry! pg. 64); a matriz registra a diferença como explicada. O light mortar é uma arma de cerco e a Ficha não tem esse bloco. Por isso os números saem num aviso: CA e CD do Launch pela CD de classe, PV 10 + (2 + INT) por nível, Dureza, salvaguardas e dados por nível. O teste do arquétipo de classe não modelado passou a usar o Warrior of Legend (`ff7d932`, testes em `055b8b3`, matriz em `3a7a2bf`).
 
+**Arquétipos de classe, Warrior of Legend** (passo 6, quinta lacuna, sexto dos dez). Ele entra como arquétipo de classe escolhido no 1º nível, como o War Mage, sem subclasse (War of Immortals pg. 66). Ajustes no retrato do Fighter:
+- sem armadura pesada, nem pelas maestrias de armadura;
+- sem Shield Block;
+- treinado em Acrobatics e Athletics;
+- Diehard de bônus;
+- fraqueza amaldiçoada escolhida na aba Classe (metade do nível, mínimo 1);
+- Fighter Weapon Mastery e Weapon Legend valem para lanças e hastes ao mesmo tempo, sem escolha de grupo.
+
+O doomed ao sofrer dano da fraqueza fica para a mesa. De passagem, a aba Classe lia o atributo-chave do retrato da classe e não mostrava a alternativa do racket; agora usa as opções do motor (`4212c74`, telas em `c54dc90` e `04e2070`, testes em `8b41514`).
+
 **Campo "Access" da AON (adiado, decisão do usuário em 2026-12-18)**
 - O que é: a linha "Access" de talentos, ancestralidades, itens e magias incomuns diz quem pode escolhê-los sem licença do GM (ser de tal nação, ter tal talento). O plano 4A pede mostrá-la no seletor.
 - Por que não está: o catálogo publicado não guarda esse campo. Trazê-lo pede mudar a importação (`api/_lib/rules-normalize.js` e `rules-packages.js`), regerar e republicar todo o catálogo de regras em produção e conferir que os dez personagens não mudam (`check-local-aon`, `check-builder-server`). O custo é desproporcional ao ganho agora: o seletor já mostra a raridade e avisa ao escolher incomum, e o GM libera pela exceção.
