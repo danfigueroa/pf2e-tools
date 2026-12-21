@@ -1,0 +1,238 @@
+{
+ "Agile Mind": [
+  "will",
+  "s"
+ ],
+ "Assured Evasion": [
+  "reflex",
+  "c"
+ ],
+ "Battle Hardened": [
+  "fortitude",
+  "s"
+ ],
+ "Battlefield Intuition": [
+  "reflex",
+  "s"
+ ],
+ "Blast Dodger": [
+  "reflex",
+  "s"
+ ],
+ "Chemical Hardiness": [
+  "fortitude",
+  "s"
+ ],
+ "Commanding Will": [
+  "will",
+  "s"
+ ],
+ "Confident Evasion": [
+  "reflex",
+  "s"
+ ],
+ "Disciplined Mind": [
+  "will",
+  "s"
+ ],
+ "Divine Will": [
+  "will",
+  "s"
+ ],
+ "Dogged Will": [
+  "will",
+  "s"
+ ],
+ "Duck!": [
+  "reflex",
+  "c"
+ ],
+ "Earned Resilience": [
+  "fortitude",
+  "s"
+ ],
+ "Evasion": [
+  "reflex",
+  "s"
+ ],
+ "Evasive Reflexes": [
+  "reflex",
+  "s"
+ ],
+ "Explosion Dodger": [
+  "reflex",
+  "s"
+ ],
+ "Forged Endurance": [
+  "fortitude",
+  "s"
+ ],
+ "Greater Dogged Will": [
+  "will",
+  "c"
+ ],
+ "Greater Juggernaut": [
+  "fortitude",
+  "c"
+ ],
+ "Greater Kinetic Durability": [
+  "fortitude",
+  "c"
+ ],
+ "Greater Mysterious Resolve": [
+  "will",
+  "cs"
+ ],
+ "Greater Natural Reflexes": [
+  "reflex",
+  "c"
+ ],
+ "Greater Performer's Heart": [
+  "will",
+  "c"
+ ],
+ "Greater Resolve": [
+  "will",
+  "cs"
+ ],
+ "Greater Rogue Reflexes": [
+  "reflex",
+  "c"
+ ],
+ "Greater Unassailable Soul": [
+  "will",
+  "c"
+ ],
+ "Improved Evasion": [
+  "reflex",
+  "c"
+ ],
+ "Indomitable Will": [
+  "will",
+  "s"
+ ],
+ "Juggernaut": [
+  "fortitude",
+  "s"
+ ],
+ "Kinetic Durability": [
+  "fortitude",
+  "s"
+ ],
+ "Kinetic Quickness": [
+  "reflex",
+  "s"
+ ],
+ "Lead Constitution": [
+  "fortitude",
+  "s"
+ ],
+ "Majestic Will": [
+  "will",
+  "s"
+ ],
+ "Master of Mind and Spirit": [
+  "will",
+  "s"
+ ],
+ "Mortality Reforged": [
+  "fortitude",
+  "s"
+ ],
+ "Mysterious Resolve": [
+  "will",
+  "s"
+ ],
+ "Natural Reflexes": [
+  "reflex",
+  "s"
+ ],
+ "Perfected Mind": [
+  "will",
+  "c"
+ ],
+ "Performer's Heart": [
+  "will",
+  "s"
+ ],
+ "Prodigious Will": [
+  "will",
+  "s"
+ ],
+ "Reinforced Ego": [
+  "will",
+  "s"
+ ],
+ "Resolute Faith": [
+  "will",
+  "s"
+ ],
+ "Resolve": [
+  "will",
+  "s"
+ ],
+ "Rogue Resilience": [
+  "fortitude",
+  "s"
+ ],
+ "Sacred Body": [
+  "fortitude",
+  "s"
+ ],
+ "Savvy Reflexes": [
+  "reflex",
+  "s"
+ ],
+ "Shared Resolve": [
+  "will",
+  "s"
+ ],
+ "Slippery Mind": [
+  "will",
+  "s"
+ ],
+ "Spell-Tempered Body": [
+  "fortitude",
+  "s"
+ ],
+ "Tempered Reflexes": [
+  "reflex",
+  "s"
+ ],
+ "Twin Juggernauts": [
+  "fortitude",
+  "s"
+ ],
+ "Twofold Will": [
+  "will",
+  "s"
+ ],
+ "Unassailable Soul": [
+  "will",
+  "s"
+ ],
+ "Undying Resilience": [
+  "fortitude",
+  "c"
+ ],
+ "Unnatural Fortitude": [
+  "fortitude",
+  "s"
+ ],
+ "Unyielding Resolve": [
+  "will",
+  "s"
+ ],
+ "Warden's Endurance": [
+  "fortitude",
+  "s"
+ ],
+ "Wild Willpower": [
+  "will",
+  "s"
+ ],
+ "Will of the Pupil": [
+  "will",
+  "s"
+ ]
+}

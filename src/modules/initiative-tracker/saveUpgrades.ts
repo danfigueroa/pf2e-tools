@@ -1,0 +1,33 @@
+import type { Degree } from './resolution'
+import TABLE from './saveUpgrades.json' with { type: 'json' }
+
+// Evasion, Juggernaut, Resolve e equivalentes do Remaster (gerado por scripts/fetch-save-upgrades.mjs a partir da AON).
+// 's': sucesso vira sucesso crítico. 'c': mexe na falha crítica ou no dano da falha. 'q': o sucesso só melhora sob
+// condição. 'c' e 'q' a Iniciativa não calcula: a conta vai para a revisão do mestre.
+type SaveKey = 'fortitude' | 'reflex' | 'will'
+const UPGRADES = TABLE as unknown as Record<string, [SaveKey, string]>
+
+/** As características do personagem que mudam o grau de alguma salvaguarda. */
+export function saveFeaturesOf(names: readonly string[]): string[] {
+    return [...new Set(names.filter((n) => n in UPGRADES))].sort()
+}
+
+export interface SaveDegree { degree: Degree; feature?: string; review?: string }
+
+/**
+ * O grau depois das características do defensor. `features` ausente (encontro antigo, monstro) só pesa no PC: sem a
+ * lista não se sabe se um sucesso viraria crítico, então o automático manda para a revisão.
+ */
+export function adjustSaveDegree(degree: Degree, save: SaveKey, features: readonly string[] | undefined, pc: boolean): SaveDegree {
+    if (!features) return pc ? { degree, review: 'features' } : { degree }
+    let out: SaveDegree = { degree }
+    for (const name of features) {
+        const entry = UPGRADES[name]
+        if (!entry || entry[0] !== save) continue
+        const flags = entry[1]
+        if (flags.includes('c') && (degree === 'fail' || degree === 'critFail')) return { degree, feature: name, review: name }
+        if (degree === 'success' && flags.includes('q')) return { degree, feature: name, review: name }
+        if (degree === 'success' && flags.includes('s')) out = { degree: 'critSuccess', feature: name }
+    }
+    return out
+}
