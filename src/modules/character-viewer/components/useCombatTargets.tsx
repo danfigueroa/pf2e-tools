@@ -23,13 +23,18 @@ async function available(slug: string): Promise<Combat[]> {
     return response.ok ? (await response.json()).combats : []
 }
 
+/** Raios: um destino por disparo. `repeat` = a magia deixa repetir o alvo. */
+export interface ShotMode { shots: number; repeat: boolean }
+
 /** Seleção transitória desta abertura. A indisponibilidade do encontro não impede a rolagem livre. */
-export function useCombatTargets(slug: string, mode: 'strike' | 'area' | null) {
+export function useCombatTargets(slug: string, mode: 'strike' | 'area' | ShotMode | null) {
     const [combats, setCombats] = useState<Combat[]>([])
     const [chosen, setChosen] = useState('')
     const [selection, setSelection] = useState<TableRoll['targeting']>()
+    const [shotIds, setShotIds] = useState<string[]>([])
+    const active = !!mode
     useEffect(() => {
-        if (!mode || !slug) return
+        if (!active || !slug) return
         let revision = 0
         const refresh = async () => {
             const current = ++revision
@@ -46,20 +51,37 @@ export function useCombatTargets(slug: string, mode: 'strike' | 'area' | null) {
             stop?.()
             window.removeEventListener('focus', refresh)
         }
-    }, [slug, mode])
+    }, [slug, active])
 
     const current = combats.find(c => c.combatId === chosen)
-    const selected = (selection?.combatId === chosen ? selection.ids : []).filter(id => current?.targets.some(t => t.id === id))
+    const valid = (id: string) => !!current?.targets.some(t => t.id === id)
+    const rays = typeof mode === 'object' && mode ? mode : null
+    const selected = (selection?.combatId === chosen ? selection.ids : []).filter(valid)
     const area = mode === 'area'
-    const targeting = mode && current && selected.length && (area || selected.length === 1)
-        ? { combatId: chosen, ids: selected } : undefined
+    // Raios: todos os disparos com destino válido; sem repetição se a magia não deixa. Faltando um, a rolagem sai livre.
+    const shots = rays ? Array.from({ length: rays.shots }, (_, i) => shotIds[i] ?? '').map(id => valid(id) ? id : '') : []
+    const shotsOk = !!rays && shots.every(Boolean) && (rays.repeat || new Set(shots).size === shots.length)
+    const targeting: TableRoll['targeting'] = !current ? undefined
+        : rays ? (shotsOk ? { combatId: chosen, ids: [...new Set(shots)], shots } : undefined)
+            : mode && selected.length && (area || selected.length === 1) ? { combatId: chosen, ids: selected } : undefined
+    const repeated = !!rays && !rays.repeat && shots.some((id, i) => id && shots.indexOf(id) !== i)
 
     const picker = mode && combats.length > 0 && <Stack spacing={1.5}>
         {combats.length > 1 && <TextField select size="small" label={tr('Combate', 'Encounter')} value={chosen}
-            onChange={e => { setChosen(e.target.value); setSelection(undefined) }}>
+            onChange={e => { setChosen(e.target.value); setSelection(undefined); setShotIds([]) }}>
             {combats.map(c => <MenuItem key={c.combatId} value={c.combatId}>{c.mapName ?? tr('Sem mapa', 'No map')}</MenuItem>)}
         </TextField>}
-        {current && <TextField select size="small" label={area ? tr('Alvos', 'Targets') : tr('Alvo', 'Target')}
+        {current && rays && shots.map((id, i) => <TextField key={i} select size="small" value={id}
+            label={tr(`Raio ${i + 1}`, `Ray ${i + 1}`)}
+            error={repeated && shots.indexOf(id) !== i}
+            helperText={i === shots.length - 1 ? (repeated
+                ? tr('Cada raio precisa de um alvo diferente.', 'Each ray needs a different target.')
+                : tr('Opcional. Sem todos os destinos, a rolagem vai sem alvo.', 'Optional. Without every destination, the roll goes without targets.')) : undefined}
+            onChange={e => setShotIds(Array.from({ length: rays.shots }, (_, j) => j === i ? e.target.value : shots[j]))}>
+            <MenuItem value="">{tr('Sem alvo', 'No target')}</MenuItem>
+            {current.targets.map(t => <MenuItem key={t.id} value={t.id} sx={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{t.name}</MenuItem>)}
+        </TextField>)}
+        {current && !rays && <TextField select size="small" label={area ? tr('Alvos', 'Targets') : tr('Alvo', 'Target')}
             value={area ? selected : selected[0] ?? ''} SelectProps={{ multiple: area }}
             helperText={tr('Opcional. O mestre confere o dano na Iniciativa.', 'Optional. The GM reviews damage in Initiative.')}
             onChange={e => {

@@ -58,7 +58,7 @@ import {
 } from '../strikes'
 import { damageComponents, formatValue, componentLabel, scaleSpell, type ScaledComponent } from '../heightening'
 import { itemDisplayName } from '../customRunes'
-import { assuranceRoll, checkRoll, extraSpellComponents, flurryRoll, isMythicAttackSpell, mapLabel, mythicSpellAttack, raysRoll, treatWoundsRoll, spellRoll, spellstrikeRoll, strikeRoll, withSimplePoison, type SpellAttackInfo } from '../rolls'
+import { assuranceRoll, checkRoll, partTypes, extraSpellComponents, flurryRoll, isMythicAttackSpell, mapLabel, mythicSpellAttack, raysRoll, treatWoundsRoll, spellRoll, spellstrikeRoll, strikeRoll, withSimplePoison, type SpellAttackInfo } from '../rolls'
 import type { TableRoll } from '../../../dice/tableRoll'
 import { RollFrame, RollTitle } from './RollFrame'
 import { CASCADE_TYPES, hasLaughingShadow, hasSpellstrike, isStudiousSpell, laughingShadowDamage, withLaughingShadow } from '../magus'
@@ -306,7 +306,9 @@ const RollActions = ({ mythicOption, total, mythicDelta, mythicPoints, alreadyMy
 function useSend(mythicPoints: MythicPointsApi, onClose: () => void, targeting?: TableRoll['targeting']) {
     return (roll: TableRoll, mythic: boolean) => {
         if (mythic) mythicPoints.spend()
-        const targeted = targeting && roll.damage && !roll.rays && (roll.check || roll.damage.basic)
+        // Raios só levam o vínculo quando cada raio tem destino; o servidor confere de novo.
+        const targeted = targeting && (roll.rays ? targeting.shots?.length === roll.rays.length
+            : roll.damage && !targeting.shots && (roll.check || roll.damage.basic))
         void postRoll(targeted ? { ...roll, targeting } : roll)
         onClose()
     }
@@ -1526,7 +1528,8 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
     const [rayChoice, setRayChoice] = useState<number | null>(null)
     const maxRays = variant?.rays ?? 1
     const rayCount = Math.min(rayChoice ?? maxRays, maxRays)
-    const targets = useCombatTargets(who.slug, hasAttack ? (rayCount === 1 ? 'strike' : null) : basic ? 'area' : null)
+    const shotMode = useMemo(() => ({ shots: rayCount, repeat: false }), [rayCount])
+    const targets = useCombatTargets(who.slug, hasAttack ? (rayCount === 1 ? 'strike' : shotMode) : basic ? 'area' : null)
     const spellActions = range ? (nActions ?? range.min) : spell ? (actionCost(spell.actions) ?? 0) : 0
     const lackingSpell = actions.missing(spellActions)
     // Rolar também CONJURA: paga as ações e o recurso (slot, foco, Ponto Mítico). Marcar o slot
@@ -1619,6 +1622,7 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
         save: basic ? basicDefense(spell?.defense ?? undefined) : undefined,
         dc: basic ? request.dc : undefined,
         damageType: extraTarget?.kind === 'damage' && extraTarget.types.length === 1 ? extraTarget.types[0] : undefined,
+        types: partTypes([...rolled, ...userExtra], extraTarget?.types.length === 1 ? extraTarget.types[0] : undefined),
     })
 
     const sub = [

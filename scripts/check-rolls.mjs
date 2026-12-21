@@ -422,6 +422,15 @@ for (let i = 0; i < 200; i++) {
         ok(!sanitize({ ...bolt, targeting: { combatId, ids: ['a', 'b', 'c'], shots: ['a', 'b', 'b'] } }), 'alvo sem raio')
     }
 }
+{
+    const comp = (types, kind = 'damage', persistent = false) => ({ id: 0, kind, types, persistent, value: { count: 1, faces: 6, flat: 0 } })
+    const t = rolls.partTypes([comp(['fire']), comp(['slashing', 'piercing']), comp(['fire'], 'damage', true), comp(['extra'])], 'fire')
+    eq(JSON.stringify(t), JSON.stringify(['fire', '', 'fire', 'fire']), 'tipo por parcela, duplo vira vazio, extra herda')
+    eq(rolls.partTypes([comp(['Fogo'])])[0], '', 'tipo traduzido não vira canônico')
+    const many = Array.from({ length: 10 }, (_, i) => comp([i % 2 ? 'fire' : 'cold']))
+    eq(rolls.partTypes(many).length, 8, 'junção de parcelas acompanha fitParts')
+    eq(rolls.partTypes(many)[7], '', 'parcela juntada de tipos diferentes')
+}
 // Teste não tem piso: d20 com penalidade grande pode dar negativo.
 const neg = rolls.checkRoll(who, 'X', [{ label: 'Penalidade', value: -30, kind: 'other' }], null)
 ok(neg.check.total < 0, 'teste com −30 não é cortado em 0')

@@ -98,6 +98,24 @@ export function fitParts(parts: RolledPart[], max = MAX_DAMAGE_PARTS): RolledPar
     return out
 }
 
+const CANONICAL_TYPE = /^(bludgeoning|piercing|slashing|acid|cold|electricity|fire|sonic|force|vitality|void|spirit|mental|poison|bleed|precision|untyped)$/
+
+/**
+ * O tipo canônico de cada parcela que `spellDamage` vai rolar, na mesma ordem e com as mesmas junções de `fitParts`.
+ * Tipo duplo ("cortante/perfurante") ou parcela juntada de tipos diferentes fica '' (o mestre confere).
+ * O extra do jogador soma à parcela de dano e herda o tipo dela.
+ */
+export function partTypes(components: ScaledComponent[], extraType?: string): string[] {
+    const fake = components.map((c): RolledPart => {
+        const type = c.types.length === 1 ? (c.types[0] === 'extra' ? extraType ?? '' : c.types[0]) : ''
+        return { label: c.kind === 'damage' && CANONICAL_TYPE.test(type) ? type : '', dice: [], flat: 0, total: 0, persistent: c.persistent }
+    })
+    return fitParts(fake).map((p) => {
+        const set = new Set(p.label.split(' + '))
+        return set.size === 1 ? [...set][0] : ''
+    })
+}
+
 function d20Check(parts: CheckPart[], mythic: boolean): NonNullable<TableRoll['check']> {
     const d20 = rollDie(20)
     const mod = sum(parts)
