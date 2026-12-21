@@ -14,7 +14,7 @@ as graduações de cada nível depois do 1º, os efeitos de cada característica
 | Barbarian | 10 | 200 | 20 | 0 | — |
 | Bard | 6 | 140 | 0 | 0 | — |
 | Champion | 7 | 160 | 0 | 0 | — |
-| Cleric | 3 | 60 | 20 | 0 | graduação.fortitude, graduação.spell, graduação.attack.simple, graduação.attack.unarmed, inicial.fortitude, graduação.attack.martial, graduação.defense.light, graduação.defense.medium |
+| Cleric | 3 | 60 | 20 | 0 | inicial.fortitude, magia.porDia, graduação.classDC, graduação.attack.simple, graduação.attack.unarmed, graduação.attack.martial, graduação.will, graduação.spell, graduação.fortitude, graduação.defense.light, graduação.defense.medium, graduação.defense.unarmored |
 | Commander | 0 | 0 | 20 | 0 | — |
 | Druid | 9 | 200 | 0 | 0 | — |
 | Exemplar | 0 | 20 | 0 | 0 | — |
@@ -59,7 +59,7 @@ confirmar, uma a uma, que não mudam número fixo da ficha.
 
 - **Alchemist**: Bomber, Toxicologist
 - **Barbarian**: Bloodrager
-- **Cleric**: Battle Creed, Toughness
+- **Cleric**: Battle Creed, Battle Harbinger: com arma favorecida simples ou ataque desarmado, você ganha Deadly Simplicity (Divine Mysteries pg. 272); anote-o como talento concedido., Battle font: as auras de batalha (bane e bless) usam a CD de classe, não a de magia (Divine Mysteries pg. 272)., Toughness
 - **Commander**: Commander
 - **Guardian**: Diehard
 - **Gunslinger**: Way of the Spellshot
@@ -76,22 +76,34 @@ confirmar, uma a uma, que não mudam número fixo da ficha.
 ## Divergências conhecidas
 
 - `Cleric|inicial.fortitude` (níveis 1) (ramo `doctrine:doctrine-5`): Warpriest: "you have expert proficiency in Fortitude saves" já no 1º nível (Player Core pg. 112); a AON estrutura só a graduação da classe sem doutrina.
+- `Cleric|inicial.fortitude` (ramo `doctrine:doctrine-6`): Battle Harbinger, Initial Creed: Fortitude expert já no 1º (Divine Mysteries pg. 272); a página da classe não conhece o arquétipo de classe.
 - `Fighter|agenda.class` (níveis 9, 15): Combat Flexibility (9º) e Improved Flexibility (15º) dão um talento de Fighter de até 8º e 14º (Player Core pg. 136); o motor os põe como vaga de talento de classe, e a tabela os lista como característica.
 - `Investigator|agenda.skill` (níveis 3, 5, 7, 9, 11, 13, 15, 17, 19): Skillful Lessons: um talento de perícia no 3º e em todo nível ímpar seguinte (Player Core 2 pg. 100); a tabela o lista como característica.
 - `Swashbuckler|agenda.skill` (níveis 3, 7, 15): Stylish Tricks: um talento de perícia extra no 3º, 7º e 15º (Player Core 2 pg. 158); a tabela o lista como característica. O aumento extra da mesma característica é a vaga `skill-increase-<nível>-stylish`.
 - `Cleric|graduação.fortitude` (níveis 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20) (ramo `doctrine:doctrine-4`): Cloistered Cleric (Player Core pg. 112): a doutrina sobe Fortitude a expert no 3º; a página da classe deixa a progressão para a doutrina.
 - `Cleric|graduação.fortitude` (níveis 15, 16, 17, 18, 19, 20) (ramo `doctrine:doctrine-5`): Warpriest (Player Core pg. 112): a doutrina sobe Fortitude a mestre no 15º.
+- `Cleric|graduação.fortitude` (ramo `doctrine:doctrine-6`): Battle Harbinger: Fortitude expert no 1º (Initial Creed) e mestre no 13º (Major Creed), Divine Mysteries pg. 272.
 - `Cleric|graduação.spell` (níveis 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20) (ramo `doctrine:doctrine-4`): Cloistered Cleric (Player Core pg. 112): a doutrina sobe magia a expert no 7º, mestre no 15º e lendária no 19º.
 - `Cleric|graduação.spell` (níveis 11, 12, 13, 14, 15, 16, 17, 18, 19, 20) (ramo `doctrine:doctrine-5`): Warpriest (Player Core pg. 112): a doutrina sobe magia a expert no 11º e mestre no 19º.
+- `Cleric|graduação.spell` (ramo `doctrine:doctrine-6`): Battle Harbinger, Greater Creed (11º): magia a expert (Divine Mysteries pg. 272).
 - `Cleric|graduação.attack.simple` (níveis 11, 12, 13, 14, 15, 16, 17, 18, 19, 20) (ramo `doctrine:doctrine-4`): Cloistered Cleric (Player Core pg. 112): a doutrina sobe armas simples e ataques desarmados a expert no 11º.
 - `Cleric|graduação.attack.simple` (níveis 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20) (ramo `doctrine:doctrine-5`): Warpriest (Player Core pg. 112): a doutrina sobe armas simples, marciais e ataques desarmados a expert no 7º.
+- `Cleric|graduação.attack.simple` (ramo `doctrine:doctrine-6`): Battle Harbinger, Lesser Creed (5º): armas simples, marciais, desarmados e a favorecida a expert (Divine Mysteries pg. 272).
 - `Cleric|graduação.attack.unarmed` (níveis 11, 12, 13, 14, 15, 16, 17, 18, 19, 20) (ramo `doctrine:doctrine-4`): Cloistered Cleric (Player Core pg. 112): a doutrina sobe armas simples e ataques desarmados a expert no 11º.
 - `Cleric|graduação.attack.unarmed` (níveis 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20) (ramo `doctrine:doctrine-5`): Warpriest (Player Core pg. 112): a doutrina sobe armas simples, marciais e ataques desarmados a expert no 7º.
+- `Cleric|graduação.attack.unarmed` (ramo `doctrine:doctrine-6`): Battle Harbinger, Lesser Creed (5º): armas simples, marciais, desarmados e a favorecida a expert (Divine Mysteries pg. 272).
 - `Cleric|graduação.attack.martial` (níveis 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20) (ramo `doctrine:doctrine-5`): Warpriest (Player Core pg. 112): a doutrina sobe armas marciais: treinado no 3º, expert no 7º.
+- `Cleric|graduação.attack.martial` (ramo `doctrine:doctrine-6`): Battle Harbinger: armas marciais treinadas no 1º (Initial Creed) e expert no 5º (Lesser Creed), Divine Mysteries pg. 272.
 - `Cleric|graduação.defense.light` (níveis 13, 14, 15, 16, 17, 18, 19, 20) (ramo `doctrine:doctrine-5`): Warpriest (Player Core pg. 112): a doutrina sobe armadura leve e média a expert no 13º, com o Divine Defense.
+- `Cleric|graduação.defense.light` (ramo `doctrine:doctrine-6`): Battle Harbinger: armadura leve e média treinadas no 1º, expert no 13º com o Divine Defense e mestre no 19º (Final Creed), Divine Mysteries pg. 272.
 - `Cleric|graduação.defense.medium` (níveis 13, 14, 15, 16, 17, 18, 19, 20) (ramo `doctrine:doctrine-5`): Warpriest (Player Core pg. 112): a doutrina sobe armadura leve e média a expert no 13º, com o Divine Defense.
+- `Cleric|graduação.defense.medium` (ramo `doctrine:doctrine-6`): Battle Harbinger: armadura leve e média treinadas no 1º, expert no 13º com o Divine Defense e mestre no 19º (Final Creed), Divine Mysteries pg. 272.
 - `Rogue|graduação.defense.medium` (níveis 13, 14, 15, 16, 17, 18, 19, 20) (ramo `racket:racket-7`): Ruffian (Player Core pg. 166): treinado em armadura média, que vai a expert e a mestre junto com Light Armor Expertise (13º) e Light Armor Mastery (19º); a página da classe não fala da subclasse.
 - `Rogue|graduação.defense.medium` (níveis 13, 14, 15, 16, 17, 18, 19, 20) (ramo `racket:racket-10`): Avenger (War of Immortals pg. 58): treinado em armadura média, que vai a expert e a mestre junto com Light Armor Expertise (13º) e Light Armor Mastery (19º).
+- `Cleric|magia.porDia` (ramo `doctrine:doctrine-6`): Battle Harbinger Spells per Day (Divine Mysteries pg. 272): no máximo dois espaços nos dois ranks mais altos, sem o 10º; a tabela é a do arquétipo, não a do Cleric.
+- `Cleric|graduação.classDC` (ramo `doctrine:doctrine-6`): Battle Harbinger: CD de classe expert no 5º (Lesser Creed), mestre no 15º (True) e lendária no 19º (Final Creed), Divine Mysteries pg. 272.
+- `Cleric|graduação.will` (ramo `doctrine:doctrine-6`): Battle Harbinger: sem Resolute Faith; Vontade a mestre só no 15º (True Creed), Divine Mysteries pg. 272.
+- `Cleric|graduação.defense.unarmored` (ramo `doctrine:doctrine-6`): Battle Harbinger, Final Creed (19º): defesa sem armadura a mestre (Divine Mysteries pg. 272).
 
 ## Erros do catálogo publicado à espera da importação
 
