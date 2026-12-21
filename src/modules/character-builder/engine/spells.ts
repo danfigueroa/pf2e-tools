@@ -7,6 +7,7 @@ import { APPARITIONS, APPARITION_CASTER, apparitionSpellId } from './animist'
 // - Foco (Player Core pg. 298): pool = número de magias de foco que gastam ponto, até 3; truques de foco não contam.
 //   Magias de foco e truques são elevados à metade do nível, arredondada para cima.
 import { innateGrants } from './innateSupplement'
+import { BLOODLINE_VARIABLE } from './bloodlineGifts'
 import { BATTLE_CREED, BLOODRAGER, CLASS_ARCHETYPES, SENESCHAL } from './classArchetypes'
 import { FOCUS_GRANTS } from './focusGrants.gen'
 import { tr } from '../../../i18n'
@@ -360,6 +361,7 @@ export function compileCasters(state: BuildState, cls: RuleEntry | undefined, ct
     })
     const known = knownSpells(cls, type, tradition, perDay, ctx.level, battle ? 'Divine Mysteries pg. 272' : row.source)
     // Magias da subclasse no repertório, rank a rank, quando a classe já conjura aquele rank (Player Core 2 pg. 134 e 149).
+    // As que dependem do elemento ou do gênio (`BLOODLINE_VARIABLE`) entram pela escolha feita na linhagem.
     const granted: NonNullable<Caster['granted']> = []
     if (type === 'spontaneous') {
         for (const sub of ctx.subclasses ?? []) {
@@ -367,6 +369,13 @@ export function compileCasters(state: BuildState, cls: RuleEntry | undefined, ct
                 if (g.tradition && g.tradition !== tradition) continue
                 if ((perDay[g.rank] ?? 0) <= 0) continue
                 granted.push({ id: `spell:${g.spell}`, rank: g.rank, from: sub.name })
+            }
+            const variable = BLOODLINE_VARIABLE[sub.aon?.id ?? '']
+            if (!variable) continue
+            const raw = state.choices[`awarded:${sub.aon!.id}/choice:${variable.flag}`]
+            const byRank = raw && 'value' in raw ? variable.byChoice[raw.value] : undefined
+            for (const [rank, id] of Object.entries(byRank ?? {})) {
+                if ((perDay[Number(rank)] ?? 0) > 0) granted.push({ id: `spell:${id}`, rank: Number(rank), from: sub.name })
             }
         }
         if (known?.perRank && GIFTS_IN_TABLE.has(cls.name.toLowerCase())) {

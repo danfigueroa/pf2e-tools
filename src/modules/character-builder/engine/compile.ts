@@ -20,6 +20,7 @@ import { backgroundLoreChoice, compileSkills, featLoreGrant, subclassSkill, type
 import { adoptedAncestries, versatileParent } from './ancestryAccess'
 import { archetypeFamily, compileFeats, featHistory, ownedPredicate, rankTarget, slugOf, type TakenFeat } from './feats'
 import type { PrereqContext } from './prereqs'
+import { variableGiftNote } from './bloodlineGifts'
 import { checkSpellChoices, compileArchetypeCasters, compileCasters, compileFocus, compileInnate, CLASS_FOCUS, focusGrants, focusPoolExtras, FOCUS_TRADITION_CHOICE, type FocusInfo } from './spells'
 import {
     ADVANCED_SCHOOL_SPELL, adjustedClass, archetypeOfSubclass, AVENGER, BATTLE_CREED, BLOODRAGER, LIGHT_MORTAR, chosenSubclasses, DEITY_SUBCLASSES, subclassAdjustedClass, SUBCLASS_CLASS_DC, SUBCLASS_DEDICATIONS, SUBCLASS_GRANTS, VINDICATION, CLASS_ARCHETYPE, CLASS_ARCHETYPES, CURSED_WEAKNESS, CURSED_WEAKNESS_TYPES, DIEHARD, MANIFEST_WILL, PALATINE_DETECTIVE, SENESCHAL, WARRIOR_OF_LEGEND,
@@ -92,6 +93,8 @@ function sourceWarnings(entry: RuleEntry, ctx: CompileContext, ref: string, warn
         }
     }
     for (const effect of entry.unsupported ?? []) {
+        // Dons da linhagem pelo elemento ou pelo gênio: `BLOODLINE_VARIABLE` (bloodlineGifts.ts) os concede pela escolha.
+        if (variableGiftNote(entry, effect)) continue
         // O Lore à escolha do background vira o slot `lore-background` (compileSkills).
         if (entry.background && backgroundLoreChoice(entry) && (/^Lore\b/i.test(effect.trim()) || /\bLore for\b/i.test(effect))) continue
         // Da classe, o que o Criador já resolve por escolha: o atributo-chave "other" (vem da subclasse e é escolhido na

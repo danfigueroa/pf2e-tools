@@ -1742,6 +1742,26 @@ function adoptedAncestries(state, ancestry) {
   return Object.entries(state.choices).flatMap(([key, v]) => /\/choice:ancestry$/.test(key) && v && "id" in v ? [ancestry(v.id)?.name] : []).filter((n) => !!n);
 }
 
+// src/modules/character-builder/engine/bloodlineGifts.ts
+var BLOODLINE_VARIABLE = {
+  "bloodline-24": { flag: "elementalBloodline", byChoice: {
+    air: { 0: "spell-1994", 1: "spell-1711", 3: "spell-1753", 6: "spell-1462" },
+    earth: { 0: "spell-2021", 1: "spell-1642", 3: "spell-1506", 6: "spell-1628" },
+    fire: { 0: "spell-1565", 1: "spell-1457", 3: "spell-1530", 6: "spell-1725" },
+    metal: { 0: "spell-1509", 1: "spell-1721", 3: "spell-1586", 6: "spell-1462" },
+    water: { 0: "spell-1539", 1: "spell-1561", 3: "spell-1443", 6: "spell-2023" },
+    wood: { 0: "spell-1713", 1: "spell-1468", 3: "spell-1752", 6: "spell-1714" }
+  } },
+  "bloodline-11": { flag: "genie", byChoice: {
+    janni: { 2: "spell-1475", 5: "spell-1448", 8: "spell-1980" },
+    jaathoom: { 2: "spell-1577", 5: "spell-1570", 8: "spell-1643" },
+    ifrit: { 2: "spell-1514", 5: "spell-1510", 8: "spell-1644" },
+    faydhaan: { 2: "spell-1756", 5: "spell-1473", 8: "spell-1484" },
+    jabali: { 2: "spell-1653", 5: "spell-1751", 8: "spell-1507" }
+  } }
+};
+var variableGiftNote = (entry2, effect) => !!BLOODLINE_VARIABLE[entry2.aon?.id ?? ""] && /^(cantrip|\d+(st|nd|rd|th)): (variable|see elemental influences)/i.test(effect.trim());
+
 // src/modules/character-builder/engine/repeatableFeats.ts
 var REPEATABLE_FEATS = /* @__PURE__ */ new Set([
   "additional companion",
@@ -2412,7 +2432,7 @@ function compileFeats(state, slots, rules, ctx, warnings) {
   }
   for (const feat of taken) {
     for (const effect of feat.entry.unsupported ?? []) {
-      if (silentEffect(effect)) continue;
+      if (silentEffect(effect) || variableGiftNote(feat.entry, effect)) continue;
       if (INNATE_SUPPLEMENT[feat.entry.aon?.id ?? ""] && !/^[A-Z]\w+:/.test(effect)) continue;
       warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref: feat.slot, message: effectMessage(feat.entry.name, effect) });
     }
@@ -5082,6 +5102,13 @@ function compileCasters(state, cls, ctx, pending, warnings, used) {
         if ((perDay[g.rank] ?? 0) <= 0) continue;
         granted.push({ id: `spell:${g.spell}`, rank: g.rank, from: sub.name });
       }
+      const variable = BLOODLINE_VARIABLE[sub.aon?.id ?? ""];
+      if (!variable) continue;
+      const raw = state.choices[`awarded:${sub.aon.id}/choice:${variable.flag}`];
+      const byRank = raw && "value" in raw ? variable.byChoice[raw.value] : void 0;
+      for (const [rank, id] of Object.entries(byRank ?? {})) {
+        if ((perDay[Number(rank)] ?? 0) > 0) granted.push({ id: `spell:${id}`, rank: Number(rank), from: sub.name });
+      }
     }
     if (known?.perRank && GIFTS_IN_TABLE.has(cls.name.toLowerCase())) {
       for (const g of granted) known.perRank[g.rank] = Math.max(0, (known.perRank[g.rank] ?? 0) - 1);
@@ -6659,6 +6686,7 @@ function sourceWarnings(entry2, ctx, ref, warnings) {
     }
   }
   for (const effect of entry2.unsupported ?? []) {
+    if (variableGiftNote(entry2, effect)) continue;
     if (entry2.background && backgroundLoreChoice(entry2) && (/^Lore\b/i.test(effect.trim()) || /\bLore for\b/i.test(effect))) continue;
     if (entry2.class && (/^attribute:/i.test(effect) || /skills? determined by your/i.test(effect))) continue;
     if (entry2.class && /\bfirearms and crossbows\b/i.test(effect) && (entry2.rules ?? []).some((r) => r.key === "MartialProficiency")) continue;

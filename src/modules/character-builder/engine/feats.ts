@@ -7,6 +7,7 @@
 // O resto já vem do catálogo em `unsupported` e vira aviso "efeito não calculado".
 // Dedicação: "can't select a different dedication feat until you complete your dedication by taking two other feats from
 // your current archetype" (Player Core pg. 215).
+import { variableGiftNote } from './bloodlineGifts'
 import { REPEATABLE_FEATS } from './repeatableFeats'
 import { INNATE_SUPPLEMENT, innateGrants } from './innateSupplement'
 import { grantedActionName, grantedFeat } from './rulesIndex'
@@ -471,7 +472,7 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
 
     for (const feat of taken) {
         for (const effect of feat.entry.unsupported ?? []) {
-            if (silentEffect(effect)) continue
+            if (silentEffect(effect) || variableGiftNote(feat.entry, effect)) continue
             // A frase da inata que o suplemento estrutura (INNATE_SUPPLEMENT) já está nas magias.
             if (INNATE_SUPPLEMENT[feat.entry.aon?.id ?? ''] && !/^[A-Z]\w+:/.test(effect)) continue
             warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: feat.slot, message: effectMessage(feat.entry.name, effect) })
