@@ -1025,6 +1025,24 @@ if (find('core/classes', 'Witch')) expect('Witch: o familiar é o livro (Player 
     const witch = find('core/classes', 'Witch')
     const w1 = compileBuild(base({ level: 1, class: { id: witch.id, keyAttribute: 'int' } }), ctxSpells)
     expect('Witch: Hex Spells pede a escolha entre os dois hexes', w1.pending.some((p) => p.key === 'focus-choice:class-feature-773'), true)
+    // Truque de maldição do patrono (Player Core, Witch: "You gain a hex cantrip determined by your choice of patron"): sem o
+    // traço Focus no Remaster, mas entra no foco. Seneschal (War of Immortals pg. 62): manifest will no lugar dele, e a magia
+    // da lição vira mais uma escolha livre do familiar.
+    const hex = (id, name, traits) => ({ id, type: 'spell', name, level: 1, remaster: true, rarity: 'uncommon', traits: ['Cantrip', 'Concentrate', 'Hex', 'Witch', ...traits],
+        spell: { rank: 1, focus: false, cantrip: true, ritual: false } })
+    const hRules = buildRulesIndex([[hex('spell:spell-1892', 'Stoke the Heart', ['Emotion']), hex('spell:spell-2147', 'Manifest Will', ['Aura']),
+        { id: 'archetype:archetype-284', type: 'archetype', name: 'Seneschal', level: 2, remaster: true, rarity: 'rare', traits: [] },
+        { id: 'feat:feat-7247', type: 'feat', name: 'Seneschal Witch Dedication', level: 2, remaster: true, rarity: 'rare', traits: ['Archetype', 'Class', 'Dedication'],
+            feat: { archetype: ['Seneschal'] }, rules: [], aon: { id: 'feat-7247' }, source: { id: 'source:source-1', page: 1 }, prerequisites: { text: 'Seneschal Witch' } }],
+        ...Object.values(fixture).filter(Array.isArray)], fixture['core/languages'])
+    const wit = (choices) => compileBuild(base({ level: 2, class: { id: witch.id, keyAttribute: 'int' },
+        choices: { 'class-choice:patron': { id: 'patron:patron-12' }, ...choices } }), { ...ctxSpells, rules: hRules })
+    const plain = wit({}), sen = wit({ 'class-archetype': { id: 'archetype:archetype-284' }, 'class-feat-2': { id: 'feat:feat-7247' } })
+    expect('Witch (Faith\'s Flamekeeper): truque de maldição no foco e a magia do patrono concedida', [plain.focus.cantrips.map((x) => x.name), plain.casters[0].granted?.map((g) => g.id)],
+        [['Stoke the Heart'], ['spell:spell-1470']])
+    expect('Seneschal: manifest will no lugar do truque do patrono, sem a magia do patrono, uma magia a mais no familiar, dedicação sem aviso', [sen.focus.cantrips.map((x) => x.name),
+        sen.casters[0].granted ?? [], sen.casters[0].known.spells - plain.casters[0].known.spells, sen.warnings.filter((w) => /PREREQ|CLASS_DEDICATION/.test(w.code) || w.code === 'UNSUPPORTED_EFFECT' && /Seneschal/.test(w.message)).length],
+        [['Manifest Will'], [], 1, 0])
 }
 if (find('core/classes', 'Bard')) {
     const bard = compileBuild(base({ level: 5, class: { id: find('core/classes', 'Bard').id, keyAttribute: 'cha' } }), ctxSpells).casters[0]
@@ -1704,7 +1722,7 @@ const synthFeat = (id, name, level, archetype, traits = ['Archetype'], extra = {
     const rogue = find('core/classes', 'Rogue')
     const avenger = { ...synthFeat('feat-7232', 'Avenger Dedication', 2, ['Avenger'], ['Archetype', 'Class', 'Dedication']) }
     const munitions = { ...synthFeat('feat-7958', 'Munitions Master Dedication', 2, ['Munitions Master'], ['Archetype', 'Class', 'Dedication']) }
-    const legend = { ...synthFeat('feat-7247', 'Seneschal Witch Dedication', 2, ['Seneschal'], ['Archetype', 'Class', 'Dedication']) }
+    const legend = { ...synthFeat('feat-2994', 'Flexible Spellcaster Dedication', 2, ['Flexible Spellcaster'], ['Archetype', 'Class', 'Dedication']) }
     const aRules = buildRulesIndex([[avenger, munitions, legend], ...Object.values(fixture).filter(Array.isArray)], fixture['core/languages'])
     const run = (choices) => compileBuild(base({ level: 4, class: { id: rogue.id, keyAttribute: 'dex' }, choices: { 'class-choice:racket': { id: 'racket:racket-10' }, ...choices } }), { ...ctxSpells, rules: aRules })
     const codes = (c) => c.warnings.filter((w) => w.code === 'CLASS_DEDICATION' || w.code === 'CLASS_ARCHETYPE_SLOT').map((w) => `${w.code}@${w.ref}`)
