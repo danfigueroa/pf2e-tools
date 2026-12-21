@@ -24,7 +24,7 @@ async function available(slug: string): Promise<Combat[]> {
 }
 
 /** Raios: um destino por disparo. `repeat` = a magia deixa repetir o alvo. */
-export interface ShotMode { shots: number; repeat: boolean }
+export interface ShotMode { shots: number; repeat: boolean; missiles?: boolean }
 
 /** Seleção transitória desta abertura. A indisponibilidade do encontro não impede a rolagem livre. */
 export function useCombatTargets(slug: string, mode: 'strike' | 'area' | ShotMode | null, maxTargets: number | null = null) {
@@ -74,7 +74,7 @@ export function useCombatTargets(slug: string, mode: 'strike' | 'area' | ShotMod
             {combats.map(c => <MenuItem key={c.combatId} value={c.combatId}>{c.mapName ?? tr('Sem mapa', 'No map')}</MenuItem>)}
         </TextField>}
         {current && rays && shots.map((id, i) => <TextField key={i} select size="small" value={id}
-            label={tr(`Raio ${i + 1}`, `Ray ${i + 1}`)}
+            label={rays.missiles ? tr(`Projétil ${i + 1}`, `Missile ${i + 1}`) : tr(`Raio ${i + 1}`, `Ray ${i + 1}`)}
             error={repeated && shots.indexOf(id) !== i}
             helperText={i === shots.length - 1 ? (repeated
                 ? tr('Cada raio precisa de um alvo diferente.', 'Each ray needs a different target.')

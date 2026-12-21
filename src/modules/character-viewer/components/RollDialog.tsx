@@ -1532,7 +1532,7 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
     const rayCount = Math.min(rayChoice ?? maxRays, maxRays)
     // Force Barrage: um destino por projétil, repetível. Mais projéteis que parcelas cabem na rolagem = rolagem livre.
     const missiles = variant?.missiles && variant.missiles.count > 1 && variant.missiles.count <= MAX_DAMAGE_PARTS ? variant.missiles : null
-    const shotMode = useMemo(() => (missiles ? { shots: missiles.count, repeat: true } : { shots: rayCount, repeat: false }),
+    const shotMode = useMemo(() => (missiles ? { shots: missiles.count, repeat: true, missiles: true } : { shots: rayCount, repeat: false }),
         [missiles, rayCount])
     // Limite de alvos pelo catálogo (Electric Arc: 2; Fear elevada: 5). Área sem limite numérico.
     const targetRule = useMemo(() => spellTargetRule(request.name, castRank ?? null), [request.name, castRank])
@@ -1562,7 +1562,7 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
     const costText = [
         castTime?.kind === 'reaction' ? tr('a reação', 'the reaction') : spellActions > 0 ? `${spellActions} ${spellActions === 1 ? tr('ação', 'action') : tr('ações', 'actions')}` : null,
         resourceText,
-    ].filter(Boolean).join(' e ')
+    ].filter(Boolean).join(tr(' e ', ' and '))
     const ampDef = request.psychic && canAmpPsiCantrips(build) ? psiAmpFor(request.name) : null
     const focusLeft = Math.max(0, (build.focusPoints ?? 0) - slots.focusUsed)
     const [ampOn, setAmpOn] = useState(false)
