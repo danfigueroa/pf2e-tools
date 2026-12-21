@@ -9,7 +9,7 @@ as graduações de cada nível depois do 1º, os efeitos de cada característica
 
 | Classe | Ramos | Verificadas | Pendentes | Divergentes | Conferências que divergem |
 | --- | ---: | ---: | ---: | ---: | --- |
-| Alchemist | 4 | 0 | 100 | 0 | — |
+| Alchemist | 4 | 60 | 40 | 0 | — |
 | Animist | 4 | 100 | 0 | 0 | — |
 | Barbarian | 10 | 200 | 20 | 0 | — |
 | Bard | 6 | 140 | 0 | 0 | — |
@@ -29,24 +29,21 @@ as graduações de cada nível depois do 1º, os efeitos de cada característica
 | Necromancer | 4 | 100 | 0 | 0 | — |
 | Oracle | 11 | 200 | 40 | 0 | — |
 | Psychic | 10 | 100 | 120 | 0 | — |
-| Ranger | 4 | 80 | 20 | 0 | — |
+| Ranger | 4 | 60 | 40 | 0 | — |
 | Rogue | 6 | 80 | 60 | 0 | graduação.defense.medium |
 | Runesmith | 0 | 20 | 0 | 0 | — |
 | Sorcerer | 18 | 120 | 260 | 0 | — |
 | Summoner | 15 | 240 | 80 | 0 | — |
 | Swashbuckler | 6 | 20 | 120 | 0 | agenda.skill |
-| Thaumaturge | 11 | 200 | 40 | 0 | — |
+| Thaumaturge | 11 | 240 | 0 | 0 | — |
 | Witch | 16 | 340 | 0 | 0 | — |
 | Wizard | 34 | 660 | 40 | 0 | — |
-| **Total** | 203 | 3462 | 1178 | 0 | |
+| **Total** | 203 | 3542 | 1098 | 0 | |
 
 ## Efeitos estáticos que o motor não calcula
 
 Cada linha mantém pendentes as células da classe a partir do nível indicado: é o trabalho de motor da P3.
 
-- **Alchemist**, nível 1: Alchemist: o app não calcula "Trained in alchemical bombs".
-- **Alchemist**, nível 7: Alchemical Weapon Expertise: o app não calcula "alchemical bombs → expert".
-- **Alchemist**, nível 15: Alchemical Weapon Mastery: o app não calcula "alchemical bombs → master".
 - **Sorcerer** (Elemental), nível 1: Elemental: o app não calcula "Cantrip: see Elemental Influences below".
 - **Sorcerer** (Elemental), nível 1: Elemental: o app não calcula "1st: see Elemental Influences below".
 - **Sorcerer** (Elemental), nível 1: Elemental: o app não calcula "3rd: see Elemental Influences below".
@@ -69,12 +66,11 @@ confirmar, uma a uma, que não mudam número fixo da ficha.
 - **Magus**: Aloof Firmament, Inexorable Iron, Laughing Shadow, Resurgent Maelstrom, Sparkling Targe, Starlit Span, Twisting Tree, Twofold Tine, Unfurling Brocade, Volatile Spark
 - **Oracle**: Nudge the Scales
 - **Psychic**: The Distant Grasp, The Infinite Eye, The Oscillating Wave, The Silent Whisper, The Tangible Dream, The Unbound Step
-- **Ranger**: Flurry
+- **Ranger**: Flurry, Vindicator: com arma favorecida simples ou ataque desarmado de dado menor que d6, você ganha Deadly Simplicity (War of Immortals pg. 64); anote-o como talento concedido.
 - **Rogue**: Avenger, Mastermind, Ruffian
 - **Sorcerer**: Aesir, Angelic, Demonic, Draconic, Elemental, Genie, Hag, Harrow, Imperial, Nymph, Phoenix, Shadow, Wyrmblessed
 - **Summoner**: Aberrant, Fey, Psychopomp, Undead
 - **Swashbuckler**: Battledancer, Braggart, Fencer, Gymnast, Rascal, Wit
-- **Thaumaturge**: Shield: o item escolhido não entra sozinho; adicione-o no Equipamento., Weapon: o item escolhido não entra sozinho; adicione-o no Equipamento.
 - **Wizard**: Improved Familiar Attunement, School of Thassilonian Rune Magic
 
 ## Divergências conhecidas
@@ -95,6 +91,7 @@ confirmar, uma a uma, que não mudam número fixo da ficha.
 - `Cleric|graduação.defense.light` (níveis 13, 14, 15, 16, 17, 18, 19, 20) (ramo `doctrine:doctrine-5`): Warpriest (Player Core pg. 112): a doutrina sobe armadura leve e média a expert no 13º, com o Divine Defense.
 - `Cleric|graduação.defense.medium` (níveis 13, 14, 15, 16, 17, 18, 19, 20) (ramo `doctrine:doctrine-5`): Warpriest (Player Core pg. 112): a doutrina sobe armadura leve e média a expert no 13º, com o Divine Defense.
 - `Rogue|graduação.defense.medium` (níveis 13, 14, 15, 16, 17, 18, 19, 20) (ramo `racket:racket-7`): Ruffian (Player Core pg. 166): treinado em armadura média, que vai a expert e a mestre junto com Light Armor Expertise (13º) e Light Armor Mastery (19º); a página da classe não fala da subclasse.
+- `Rogue|graduação.defense.medium` (níveis 13, 14, 15, 16, 17, 18, 19, 20) (ramo `racket:racket-10`): Avenger (War of Immortals pg. 58): treinado em armadura média, que vai a expert e a mestre junto com Light Armor Expertise (13º) e Light Armor Mastery (19º).
 
 ## Erros do catálogo publicado à espera da importação
 
