@@ -582,6 +582,101 @@ var EIDOLONS = {
   13: [72, "Swarm", [3, 0, 0, 0], ["nature", "survival"], "low-light vision", false, ["Swarm Form", "Sudden Shift", "Sickening Swarm"]]
 };
 
+// src/modules/character-builder/engine/classChoices.ts
+var CLASS_CHOICE_TYPES = {
+  "arcane-school": { className: "Wizard", label: tr("Escola arcana", "Arcane school"), feature: /arcane school/i },
+  bloodline: { className: "Sorcerer", label: tr("Linhagem", "Bloodline"), feature: /bloodline/i },
+  cause: { className: "Champion", label: tr("Causa", "Cause"), feature: /cause/i },
+  "conscious-mind": { className: "Psychic", label: tr("Mente consciente", "Conscious mind"), feature: /conscious mind/i },
+  "subconscious-mind": { className: "Psychic", label: tr("Mente subconsciente", "Subconscious mind"), feature: /subconscious mind/i },
+  doctrine: { className: "Cleric", label: tr("Doutrina", "Doctrine"), feature: /doctrine/i },
+  "druidic-order": { className: "Druid", label: tr("Ordem dru\xEDdica", "Druidic order"), feature: /order/i },
+  eidolon: { className: "Summoner", label: tr("Eidolon", "Eidolon"), feature: /eidolon/i },
+  "grim-fascination": { className: "Necromancer", label: tr("Fasc\xEDnio sombrio", "Grim fascination"), feature: /fascination/i },
+  "hunters-edge": { className: "Ranger", label: tr("Hunter's Edge", "Hunter's Edge"), feature: /hunter's edge/i },
+  "hybrid-study": { className: "Magus", label: tr("Estudo h\xEDbrido", "Hybrid study"), feature: /hybrid study/i },
+  implement: { className: "Thaumaturge", label: tr("Implemento", "Implement"), feature: /implement/i },
+  innovation: { className: "Inventor", label: tr("Inova\xE7\xE3o", "Innovation"), feature: /innovation/i },
+  instinct: { className: "Barbarian", label: tr("Instinto", "Instinct"), feature: /instinct/i },
+  methodology: { className: "Investigator", label: tr("Metodologia", "Methodology"), feature: /methodology/i },
+  muse: { className: "Bard", label: tr("Musa", "Muse"), feature: /muse/i },
+  mystery: { className: "Oracle", label: tr("Mist\xE9rio", "Mystery"), feature: /myster/i },
+  patron: { className: "Witch", label: tr("Patrono", "Patron"), feature: /patron/i },
+  practice: { className: "Animist", label: tr("Pr\xE1tica", "Practice"), feature: /practice/i },
+  racket: { className: "Rogue", label: tr("Racket", "Racket"), feature: /racket/i },
+  "research-field": { className: "Alchemist", label: tr("Campo de pesquisa", "Research field"), feature: /research field/i },
+  style: { className: "Swashbuckler", label: tr("Estilo", "Style"), feature: /style/i },
+  way: { className: "Gunslinger", label: tr("Caminho", "Way"), feature: /\bway\b/i },
+  // Player Core pg. 192: uma tese no 1º nível.
+  "arcane-thesis": { className: "Wizard", label: tr("Tese arcana", "Arcane thesis"), feature: /arcane thesis/i }
+};
+var COUNTED_CHOICE_TYPES = {
+  // War of Immortals pg. 28: "Select three ikons".
+  ikon: { className: "Exemplar", label: tr("Ikon", "Ikon"), steps: [{ feature: /ikons/i, count: 3 }] },
+  // War of Immortals pg. 28: Root, Dominion e Sovereignty Epithet, uma de cada.
+  epithet: { className: "Exemplar", label: tr("Ep\xEDteto", "Epithet"), steps: [
+    { feature: /^root epithet$/i, count: 1, sameLevel: true },
+    { feature: /^dominion epithet$/i, count: 1, sameLevel: true },
+    { feature: /^sovereignty epithet$/i, count: 1, sameLevel: true }
+  ] },
+  // Battlecry! pg. 21: folio com cinco táticas; Expert, Master e Legendary Tactician somam duas cada.
+  tactic: { className: "Commander", label: tr("T\xE1tica", "Tactic"), steps: [
+    { feature: /^tactics$/i, count: 5 },
+    { feature: /^expert tactician$/i, count: 2 },
+    { feature: /^master tactician$/i, count: 2 },
+    { feature: /^legendary tactician$/i, count: 2 }
+  ] },
+  // Impossible Magic pg. 43 (Runic Repertoire): 4 runas no 1º, 6 no 5º, 8 no 9º, 10 no 13º e 12 no 17º; runa até o nível.
+  "runesmith-rune": { className: "Runesmith", label: tr("Runa", "Rune"), upToLevel: true, steps: [
+    { level: 1, count: 4 },
+    { level: 5, count: 2 },
+    { level: 9, count: 2 },
+    { level: 13, count: 2 },
+    { level: 17, count: 2 }
+  ] },
+  // War of Immortals pg. 10: duas aparições; Third e Fourth Apparition somam uma cada (escolha das preparações diárias).
+  apparition: { className: "Animist", label: tr("Apari\xE7\xE3o", "Apparition"), steps: [
+    { feature: /^apparition attunement$/i, count: 2 },
+    { feature: /^third apparition$/i, count: 1 },
+    { feature: /^fourth apparition$/i, count: 1 }
+  ] }
+};
+var UNCOUNTED_CHOICE_TYPES = {
+  lesson: "Witch"
+};
+function classChoiceSlots(cls, options) {
+  if (!cls) return [];
+  const features = cls.class?.features ?? [];
+  const out = [];
+  for (const [type, spec] of Object.entries(CLASS_CHOICE_TYPES)) {
+    if (spec.className.toLowerCase() !== cls.name.toLowerCase()) continue;
+    const level = features.find((f) => spec.feature.test(f.name))?.level ?? 1;
+    const list = options.filter((o) => o.type === type);
+    if (list.length) out.push({ key: `class-choice:${type}`, type, level, label: spec.label, options: list });
+  }
+  for (const [type, spec] of Object.entries(COUNTED_CHOICE_TYPES)) {
+    if (spec.className.toLowerCase() !== cls.name.toLowerCase()) continue;
+    const list = options.filter((o) => o.type === type);
+    if (!list.length) continue;
+    let n = 0;
+    for (const step2 of spec.steps) {
+      const level = step2.level ?? (step2.feature ? features.find((f) => step2.feature.test(f.name))?.level : void 0);
+      if (level === void 0) continue;
+      const opts = step2.sameLevel ? list.filter((o) => o.level === level) : spec.upToLevel ? list.filter((o) => (o.level ?? 0) <= level) : list;
+      for (let i = 0; i < step2.count; i++) {
+        n++;
+        out.push({ key: `class-choice:${type}:${n}`, type, level, label: `${spec.label} ${n}`, options: opts.length ? opts : list, counted: true });
+      }
+    }
+  }
+  return out;
+}
+var SAVE_CHOICE_FEATURES = [
+  { name: /^path to perfection$/i, rank: 3 },
+  { name: /^second path to perfection$/i, rank: 3 },
+  { name: /^third path to perfection$/i, rank: 4 }
+];
+
 // src/modules/character-builder/engine/classArchetypes.ts
 var CLASS_ARCHETYPE = "class-archetype";
 var BLOODRAGER = "archetype:archetype-283";
@@ -636,9 +731,13 @@ var SUBCLASS_KEY_ATTRIBUTES = {
   "racket:racket-4": ["int", "wis", "cha"],
   [AVENGER]: ["str"]
 };
+var BATTLE_CREED = "doctrine:doctrine-6";
 var VINDICATION = "hunters-edge:hunters-edge-7";
 var DEITY_SUBCLASSES = /* @__PURE__ */ new Set([AVENGER, VINDICATION]);
-var chosenSubclasses = (choices) => new Set(Object.entries(choices).flatMap(([k, c]) => k.startsWith("class-choice:") && "id" in c ? [c.id] : []));
+var chosenSubclasses = (choices, className) => new Set(Object.entries(choices).flatMap(([k, c]) => {
+  const type = k.startsWith("class-choice:") ? k.slice(13) : void 0;
+  return type && "id" in c && CLASS_CHOICE_TYPES[type]?.className === className ? [c.id] : [];
+}));
 function subclassAdjustedClass(cls, subclasses) {
   if (!cls?.class) return cls;
   let c = cls.class;
@@ -646,6 +745,9 @@ function subclassAdjustedClass(cls, subclasses) {
   if (keys.length && c.keyAttribute?.length) c = { ...c, keyAttribute: [.../* @__PURE__ */ new Set([...c.keyAttribute, ...keys])] };
   if (subclasses.has(AVENGER) && cls.name === "Rogue") {
     c = { ...c, trainedSkills: { ...c.trainedSkills, additional: 3 }, features: (c.features ?? []).filter((f) => f.name !== "Surprise Attack") };
+  }
+  if (subclasses.has(BATTLE_CREED) && cls.name === "Cleric") {
+    c = { ...c, features: (c.features ?? []).filter((f) => f.name !== "Resolute Faith" && f.name !== "Miraculous Spell") };
   }
   if (subclasses.has(VINDICATION) && cls.name === "Ranger") {
     const fixed = (c.trainedSkills?.fixed ?? []).map((k) => k === "nature" ? "religion" : k);
@@ -660,6 +762,10 @@ var SUBCLASS_DEDICATIONS = {
   "innovation:innovation-4": { dedication: "feat:feat-7958", source: "Battlecry! pg. 64" },
   "way:way-5": { dedication: "feat:feat-3267", source: "Guns & Gears pg. 140" },
   "way:way-11": { dedication: "feat:feat-8772", source: "Guns & Gears pg. 140" }
+};
+var SUBCLASS_GRANTS = {
+  // Moderate Creed: "You gain Reactive Strike as a cleric feat" (Divine Mysteries pg. 272; Reactive Strike, Player Core pg. 144).
+  [BATTLE_CREED]: [{ id: "feat:feat-5832", level: 9, source: "Moderate Creed" }]
 };
 
 // src/modules/character-builder/engine/types.ts
@@ -4935,11 +5041,12 @@ function compileCasters(state, cls, ctx, pending, warnings, used) {
   }
   used.add("spell-tradition");
   const attribute = casting.attribute ?? ctx.keyAttribute ?? "int";
-  const perDay = Array.from({ length: 11 }, (_, r) => {
+  const battle = slug === "cleric" && subclasses.some((e) => e.id === BATTLE_CREED);
+  const perDay = battle ? battleHarbingerSlots(ctx.level) : Array.from({ length: 11 }, (_, r) => {
     const n = row.perDay[String(ctx.level)]?.[r] ?? 0;
     return Array.isArray(n) ? n[0] : n;
   });
-  const known = knownSpells(cls, type, tradition, perDay, ctx.level, row.source);
+  const known = knownSpells(cls, type, tradition, perDay, ctx.level, battle ? "Divine Mysteries pg. 272" : row.source);
   const granted = [];
   if (type === "spontaneous") {
     for (const sub of ctx.subclasses ?? []) {
@@ -5033,7 +5140,7 @@ function compileCasters(state, cls, ctx, pending, warnings, used) {
     caster.signatureRanks = castableRanks(caster);
     resolveSignatures(caster, state, ctx.spells, warnings, /unlimited signature/i.test(signatureFeature?.name ?? ""));
   }
-  const font = slug === "cleric" ? divineFont(caster, state, ctx.deity, ctx.level, ctx.taken ?? [], ctx.spells, pending, warnings, used) : void 0;
+  const font = battle ? battleFont(caster, ctx.level, warnings) : slug === "cleric" ? divineFont(caster, state, ctx.deity, ctx.level, ctx.taken ?? [], ctx.spells, pending, warnings, used) : void 0;
   if (animist) {
     const apparition = {
       ...caster,
@@ -5110,6 +5217,45 @@ function resolveSignatures(caster, state, spells, warnings, unlimited = false) {
     const entry2 = spells?.(id);
     caster.signatures.push({ id, learnedRank: learned, ranks: castableRanks(caster).filter((r) => r >= (entry2?.spell?.rank ?? entry2?.level ?? learned)) });
   }
+}
+function battleHarbingerSlots(level) {
+  const perDay = Array(11).fill(0);
+  perDay[0] = 5;
+  if (level <= 4) {
+    perDay[1] = level === 1 ? 1 : 2;
+    if (level >= 3) perDay[2] = level === 3 ? 1 : 2;
+    return perDay;
+  }
+  const top = Math.min(9, Math.ceil(level / 2));
+  perDay[top] = 2;
+  perDay[top - 1] = 2;
+  return perDay;
+}
+function battleFont(caster, level, warnings) {
+  const rank = castableRanks(caster).at(-1);
+  if (!rank) return;
+  const count = level >= 15 ? 6 : level >= 5 ? 5 : 4;
+  const perDay = caster.perDay.map((_, r) => r === rank ? count : 0);
+  const allowed = ["spell:spell-1447", "spell:spell-1451"];
+  warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref: "spells:class:font", message: tr(
+    "Battle font: as auras de batalha (bane e bless) usam a CD de classe, n\xE3o a de magia (Divine Mysteries pg. 272).",
+    "Battle font: battle auras (bane and bless) use your class DC, not your spell DC (Divine Mysteries pg. 272)."
+  ) });
+  return {
+    key: "class:font",
+    name: "Battle Font",
+    attribute: caster.attribute,
+    tradition: caster.tradition,
+    type: "prepared",
+    spellbook: false,
+    rank: caster.rank,
+    dc: caster.dc,
+    attack: caster.attack,
+    perDay,
+    source: "Divine Mysteries pg. 272",
+    restricted: { kind: "font", perDay, optionsByRank: { [rank]: allowed } },
+    accessible: allowed
+  };
 }
 function divineFont(caster, state, deity, level, taken, spells, pending, warnings, used) {
   const key = "class-divine-font";
@@ -6426,101 +6572,6 @@ function itemMatches(entry2, filter) {
 }
 var grantInventoryKey = (choiceKey2) => `grant:${choiceKey2.toLowerCase().replace(/[^a-z0-9:_-]+/g, ":")}`.slice(0, 60);
 
-// src/modules/character-builder/engine/classChoices.ts
-var CLASS_CHOICE_TYPES = {
-  "arcane-school": { className: "Wizard", label: tr("Escola arcana", "Arcane school"), feature: /arcane school/i },
-  bloodline: { className: "Sorcerer", label: tr("Linhagem", "Bloodline"), feature: /bloodline/i },
-  cause: { className: "Champion", label: tr("Causa", "Cause"), feature: /cause/i },
-  "conscious-mind": { className: "Psychic", label: tr("Mente consciente", "Conscious mind"), feature: /conscious mind/i },
-  "subconscious-mind": { className: "Psychic", label: tr("Mente subconsciente", "Subconscious mind"), feature: /subconscious mind/i },
-  doctrine: { className: "Cleric", label: tr("Doutrina", "Doctrine"), feature: /doctrine/i },
-  "druidic-order": { className: "Druid", label: tr("Ordem dru\xEDdica", "Druidic order"), feature: /order/i },
-  eidolon: { className: "Summoner", label: tr("Eidolon", "Eidolon"), feature: /eidolon/i },
-  "grim-fascination": { className: "Necromancer", label: tr("Fasc\xEDnio sombrio", "Grim fascination"), feature: /fascination/i },
-  "hunters-edge": { className: "Ranger", label: tr("Hunter's Edge", "Hunter's Edge"), feature: /hunter's edge/i },
-  "hybrid-study": { className: "Magus", label: tr("Estudo h\xEDbrido", "Hybrid study"), feature: /hybrid study/i },
-  implement: { className: "Thaumaturge", label: tr("Implemento", "Implement"), feature: /implement/i },
-  innovation: { className: "Inventor", label: tr("Inova\xE7\xE3o", "Innovation"), feature: /innovation/i },
-  instinct: { className: "Barbarian", label: tr("Instinto", "Instinct"), feature: /instinct/i },
-  methodology: { className: "Investigator", label: tr("Metodologia", "Methodology"), feature: /methodology/i },
-  muse: { className: "Bard", label: tr("Musa", "Muse"), feature: /muse/i },
-  mystery: { className: "Oracle", label: tr("Mist\xE9rio", "Mystery"), feature: /myster/i },
-  patron: { className: "Witch", label: tr("Patrono", "Patron"), feature: /patron/i },
-  practice: { className: "Animist", label: tr("Pr\xE1tica", "Practice"), feature: /practice/i },
-  racket: { className: "Rogue", label: tr("Racket", "Racket"), feature: /racket/i },
-  "research-field": { className: "Alchemist", label: tr("Campo de pesquisa", "Research field"), feature: /research field/i },
-  style: { className: "Swashbuckler", label: tr("Estilo", "Style"), feature: /style/i },
-  way: { className: "Gunslinger", label: tr("Caminho", "Way"), feature: /\bway\b/i },
-  // Player Core pg. 192: uma tese no 1º nível.
-  "arcane-thesis": { className: "Wizard", label: tr("Tese arcana", "Arcane thesis"), feature: /arcane thesis/i }
-};
-var COUNTED_CHOICE_TYPES = {
-  // War of Immortals pg. 28: "Select three ikons".
-  ikon: { className: "Exemplar", label: tr("Ikon", "Ikon"), steps: [{ feature: /ikons/i, count: 3 }] },
-  // War of Immortals pg. 28: Root, Dominion e Sovereignty Epithet, uma de cada.
-  epithet: { className: "Exemplar", label: tr("Ep\xEDteto", "Epithet"), steps: [
-    { feature: /^root epithet$/i, count: 1, sameLevel: true },
-    { feature: /^dominion epithet$/i, count: 1, sameLevel: true },
-    { feature: /^sovereignty epithet$/i, count: 1, sameLevel: true }
-  ] },
-  // Battlecry! pg. 21: folio com cinco táticas; Expert, Master e Legendary Tactician somam duas cada.
-  tactic: { className: "Commander", label: tr("T\xE1tica", "Tactic"), steps: [
-    { feature: /^tactics$/i, count: 5 },
-    { feature: /^expert tactician$/i, count: 2 },
-    { feature: /^master tactician$/i, count: 2 },
-    { feature: /^legendary tactician$/i, count: 2 }
-  ] },
-  // Impossible Magic pg. 43 (Runic Repertoire): 4 runas no 1º, 6 no 5º, 8 no 9º, 10 no 13º e 12 no 17º; runa até o nível.
-  "runesmith-rune": { className: "Runesmith", label: tr("Runa", "Rune"), upToLevel: true, steps: [
-    { level: 1, count: 4 },
-    { level: 5, count: 2 },
-    { level: 9, count: 2 },
-    { level: 13, count: 2 },
-    { level: 17, count: 2 }
-  ] },
-  // War of Immortals pg. 10: duas aparições; Third e Fourth Apparition somam uma cada (escolha das preparações diárias).
-  apparition: { className: "Animist", label: tr("Apari\xE7\xE3o", "Apparition"), steps: [
-    { feature: /^apparition attunement$/i, count: 2 },
-    { feature: /^third apparition$/i, count: 1 },
-    { feature: /^fourth apparition$/i, count: 1 }
-  ] }
-};
-var UNCOUNTED_CHOICE_TYPES = {
-  lesson: "Witch"
-};
-function classChoiceSlots(cls, options) {
-  if (!cls) return [];
-  const features = cls.class?.features ?? [];
-  const out = [];
-  for (const [type, spec] of Object.entries(CLASS_CHOICE_TYPES)) {
-    if (spec.className.toLowerCase() !== cls.name.toLowerCase()) continue;
-    const level = features.find((f) => spec.feature.test(f.name))?.level ?? 1;
-    const list = options.filter((o) => o.type === type);
-    if (list.length) out.push({ key: `class-choice:${type}`, type, level, label: spec.label, options: list });
-  }
-  for (const [type, spec] of Object.entries(COUNTED_CHOICE_TYPES)) {
-    if (spec.className.toLowerCase() !== cls.name.toLowerCase()) continue;
-    const list = options.filter((o) => o.type === type);
-    if (!list.length) continue;
-    let n = 0;
-    for (const step2 of spec.steps) {
-      const level = step2.level ?? (step2.feature ? features.find((f) => step2.feature.test(f.name))?.level : void 0);
-      if (level === void 0) continue;
-      const opts = step2.sameLevel ? list.filter((o) => o.level === level) : spec.upToLevel ? list.filter((o) => (o.level ?? 0) <= level) : list;
-      for (let i = 0; i < step2.count; i++) {
-        n++;
-        out.push({ key: `class-choice:${type}:${n}`, type, level, label: `${spec.label} ${n}`, options: opts.length ? opts : list, counted: true });
-      }
-    }
-  }
-  return out;
-}
-var SAVE_CHOICE_FEATURES = [
-  { name: /^path to perfection$/i, rank: 3 },
-  { name: /^second path to perfection$/i, rank: 3 },
-  { name: /^third path to perfection$/i, rank: 4 }
-];
-
 // src/modules/character-builder/engine/compile.ts
 var CLASS_DC_RANK = 1;
 var RANK_NAME = {
@@ -6613,7 +6664,7 @@ function mythicDestinyWarnings(state, taken, level, warnings) {
     ) });
   }
 }
-var MODELED_SUBCLASS_DEDICATIONS = /* @__PURE__ */ new Set(["feat:feat-7232", "feat:feat-7256"]);
+var MODELED_SUBCLASS_DEDICATIONS = /* @__PURE__ */ new Set(["feat:feat-7232", "feat:feat-7256", "feat:feat-7505"]);
 var UNCALCULATED_VARIANTS = [
   ["pwl", "Proficiency without Level", "GM Core pg. 85"],
   ["dualClass", "Dual-Class PCs", "Gamemastery Guide pg. 192"],
@@ -6626,7 +6677,20 @@ var SUBCLASS_PROFICIENCIES = {
   [AVENGER]: [{ target: "medium", rank: 1 }]
 };
 var DOCTRINE_SUPPLEMENT = {
-  "doctrine:doctrine-5": [{ level: 13, requires: "divine defense", proficiencies: [{ target: "light", rank: 2 }, { target: "medium", rank: 2 }] }]
+  "doctrine:doctrine-5": [{ level: 13, requires: "divine defense", proficiencies: [{ target: "light", rank: 2 }, { target: "medium", rank: 2 }] }],
+  // Battle Harbinger, Initial Creed: "At 13th level when you gain the Divine Defense class feature, you also gain expert
+  // proficiency in light and medium armor" (Divine Mysteries pg. 272).
+  "doctrine:doctrine-6": [{ level: 13, requires: "divine defense", proficiencies: [{ target: "light", rank: 2 }, { target: "medium", rank: 2 }] }]
+};
+var DOCTRINE_STEPS = {
+  "doctrine:doctrine-6": [
+    { level: 1, proficiencies: [{ target: "light", rank: 1 }, { target: "medium", rank: 1 }, { target: "fortitude", rank: 2 }, { target: "martial", rank: 1 }] },
+    { level: 5, proficiencies: [{ target: "deity-weapon", rank: 2 }, { target: "martial", rank: 2 }, { target: "simple", rank: 2 }, { target: "unarmed", rank: 2 }, { target: "classDC", rank: 2 }] },
+    { level: 11, proficiencies: [{ target: "spell", rank: 2 }] },
+    { level: 13, proficiencies: [{ target: "deity-weapon", rank: 3 }, { target: "fortitude", rank: 3 }] },
+    { level: 15, proficiencies: [{ target: "classDC", rank: 3 }, { target: "will", rank: 3 }] },
+    { level: 19, proficiencies: [{ target: "light", rank: 3 }, { target: "medium", rank: 3 }, { target: "unarmored", rank: 3 }, { target: "classDC", rank: 4 }] }
+  ]
 };
 var OWNED_SUPPLEMENT = {
   "class-feature:class-feature-736": [{
@@ -6689,7 +6753,7 @@ function compileSnapshot(state, baseCtx) {
   const archetypeId = selectedClassArchetype(choice, baseClass);
   const spec = archetypeId ? CLASS_ARCHETYPES[archetypeId] : void 0;
   const archetype = rules.get(archetypeId);
-  const subclassIds = chosenSubclasses(state.choices);
+  const subclassIds = chosenSubclasses(state.choices, baseClass?.name);
   const cls = subclassAdjustedClass(adjustedClass(baseClass, archetypeId), subclassIds);
   if (archetypeId) {
     used.add(CLASS_ARCHETYPE);
@@ -6809,6 +6873,13 @@ function compileSnapshot(state, baseCtx) {
   };
   if (archetypeId === RUNELORD) grant(ADVANCED_SCHOOL_SPELL, 8, "Runelord");
   if (archetypeId === PALATINE_DETECTIVE) grant(QUICK_IDENTIFICATION, 1, "Esoterica");
+  for (const id of subclassIds) for (const g of SUBCLASS_GRANTS[id] ?? []) if (g.level <= level) grant(g.id, g.level, g.source);
+  if (subclassIds.has(BATTLE_CREED) && cls?.name === "Cleric") {
+    warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref: "class-deity", message: tr(
+      "Battle Harbinger: com arma favorecida simples ou ataque desarmado, voc\xEA ganha Deadly Simplicity (Divine Mysteries pg. 272); anote-o como talento concedido.",
+      "Battle Harbinger: with a simple favored weapon or an unarmed attack, you gain Deadly Simplicity (Divine Mysteries pg. 272); add it as a granted feat."
+    ) });
+  }
   const classChoices = classChoiceSlots(cls, ctx.classOptions ?? []).map((slot) => {
     const raw = state.choices[slot.key];
     const fixed = spec?.subclass.startsWith(slot.type + ":") ? spec.subclass : void 0;
@@ -6841,8 +6912,9 @@ function compileSnapshot(state, baseCtx) {
         has.add(entry2.name.toLowerCase());
         for (const p2 of SUBCLASS_PROFICIENCIES[entry2.id] ?? []) upgrade(p2.target, p2.rank);
         if (slot.type === "doctrine") {
-          if (entry2.doctrine?.steps?.length) {
-            for (const stepDef of entry2.doctrine.steps) if (stepDef.level <= level) for (const p2 of stepDef.proficiencies) upgrade(p2.target, p2.rank);
+          const steps = DOCTRINE_STEPS[entry2.id] ?? entry2.doctrine?.steps;
+          if (steps?.length) {
+            for (const stepDef of steps) if (stepDef.level <= level) for (const p2 of stepDef.proficiencies) upgrade(p2.target, p2.rank);
             for (const extra of DOCTRINE_SUPPLEMENT[entry2.id] ?? []) {
               if (extra.level <= level && has.has(extra.requires)) for (const p2 of extra.proficiencies) upgrade(p2.target, p2.rank);
             }
@@ -8084,7 +8156,7 @@ function needsOf(state, core, mesaRules, extra = {}) {
     references: [.../* @__PURE__ */ new Set([
       ...chosenRuleIds(state),
       ...extra.references ?? [],
-      ...[...chosenSubclasses(state.choices)].flatMap((id) => SUBCLASS_DEDICATIONS[id] ? [SUBCLASS_DEDICATIONS[id].dedication] : [])
+      ...[...chosenSubclasses(state.choices, cls?.name)].flatMap((id) => [...SUBCLASS_DEDICATIONS[id] ? [SUBCLASS_DEDICATIONS[id].dedication] : [], ...(SUBCLASS_GRANTS[id] ?? []).map((g) => g.id)])
     ])].sort(),
     className: cls?.name,
     ancestryName: anc?.name,

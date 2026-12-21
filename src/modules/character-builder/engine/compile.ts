@@ -22,7 +22,7 @@ import { archetypeFamily, compileFeats, featHistory, ownedPredicate, rankTarget,
 import type { PrereqContext } from './prereqs'
 import { checkSpellChoices, compileArchetypeCasters, compileCasters, compileFocus, compileInnate, CLASS_FOCUS, focusGrants, focusPoolExtras, FOCUS_TRADITION_CHOICE, type FocusInfo } from './spells'
 import {
-    ADVANCED_SCHOOL_SPELL, adjustedClass, archetypeOfSubclass, AVENGER, BLOODRAGER, chosenSubclasses, DEITY_SUBCLASSES, subclassAdjustedClass, SUBCLASS_DEDICATIONS, VINDICATION, CLASS_ARCHETYPE, CLASS_ARCHETYPES, PALATINE_DETECTIVE,
+    ADVANCED_SCHOOL_SPELL, adjustedClass, archetypeOfSubclass, AVENGER, BATTLE_CREED, BLOODRAGER, chosenSubclasses, DEITY_SUBCLASSES, subclassAdjustedClass, SUBCLASS_DEDICATIONS, SUBCLASS_GRANTS, VINDICATION, CLASS_ARCHETYPE, CLASS_ARCHETYPES, PALATINE_DETECTIVE,
     QUICK_IDENTIFICATION, RUNELORD, selectedClassArchetype, WAR_MAGE,
 } from './classArchetypes'
 import { armorClass, BULK_LIMIT_BONUS, compileEquipment, GROUP_FEATURES } from './equipment'
@@ -149,7 +149,7 @@ function mythicDestinyWarnings(state: BuildState, taken: TakenFeat[], level: num
 
 
 /** Dedicações de arquétipo de classe por subclasse cujos ajustes o motor aplica (sem o aviso genérico). */
-const MODELED_SUBCLASS_DEDICATIONS = new Set(['feat:feat-7232', 'feat:feat-7256'])
+const MODELED_SUBCLASS_DEDICATIONS = new Set(['feat:feat-7232', 'feat:feat-7256', 'feat:feat-7505'])
 
 /** Variantes oferecidas em MesaRules que o motor ainda não aplica. */
 const UNCALCULATED_VARIANTS: [VariantKey, string, string][] = [
@@ -176,6 +176,25 @@ const SUBCLASS_PROFICIENCIES: Record<string, { target: string; rank: Rank }[]> =
  */
 const DOCTRINE_SUPPLEMENT: Record<string, { level: number; requires: string; proficiencies: { target: string; rank: Rank }[] }[]> = {
     'doctrine:doctrine-5': [{ level: 13, requires: 'divine defense', proficiencies: [{ target: 'light', rank: 2 }, { target: 'medium', rank: 2 }] }],
+    // Battle Harbinger, Initial Creed: "At 13th level when you gain the Divine Defense class feature, you also gain expert
+    // proficiency in light and medium armor" (Divine Mysteries pg. 272).
+    'doctrine:doctrine-6': [{ level: 13, requires: 'divine defense', proficiencies: [{ target: 'light', rank: 2 }, { target: 'medium', rank: 2 }] }],
+}
+
+/**
+ * Degraus da doutrina que o catálogo não estrutura (os passos da Battle Creed vêm vazios: o texto diz "creed"). Battle
+ * Harbinger (Divine Mysteries pg. 272): Initial (1º), Lesser (5º), Greater (11º), Major (13º), True (15º) e Final (19º)
+ * Creed; o Moderate (9º) dá o Reactive Strike, concedido abaixo.
+ */
+const DOCTRINE_STEPS: Record<string, { level: number; proficiencies: { target: string; rank: Rank }[] }[]> = {
+    'doctrine:doctrine-6': [
+        { level: 1, proficiencies: [{ target: 'light', rank: 1 }, { target: 'medium', rank: 1 }, { target: 'fortitude', rank: 2 }, { target: 'martial', rank: 1 }] },
+        { level: 5, proficiencies: [{ target: 'deity-weapon', rank: 2 }, { target: 'martial', rank: 2 }, { target: 'simple', rank: 2 }, { target: 'unarmed', rank: 2 }, { target: 'classDC', rank: 2 }] },
+        { level: 11, proficiencies: [{ target: 'spell', rank: 2 }] },
+        { level: 13, proficiencies: [{ target: 'deity-weapon', rank: 3 }, { target: 'fortitude', rank: 3 }] },
+        { level: 15, proficiencies: [{ target: 'classDC', rank: 3 }, { target: 'will', rank: 3 }] },
+        { level: 19, proficiencies: [{ target: 'light', rank: 3 }, { target: 'medium', rank: 3 }, { target: 'unarmored', rank: 3 }, { target: 'classDC', rank: 4 }] },
+    ],
 }
 
 /**
@@ -237,7 +256,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     const archetypeId = selectedClassArchetype(choice, baseClass)
     const spec = archetypeId ? CLASS_ARCHETYPES[archetypeId] : undefined
     const archetype = rules.get(archetypeId)
-    const subclassIds = chosenSubclasses(state.choices)
+    const subclassIds = chosenSubclasses(state.choices, baseClass?.name)
     const cls = subclassAdjustedClass(adjustedClass(baseClass, archetypeId), subclassIds)
     if (archetypeId) {
         used.add(CLASS_ARCHETYPE)
@@ -379,6 +398,12 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     if (archetypeId === RUNELORD) grant(ADVANCED_SCHOOL_SPELL, 8, 'Runelord')
     // Divine Mysteries pg. 288 (Esoterica): "you gain the Quick Identification skill feat".
     if (archetypeId === PALATINE_DETECTIVE) grant(QUICK_IDENTIFICATION, 1, 'Esoterica')
+    for (const id of subclassIds) for (const g of SUBCLASS_GRANTS[id] ?? []) if (g.level <= level) grant(g.id, g.level, g.source)
+    if (subclassIds.has(BATTLE_CREED) && cls?.name === 'Cleric') {
+        warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: 'class-deity', message: tr(
+            'Battle Harbinger: com arma favorecida simples ou ataque desarmado, você ganha Deadly Simplicity (Divine Mysteries pg. 272); anote-o como talento concedido.',
+            'Battle Harbinger: with a simple favored weapon or an unarmed attack, you gain Deadly Simplicity (Divine Mysteries pg. 272); add it as a granted feat.') })
+    }
     // A subclasse entra como concessão, com efeitos e escolhas filhas.
     const classChoices: Compiled['classChoices'] = classChoiceSlots(cls, ctx.classOptions ?? []).map((slot) => {
         const raw = state.choices[slot.key]
@@ -406,8 +431,9 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
                 for (const p of SUBCLASS_PROFICIENCIES[entry.id] ?? []) upgrade(p.target, p.rank)
                 if (slot.type === 'doctrine') {
                     // Degraus da doutrina até o nível atual (Player Core pg. 112); sem dados derivados, avisa.
-                    if (entry.doctrine?.steps?.length) {
-                        for (const stepDef of entry.doctrine.steps) if (stepDef.level <= level) for (const p of stepDef.proficiencies) upgrade(p.target, p.rank)
+                    const steps = DOCTRINE_STEPS[entry.id] ?? entry.doctrine?.steps
+                    if (steps?.length) {
+                        for (const stepDef of steps) if (stepDef.level <= level) for (const p of stepDef.proficiencies) upgrade(p.target, p.rank)
                         for (const extra of DOCTRINE_SUPPLEMENT[entry.id] ?? []) {
                             if (extra.level <= level && has.has(extra.requires)) for (const p of extra.proficiencies) upgrade(p.target, p.rank)
                         }

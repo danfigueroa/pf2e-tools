@@ -7,7 +7,7 @@ import { APPARITIONS, APPARITION_CASTER, apparitionSpellId } from './animist'
 // - Foco (Player Core pg. 298): pool = número de magias de foco que gastam ponto, até 3; truques de foco não contam.
 //   Magias de foco e truques são elevados à metade do nível, arredondada para cima.
 import { innateGrants } from './innateSupplement'
-import { BLOODRAGER, CLASS_ARCHETYPES } from './classArchetypes'
+import { BATTLE_CREED, BLOODRAGER, CLASS_ARCHETYPES } from './classArchetypes'
 import { FOCUS_GRANTS } from './focusGrants.gen'
 import { tr } from '../../../i18n'
 import type { BuildState, CasterChoices } from '../types'
@@ -351,11 +351,12 @@ export function compileCasters(state: BuildState, cls: RuleEntry | undefined, ct
     used.add('spell-tradition')
     const attribute = casting.attribute ?? ctx.keyAttribute ?? 'int'
     // Sempre do rank 0 ao 10 (a tabela do Magus e do Summoner para no 9).
-    const perDay = Array.from({ length: 11 }, (_, r) => {
+    const battle = slug === 'cleric' && subclasses.some((e) => e.id === BATTLE_CREED)
+    const perDay = battle ? battleHarbingerSlots(ctx.level) : Array.from({ length: 11 }, (_, r) => {
         const n = row.perDay[String(ctx.level)]?.[r] ?? 0
         return Array.isArray(n) ? n[0] : n
     })
-    const known = knownSpells(cls, type, tradition, perDay, ctx.level, row.source)
+    const known = knownSpells(cls, type, tradition, perDay, ctx.level, battle ? 'Divine Mysteries pg. 272' : row.source)
     // Magias da subclasse no repertório, rank a rank, quando a classe já conjura aquele rank (Player Core 2 pg. 134 e 149).
     const granted: NonNullable<Caster['granted']> = []
     if (type === 'spontaneous') {
@@ -439,7 +440,8 @@ export function compileCasters(state: BuildState, cls: RuleEntry | undefined, ct
         caster.signatureRanks = castableRanks(caster)
         resolveSignatures(caster, state, ctx.spells, warnings, /unlimited signature/i.test(signatureFeature?.name ?? ''))
     }
-    const font = slug === 'cleric' ? divineFont(caster, state, ctx.deity, ctx.level, ctx.taken ?? [], ctx.spells, pending, warnings, used) : undefined
+    const font = battle ? battleFont(caster, ctx.level, warnings)
+        : slug === 'cleric' ? divineFont(caster, state, ctx.deity, ctx.level, ctx.taken ?? [], ctx.spells, pending, warnings, used) : undefined
     if (animist) {
         const apparition: Caster = {
             ...caster, key: APPARITION_CASTER, name: 'Animist Apparition', type: 'spontaneous', accessible: [],
@@ -503,6 +505,44 @@ function resolveSignatures(caster: Caster, state: BuildState, spells: ((id: stri
         used.add(learned)
         const entry = spells?.(id)
         caster.signatures.push({ id, learnedRank: learned, ranks: castableRanks(caster).filter((r) => r >= (entry?.spell?.rank ?? entry?.level ?? learned)) })
+    }
+}
+
+/**
+ * Battle Harbinger Spells per Day (Divine Mysteries pg. 272): cinco truques; um espaço de 1º no 1º nível e dois no 2º,
+ * mais um de 2º no 3º e dois no 4º; dali em diante dois espaços em cada um dos dois ranks mais altos, até o 9º.
+ */
+export function battleHarbingerSlots(level: number): number[] {
+    const perDay = Array<number>(11).fill(0)
+    perDay[0] = 5
+    if (level <= 4) {
+        perDay[1] = level === 1 ? 1 : 2
+        if (level >= 3) perDay[2] = level === 3 ? 1 : 2
+        return perDay
+    }
+    const top = Math.min(9, Math.ceil(level / 2))
+    perDay[top] = 2
+    perDay[top - 1] = 2
+    return perDay
+}
+
+/**
+ * Battle font (Divine Mysteries pg. 272): no lugar de heal ou harm, 4 espaços (5 no 5º, 6 no 15º) do rank mais alto,
+ * só para bane ou bless.
+ */
+function battleFont(caster: Caster, level: number, warnings: Warning[]): Caster | undefined {
+    const rank = castableRanks(caster).at(-1)
+    if (!rank) return
+    const count = level >= 15 ? 6 : level >= 5 ? 5 : 4
+    const perDay = caster.perDay.map((_, r) => r === rank ? count : 0)
+    const allowed = ['spell:spell-1447', 'spell:spell-1451']
+    warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: 'spells:class:font', message: tr(
+        'Battle font: as auras de batalha (bane e bless) usam a CD de classe, não a de magia (Divine Mysteries pg. 272).',
+        'Battle font: battle auras (bane and bless) use your class DC, not your spell DC (Divine Mysteries pg. 272).') })
+    return {
+        key: 'class:font', name: 'Battle Font', attribute: caster.attribute, tradition: caster.tradition,
+        type: 'prepared', spellbook: false, rank: caster.rank, dc: caster.dc, attack: caster.attack, perDay,
+        source: 'Divine Mysteries pg. 272', restricted: { kind: 'font', perDay, optionsByRank: { [rank]: allowed } }, accessible: allowed,
     }
 }
 

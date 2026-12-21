@@ -2,6 +2,7 @@
 // Cada vínculo usa o id da entrada da AON, inclusive quando o instinto tem o mesmo nome do arquétipo.
 import type { Choice } from '../types'
 import type { AttributeKey, RuleEntry } from '../rules/types'
+import { CLASS_CHOICE_TYPES } from './classChoices'
 
 export const CLASS_ARCHETYPE = 'class-archetype'
 export const BLOODRAGER = 'archetype:archetype-283'
@@ -76,15 +77,21 @@ export const SUBCLASS_KEY_ATTRIBUTES: Record<string, AttributeKey[]> = {
     [AVENGER]: ['str'],
 }
 
+/** Battle Harbinger (Divine Mysteries pg. 272): a doutrina Battle Creed faz do Cleric o arquétipo de classe. */
+export const BATTLE_CREED = 'doctrine:doctrine-6'
+
 /** Vindicator (War of Immortals pg. 64): o hunter's edge Vindication faz do Ranger o arquétipo de classe. */
 export const VINDICATION = 'hunters-edge:hunters-edge-7'
 
 /** Subclasse que exige uma divindade, como a característica Deity do Cleric ("You must choose a deity"). */
 export const DEITY_SUBCLASSES = new Set([AVENGER, VINDICATION])
 
-/** Subclasses escolhidas no estado (`class-choice:<tipo>`). */
-export const chosenSubclasses = (choices: Record<string, Choice>) =>
-    new Set(Object.entries(choices).flatMap(([k, c]) => (k.startsWith('class-choice:') && 'id' in c ? [c.id] : [])))
+/** Subclasses escolhidas no estado (`class-choice:<tipo>`), só as do tipo da classe: uma escolha de outra classe fica guardada sem valer. */
+export const chosenSubclasses = (choices: Record<string, Choice>, className: string | undefined) =>
+    new Set(Object.entries(choices).flatMap(([k, c]) => {
+        const type = k.startsWith('class-choice:') ? k.slice(13) : undefined
+        return type && 'id' in c && CLASS_CHOICE_TYPES[type]?.className === className ? [c.id] : []
+    }))
 
 /** Ajustes da subclasse no retrato da classe: atributo-chave e, nos arquétipos de classe por subclasse, perícias e características. */
 export function subclassAdjustedClass(cls: RuleEntry | undefined, subclasses: Set<string>): RuleEntry | undefined {
@@ -96,6 +103,10 @@ export function subclassAdjustedClass(cls: RuleEntry | undefined, subclasses: Se
         // "trained in Intimidation, Religion, Stealth, the divine skill … and … 3 plus your Intelligence modifier, instead of
         // your normal starting skill proficiencies"; "You do not gain the surprise attack class feature".
         c = { ...c, trainedSkills: { ...c.trainedSkills, additional: 3 }, features: (c.features ?? []).filter((f) => f.name !== 'Surprise Attack') }
+    }
+    if (subclasses.has(BATTLE_CREED) && cls.name === 'Cleric') {
+        // "You don't gain the Resolute Faith class feature. You don't gain the Miraculous Spell class feature."
+        c = { ...c, features: (c.features ?? []).filter((f) => f.name !== 'Resolute Faith' && f.name !== 'Miraculous Spell') }
     }
     if (subclasses.has(VINDICATION) && cls.name === 'Ranger') {
         // "You are trained in Religion instead of Nature."
@@ -117,4 +128,10 @@ export const SUBCLASS_DEDICATIONS: Record<string, { dedication: string; source: 
     'innovation:innovation-4': { dedication: 'feat:feat-7958', source: 'Battlecry! pg. 64' },
     'way:way-5': { dedication: 'feat:feat-3267', source: 'Guns & Gears pg. 140' },
     'way:way-11': { dedication: 'feat:feat-8772', source: 'Guns & Gears pg. 140' },
+}
+
+/** Talentos que a subclasse concede em certo nível, fora das listas da classe (carregados pelas referências do catálogo). */
+export const SUBCLASS_GRANTS: Record<string, { id: string; level: number; source: string }[]> = {
+    // Moderate Creed: "You gain Reactive Strike as a cleric feat" (Divine Mysteries pg. 272; Reactive Strike, Player Core pg. 144).
+    [BATTLE_CREED]: [{ id: 'feat:feat-5832', level: 9, source: 'Moderate Creed' }],
 }

@@ -10,7 +10,7 @@ import { buildRulesIndex } from './rulesIndex'
 import { compileBuild } from './compile'
 import { exportBuild } from './export'
 import { variantFlags } from './slots'
-import { chosenSubclasses, CLASS_ARCHETYPE, selectedClassArchetype, SUBCLASS_DEDICATIONS } from './classArchetypes'
+import { chosenSubclasses, CLASS_ARCHETYPE, selectedClassArchetype, SUBCLASS_DEDICATIONS, SUBCLASS_GRANTS } from './classArchetypes'
 import { chosenRuleIds } from '../remaster'
 import { adoptedAncestries, versatileParent } from './ancestryAccess'
 
@@ -104,7 +104,7 @@ export function needsOf(state: BuildState, core: CoreLists, mesaRules: MesaRules
     return {
         // A dedicação que a subclasse exige no 2º nível (Vindicator, Battle Harbinger…) vem com a lista dela, para o botão de escolher.
         references: [...new Set([...chosenRuleIds(state), ...(extra.references ?? []),
-            ...[...chosenSubclasses(state.choices)].flatMap((id) => (SUBCLASS_DEDICATIONS[id] ? [SUBCLASS_DEDICATIONS[id].dedication] : []))])].sort(),
+            ...[...chosenSubclasses(state.choices, cls?.name)].flatMap((id) => [...(SUBCLASS_DEDICATIONS[id] ? [SUBCLASS_DEDICATIONS[id].dedication] : []), ...(SUBCLASS_GRANTS[id] ?? []).map((g) => g.id)])])].sort(),
         className: cls?.name, ancestryName: anc?.name, versatileHeritage: her && !her.heritage?.ancestry ? her.name : undefined,
         extraAncestries: adoptedAncestries(state, (id) => core.ancestries.find((a) => a.id === id)),
         mythic: variantFlags(state, mesaRules ?? undefined).mythic, archetypes: [...archetypes].sort(),
