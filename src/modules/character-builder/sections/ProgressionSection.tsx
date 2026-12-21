@@ -12,6 +12,7 @@ import { locale, tr } from '../../../i18n';
 import { ContentPicker } from '../components/ContentPicker';
 import { featKindLabel, fitsSlot, type FeatSlot } from '../engine/slots';
 import type { ChildSlot } from '../engine/feats';
+import { grantInventoryKey, itemMatches } from '../engine/itemPredicate';
 import type { Compiled } from '../engine/types';
 import type { RuleEntry } from '../rules/types';
 import { ruleListSlug } from '../engine/catalog';
@@ -145,6 +146,16 @@ export function ProgressionSection(props: ProgressionProps) {
     setFeatChoice(update, slotKey, id, entry ?? index.get(id));
   };
 
+  /** A ikon ou a Verdant Weapon dão o item: a escolha e a linha do inventário (ganha) andam juntas. */
+  const pickGrantedItem = (key: string, id: string) => update((s) => {
+    const invKey = grantInventoryKey(key);
+    const current = s.inventory.find((i) => i.key === invKey);
+    const inventory = current
+      ? s.inventory.map((i) => (i.key === invKey ? { ...i, item: id, customName: undefined, custom: undefined } : i))
+      : [...s.inventory, { key: invKey, item: id, qty: 1, acquired: 'given' as const }];
+    return { ...s, choices: { ...s.choices, [key]: { id } }, inventory };
+  });
+
   const subtitle = (lvl: number) => tr(`Nível ${lvl} · ${who}`, `Level ${lvl} · ${who}`);
   const picker = (() => {
     if (!picking) return null;
@@ -166,6 +177,18 @@ export function ProgressionSection(props: ProgressionProps) {
           mesaRules={mesaRules} prereq={(e) => compiled.featEligibility(slot.key, slot.level, e)} note={takenNote(slot.key)}
           browseAction={canBrowse ? { label: tr('Buscar dedicação', 'Browse dedications'), onClick: () => { setPicking(null); onChooseDedication(slot); } } : undefined}
           emptyText={canBrowse ? tr('Busque uma dedicação para começar um arquétipo nesta vaga.', 'Browse dedications to start an archetype in this slot.') : undefined} />
+      );
+    }
+    if (picking.kind === 'child' && picking.child.kind === 'item' && picking.child.itemFilter) {
+      const { child } = picking;
+      const filter = child.itemFilter!;
+      const entries = pickerEditions(feats.filter((e) => e.item && itemMatches(e, filter)), mesaRules);
+      const saved = child.chosen ? index.get(child.chosen) : undefined;
+      if (saved && !entries.some((e) => e.id === saved.id)) entries.push(saved);
+      return (
+        <ContentPicker open title={child.label} subtitle={subtitle(child.level)} entries={entries} value={child.chosen}
+          onPick={(id) => pickGrantedItem(child.key, id)} onClose={() => setPicking(null)} mesaRules={mesaRules}
+          emptyText={tr('Abrindo a lista de itens…', 'Loading the item list…')} />
       );
     }
     if (picking.kind === 'child') {
@@ -191,7 +214,7 @@ export function ProgressionSection(props: ProgressionProps) {
   const chevron = <OpenIcon fontSize="small" sx={{ color: ink.secondary }} />;
 
   const childRow = (child: ChildSlot) => {
-    if (child.kind === 'feat') {
+    if (child.kind === 'feat' || child.kind === 'item') {
       const chosen = child.chosen ? index.get(child.chosen)?.name ?? child.chosen : undefined;
       return (
         <ChildRow key={child.key} slotKey={child.key}>

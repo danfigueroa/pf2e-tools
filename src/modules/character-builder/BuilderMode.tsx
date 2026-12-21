@@ -149,6 +149,9 @@ export function BuilderMode({ buildId }: { buildId: string }) {
   const compiled = useMemo(() => (state && ctx ? compileBuild(state, ctx) : null), [state, ctx]);
   const traditionsKey = compiled ? spellTraditions(compiled).join(',') : '';
   useEffect(() => setCasterTraditions(traditionsKey), [traditionsKey]);
+  // Escolha que concede arma ou escudo (ikon, Verdant Weapon): o seletor dela usa as listas de item.
+  const wantsItems = !!compiled?.featChildren.some((c) => c.kind === 'item');
+  useEffect(() => { if (wantsItems) setItemsWanted(true); }, [wantsItems]);
   const grantKey = compiled ? compiled.missingRefs.join(',') : '';
   useEffect(() => { if (grantKey) setGrantRefs((prev) => [...new Set([...prev.split(','), ...grantKey.split(',')].filter(Boolean))].sort().join(',')); }, [grantKey]);
   const clsName = rules.index?.get(state?.class.id)?.name ?? null;
