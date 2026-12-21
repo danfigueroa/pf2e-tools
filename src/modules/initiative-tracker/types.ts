@@ -1,3 +1,4 @@
+import type { SaveUpgrade } from './saveUpgrades'
 import type { ConditionModifiers } from '../character-viewer/conditions'
 import type { ConditionState } from '../character-viewer/components/useConditions'
 import type { SizeEffectDef } from '../character-viewer/sizeEffects'
@@ -82,6 +83,8 @@ export interface NpcShield {
 
 export interface NpcCombatant extends CombatantBase {
     blockSpent?: boolean
+    /** Evasion e afins da criatura. Ausente = encontro antigo ou monstro à mão. */
+    saveUpgrades?: SaveUpgrade[]
     kind: 'npc'
     maxHp: number
     current: number

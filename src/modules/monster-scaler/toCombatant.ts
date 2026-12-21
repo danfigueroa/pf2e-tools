@@ -44,6 +44,7 @@ export function npcFromScaled(
         immunities: monster.source.immunities,
         defenseNotes: monster.source.defenseNotes,
         traits: monster.source.traits,
+        ...(monster.source.saveUpgrades?.length ? { saveUpgrades: monster.source.saveUpgrades } : {}),
         aonUrl: monster.source.url,
         aonName: monster.source.name,
         size: monster.source.size ?? undefined,

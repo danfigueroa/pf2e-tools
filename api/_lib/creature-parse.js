@@ -328,3 +328,33 @@ export function parseCreatureStatblock(markdown) {
     recallKnowledge: parseRecallKnowledge(markdown),
   }
 }
+
+const SAVE_KEYS = { reflex: 'reflex', fortitude: 'fortitude', will: 'will' }
+
+/**
+ * Evasion, Juggernaut, Resolve e equivalentes da criatura, lidos da PROSA (os nomes variam: "Evasive Maneuvers",
+ * "Fanatical Juggernaut"). Marcas como em `saveUpgrades.ts`: 's' sucesso vira crítico; 'q' só sob condição ("against a
+ * fear effect"); 'c' mexe na falha; 'a' muda qualquer grau sob condição. Só o 's' puro é calculado; o resto é aviso.
+ */
+export function saveUpgradesOf(name, abilities) {
+  const own = String(name).toLowerCase().split(/[\s,-]+/).filter((w) => w.length > 3)
+  const out = []
+  for (const ability of abilities ?? []) {
+    const flags = new Map()
+    const add = (save, flag) => flags.set(save, (flags.get(save) ?? '') + flag)
+    for (const sentence of String(ability.text ?? '').replace(/\s+/g, ' ').split(/(?<=[.;])\s+/)) {
+      const up = /\brolls? a success(?:ful)?(?: (?:on|at|with))?(?: an?| such an?| any)?( Reflex| Fortitude| Will)? sav(?:e|ing throw)s?([^,]*),[^.]*\bcritical success\b/i.exec(sentence)
+      // Quem rola é a própria criatura, não o alvo dela ("a creature that rolls a success…").
+      const other = /\b(?:target|creatures?|character|enem(?:y|ies)|cursed)\b[^,]*\brolls?\b/i.test(sentence)
+      if (up && !other) add(SAVE_KEYS[up[1]?.trim().toLowerCase()] ?? 'all', up[2].trim() || !up[1] ? 'q' : 's')
+      const fail = /\brolls? a (?:critical )?failure(?: (?:on|at))?(?: an?)?( Reflex| Fortitude| Will)? sav/i.exec(sentence)
+      if (fail && !other && flags.size) add(SAVE_KEYS[fail[1]?.trim().toLowerCase()] ?? [...flags.keys()][0], 'c')
+      const low = sentence.toLowerCase()
+      const self = own.some((w) => low.includes(w)) || /\b(?:when|whenever) (?:he|she|it|they) attempts?\b/i.test(sentence)
+      if (self && !up && /\bone degree(?: of success)? (?:better|worse|lower|higher)\b|\bdegree of success is one better\b/i.test(sentence)
+        && /\bsav(?:e|es|ing throws?)\b/i.test(sentence) && !/\bcreatures? (?:uses?|gets?|takes?|treats?)\b|\bcreature's save|\b(?:target|victim|host|wielder|creature)\b/i.test(sentence)) add('all', 'a')
+    }
+    for (const [save, f] of flags) out.push({ name: ability.name, save, flags: [...new Set(f)].join('') })
+  }
+  return out
+}

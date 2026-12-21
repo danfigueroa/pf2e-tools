@@ -9,6 +9,7 @@
 // traduzido no cliente, por src/modules/transformation-statblock/i18n.ts.
 
 import { searchAonRaw } from './aon.js'
+import { parseCreatureStatblock, saveUpgradesOf } from './creature-parse.js'
 import { parseCreatureShield } from './shield-parse.js'
 import { searchCustomCreatures } from './custom-creatures.js'
 
@@ -83,6 +84,8 @@ function normalize(hit) {
     // Dureza/PV/BT do escudo que ela carrega, quando a prosa diz. Sem isso, o GM
     // define à mão no cartão.
     shield: parseCreatureShield(s.text),
+    // Evasion e afins: o automático da Iniciativa ajusta o grau da salvaguarda ou avisa o mestre.
+    saveUpgrades: saveUpgradesOf(s.name, parseCreatureStatblock(s.markdown)?.abilities),
     speed: s.speed && typeof s.speed === 'object' ? s.speed : {},
     source: s.primary_source || null,
     url: url.startsWith('http') ? url : AON_BASE + url,

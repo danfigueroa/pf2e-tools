@@ -186,6 +186,8 @@ export interface MonsterDetail {
     source: string | null
     url: string
     statblock: ParsedStatblock | null
+    /** Evasion e afins, lidos da prosa das habilidades. */
+    saveUpgrades?: Array<{ name: string; save: 'fortitude' | 'reflex' | 'will' | 'all'; flags: string }>
 }
 
 /**

@@ -119,6 +119,7 @@ export function npcFromCreature(creature: AonCreature, index = 0): NpcCombatant 
         defenseNotes: creature.defenseNotes,
         traits: creature.traits,
         aonUrl: creature.url,
+        ...(creature.saveUpgrades?.length ? { saveUpgrades: creature.saveUpgrades } : {}),
         shield: creature.shield ? npcShieldFrom(creature.shield) : undefined,
         size: creature.size ?? undefined,
         speed: creatureSpeed(creature.speed),

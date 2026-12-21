@@ -11,6 +11,7 @@
 // As três chaves são da mesa (`mesaKey`): o encontro "Sem mapa" e o mapa aberto
 // de uma mesa não aparecem na outra, mesmo com o GM no mesmo navegador.
 
+import type { SaveUpgrade } from './saveUpgrades'
 import { saveFeaturesOf } from './saveUpgrades'
 import { CONDITIONS_BY_ID } from '../character-viewer/conditions'
 import { sanitizeAfflictions } from './afflictions'
@@ -118,6 +119,13 @@ function shieldItem(value: unknown): ShieldItem | undefined {
     }
 }
 
+function saveUpgradeList(raw: unknown): SaveUpgrade[] | undefined {
+    if (!Array.isArray(raw)) return undefined
+    const list = raw.filter((u): u is SaveUpgrade => typeof u?.name === 'string' && ['fortitude', 'reflex', 'will', 'all'].includes(u.save)
+        && typeof u.flags === 'string').slice(0, 20).map(({ name, save, flags }) => ({ name, save, flags }))
+    return list.length ? list : undefined
+}
+
 function sanitizeCombatant(raw: unknown): Combatant | null {
     if (!raw || typeof raw !== 'object') return null
     const c = raw as Record<string, unknown>
@@ -160,6 +168,7 @@ function sanitizeCombatant(raw: unknown): Combatant | null {
             aonName: typeof c.aonName === 'string' ? c.aonName : undefined,
             scaleOverrides: scaleOverrides(c.scaleOverrides),
             blockSpent: c.blockSpent === true,
+            saveUpgrades: saveUpgradeList(c.saveUpgrades),
             shield: npcShield(c.shield),
             tokenImage: typeof c.tokenImage === 'string' ? c.tokenImage : undefined,
             companionOf: typeof c.companionOf === 'string' ? c.companionOf : undefined,

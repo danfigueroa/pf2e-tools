@@ -20,7 +20,7 @@
 
 import { searchAonRaw } from './aon.js'
 import { firstNumber, isLegacy, splitDefense, toArray } from './creature-core.js'
-import { parseCreatureStatblock } from './creature-parse.js'
+import { parseCreatureStatblock, saveUpgradesOf } from './creature-parse.js'
 import { findCustomCreature } from './custom-creatures.js'
 
 const AON_BASE = 'https://2e.aonprd.com'
@@ -85,6 +85,7 @@ function skills(s) {
 function normalize(hit) {
   const s = hit?._source
   if (!s || !s.name) return null
+  const statblock = parseCreatureStatblock(s.markdown)
 
   const defenseNotes = []
   const resistances = splitDefense(s.resistance, 'resistência', defenseNotes)
@@ -137,7 +138,8 @@ function normalize(hit) {
 
     // Golpes, habilidades e conjuração, do markdown. `null` quando o documento
     // não tem ficha legível — aí o cliente mostra só os números estruturados.
-    statblock: parseCreatureStatblock(s.markdown),
+    statblock,
+    saveUpgrades: saveUpgradesOf(s.name, statblock?.abilities),
   }
 }
 

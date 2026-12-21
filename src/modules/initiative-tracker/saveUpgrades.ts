@@ -1,4 +1,5 @@
 import type { Degree } from './resolution'
+import type { Combatant } from './types'
 import TABLE from './saveUpgrades.json' with { type: 'json' }
 
 // Evasion, Juggernaut, Resolve e equivalentes do Remaster (gerado por scripts/fetch-save-upgrades.mjs a partir da AON).
@@ -12,19 +13,27 @@ export function saveFeaturesOf(names: readonly string[]): string[] {
     return [...new Set(names.filter((n) => n in UPGRADES))].sort()
 }
 
+/** A mesma informação da criatura, lida da prosa dela (`api/_lib/creature-parse.js`). 'a' = muda qualquer grau sob condição. */
+export interface SaveUpgrade { name: string; save: SaveKey | 'all'; flags: string }
+
+/** O que muda o grau das salvaguardas deste combatente. */
+export const defenderUpgrades = (c: Combatant): ReadonlyArray<string | SaveUpgrade> | undefined =>
+    c.kind === 'pc' ? c.saveFeatures : c.saveUpgrades
+
 export interface SaveDegree { degree: Degree; feature?: string; review?: string }
 
 /**
  * O grau depois das características do defensor. `features` ausente (encontro antigo, monstro) só pesa no PC: sem a
  * lista não se sabe se um sucesso viraria crítico, então o automático manda para a revisão.
  */
-export function adjustSaveDegree(degree: Degree, save: SaveKey, features: readonly string[] | undefined, pc: boolean): SaveDegree {
+export function adjustSaveDegree(degree: Degree, save: SaveKey, features: ReadonlyArray<string | SaveUpgrade> | undefined, pc: boolean): SaveDegree {
     if (!features) return pc ? { degree, review: 'features' } : { degree }
     let out: SaveDegree = { degree }
-    for (const name of features) {
-        const entry = UPGRADES[name]
-        if (!entry || entry[0] !== save) continue
-        const flags = entry[1]
+    for (const feature of features) {
+        const name = typeof feature === 'string' ? feature : feature.name
+        const [key, flags] = typeof feature === 'string' ? UPGRADES[feature] ?? [] : [feature.save, feature.flags]
+        if (!flags || (key !== save && key !== 'all')) continue
+        if (flags.includes('a')) return { degree, feature: name, review: name }
         if (flags.includes('c') && (degree === 'fail' || degree === 'critFail')) return { degree, feature: name, review: name }
         if (degree === 'success' && flags.includes('q')) return { degree, feature: name, review: name }
         if (degree === 'success' && flags.includes('s')) out = { degree: 'critSuccess', feature: name }

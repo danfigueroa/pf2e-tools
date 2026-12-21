@@ -27,6 +27,8 @@ export interface AonCreature {
     speed: Record<string, number>
     source: string | null
     url: string
+    /** Evasion e afins, lidos da prosa das habilidades (`saveUpgradesOf` no servidor). */
+    saveUpgrades?: Array<{ name: string; save: 'fortitude' | 'reflex' | 'will' | 'all'; flags: string }>
     /** Escudo que ela carrega, lido da prosa ("steel shield (Hardness 5, HP 20, BT 10)"). */
     shield?: { bonus: number; hardness: number; hp: number; bt: number; block: boolean } | null
 }
