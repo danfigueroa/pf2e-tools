@@ -98,6 +98,9 @@ function sourceWarnings(entry: RuleEntry, ctx: CompileContext, ref: string, warn
         if (entry.class && (/^attribute:/i.test(effect) || /skills? determined by your/i.test(effect))) continue
         // Armas de fogo e bestas do Gunslinger: o motor aplica pela MartialProficiency da classe (rank por grupo).
         if (entry.class && /\bfirearms and crossbows\b/i.test(effect) && (entry.rules ?? []).some((r) => r.key === 'MartialProficiency')) continue
+        // Treino numa arma só (Alchemist: "Trained in alchemical bombs", Player Core 2 pg. 56): o motor aplica pela regra
+        // `weapon-base-<arma>` da classe.
+        if (entry.class && /^trained in alchemical bombs$/i.test(effect.trim()) && (entry.rules ?? []).some((r) => typeof r.path === 'string' && r.path.includes('.weapon-base-alchemical-bomb.'))) continue
         // Animist (Player Core 2 pg. 63–64): o preparado divino e o repertório das aparições são calculados em `spells.ts`.
         if (entry.class && effect === 'casting: mixed' && entry.name === 'Animist') continue
         // O tamanho à escolha (Awakened Animal) vira a decisão `ancestry-size`.
@@ -319,6 +322,13 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     }
     const featureOwned: { path: string; value: unknown; predicate: unknown }[] = []
     const customDefs: NonNullable<RuleEntry['rules']> = [...(cls?.rules ?? []).filter((r) => r.key === 'MartialProficiency')]
+    // Graduação de uma arma base dada pela própria classe no 1º nível (Alchemist: alchemical bombs).
+    for (const r of cls?.rules ?? []) {
+        const slug = r.key === 'ActiveEffectLike' && r.mode === 'upgrade' && !r.predicate && typeof r.path === 'string'
+            ? /^system\.proficiencies\.attacks\.(weapon-base-[a-z-]+)\.rank$/.exec(r.path)?.[1] : undefined
+        const v = typeof r.value === 'number' ? r.value : Number(r.value)
+        if (slug && Number.isFinite(v)) upgrade(slug, v as Rank)
+    }
     for (const ref of c?.features ?? []) {
         const entry = ref.id ? rules.get(ref.id) : undefined
         features.push({ level: ref.level, name: ref.name, id: ref.id })
@@ -347,7 +357,8 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             }
         }
         const handled = GROUP_FEATURES.some((g) => g.name.test(ref.name)) || SAVE_CHOICE_FEATURES.some((f) => f.name.test(ref.name)) || ownedRules.length > 0
-        for (const note of handled ? [] : (entry.unsupported ?? []).filter((u) => u.startsWith('proficiency:') && !coveredByCustomUpgrade(u.slice(12), customUpgrades))) {
+        for (const note of handled ? [] : (entry.unsupported ?? []).filter((u) => u.startsWith('proficiency:') && !coveredByCustomUpgrade(u.slice(12), customUpgrades)
+            && !(/^\s*alchemical bombs → /i.test(u.slice(12)) && customUpgrades['weapon-base-alchemical-bomb']))) {
             warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: 'class', message: effectMessage(entry.name, note.slice(13)) })
         }
         for (const rule of entry.rules ?? []) {
@@ -801,6 +812,16 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             ? proficiency.attacks[def.sameAs as 'simple' | 'martial' | 'advanced' | 'unarmed'] ?? 0 : 0
         const rank = Math.max(same, def.sameAs ? 0 : typeof def.value === 'number' ? def.value : 1, feats.mods.ranks[`attack:${slug}`] ?? 0, extraRanks[slug] ?? 0) as Rank
         for (const b of bases) if (rank > (weaponRanks[b] ?? 0)) weaponRanks[b] = rank
+    }
+    // `weapon-base-<arma>` (Foundry): graduação de uma arma base, da classe, das características ou de talentos
+    // (Alchemical Weapon Expertise e Mastery do Alchemist, Player Core 2 pg. 58 e 60).
+    const baseRanks: [string, number][] = [
+        ...Object.entries(extraRanks),
+        ...Object.entries(feats.mods.ranks).filter(([k]) => k.startsWith('attack:')).map(([k, v]) => [k.slice(7), v] as [string, number]),
+    ]
+    for (const [slug, rank] of baseRanks) {
+        const base = /^weapon-base-([a-z-]+)$/.exec(slug)?.[1]?.replace(/-/g, ' ')
+        if (base && rank > (weaponRanks[base] ?? 0)) weaponRanks[base] = rank as Rank
     }
     for (const a of state.manual.adjustments ?? []) {
         const v = typeof a.effect.value === 'number' ? a.effect.value : Number(a.effect.value)

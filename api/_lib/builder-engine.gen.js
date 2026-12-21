@@ -6202,6 +6202,7 @@ function sourceWarnings(entry2, ctx, ref, warnings) {
     if (entry2.background && backgroundLoreChoice(entry2) && (/^Lore\b/i.test(effect.trim()) || /\bLore for\b/i.test(effect))) continue;
     if (entry2.class && (/^attribute:/i.test(effect) || /skills? determined by your/i.test(effect))) continue;
     if (entry2.class && /\bfirearms and crossbows\b/i.test(effect) && (entry2.rules ?? []).some((r) => r.key === "MartialProficiency")) continue;
+    if (entry2.class && /^trained in alchemical bombs$/i.test(effect.trim()) && (entry2.rules ?? []).some((r) => typeof r.path === "string" && r.path.includes(".weapon-base-alchemical-bomb."))) continue;
     if (entry2.class && effect === "casting: mixed" && entry2.name === "Animist") continue;
     if (entry2.ancestry && effect === "CreatureSize" && ancestrySizeOptions(entry2).length) continue;
     if (silentEffect(effect)) continue;
@@ -6389,6 +6390,11 @@ function compileSnapshot(state, baseCtx) {
   };
   const featureOwned = [];
   const customDefs = [...(cls?.rules ?? []).filter((r2) => r2.key === "MartialProficiency")];
+  for (const r2 of cls?.rules ?? []) {
+    const slug = r2.key === "ActiveEffectLike" && r2.mode === "upgrade" && !r2.predicate && typeof r2.path === "string" ? /^system\.proficiencies\.attacks\.(weapon-base-[a-z-]+)\.rank$/.exec(r2.path)?.[1] : void 0;
+    const v = typeof r2.value === "number" ? r2.value : Number(r2.value);
+    if (slug && Number.isFinite(v)) upgrade(slug, v);
+  }
   for (const ref of c?.features ?? []) {
     const entry2 = ref.id ? rules.get(ref.id) : void 0;
     features.push({ level: ref.level, name: ref.name, id: ref.id });
@@ -6411,7 +6417,7 @@ function compileSnapshot(state, baseCtx) {
       }
     }
     const handled = GROUP_FEATURES.some((g) => g.name.test(ref.name)) || SAVE_CHOICE_FEATURES.some((f) => f.name.test(ref.name)) || ownedRules.length > 0;
-    for (const note of handled ? [] : (entry2.unsupported ?? []).filter((u) => u.startsWith("proficiency:") && !coveredByCustomUpgrade(u.slice(12), customUpgrades))) {
+    for (const note of handled ? [] : (entry2.unsupported ?? []).filter((u) => u.startsWith("proficiency:") && !coveredByCustomUpgrade(u.slice(12), customUpgrades) && !(/^\s*alchemical bombs → /i.test(u.slice(12)) && customUpgrades["weapon-base-alchemical-bomb"]))) {
       warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref: "class", message: effectMessage(entry2.name, note.slice(13)) });
     }
     for (const rule of entry2.rules ?? []) {
@@ -6850,6 +6856,14 @@ function compileSnapshot(state, baseCtx) {
     const same = typeof def.sameAs === "string" && ["simple", "martial", "advanced", "unarmed"].includes(def.sameAs) ? proficiency.attacks[def.sameAs] ?? 0 : 0;
     const rank = Math.max(same, def.sameAs ? 0 : typeof def.value === "number" ? def.value : 1, feats.mods.ranks[`attack:${slug}`] ?? 0, extraRanks[slug] ?? 0);
     for (const b of bases) if (rank > (weaponRanks[b] ?? 0)) weaponRanks[b] = rank;
+  }
+  const baseRanks = [
+    ...Object.entries(extraRanks),
+    ...Object.entries(feats.mods.ranks).filter(([k]) => k.startsWith("attack:")).map(([k, v]) => [k.slice(7), v])
+  ];
+  for (const [slug, rank] of baseRanks) {
+    const base2 = /^weapon-base-([a-z-]+)$/.exec(slug)?.[1]?.replace(/-/g, " ");
+    if (base2 && rank > (weaponRanks[base2] ?? 0)) weaponRanks[base2] = rank;
   }
   for (const a of state.manual.adjustments ?? []) {
     const v = typeof a.effect.value === "number" ? a.effect.value : Number(a.effect.value);
