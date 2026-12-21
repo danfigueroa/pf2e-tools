@@ -2074,6 +2074,16 @@ function compileFeats(state, slots, rules, ctx, warnings) {
     take(entry2, slot.key, slot.level, slot.kind, 0);
   }
   for (const feat of taken) {
+    if (feat.kind !== "archetype" || isDedication(feat.entry) || feat.entry.traits?.some((t) => /^archetype$/i.test(t))) continue;
+    const listed = new Set(archetypesOf(feat.entry));
+    if (taken.some((t) => isDedication(t.entry) && t.level <= feat.level && archetypesOf(t.entry).some((name) => listed.has(name)))) continue;
+    const names2 = feat.entry.feat?.archetype?.join(", ") ?? "";
+    warnings.push({ code: "ARCHETYPE_NO_DEDICATION", level: "warn", ref: feat.slot, message: tr(
+      `${feat.entry.name} s\xF3 conta como talento de arqu\xE9tipo com a dedica\xE7\xE3o de ${names2}.`,
+      `${feat.entry.name} only counts as an archetype feat with the ${names2} dedication.`
+    ) });
+  }
+  for (const feat of taken) {
     for (const effect of feat.entry.unsupported ?? []) {
       if (silentEffect(effect)) continue;
       warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref: feat.slot, message: effectMessage(feat.entry.name, effect) });

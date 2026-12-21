@@ -360,6 +360,18 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
         take(entry, slot.key, slot.level, slot.kind, 0)
     }
 
+    // Talento de classe que um arquétipo lista ("Additional Feats": Assisting Shot no Archer) só conta como talento de
+    // arquétipo com a dedicação daquele arquétipo (Player Core pg. 215); sem ela, a vaga de arquétipo não o aceita.
+    for (const feat of taken) {
+        if (feat.kind !== 'archetype' || isDedication(feat.entry) || feat.entry.traits?.some((t) => /^archetype$/i.test(t))) continue
+        const listed = new Set(archetypesOf(feat.entry))
+        if (taken.some((t) => isDedication(t.entry) && t.level <= feat.level && archetypesOf(t.entry).some((name) => listed.has(name)))) continue
+        const names = feat.entry.feat?.archetype?.join(', ') ?? ''
+        warnings.push({ code: 'ARCHETYPE_NO_DEDICATION', level: 'warn', ref: feat.slot, message: tr(
+            `${feat.entry.name} só conta como talento de arquétipo com a dedicação de ${names}.`,
+            `${feat.entry.name} only counts as an archetype feat with the ${names} dedication.`) })
+    }
+
     for (const feat of taken) {
         for (const effect of feat.entry.unsupported ?? []) {
             if (silentEffect(effect)) continue

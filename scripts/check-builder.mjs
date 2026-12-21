@@ -1834,6 +1834,10 @@ const synthFeat = (id, name, level, archetype, traits = ['Archetype'], extra = {
     // Talento de classe listado pelo arquétipo (Bastion, Player Core 2) cabe na vaga de arquétipo.
     const bastion = fighterAt(4, { choices: { 'archetype-feat-4': { id: 'feat:feat-4793' } } })
     expect('Shielded Stride na vaga de arquétipo: sem WRONG_SLOT', bastion.warnings.some((w) => w.code === 'WRONG_SLOT' && w.ref === 'archetype-feat-4'), false)
+    // …mas só com a dedicação do arquétipo que o lista (Player Core pg. 215).
+    expect('Shielded Stride sem a Bastion Dedication: avisa', bastion.warnings.some((w) => w.code === 'ARCHETYPE_NO_DEDICATION' && w.ref === 'archetype-feat-4'), true)
+    const bastionDed = fighterAt(4, { choices: { 'archetype-feat-2': { id: find('feats/archetype/bastion', 'Bastion Dedication').id }, 'archetype-feat-4': { id: 'feat:feat-4793' } } })
+    expect('Shielded Stride com a Bastion Dedication: sem aviso', bastionDed.warnings.some((w) => w.code === 'ARCHETYPE_NO_DEDICATION'), false)
     // Talento guardado como caseiro que o catálogo tem: compila como o do catálogo.
     const relinked = fighterAt(2, { choices: { 'skill-feat-2': { id: 'custom:assurance', name: 'Assurance' } } })
     expect('caseiro "Assurance" religado ao do catálogo', relinked.taken.find((t) => t.slot === 'skill-feat-2')?.entry.id.startsWith('feat:'), true)
