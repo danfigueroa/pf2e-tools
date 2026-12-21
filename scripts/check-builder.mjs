@@ -1898,6 +1898,15 @@ const synthFeat = (id, name, level, archetype, traits = ['Archetype'], extra = {
     const aegisKey = `awarded:${aegis.aon.id}/choice:grantedIkon`
     const aegisSlot = ikonAt({ [`awarded:${aegis.aon.id}/choice:mirrored-aegis-origin`]: { value: 'granted' } }).featChildren.find((c) => c.key === aegisKey)
     expect('Mirrored Aegis: escudo pelo filtro', [aegisSlot?.itemFilter?.itemType, itemMatches(steel, aegisSlot.itemFilter), itemMatches(longsword, aegisSlot.itemFilter)], ['shield', true, false])
+    // Implemento do Thaumaturge: "You begin play with a mundane item of that type" (First Implement, Dark Archive
+    // Remastered pg. 31); a arma tem de ser de uma mão (Weapon, pg. 41).
+    const thaum = fixture['core/classes'].find((c) => c.name === 'Thaumaturge' && c.remaster !== false)
+    const weaponImpl = fixture['core/class-features'].find((e) => e.id === 'implement:implement-25')
+    const implKey = `awarded:${weaponImpl.aon.id}/choice:weaponImplement`
+    const implSlot = compileBuild(base({ level: 1, class: { id: thaum.id, keyAttribute: 'cha' }, choices: { 'class-choice:implement': { id: weaponImpl.id } } }),
+        { ...ctx, classOptions: fixture['core/class-features'] }).featChildren.find((c) => c.key === implKey)
+    const greatsword = fixture['items/weapons'].find((e) => e.item?.hands === '2' && /^base /i.test(e.item?.subcategory ?? ''))
+    expect('implemento Weapon: arma de uma mão concedida', [implSlot?.kind, itemMatches(longsword, implSlot.itemFilter), itemMatches(greatsword, implSlot.itemFilter)], ['item', true, false])
     expect('chave do inventário passa no sanitizador', serverSanitize.sanitizeBuildState({ ...base(), inventory: [{ key: grantInventoryKey(ikonKey), item: longsword.id, qty: 1, acquired: 'given' }] })?.inventory.length, 1)
     // Talento guardado como caseiro que o catálogo tem: compila como o do catálogo.
     const relinked = fighterAt(2, { choices: { 'skill-feat-2': { id: 'custom:assurance', name: 'Assurance' } } })
