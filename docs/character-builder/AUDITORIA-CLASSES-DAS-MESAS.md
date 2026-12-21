@@ -264,7 +264,7 @@ Falta:
 
 | Lacuna | Hoje | Regra | Plano |
 | --- | --- | --- | --- |
-| Bombas alquímicas como golpe | o catálogo traz as bombas sem dados de arma: não há golpe no Criador nem na Ficha | Alchemist treinado em bombas, expert e mestre com Alchemical Weapon Expertise e Mastery, junto das simples (Player Core 2 pg. 56) | importar os dados de arma dos consumíveis com traço Bomb e dar a graduação de bomba pela classe |
+| Bombas alquímicas como golpe | **feito** (`9283b05`, `bcae98f`, `177d0fb`, `711dae4`, `d4c3d42`): a bomba do inventário e o frasco versátil viram golpe da arma Alchemical Bomb, com dano, persistente e bônus de item da versão; o Alchemist é treinado, expert e mestre pelas regras `weapon-base-alchemical-bomb`. O respingo sai como aviso informativo (a Ficha não o soma), e os efeitos dos campos de pesquisa e das aditivas sobre o frasco seguem fora | Alchemist treinado em bombas, expert e mestre com Alchemical Weapon Expertise e Mastery, junto das simples (Player Core 2 pg. 56) | — |
 | Item concedido por escolha | aviso (passo 2) | ikon concedido do Exemplar (Rival Academies), implemento Weapon/Shield do Thaumaturge (Dark Archive Remastered) | a escolha põe o item no inventário com `acquired: 'given'` |
 | Magia concedida por escolha de talento | aviso (passo 2) | Diverse Mystery (Oracle), Parallel Breakthrough, truques de Born of Elements, Arcane Tattoos, Dragon Spit | a escolha vira magia de foco ou inata do personagem |
 | Talentos de traço Universal Ancestry fora das listas | o Weight of Experience do Loki (Season of Ghosts pg. 319) não está no catálogo e virou aumento extra à mão | — | levantar na importação quantos talentos de ancestralidade universal faltam e onde listá-los |
