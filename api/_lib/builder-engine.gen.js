@@ -5578,7 +5578,8 @@ function checkFieldMismatch(state, casters, warnings) {
   }
 }
 function compileFocus(granted, level, extra = {}) {
-  const unique = [...new Map(granted.filter((s) => s.spell?.focus || (s.traits ?? []).includes("Focus")).map((s) => [s.id, s])).values()];
+  const hexCantrip = (s) => (s.traits ?? []).includes("Hex") && (s.spell?.cantrip || (s.traits ?? []).includes("Cantrip"));
+  const unique = [...new Map(granted.filter((s) => s.spell?.focus || (s.traits ?? []).includes("Focus") || hexCantrip(s)).map((s) => [s.id, s])).values()];
   const cantrips = unique.filter((s) => s.spell?.cantrip || (s.traits ?? []).includes("Cantrip"));
   const spells = unique.filter((s) => !cantrips.includes(s));
   const points = Math.min(3, Math.max(extra.minimum ?? 0, (extra.pool ?? 0) + spells.length));

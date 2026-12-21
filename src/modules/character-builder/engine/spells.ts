@@ -961,7 +961,10 @@ export function explainCaster(caster: Caster, level: number, name: (id: string) 
  * reserva de 1 que a Psi Development dá a quem não tem nenhuma (pg. 48; o legado somava 1 a quem já tinha).
  */
 export function compileFocus(granted: RuleEntry[], level: number, extra: { pool?: number; minimum?: number } = {}): FocusInfo {
-    const unique = [...new Map(granted.filter((s) => s.spell?.focus || (s.traits ?? []).includes('Focus')).map((s) => [s.id, s])).values()]
+    // Truque de maldição: "Hex cantrips are special hexes that don't cost Focus Points … in addition to the cantrips you choose"
+    // (Player Core, Witch). O Remaster não lhes dá o traço Focus; sem isto, o do patrono sumia da ficha.
+    const hexCantrip = (s: RuleEntry) => (s.traits ?? []).includes('Hex') && (s.spell?.cantrip || (s.traits ?? []).includes('Cantrip'))
+    const unique = [...new Map(granted.filter((s) => s.spell?.focus || (s.traits ?? []).includes('Focus') || hexCantrip(s)).map((s) => [s.id, s])).values()]
     const cantrips = unique.filter((s) => s.spell?.cantrip || (s.traits ?? []).includes('Cantrip'))
     const spells = unique.filter((s) => !cantrips.includes(s))
     const points = Math.min(3, Math.max(extra.minimum ?? 0, (extra.pool ?? 0) + spells.length))
