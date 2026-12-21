@@ -1855,6 +1855,12 @@ const synthFeat = (id, name, level, archetype, traits = ['Archetype'], extra = {
     expect('Glue Bomb, sem dano: não vira golpe', b1.equipment.strikes.some((st) => st.key === 'glue'), false)
     expect('"Trained in alchemical bombs" não vira aviso', b1.warnings.some((w) => /alchemical bombs/i.test(w.message)), false)
     expect('Alchemist 7º e 15º: expert e mestre em alchemical bomb', [bombsAt(7).proficiency.weapons?.['alchemical bomb'], bombsAt(15).proficiency.weapons?.['alchemical bomb']], [2, 3])
+    // Versatile Vials (Player Core 2 pg. 56): bomba de ácido no grau mais alto que o Alchemist cria (moderado no 4º).
+    const vial = (c) => c.equipment.strikes.find((st) => st.key === 'versatile-vial')
+    expect('frasco versátil no 1º: 1d6 ácido, sem bônus de item', [vial(b1)?.attack, vial(b1)?.dice, vial(b1)?.die, vial(b1)?.damageType], [3, 1, 'd6', 'Acid'])
+    const b4 = bombsAt(4)
+    expect('frasco versátil no 4º: moderado, 2d6 e +1 de item', [vial(b4)?.attack, vial(b4)?.dice, vial(b4)?.display], [4 + 2 + 1, 2, 'Versatile Vial (Moderate)'])
+    expect('Fighter não tem frasco versátil', fighterAt(4, { choices: {} }).equipment.strikes.some((st) => st.key === 'versatile-vial'), false)
     const exported = exportBombs(bombState(1), b1, ctx).build
     const fireOut = exported.weapons.find((w) => w.name === fire.name)
     expect('exportação: bomba em weapons (pot = item, str = dados), fora do equipamento', [fireOut?.pot, fireOut?.str, exported.equipment.some(([n]) => n === fire.name)], [1, 'striking', false])

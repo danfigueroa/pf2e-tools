@@ -127,6 +127,16 @@ function unitTenths(bulk: number | 'L' | undefined, size: string): number {
 export const BULK_LIMIT_BONUS: Record<string, number> = { robust: 2, 'hefty hauler': 2, 'hardy traveler': 1, 'beast of burden': 4 }
 const TRAIT = (t: string) => t.toLowerCase().split(' ')[0]
 
+export const VERSATILE_VIAL = 'Versatile Vial'
+const VIAL_TRAITS = ['Acid', 'Alchemical', 'Bomb', 'Consumable', 'Infused', 'Splash']
+/** O quadro do frasco versátil como bomba (Player Core 2, classe Alchemist), na frase das bombas da AON. */
+const VIAL_TIERS = [
+    { level: 1, name: 'Lesser', text: 'The bomb deals 1d6 acid damage and 1 acid splash damage.' },
+    { level: 4, name: 'Moderate', text: 'You gain a +1 item bonus to attack rolls. The bomb deals 2d6 acid damage and 2 acid splash damage.' },
+    { level: 12, name: 'Greater', text: 'You gain a +2 item bonus to attack rolls. The bomb deals 3d6 acid damage and 3 acid splash damage.' },
+    { level: 18, name: 'Major', text: 'You gain a +3 item bonus to attack rolls. The bomb deals 4d6 acid damage and 4 acid splash damage.' },
+]
+
 /**
  * Números de uma bomba alquímica, lidos da frase fixa da versão na AON ("You gain a +1 item bonus to attack rolls. The
  * bomb deals 2d8 fire damage, 2 persistent fire damage, and 2 fire splash damage."; GM Core pg. 244). A entrada sem versão
@@ -425,6 +435,26 @@ export function compileEquipment(state: BuildState, rules: RulesIndex, ctx: {
         }
         const strike = weaponStrike(item.key, item.name, item.base, item.inv)
         if (strike) strikes.push(strike)
+    }
+    // Versatile Vials (Player Core 2 pg. 56, na característica Alchemy): o frasco é lançado como bomba de ácido, no grau
+    // mais alto que o Alchemist sabe criar (menor 1º, moderado 4º, maior 12º, superior 18º).
+    if (features.has('alchemy') && features.has('research field') && bombWeapon?.item?.weapon) {
+        const tier = VIAL_TIERS.filter((t) => ctx.level >= t.level).at(-1)!
+        const bomb = bombStats(tier.text)!
+        const base: RuleEntry = { ...bombWeapon, item: { ...bombWeapon.item, weapon: { ...bombWeapon.item.weapon, die: `d${bomb.faces}`, damageType: 'Acid', traitsRaw: VIAL_TRAITS } } }
+        const strike = weaponStrike('versatile-vial', VERSATILE_VIAL, base)
+        if (strike) {
+            if (bomb.item > strike.potency) {
+                strike.attack += bomb.item - strike.potency
+                strike.attackParts = [...strike.attackParts.filter((p) => p.label !== tr('Potência', 'Potency')), { label: tr('Item', 'Item'), value: bomb.item }]
+            }
+            strike.dice = bomb.count
+            strike.striking = bomb.count - 1
+            strike.potency = Math.max(bomb.item, strike.potency)
+            strike.display = `${VERSATILE_VIAL} (${tier.name})`
+            splashes.push(`${VERSATILE_VIAL}: ${bomb.splash}`)
+            strikes.push(strike)
+        }
     }
     if (splashes.length) warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: 'equipment', message: tr(
         `Respingo das bombas, que a Ficha não soma (acerta o alvo e quem está a 1,5 m, também no erro por pouco): ${splashes.join('; ')}.`,

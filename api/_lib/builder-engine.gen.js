@@ -5653,6 +5653,14 @@ function unitTenths(bulk, size) {
 }
 var BULK_LIMIT_BONUS = { robust: 2, "hefty hauler": 2, "hardy traveler": 1, "beast of burden": 4 };
 var TRAIT = (t) => t.toLowerCase().split(" ")[0];
+var VERSATILE_VIAL = "Versatile Vial";
+var VIAL_TRAITS = ["Acid", "Alchemical", "Bomb", "Consumable", "Infused", "Splash"];
+var VIAL_TIERS = [
+  { level: 1, name: "Lesser", text: "The bomb deals 1d6 acid damage and 1 acid splash damage." },
+  { level: 4, name: "Moderate", text: "You gain a +1 item bonus to attack rolls. The bomb deals 2d6 acid damage and 2 acid splash damage." },
+  { level: 12, name: "Greater", text: "You gain a +2 item bonus to attack rolls. The bomb deals 3d6 acid damage and 3 acid splash damage." },
+  { level: 18, name: "Major", text: "You gain a +3 item bonus to attack rolls. The bomb deals 4d6 acid damage and 4 acid splash damage." }
+];
 function bombStats(summary) {
   const hit = /\bdeals (\d+)d(\d+) ([a-z]+) damage/i.exec(summary);
   if (!hit) return null;
@@ -5953,6 +5961,24 @@ function compileEquipment(state, rules, ctx, warnings) {
     }
     const strike = weaponStrike(item.key, item.name, item.base, item.inv);
     if (strike) strikes.push(strike);
+  }
+  if (features.has("alchemy") && features.has("research field") && bombWeapon?.item?.weapon) {
+    const tier = VIAL_TIERS.filter((t) => ctx.level >= t.level).at(-1);
+    const bomb = bombStats(tier.text);
+    const base2 = { ...bombWeapon, item: { ...bombWeapon.item, weapon: { ...bombWeapon.item.weapon, die: `d${bomb.faces}`, damageType: "Acid", traitsRaw: VIAL_TRAITS } } };
+    const strike = weaponStrike("versatile-vial", VERSATILE_VIAL, base2);
+    if (strike) {
+      if (bomb.item > strike.potency) {
+        strike.attack += bomb.item - strike.potency;
+        strike.attackParts = [...strike.attackParts.filter((p) => p.label !== tr("Pot\xEAncia", "Potency")), { label: tr("Item", "Item"), value: bomb.item }];
+      }
+      strike.dice = bomb.count;
+      strike.striking = bomb.count - 1;
+      strike.potency = Math.max(bomb.item, strike.potency);
+      strike.display = `${VERSATILE_VIAL} (${tier.name})`;
+      splashes.push(`${VERSATILE_VIAL}: ${bomb.splash}`);
+      strikes.push(strike);
+    }
   }
   if (splashes.length) warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref: "equipment", message: tr(
     `Respingo das bombas, que a Ficha n\xE3o soma (acerta o alvo e quem est\xE1 a 1,5 m, tamb\xE9m no erro por pouco): ${splashes.join("; ")}.`,
