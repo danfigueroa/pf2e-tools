@@ -13,6 +13,7 @@
 
 import type { SaveUpgrade } from './saveUpgrades'
 import { saveFeaturesOf } from './saveUpgrades'
+import { sanitizeRageSpec } from '../character-viewer/rage'
 import { CONDITIONS_BY_ID } from '../character-viewer/conditions'
 import { sanitizeAfflictions } from './afflictions'
 import { sanitizePersistent } from './persistentDamage'
@@ -190,6 +191,7 @@ function sanitizeCombatant(raw: unknown): Combatant | null {
         saveFeatures: Array.isArray(c.saveFeatures)
             ? saveFeaturesOf(c.saveFeatures.filter((n: unknown): n is string => typeof n === 'string').slice(0, 40)) : undefined,
         shieldItem: shieldItem(c.shieldItem),
+        rage: sanitizeRageSpec(c.rage),
     }
     return pc
 }

@@ -22,7 +22,7 @@ async function fillsFor(mesa, targets, m) {
     try {
       if (c.kind === 'pc') {
         const sheet = await readSheet(mesa, c.slug)
-        if (sheet?.json) out[c.id] = m.pcFill(sheet.json)
+        if (sheet?.json) out[c.id] = m.pcFill(sheet.json, c)
         return
       }
       const key = `${c.aonName}|${c.level}`

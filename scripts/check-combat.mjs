@@ -852,6 +852,29 @@ console.log('Revisão por raio e tipos por parcela OK')
     console.log('Rolagem resolvida no servidor OK')
 }
 {
+    // Tudo o que a ficha dá ao combatente sobrevive à releitura do encontro (a Fúria sumia).
+    const { readdirSync, readFileSync } = await import('node:fs')
+    const { parseCharacterJson } = await import('../src/pathbuilder/types.ts')
+    const { pcFromBuild } = await import('../src/modules/initiative-tracker/importCharacter.ts')
+    const { sanitizeEncounter } = await import('../src/modules/initiative-tracker/encounterStorage.ts')
+    const { needsFill, pcFill } = await import('../src/modules/initiative-tracker/fills.ts')
+    const plain = (v) => JSON.parse(JSON.stringify(v))
+    const dir = new URL('../public/characters/', import.meta.url)
+    const cast = readdirSync(dir).filter((f) => f.endsWith('.json') && f !== 'index.json').map((f) => JSON.parse(readFileSync(new URL(f, dir)))).filter((j) => j.build)
+    assert.ok(cast.length >= 10)
+    for (const json of cast) {
+        const pc = pcFromBuild(parseCharacterJson(json))
+        assert.deepEqual(plain(sanitizeEncounter({ version: 1, round: 0, activeId: null, combatants: [plain(pc)] }).combatants[0]), plain(pc), pc.name)
+        assert.equal(needsFill(pc), false, pc.name)
+    }
+    const json = cast.find((j) => j.build.name.startsWith('Brukuthur'))
+    const bruk = pcFromBuild(parseCharacterJson(json))
+    assert.deepEqual(bruk.rage.resist, { bludgeoning: 7, fire: 7 })
+    for (const rage of [undefined, { ...bruk.rage, titan: null, resist: {} }]) assert.ok(needsFill({ ...bruk, klass: 'Bárbaro', rage }))
+    assert.deepEqual(Object.keys(pcFill(json, bruk)), ['rage'])
+    console.log('Combatente inteiro depois de reler o encontro OK')
+}
+{
     const { execFileSync } = await import('node:child_process')
     execFileSync(process.execPath, ['scripts/build-engine.mjs', '--check'], { stdio: 'pipe' })
     console.log('Pacote do servidor em dia OK')

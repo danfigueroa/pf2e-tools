@@ -544,7 +544,7 @@ const GmInitiative = () => {
             void (async () => {
                 if (c.kind === 'pc') {
                     const sheet = await fetchPublished(c.slug)
-                    if (sheet?.json) dispatch({ type: 'patch', id: c.id, patch: pcFill(sheet.json) })
+                    if (sheet?.json) dispatch({ type: 'patch', id: c.id, patch: pcFill(sheet.json, c) })
                     return
                 }
                 const { results } = await searchCreatures(c.aonName!, 6)

@@ -87,7 +87,10 @@
 - PC: `shieldItem` (de `pcFromBuild`) + AON + campo `shield` da mesa. Monstro: `NpcShield` no encontro (AON ou à mão).
 - Abaixa no `passTurn` para quem **entra** no turno. Bloqueio = toggle para o próximo dano (desliga sozinho); no lote, caixa
   por alvo, só dano físico. Quem aplica refaz a conta por `view.blockDamage(blockFrom)`.
-- Encontro montado antes de um campo novo do PC (escudo, `rage`, `speed`): tirar e pôr o personagem de novo.
+- Encontro montado antes de um campo novo do PC (escudo, `speed`): tirar e pôr o personagem de novo. As salvaguardas e a
+  Fúria se completam sozinhas pela ficha publicada (`needsFill`/`pcFill`).
+- Campo novo em `PcCombatant` entra também no `sanitizeCombatant`: ele remonta o combatente campo a campo, e o que não está
+  lá some ao reler o encontro. O `check-combat` compara o elenco inteiro antes e depois.
 
 ## Personagem no encontro
 

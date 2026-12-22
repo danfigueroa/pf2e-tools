@@ -131,6 +131,23 @@ export function rageSpec(build: BuildInfo): RageSpec | null {
     }
 }
 
+/** O que o encontro guardou da Fúria, relido do banco ou do aparelho. */
+export function sanitizeRageSpec(raw: unknown): RageSpec | undefined {
+    if (!raw || typeof raw !== 'object') return undefined
+    const r = raw as Record<string, unknown>
+    const int = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0)
+    const t = r.titan && typeof r.titan === 'object' ? r.titan as Record<string, unknown> : null
+    const resist = r.resist && typeof r.resist === 'object' ? Object.entries(r.resist).filter(([, v]) => int(v) > 0).slice(0, 10) : []
+    return {
+        tempHp: int(r.tempHp),
+        damage: int(r.damage),
+        titan: t ? { weapons: (Array.isArray(t.weapons) ? t.weapons : []).filter((w): w is string => typeof w === 'string').slice(0, 10), damage: int(t.damage) } : null,
+        resist: Object.fromEntries(resist.map(([k, v]) => [k, int(v)])),
+        brutality: r.brutality === true,
+        quickTempered: r.quickTempered === true,
+    }
+}
+
 /** Desajeitado 1 do Titan Mauler: vale com a arma Grande em mãos, em Fúria ou não. */
 export function titanConditions(stored: RageStored, spec: RageSpec | null): ConditionState {
     return spec?.titan && stored.titan ? { clumsy: 1 } : {}

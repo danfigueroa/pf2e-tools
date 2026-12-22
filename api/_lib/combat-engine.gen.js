@@ -1085,6 +1085,331 @@ function planDamage(entry, pc) {
 // src/modules/initiative-tracker/encounterStorage.ts
 init_define_import_meta_env();
 
+// src/modules/character-viewer/rage.ts
+init_define_import_meta_env();
+
+// src/pathbuilder/specials.ts
+init_define_import_meta_env();
+var norm = (s) => String(s ?? "").trim().toLowerCase();
+var ALIASES = {
+  "giant instinct": { className: "barbarian", specials: ["giant"] },
+  "hunter's edge: precision": { className: "ranger", specials: ["precision"] },
+  "debilitating strike": { specials: ["debilitating strikes"] },
+  // Player Core 2 pg. 100: On the Case dá Pursue a Lead e Clue In. Pg. 104: Empiricism dá Expeditious Inspection.
+  "pursue a lead": { specials: ["on the case"] },
+  "clue in": { specials: ["on the case"] },
+  "expeditious inspection": { className: "investigator", specials: ["empiricism", "empiricism methodology"] },
+  // Secrets of Magic pg. 30: vem do antecedente.
+  "wish for luck": { background: "genie-blessed" }
+};
+function hasSpecial(build, name) {
+  const wanted = norm(name);
+  const owned = (build.specials ?? []).map(norm);
+  if (owned.includes(wanted)) return true;
+  const alias = ALIASES[wanted];
+  if (!alias || alias.className && norm(build.class) !== alias.className) return false;
+  return !!alias.specials?.some((s) => owned.includes(s)) || !!alias.background && norm(build.background) === alias.background;
+}
+
+// src/modules/character-viewer/helpers.ts
+init_define_import_meta_env();
+
+// src/theme/palette.ts
+init_define_import_meta_env();
+
+// src/theme/mode.ts
+init_define_import_meta_env();
+var THEME_KEY = "pf2e:theme";
+var isPref = (v) => v === "light" || v === "dark" || v === "system";
+function readStored2() {
+  try {
+    const v = typeof localStorage === "undefined" ? null : localStorage.getItem(THEME_KEY);
+    return isPref(v) ? v : null;
+  } catch {
+    return null;
+  }
+}
+function systemDark() {
+  try {
+    return typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches;
+  } catch {
+    return false;
+  }
+}
+function detect2() {
+  if (typeof window === "undefined") {
+    const env2 = globalThis.process?.env;
+    return env2?.PF2E_THEME === "dark" ? "dark" : "light";
+  }
+  const pref = readStored2() ?? "system";
+  if (pref === "system") return systemDark() ? "dark" : "light";
+  return pref;
+}
+var themePref = readStored2() ?? "system";
+var themeMode = detect2();
+var isDark = themeMode === "dark";
+if (typeof document !== "undefined") {
+  document.documentElement.dataset.theme = themeMode;
+  document.documentElement.style.colorScheme = themeMode;
+}
+
+// src/theme/palette.ts
+var pick = (light, dark) => isDark ? dark : light;
+var lightCore = {
+  // Verde Remaster — moldura, chrome, cabeçalhos. É MOLDURA: igual nos dois temas.
+  green: { deepest: "#14281D", main: "#1B3B2A", mid: "#2A5540", light: "#3D7357" },
+  // O verde como TINTA/acento sobre o conteúdo (texto, borda, ícone). No claro é o próprio
+  // `green`; no escuro clareia, senão some sobre o pergaminho escuro.
+  greenInk: { main: "#1B3B2A", mid: "#2A5540", light: "#3D7357" },
+  // Pergaminho — superfícies de conteúdo
+  parchment: { page: "#EDE3CC", paper: "#F7F1E1", sunken: "#E3D7BC" },
+  // Ouro/latão — filetes, rótulos e destaques. `deep` é o ouro de TEXTO.
+  gold: { deep: "#7E611D", main: "#A8842C", bright: "#C8A951" },
+  // Tinta
+  ink: { primary: "#23201A", secondary: "#5A5044", disabled: "#8A8072" },
+  // Filete / divisória
+  rule: "#CDBE9E",
+  // Estados (entonados para fundo claro)
+  status: { error: "#A62A21", warning: "#B0761A", success: "#2F7D46", info: "#2B5FA8" },
+  // Sombras e véus do tema do MUI (cartão, hover de lista, item selecionado).
+  fx: {
+    shadow: "rgba(35, 32, 26, 0.06)",
+    shadowSoft: "rgba(35, 32, 26, 0.05)",
+    shadowHover: "rgba(35, 32, 26, 0.08)",
+    shadowHoverTint: "rgba(27, 59, 42, 0.10)",
+    button: "rgba(20, 40, 29, 0.28)",
+    buttonHover: "rgba(20, 40, 29, 0.32)",
+    outlinedHover: "rgba(27, 59, 42, 0.06)",
+    selected: "rgba(27, 59, 42, 0.10)",
+    selectedHover: "rgba(27, 59, 42, 0.16)",
+    hover: "rgba(35, 32, 26, 0.05)"
+  }
+};
+var darkCore = {
+  green: lightCore.green,
+  greenInk: { main: "#7DBB93", mid: "#6FAE86", light: "#95CCA8" },
+  parchment: { page: "#15130F", paper: "#1E1B15", sunken: "#29251D" },
+  gold: { deep: "#D4B565", main: "#A8842C", bright: "#C8A951" },
+  ink: { primary: "#EDE3CC", secondary: "#B8AC95", disabled: "#8F8576" },
+  rule: "#3D372C",
+  status: { error: "#F07A6E", warning: "#E8A84A", success: "#6FC587", info: "#7FAEEA" },
+  fx: {
+    shadow: "rgba(0, 0, 0, 0.30)",
+    shadowSoft: "rgba(0, 0, 0, 0.22)",
+    shadowHover: "rgba(0, 0, 0, 0.36)",
+    shadowHoverTint: "rgba(0, 0, 0, 0.28)",
+    button: "rgba(0, 0, 0, 0.40)",
+    buttonHover: "rgba(0, 0, 0, 0.50)",
+    outlinedHover: "rgba(125, 187, 147, 0.10)",
+    selected: "rgba(125, 187, 147, 0.14)",
+    selectedHover: "rgba(125, 187, 147, 0.20)",
+    hover: "rgba(237, 227, 204, 0.06)"
+  }
+};
+var core = pick(lightCore, darkCore);
+var green = core.green;
+var greenInk = core.greenInk;
+var parchment = core.parchment;
+var gold = core.gold;
+var ink = core.ink;
+var rule = core.rule;
+var status = core.status;
+var onFrame = lightCore.parchment;
+var onSolid = pick("#FFFFFF", darkCore.parchment.paper);
+var textHalo = pick("#FFFFFF", "#000000");
+var ONLINE_BADGE = pick(
+  { bg: "#E3F0E6", text: "#22603A", dot: "#2F8A52" },
+  { bg: "#1F3327", text: "#7FD69A", dot: "#6FCF8E" }
+);
+var TRADITION_COLORS = pick({
+  arcane: "#2B5FA8",
+  // azul
+  divine: "#9A6B12",
+  // âmbar
+  occult: "#6B3FA0",
+  // roxo
+  primal: "#3E7A33"
+  // verde
+}, {
+  arcane: "#7FAEEA",
+  divine: "#E0B252",
+  occult: "#B993E6",
+  primal: "#86C57A"
+});
+var MYTHIC_COLOR = pick("#B03356", "#F2A0B6");
+var HP_COLOR = pick("#B4442A", "#F08A6E");
+var HP_HOVER = pick("#8F3622", "#F4A28B");
+var WARNING_HOVER = pick("#8E5F14", "#EDBC6E");
+var RAGE_COLOR = pick("#A02A18", "#F27A62");
+var PSYCHE_COLOR = pick("#5B3A8C", "#B79BE8");
+var ROGUE_COLOR = pick("#6A3F7A", "#CB97DA");
+var RANGER_COLOR = pick("#3A6B35", "#8CC683");
+var MONK_COLOR = pick("#8A5A1E", "#DDA35E");
+var INVESTIGATOR_COLOR = pick("#1F6A73", "#6CC3CD");
+var MAGUS_COLOR = pick("#2F4F8F", "#8FAEEB");
+var SHIELD_COLOR = pick("#4A6572", "#9DB8C5");
+var TROPHY_TIERS = {
+  bronze: { medal: "#B0723F", hi: "#E3AE7C", lo: "#74431D", engrave: "#3A2210", ink: pick("#7A4A24", "#D9A577"), tint: pick("#F1E2D2", "#33261B"), label: "Bronze" },
+  prata: { medal: "#9AA3AA", hi: "#E4E9EC", lo: "#5E686F", engrave: "#2B3238", ink: pick("#4F5960", "#BFC7CD"), tint: pick("#E8EAEB", "#2A2D2F"), label: tr("Prata", "Silver") },
+  ouro: { medal: "#C8A951", hi: "#F3E09A", lo: "#8A6A1E", engrave: "#4A3810", ink: pick("#7E611D", "#D4B565"), tint: pick("#F3E8C6", "#332B17"), label: tr("Ouro", "Gold") },
+  platina: { medal: "#7FA0B8", hi: "#D6E6F1", lo: "#3F6480", engrave: "#17303F", ink: pick("#2F5470", "#9EC3DE"), tint: pick("#DDE8EF", "#1F2B33"), label: tr("Platina", "Platinum") }
+  // i18n-ok (hex)
+};
+var DRAW_COLORS = [
+  { id: "fire", label: tr("Fogo", "Fire"), hex: "#E0531F" },
+  { id: "cold", label: tr("Gelo", "Ice"), hex: "#3FA9F5" },
+  { id: "acid", label: tr("\xC1cido", "Acid"), hex: "#6BBF3A" },
+  { id: "arcane", label: tr("Arcano", "Arcane"), hex: "#9B59D0" },
+  { id: "light", label: tr("Luz", "Light"), hex: "#F2D04B" },
+  { id: "shadow", label: tr("Sombra", "Shadow"), hex: "#1C1C1C" },
+  { id: "electricity", label: tr("El\xE9trico", "Electric"), hex: "#7DF9FF" },
+  { id: "poison", label: tr("Veneno", "Poison"), hex: "#2E7D32" },
+  { id: "blood", label: tr("Sangue", "Blood"), hex: "#8E1B1B" },
+  { id: "sonic", label: tr("S\xF4nico", "Sonic"), hex: "#FF6FB5" },
+  { id: "terrain", label: tr("Terreno dif\xEDcil", "Difficult terrain"), hex: "#8B5A2B" },
+  { id: "vital", label: "Vital", hex: "#FFFFFF" }
+];
+var CONDITION_COLOR = pick("#5E4B8B", "#B4A2E3");
+var COIN_COLORS = pick(
+  { pp: "#7C8FA8", gp: "#9A6B12", sp: "#6E7175", cp: "#8A4B22" },
+  { pp: "#AEBFD4", gp: "#E0B252", sp: "#B5B8BC", cp: "#DC9767" }
+);
+var RANK_COLORS = {
+  0: ink.disabled,
+  // destreinado
+  2: greenInk.main,
+  // treinado
+  4: TRADITION_COLORS.arcane,
+  // perito (azul)
+  6: TRADITION_COLORS.occult,
+  // mestre (roxo)
+  8: TRADITION_COLORS.divine
+  // lendário (âmbar)
+};
+var RARITY_COLORS = {
+  common: ink.secondary,
+  uncommon: pick("#A84800", "#F09A5A"),
+  rare: pick("#0C1466", "#8F9DF5"),
+  unique: pick("#800080", "#E08AE0")
+};
+var TYPE_ACCENT = {
+  feat: greenInk.main,
+  special: TRADITION_COLORS.occult,
+  spell: TRADITION_COLORS.arcane,
+  item: TRADITION_COLORS.divine
+};
+
+// src/modules/character-viewer/helpers.ts
+var ABILITY_LABELS = {
+  str: tr("FOR", "STR"),
+  dex: tr("DES", "DEX"),
+  con: "CON",
+  int: "INT",
+  wis: tr("SAB", "WIS"),
+  cha: tr("CAR", "CHA")
+};
+function abilityMod(score) {
+  return Math.floor((score - 10) / 2);
+}
+var MYTHIC_PROFICIENCY_BONUS = 10;
+function mythicProficiencyDelta(level, rank) {
+  const current = rank > 0 ? level + rank : 0;
+  return level + MYTHIC_PROFICIENCY_BONUS - current;
+}
+function proficiencyLabel(rank) {
+  switch (rank) {
+    case 0:
+      return tr("Destreinado", "Untrained");
+    case 2:
+      return tr("Treinado", "Trained");
+    case 4:
+      return tr("Especialista", "Expert");
+    case 6:
+      return tr("Mestre", "Master");
+    case 8:
+      return tr("Lend\xE1rio", "Legendary");
+    default:
+      return rank > 0 ? `+${rank}` : tr("Destreinado", "Untrained");
+  }
+}
+function totalHp(opts) {
+  const conMod = abilityMod(opts.conScore);
+  return opts.ancestryHp + (opts.classHp + opts.bonusHpPerLevel + conMod) * opts.level + opts.bonusHp;
+}
+
+// src/modules/character-viewer/rage.ts
+var NO_RAGE = { active: false, titan: true };
+var finite2 = (n) => typeof n === "number" && Number.isFinite(n);
+function sanitizeRage(raw) {
+  if (!raw || typeof raw !== "object") return NO_RAGE;
+  const r = raw;
+  const active = !!r.active;
+  return {
+    active,
+    titan: r.titan !== false,
+    ...active && finite2(r.since) ? { since: r.since } : {},
+    ...finite2(r.endedAt) && r.endedAt > 0 ? { endedAt: r.endedAt } : {},
+    ...finite2(r.granted) && r.granted > 0 ? { granted: Math.floor(r.granted) } : {}
+  };
+}
+var nameStarts = (prefix) => (b) => (b.name || "").trim().toLowerCase().startsWith(prefix);
+var GIANT_BARBARIANS = [
+  // O Pathbuilder exporta "Brukuthur, The Barbarian Android".
+  { character: nameStarts("brukuthur"), weapons: ["Greataxe"], energy: "fire" }
+];
+function rageSpec(build) {
+  if (!hasSpecial(build, "Rage")) return null;
+  const con = abilityMod(build.abilities.con);
+  const giant = hasSpecial(build, "Giant Instinct") ? GIANT_BARBARIANS.find((e) => e.character(build)) ?? null : null;
+  const titanDamage = hasSpecial(build, "Greater Weapon Specialization") ? 18 : build.level >= 7 ? 10 : 6;
+  const resist = {};
+  if (giant && hasSpecial(build, "Raging Resistance")) {
+    const value = Math.max(0, 3 + con);
+    resist.bludgeoning = value;
+    resist[giant.energy] = value;
+  }
+  return {
+    tempHp: Math.max(0, build.level + con),
+    damage: 2,
+    titan: giant ? { weapons: giant.weapons, damage: titanDamage } : null,
+    resist,
+    brutality: hasSpecial(build, "Brutality"),
+    quickTempered: hasSpecial(build, "Quick-Tempered")
+  };
+}
+function sanitizeRageSpec(raw) {
+  if (!raw || typeof raw !== "object") return void 0;
+  const r = raw;
+  const int = (v) => typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0;
+  const t = r.titan && typeof r.titan === "object" ? r.titan : null;
+  const resist = r.resist && typeof r.resist === "object" ? Object.entries(r.resist).filter(([, v]) => int(v) > 0).slice(0, 10) : [];
+  return {
+    tempHp: int(r.tempHp),
+    damage: int(r.damage),
+    titan: t ? { weapons: (Array.isArray(t.weapons) ? t.weapons : []).filter((w) => typeof w === "string").slice(0, 10), damage: int(t.damage) } : null,
+    resist: Object.fromEntries(resist.map(([k, v]) => [k, int(v)])),
+    brutality: r.brutality === true,
+    quickTempered: r.quickTempered === true
+  };
+}
+function titanConditions(stored, spec) {
+  return spec?.titan && stored.titan ? { clumsy: 1 } : {};
+}
+function withRageResistance(resistances, spec, raging) {
+  if (!raging || !spec) return resistances;
+  const out = { ...resistances };
+  for (const [type, value] of Object.entries(spec.resist)) out[type] = Math.max(out[type] ?? 0, value);
+  return out;
+}
+var RESIST_LABEL = {
+  bludgeoning: tr("contundente", "bludgeoning"),
+  piercing: tr("perfurante", "piercing"),
+  slashing: tr("cortante", "slashing"),
+  fire: tr("fogo", "fire"),
+  cold: tr("frio", "cold"),
+  electricity: tr("eletricidade", "electricity")
+};
+
 // src/modules/character-viewer/conditions.ts
 init_define_import_meta_env();
 var MOD_TARGETS = [
@@ -1621,7 +1946,7 @@ var AMOUNT = String.raw`\d+\s*d\s*\d+(?:\s*[+-]\s*\d+)?|\d+`;
 var TYPE = Object.keys(TYPE_WORDS).join("|");
 var TYPED_RE = new RegExp(String.raw`(${AMOUNT})\s+(persistent\s+)?(${TYPE})\b(?:\s+damage)?`, "gi");
 var UNTYPED_RE = new RegExp(String.raw`(${AMOUNT})\s+(persistent\s+)?damage`, "gi");
-var norm = (formula) => formula.replace(/\s+/g, "");
+var norm2 = (formula) => formula.replace(/\s+/g, "");
 function parseDamageEntries(text) {
   const prose = String(text ?? "");
   const out = [];
@@ -1629,7 +1954,7 @@ function parseDamageEntries(text) {
   for (const m of prose.matchAll(TYPED_RE)) {
     claimed.push([m.index, m.index + m[0].length]);
     out.push({
-      formula: norm(m[1]),
+      formula: norm2(m[1]),
       type: TYPE_WORDS[m[3].toLowerCase()],
       persistent: !!m[2]
     });
@@ -1637,7 +1962,7 @@ function parseDamageEntries(text) {
   for (const m of prose.matchAll(UNTYPED_RE)) {
     const start = m.index;
     if (claimed.some(([a, b]) => start < b && start + m[0].length > a)) continue;
-    out.push({ formula: norm(m[1]), type: "untyped", persistent: !!m[2] });
+    out.push({ formula: norm2(m[1]), type: "untyped", persistent: !!m[2] });
   }
   return out.filter((e) => parseFormula(e.formula) !== null);
 }
@@ -1798,7 +2123,7 @@ var LEGACY = MESAS.find((m) => m.legacy);
 var STORAGE_KEY = "pf2e:mesa";
 var publicAccounts = (define_import_meta_env_default ?? {}).VITE_SAAS_ENABLED === "1";
 var byId = (id) => MESAS.find((m) => m.id === id) ?? (publicAccounts && id && /^m-[0-9a-f]{32}$/.test(id) ? { id, nome: id } : null);
-function readStored2() {
+function readStored3() {
   try {
     return localStorage.getItem(STORAGE_KEY);
   } catch {
@@ -1824,7 +2149,7 @@ function resolve() {
       return mesa;
     }
   }
-  return byId(readStored2()) ?? LEGACY;
+  return byId(readStored3()) ?? LEGACY;
 }
 var currentMesa = resolve();
 function stateApi(query = "") {
@@ -1963,7 +2288,8 @@ function sanitizeCombatant(raw) {
     presetFile: typeof c.presetFile === "string" ? c.presetFile : void 0,
     quickShieldBlock: c.quickShieldBlock === true,
     saveFeatures: Array.isArray(c.saveFeatures) ? saveFeaturesOf(c.saveFeatures.filter((n) => typeof n === "string").slice(0, 40)) : void 0,
-    shieldItem: shieldItem(c.shieldItem)
+    shieldItem: shieldItem(c.shieldItem),
+    rage: sanitizeRageSpec(c.rage)
   };
   return pc;
 }
@@ -2089,11 +2415,11 @@ function writeLocal(slug, field, data) {
   } catch {
   }
 }
-var status = { phase: "idle", lastSyncedAt: null, storeReady: true, live: false };
+var status2 = { phase: "idle", lastSyncedAt: null, storeReady: true, live: false };
 var statusListeners = /* @__PURE__ */ new Set();
 function setStatus(patch) {
-  status = { ...status, ...patch };
-  statusListeners.forEach((l) => l(status));
+  status2 = { ...status2, ...patch };
+  statusListeners.forEach((l) => l(status2));
 }
 var snapshots = /* @__PURE__ */ new Map();
 var snapshotListeners = /* @__PURE__ */ new Map();
@@ -2182,7 +2508,7 @@ function startRealtime() {
     "state",
     { state: (payload) => applyRemote(payload) },
     (live) => {
-      if (live !== status.live) setStatus({ live });
+      if (live !== status2.live) setStatus({ live });
       if (live) resync();
     }
   ).then((stop) => {
@@ -2195,7 +2521,7 @@ if (typeof document !== "undefined") {
       hiddenSince = Date.now();
       return;
     }
-    if (status.live && hiddenSince !== null && Date.now() - hiddenSince > 1e4) resync();
+    if (status2.live && hiddenSince !== null && Date.now() - hiddenSince > 1e4) resync();
     hiddenSince = null;
   });
 }
@@ -2304,316 +2630,6 @@ function activeSizeEffect(stored, baseSize) {
 function sizeEffectConditions(effect) {
   return effect ? effect.conditions : {};
 }
-
-// src/modules/character-viewer/rage.ts
-init_define_import_meta_env();
-
-// src/pathbuilder/specials.ts
-init_define_import_meta_env();
-var norm2 = (s) => String(s ?? "").trim().toLowerCase();
-var ALIASES = {
-  "giant instinct": { className: "barbarian", specials: ["giant"] },
-  "hunter's edge: precision": { className: "ranger", specials: ["precision"] },
-  "debilitating strike": { specials: ["debilitating strikes"] },
-  // Player Core 2 pg. 100: On the Case dá Pursue a Lead e Clue In. Pg. 104: Empiricism dá Expeditious Inspection.
-  "pursue a lead": { specials: ["on the case"] },
-  "clue in": { specials: ["on the case"] },
-  "expeditious inspection": { className: "investigator", specials: ["empiricism", "empiricism methodology"] },
-  // Secrets of Magic pg. 30: vem do antecedente.
-  "wish for luck": { background: "genie-blessed" }
-};
-function hasSpecial(build, name) {
-  const wanted = norm2(name);
-  const owned = (build.specials ?? []).map(norm2);
-  if (owned.includes(wanted)) return true;
-  const alias = ALIASES[wanted];
-  if (!alias || alias.className && norm2(build.class) !== alias.className) return false;
-  return !!alias.specials?.some((s) => owned.includes(s)) || !!alias.background && norm2(build.background) === alias.background;
-}
-
-// src/modules/character-viewer/helpers.ts
-init_define_import_meta_env();
-
-// src/theme/palette.ts
-init_define_import_meta_env();
-
-// src/theme/mode.ts
-init_define_import_meta_env();
-var THEME_KEY = "pf2e:theme";
-var isPref = (v) => v === "light" || v === "dark" || v === "system";
-function readStored3() {
-  try {
-    const v = typeof localStorage === "undefined" ? null : localStorage.getItem(THEME_KEY);
-    return isPref(v) ? v : null;
-  } catch {
-    return null;
-  }
-}
-function systemDark() {
-  try {
-    return typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches;
-  } catch {
-    return false;
-  }
-}
-function detect2() {
-  if (typeof window === "undefined") {
-    const env2 = globalThis.process?.env;
-    return env2?.PF2E_THEME === "dark" ? "dark" : "light";
-  }
-  const pref = readStored3() ?? "system";
-  if (pref === "system") return systemDark() ? "dark" : "light";
-  return pref;
-}
-var themePref = readStored3() ?? "system";
-var themeMode = detect2();
-var isDark = themeMode === "dark";
-if (typeof document !== "undefined") {
-  document.documentElement.dataset.theme = themeMode;
-  document.documentElement.style.colorScheme = themeMode;
-}
-
-// src/theme/palette.ts
-var pick = (light, dark) => isDark ? dark : light;
-var lightCore = {
-  // Verde Remaster — moldura, chrome, cabeçalhos. É MOLDURA: igual nos dois temas.
-  green: { deepest: "#14281D", main: "#1B3B2A", mid: "#2A5540", light: "#3D7357" },
-  // O verde como TINTA/acento sobre o conteúdo (texto, borda, ícone). No claro é o próprio
-  // `green`; no escuro clareia, senão some sobre o pergaminho escuro.
-  greenInk: { main: "#1B3B2A", mid: "#2A5540", light: "#3D7357" },
-  // Pergaminho — superfícies de conteúdo
-  parchment: { page: "#EDE3CC", paper: "#F7F1E1", sunken: "#E3D7BC" },
-  // Ouro/latão — filetes, rótulos e destaques. `deep` é o ouro de TEXTO.
-  gold: { deep: "#7E611D", main: "#A8842C", bright: "#C8A951" },
-  // Tinta
-  ink: { primary: "#23201A", secondary: "#5A5044", disabled: "#8A8072" },
-  // Filete / divisória
-  rule: "#CDBE9E",
-  // Estados (entonados para fundo claro)
-  status: { error: "#A62A21", warning: "#B0761A", success: "#2F7D46", info: "#2B5FA8" },
-  // Sombras e véus do tema do MUI (cartão, hover de lista, item selecionado).
-  fx: {
-    shadow: "rgba(35, 32, 26, 0.06)",
-    shadowSoft: "rgba(35, 32, 26, 0.05)",
-    shadowHover: "rgba(35, 32, 26, 0.08)",
-    shadowHoverTint: "rgba(27, 59, 42, 0.10)",
-    button: "rgba(20, 40, 29, 0.28)",
-    buttonHover: "rgba(20, 40, 29, 0.32)",
-    outlinedHover: "rgba(27, 59, 42, 0.06)",
-    selected: "rgba(27, 59, 42, 0.10)",
-    selectedHover: "rgba(27, 59, 42, 0.16)",
-    hover: "rgba(35, 32, 26, 0.05)"
-  }
-};
-var darkCore = {
-  green: lightCore.green,
-  greenInk: { main: "#7DBB93", mid: "#6FAE86", light: "#95CCA8" },
-  parchment: { page: "#15130F", paper: "#1E1B15", sunken: "#29251D" },
-  gold: { deep: "#D4B565", main: "#A8842C", bright: "#C8A951" },
-  ink: { primary: "#EDE3CC", secondary: "#B8AC95", disabled: "#8F8576" },
-  rule: "#3D372C",
-  status: { error: "#F07A6E", warning: "#E8A84A", success: "#6FC587", info: "#7FAEEA" },
-  fx: {
-    shadow: "rgba(0, 0, 0, 0.30)",
-    shadowSoft: "rgba(0, 0, 0, 0.22)",
-    shadowHover: "rgba(0, 0, 0, 0.36)",
-    shadowHoverTint: "rgba(0, 0, 0, 0.28)",
-    button: "rgba(0, 0, 0, 0.40)",
-    buttonHover: "rgba(0, 0, 0, 0.50)",
-    outlinedHover: "rgba(125, 187, 147, 0.10)",
-    selected: "rgba(125, 187, 147, 0.14)",
-    selectedHover: "rgba(125, 187, 147, 0.20)",
-    hover: "rgba(237, 227, 204, 0.06)"
-  }
-};
-var core = pick(lightCore, darkCore);
-var green = core.green;
-var greenInk = core.greenInk;
-var parchment = core.parchment;
-var gold = core.gold;
-var ink = core.ink;
-var rule = core.rule;
-var status2 = core.status;
-var onFrame = lightCore.parchment;
-var onSolid = pick("#FFFFFF", darkCore.parchment.paper);
-var textHalo = pick("#FFFFFF", "#000000");
-var ONLINE_BADGE = pick(
-  { bg: "#E3F0E6", text: "#22603A", dot: "#2F8A52" },
-  { bg: "#1F3327", text: "#7FD69A", dot: "#6FCF8E" }
-);
-var TRADITION_COLORS = pick({
-  arcane: "#2B5FA8",
-  // azul
-  divine: "#9A6B12",
-  // âmbar
-  occult: "#6B3FA0",
-  // roxo
-  primal: "#3E7A33"
-  // verde
-}, {
-  arcane: "#7FAEEA",
-  divine: "#E0B252",
-  occult: "#B993E6",
-  primal: "#86C57A"
-});
-var MYTHIC_COLOR = pick("#B03356", "#F2A0B6");
-var HP_COLOR = pick("#B4442A", "#F08A6E");
-var HP_HOVER = pick("#8F3622", "#F4A28B");
-var WARNING_HOVER = pick("#8E5F14", "#EDBC6E");
-var RAGE_COLOR = pick("#A02A18", "#F27A62");
-var PSYCHE_COLOR = pick("#5B3A8C", "#B79BE8");
-var ROGUE_COLOR = pick("#6A3F7A", "#CB97DA");
-var RANGER_COLOR = pick("#3A6B35", "#8CC683");
-var MONK_COLOR = pick("#8A5A1E", "#DDA35E");
-var INVESTIGATOR_COLOR = pick("#1F6A73", "#6CC3CD");
-var MAGUS_COLOR = pick("#2F4F8F", "#8FAEEB");
-var SHIELD_COLOR = pick("#4A6572", "#9DB8C5");
-var TROPHY_TIERS = {
-  bronze: { medal: "#B0723F", hi: "#E3AE7C", lo: "#74431D", engrave: "#3A2210", ink: pick("#7A4A24", "#D9A577"), tint: pick("#F1E2D2", "#33261B"), label: "Bronze" },
-  prata: { medal: "#9AA3AA", hi: "#E4E9EC", lo: "#5E686F", engrave: "#2B3238", ink: pick("#4F5960", "#BFC7CD"), tint: pick("#E8EAEB", "#2A2D2F"), label: tr("Prata", "Silver") },
-  ouro: { medal: "#C8A951", hi: "#F3E09A", lo: "#8A6A1E", engrave: "#4A3810", ink: pick("#7E611D", "#D4B565"), tint: pick("#F3E8C6", "#332B17"), label: tr("Ouro", "Gold") },
-  platina: { medal: "#7FA0B8", hi: "#D6E6F1", lo: "#3F6480", engrave: "#17303F", ink: pick("#2F5470", "#9EC3DE"), tint: pick("#DDE8EF", "#1F2B33"), label: tr("Platina", "Platinum") }
-  // i18n-ok (hex)
-};
-var DRAW_COLORS = [
-  { id: "fire", label: tr("Fogo", "Fire"), hex: "#E0531F" },
-  { id: "cold", label: tr("Gelo", "Ice"), hex: "#3FA9F5" },
-  { id: "acid", label: tr("\xC1cido", "Acid"), hex: "#6BBF3A" },
-  { id: "arcane", label: tr("Arcano", "Arcane"), hex: "#9B59D0" },
-  { id: "light", label: tr("Luz", "Light"), hex: "#F2D04B" },
-  { id: "shadow", label: tr("Sombra", "Shadow"), hex: "#1C1C1C" },
-  { id: "electricity", label: tr("El\xE9trico", "Electric"), hex: "#7DF9FF" },
-  { id: "poison", label: tr("Veneno", "Poison"), hex: "#2E7D32" },
-  { id: "blood", label: tr("Sangue", "Blood"), hex: "#8E1B1B" },
-  { id: "sonic", label: tr("S\xF4nico", "Sonic"), hex: "#FF6FB5" },
-  { id: "terrain", label: tr("Terreno dif\xEDcil", "Difficult terrain"), hex: "#8B5A2B" },
-  { id: "vital", label: "Vital", hex: "#FFFFFF" }
-];
-var CONDITION_COLOR = pick("#5E4B8B", "#B4A2E3");
-var COIN_COLORS = pick(
-  { pp: "#7C8FA8", gp: "#9A6B12", sp: "#6E7175", cp: "#8A4B22" },
-  { pp: "#AEBFD4", gp: "#E0B252", sp: "#B5B8BC", cp: "#DC9767" }
-);
-var RANK_COLORS = {
-  0: ink.disabled,
-  // destreinado
-  2: greenInk.main,
-  // treinado
-  4: TRADITION_COLORS.arcane,
-  // perito (azul)
-  6: TRADITION_COLORS.occult,
-  // mestre (roxo)
-  8: TRADITION_COLORS.divine
-  // lendário (âmbar)
-};
-var RARITY_COLORS = {
-  common: ink.secondary,
-  uncommon: pick("#A84800", "#F09A5A"),
-  rare: pick("#0C1466", "#8F9DF5"),
-  unique: pick("#800080", "#E08AE0")
-};
-var TYPE_ACCENT = {
-  feat: greenInk.main,
-  special: TRADITION_COLORS.occult,
-  spell: TRADITION_COLORS.arcane,
-  item: TRADITION_COLORS.divine
-};
-
-// src/modules/character-viewer/helpers.ts
-var ABILITY_LABELS = {
-  str: tr("FOR", "STR"),
-  dex: tr("DES", "DEX"),
-  con: "CON",
-  int: "INT",
-  wis: tr("SAB", "WIS"),
-  cha: tr("CAR", "CHA")
-};
-function abilityMod(score) {
-  return Math.floor((score - 10) / 2);
-}
-var MYTHIC_PROFICIENCY_BONUS = 10;
-function mythicProficiencyDelta(level, rank) {
-  const current = rank > 0 ? level + rank : 0;
-  return level + MYTHIC_PROFICIENCY_BONUS - current;
-}
-function proficiencyLabel(rank) {
-  switch (rank) {
-    case 0:
-      return tr("Destreinado", "Untrained");
-    case 2:
-      return tr("Treinado", "Trained");
-    case 4:
-      return tr("Especialista", "Expert");
-    case 6:
-      return tr("Mestre", "Master");
-    case 8:
-      return tr("Lend\xE1rio", "Legendary");
-    default:
-      return rank > 0 ? `+${rank}` : tr("Destreinado", "Untrained");
-  }
-}
-function totalHp(opts) {
-  const conMod = abilityMod(opts.conScore);
-  return opts.ancestryHp + (opts.classHp + opts.bonusHpPerLevel + conMod) * opts.level + opts.bonusHp;
-}
-
-// src/modules/character-viewer/rage.ts
-var NO_RAGE = { active: false, titan: true };
-var finite2 = (n) => typeof n === "number" && Number.isFinite(n);
-function sanitizeRage(raw) {
-  if (!raw || typeof raw !== "object") return NO_RAGE;
-  const r = raw;
-  const active = !!r.active;
-  return {
-    active,
-    titan: r.titan !== false,
-    ...active && finite2(r.since) ? { since: r.since } : {},
-    ...finite2(r.endedAt) && r.endedAt > 0 ? { endedAt: r.endedAt } : {},
-    ...finite2(r.granted) && r.granted > 0 ? { granted: Math.floor(r.granted) } : {}
-  };
-}
-var nameStarts = (prefix) => (b) => (b.name || "").trim().toLowerCase().startsWith(prefix);
-var GIANT_BARBARIANS = [
-  // O Pathbuilder exporta "Brukuthur, The Barbarian Android".
-  { character: nameStarts("brukuthur"), weapons: ["Greataxe"], energy: "fire" }
-];
-function rageSpec(build) {
-  if (!hasSpecial(build, "Rage")) return null;
-  const con = abilityMod(build.abilities.con);
-  const giant = hasSpecial(build, "Giant Instinct") ? GIANT_BARBARIANS.find((e) => e.character(build)) ?? null : null;
-  const titanDamage = hasSpecial(build, "Greater Weapon Specialization") ? 18 : build.level >= 7 ? 10 : 6;
-  const resist = {};
-  if (giant && hasSpecial(build, "Raging Resistance")) {
-    const value = Math.max(0, 3 + con);
-    resist.bludgeoning = value;
-    resist[giant.energy] = value;
-  }
-  return {
-    tempHp: Math.max(0, build.level + con),
-    damage: 2,
-    titan: giant ? { weapons: giant.weapons, damage: titanDamage } : null,
-    resist,
-    brutality: hasSpecial(build, "Brutality"),
-    quickTempered: hasSpecial(build, "Quick-Tempered")
-  };
-}
-function titanConditions(stored, spec) {
-  return spec?.titan && stored.titan ? { clumsy: 1 } : {};
-}
-function withRageResistance(resistances, spec, raging) {
-  if (!raging || !spec) return resistances;
-  const out = { ...resistances };
-  for (const [type, value] of Object.entries(spec.resist)) out[type] = Math.max(out[type] ?? 0, value);
-  return out;
-}
-var RESIST_LABEL = {
-  bludgeoning: tr("contundente", "bludgeoning"),
-  piercing: tr("perfurante", "piercing"),
-  slashing: tr("cortante", "slashing"),
-  fire: tr("fogo", "fire"),
-  cold: tr("frio", "cold"),
-  electricity: tr("eletricidade", "electricity")
-};
 
 // src/modules/initiative-tracker/partySlice.ts
 var portrait = (value) => {
@@ -3100,14 +3116,15 @@ function npcShieldFrom(s, name = tr("Escudo", "Shield")) {
 }
 
 // src/modules/initiative-tracker/fills.ts
-var needsFill = (c) => c.kind === "pc" ? !c.saves || !c.saveFeatures : !!c.aonName && !c.scaleOverrides && (!c.saves || !!c.saveUpgrades?.some((u) => u.name === "Mythic Resilience" && !u.flags.includes("b")));
+var lacksRage = (c) => /^b[aá]rbar/i.test(c.klass ?? "") && (!c.rage || !c.rage.titan && c.level >= 9 && !Object.keys(c.rage.resist).length);
+var needsFill = (c) => c.kind === "pc" ? !c.saves || !c.saveFeatures || lacksRage(c) : !!c.aonName && !c.scaleOverrides && (!c.saves || !!c.saveUpgrades?.some((u) => u.name === "Mythic Resilience" && !u.flags.includes("b")));
 var npcFill = (creature) => {
   const { saves, saveUpgrades, perception } = npcFromCreature(creature);
   return { saves, perception, ...saveUpgrades ? { saveUpgrades } : {} };
 };
-var pcFill = (sheet) => {
+var pcFill = (sheet, have) => {
   const { saves, saveFeatures, perception, rage } = pcFromBuild(parseCharacterJson(sheet));
-  return { saves, saveFeatures, perception, rage };
+  return have?.saves && have.saveFeatures ? { rage } : { saves, saveFeatures, perception, rage };
 };
 
 // src/modules/initiative-tracker/serverCombat.ts
