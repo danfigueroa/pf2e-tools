@@ -1,5 +1,16 @@
 # Histórico
 
+## Ficha Virtual · Auditoria das dez fichas publicadas
+
+Depois da Fúria do Brukuthur, as dez fichas das duas mesas foram comparadas com o export antigo e recompiladas no motor.
+
+- **Nomes (`361b8ae3`)**: a Ficha procurava o nome do Pathbuilder e o Criador publica o da AON. Voltaram a precisão do
+  Ceros, o Debilitating Strike do Eldarion, a especialização crítica do Ghan Buri, a barra de investigação da Miranda, o
+  Wish for Luck do Loki e as magias estudiosas do Loki e do Nathaniel. Toda pergunta passa por `hasSpecial`.
+- **Dados que o Criador perdia ao publicar**: ver `docs/character-builder/PROGRESSO.md`.
+- O `check-published-sheets` (`09008c71`) recompila as fichas das mesas e falha se um nome não existe no catálogo ou se
+  uma escolha some.
+
 ## Ficha Virtual · Fúria do Giant Instinct
 
 - A Fúria do Brukuthur somava só +2 com a arma Grande, em vez de +10. O Criador publica o instinto como `Giant` e a regra

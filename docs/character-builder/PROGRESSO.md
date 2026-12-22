@@ -1,5 +1,14 @@
 # Progresso do Criador de Personagem
 
+## Escolhas que sumiam na ficha publicada
+
+- Psi cantrips: o filtro de foco os descartava por não terem o traço Focus. Voltam os cinco do Thalos e os dois do arquétipo do Loki, com CD própria (`5092313d`).
+- A perícia do Assurance concedido vai para a Ficha (`308acabf`, Nathaniel).
+- Os "Advanced …" de arquétipo multiclasse pedem o talento de classe, até metade do nível (`961f1811`). Faltava em Brukuthur, Ceros e Miranda.
+- Talentos que só o texto da subclasse concede: metodologias, musa Warrior, doutrinas, ordens druídicas legadas, mistérios Ash e Time e Sparkling Targe legado (`4915dfac`).
+- Fica para o dono da ficha: aplicar na mesa de novo Thalos, Loki, Nathaniel, Miranda, Woyd e Ghan Buri; escolher os talentos "Advanced" de Brukuthur (dois), Ceros e Miranda e aplicar.
+- Deadly Simplicity do Warpriest depende da arma favorecida e ainda não é concedido sozinho.
+
 ## Retratos de magias
 
 - `e186c14d` usa os retratos da Ficha nas opções, na prévia e nas escolhas do Criador, incluindo grimório, preparação, repertório e foco. A imagem acompanha o nome canônico mesmo quando o título está traduzido.
