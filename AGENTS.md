@@ -70,6 +70,7 @@ npm run lint       # eslint + check-i18n
 | rolagens, sanitizadores, regras de classe, ações, magias, `blocks.ts`, segredos da wiki, XP | `node scripts/check-rolls.mjs` |
 | `monster-scaler/scaling.ts` ou tabelas | `node scripts/check-scaling.mjs 200` (sai ≠ 0 se quebrar) |
 | heightening de magias | `node scripts/check-heightening.mjs` |
+| nomes de característica (`hasSpecial`), motor ou retrato do Criador, ficha publicada | `node --env-file=.env scripts/check-published-sheets.mjs` (só leitura; recompila as fichas das mesas e lista as que pedem "Aplicar na mesa") |
 | custo de talento/item/ativável, ficha nova publicada | `node scripts/check-economy.mjs` |
 | Criador de Personagem: `sanitize.ts`, `mesaRules.ts`, slug do build, motor (`engine/`) | `node scripts/build-engine.mjs` (motor) e `node scripts/check-builder.mjs` |
 | troféus | `node scripts/check-trophies.mjs` |
