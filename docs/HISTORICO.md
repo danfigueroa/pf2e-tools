@@ -342,3 +342,9 @@ Cada lote ocupa dois painéis consecutivos em `public/spell-art`, começando pel
 - `7b49454c` amplia o catálogo compartilhado com os retratos 4801 a 4900 (Staves, Wands, Spellhearts, Structures).
 - `297090a6` amplia o catálogo compartilhado com os retratos 4901 a 5000 (Staves, Structures, Tattoos).
 - `dd1cac7f` amplia o catálogo compartilhado com os retratos 5001 a 5095 (Wands, Tattoos, Trade Goods, Custom).
+
+## Cobertura dos itens na Ficha e no Criador
+
+- `474bd69b` mostra as ilustrações na cura por poção, no aviso de recebimento e ao dar nome à arma.
+- `0d21290c` identifica as armas no resumo do Criador e na seleção de divindades.
+- `ed79980e` confere os apelidos e calcula a [cobertura por lote](ITENS-ILUSTRADOS.md). A lista de IDs foi comparada à importação da AON. Os 51 lotes somam 5.095 imagens e cobrem 9.971 de 9.971 IDs (100,00%).

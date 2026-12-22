@@ -212,3 +212,5 @@ Os valores do Foundry para o gênio são os nomes novos (jaathoom = djinni, jaba
 ## Retratos de itens
 
 - `c27591d8` usa o [catálogo compartilhado](../ITENS-ILUSTRADOS.md) de `b01cd794` nos kits, escolhas de equipamento, runas e detalhes. A Ficha usa a mesma referência em `d6513eeb`.
+
+- `0d21290c` completa os retratos de armas no resumo e na escolha da divindade. O [relatório por lote](../ITENS-ILUSTRADOS.md) de `ed79980e` cobre 9.971 IDs (100,00%).
