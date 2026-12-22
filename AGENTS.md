@@ -26,7 +26,7 @@ tomaria o lugar do `AGENTS.md` dela.
 | Navegação, sidebar, celular, busca ⌘K, notificações, `/mesa` | `src/layouts/AGENTS.md` |
 | Início | `src/pages/AGENTS.md` |
 | Tela de entrada (login, vitrine) | `src/modules/account/AGENTS.md` |
-| Ficha Virtual (`/ficha-virtual`) — classes, rolagens, ações, magias, inventário | `src/modules/character-viewer/AGENTS.md` |
+| Ficha Virtual (`/ficha-virtual`) — classes, rolagens, ações, magias, inventário | `src/modules/character-viewer/AGENTS.md` e o `regras/` do assunto |
 | Criador de Personagem — catálogo de regras, escolhas, compilação e integração com a Ficha | `src/modules/character-builder/AGENTS.md` |
 | Iniciativa (`/iniciativa`) e companheiros de combate | `src/modules/initiative-tracker/AGENTS.md` |
 | Mapa de Combate (`/mapa/:id?`) | `src/modules/battle-map/AGENTS.md` |
@@ -46,15 +46,12 @@ tomaria o lugar do `AGENTS.md` dela.
 
 ## Mapa do código
 
-- Rotas em `src/App.tsx`. Redirecionam: `/character-sheet` → Início (a Ficha em PDF foi removida), `/diario` → `/historico`.
 - **Todo módulo é `React.lazy`**; só a Início e o `MainLayout` vão no bundle principal. Nunca importe estaticamente um
   módulo pesado (html2canvas, jsPDF, react-markdown, SDK do Supabase, `DescriptionContent`) fora do chunk dele — confira
   a lista de chunks do `npm run build`. Na moldura, use `title` nativo em vez do `Tooltip` do MUI (puxa o popper.js).
-- Tipos e parse do Pathbuilder (`parseCharacterJson`, `normalizeBuild`, `BuildInfo`): `src/pathbuilder/`, usados por todos
-  os módulos. Tipos globais: `src/types/index.ts`. O `jspdf` segue nas dependências por causa do `ExportOptions` da Transformação.
-- Um módulo por funcionalidade em `src/modules/`: `*Page.tsx` (UI/estado), lógica em arquivos próprios, tipos em `types.ts`.
-- Backend: `api/*.js` (Vercel) e `server/index.mjs` (dev) sobre o núcleo `api/_lib/`. Persistência: Supabase (Postgres,
-  Realtime, Storage), projeto `htgrzvdzxepbbgbaqkir` em São Paulo; funções da Vercel em `gru1`.
+- `src/pathbuilder/` (`BuildInfo`, `normalizeBuild`) é o formato da ficha em todos os módulos, inclusive a do Criador, embora
+  o Pathbuilder não seja mais usado. O `jspdf` segue nas dependências por causa do `ExportOptions` da Transformação.
+- Banco: projeto Supabase `htgrzvdzxepbbgbaqkir` em São Paulo; funções da Vercel em `gru1`.
 
 ## Comandos
 
@@ -66,8 +63,8 @@ npm run build      # tsc -b && vite build
 npm run lint       # eslint + check-i18n
 ```
 
-**Antes de dar algo por pronto: `npm run build` e `npm run lint`.** Depois, o script da área que você mexeu
-(não há framework de teste; estes scripts são os testes):
+**Antes de dar algo por pronto: `npm run build`, `npm run lint` e o script da área que você mexeu** (não há framework de
+teste; estes scripts são os testes). Rode juntos os que não dependem um do outro:
 
 | Mexeu em | Rode |
 | --- | --- |
@@ -86,13 +83,8 @@ npm run lint       # eslint + check-i18n
 | migration nova | `node --env-file=.env scripts/check-migrations.mjs` (roda as pendentes em `BEGIN…ROLLBACK`) |
 | importação da base de regras (`rules-normalize.js`) ou parsers de descrição (`aon-parse.js`) | `node --env-file=.env scripts/check-local-aon.mjs` (o banco devolve o mesmo documento da AON) |
 
-Scripts de manutenção, à mão: `fetch-creature-tables.mjs` (confira o diff!), `build-description-bundle.mjs
-[--published <url>] [--all] [--lang en]`, `prepare-sheets.mjs [mesa] [slug] [--lang en] [--guides-pt|--guides-en]`,
-`seed-presets.mjs`, `grant-gm.mjs <mesa> [--user <usuário>]`, `fetch-shared-class-features.mjs`, `fetch-focus-grants.mjs`
-(confira o diff), `fetch-save-upgrades.mjs` (Evasion e afins, da base de regras; confira o diff), `build-spell-names-pt.mjs [--items] [--spool <pasta>]`, `warm-catalog-descriptions.mjs [--coverage] [--spool <pasta>]`, `translation-spool.mjs split|status <pasta>`, `check-i18n.mjs --ui`
-(rótulos de uma palavra, barulhento).
-
-Roteiros prontos em `.claude/skills/` (o Codex os lê por `.agents/skills`): `publicar`, `conferir-tela`, `nova-migration`.
+Roteiros prontos em `.claude/skills/` (o Codex os lê por `.agents/skills`): `publicar`, `conferir-tela`,
+`nova-migration` e `manutencao` (cargas de tradução e descrições, presets, tabelas geradas, promover GM).
 
 ## Regras globais
 
