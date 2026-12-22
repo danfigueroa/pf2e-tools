@@ -197,3 +197,7 @@ Os valores do Foundry para o gênio são os nomes novos (jaathoom = djinni, jaba
 ## Painéis de magias e rituais
 
 - `0e1e2a7e` associa o seletor aos painéis do catálogo por nome e tipo, separando magias de rituais.
+
+## Retratos de itens
+
+- `c27591d8` usa o [catálogo compartilhado](../ITENS-ILUSTRADOS.md) de `b01cd794` nos kits, escolhas de equipamento, runas e detalhes. A Ficha usa a mesma referência em `d6513eeb`.

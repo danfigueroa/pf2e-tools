@@ -1,0 +1,16 @@
+# Retratos dos itens
+
+A Ficha e o Criador usam o mesmo catálogo. O retrato enviado pelo jogador tem prioridade na ficha. Remover a personalização revela o padrão. Quem só pode consultar consegue ampliar a imagem. O Criador exibe a referência do catálogo. Os efeitos de foco e realce respeitam a preferência por movimento reduzido.
+
+## Cobertura e manutenção
+
+O recorte inicial do catálogo importado dos Archives of Nethys tem 9.971 IDs. Os graus de um mesmo item e as versões equivalentes do legado e do Remaster podem compartilhar arte. A meta é de 5.095 retratos, incluindo 11 específicos das mesas. A primeira seleção inclui os 47 nomes das fichas publicadas e dos exemplos. Pergaminhos e varinhas com nome de magia usam a família correspondente quando não há retrato específico.
+
+1. Acrescente registros a `scripts/rules-data/item-art.json` sem renumerar os anteriores. Cada linha traz nome canônico, categoria, lista de variantes com ID, nome, fonte e indicador de Remaster, e opcionalmente apelidos. Nenhum dado privado da ficha é necessário.
+2. Prepare as ilustrações em grades de cinco por cinco, na ordem do manifesto. Confira recorte e identidade. Exporte cada quadrado em WebP de 180 × 180, em `public/item-art/<centena>/<índice>.webp`, contando a partir de zero. A tela busca apenas as imagens necessárias.
+3. Rode `node scripts/build-item-art.mjs` e `node scripts/check-item-art.mjs`. O teste verifica IDs, caminhos, tamanho, formato e duplicatas binárias. Use `--complete` para conferir o total do recorte. A correspondência visual exige inspeção humana.
+4. Confira a ficha e o Criador a 320 px, rode build e lint e publique a cada 100 retratos, com o último lote parcial. Registre o hash no histórico.
+
+## Lotes publicados
+
+- 01 · 1–100 · `b01cd794` · fichas, exemplos e poções.

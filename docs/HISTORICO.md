@@ -286,3 +286,9 @@ Cada lote ocupa dois painéis consecutivos em `public/spell-art`, começando pel
 
 - `d0fc2549` ajusta o recorte das células irregulares e verifica os limites das imagens.
 - `326f4fee` mostra rituais, busca e favoritos na Ficha, inclusive para personagens sem magias.
+
+## Retratos de itens na Ficha e no Criador
+
+- `b01cd794` inicia o [catálogo de retratos](ITENS-ILUSTRADOS.md) com 100 imagens para 288 IDs e itens das mesas.
+- `d6513eeb` integra o inventário, os detalhes e o combate mantendo a imagem personalizada da ficha.
+- `c27591d8` leva o mesmo catálogo às escolhas do Criador.

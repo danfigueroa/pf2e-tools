@@ -164,3 +164,7 @@
 - Psi cantrip não tem o traço Focus: `compileFocus` o mantém por `keep` (concedidas e lista de foco). Os do arquétipo Psychic saem em grupo próprio (`occult`, atributo da dedicação), porque a CD não é a da outra classe; Psychic Dedication e Psi Development perguntam qual (`PSI_STANDARD`), e o que já está na lista responde.
 - Os "Advanced …" de arquétipo multiclasse não trazem ChoiceSet no catálogo: `rulesOf` (`feats.ts`) o monta pelo resumo ("You gain a fighter feat"), com teto de metade do nível. A lista da classe vem por `needs.multiclass`.
 - Subclasse cujo texto diz "You gain the X feat" sem regra no catálogo entra em `SUBCLASS_GRANTS`, com a id da AON do legado e do Remaster.
+
+## Retratos do equipamento
+
+Passe o nome canônico e o ID da AON ao `ItemPortrait` ou ao `ItemGlyph` para distinguir homônimos mesmo quando a tela exibe o nome traduzido.
