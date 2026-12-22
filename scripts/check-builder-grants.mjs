@@ -143,8 +143,9 @@ if (!process.argv.includes('--shard')) {
             const before = await compile(stateFor(cls, 1))
             const choice = before.classChoices.find((c) => c.type === type)
             if (!choice?.options.length) { failures.push(`${name}: sem opções de ${type}`); continue }
-            // Universalist (legado) não tem magia inicial: a Hand of the Apprentice é um talento (Core Rulebook pg. 205).
-            for (const option of choice.options.filter((o) => o.id !== 'arcane-school:arcane-school-9')) {
+            // Universalist (legado) não tem magia inicial: a Hand of the Apprentice é um talento (Core Rulebook pg. 205). Na
+            // Thassilonian Rune Magic ela vem do pecado (Rival Academies pg. 114), que o caso do Wizard confere.
+            for (const option of choice.options.filter((o) => !['arcane-school:arcane-school-9', 'arcane-school:arcane-school-25'].includes(o.id))) {
                 const after = await compile({ ...stateFor(cls, 1), choices: { [choice.key]: { id: option.id } } })
                 checked++
                 if (after.focus.granted.length <= before.focus.granted.length) failures.push(`${name} · ${option.name} (${option.id}): sem magia de foco`)
