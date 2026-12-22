@@ -81,6 +81,9 @@ const STAT_SELECTORS = new Set(['perception', 'fortitude', 'reflex', 'will'])
 function numeric(value: unknown, level: number): number | null {
     if (typeof value === 'number') return value
     if (value === '@actor.level') return level
+    // Metade do nível, com ou sem mínimo 1: a resistência de quase toda herança e talento ("equal to half your level").
+    const half = typeof value === 'string' ? /^(?:max\(1,floor\(@actor\.level\/2\)\)|max\(floor\(@actor\.level\/2\),1\)|floor\(@actor\.level\/2\))$/.exec(value.replace(/\s+/g, '')) : null
+    if (half) return half[0].startsWith('max') ? Math.max(1, Math.floor(level / 2)) : Math.floor(level / 2)
     // "ternary(gte(@actor.level,5),2,1)": o Skilled Human vira especialista no 5º (Player Core pg. 43).
     const t = typeof value === 'string' ? /^ternary\(gte\(@actor\.level,(\d+)\),(-?\d+),(-?\d+)\)$/.exec(value.replace(/\s+/g, '')) : null
     if (t) return level >= Number(t[1]) ? Number(t[2]) : Number(t[3])

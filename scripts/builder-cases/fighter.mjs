@@ -87,6 +87,14 @@ export default [
         },
     },
     {
+        name: 'Pain Tolerance dá resistência mental igual a metade do nível',
+        source: 'Pathfinder #178: Punks in a Powderkeg pg. 79 (Pain Tolerance)',
+        async run(lab) {
+            const { sheet } = await lab.choose(lab.full.levels[9].state, { 'class-feat-6': await feat(lab, 'Pain Tolerance') })
+            lab.assert.ok(sheet.build.resistances.includes('mental 4'), JSON.stringify(sheet.build.resistances))
+        },
+    },
+    {
         name: 'Handwraps of Mighty Blows (+1 striking) já traz as runas no golpe desarmado',
         source: 'GM Core pg. 290 (Handwraps of Mighty Blows)',
         async run(lab) {
