@@ -341,3 +341,4 @@ Cada lote ocupa dois painéis consecutivos em `public/spell-art`, começando pel
 - `6354111b` amplia o catálogo compartilhado com os retratos 4701 a 4800 (Held Items, Staves, Wands, Spellhearts).
 - `7b49454c` amplia o catálogo compartilhado com os retratos 4801 a 4900 (Staves, Wands, Spellhearts, Structures).
 - `297090a6` amplia o catálogo compartilhado com os retratos 4901 a 5000 (Staves, Structures, Tattoos).
+- `dd1cac7f` amplia o catálogo compartilhado com os retratos 5001 a 5095 (Wands, Tattoos, Trade Goods, Custom).
