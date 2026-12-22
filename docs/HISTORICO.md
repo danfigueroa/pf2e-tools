@@ -232,3 +232,9 @@ Preparação para abrir ao público, sem mexer nas 11 contas existentes. Decisõ
   `20261222042838`). Antes o servidor só aplicava o dano imediato.
 - O arco da Shock leva o dano elétrico já dobrado (`2cb20d9a`). A AON diz "equal amount"; o usuário decidiu pelo valor do crítico.
 - Fica com o mestre: ignorar a resistência nas runas Greater, o persistente de magia e o de um acerto que não é crítico.
+
+## Catálogo ilustrado de magias e rituais
+
+Cada lote ocupa dois painéis consecutivos em `public/spell-art`, começando pelo painel 0. A sequência de nomes está em `spellPanels.ts`. O inventário por ID, edição e fonte está em `scripts/rules-data/spell-art.json`.
+
+- Lote 1 () inclui 50 retratos de magias arcanas. 50 novos retratos acumulados.

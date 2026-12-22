@@ -718,3 +718,7 @@ Os valores do Foundry para o gênio são os nomes novos (jaathoom = djinni, jaba
 **Sob pedido de uma mesa (D8) ou com impacto fora do Criador**
 - 9.2 Dual Class; 9.11 Gradual Boosts e Stamina (Stamina mexe no dano da Ficha, da Iniciativa e do Mapa).
 - 9.4 Proficiency Without Level e 9.5 Eidolon e construto do Inventor: a Ficha precisa saber da variante e do companheiro.
+
+## Painéis de magias e rituais
+
+-  associa o seletor aos painéis do catálogo por nome e tipo, separando magias de rituais.

@@ -26,3 +26,22 @@ O retrato abre a descrição junto com o texto. A estrela, os pontos e o raio ma
 1. Com a cobertura das magias concluída, extraia os rituais em inventário próprio. Confira IDs, fontes, variantes e nomes iguais aos de magias. Use uma chave de tipo e ID para separar os dois conjuntos.
 2. Faça um piloto com cenas de círculo, local, objetos e participantes. Verifique se os rituais são distinguíveis em miniatura. Exiba tempo, custo e testes somente quando constarem nos dados validados. Mantenha a interação de leitura independente dos gastos de slots.
 3. Expanda por rank com o mesmo processo de revisão e carregamento. Feche a etapa quando cada ritual elegível tiver arte revisada e a verificação de cobertura independente passar nos dois idiomas.
+
+## Execução por tradição
+
+A ordem de publicação solicitada substitui a sequência proposta acima. Cada magia entra uma vez, na primeira tradição aplicável. Dentro do grupo, a ordenação inicial usa rank e nome. A base importada da AON tinha 3.036 registros. Seguir `replaced_by` e reunir nomes iguais dentro do mesmo tipo resultou em 2.019 chaves, das quais 84 já estavam ilustradas. Cinco retratos adicionais da entrega inicial continuam disponíveis para variantes de exportação e nomes antigos.
+
+| Ordem | Grupo | Novas artes |
+| --- | --- | ---: |
+| 1 | Arcanas | 837 |
+| 2 | Divinas | 234 |
+| 3 | Primais | 114 |
+| 4 | Ocultas | 45 |
+| 5 | Sem tradição indicada, inclusive foco | 536 |
+| 6 | Rituais | 169 |
+
+Cada linha de `scripts/rules-data/spell-art.json` guarda chave, índice de grupo a partir de zero, rank e versões da AON. Cada versão contém ID, nome, fonte e indicador Remaster. O índice do grupo permanece no inventário de manutenção, fora do pacote cliente. A arte é ilustrativa e não define efeitos ou permissões.
+
+Os painéis WebP têm 900 × 900 px, com cinco colunas e cinco linhas. O navegador carrega as imagens por demanda. A posição física é estável mesmo quando há células vazias no último lote. Os títulos antigos apontam para o substituto quando não há retrato próprio nem homônimo canônico. A chave de ritual tem o prefixo `ritual:`, inclusive em Wish.
+
+Rode `node scripts/check-spell-art.mjs` a cada entrega e acrescente `--complete` para exigir cobertura total do inventário. O teste confere dimensões, posição, unicidade e aliases. A conferência semântica continua visual. Os commits de cada lote estão no [histórico](HISTORICO.md).
