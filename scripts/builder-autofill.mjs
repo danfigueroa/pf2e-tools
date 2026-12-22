@@ -169,6 +169,10 @@ export function makeAutofill({ list, pickerEditions, plan = {} }) {
                     const id = (repertoire[r] ?? []).find((x) => !signature.includes(x))
                     if (id) signature.push(id)
                 }
+                // Signature Spell Expansion: mais duas, de rank base até o 3º.
+                const spare = caster.signatureExtra
+                const extras = spare ? ranks.filter((r) => r <= spare.maxRank).flatMap((r) => (repertoire[r] ?? []).filter((x) => !signature.includes(x))) : []
+                for (const id of extras.slice(0, Math.max(0, (spare?.count ?? 0) - (caster.signatures ?? []).filter((x) => x.extra).length))) signature.push(id)
                 if (signature.length) mine.signature = signature
             }
             spellcasting[caster.key] = mine

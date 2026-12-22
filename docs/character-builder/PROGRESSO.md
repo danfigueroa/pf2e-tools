@@ -12,6 +12,7 @@ Roteiro, resultado e relatórios em [auditoria-classes/](auditoria-classes/READM
 - Druid: perícia da Cultivation e da Spore, Wildsong, familiar da Leaf, Order Explorer, Advanced Elemental Spell, listas de Fey Caller e Forgotten Presence, magias inatas e pré-requisitos de ordem (`3e80cf7c`).
 - Cleric: magias da divindade na preparação, Deadly Simplicity pela arma favorecida, dedicação de arquétipo de classe sem vir de graça, armadura pesada e pré-requisitos de fé (`4e12193e`).
 - Champion: santificação e causa nos pré-requisitos e na ficha, bênçãos nos números, reação da causa, Mercy, terreno da montaria, talentos repetíveis e treino de armadura (`c9dd997b`); perícias em português nas escolhas (`86b7e494`).
+- Sorcerer: tradição, perícias e exemplar das linhagens, segunda magia de 10º rank (também Bard, Oracle e Psychic), assinaturas extras, Crossblooded Evolution e pré-requisitos (`5b08be87`).
 
 ## Magias de foco, companheiros e escolhas de característica
 

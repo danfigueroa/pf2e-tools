@@ -7,7 +7,7 @@
 // O resto já vem do catálogo em `unsupported` e vira aviso "efeito não calculado".
 // Dedicação: "can't select a different dedication feat until you complete your dedication by taking two other feats from
 // your current archetype" (Player Core pg. 215).
-import { variableGiftNote } from './bloodlineGifts'
+import { DRAGON_FLAG, dragonSlug, variableGiftNote } from './bloodlineGifts'
 import { REPEATABLE_FEATS } from './repeatableFeats'
 import { INNATE_SUPPLEMENT, innateGrants } from './innateSupplement'
 import { grantedActionName, grantedFeat } from './rulesIndex'
@@ -261,8 +261,17 @@ function parseFilter(filter: unknown[]): ChildSlot['filter'] {
  * vem sem a escolha (o Foundry a deixa para o jogador arrastar), e sem ela o talento escolhido sumia da ficha.
  */
 const ADVANCED_FEAT = /^you gain (?:an?|one) ([a-z]+) feat\.?$/i
-function rulesOf(entry: RuleEntry, level: number): NonNullable<RuleEntry['rules']> {
-    const rules = entry.rules ?? []
+const ANY_SKILL: NonNullable<RuleEntry['rules']> = [{ key: 'ChoiceSet', flag: 'skill', choices: { config: 'skills' } },
+    { key: 'ActiveEffectLike', mode: 'upgrade', path: 'system.skills.{item|flags.system.rulesSelections.skill}.rank', value: 1 }]
+/** Efeito que a AON escreve só em texto, na forma da regra que o Foundry usa nos talentos irmãos. */
+const FEAT_SUPPLEMENT: Record<string, NonNullable<RuleEntry['rules']>> = {
+    // Arcane Evolution e Occult Evolution (Player Core 2 pg. 153): "You become trained in one skill of your choice".
+    'feat-6094': ANY_SKILL, 'feat-6096': ANY_SKILL,
+    // Soulsight (Player Core pg. 105): "spiritsense as an imprecise sense with a range of 60 feet".
+    'feat-4609': [{ key: 'Sense', selector: 'spiritsense', range: 60 }],
+}
+export function rulesOf(entry: RuleEntry, level: number): NonNullable<RuleEntry['rules']> {
+    const rules = [...(entry.rules ?? []), ...(FEAT_SUPPLEMENT[entry.aon?.id ?? ''] ?? [])]
     const className = rules.length || !entry.feat?.archetype?.length ? undefined : ADVANCED_FEAT.exec((entry.summary ?? '').trim())?.[1]
     if (!className) return rules
     return [{ key: 'ChoiceSet', flag: 'advancedFeat', choices: { itemType: 'feat',
@@ -356,7 +365,8 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
                 continue
             }
             if (rule.situational) continue
-            if (limited && !(rule.key === 'ActiveEffectLike' && typeof rule.path === 'string' && /^system\.skills\./.test(rule.path))) continue
+            // O exemplar da Draconic define a tradição e a segunda perícia também na Sorcerer Dedication.
+            if (limited && !(rule.key === 'ChoiceSet' && rule.flag === DRAGON_FLAG) && !(rule.key === 'ActiveEffectLike' && typeof rule.path === 'string' && /^system\.skills\./.test(rule.path))) continue
             if (rule.key === 'ChoiceSet' && typeof rule.flag !== 'string' && typeof rule.rollOption === 'string' && itemOrigins(entry).has(rule.rollOption)) {
                 if (!siblingPredicateHolds(rule.predicate, entry, slot)) continue
                 const key = choiceKey(slot, rule.rollOption)
@@ -417,7 +427,10 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
                 const child: ChildSlot = { key, parent: slot, label: `${entry.name}: ${tr('escolha', 'choice')}`, level: slotLevel, kind: 'value', chosen }
                 const skillOf = (c: { value?: unknown }) => (c.value && typeof c.value === 'object' && typeof (c.value as { skill?: unknown }).skill === 'string'
                     ? (c.value as { skill: string }).skill : undefined)
-                if (Array.isArray(rule.choices) && rule.choices.length && (rule.choices as { value?: unknown }[]).every((c) => skillOf(c) && (SKILL_KEYS as string[]).includes(skillOf(c)!))) {
+                // Exemplar dracônico (Player Core 2 pg. 150): { slug, skill, tradition }; a escolha é o dragão, não a perícia.
+                const dragon = rule.flag === DRAGON_FLAG
+                if (dragon && chosen) chosen = child.chosen = dragonSlug(chosen)
+                if (!dragon && Array.isArray(rule.choices) && rule.choices.length && (rule.choices as { value?: unknown }[]).every((c) => skillOf(c) && (SKILL_KEYS as string[]).includes(skillOf(c)!))) {
                     // Perícia com o rank no valor ({ skill, rank }, um par por predicado de rank atual: Hedge Mage): a escolha é a perícia.
                     child.kind = 'skill'
                     child.options = [...new Set((rule.choices as { value?: unknown }[]).map((c) => skillOf(c)!))].map((v) => ({ value: v, label: v }))
@@ -427,7 +440,7 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
                     const valueOf = (c: { value?: unknown }) => typeof c.value === 'string' ? c.value
                         : c.value && typeof c.value === 'object' && typeof (c.value as { slug?: unknown }).slug === 'string' ? (c.value as { slug: string }).slug : undefined
                     child.options = (rule.choices as { value?: unknown; label?: unknown }[])
-                        .filter((c) => valueOf(c))
+                        .filter((c, i, all) => valueOf(c) && (!dragon || all.findIndex((x) => valueOf(x) === valueOf(c)) === i))
                         .map((c) => ({ value: valueOf(c)!, label: typeof c.label === 'string' && typeof c.value === 'string' ? c.label : valueOf(c)! }))
                 } else if (rule.choices && typeof rule.choices === 'object') {
                     const spec = rule.choices as { config?: string; filter?: unknown[] }

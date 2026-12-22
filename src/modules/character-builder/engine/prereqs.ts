@@ -40,6 +40,11 @@ export interface PrereqContext {
     proficiency?: Partial<Record<string, Rank>>
     /** Conjurador de classe ou arquétipo; `slots`: algum conjura por espaço de magia. Só aprova (inata não entra). */
     casting?: { any: boolean; slots: boolean; classFeature: boolean }
+    /** Tradições em que o personagem conjura e nomes (minúsculas) das magias do repertório. */
+    traditions?: string[]
+    repertoire?: Set<string>
+    /** Linhagem do Sorcerer (da classe ou da dedicação): a tradição dela e se é a da classe, que dá a magia de linhagem. */
+    bloodline?: { tradition: string | null; own: boolean }
     /** O que a divindade escolhida dá; campo ausente = o motor não sabe, e o requisito fica para conferir. */
     cult?: {
         /** Fontes divinas que a divindade permite e a que o personagem tem. */
@@ -62,6 +67,9 @@ export interface PrereqContext {
     /** Traços (minúsculas) dos talentos que o personagem tem. */
     featTraits?: Set<string>
 }
+
+/** Perícia de cada tradição (Player Core pg. 299, "Magical Traditions"). */
+const TRADITION_SKILL: Record<string, string> = { arcane: 'arcana', primal: 'nature', occult: 'occultism', divine: 'religion' }
 
 /** Tipos de subclasse que o texto do pré-requisito põe depois do nome ("Giant instinct", "storm order"). */
 const SUBCLASS_WORDS = /^(.+?) (instinct|order|muse|mystery|patron|racket|bloodline|doctrine|style|way|methodology|school|cause|innovation|implement|research field|hunter['’]s edge|edge|conscious mind|subconscious mind|ikon|lesson|practice|hybrid study)$/
@@ -267,6 +275,14 @@ function evalOne(raw: string, ctx: PrereqContext): PrereqPart {
     if (/^(the )?ability to cast spells from spell slots$/.test(lower) && ctx.casting?.slots) return { text, result: 'ok' }
     if (/^you have a spellcasting class feature$/.test(lower) && ctx.casting?.classFeature) return { text, result: 'ok' }
     if (/^(the )?ability to cast focus spells$/.test(lower) && ctx.focusPool) return { text, result: 'ok' }
+    // Sorcerer (Player Core 2 pp. 153–156): magia de linhagem, tradição da linhagem e magia no repertório.
+    if (lower === 'bloodline spell' && ctx.bloodline?.own) return { text, result: 'ok' }
+    const grants = /^bloodline that grants (arcane|divine|occult|primal) spells$/.exec(lower)
+    if (grants && ctx.bloodline?.tradition) return ctx.bloodline.tradition === grants[1] ? { text, result: 'ok' } : { text, result: 'fail', reason: tr(`precisa de ${text}`, `needs ${text}`) }
+    const tradition = /^(arcane|divine|occult|primal) spells$/.exec(lower)
+    if (tradition && ctx.traditions?.includes(tradition[1])) return { text, result: 'ok' }
+    const known = /^_(.+)_ in your spell repertoire$/.exec(lower)
+    if (known && ctx.repertoire?.has(known[1])) return { text, result: 'ok' }
     // Herança/ancestralidade: "elf", "dwarf heritage", "Cavern Elf heritage".
     const heritage = /^(.+?) (heritage|ancestry)$/.exec(lower)
     if (heritage) {
@@ -312,7 +328,12 @@ export function evaluatePrereqs(text: string | undefined, ctx: PrereqContext): {
     // "[Fighter] Opening Stance (Fighter); [Monk] Reflexive Stance" (Master of Many Styles, Player Core pg. 150): cada classe
     // tem o seu requisito, e só o da classe do personagem vale. Sem a classe dele na lista, seguem todos para conferir.
     const own = (p: string) => /^\[(\w+)\]\s*(.+)$/.exec(p)
-    const all = splitParts(text)
+    // "master in Arcana, Nature, Occultism, or Religion, depending on bloodline" (Expert Sorcerer Spellcasting, Player Core 2
+    // pg. 182): vale só a perícia da tradição; sem ela, qualquer uma das quatro.
+    const skill = TRADITION_SKILL[ctx.bloodline?.tradition ?? '']
+    const plain = text.replace(/((?:expert|master|legendary) in )(Arcana, Nature, Occultism, or Religion), depending on bloodline/i,
+        (_, rank: string, all: string) => rank + (skill ? skill.charAt(0).toUpperCase() + skill.slice(1) : all))
+    const all = splitParts(plain)
     const mine = all.some((p) => own(p)?.[1] === ctx.className)
     const parts = all.filter((p) => !mine || !own(p) || own(p)![1] === ctx.className).map((p) => evalOne(mine ? own(p)?.[2] ?? p : p, ctx))
     const result: PrereqResult = parts.some((p) => p.result === 'fail') ? 'fail' : parts.some((p) => p.result === 'unknown') ? 'unknown' : 'ok'

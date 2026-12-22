@@ -46,12 +46,16 @@ const NAMED_OPTIONS: Record<string, string> = {
   air: tr('Ar', 'Air'), earth: tr('Terra', 'Earth'), fire: tr('Fogo', 'Fire'), metal: tr('Metal', 'Metal'), water: tr('Água', 'Water'), wood: tr('Madeira', 'Wood'),
   jaathoom: 'Djinni', jabali: 'Shaitan', ifrit: 'Efreeti', faydhaan: 'Marid', janni: 'Janni', // i18n-ok
 };
+/** Exemplar da linhagem Draconic sem dragão próprio: o da tradição (Player Core 2 pg. 150). */
+const EXEMPLARS: Record<string, string> = { arcane: tr('Arcano', 'Arcane'), divine: tr('Divino', 'Divine'), occult: tr('Oculto', 'Occult'), primal: tr('Primal', 'Primal') };
 
 /** Rótulo de opção de ChoiceSet: o Foundry manda chave de tradução ("PF2E.SavesWill"); o valor é mais legível. */
 function optionLabel(o: { value: string; label: string }): string {
   if (NAMED_OPTIONS[o.value] && (o.label === o.value || o.label.startsWith('PF2E.'))) return NAMED_OPTIONS[o.value];
   if (o.label === 'PF2E.TraitArcane') return tr('Arcana', 'Arcane');
   if (o.label === 'PF2E.TraitDivine') return tr('Divina', 'Divine');
+  // Valor sem rótulo (perícia, dragão): só o nome com maiúscula.
+  if (o.label === o.value && /^[a-z]+$/.test(o.value)) return EXEMPLARS[o.value] ?? o.value.charAt(0).toUpperCase() + o.value.slice(1);
   if (!o.label.startsWith('PF2E.')) return o.label;
   const fromPath = /\.(fortitude|reflex|will|perception|[a-z]+)\.rank$/.exec(o.value)?.[1];
   const raw = fromPath ?? o.value.split('.').pop() ?? o.value;

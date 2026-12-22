@@ -198,7 +198,7 @@ export function SpellsSection({ state, update, compiled, canEdit, core, index, m
     if (p.field === 'signature') {
       update((s) => {
         const current = s.spellcasting[p.caster] ?? {};
-        const replace = p.replaceId ?? caster.signatures?.find((x) => x.learnedRank === p.rank)?.id;
+        const replace = p.replaceId ?? caster.signatures?.find((x) => x.learnedRank === p.rank && !x.extra)?.id;
         const signature = (current.signature ?? []).filter((x) => x !== replace && x !== id);
         return { ...s, spellcasting: { ...s.spellcasting, [p.caster]: { ...current, signature: [...signature, id] } } };
       });
@@ -284,7 +284,7 @@ export function SpellsSection({ state, update, compiled, canEdit, core, index, m
       const ranks = p.rank > 0 ? [p.rank] : caster.perDay.flatMap((n, r) => n && r ? [r] : []);
       return entriesOf(ranks.flatMap((r) => [
         ...(lists(caster.key).repertoire?.[r] ?? []), ...(caster.granted ?? []).filter((g) => g.rank === r).map((g) => g.id),
-      ])).filter((e) => !(lists(caster.key).signature ?? []).includes(e.id));
+      ])).filter((e) => !(lists(caster.key).signature ?? []).includes(e.id) && (p.rank > 0 || !caster.signatureExtra || rankOf(e) <= caster.signatureExtra.maxRank));
     }
     if (p.field === 'curriculumBook') return entriesOf(caster.known?.curriculum?.optionsByRank[p.rank] ?? []);
     if (p.field === 'curriculum') {
@@ -534,19 +534,25 @@ export function SpellsSection({ state, update, compiled, canEdit, core, index, m
         from={tr(`ranks ${signature.ranks.join(', ')}`, `ranks ${signature.ranks.join(', ')}`)}
         onOpen={() => view(signature.id, undefined, undefined, signature.learnedRank)}
         onRemove={canEdit && raw.includes(signature.id) ? () => remove(signature.id) : undefined}
-        onSwap={canEdit && raw.includes(signature.id) ? () => setPicking({ caster: caster.key, field: 'signature', rank: ranks.includes(signature.learnedRank) ? signature.learnedRank : 0, replaceId: signature.id }) : undefined} />
+        onSwap={canEdit && raw.includes(signature.id) ? () => setPicking({ caster: caster.key, field: 'signature', rank: !signature.extra && ranks.includes(signature.learnedRank) ? signature.learnedRank : 0, replaceId: signature.id }) : undefined} />
     ));
     const invalid = raw.filter((id) => !signatures.some((s) => s.id === id));
     return <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
       <Label>{tr('Magias de assinatura', 'Signature spells')}</Label>
       {ranks.map((rank) => (
         <Box key={rank} data-builder-slot={`spells:${caster.key}:signature:${rank}`} sx={{ display: 'flex', flexWrap: 'wrap', gap: .75 }}>
-          {chips(signatures.filter((s) => s.learnedRank === rank))}
+          {chips(signatures.filter((s) => s.learnedRank === rank && !s.extra))}
           {canEdit && <Pill look="add" onClick={() => setPicking({ caster: caster.key, field: 'signature', rank })}>
             {tr(`Escolher assinatura de rank ${rank}`, `Choose rank ${rank} signature spell`)}
           </Pill>}
         </Box>
       ))}
+      {caster.signatureExtra && <Box data-builder-slot={`spells:${caster.key}:signature:extra`} sx={{ display: 'flex', flexWrap: 'wrap', gap: .75 }}>
+        {chips(signatures.filter((s) => s.extra))}
+        {canEdit && signatures.filter((s) => s.extra).length < caster.signatureExtra.count && <Pill look="add" onClick={() => setPicking({ caster: caster.key, field: 'signature', rank: 0 })}>
+          {tr(`Escolher assinatura extra (rank ${caster.signatureExtra.maxRank} ou menor)`, `Choose extra signature spell (rank ${caster.signatureExtra.maxRank} or lower)`)}
+        </Pill>}
+      </Box>}
       {caster.signatureCount !== undefined && <Box data-builder-slot={`spells:${caster.key}:signature`} sx={{ display: 'flex', flexWrap: 'wrap', gap: .75 }}>
         {chips(signatures)}
         {canEdit && signatures.length < caster.signatureCount && <Pill look="add" onClick={() => setPicking({ caster: caster.key, field: 'signature', rank: 0 })}>
