@@ -25,6 +25,7 @@ import { kineticChildCap } from './kineticist'
 import { fitsSlot, fitsSlotTraits, isDailySlot, wrongElement, type FeatKind, type FeatSlot } from './slots'
 import { effectMessage, silentEffect } from './warnText'
 import { answeredElsewhere, chosenRules, naturalAttack, optionLabel, optionValue, type ChoiceScope, type NaturalAttack } from './optionChoices'
+import { EXEMPLAR_RULES, preselected } from './exemplar'
 import { SAVE_LABEL, SKILL_LABEL } from './skills'
 import { SKILL_KEYS, type Rank, type RulesIndex, type SkillKey, type Warning } from './types'
 
@@ -332,6 +333,7 @@ const ANY_SKILL: NonNullable<RuleEntry['rules']> = [{ key: 'ChoiceSet', flag: 's
     { key: 'ActiveEffectLike', mode: 'upgrade', path: 'system.skills.{item|flags.system.rulesSelections.skill}.rank', value: 1 }]
 /** Efeito que a AON escreve só em texto, na forma da regra que o Foundry usa nos talentos irmãos. */
 const FEAT_SUPPLEMENT: Record<string, NonNullable<RuleEntry['rules']>> = {
+    ...EXEMPLAR_RULES,
     // Arcane Evolution e Occult Evolution (Player Core 2 pg. 153): "You become trained in one skill of your choice".
     'feat-6094': ANY_SKILL, 'feat-6096': ANY_SKILL,
     // Investigator Dedication (Player Core 2 pg. 178): "trained in Society and another skill of your choice"; o catálogo só traz Society.
@@ -482,8 +484,9 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
             return !!raw && 'value' in raw && raw.value === term.slice(sep + 1)
         })
     }
-    const apply = (entry: RuleEntry, slot: string, slotLevel: number, depth: number, limited = false) => {
-        const selections: Record<string, string> = {}
+    const apply = (entry: RuleEntry, slot: string, slotLevel: number, depth: number, limited = false, answered: Record<string, string> = {}) => {
+        // `answered`: o que a entrada que concede esta já escolheu por ela; não se pergunta de novo.
+        const selections: Record<string, string> = { ...answered }
         const hadHuntPrey = hasHuntPrey
         const asked = limited ? undefined : featOptions(entry.aon?.id, state.choices, rules, slot, state.inventory)
         if (asked?.options.length) {
@@ -496,6 +499,7 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
         }
         const rulesNow = rulesOf(entry, level, { choices: state.choices, slot, heritage: ctx.heritageName && slugOf(ctx.heritageName) })
         for (const rule of rulesNow) {
+            if (rule.key === 'ChoiceSet' && typeof rule.flag === 'string' && rule.flag in answered) continue
             if (asked && rule.key === 'ChoiceSet' && rule.flag === asked.flag) continue
             // Multifarious Muse: o talento é o da musa escolhida (`exploreMuse`), sem segunda pergunta.
             if (MULTIFARIOUS.has(entry.id) && rule.key === 'ChoiceSet' && rule.flag === 'feat') continue
@@ -650,7 +654,7 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
                 // 2nd-level class feat", Divine Mysteries pg. 272): a dedicação é escolha do jogador, não concessão.
                 if (granted && SUBCLASS_DEDICATIONS[entry.id]?.dedication === granted.id) continue
                 if (entry.id === BOUNTY_HUNTER_DEDICATION && granted?.id === MONSTER_HUNTER && !hadHuntPrey) continue
-                if (granted && !has.has(granted.name.toLowerCase())) take(granted, `${slot}/grant:${granted.aon.id}`, Math.max(slotLevel, from), 'granted', depth + 1)
+                if (granted && !has.has(granted.name.toLowerCase())) take(granted, `${slot}/grant:${granted.aon.id}`, Math.max(slotLevel, from), 'granted', depth + 1, false, preselected(entry, rule, selections))
                 continue
             }
             if (rule.predicate) continue
@@ -762,14 +766,14 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
         }
     }
 
-    const take = (entry: RuleEntry, slot: string, slotLevel: number, kind: TakenFeat['kind'], depth: number, limited = false) => {
+    const take = (entry: RuleEntry, slot: string, slotLevel: number, kind: TakenFeat['kind'], depth: number, limited = false, answered?: Record<string, string>) => {
         const prereq: TakenFeat['prereq'] = { result: 'ok', parts: [] }
         taken.push({ slot, level: slotLevel, entry, kind, prereq, ...(limited ? { limited: true } : {}) })
         has.add(entry.name.toLowerCase())
         // Talento legado sem sucessor cita o nome antigo do pré-requisito ("Power Attack" é o Vicious Swing de hoje).
         if (entry.type === 'feat') for (const old of entry.legacyNames ?? []) has.add(old.toLowerCase())
         if (entry.type === 'druidic-order') for (const order of orderNames(entry.name)) has.add(order)
-        apply(entry, slot, slotLevel, depth, limited)
+        apply(entry, slot, slotLevel, depth, limited, answered)
     }
 
     for (const award of ctx.awarded) if (award.level <= level) take(award.entry, `awarded:${award.entry.aon.id}`, award.level, 'granted', 0)

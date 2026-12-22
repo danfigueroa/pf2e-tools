@@ -753,6 +753,8 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         ...[['heritage', heritage], ['ancestry', ancestry]].flatMap(([key, e]) => (e && typeof e !== 'string' ? [{ key: key as string, level: 1, entry: e as RuleEntry }] : [])),
         // O mistério da classe: a perícia dele já está nos treinos da classe (`subclassTrained`); aqui, só o Lore à escolha.
         ...classChoices.flatMap((c) => (c.type === 'mystery' && c.chosen ? [{ key: `awarded:${rules.get(c.chosen)?.aon.id}`, level: c.level, entry: rules.get(c.chosen) }] : [])),
+        // Epíteto raiz do Exemplar: "If you are already trained in the granted skill, you become trained in a different skill" (War of Immortals pg. 28).
+        ...classChoices.flatMap((c) => (c.type === 'epithet' && c.chosen ? [{ key: `awarded:${rules.get(c.chosen)?.aon.id}`, level: c.level, entry: rules.get(c.chosen) }] : [])),
         ...featKeys.map(({ key, level: at }) => { const c = state.choices[key]; return { key, level: at, entry: c && 'id' in c ? rules.get(c.id) : undefined } }),
         // A ordem que a Druid Dedication escolhe (filha do slot) treina a perícia dela. A de Order Explorer não: "You don't
         // gain any of the other benefits of the order you chose" (Player Core pg. 129). A linhagem também só treina pela Sorcerer
@@ -816,7 +818,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             const skill = fixed ?? (picked && 'value' in picked ? picked.value : undefined)
             // Dedicação: "if you were already trained in X, you instead become trained in a skill of your choice"
             // (Wizard, Druid e Fighter Dedication, Player Core pp. 219, 216 e 217; Psychic, Dark Archive Remastered).
-            const dedication = (entry!.traits ?? []).some((t) => t.toLowerCase() === 'dedication') || entry!.type === 'heritage' || entry!.type === 'ancestry'
+            const dedication = (entry!.traits ?? []).some((t) => t.toLowerCase() === 'dedication') || entry!.type === 'heritage' || entry!.type === 'ancestry' || entry!.type === 'epithet'
             return skill ? [{ ref: `skill:${skill}`, level: at, source: entry!.name, ...(perfection || entry!.id === RED_MANTIS ? { expertIfTrained: true } : dedication ? { swapKey: `${key}/choice:swap-${skill}` } : {}) }] : []
         }))
     })

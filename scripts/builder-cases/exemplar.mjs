@@ -48,4 +48,31 @@ export default [
             lab.assert.equal(other.compiled.equipment.strikes.find((s) => s.name === 'Dagger').die, 'd4', 'outra classe ganhou o dado')
         },
     },
+    {
+        name: 'epíteto raiz: perícia já treinada abre outra', source: 'War of Immortals pp. 28 e 31',
+        async run(lab) {
+            // Farmhand já treina Athletics, a de The Brave.
+            const brave = await lab.find(CORE, 'The Brave', 'epithet')
+            const swap = `awarded:${brave.aon.id}/choice:swap-athletics`
+            const open = await hero(lab, 3, { epithets: ['The Brave'] })
+            lab.assert.ok(open.compiled.pending.some((p) => p.key === swap), 'não pediu a perícia no lugar')
+            const done = await hero(lab, 3, { epithets: ['The Brave'], choices: { [swap]: { skills: ['skill:arcana'] } } })
+            lab.assert.equal(done.compiled.skills.rank.arcana, 1, 'a perícia no lugar não treinou')
+            const cunning = await hero(lab, 3, { epithets: ['The Cunning'] })
+            lab.assert.ok(!cunning.compiled.pending.some((p) => /swap-/.test(p.key)), 'pediu troca sem precisar')
+        },
+    },
+    {
+        name: 'epíteto de domínio: um tipo só no Energized Spark', source: 'War of Immortals pg. 33; Pathfinder #217 pg. 78',
+        async run(lab) {
+            const TYPES = { 'Born of the Bones of the Earth': 'earth,fire', 'Dancer in the Seasons': 'cold,fire,void,wood', 'Of Verse Unbroken': 'sonic,vitality',
+                'Restless as the Tides': 'cold,water', 'Whose Cry is Thunder': 'electricity,sonic', 'Plunderer of the Hive’s Riches': 'poison,sonic', 'Trespasser in Death’s Realm': 'vitality,void' }
+            for (const [name, types] of Object.entries(TYPES)) {
+                const { compiled } = await hero(lab, 7, { epithets: [null, name] })
+                const asked = compiled.featChildren.filter((c) => c.key.endsWith('/choice:energizedSpark'))
+                lab.assert.deepEqual(asked.map((c) => c.options.map((o) => o.value).sort().join()), [types], name)
+                lab.assert.ok(compiled.taken.some((t) => t.entry.name === 'Energized Spark'), `${name} não deu o talento`)
+            }
+        },
+    },
 ]
