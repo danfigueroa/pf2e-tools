@@ -6,6 +6,7 @@ import { RETYPES_RAGE } from './barbarian'
 import { MUSES } from './bard'
 import { animalLine, familiarSource, stageOf } from './companionSources'
 import { SAVE_LABEL, SKILL_LABEL } from './skills'
+import { oraclePrereq } from './oracle'
 import { preciseStrike } from './swashbuckler'
 import { DRAWING_DEED } from './gunslinger'
 import { SKILL_KEYS, type AttributeKey, type Rank, type SkillKey } from './types'
@@ -340,6 +341,9 @@ function evalOne(raw: string, ctx: PrereqContext): PrereqPart {
     if (tradition && ctx.traditions?.includes(tradition[1])) return { text, result: 'ok' }
     const known = /^_(.+)_ in your spell repertoire$/.exec(lower)
     if (known && ctx.repertoire?.has(known[1])) return { text, result: 'ok' }
+    // Mistério e magia de revelação do Oracle (Player Core 2 pp. 140–143).
+    const oracle = oraclePrereq(lower, ctx.className, ctx.has)
+    if (oracle !== undefined) return oracle === null ? { text, result: 'unknown' } : oracle ? { text, result: 'ok' } : { text, result: 'fail', reason: tr(`precisa de ${text}`, `needs ${text}`) }
     // Herança/ancestralidade: "elf", "dwarf heritage", "Cavern Elf heritage".
     const heritage = /^(.+?) (heritage|ancestry)$/.exec(lower)
     if (heritage) {

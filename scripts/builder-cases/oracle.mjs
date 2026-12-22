@@ -103,4 +103,19 @@ export default [
             lab.assert.deepEqual([compiled.focus.spells.map((s) => s.name), compiled.focus.points], [['Ashen Wind'], 1])
         },
     },
+    {
+        name: 'Pré-requisito de mistério e de magia de revelação se resolve sozinho',
+        source: 'Player Core 2 pp. 140–143 e 180; Dark Archive (Remastered) pg. 189',
+        async run(lab) {
+            const needs = { 6070: [14, 18], 6071: [12, 13], 6072: [15, 16], 6073: [17, 19], 8527: [23] }
+            for (const [id, mine] of Object.entries(needs)) for (const n of Object.keys(MYSTERIES).map(Number)) {
+                lab.assert.equal(prereq(await oracle(lab, 10, n, { 'class-feat-10': feat(id) }), id), mine.includes(n) ? 'ok' : 'fail', `talento ${id}, mistério ${n}`)
+            }
+            for (const [level, id] of [[6, 6063], [12, 6076], [16, 6081]]) lab.assert.equal(prereq(await oracle(lab, level, 16, { [`class-feat-${level}`]: feat(id) }), id), 'ok', id)
+            // Pela dedicação, a magia de revelação só vem com o First Revelation.
+            const advanced = async (extra) => prereq(await dedicated(lab, 12, 16, { 'class-feat-4': feat(6218), 'class-feat-4/choice:basicMysteries': feat(6054), ...extra,
+                'class-feat-12': feat(6221), 'class-feat-12/choice:advancedFeat': feat(6063) }), 6063)
+            lab.assert.deepEqual([await advanced({ 'class-feat-6': feat(6220) }), await advanced({})], ['ok', 'fail'])
+        },
+    },
 ]
