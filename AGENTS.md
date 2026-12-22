@@ -219,6 +219,9 @@ Nome visível = "Dice Lair"; "covil" como substantivo comum (troféus "Alma do C
 
 ## Git
 
+- Os hooks de `.githooks/` valem para qualquer ferramenta (o `npm install` os liga). O `pre-push` roda `scripts/check-push.mjs`
+  no commit que sobe, em ~15 s: tipos, lint, i18n, `check-rolls`, 12 funções em `api/`, migration publicada intocada e
+  mensagem sem crédito à IA. Recusou, conserte; não use `--no-verify`. Ele não substitui o script da área.
 - Commits direto na `main`, mensagens em português. Não faça `git push` sem o usuário pedir.
 - **Antes de todo push, registre o que vai subir**, num commit de documentação no mesmo push: o andamento no
   `docs/<módulo>/PROGRESSO.md` da área (com os hashes dos commits) ou, se a área não tiver um, em `docs/HISTORICO.md`

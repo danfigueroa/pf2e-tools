@@ -1,0 +1,6 @@
+#!/bin/sh
+# O autor dos commits é só o dono do repositório (regra do AGENTS.md, seção Git).
+if grep -qiE '^(co-authored-by:.*(claude|anthropic|codex|openai|gpt)|claude-session:)|generated with .*claude code' "$1"; then
+  echo "commit recusado: tire da mensagem a linha que credita a IA (Co-Authored-By, Claude-Session, Generated with)." >&2
+  exit 1
+fi

@@ -9,7 +9,8 @@
         "dev:full": "concurrently \"npm:dev\" \"npm:dev:api\"",
         "build": "tsc -b && vite build",
         "lint": "eslint . && node scripts/check-i18n.mjs",
-        "preview": "vite preview"
+        "preview": "vite preview",
+        "prepare": "git config core.hooksPath .githooks || true"
     },
     "dependencies": {
         "@emotion/react": "^11.14.0",
