@@ -108,14 +108,17 @@ export function makeAutofill({ list, pickerEditions, plan = {} }) {
                 for (const e of cantrips) if ([...have].filter(isCantrip).length < (caster.known.cantrips ?? 0)) have.add(e.id)
                 // Vagas de aprendizado por rank máximo (learnSlots): cada uma aceita magia de rank menor ou igual. Fora do currículo,
                 // que conta à parte (Player Core pg. 192).
-                const free = leveled.filter((e) => !curriculumIds.has(e.id))
+                // A concedida (lição da Witch) também conta à parte.
+                const granted = new Set((caster.granted ?? []).map((g) => g.id))
+                const free = leveled.filter((e) => !curriculumIds.has(e.id) && !granted.has(e.id))
                 const slots = caster.known.learnSlots ?? [0, caster.known.spells ?? 0]
                 const byRank = slots.map(() => 0)
-                for (const id of have) { const e = pool.find((p) => p.id === id); if (e && rankOf(e) > 0 && !curriculumIds.has(id)) byRank[Math.min(rankOf(e), slots.length - 1)]++ }
+                for (const id of have) { const e = pool.find((p) => p.id === id); if (e && rankOf(e) > 0 && !curriculumIds.has(id) && !granted.has(id)) byRank[Math.min(rankOf(e), slots.length - 1)]++ }
                 slots.forEach((n, r) => {
                     for (const e of free) {
                         if (byRank[r] >= n) break
-                        if (rankOf(e) !== r || have.has(e.id)) continue
+                        // Sem vagas por rank (familiar da Witch), qualquer rank que ela lança serve.
+                        if ((caster.known.learnSlots && rankOf(e) !== r) || have.has(e.id)) continue
                         have.add(e.id); byRank[r]++
                     }
                 })

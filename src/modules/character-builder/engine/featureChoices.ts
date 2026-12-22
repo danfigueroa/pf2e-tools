@@ -2,6 +2,7 @@
 // modificações do Inventor, o método do Necromancer, o portão do Kineticist… Sem entrada aqui (ou em `classChoices.ts`),
 // a característica aparece como "automática" e a escolha não existe em lugar nenhum.
 import { CONSTRUCT_EIDOLONS } from './summoner'
+import { lessonSpellOptions } from './witch'
 import { tr } from '../../../i18n'
 import type { RuleEntry } from '../rules/types'
 import type { BuildState } from '../types'
@@ -339,6 +340,8 @@ export function featOptions(aon: string | undefined, choices: Choices, rules: Ru
     // Elemental Evolution (Rage of Elements pg. 54) e Instinct Ability (Player Core 2 pg. 176).
     if (aon === 'feat-4353') return { flag: 'damage', options: evolutionOptions(choices) }
     if (aon === 'feat-6194') return { flag: INSTINCT_DETAIL, options: instinctAbilityOptions(choices, rules) }
+    const lessonSpell = lessonSpellOptions(aon, (id) => rules.get(id)?.name)
+    if (lessonSpell) return lessonSpell
     const branch = schoolBranchOptions(aon)
     if (branch) return branch
     // "You can select this feat up to three times. Each time, choose a different type of mercy" (Player Core 2 pg. 95).

@@ -1,4 +1,5 @@
-import { APPARITION_CASTER, APPARITION_FEAT_SPELLS, TRUE_CHANNEL, apparitionData, apparitionSpellId } from './animist'
+import { APPARITION_CASTER, APPARITION_FEAT_SPELLS, TRUE_CHANNEL, apparitionData, apparitionSpellId, APPARITIONS } from './animist'
+import { taughtByFeats } from './witch'
 // Magias (MOTOR-DE-REGRAS §8). Regras e dados conferidos na AON:
 // - Conjuração da classe (tradições, tipo, atributo) derivada do texto de cada classe (`class.casting`).
 // - Magias por dia: tabela de cada classe gerada da AON por `fetch-rules-tables.mjs` (`core/tables` → `spellSlots`).
@@ -446,6 +447,8 @@ export function compileCasters(state: BuildState, cls: RuleEntry | undefined, ct
     /** Divine Access do Oracle: até três magias da divindade, no repertório quando a classe conjura o rank (Player Core 2 pg. 128). */
     divineAccess?: { deity: string; spells: string[] }
     taken?: RuleEntry[]
+    /** O que o familiar da Witch aprende por talento (`taughtByFeats`). */
+    taught?: { id: string; rank: number; from: string }[]
     /** Arquétipo de classe escolhido no 1º nível (Seneschal troca a lição do patrono). */
     classArchetype?: string
 }, pending: Pending[], warnings: Warning[], used: Set<string>): Caster[] {
@@ -577,6 +580,7 @@ export function compileCasters(state: BuildState, cls: RuleEntry | undefined, ct
             else pending.push({ key, label: tr('Magia da lição do patrono', 'Patron lesson spell'), level: 1, missing: 1 })
         }
     }
+    granted.push(...ctx.taught ?? [])
     if (slug === 'necromancer') {
         granted.push({ id: 'spell:spell-1552', rank: 1, from: cls.name })
         if (book) book.spells = (book.spells ?? 1) - 1
@@ -1251,6 +1255,8 @@ export function compileArchetypeCasters(state: BuildState, taken: { entry: RuleE
     classCasts?: boolean
     classByName: (name: string) => RuleEntry | undefined
     subclassFor?: (slot: string) => RuleEntry | undefined
+    /** Já é Witch de classe: as lições vão no familiar da classe. */
+    ownWitch?: boolean
     spells?: (id: string) => RuleEntry | undefined
     deitySpells?: string[]
     spellByName?: (name: string) => RuleEntry | undefined
@@ -1386,6 +1392,7 @@ export function compileArchetypeCasters(state: BuildState, taken: { entry: RuleE
         const fromMind = slug === 'animist' ? (apparitionData(mind)?.spells ?? []).flatMap((id, r) => (perDay[r] > 0 ? [apparitionSpellId(id)] : []))
             : (mind?.grantedSpells ?? []).filter((g) => perDay[g.rank] > 0 && (g.rank > 0 || slug === 'psychic')).map((g) => `spell:${g.spell}`)
         const faceless = slug === 'bard' && takenIds.has(FACELESS_TRICKSTER) ? facelessSpells(perDay) : []
+        const taught = slug === 'witch' && !ctx.ownWitch ? taughtByFeats(taken, state.choices) : []
         const prof = ctx.level + 2 * rank
         const caster: Caster = {
             key, name: `Archetype ${cls}`, tradition, type: casting.type, attribute, rank, perDay,
@@ -1393,7 +1400,7 @@ export function compileArchetypeCasters(state: BuildState, taken: { entry: RuleE
             spellbook: casting.type === 'prepared' && SPELLBOOK_CLASSES.has(AS_WIZARD(cls)), source: 'Player Core pg. 215',
             ...(attributeChoice ? { attributeChoice } : {}),
             ...(slug === 'summoner' && FEY_EIDOLONS.has(dedicationEidolon(taken)?.entry.id ?? '') && taken.some((t) => INITIAL_ABILITY.has(t.entry.id)) ? { accessTraits: FEY_GIFT } : {}),
-            ...(faceless.length ? { granted: faceless } : {}),
+            ...(faceless.length || taught.length ? { granted: [...faceless, ...taught] } : {}),
             ...(fromDeity.length ? { accessible: fromDeity } : {}),
             ...(fromMind.length ? { accessible: fromMind, accessFrom: mind!.name } : {}),
             ...(casting.traditions?.length ? { traditionOptions: casting.traditions as Tradition[] } : {}),

@@ -18,6 +18,7 @@ import { loadRuleList } from '../rules/loader';
 import type { ChildSlot } from '../engine/feats';
 import { featLevel, SPELLCASTING_DEDICATIONS } from '../engine/rogue';
 import { pickFeature } from '../engine/inventor';
+import { lessonFits } from '../engine/witch';
 import { grantInventoryKey, itemMatches } from '../engine/itemPredicate';
 import type { Compiled } from '../engine/types';
 import type { RuleEntry } from '../rules/types';
@@ -239,6 +240,8 @@ export function ProgressionSection(props: ProgressionProps) {
       // Opção de classe (escola, ordem, musa…) vem das características de classe, não da lista de talentos.
       const optionType = child.filter?.optionType;
       const entries = optionType ? pickerEditions(core.classFeatures.filter((e) => e.type === optionType && !(child.filter?.ownClassOnly && SUBCLASS_DEDICATIONS[e.id])), mesaRules)
+          // Depois das edições: filtrar antes deixaria passar a lição legada da que saiu.
+          .filter((e) => lessonFits(e, child.filter?.maxLevel))
         // Eldritch Trickster: a dedicação vem "even though you don't meet its level prerequisite"; elas chegam por `references`, fora de `feats`.
         : child.filter?.spellcastingDedication ? pickerEditions(Object.values(SPELLCASTING_DEDICATIONS).flatMap((id) => index.get(id) ?? []), mesaRules)
         : candidates('general', child.filter?.maxLevel ?? child.level, child.filter);

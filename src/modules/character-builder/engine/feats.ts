@@ -12,6 +12,7 @@ import { REPEATABLE_FEATS } from './repeatableFeats'
 import { INNATE_SUPPLEMENT, innateGrants } from './innateSupplement'
 import { grantedActionName, grantedFeat, PREREQ_ACTIONS } from './rulesIndex'
 import { BARD_NOTES, MULTIFARIOUS, PERFORMANCE_FOR } from './bard'
+import { lessonWarnings, MAJOR_LESSON, majorLessonWarning } from './witch'
 import { BLOODRAGER, CLASS_ARCHETYPES, SUBCLASS_DEDICATIONS, SUBCLASS_GRANTS } from './classArchetypes'
 import { isDeadlySimplicity } from './favoredWeapon'
 import { featLevel, isSpellcastingDedication, ROGUE_RULES, SWASHBUCKLER_DEDICATION, withRascal } from './rogue'
@@ -669,6 +670,7 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
                     // Psychic e Thaumaturge no Dark Archive Remastered). O Foundry concede a opção inteira.
                     const multiclass = (entry.traits ?? []).some((t) => /^multiclass$/i.test(t)) && (entry.traits ?? []).some((t) => /^dedication$/i.test(t))
                     if (feat) take(feat, key, slotLevel, 'child', depth + 1, multiclass && feat.type !== 'feat' && feat.type !== 'ikon')
+                    if (feat?.type === 'lesson') warnings.push(...lessonWarnings(feat, key, child.filter?.maxLevel, taken))
                     if (feat && ORDER_EXPLORER.has(entry.aon?.id)) exploreOrder(feat, key, slotLevel)
                     if (feat && MULTIFARIOUS.has(entry.id)) exploreMuse(feat, key, slotLevel)
                 }
@@ -805,6 +807,9 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
 
     const take = (entry: RuleEntry, slot: string, slotLevel: number, kind: TakenFeat['kind'], depth: number, limited = false, answered?: Record<string, string>) => {
         const prereq: TakenFeat['prereq'] = { result: 'ok', parts: [] }
+        const majors = entry.id === MAJOR_LESSON ? taken.filter((t) => t.entry.id === entry.id).length : 0
+        const again = majors ? majorLessonWarning(slot, slotLevel, majors) : undefined
+        if (again) warnings.push(again)
         taken.push({ slot, level: slotLevel, entry, kind, prereq, ...(limited ? { limited: true } : {}) })
         has.add(entry.name.toLowerCase())
         // Talento legado sem sucessor cita o nome antigo do pré-requisito ("Power Attack" é o Vicious Swing de hoje).

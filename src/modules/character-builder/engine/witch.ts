@@ -1,0 +1,78 @@
+// Regras da Witch que o catálogo não estrutura: lições e o que o familiar aprende por talento (Player Core pp. 178–191).
+import { tr } from '../../../i18n'
+import type { RuleEntry } from '../rules/types'
+import type { BuildState } from '../types'
+import type { Warning } from './types'
+
+type Taken = { entry: RuleEntry; slot: string; level: number }
+type Choices = BuildState['choices']
+
+/**
+ * O tipo de cada lição, pelo nível do talento que a abre (2 básica, 6 maior, 10 principal), e as magias que o familiar aprende com
+ * ela (mais de uma = à escolha), pelo id da AON: Player Core pg. 185; Howl of the Wild pg. 62 (Flock, Shark); Rival Academies pg. 45
+ * (Bargains, Favors, Memory, Vows); Dark Archive Remastered pg. 159 (Decay); Pathfinder #169 pg. 75 (Calamity); Legends pg. 32
+ * (Frozen Queen).
+ */
+const LESSONS: Record<string, { level: 2 | 6 | 10; spells: number[] }> = {
+    'lesson-12': { level: 2, spells: [1566] }, 'lesson-16': { level: 2, spells: [1675] }, 'lesson-17': { level: 2, spells: [1457, 1550, 1561, 1642] },
+    'lesson-18': { level: 2, spells: [1686] }, 'lesson-19': { level: 2, spells: [1611] }, 'lesson-20': { level: 2, spells: [1632] },
+    'lesson-21': { level: 6, spells: [1590] }, 'lesson-22': { level: 6, spells: [1464] }, 'lesson-23': { level: 6, spells: [1753] },
+    'lesson-26': { level: 6, spells: [1575] }, 'lesson-27': { level: 6, spells: [1584] }, 'lesson-28': { level: 6, spells: [1525] },
+    'lesson-31': { level: 6, spells: [1563] }, 'lesson-32': { level: 6, spells: [1656] }, 'lesson-33': { level: 6, spells: [2769] },
+    'lesson-11': { level: 10, spells: [1750] }, 'lesson-24': { level: 10, spells: [1645] }, 'lesson-25': { level: 10, spells: [1526] },
+    'lesson-34': { level: 10, spells: [1692] },
+}
+const lessonOf = (entry: RuleEntry) => (entry.type === 'lesson' ? LESSONS[entry.aon?.id ?? ''] : undefined)
+
+/** A lição cabe no talento que a pede? Lição desconhecida passa: quem confere é o jogador. */
+export const lessonFits = (entry: RuleEntry, maxLevel: number | undefined): boolean => (lessonOf(entry)?.level ?? 0) <= (maxLevel ?? Infinity)
+
+/** Basic, Greater e Major Lesson (Player Core pp. 186–189): o tipo de lição de cada um e "Choose a different lesson each time". */
+export function lessonWarnings(lesson: RuleEntry, slot: string, maxLevel: number | undefined, taken: Taken[]): Warning[] {
+    const out: Warning[] = []
+    if (!lessonFits(lesson, maxLevel)) out.push({ code: 'LESSON_LEVEL', level: 'warn', ref: slot, message: lessonOf(lesson)?.level === 10
+        ? tr(`${lesson.name} é uma lição principal (major): só o Major Lesson a ensina (Player Core pg. 189).`, `${lesson.name} is a major lesson: only Major Lesson teaches it (Player Core pg. 189).`)
+        : tr(`${lesson.name} é uma lição maior (greater): o Basic Lesson só ensina as básicas (Player Core pg. 186).`, `${lesson.name} is a greater lesson: Basic Lesson teaches only basic ones (Player Core pg. 186).`) })
+    if (taken.some((t) => t.slot !== slot && t.entry.id === lesson.id)) out.push({ code: 'LESSON_REPEATED', level: 'warn', ref: slot, message: tr(
+        `Você já tem a ${lesson.name}; escolha outra lição (Player Core pg. 189).`, `You already have the ${lesson.name}; choose a different lesson (Player Core pg. 189).`) })
+    return out
+}
+
+export const MAJOR_LESSON = 'feat:feat-5010'
+/** Major Lesson: "a second time if you're 14th level or higher, and a third time if you're 18th level or higher" (Player Core pg. 189). */
+export function majorLessonWarning(slot: string, level: number, before: number): Warning | undefined {
+    const need = [0, 14, 18][before]
+    if (need !== undefined && level >= need) return undefined
+    return { code: 'MAJOR_LESSON_REPEAT', level: 'warn', ref: slot, message: need === undefined
+        ? tr('Major Lesson: no máximo três vezes (Player Core pg. 189).', 'Major Lesson: three times at most (Player Core pg. 189).')
+        : tr(`Major Lesson: a ${before + 1}ª vez pede o nível ${need} (Player Core pg. 189).`, `Major Lesson: taking it again (time ${before + 1}) requires level ${need} (Player Core pg. 189).`) }
+}
+
+const LESSON_SPELL = 'lessonSpell'
+/** Lesson of the Elements (Player Core pg. 185): "your choice of breathe fire, gust of wind, hydraulic push, or pummeling rubble". */
+export const lessonSpellOptions = (aon: string | undefined, name: (id: string) => string | undefined) => {
+    const spells = LESSONS[aon ?? '']?.spells ?? []
+    return spells.length < 2 ? undefined : { flag: LESSON_SPELL, options: spells.map((n) => `spell:spell-${n}`).map((id) => ({ value: id, name: '', label: name(id) ?? ELEMENT_SPELLS[id] ?? id })) }
+}
+const ELEMENT_SPELLS: Record<string, string> = { // i18n-ok: nome da AON
+    'spell:spell-1457': 'Breathe Fire', 'spell:spell-1550': 'Gust of Wind', 'spell:spell-1561': 'Hydraulic Push', 'spell:spell-1642': 'Pummeling Rubble',
+}
+
+const SPELL_RANK: Record<number, number> = {
+    1566: 1, 1675: 1, 1457: 1, 1550: 1, 1561: 1, 1642: 1, 1686: 1, 1611: 1, 1632: 1, 1590: 3, 1464: 3, 1753: 3, 1575: 3, 1584: 3, 1525: 3,
+    1563: 3, 1656: 3, 2769: 3, 1750: 5, 1645: 6, 1526: 6, 1692: 5, 1479: 6,
+}
+
+/**
+ * As magias que o familiar aprende por talento, fora da conta do nível e mesmo fora da lista da tradição: a da lição (Player Core
+ * pg. 185: "You gain this spell even if it's not on your tradition's spell list") e a Cursed Metamorphosis do Rites of
+ * Transfiguration (pg. 190).
+ */
+export function taughtByFeats(taken: { entry: RuleEntry; slot: string }[], choices: Choices): { id: string; rank: number; from: string }[] {
+    return taken.flatMap(({ entry, slot }) => {
+        const spells = entry.id === 'feat:feat-5017' ? [1479] : lessonOf(entry)?.spells ?? []
+        const raw = choices[`${slot}/choice:${LESSON_SPELL}`]
+        const n = spells.length > 1 ? spells.find((s) => raw && 'value' in raw && raw.value === `spell:spell-${s}`) : spells[0]
+        return n ? [{ id: `spell:spell-${n}`, rank: SPELL_RANK[n], from: entry.name }] : []
+    })
+}

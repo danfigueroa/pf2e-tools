@@ -1,7 +1,7 @@
 // Escolhas de classe (subclasse): doutrina, racket, metodologia, consciência… Cada tipo da AON pertence a uma classe e é
 // uma escolha só, no nível da característica que a abre (o texto de cada classe na AON: "choose a …"). Os tipos com
 // várias escolhas por nível (ikons, epítetos, táticas, runas, aparições) seguem a contagem do texto de cada classe
-// (`COUNTED_CHOICE_TYPES`); as lições da Witch vêm de talentos e continuam como aviso.
+// (`COUNTED_CHOICE_TYPES`). As lições da Witch vêm de talentos (`witch.ts`).
 import { tr } from '../../../i18n'
 import type { RuleEntry } from '../rules/types'
 
@@ -65,11 +65,6 @@ export const COUNTED_CHOICE_TYPES: Record<string, { className: string; label: st
     // War of Immortals pg. 10: duas aparições; Third e Fourth Apparition somam uma cada (escolha das preparações diárias).
     apparition: { className: 'Animist', label: tr('Aparição', 'Apparition'), steps: [
         { feature: /^apparition attunement$/i, count: 2 }, { feature: /^third apparition$/i, count: 1 }, { feature: /^fourth apparition$/i, count: 1 }] },
-}
-
-/** Tipos com contagem que o motor ainda não conhece: aviso, sem slot. */
-export const UNCOUNTED_CHOICE_TYPES: Record<string, string> = {
-    lesson: 'Witch',
 }
 
 export interface ClassChoiceSlot {

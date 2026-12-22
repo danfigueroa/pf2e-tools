@@ -47,6 +47,7 @@ import { featSlots, flexibilitySlots, variantFlags } from './slots'
 import { apotheosis, blastStrikes, hasAuraStance, KINETICIST_DEDICATION, kineticChildIssues, kineticElements, kineticNotes, skillJunction, type KineticContext } from './kineticist'
 import { armorTraining } from './armorTraining'
 import { MARTIAL_PERFORMANCE, MULTIFARIOUS } from './bard'
+import { taughtByFeats } from './witch'
 import { BLESSED_SHIELD_LEVELS, FEAT_NOTES } from './champion'
 import { effectMessage, orphanMessage, silentEffect } from './warnText'
 import { grantInventoryKey, itemMatches, itemSlug, weaponFits } from './itemPredicate'
@@ -55,7 +56,7 @@ import { DIVINE_ACCESS, DIVINE_ACCESS_SPELLS, divineAccessChoices, elementsAt, e
 import { MYSTERY_DOMAINS } from './domainSpells.gen'
 import { mysteryLore, mysterySkill } from './oracle'
 import { schoolBranchFocus, withSchoolBranch, wizardNotes } from './arcaneSchool'
-import { classChoiceSlots, SAVE_CHOICE_FEATURES, UNCOUNTED_CHOICE_TYPES } from './classChoices'
+import { classChoiceSlots, SAVE_CHOICE_FEATURES } from './classChoices'
 import { SKILL_ATTRIBUTE, type CompileContext, type Compiled, type Pending, type Rank, type SkillKey, type Stat, type Warning } from './types'
 
 /** As 29 classes Remaster da AON: "Trained in <classe> class DC" (conferido em 2026-11-25). */
@@ -607,11 +608,6 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             warnings.push({ code: 'VARIANT_UNSUPPORTED', level: 'warn', ref: 'mythic-calling', message: tr(
                 'Progressão mítica por provações (War of Immortals Alternate Mythic Rules pg. 3): o Criador abre os talentos míticos por nível; deixe vazios os das provações que ainda não vieram.',
                 'Mythic progression by trials (War of Immortals Alternate Mythic Rules pg. 3): the Builder opens mythic feats by level; leave empty the ones for trials not yet completed.') })
-        }
-    }
-    for (const [type, owner] of Object.entries(UNCOUNTED_CHOICE_TYPES)) {
-        if (cls && owner.toLowerCase() === cls.name.toLowerCase()) {
-            warnings.push({ code: 'UNSUPPORTED_CHOICE', level: 'info', ref: 'class', message: tr(`Escolhas de ${type} ainda não entram no Criador: anote à parte.`, `${type} choices are not in the Builder yet: note them separately.`) })
         }
     }
     // Path to Perfection (Monk): salvaguarda escolhida por nível.
@@ -1370,11 +1366,11 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     const subclassSlots = Object.fromEntries(classChoices.flatMap((slot) => slot.chosen ? [[slot.chosen, slot.key]] : []))
     const casters = compileCasters(state, cls, {
         level, keyAttribute, mod, spellRank: proficiency.spell, table: ctx.tables?.spellSlots, subclasses, subclassSlots, divineAccess: accessDeity && accessSpells.length ? { deity: accessDeity.name, spells: accessSpells } : undefined,
-        deity, spells, spellByName: (name) => rules.byName(name, 'spell'), taken: feats.taken.map((t) => t.entry), classArchetype: archetypeId,
+        deity, spells, spellByName: (name) => rules.byName(name, 'spell'), taken: feats.taken.map((t) => t.entry), taught: cls?.name === 'Witch' ? taughtByFeats(feats.taken, state.choices) : [], classArchetype: archetypeId,
     }, pending, warnings, used)
     casters.push(...compileArchetypeCasters(state, feats.taken, {
         level, mod, keyAttribute, spellRank: proficiency.spell, classArchetype: archetypeId, table: ctx.tables?.spellSlots?.archetype, classCasts: casters.length > 0, classByName: (n) => rules.byName(n, 'class'),
-        spells, deitySpells: deity?.deity?.clericSpells, spellByName: (name) => rules.byName(name, 'spell'), subclassFor: (slot) => feats.taken.find((t) => t.limited && t.slot.startsWith(`${slot}/`))?.entry,
+        ownWitch: cls?.name === 'Witch', spells, deitySpells: deity?.deity?.clericSpells, spellByName: (name) => rules.byName(name, 'spell'), subclassFor: (slot) => feats.taken.find((t) => t.limited && t.slot.startsWith(`${slot}/`))?.entry,
     }, pending, warnings, used))
     // Concessões de outras tradições e opções restritas podem estar fora das listas carregadas.
     for (const caster of casters) for (const id of [
