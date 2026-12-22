@@ -296,3 +296,4 @@ Cada lote ocupa dois painéis consecutivos em `public/spell-art`, começando pel
 - `e02382a6` amplia o catálogo compartilhado com os retratos 201 a 300 (Weapons).
 - `83ddf565` amplia o catálogo compartilhado com os retratos 301 a 400 (Weapons, Armor, Shields).
 - `be047299` amplia o catálogo compartilhado com os retratos 401 a 500 (Shields, Adventuring Gear).
+- `d6f54c89` amplia o catálogo compartilhado com os retratos 501 a 600 (Weapons, Armor).
