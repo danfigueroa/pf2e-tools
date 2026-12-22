@@ -80,6 +80,8 @@ const CLASS_CATEGORIES = new Set([
     'class-feature', 'arcane-school', 'arcane-thesis', 'conscious-mind', 'subconscious-mind', 'hybrid-study',
     'doctrine', 'domain', 'draconic-exemplar', 'style', 'methodology', 'instinct', 'order', 'bloodline', 'patron',
     'racket', 'muse', 'cause', 'research-field', 'innovation', 'implement', 'eidolon', 'curse', 'mystery',
+    'way', 'hunters-edge', 'druidic-order', 'lesson', 'ikon', 'epithet', 'tactic', 'apparition', 'practice', 'runesmith-rune',
+    'grim-fascination', 'fatal-method', 'element', 'tenet',
 ])
 
 // A AON acha o sentido da ancestralidade ("Darkvision") em outras categorias; pelo nome é certeza.

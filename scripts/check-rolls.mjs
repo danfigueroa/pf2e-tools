@@ -1716,6 +1716,7 @@ ok(spellstrike.spellstrikeIssue({ name: 'X', actions: 'Two Actions to Three Acti
     eq(specialGroup('Flurry of Blows', d('class-feature')), 'class', 'característica de classe')
     eq(specialGroup('Weapon Specialization', { ...d('class-feature'), className: 'Alchemist' }), 'class', 'o className errado da AON não conta')
     eq(specialGroup('Cloistered Cleric', d('doctrine')), 'class', 'doutrina é da classe')
+    for (const c of ['way', 'ikon', 'epithet', 'tactic', 'apparition', 'lesson', 'runesmith-rune', 'grim-fascination']) eq(specialGroup('X', d(c)), 'class', `escolha da classe: ${c}`)
     eq(specialGroup('Dromaar', d('heritage')), 'ancestry', 'herança')
     eq(specialGroup('Darkvision', d('familiar-ability')), 'ancestry', 'Darkvision vem da AON como habilidade de familiar')
     eq(specialGroup('Low-Light Vision', d('rules')), 'ancestry', 'sentido pelo nome')
