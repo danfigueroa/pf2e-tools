@@ -10,6 +10,7 @@ import type { Rank, RulesIndex } from './types'
 import { schoolBranchOptions } from './arcaneSchool'
 import { evolutionOptions, INSTINCT_CHOICES, INSTINCT_DETAIL, instinctAbilityOptions, INSTINCT_KEY } from './barbarian'
 import { junctionHint } from './kineticist'
+import { ADEPT_KEY, dedicationImplement, IMPLEMENT_INITIATE, laterAdepts, PARAGON_KEY, WAND_DAMAGE } from './thaumaturge'
 import { BOOST_WEAPON_KEY, INNOVATION_WEAPON_KEY, innovationWeapons, manifoldPick, modificationFits, SUIT_KEY, type InnovationHost, type Restriction } from './inventor'
 
 export interface FeatureOption {
@@ -190,8 +191,18 @@ export function featureChoices({ cls, choices, classChoices, rules, inventory = 
         // Dark Archive (Remastered) pg. 31: adept no 7º em um dos dois implementos; o 11º dá ao outro; paragon no 17º em um dos dois.
         const implementsNow = classChoices.filter((c) => c.type === 'implement' && c.level < 15 && c.chosen)
             .map((c) => rules.get(c.chosen)).filter((e): e is RuleEntry => !!e).map((e) => ({ value: slugOf(e.name), name: e.name, label: e.name }))
-        add(/^implement adept$/i, 'class-choice:feature-implement-adept', implementsNow, { prefix: 'Implement Adept' })
-        add(/^implement paragon$/i, 'class-choice:feature-implement-paragon', implementsNow, { prefix: 'Implement Paragon' })
+        add(/^implement adept$/i, ADEPT_KEY, implementsNow, { prefix: 'Implement Adept' })
+        add(/^implement paragon$/i, PARAGON_KEY, implementsNow, { prefix: 'Implement Paragon' })
+        // Wand (pg. 41): um tipo de dano "when you gain this implement" e outro no adept; o paragon tem os três.
+        const wand = classChoices.find((c) => c.type === 'implement' && rules.get(c.chosen)?.name === 'Wand')
+        if (wand) {
+            const read = { name: 'Wand', id: wand.chosen }
+            const first = 'class-choice:feature-wand-damage', second = 'class-choice:feature-wand-damage-2'
+            out.push({ key: first, level: wand.level, label: tr('Wand: tipo de dano', 'Wand: damage type'), options: WAND_DAMAGE, chosen: valueOf(choices, first), read })
+            const adept = valueOf(choices, ADEPT_KEY) === 'wand' ? feature(/^implement adept$/i)?.level : laterAdepts(choices, classChoices, rules).find((a) => a.name === 'Wand')?.level
+            if (adept) out.push({ key: second, level: adept, label: tr('Wand: segundo tipo de dano', 'Wand: second damage type'),
+                options: without(WAND_DAMAGE, [valueOf(choices, first)]), chosen: valueOf(choices, second), read })
+        }
     }
 
     if (cls.name === 'Inventor') {
@@ -337,6 +348,8 @@ export function featOptions(aon: string | undefined, choices: Choices, rules: Ru
         const used = Object.entries(choices).flatMap(([key, c]) => (key.endsWith('/choice:invigoration') && !key.startsWith(`${slot}/`) && 'value' in c ? [c.value] : []))
         return { flag: 'invigoration', options: INVIGORATIONS.filter((o) => !used.includes(o.value)) }
     }
+    // Implement Initiate (Dark Archive Remastered pg. 49) com a Wand da dedicação: o tipo de dano do Fling Magic.
+    if (aon === IMPLEMENT_INITIATE.slice(5) && dedicationImplement(choices, rules)?.name === 'Wand') return { flag: 'wandDamage', options: WAND_DAMAGE }
     if (aon === 'feat-7991') return { flag: 'terrain', options: MOUNT_TERRAINS }
     if (aon === 'feat-3066') {
         const used = MODIFICATION_KEYS.map(([, key]) => valueOf(choices, key))

@@ -124,7 +124,7 @@ export function CharacterSummary({ name, subtitle, portrait, compiled, head, ful
                 parts={full ? s.parts : undefined} note={s.penalty ? ARMOR_NOTE : undefined} muted={full && !s.rank} />
             ))}
             {compiled.skills.lores.map((l) => (
-              <ProfLine key={l.key} name={tr(`Lore (${l.name})`, `${l.name} Lore`)} rank={l.rank} value={signed((l.rank ? compiled.level + 2 * l.rank : 0) + mod.int)} />
+              <ProfLine key={l.key} name={tr(`Lore (${l.name})`, `${l.name} Lore`)} rank={l.rank} value={signed((l.rank ? compiled.level + 2 * l.rank : 0) + mod[l.attribute ?? 'int'])} />
             ))}
           </Box>
         </Box>

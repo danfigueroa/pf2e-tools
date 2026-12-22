@@ -1111,4 +1111,6 @@ const RANK_GRANTS: Record<string, [string, Rank]> = {
     'feat-6195': ['fortitude', 3],
     // Eagle Eye (Guns & Gears Remastered pg. 127): "You become a master in Perception".
     'feat-3220': ['perception', 3],
+    // Resolute (Dark Archive Remastered pg. 49): "Your proficiency rank in Will saves increases to master".
+    'feat-8403': ['will', 3],
 }

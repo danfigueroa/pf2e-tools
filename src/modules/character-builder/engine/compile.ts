@@ -26,6 +26,7 @@ import { ADVANCED_SHOOTER, ADVANCED_SHOOTER_ID, isMunition, munitionNotes, waySk
 import { ARMOR_SPEEDS, innovationGear, innovationNotes, MANIFOLD, PERSISTENT_BOOST, SUIT_KEY, SUIT_ROW, suitResistances, suitSpeed, UBIQUITOUS, UNDEAD_DEDICATION, VISUAL_FIDELITY } from './inventor'
 import { ELDRITCH_TRICKSTER, SKILL_MASTERY, SWASHBUCKLERS_SPEED, TRICKSTER_DEDICATION } from './rogue'
 import type { PrereqContext } from './prereqs'
+import { ADEPT_KEY, dedicationImplement, ESOTERIC_LORE, esotericLoreRank, IMPLEMENT_INITIATE, investedLimit, isShieldImplement, laterAdepts, MAGICAL_KNOWLEDGE, PARAGON_KEY, thaumaturgeNotes, THAUMATURGE_SKILLS } from './thaumaturge'
 import { bloodlineSkills, sorcererNotes, variableGiftNote } from './bloodlineGifts'
 import { checkSpellChoices, compileArchetypeCasters, compileCasters, compileFocus, compileInnate, CLASS_FOCUS, focusGrants, focusPoolExtras, FOCUS_TRADITION_CHOICE, type FocusInfo } from './spells'
 import { grantOf, isWardenSpell, MANUAL_FOCUS, OWN_DOMAIN_LIST } from './focusChoices'
@@ -496,6 +497,8 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             if (entry) {
                 awarded.push({ entry, level: slot.level, source: slot.label })
                 has.add(entry.name.toLowerCase())
+                // Shield (Battlecry! pg. 73): "You gain the Shield Block general feat".
+                if (isShieldImplement(entry)) grant('feat:feat-5212', slot.level, 'Shield')
                 // O nome do arquétipo de classe, que a dedicação e o Ranger Expertise citam ("Vindicator").
                 if (SUBCLASS_DEDICATIONS[entry.id]) has.add(SUBCLASS_DEDICATIONS[entry.id].archetype.toLowerCase())
                 for (const p of SUBCLASS_PROFICIENCIES[entry.id] ?? []) upgrade(p.target, p.rank)
@@ -731,6 +734,11 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         slots.push({ key: `extra-${extra.kind}-feat-${extra.level}-${i + 1}`, kind: extra.kind, level: extra.level, label: tr('Talento concedido (ajuste)', 'Granted feat (adjustment)') })
         if (extra.level <= level) warnings.push({ code: 'MANUAL_FEAT_SLOT', level: 'info', ref: 'manual', message: tr(`Slot de talento extra à mão no nível ${extra.level}.`, `Extra feat slot by hand at level ${extra.level}.`) }) // i18n-ok: código do aviso
     }
+    // Implement Initiate (Dark Archive Remastered pg. 49) dá o benefício de iniciado do implemento da dedicação.
+    const initiateSlot = slots.find((s) => { const c = state.choices[s.key]; return s.level <= level && c && 'id' in c && c.id === IMPLEMENT_INITIATE })
+    const initiate = initiateSlot && dedicationImplement(state.choices, rules)
+    if (initiateSlot && isShieldImplement(initiate)) grant('feat:feat-5212', initiateSlot.level, 'Implement Initiate')
+    const ownImplements = [...classChoices.filter((x) => x.type === 'implement' && x.level <= level).flatMap((x) => rules.get(x.chosen)?.name ?? []), ...(initiate ? [initiate.name] : [])]
     // Treinos fixos ou à escolha dos talentos escolhidos ("ActiveEffectLike upgrade system.skills.X.rank 1"), no nível do slot.
     // A herança e a ancestralidade entram também (Artisan Android, Ancestry Guide pg. 71: "trained in Crafting (or another
     // skill if you're already trained in Crafting)"), com a chave delas para as escolhas.
@@ -769,7 +777,8 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         // Caminho na Gunslinger Dedication: "if you were already trained in this skill, you become trained in a skill of your choice".
         const order = subclassSkill(entry) ?? waySkill(entry, state.choices, key)
         if (order) return [{ ref: `skill:${order}`, level: at, source: entry.name, swapKey: `${key}/choice:swap-${order}` }]
-        if (SKILL_MASTERY.has(entry.aon?.id)) return [{ ref: '', level: at, source: entry.name, mastery: key }]
+        if (SKILL_MASTERY.has(entry.aon?.id)) return [{ ref: '', level: at, source: entry.name, mastery: key,
+            ...(entry.aon?.id === MAGICAL_KNOWLEDGE ? { masteryOptions: THAUMATURGE_SKILLS.map((s) => `skill:${s}`) } : {}) }]
         const path = chosenPathSkill(entry, key)
         const rogue = entry.aon?.id === 'feat-5092'
         if (path || rogue) {
@@ -818,6 +827,12 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     }
     const skills = compileSkills(state, background, cls, attrs.intAt1, attrs.intGains, cls?.class?.skillIncreaseLevels ?? [], pending, warnings, archetypeId, subclassTrained, featTrained)
     for (const s of skills.slots) used.add(s.key)
+    // Esoteric Lore (Dark Archive Remastered pg. 31): sobe sozinho até o teto do nível, então nenhum aumento cabe nele.
+    if (cls?.name === 'Thaumaturge') {
+        const rank = esotericLoreRank(level)
+        skills.result.lores = [...skills.result.lores.filter((l) => l.key !== ESOTERIC_LORE), { key: ESOTERIC_LORE, name: 'Esoteric', rank, attribute: 'cha' }]
+        for (const s of skills.slots) if (s.kind === 'increase') s.blocked = [...(s.blocked ?? []), ESOTERIC_LORE]
+    }
 
     // A herança versátil traz o traço da ancestralidade de origem (Aiuvarin: elfo) e o Adopted Ancestry, o da adotada:
     // os talentos delas cabem na vaga de ancestralidade (Player Core pp. 82–83 e 252).
@@ -867,6 +882,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             // proficiency rank in Medicine (such as prerequisites)".
             skillRank: (s) => (s === 'medicine' && subclassIds.has(CHIRURGEON) ? Math.max(skills.result.rank.medicine, skills.result.rank.crafting) as Rank : skills.result.rank[s]), loreRank: (l) => skills.result.lores.find((x) => x.key === `lore:${l.replace(/\s+/g, '-')}`)?.rank ?? 0,
             stat: { perception: proficiency.perception, fortitude: proficiency.fortitude, reflex: proficiency.reflex, will: proficiency.will },
+            implements: ownImplements,
             attribute: mod, deity: state.origin.deity, instinct: instinct?.name.toLowerCase(), classHp: c?.hp,
             ...(sanctified !== undefined ? { sanctification: sanctified } : {}),
             ...(cause ? { cause: [cause.name, ...(cause.legacyNames ?? [])].map((n) => n.toLowerCase()) } : {}),
@@ -927,6 +943,13 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         if (item && !itemMatches(item, child.itemFilter)) {
             warnings.push({ code: 'ITEM_CHOICE_FILTER', level: 'warn', ref: child.key, message: tr(
                 `${child.label}: ${item.name} não está entre as opções da regra.`, `${child.label}: ${item.name} is not among the rule's options.`) })
+        }
+        // Shield (Battlecry! pg. 73): "You can choose only shields with a Bulk of 1 or less as an implement".
+        const forImplement = feats.taken.some((t) => t.slot === child.parent && isShieldImplement(t.entry))
+        if (item && forImplement && item.type === 'shield' && (Number(item.item?.bulk) || 0) > 1) {
+            warnings.push({ code: 'ITEM_CHOICE_FILTER', level: 'warn', ref: child.key, message: tr(
+                `${child.label}: ${item.name} tem Volume ${item.item?.bulk}; o implemento Shield só aceita escudo de Volume 1 ou menor (Battlecry! pg. 73).`,
+                `${child.label}: ${item.name} has Bulk ${item.item?.bulk}; the Shield implement only takes shields of Bulk 1 or less (Battlecry! pg. 73).`) })
         }
         if (child.grants && !state.inventory.some((i) => i.key === grantInventoryKey(child.key))) {
             warnings.push({ code: 'ITEM_CHOICE_MISSING', level: 'info', ref: child.key, message: tr(
@@ -1219,7 +1242,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     const equipment = compileEquipment(state, rules, { animalAttacks: animals, naturalAttacks: feats.attacks,
         alchemy: alchemy ? { splash: bombSplash(alchemy), range: bombRange(alchemy), poison: subclassIds.has(TOXICOLOGIST) } : undefined, level, mod, attacks: proficiency.attacks, groupRanks, specialization, abp, features: strikeFeatures, weaponRanks, traitRank,
         dieStepWeapons: feats.taken.some((t) => t.level <= level && isDeadlySimplicity(t.entry.id)) ? favored : [], favoredWeapons: favored,
-        size: ancestrySize, bulkBonuses, innovation }, warnings)
+        size: ancestrySize, bulkBonuses, innovation, investedMax: investedLimit(new Set(feats.taken.filter((t) => t.level <= level).map((t) => t.entry.name.toLowerCase())), mod.cha) }, warnings)
     // Rajada elemental (Rage of Elements pg. 16), da classe ou da dedicação: um golpe por elemento, logo depois do punho.
     const ownGate = cls?.name === 'Kineticist'
     const kinetic: KineticContext | null = ownGate || feats.taken.some((t) => t.level <= level && t.entry.aon?.id === KINETICIST_DEDICATION) ? {
@@ -1542,6 +1565,16 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     }
     const munitions = munitionNotes(new Map(feats.taken.filter((t) => t.level <= level).map((t) => [t.entry.id, t.slot])), level, state.formulas.filter((id) => isMunition(rules.get(id))).length)
     for (const n of munitions) warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ...n })
+    if (cls?.name === 'Thaumaturge' || has.has('thaumaturge dedication')) {
+        const taken = feats.taken.filter((t) => t.level <= level)
+        const value = (key: string) => { const pick = featureChoices.find((f) => f.key === key && f.level <= level); return pick?.options.find((o) => o.value === pick.chosen)?.name }
+        const own = classChoices.filter((x) => x.type === 'implement' && x.level <= level)
+        const adept = [value(ADEPT_KEY), ...laterAdepts(state.choices, own, rules).filter((a) => a.level <= level).map((a) => a.name)].filter((n): n is string => !!n)
+        for (const n of thaumaturgeNotes({ level, own: cls?.name === 'Thaumaturge', initiate: ownImplements, adept, paragon: value(PARAGON_KEY),
+            feats: taken.map((t) => ({ id: t.entry.aon?.id, slot: t.slot })), classDC: stats.classDC?.total ?? 0, speed: stats.speed.total })) {
+            warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ...n })
+        }
+    }
     // Light mortar do Munitions Master (Battlecry! pg. 64): CA e CD do Launch são a CD de classe; PV 10 + (2 + INT) por nível;
     // Dureza 5/10/15/20 no 1º/5º/10º/15º; Reflexos e Fortitude treinados (expert no 10º, mestre no 15º) pela INT; 2d6 e mais
     // um dado no 5º e a cada 4 níveis. A Ficha não tem bloco de arma de cerco: os números vão no aviso.

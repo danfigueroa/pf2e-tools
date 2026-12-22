@@ -99,6 +99,8 @@ export interface EquipmentResult {
         /** Aumentos dos dois limites (Robust, Hefty Hauler…), somados depois do multiplicador de tamanho. */
         bonuses: { label: string; value: number }[] }
     invested: number
+    /** 10, ou mais com Incredible Investiture e Thaumaturge's Investiture. */
+    investedMax: number
     money: { start: number; spent: number; remaining: number }
     armor: { item: ResolvedItem; category: string; ac: number; dexCap: number; potency: number; resilient: number; checkPenalty: number; speedPenalty: number; strengthMet: boolean; saveLabel?: string
         /** A penalidade da tabela, mesmo com a Força exigida (o traço Noisy a mantém em Furtividade). */
@@ -291,6 +293,7 @@ const GRADES = ['Minor', 'Lesser', 'Moderate', 'Greater', 'Major', 'True', 'Low-
 export function compileEquipment(state: BuildState, rules: RulesIndex, ctx: {
     level: number
     mod: Record<AttributeKey, number>
+    investedMax?: number
     attacks: Partial<Record<'simple' | 'martial' | 'advanced' | 'unarmed', Rank>>
     groupRanks: Record<string, Partial<Record<'simple' | 'martial' | 'advanced' | 'unarmed', Rank>>>
     specialization: 0 | 1 | 2
@@ -350,7 +353,8 @@ export function compileEquipment(state: BuildState, rules: RulesIndex, ctx: {
         `${i.name} está sem grau: troque pelo grau certo (Minor, Lesser…), que tem preço e efeito.`, `${i.name} has no grade: replace it with the right grade (Minor, Lesser…), which has a price and an effect.`) })
 
     const invested = items.filter((i) => i.inv.invested).length
-    if (invested > 10) warnings.push({ code: 'INVESTED_LIMIT', level: 'warn', ref: 'equipment', message: tr(`${invested} itens investidos; o limite é 10 (GM Core pg. 219).`, `${invested} invested items; the limit is 10 (GM Core pg. 219).`) })
+    const investedMax = ctx.investedMax ?? 10
+    if (invested > investedMax) warnings.push({ code: 'INVESTED_LIMIT', level: 'warn', ref: 'equipment', message: tr(`${invested} itens investidos; o limite é ${investedMax} (GM Core pg. 219).`, `${invested} invested items; the limit is ${investedMax} (GM Core pg. 219).`) })
 
     const spent = Math.round(items.filter((i) => i.inv.acquired === 'bought').reduce((sum, i) => sum + i.price + i.runePrice, 0) * 100) / 100
     const start = COINS_GP(state.money)
@@ -553,7 +557,7 @@ export function compileEquipment(state: BuildState, rules: RulesIndex, ctx: {
         if (strike) strikes.unshift(strike)
     }
 
-    return { items, bulk: { total, light, encumberedAt, max, coins, size, bonuses }, invested, money: { start, spent, remaining }, armor, shield, strikes }
+    return { items, bulk: { total, light, encumberedAt, max, coins, size, bonuses }, invested, investedMax, money: { start, spent, remaining }, armor, shield, strikes }
 }
 
 /** Partes da CA com a armadura (ou sem ela), para o resumo. */

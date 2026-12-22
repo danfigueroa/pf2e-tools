@@ -2,6 +2,7 @@ import { locale } from '../../../i18n';
 import { BOUNTY_HUNTER_DEDICATION, MONSTER_HUNTER, ownedPredicate, rulesOf, slugOf } from '../engine/feats';
 import { archetypeWayAction } from '../engine/gunslinger';
 import { buildRulesIndex, grantedActionName } from '../engine/rulesIndex';
+import { IMPLEMENT_INITIATE } from '../engine/thaumaturge';
 import type { RuleEntry } from '../rules/types';
 import type { SectionProps } from './types';
 
@@ -22,6 +23,10 @@ const TEXT_ACTIONS: Record<string, string[]> = {
   'methodology:methodology-2': ['Expeditious Inspection'], 'methodology:methodology-6': ['Expeditious Inspection'],
   'methodology:methodology-4': ['Pointed Question'], 'methodology:methodology-8': ['Pointed Question'],
   'feat:feat-6203': ['Pursue a Lead', 'Clue In'],
+  // Implementos do Thaumaturge (Dark Archive Remastered pp. 36–41; Cheliax, The Infernal Inheritance pg. 200).
+  'implement:implement-17': ["Amulet's Abeyance"], 'implement:implement-18': ['Ring Bell'], 'implement:implement-19': ['Drink from the Chalice'],
+  'implement:implement-21': ["Mirror's Reflection"], 'implement:implement-24': ['Fling Magic'], 'implement:implement-25': ["Implement's Interruption"],
+  'implement:implement-26': ['Swing the Censer'],
 };
 const activityTraits = /^(exploration|downtime)$/i;
 
@@ -46,7 +51,8 @@ export function characterActions({ state, compiled, index }: Pick<SectionProps, 
         const entry = index.get(c.chosen) ?? c.options.find((e) => e.id === c.chosen);
         return { entry, name: entry?.name ?? c.label, level: c.level };
       }),
-    ...compiled.taken.filter((t) => !t.limited).map((t) => ({ entry: t.entry, name: t.entry.name, level: t.level })),
+    // O implemento da Thaumaturge Dedication só dá a ação com o Implement Initiate (Dark Archive Remastered pg. 49).
+    ...compiled.taken.filter((t) => !t.limited || (t.entry.type === 'implement' && compiled.taken.some((x) => x.entry.id === IMPLEMENT_INITIATE))).map((t) => ({ entry: t.entry, name: t.entry.name, level: t.level })),
   ];
   const cls = index.get(state.class.id);
   // A reação da causa do Champion vem com predicado ("class:champion" ou o talento Champion's Reaction): vale quando ele

@@ -98,8 +98,8 @@ export function SkillsSection({ state, update, compiled, canEdit }: SectionProps
           const c = skillCheck(compiled, sk.key as SkillKey);
           return row(`skill:${sk.key}`, sk.label, attributeLabel(attr), r, c.total, c.parts, c.penalty);
         })}
-        {lores.map((l) => row(l.key, tr(`Lore (${l.name})`, `${l.name} Lore`), attributeLabel('int'), l.rank, proficiencyBonus(l.rank, level) + mod.int,
-          skillParts(l.rank, level, attributeLabel('int'), mod.int)))}
+        {lores.map((l) => row(l.key, tr(`Lore (${l.name})`, `${l.name} Lore`), attributeLabel(l.attribute ?? 'int'), l.rank, proficiencyBonus(l.rank, level) + mod[l.attribute ?? 'int'],
+          skillParts(l.rank, level, attributeLabel(l.attribute ?? 'int'), mod[l.attribute ?? 'int'])))}
       </Box>
 
       {compiled.pending.some((p) => p.key === 'abp-skills') || 'abp-skills' in state.choices ? (

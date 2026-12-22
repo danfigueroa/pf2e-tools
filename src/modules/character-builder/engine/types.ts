@@ -101,7 +101,8 @@ export interface AttributeResult {
 
 export interface SkillResult {
     rank: Record<SkillKey, Rank>
-    lores: { key: string; name: string; rank: Rank }[]
+    /** `attribute`: o Lore que não é de Inteligência (Esoteric Lore do Thaumaturge). */
+    lores: { key: string; name: string; rank: Rank; attribute?: AttributeKey }[]
 }
 
 export interface Compiled {

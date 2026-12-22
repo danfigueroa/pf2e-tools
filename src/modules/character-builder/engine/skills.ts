@@ -11,6 +11,7 @@ import { BLOODRAGER, CLASS_ARCHETYPES, PALATINE_DETECTIVE, WAR_MAGE } from './cl
 import { tr } from '../../../i18n'
 import type { BuildState } from '../types'
 import type { RuleEntry } from '../rules/types'
+import { THAUMATURGE_SKILLS } from './thaumaturge'
 import { SKILL_KEYS, type Pending, type Rank, type SkillKey, type SkillResult, type Warning } from './types'
 
 const SKILL_SET = new Set<string>(SKILL_KEYS)
@@ -22,6 +23,10 @@ const SKILL_SET = new Set<string>(SKILL_KEYS)
  */
 const FEATURE_INCREASES: { feature: string; name: string; slug: string; levels: number[]; options: string[]; subclassSkill: boolean }[] = [
     { feature: 'class-feature:class-feature-1016', name: 'Stylish Tricks', slug: 'stylish', levels: [3, 7, 15], options: ['skill:acrobatics'], subclassSkill: true },
+    // "You also gain an additional skill increase, which you can apply only to Arcana, Nature, Occultism, or Religion" (Dark
+    // Archive Remastered pg. 31).
+    { feature: 'class-feature:class-feature-1184', name: 'Thaumaturgic Expertise', slug: 'thaumaturgic', levels: [9], options: THAUMATURGE_SKILLS.map((s) => `skill:${s}`), subclassSkill: false },
+    { feature: 'class-feature:class-feature-1193', name: 'Thaumaturgic Mastery', slug: 'thaumaturgic', levels: [17], options: THAUMATURGE_SKILLS.map((s) => `skill:${s}`), subclassSkill: false },
 ]
 export const SKILL_INCREASE_CAP: { level: number; rank: Rank }[] = [{ level: 15, rank: 4 }, { level: 7, rank: 3 }, { level: 1, rank: 2 }]
 
@@ -88,7 +93,9 @@ export interface FeatTraining { ref: string; level: number; source: string; expe
     /** A troca do `swapKey` só vale com todas estas já treinadas ("if you are already trained in both"). */
     oneOf?: string[]
     /** Skill Mastery: um aumento de cada rank, à parte dos da classe; `key` é a chave do talento. */
-    mastery?: string }
+    mastery?: string
+    /** As perícias em que a `mastery` pode ir; sem isto, qualquer uma. */
+    masteryOptions?: string[] }
 
 export function compileSkills(state: BuildState, background: RuleEntry | undefined, cls: RuleEntry | undefined, intMod1: number,
     intGains: Record<number, number>, skillIncreaseLevels: number[], pending: Pending[], warnings: Warning[], classArchetype?: string,
@@ -302,7 +309,7 @@ export function compileSkills(state: BuildState, background: RuleEntry | undefin
     }
     // Skill Mastery (Player Core pg. 221): "one of your skills from expert to master and … another of your skills from trained to expert".
     for (const t of masteries) for (const [from, name] of [[2, tr('de perito a mestre', 'from expert to master')], [1, tr('de treinado a perito', 'from trained to expert')]] as const) {
-        increases.push({ level: t.level, key: `${t.mastery}/choice:mastery-${from}`, label: `${t.source}: ${name}`, options: [], from })
+        increases.push({ level: t.level, key: `${t.mastery}/choice:mastery-${from}`, label: `${t.source}: ${name}`, options: t.masteryOptions ?? [], from })
     }
     increases.sort((a, b) => a.level - b.level)
     for (const { level, key, label, options, loreOnly, auto, from } of increases) {

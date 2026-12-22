@@ -2,12 +2,13 @@
 // Trickster e os talentos do arquétipo Rogue e, para o Rogue com ele, do Swashbuckler (Player Core pp. 164–167 e 221; War of Immortals pg. 58; Advanced Player's
 // Guide pg. 134).
 import type { RuleEntry } from '../rules/types'
+import { MAGICAL_KNOWLEDGE } from './thaumaturge'
 
 export const ELDRITCH_TRICKSTER = 'racket:racket-4'
 /** Escolha da dedicação do Eldritch Trickster (o racket entra como concessão, então a chave começa por ela). */
 export const TRICKSTER_DEDICATION = 'awarded:racket-4/choice:eldritchTrickster'
 /** Skill Mastery do Rogue (Player Core pg. 221) e do Investigator (Player Core 2 pg. 178): o mesmo texto. */
-export const SKILL_MASTERY = new Set(['feat-5096', 'feat-6208'])
+export const SKILL_MASTERY = new Set(['feat-5096', 'feat-6208', MAGICAL_KNOWLEDGE])
 
 /**
  * "Choose a multiclass archetype that has a basic, expert, and master spellcasting feat" (Advanced Player's Guide pg. 134): as
@@ -48,6 +49,8 @@ export const ROGUE_RULES: Record<string, NonNullable<RuleEntry['rules']>> = {
     'feat-5098': reflexMaster, 'feat-6239': reflexMaster,
     // Skill Mastery: "You gain a skill feat associated with one of the skills you chose". Os dois aumentos estão em `skills.ts`.
     'feat-5096': skillFeat, 'feat-6208': skillFeat,
+    // Magical Knowledge: "a skill feat associated with each of the skills you chose" (Dark Archive Remastered pg. 49).
+    [MAGICAL_KNOWLEDGE]: [...skillFeat, { ...skillFeat[0], flag: 'skillFeat2' }],
 }
 
 /**

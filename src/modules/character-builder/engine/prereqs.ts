@@ -9,6 +9,7 @@ import { SAVE_LABEL, SKILL_LABEL } from './skills'
 import { oraclePrereq } from './oracle'
 import { preciseStrike } from './swashbuckler'
 import { DRAWING_DEED } from './gunslinger'
+import { thaumaturgePart } from './thaumaturge'
 import { SKILL_KEYS, type AttributeKey, type Rank, type SkillKey } from './types'
 
 export type PrereqResult = 'ok' | 'fail' | 'unknown'
@@ -33,6 +34,8 @@ export interface PrereqContext {
     /** Nomes atuais (minúsculas) dos talentos que já tiveram esse nome. */
     renamed?: (name: string) => string[]
     skillRank: (skill: SkillKey) => Rank
+    /** Implementos do Thaumaturge com o benefício de iniciado. */
+    implements?: string[]
     loreRank: (lore: string) => Rank
     stat: Partial<Record<'perception' | 'fortitude' | 'reflex' | 'will', Rank>>
     attribute: Record<AttributeKey, number>
@@ -280,7 +283,7 @@ function evalOne(raw: string, ctx: PrereqContext): PrereqPart {
         return mine ? { ...inner, text } : { text, result: 'ok' }
     }
     const lower = text.toLowerCase().replace(/\.$/, '')
-    const special = sanctificationPart(text, lower, ctx) ?? evalCult(text, lower, ctx) ?? championPart(text, lower, ctx) ?? inventorPart(text, lower, ctx) ?? kineticistPart(text, lower, ctx)
+    const special = sanctificationPart(text, lower, ctx) ?? evalCult(text, lower, ctx) ?? championPart(text, lower, ctx) ?? inventorPart(text, lower, ctx) ?? kineticistPart(text, lower, ctx) ?? thaumaturgePart(text, lower, ctx)
     if (special) return special
     // Fonte divina do clérigo: qualquer uma das duas basta (Divine Font, Player Core pg. 108).
     if (/^(harmful font or healing font|healing font or harmful font)$/.test(lower) && ctx.has.has('divine font')) return { text, result: 'ok' }

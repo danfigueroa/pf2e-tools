@@ -15,6 +15,7 @@ import { GRADE_LABEL, propertyRuneSlots, REINFORCING_NAME } from './equipment'
 import { BLESSED_HARDNESS } from './champion'
 import { featOptions } from './featureChoices'
 import { isWardenSpell } from './focusChoices'
+import { IMPLEMENT_INITIATE, laterAdepts } from './thaumaturge'
 import { customLabel, withCustom } from './custom'
 
 const ATTR_LABEL: Record<AttributeKey, string> = { str: 'Str', dex: 'Dex', con: 'Con', int: 'Int', wis: 'Wis', cha: 'Cha' }
@@ -38,7 +39,9 @@ function weaponDisplay(item: Compiled['equipment']['items'][number] | undefined,
  * Característica de classe que o talento de arquétipo dá inteira (Player Core 2 pg. 178). A Ficha a procura em `specials`. O
  * Investigator's Stratagem fica de fora: por ele a INT não entra no ataque, e a Ficha a somaria.
  */
-const ARCHETYPE_FEATURES: Record<string, string> = { 'feat:feat-6203': 'On the Case', 'feat:feat-6207': 'Keen Recollection' }
+const ARCHETYPE_FEATURES: Record<string, string> = { 'feat:feat-6203': 'On the Case', 'feat:feat-6207': 'Keen Recollection',
+    // Thaumaturge Dedication (Dark Archive Remastered pg. 49).
+    'feat:feat-8398': 'Glimpse Vulnerability' }
 
 export interface ExportContext {
     rules: RulesIndex
@@ -139,6 +142,9 @@ export function exportBuild(state: BuildState, compiled: Compiled, ctx: ExportCo
             return raw && 'value' in raw ? asked.options.find((o) => o.value === raw.value)?.name ?? [] : []
         }),
         ...compiled.taken.flatMap((t) => ARCHETYPE_FEATURES[t.entry.id] ?? []),
+        // Os implementos: o adept do 11º e do Intense Implement; o da dedicação, com o benefício só pelo Implement Initiate.
+        ...laterAdepts(state.choices, compiled.classChoices.filter((c) => c.level <= level), rules).filter((a) => a.level <= level).map((a) => `${a.source}: ${a.name}`),
+        ...compiled.taken.filter((t) => t.limited && t.entry.type === 'implement').map((t) => `${compiled.taken.some((x) => x.entry.id === IMPLEMENT_INITIATE) ? 'Implement Initiate' : 'Implement'}: ${t.entry.name}`),
         ...compiled.senses,
         ...(heritage ? [heritage.name] : []),
     ]
@@ -372,6 +378,8 @@ export function exportBuild(state: BuildState, compiled: Compiled, ctx: ExportCo
             const percPot = compiled.stats.perception.parts.find((p) => /ABP/.test(p.label))?.value
             if (percPot) m.Perception = { 'Item Bonus': percPot }
             for (const [skill, bonus] of Object.entries(compiled.skillBonus)) if (bonus) m[skill.charAt(0).toUpperCase() + skill.slice(1)] = { 'Item Bonus': bonus }
+            // A Ficha soma INT em todo Lore; o Esoteric Lore usa CHA (Dark Archive Remastered pg. 31): a diferença vai como bônus.
+            for (const l of compiled.skills.lores) if (l.attribute && mod[l.attribute] !== mod.int) m[`${l.name} Lore`] = { [`${ATTR_LABEL[l.attribute]} − Int`]: mod[l.attribute] - mod.int }
             return m
         })(),
         acTotal: { acProfBonus: acProf, acAbilityBonus: acAbility, acItemBonus: acItem, acTotal: ac.total, shieldBonus: eq.shield ? eq.shield.ac : null },
