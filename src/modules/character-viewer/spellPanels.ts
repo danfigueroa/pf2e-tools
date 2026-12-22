@@ -19,6 +19,8 @@ export const panels: string[][] = [
     ["Nothing Up My Sleeve","Noxious Metals","One with Stone","Oneiric Mire","Ooze Form","Organsight","Overload Connection","Overwhelming Memory","Paralyze","Perceive the Threads of Fate","Percussive Impact","Perseis's Precautions","Phantom Prison","Pillar of Water","Pyrotechnics","Radiant Globe","Rally Point","Rend Magic","Restraining Chains","Roaring Applause","Rouse Skeletons","Safe Passage","Sand Form","Scrying Ripples","Sea of Thought"],
     ["Secret Page","Shadow Projectile","Shared Invisibility","Shift Blame","Shifting Sand","Shrink Item","Skyglass Prison","Sparkleskin","Speak with Magic","Spontaneous Cartography","Stinking Cloud","Tempest Cloak","Temporal Twin","Thief of Fortune","Time Jump","Time Pocket","Tiny Wings","Trade Items","Transcribe Conflict","Travel by Turtle","Tricks And Treats","Unseasonable Squall","Vampiric Feast","Veil of Privacy","Wall of Radiance"],
     ["Wall of Shadow","Wall of Thorns","Wall of Virtue","Wall of Water","Wall of Wind","Warding Aggression","Weapon Tide","Web of Eyes","Widow's Bite","Wooden Double","Aerial Form","Airlift","Aromatic Lure","Bestial Curse","Bridge of Vines","Call the Blood","Channel Arrogance","Chromatic Armor","Chromatic Ray","Cloud Current","Clownish Curse","Compel True Name","Confusion","Coral Eruption","Countless Eyes"],
+    ["Creation","Crystallized Vapors","Daydreamer's Curse","Deathless March","Detect Creator","Detect Scrying","Discern Lies","Dispelling Globe","Draw the Lightning","Dull Ambition","Elemental Sense","Enhance Senses","Entangle Fate","False Nature","Favorable Review","Fetch","Filter Air","Fire Shield","Flicker","Force Rain","Forgotten Lines","Freezing Touch","Friends to Foes","Fulminating Impact","Gift Of Dusk"],
+    ["Glass Form","Grasp of the Deep","Grasping Earth","Hop, Skip, Jump","Incarnate Shadow Minuet","Infiltrator's Tunnel","Invisibility Curtain","It Is Written","Life-Draining Roots","Liminal Doorway","Living Terrain","Lost Things Returned","Magic Mailbox","Magnetize","Mantis's Grasp","Mercurial Stride","Mirage","Mirror's Misfortune","Misty Memory","Morass of Ages","Mountain Resilience","Mutilate","Necrotic Radiation","Nightmare","Ocular Overload"],
 ]
 
 export const aliases: Record<string, string> = {
@@ -73,6 +75,11 @@ export const aliases: Record<string, string> = {
     "Vampiric Touch": "Vampiric Feast",
     "Nondetection": "Veil of Privacy",
     "Resilient Sphere": "Containment",
+    "Globe of Invulnerability": "Dispelling Globe",
+    "Blink": "Flicker",
+    "Rope Trick": "Liminal Doorway",
+    "Hallucinatory Terrain": "Mirage",
+    "Stoneskin": "Mountain Resilience",
     "Phantasmal Killer": "Vision of Death",
     "Cone of Cold": "Howling Blizzard",
     "Neutralize Poison": "Cleanse Affliction",
