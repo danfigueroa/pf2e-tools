@@ -1,6 +1,7 @@
 // Escolhas que o texto de uma característica de classe pede e que não são a subclasse: a bênção do Champion, as
 // modificações do Inventor, o método do Necromancer, o portão do Kineticist… Sem entrada aqui (ou em `classChoices.ts`),
 // a característica aparece como "automática" e a escolha não existe em lugar nenhum.
+import { CONSTRUCT_EIDOLONS } from './summoner'
 import { tr } from '../../../i18n'
 import type { RuleEntry } from '../rules/types'
 import type { BuildState } from '../types'
@@ -272,7 +273,13 @@ export function featureFeatSlots({ cls, choices, classChoices, rules }: FeatureC
     if (!cls) return []
     // Evolution Feat (Impossible Magic pg. 63): "You select one evolution feat for your eidolon at 1st level".
     const evolution = cls.class?.features?.find((f) => /^evolution feat$/i.test(f.name))
-    if (evolution) return [{ key: `evolution-feat-${evolution.level}`, kind: 'class', level: evolution.level, maxLevel: evolution.level, label: evolution.name, trait: 'evolution' }]
+    if (evolution) {
+        const slot = (level: number, maxLevel: number, label: string): FeatSlot => ({ key: `evolution-feat-${level}`, kind: 'class', level, maxLevel, label, trait: 'evolution' })
+        // Construct: "Choose one additional evolution feat of 6th level or lower" no 7º nível e "of 16th level or lower" no 17º
+        // (Reconfigured Evolution e Ultimate Reconfiguration, Impossible Magic pg. 73).
+        const construct = CONSTRUCT_EIDOLONS.has(classChoices.find((c) => c.type === 'eidolon')?.chosen ?? '')
+        return [slot(evolution.level, evolution.level, evolution.name), ...(construct ? [slot(7, 6, 'Reconfigured Evolution'), slot(17, 16, 'Ultimate Reconfiguration')] : [])]
+    }
     // Fury (Player Core 2 pg. 75): "You gain a bonus 1st-level barbarian feat".
     if (cls.name === 'Barbarian' && rules.get(classChoices.find((c) => c.key === INSTINCT_KEY)?.chosen)?.name === 'Fury') {
         return [{ key: 'instinct-feat-1', kind: 'class', level: 1, maxLevel: 1, trait: 'barbarian', label: tr('Talento do instinto Fury', 'Fury instinct feat') }]

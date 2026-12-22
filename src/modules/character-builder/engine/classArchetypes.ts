@@ -226,6 +226,10 @@ export const SUBCLASS_GRANTS: Record<string, SubclassGrant[]> = {
     // Divine Mysteries pp. 284 e 286; Secrets of Magic pg. 39.
     ...given('Ash', { 'mystery:mystery-20': [6057] }),
     ...given('Time', { 'mystery:mystery-22': [6056] }),
+    // Fey: Fey Gift Spells (1º) dá Magical Understudy e Fey Mischief (7º), Magical Adept, "despite not meeting the prerequisite
+    // level" (Impossible Magic pg. 75; legado, Secrets of Magic pg. 65).
+    'eidolon:eidolon-22': [{ id: 'feat:feat-9231', level: 1, source: 'Fey Gift Spells' }, { id: 'feat:feat-9255', level: 7, source: 'Fey Mischief' }],
+    'eidolon:eidolon-8': [{ id: 'feat:feat-2896', level: 1, source: 'Fey Gift Spells' }, { id: 'feat:feat-2920', level: 7, source: 'Fey Mischief' }],
     ...given('Sparkling Targe', { 'hybrid-study:hybrid-study-3': [839] }),
 }
 

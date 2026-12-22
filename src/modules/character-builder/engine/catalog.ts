@@ -89,7 +89,7 @@ export interface CoreLists {
  * qualquer tradição; uma Heal precisa da lista divina mesmo num Magus arcano). O Mysterious Repertoire também abre as quatro.
  */
 export function spellTraditions(compiled: Pick<Compiled, 'casters' | 'innate'>): string[] {
-    const own = [...compiled.casters, ...compiled.innate].map((c) => c.tradition).filter((t): t is NonNullable<typeof t> => !!t)
+    const own = [...compiled.casters.flatMap((c) => c.accessTraits ?? []), ...compiled.casters, ...compiled.innate].map((c) => c.tradition).filter((t): t is NonNullable<typeof t> => !!t)
     const open = compiled.casters.some((c) => c.offList) || compiled.innate.some((c) => c.choices.some((x) => x.list && !x.list.tradition && !x.tradition?.options.length))
     return [...new Set([...own, ...(open ? ['arcane', 'divine', 'occult', 'primal'] : [])])].sort()
 }

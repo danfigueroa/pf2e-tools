@@ -143,4 +143,31 @@ export default [
             }
         },
     },
+    {
+        name: 'Construct ganha um talento de evolução no 7º e outro no 17º; os outros eidolons, não',
+        source: 'Impossible Magic pg. 73 (Reconfigured Evolution e Ultimate Reconfiguration)',
+        async run(lab) {
+            const slots = async (type, level) => (await summoner(lab, level, type)).compiled.featSlots.filter((s) => /^evolution-/.test(s.key) && s.level <= level).map((s) => `${s.level}:${s.maxLevel}`)
+            lab.assert.deepEqual(await slots('Construct', 6), ['1:1'])
+            lab.assert.deepEqual(await slots('Construct', 17), ['1:1', '7:6', '17:16'])
+            lab.assert.deepEqual(await slots('Beast', 17), ['1:1'])
+            const { compiled } = await summoner(lab, 7, 'Construct', { 'evolution-feat-7': feat(9246) })
+            lab.assert.ok(compiled.focus.spells.some((s) => /eidolon.s wrath/i.test(s.name)), "Eidolon's Wrath não deu a magia")
+            lab.assert.equal(about((await summoner(lab, 7, 'Construct', { 'evolution-feat-7': feat(9254) })).compiled, 'Hulking Size').length, 1, 'talento de 8º nível passou')
+        },
+    },
+    {
+        name: 'Fey dá Magical Understudy no 1º e Magical Adept no 7º, e abre ao repertório as magias arcanas de ilusão e mentais',
+        source: 'Impossible Magic pg. 75 (Fey Gift Spells e Fey Mischief)',
+        async run(lab) {
+            lab.assert.ok(names((await summoner(lab, 1, 'Fey')).compiled).includes('Magical Understudy'))
+            lab.assert.ok(!names((await summoner(lab, 6, 'Fey')).compiled).includes('Magical Adept'))
+            lab.assert.ok(names((await summoner(lab, 7, 'Fey')).compiled).includes('Magical Adept'))
+            // Befuddle é arcana e mental; Anticipate Peril é arcana sem os traços.
+            const learned = { spellcasting: { class: { repertoire: { 1: ['spell:spell-2344', 'spell:spell-2343'] } } } }
+            const outside = async (type) => (await summoner(lab, 1, type, {}, {}, learned)).compiled.warnings.filter((w) => w.code === 'SPELL_TRADITION').map((w) => w.message.split(' ')[0])
+            lab.assert.deepEqual(await outside('Fey'), ['Anticipate'])
+            lab.assert.deepEqual(await outside('Beast'), ['Befuddle', 'Anticipate'])
+        },
+    },
 ]

@@ -31,3 +31,12 @@ export function ownStudies({ taken, skillSlots, automaticSkills }: Pick<Compiled
         return automaticSkills.some((s) => s.ref === ref) || skillSlots.some((s) => s.chosen.includes(ref)) ? [] : [picked.value]
     })
 }
+
+export const CONSTRUCT_EIDOLONS = new Set(['eidolon:eidolon-18', 'eidolon:eidolon-4'])
+
+/**
+ * Fey Gift Spells (Impossible Magic pg. 75): "choose from the primal list as well as from spells that have the illusion or mental
+ * traits that appear on the arcane spell list".
+ */
+export const FEY_EIDOLONS = new Set(['eidolon:eidolon-22', 'eidolon:eidolon-8'])
+export const FEY_GIFT = { tradition: 'arcane', traits: ['illusion', 'mental'], from: 'Fey Gift Spells' } as const

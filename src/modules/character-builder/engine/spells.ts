@@ -12,6 +12,7 @@ import { addGiftedPower, GIFTED_POWER, MYSTERIOUS_REPERTOIRE } from './oracle'
 import { BLOODLINE_VARIABLE, bloodlineTradition, DRACONIC } from './bloodlineGifts'
 import { customLabel } from './custom'
 import { BATTLE_CREED, BLOODRAGER, CLASS_ARCHETYPES, SENESCHAL } from './classArchetypes'
+import { FEY_EIDOLONS, FEY_GIFT } from './summoner'
 import { FOCUS_GRANTS } from './focusGrants.gen'
 import { DEDICATION_INITIAL, TIER_FEATS, focusOptions, grantOf, isAdvancedDomain, typeOfAon, type FocusContext } from './focusChoices'
 import { tr } from '../../../i18n'
@@ -47,6 +48,8 @@ export interface Caster {
     accessFrom?: string
     /** Quantas magias de fora da tradição o repertório aceita (Mysterious Repertoire). */
     offList?: number
+    /** Outra lista, só das magias com um destes traços (Fey Gift Spells). */
+    accessTraits?: { tradition: Tradition; traits: readonly string[]; from: string }
     automaticPrepared?: Record<string, string[]>
     signatureRanks?: number[]
     signatureCount?: number
@@ -619,7 +622,7 @@ export function compileCasters(state: BuildState, cls: RuleEntry | undefined, ct
         key: 'class', name: cls.name, tradition, type, attribute, rank: ctx.spellRank, perDay,
         dc: 10 + prof + ctx.mod[attribute], attack: prof + ctx.mod[attribute],
         spellbook: type === 'prepared' && SPELLBOOK_CLASSES.has(slug), source: row.source, known,
-        ...(granted.length ? { granted } : {}), restricted, accessible, patronChoice,
+        ...(granted.length ? { granted } : {}), restricted, accessible, patronChoice, ...(subclasses.some((e) => FEY_EIDOLONS.has(e.id)) ? { accessTraits: FEY_GIFT } : {}),
         ...(slug === 'oracle' && (ctx.taken ?? []).some((e) => e.aon?.id === MYSTERIOUS_REPERTOIRE) ? { offList: 1 } : {}), ...(added.length ? { accessFrom: added.map((e) => e.name).join(', ') } : {}),
     }
     const signatureFeature = cls.class?.features?.find((f) => /signature spells/i.test(f.name))
@@ -819,11 +822,18 @@ export function heightenGain(spell: RuleEntry, rank: number): { gains: boolean; 
     return { gains, next: nexts.length ? Math.min(...nexts) : undefined }
 }
 
-/** A magia está fora da lista do conjurador: nem a tradição nem um acesso a trazem. */
-export const offTradition = (caster: Pick<Caster, 'tradition' | 'accessible'>, spell: RuleEntry) => !!caster.tradition
-    && !caster.accessible?.includes(spell.id) && !(spell.spell?.traditions ?? []).some((t) => t.toLowerCase() === caster.tradition)
+/** A magia está fora da lista do conjurador: nem a tradição, nem um acesso, nem os traços de outra lista a trazem. */
+export const offTradition = (caster: Pick<Caster, 'tradition' | 'accessible' | 'accessTraits'>, spell: RuleEntry) => !onSpellList(caster, spell)
 
 /** Escolhas de magia por conjurador: avisos de contagem e de tradição/rank. */
+/** A magia está na lista do conjurador: a da tradição, um acesso concedido ou os traços que ele busca em outra lista. */
+export function onSpellList(caster: Pick<Caster, 'tradition' | 'accessible' | 'accessTraits'>, spell: RuleEntry): boolean {
+    const lists = (spell.spell?.traditions ?? []).map((t) => t.toLowerCase())
+    const extra = caster.accessTraits
+    return !caster.tradition || lists.includes(caster.tradition) || !!caster.accessible?.includes(spell.id)
+        || !!extra && lists.includes(extra.tradition) && !!spell.traits?.some((t) => extra.traits.includes(t.toLowerCase()))
+}
+
 export function checkSpellChoices(state: BuildState, casters: Caster[], spells: (id: string) => RuleEntry | undefined,
     pending: Pending[], warnings: Warning[], level = 1) {
     for (const caster of casters) {
@@ -1178,6 +1188,9 @@ export function explainCaster(caster: Caster, level: number, name: (id: string) 
     if (caster.offList) notes.push({ kind: 'access', text: tr(
         'Mysterious Repertoire: uma magia do repertório pode ser de qualquer tradição; você a lança como divina (Player Core 2 pg. 142).',
         'Mysterious Repertoire: one repertoire spell can come from any tradition; you cast it as a divine spell (Player Core 2 pg. 142).') })
+    if (caster.accessTraits) notes.push({ kind: 'access', text: tr(
+        `${caster.accessTraits.from}: o repertório também aceita magias arcanas com o traço Illusion ou Mental; elas contam como primais (Impossible Magic pg. 75).`,
+        `${caster.accessTraits.from}: your repertoire also takes arcane spells with the illusion or mental trait; they count as primal (Impossible Magic pg. 75).`) })
     if (caster.accessible?.length && caster.key !== 'class:font' && caster.restricted?.kind !== 'curriculum') notes.push({ kind: 'access', text: caster.accessFrom
         ? tr(`${caster.accessFrom} põe na sua lista: ${caster.accessible.map(name).join(', ')}.`, `${caster.accessFrom} adds to your list: ${caster.accessible.map(name).join(', ')}.`)
         : tr(`A divindade dá acesso a: ${caster.accessible.map(name).join(', ')}.`, `Your deity grants access to: ${caster.accessible.map(name).join(', ')}.`) })
