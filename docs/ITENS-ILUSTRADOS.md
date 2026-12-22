@@ -61,3 +61,4 @@ O recorte inicial do catálogo importado dos Archives of Nethys tem 9.971 IDs. O
 - 46 · 4501–4600 · `95395de3` · Held Items, Wands, Snares.
 - 47 · 4601–4700 · `de67fca7` · Held Items, Staves, Snares, Spellhearts.
 - 48 · 4701–4800 · `6354111b` · Held Items, Staves, Wands, Spellhearts.
+- 49 · 4801–4900 · `7b49454c` · Staves, Wands, Spellhearts, Structures.
