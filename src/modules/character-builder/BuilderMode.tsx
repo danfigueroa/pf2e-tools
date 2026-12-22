@@ -165,7 +165,7 @@ export function BuilderMode({ buildId }: { buildId: string }) {
   const totalPending = pendingCount(pending);
   const steps = applicableSteps({
     magic: !catalogReady || !!compiled?.casters.length || !!compiled?.innate.length || !!compiled?.focus.points || pendingCount(pending, 'spells') > 0,
-    companion: (!catalogReady && requestedStep === 'companions') || !!compiled?.companionRequirements.some((r) => !r.optional) || pendingCount(pending, 'companions') > 0,
+    companion: (!catalogReady && requestedStep === 'companions') || !!compiled?.companionRequirements.length || pendingCount(pending, 'companions') > 0,
   });
   const step = resolveStep(requestedStep, steps);
   const current = guided ? step : section;

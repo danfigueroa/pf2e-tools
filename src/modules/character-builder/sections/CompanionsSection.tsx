@@ -1,8 +1,10 @@
 import { SpecialCompanionBlock } from '../../../components/SpecialCompanionBlock';
 import { useState } from 'react';
 import { Box, ButtonBase, IconButton, MenuItem, Stack, TextField, Typography } from '@mui/material';
-import { Pets, AutoAwesome, Add as AddIcon, Close as CloseIcon, DeleteOutline as DeleteIcon } from '@mui/icons-material';
+import { Pets, AutoAwesome, Add as AddIcon, Close as CloseIcon, DeleteOutline as DeleteIcon, CheckCircle as DoneIcon, LockOutlined as LockIcon } from '@mui/icons-material';
 import { chrome, gold, green, greenInk, ink } from '../../../theme';
+import type { CompanionRequirement } from '../engine/companions';
+import type { Stage } from '../engine/companionSources';
 import { BandHead, Folio, Pill, SectionHead } from '../components/ui';
 import { ChapterIcon } from '../components/Chapter';
 import { cardSx, pressSx, tint } from '../components/uiTokens';
@@ -12,19 +14,46 @@ import type { RuleEntry } from '../rules/types';
 import type { AttributeKey, CompanionChoice } from '../types';
 import type { SectionProps } from './types';
 import { CompanionStatBlock } from '../components/CompanionStatBlock';
-import { companionImpacts, companionLabels, companionValues } from '../engine/companions';
+import { animalLimits, companionImpacts, companionLabels, companionValues, countedAbilities, familiarLimit, pickableAbility } from '../engine/companions';
 
 let seq = 0;
 const newKey = () => `pet-${Date.now().toString(36)}${(seq++).toString(36)}`;
+
+const STAGE_LABEL: Record<Stage, string> = {
+  mature: tr('Maduro', 'Mature'), incredible: tr('Ágil ou selvagem', 'Nimble or savage'), specialized: tr('Especializado', 'Specialized'),
+};
+
+/** A escada do companheiro animal: o que já abriu e que talento, em que nível, abre o próximo estágio. */
+function Steps({ requirement }: { requirement: CompanionRequirement }) {
+  const rows = [
+    { label: tr('Jovem', 'Young'), detail: requirement.origins[0]?.name ?? '', done: true },
+    ...requirement.steps.map((s) => ({
+      label: s.stage === 'specialized' && requirement.specializations > 1 ? `${STAGE_LABEL.specialized} ×${requirement.specializations}` : STAGE_LABEL[s.stage],
+      detail: tr(`${s.feat} · nível ${s.level}`, `${s.feat} · level ${s.level}`), done: s.done,
+    })),
+  ];
+  return (
+    <Box component="ol" sx={{ listStyle: 'none', m: 0, p: 0, display: 'grid', gap: 0.5 }}>
+      {rows.map((row) => (
+        <Box component="li" key={row.label} sx={{ display: 'flex', alignItems: 'center', gap: 0.75, fontSize: 14, color: row.done ? ink.primary : ink.secondary }}>
+          {row.done ? <DoneIcon sx={{ fontSize: 17, color: greenInk.main }} titleAccess={tr('Liberado', 'Unlocked')} />
+            : <LockIcon sx={{ fontSize: 17, color: ink.secondary }} titleAccess={tr('Bloqueado', 'Locked')} />}
+          <Box sx={{ minWidth: 0, overflowWrap: 'anywhere' }}><b>{row.label}</b> · {row.detail}</Box>
+        </Box>
+      ))}
+    </Box>
+  );
+}
 
 /**
  * Companheiros (F6.7): companheiro animal (tipo e especialização/avanço do catálogo) e familiar (habilidades). Os números
  * do companheiro a Ficha já calcula (`companionStats.ts`); aqui ficam as escolhas e suas origens.
  */
 export function CompanionsSection({ state, update, canEdit, mesaRules, entries, compiled }: SectionProps & { entries: RuleEntry[] }) {
-  const [picking, setPicking] = useState<{ key: string; field: 'type' | 'ability' | 'advance' } | null>(null);
+  const [picking, setPicking] = useState<{ key: string; field: 'type' | 'ability' | 'advance' | 'specialization' } | null>(null);
   const byType = (t: string) => entries.filter((e) => e.type === t);
-  const name = (id?: string) => entries.find((e) => e.id === id)?.name ?? id;
+  const get = (id?: string) => entries.find((e) => e.id === id);
+  const name = (id?: string) => get(id)?.name ?? id;
 
   const setCompanions = (fn: (list: CompanionChoice[]) => CompanionChoice[]) => update((s) => ({ ...s, companions: fn(s.companions) }));
   const patch = (key: string, p: Partial<CompanionChoice>) => setCompanions((list) => list.map((c) => (c.key === key ? { ...c, ...p } : c)));
@@ -38,8 +67,11 @@ export function CompanionsSection({ state, update, canEdit, mesaRules, entries, 
   const byRequirement = compiled.companionRequirements;
   const pickerEntries = !picking || !current ? [] : picking.field === 'type'
     ? (current.kind === 'animal' ? [...byType('animal-companion'), ...byType('animal-companion-unique')] : byType('familiar-specific'))
-    : picking.field === 'ability' ? byType('familiar-ability')
-      : [...byType('animal-companion-advanced'), ...byType('animal-companion-specialization')];
+    : picking.field === 'ability' ? entries.filter(pickableAbility)
+      : byType(picking.field === 'advance' ? 'animal-companion-advanced' : 'animal-companion-specialization');
+  /** A origem que vale para esta configuração: a da chave ou, sem vínculo, a primeira livre do mesmo tipo. */
+  const requirementOf = (c: CompanionChoice) => byRequirement.find((x) => x.key === c.key)
+    ?? (c.key.startsWith('companion:') ? undefined : byRequirement.find((x) => x.kind === c.kind && !state.companions.some((o) => o.key === x.key)));
   const impacts = companionImpacts(state.companions, compiled.companions, byRequirement).filter((i) => i.status !== 'active');
   const existingIds = new Set(Object.values(current?.choices ?? {}).flatMap((v) => 'id' in v ? [v.id] : []));
 
@@ -50,14 +82,19 @@ export function CompanionsSection({ state, update, canEdit, mesaRules, entries, 
         const previous = state.companions.find((c) => c.kind === requirement.kind && !c.key.startsWith('companion:'));
         return (
           <Box key={requirement.key} id={requirement.key} sx={[cardSx, { p: 1.5, display: 'grid', gap: 1 }]}>
-            <SectionHead>{companionLabels[requirement.kind]}</SectionHead>
+            <SectionHead>{companionLabels[requirement.kind]}{/:\d+$/.test(requirement.key) ? ` ${requirement.key.split(':').pop()}` : ''}</SectionHead>
             <Typography variant="body2">{tr('Origem: ', 'Source: ')}{requirement.origins.map(({ name }) => name).join(' · ')}</Typography>
+            {requirement.kind === 'animal' && <Steps requirement={requirement} />}
             {requirement.kind === 'familiar' && (
-              <Typography variant="caption" color="text.secondary">
+              <Typography variant="body2">
                 {tr(`${requirement.abilities} habilidades por dia`, `${requirement.abilities} abilities per day`)}
                 {requirement.granted ? tr(` (uma é a do patrono ${requirement.granted.label}, sempre ativa)`, ` (one is the ${requirement.granted.label} patron’s, always active)`) : ''}
+                {requirement.nextLevel ? tr(`. Mais uma no nível ${requirement.nextLevel}.`, `. One more at level ${requirement.nextLevel}.`) : ''}
               </Typography>
             )}
+            {requirement.always.length > 0 && <Typography variant="body2">{tr(`Sempre tem, fora do limite: ${requirement.always.join(', ')}.`, `Always has, outside the limit: ${requirement.always.join(', ')}.`)}</Typography>}
+            {requirement.freeOne.length > 0 && <Typography variant="body2">{tr(`Uma destas não conta no limite: ${requirement.freeOne.join(', ')}.`, `One of these doesn’t count toward the limit: ${requirement.freeOne.join(', ')}.`)}</Typography>}
+            {requirement.notes.map((n) => <Typography key={n} variant="body2">{n}</Typography>)}
             {requirement.optional && <Typography variant="caption" color="text.secondary">{tr('Facultativo: não trava a ficha.', 'Optional: it does not block the sheet.')}</Typography>}
             {!saved && canEdit && (
               <Pill look="add" onClick={() => setCompanions((list) => previous
@@ -91,10 +128,17 @@ export function CompanionsSection({ state, update, canEdit, mesaRules, entries, 
       )}
         {state.companions.map((c) => {
           const bound = c.key.startsWith('companion:');
-          const requirement = byRequirement.find((x) => x.kind === c.kind);
+          const requirement = requirementOf(c);
           const active = compiled.companions.find((choice) => choice.key === c.key);
           const special = c.kind === 'eidolon' || c.kind === 'construct' || c.kind === 'other';
           const chosen = Object.entries(c.choices).filter(([, v]) => 'id' in v) as [string, { id: string }][];
+          const typed = (t: string) => chosen.filter(([, v]) => get(v.id)?.type === t).length;
+          const limits = animalLimits(requirement, compiled.level);
+          const familiar = familiarLimit(requirement, c);
+          const counted = countedAbilities(requirement, c, get).length;
+          const freeLeft = !!requirement?.freeOne.length && !chosen.some(([, v]) => requirement.freeOne.includes(get(v.id)?.name ?? ''));
+          const suspended = bound && !requirement;
+          const notices = compiled.warnings.filter((w) => w.ref === c.key || (requirement && w.ref === requirement.key));
           return (
             <Box key={c.key} sx={[cardSx, { overflow: 'hidden' }]}>
               <BandHead right={canEdit ? (
@@ -155,16 +199,28 @@ export function CompanionsSection({ state, update, canEdit, mesaRules, entries, 
                     patch(c.key, { choices: rest });
                   } : undefined}>{name(v.id)}{canEdit && <CloseIcon sx={{ fontSize: 14, color: ink.secondary }} />}</Pill>
                 ))}
-                {canEdit && !special && (
-                  <Pill look="add" onClick={() => setPicking({ key: c.key, field: c.kind === 'familiar' ? 'ability' : 'advance' })}>
-                    {c.kind === 'familiar' ? tr('+ Habilidade', '+ Ability') : tr('+ Avanço/especialização', '+ Advancement/specialization')}</Pill>
+                {canEdit && !suspended && c.kind === 'familiar' && (counted < familiar.limit || freeLeft) && (
+                  <Pill look="add" onClick={() => setPicking({ key: c.key, field: 'ability' })}>{tr('+ Habilidade', '+ Ability')}</Pill>
                 )}
-                {c.kind === 'familiar' && (
+                {canEdit && !suspended && c.kind === 'animal' && limits.incredible && !typed('animal-companion-advanced') && (
+                  <Pill look="add" onClick={() => setPicking({ key: c.key, field: 'advance' })}>{tr('+ Ágil ou selvagem', '+ Nimble or savage')}</Pill>
+                )}
+                {canEdit && !suspended && c.kind === 'animal' && typed('animal-companion-specialization') < limits.specializations && (
+                  <Pill look="add" onClick={() => setPicking({ key: c.key, field: 'specialization' })}>{tr('+ Especialização', '+ Specialization')}</Pill>
+                )}
+                {c.kind === 'familiar' && !suspended && (
                   <Typography variant="caption" color="text.secondary">
-                    {requirement && !c.type ? tr(`${chosen.length} de ${requirement.abilities - (requirement.granted?.count ?? 0)} habilidades escolhidas`, `${chosen.length} of ${requirement.abilities - (requirement.granted?.count ?? 0)} abilities selected`) : tr(`${chosen.length} habilidades escolhidas`, `${chosen.length} abilities selected`)}
+                    {tr(`${counted} de ${familiar.limit} habilidades escolhidas`, `${counted} of ${familiar.limit} abilities selected`)}
+                    {familiar.required !== undefined ? tr(` (${name(c.type)} já usa ${familiar.required})`, ` (${name(c.type)} already uses ${familiar.required})`) : ''}
+                  </Typography>
+                )}
+                {c.kind === 'animal' && !suspended && limits.specializations > 0 && (
+                  <Typography variant="caption" color="text.secondary">
+                    {tr(`${typed('animal-companion-specialization')} de ${limits.specializations} especializações`, `${typed('animal-companion-specialization')} of ${limits.specializations} specializations`)}
                   </Typography>
                 )}
               </Stack>
+              {!special && !suspended && notices.map((w) => <Typography key={w.message} role="status" variant="body2" color="text.secondary">{w.message}</Typography>)}
               {c.kind === 'animal' && active?.type && <CompanionStatBlock companion={active} level={compiled.level} get={(id) => entries.find((e) => e.id === id)} />}
               </Box>
             </Box>
@@ -172,7 +228,7 @@ export function CompanionsSection({ state, update, canEdit, mesaRules, entries, 
         })}
         {canEdit && state.companions.length < 10 && (
           <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,190px),1fr))' }}>
-            {(['animal', 'familiar'] as const).map(kind => {
+            {(['animal', 'familiar'] as const).filter((kind) => !byRequirement.some((x) => x.kind === kind) && !state.companions.some((c) => c.kind === kind)).map(kind => {
               const animal = kind === 'animal';
               const Icon = animal ? Pets : AutoAwesome;
               const label = animal ? tr('Companheiro animal', 'Animal companion') : tr('Familiar', 'Familiar');
@@ -188,6 +244,7 @@ export function CompanionsSection({ state, update, canEdit, mesaRules, entries, 
                   <Icon sx={{ fontSize: 30 }} />
                 </Box>
                 <Box sx={{ fontSize: 17, fontWeight: 700 }}>{label}</Box>
+                <Box sx={{ fontSize: 13, color: ink.secondary }}>{tr('Nenhum talento dá um; só se o mestre permitir', 'No feat grants one; only if your GM allows it')}</Box>
                 <Box sx={{ display: 'flex', alignItems: 'center', color: greenInk.main, fontWeight: 600, gap: .5 }}>
                   <AddIcon fontSize="small" />{tr('Adicionar', 'Add')}
                 </Box>
@@ -195,7 +252,7 @@ export function CompanionsSection({ state, update, canEdit, mesaRules, entries, 
             })}
           </Box>
         )}
-      <ContentPicker open={!!picking} title={picking?.field === 'ability' ? tr('Habilidade de familiar', 'Familiar ability') : picking?.field === 'advance' ? tr('Avanço do companheiro', 'Companion advancement') : tr('Tipo', 'Type')}
+      <ContentPicker open={!!picking} title={picking?.field === 'ability' ? tr('Habilidade de familiar', 'Familiar ability') : picking?.field === 'advance' ? tr('Ágil ou selvagem', 'Nimble or savage') : picking?.field === 'specialization' ? tr('Especialização do companheiro', 'Companion specialization') : tr('Tipo', 'Type')}
         entries={picking?.field === 'type' ? pickerEntries.filter((e) => e.remaster !== false || !pickerEntries.some((x) => x.remaster && x.replaces === e.aon?.id)) : pickerEntries.filter((e) => !existingIds.has(e.id))} mesaRules={mesaRules} onClose={() => setPicking(null)}
         onPick={(id) => {
           if (!current || !picking) return;
