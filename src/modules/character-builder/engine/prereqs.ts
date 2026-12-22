@@ -77,7 +77,12 @@ const TRADITION_SKILL: Record<string, string> = { arcane: 'arcana', primal: 'nat
 const SUBCLASS_WORDS = /^(.+?) (instinct|order|muse|mystery|patron|racket|bloodline|doctrine|style|way|methodology|school|cause|innovation|implement|research field|hunter['’]s edge|edge|conscious mind|subconscious mind|ikon|lesson|practice|hybrid study)$/
 
 /** Característica que o Remaster renomeou e o talento legado cita pelo nome antigo (Impassable Wall Stance, Character Guide pg. 90). */
-const RENAMED: Record<string, string> = { 'attack of opportunity': 'reactive strike' }
+const RENAMED: Record<string, string> = { 'attack of opportunity': 'reactive strike',
+    // A tabela do Rogue diz "Debilitating Strikes" (Player Core pg. 164) e os talentos, "Debilitating Strike" (pg. 175).
+    'debilitating strike': 'debilitating strikes' }
+
+/** Os rackets do Rogue (Player Core pp. 166–167; War of Immortals pg. 58; Advanced Player's Guide pg. 134): lista fechada, um só por personagem. */
+const RACKETS = ['avenger', 'eldritch trickster', 'mastermind', 'ruffian', 'scoundrel', 'thief']
 
 /**
  * "leaf order" dos pré-requisitos: a ordem do druida e as de que ela é variante. "If you have the cultivation order, you
@@ -305,6 +310,12 @@ function evalOne(raw: string, ctx: PrereqContext): PrereqPart {
     const sub = SUBCLASS_WORDS.exec(lower)
     // "animal instinct" não é a ordem Animal do druida, que tem o mesmo nome.
     if (sub && ctx.has.has(sub[1]) && !(sub[2] === 'instinct' && ctx.has.has(`${sub[1]} order`))) return { text, result: 'ok' }
+    // Outro racket já escolhido, ou outra classe (a Rogue Dedication não dá racket, Player Core pg. 221): reprova.
+    if (sub?.[2] === 'racket' && RACKETS.includes(sub[1]) && ctx.className && (ctx.className !== 'Rogue' || RACKETS.some((r) => ctx.has.has(r)))) return { text, result: 'fail', reason: tr(`precisa de ${text}`, `needs ${text}`) }
+    // "sneak attack 2d6" (Analyze Weakness, Player Core pg. 172): os dados do Rogue; o Sneak Attacker fica num só (pg. 221).
+    const sneak = /^sneak attack (\d)d6$/.exec(lower)
+    if (sneak && ctx.className) return ctx.className === 'Rogue' && 1 + [5, 11, 17].filter((l) => ctx.level >= l).length >= Number(sneak[1])
+        ? { text, result: 'ok' } : { text, result: 'fail', reason: tr(`precisa de ${text}`, `needs ${text}`) }
     // Instinto é só do Barbarian: sem a classe nem a dedicação, reprova.
     if (sub?.[2] === 'instinct' && ctx.className && ctx.className !== 'Barbarian' && !ctx.has.has('barbarian dedication')) return { text, result: 'fail', reason: tr(`precisa de ${text}`, `needs ${text}`) }
     // Magia de foco que já se tem: "_tempest surge_ order spell" (Storm Retribution, Player Core pg. 131).

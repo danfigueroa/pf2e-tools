@@ -285,6 +285,16 @@ export function makeAutofill({ list, pickerEditions, plan = {} }) {
                 if (pick) choices[child.key] = { id: pick.id }
                 continue
             }
+            if (child.kind === 'feat' && child.filter?.spellcastingDedication) {
+                // Eldritch Trickster (Advanced Player's Guide pg. 134): a dedicação cujo pré-requisito o personagem cumpre.
+                for (const name of ['Wizard', 'Cleric', 'Druid', 'Bard', 'Sorcerer', 'Witch', 'Oracle']) {
+                    const e = pickerEditions(await list(`feats/archetype/${name.toLowerCase()}`), null).find((x) => x.name === `${name} Dedication`)
+                    if (!e || compiled.featEligibility(child.key, child.level, e)?.result === 'fail' && !last) continue
+                    choices[child.key] = { id: e.id, qualifier: `archetype:${name.toLowerCase()}` }
+                    break
+                }
+                continue
+            }
             if (child.kind === 'feat') {
                 // A lista pelo traço do filtro ("Fighter" → feats/class/fighter, Basic Maneuver); sem traço de classe, a da
                 // própria classe e as gerais. O talento escolhido tem de passar no pré-requisito, como numa vaga comum.

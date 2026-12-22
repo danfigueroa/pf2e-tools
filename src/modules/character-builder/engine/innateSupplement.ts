@@ -31,6 +31,9 @@ export const INNATE_SUPPLEMENT: Record<string, InnateGrant[]> = {
     // Unseen Passage (Impossible Lands pg. 129): "heightened to a spell level equal to half your level rounded up"; vanishing tracks
     // é o nome atual de pass without trace.
     'feat-4057': [{ uses: 1, tradition: 'primal', spells: ['spell-1737'], halfLevel: true }],
+    // Minor Magic (Core Rulebook pg. 184): "Choose arcane, divine, occult, or primal magic, and gain two cantrips from the
+    // common cantrips available to that tradition … your key spellcasting ability is Charisma".
+    'feat-556': [{ uses: 0, choose: 2, cantrip: true, attribute: 'cha', list: { traditions: ['arcane', 'divine', 'occult', 'primal'], cantrip: true } }],
     // Grown of Oak (Player Core pg. 131): oaken resilience "at will as an innate primal spell with a spell rank one lower
     // than the highest rank of spells you can cast".
     'feat-4729': [{ uses: 0, tradition: 'primal', spells: ['spell-1617'], slotOffset: -1 }],

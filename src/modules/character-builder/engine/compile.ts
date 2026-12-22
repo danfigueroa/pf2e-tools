@@ -19,7 +19,8 @@ import { attributeLabel, compileAttributes } from './attributes'
 import { backgroundLoreChoice, compileSkills, featLoreGrant, subclassSkill, type FeatTraining } from './skills'
 import { adoptedAncestries, versatileParent } from './ancestryAccess'
 import { DEADLY_SIMPLICITY, favoredCategory, favoredWeapons, isDeadlySimplicity, SIMPLICITY_GRANTS, simplicityApplies } from './favoredWeapon'
-import { archetypeFamily, compileFeats, featHistory, ownedPredicate, rankTarget, rulesOf, slugOf, type TakenFeat } from './feats'
+import { archetypeFamily, compileFeats, featHistory, ownedPredicate, rankTarget, rulesOf, skillPathFlag, skillPathOptions, slugOf, type TakenFeat } from './feats'
+import { ELDRITCH_TRICKSTER, SKILL_MASTERY, TRICKSTER_DEDICATION } from './rogue'
 import type { PrereqContext } from './prereqs'
 import { bloodlineSkills, sorcererNotes, variableGiftNote } from './bloodlineGifts'
 import { checkSpellChoices, compileArchetypeCasters, compileCasters, compileFocus, compileInnate, CLASS_FOCUS, focusGrants, focusPoolExtras, FOCUS_TRADITION_CHOICE, type FocusInfo } from './spells'
@@ -597,6 +598,14 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     }
 
     // Perícias e idiomas.
+    /** A perícia da escolha cujo valor é o caminho do rank (`skillPathFlag`), e as opções dela. */
+    const chosenPathSkill = (entry: RuleEntry, key: string) => {
+        const flag = skillPathFlag(entry)
+        const raw = flag ? state.choices[`${key}/choice:${flag}`] : undefined
+        const options = flag ? skillPathOptions(entry.rules!.find((r) => r.flag === flag)!) : []
+        const skill = raw && 'value' in raw ? options.find((o) => raw.value === `system.skills.${o}.rank`) : undefined
+        return skill ? { skill, options } : undefined
+    }
     const subclassTrained = classChoices.filter((c) => c.level === 1 && c.chosen).flatMap((c) => {
         const entry = rules.get(c.chosen) ?? c.options.find((o) => o.id === c.chosen)
         if (c.type === 'eidolon' && entry) {
@@ -608,11 +617,13 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         if (blood) return blood.map((skill) => ({ ref: `skill:${skill}`, source: entry!.name }))
         const fixed = subclassSkill(entry)
         if (fixed) return [{ ref: `skill:${fixed}`, source: entry!.name }]
-        return (entry?.rules ?? []).flatMap((r) => {
+        // Mastermind (Player Core pg. 166): "trained in Society and one of the following skills of your choice".
+        const pathSkill = entry && chosenPathSkill(entry, `awarded:${entry.aon.id}`)
+        return (pathSkill ? [{ ref: `skill:${pathSkill.skill}`, source: entry.name }] : []).concat((entry?.rules ?? []).flatMap((r) => {
             const path = typeof r.path === 'string' ? /^system\.skills\.([a-z]+)\.rank$/.exec(r.path) : null
             return r.key === 'ActiveEffectLike' && r.mode === 'upgrade' && r.value === 1 && path && subclassTrainingApplies(r.predicate, cls?.name)
                 ? [{ ref: `skill:${path[1]}`, source: entry!.name }] : []
-        })
+        }))
     })
     // Divindade do Cleric e do Champion (Player Core pg. 108; Player Core 2 pg. 86): a característica "Deity" do 1º nível
     // pede a divindade e treina a perícia dela, como o treino da subclasse (repetida vira outra perícia à escolha).
@@ -684,16 +695,20 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     // Treinos fixos ou à escolha dos talentos escolhidos ("ActiveEffectLike upgrade system.skills.X.rank 1"), no nível do slot.
     // A herança e a ancestralidade entram também (Artisan Android, Ancestry Guide pg. 71: "trained in Crafting (or another
     // skill if you're already trained in Crafting)"), com a chave delas para as escolhas.
+    // A dedicação do Eldritch Trickster vem no 1º nível, sem vaga de talento (Advanced Player's Guide pg. 134).
+    const featKeys = [...(subclassIds.has(ELDRITCH_TRICKSTER) ? [{ key: TRICKSTER_DEDICATION, level: 1 }] : []), ...slots]
     const sources = [
         ...[['heritage', heritage], ['ancestry', ancestry]].flatMap(([key, e]) => (e && typeof e !== 'string' ? [{ key: key as string, level: 1, entry: e as RuleEntry }] : [])),
-        ...slots.map(({ key, level: at }) => { const c = state.choices[key]; return { key, level: at, entry: c && 'id' in c ? rules.get(c.id) : undefined } }),
+        ...featKeys.map(({ key, level: at }) => { const c = state.choices[key]; return { key, level: at, entry: c && 'id' in c ? rules.get(c.id) : undefined } }),
         // A ordem que a Druid Dedication escolhe (filha do slot) treina a perícia dela. A de Order Explorer não: "You don't
         // gain any of the other benefits of the order you chose" (Player Core pg. 129). A linhagem também só treina pela Sorcerer
         // Dedication: o Crossblooded Evolution dá apenas a blood magic.
-        ...slots.flatMap(({ key, level: at }) => Object.entries(state.choices).flatMap(([k, c]) => {
+        ...featKeys.flatMap(({ key, level: at }) => Object.entries(state.choices).flatMap(([k, c]) => {
             const e = k.startsWith(`${key}/choice:`) && 'id' in c ? rules.get(c.id) : undefined
             const parent = state.choices[k.slice(0, k.lastIndexOf('/choice:'))]
             const dedication = parent && 'id' in parent && rules.get(parent.id)?.traits?.some((t) => /^dedication$/i.test(t))
+            // A dedicação que outro talento concede à escolha (Multitalented, Player Core pg. 65) treina como na vaga própria.
+            if (e?.traits?.some((t) => /^dedication$/i.test(t))) return [{ key: k, level: at, entry: e }]
             return e && dedication && (subclassSkill(e) || bloodlineSkills(e, state.choices, key)) ? [{ key: k, level: at, entry: e }] : []
         })),
     ]
@@ -708,6 +723,17 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         if (blood) return blood.map((skill) => ({ ref: `skill:${skill}`, level: at, source: entry.name, swapKey: `${key}/choice:swap-${skill}` }))
         const order = subclassSkill(entry)
         if (order) return [{ ref: `skill:${order}`, level: at, source: entry.name, swapKey: `${key}/choice:swap-${order}` }]
+        if (SKILL_MASTERY.has(entry.aon?.id)) return [{ ref: '', level: at, source: entry.name, mastery: key }]
+        const path = chosenPathSkill(entry, key)
+        const rogue = entry.aon?.id === 'feat-5092'
+        if (path || rogue) {
+            // Rogue Dedication (Player Core pg. 221): "trained in Stealth or Thievery plus one skill of your choice; if you are
+            // already trained in both …, you become trained in an additional skill". Gildedsoul (Rage of Elements pg. 52), igual.
+            const swaps = rogue || entry.aon?.id === 'feat-4325'
+            return [...(path ? [{ ref: `skill:${path.skill}`, level: at, source: entry.name,
+                ...(swaps ? { swapKey: `${key}/choice:swap-${path.skill}`, oneOf: path.options.map((o) => `skill:${o}`) } : {}) }] : []),
+            ...(rogue ? [{ ref: '', level: at, source: entry.name, swapKey: `${key}/choice:swap-any`, free: true }] : [])]
+        }
         const deitySkill = DEITY_DEDICATIONS.has(entry.id) ? deity?.deity?.skill ?? customDeity?.skill : undefined
         const fromDeity: FeatTraining[] = deitySkill ? [{ ref: `skill:${deitySkill}`, level: at, source: entry.name, swapKey: `${key}/choice:swap-${deitySkill}` }] : []
         return fromDeity.concat(rulesOf(entry, level).flatMap((r): FeatTraining[] => {
@@ -1087,6 +1113,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         ...classChoices.filter((x) => x.chosen && x.level <= level).map((x) => (rules.get(x.chosen)?.name ?? '').toLowerCase()),
         // Monk Dedication concede a característica Powerful Fist (Player Core 2 pg. 179).
         ...(feats.taken.some((t) => t.level <= level && /^monk dedication$/i.test(t.entry.name)) ? ['powerful fist'] : []),
+        ...(feats.taken.some((t) => t.level <= level && t.entry.aon?.id === 'feat-5094') ? ['sneak attacker'] : []),
     ]
     if (Object.keys(weaponRanks).length) proficiency.weapons = { ...weaponRanks }
     // Limites de Volume: o tamanho da ancestralidade e os aumentos (Robust do Centaur, Hefty Hauler…).
@@ -1096,7 +1123,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             .map((t) => ({ label: t.entry.name, value: BULK_LIMIT_BONUS[t.entry.name.toLowerCase()] })),
     ]
     const equipment = compileEquipment(state, rules, { level, mod, attacks: proficiency.attacks, groupRanks, specialization, abp, features: strikeFeatures, weaponRanks,
-        dieStepWeapons: feats.taken.some((t) => t.level <= level && isDeadlySimplicity(t.entry.id)) ? favored : [],
+        dieStepWeapons: feats.taken.some((t) => t.level <= level && isDeadlySimplicity(t.entry.id)) ? favored : [], favoredWeapons: favored,
         size: ancestrySize, bulkBonuses }, warnings)
     if (abp && equipment.armor) {
         equipment.armor.potency = abp.defense

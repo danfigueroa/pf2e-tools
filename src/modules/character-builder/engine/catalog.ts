@@ -12,6 +12,7 @@ import { compileBuild } from './compile'
 import { exportBuild } from './export'
 import { variantFlags } from './slots'
 import { DEADLY_SIMPLICITY, SIMPLICITY_GRANTS } from './favoredWeapon'
+import { ELDRITCH_TRICKSTER, SPELLCASTING_DEDICATIONS } from './rogue'
 import { chosenSubclasses, CLASS_ARCHETYPE, selectedClassArchetype, SUBCLASS_DEDICATIONS, SUBCLASS_GRANTS } from './classArchetypes'
 import { chosenRuleIds } from '../remaster'
 import { adoptedAncestries, versatileParent } from './ancestryAccess'
@@ -115,6 +116,7 @@ export function needsOf(state: BuildState, core: CoreLists, mesaRules: MesaRules
     return {
         // A dedicação que a subclasse exige no 2º nível (Vindicator, Battle Harbinger…) vem com a lista dela, para o botão de escolher.
         references: [...new Set([...chosenRuleIds(state), ...(extra.references ?? []),
+            ...(subclasses.has(ELDRITCH_TRICKSTER) ? Object.values(SPELLCASTING_DEDICATIONS) : []),
             ...[...subclasses].flatMap((id) => [...(SIMPLICITY_GRANTS[id] ? [DEADLY_SIMPLICITY] : []), ...(SUBCLASS_DEDICATIONS[id] ? [SUBCLASS_DEDICATIONS[id].dedication] : []), ...(SUBCLASS_GRANTS[id] ?? []).map((g) => g.id)])])].sort(),
         className: cls?.name, ancestryName: anc?.name, versatileHeritage: her && !her.heritage?.ancestry ? her.name : undefined,
         extraAncestries: adoptedAncestries(state, (id) => core.ancestries.find((a) => a.id === id)),

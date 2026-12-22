@@ -16,6 +16,7 @@ import { SKILL_LABEL } from '../engine/skills';
 import { FeatureChoiceField } from '../components/FeatureChoiceField';
 import { loadRuleList } from '../rules/loader';
 import type { ChildSlot } from '../engine/feats';
+import { featLevel, SPELLCASTING_DEDICATIONS } from '../engine/rogue';
 import { grantInventoryKey, itemMatches } from '../engine/itemPredicate';
 import type { Compiled } from '../engine/types';
 import type { RuleEntry } from '../rules/types';
@@ -159,7 +160,7 @@ export function ProgressionSection(props: ProgressionProps) {
   const candidates = (kind: FeatSlot['kind'], cap: number, filter?: ChildSlot['filter'], archetypes?: ReadonlySet<string>) => feats.filter((f) => {
     // `feats` traz também magias e itens do personagem: a magia Lay on Hands tem o traço Champion e passava por talento.
     if (f.type !== 'feat') return false;
-    if ((f.level ?? 0) > cap) return false;
+    if (featLevel(f, compiled.prereq.has) > cap) return false;
     if (filter) {
       const traits = (f.traits ?? []).map((t) => t.toLowerCase());
       if (filter.category === 'ancestry' && !fitsSlot(f, 'ancestry', { ancestryTraits: compiled.ancestryTraits })) return false;
@@ -234,10 +235,12 @@ export function ProgressionSection(props: ProgressionProps) {
       // Opção de classe (escola, ordem, musa…) vem das características de classe, não da lista de talentos.
       const optionType = child.filter?.optionType;
       const entries = optionType ? pickerEditions(core.classFeatures.filter((e) => e.type === optionType), mesaRules)
+        // Eldritch Trickster: a dedicação vem "even though you don't meet its level prerequisite"; elas chegam por `references`, fora de `feats`.
+        : child.filter?.spellcastingDedication ? pickerEditions(Object.values(SPELLCASTING_DEDICATIONS).flatMap((id) => index.get(id) ?? []), mesaRules)
         : candidates('general', child.filter?.maxLevel ?? child.level, child.filter);
       return (
         <ContentPicker open title={child.label} subtitle={subtitle(child.level)} entries={entries} value={child.chosen}
-          onPick={(id) => setChoice(update, child.key, { id })} onClose={() => setPicking(null)} mesaRules={mesaRules}
+          onPick={(id) => setFeatChoice(update, child.key, id, child.filter?.spellcastingDedication ? index.get(id) : undefined)} onClose={() => setPicking(null)} mesaRules={mesaRules}
           prereq={(e) => compiled.featEligibility(child.key, child.level, e)} note={takenNote(child.key)} />
       );
     }

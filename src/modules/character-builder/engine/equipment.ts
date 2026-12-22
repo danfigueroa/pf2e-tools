@@ -17,7 +17,7 @@ import { relicRuneCapacity, chosenGifts } from '../../../pathbuilder/playerRelic
 // - Dano extra no acerto (o `extraDamage` do export, que a Ficha soma): runas de propriedade com dano fixo no acerto
 //   (GM Core pg. 236–239: Flaming, Frost, Shock, Thundering, Corrosive, Astral e Impactful 1d6; Decaying, Holy, Unholy e
 //   Brilliant 1d4); Hunter's Edge: Precision 1d8, 2d8 no 11º e 3d8 no 19º (Player Core pg. 154); Sneak Attack 1d6, +1d6 no
-//   5º, 11º e 17º, com arma ágil ou de acuidade corpo a corpo, ou à distância (Player Core pg. 164). Os dois valem no punho.
+//   5º, 11º e 17º, com arma ágil ou de acuidade corpo a corpo, ou à distância (Player Core pg. 164); os rackets e o arquétipo em `rogue.ts`. Os dois valem no punho.
 // - Powerful Fist (Monk, e Monk Dedication): punho d6 em vez de d4 (Player Core 2 pg. 114 e 179).
 // - Thief: com arma corpo a corpo de acuidade, DES no dano no lugar da FOR (Player Core pg. 167).
 // - Bands of Force: +1/+2/+3 de item na CA e nas salvaguardas, DES máx. +5 como armadura (GM Core pg. 286).
@@ -25,6 +25,7 @@ import { relicRuneCapacity, chosenGifts } from '../../../pathbuilder/playerRelic
 import { tr } from '../../../i18n'
 import type { BuildState, InventoryEntry } from '../types'
 import { simplicityDie } from './favoredWeapon'
+import { sneakAttackDice } from './rogue'
 import type { RuleEntry } from '../rules/types'
 import type { AttributeKey, Rank, RulesIndex, Stat, Warning } from './types'
 
@@ -286,6 +287,8 @@ export function compileEquipment(state: BuildState, rules: RulesIndex, ctx: {
     weaponRanks?: Record<string, Rank>
     /** Armas favorecidas com o dado aumentado pelo Deadly Simplicity (Player Core pg. 113). */
     dieStepWeapons?: string[]
+    /** Armas favorecidas da divindade: o Sneak Attack do Avenger vale nelas. */
+    favoredWeapons?: string[]
     /** Tamanho efetivo do personagem (Medium sem ancestralidade). */
     size?: string | null
     /** Aumentos dos limites de Volume já resolvidos (nome da fonte e valor). */
@@ -406,16 +409,16 @@ export function compileEquipment(state: BuildState, rules: RulesIndex, ctx: {
         if (noHit.length) warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: 'equipment', message: tr(`Efeito não calculado: runas de ${name} sem dano fixo no acerto (${noHit.join(', ')}).`, `Effect not calculated: ${name}'s runes without flat hit damage (${noHit.join(', ')}).`) })
         // Os dois valem também para o ataque desarmado (o punho é ágil e de acuidade).
         if (features.has('precision')) extraDamage.push(`${ctx.level >= 19 ? 3 : ctx.level >= 11 ? 2 : 1}d8 precision`)
-        if (features.has('sneak attack') && (ranged || finesse || low.includes('agile'))) {
-            extraDamage.push(`${1 + [5, 11, 17].filter((l) => ctx.level >= l).length}d6 precision`)
-        }
+        // Powerful Fist (Player Core 2 pg. 114): o punho passa de d4 para d6.
+        const own = key === 'fist' && features.has('powerful fist') ? 'd6' : (w.die ?? 'd4').replace(/^1/, '')
+        const die = stepped.has(base.name.toLowerCase()) ? simplicityDie(own, category) : own
+        const sneak = sneakAttackDice(features, ctx.level, { ranged, finesse, agile: low.includes('agile'), category, die,
+            favored: (ctx.favoredWeapons ?? []).some((f) => f.toLowerCase() === base.name.toLowerCase()) })
+        if (sneak) extraDamage.push(sneak)
         for (const extra of inv?.weapon?.extraDamage ?? []) if (!extraDamage.includes(extra)) extraDamage.push(extra)
         const matEntry = inv?.material ? rules.get(inv.material.id) : undefined
         const material = matEntry ? (inv?.material?.grade ? `${matEntry.name} (${GRADE_LABEL[inv.material.grade]})` : matEntry.name) : undefined
         const display = [potency ? `+${potency}` : '', STRIKING_NAME[striking] ?? '', ...runes, material ?? '', name].filter(Boolean).join(' ')
-        // Powerful Fist (Player Core 2 pg. 114): o punho passa de d4 para d6.
-        const own = key === 'fist' && features.has('powerful fist') ? 'd6' : (w.die ?? 'd4').replace(/^1/, '')
-        const die = stepped.has(base.name.toLowerCase()) ? simplicityDie(own, category) : own
         return {
             key, name, display, category, group: w.group, die, dice: 1 + striking,
             damageType: w.damageType ?? '', attack, damageBonus, traits, attackParts, damageParts, range: w.range,

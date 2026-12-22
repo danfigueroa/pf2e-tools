@@ -82,7 +82,13 @@ export interface SkillOutcome {
 }
 
 /** Treino dado por talento. Com `loreKey`, o Lore é escolhido numa vaga própria e ganha `increases` (Additional Lore). */
-export interface FeatTraining { ref: string; level: number; source: string; expertIfTrained?: boolean; loreKey?: string; increases?: number[]; swapKey?: string }
+export interface FeatTraining { ref: string; level: number; source: string; expertIfTrained?: boolean; loreKey?: string; increases?: number[]; swapKey?: string
+    /** Perícia à escolha, sem condição ("plus one skill of your choice"); `swapKey` é a vaga. */
+    free?: boolean
+    /** A troca do `swapKey` só vale com todas estas já treinadas ("if you are already trained in both"). */
+    oneOf?: string[]
+    /** Skill Mastery: um aumento de cada rank, à parte dos da classe; `key` é a chave do talento. */
+    mastery?: string }
 
 export function compileSkills(state: BuildState, background: RuleEntry | undefined, cls: RuleEntry | undefined, intMod1: number,
     intGains: Record<number, number>, skillIncreaseLevels: number[], pending: Pending[], warnings: Warning[], classArchetype?: string,
@@ -232,7 +238,8 @@ export function compileSkills(state: BuildState, background: RuleEntry | undefin
     // Lore à escolha de talento (Additional Lore): uma vaga de treino no nível do talento; o Lore escolhido entra no treino
     // do talento e ganha os aumentos próprios dele (abaixo).
     const featLores: { ref: string; level: number; source: string; increases: number[] }[] = []
-    const resolvedFeatTrained = featTrained.flatMap((t) => {
+    const masteries = featTrained.filter((t) => t.mastery && t.level <= state.level)
+    const resolvedFeatTrained = featTrained.filter((t) => !t.mastery).flatMap((t) => {
         if (!t.loreKey) return [t]
         if (t.level > state.level) return []
         const chosen = choiceSkills(state, t.loreKey).filter((x) => x.startsWith('lore:')).slice(0, 1)
@@ -248,13 +255,16 @@ export function compileSkills(state: BuildState, background: RuleEntry | undefin
     const featTrainUpTo = (level: number) => {
         while (pendingFeatTraining.length && pendingFeatTraining[0].level <= level) {
             const t = pendingFeatTraining.shift()!
-            if (get(t.ref) === 0) set(t.ref, 1)
+            if (!t.free && get(t.ref) === 0) set(t.ref, 1)
             else if (t.expertIfTrained && get(t.ref) === 1) set(t.ref, 2)
-            else if (t.swapKey) {
+            else if (t.swapKey && t.oneOf?.some((ref) => get(ref) === 0)) {
+                const left = t.oneOf.filter((ref) => get(ref) === 0).map((ref) => ref.replace(/^\w+:/, '')).join(', ')
+                warnings.push({ code: 'SKILL_TRAIN_WASTED', level: 'warn', ref: t.swapKey, message: tr(`${t.source}: ${t.ref.replace(/^\w+:/, '')} já estava treinada; escolha ${left}.`, `${t.source}: ${t.ref.replace(/^\w+:/, '')} was already trained; choose ${left}.`) })
+            } else if (t.swapKey) {
                 // Já treinado: a dedicação dá um treino à escolha no lugar (a vaga aparece só neste caso).
                 const blocked = trainedNow()
                 const chosen = choiceSkills(state, t.swapKey).slice(0, 1)
-                slots.push({ key: t.swapKey, label: tr(`${t.source}: perícia à escolha (já treinado em ${t.ref.replace(/^\w+:/, '')})`, `${t.source}: skill of your choice (already trained in ${t.ref.replace(/^\w+:/, '')})`), level: t.level, count: 1, options: [], kind: 'train', chosen, blocked })
+                slots.push({ key: t.swapKey, label: t.free ? tr(`${t.source}: perícia à escolha`, `${t.source}: skill of your choice`) : tr(`${t.source}: perícia à escolha (já treinado em ${t.ref.replace(/^\w+:/, '')})`, `${t.source}: skill of your choice (already trained in ${t.ref.replace(/^\w+:/, '')})`), level: t.level, count: 1, options: [], kind: 'train', chosen, blocked })
                 for (const ref of chosen) {
                     if (get(ref) >= 1) warnings.push({ code: 'SKILL_TRAIN_WASTED', level: 'warn', ref: t.swapKey, message: tr(`${t.source}: ${ref.replace(/^\w+:/, '')} já estava treinada; escolha uma perícia nova.`, `${t.source}: ${ref.replace(/^\w+:/, '')} was already trained; choose a new skill.`) })
                     else set(ref, 1)
@@ -265,7 +275,7 @@ export function compileSkills(state: BuildState, background: RuleEntry | undefin
 
     // Aumentos de perícia nos níveis da classe (Player Core pg. 92) e os que uma característica dá à parte, restritos
     // (FEATURE_INCREASES), na ordem dos níveis: o da classe primeiro.
-    const increases: { level: number; key: string; label: string; options: string[]; loreOnly?: boolean; auto?: boolean }[] = skillIncreaseLevels.map((level) => (
+    const increases: { level: number; key: string; label: string; options: string[]; loreOnly?: boolean; auto?: boolean; from?: Rank }[] = skillIncreaseLevels.map((level) => (
         { level, key: `skill-increase-${level}`, label: tr(`Aumento de perícia (nível ${level})`, `Skill increase (level ${level})`), options: [] }))
     for (const extra of FEATURE_INCREASES) {
         if (!(cls?.class?.features ?? []).some((f) => f.id === extra.feature)) continue
@@ -282,8 +292,12 @@ export function compileSkills(state: BuildState, background: RuleEntry | undefin
     for (const fl of featLores) {
         for (const level of fl.increases) increases.push({ level: Math.max(level, fl.level), key: `auto:${fl.ref}`, label: fl.source, options: [fl.ref], auto: true })
     }
+    // Skill Mastery (Player Core pg. 221): "one of your skills from expert to master and … another of your skills from trained to expert".
+    for (const t of masteries) for (const [from, name] of [[2, tr('de perito a mestre', 'from expert to master')], [1, tr('de treinado a perito', 'from trained to expert')]] as const) {
+        increases.push({ level: t.level, key: `${t.mastery}/choice:mastery-${from}`, label: `${t.source}: ${name}`, options: [], from })
+    }
     increases.sort((a, b) => a.level - b.level)
-    for (const { level, key, label, options, loreOnly, auto } of increases) {
+    for (const { level, key, label, options, loreOnly, auto, from } of increases) {
         if (level > state.level) break
         featTrainUpTo(level)
         intTrainUpTo(level)
@@ -297,13 +311,17 @@ export function compileSkills(state: BuildState, background: RuleEntry | undefin
         // Teto do nível (Player Core pg. 164, Skill Increases do Rogue): perícia já no teto não pode receber este aumento.
         // A tela trava a opção (`blocked`); escolha antiga acima do teto é descartada e a vaga volta a ficar em aberto.
         const cap = SKILL_INCREASE_CAP.find((c) => level >= c.level)?.rank ?? 2
-        const atCap = (ref: string) => get(ref) >= cap
+        const atCap = (ref: string) => get(ref) >= cap || (from !== undefined && get(ref) !== from)
         const blocked = [...SKILL_KEYS.map((k) => `skill:${k}`), ...lores.keys()].filter(atCap)
         const picked = choiceSkills(state, key).slice(0, 1)
         const chosen = picked.filter((ref) => !atCap(ref))
         for (const ref of picked.filter(atCap)) {
             const next = Math.min(4, get(ref) + 1)
             const name = ref.replace(/^\w+:/, '')
+            if (from !== undefined) {
+                warnings.push({ code: 'SKILL_NOT_ALLOWED', level: 'warn', ref: key, message: tr(`${label}: ${name} não está nesse rank; escolha outra perícia.`, `${label}: ${name} is not at that rank; choose another skill.`) })
+                continue
+            }
             warnings.push({ code: 'SKILL_RANK_CAP', level: 'warn', ref: key, message: next > 4 || get(ref) >= 4
                 ? tr(`${label}: ${name} já é lendária; escolha outra perícia.`, `${label}: ${name} is already legendary; choose another skill.`)
                 : tr(`${label}: ${name} não sobe no nível ${level} — ${next === 3 ? 'mestre só a partir do 7º' : 'lendário só a partir do 15º'} (Player Core pg. 164). Escolha outra perícia.`,

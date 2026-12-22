@@ -13,6 +13,7 @@ import { INNATE_SUPPLEMENT, innateGrants } from './innateSupplement'
 import { grantedActionName, grantedFeat } from './rulesIndex'
 import { BLOODRAGER, CLASS_ARCHETYPES, SUBCLASS_DEDICATIONS, SUBCLASS_GRANTS } from './classArchetypes'
 import { isDeadlySimplicity } from './favoredWeapon'
+import { featLevel, isSpellcastingDedication, ROGUE_RULES, SWASHBUCKLER_DEDICATION, withRascal } from './rogue'
 import { tr } from '../../../i18n'
 import type { BuildState } from '../types'
 import type { RuleEntry } from '../rules/types'
@@ -38,7 +39,9 @@ export interface ChildSlot {
     /** Talento: filtro lido do ChoiceSet. */
     filter?: { maxLevel?: number; category?: string; traits: string[]
         /** Opção de classe (`core/class-features`) pela etiqueta do Foundry: escola, ordem, musa, linhagem… */
-        optionType?: string }
+        optionType?: string
+        /** Só dedicação multiclasse de conjurador, de qualquer nível (Eldritch Trickster). */
+        spellcastingDedication?: boolean }
     chosen?: string
 }
 
@@ -238,6 +241,7 @@ function parseFilter(filter: unknown[]): ChildSlot['filter'] {
     for (const tag of filter.flatMap(tags)) {
         const m = /^item:tag:([a-z-]+)$/.exec(tag)
         // As táticas do Commander não dizem o grupo (mobilidade, ofensiva, expert…) no catálogo: todas valem.
+        if (m?.[1] === 'spellcasting-multiclass-archetype') out.spellcastingDedication = true
         if (m) out.optionType ??= TAG_OPTION[m[1]] ?? (/^commander-.*-tactic$/.test(m[1]) ? 'tactic' : undefined)
     }
     for (const part of filter) {
@@ -256,6 +260,24 @@ function parseFilter(filter: unknown[]): ChildSlot['filter'] {
 }
 
 /**
+ * Flag da escolha de perícia cujo valor é o caminho do rank ("system.skills.arcana.rank"), com o treino fora do catálogo:
+ * Mastermind e Rogue Dedication (Player Core pp. 166 e 221), Elemental Lore (Ancestry Guide pg. 99), Gildedsoul (Rage of
+ * Elements pg. 52). Canny Acumen, que mistura salvaguardas, tem a tabela dele (`PATH_CHOICE_GRANTS`).
+ */
+const SKILL_PATH = /^system\.skills\.([a-z]+)\.rank$/
+export function skillPathFlag(entry: RuleEntry): string | undefined {
+    if (!entry.unsupported?.includes(CHOSEN_PATH_EFFECT)) return undefined
+    const set = (entry.rules ?? []).find((r) => r.key === 'ChoiceSet' && typeof r.flag === 'string' && skillPathOptions(r).length)
+    return set?.flag as string | undefined
+}
+/** As perícias de uma escolha dessas; vazio se algum valor for outra coisa. */
+export function skillPathOptions(rule: Rule): string[] {
+    const list = Array.isArray(rule.choices) ? (rule.choices as { value?: unknown }[]).map((c) => (typeof c.value === 'string' ? SKILL_PATH.exec(c.value)?.[1] : undefined)) : []
+    return list.every(Boolean) ? list as string[] : []
+}
+const CHOSEN_PATH_EFFECT = 'ActiveEffectLike:{item|flags.system.rulesSelections'
+
+/**
  * Os "Advanced …" de arquétipo multiclasse (Advanced Maneuver, Player Core pg. 219; Animist's Power): "You gain a fighter
  * feat. For the purpose of meeting its prerequisites, your fighter level is equal to half your character level." O catálogo
  * vem sem a escolha (o Foundry a deixa para o jogador arrastar), e sem ela o talento escolhido sumia da ficha.
@@ -271,7 +293,12 @@ const FEAT_SUPPLEMENT: Record<string, NonNullable<RuleEntry['rules']>> = {
     'feat-4609': [{ key: 'Sense', selector: 'spiritsense', range: 60 }],
 }
 export function rulesOf(entry: RuleEntry, level: number): NonNullable<RuleEntry['rules']> {
-    const rules = [...(entry.rules ?? []), ...(FEAT_SUPPLEMENT[entry.aon?.id ?? ''] ?? [])]
+    if (entry.aon?.id === SWASHBUCKLER_DEDICATION) return withRascal(entry.rules ?? [])
+    const own = ROGUE_RULES[entry.aon?.id ?? ''] ?? FEAT_SUPPLEMENT[entry.aon?.id ?? '']
+    const flag = skillPathFlag(entry)
+    // O treino que o catálogo deixou de fora por ter a escolha no próprio caminho (`skillPathFlag`).
+    const rules = own ? [...(entry.rules ?? []), ...own] : flag
+        ? [...(entry.rules ?? []), { key: 'ActiveEffectLike', mode: 'upgrade', path: `{item|flags.system.rulesSelections.${flag}}`, value: 1 }] : entry.rules ?? []
     const className = rules.length || !entry.feat?.archetype?.length ? undefined : ADVANCED_FEAT.exec((entry.summary ?? '').trim())?.[1]
     if (!className) return rules
     return [{ key: 'ChoiceSet', flag: 'advancedFeat', choices: { itemType: 'feat',
@@ -296,6 +323,8 @@ const FEAT_NOTES: Record<string, string> = {
         'the second deity is not in the Builder; note its domain (Cloistered Cleric) or the second favored weapon (Warpriest) (Gods & Magic pg. 105).'),
     'feat:feat-7510': tr('os dois espaços de creed (2º rank; 3º no 10º nível; 4º no 14º) e as magias deles não entram na conta; anote-os (Divine Mysteries pg. 274).',
         'the two creed spell slots (2nd rank; 3rd at 10th level; 4th at 14th) and their spells are not counted; note them (Divine Mysteries pg. 274).'),
+    'feat:feat-6235': tr('o dano do precise strike (com panache, 1 de precisão; no finisher, 1d6) não entra nos golpes; some-o em jogo (Player Core 2 pg. 182).',
+        'the precise strike damage (1 precision with panache; 1d6 on a finisher) is not added to your Strikes; add it in play (Player Core 2 pg. 182).'),
     'feat:feat-4654': tr('a armadura de 2 de Volume ou mais conta como 1 a menos; o total do Equipamento não desconta (Player Core pg. 116).',
         'armor of 2 Bulk or higher counts as 1 Bulk lighter; the Equipment total does not subtract it (Player Core pg. 116).'),
 }
@@ -441,8 +470,9 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
                     // a escolha é o slug.
                     const valueOf = (c: { value?: unknown }) => typeof c.value === 'string' ? c.value
                         : c.value && typeof c.value === 'object' && typeof (c.value as { slug?: unknown }).slug === 'string' ? (c.value as { slug: string }).slug : undefined
-                    child.options = (rule.choices as { value?: unknown; label?: unknown }[])
-                        .filter((c, i, all) => valueOf(c) && (!dragon || all.findIndex((x) => valueOf(x) === valueOf(c)) === i))
+                    const fits = (c: { predicate?: unknown }) => entry.aon?.id !== SWASHBUCKLER_DEDICATION || !c.predicate || ownedPredicate(c.predicate, new Set([...has].map(slugOf))) !== false
+                    child.options = (rule.choices as { value?: unknown; label?: unknown; predicate?: unknown }[])
+                        .filter((c, i, all) => valueOf(c) && fits(c) && (!dragon || all.findIndex((x) => valueOf(x) === valueOf(c)) === i))
                         .map((c) => ({ value: valueOf(c)!, label: typeof c.label === 'string' && typeof c.value === 'string' ? c.label : valueOf(c)! }))
                 } else if (rule.choices && typeof rule.choices === 'object') {
                     const spec = rule.choices as { config?: string; filter?: unknown[] }
@@ -462,6 +492,12 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
                 if (wrong?.type === 'spell') {
                     warnings.push({ code: 'WRONG_SLOT', level: 'warn', ref: key, message: tr(`${wrong.name} é magia, não talento: escolha o talento em ${entry.name}.`, `${wrong.name} is a spell, not a feat: choose the feat for ${entry.name}.`) })
                     chosen = child.chosen = undefined
+                }
+                if (child.filter?.spellcastingDedication && chosen) {
+                    const dedication = rules.get(chosen)
+                    if (dedication && !isSpellcastingDedication(dedication)) warnings.push({ code: 'WRONG_SLOT', level: 'warn', ref: key, message: tr(
+                        `${dedication.name}: ${entry.name} pede a dedicação de um arquétipo multiclasse com talentos de conjuração básico, perito e mestre (Advanced Player's Guide pg. 134).`,
+                        `${dedication.name}: ${entry.name} asks for the dedication of a multiclass archetype with basic, expert and master spellcasting feats (Advanced Player's Guide pg. 134).`) })
                 }
                 children.push(child)
                 if (chosen) selections[rule.flag] = chosen
@@ -600,7 +636,7 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
             continue
         }
         const cap = slot.maxLevel ?? slot.level
-        if ((entry.level ?? 0) > cap) {
+        if (featLevel(entry, has) > cap) {
             warnings.push({ code: 'LEVEL_TOO_LOW', level: 'warn', ref: slot.key, message: tr(`${entry.name} é de nível ${entry.level}, acima do limite do slot (${cap}).`, `${entry.name} is level ${entry.level}, above the slot limit (${cap}).`) })
         }
         if (!fitsSlot(entry, slot.kind, { className: ctx.className, ancestryTraits: ctx.ancestryTraits, archetypes: archetypesAt(slot.level) }) || !fitsSlotTraits(entry, slot)) {
@@ -634,6 +670,7 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
         for (const effect of feat.entry.unsupported ?? []) {
             if (silentEffect(effect) || variableGiftNote(feat.entry, effect)) continue
             // O dado maior já entra no golpe (`dieStepWeapons`).
+            if (effect === CHOSEN_PATH_EFFECT && skillPathFlag(feat.entry)) continue
             if (isDeadlySimplicity(feat.entry.id) && effect === 'ItemAlteration:damage-dice-faces') continue
             // A frase da inata que o suplemento estrutura (INNATE_SUPPLEMENT) já está nas magias.
             if (INNATE_SUPPLEMENT[feat.entry.aon?.id ?? ''] && !/^[A-Z]\w+:/.test(effect)) continue
