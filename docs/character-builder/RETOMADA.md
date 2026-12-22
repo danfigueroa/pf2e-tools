@@ -13,7 +13,7 @@ commits são locais. O `.env` aponta para produção.
 
 ## Feito e aceito (ondas 0 a 2)
 
-Registrado em [PROGRESSO.md](PROGRESSO.md#plano-de-correções-plano-correcoesmd--ondas-0-a-2-concluídas). Commits de
+Registrado em [PROGRESSO-FASES.md](PROGRESSO-FASES.md#plano-de-correções-plano-correcoesmd--ondas-0-a-2-concluídas). Commits de
 `812cf78` a `2d4b988`. Cada lote passou por revisão Opus com achados corrigidos e revisados de novo.
 
 - **Ondas 0 e 1 (Codex):** histórico de pré-requisitos, motor de magias por fonte, navegação e contagem por vaga.
