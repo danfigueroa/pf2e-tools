@@ -50,8 +50,11 @@ for (const [panel, names] of panels.entries()) {
     assert(catalog.has(name) && !drawn.has(name), name)
     const point = JSON.parse(lookup(name))
     assert.equal(point.sheet, panel + 5)
-    assert.equal(point.x, 10 + 20 * (i % 5))
-    assert.equal(point.y, 10 + 20 * Math.floor(i / 5))
+    assert(Math.abs(point.x - (10 + 20 * (i % 5))) < 5, name)
+    assert(Math.abs(point.y - (10 + 20 * Math.floor(i / 5))) < 5, name)
+    const half = 50 / (point.zoom ?? 5.5)
+    assert(half > 6 && half <= 10, name)
+    for (const center of [point.x, point.y]) assert(center >= half && center <= 100 - half, name)
     drawn.add(name)
   }
 }
