@@ -5,6 +5,8 @@ export const panels: string[][] = [
     ["Command","Conductive Weapon","Cradle Aloft","Create Earthen Facsimile","Create Water","Curse Of Slippery Steps","Dehydrate","Déjà Vu","Detect Metal","Disguise Magic","Dizzying Colors","Dome of Tranquility","Draw Ire","Draw Moisture","Eat Fire","Echoing Weapon","Elemental Counter","Elysian Whimsy","Endure","Equal Footing","Fashionista","Fear","Fishing Spot","Flashy Disappearance","Flense"],
     ["Flourishing Flora","Fold Metal","Forge","Friendfetch","Frostbite","Gale Blast","Gentle Landing","Glamorize","Glass Shield","Gloom Mantle","Glowing Trail","Goblin Pox","Gravitational Pull","Grease","Grim Tendrils","Gritty Wheeze","Groom Companion","Gust of Wind","Helpful Steps","Hippocampus Retreat","Hydraulic Push","Illusory Disguise","Illusory Object","Infectious Enthusiasm","Instant Pottery"],
     ["Interposing Earth","Invisible Item","Invoke True Name","Item Facade","Jump","Kinetic Ram","Leaden Steps","Light","Lock","Mending","Message","Message Rune","Metal Merged","Mindlink","Mud Pit","Musical Accompaniment","Necromancer's Generosity","Negate Aroma","Noxious Vapors","Nudge the Odds","Overselling Flourish","Penumbral Shroud","Personal Rain Cloud","Pest Form","Pet Cache"],
+    ["Phantasmal Minion","Phase Bolt","Pocket Library","Prestidigitation","Propelling Air Stream","Protect Companion","Puff of Poison","Pummeling Rubble","Pyroclastic Truth","Quick Sort","Rainbow's End","Read Aura","Reed Whistle","Restyle","Root Reading","Rude Awakening","Runic Body","Runic Weapon","Scatter Scree","Schadenfreude","Scorching Blast","Scouring Sand","Seashell of Stolen Sound","Share Lore","Shattering Gem"],
+    ["Shell Game","Shielded Arm","Shockwave","Sigil","Signal Skyrocket","Slashing Gust","Snowball","Spider Sting","Spout","Stick On","Summon Animal","Summon Construct","Summon Instrument","Summon Undead","Synchronize","Synchronize Steps","Tailwind","Take Root","Tangle Vine","Temporary Tool","Tether","Thicket of Knives","Thoughtful Gift","Threefold Limb","Thunderstrike"],
 ]
 
 export const aliases: Record<string, string> = {
@@ -22,8 +24,15 @@ export const aliases: Record<string, string> = {
     "Veil": "Illusory Disguise",
     "Dancing Lights": "Light",
     "Mage Armor": "Mystic Armor",
+    "Unseen Servant": "Phantasmal Minion",
+    "Magic Fang": "Runic Body",
+    "Magic Weapon": "Runic Weapon",
+    "Animate Dead": "Summon Undead",
     "True Strike": "Sure Strike",
+    "Longstrider": "Tailwind",
+    "Tanglefoot": "Tangle Vine",
     "Mage Hand": "Telekinetic Hand",
+    "Shocking Grasp": "Thunderstrike",
     "Chill Touch": "Void Warp",
     "Resilient Sphere": "Containment",
     "Phantasmal Killer": "Vision of Death",
