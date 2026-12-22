@@ -57,6 +57,8 @@ export const panels: string[][] = [
     ["Healer's Blessing","Heart's Hook","Hollow Heart","Home Among Mulberry Leaves","Hurtling Stone","Hymn of Healing","Ignite Ambition","Incendiary Aura","Information Overload","Jealous Hex","Keen Smell","Lament","Lay on Hands","Life Boost","Life Link","Life Tap","Lift Nature's Caul","Lingering Composition","Loremaster's Etude","Magic Hide","Magic's Vessel","Manifest Will","Moonbeam","Murmuration","Muscle Barrier"],
     ["Necrotic Bomb","Needle of Vengeance","Nudge Fate","Nymph's Grace","Nymph's Token","Oathkeeper's Insignia","Object Memory","Overstuff","Pact Broker","Parch","Patron's Puppet","Perfected Mind","Phase Familiar","Physical Boost","Practice Makes Perfect","Precious Gleam","Protective Wards","Protector's Sacrifice","Pushing Gust","Qi Rush","Read Fate","Reclined Apport","Redact","Reinforce Eidolon","Rejuvenating Flames"],
     ["Rising Surf","River Carving Mountains","Savor the Sting","Scholarly Recollection","Scramble Body","Scrounger's Glee","Sepulchral Mask","Serrate","Share Burden","Share Vision","Shields of the Spirit","Shooting Star","Shroud of Night","Silver's Refrain","Sky Laughs at Waves","Slime Spit","Snare Hopping","Song of Strength","Song of the Soul","Soothing Words","Soul Siphon","Spinning Staff","Spirit Object","Split the Tongue","Spray of Stars"],
+    ["Sting of the Sea","Stoke the Heart","Store Time","String of Fate","Stumbling Curse","Sudden Shift","Swarmsense","Swear Oath","Sweet Dream","Telekinetic Rend","Tempest Touch","Temporal Distortion","Tentacular Limbs","The Night Is Mine","Thrall Charge","Thunderous Strike","Tidal Surge","Touch of Corruption","Touch of Obedience","Touch of the Void","Touch of Undeath","Trade Death for Life","Traveling Workshop","Trickster's Mirrors","Turbulent Tide"],
+    ["Ulcerous Canker","Undeath's Blessing","Unexpected Windfall","Unfetter Eidolon","Unimpeded Stride","Unraveling Blast","Untamed Form","Untamed Shift","Updraft","Uplifting Overture","Veil of Confidence","Veil of Dreams","Vengeful Glare","Vibrant Thorns","Victory Cry","Vindicator's Mark","Waking Nightmare","Warped Terrain","Weapon Surge","Weapon Trance","Whispering Quiet","Wildfire","Wilding Word","Winter Bolt","Wish Market"],
 ]
 
 export const aliases: Record<string, string> = {
@@ -205,5 +207,9 @@ export const aliases: Record<string, string> = {
     "Protective Ward": "Protective Wards",
     "Ki Rush": "Qi Rush",
     "Efficient Apport": "Reclined Apport",
-    "Call of the Grave": "Scramble Body"
+    "Call of the Grave": "Scramble Body",
+    "Wild Shape": "Untamed Form",
+    "Wild Morph": "Untamed Shift",
+    "Inspire Competence": "Uplifting Overture",
+    "Forced Quiet": "Whispering Quiet"
 }
