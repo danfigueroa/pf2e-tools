@@ -60,3 +60,9 @@ export function grantedActionName(rule: RuleElement): string | undefined {
     if (rule.predicate && !(Array.isArray(rule.predicate) && rule.predicate.length === 0)) return undefined
     return /^Compendium\.pf2e\.actionspf2e\.Item\.(.+)$/.exec(rule.uuid)?.[1]
 }
+
+/**
+ * Ações concedidas que outros talentos pedem no pré-requisito: Spellstrike (Spellstriker, Impossible Magic pg. 88) e Intercept
+ * Attack (Guardian's Techniques e Guardian's Intercept, Battlecry! pp. 37 e 53).
+ */
+export const PREREQ_ACTIONS: ReadonlySet<string> = new Set(['spellstrike', 'intercept attack'])

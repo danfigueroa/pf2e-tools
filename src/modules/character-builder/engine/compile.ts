@@ -11,7 +11,7 @@ import { APPARITIONS, PRIMARY_APPARITION, SECOND_PRIMARY_APPARITION, apparitionS
 import { configureSpecialCompanions } from './specialCompanions'
 import { eidolonGrantedSkills } from './eidolon'
 import { compileCompanions } from './companions'
-import { grantedFeat } from './rulesIndex'
+import { grantedActionName, grantedFeat, PREREQ_ACTIONS } from './rulesIndex'
 import { tr } from '../../../i18n'
 import type { BuildState, VariantKey } from '../types'
 import type { RuleEntry } from '../rules/types'
@@ -438,6 +438,8 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         for (const rule of entry.rules ?? []) {
             const feat = grantedFeat(rule, rules, missingRefs)
             if (feat) awarded.push({ entry: feat, level: ref.level, source: entry.name })
+            const action = grantedActionName(rule)?.toLowerCase()
+            if (action && PREREQ_ACTIONS.has(action)) has.add(action)
         }
     }
     if (archetypeId === WAR_MAGE) {

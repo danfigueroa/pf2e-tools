@@ -1,10 +1,22 @@
 // Casos de regressão do Guardian no Criador (ver `check-builder-cases.mjs`).
 const CLASS = 'feats/class/guardian'
+const ARCHETYPE = 'feats/archetype/guardian'
 const id = async (lab, path, name) => ({ id: (await lab.find(path, name)).id })
 /** Inventário com a armadura vestida. */
 const wearing = async (lab, name, runes) => [{ key: 'armor', item: (await lab.find('items/armor', name)).id, qty: 1, worn: true, acquired: 'given', ...(runes ? { runes } : {}) }]
 const dressed = async (lab, cls, level, armor, runes, choices = {}) => lab.choose(await lab.blank(cls, level, { inventory: await wearing(lab, armor, runes) }), choices)
+const prereq = (compiled, slot) => compiled.taken.find((t) => t.slot === slot)?.prereq.result
 const noted = (compiled, text) => compiled.warnings.some((w) => w.message.includes(text))
+
+/** FOR e CON +2, que a dedicação pede. */
+const STURDY = { 'boosts-ancestry': { boosts: ['str', 'con'] }, 'boosts-1': { boosts: ['str', 'con', 'dex', 'wis'] } }
+
+/** Personagem de outra classe com a dedicação no 2º e os talentos do arquétipo (`{ nível: nome }`). */
+async function dedicated(lab, cls, level, feats = {}, extra = {}, more = {}) {
+    const choices = { ...STURDY, 'class-feat-2': await id(lab, ARCHETYPE, 'Guardian Dedication') }
+    for (const [at, name] of Object.entries(feats)) choices[`class-feat-${at}`] = await id(lab, ARCHETYPE, name)
+    return lab.choose(await lab.blank(cls, level, extra), { ...choices, ...more })
+}
 
 export default [
     {
@@ -36,6 +48,21 @@ export default [
                 const { compiled } = await dressed(lab, cls, level, armor, { potency })
                 lab.assert.deepEqual(compiled.resistances, expected, `${cls} ${level} de ${armor} +${potency}`)
             }
+        },
+    },
+    {
+        name: 'Os talentos que pedem Intercept Attack valem para o Guardian e para quem tem o Guardian\'s Intercept',
+        source: "Battlecry! pp. 37 (Guardian's Techniques), 42 (Energy Interceptor) e 53 (Guardian's Intercept)",
+        async run(lab) {
+            const { assert } = lab
+            for (const feat of (await lab.list(CLASS)).filter((f) => /^Intercept Attack\b/.test(f.feat?.prerequisites ?? ''))) {
+                const slot = `class-feat-${feat.level}`
+                assert.equal(prereq((await lab.choose(await lab.blank('Guardian', 20), { [slot]: { id: feat.id } })).compiled, slot), 'ok', feat.name)
+            }
+            const child = 'class-feat-10/choice:advancedFeat'
+            const pick = { [child]: await id(lab, CLASS, 'Energy Interceptor') }
+            assert.equal(prereq((await dedicated(lab, 'Fighter', 10, { 4: 'Basic Defender', 6: "Guardian's Intercept", 10: 'Advanced Defender' }, {}, pick)).compiled, child), 'ok', 'com Intercept')
+            assert.equal(prereq((await dedicated(lab, 'Fighter', 10, { 4: 'Basic Defender', 10: 'Advanced Defender' }, {}, pick)).compiled, child), 'fail', 'sem Intercept')
         },
     },
     {

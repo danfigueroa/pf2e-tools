@@ -10,7 +10,7 @@
 import { DRAGON_FLAG, dragonSlug, variableGiftNote } from './bloodlineGifts'
 import { REPEATABLE_FEATS } from './repeatableFeats'
 import { INNATE_SUPPLEMENT, innateGrants } from './innateSupplement'
-import { grantedActionName, grantedFeat } from './rulesIndex'
+import { grantedActionName, grantedFeat, PREREQ_ACTIONS } from './rulesIndex'
 import { BARD_NOTES, MULTIFARIOUS, PERFORMANCE_FOR } from './bard'
 import { BLOODRAGER, CLASS_ARCHETYPES, SUBCLASS_DEDICATIONS, SUBCLASS_GRANTS } from './classArchetypes'
 import { isDeadlySimplicity } from './favoredWeapon'
@@ -635,8 +635,7 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
             if (rule.key === 'GrantItem' && typeof rule.uuid === 'string' && depth < 2) {
                 const action = grantedActionName(rule)?.toLowerCase()
                 if (action === 'hunt prey') hasHuntPrey = true
-                // Spellstriker (Impossible Magic pg. 88): "You gain the magus's Spellstrike activity", que os talentos dele pedem.
-                if (action === 'spellstrike') has.add(action)
+                if (action && PREREQ_ACTIONS.has(action)) has.add(action)
                 // O Foundry concede automaticamente a dedicação de Bloodrager pelo instinto.
                 // Na mesa ela consome o talento de classe do nível 2 (War of Immortals pg. 60).
                 if (entry.id === CLASS_ARCHETYPES[BLOODRAGER].subclass && rule.flag === 'bloodragerDedication') continue
