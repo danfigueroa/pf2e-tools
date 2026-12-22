@@ -292,12 +292,16 @@ export function exportBuild(state: BuildState, compiled: Compiled, ctx: ExportCo
     // Os psi cantrips do arquétipo são "occult psychic spells" com o atributo da dedicação (Dark Archive Remastered pg. 48):
     // grupo próprio, senão sairiam com a CD da outra classe e sem o amp.
     const psychic = className === 'Psychic' ? undefined : compiled.casters.find((c) => c.key === 'archetype:psychic')
+    // Magia de maldição (Hex) pela Witch Dedication: "witch spells of your patron's tradition", com Inteligência (Player Core pg. 222).
+    const hexer = className === 'Witch' ? undefined : compiled.casters.find((c) => c.key === 'archetype:witch' && c.tradition)
+    const isHex = (s: { traits?: string[] }) => !!hexer && !!s.traits?.includes('Hex')
+    const hexes = compiled.focus.spells.filter(isHex).map((s) => s.name)
     const isPsi = (s: { traits?: string[] }) => !!psychic && !(s.traits ?? []).some((t) => t === 'Focus' || t === 'Hex')
     const group = (attr: AttributeKey, rank: number, cantrips: string[], spells: string[]) => ({ abilityBonus: mod[attr], proficiency: rank * 2, itemBonus: 0, focusCantrips: cantrips, focusSpells: spells })
     // Magia de warden pela Ranger Dedication (Player Core pg. 220): primal, Sabedoria, treinada, qualquer que seja a classe.
     const isWarden = (s: { id: string }) => className !== 'Ranger' && isWardenSpell(s.id)
     const wardenSpells = compiled.focus.spells.filter(isWarden).map((s) => s.name)
-    const ownSpells = compiled.focus.spells.filter((s) => !isWarden(s)).map((s) => s.name)
+    const ownSpells = compiled.focus.spells.filter((s) => !isWarden(s) && !isHex(s)).map((s) => s.name)
     const ownCantrips = compiled.focus.cantrips.filter((s) => !isPsi(s)).map((s) => s.name)
     const psiCantrips = compiled.focus.cantrips.filter(isPsi).map((s) => s.name)
     let focus: Record<string, Record<string, ReturnType<typeof group>>> | undefined = focusTradition && (ownSpells.length || ownCantrips.length)
@@ -309,6 +313,12 @@ export function exportBuild(state: BuildState, compiled: Compiled, ctx: ExportCo
         focus = { ...focus, occult: { ...focus?.occult, [attr]: same
             ? { ...same, proficiency: Math.max(same.proficiency, psychic.rank * 2), focusCantrips: [...same.focusCantrips, ...psiCantrips] }
             : group(attr, psychic.rank, psiCantrips, []) } }
+    }
+    if (hexer && hexes.length) {
+        const attr = hexer.attribute ?? 'int'
+        const same = focus?.[hexer.tradition!]?.[attr]
+        focus = { ...focus, [hexer.tradition!]: { ...focus?.[hexer.tradition!], [attr]: same
+            ? { ...same, proficiency: Math.max(same.proficiency, hexer.rank * 2), focusSpells: [...same.focusSpells, ...hexes] } : group(attr, hexer.rank, [], hexes) } }
     }
     if (wardenSpells.length) {
         const same = focus?.primal?.wis

@@ -7,11 +7,14 @@ const v = (value) => ({ value })
 const feat = (n) => ({ id: `feat:feat-${n}` })
 const patron = (n) => ({ id: `patron:patron-${n}` })
 const lesson = (n) => ({ id: `lesson:lesson-${n}` })
-const FLAMEKEEPER = 12, RESENTMENT = 14
+const FLAMEKEEPER = 12, RESENTMENT = 14, SILENCE = 15
 const BASIC = 4996, GREATER = 5002, MAJOR = 5010
 
 const witch = async (lab, level, choices = {}, own = RESENTMENT) => lab.choose(await lab.blank('Witch', level),
     { 'class-choice:patron': patron(own), 'focus-choice:class-feature-773': { id: 'spell:spell-1882' }, ...choices })
+/** Outra classe com a Witch Dedication no 2º nível. */
+const dedicated = async (lab, cls, level, own, choices = {}) => lab.choose(await lab.blank(cls, level),
+    { 'boosts-ancestry': { boosts: ['int', 'str'] }, 'boosts-1': { boosts: ['int', 'str', 'con', 'wis'] }, 'class-feat-2': { ...feat(5099), qualifier: 'archetype:witch' }, 'class-feat-2/choice:patron': patron(own), ...choices })
 const taking = (n, at, id) => ({ [`class-feat-${at}`]: feat(n), ...(id ? { [`class-feat-${at}/choice:lesson`]: lesson(id) } : {}) })
 const codes = ({ compiled }) => compiled.warnings.map((w) => w.code)
 const granted = (compiled, key = 'class') => (compiled.casters.find((c) => c.key === key)?.granted ?? []).map((g) => `${g.id.replace('spell:spell-', '')}@${g.rank}`)
@@ -90,6 +93,24 @@ export default [
         source: 'Player Core pg. 190',
         async run(lab) {
             lab.assert.ok(granted((await witch(lab, 14, { 'class-feat-14': feat(5017) }, FLAMEKEEPER)).compiled).includes('1479@6'))
+        },
+    },
+    {
+        name: 'Witch Dedication: a perícia repetida vira outra à escolha, e a lição entra com a tradição e a Inteligência da Witch',
+        source: 'Player Core pp. 185 e 222 (Witch Dedication, Basic Witchcraft)',
+        async run(lab) {
+            const swap = 'class-feat-2/choice:patron/choice:swap-occultism'
+            const asks = async (skill) => (await dedicated(lab, 'Fighter', 2, RESENTMENT, { 'skills-1': { skills: [skill] } })).compiled.skillSlots.some((s) => s.key === swap)
+            lab.assert.equal(await asks('skill:occultism'), true, 'não ofereceu a troca')
+            lab.assert.equal(await asks('skill:medicine'), false, 'ofereceu a troca sem repetir')
+            const slot = 'class-feat-4/choice:basicWitchcraft'
+            const probe = await dedicated(lab, 'Cleric', 4, SILENCE, { 'class-feat-4': feat(5101) })
+            const child = probe.compiled.featChildren.find((c) => c.parent === 'class-feat-4')?.key ?? slot
+            const { compiled, sheet } = await dedicated(lab, 'Cleric', 4, SILENCE, { 'class-feat-4': feat(5101), [child]: feat(BASIC), [`${child}/choice:lesson`]: lesson(16) })
+            lab.assert.ok(granted(compiled, 'archetype:witch').includes('1675@1'), `faltou Sleep: ${granted(compiled, 'archetype:witch')}`)
+            const tradition = compiled.casters.find((c) => c.key === 'archetype:witch').tradition
+            lab.assert.deepEqual(sheet.build.focus[tradition].int.focusSpells, compiled.focus.spells.filter((s) => s.traits.includes('Hex')).map((s) => s.name))
+            lab.assert.ok(!sheet.build.focus.divine?.wis?.focusSpells.length, 'a maldição saiu com a CD do Cleric')
         },
     },
 ]

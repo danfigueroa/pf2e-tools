@@ -47,7 +47,7 @@ import { featSlots, flexibilitySlots, variantFlags } from './slots'
 import { apotheosis, blastStrikes, hasAuraStance, KINETICIST_DEDICATION, kineticChildIssues, kineticElements, kineticNotes, skillJunction, type KineticContext } from './kineticist'
 import { armorTraining } from './armorTraining'
 import { MARTIAL_PERFORMANCE, MULTIFARIOUS } from './bard'
-import { taughtByFeats } from './witch'
+import { patronSkill, taughtByFeats } from './witch'
 import { BLESSED_SHIELD_LEVELS, FEAT_NOTES } from './champion'
 import { effectMessage, orphanMessage, silentEffect } from './warnText'
 import { grantInventoryKey, itemMatches, itemSlug, weaponFits } from './itemPredicate'
@@ -772,7 +772,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             const dedication = parent && 'id' in parent && rules.get(parent.id)?.traits?.some((t) => /^dedication$/i.test(t))
             // A dedicação que outro talento concede à escolha (Multitalented, Player Core pg. 65) treina como na vaga própria.
             if (e?.traits?.some((t) => /^dedication$/i.test(t))) return [{ key: k, level: at, entry: e }]
-            return e && dedication && !SUBCLASS_DEDICATIONS[e.id] && (e.type === 'eidolon' || subclassSkill(e) || mysterySkill(e) || waySkill(e, state.choices, k) || bloodlineSkills(e, state.choices, key)) ? [{ key: k, level: at, entry: e }] : []
+            return e && dedication && !SUBCLASS_DEDICATIONS[e.id] && (e.type === 'eidolon' || subclassSkill(e) || patronSkill(e) || mysterySkill(e) || waySkill(e, state.choices, k) || bloodlineSkills(e, state.choices, key)) ? [{ key: k, level: at, entry: e }] : []
         })),
     ]
     const featTrained = sources.flatMap(({ key, level: at, entry }): FeatTraining[] => {
@@ -792,7 +792,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         // skill of your choice" (Summoner Dedication, Impossible Magic pg. 91).
         if (entry.type === 'eidolon') return eidolonSkills(entry, 'spell-tradition-summoner').map((skill) => ({ ref: `skill:${skill}`, level: at, source: entry.name, swapKey: `${key}/choice:swap-${skill}` }))
         // Caminho na Gunslinger Dedication: "if you were already trained in this skill, you become trained in a skill of your choice".
-        const order = subclassSkill(entry) ?? waySkill(entry, state.choices, key)
+        const order = subclassSkill(entry) ?? patronSkill(entry) ?? waySkill(entry, state.choices, key)
         if (order) return [{ ref: `skill:${order}`, level: at, source: entry.name, swapKey: `${key}/choice:swap-${order}` }]
         if (SKILL_MASTERY.has(entry.aon?.id)) return [{ ref: '', level: at, source: entry.name, mastery: key,
             ...(entry.aon?.id === MAGICAL_KNOWLEDGE ? { masteryOptions: THAUMATURGE_SKILLS.map((s) => `skill:${s}`) } : {}) }]

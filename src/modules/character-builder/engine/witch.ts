@@ -79,6 +79,10 @@ export function taughtByFeats(taken: { entry: RuleEntry; slot: string }[], choic
     })
 }
 
+/** A perícia do patrono: na Witch Dedication, "if you were already trained in it, you instead become trained in a skill of your choice" (Player Core pg. 222). */
+export const patronSkill = (entry: RuleEntry): string | undefined => (entry.type !== 'patron' ? undefined
+    : (entry.rules ?? []).flatMap((r) => (r.key === 'ActiveEffectLike' && r.value === 1 && typeof r.path === 'string' ? /^system\.skills\.([a-z]+)\.rank$/.exec(r.path)?.[1] ?? [] : []))[0])
+
 /* ---------- Witch's Armaments ---------- */
 
 export const ARMAMENTS = 'feat:feat-4995'
