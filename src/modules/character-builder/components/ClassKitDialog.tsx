@@ -1,3 +1,4 @@
+import { ItemPortrait } from '../../../components/item-portraits/ItemPortrait';
 import { useState } from 'react';
 import { Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, Link, MenuItem, Radio, Stack, TextField } from '@mui/material';
 import { tr } from '../../../i18n';
@@ -70,7 +71,8 @@ export function ClassKitDialog({ lookup, className, deityWeapons = [], rules, re
             const label = entry ? itemName(entry.name) : id;
             const price = entry?.item?.price;
             return <Box key={id} sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
-              <Box sx={{ flex: 1, minWidth: 0 }}>{label}
+              {entry && <ItemPortrait name={entry.name} id={entry.aon?.id} size={36} />}
+              <Box sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{label}
                 <Box sx={{ fontSize: 12 }}>{price ? formatGp(price.gp) : tr('Preço indisponível', 'Price unavailable')}</Box>
               </Box>
               <Stepper label={label} min={0} value={qty} onChange={(n) => setQuantities((prev) => ({ ...prev, [id]: n }))} />

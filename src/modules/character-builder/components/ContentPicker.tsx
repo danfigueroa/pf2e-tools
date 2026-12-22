@@ -1,3 +1,4 @@
+import { ItemPortrait } from '../../../components/item-portraits/ItemPortrait';
 import { SpellPortrait } from '../../character-viewer/components/SpellPortrait';
 import { ChapterIcon } from './Chapter';
 import { pressSx } from './uiTokens';
@@ -169,6 +170,7 @@ export function ContentPicker({ open, title, subtitle, entries, value, onPick, o
 
   const focused = shown.find((e) => e.id === focusId) ?? (wide ? shown[0] : undefined);
   const emblem = (entry: RuleEntry) => {
+    if (entry.item) return <ItemPortrait name={entry.name} id={entry.aon?.id} size={32} />;
     const chapter = entry.spell ? 'spells' : ['ancestry', 'background', 'heritage'].includes(entry.type) ? 'origin'
       : entry.type === 'class' ? 'class' : entry.type === 'equipment' ? 'equipment' : 'progression';
     return <Box component="span" sx={{ display: 'inline-grid', placeItems: 'center', width: 32, height: 32, borderRadius: '50%', bgcolor: green.main, color: gold.bright }}>
@@ -281,7 +283,7 @@ export function ContentPicker({ open, title, subtitle, entries, value, onPick, o
         }}>
         <Box component="span" sx={{ display: 'grid', justifyItems: 'center', gap: 0.5, pt: '3px' }}>
           {spellColumns && <SpellPortrait ritual={e.type === 'ritual'} name={e.name} size={40} />}
-          {e.actions ? <ActionGlyph actions={e.actions} /> : !spellColumns && emblem(e)}
+          {e.actions && !e.item ? <ActionGlyph actions={e.actions} /> : !spellColumns && emblem(e)}
         </Box>
         <Box component="span" sx={{ display: 'flex', flexDirection: 'column', gap: '3px', minWidth: 0 }}>
           <Box component="span" sx={{ fontWeight: 600, fontSize: 15, color: el && el.result !== 'ok' ? ink.secondary : ink.primary, overflowWrap: 'anywhere' }}>{entryName(e)}</Box>

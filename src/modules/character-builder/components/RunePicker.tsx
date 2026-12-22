@@ -1,3 +1,4 @@
+import { ItemPortrait } from '../../../components/item-portraits/ItemPortrait';
 import { lazy, Suspense, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Box, Button, ButtonBase, Dialog, IconButton, InputBase, useMediaQuery, useTheme } from '@mui/material';
 import { displayFont, greenInk, ink, parchment, rule, status } from '../../../theme';
@@ -84,6 +85,7 @@ export function RunePicker({ open, item, runes, level, mesaRules, onPick, onClos
         <IconButton size="small" aria-label={tr('Fechar', 'Close')} onClick={close} sx={{ color: 'inherit', minWidth: { xs: 40, sm: 32 }, minHeight: { xs: 40, sm: 32 } }}><StrokeIcon d={ICON_PATH.close} size={18} /></IconButton>
       }><span id={titleId}>{tr('Gravar runa', 'Etch a rune')}</span></BandHead>
       <Box sx={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: 0.75, px: 2, py: 1.25, borderBottom: `1px solid ${rule}` }}>
+        <ItemPortrait name={item.entry?.name ?? item.name} size={36} />
         <Box component="b" sx={{ font: `700 16px ${displayFont}`, flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{itemDisplayName(item)}</Box>
         <Box component="span" sx={{ fontSize: 13, color: slotNo > slots ? status.warning : ink.secondary, flex: 'none' }}>
           {slotNo > slots ? tr('⚠ sem espaço livre', '⚠ no free slot') : tr(`espaço ${slotNo} de ${slots}`, `slot ${slotNo} of ${slots}`)}</Box>
@@ -112,14 +114,14 @@ export function RunePicker({ open, item, runes, level, mesaRules, onPick, onClos
                   if (!wide) returnFocus.current = event.currentTarget;
                   setSelected(e.id);
                 }} data-view="" sx={{
-                  display: 'grid', gridTemplateColumns: '16px minmax(0, 1fr) auto auto', gap: 1.25, alignItems: 'center', width: 1, textAlign: 'left',
+                  display: 'grid', gridTemplateColumns: '36px minmax(0, 1fr) auto auto', gap: 1.25, alignItems: 'center', width: 1, textAlign: 'left',
                   minHeight: 56, px: 1.75, py: 1.25, border: `1px solid ${rule}`, borderRadius: 3, my: .5, justifyContent: 'stretch',
                   bgcolor: sel ? tint.green : 'transparent', outlineOffset: -2, opacity: fit.ok === false ? 0.8 : 1,
                   '&:hover': { bgcolor: tint.green },
                   '&.Mui-focusVisible': { outline: `2px solid ${greenInk.mid}` },
                   ...(sel && { outline: `2px solid ${greenInk.mid}` }),
                 }}>
-                  <Gem look={fit.ok === false ? 'e' : 'p'} size={14} />
+                  <ItemPortrait name={e.name} id={e.aon?.id} size={36} fallback={<Gem look={fit.ok === false ? 'e' : 'p'} size={14} />} />
                   <Box component="span" sx={{ display: 'flex', flexDirection: 'column', gap: '2px', overflowWrap: 'anywhere' }}>
                     <Box component="span" sx={{ display: 'flex', gap: 0.75, alignItems: 'center', flexWrap: 'wrap' }}>
                       <Box component="span" sx={{ fontWeight: 600, fontSize: 15, color: ink.primary }}>{itemName(e.name, e.homebrew)}</Box>
@@ -149,7 +151,7 @@ export function RunePicker({ open, item, runes, level, mesaRules, onPick, onClos
               <Button startIcon={<StrokeIcon d={ICON_PATH.back} size={16} />} onClick={back}>{tr('Voltar às runas', 'Back to runes')}</Button>
             </Box>}
             <Box key={pick.e.id} tabIndex={0} sx={{ overflowY: 'auto', overflowWrap: 'anywhere', px: { xs: 2, md: 3 }, py: 2, outlineOffset: -2 }}>
-              <Box component="h3" ref={heading} tabIndex={-1} id={detailId} sx={{ m: 0, mb: 1, fontFamily: displayFont }}>{itemName(pick.e.name, pick.e.homebrew)}</Box>
+              <Box component="h3" ref={heading} tabIndex={-1} id={detailId} sx={{ m: 0, mb: 1, display: 'flex', alignItems: 'center', gap: 1, fontFamily: displayFont }}><ItemPortrait name={pick.e.name} id={pick.e.aon?.id} size={52} />{itemName(pick.e.name, pick.e.homebrew)}</Box>
               <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 0.75, mb: 1.5, fontSize: 13, color: ink.secondary }}>
                 {pick.e.homebrew && pick.e.level !== undefined && <span>{tr(`Nível ${pick.e.level}`, `Level ${pick.e.level}`)}</span>}
                 <RuneBadges entry={pick.e} mesaRules={mesaRules} />

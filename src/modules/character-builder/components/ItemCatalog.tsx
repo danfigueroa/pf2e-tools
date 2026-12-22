@@ -1,3 +1,4 @@
+import { ItemPortrait } from '../../../components/item-portraits/ItemPortrait';
 import { lazy, Suspense, useMemo, useRef, useState } from 'react';
 import { Box, Button, ButtonBase, Dialog, Drawer, IconButton, InputBase, MenuItem, TextField, useMediaQuery, useTheme } from '@mui/material';
 import { chrome, displayFont, gold, green, greenInk, ink, parchment, rule, status } from '../../../theme';
@@ -352,7 +353,9 @@ export function ItemCatalog({ open, entries, level, remaining, mesaRules, contai
                     display: 'grid', gridTemplateColumns: '40px minmax(0, 1fr) auto', gap: 1.5, alignItems: 'center', pl: 2, pr: 1.5, py: 1, minHeight: 62,
                     border: `1px solid ${on ? greenInk.mid : rule}`, borderRadius: 3, m: .75, '&:hover': { borderColor: gold.main }, bgcolor: on ? tint.green : 'transparent', boxShadow: on ? `inset 3px 0 0 ${greenInk.mid}` : 'none',
                   }}>
-                    <ItemGlyph kind={kind} />
+                    <ButtonBase onClick={() => choose(e.id)} data-view="" tabIndex={-1} aria-label={nameOf(e)} sx={{ borderRadius: 1.5 }}>
+                      <ItemGlyph kind={kind} name={e.name} id={e.aon?.id} />
+                    </ButtonBase>
                     <ButtonBase onClick={() => choose(e.id)} data-view="" sx={{ minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', textAlign: 'left', py: 0.5 }}>
                       <Box sx={{ display: 'flex', gap: 0.75, alignItems: 'center', flexWrap: 'wrap' }}>
                         <Box component="span" sx={{ fontWeight: 600, fontSize: 15, lineHeight: 1.25 }}>{nameOf(e)}</Box>
@@ -394,6 +397,7 @@ export function ItemCatalog({ open, entries, level, remaining, mesaRules, contai
               {bag.length === 0 && <Box component="span" sx={{ fontSize: 13, color: chrome.textSoft }}>{tr('A sacola está vazia: use o + para juntar vários itens.', 'The bag is empty: use + to gather several items.')}</Box>}
               {bag.map((l) => (
                 <ButtonBase key={l.id} onClick={() => choose(l.id)} title={tr('Ver o item', 'See the item')} sx={{ display: 'inline-flex', gap: 0.5, alignItems: 'center', flex: 'none', height: 30, px: 1.25, borderRadius: 999, bgcolor: chrome.active, border: `1px solid ${chrome.lineStrong}`, color: chrome.text, fontSize: 13 }}>
+                  {byId.has(l.id) && <ItemPortrait name={byId.get(l.id)!.name} id={byId.get(l.id)?.aon?.id} size={24} />}
                   <Box component="b" sx={{ color: gold.bright, fontVariantNumeric: 'tabular-nums' }}>{l.qty}×</Box>{byId.has(l.id) ? nameOf(byId.get(l.id)!) : l.id}
                   {l.acquired === 'given' && <Box component="span" sx={{ color: chrome.textSoft }}>{tr(' (ganho)', ' (given)')}</Box>}
                 </ButtonBase>
@@ -461,7 +465,7 @@ function ItemDetail({ entry, base, level, draft, setDraft, containers, inBag, on
     <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
       <Box sx={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', p: 2, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
         <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'center' }}>
-          <ItemGlyph kind={itemKind(entry, entry)} size={52} />
+          <ItemGlyph kind={itemKind(entry, entry)} name={entry.name} id={entry.aon?.id} size={64} />
           <Box sx={{ flex: 1, minWidth: 0 }}>
             <Box component="h3" sx={{ m: 0, font: `700 19px/1.2 ${displayFont}`, overflowWrap: 'anywhere' }}>{name}</Box>
             {name !== entry.name && <Box sx={{ fontSize: 13, color: ink.secondary, overflowWrap: 'anywhere' }}>{entry.name}</Box>}
@@ -507,7 +511,7 @@ function ItemDetail({ entry, base, level, draft, setDraft, containers, inBag, on
               <TextField select size="small" value={draft.container} onChange={(e) => setDraft({ ...draft, container: e.target.value })}
                 slotProps={{ htmlInput: { 'aria-label': tr('Guardar em', 'Store in') } }}>
                 <MenuItem value="">{tr('Carregado (solto)', 'Carried (loose)')}</MenuItem>
-                {containers.map((c) => <MenuItem key={c.key} value={c.key}>{itemName(c.name, c.entry?.homebrew)}</MenuItem>)}
+                {containers.map((c) => <MenuItem key={c.key} value={c.key} sx={{ gap: 1 }}><ItemPortrait name={c.entry?.name ?? c.name} size={24} />{itemName(c.name, c.entry?.homebrew)}</MenuItem>)}
               </TextField>
             </>
           )}

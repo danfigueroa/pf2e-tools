@@ -266,7 +266,7 @@ export function EquipmentSection({ state, update, compiled, canEdit, mesaRules, 
                       borderRadius: '8px', boxShadow: warmShadow, p: '10px 12px', display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 0.625, textAlign: 'left', minWidth: 0,
                     }}>
                       <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 0.75, fontSize: 11, fontWeight: 700, letterSpacing: '.1em', textTransform: 'uppercase', color: ink.secondary }}>
-                        <ItemGlyph kind={kind} size={20} />{USE_KICKER[kind] ?? ''}
+                        <ItemGlyph kind={kind} name={it.entry?.name ?? it.name} id={it.entry?.aon?.id} size={36} />{USE_KICKER[kind] ?? ''}
                       </Box>
                       <Box component="span" sx={{ fontWeight: 700, fontSize: { xs: 14, sm: 15 }, lineHeight: 1.25, overflowWrap: 'anywhere' }}>{relics.byItem.get(it.key)?.relic.name ?? strike?.display ?? itemDisplayName(it)}</Box>
                       <Box component="span" sx={{ fontSize: { xs: 12, sm: 13 }, color: ink.secondary, display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
@@ -318,7 +318,7 @@ export function EquipmentSection({ state, update, compiled, canEdit, mesaRules, 
                         flex: 1, minWidth: 0, display: 'grid', gridTemplateColumns: '40px minmax(0, 1fr) auto', gap: 1.5, alignItems: 'center', textAlign: 'left',
                         pl: 1.5, pr: step ? 0.5 : 1, py: 1.125, minHeight: 62, justifyContent: 'stretch',
                       }}>
-                        <ItemGlyph kind={kind} />
+                        <ItemGlyph kind={kind} name={it.entry?.name ?? it.name} id={it.entry?.aon?.id} />
                         <Box component="span" sx={{ minWidth: 0 }}>
                           <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', fontWeight: 600, fontSize: 15, lineHeight: 1.25 }}>
                             <Box component="span" sx={{ overflowWrap: 'anywhere' }}>{relics.byItem.get(it.key)?.relic.name ?? itemDisplayName(it)}</Box>

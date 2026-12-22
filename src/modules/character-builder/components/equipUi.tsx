@@ -1,3 +1,4 @@
+import { ItemPortrait } from '../../../components/item-portraits/ItemPortrait';
 import { Crest } from './Crest';
 import type { ReactNode } from 'react';
 import { Box, ButtonBase, type SxProps, type Theme } from '@mui/material';
@@ -54,16 +55,16 @@ const KIND_TONE: Record<ItemKind, { bg: string; fg: string }> = {
 };
 
 /** Ladrilho do item na cor do tipo. */
-export function ItemGlyph({ kind, size = 40 }: { kind: ItemKind; size?: number }) {
+export function ItemGlyph({ kind, name, id, size = 40 }: { kind: ItemKind; name: string; id?: string; size?: number }) {
   const tone = KIND_TONE[kind];
-  return (
+  return <ItemPortrait name={name} id={id} size={size} fallback={(
     <Box component="span" aria-hidden sx={{
       width: size, height: size, borderRadius: '8px', bgcolor: tone.bg, color: tone.fg, flex: 'none',
       display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
     }}>
       <StrokeIcon d={PATH[kind]} size={Math.round(size * 0.5)} />
     </Box>
-  );
+  )} />;
 }
 
 export type SocketLook = 'f' | 'p' | 'e' | 'x';

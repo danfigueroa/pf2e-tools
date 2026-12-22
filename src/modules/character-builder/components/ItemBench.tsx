@@ -1,3 +1,4 @@
+import { ItemPortrait } from '../../../components/item-portraits/ItemPortrait';
 import { useState, type ReactNode } from 'react';
 import { Box, Button, ButtonBase, Collapse, IconButton, Menu, MenuItem, TextField } from '@mui/material';
 import { displayFont, gold, greenInk, ink, parchment, rule, status } from '../../../theme';
@@ -119,7 +120,7 @@ export function ItemBench({ item, compiled, index, materials, mesaRules, contain
 
       <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', p: { xs: 1.75, sm: 2 }, display: 'flex', flexDirection: 'column', gap: 1.75 }}>
         <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'center' }}>
-          <ItemGlyph kind={kind} size={48} />
+          <ItemGlyph kind={kind} name={entry?.name ?? item.name} id={entry?.aon?.id} size={64} />
           <Box sx={{ flex: 1, minWidth: 0 }}>
             <Box component="h2" sx={{ m: 0, font: `700 18px/1.2 ${displayFont}`, overflowWrap: 'anywhere' }}>{relic?.relic.name ?? strike?.display ?? itemDisplayName(item)}</Box>
             <Box sx={{ fontSize: 13, color: ink.secondary, mt: 0.25 }}>{relic ? tr(`Relíquia — ${itemDisplayName(item)} · `, `Relic — ${itemDisplayName(item)} · `) : ''}{meta}</Box>
@@ -194,7 +195,7 @@ export function ItemBench({ item, compiled, index, materials, mesaRules, contain
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
               {propertyLines.map((r, i) => (
                 <Box key={`${r.id}-${i}`} sx={{ display: 'flex', alignItems: 'center', gap: 1.5, p: '8px 6px 8px 10px', border: `1px solid ${i >= slots ? status.warning : rule}`, borderRadius: '8px', bgcolor: i >= slots ? tint.warn : parchment.paper, minHeight: 54 }}>
-                  <Box sx={{ width: 28, display: 'flex', justifyContent: 'center' }}><Gem look={i >= slots ? 'x' : 'p'} size={16} /></Box>
+                  <Box sx={{ width: 28, display: 'flex', justifyContent: 'center' }}><ItemPortrait name={r.name} size={28} fallback={<Gem look={i >= slots ? 'x' : 'p'} size={16} />} /></Box>
                   <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
                     <Box component="b" sx={{ fontSize: 15 }}>{itemName(r.name)}</Box>
                     <Box component="span" sx={{ fontSize: 13, color: ink.secondary }}>
@@ -247,7 +248,7 @@ export function ItemBench({ item, compiled, index, materials, mesaRules, contain
               onChange={(e) => patch({ material: e.target.value ? { id: e.target.value, grade: inv.material?.grade ?? 'standard' } : undefined })}
               helperText={inv.material ? tr('custo do material não somado', 'material cost not added') : undefined}>
               <MenuItem value="">{tr('Nenhum', 'None')}</MenuItem>
-              {materials.map((m) => <MenuItem key={m.id} value={m.id}>{itemName(m.name, m.homebrew)}</MenuItem>)}
+              {materials.map((m) => <MenuItem key={m.id} value={m.id} sx={{ gap: 1 }}><ItemPortrait name={m.name} id={m.aon?.id} size={24} />{itemName(m.name, m.homebrew)}</MenuItem>)}
             </TextField>
             {inv.material && (
               <TextField select size="small" label={tr('Grau', 'Grade')} value={inv.material.grade ?? 'standard'} disabled={!canEdit}
@@ -330,7 +331,7 @@ export function ItemBench({ item, compiled, index, materials, mesaRules, contain
             <TextField select size="small" label={tr('Guardar em', 'Store in')} value={inv.container ?? ''} disabled={!canEdit}
               onChange={(e) => patch({ container: e.target.value || undefined })}>
               <MenuItem value="">{tr('Carregado (solto)', 'Carried (loose)')}</MenuItem>
-              {containers.filter((c) => c.key !== item.key).map((c) => <MenuItem key={c.key} value={c.key}>{itemDisplayName(c)}</MenuItem>)}
+              {containers.filter((c) => c.key !== item.key).map((c) => <MenuItem key={c.key} value={c.key} sx={{ gap: 1 }}><ItemPortrait name={c.entry?.name ?? c.name} size={24} />{itemDisplayName(c)}</MenuItem>)}
             </TextField>
           )}
         </Box>
@@ -370,7 +371,7 @@ export function ItemBench({ item, compiled, index, materials, mesaRules, contain
             'Moves the runes to another item. At the table it costs 10% of the rune Price and 1 day (GM Core pg. 224); the app does not charge it.')}
         </Box>
         {transferTargets.map((t) => (
-          <MenuItem key={t.key} onClick={() => { setTransferAnchor(null); onTransfer(t.key); }}>{itemDisplayName(t)}</MenuItem>
+          <MenuItem key={t.key} onClick={() => { setTransferAnchor(null); onTransfer(t.key); }} sx={{ gap: 1 }}><ItemPortrait name={t.entry?.name ?? t.name} size={28} />{itemDisplayName(t)}</MenuItem>
         ))}
       </Menu>
     </Box>

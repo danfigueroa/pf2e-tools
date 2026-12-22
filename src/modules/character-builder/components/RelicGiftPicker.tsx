@@ -1,3 +1,4 @@
+import { ItemPortrait } from '../../../components/item-portraits/ItemPortrait';
 import { lazy, Suspense, useId, useMemo, useState } from 'react';
 import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Tab, Tabs, TextField, useMediaQuery, useTheme } from '@mui/material';
 import { tr } from '../../../i18n';
@@ -68,7 +69,7 @@ export function RelicGiftPicker({ title, options, value, aspects, mesaRules, ind
           value={search} onChange={(e) => { setSearch(e.target.value); setLimit(PAGE_SIZE); }} />
         {results.slice(0, limit).map((g) => <Box component="article" aria-label={g.name} key={g.id} sx={{ ...cardSx, p: 1.5, overflowWrap: 'anywhere' }}>
           <Stack spacing={1}>
-            <Box component="h3" sx={{ m: 0 }}>{g.name}</Box>
+            <Box component="h3" sx={{ m: 0, display: 'flex', alignItems: 'center', gap: 1 }}>{g.rune && <ItemPortrait name={g.rune} size={36} />}{g.name}</Box>
             <RelicAspectTags names={g.aspects} />
             {aspects.length > 0 && !g.aspects.some((a) => aspects.includes(a)) &&
               <small>{tr('Aspecto diferente da semente. Confira com o GM.', 'Different from the seed’s aspects. Check with the GM.')}</small>}
