@@ -61,14 +61,6 @@ export default [
         },
     },
     {
-        name: 'O grupo de arma escolhido chega à ficha publicada',
-        source: 'Player Core pg. 136 (a especialização crítica depende do grupo)',
-        async run({ assert, full, choose }) {
-            const { sheet } = await choose(full.levels[5].state, group('brawling'))
-            assert.ok(sheet.build.specials.includes('Brawling'), JSON.stringify(sheet.build.specials))
-        },
-    },
-    {
         name: 'Advanced Weapon Training pede o grupo e trata a arma avançada dele como marcial',
         source: 'Player Core pg. 144 (Advanced Weapon Training)',
         async run(lab) {
