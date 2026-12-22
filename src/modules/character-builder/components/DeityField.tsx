@@ -102,7 +102,7 @@ export function DeityField({ state, update, index, mesaRules, canEdit, required,
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-      <Folio icon={<DeityIcon />} label={tr('Divindade', 'Deity')} todo={required && !deity && !custom} disabled={!canEdit} onClick={() => setOpen(true)}
+      <Folio slotKey={required ? undefined : 'deity'} icon={<DeityIcon />} label={tr('Divindade', 'Deity')} todo={required && !deity && !custom} disabled={!canEdit} onClick={() => setOpen(true)}
         name={custom?.name ?? deity?.name ?? tr('Escolher divindade', 'Choose a deity')} meta={meta} trailing={deity || custom ? <OpenIcon sx={{ color: ink.secondary }} /> : undefined} />
       {canEdit && !custom && (
         <Box>

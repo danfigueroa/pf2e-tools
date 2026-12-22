@@ -11,6 +11,7 @@ import { buildRulesIndex } from './rulesIndex'
 import { compileBuild } from './compile'
 import { exportBuild } from './export'
 import { variantFlags } from './slots'
+import { DEADLY_SIMPLICITY, SIMPLICITY_GRANTS } from './favoredWeapon'
 import { chosenSubclasses, CLASS_ARCHETYPE, selectedClassArchetype, SUBCLASS_DEDICATIONS, SUBCLASS_GRANTS } from './classArchetypes'
 import { chosenRuleIds } from '../remaster'
 import { adoptedAncestries, versatileParent } from './ancestryAccess'
@@ -37,6 +38,8 @@ export interface FeatListNeeds {
     traditions?: string[]
     /** Inventário ou aba Equipamento: todas as listas de item (o inventário guarda só o id). */
     items?: boolean
+    /** Só as armas: a categoria da arma favorecida decide o Deadly Simplicity (`SIMPLICITY_GRANTS`). */
+    weapons?: boolean
     /** Companheiros: tipos de companheiro animal e familiares. */
     companions?: boolean
 }
@@ -58,7 +61,7 @@ export function featListPaths(needs: FeatListNeeds): string[] {
         ...needs.archetypes.map((a) => `feats/archetype/${ruleListSlug(a)}`),
         ...(needs.traditions ?? []).map((t) => `spells/${t}`),
         'spells/focus', 'spells/rituals',
-        ...(needs.items ? ITEM_LISTS.map((l) => `items/${l}`) : []),
+        ...(needs.items ? ITEM_LISTS.map((l) => `items/${l}`) : needs.weapons ? ['items/weapons'] : []),
         ...(needs.companions ? ['companions/animal', 'companions/familiar'] : []),
     ].filter((p): p is string => Boolean(p))
 }
@@ -105,18 +108,23 @@ export function needsOf(state: BuildState, core: CoreLists, mesaRules: MesaRules
     const list = cls?.class?.casting?.traditions ?? []
     const chosen = state.choices['spell-tradition']
     const own = list.length === 1 ? list : chosen && 'value' in chosen ? [chosen.value] : []
+    const subclasses = chosenSubclasses(state.choices, cls?.name)
+    const deitySpells = cls?.name === 'Cleric' || archetypes.has('cleric') ? !!state.origin.deity : cls?.name === 'Oracle' && !!state.choices[DIVINE_ACCESS]
     return {
         // A dedicação que a subclasse exige no 2º nível (Vindicator, Battle Harbinger…) vem com a lista dela, para o botão de escolher.
         references: [...new Set([...chosenRuleIds(state), ...(extra.references ?? []),
-            ...[...chosenSubclasses(state.choices, cls?.name)].flatMap((id) => [...(SUBCLASS_DEDICATIONS[id] ? [SUBCLASS_DEDICATIONS[id].dedication] : []), ...(SUBCLASS_GRANTS[id] ?? []).map((g) => g.id)])])].sort(),
+            ...[...subclasses].flatMap((id) => [...(SIMPLICITY_GRANTS[id] ? [DEADLY_SIMPLICITY] : []), ...(SUBCLASS_DEDICATIONS[id] ? [SUBCLASS_DEDICATIONS[id].dedication] : []), ...(SUBCLASS_GRANTS[id] ?? []).map((g) => g.id)])])].sort(),
         className: cls?.name, ancestryName: anc?.name, versatileHeritage: her && !her.heritage?.ancestry ? her.name : undefined,
         extraAncestries: adoptedAncestries(state, (id) => core.ancestries.find((a) => a.id === id)),
         mythic: variantFlags(state, mesaRules ?? undefined).mythic, archetypes: [...archetypes].sort(),
         multiclass: [...new Set(core.classes.map((c) => c.name))].filter((c) => [...archetypes].some((a) => ruleListSlug(a) === ruleListSlug(c))).sort(),
         items: state.inventory.length > 0 || state.formulas.length > 0 || !!extra.itemsWanted,
+        // O clérigo sempre: o Deadly Simplicity também é talento de classe, e o pré-requisito olha a arma da divindade.
+        weapons: !!state.origin.deity && (cls?.name === 'Cleric' || [...subclasses].some((id) => SIMPLICITY_GRANTS[id]?.className === cls?.name)),
         companions: state.companions.length > 0 || !!extra.itemsWanted,
-        // As magias que a divindade dá costumam ser de outras tradições (Divine Access, Player Core 2 pg. 128).
-        traditions: [...new Set([...own, ...(cls?.name === 'Oracle' && state.choices[DIVINE_ACCESS] ? ['arcane', 'divine', 'occult', 'primal'] : []), ...(extra.traditions ?? [])])].map((t) => t.toLowerCase()),
+        // As magias que a divindade dá são quase sempre de outras tradições (Cleric, "Deity", Player Core pg. 108; Divine
+        // Access, Player Core 2 pg. 128): sem as quatro listas, o nome delas não acha a magia.
+        traditions: [...new Set([...own, ...(deitySpells ? ['arcane', 'divine', 'occult', 'primal'] : []), ...(extra.traditions ?? [])])].map((t) => t.toLowerCase()),
     }
 }
 

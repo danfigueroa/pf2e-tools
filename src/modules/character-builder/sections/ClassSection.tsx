@@ -135,6 +135,8 @@ export function ClassSection({ state, update, core, mesaRules, canEdit, index, c
 
       {subclasses.map((slot) => {
         const chosen = slot.chosen ? slot.options.find((o) => o.id === slot.chosen) ?? index.get(slot.chosen) : undefined;
+        // O mesmo número que o seletor mostra, sem as versões legadas que ele esconde.
+        const count = pickerEditions(slot.options, mesaRules).length;
         // Como a classe: o campo mostra a escolha e abre o seletor completo (lista, descrição e fatos de cada opção).
         return (
           <Box key={slot.key} data-builder-slot={slot.key} sx={{ display: 'flex', flexDirection: 'column', gap: 1, mt: 0.5 }}>
@@ -144,7 +146,7 @@ export function ClassSection({ state, update, core, mesaRules, canEdit, index, c
               name={chosen?.name ?? tr(`Escolher ${slot.label.toLowerCase()}`, `Choose ${slot.label.toLowerCase()}`)}
               meta={slot.fixed ? tr('Concedida pelo arquétipo de classe', 'Granted by the class archetype')
                 : chosen ? (canEdit ? tr('Toque para ver a descrição ou trocar', 'Tap to read the description or change it') : tr('Toque para ver a descrição', 'Tap to read the description'))
-                  : tr(`${slot.options.length} opções, com a descrição de cada uma`, `${slot.options.length} options, each with its description`)}
+                  : tr(`${count} opções, com a descrição de cada uma`, `${count} options, each with its description`)}
               trailing={slot.fixed ? <ContentBadge kind="trait">{tr('concedida', 'granted')}</ContentBadge> : chosen ? chevron : <PendCount n={1} />} />
           </Box>
         );

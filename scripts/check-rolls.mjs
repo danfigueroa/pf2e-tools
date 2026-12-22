@@ -299,6 +299,8 @@ const critPlan = (build, weapon, group, extrasOn = {}, mods = NO_MODIFIERS, trai
     eq(spec(who('Wizard', 6, ['Archer Dedication']), 'Shortbow', 'Bow'), 'always', 'Archer perito')
     eq(spec(who('Monk', 5, ['Monastic Weaponry'], ['Expert Strikes']), 'Kama', 'Knife', ['Monk']), 'always', 'Monastic Weaponry')
     eq(spec(who('Cleric', 7, [], ['Warpriest']), 'Longsword', 'Sword'), 'situational', 'Warpriest no 7º: chip')
+    eq(spec(who('Cleric', 5, [], ['Battle Creed']), 'Longsword', 'Sword'), 'situational', 'Battle Creed no 5º (Divine Mysteries pg. 272): chip')
+    eq(spec(who('Cleric', 4, [], ['Battle Creed']), 'Longsword', 'Sword'), null, 'Battle Creed antes do 5º: sem chip')
     eq(spec(who('Cleric', 7, [], ['Cloistered Cleric']), 'Longsword', 'Sword'), null, 'Cloistered só no 11º')
 
     // A nota em pedaços, e a conta que cresce antes dos efeitos.

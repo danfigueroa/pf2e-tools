@@ -380,6 +380,18 @@ const FEAT_SLOTS: Record<string, [number, number]> = {
     ...Object.fromEntries([212, 4638, 309, 4706, 353, 4765, 1591, 5022, 662, 5053, 1510, 6087, 631, 6125, 3695, 8349, 9165].map((n) => [`feat-${n}`, [10, 1]])),
 }
 
+/** Magias que a divindade põe na lista do clérigo (Player Core pg. 108), pelo nome que o bloco dela traz. */
+function deitySpells(names: string[] | undefined, byName: ((name: string) => RuleEntry | undefined) | undefined, ref: string, warnings: Warning[]): string[] {
+    const legacyRefs: Record<string, string> = { Charm: 'spell:spell-1463', Enthrall: 'spell:spell-1516', Mislead: 'spell:spell-1605' }
+    return (names ?? []).flatMap((name) => {
+        const id = byName?.(name)?.id ?? legacyRefs[name]
+        if (id) return [id]
+        warnings.push({ code: 'DEITY_SPELL_UNKNOWN', level: 'info', ref, message: tr(
+            `Magia da divindade sem referência de catálogo: ${name}.`, `Deity spell without a catalog reference: ${name}.`) })
+        return []
+    })
+}
+
 export function compileCasters(state: BuildState, cls: RuleEntry | undefined, ctx: {
     level: number
     keyAttribute: AttributeKey | null
@@ -527,13 +539,7 @@ export function compileCasters(state: BuildState, cls: RuleEntry | undefined, ct
         if (book) book.spells = (book.spells ?? 1) - 1
     }
     if (slug === 'cleric') {
-        const legacyRefs: Record<string, string> = { Charm: 'spell:spell-1463', Enthrall: 'spell:spell-1516', Mislead: 'spell:spell-1605' }
-        for (const name of ctx.deity?.deity?.clericSpells ?? []) {
-            const id = ctx.spellByName?.(name)?.id ?? legacyRefs[name]
-            if (id) accessible.push(id)
-            else warnings.push({ code: 'DEITY_SPELL_UNKNOWN', level: 'info', ref: 'spells:class', message: tr(
-                `Magia da divindade sem referência de catálogo: ${name}.`, `Deity spell without a catalog reference: ${name}.`) })
-        }
+        accessible.push(...deitySpells(ctx.deity?.deity?.clericSpells, ctx.spellByName, 'spells:class', warnings))
     }
     const added = (ctx.taken ?? []).filter((e) => LIST_ADDITIONS[e.aon?.id ?? ''] && e.traits?.includes(cls.name))
     accessible.push(...added.flatMap((e) => LIST_ADDITIONS[e.aon.id]))
@@ -1069,7 +1075,7 @@ export function explainCaster(caster: Caster, level: number, name: (id: string) 
         : tr(`Assinatura: uma por rank de espaço (${caster.signatureRanks?.join(', ')}), escolhida entre as do repertório.`, `Signature: one per slot rank (${caster.signatureRanks?.join(', ')}), chosen from the repertoire.`) })
     if (caster.restricted?.kind === 'curriculum') notes.push({ kind: 'restricted', text: tr('Vaga extra por rank só para magias do currículo da escola, que precisam estar no grimório (Player Core pg. 192).', 'One extra slot per rank only for your school curriculum spells, which must be in the spellbook (Player Core pg. 192).') })
     if (caster.restricted?.kind === 'font') notes.push({ kind: 'restricted', text: tr('A Fonte Divina enche o rank mais alto de Curar ou Ferir, à parte dos espaços comuns (Player Core pg. 109).', 'The Divine Font fills your highest rank with heal or harm, separate from normal slots (Player Core pg. 109).') })
-    if (caster.accessible?.length && caster.key === 'class' && caster.restricted?.kind !== 'curriculum') notes.push({ kind: 'access', text: caster.accessFrom
+    if (caster.accessible?.length && caster.key !== 'class:font' && caster.restricted?.kind !== 'curriculum') notes.push({ kind: 'access', text: caster.accessFrom
         ? tr(`${caster.accessFrom} põe na sua lista: ${caster.accessible.map(name).join(', ')}.`, `${caster.accessFrom} adds to your list: ${caster.accessible.map(name).join(', ')}.`)
         : tr(`A divindade dá acesso a: ${caster.accessible.map(name).join(', ')}.`, `Your deity grants access to: ${caster.accessible.map(name).join(', ')}.`) })
     return notes
@@ -1128,6 +1134,8 @@ export function compileArchetypeCasters(state: BuildState, taken: { entry: RuleE
     classByName: (name: string) => RuleEntry | undefined
     subclassFor?: (slot: string) => RuleEntry | undefined
     spells?: (id: string) => RuleEntry | undefined
+    deitySpells?: string[]
+    spellByName?: (name: string) => RuleEntry | undefined
     /** Graduação de magia que a classe já dá (`proficiency.spell` da compilação): a graduação do arquétipo nunca fica abaixo. */
     spellRank?: Rank
 }, pending: Pending[], warnings: Warning[], used: Set<string>): Caster[] {
@@ -1242,12 +1250,16 @@ export function compileArchetypeCasters(state: BuildState, taken: { entry: RuleE
         // Uma graduação só em ataque e CD de magia (Player Core pg. 403, Rules ID=2292): vale a maior entre a do arquétipo e a
         // que a classe já dá (Magus Expert Spellcaster, Ranger Expertise…), calculada pela compilação em `spellRank`.
         rank = Math.max(rank, ctx.spellRank ?? 0) as Rank
+        // Basic Cleric Spellcasting (Player Core pg. 217): "You can prepare your deity's spells in your spell slots of the
+        // appropriate rank from the cleric archetype."
+        const fromDeity = slug === 'cleric' && perDay.slice(1).some((n) => n > 0) ? deitySpells(ctx.deitySpells, ctx.spellByName, `spells:${key}`, warnings) : []
         const prof = ctx.level + 2 * rank
         const caster: Caster = {
             key, name: `Archetype ${cls}`, tradition, type: casting.type, attribute, rank, perDay,
             dc: 10 + prof + ctx.mod[attribute], attack: prof + ctx.mod[attribute],
             spellbook: casting.type === 'prepared' && SPELLBOOK_CLASSES.has(cls.toLowerCase()), source: 'Player Core pg. 215',
             ...(attributeChoice ? { attributeChoice } : {}),
+            ...(fromDeity.length ? { accessible: fromDeity } : {}),
             ...(casting.traditions?.length ? { traditionOptions: casting.traditions as Tradition[] } : {}),
             ...(repertoire && !bloodrager ? { known: { kind: 'repertoire' as const, name: tr('Repertório', 'Repertoire'), source: 'Player Core pg. 215', perRank: repertoire } } : {}),
         }

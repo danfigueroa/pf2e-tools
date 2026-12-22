@@ -18,13 +18,14 @@ import type { RuleEntry } from '../rules/types'
 import { attributeLabel, compileAttributes } from './attributes'
 import { backgroundLoreChoice, compileSkills, featLoreGrant, subclassSkill, type FeatTraining } from './skills'
 import { adoptedAncestries, versatileParent } from './ancestryAccess'
+import { DEADLY_SIMPLICITY, favoredCategory, favoredWeapons, isDeadlySimplicity, SIMPLICITY_GRANTS, simplicityApplies } from './favoredWeapon'
 import { archetypeFamily, compileFeats, featHistory, ownedPredicate, rankTarget, slugOf, type TakenFeat } from './feats'
 import type { PrereqContext } from './prereqs'
 import { variableGiftNote } from './bloodlineGifts'
 import { checkSpellChoices, compileArchetypeCasters, compileCasters, compileFocus, compileInnate, CLASS_FOCUS, focusGrants, focusPoolExtras, FOCUS_TRADITION_CHOICE, type FocusInfo } from './spells'
 import { MANUAL_FOCUS, OWN_DOMAIN_LIST } from './focusChoices'
 import {
-    ADVANCED_SCHOOL_SPELL, adjustedClass, archetypeOfSubclass, AVENGER, BATTLE_CREED, BLOODRAGER, LIGHT_MORTAR, chosenSubclasses, DEITY_SUBCLASSES, subclassAdjustedClass, SUBCLASS_CLASS_DC, SUBCLASS_DEDICATIONS, SUBCLASS_GRANTS, VINDICATION, CLASS_ARCHETYPE, CLASS_ARCHETYPES, CURSED_WEAKNESS, CURSED_WEAKNESS_TYPES, DIEHARD, MANIFEST_WILL, PALATINE_DETECTIVE, SENESCHAL, WARRIOR_OF_LEGEND,
+    ADVANCED_SCHOOL_SPELL, adjustedClass, archetypeOfSubclass, AVENGER, BLOODRAGER, LIGHT_MORTAR, chosenSubclasses, DEITY_DEDICATIONS, DEITY_SUBCLASSES, subclassAdjustedClass, SUBCLASS_CLASS_DC, SUBCLASS_DEDICATIONS, SUBCLASS_GRANTS, VINDICATION, CLASS_ARCHETYPE, CLASS_ARCHETYPES, CURSED_WEAKNESS, CURSED_WEAKNESS_TYPES, DIEHARD, MANIFEST_WILL, PALATINE_DETECTIVE, SENESCHAL, WARRIOR_OF_LEGEND,
     QUICK_IDENTIFICATION, RUNELORD, selectedClassArchetype, WAR_MAGE,
 } from './classArchetypes'
 import { armorClass, BULK_LIMIT_BONUS, compileEquipment, GROUP_FEATURES } from './equipment'
@@ -412,10 +413,18 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     // War of Immortals pg. 66: "You gain Diehard as a bonus feat".
     if (archetypeId === WARRIOR_OF_LEGEND) grant(DIEHARD, 1, 'Warrior of Legend')
     for (const id of subclassIds) for (const g of SUBCLASS_GRANTS[id] ?? []) if (g.level <= level) grant(g.id, g.level, g.source)
-    if (subclassIds.has(BATTLE_CREED) && cls?.name === 'Cleric') {
-        warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: 'class-deity', message: tr(
-            'Battle Harbinger: com arma favorecida simples ou ataque desarmado, você ganha Deadly Simplicity (Divine Mysteries pg. 272); anote-o como talento concedido.',
-            'Battle Harbinger: with a simple favored weapon or an unarmed attack, you gain Deadly Simplicity (Divine Mysteries pg. 272); add it as a granted feat.') })
+    // "If your deity's weapon is a simple weapon or an unarmed attack, you gain the Deadly Simplicity cleric feat" (Warpriest,
+    // Player Core pg. 112; Battle Creed, Divine Mysteries pg. 272; Vindicator, War of Immortals pg. 64).
+    const favored = favoredWeapons(state, rules)
+    const simplicity = [...subclassIds].map((id) => SIMPLICITY_GRANTS[id]).find((g) => g?.className === cls?.name)
+    // Ficha que já o anotou como talento concedido à mão não o ganha de novo.
+    const simplicityNoted = Object.entries(state.choices).some(([key, c]) => key.startsWith('extra-') && 'id' in c && isDeadlySimplicity(c.id))
+    if (simplicity && favored.length && !simplicityNoted) {
+        const applies = simplicityApplies(favored, rules, simplicity.smallUnarmed)
+        if (applies === 'yes') grant(DEADLY_SIMPLICITY, 1, simplicity.source)
+        else if (applies === 'unknown') warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: 'class-deity', message: tr(
+            `${simplicity.source}: confira se a arma favorecida (${favored.join(', ')}) dá Deadly Simplicity; se der, anote-o como talento concedido.`,
+            `${simplicity.source}: check whether the favored weapon (${favored.join(', ')}) grants Deadly Simplicity; if so, add it as a granted feat.`) })
     }
     // A subclasse entra como concessão, com efeitos e escolhas filhas.
     if (spec?.drops) used.add(`class-choice:${spec.drops}`)
@@ -668,7 +677,9 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         if (featLore) return [{ ref: '', level: at, source: entry!.name, loreKey: `${key}/choice:lore`, increases: featLore.increases }]
         const order = subclassSkill(entry)
         if (order) return [{ ref: `skill:${order}`, level: at, source: entry.name, swapKey: `${key}/choice:swap-${order}` }]
-        return (entry?.rules ?? []).flatMap((r): FeatTraining[] => {
+        const deitySkill = DEITY_DEDICATIONS.has(entry.id) ? deity?.deity?.skill ?? customDeity?.skill : undefined
+        const fromDeity: FeatTraining[] = deitySkill ? [{ ref: `skill:${deitySkill}`, level: at, source: entry.name, swapKey: `${key}/choice:swap-${deitySkill}` }] : []
+        return fromDeity.concat((entry?.rules ?? []).flatMap((r): FeatTraining[] => {
             if (r.key !== 'ActiveEffectLike' || r.mode !== 'upgrade' || r.predicate || r.situational || typeof r.path !== 'string') return []
             // "Trained in that skill, or expert if you were already trained" (Hedge Mage, Impossible Magic pg. 94): o rank vem
             // da mesma escolha ({ skill, rank }).
@@ -686,8 +697,12 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             // (Wizard, Druid e Fighter Dedication, Player Core pp. 219, 216 e 217; Psychic, Dark Archive Remastered).
             const dedication = (entry!.traits ?? []).some((t) => t.toLowerCase() === 'dedication') || entry!.type === 'heritage' || entry!.type === 'ancestry'
             return skill ? [{ ref: `skill:${skill}`, level: at, source: entry!.name, ...(dedication ? { swapKey: `${key}/choice:swap-${skill}` } : {}) }] : []
-        })
+        }))
     })
+    const deityDedication = sources.find((x) => x.level <= level && x.entry && DEITY_DEDICATIONS.has(x.entry.id))
+    if (deityDedication && !deityFeature && !state.origin.deity) {
+        pending.push({ key: 'deity', label: tr(`Divindade (${deityDedication.entry!.name})`, `Deity (${deityDedication.entry!.name})`), level: deityDedication.level, missing: 1 })
+    }
     const skills = compileSkills(state, background, cls, attrs.intAt1, attrs.intGains, cls?.class?.skillIncreaseLevels ?? [], pending, warnings, archetypeId, subclassTrained, featTrained)
     for (const s of skills.slots) used.add(s.key)
 
@@ -695,7 +710,28 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     // os talentos delas cabem na vaga de ancestralidade (Player Core pp. 82–83 e 252).
     const ancestryTraits = [ancestry?.name, ...(heritage && !heritage.heritage?.ancestry ? [heritage.name, versatileParent(heritage.name)] : []),
         ...adoptedAncestries(state, (id) => { const e = rules.get(id); return e?.type === 'ancestry' ? e : undefined })].filter((t): t is string => !!t)
+    // Fonte, santificação e arma da divindade, para os pré-requisitos (Player Core pg. 108–109). A santificação obrigatória
+    // e única vale sem escolha para quem segue a divindade como clérigo ou campeão.
+    const cultContext = (): PrereqContext['cult'] => {
+        const data = deity?.deity
+        const sanctions = data ? sanctification?.options ?? [] : undefined
+        const forced = sanctification?.required && sanctification.options.length === 1
+            && (deityFeature || has.has('cleric dedication') || has.has('champion dedication')) ? sanctification.options[0] : undefined
+        const chosenFont = state.choices['class-divine-font']
+        const font = !has.has('divine font') || !data?.font ? undefined : data.font.length === 1 ? data.font[0]
+            : chosenFont && 'value' in chosenFont && data.font.includes(chosenFont.value) ? chosenFont.value : undefined
+        const simple = favored.length ? simplicityApplies(favored, rules) : 'unknown'
+        const ranks = favored.map((w) => proficiency.attacks[favoredCategory(w, rules)?.category as 'simple'] ?? 0)
+        return {
+            sanctions, sanctification: forced ?? (state.origin.sanctification && sanctions?.includes(state.origin.sanctification) ? state.origin.sanctification : undefined),
+            fonts: data?.font, font: font === 'heal' || font === 'harm' ? font : undefined,
+            simpleWeapon: simple === 'unknown' ? undefined : simple === 'yes',
+            weaponRank: favored.length ? Math.max(deityWeaponRank, ...ranks) as Rank : undefined,
+            skill: (data?.skill ?? customDeity?.skill) as SkillKey | undefined,
+        }
+    }
     const prereqContext = (): PrereqContext => ({
+            cult: cultContext(),
             level, className: cls?.name, ancestryName: ancestry?.name, heritageName: heritage?.name, has,
             known: (name) => !!rules.byName(name, 'feat') || [...(c?.features ?? []), ...(baseClass?.class?.features ?? [])].some((f) => f.name.toLowerCase() === name),
             renamed: (name) => rules.named(name).flatMap((e) => (e.type === 'feat' ? [e.name.toLowerCase()] : [])),
@@ -824,9 +860,13 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         // War of Immortals pg. 64: "You are trained in your deity's favored weapon … If your deity's favored weapon is an
         // advanced weapon, your proficiency with it is equal to your proficiency with martial weapons."
         upgrade('deity-weapon', Math.max(1, proficiency.attacks.martial ?? 0) as Rank)
-        warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: 'class-deity', message: tr(
-            'Vindicator: com arma favorecida simples ou ataque desarmado de dado menor que d6, você ganha Deadly Simplicity (War of Immortals pg. 64); anote-o como talento concedido.',
-            'Vindicator: with a simple favored weapon or an unarmed attack with a damage die smaller than d6, you gain Deadly Simplicity (War of Immortals pg. 64); add it as a granted feat.') })
+    }
+    // Rank que acompanha outro (Warpriest's Armor, Player Core pg. 116; Harbinger's Protection, Divine Mysteries pg. 274):
+    // por último, com as graduações já fechadas.
+    for (const { target, from } of feats.mods.rankRefs) {
+        const best = Math.max(0, ...from.map((f) => (f.startsWith('attack:') ? proficiency.attacks[f.slice(7) as 'unarmed'] : proficiency.defenses[f.slice(8) as 'medium']) ?? 0)) as Rank
+        if (target.startsWith('defense:')) upgrade(target.slice(8), best)
+        else if ((feats.mods.ranks[target] ?? 0) < best) feats.mods.ranks[target] = best
     }
 
     const ancestryLanguages = ancestry?.ancestry?.languages ?? []
@@ -953,7 +993,6 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     // uma arma só, como a `specificProficiencies` do Pathbuilder (arma da divindade, por exemplo).
     const weaponRanks: Record<string, Rank> = {}
     // A arma favorecida da divindade (Player Core pg. 108 e 112): todas as que a divindade lista, no rank da classe/doutrina.
-    const favored = rules.get(state.origin.deity)?.deity?.favoredWeapon ?? (state.origin.deity?.startsWith('custom:') && state.origin.custom?.deity?.weapon ? [state.origin.custom.deity.weapon] : [])
     if (deityWeaponRank > 0) for (const w of favored) weaponRanks[w.toLowerCase()] = deityWeaponRank
     // MartialProficiency que nomeia armas ("item:base:longbow"): Monastic Archer Stance (Player Core 2 pg. 118, treinado em
     // longbow e shortbow e expert/mestre com Expert/Master Strikes) e as familiaridades (Elven Weapon Familiarity, Player
@@ -1006,6 +1045,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             .map((t) => ({ label: t.entry.name, value: BULK_LIMIT_BONUS[t.entry.name.toLowerCase()] })),
     ]
     const equipment = compileEquipment(state, rules, { level, mod, attacks: proficiency.attacks, groupRanks, specialization, abp, features: strikeFeatures, weaponRanks,
+        dieStepWeapons: feats.taken.some((t) => t.level <= level && isDeadlySimplicity(t.entry.id)) ? favored : [],
         size: ancestrySize, bulkBonuses }, warnings)
     if (abp && equipment.armor) {
         equipment.armor.potency = abp.defense
@@ -1053,7 +1093,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     }, pending, warnings, used)
     casters.push(...compileArchetypeCasters(state, feats.taken, {
         level, mod, keyAttribute, spellRank: proficiency.spell, classArchetype: archetypeId, table: ctx.tables?.spellSlots?.archetype, classByName: (n) => rules.byName(n, 'class'),
-        spells, subclassFor: (slot) => feats.taken.find((t) => t.limited && t.slot.startsWith(`${slot}/`))?.entry,
+        spells, deitySpells: deity?.deity?.clericSpells, spellByName: (name) => rules.byName(name, 'spell'), subclassFor: (slot) => feats.taken.find((t) => t.limited && t.slot.startsWith(`${slot}/`))?.entry,
     }, pending, warnings, used))
     // Concessões de outras tradições e opções restritas podem estar fora das listas carregadas.
     for (const caster of casters) for (const id of [

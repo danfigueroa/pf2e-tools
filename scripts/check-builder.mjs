@@ -1390,13 +1390,21 @@ console.log('Paridade com o elenco (estado congelado → compilar → exportar) 
     }
     expect('o servidor lê as listas de item só para quem tem inventário', reads.has('items/weapons'), true)
     // Talento concedido por GrantItem numa lista que a classe não carrega: o pacote resolve o id (`grantId`) e o
-    // `core/locations` traz a lista (o racket Avenger concede a Avenger Dedication, War of Immortals pg. 58).
+    // `core/locations` traz a lista. O racket é de teste: a Avenger Dedication, que o Foundry concede pelo racket, é o talento
+    // de classe do 2º nível (War of Immortals pg. 58), e nenhuma opção real concede hoje um talento de lista de arquétipo.
     const rogue = find('core/classes', 'Rogue')
-    const avenger = base({ class: { id: rogue.id, keyAttribute: 'dex' }, level: 1, choices: { 'class-choice:racket': { id: 'racket:racket-10' } } })
-    const plain = compileBuild(serverSanitize.sanitizeBuildState(avenger), { rules: buildRulesIndex([fixture['core/classes'], fixture['core/class-features']], []), classOptions: fixture['core/class-features'] })
+    const avenger = fixture['core/class-features'].find((e) => e.id === 'racket:racket-10')
+    const granter = { ...avenger, id: 'racket:racket-999', name: 'Racket de Teste',
+        rules: avenger.rules.filter((r) => r.grantId === 'feat:feat-7232').map((r) => ({ ...r, predicate: undefined })) }
+    const features = [...fixture['core/class-features'], granter]
+    const testReader = { read: async (path) => (path === 'core/class-features' ? features : reader.read(path)) }
+    const pick = (racket) => serverSanitize.sanitizeBuildState(base({ class: { id: rogue.id, keyAttribute: 'dex' }, level: 1, choices: { 'class-choice:racket': { id: racket } } }))
+    const plain = compileBuild(pick(granter.id), { rules: buildRulesIndex([fixture['core/classes'], features], []), classOptions: features })
     expect('motor informa o talento concedido fora das listas', plain.missingRefs, ['feat:feat-7232'])
-    const located = await gen.compileFromCatalog(serverSanitize.sanitizeBuildState(avenger), { reader, mesaRules: castMesa })
+    const located = await gen.compileFromCatalog(pick(granter.id), { reader: testReader, mesaRules: castMesa })
     expect('…e o servidor o busca pelo core/locations', [located.compiled.taken.some((t) => t.entry.id === 'feat:feat-7232'), located.compiled.missingRefs], [true, []])
+    const real = await gen.compileFromCatalog(pick(avenger.id), { reader: testReader, mesaRules: castMesa })
+    expect('a dedicação do arquétipo de classe não vem de graça no 1º nível (Avenger)', real.compiled.taken.some((t) => t.entry.id === 'feat:feat-7232'), false)
 }
 
 // Copiar para outra mesa (9.6), no handler em memória (sem Supabase não há login: usuário local, GM).

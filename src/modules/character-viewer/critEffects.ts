@@ -245,9 +245,10 @@ function classSpecSource(build: { class: string; specials: string[]; level?: num
     if (cls === 'commander' && has('Military Expertise') && (ctx.rank ?? 0) >= 4) {
         return { kind: 'always', reason: 'Military Expertise' }
     }
-    // Player Core pg. 112: o Warpriest no 7º nível e o Cloistered Cleric no 11º, com a arma da divindade.
+    // Player Core pg. 112: o Warpriest no 7º nível e o Cloistered Cleric no 11º, com a arma da divindade; Battle Creed no 5º
+    // (Lesser Creed, Divine Mysteries pg. 272).
     const level = build.level ?? 0
-    if (cls === 'cleric' && ((has('Warpriest') && level >= 7) || (has('Cloistered Cleric') && level >= 11))) {
+    if (cls === 'cleric' && ((has('Warpriest') && level >= 7) || (has('Battle Creed') && level >= 5) || (has('Cloistered Cleric') && level >= 11))) {
         return { kind: 'situational', reason: tr('Doutrina, só com a arma favorecida da sua divindade', 'Doctrine, only with your deity\'s favored weapon') }
     }
     // Player Core 2 pg. 86; Guns & Gears (Remastered) pg. 15; Dark Archive (Remastered) pg. 41.

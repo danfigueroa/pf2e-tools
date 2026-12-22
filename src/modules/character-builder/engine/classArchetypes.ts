@@ -113,6 +113,12 @@ export const VINDICATION = 'hunters-edge:hunters-edge-7'
 /** Subclasse que exige uma divindade, como a característica Deity do Cleric ("You must choose a deity"). */
 export const DEITY_SUBCLASSES = new Set([AVENGER, VINDICATION])
 
+/**
+ * Dedicações que pedem uma divindade e treinam a perícia dela: "You become trained in Religion and your deity's associated
+ * skill" (Cleric, Player Core pg. 217 e Core Rulebook pg. 224; Champion, Player Core 2 pg. 177 e Core Rulebook pg. 223).
+ */
+export const DEITY_DEDICATIONS = new Set(['feat:feat-5066', 'feat:feat-694', 'feat:feat-6196', 'feat:feat-686'])
+
 /** Subclasses escolhidas no estado (`class-choice:<tipo>`), só as do tipo da classe: uma escolha de outra classe fica guardada sem valer. */
 export const chosenSubclasses = (choices: Record<string, Choice>, className: string | undefined) =>
     new Set(Object.entries(choices).flatMap(([k, c]) => {

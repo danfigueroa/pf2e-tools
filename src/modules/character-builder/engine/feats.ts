@@ -11,7 +11,8 @@ import { variableGiftNote } from './bloodlineGifts'
 import { REPEATABLE_FEATS } from './repeatableFeats'
 import { INNATE_SUPPLEMENT, innateGrants } from './innateSupplement'
 import { grantedActionName, grantedFeat } from './rulesIndex'
-import { BLOODRAGER, CLASS_ARCHETYPES, SUBCLASS_GRANTS } from './classArchetypes'
+import { BLOODRAGER, CLASS_ARCHETYPES, SUBCLASS_DEDICATIONS, SUBCLASS_GRANTS } from './classArchetypes'
+import { isDeadlySimplicity } from './favoredWeapon'
 import { tr } from '../../../i18n'
 import type { BuildState } from '../types'
 import type { RuleEntry } from '../rules/types'
@@ -64,6 +65,8 @@ export interface Modifiers {
     skill: Partial<Record<SkillKey, number>>
     /** Upgrades de rank: alvo → rank (o maior vence). */
     ranks: Record<string, Rank>
+    /** Ranks que copiam o de outra proficiência (o maior entre as fontes), resolvidos depois de todos os outros. */
+    rankRefs: { target: string; from: string[] }[]
     /** Sentidos (`Sense`), deslocamentos extras (`BaseSpeed`) e defesas fixas (`Resistance`/`Weakness`/`Immunity`). */
     senses: string[]
     speeds: Record<string, number>
@@ -90,6 +93,23 @@ function numeric(value: unknown, level: number): number | null {
     if (t) return level >= Number(t[1]) ? Number(t[2]) : Number(t[3])
     return null
 }
+
+/**
+ * Valor que é o rank de outra proficiência ("@actor.system.proficiencies.defenses.medium.rank") ou o maior de várias
+ * ("max(…,…)"), como alvos do motor. Outra conta devolve `null` e segue sem cálculo.
+ */
+function rankSources(value: unknown): string[] | null {
+    if (typeof value !== 'string') return null
+    const list = (/^max\(([^()]*)\)$/.exec(value.replace(/\s+/g, ''))?.[1] ?? value).split(',')
+    const from = list.map((v) => /^@actor\.system\.proficiencies\.(attacks|defenses)\.(\w+)\.rank$/.exec(v))
+    return from.every(Boolean) ? from.map((m) => `${m![1] === 'attacks' ? 'attack' : 'defense'}:${m![2]}`) : null
+}
+
+/** Nível mínimo que o predicado de uma concessão pede (`{ gte: ["self:level", 9] }`). */
+const predicateLevel = (predicate: unknown): number => Math.max(0, ...(Array.isArray(predicate) ? predicate : []).map((p) => {
+    const gte = p && typeof p === 'object' ? (p as { gte?: unknown }).gte : undefined
+    return Array.isArray(gte) && gte[0] === 'self:level' && typeof gte[1] === 'number' ? gte[1] : 0
+}))
 
 /** Caminho do ActiveEffectLike → alvo do motor (`skill:athletics`, `fortitude`, `attack:martial`…). */
 export function rankTarget(path: string): string | null {
@@ -237,6 +257,20 @@ export interface FeatsOutcome {
     has: Set<string>
 }
 
+const SPLINTER_FAITH = tr('os quatro domínios escolhidos passam a ser os da divindade; o Criador segue oferecendo os originais, então anote os seus (Divine Mysteries pg. 9).',
+    'your four chosen domains become your deity’s domains; the Builder still offers the original ones, so note yours (Divine Mysteries pg. 9).')
+/** Talentos cujo efeito o motor não calcula e o catálogo não marca como `unsupported`. */
+const FEAT_NOTES: Record<string, string> = {
+    'feat:feat-7596': SPLINTER_FAITH,
+    'feat:feat-1173': SPLINTER_FAITH,
+    'feat:feat-1186': tr('a segunda divindade não entra no Criador; anote o domínio dela (Cloistered Cleric) ou a segunda arma favorecida (Warpriest) (Gods & Magic pg. 105).',
+        'the second deity is not in the Builder; note its domain (Cloistered Cleric) or the second favored weapon (Warpriest) (Gods & Magic pg. 105).'),
+    'feat:feat-7510': tr('os dois espaços de creed (2º rank; 3º no 10º nível; 4º no 14º) e as magias deles não entram na conta; anote-os (Divine Mysteries pg. 274).',
+        'the two creed spell slots (2nd rank; 3rd at 10th level; 4th at 14th) and their spells are not counted; note them (Divine Mysteries pg. 274).'),
+    'feat:feat-4654': tr('a armadura de 2 de Volume ou mais conta como 1 a menos; o total do Equipamento não desconta (Player Core pg. 116).',
+        'armor of 2 Bulk or higher counts as 1 Bulk lighter; the Equipment total does not subtract it (Player Core pg. 116).'),
+}
+
 export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesIndex, ctx: {
     level: number
     className?: string
@@ -247,7 +281,7 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
     /** Ids de talentos concedidos que não estão nas listas carregadas. */
     missing?: Set<string>
 }, warnings: Warning[]): FeatsOutcome {
-    const mods: Modifiers = { hp: 0, hpPerLevel: 0, speed: 0, stat: {}, skill: {}, ranks: {}, sources: [], senses: [], speeds: {}, resistances: [], weaknesses: [], immunities: [] }
+    const mods: Modifiers = { hp: 0, hpPerLevel: 0, speed: 0, stat: {}, skill: {}, ranks: {}, rankRefs: [], sources: [], senses: [], speeds: {}, resistances: [], weaknesses: [], immunities: [] }
     const taken: TakenFeat[] = []
     const children: ChildSlot[] = []
     const has = ctx.has
@@ -414,9 +448,14 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
                 // O Foundry concede automaticamente a dedicação de Bloodrager pelo instinto.
                 // Na mesa ela consome o talento de classe do nível 2 (War of Immortals pg. 60).
                 if (entry.id === CLASS_ARCHETYPES[BLOODRAGER].subclass && rule.flag === 'bloodragerDedication') continue
+                const from = predicateLevel(rule.predicate)
+                if (from > level) continue
                 const granted = grantedFeat(rule, rules, ctx.missing)
+                // O mesmo nos arquétipos de classe por subclasse ("You must select Battle Harbinger Dedication as your
+                // 2nd-level class feat", Divine Mysteries pg. 272): a dedicação é escolha do jogador, não concessão.
+                if (granted && SUBCLASS_DEDICATIONS[entry.id]?.dedication === granted.id) continue
                 if (entry.id === BOUNTY_HUNTER_DEDICATION && granted?.id === MONSTER_HUNTER && !hadHuntPrey) continue
-                if (granted && !has.has(granted.name.toLowerCase())) take(granted, `${slot}/grant:${granted.aon.id}`, slotLevel, 'granted', depth + 1)
+                if (granted && !has.has(granted.name.toLowerCase())) take(granted, `${slot}/grant:${granted.aon.id}`, Math.max(slotLevel, from), 'granted', depth + 1)
                 continue
             }
             if (rule.predicate) continue
@@ -463,6 +502,10 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
                 const target = path.includes('?') ? null : rankTarget(path)
                 const value = numeric(rule.value, level)
                 if (target && value !== null) upgrade(target, value)
+                else if (target && !target.includes('-weapons')) {
+                    const from = rankSources(rule.value)
+                    if (from) mods.rankRefs.push({ target, from })
+                }
             }
         }
         // A escolha é o próprio caminho e o efeito ficou fora do catálogo ("ActiveEffectLike:{item|…}" em `unsupported`):
@@ -544,8 +587,12 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
     }
 
     for (const feat of taken) {
+        const note = FEAT_NOTES[feat.entry.id]
+        if (note) warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: feat.slot, message: `${feat.entry.name}: ${note}` })
         for (const effect of feat.entry.unsupported ?? []) {
             if (silentEffect(effect) || variableGiftNote(feat.entry, effect)) continue
+            // O dado maior já entra no golpe (`dieStepWeapons`).
+            if (isDeadlySimplicity(feat.entry.id) && effect === 'ItemAlteration:damage-dice-faces') continue
             // A frase da inata que o suplemento estrutura (INNATE_SUPPLEMENT) já está nas magias.
             if (INNATE_SUPPLEMENT[feat.entry.aon?.id ?? ''] && !/^[A-Z]\w+:/.test(effect)) continue
             warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: feat.slot, message: effectMessage(feat.entry.name, effect) })

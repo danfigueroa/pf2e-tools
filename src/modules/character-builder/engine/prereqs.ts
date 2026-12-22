@@ -40,6 +40,19 @@ export interface PrereqContext {
     proficiency?: Partial<Record<string, Rank>>
     /** Conjurador de classe ou arquétipo; `slots`: algum conjura por espaço de magia. Só aprova (inata não entra). */
     casting?: { any: boolean; slots: boolean; classFeature: boolean }
+    /** O que a divindade escolhida dá; campo ausente = o motor não sabe, e o requisito fica para conferir. */
+    cult?: {
+        /** Fontes divinas que a divindade permite e a que o personagem tem. */
+        fonts?: string[]
+        font?: 'heal' | 'harm'
+        /** Santificações que a divindade permite e a do personagem. */
+        sanctions?: string[]
+        sanctification?: 'holy' | 'unholy'
+        /** A arma favorecida é simples ou ataque desarmado? */
+        simpleWeapon?: boolean
+        weaponRank?: Rank
+        skill?: SkillKey
+    }
 }
 
 /** Tipos de subclasse que o texto do pré-requisito põe depois do nome ("Giant instinct", "storm order"). */
@@ -98,6 +111,31 @@ function splitParts(text: string): string[] {
     })
 }
 
+/**
+ * Requisitos que dependem da divindade (Player Core pg. 108–109): fonte divina, santificação e arma favorecida.
+ * `undefined` = não é um deles. Sem o dado, fica para conferir.
+ */
+function evalCult(text: string, lower: string, ctx: PrereqContext): PrereqPart | undefined {
+    const cult = ctx.cult ?? {}
+    const decide = (met: boolean | undefined): PrereqPart => (met === undefined ? { text, result: 'unknown' }
+        : met ? { text, result: 'ok' } : { text, result: 'fail', reason: tr(`precisa de: ${text}`, `needs: ${text}`) })
+    const font = /^(harmful|healing) font$/.exec(lower)
+    if (font) return decide(cult.font && cult.font === (font[1] === 'healing' ? 'heal' : 'harm'))
+    if (/^deity that allows clerics to have both fonts$/.test(lower)) return decide(cult.fonts && cult.fonts.length > 1)
+    if (/^you follow a deity with [“"]holy[”"] or [“"]unholy[”"] sanctification$/.test(lower)) return decide(cult.sanctions && cult.sanctions.length > 0)
+    if (/^you (are not|aren['’]t) sanctified with the holy or unholy trait$/.test(lower)) return decide(!cult.sanctification)
+    const not = /^you (?:are not|aren['’]t|do not have the|don['’]t have the) (holy|unholy)(?: trait)?$/.exec(lower)
+    if (not) return decide(cult.sanctification !== not[1])
+    const trait = /^(?:\[champion\] |you are )?(holy|unholy)(?: trait)?$/.exec(lower)
+    // Ainda sem santificação escolhida: só reprova quando a divindade não a permite.
+    if (trait) return decide(cult.sanctification ? cult.sanctification === trait[1] : cult.sanctions && !cult.sanctions.includes(trait[1]) ? false : undefined)
+    if (/^deity with a simple or unarmed attack favored weapon$/.test(lower)) return decide(cult.simpleWeapon)
+    if (/^trained with your deity['’]s favored weapon$/.test(lower)) return decide(cult.weaponRank === undefined ? undefined : cult.weaponRank >= 1)
+    // "can't be an aberration, undead, or unholy": o "or" nega todos, não é alternativa.
+    if (/^can['’]t be .*\bor\b/.test(lower)) return decide(undefined)
+    return undefined
+}
+
 function evalOne(raw: string, ctx: PrereqContext): PrereqPart {
     const text = raw.trim()
     // "[Druid] animal order" (Animal Companion, Player Core pg. 127): só vale para quem o pega por aquela classe.
@@ -108,6 +146,8 @@ function evalOne(raw: string, ctx: PrereqContext): PrereqPart {
         return mine ? { ...inner, text } : { text, result: 'ok' }
     }
     const lower = text.toLowerCase().replace(/\.$/, '')
+    const cult = evalCult(text, lower, ctx)
+    if (cult) return cult
     // Fonte divina do clérigo: qualquer uma das duas basta (Divine Font, Player Core pg. 108).
     if (/^(harmful font or healing font|healing font or harmful font)$/.test(lower) && ctx.has.has('divine font')) return { text, result: 'ok' }
     // Alternativas: basta uma.
@@ -144,6 +184,8 @@ function evalOne(raw: string, ctx: PrereqContext): PrereqPart {
             else if (t === 'perception') have = ctx.stat.perception ?? 0
             else if (/^(fortitude|reflex|will)( saves?)?$/.test(t)) have = ctx.stat[t.split(' ')[0] as 'fortitude'] ?? 0
             else if (/ lore$/.test(t) && !/\ba lore\b|\bany\b/.test(t)) have = ctx.loreRank(t.replace(/ lore$/, ''))
+            else if (/^your deity['’]s favored weapon$/.test(t)) have = ctx.cult?.weaponRank ?? null
+            else if (/^your deity['’]s divine skill$/.test(t)) have = ctx.cult?.skill ? ctx.skillRank(ctx.cult.skill) : null
             else if (t === 'at least one skill') have = Math.max(...SKILL_KEYS.map((s) => ctx.skillRank(s))) as Rank
             else if (ctx.proficiency && proficiencyKey(t)) have = ctx.proficiency[proficiencyKey(t)!] ?? 0
             if (have === null) continue
@@ -175,7 +217,7 @@ function evalOne(raw: string, ctx: PrereqContext): PrereqPart {
     }
     if (ctx.ancestryName && lower === ctx.ancestryName.toLowerCase()) return { text, result: 'ok' }
     // Divindade.
-    if (/^(you )?(follow|worship) a deity$/.test(lower)) return ctx.deity ? { text, result: 'ok' } : { text, result: 'fail', reason: tr('precisa de uma divindade', 'needs a deity') }
+    if (/^(you )?(follow|worship) a deity$|^worshiper of a specific deity$/.test(lower)) return ctx.deity ? { text, result: 'ok' } : { text, result: 'fail', reason: tr('precisa de uma divindade', 'needs a deity') }
     // Talento ou característica possuída, pelo nome (inclui dedicação: "Wizard Dedication").
     if (ctx.has.has(lower) || (RENAMED[lower] && ctx.has.has(RENAMED[lower]))) return { text, result: 'ok' }
     // Talento que o Remaster renomeou: "Green Empathy" (Green Tongue, Core Rulebook pg. 138) é a Plant Empathy.

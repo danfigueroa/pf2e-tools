@@ -24,6 +24,7 @@ import { relicRuneCapacity, chosenGifts } from '../../../pathbuilder/playerRelic
 // - Riqueza inicial: 15 po no nível 1 (Player Core pg. 10); acima, a tabela Character Wealth do GM Core é referência (D6).
 import { tr } from '../../../i18n'
 import type { BuildState, InventoryEntry } from '../types'
+import { simplicityDie } from './favoredWeapon'
 import type { RuleEntry } from '../rules/types'
 import type { AttributeKey, Rank, RulesIndex, Stat, Warning } from './types'
 
@@ -283,6 +284,8 @@ export function compileEquipment(state: BuildState, rules: RulesIndex, ctx: {
     features?: string[]
     /** Proficiência numa arma só (nome minúsculo), por ajuste: vale o maior entre ela e a da categoria. */
     weaponRanks?: Record<string, Rank>
+    /** Armas favorecidas com o dado aumentado pelo Deadly Simplicity (Player Core pg. 113). */
+    dieStepWeapons?: string[]
     /** Tamanho efetivo do personagem (Medium sem ancestralidade). */
     size?: string | null
     /** Aumentos dos limites de Volume já resolvidos (nome da fonte e valor). */
@@ -291,6 +294,7 @@ export function compileEquipment(state: BuildState, rules: RulesIndex, ctx: {
     const items = resolveItems(state, rules, warnings)
     const str = ctx.mod.str
     const features = new Set(ctx.features ?? [])
+    const stepped = new Set((ctx.dieStepWeapons ?? []).map((w) => w.toLowerCase()))
 
     // Volume e moedas.
     const coins = Math.floor((state.money.pp + state.money.gp + state.money.sp + state.money.cp) / 1000)
@@ -410,7 +414,8 @@ export function compileEquipment(state: BuildState, rules: RulesIndex, ctx: {
         const material = matEntry ? (inv?.material?.grade ? `${matEntry.name} (${GRADE_LABEL[inv.material.grade]})` : matEntry.name) : undefined
         const display = [potency ? `+${potency}` : '', STRIKING_NAME[striking] ?? '', ...runes, material ?? '', name].filter(Boolean).join(' ')
         // Powerful Fist (Player Core 2 pg. 114): o punho passa de d4 para d6.
-        const die = key === 'fist' && features.has('powerful fist') ? 'd6' : (w.die ?? 'd4').replace(/^1/, '')
+        const own = key === 'fist' && features.has('powerful fist') ? 'd6' : (w.die ?? 'd4').replace(/^1/, '')
+        const die = stepped.has(base.name.toLowerCase()) ? simplicityDie(own, category) : own
         return {
             key, name, display, category, group: w.group, die, dice: 1 + striking,
             damageType: w.damageType ?? '', attack, damageBonus, traits, attackParts, damageParts, range: w.range,
