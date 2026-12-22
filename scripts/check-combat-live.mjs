@@ -277,6 +277,16 @@ try {
         // Dois ao mesmo tempo: o segundo relê e soma, nenhum se perde.
         await Promise.all([swing(10, 7), swing(11, 7), swing(12, 6)].map(verdictOf))
         expect('três golpes simultâneos somam', await ogreHp(), 9)
+        const ray = d20 => ({
+            check: { d20, mod: 7, total: d20 + 7, parts: [] },
+            damage: { total: 15, parts: [{ label: '4d6 fire', flat: 0, total: 15, dice: [3, 4, 3, 5].map(value => ({ faces: 6, value })) }], crit: { total: 30, note: '×2' } },
+        })
+        const solo = roll({ title: 'Blazing Bolt', ...ray(10) }, { ids: ['zumbi'], types: ['fire'] })
+        expect('Blazing Bolt de duas ações em um alvo', (await verdictOf(solo)).lines.map(l => [l.name, l.degree, l.damage]), [['Teste Zumbi', 'success', 15]])
+        const pair = roll({ title: 'Blazing Bolt', rays: [ray(10), ray(5)] }, { ids: ['zumbi', 'ogro'], shots: ['zumbi', 'ogro'], types: ['fire'] })
+        expect('Blazing Bolt com dois alvos', (await verdictOf(pair)).lines.map(l => [l.name, l.degree, l.damage]),
+            [['Teste Zumbi', 'success', 15], ['Teste Ogro', 'fail', 0]])
+        expect('só os dois acertos descontam PV', [(await row()).state.combatants.find(c => c.id === 'zumbi').current, await ogreHp()], [20, 9])
         const { targeting: _t, ...bare } = roll({ use: { text: 'conjurou' } }, { ids: ['ogro'] })
         const fear = await verdictOf({ ...bare, versus: { combatId, ids: ['ogro', 'zumbi'], against: 'save', defense: 'will', dc: 200 } })
         expect('efeito: quem falhou na salvaguarda', [fear.kind, fear.against, fear.lines.map((l) => l.degree)], ['save', 'will', ['critFail', 'critFail']])

@@ -44,3 +44,9 @@ export function physicalType(label: string): string | undefined {
         case 'cortante': case 'slashing': return 'slashing' // i18n-ok
     }
 }
+
+/** Raios opcionais em alvos distintos. Com um só destino a magia usa check + damage, sem shots. */
+export function rayTargets(combatId: string, ids: string[], max: number, covers: Targeting['covers']): Targeting | undefined {
+    if (!ids.length || ids.length > max || new Set(ids).size !== ids.length) return undefined
+    return { combatId, ids, ...(ids.length > 1 ? { shots: ids } : {}), ...(covers?.some(Boolean) ? { covers } : {}) }
+}

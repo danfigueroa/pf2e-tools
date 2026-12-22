@@ -787,6 +787,19 @@ console.log('Revisão por raio e tipos por parcela OK')
         assert.match(text, { fail: /^Ataque 30 errou False Hydra$/, success: /^Ataque 34 acertou False Hydra$/, critSuccess: /CRÍTICO/, critFail: /errou/ }[degree])
         assert.ok(!/CA 34|CA:/.test(text + JSON.stringify(verdict)), 'a CA não vai à mesa')
     }
+    // Blazing Bolt de duas ações: uma escolha vira um ataque de 4d6, duas viram ataques separados.
+    const { rayTargets } = await import('../src/dice/targeting.ts')
+    const fire = { total: 15, parts: [{ label: '4d6', total: 15, flat: 0, dice: [3, 4, 3, 5].map(value => ({ faces: 6, value })) }], crit: { total: 30, note: '×2' } }
+    const cast = { ...base, id: 'bolt', title: 'Blazing Bolt' }
+    const aimed = (ids, covers) => ({ ...rayTargets(first.combatId, ids, 2, covers), types: ['fire'] })
+    const single = { ...cast, check: strike(15, 20).check, damage: fire, targeting: aimed(['hydra']) }
+    assert.equal(single.targeting.shots, undefined)
+    assert.deepEqual(run(sanitizeRoll(single)).verdict.lines, [{ name: hydra.name, degree: 'success', damage: 15 }])
+    const pair = { ...cast, rays: [11, 19].map(n => ({ check: strike(n, 20).check, damage: fire })), targeting: aimed(['copy', 'hydra'], [2, 0]) }
+    assert.deepEqual(sanitizeTableRoll(pair).targeting, sanitizeRoll(pair).targeting)
+    const two = run(sanitizeRoll(pair), { ...fight, combatants: [hydra, { ...hydra, id: 'copy', name: 'B', ac: 30 }] })
+    assert.deepEqual(two.verdict.lines, [{ name: 'B', degree: 'fail', damage: 0 }, { name: hydra.name, degree: 'success', damage: 15 }])
+    for (const ids of [[], ['a', 'a'], ['a', 'b', 'c']]) assert.equal(rayTargets(first.combatId, ids, 2), undefined)
     // Aplicação desligada: só o grau, sem mexer em PV. Outro combate ou alvo que saiu: nada.
     assert.deepEqual(run(strike(14, 20), { ...fight, manual: true }), { verdict: { kind: 'attack', lines: [{ name: 'False Hydra', degree: 'success' }] }, impacts: [] })
     assert.equal(run(strike(14, 20), { ...fight, combatId: crypto.randomUUID() }).verdict, null)

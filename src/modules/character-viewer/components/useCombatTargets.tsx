@@ -1,3 +1,4 @@
+import { rayTargets } from '../../../dice/targeting'
 import { readLocal } from '../../../services/tableState'
 import { CoverChoice, TargetGrid, TargetPortrait } from '../../../components/CombatChoices'
 import { useEffect, useState } from 'react'
@@ -42,7 +43,7 @@ export interface ShotMode { shots: number; repeat: boolean; missiles?: boolean; 
 /**
  * `mention`: magia sem dano nem salvaguarda básica, perícia. O app não resolve o efeito, mas a mesa vê contra quem foi.
  * Seleção transitória desta abertura. A indisponibilidade do encontro não impede a rolagem livre. */
-export function useCombatTargets(slug: string, mode: 'strike' | 'area' | 'mention' | ShotMode | null, maxTargets: number | null = null, chain = false,
+export function useCombatTargets(slug: string, mode: 'strike' | 'rays' | 'area' | 'mention' | ShotMode | null, maxTargets: number | null = null, chain = false,
     /** Ataque, dano ou teste contra a defesa de alguém: já vem com o último alvo, ou com o único inimigo de pé. */
     hostile = false) {
     const [combats, setCombats] = useState<Combat[]>([])
@@ -82,15 +83,19 @@ export function useCombatTargets(slug: string, mode: 'strike' | 'area' | 'mentio
     const selected = (selection?.combatId === chosen ? selection.ids : guess ? [guess] : []).filter(valid)
     const remember = (id: string) => { if (id) lastTarget.set(slug, id) }
     const mention = mode === 'mention'
-    const area = mode === 'area' || mention
+    // Raios opcionais (Blazing Bolt): cada alvo marcado dispara um raio. Projéteis e
+    // sequências de golpes continuam com destinos individuais, inclusive repetidos.
+    const distinct = mode === 'rays'
+    const area = mode === 'area' || mention || distinct
     // Raios: todos os disparos com destino válido; sem repetição se a magia não deixa. Faltando um, a rolagem sai livre.
     const shots = rays ? Array.from({ length: rays.shots }, (_, i) => shotIds[i] ?? (rays.repeat || i === 0 ? guess : '')).map(id => valid(id) ? id : '') : []
     const shotsOk = !!rays && shots.every(Boolean) && (rays.repeat || new Set(shots).size === shots.length)
-    const attacked = mode === 'strike' ? selected.slice(0, 1) : rays && !rays.missiles && shotsOk ? shots : []
+    const attacked = distinct ? selected : mode === 'strike' ? selected.slice(0, 1) : rays && !rays.missiles && shotsOk ? shots : []
     const covers = attacked.map(id => cover[id] ?? 0)
     const covered = covers.some(c => c !== 0) ? { covers } : {}
     const targeting: TableRoll['targeting'] = !current ? undefined
         : mention ? undefined
+        : distinct ? rayTargets(chosen, selected, maxTargets ?? 1, covers)
         : rays ? (shotsOk ? { combatId: chosen, ids: [...new Set(shots)], shots, ...covered } : undefined)
             : mode && selected.length && (area ? maxTargets == null || selected.length <= maxTargets : selected.length === 1)
                 ? { combatId: chosen, ids: selected, ...(area && chain ? { chain: true as const } : {}), ...covered } : undefined
@@ -120,10 +125,10 @@ export function useCombatTargets(slug: string, mode: 'strike' | 'area' | 'mentio
             </MenuItem>)}
         </TextField>)}
         {current && !rays && <>
-            <TargetGrid targets={current.targets} selected={selected} chain={chain} compact={!area || maxTargets === 1}
-                label={!area || maxTargets === 1 ? tr('Alvo', 'Target') : tr('Alvos', 'Targets')}
+            <TargetGrid targets={current.targets} selected={selected} chain={chain || distinct} compact={!area || maxTargets === 1}
+                label={distinct ? tr(`Raios · ${selected.length}/${maxTargets}`, `Rays · ${selected.length}/${maxTargets}`) : !area || maxTargets === 1 ? tr('Alvo', 'Target') : tr('Alvos', 'Targets')}
                 onPick={id => {
-                    if (!area && !selected.includes(id)) remember(id)
+                    if ((!area || distinct) && !selected.includes(id)) remember(id)
                     const ids = selected.includes(id) ? selected.filter(v => v !== id)
                         : !area || maxTargets === 1 ? [id] : [...selected, id]
                     setSelection({ combatId: chosen, ids })
@@ -132,6 +137,7 @@ export function useCombatTargets(slug: string, mode: 'strike' | 'area' | 'mentio
                 {excess
                     ? tr(`Esta magia alcança até ${maxTargets} alvo(s). Ajuste a escolha ou role sem alvo e peça a exceção ao mestre.`,
                     `This spell reaches up to ${maxTargets} target(s). Adjust the choice or roll without targets and ask the GM for an exception.`)
+                : distinct ? tr('Marque um alvo por raio. Sem alvos, a rolagem é livre.', 'Pick one target per ray. With no targets, roll freely.')
                 : chain ? tr('Escolha na ordem dos saltos, cada um a até 9 m do anterior. A cadeia acaba no primeiro sucesso crítico.',
                     'Choose in jump order, each within 30 feet of the last. The chain ends at the first critical success.')
                 : mention ? (hostile ? tr('Opcional. O app diz na hora quem resistiu; o mestre aplica o efeito.', 'Optional. The app says right away who resisted; the GM applies the effect.')
@@ -145,5 +151,8 @@ export function useCombatTargets(slug: string, mode: 'strike' | 'area' | 'mentio
     </Stack>
     /** O vínculo sem dano a aplicar: quem usa junta a defesa testada (`versus`). */
     const link = current && selected.length && !excess ? { combatId: chosen, ids: selected } : undefined
-    return { picker, targeting, names, link }
+    const limitRays = (limit: number) => {
+        if (distinct && selected.length > limit) setSelection({ combatId: chosen, ids: selected.slice(0, limit) })
+    }
+    return { picker, targeting, names, link, limitRays }
 }

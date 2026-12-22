@@ -1525,13 +1525,11 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
     // o dano da versão de 2 ou 3 ações). `null` = todos os raios da versão (Player Core pg. 318).
     const [rayChoice, setRayChoice] = useState<number | null>(null)
     const maxRays = variant?.rays ?? 1
-    const rayCount = Math.min(rayChoice ?? maxRays, maxRays)
     // Force Barrage: um destino por projétil, repetível. Mais projéteis que parcelas cabem na rolagem = rolagem livre.
     const missiles = variant?.missiles && variant.missiles.count > 1 && variant.missiles.count <= MAX_DAMAGE_PARTS ? variant.missiles : null
     // Force Bolt: acerta sozinho um alvo, como um projétil só.
     const bolt = !variant && targetRule?.family === 'missiles' && targetRule.max === 1
-    const shotMode = useMemo(() => (bolt ? { shots: 1, repeat: true, missiles: true } : missiles ? { shots: missiles.count, repeat: true, missiles: true } : { shots: rayCount, repeat: false }),
-        [bolt, missiles, rayCount])
+    const shotMode = { shots: missiles?.count ?? 1, repeat: true, missiles: true }
     // Cura ou PV temporários (Heal, Harm, Lay on Hands) nunca viram proposta de dano: num aliado, o automático
     // pediria a salvaguarda e tiraria PV. O alvo do tipo errado (morto-vivo) fica com o mestre, pelo dano manual.
     // Cura vai com os dois ramos (`targeting.heal`): o mestre decide por alvo quem é curado, ferido ou ignorado.
@@ -1541,10 +1539,13 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
     const heals = baseComponents.some((c) => c.kind !== 'damage')
     // Salvaguarda não básica (Fear): sem dano a repartir, mas o app rola por quem se defende.
     const saveKey = anySave(spell?.defense ?? undefined)
-    const targets = useCombatTargets(who.slug, healing ? 'area' : heals ? 'mention' : missiles || bolt ? shotMode : hasAttack ? (rayCount === 1 ? 'strike' : shotMode) : basic ? 'area' : spell ? 'mention' : null,
-        healOne ? healTargets(request.name, nActions) : pureHeal ? request.name.toLowerCase() === 'rebuke death' ? nActions : null
+    const targets = useCombatTargets(who.slug, healing ? 'area' : heals ? 'mention' : missiles || bolt ? shotMode : hasAttack ? (maxRays === 1 ? 'strike' : 'rays') : basic ? 'area' : spell ? 'mention' : null,
+        hasAttack && maxRays > 1 ? maxRays : healOne ? healTargets(request.name, nActions) : pureHeal ? request.name.toLowerCase() === 'rebuke death' ? nActions : null
             : targetRule?.family === 'list' || targetRule?.family === 'perTarget' ? targetRule.max : targetRule?.family === 'nonBasic' ? targetRule.max : null, targetRule?.family === 'chain',
         !healing && !heals && (hasAttack || basic || !!missiles || bolt || !!saveKey))
+    // Com um alvo, a mesma rolagem de ataque de magia simples (sem shots).
+    // Escolher menos alvos não muda a potência nem o custo da versão conjurada.
+    const rayCount = maxRays > 1 && targets.targeting ? targets.targeting.ids.length : Math.min(rayChoice ?? maxRays, maxRays)
     const versus: Versus | undefined = !targets.link || healing || heals || basic ? undefined
         : hasAttack ? { ...targets.link, against: 'ac' }
             : saveKey && request.dc ? { ...targets.link, against: 'save', defense: saveKey, dc: request.dc,
@@ -1686,7 +1687,9 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
                                 onChange={(_, v: number | null) => {
                                     if (v == null) return
                                     setChosenActions(v)
-                                    const next = castRank != null ? variantFor(request.name, castRank, v, variantOpts)?.components : null
+                                    const nextVariant = castRank != null ? variantFor(request.name, castRank, v, variantOpts) : null
+                                    targets.limitRays(nextVariant?.rays ?? 1)
+                                    const next = nextVariant?.components
                                     if (next || partsByActions(request.name)) setSelected(defaultParts(request.name, next ?? components, v))
                                 }}
                                 fullWidth
@@ -1831,7 +1834,7 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
                     )}
                     {attackParts && <SituationalNotes mods={mods} />}
                     {attackParts && <FortuneChips fortune={fortune} />}
-                    {attackParts && maxRays > 1 && (
+                    {attackParts && maxRays > 1 && !targets.targeting && (
                         <Box>
                             <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: .5 }}>
                                 {tr('Raios (um por alvo diferente)', 'Rays (one per different target)')}</Typography>
@@ -1864,7 +1867,10 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
                 mythicPoints={mythicPoints}
                 onClose={onClose}
                 disabled={(nothing && !castOnly) || !diceValid}
-                label={castOnly ? tr('Conjurar', 'Cast') : undefined}
+                label={castOnly ? tr('Conjurar', 'Cast') : attackParts && maxRays > 1
+                    ? !targets.targeting ? tr(`Rolar sem alvo · ${rayCount}`, `Roll untargeted · ${rayCount}`)
+                        : tr(`Rolar ${rayCount} ${rayCount === 1 ? 'raio' : 'raios'} · ${signed(total!)}`, `Roll ${rayCount} ${rayCount === 1 ? 'ray' : 'rays'} · ${signed(total!)}`)
+                    : undefined}
                 onRoll={(mythic) => {
                     if (spell) {
                         spellCast.cast({ name: request.name, actionsText: spell.actions, resource, via: 'roll', chosenActions: range ? nActions : undefined, traits: spell.traits })
