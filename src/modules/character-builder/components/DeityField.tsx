@@ -1,3 +1,4 @@
+import { ItemPortrait } from '../../../components/item-portraits/ItemPortrait';
 import { useContext, useEffect, useMemo, useState } from 'react';
 import { Box, MenuItem, Stack, TextField } from '@mui/material';
 import { AutoAwesomeOutlined as DeityIcon, ChevronRight as OpenIcon } from '@mui/icons-material';
@@ -22,13 +23,22 @@ const FONT: Record<string, string> = { heal: tr('Cura (heal)', 'Heal'), harm: tr
 const SANCT: Record<'holy' | 'unholy', string> = { holy: tr('Sagrado', 'Holy'), unholy: tr('Profano', 'Unholy') };
 
 const skillOf = (e: RuleEntry) => (e.deity?.skill ? SKILL_LABEL[e.deity.skill] ?? e.deity.skill : undefined);
-const weaponOf = (e: RuleEntry) => (e.deity?.favoredWeapon ?? []).map((w) => itemName(w)).join(', ') || undefined;
+const weaponOf = (e: RuleEntry) => e.deity?.favoredWeapon?.length ? e.deity.favoredWeapon.map((name, i, names) => (
+  <Box component="span" key={name} sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, verticalAlign: 'middle', mr: 0.5 }}>
+    <ItemPortrait name={name} size={24} fallback={null} />{itemName(name)}{i < names.length - 1 && ','}
+  </Box>
+)) : undefined;
+const deityMeta = (e: RuleEntry, sanct?: string) => {
+  const skill = skillOf(e);
+  const weapons = weaponOf(e);
+  return <>{skill}{skill && weapons && ' · '}{weapons}{(skill || weapons) && sanct && ' · '}{sanct}</>;
+};
 
 /** O que a divindade dá a quem a segue (Player Core pp. 35-39); a descrição completa (éditos, anátemas) vem no detalhe. */
 function deityFacts(e: RuleEntry) {
   const d = e.deity;
   if (!d) return null;
-  const rows: [string, string | undefined][] = [
+  const rows: [string, React.ReactNode][] = [
     [tr('Perícia divina', 'Divine skill'), skillOf(e)],
     [tr('Arma favorecida', 'Favored weapon'), weaponOf(e)],
     [tr('Fonte divina', 'Divine font'), (d.font ?? []).map((f) => FONT[f] ?? f).join(tr(' ou ', ' or ')) || undefined],
@@ -97,7 +107,7 @@ export function DeityField({ state, update, index, mesaRules, canEdit, required,
   const meta = custom
     ? [tr('Divindade da mesa', 'Table deity'), custom.skill ? SKILL_LABEL[custom.skill] ?? custom.skill : null, custom.weapon].filter(Boolean).join(' · ')
     : deity
-    ? [skillOf(deity), weaponOf(deity), current ? SANCT[current] : null].filter(Boolean).join(' · ') || undefined
+    ? deityMeta(deity, current ? SANCT[current] : undefined)
     : required ? tr('Sua classe serve a uma divindade: escolha uma', 'Your class serves a deity: choose one') : tr('Opcional · pré-requisito de alguns talentos', 'Optional · a prerequisite for some feats');
 
   return (
@@ -148,7 +158,7 @@ export function DeityField({ state, update, index, mesaRules, canEdit, required,
       )}
       <ContentPicker open={open && !!list} title={tr('Divindade', 'Deity')} entries={deities} value={state.origin.deity}
         onPick={choose} onClose={() => setOpen(false)} mesaRules={mesaRules} facts={(e) => deityFacts(e)}
-        secondary={(e) => [skillOf(e), weaponOf(e)].filter(Boolean).join(' · ') || undefined} />
+        secondary={(e) => deityMeta(e)} />
       <RuleDialog reading={reading} onClose={() => setReading(null)} />
     </Box>
   );

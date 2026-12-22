@@ -57,7 +57,7 @@ export interface ContentPickerProps {
   /** Fatos mecânicos no detalhe (PV, boosts, proficiências…). */
   facts?: (entry: RuleEntry) => React.ReactNode;
   /** Linha secundária da lista (traços, nível…); sem ela, os traços. */
-  secondary?: (entry: RuleEntry) => string | undefined;
+  secondary?: (entry: RuleEntry) => React.ReactNode;
   /** Pré-requisitos avaliados (talentos): ordena os elegíveis primeiro e escreve o motivo na linha. */
   prereq?: (entry: RuleEntry) => Eligibility;
   /** Selo curto na linha ("já no nível 4"). */

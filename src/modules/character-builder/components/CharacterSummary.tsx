@@ -1,3 +1,4 @@
+import { ItemPortrait } from '../../../components/item-portraits/ItemPortrait';
 import { Crest } from './Crest';
 import type { ReactNode } from 'react';
 import { Box } from '@mui/material';
@@ -161,7 +162,9 @@ export function CharacterSummary({ name, subtitle, portrait, compiled, head, ful
             <SectionHead>{tr('Golpes e magias', 'Strikes and spells')}</SectionHead>
             {strikes.map((s) => (
               <Box key={s.key} sx={{ display: 'flex', alignItems: 'center', gap: 1.25, fontSize: 14, flexWrap: 'wrap' }}>
-                <Box component="b" sx={{ flex: 1, minWidth: 140 }}>{s.display}</Box>
+                <Box component="b" sx={{ display: 'flex', alignItems: 'center', gap: 1, flex: '1 1 140px', minWidth: 0, overflowWrap: 'anywhere' }}>
+                  <ItemPortrait name={s.name} size={32} fallback={null} />{s.display}
+                </Box>
                 <Box component="span" sx={{ color: ink.secondary }}>
                   {full ? <Breakdown value={`${s.dice}${s.die}${s.damageBonus ? signed(s.damageBonus) : ''}`} label={tr(`Dano · ${s.display}`, `Damage · ${s.display}`)} parts={s.damageParts} />
                     : `${s.dice}${s.die}${s.damageBonus ? signed(s.damageBonus) : ''}`} {s.damageType}
