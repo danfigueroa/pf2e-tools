@@ -312,3 +312,4 @@ Cada lote ocupa dois painéis consecutivos em `public/spell-art`, começando pel
 - `7fa83358` amplia o catálogo compartilhado com os retratos 1801 a 1900 (Alchemical Items, Consumables).
 - `14930eb8` amplia o catálogo compartilhado com os retratos 1901 a 2000 (Consumables).
 - `fefe40b3` amplia o catálogo compartilhado com os retratos 2001 a 2100 (Consumables).
+- `91feb574` amplia o catálogo compartilhado com os retratos 2101 a 2200 (Consumables).
