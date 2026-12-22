@@ -11,6 +11,10 @@ import { isDeepStrictEqual } from 'node:util'
 
 register('./ts-loader.mjs', import.meta.url)
 
+// Este teste chama os gravadores do servidor: sem a chave, nenhum deles alcança o banco, nem se alguém rodar com `--env-file`.
+delete process.env.SUPABASE_URL
+delete process.env.SUPABASE_SECRET_KEY
+
 const serverSanitize = await import('../api/_lib/build-sanitize.js')
 const serverStore = await import('../api/_lib/build-store.js')
 const clientSanitize = await import('../src/modules/character-builder/sanitize.ts')
