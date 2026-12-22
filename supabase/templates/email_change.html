@@ -1,0 +1,14 @@
+<div style="font-family:Georgia,serif;max-width:480px;margin:auto;padding:24px;color:#2b2118">
+{{ if eq .Data.language "pt" }}
+  <h1 style="font-size:20px;color:#1f3d2b">Confirme a troca de e-mail</h1>
+  <p style="line-height:1.5">A conta vai passar de {{ .Email }} para {{ .NewEmail }}. O link chega aos dois endereços, e é preciso abrir os dois.</p>
+  <p><a href="{{ .SiteURL }}/confirmar?type=email_change&token_hash={{ .TokenHash }}" style="display:inline-block;background:#1f3d2b;color:#ffffff;padding:12px 20px;border-radius:6px;text-decoration:none">Confirmar troca</a></p>
+  <p style="font-size:14px;color:#6b5d4d">Se não foi você, não abra o link e troque a sua senha.</p>
+{{ else }}
+  <h1 style="font-size:20px;color:#1f3d2b">Confirm the email change</h1>
+  <p style="line-height:1.5">The account will move from {{ .Email }} to {{ .NewEmail }}. Both addresses get a link, and both must be opened.</p>
+  <p><a href="{{ .SiteURL }}/confirmar?type=email_change&token_hash={{ .TokenHash }}" style="display:inline-block;background:#1f3d2b;color:#ffffff;padding:12px 20px;border-radius:6px;text-decoration:none">Confirm change</a></p>
+  <p style="font-size:14px;color:#6b5d4d">If this was not you, do not open the link and change your password.</p>
+{{ end }}
+  <p style="font-size:12px;color:#6b5d4d">Dice Lair · {{ .SiteURL }}</p>
+</div>
