@@ -49,6 +49,8 @@ export const panels: string[][] = [
     ["Far Sight","Fungal Exhalation","Hedge Prison","Mad Monkeys","Moth's Supper","Painted Scout","Primal Chorus","Shadow Spy","The Four Hunters","Threefold Aspect","Tracking Mayflies","Undertow","Anchoring Air","Blood Chestnuts","Bursting Bloom","Dinosaur Form","Elemental Gift","Elephant Form","Fey Form","Hydraulic Torrent","Luring Wail","Murderous Vine","Petal Storm","Rusting Grasp","Snake Fangs"],
     ["Spike Stones","Tomorrow's Dawn","Tortoise and the Hare","Chameleon Coat","Incarnate Faerie Revelers","Lightning Storm","Moon Frenzy","Nature's Pathway","Plant Form","Spiked Carapace","Stormburst","Summon Giant","Blanket of Stars","Hag's Fruit","Nature's Reprisal","Rose's Thorns","Tree of Seasons","Call of the Quenching","Summon Stampede","Unfettered Pack","Volcanic Eruption","Clone Companion","Migration","Punishing Winds","Summon Warden of the Wild"],
     ["Whirlwind","Nature’s Enmity","One with the Land","Wrathful Storm","Dinosaur Fort","Element Embodied","Incarnate Kaiju","Nature Incarnate","Primal Herd","Primal Phenomenon","Biting Words","Connective Current","Ill Omen","Imprint Message","Join Pasts","Liberating Command","Object Reading","Phantom Pain","Soothe","Animus Mine","Blistering Invective","Cutting Insult","Paranoia","Sonata Span","Teeth to Terror"],
+    ["With Friends Like These","Burglar's Blind","Sculpt Sound","Sudden Recollection","Chroma Leach","Curse Of Verse","Haunting Spirit","Honeyed Words","Infectious Melody","Life's Flowing River","Rewrite Memory","Aberrant Form","Dreaming Potential","Ectoplasmic Expulsion","Portrait of the Artist","Psychic Outburst","Strange Geometry","Synaptic Pulse","Synesthesia","Expunge Blood","Lure Dream","Curse of the Spirit Orchestra","Orb of Twisting Fate","Possession","Visions of Danger"],
+    ["Hypnopompic Terrors","Shipwreck","Unfathomable Song","Alter Reality","Fabricated Truth","Adapt Self","Agile Feet","All-Encompassing Hunger","Ancestral Memories","Ancestral Touch","Angelic Halo","Appeal to Authority","Appearance of Wealth","Arms Of Nature","Ashen Wind","Athletic Rush","Augmented Body","Barbed Spear","Bit of Luck","Blood Infusion","Blood Ward","Bone Spear","Booming Blast","Boost Eidolon","Brain Drain"],
 ]
 
 export const aliases: Record<string, string> = {
@@ -182,5 +184,8 @@ export const aliases: Record<string, string> = {
     "Wind Walk": "Migration",
     "Nature's Enmity": "Nature’s Enmity",
     "Storm of Vengeance": "Wrathful Storm",
-    "Summon Kaiju": "Incarnate Kaiju"
+    "Summon Kaiju": "Incarnate Kaiju",
+    "Glibness": "Honeyed Words",
+    "Modify Memory": "Rewrite Memory",
+    "Arms of Nature": "Arms Of Nature"
 }
