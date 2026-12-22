@@ -40,6 +40,9 @@ export interface PrereqContext {
 /** Tipos de subclasse que o texto do pré-requisito põe depois do nome ("Giant instinct", "storm order"). */
 const SUBCLASS_WORDS = /^(.+?) (instinct|order|muse|mystery|patron|racket|bloodline|doctrine|style|way|methodology|school|cause|innovation|implement|research field|hunter['’]s edge|edge|conscious mind|subconscious mind|ikon|lesson|practice|hybrid study)$/
 
+/** Característica que o Remaster renomeou e o talento legado cita pelo nome antigo (Impassable Wall Stance, Character Guide pg. 90). */
+const RENAMED: Record<string, string> = { 'attack of opportunity': 'reactive strike' }
+
 const RANKS: Record<string, Rank> = { trained: 1, expert: 2, master: 3, legendary: 4 }
 const RANK_PT: Record<string, string> = {
     trained: tr('treinado', 'trained'), expert: tr('perito', 'expert'), master: tr('mestre', 'master'), legendary: tr('lendário', 'legendary'),
@@ -155,7 +158,7 @@ function evalOne(raw: string, ctx: PrereqContext): PrereqPart {
     // Divindade.
     if (/^(you )?(follow|worship) a deity$/.test(lower)) return ctx.deity ? { text, result: 'ok' } : { text, result: 'fail', reason: tr('precisa de uma divindade', 'needs a deity') }
     // Talento ou característica possuída, pelo nome (inclui dedicação: "Wizard Dedication").
-    if (ctx.has.has(lower)) return { text, result: 'ok' }
+    if (ctx.has.has(lower) || (RENAMED[lower] && ctx.has.has(RENAMED[lower]))) return { text, result: 'ok' }
     // Subclasse pelo nome da opção: "Giant instinct" = a opção Giant escolhida. Só aprova; não achar fica para conferir.
     const sub = SUBCLASS_WORDS.exec(lower)
     if (sub && ctx.has.has(sub[1])) return { text, result: 'ok' }
@@ -174,7 +177,12 @@ function evalOne(raw: string, ctx: PrereqContext): PrereqPart {
 /** Avalia o texto inteiro. Resultado geral: fail se alguma parte reprova; unknown se alguma não foi entendida. */
 export function evaluatePrereqs(text: string | undefined, ctx: PrereqContext): { result: PrereqResult; parts: PrereqPart[] } {
     if (!text?.trim()) return { result: 'ok', parts: [] }
-    const parts = splitParts(text).map((p) => evalOne(p, ctx))
+    // "[Fighter] Opening Stance (Fighter); [Monk] Reflexive Stance" (Master of Many Styles, Player Core pg. 150): cada classe
+    // tem o seu requisito, e só o da classe do personagem vale. Sem a classe dele na lista, seguem todos para conferir.
+    const own = (p: string) => /^\[(\w+)\]\s*(.+)$/.exec(p)
+    const all = splitParts(text)
+    const mine = all.some((p) => own(p)?.[1] === ctx.className)
+    const parts = all.filter((p) => !mine || !own(p) || own(p)![1] === ctx.className).map((p) => evalOne(mine ? own(p)?.[2] ?? p : p, ctx))
     const result: PrereqResult = parts.some((p) => p.result === 'fail') ? 'fail' : parts.some((p) => p.result === 'unknown') ? 'unknown' : 'ok'
     return { result, parts }
 }

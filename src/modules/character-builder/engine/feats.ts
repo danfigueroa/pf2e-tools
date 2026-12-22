@@ -473,6 +473,8 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
         const prereq: TakenFeat['prereq'] = { result: 'ok', parts: [] }
         taken.push({ slot, level: slotLevel, entry, kind, prereq, ...(limited ? { limited: true } : {}) })
         has.add(entry.name.toLowerCase())
+        // Talento legado sem sucessor cita o nome antigo do pré-requisito ("Power Attack" é o Vicious Swing de hoje).
+        if (entry.type === 'feat') for (const old of entry.legacyNames ?? []) has.add(old.toLowerCase())
         apply(entry, slot, slotLevel, depth, limited)
     }
 

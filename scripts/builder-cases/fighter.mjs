@@ -87,6 +87,25 @@ export default [
         },
     },
     {
+        name: 'Master of Many Styles cobra do Fighter só a Opening Stance',
+        source: 'Player Core pg. 150 (Master of Many Styles)',
+        async run(lab) {
+            const { assert, full, choose } = lab
+            const { state } = full.levels[16]
+            const style = { 'class-feat-16': await feat(lab, 'Master of Many Styles') }
+            assert.equal(failed((await choose(state, { ...style, 'class-feat-14': await feat(lab, 'Opening Stance (Fighter)') })).compiled, 'class-feat-16'), 'ok')
+            assert.equal(failed((await choose(state, { ...style, 'class-feat-14': await feat(lab, 'Whirlwind Strike') })).compiled, 'class-feat-16'), 'fail')
+        },
+    },
+    {
+        name: 'Reactive Strike vale como o Attack of Opportunity que o talento legado pede',
+        source: 'Character Guide pg. 90 (Impassable Wall Stance); Player Core pg. 136 (Reactive Strike)',
+        async run(lab) {
+            const { compiled } = await lab.choose(lab.full.levels[8].state, { 'class-feat-8': await feat(lab, 'Impassable Wall Stance') })
+            lab.assert.equal(failed(compiled, 'class-feat-8'), 'ok')
+        },
+    },
+    {
         name: 'Pain Tolerance dá resistência mental igual a metade do nível',
         source: 'Pathfinder #178: Punks in a Powderkeg pg. 79 (Pain Tolerance)',
         async run(lab) {
