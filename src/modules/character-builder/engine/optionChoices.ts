@@ -10,7 +10,9 @@ import { SKILL_KEYS } from './types'
 
 type Rule = NonNullable<RuleEntry['rules']>[number]
 type Choices = BuildState['choices']
-export interface ChoiceScope { choices: Choices; slot: string; heritage?: string }
+export interface ChoiceScope { choices: Choices; slot: string; heritage?: string
+    /** Nível em que o talento foi pego: o teto dos "Advanced …" é o de então, mesmo depois de subir (Player Core pg. 219; retreino, Player Core pg. 440). */
+    takenAt?: number }
 
 /** Escolha sem chave que não se pergunta, e quem responde por ela. */
 const ANSWERED: Record<string, string> = {

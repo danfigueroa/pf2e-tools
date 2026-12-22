@@ -380,6 +380,8 @@ const CHOOSE_EIDOLON: typeof ANY_SKILL = [{ key: 'ChoiceSet', flag: 'eidolon', c
 /** Dual Studies (Impossible Magic pg. 78): a perícia do invocador, treinada, e "at 7th level, you each become an expert". */
 const DUAL_STUDIES: typeof ANY_SKILL = [...ANY_SKILL, { ...ANY_SKILL[1], value: 'ternary(gte(@actor.level,7),2,1)' }]
 /** Efeito que a AON escreve só em texto, na forma da regra que o Foundry usa nos talentos irmãos. */
+const rankUp = (path: string, value: number) => ({ key: 'ActiveEffectLike', mode: 'upgrade', path: `system.proficiencies.${path}.rank`, value })
+const WEAPON_EXPERT: typeof ANY_SKILL = [rankUp('attacks.simple', 2), rankUp('attacks.martial', 2), rankUp('attacks.advanced', 1)]
 const FEAT_SUPPLEMENT: Record<string, NonNullable<RuleEntry['rules']>> = {
     ...EXEMPLAR_RULES,
     // Arcane Evolution e Occult Evolution (Player Core 2 pg. 153): "You become trained in one skill of your choice".
@@ -391,6 +393,13 @@ const FEAT_SUPPLEMENT: Record<string, NonNullable<RuleEntry['rules']>> = {
     'feat-6203': ANY_SKILL,
     // Animist Dedication (War of Immortals pg. 56): "Choose a single apparition from those available to the animist".
     'feat-7219': [{ key: 'ChoiceSet', flag: 'apparition', choices: { filter: ['item:tag:animist-apparition'] } }],
+    // Diverse Weapon Expert (Player Core pg. 219): simples e marciais peritas, avançadas treinadas; Diverse Armor Expert (Core Rulebook
+    // pg. 223): armaduras leves, médias e pesadas e defesa sem armadura peritas.
+    'feat-5086': WEAPON_EXPERT, 'feat-714': WEAPON_EXPERT,
+    'feat-693': ['light', 'medium', 'heavy', 'unarmored'].map((k) => rankUp(`defenses.${k}`, 2)),
+    // Ghostly Resistance (Book of the Dead pg. 47): −nível nos PV; resistência a tudo 1, 2 no 10º e 3 no 16º.
+    'feat-3498': [{ key: 'FlatModifier', selector: 'hp-per-level', value: -1 },
+        { key: 'Resistance', type: 'all-damage', value: 'ternary(gte(@actor.level,16),3,ternary(gte(@actor.level,10),2,1))' }],
     // Master Spotter do arquétipo (Player Core 2 pg. 178): "Your proficiency rank in Perception increases to master".
     'feat-6209': [{ key: 'ActiveEffectLike', mode: 'upgrade', path: 'system.perception.rank', value: 3 }],
     // Underworld Investigator (Player Core 2 pg. 107): "You become trained in Underworld Lore".
@@ -413,7 +422,7 @@ const FEAT_SUPPLEMENT: Record<string, NonNullable<RuleEntry['rules']>> = {
     'feat-8343': [{ key: 'BaseSpeed', selector: 'fly', value: '@actor.system.movement.speeds.land.value' }, { key: 'BaseSpeed', selector: 'fly', value: 20 }],
 }
 export function rulesOf(entry: RuleEntry, level: number, scope?: ChoiceScope): NonNullable<RuleEntry['rules']> {
-    const rules = catalogRules(entry, level)
+    const rules = catalogRules(entry, scope?.takenAt ?? level)
     return scope ? chosenRules(entry, rules, level, scope, itemOrigins(entry)) : rules
 }
 function catalogRules(entry: RuleEntry, level: number): NonNullable<RuleEntry['rules']> {
@@ -448,6 +457,8 @@ const SPLINTER_FAITH = tr('os quatro domínios escolhidos passam a ser os da div
 /** Talentos cujo efeito o motor não calcula e o catálogo não marca como `unsupported`. */
 const FEAT_NOTES: Record<string, string> = {
     ...BARD_NOTES, ...EXEMPLAR_NOTES, ...SUMMONER_NOTES, ...WITCH_NOTES,
+    'feat:feat-3498': tr('a resistência não vale contra força, vitalidade nem arma com a runa ghost touch, e sobe para 2, 4 ou 5 (4º, 10º e 16º) contra fonte não mágica (Book of the Dead pg. 47).',
+        'the resistance does not apply to force, vitality or a weapon with the ghost touch rune, and rises to 2, 4 or 5 (4th, 10th and 16th) against a non-magical source (Book of the Dead pg. 47).'),
     'feat:feat-477': tr('você fala e entende todos os idiomas falados; a lista de idiomas não muda (Core Rulebook pg. 165).', 'you speak and understand all spoken languages; the language list does not change (Core Rulebook pg. 165).'),
     'feat:feat-6048': tr('você fica acelerado (quickened) para sempre, com uma ação extra restrita; a Ficha não marca isso (Player Core 2 pg. 127).',
         'you are permanently quickened, with a restricted extra action; the sheet does not track it (Player Core 2 pg. 127).'),
@@ -558,7 +569,7 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
             const name = asked.options.find((o) => o.value === chosen)?.name
             if (name) has.add(name.toLowerCase())
         }
-        const rulesNow = rulesOf(entry, level, { choices: state.choices, slot, heritage: ctx.heritageName && slugOf(ctx.heritageName) })
+        const rulesNow = rulesOf(entry, level, { choices: state.choices, slot, takenAt: slotLevel, heritage: ctx.heritageName && slugOf(ctx.heritageName) })
         for (const rule of rulesNow) {
             if (rule.key === 'ChoiceSet' && typeof rule.flag === 'string' && rule.flag in answered) continue
             if (asked && rule.key === 'ChoiceSet' && rule.flag === asked.flag) continue

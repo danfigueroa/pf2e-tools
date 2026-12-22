@@ -189,4 +189,35 @@ export default [
             lab.assert.deepEqual(wrong, [])
         },
     },
+    {
+        name: 'Talento de arquétipo que sobe proficiência, PV e resistência só no texto da AON',
+        source: 'Player Core pg. 219 (Diverse Weapon Expert); Core Rulebook pg. 223 (Diverse Armor Expert); Book of the Dead pg. 47 (Ghostly Resistance)',
+        async run(lab) {
+            for (const n of [5086, 714]) {
+                const { attacks } = (await taking(lab, n, 12, {}, { cls: 'Wizard' })).compiled.proficiency
+                lab.assert.deepEqual([attacks.simple, attacks.martial, attacks.advanced], [2, 2, 1], `feat-${n}`)
+            }
+            const { defenses } = (await taking(lab, 693, 14, {}, { cls: 'Wizard' })).compiled.proficiency
+            lab.assert.deepEqual(['light', 'medium', 'heavy', 'unarmored'].map((k) => defenses[k]), [2, 2, 2, 2])
+            for (const [level, value] of [[4, 1], [10, 2], [16, 3]]) {
+                const plain = await lab.choose(await lab.blank('Fighter', level), {})
+                const ghost = await taking(lab, 3498, level)
+                lab.assert.equal(ghost.compiled.stats.hp.total, plain.compiled.stats.hp.total - level)
+                lab.assert.deepEqual(ghost.compiled.resistances, [`all damage ${value}`])
+            }
+        },
+    },
+    {
+        name: 'O teto dos "Advanced …" é a metade do nível em que o talento foi pego, não do nível atual',
+        source: 'Player Core pg. 219 (Advanced Maneuver); Player Core pg. 440 (Retraining)',
+        async run(lab) {
+            const offered = async (level) => {
+                const { compiled } = await lab.choose(await lab.blank('Wizard', level), { 'class-feat-6': feat(5085) })
+                const set = compiled.featChildren.find((c) => c.key === 'class-feat-6/choice:advancedFeat')
+                lab.assert.ok(set, 'Advanced Maneuver pede o talento')
+                return JSON.stringify(set.filter ?? set.query ?? set)
+            }
+            lab.assert.equal(await offered(20), await offered(6))
+        },
+    },
 ]

@@ -15,6 +15,8 @@ Defeitos que apareceram na auditoria de uma classe e valiam para todas. Casos em
 | Background de "treinado em A ou B" treinava as duas | Able Carter, Firebrand Follower, Blow-In e outros com uma perícia a mais | idem |
 | Saber à escolha do background ficava só em aviso | Guard, Noble, Squire, Pilgrim e cerca de 40 outros sem a vaga do Saber | Player Core pp. 86–87; Player Core 2 pp. 50–51 |
 | Talento que já vem com a escolha feita perguntava de novo | Farmhand, Deep Orc, Alloysmith: Assurance, Terrain Expertise e Specialty Crafting pendentes | Player Core pg. 86; Rage of Elements pg. 44 |
+| Os "Advanced …" de arquétipo ofereciam talento pela metade do nível atual, não do nível em que foram pegos | Advanced Maneuver do 6º liberava talento de 10º no 20º nível | Player Core pp. 219 e 440 |
+| Diverse Weapon Expert, Diverse Armor Expert e Ghostly Resistance não mudavam nada | Proficiência, PV e resistência iguais aos de antes do talento | Player Core pg. 219; Core Rulebook pg. 223; Book of the Dead pg. 47 |
 
 ## Em aberto
 
