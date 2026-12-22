@@ -33,6 +33,8 @@ export const panels: string[][] = [
     ["Leng Sting","Lifewood Cage","Love's Sacrifice","Mask of Terror","Maze of Locked Doors","Momentary Recovery","Planar Palace","Planar Seal","Pollen Pods","Power Word Blind","Prismatic Armor","Prismatic Spray","Project Image","Puppet Strings","Recall Legacy","Restore Ground","Retrocognition","Return to Essence","Reverse Gravity","Shadow Form","Shadow Raid","Spell Riposte","Telekinetic Bombardment","Time Beacon","True Target"],
     ["Vacuum","Warp Mind","All is One, One is All","Amalgamizing Leap","Antimagic Field","Arctic Rift","Boil Blood","Burning Blossoms","Clockwork Devotion","Confusing Colors","Deluge","Desiccate","Disappearance","Dream Council","Earthbreaker Stride","Earthquake","Falling Sky","Ferrous Form","Hidden Mind","Incarnate Archmage","Metallic Meteorite Glyph","Mimic Spell","Monstrosity Form","Part the Mists To Paradise","Pinpoint"],
     ["Power Word Stun","Prismatic Wall","Prying Survey","Quandary","Rainbow Fumarole","Roar Of Freedom","Stars of Another Sky","Sudden Transposition","Summon Elemental Herald","Summon Irii","Take Your Places","Uncontrollable Dance","Undermine Reality","Unrelenting Observation","Whirlpool","Astral Labyrinth","Beseech Arcanotheign","Bilocation","Call Fluxwraith","Detonate Magic","Dimensional Excision","Divinity Leech","Falling Stars","Foresight","Forest of Gates"],
+    ["Implosion","Incarnate Draconic Legion","Linnorm Sting","Magnetic Dominion","Massacre","Metamorphosis","Phantasmagoria","Pierce the Sky","Power Word Kill","Prismatic Shield","Prismatic Sphere","Proliferating Eyes","Remake Physiology","Resplendent Mansion","Summon Ancient Fleshforged","Telepathic Demand","Trim the Blight","Under Sunless Skies","Unspeakable Shadow","Upheaval","Vampiric Revelry","Cataclysm","Conquering Soldiers","Dragon Turret","Fated Confrontation"],
+    ["Freeze Time","Gate","Indestructibility","Jassim's Allegiance","Manifestation","Nullify","Planar Collision","Remake","Shadow Army","Summon Oliphaunt Of Jandelay","Veil of Broken Reality","Wish","Bane","Benediction","Beseech the Sphinx","Bless","Blessing of Vigor","Celestial Accord","Cleanse Cuisine","Concordant Choir","Curse of Recoil","Cycle of Retribution","Defended By Spirits","Detect Alignment","Detect Poison"],
 ]
 
 export const aliases: Record<string, string> = {
@@ -126,6 +128,12 @@ export const aliases: Record<string, string> = {
     "Maze": "Quandary",
     "Disjunction": "Detonate Magic",
     "Meteor Swarm": "Falling Stars",
+    "Summon Draconic Legion": "Incarnate Draconic Legion",
+    "Shapechange": "Metamorphosis",
+    "Weird": "Phantasmagoria",
+    "Time Stop": "Freeze Time",
+    "Enhance Victuals": "Cleanse Cuisine",
+    "Purify Food and Drink": "Cleanse Cuisine",
     "Neutralize Poison": "Cleanse Affliction",
     "Remove Curse": "Cleanse Affliction",
     "Remove Disease": "Cleanse Affliction",
