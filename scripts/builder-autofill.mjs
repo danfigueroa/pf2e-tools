@@ -271,7 +271,14 @@ export function makeAutofill({ list, pickerEditions, plan = {} }) {
         }
         // Magia de foco com escolha ("your choice of X or Y").
         for (const f of compiled.focus?.choices ?? []) if (!f.chosen && !choices[f.key] && f.options.length) choices[f.key] = { id: f.options[0] }
-        for (const f of (compiled.featureChoices ?? []).filter((f) => f.level <= level && !f.chosen && f.options.length)) choices[f.key] = { value: f.options[0].value }
+        // Vagas irmãs (Divine Access: magia 1, 2 e 3) não repetem a opção na mesma passada.
+        const sameFeature = new Set()
+        for (const f of (compiled.featureChoices ?? []).filter((f) => f.level <= level && !f.chosen && f.options.length)) {
+            const stem = f.key.replace(/-\d+$/, '')
+            const pick = f.options.find((o) => !sameFeature.has(`${stem}=${o.value}`)) ?? f.options[0]
+            sameFeature.add(`${stem}=${pick.value}`)
+            choices[f.key] = { value: pick.value }
+        }
         for (const s of compiled.saveChoices.filter((s) => s.level === level && !s.chosen)) choices[s.key] = { value: 'reflex' }
         for (const g of compiled.groupChoices.filter((g) => g.level === level && !g.chosen)) choices[g.key] = { value: 'sword' }
         // Escolhas filhas (ChoiceSet do talento, da herança, do antecedente): valor ou perícia, a primeira opção livre.

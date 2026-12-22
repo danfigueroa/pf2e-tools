@@ -48,6 +48,7 @@ import { grantInventoryKey, itemMatches, itemSlug, weaponFits } from './itemPred
 import { incredibleMovement, MONK_MOVES, PERFECTIONS_PATH, stanceNote, STUDENT_OF_PERFECTION, weaponRules } from './monk'
 import { DIVINE_ACCESS, DIVINE_ACCESS_SPELLS, divineAccessChoices, elementSlots, FEATURE_EFFECTS, featureChoices as featureChoicesOf, featureFeatSlots } from './featureChoices'
 import { MYSTERY_DOMAINS } from './domainSpells.gen'
+import { mysteryLore, mysterySkill } from './oracle'
 import { schoolBranchFocus, withSchoolBranch, wizardNotes } from './arcaneSchool'
 import { classChoiceSlots, SAVE_CHOICE_FEATURES, UNCOUNTED_CHOICE_TYPES } from './classChoices'
 import { SKILL_ATTRIBUTE, type CompileContext, type Compiled, type Pending, type Rank, type SkillKey, type Stat, type Warning } from './types'
@@ -643,7 +644,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         }
         const blood = bloodlineSkills(entry, state.choices)
         if (blood) return blood.map((skill) => ({ ref: `skill:${skill}`, source: entry!.name }))
-        const fixed = subclassSkill(entry) ?? waySkill(entry, state.choices, `awarded:${entry?.aon.id}`)
+        const fixed = subclassSkill(entry) ?? waySkill(entry, state.choices, `awarded:${entry?.aon.id}`) ?? mysterySkill(entry)
         if (fixed) return [{ ref: `skill:${fixed}`, source: entry!.name }]
         // Mastermind (Player Core pg. 166): "trained in Society and one of the following skills of your choice".
         const pathSkill = entry && chosenPathSkill(entry, `awarded:${entry.aon.id}`)
@@ -728,6 +729,8 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     const featKeys = [...(subclassIds.has(ELDRITCH_TRICKSTER) ? [{ key: TRICKSTER_DEDICATION, level: 1 }] : []), ...slots]
     const sources = [
         ...[['heritage', heritage], ['ancestry', ancestry]].flatMap(([key, e]) => (e && typeof e !== 'string' ? [{ key: key as string, level: 1, entry: e as RuleEntry }] : [])),
+        // O mistério da classe: a perícia dele já está nos treinos da classe (`subclassTrained`); aqui, só o Lore à escolha.
+        ...classChoices.flatMap((c) => (c.type === 'mystery' && c.chosen ? [{ key: `awarded:${rules.get(c.chosen)?.aon.id}`, level: c.level, entry: rules.get(c.chosen) }] : [])),
         ...featKeys.map(({ key, level: at }) => { const c = state.choices[key]; return { key, level: at, entry: c && 'id' in c ? rules.get(c.id) : undefined } }),
         // A ordem que a Druid Dedication escolhe (filha do slot) treina a perícia dela. A de Order Explorer não: "You don't
         // gain any of the other benefits of the order you chose" (Player Core pg. 129). A linhagem também só treina pela Sorcerer
@@ -738,11 +741,15 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             const dedication = parent && 'id' in parent && rules.get(parent.id)?.traits?.some((t) => /^dedication$/i.test(t))
             // A dedicação que outro talento concede à escolha (Multitalented, Player Core pg. 65) treina como na vaga própria.
             if (e?.traits?.some((t) => /^dedication$/i.test(t))) return [{ key: k, level: at, entry: e }]
-            return e && dedication && !SUBCLASS_DEDICATIONS[e.id] && (subclassSkill(e) || waySkill(e, state.choices, k) || bloodlineSkills(e, state.choices, key)) ? [{ key: k, level: at, entry: e }] : []
+            return e && dedication && !SUBCLASS_DEDICATIONS[e.id] && (subclassSkill(e) || mysterySkill(e) || waySkill(e, state.choices, k) || bloodlineSkills(e, state.choices, key)) ? [{ key: k, level: at, entry: e }] : []
         })),
     ]
     const featTrained = sources.flatMap(({ key, level: at, entry }): FeatTraining[] => {
         if (at > level || !entry) return []
+        // "Occultism and one Lore skill of your choice" (mistério Lore, Player Core 2 pg. 137), na classe e na Oracle Dedication.
+        const mystery = mysterySkill(entry)
+        if (mystery) return [...(cls?.name === 'Oracle' ? [] : [{ ref: `skill:${mystery}`, level: at, source: entry.name, swapKey: `${key}/choice:swap-${mystery}` }]),
+            ...(mysteryLore(entry) ? [{ ref: '', level: at, source: tr('Mistério Lore', 'Lore mystery'), loreKey: `${key}/choice:lore` }] : [])]
         // Additional Lore (Player Core pg. 252): um Lore à escolha, com aumentos próprios no 3º, 7º e 15º (FEAT_LORES).
         const featLore = entry ? featLoreGrant(entry) : undefined
         if (featLore) return [{ ref: '', level: at, source: entry!.name, loreKey: `${key}/choice:lore`, increases: featLore.increases }]
