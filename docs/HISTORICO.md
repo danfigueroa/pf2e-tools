@@ -304,3 +304,4 @@ Cada lote ocupa dois painéis consecutivos em `public/spell-art`, começando pel
 - `093319f6` amplia o catálogo compartilhado com os retratos 1001 a 1100 (Weapons).
 - `3c55d6d6` amplia o catálogo compartilhado com os retratos 1101 a 1200 (Weapons).
 - `5812db87` amplia o catálogo compartilhado com os retratos 1201 a 1300 (Weapons, Armor).
+- `59088bbf` amplia o catálogo compartilhado com os retratos 1301 a 1400 (Armor, Alchemical Items).
