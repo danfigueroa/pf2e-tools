@@ -17,6 +17,7 @@ Defeitos que apareceram na auditoria de uma classe e valiam para todas. Casos em
 | Talento que já vem com a escolha feita perguntava de novo | Farmhand, Deep Orc, Alloysmith: Assurance, Terrain Expertise e Specialty Crafting pendentes | Player Core pg. 86; Rage of Elements pg. 44 |
 | Os "Advanced …" de arquétipo ofereciam talento pela metade do nível atual, não do nível em que foram pegos | Advanced Maneuver do 6º liberava talento de 10º no 20º nível | Player Core pp. 219 e 440 |
 | Diverse Weapon Expert, Diverse Armor Expert e Ghostly Resistance não mudavam nada | Proficiência, PV e resistência iguais aos de antes do talento | Player Core pg. 219; Core Rulebook pg. 223; Book of the Dead pg. 47 |
+| Aumento de perícia depois de talento ou herança que já dá perito se perdia (Medic, Acrobat, Archaeologist, Wrestler Dedication, Skilled Human, War Mage e outros) | Medicine perita aos 2, aumento do 7º gasto nela e o rank seguia perito | Player Core pg. 29; Player Core 2 pg. 208 |
 
 ## Em aberto
 
@@ -25,3 +26,20 @@ Defeitos que apareceram na auditoria de uma classe e valiam para todas. Casos em
 - Aqueous e Summiting Dragonblood: quem já nada ou escala soma 5 pés, que o motor não calcula.
 - Guerrilla Dedication oferece as duas perícias mesmo quando só uma está destreinada, caso em que o livro manda escolher essa.
 - A segunda opção de traço da Bloodline Mutation não é perguntada: não muda número.
+
+## Aberto na Ficha Virtual
+
+Visto na auditoria e fora do Criador; o Criador exporta o dado certo, mas a Ficha não o usa.
+
+- A rajada do Kineticist rola como ataque de DES (`character-viewer/strikes.ts`), e não pela CD de classe.
+- Efeito crítico de especialização: Ruffian, Avenger, punho do Fighter, epítetos do Exemplar, e o Thaumaturge sem o implemento Weapon (`critEffects.ts`).
+- Sem contador de panache, frascos versáteis, cursebound, thralls nem das táticas do dia; sem bloco para thrall.
+- O Lore usa sempre INT (`loreCheck`), a Medicina do Chirurgeon usa SAB, e o Eclectic Skill não conta no destreinado (`checks.ts`).
+- O Spellstrike do arquétipo Spellstriker não é reconhecido, e as amps do Psychic estão pela metade (`psiAmps.ts`).
+- Só há uma CD de classe: a do arquétipo vai em aviso.
+
+## Aberto no motor
+
+- Não calculados: Quick Study, Divine Font no 19º e 20º, Weapon Supremacy, runa da Blessed Armament, limite de magias conhecidas dos arquétipos de Witch e Wizard, armaduras de impulso na CA.
+- Old-Blood Vishkanya mostra opções com o endereço cru do Foundry.
+- Talento legado e o do Remaster, e arma reimpressa em outro livro, podem aparecer os dois no seletor.
