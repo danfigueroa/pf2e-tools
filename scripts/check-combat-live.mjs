@@ -129,8 +129,9 @@ try {
     mapId = made.body.map?.id
     if (!mapId) throw new Error('mapa de teste não criado')
     await post('gm', { action: 'map-visibility', id: mapId, private: false })
+    // Os blocos de decisão do mestre valem com "Resolver sozinho" desligado (`manual`); o último liga e confere o servidor.
     // `--old`: combate começado antes de existir o `combatId`; a Iniciativa do mestre tem de dar um a ele.
-    const state = { version: 1, ...(process.argv.includes('--old') ? {} : { combatId }), round: 2, activeId: 'pa', combatants }
+    const state = { version: 1, ...(process.argv.includes('--old') ? {} : { combatId }), round: 2, activeId: 'pa', combatants, ...(holdFile ? {} : { manual: true }) }
     expect('mestre monta o encontro', (await post('gm', { action: 'encounter-save', map: mapId, state })).status, 200)
 
     if (!holdFile) {
@@ -251,6 +252,38 @@ try {
         const shot = roll({ check: { d20: 10, mod: 7, total: 17, parts: [] }, damage: { total: 5, parts: [part(5)], crit: { total: 10, note: '' } } }, { ids: ['ogro'], covers: [2], types: ['piercing'] })
         await post('a', { action: 'roll-add', roll: shot })
         expect('cobertura chega ao mestre', (await pending()).find((r) => r.id === shot.id)?.targeting.covers, [2])
+
+        console.log('Resolvida no servidor, sem a tela do mestre')
+        const row = () => must(db.from('encounters').select('state').eq('mesa', MESA).eq('map_key', mapId).single())
+        const { manual: _off, ...auto } = (await row()).state
+        await must(db.from('encounters').update({ state: { ...auto, combatants } }).eq('mesa', MESA).eq('map_key', mapId))
+        const ogreHp = async () => (await row()).state.combatants.find((c) => c.id === 'ogro').current
+        const swing = (d20, mod) => roll({ check: { d20, mod, total: d20 + mod, parts: [] }, damage: { total: 5, parts: [part(5)], crit: { total: 11, note: '' } } }, { ids: ['ogro'], types: ['piercing'] })
+        const verdictOf = async (r) => (await post('a', { action: 'roll-add', roll: r })).body.roll.verdict
+        const strikes = [swing(5, 5), swing(10, 7), swing(20, 7)]
+        expect('erro, acerto e crítico', [await verdictOf(strikes[0]), await verdictOf(strikes[1]), await verdictOf(strikes[2])].map((v) => [v.auto, v.lines[0].degree, v.lines[0].damage]), [[true, 'fail', 0], [true, 'success', 5], [true, 'critSuccess', 11]])
+        expect('PV caíram no banco', await ogreHp(), 24)
+        expect('mesma rolagem não aplica de novo', [(await post('a', { action: 'roll-add', roll: strikes[1] })).status < 500, await ogreHp()], [true, 24])
+        expect('nada fica pendente', (await pending()).filter((r) => strikes.some((x) => x.id === r.id)).length, 0)
+        const forged = swing(2, 5)
+        expect('veredito forjado é ignorado', (await verdictOf({ ...forged, verdict: { kind: 'attack', auto: true, lines: [{ name: 'Teste Ogro', degree: 'critSuccess', damage: 999 }] } })).lines[0].degree, 'fail')
+        const burst = roll(area([8]), { ids: ['ogro', 'pb'], save: 'fortitude', dc: 200, types: ['fire'] })
+        const burned = await verdictOf(burst)
+        expect('área: todos rolam e levam o dano', burned.lines.map((l) => [l.name, l.degree, l.damage]), [['Teste Ogro', 'critFail', 16], ['Teste Bia', 'critFail', 16]])
+        expect('PV da personagem no banco', (await must(db.from('character_state').select('data').eq('mesa', MESA).eq('slug', slugs.b).eq('field', 'hp').single())).data.current, 0)
+        expect('ninguém é chamado a rolar de novo', (await saves('b', { combatSaves: slugs.b })).filter((x) => x.roll_id === burst.id && !x.response).length, 0)
+        expect('mestre desfaz a área', (await post('gm', { action: 'combat-undo', key: burst.id })).body.result?.status, 'applied')
+        expect('PV do monstro voltam', await ogreHp(), 24)
+        // Dois ao mesmo tempo: o segundo relê e soma, nenhum se perde.
+        await Promise.all([swing(10, 7), swing(11, 7), swing(12, 6)].map(verdictOf))
+        expect('três golpes simultâneos somam', await ogreHp(), 9)
+        const { targeting: _t, ...bare } = roll({ use: { text: 'conjurou' } }, { ids: ['ogro'] })
+        const fear = await verdictOf({ ...bare, versus: { combatId, ids: ['ogro', 'zumbi'], against: 'save', defense: 'will', dc: 200 } })
+        expect('efeito: quem falhou na salvaguarda', [fear.kind, fear.against, fear.lines.map((l) => l.degree)], ['save', 'will', ['critFail', 'critFail']])
+        expect('jogador não recebe CA nem bônus', /"(ac|saves|bonus|dc)"/.test(JSON.stringify(fear)), false)
+        const monster = { id: `teste-live-${stamp}-v`, color: '#993333', by: 'Teste Ogro', title: 'Sopro', use: { text: 'x' }, verdict: { kind: 'save', against: 'will', lines: [{ name: 'Teste Ana', degree: 'fail' }] } }
+        keys.push(monster.id, `${monster.id}2`)
+        expect('veredito de monstro: só do mestre', [(await post('gm', { action: 'roll-add', roll: monster })).body.roll.verdict?.lines[0].degree, (await post('a', { action: 'roll-add', roll: { ...monster, id: `${monster.id}2` } })).body.roll.verdict], ['fail', undefined])
 
         console.log('Bloqueio com Escudo')
         expect('mestre pergunta à dona', (await post('gm', { action: 'combat-block-request', key: `${key}b`, target: 'pa', damage: 9, slug: slugs.a, title: 'Teste' })).status < 500, true)

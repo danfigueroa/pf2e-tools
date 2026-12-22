@@ -17,7 +17,7 @@ import {
 import { formatSpellEntry, groupLabel } from '../spellcasting'
 import { splitConditions, traitTerm } from '../ruleTerms'
 import { RuleTip } from './RuleTip'
-import type { ScaledMonster } from '../types'
+import type { ScaledAbility, ScaledMonster, ScaledSpellBlock, ScaledSpellGroup, ScaledStrike } from '../types'
 import { tr } from '../../../i18n'
 import { LightTheme } from '../../../components/LightTheme'
 
@@ -67,8 +67,35 @@ const formatDefense = (values: Record<string, number>): string =>
         .map(([type, value]) => `${translateImmunity(type)} ${value}`)
         .join(', ')
 
+/** O que a Iniciativa deixa usar direto da ficha. */
+export type MonsterUse =
+    | { kind: 'strike'; strike: ScaledStrike }
+    | { kind: 'spell'; block: ScaledSpellBlock; group: ScaledSpellGroup; name: string }
+    | { kind: 'ability'; ability: ScaledAbility }
+
+/** `can` decide o que vira botão; sem `use` (Escalar Monstro, exportação) a ficha é só leitura. */
+export interface MonsterUses { can: (use: MonsterUse) => boolean; run: (use: MonsterUse) => void }
+
 interface Props {
     monster: ScaledMonster
+    use?: MonsterUses
+}
+
+const Usable = ({ use, item, children }: { use?: MonsterUses; item: MonsterUse; children: React.ReactNode }) => {
+    if (!use?.can(item)) return <>{children}</>
+    return (
+        <Box component="span" role="button" tabIndex={0}
+            onClick={() => use.run(item)}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); use.run(item) } }}
+            sx={{
+                cursor: 'pointer', color: GREEN, fontWeight: 700, bgcolor: TRAIT_BG, border: `1px solid ${TRAIT_BORDER}`, borderRadius: '4px',
+                px: 0.75, py: 0.125, lineHeight: 1.7, boxDecorationBreak: 'clone', WebkitBoxDecorationBreak: 'clone',
+                '@media (pointer: coarse)': { py: 0.625, lineHeight: 2.4 },
+                '&:hover': { bgcolor: TRAIT_BORDER }, '&:focus-visible': { outline: `2px solid ${GREEN}`, outlineOffset: '1px' },
+            }}>
+            {children}
+        </Box>
+    )
 }
 
 /**
@@ -76,7 +103,7 @@ interface Props {
  * são a chave de busca na AON e, no caso da prosa, decisão de produto. O que se
  * traduz é o vocabulário mecânico: rótulos, traços, tipos de dano, tamanho.
  */
-export function MonsterStatBlock({ monster }: Props) {
+export function MonsterStatBlock({ monster, use }: Props) {
     const { source } = monster
     const statblock = source.statblock
     // As habilidades vêm do resultado da escala, não da ficha original: as CDs
@@ -206,7 +233,7 @@ export function MonsterStatBlock({ monster }: Props) {
                         <Box component="span" sx={{ color: GOLD_DEEP, fontWeight: 700 }}>
                             {actionGlyph(strike.actions) || '◆'}
                         </Box>{' '}
-                        {strike.name} {mod(strike.bonus)}
+                        <Usable use={use} item={{ kind: 'strike', strike }}>{strike.name} {mod(strike.bonus)}</Usable>
                         {strike.traits.length > 0 && (
                             <Box component="span" sx={{ color: MUTED }}>
                                 {' ('}
@@ -257,8 +284,8 @@ export function MonsterStatBlock({ monster }: Props) {
                                 {group.spells.map((entry, e) => (
                                     <Box component="span" key={`${entry.name}-${e}`}>
                                         {e > 0 ? ', ' : ''}
-                                        <RuleTip name={entry.name} kind="spell">
-                                            {formatSpellEntry(entry)}
+                                        <RuleTip name={entry.name} kind="spell" plain={!!use}>
+                                            <Usable use={use} item={{ kind: 'spell', block, group, name: entry.name }}>{formatSpellEntry(entry)}</Usable>
                                         </RuleTip>
                                     </Box>
                                 ))}
@@ -287,8 +314,8 @@ export function MonsterStatBlock({ monster }: Props) {
                             <Typography key={i} variant="body2" sx={{ mb: 0.5 }}>
                                 {/* "Grab", "Ferocity" e afins vêm da AON só com nome e
                                     ação: a regra inteira mora na caixinha. */}
-                                <RuleTip name={ability.name} kind="creature-ability">
-                                    <Label>{ability.name}</Label>
+                                <RuleTip name={ability.name} kind="creature-ability" plain={!!use?.can({ kind: 'ability', ability })}>
+                                    <Usable use={use} item={{ kind: 'ability', ability }}><Label>{ability.name}</Label></Usable>
                                 </RuleTip>
                                 {ability.actions && (
                                     <Box component="span" sx={{ color: GOLD_DEEP, fontWeight: 700 }}> {actionGlyph(ability.actions)}</Box>

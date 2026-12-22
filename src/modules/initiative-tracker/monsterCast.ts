@@ -1,8 +1,7 @@
 // Magias e habilidades de monstro como rolagem de dano. A Iniciativa publica (`monsterFeedRoll`) e aplica. O que não dá para ler com segurança
 // (dano por grau, tipo sem nome canônico, salvaguarda não básica) fica fora da lista e segue pelo dano manual.
 import type { SpellDescription } from '../../pathbuilder/types'
-import type { CastFamily } from '../../dice/castPlan'
-import { basicDefense, type Targeting } from '../../dice/targeting'
+import { anySave, basicDefense, type Targeting } from '../../dice/targeting'
 import { energyChoice } from '../../dice/perTargetSpells'
 import { spellTargetRule } from '../../dice/spellRules'
 import { tr } from '../../i18n'
@@ -10,10 +9,10 @@ import { actionRange, variantFor } from '../character-viewer/actionVariants'
 import { defaultParts, skipsSave } from '../character-viewer/castParts'
 import type { ConditionModifiers } from '../character-viewer/conditions'
 import { damageComponents, formatValue, scaleSpell, type ScaledComponent } from '../character-viewer/heightening'
-import type { ScaledAbility, ScaledSpellBlock } from '../monster-scaler/types'
+import type { ScaledAbility, ScaledSpellBlock, ScaledSpellGroup } from '../monster-scaler/types'
 import { canonicalDamageType, DAMAGE_TYPES, type DamageType } from './defenses'
 import { parseFormula, rollFormulaDetailed, rollMemorial } from './dice'
-import type { DamageProposal } from './monsterAttack'
+import type { DamageProposal, MonsterEffect } from './monsterAttack'
 
 type Save = NonNullable<Targeting['save']>
 
@@ -41,22 +40,51 @@ export interface MonsterCast {
 
 export interface MonsterSpell { name: string; rank: number; dc: number | null; attack: number | null }
 
-const DAMAGE_FAMILIES: ReadonlySet<CastFamily> = new Set(['single', 'rays', 'missiles', 'list', 'area', 'chain', 'overlap'])
 const isHarm = (name: string) => name.trim().toLowerCase() === 'harm'
 
-/** As magias da ficha que podem virar proposta de dano. Constante, ritual e grupo sem rank lido ficam de fora. */
-export function monsterSpells(blocks: readonly ScaledSpellBlock[]): MonsterSpell[] {
-    const seen = new Set<string>()
-    return blocks.filter(b => b.kind !== 'ritual' && (b.dc !== null || b.attack !== null)).flatMap(b => b.groups
-        .filter(g => g.kind !== 'constant' && !g.label && g.rank > 0)
-        .flatMap(g => g.spells.flatMap(({ name }) => {
-            const rule = spellTargetRule(name, g.rank)
-            if (!rule || !(DAMAGE_FAMILIES.has(rule.family) || isHarm(name))) return []
-            const key = [name.toLowerCase(), g.rank, b.dc, b.attack].join('|')
-            if (seen.has(key)) return []
-            seen.add(key)
-            return [{ name, rank: g.rank, dc: b.dc, attack: b.attack }]
-        })))
+/** Uma magia da ficha pronta para conjurar. `null` = constante (já está valendo) ou ritual. */
+export const monsterSpell = (block: ScaledSpellBlock, group: ScaledSpellGroup, name: string): MonsterSpell | null =>
+    block.kind === 'ritual' || group.kind === 'constant' ? null : { name, rank: group.rank, dc: block.dc, attack: block.attack }
+
+/**
+ * A magia como efeito: a salvaguarda da linha Defense, básica ou não, ou a única que o texto cita (Hallucination). Sem
+ * nenhuma, fica para o mestre escolher.
+ */
+export function monsterSpellEffect(spell: MonsterSpell, text: SpellDescription | null): MonsterEffect {
+    const key = anySave(text?.defense) ?? (text ? saveInText(text.description) : undefined)
+    return {
+        name: spell.name, spell: true, notes: spell.rank > 0 ? [`rank ${spell.rank}`] : [],
+        ...(key && spell.dc !== null ? { save: { key, dc: spell.dc } } : {}),
+        // Traço incapacitation: a magia vale para quem tem até o dobro do círculo de nível.
+        ...((text?.traits ?? []).some(t => t.toLowerCase() === 'incapacitation') ? { incap: 2 * spell.rank } : {}),
+    }
+}
+
+const SAVE_NAMES: ReadonlyArray<[Save, RegExp]> = [
+    ['fortitude', /\bfortitude sav|\bsalvaguarda (?:básica )?de fortitude|\bteste de (?:resistência de )?fortitude/i],
+    ['reflex', /\breflex sav|\bsalvaguarda (?:básica )?de reflexos?|\bteste de (?:resistência de )?reflexos?/i],
+    ['will', /\bwill sav|\bsalvaguarda (?:básica )?de vontade|\bteste de (?:resistência de )?vontade/i],
+]
+/** A única salvaguarda que a prosa cita, nas duas línguas; duas diferentes = o mestre escolhe. */
+function saveInText(text: string): Save | undefined {
+    const found = SAVE_NAMES.filter(([, re]) => re.test(text))
+    return found.length === 1 ? found[0][0] : undefined
+}
+
+const ANY_SAVE = /\bDC\s*(\d+)\s+(?:basic\s+)?(Reflex|Fortitude|Will)\b/gi
+
+/**
+ * A habilidade como efeito: a salvaguarda dita com a CD ("a DC 32 Will save"), quando há uma só. Frightful Presence vem só
+ * com a CD e é Vontade. `level` = o do monstro, limite do incapacitation.
+ */
+export function monsterAbilityEffect(ability: Pick<ScaledAbility, 'name' | 'text' | 'traits'>, level: number): MonsterEffect {
+    const saves = new Map([...ability.text.matchAll(ANY_SAVE)].map(m => [`${m[1]} ${m[2].toLowerCase()}`, { key: m[2].toLowerCase() as Save, dc: Number(m[1]) }]))
+    const fright = /^frightful presence$/i.test(ability.name.trim()) ? /\bDC\s*(\d+)/i.exec(ability.text) : null
+    const save = saves.size === 1 ? [...saves.values()][0] : !saves.size && fright ? { key: 'will' as const, dc: Number(fright[1]) } : undefined
+    return {
+        name: ability.name, notes: [], ...(save ? { save } : {}),
+        ...(ability.traits.some(t => t.toLowerCase() === 'incapacitation') ? { incap: level } : {}),
+    }
 }
 
 const actionsNote = (n: number) => (n === 1 ? tr('1 ação', '1 action') : tr(`${n} ações`, `${n} actions`))
@@ -200,9 +228,9 @@ export function monsterAbilityCasts(ability: Pick<ScaledAbility, 'name' | 'text'
 }
 
 /** As condições do monstro (Amedrontado, Estupefato) no ataque mágico e na CD. */
-export const withCastModifiers = (cast: MonsterCast, mods: Pick<ConditionModifiers, 'total'>): MonsterCast => ({
+export const withCastModifiers = <T extends MonsterCast | MonsterEffect>(cast: T, mods: Pick<ConditionModifiers, 'total'>): T => ({
     ...cast,
-    ...(cast.attack !== undefined ? { attack: cast.attack + mods.total.attackSpell } : {}),
+    ...('attack' in cast && cast.attack !== undefined ? { attack: cast.attack + mods.total.attackSpell } : {}),
     ...(cast.save ? { save: { ...cast.save, dc: cast.save.dc + (cast.spell ? mods.total.spellDc : mods.total.classDc) } } : {}),
 })
 

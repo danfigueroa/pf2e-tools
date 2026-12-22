@@ -53,6 +53,25 @@ const canonical = (value: unknown): string => JSON.stringify(value, (_k, v: unkn
         ? Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
         : v)
 
+/**
+ * O dano que o servidor aplicou sozinho enquanto este aparelho tinha uma edição por subir. Se a nuvem só mudou os PV de
+ * monstros desde a base, junta: a edição daqui fica e cada monstro recebe a diferença. `null` = mudou outra coisa.
+ */
+export function mergeCloudDamage(base: EncounterState, local: EncounterState, cloud: EncounterState): EncounterState | null {
+    const bare = (s: EncounterState) => canonical({ ...s, combatants: s.combatants.map(c => c.kind === 'npc' ? { ...c, current: 0, temp: 0 } : c) })
+    if (bare(base) !== bare(cloud)) return null
+    const old = new Map(base.combatants.map(c => [c.id, c]))
+    const now = new Map(cloud.combatants.map(c => [c.id, c]))
+    return { ...local, combatants: local.combatants.map(c => {
+        const from = old.get(c.id)
+        const to = now.get(c.id)
+        if (c.kind !== 'npc' || from?.kind !== 'npc' || to?.kind !== 'npc') return c
+        const current = Math.max(0, Math.min(c.maxHp, c.current + to.current - from.current))
+        const temp = Math.max(0, c.temp + to.temp - from.temp)
+        return current === c.current && temp === c.temp ? c : { ...c, current, temp }
+    }) }
+}
+
 interface Sync {
     mapId: string | null
     /** Já conferiu com a nuvem: a partir daqui as mudanças sobem. */
@@ -173,6 +192,15 @@ export function useEncounterCloud(
                 return
             }
             const next = sanitizeEncounter(cloud.state)
+            const merged = s.ready && dirty ? mergeCloudDamage(sanitizeEncounter(JSON.parse(s.lastJson)), local, next) : null
+            if (merged) {
+                // A nuvem vira a base; a edição daqui, já com o dano, sobe pelo efeito de sempre.
+                s.lastJson = JSON.stringify(next)
+                saveEncounterSync(target, { cloudAt: cloud.updatedAt, dirty: true })
+                if (JSON.stringify(merged) === localJson) await push(target, local)
+                else dispatch({ type: 'hydrate', state: merged })
+                return
+            }
             if (dirty && !isEmpty(local) && canonical(local) !== canonical(next)) replacedRef.current(local, target)
             adopt(target, next, cloud.updatedAt)
         } finally {
@@ -182,7 +210,7 @@ export function useEncounterCloud(
                 void reconcile(s.mapId)
             }
         }
-    }, [adopt, push])
+    }, [adopt, push, dispatch])
     reconcileRef.current = reconcile
 
     // Trocou de mapa (ou abriu a página): sobe o que ficou pendente do anterior e

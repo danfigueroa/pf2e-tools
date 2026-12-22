@@ -14,23 +14,21 @@
 // AON, pela mesma razão que `pcFromBuild` não guarda o `BuildInfo` inteiro. O
 // componente só existe enquanto aberto, e reabrir bate no cache — instantâneo.
 
-import { mapPenalty, rollableStrike, strikeModifiers, strikeRiders, type MonsterActions } from '../monsterAttack'
-import type { Cover } from '../resolution'
+import { rollableStrike, usableAbility, type MonsterActions } from '../monsterAttack'
 import type { ConditionModifiers } from '../../character-viewer/conditions'
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { Alert, Box, Button, MenuItem, TextField, CircularProgress, Stack, Typography } from '@mui/material'
+import { Alert, Box, Button, CircularProgress, Stack, Typography } from '@mui/material'
 import { OpenInNew as LinkIcon } from '@mui/icons-material'
 import { ink } from '../../../theme'
 import { fetchMonster } from '../../../services/monster'
 import { scaleMonster } from '../../monster-scaler/scaling'
-import { MonsterStatBlock } from '../../monster-scaler/components/MonsterStatBlock'
+import { MonsterStatBlock, type MonsterUse, type MonsterUses } from '../../monster-scaler/components/MonsterStatBlock'
 import type { ScaledMonster } from '../../monster-scaler/types'
 import type { NpcCombatant } from '../types'
 import { tr } from '../../../i18n'
 
-// O leitor de magias (elevação, ações variáveis) só desce quando o mestre abre a ficha de um monstro em combate.
-const signed = (n: number) => (n >= 0 ? `+${n}` : `−${-n}`)
-const MonsterCastPanel = lazy(() => import('./MonsterCastPanel'))
+// O leitor de magias (elevação, ações variáveis) só desce quando o mestre clica em algo da ficha.
+const MonsterUseDialog = lazy(() => import('./MonsterUseDialog'))
 
 interface Props {
     actions?: MonsterActions
@@ -43,9 +41,9 @@ interface Props {
 }
 
 export function CombatantSheet({ npc, aonName, modified, mods, actions }: Props) {
-    const [target, setTarget] = useState('')
-    const [map, setMap] = useState(0)
-    const [cover, setCover] = useState<Cover>(0)
+    const [using, setUsing] = useState<{ use: MonsterUse; n: number } | null>(null)
+    /** Os últimos alvos: o próximo clique já os traz marcados. */
+    const [last, setLast] = useState<string[]>([])
     const [monster, setMonster] = useState<ScaledMonster | null>(null)
     const [failed, setFailed] = useState(false)
 
@@ -92,33 +90,23 @@ export function CombatantSheet({ npc, aonName, modified, mods, actions }: Props)
         )
     }
 
-    const strikes = monster.strikes.filter(rollableStrike)
-    const chosen = actions?.targets.some(t => t.id === target) ? target : ''
+    const uses: MonsterUses | undefined = actions && {
+        can: (u) => u.kind === 'strike' ? rollableStrike(u.strike)
+            : u.kind === 'spell' ? u.block.kind !== 'ritual' && u.group.kind !== 'constant'
+                : usableAbility(u.ability),
+        run: (use) => setUsing((prev) => ({ use, n: (prev?.n ?? 0) + 1 })),
+    }
     return (
         <Box sx={{ mt: 1 }}>
-            {actions && strikes.length > 0 && <Stack spacing={1} sx={{ py: 1 }}>
-                <TextField select size="small" label={tr('Alvo do golpe', 'Strike target')} value={chosen} onChange={e => setTarget(e.target.value)}>
-                    {actions.targets.map(t => <MenuItem key={t.id} value={t.id}>{t.name}</MenuItem>)}
-                </TextField>
-                <TextField select size="small" label={tr('Penalidade de ataques múltiplos', 'Multiple attack penalty')} value={map} onChange={e => setMap(Number(e.target.value))}>
-                    <MenuItem value={0}>{tr('1º ataque', '1st attack')}</MenuItem>
-                    <MenuItem value={1}>{tr('2º ataque (−5, ágil −4)', '2nd attack (−5, agile −4)')}</MenuItem>
-                    <MenuItem value={2}>{tr('3º ataque ou mais (−10, ágil −8)', '3rd attack or later (−10, agile −8)')}</MenuItem>
-                </TextField>
-                <TextField select size="small" label={tr('Cobertura do alvo', 'Target\'s cover')} value={cover} onChange={e => setCover(Number(e.target.value) as Cover)}>
-                    <MenuItem value={0}>{tr('Sem cobertura', 'No cover')}</MenuItem>
-                    <MenuItem value={1}>{tr('Parcial (+1 na CA)', 'Lesser (+1 to AC)')}</MenuItem>
-                    <MenuItem value={2}>{tr('Padrão (+2 na CA)', 'Standard (+2 to AC)')}</MenuItem>
-                    <MenuItem value={4}>{tr('Maior (+4 na CA)', 'Greater (+4 to AC)')}</MenuItem>
-                </TextField>
-                <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-                    {strikes.map((strike, i) => <Button key={i} variant="outlined" disabled={!chosen}
-                        onClick={() => { actions.attack(chosen, strike, map, cover); setCover(0) }}>
-                        {tr('Rolar', 'Roll')} · {strike.name} {signed(strike.bonus + mapPenalty(strike, map) + strikeModifiers(strike, mods).attack)} · {[strike.damageFormula, ...strikeRiders(strike.damage?.riders).parts.map(p => p.formula)].join(' + ')}
-                    </Button>)}
-                </Box>
-            </Stack>}
-            {actions && <Suspense fallback={null}><MonsterCastPanel monster={monster} actions={actions} /></Suspense>}
+            {uses && (
+                <Typography variant="body2" sx={{ py: 1, color: ink.secondary }}>
+                    {tr('Clique num golpe, magia ou habilidade da ficha para usar em alguém.', 'Click a strike, spell or ability on the sheet to use it on someone.')}
+                </Typography>
+            )}
+            {actions && using && <Suspense fallback={null}>
+                <MonsterUseDialog key={using.n} use={using.use} level={monster.level} mods={mods} actions={actions} last={last} onLast={setLast}
+                    onClose={() => setUsing(null)} />
+            </Suspense>}
             {/* A ficha é a REFERÊNCIA publicada, não o estado vivo: ela traz a
                 CA impressa, enquanto o cartão acima mostra a CA já com as
                 condições. Enquanto não há condição os dois números são o mesmo
@@ -130,7 +118,7 @@ export function CombatantSheet({ npc, aonName, modified, mods, actions }: Props)
                 <Typography variant="caption" sx={{ display: 'block', mb: 0.5, color: ink.secondary }}>
                     {tr('Números publicados da AON — os do cartão acima já contam as condições ativas.', 'AON\'s published numbers — the card above already counts the active conditions.')}</Typography>
             )}
-            <MonsterStatBlock monster={monster} />
+            <MonsterStatBlock monster={monster} use={uses} />
         </Box>
     )
 }

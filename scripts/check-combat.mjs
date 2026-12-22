@@ -69,7 +69,7 @@ const query = () => combatTargets(mesa, player.slug, false)
 assert.deepEqual(await query(), [])
 assert.equal((await combatTargets(mesa, player.slug, true)).length, 1)
 await setMapPrivate(mesa, board.id, false)
-assert.deepEqual((await query())[0].targets[1], { id: old.id, name: old.name })
+assert.deepEqual((await query())[0].targets[1], { id: old.id, name: old.name, foe: true })
 assert.deepEqual(await combatTargets('casa-do-gordo', player.slug, true), [])
 assert.deepEqual(await combatTargets(mesa, 'teste-ausente', false), [])
 await writeEncounter(mesa, '', { ...encounter, combatId: crypto.randomUUID() })
@@ -136,12 +136,30 @@ console.log('Golpe da criatura OK')
 
     const block = (names) => [{ kind: 'innate', dc: 30, attack: 22, groups: [{ kind: 'rank', rank: 6, label: null, spells: names.map(name => ({ name, note: null })) },
         { kind: 'constant', rank: 6, label: null, spells: [{ name: 'Fireball', note: null }] }] }]
-    // Medo (grau a grau) e cura não entram; constante não se conjura.
-    assert.deepEqual(M.monsterSpells(block(['Fireball', 'Fear', 'Heal', 'Harm', 'Chain Lightning'])).map(s => s.name), ['Fireball', 'Harm', 'Chain Lightning'])
+    // Toda magia da ficha se conjura (a da False Hydra também), menos a constante e o ritual.
+    const spellOf = (name) => { const [b] = block([name]); return M.monsterSpell(b, b.groups[0], name) }
+    assert.deepEqual(spellOf('Fear'), { name: 'Fear', rank: 6, dc: 30, attack: 22 })
+    assert.equal(M.monsterSpell(block(['x'])[0], block(['x'])[0].groups[1], 'Fireball'), null)
+    assert.equal(M.monsterSpell({ ...block(['x'])[0], kind: 'ritual' }, block(['x'])[0].groups[0], 'x'), null)
+    // Sem dano repartível: a salvaguarda da linha Defense ou a única do texto; incapacitation vale até o dobro do círculo.
+    const effectOf = (rest) => M.monsterSpellEffect(spellOf('Dominate'), { name: 'x', description: 'x', traits: [], ...rest })
+    assert.deepEqual(effectOf({ defense: 'Vontade', traits: ['incapacitation'] }), { name: 'Dominate', spell: true, notes: ['rank 6'], save: { key: 'will', dc: 30 }, incap: 12 })
+    assert.equal(effectOf({ description: 'Creatures can attempt a Will save to disbelieve.' }).save.key, 'will')
+    assert.equal(effectOf({ description: 'attempts a Will save, then a Fortitude save.' }).save, undefined)
+    assert.equal(effectOf({}).save, undefined)
+    const trait = (name, text, traits = []) => M.monsterAbilityEffect({ name, text, traits }, 13)
+    assert.deepEqual(trait('Inaudible Song', '120 feet. Each creature in the aura attempts a DC 32 Will save.').save, { key: 'will', dc: 32 })
+    assert.deepEqual(trait('Frightful Presence', '90 feet, DC 35').save, { key: 'will', dc: 35 })
+    assert.equal(trait('Improved Grab', 'Large or smaller creature, Escape DC 34.').save, undefined)
+    assert.equal(trait('Petrify', 'DC 30 Fortitude save', ['Incapacitation']).incap, 13)
+    assert.deepEqual(M.withCastModifiers(trait('Song', 'a DC 32 Will save'), { total: { classDc: -1 } }).save, { key: 'will', dc: 31 })
+    const { usableAbility } = await import('../src/modules/initiative-tracker/monsterAttack.ts')
+    assert.deepEqual([['Two Actions', 'x'], [null, 'a DC 32 Will save'], [null, '90 feet, DC 35'], [null, 'Escape DC 34.'], [null, 'She senses minds.']]
+        .map(([actions, text]) => usableAbility({ actions, text })), [true, true, true, false, false])
     const part = (types, count, faces, id = 0) => ({ id, kind: 'damage', formula: `${count}d${faces}`, types, persistent: false, count, faces, flat: 0, nth: 0, occurrences: 1 })
     const text = (components, rest) => ({ name: 'x', level: 6, description: 'x', scaling: { components, rules: [] }, heightenedEntries: [], actions: 'Two Actions', traits: [], ...rest })
     const cast = (name, t, actions = null, missiles, type) => {
-        const s = M.monsterSpells(block([name]))[0]
+        const s = spellOf(name)
         return M.monsterSpellCast(s, t, actions, M.spellParts(s, t, actions).on, missiles, type)
     }
     const bolt = cast('Chain Lightning', text([part(['electricity'], 8, 12)], { defense: 'Reflexos básico' }))
@@ -163,7 +181,7 @@ console.log('Golpe da criatura OK')
     const feed = monsterFeedRoll(p, [{ name: 'Ana', degree: 'critSuccess', damage: 0 }])
     assert.deepEqual([feed.targeting, feed.slug, feed.sub], [undefined, undefined, 'salvaguarda básica: Reflexos'])
     assert.ok(!/\b(CD|DC)\b/.test(JSON.stringify(feed)), 'a CD do monstro não vai à mesa')
-    assert.ok(/sucesso crítico/.test(feed.note) && !/acerto/.test(feed.note))
+    assert.deepEqual(feed.verdict, { kind: 'save', lines: [{ name: 'Ana', degree: 'critSuccess', damage: 0 }], against: 'reflex' })
     // Pedido de salvaguarda: sem banco, a rota não pede nada e o mestre rola.
     const { isEncounterRequest, handleEncounterRequest } = await import('../api/_lib/encounter-handler.js')
     const ask = { action: 'combat-save-request', key: p.id, title: 'x', save: 'reflex', dc: 30, targets: [{ id: 'a', slug: 'teste-a' }] }
@@ -272,7 +290,10 @@ for (const [names, family, support] of [
     // O dano depende de quem é o alvo.
     [['Lay on Hands', 'Heartbolt', 'Quench', 'Hallowed Ground', 'Call the Ten', 'Remember the Lost'], 'perTarget', 'assisted'],
     [['Moonlight Ray'], 'single', 'assisted'],
-    [['Stormburst', 'Fiendish Rift', 'Interstellar Void'], 'nonBasic', 'assisted'],
+    [['Fiendish Rift', 'Interstellar Void', 'Mirecloak', 'Crisis of Faith', 'Warp Mind', 'Dominate'], 'nonBasic', 'assisted'],
+    // "Will" na linha Defense, dano da básica no texto: lidas uma a uma (`BASIC_CHECKED`).
+    [['Stormburst', 'Phantasmal Calamity'], 'area', 'auto'],
+    [['Daze', 'Vision of Death'], 'list', 'auto'],
     [['Resist Energy', 'Prestidigitation', 'Enlarge'], 'utility', undefined],
 ]) for (const name of names) {
     const r = spell(name)
@@ -451,7 +472,8 @@ console.log('Revisão por raio e tipos por parcela OK')
     assert.ok(autoResolve(strike(['g'], 12, 25), withGolem, 'c1').ok)
     // Ocultação, alvo caído, outro combate, tipo desconhecido, salvaguarda básica: revisão.
     assert.ok(!autoResolve(strike(['c'], 12, 25), views, 'c1').ok)
-    assert.ok(!autoResolve(strike(['d'], 12, 25), views, 'c1').ok)
+    assert.deepEqual(autoResolve(strike(['d'], 12, 25), views, 'c1').entries, [], 'monstro caído: a rolagem vale, sem PV a tirar')
+    assert.ok(!autoResolve(strike(['d'], 12, 25), new Map([['d', view('d', { current: 0, combatant: { id: 'd', kind: 'pc', name: 'D', ac: 20, immunities: [] } })]]), 'c1').ok)
     assert.ok(!autoResolve(strike(['a'], 12, 25), views, 'c2').ok)
     assert.ok(!autoResolve(strike(['a'], 12, 25, 'untyped'), views, 'c1').ok)
     assert.ok(!autoResolve({ id: 'f', targeting: { combatId: 'c1', ids: ['a'], save: 'reflex', dc: 20, damageType: 'fire' },
@@ -596,8 +618,9 @@ console.log('Revisão por raio e tipos por parcela OK')
     for (const clean of [sanitizeTableRoll(roll), sanitizeRoll(roll)]) {
         assert.ok(clean, 'feed aceita o ataque de monstro')
         assert.equal(clean.check.mod, 8); assert.equal(clean.slug, undefined); assert.equal(clean.targeting, undefined)
-        assert.match(clean.note, /Ana \((acerto|hit)\): −6 (PV|HP)/)
     }
+    assert.deepEqual(roll.verdict, { kind: 'attack', lines: [{ name: 'Ana', degree: 'success', damage: 6 }] })
+    assert.equal(sanitizeRoll(roll).verdict, undefined, 'o veredito só entra pelo servidor ou pelo mestre')
     // Erro não mostra dano; acerto não anuncia crítico; o crítico dobrado mostra o número que vale.
     const shown = (degree) => monsterFeedRoll(attack, [{ name: 'Ana', degree }])
     assert.equal(shown('fail').damage, undefined)
@@ -724,4 +747,84 @@ console.log('Revisão por raio e tipos por parcela OK')
     const kept = sanitizeEncounter({ version: 1, combatants: [{ ...npc, saveUpgrades: [...evasion, { name: 1 }] }] }).combatants[0]
     assert.deepEqual(kept.saveUpgrades, evasion)
     console.log('Evasion de criatura OK')
+}
+
+{
+    // O servidor resolve na hora (o mesmo pacote que `api/_lib/combat-auto.js` carrega).
+    const S = await import('../api/_lib/combat-engine.gen.js')
+    const { sanitizeRoll, sanitizeVerdict } = await import('../api/_lib/roll-store.js')
+    const V = await import('../src/dice/verdict.ts')
+    const { sanitizeTableRoll } = await import('../src/dice/tableRoll.ts')
+    const hydra = { ...npcFromCreature({ name: 'False Hydra', hp: 520, ac: 34, level: 13, saves: { fort: 28, ref: 20, will: 26 } }), id: 'hydra',
+        saveUpgrades: [{ name: 'Mythic Resilience', save: 'will', flags: 'b' }] }
+    const fight = { ...first, combatants: [hydra], activeId: 'hydra' }
+    const base = { at: 1, by: 'Eldarion', slug: 'teste-eldarion', color: '#aa0000', title: 'Longsword' }
+    const strike = (d20, mod) => ({ ...base, id: 'r1', check: { d20, mod, total: d20 + mod, parts: [], mythic: false },
+        damage: { total: 11, parts: [{ label: '1d8+4', total: 11, flat: 4, dice: [{ faces: 8, value: 7 }] }], crit: { total: 22, note: '×2' } },
+        targeting: { combatId: first.combatId, ids: ['hydra'], damageType: 'slashing' } })
+    const run = (roll, state = fight, die = () => 10) => S.resolveRoll({ roll, encounter: state, slices: {}, die })
+    for (const [d20, mod, degree, damage] of [[10, 20, 'fail', 0], [14, 20, 'success', 11], [20, 14, 'critSuccess', 22], [15, 29, 'critSuccess', 22], [1, 10, 'critFail', 0]]) {
+        const { verdict, impacts } = run(strike(d20, mod))
+        assert.deepEqual(verdict, { kind: 'attack', lines: [{ name: 'False Hydra', degree, damage }], auto: true })
+        assert.equal(impacts[0].changes.length, damage ? 1 : 0)
+        if (damage) assert.deepEqual(impacts[0].changes[0].after, { current: 520 - damage, temp: 0 })
+        const text = V.verdictText(verdict, verdict.lines[0], strike(d20, mod))
+        assert.match(text, { fail: /^Ataque 30 errou False Hydra$/, success: /^Ataque 34 acertou False Hydra$/, critSuccess: /CRÍTICO/, critFail: /errou/ }[degree])
+        assert.ok(!/CA 34|CA:/.test(text + JSON.stringify(verdict)), 'a CA não vai à mesa')
+    }
+    // Aplicação desligada: só o grau, sem mexer em PV. Outro combate ou alvo que saiu: nada.
+    assert.deepEqual(run(strike(14, 20), { ...fight, manual: true }), { verdict: { kind: 'attack', lines: [{ name: 'False Hydra', degree: 'success' }] }, impacts: [] })
+    assert.equal(run(strike(14, 20), { ...fight, combatId: crypto.randomUUID() }).verdict, null)
+    assert.equal(run(strike(14, 20), { ...fight, combatants: [] }).verdict, null)
+    // Salvaguarda de efeito (Fear): Vontade 26 + 10 = 36 contra CD 40 falha, e a Mythic Resilience sobe um grau.
+    const fear = (extra) => ({ ...base, id: 'r2', title: 'Fear', use: { text: 'x' }, versus: { combatId: first.combatId, ids: ['hydra'], against: 'save', defense: 'will', dc: 40, ...extra } })
+    const saved = run(fear()).verdict
+    assert.deepEqual(saved, { kind: 'save', lines: [{ name: 'False Hydra', degree: 'success' }], against: 'will' })
+    assert.equal(V.verdictText(saved, saved.lines[0], fear()), 'False Hydra passou no teste de Vontade contra Fear de Eldarion')
+    // Reflexos não tem a resiliência; incapacitation sobe um grau de quem passa do limite, e não soma com a outra.
+    const reflex = (incap) => run(fear({ defense: 'reflex', dc: 35, ...(incap === undefined ? {} : { incap }) })).verdict.lines[0].degree
+    assert.deepEqual([reflex(), reflex(12), reflex(13)], ['fail', 'success', 'fail'])
+    assert.equal(run(fear({ incap: 2 })).verdict.lines[0].degree, 'success')
+    // Perícia contra a CD do alvo (Demoralize: Vontade 26 → CD 36).
+    const demoralize = { ...base, id: 'r3', title: 'Demoralize', check: { d20: 12, mod: 24, total: 36, parts: [], mythic: false }, versus: { combatId: first.combatId, ids: ['hydra'], against: 'dc', defense: 'will' } }
+    assert.deepEqual(run(demoralize).verdict, { kind: 'check', lines: [{ name: 'False Hydra', degree: 'success' }], against: 'will' })
+    // Salvaguarda básica com dano: rola, reparte e aplica. Encontro antigo sem salvaguardas usa o preenchimento; sem ele, o mestre.
+    const ball = { ...base, id: 'r4', title: 'Fireball', damage: { total: 20, basic: true, parts: [{ label: '6d6', total: 20, flat: 20, dice: [] }] },
+        targeting: { combatId: first.combatId, ids: ['hydra'], damageType: 'fire', save: 'reflex', dc: 35 } }
+    assert.deepEqual(run(ball).verdict, { kind: 'save', lines: [{ name: 'False Hydra', degree: 'fail', damage: 20 }], against: 'reflex', auto: true })
+    const bare = { ...fight, combatants: [{ ...hydra, saves: undefined, aonName: 'False Hydra' }] }
+    assert.equal(run(ball, bare).verdict, null)
+    assert.ok(S.needsFill(bare.combatants[0]))
+    assert.equal(S.resolveRoll({ roll: ball, encounter: bare, slices: {}, die: () => 10, fills: { hydra: { saves: { reflex: 20 } } } }).impacts.length, 1)
+
+    // Espelhos cliente × servidor.
+    for (const v of [saved, { kind: 'save', lines: [] }, { kind: 'x', lines: [{ name: 'a' }] }, { kind: 'attack', lines: [{ name: 'a', degree: 'zzz', damage: -1 }], against: 'ac', auto: 1 }, null])
+        assert.deepEqual(sanitizeVerdict(v), V.sanitizeVerdict(v))
+    for (const versus of [fear().versus, fear({ dc: 0 }).versus, fear({ incap: 14 }).versus, fear({ ids: ['a', 'a'] }).versus, fear({ defense: 'perception' }).versus, fear({ against: 'ac' }).versus]) {
+        const raw = { ...fear(), versus }
+        assert.deepEqual(sanitizeRoll(raw)?.versus, sanitizeTableRoll(raw)?.versus)
+        assert.equal(!!sanitizeRoll(raw), !!sanitizeTableRoll(raw))
+    }
+    assert.equal(sanitizeRoll({ ...strike(14, 20), verdict: { kind: 'attack', lines: [{ name: 'x', degree: 'critSuccess' }] } })?.verdict, undefined)
+
+    // Efeito do monstro: quem passou e quem falhou, sem CD nem o texto da habilidade.
+    const { monsterEffectRoll } = await import('../src/modules/initiative-tracker/monsterAttack.ts')
+    const song = monsterEffectRoll('False Hydra', { name: 'Inaudible Song', notes: [], save: { key: 'will', dc: 32 } }, [{ name: 'Ana', degree: 'fail' }])
+    assert.ok(sanitizeRoll(song) && sanitizeTableRoll(song) && !JSON.stringify(song).includes('32'))
+    assert.equal(V.verdictText(song.verdict, song.verdict.lines[0], song), 'Ana falhou no teste de Vontade contra Inaudible Song de False Hydra')
+    assert.ok(sanitizeRoll(monsterEffectRoll('False Hydra', { name: 'Figment', notes: [] }, [])))
+
+    // Dano do servidor enquanto o mestre editava: junta; qualquer outra mudança na nuvem não.
+    const { mergeCloudDamage } = await import('../src/modules/initiative-tracker/useEncounterCloud.ts')
+    const at = (state, current, extra = {}) => ({ ...state, combatants: state.combatants.map(c => ({ ...c, current, ...extra })) })
+    const renamed = at(fight, 520, { name: 'Selma' })
+    assert.deepEqual(mergeCloudDamage(fight, renamed, at(fight, 500)).combatants.map(c => [c.name, c.current]), [['Selma', 500]])
+    assert.equal(mergeCloudDamage(fight, at(fight, 510), at(fight, 500)).combatants[0].current, 490)
+    assert.equal(mergeCloudDamage(fight, renamed, { ...at(fight, 500), round: 9 }), null)
+    console.log('Rolagem resolvida no servidor OK')
+}
+{
+    const { execFileSync } = await import('node:child_process')
+    execFileSync(process.execPath, ['scripts/build-engine.mjs', '--check'], { stdio: 'pipe' })
+    console.log('Pacote do servidor em dia OK')
 }

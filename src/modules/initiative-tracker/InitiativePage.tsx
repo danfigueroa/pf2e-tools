@@ -1,5 +1,5 @@
 import { damageUndo } from './damageUndo'
-import { autoResolve, autoResolveSave, basicSave, npcSaveBonus, type AutoResult, type SaveAnswer } from './autoApply'
+import { attackDegree, autoResolve, autoResolveSave, basicSave, npcSaveBonus, saveDegree, type AutoResult, type SaveAnswer } from './autoApply'
 import type { Degree } from './resolution'
 import type { TableRoll } from '../../dice/tableRoll'
 import { fetchRollSaves, onSaveActivity, requestMonsterSaves, withdrawMonsterSaves } from '../../services/combatSaves'
@@ -13,8 +13,8 @@ import { applyCombatChanges, undoCombatChanges, type CombatChange } from '../../
 import { forgetReview, rememberReview, reviewedRolls } from './reviewedRolls'
 import { onFeedActivity, onRollArrival, postRoll, useTableRolls } from '../../services/rolls'
 import { useRole } from '../../services/auth'
-import { monsterAttack, monsterFeedRoll, monsterResultRoll, type DamageProposal, type MonsterLine } from './monsterAttack'
-import { armorClass, degreeOfSuccess, expandRays, flurryNeedsReview, reviewable } from './resolution'
+import { monsterAttack, monsterEffectRoll, monsterFeedRoll, monsterResultRoll, ATTACK_DEGREE, type DamageProposal, type MonsterEffect, type MonsterLine } from './monsterAttack'
+import { expandRays, flurryNeedsReview, reviewable } from './resolution'
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import {
     Box,
@@ -45,6 +45,8 @@ import { adoptField, flushPending, loadCharacter, onConflict, storedField, refre
 import { searchCreatures } from '../../services/creatures'
 import { sanitizeCompanions } from '../character-viewer/companions'
 import { npcFromCreature } from './importCharacter'
+import { needsFill, npcFill, pcFill } from './fills'
+import { fetchPublished } from '../../services/sheets'
 import { useEncounterParty } from './useEncounterParty'
 import { useCombatantViews, rollDamage, type AutoDamage } from './useCombatantViews'
 import { useShieldCatalog } from './useShieldCatalog'
@@ -84,7 +86,12 @@ function describeAutoDamage(event: AutoDamage): string {
 }
 
 
-/** Preferência do aparelho do mestre (sem `mesaKey`): desligar a automação sem perder a revisão manual. */
+const d20 = () => 1 + Math.floor(Math.random() * 20)
+
+/** Personagem ou companheiro de personagem. */
+const onPartySide = (c: Combatant) => c.kind === 'pc' || !!c.companionOf
+
+/** Onde a chave morava antes de ir para o encontro (o servidor também precisa dela): lida uma vez e apagada. */
 const AUTO_KEY = 'pf2e:initiative:auto-apply'
 
 /** Quanto o automático espera depois da última salvaguarda de jogador, para a rerrolagem. */
@@ -306,7 +313,7 @@ const GmInitiative = () => {
     const reviewPool = useMemo(() => [...rolls, ...queued.filter(q => !rolls.some(r => r.id === q.id))], [rolls, queued])
 
     const proposals = isGm && state.combatId && state.activeId ? reviewPool.flatMap(expandRays).filter(r =>
-        r.targeting && r.targeting.combatId === state.combatId && !reviewed.includes(r.id)
+        r.targeting && r.targeting.combatId === state.combatId && !r.verdict?.auto && !reviewed.includes(r.id)
         && r.targeting.ids.every(id => viewsById.has(id))
         && state.combatants.some(c => c.kind === 'pc' && c.slug === r.slug)
         && reviewable({ ...r, at: queuedIds.has(r.id.split('.')[0]) ? Date.now() : r.at }, Date.now())) : []
@@ -516,10 +523,39 @@ const GmInitiative = () => {
     // `autoResolve` aceita sem decisão de ninguém. O resto fica na lista "Conferir". A chave da rolagem impede
     // aplicar duas vezes, inclusive com dois aparelhos de mestre abertos. Uma fila: cada impacto é planejado sobre
     // os PV que o anterior deixou.
-    const [autoOn, setAutoOn] = useState(() => localStorage.getItem(AUTO_KEY) !== '0')
+    const autoOn = !state.manual
+    const synced = isGm && cloud.status === 'saved'
+    useEffect(() => {
+        if (!synced) return
+        try {
+            if (localStorage.getItem(AUTO_KEY) === '0') dispatch({ type: 'setManual', value: true })
+            localStorage.removeItem(AUTO_KEY)
+        } catch { /* sem armazenamento, vale o encontro */ }
+    }, [synced])
+
+    // Encontro antigo sem as salvaguardas: busca uma vez por combatente, senão nada se resolve sozinho.
+    const filled = useRef(new Set<string>())
+    useEffect(() => {
+        if (!synced) return
+        for (const c of state.combatants) {
+            if (!needsFill(c) || filled.current.has(c.id)) continue
+            filled.current.add(c.id)
+            void (async () => {
+                if (c.kind === 'pc') {
+                    const sheet = await fetchPublished(c.slug)
+                    if (sheet?.json) dispatch({ type: 'patch', id: c.id, patch: pcFill(sheet.json) })
+                    return
+                }
+                const { results } = await searchCreatures(c.aonName!, 6)
+                const found = results.find(r => r.name === c.aonName && r.level === c.level)
+                if (found) dispatch({ type: 'patch', id: c.id, patch: npcFill(found) })
+            })().catch(() => { /* segue pela revisão */ })
+        }
+    }, [synced, state.combatants])
     const autoCtx = useRef({ isGm, autoOn, state, viewsById })
     autoCtx.current = { isGm, autoOn, state, viewsById }
     const autoQueue = useRef(Promise.resolve())
+    const resolvedRef = useRef<(roll: TableRoll) => void>(() => {})
     const autoApplyResolved = useCallback(async (proposal: TableRoll, resolved: Extract<AutoResult, { ok: true }>) => {
         setReviewed(rememberReview(proposal.id, reviewedRolls()))
         const summary = resolved.lines.map(l => ({ id: l.id, degree: l.degree, damage: l.final }))
@@ -555,8 +591,7 @@ const GmInitiative = () => {
         const ids = p.targeting!.ids
         const nameOf = (id: string) => viewsById.get(id)?.combatant.name ?? '?'
         const view = viewsById.get(ids[0])
-        const degree = p.check && view && view.combatant.ac > 0
-            ? degreeOfSuccess(p.check.d20, p.check.total, armorClass(view, p.targeting!.covers?.[0])) ?? undefined : undefined
+        const degree = view && attackDegree(asRoll(p), view)
         const publish = (lines: MonsterLine[]) => void postRoll(monsterFeedRoll(p, lines))
         if (degree === 'fail' || degree === 'critFail') {
             publish([{ name: nameOf(ids[0]), degree }])
@@ -566,6 +601,20 @@ const GmInitiative = () => {
             return
         }
         const save = basicSave(asRoll(p))
+        // Todos os bônus conhecidos: o app rola a salvaguarda de cada um, aplica e a mesa lê quem passou e quem falhou.
+        if (save && autoOn) {
+            const answers = new Map(ids.flatMap((id): Array<[string, SaveAnswer]> => {
+                const target = viewsById.get(id)
+                const bonus = target ? npcSaveBonus(target, save.key) : null
+                return bonus === null ? [] : [[id, { die: d20(), bonus }]]
+            }))
+            const resolved = autoResolveSave(asRoll(p), viewsById, state.combatId ?? null, answers)
+            if (resolved.ok) {
+                publish(resolved.lines.map(l => ({ name: l.name, degree: l.degree, damage: l.final })))
+                await applyMonster(p, resolved, false)
+                return
+            }
+        }
         if (save) {
             publish(ids.map(id => ({ name: nameOf(id) })))
             // A salvaguarda é do jogador (o mestre pode assumir pela revisão).
@@ -577,7 +626,7 @@ const GmInitiative = () => {
                 const target = viewsById.get(id)
                 if (!target || target.combatant.kind === 'pc') continue
                 const bonus = npcSaveBonus(target, save.key)
-                if (bonus !== null) npc.set(id, { die: 1 + Math.floor(Math.random() * 20), bonus })
+                if (bonus !== null) npc.set(id, { die: d20(), bonus })
             }
             if (!autoOn || asked < pcs.length || npc.size + pcs.length < ids.length) { reviewMonster(p); return }
             setMonsterOpen(prev => [...prev, p])
@@ -599,6 +648,19 @@ const GmInitiative = () => {
             return
         }
         reviewMonster(p)
+    }
+
+    /** Magia ou habilidade sem dano a repartir: rola a salvaguarda de cada alvo e a mesa lê o resultado. As condições são do mestre. */
+    const rollEffect = (by: string, ids: string[], effect: MonsterEffect) => {
+        const lines = ids.flatMap((id): MonsterLine[] => {
+            const view = viewsById.get(id)
+            if (!view) return []
+            const degree = effect.save && saveDegree(view, effect.save.key, effect.save.dc, d20(), effect.incap)
+            return [{ name: view.combatant.name, ...(degree ? { degree } : {}) }]
+        })
+        void postRoll(monsterEffectRoll(by, effect, lines))
+        setToast({ text: [`${by} · ${effect.name}`, lines.map(l => effect.save
+            ? `${l.name}: ${l.degree ? OUTCOME_LABELS[l.degree].toLowerCase() : tr('role a salvaguarda à mão', 'roll the save by hand')}` : l.name).join(', ')].filter(Boolean).join(' → ') })
     }
 
     // Bloqueio com Escudo esperando o dono da ficha (o mestre pode assumir pela revisão).
@@ -665,6 +727,11 @@ const GmInitiative = () => {
     }, [waitingSaves, checkSaves])
 
     useEffect(() => onRollArrival((roll) => {
+        // O servidor já resolveu e aplicou: aqui só se avisa, com o desfazer.
+        if (roll.verdict?.auto) {
+            if (autoCtx.current.isGm && roll.targeting && roll.targeting.combatId === autoCtx.current.state.combatId) resolvedRef.current(roll)
+            return
+        }
         const save = basicSave(roll)
         if (save) {
             const { isGm: gm, autoOn: on, state: current, viewsById: byId } = autoCtx.current
@@ -676,7 +743,7 @@ const GmInitiative = () => {
                 if (!view || view.combatant.kind === 'pc') continue
                 const bonus = npcSaveBonus(view, save.key)
                 if (bonus === null) return
-                npc.set(id, { die: 1 + Math.floor(Math.random() * 20), bonus })
+                npc.set(id, { die: d20(), bonus })
             }
             pendingSaves.current.set(roll.id, { roll, npc, until: Date.now() + 600_000 })
             setWaitingSaves(pendingSaves.current.size + pendingBlocks.current.size)
@@ -700,6 +767,35 @@ const GmInitiative = () => {
             }
         }).catch(() => { /* a rolagem segue no feed; o mestre aplica pela revisão */ })
     }), [checkSaves, autoApplyResolved])
+
+    /** A rolagem que o servidor aplicou: relê o que mudou e oferece voltar atrás, do último impacto ao primeiro. */
+    const onServerResolved = (roll: TableRoll) => {
+        const { lines, kind } = roll.verdict!
+        const slugsHit = state.combatants.flatMap(c => c.kind === 'pc' && roll.targeting!.ids.includes(c.id) ? [c.slug] : [])
+        const reread = async () => {
+            await cloud.reload()
+            await Promise.all(slugsHit.map(slug => refreshCharacter(slug)))
+        }
+        const before = new Map(roll.targeting!.ids.map(id => [id, viewsById.get(id)?.current ?? 0]))
+        void reread().then(() => setTimeout(() => {
+            for (const [id, hp] of before) if (hp > 0 && autoCtx.current.viewsById.get(id)?.current === 0) collectDowned(id)
+        }, 0))
+        const hurt = lines.some(l => l.damage)
+        setToast({
+            text: `${roll.by} · ${roll.title}: ${lines.map(l => `${l.name}${l.degree ? ` (${(kind === 'attack' ? ATTACK_DEGREE : OUTCOME_LABELS)[l.degree].toLowerCase()})` : ''}${l.damage ? ` −${l.damage}` : ''}`).join(', ')}.`,
+            ...(hurt ? { label: tr('Desfazer', 'Undo'), action: () => void (async () => {
+                for (const key of expandRays(roll).map(r => r.id).reverse()) {
+                    const result = await undoCombatChanges(key)
+                    if (!result || result.status === 'conflict') {
+                        setToast({ text: tr('Os alvos mudaram depois do dano: confira os PV à mão.', 'The targets changed after the damage: check HP by hand.') })
+                        break
+                    }
+                }
+                await reread()
+            })() } : {}),
+        })
+    }
+    resolvedRef.current = onServerResolved
 
     const undoLastDamage = async () => {
         const last = lastDamage
@@ -837,10 +933,9 @@ const GmInitiative = () => {
 
             {isGm && state.combatId && (
                 <FormControlLabel sx={{ mb: 1, display: 'flex' }} control={<Switch size="small" checked={autoOn} onChange={(_, on) => {
-                    setAutoOn(on)
-                    try { localStorage.setItem(AUTO_KEY, on ? '1' : '0') } catch { /* só nesta sessão */ }
+                    dispatch({ type: 'setManual', value: !on })
                 }} />} label={<Typography variant="body2">
-                    {tr('Aplicar sozinho o dano sem decisão pendente (ataque contra CA, projéteis, salvaguarda básica)', 'Apply damage with no pending decision automatically (attacks vs. AC, missiles, basic saves)')}
+                    {tr('Resolver sozinho: conferir a CA, rolar as salvaguardas e aplicar o dano', 'Resolve automatically: check AC, roll saves and apply damage')}
                     {waitingSaves > 0 && tr(` · aguardando ${waitingSaves} resposta(s) de jogador`, ` · waiting for ${waitingSaves} player answer(s)`)}
                 </Typography>} />
             )}
@@ -881,7 +976,8 @@ const GmInitiative = () => {
                             key={view.combatant.id}
                             view={view}
                             monsterActions={isGm && state.combatId && state.activeId && view.combatant.kind === 'npc' ? {
-                                targets: state.combatants,
+                                targets: views.filter(v => v.combatant.id !== view.combatant.id && !v.combatant.defeated && (v.current > 0 || v.combatant.kind === 'pc'))
+                                    .map(v => ({ id: v.combatant.id, name: v.combatant.name, foe: onPartySide(v.combatant) !== onPartySide(view.combatant) })),
                                 attack: (id, strike, map, cover) => {
                                     const attack = monsterAttack(state.combatId!, view.combatant.name, id, strike, map, { mods: view.mods, cover })
                                     if (!attack) {
@@ -896,6 +992,9 @@ const GmInitiative = () => {
                                         const next = castProposal(state.combatId!, view.combatant.name, withCastModifiers(cast, view.mods), ids)
                                         if (next) void rollMonster(next)
                                     })
+                                },
+                                effect: (ids, effect) => {
+                                    void import('./monsterCast').then(({ withCastModifiers }) => rollEffect(view.combatant.name, ids, withCastModifiers(effect, view.mods)))
                                 },
                             } : undefined}
                             token={view.combatant.kind === 'pc' ? party.snapshot[view.combatant.slug]?.token : view.combatant.tokenImage}

@@ -1,6 +1,6 @@
 import type { RolledPart, TableRoll } from '../../dice/tableRoll'
 import { tr } from '../../i18n'
-import type { ScaledStrike } from '../monster-scaler/types'
+import type { ScaledAbility, ScaledStrike } from '../monster-scaler/types'
 import { parseFormula, rollFormulaDetailed, rollMemorial } from './dice'
 import { canonicalDamageType, DAMAGE_TYPES, damageTypeLabel, type DamageType } from './defenses'
 import type { Cover, Degree } from './resolution'
@@ -8,14 +8,30 @@ import type { ConditionModifiers } from '../character-viewer/conditions'
 import type { MonsterCast } from './monsterCast'
 import { OUTCOME_LABELS } from './damage'
 import { HP_COLOR } from '../../theme'
+import type { Verdict } from '../../dice/verdict'
 
 export type DamageProposal = Pick<TableRoll, 'id' | 'by' | 'title' | 'sub' | 'damage' | 'check' | 'targeting'>
     & { damageType?: DamageType }
 
+/** Efeito sem dano que o app reparta: só a salvaguarda (ou nem isso) e o resto fica com o mestre. */
+export interface MonsterEffect {
+    name: string
+    /** Magia (e não habilidade): a CD é a de conjuração. */
+    spell?: true
+    save?: { key: Defense3; dc: number }
+    /** Traço incapacitation: quem está acima deste nível fica um grau melhor. */
+    incap?: number
+    notes: string[]
+}
+type Defense3 = 'fortitude' | 'reflex' | 'will'
+
 export interface MonsterActions {
-    targets: { id: string; name: string }[]
+    /** `foe`: do lado oposto ao deste monstro. */
+    targets: { id: string; name: string; foe: boolean }[]
     attack: (target: string, strike: ScaledStrike, map: number, cover: Cover) => void
     cast: (targets: string[], cast: MonsterCast) => void
+    /** Sem alvos (ou sem salvaguarda), a mesa só lê que o monstro usou. */
+    effect: (targets: string[], effect: MonsterEffect) => void
 }
 
 /** "plus 2d6 fire and Grab" → as parcelas com número e tipo canônico, e o resto (agarrar, persistente, mal) como nota. */
@@ -51,6 +67,9 @@ function critTotal(strike: ScaledStrike, main: { count: number; flat: number }, 
 /** O golpe pode ser rolado: dano principal com fórmula e tipo canônico. */
 export const rollableStrike = (strike: ScaledStrike) =>
     !!strike.damageFormula && !!parseFormula(strike.damageFormula) && DAMAGE_TYPES.some(t => t === strike.damage?.type)
+
+/** Dá para usar pela ficha: tem custo de ação, pede salvaguarda ou é só uma CD (Frightful Presence). Passiva (sentidos, resiliência) é só leitura. */
+export const usableAbility = (ability: Pick<ScaledAbility, 'actions' | 'text'>) => !!ability.actions || /\bDC\s*\d+\s+(?:basic\s+)?(?:Reflex|Fortitude|Will)\b|^(?:[^.]*,\s*)?DC\s*\d+\s*$/i.test(ability.text)
 
 /** Penalidade de ataques múltiplos deste golpe: `map` 0, 1 ou 2; ágil −4/−8 (Player Core pg. 275). */
 export const mapPenalty = (strike: Pick<ScaledStrike, 'traits'>, map: number) =>
@@ -104,7 +123,7 @@ export function monsterAttack(combatId: string, by: string, target: string, stri
 
 const typeLabel = (t: string | undefined) => t && damageTypeLabel(t).toLowerCase()
 
-const ATTACK_DEGREE: Record<Degree, string> = {
+export const ATTACK_DEGREE: Record<Degree, string> = {
     critSuccess: tr('acerto crítico', 'critical hit'), success: tr('acerto', 'hit'), fail: tr('erro', 'miss'), critFail: tr('erro crítico', 'critical miss'),
 }
 
@@ -118,6 +137,12 @@ const resultText = (attack: boolean, lines: readonly MonsterLine[]) => lines.map
 
 const isMiss = (degree?: Degree) => degree === 'fail' || degree === 'critFail'
 
+const SAVE_NAME: Record<Defense3, string> = { fortitude: 'Fortitude', reflex: tr('Reflexos', 'Reflex'), will: tr('Vontade', 'Will') }
+const verdictOf = (kind: Verdict['kind'], lines: readonly MonsterLine[], against?: Defense3): Verdict => ({
+    kind, lines: lines.map(l => ({ name: l.name.slice(0, 120), ...(l.degree ? { degree: l.degree } : {}), ...(l.damage === undefined ? {} : { damage: l.damage }) })),
+    ...(against ? { against } : {}),
+})
+
 /** O servidor só aceita dados comuns e parcela que fecha a conta: o dano mínimo de 1 e o d3 viram ajuste fixo, sem sumir da mesa. */
 const feedPart = (p: RolledPart): RolledPart => {
     const dice = p.dice.filter(d => [4, 6, 8, 10, 12, 20, 100].includes(d.faces))
@@ -126,7 +151,7 @@ const feedPart = (p: RolledPart): RolledPart => {
 
 /**
  * A rolagem do monstro como a mesa a vê, no instante em que o mestre rola: d20, bônus (decisão da mesa: pode aparecer),
- * alvo, grau e, só no acerto, o dano. A CD da salvaguarda nunca aparece. Sem `targeting` nem `slug`: não vira ação de
+ * o veredito de cada alvo ("Ataque 31 acertou Ana", "Ana falhou no teste de Vontade") e, só no acerto, o dano. A CD da salvaguarda nunca aparece. Sem `targeting` nem `slug`: não vira ação de
  * combate nem conta para personagem.
  */
 export function monsterFeedRoll(proposal: DamageProposal, lines: readonly MonsterLine[]): TableRoll {
@@ -139,13 +164,24 @@ export function monsterFeedRoll(proposal: DamageProposal, lines: readonly Monste
             : degree === 'success' ? hit : proposal.damage
     return {
         id: proposal.id, at: Date.now(), by: proposal.by.slice(0, 40), color: HP_COLOR, title: proposal.title.slice(0, 60),
-        ...(save ? { sub: tr('salvaguarda básica: ', 'basic save: ') + { fortitude: 'Fortitude', reflex: tr('Reflexos', 'Reflex'), will: tr('Vontade', 'Will') }[save] } : {}),
-        note: ('→ ' + resultText(!!proposal.check, lines)).slice(0, 300),
+        ...(save ? { sub: tr('salvaguarda básica: ', 'basic save: ') + SAVE_NAME[save] } : {}),
+        verdict: verdictOf(save ? 'save' : 'attack', lines, save),
         ...(proposal.check ? { check: proposal.check } : {}),
         // No feed, o rótulo é a fórmula e o tipo: os dados já aparecem como dados (o memorial é da prévia do mestre).
         ...(damage ? { damage: { ...damage, parts: damage.parts.map((p, i) => ({
             ...feedPart(p), label: [p.label.split(' · ')[0], typeLabel(proposal.damageType ?? proposal.targeting?.types?.[i])].filter(Boolean).join(' '),
         })) } } : {}),
+    }
+}
+
+/** Magia ou habilidade sem dano: quem passou e quem falhou, ou só o anúncio do uso. O texto do efeito não vai (é do mestre). */
+export function monsterEffectRoll(by: string, effect: MonsterEffect, lines: readonly MonsterLine[]): TableRoll {
+    const { save } = effect
+    return {
+        id: crypto.randomUUID(), at: Date.now(), by: by.slice(0, 40), color: HP_COLOR, title: effect.name.slice(0, 60),
+        use: { text: save && lines.length ? tr(`Salvaguarda: ${SAVE_NAME[save.key]}`, `Save: ${SAVE_NAME[save.key]}`)
+            : lines.length ? `→ ${lines.map(l => l.name).join(', ')}`.slice(0, 120) : tr('usou', 'used') },
+        ...(save && lines.length ? { verdict: verdictOf('save', lines, save.key) } : {}),
     }
 }
 
