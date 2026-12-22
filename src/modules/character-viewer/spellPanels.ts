@@ -75,6 +75,8 @@ export const panels: string[][] = [
     ["ritual:Resolute Obliteration","ritual:Sweep And Soap","ritual:Animate Object","ritual:Army of Shadows","ritual:Bonding Meal","ritual:Consecrate","ritual:Corpse Communion","ritual:Create Undead","ritual:Festive Finery","ritual:Glance of the Divine","ritual:Gnaw At The Moon","ritual:Heartbond","ritual:Inveigle","ritual:Last Night's Vigil","ritual:Lucky Month","ritual:Oil-Slicked Walls","ritual:Open the Wall of Ghosts","ritual:Phantom Ship","ritual:Power of the Beasts","ritual:Purify Soul Path","ritual:Regale the Lost Ones","ritual:Release the Ego to Restore the Soul","ritual:Rite of Repatriation","ritual:Still Life Storage","ritual:Sweetest Solstice"],
     ["ritual:Arcane Weaving","ritual:Awaken Portal","ritual:Band Of Heroes","ritual:Beckon the Blasphemous Brethren","ritual:Butterfly Bender","ritual:Contact Friends","ritual:Geas","ritual:Guardian's Aegis","ritual:Labyrinthine Prison","ritual:Mindscape Door","ritual:Mindscape Shift","ritual:Mystic Carriage","ritual:Owb Pact","ritual:Phantasmal Custodians","ritual:Ransack the Night","ritual:Reincarnate","ritual:Rite of the Blood Crown","ritual:Rolling Boulders","ritual:Rune Trap","ritual:Sculpt Appearance","ritual:Secure Siege Weapons","ritual:Seed of Mercy","ritual:Tattoo Whispers","ritual:Unseen Heralds","ritual:Wild Allegiance"],
     ["ritual:Winter's Breath","ritual:Amity Cycle","ritual:Ash-Strewn Ending","ritual:Atone","ritual:Blight","ritual:Commune With Corazal","ritual:Community Repair","ritual:Concealment's Curtain","ritual:Concealments's Curtain","ritual:Divine Keystone","ritual:Extract Brain","ritual:Garden of Death","ritual:Plant Growth","ritual:Recall Past Life","ritual:Reinforced Rations","ritual:Rest Eternal","ritual:Retreat Among the Rains","ritual:Shadow Double","ritual:Transmigrate","ritual:Unsealing of Secrets","ritual:Wild Feast","ritual:Astral Projection","ritual:Bountiful Oasis","ritual:Call Spirit","ritual:Construct Mindscape"],
+    ["ritual:Drain Planar Connection","ritual:Dread Ambience","ritual:Elemental Servitor","ritual:Entreat Thunderbird","ritual:Establish Nexus","ritual:Feast of Supplication","ritual:Fey Sidekick","ritual:Footholds and Foothills","ritual:Fortifying Brew","ritual:Incarnate Ancestry","ritual:Loyalty's Ward","ritual:Mind Swap","ritual:Mosquito Blight","ritual:Mother's Blessing","ritual:Oblivious Expulsion","ritual:Peer into the Past","ritual:Plague Shot","ritual:Planar Servitor","ritual:Portrait of Spite","ritual:Resurrect","ritual:Summerland Spell","ritual:The World's a stage","ritual:Waters of Prediction","ritual:World In Shadow","ritual:Asmodean Wager"],
+    ["ritual:Awaken Animal","ritual:Awaken Object","ritual:Bacchanalia","ritual:Binding Circle","ritual:Commune","ritual:Create Skinstitch","ritual:Curse Of True Form","ritual:Faerie Circle Hop","ritual:Form of the Sandpoint Devil","ritual:Ideal Mimicry","ritual:Kaiju Ward","ritual:Primal Call","ritual:Raise Runelord","ritual:Shroud of Provinces","ritual:Sky Signs","ritual:Sleepless Season","ritual:Song of Silver","ritual:Statuette","ritual:Terminate Bloodline","ritual:The Unseeing Blade Master","ritual:Uncouple Memory","ritual:Ward Domain","ritual:City Of Sin","ritual:Collective Memories","ritual:Empower Ley Line"],
 ]
 
 export const aliases: Record<string, string> = {
@@ -249,5 +251,11 @@ export const aliases: Record<string, string> = {
     "ritual:Gnaw at the Moon": "ritual:Gnaw At The Moon",
     "ritual:Unseen Custodians": "ritual:Phantasmal Custodians",
     "ritual:Glyph of Warding": "ritual:Rune Trap",
-    "ritual:Simulacrum": "ritual:Shadow Double"
+    "ritual:Simulacrum": "ritual:Shadow Double",
+    "ritual:Heroes' Feast": "ritual:Fortifying Brew",
+    "ritual:Planar Ally": "ritual:Planar Servitor",
+    "ritual:The World's a Stage": "ritual:The World's a stage",
+    "ritual:Planar Binding": "ritual:Binding Circle",
+    "ritual:Commune with Nature": "ritual:Commune",
+    "ritual:Legend Lore": "ritual:Collective Memories"
 }
