@@ -12454,7 +12454,7 @@ function compileSnapshot(state, baseCtx) {
   const causeNeeds = (cause?.traits ?? []).map((t) => t.toLowerCase()).find((t) => t === "holy" || t === "unholy");
   if (causeNeeds && sanctified !== void 0 && sanctified !== causeNeeds) {
     const allowed = !sanctification || sanctification.options.includes(causeNeeds);
-    warnings.push({ code: "CAUSE_SANCTIFICATION", level: "warn", ref: causeSlot.key, message: allowed && sanctification ? tr(`${cause.name} exige a santifica\xE7\xE3o ${causeNeeds}: escolha-a junto da divindade.`, `${cause.name} requires ${causeNeeds} sanctification: choose it with your deity.`) : tr(`${cause.name} exige a santifica\xE7\xE3o ${causeNeeds}, que ${deity.name} n\xE3o d\xE1.`, `${cause.name} requires ${causeNeeds} sanctification, which ${deity.name} doesn't grant.`) });
+    warnings.push({ code: "CAUSE_SANCTIFICATION", level: "warn", ref: causeSlot.key, message: allowed && sanctification ? tr(`${cause.name} exige a santifica\xE7\xE3o ${causeNeeds}: escolha-a junto da divindade.`, `${cause.name} requires ${causeNeeds} sanctification: choose it with your deity.`) : !deity ? tr(`${cause.name} exige a santifica\xE7\xE3o ${causeNeeds}, e a sua \xE9 outra.`, `${cause.name} requires ${causeNeeds} sanctification, and yours is different.`) : tr(`${cause.name} exige a santifica\xE7\xE3o ${causeNeeds}, que ${deity.name} n\xE3o d\xE1.`, `${cause.name} requires ${causeNeeds} sanctification, which ${deity.name} doesn't grant.`) });
   }
   const holiness = () => sanctified ?? deadSanctification(has2) ?? sanctified;
   const prereqContext = () => ({
