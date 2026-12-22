@@ -215,6 +215,9 @@ O custo vem da **própria AON** (`actions`, `traits`, `trigger`, `frequency`, e 
 
 ## Magias
 
+- Mantenha os nomes em `spellArt.ts` na ordem física dos painéis WebP de `SpellPortrait`, porque a posição determina o recorte. Confira os presets com `node scripts/check-spell-art.mjs` e as publicadas com `node --env-file=.env scripts/check-spell-art.mjs --published`.
+- Preserve o nome da ficha como chave da arte nos dois idiomas e use o grimório para desconhecidas, porque uma ficha nova pode chegar antes da ilustração.
+
 - **Slots** (`useSpellSlots.ts` + `SlotPips.tsx`): guarde **contagem**, nunca índice (sobrevive a reordenar). Preparado:
   pips na linha; espontâneo: no cabeçalho (`perDay`) com botão de gastar; truque nunca tem slot; foco = contador único.
   "Novo dia" zera e pede confirmação. Recuperar pelo resumo: menu sempre (`SlotRecoverMenu.tsx`), mesmo com uma opção.

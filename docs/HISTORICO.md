@@ -2,6 +2,11 @@
 
 Registro do que subiu nas áreas sem `PROGRESSO.md` próprio, com os commits.
 
+## Ficha Virtual · Magias ilustradas
+
+- `edd2fc27` inclui 89 retratos de magias das fichas publicadas e dos presets, um grimório para as demais e um teste de cobertura por nome.
+- `04ad1045` coloca a arte nos cartões de conjuração e foco, anima a interação e reúne gastos e Novo dia no quadro de recursos. Veja o [plano para o catálogo e os rituais](MAGIAS-ILUSTRADAS.md).
+
 ## Criaturas do GM
 
 - **2026-12-17 — False Hydra (The Guest) no catálogo de monstros.** Criatura caseira de nível 13, servida como se fosse
