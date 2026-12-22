@@ -389,3 +389,4 @@ O custo vem da **própria AON** (`actions`, `traits`, `trigger`, `frequency`, e 
 - Nos efeitos do golpe, mostre a origem, a condição e a ação necessária junto do ícone. Preserve os ajustes ao recolher e mostre no resumo o que continua ativo.
 - Em magias de raios opcionais, derive a quantidade de ataques dos alvos marcados e a potência das ações gastas. Use um ataque simples para um destino e `shots` na ordem para vários. Mantenha os destinos individuais dos projéteis repetíveis e dos golpes em sequência.
 - Acrescente novos painéis em `spellPanels.ts` sem reordenar os anteriores e use `ritual:` para rituais, porque o índice define a URL e há nomes compartilhados com magias.
+- Leia rituais de `build.rituals` com a etiqueta `[ritual]` na descrição e o prefixo `ritual:` nos favoritos, porque há magia e ritual com o mesmo nome e o ritual não consome slots.

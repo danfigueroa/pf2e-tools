@@ -45,3 +45,11 @@ Cada linha de `scripts/rules-data/spell-art.json` guarda chave, índice de grupo
 Os painéis WebP têm 900 × 900 px, com cinco colunas e cinco linhas. O navegador carrega as imagens por demanda. A posição física é estável mesmo quando há células vazias no último lote. Os títulos antigos apontam para o substituto quando não há retrato próprio nem homônimo canônico. A chave de ritual tem o prefixo `ritual:`, inclusive em Wish.
 
 Rode `node scripts/check-spell-art.mjs` a cada entrega e acrescente `--complete` para exigir cobertura total do inventário. O teste confere dimensões, posição, unicidade e aliases. A conferência semântica continua visual. Os commits de cada lote estão no [histórico](HISTORICO.md).
+
+## Cobertura e manutenção
+
+Os 39 lotes entregaram 1.935 retratos em 78 painéis, com 38 lotes de 50 e o último de 35. Somados aos retratos iniciais, cobrem 1.850 magias e 169 rituais do inventário. O mapa também reconhece 180 nomes anteriores. A cobertura é relativa ao catálogo importado nesta versão. Uma nova importação precisa comparar os IDs da AON com o inventário, resolver as substituições e acrescentar os novos nomes ao final dos painéis.
+
+A ficha lê `build.rituals` e exibe os rituais em seção própria mesmo sem conjuradores. A busca é a da aba Magias. O favorito usa o prefixo de ritual, e o pedido de descrição usa a categoria `[ritual]` da AON. O cartão abre a leitura sem oferecer consumo de slots ou foco. No Criador, o mesmo retrato aparece nas opções, nos itens escolhidos e na descrição.
+
+As artes são interpretações visuais. A verificação automática identifica arquivos ausentes, colisões e recortes fora da área esperada. A revisão visual foi por amostragem. Para grades irregulares, confira os limites em `cuts` de `spellArt.ts` antes de publicar. O recorte usa a menor dimensão da célula e desconta uma margem para não exibir a vizinha.

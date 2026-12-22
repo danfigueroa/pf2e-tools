@@ -276,3 +276,6 @@ Cada lote ocupa dois painéis consecutivos em `public/spell-art`, começando pel
 - Lote 37 (`ca3aceb4`) inclui 50 retratos de rituais. 1850 novos retratos acumulados.
 - Lote 38 (`b9791da8`) inclui 50 retratos de rituais. 1900 novos retratos acumulados.
 - Lote 39 (`b8f743cb`) inclui 35 retratos de rituais. 1935 novos retratos acumulados.
+
+- `d0fc2549` ajusta o recorte das células irregulares e verifica os limites das imagens.
+- `326f4fee` mostra rituais, busca e favoritos na Ficha, inclusive para personagens sem magias.
