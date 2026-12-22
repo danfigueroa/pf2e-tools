@@ -154,3 +154,16 @@ Pedido da mesa: o jogador ataca pela ficha (solta ou no mapa), e nada do monstro
 Testes: build, lint, check-rolls, check-combat, check-combat-live, e navegador com contas reais de mestre e jogador (ficha no mapa a 1280 px, ficha solta a 320 px).
 
 Limites: o app não resolve perícia contra CD, ataque mágico sem dano nem salvaguarda não básica; a magia de salvaguarda dentro do Spellstrike, o crítico com vários tipos cujo total não é o dobro exato e o Flurry no mesmo alvo com resistência ou fraqueza ficam em "Conferir".
+
+## Combate resolvido na hora (2026-12-21)
+
+Pedido da mesa: o cartão já diz "Ataque 30 acertou X" ou "errou X", mostra só o dano que vale (com o crítico calculado), rola a salvaguarda de monstro e de personagem, e o mestre usa golpe, magia e habilidade clicando na ficha do monstro.
+
+- c8c81a9b — 71 magias cujo dano de salvaguarda básica só aparece no texto, lidas uma a uma, passam a ser automáticas; 20 com o mesmo desenho ficam com o mestre (dano por alvo, tardio, persistente ou de tipo à escolha).
+- 0cb2aab0 — o servidor resolve (migration `20261222010000`): `add_combat_roll` publica a rolagem com o veredito e aplica o dano na mesma transação, sem a Iniciativa aberta. Incapacitation e Mythic Resilience entram no grau.
+- 59ab20be — cartão com a frase do resultado, sem a hipótese de crítico; o erro não mostra dano. Magia de um alvo só troca de alvo em vez de somar.
+- a1544b7e — `MonsterUseDialog` no lugar dos seletores: a False Hydra não mostrava as magias dela porque só entravam as de dano. O servidor aplicar dano com o mestre editando não descarta mais a edição.
+
+Testes: build, lint, check-rolls, check-combat, check-combat-sync, check-combat-live (mestre e dois jogadores reais, inclusive três golpes simultâneos), check-builder, check-scaling, check-migrations. Navegador com contas reais em arton-1515, sem a Iniciativa aberta (acerto, erro, Fear) e pela ficha da hidra (mordida, Dominate, Inaudible Song, Phantasmal Calamity com desfazer, Figment); ficha a 320 px.
+
+Limites: condições por grau (Amedrontado etc.) são do mestre; a rerrolagem do jogador só existe quando a salvaguarda é pedida a ele (modo manual), porque no automático o dano já caiu (o mestre desfaz); personagem a 0 PV manda a rolagem para "Conferir".

@@ -76,7 +76,7 @@ npm run lint       # eslint + check-i18n
 | `palette.ts` | `node scripts/check-contrast.mjs` |
 | SQL do histórico | `node --env-file=.env scripts/check-diary.mjs` |
 | acesso, papéis, convites, donos, rascunho de publicação | `node --env-file=.env scripts/check-auth.mjs` (cria e apaga usuários de teste) |
-| combate com alvos: regra (`check-combat`), banco e permissões (`check-combat-live`) | `node scripts/check-combat.mjs` e `node --env-file=.env scripts/check-combat-live.mjs` (mestre e dois jogadores reais; cria e apaga) |
+| combate com alvos: regra (`check-combat`), banco e permissões (`check-combat-live`) | `node scripts/build-engine.mjs` (o servidor usa o pacote), `node scripts/check-combat.mjs` e `node --env-file=.env scripts/check-combat-live.mjs` (mestre e dois jogadores reais; cria e apaga) |
 | migration nova | `node --env-file=.env scripts/check-migrations.mjs` (roda as pendentes em `BEGIN…ROLLBACK`) |
 | importação da base de regras (`rules-normalize.js`) ou parsers de descrição (`aon-parse.js`) | `node --env-file=.env scripts/check-local-aon.mjs` (o banco devolve o mesmo documento da AON) |
 
@@ -109,6 +109,7 @@ Scripts de manutenção, à mão: `fetch-creature-tables.mjs` (confira o diff!),
    só esconde botões.
 7. **Validação duplicada cliente × servidor** (o servidor é JS puro e não importa TS). Mudou um, mude o par:
    - `sanitizeTableRoll`/`sanitizeTableShare` (`src/dice/tableRoll.ts`, `services/tableShare.ts`) ↔ `sanitizeRoll`/`sanitizeShare` (`roll-store.js`)
+   - `sanitizeVerdict`/`sanitizeVersus` (`src/dice/verdict.ts` ↔ `roll-store.js`)
    - `FIELD_RE` (`table-store.js`) ↔ CHECK de `character_state` (migration nova)
    - `MESA_IDS` (`mesas.js`) ↔ `MESAS` (`mesa.ts`) ↔ tabela `mesas` (migration)
    - `SLUG_ALIASES` (`charId.ts` ↔ `sheet-store.js`: o Thalos virou `Thalos Alba` e segue `thalos`)

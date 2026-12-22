@@ -269,3 +269,6 @@ histórico (`?diary=`) → `src/modules/session-diary/AGENTS.md`; rolagens e est
 - Magia ou habilidade de monstro não tem rolagem no banco: o pedido vai por `combat-save-request` (`request_monster_saves`) e a resposta pela mesma rota. `monster_saves` devolve a CD só ao mestre; nunca a mande ao jogador.
 - Número de monstro só sai para o mestre: encontro por `publicEncounter` (lista do que SAI, então campo novo nasce privado) e mapa por `publicMap` (PV em doze avos, `maskHp`). Encontro com combatente `hidden` é recusado na gravação: seria a cópia de um jogador apagando os números.
 - Rerrolagem usa a mesma rota com `reroll: true` (`reroll_combat_save`): uma por salvaguarda, recusada depois de aplicada, e o d20 também é do banco.
+- `roll-add` com alvo passa por `publishResolved` (`combat-auto.js`): o servidor confere CA, rola salvaguardas com `randomInt`, e `add_combat_roll` publica a rolagem com `verdict` e aplica o dano na MESMA transação. Conflito relê e refaz a conta com os mesmos d20. Tudo ou nada: o que pede decisão fica em "Conferir".
+- `verdict` vindo de fora é ignorado, salvo o do GM em rolagem sem `slug` (monstro). Ele nunca leva CA, CD nem bônus.
+- `combat-engine.gen.js` é gerado (`scripts/build-engine.mjs`): não edite à mão.

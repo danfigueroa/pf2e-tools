@@ -61,6 +61,8 @@ Backend: `creature?name=` (`monster-core.js` + `creature-parse.js`). **Depois de
 
 ## Stat block (`MonsterStatBlock.tsx`, subtree do `html2canvas`: hex literal)
 
+- Os botões de golpe, magia e habilidade só existem com a prop `use` (Iniciativa). No Escalar Monstro e na exportação ela não vem: a ficha segue só leitura.
+
 - **Caixinha de regra** (`RuleTip.tsx`, `ruleTerms.ts`, `services/rules.ts`): regra da AON **em inglês** (decisão de produto;
   aqui o inglês PODE ser cacheado — é o resultado pretendido). Busca ao abrir, nunca no render. Nome sem o anexo da ficha
   ("reach 15 feet" → `Reach`, `traitTerm`). Condições pelo `en` de `conditions.ts` (inclui `flat-footed`). O tracejado entra no
