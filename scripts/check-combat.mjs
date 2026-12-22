@@ -78,6 +78,12 @@ assert.deepEqual((await query())[0].targets[1], { id: old.id, name: old.name, fo
     const [{ targets }] = await portraits()
     assert.deepEqual(targets[0], { id: player.id, name: player.name, token: '/hero.webp' })
     assert.deepEqual(targets[1], { id: old.id, name: old.name, foe: true, token: '/monster.webp' })
+    const { writeMapFields } = await import('../api/_lib/map-store.js')
+    const fit = { x: .4, y: .6, z: 2 }
+    await writeMapFields(mesa, board.id, { ['fit:' + old.id]: { ...fit, url: '/detail.webp', secret: 10 }, 'fit:p': { ...fit, url: '/ignored.webp' } })
+    const [framed] = await portraits()
+    assert.deepEqual(framed.targets[0], { ...targets[0], fit })
+    assert.deepEqual(framed.targets[1], { ...targets[1], fit, token: '/detail.webp' })
 }
 assert.deepEqual(await combatTargets('casa-do-gordo', player.slug, true), [])
 assert.deepEqual(await combatTargets(mesa, 'teste-ausente', false), [])

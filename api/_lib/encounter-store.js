@@ -14,7 +14,7 @@
 
 import { isValidSlug, readCharacterSlices } from './table-store.js'
 import { supabase } from './supabase.js'
-import { listMaps, isValidMapId, maskHp } from './map-store.js'
+import { listMaps, readMap, isValidMapId, maskHp } from './map-store.js'
 
 export const MAX_ENCOUNTER_BYTES = 256 * 1024
 const MAX_COMBATANTS = 80
@@ -124,6 +124,25 @@ export async function writeEncounter(mesa, key, state, by = null, base = undefin
 }
 
 
+// Só campos visuais dos mapas já filtrados por papel. Não traga posições, PV nem desenhos para o seletor.
+async function targetFits(mesa, maps) {
+    const fits = new Map()
+    if (!maps.length) return fits
+    const db = supabase()
+    if (db) {
+        const { data, error } = await db.from('map_fields').select('map_id,field,value')
+            .eq('mesa', mesa).in('map_id', maps).like('field', 'fit:%')
+        if (error) throw error
+        for (const row of data) fits.set(row.map_id + ':' + row.field.slice(4), row.value)
+    } else {
+        for (const map of maps) {
+            const board = await readMap(mesa, map)
+            for (const [id, fit] of Object.entries(board?.fit ?? {})) fits.set(map + ':' + id, fit)
+        }
+    }
+    return fits
+}
+
 /** Lista mínima para a ficha. Não reutilize o documento do GM como resposta. */
 export async function combatTargets(mesa, slug, gm, { portraits = false } = {}) {
     const { maps } = await listMaps(mesa, gm)
@@ -159,18 +178,25 @@ export async function combatTargets(mesa, slug, gm, { portraits = false } = {}) 
                 const target = { id: c.id, name: c.name.slice(0, 120) }
                 // Monstro de pé: o alvo que a ficha sugere primeiro.
                 if (c.kind === 'npc' && !c.companionOf && !c.defeated && c.current > 0) target.foe = true
-                if (portraits) actors.set(target, c)
+                if (portraits) actors.set(target, { c, map })
                 return target
             }),
         }]
     })
     if (portraits) {
         const slugs = new Set()
-        for (const c of actors.values()) if (c.kind === 'pc' && isValidSlug(c.slug)) slugs.add(c.slug)
+        for (const { c } of actors.values()) if (c.kind === 'pc' && isValidSlug(c.slug)) slugs.add(c.slug)
         // A falta do retrato não impede escolher o alvo.
-        const tokens = await readCharacterSlices(mesa, [...slugs], ['token']).catch(() => ({}))
-        for (const [target, c] of actors) {
-            const url = c.kind === 'pc' ? tokens[c.slug]?.token?.url : c.tokenImage
+        const [tokens, fits] = await Promise.all([
+            readCharacterSlices(mesa, [...slugs], ['token']).catch(() => ({})),
+            targetFits(mesa, combats.map(c => c.map).filter(Boolean)).catch(() => new Map()),
+        ])
+        for (const [target, { c, map }] of actors) {
+            const override = fits.get(map + ':' + c.id)
+            const fit = override ?? (c.kind === 'npc' ? c.tokenFit : null)
+            if (fit && [fit.x, fit.y, fit.z].every(Number.isFinite)) target.fit = { x: fit.x, y: fit.y, z: fit.z }
+            const custom = typeof override?.url === 'string' && override.url.length < 600 && override.url
+            const url = c.kind === 'pc' ? tokens[c.slug]?.token?.url : custom || c.tokenImage
             if (typeof url === 'string' && url && url.length < 2048) target.token = url
         }
     }
