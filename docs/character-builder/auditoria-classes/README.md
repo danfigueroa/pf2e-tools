@@ -23,8 +23,9 @@ Cada classe é verificada do 1º ao 20º nível contra a AON, em todas as etapas
 | Classe | Erros achados | Casos | Relatório |
 | --- | --- | --- | --- |
 | Champion | 13 | [12](../../../scripts/builder-cases/champion.mjs) | [champion.md](champion.md) |
-| Cleric | 10 | [10](../../../scripts/builder-cases/cleric.mjs) | [cleric.md](cleric.md) |
+| Cleric | 11 | [11](../../../scripts/builder-cases/cleric.mjs) | [cleric.md](cleric.md) |
 | Druid | 12 | [12](../../../scripts/builder-cases/druid.mjs) | [druid.md](druid.md) |
 | Fighter | 9 | [13](../../../scripts/builder-cases/fighter.mjs) | [fighter.md](fighter.md) |
+| Ranger | 9 | [12](../../../scripts/builder-cases/ranger.mjs) | [ranger.md](ranger.md) |
 | Sorcerer | 14 | [13](../../../scripts/builder-cases/sorcerer.mjs) | [sorcerer.md](sorcerer.md) |
 | Wizard | 10 | [13](../../../scripts/builder-cases/wizard.mjs) | [wizard.md](wizard.md) |

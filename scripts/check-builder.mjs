@@ -1742,7 +1742,7 @@ const synthFeat = (id, name, level, archetype, traits = ['Archetype'], extra = {
     const { exportBuild } = await import('../src/modules/character-builder/engine/export.ts')
     const ranger = find('core/classes', 'Ranger'), monk = find('core/classes', 'Monk')
     const focusOf = (cls, key, extra = {}) => {
-        const state = base({ level: 1, class: { id: cls.id, keyAttribute: key }, spellcasting: { focus: { repertoire: { 1: ['spell:spell-1863'] } } }, ...extra })
+        const state = base({ level: 1, class: { id: cls.id, keyAttribute: key }, spellcasting: { focus: { repertoire: { 1: [cls === monk ? 'spell:spell-2053' : 'spell:spell-1863'] } } }, ...extra })
         const compiled = compileBuild(state, ctxSpells)
         return exportBuild(state, compiled, { rules: ctxSpells.rules, buildId: 'x' }).build
     }

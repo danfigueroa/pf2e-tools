@@ -1,7 +1,7 @@
 // Pré-requisitos (MOTOR-DE-REGRAS §11). O texto vem da AON ("trained in Athletics; Power Attack"). Cada parte sai
 // `ok | fail | unknown`; `unknown` vira aviso "confira", nunca reprova (regra global 8: avisa, não trava).
 import { tr } from '../../../i18n'
-import { familiarSource } from './companionSources'
+import { animalLine, familiarSource } from './companionSources'
 import { SAVE_LABEL, SKILL_LABEL } from './skills'
 import { SKILL_KEYS, type AttributeKey, type Rank, type SkillKey } from './types'
 
@@ -35,6 +35,8 @@ export interface PrereqContext {
     focusPool?: boolean
     /** Nomes (minúsculas) das magias de foco que o personagem tem. */
     focusSpells?: ReadonlySet<string>
+    /** Tem magia de warden (Ranger, Player Core pg. 152). */
+    wardenSpells?: boolean
     senses?: string[]
     /** Proficiência em categoria de arma e armadura (simple, martial, advanced, unarmed, light, medium, heavy, unarmored). */
     proficiency?: Partial<Record<string, Rank>>
@@ -306,10 +308,17 @@ function evalOne(raw: string, ctx: PrereqContext): PrereqPart {
     // Instinto é só do Barbarian: sem a classe nem a dedicação, reprova.
     if (sub?.[2] === 'instinct' && ctx.className && ctx.className !== 'Barbarian' && !ctx.has.has('barbarian dedication')) return { text, result: 'fail', reason: tr(`precisa de ${text}`, `needs ${text}`) }
     // Magia de foco que já se tem: "_tempest surge_ order spell" (Storm Retribution, Player Core pg. 131).
-    const focusSpell = /^_?([^_]+?)_? (?:order|focus) spell$/.exec(lower)
+    const focusSpell = /^_?([^_]+?)_? (?:order|focus|warden) spell$/.exec(lower)
     if (focusSpell && ctx.focusSpells?.has(focusSpell[1])) return { text, result: 'ok' }
     // "a familiar" (Enhanced Familiar, Player Core pg. 129): qualquer talento ou característica que dá um.
     if (lower === 'a familiar' && [...ctx.has].some((n) => familiarSource(n))) return { text, result: 'ok' }
+    // "an animal companion" (Companion's Cry, Player Core pg. 159): qualquer talento que dá um. Sem origem, o mestre pode ter dado.
+    if (/^an? animal companion$/.test(lower) && [...ctx.has].some((n) => animalLine(n, ctx.className))) return { text, result: 'ok' }
+    // "warden spells" (Warden's Focus, Player Core pg. 162): sem nenhuma magia de foco, falta com certeza.
+    if (lower === 'warden spells') {
+        if (ctx.wardenSpells) return { text, result: 'ok' }
+        if (ctx.focusPool === false) return { text, result: 'fail', reason: tr('precisa de uma magia de warden (Initiate Warden)', 'needs a warden spell (Initiate Warden)') }
+    }
     // Só aprovam (o motor pode não ver toda fonte de foco ou de sentido): o que não achar fica para conferir.
     if (lower === 'focus pool' && ctx.focusPool) return { text, result: 'ok' }
     if (/^(low-light vision|darkvision|greater darkvision|scent|tremorsense)$/.test(lower) && (ctx.senses ?? []).some((s) => s.toLowerCase().startsWith(lower))) return { text, result: 'ok' }

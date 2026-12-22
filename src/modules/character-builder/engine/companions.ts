@@ -178,7 +178,9 @@ export function compileCompanions(state: BuildState, cls: RuleEntry | undefined,
             grant('construct', { name: type!.name, level: slot.level, ref: slot.key }, slot.chosen)
         }
     }
-    const requirements: CompanionRequirement[] = [...animalRequirements(animals, sources, cls?.name)]
+    // Quem pega o Animal Companion pela Ranger Dedication cresce pelos talentos do Ranger (Player Core pp. 159–162 e 220).
+    const byRanger = cls?.name !== 'Druid' && sources.some((s) => /^ranger dedication$/i.test(s.name)) && !sources.some((s) => /^druid dedication$/i.test(s.name))
+    const requirements: CompanionRequirement[] = [...animalRequirements(animals, sources, byRanger ? 'Ranger' : cls?.name)]
     if (familiars.length) {
         const r = newRequirement('familiar')
         r.origins = familiars

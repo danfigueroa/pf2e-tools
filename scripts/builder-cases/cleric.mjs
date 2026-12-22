@@ -153,4 +153,21 @@ export default [
             assert.equal(compiled.casters.find((c) => c.key === 'archetype:cleric').accessible.length, 3)
         },
     },
+    {
+        name: 'Healing Hands: a fonte escolhida vale também com divindade criada pela mesa',
+        source: 'Player Core pg. 114 (Healing Hands, Prerequisites healing font)',
+        async run({ assert, blank, compile }) {
+            const base = await blank('Cleric', 2)
+            const prereq = async (font) => {
+                const { compiled } = await compile({
+                    ...base,
+                    origin: { ...base.origin, deity: 'custom:ordem', custom: { ...base.origin.custom, deity: { name: 'Ordem' } } },
+                    choices: { ...base.choices, [FONT]: { value: font }, 'class-feat-2': { id: 'feat:feat-4646' } },
+                })
+                return owns(compiled, 'feat:feat-4646')[0]?.prereq.result
+            }
+            assert.equal(await prereq('heal'), 'ok')
+            assert.equal(await prereq('harm'), 'fail')
+        },
+    },
 ]

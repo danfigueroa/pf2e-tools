@@ -23,7 +23,7 @@ import { archetypeFamily, compileFeats, featHistory, ownedPredicate, rankTarget,
 import type { PrereqContext } from './prereqs'
 import { bloodlineSkills, sorcererNotes, variableGiftNote } from './bloodlineGifts'
 import { checkSpellChoices, compileArchetypeCasters, compileCasters, compileFocus, compileInnate, CLASS_FOCUS, focusGrants, focusPoolExtras, FOCUS_TRADITION_CHOICE, type FocusInfo } from './spells'
-import { MANUAL_FOCUS, OWN_DOMAIN_LIST } from './focusChoices'
+import { grantOf, isWardenSpell, MANUAL_FOCUS, OWN_DOMAIN_LIST } from './focusChoices'
 import {
     ADVANCED_SCHOOL_SPELL, adjustedClass, archetypeOfSubclass, AVENGER, BLOODRAGER, LIGHT_MORTAR, chosenSubclasses, DEITY_DEDICATIONS, DEITY_SUBCLASSES, subclassAdjustedClass, SUBCLASS_CLASS_DC, SUBCLASS_DEDICATIONS, SUBCLASS_GRANTS, VINDICATION, CLASS_ARCHETYPE, CLASS_ARCHETYPES, CURSED_WEAKNESS, CURSED_WEAKNESS_TYPES, DIEHARD, MANIFEST_WILL, PALATINE_DETECTIVE, SENESCHAL, WARRIOR_OF_LEGEND,
     QUICK_IDENTIFICATION, RUNELORD, selectedClassArchetype, WAR_MAGE,
@@ -167,6 +167,12 @@ const UNCALCULATED_VARIANTS: [VariantKey, string, string][] = [
     ['dualClass', 'Dual-Class PCs', 'Gamemastery Guide pg. 192'],
     ['gradualBoosts', 'Gradual Ability Boosts', 'Gamemastery Guide pg. 182'],
 ]
+
+/**
+ * Fórmulas de armadilha dos talentos. Snare Crafting: quatro (Player Core 2 pg. 234). Snare Specialist: três, seis ou nove com Ofício
+ * especialista, mestre ou lendário (Core Rulebook pg. 172).
+ */
+const snareFormulas = (has: ReadonlySet<string>, crafting: Rank) => (has.has('snare crafting') ? 4 : 0) + (has.has('snare specialist') ? 3 * Math.max(0, crafting - 1) : 0)
 
 const BARDIC_LORE = new Set(['feat:feat-4573', 'feat:feat-179'])
 
@@ -460,6 +466,8 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             if (entry) {
                 awarded.push({ entry, level: slot.level, source: slot.label })
                 has.add(entry.name.toLowerCase())
+                // O nome do arquétipo de classe, que a dedicação e o Ranger Expertise citam ("Vindicator").
+                if (SUBCLASS_DEDICATIONS[entry.id]) has.add(SUBCLASS_DEDICATIONS[entry.id].archetype.toLowerCase())
                 for (const p of SUBCLASS_PROFICIENCIES[entry.id] ?? []) upgrade(p.target, p.rank)
                 if (slot.type === 'doctrine') {
                     // Degraus da doutrina até o nível atual (Player Core pg. 112); sem dados derivados, avisa.
@@ -616,8 +624,10 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     if (state.origin.deity && !deity && !customDeity) warnings.push({ code: 'ENTRY_NOT_FOUND', level: 'error', ref: 'class-deity', message: tr(`Divindade: não está no catálogo atual (${state.origin.deity}).`, `Deity: not in the current catalog (${state.origin.deity}).`) })
     if (deityFeature) {
         if (!state.origin.deity) pending.push({ key: 'class-deity', label: tr('Divindade', 'Deity'), level: 1, missing: 1 })
-        if (deity?.deity?.skill) subclassTrained.push({ ref: `skill:${deity.deity.skill}`, source: deity.name })
-        if (customDeity?.skill) subclassTrained.push({ ref: `skill:${customDeity.skill}`, source: customDeity.name })
+        // O Vindicator só troca Natureza por Religião (War of Immortals pg. 64): a perícia da divindade não vem.
+        const divineSkill = !subclassIds.has(VINDICATION)
+        if (divineSkill && deity?.deity?.skill) subclassTrained.push({ ref: `skill:${deity.deity.skill}`, source: deity.name })
+        if (divineSkill && customDeity?.skill) subclassTrained.push({ ref: `skill:${customDeity.skill}`, source: customDeity.name })
         if (customDeity) warnings.push({ code: 'CUSTOM_DEITY', level: 'info', ref: 'class-deity', message: tr(
             `${customDeity.name}: divindade da mesa. O Criador usa a perícia divina e a arma favorita informadas; a fonte divina, a santificação e os domínios ficam por conta da mesa.`,
             `${customDeity.name}: table deity. The Builder uses the divine skill and favored weapon given; the divine font, sanctification and domains are up to the table.`) })
@@ -739,8 +749,10 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         const forced = sanctification?.required && sanctification.options.length === 1
             && (deityFeature || has.has('cleric dedication') || has.has('champion dedication')) ? sanctification.options[0] : undefined
         const chosenFont = state.choices['class-divine-font']
-        const font = !has.has('divine font') || !data?.font ? undefined : data.font.length === 1 ? data.font[0]
-            : chosenFont && 'value' in chosenFont && data.font.includes(chosenFont.value) ? chosenFont.value : undefined
+        const pickedFont = chosenFont && 'value' in chosenFont ? chosenFont.value : undefined
+        // Divindade da mesa não tem dados de culto: vale a fonte que o jogador escolheu.
+        const font = !has.has('divine font') ? undefined : !data?.font ? (customDeity ? pickedFont : undefined) : data.font.length === 1 ? data.font[0]
+            : pickedFont && data.font.includes(pickedFont) ? pickedFont : undefined
         const simple = favored.length ? simplicityApplies(favored, rules) : 'unknown'
         const ranks = favored.map((w) => proficiency.attacks[favoredCategory(w, rules)?.category as 'simple'] ?? 0)
         return {
@@ -774,7 +786,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             ...(sanctified !== undefined ? { sanctification: sanctified } : {}),
             ...(cause ? { cause: [cause.name, ...(cause.legacyNames ?? [])].map((n) => n.toLowerCase()) } : {}),
         })
-    const feats = compileFeats(state, slots, rules, { level, className: cls?.name, ancestryTraits, awarded, has, missing: missingRefs }, warnings)
+    const feats = compileFeats(state, slots, rules, { level, className: cls?.name, ancestryTraits, awarded, has, archetypes: [...subclassIds].flatMap((id) => SUBCLASS_DEDICATIONS[id]?.archetype ?? []), missing: missingRefs }, warnings)
     if (flags.mythic) mythicDestinyWarnings(state, feats.taken, level, warnings)
     // Dedicação de arquétipo de classe (traço Class): é o talento de classe do 2º nível, e só um arquétipo de classe
     // (Core Rulebook pg. 219: "you must take that archetype's dedication feat at 2nd level"; "never have more than one").
@@ -863,6 +875,8 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     }
     if (featureOwned.length) {
         const slugs = new Set([...has, ...feats.taken.map((t) => t.entry.name.toLowerCase())].map(slugOf))
+        // Quem tem magia de warden por um talento legado conta como quem tem Initiate Warden ("if you have warden spells").
+        if (feats.taken.some((t) => grantOf(t.entry.aon?.id ?? '')?.initial?.some(isWardenSpell))) slugs.add('initiate-warden')
         for (const o of featureOwned) {
             const target = rankTarget(o.path)
             const value = typeof o.value === 'number' ? o.value : Number(o.value)
@@ -1105,6 +1119,11 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     }
     for (const t of feats.taken) if (t.kind !== 'granted') checkTable(t.entry, t.slot)
     for (const item of equipment.items) if (item.entry) checkTable(item.entry, 'equipment')
+    const snares = snareFormulas(has, skills.result.rank.crafting)
+    const knownSnares = state.formulas.filter((id) => rules.get(id)?.traits?.includes('Snare')).length
+    if (knownSnares < snares) warnings.push({ code: 'SNARE_FORMULAS', level: 'info', ref: 'equipment', message: tr(
+        `Livro de fórmulas: seus talentos dão ${snares} fórmulas de armadilha (snare), e há ${knownSnares}. Escolha as que faltam em Equipamento.`,
+        `Formula book: your feats grant ${snares} snare formulas, and there are ${knownSnares}. Choose the missing ones under Equipment.`) })
     const checkIds = (ids: Iterable<string | undefined>, ref: string) => {
         for (const id of new Set(ids)) {
             const entry = rules.get(id)
@@ -1328,6 +1347,12 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     const senses = [...(ancestry?.ancestry?.senses ?? [])]
     for (const sense of feats.mods.senses) if (!senses.some((x) => sense.toLowerCase().startsWith(x.toLowerCase()))) senses.push(sense)
 
+    // Superior Sight (Pathfinder #150: Broken Promises pg. 77): "you gain low-light vision. If you already have low-light vision, gain darkvision".
+    if (feats.taken.some((t) => t.entry.aon?.id === 'feat-1170')) {
+        const has = (sense: string) => senses.some((s) => s.toLowerCase().startsWith(sense))
+        if (!has('darkvision') && !has('greater darkvision')) senses.push(has('low-light') ? 'Darkvision' : 'Low-Light Vision')
+    }
+
     // Escolhas que nenhum slot usa: não some (o jogador não perde trabalho), vira aviso com "descartar".
     for (const key of Object.keys(state.choices)) {
         if (!used.has(key)) warnings.push({ code: 'ORPHAN_CHOICE', level: 'info', ref: key, message: orphanMessage(key, state.choices[key], rules) })
@@ -1369,7 +1394,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         saveChoices,
         featureChoices,
         prereq: { ...prereqContext(), focusPool: focus.points > 0,
-            focusSpells: new Set(focus.spells.map((x) => x.name.toLowerCase())), focusOpen: focus.choices.some((x) => !x.chosen),
+            focusSpells: new Set(focus.spells.map((x) => x.name.toLowerCase())), wardenSpells: has.has('initiate warden') || focus.spells.some((s) => isWardenSpell(s.id)), focusOpen: focus.choices.some((x) => !x.chosen),
             featTraits: new Set(feats.taken.flatMap((t) => (t.entry.traits ?? []).map((x) => x.toLowerCase()))), proficiency: { ...proficiency.attacks, ...proficiency.defenses },
             casting: { any: casters.length > 0, slots: casters.some((x) => x.perDay.slice(1).some((n) => n > 0)), classFeature: casters.some((x) => x.key === 'class') },
             traditions: casters.flatMap((x) => x.tradition ?? []),

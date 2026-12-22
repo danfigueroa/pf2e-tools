@@ -28,6 +28,9 @@ export const INNATE_SUPPLEMENT: Record<string, InnateGrant[]> = {
     'feat-4541': [{ uses: 1, rank: 4, choose: 1, tradition: 'occult',
         spells: ['spell-1445', 'spell-1463', 'spell-1465', 'spell-1466', 'spell-1503', 'spell-1568', 'spell-1615', 'spell-1506',
             'spell-1560', 'spell-1756', 'spell-1558', 'spell-1620'] }],
+    // Unseen Passage (Impossible Lands pg. 129): "heightened to a spell level equal to half your level rounded up"; vanishing tracks
+    // é o nome atual de pass without trace.
+    'feat-4057': [{ uses: 1, tradition: 'primal', spells: ['spell-1737'], halfLevel: true }],
     // Grown of Oak (Player Core pg. 131): oaken resilience "at will as an innate primal spell with a spell rank one lower
     // than the highest rank of spells you can cast".
     'feat-4729': [{ uses: 0, tradition: 'primal', spells: ['spell-1617'], slotOffset: -1 }],

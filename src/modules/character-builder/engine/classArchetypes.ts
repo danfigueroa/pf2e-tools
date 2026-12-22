@@ -160,13 +160,13 @@ export function subclassAdjustedClass(cls: RuleEntry | undefined, subclasses: Se
  * cada um diz "You must select X Dedication as your 2nd-level class feat". Os ajustes dos que estão em
  * `MODELED_SUBCLASS_DEDICATIONS` (compile.ts) são aplicados; os outros avisam na dedicação.
  */
-export const SUBCLASS_DEDICATIONS: Record<string, { dedication: string; source: string }> = {
-    'racket:racket-10': { dedication: 'feat:feat-7232', source: 'War of Immortals pg. 58' },
-    'hunters-edge:hunters-edge-7': { dedication: 'feat:feat-7256', source: 'War of Immortals pg. 64' },
-    'doctrine:doctrine-6': { dedication: 'feat:feat-7505', source: 'Divine Mysteries pg. 272' },
-    'innovation:innovation-4': { dedication: 'feat:feat-7958', source: 'Battlecry! pg. 64' },
-    'way:way-5': { dedication: 'feat:feat-3267', source: 'Guns & Gears pg. 140' },
-    'way:way-11': { dedication: 'feat:feat-8772', source: 'Guns & Gears pg. 140' },
+export const SUBCLASS_DEDICATIONS: Record<string, { archetype: string; dedication: string; source: string }> = {
+    'racket:racket-10': { archetype: 'Avenger', dedication: 'feat:feat-7232', source: 'War of Immortals pg. 58' },
+    'hunters-edge:hunters-edge-7': { archetype: 'Vindicator', dedication: 'feat:feat-7256', source: 'War of Immortals pg. 64' },
+    'doctrine:doctrine-6': { archetype: 'Battle Harbinger', dedication: 'feat:feat-7505', source: 'Divine Mysteries pg. 272' },
+    'innovation:innovation-4': { archetype: 'Munitions Master', dedication: 'feat:feat-7958', source: 'Battlecry! pg. 64' },
+    'way:way-5': { archetype: 'Spellshot', dedication: 'feat:feat-3267', source: 'Guns & Gears pg. 140' },
+    'way:way-11': { archetype: 'Spellshot', dedication: 'feat:feat-8772', source: 'Guns & Gears pg. 140' },
 }
 
 type SubclassGrant = { id: string; level: number; source: string }

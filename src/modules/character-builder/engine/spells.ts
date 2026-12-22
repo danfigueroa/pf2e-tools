@@ -1426,7 +1426,7 @@ export function compileInnate(sources: { entry: RuleEntry; level: number }[], st
                 if (!spell) { missing.add(id); continue }
                 const cantrip = spell.spell?.cantrip ?? false
                 // Rank: o do texto; sem ele, truque na metade do nível e o resto no rank base. Elevações por nível ou perícia.
-                let r = grant.rank ?? (cantrip || grant.mythic ? Math.ceil(ctx.level / 2) : spell.spell?.rank ?? spell.level ?? 1)
+                let r = grant.rank ?? (cantrip || grant.mythic || grant.halfLevel ? Math.ceil(ctx.level / 2) : spell.spell?.rank ?? spell.level ?? 1)
                 for (const h of grant.heighten ?? []) {
                     if (h.level !== undefined && ctx.level >= h.level) r = Math.max(r, h.rank)
                     if (h.skill && h.skillRank !== undefined && ctx.skillRank(h.skill) >= h.skillRank) r = Math.max(r, h.rank)

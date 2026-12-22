@@ -13,6 +13,7 @@ Roteiro, resultado e relatórios em [auditoria-classes/](auditoria-classes/READM
 - Cleric: magias da divindade na preparação, Deadly Simplicity pela arma favorecida, dedicação de arquétipo de classe sem vir de graça, armadura pesada e pré-requisitos de fé (`4e12193e`).
 - Champion: santificação e causa nos pré-requisitos e na ficha, bênçãos nos números, reação da causa, Mercy, terreno da montaria, talentos repetíveis e treino de armadura (`c9dd997b`); perícias em português nas escolhas (`86b7e494`).
 - Sorcerer: tradição, perícias e exemplar das linhagens, segunda magia de 10º rank (também Bard, Oracle e Psychic), assinaturas extras, Crossblooded Evolution e pré-requisitos (`5b08be87`).
+- Ranger: magias de warden dos talentos legados e da Ranger Dedication, Vindicator, terreno e presa favoritos, fórmulas de armadilha e talentos adicionais dos arquétipos de classe (`0f63e982`); fonte divina com divindade da mesa no Cleric (`e5e7040c`).
 
 ## Magias de foco, companheiros e escolhas de característica
 

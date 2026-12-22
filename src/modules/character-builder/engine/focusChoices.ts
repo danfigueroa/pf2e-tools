@@ -33,6 +33,12 @@ const EXTRA_GRANTS: Record<string, Grant> = {
     'arcane-school-25': { advanced: [spell(2325)] },
     // Advanced Elemental Spell (Secrets of Magic pg. 199): só a da ordem de quem o pega (`ELEMENTAL_ORDER`).
     'feat-2976': {},
+    // Os talentos legados que dão uma magia de warden cada (Advanced Player's Guide pp. 132–133): a AON os marca como revisados sem
+    // apontar o sucessor, e a tabela gerada os deixa de fora. Vale a magia do Player Core (pp. 383–384).
+    'feat-1763': { initial: [spell(1863)] }, 'feat-1764': { initial: [spell(1864)] }, 'feat-1765': { initial: [spell(1865)] },
+    'feat-1767': { initial: [spell(1866)] }, 'feat-1768': { initial: [spell(1868)] }, 'feat-1769': { initial: [spell(1869)] },
+    'feat-1771': { initial: [spell(1870)] }, 'feat-1772': { initial: [spell(1871)] }, 'feat-1773': { initial: [spell(1867)] },
+    'feat-1774': { initial: [spell(1872)] }, 'feat-1775': { initial: [spell(1873)] },
     // Cathartic Focus Spell (Secrets of Magic pg. 195): a da emoção escolhida na dedicação, que o motor não guarda.
     'feat-2965': { choice: [1818, 1836, 1832, 1824, 1794, 1806, 1800, 1826, 1786, 1808].map(spell) },
 }
@@ -120,6 +126,9 @@ const WARDEN: [number, number[]][] = [
     [1, [776, 1863, 1864, 1865, 1928, 1929, 1930]], [2, [1866, 1867, 1868, 1869, 1931, 1932]],
     [3, [1870, 1871, 1933, 1934]], [5, [1872, 1873, 1935, 1936, 1937]],
 ]
+/** Magia de warden: as dos quatro degraus e as duas do Vindicator (War of Immortals pp. 64–65). */
+const WARDEN_SPELLS = new Set([...WARDEN.flatMap(([, ids]) => ids), 2148, 2149].map(spell))
+export const isWardenSpell = (id: string) => WARDEN_SPELLS.has(id)
 const WARDEN_FEATS: Record<string, number> = { 'feat-4862': 1, 'feat-4870': 2, 'feat-4878': 3, 'feat-4890': 5 }
 
 /** "if you're a member of the flame order, you gain combustion; … stone lance; … powerful inhalation; … pulverizing cascade". */
