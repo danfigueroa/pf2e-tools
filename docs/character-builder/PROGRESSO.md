@@ -721,4 +721,4 @@ Os valores do Foundry para o gênio são os nomes novos (jaathoom = djinni, jaba
 
 ## Painéis de magias e rituais
 
--  associa o seletor aos painéis do catálogo por nome e tipo, separando magias de rituais.
+- `0e1e2a7e` associa o seletor aos painéis do catálogo por nome e tipo, separando magias de rituais.

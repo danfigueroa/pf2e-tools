@@ -237,4 +237,4 @@ Preparação para abrir ao público, sem mexer nas 11 contas existentes. Decisõ
 
 Cada lote ocupa dois painéis consecutivos em `public/spell-art`, começando pelo painel 0. A sequência de nomes está em `spellPanels.ts`. O inventário por ID, edição e fonte está em `scripts/rules-data/spell-art.json`.
 
-- Lote 1 () inclui 50 retratos de magias arcanas. 50 novos retratos acumulados.
+- Lote 1 (`0e1e2a7e`) inclui 50 retratos de magias arcanas. 50 novos retratos acumulados.
