@@ -1,0 +1,1 @@
+../../src/modules/character-viewer/regras/magias.md
