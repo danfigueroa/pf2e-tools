@@ -77,6 +77,8 @@ export const panels: string[][] = [
     ["ritual:Winter's Breath","ritual:Amity Cycle","ritual:Ash-Strewn Ending","ritual:Atone","ritual:Blight","ritual:Commune With Corazal","ritual:Community Repair","ritual:Concealment's Curtain","ritual:Concealments's Curtain","ritual:Divine Keystone","ritual:Extract Brain","ritual:Garden of Death","ritual:Plant Growth","ritual:Recall Past Life","ritual:Reinforced Rations","ritual:Rest Eternal","ritual:Retreat Among the Rains","ritual:Shadow Double","ritual:Transmigrate","ritual:Unsealing of Secrets","ritual:Wild Feast","ritual:Astral Projection","ritual:Bountiful Oasis","ritual:Call Spirit","ritual:Construct Mindscape"],
     ["ritual:Drain Planar Connection","ritual:Dread Ambience","ritual:Elemental Servitor","ritual:Entreat Thunderbird","ritual:Establish Nexus","ritual:Feast of Supplication","ritual:Fey Sidekick","ritual:Footholds and Foothills","ritual:Fortifying Brew","ritual:Incarnate Ancestry","ritual:Loyalty's Ward","ritual:Mind Swap","ritual:Mosquito Blight","ritual:Mother's Blessing","ritual:Oblivious Expulsion","ritual:Peer into the Past","ritual:Plague Shot","ritual:Planar Servitor","ritual:Portrait of Spite","ritual:Resurrect","ritual:Summerland Spell","ritual:The World's a stage","ritual:Waters of Prediction","ritual:World In Shadow","ritual:Asmodean Wager"],
     ["ritual:Awaken Animal","ritual:Awaken Object","ritual:Bacchanalia","ritual:Binding Circle","ritual:Commune","ritual:Create Skinstitch","ritual:Curse Of True Form","ritual:Faerie Circle Hop","ritual:Form of the Sandpoint Devil","ritual:Ideal Mimicry","ritual:Kaiju Ward","ritual:Primal Call","ritual:Raise Runelord","ritual:Shroud of Provinces","ritual:Sky Signs","ritual:Sleepless Season","ritual:Song of Silver","ritual:Statuette","ritual:Terminate Bloodline","ritual:The Unseeing Blade Master","ritual:Uncouple Memory","ritual:Ward Domain","ritual:City Of Sin","ritual:Collective Memories","ritual:Empower Ley Line"],
+    ["ritual:Gathering Call","ritual:Planar Displacement","ritual:Ravenous Reanimation","ritual:Sprawling Tunnels","ritual:Supreme Connection","ritual:Teleportation Circle","ritual:Unbearable Cacophony","ritual:Awaken Curse","ritual:Bathe In Blood","ritual:Cloudborne Haven","ritual:Control Weather","ritual:Create Demiplane","ritual:Create Faerie Circle","ritual:Embodied Font","ritual:Encroaching Woods","ritual:Freedom","ritual:Imprisonment","ritual:Rite of the Red Star","ritual:Split Shadow","ritual:Antimagic Artifice","ritual:Blunt the Final Blade","ritual:Borrow Time","ritual:Clone","ritual:Curse Of Calamity","ritual:Fantastic Facade"],
+    ["ritual:Haven in the Ether","ritual:Ocean's Roar","ritual:Purify Tanglebriar","ritual:Separation","ritual:Vital Singularity","ritual:Void Harvest","ritual:Halt Death","ritual:Perfection of Essence","ritual:Raga of Remembrance","ritual:Wish"],
 ]
 
 export const aliases: Record<string, string> = {
@@ -257,5 +259,7 @@ export const aliases: Record<string, string> = {
     "ritual:The World's a Stage": "ritual:The World's a stage",
     "ritual:Planar Binding": "ritual:Binding Circle",
     "ritual:Commune with Nature": "ritual:Commune",
-    "ritual:Legend Lore": "ritual:Collective Memories"
+    "ritual:Legend Lore": "ritual:Collective Memories",
+    "ritual:Word of Recall": "ritual:Gathering Call",
+    "ritual:Bathe in Blood": "ritual:Bathe In Blood"
 }
