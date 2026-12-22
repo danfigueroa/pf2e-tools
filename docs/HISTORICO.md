@@ -199,3 +199,17 @@ Registro do que subiu nas áreas sem `PROGRESSO.md` próprio, com os commits.
 - Não se sabe se alguém usou a abertura: não foi feita análise dos registros de acesso.
 - Testes: `check-auth` (sem token, token falso, `gm=1`, Vercel com `AUTH_REQUIRED=0`), `check-combat-live` com mestre e
   jogadores reais no Realtime, e navegador a 320 px.
+
+## Dano crítico — auditoria
+
+- **2026-12-22** — A conta do crítico foi conferida nas 125 rolagens com crítico do histórico e nas 13 armas das fichas
+  publicadas: o acerto inteiro dobra (dados, bônus, 1d6 da runa, Sneak Attack), e deadly, fatal e o que só existe no crítico
+  somam por fora (Player Core pg. 282 e 407). Estava certa. Os erros eram nos efeitos exclusivos do crítico:
+  - Persistente (Flaming, Decaying, sangramento) saía como número sorteado; agora é a fórmula, que rola a cada fim de turno.
+    O persistente do acerto aparece dobrado, fora da conta (`5fb73ad9`).
+  - A especialização do machado dizia "nº de dados"; é o resultado dos dados. Astral, Brilliant, Fearsome, Rooting e outras
+    runas ganharam o aviso delas; talentos e outras classes que dão especialização passaram a contar (`5fb73ad9`).
+  - O arco do Ceros vinha com o dano da Shock e sem a runa, então o arco elétrico do crítico não aparecia (`4a3b4ccb`).
+  - O cartão mostra cada efeito numa linha, e também quando a rolagem não tem alvo (`5f8f8ef4`).
+- Fica com o mestre: pôr o persistente do crítico no alvo (o servidor só aplica o dano imediato) e ignorar a resistência nas
+  runas Greater. A Shock repete o dado sem dobrar; a AON diz "equal amount", e a mesa pode ler diferente.
