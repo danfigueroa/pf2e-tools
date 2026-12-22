@@ -1,4 +1,4 @@
-import { APPARITION_CASTER, APPARITION_FEAT_SPELLS, TRUE_CHANNEL, apparitionData, apparitionSpellId, APPARITIONS } from './animist'
+import { APPARITION_CASTER, APPARITION_FEAT_SPELLS, TRUE_CHANNEL, apparitionData, apparitionSpellId } from './animist'
 import { taughtByFeats } from './witch'
 // Magias (MOTOR-DE-REGRAS §8). Regras e dados conferidos na AON:
 // - Conjuração da classe (tradições, tipo, atributo) derivada do texto de cada classe (`class.casting`).
