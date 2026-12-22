@@ -333,3 +333,4 @@ Cada lote ocupa dois painéis consecutivos em `public/spell-art`, começando pel
 - `b3c3b77c` amplia o catálogo compartilhado com os retratos 3901 a 4000 (Worn Items, Held Items, Services).
 - `a7f4bc89` amplia o catálogo compartilhado com os retratos 4001 a 4100 (Worn Items, Held Items, Services).
 - `fa0d6579` amplia o catálogo compartilhado com os retratos 4101 a 4200 (Worn Items, Held Items, Services).
+- `c5dbae72` amplia o catálogo compartilhado com os retratos 4201 a 4300 (Worn Items, Held Items, Staves, Services, Shrouds).
