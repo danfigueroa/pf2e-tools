@@ -29,7 +29,7 @@ import { armorResistances, damagingReflexNote, mightyBulwark, strongest } from '
 import { ARMOR_SPEEDS, innovationGear, innovationNotes, MANIFOLD, PERSISTENT_BOOST, SUIT_KEY, SUIT_ROW, suitResistances, suitSpeed, UBIQUITOUS, UNDEAD_DEDICATION, VISUAL_FIDELITY } from './inventor'
 import { ELDRITCH_TRICKSTER, SKILL_MASTERY, SWASHBUCKLERS_SPEED, TRICKSTER_DEDICATION } from './rogue'
 import type { PrereqContext } from './prereqs'
-import { deadSanctification, UNDEAD_LORE, undeadLoreRank } from './necromancer'
+import { deadSanctification, REINFORCED_SKELETON, UNDEAD_LORE, undeadLoreRank } from './necromancer'
 import { ADEPT_KEY, dedicationImplement, ESOTERIC_LORE, esotericLoreRank, IMPLEMENT_INITIATE, investedLimit, isShieldImplement, laterAdepts, MAGICAL_KNOWLEDGE, PARAGON_KEY, thaumaturgeNotes, THAUMATURGE_SKILLS } from './thaumaturge'
 import { mixedBloodline, RANGED_COMBATANT, dedicationEidolon } from './summoner'
 import { bloodlineSkills, sorcererNotes, variableGiftNote } from './bloodlineGifts'
@@ -1617,6 +1617,8 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         ...(unarmored && feats.taken.some((t) => t.entry.id === MONK_MOVES && t.level <= level) ? [part('Monk Moves', 10)] : []),
         ...(feats.taken.some((t) => t.entry.id === SWASHBUCKLERS_SPEED && t.level <= level) ? [part("Swashbuckler's Speed", 5)] : []),
         ...(reached(/^vivacious speed$/i) ? [part('Vivacious Speed', vivaciousSpeed(level).always)] : []),
+        // Reinforced Skeleton (Impossible Magic pg. 39): os +10 da rodada em que um thrall é destruído são da mesa.
+        ...(feats.taken.some((t) => t.entry.id === REINFORCED_SKELETON && t.level <= level) ? [part('Reinforced Skeleton', 5)] : []),
         ...(suited && suitSpeed(innovation!.mods) ? [part(innovation!.mods.includes('hyper-boosters') ? 'Hyper Boosters' : 'Speed Boosters', suitSpeed(innovation!.mods))] : []),
     ].sort((a, b) => b.value - a.value).slice(0, 1)
     // Resistência e Reflexos que saem da armadura vestida (`armorDefense.ts`).

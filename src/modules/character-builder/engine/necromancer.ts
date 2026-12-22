@@ -29,6 +29,8 @@ export function necromancerPrereq(lower: string, className: string | undefined, 
 export const deadSanctification = (has: ReadonlySet<string>): 'holy' | 'unholy' | undefined =>
     (has.has('the hallowed dead') ? 'holy' : has.has('the unholy dead') ? 'unholy' : undefined)
 
+export const REINFORCED_SKELETON = 'feat:feat-9141'
+
 const CONJURER = 'feat-9118', EXPANDED = 'feat-9132', RESURRECTION = 'feat-9150'
 
 /** Magias que os talentos põem no dirge, no rank em que entram: `[magia, rank]`. */
@@ -60,6 +62,8 @@ export function addDirgeSlots(taken: ReadonlySet<string>, perDay: number[]) {
 export const NECROMANCER_NOTES: Record<string, string> = {
     'feat:feat-9118': tr('Summon Undead já está no dirge, e o espaço a mais do rank mais alto (até o 9º) já entra na conta, mas só prepara Summon Undead (Impossible Magic pg. 36).',
         'Summon Undead is already in your dirge, and the extra slot of your highest rank (up to 9th) is already counted, but it prepares only Summon Undead (Impossible Magic pg. 36).'),
+    'feat:feat-9141': tr('o +5 de status no Deslocamento já entra na conta; ao destruir um thrall ele vira +10 por 1 rodada, e isso se soma em jogo (Impossible Magic pg. 39).',
+        'the +5 status bonus to Speed is already counted; when you destroy a thrall it becomes +10 for 1 round, which you add in play (Impossible Magic pg. 39).'),
     'feat:feat-9150': tr('Raise Dead já está no dirge, e o espaço a mais do rank mais alto (até o 9º) já entra na conta, mas só prepara Raise Dead; quem volta ganha o traço undead (Impossible Magic pg. 39).',
         'Raise Dead is already in your dirge, and the extra slot of your highest rank (up to 9th) is already counted, but it prepares only Raise Dead; the returned creature gains the undead trait (Impossible Magic pg. 39).'),
 }

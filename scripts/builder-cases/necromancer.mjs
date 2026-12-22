@@ -4,6 +4,7 @@ const ARCHETYPE = 'feats/archetype/necromancer'
 const id = async (lab, path, name) => ({ id: (await lab.find(path, name)).id })
 const prereq = (compiled, slot) => compiled.taken.find((t) => t.slot === slot)?.prereq.result
 const caster = (compiled, key = 'class') => compiled.casters.find((c) => c.key === key)
+const speed = (compiled) => compiled.stats.speed.total
 
 const FASCINATION = { blood: 1, bone: 2, flesh: 3, spirit: 4 }
 /** A fascinação e o método das escolhas de classe. */
@@ -113,6 +114,16 @@ export default [
             const prepared = Object.fromEntries(names.map(([, , rank], i) => [rank, [ids[i]]]))
             const { compiled } = await necromancer(lab, 17, { feats: { 10: 'Expanded Necromancy' }, extra: { spellcasting: { class: { prepared } } } })
             assert.ok(!compiled.warnings.some((w) => ['SPELL_NOT_KNOWN', 'SPELL_TRADITION'].includes(w.code)))
+        },
+    },
+    {
+        name: 'Reinforced Skeleton soma +5 de status no Deslocamento e pede as duas resistências, de metade do nível',
+        source: 'Impossible Magic pg. 39 (Reinforced Skeleton)',
+        async run(lab) {
+            const { assert } = lab
+            const { compiled } = await necromancer(lab, 12, { feats: { 12: 'Reinforced Skeleton' } })
+            assert.equal(speed(compiled) - speed((await necromancer(lab, 12)).compiled), 5)
+            assert.deepEqual(compiled.featChildren.filter((c) => c.key.startsWith('class-feat-12/')).map((c) => c.options.length), [3, 2])
         },
     },
 ]
