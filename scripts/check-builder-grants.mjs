@@ -14,7 +14,7 @@ register('./ts-loader.mjs', import.meta.url)
 
 /** Talento que cita foco, companheiro ou familiar sem conceder nada sozinho: o motivo, conferido no texto. */
 const NOT_A_GRANT = {
-    'feat-4623': 'usa a composição que já se tem', 'feat-4630': 'encerra a composição', 'feat-1244': 'lança a magia que já se tem',
+    'feat-4576': 'só estende a composição que se ganhar', 'feat-4623': 'usa a composição que já se tem', 'feat-4630': 'encerra a composição', 'feat-1244': 'lança a magia que já se tem',
     'feat-6084': 'lança a revelação que já se tem', 'feat-953': 'magia inata, não de foco', 'feat-6267': 'só a CD de foco',
     'feat-6196': 'só a CD de foco', 'feat-6210': 'só a CD de foco', 'feat-5087': 'só a CD de foco', 'feat-7714': 'só a CD de foco',
     'feat-9019': 'magia inata; avisado', 'feat-8391': 'pede a mente consciente', 'feat-8395': 'pede a mente consciente',
