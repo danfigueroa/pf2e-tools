@@ -2,8 +2,9 @@ import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { Box, Button, Chip, Divider, Drawer, IconButton, Stack, Typography } from '@mui/material'
 import { useNavigate } from 'react-router-dom'
 import { Close as CloseIcon } from '@mui/icons-material'
+import { keyframes } from '@emotion/react'
 import { DiceTray } from '../motion/DiceTray'
-import { chrome, gold, mapChrome, MYTHIC_COLOR, MYTHIC_ON_DARK, onFrame } from '../theme'
+import { chrome, gold, displayFont, MYTHIC_COLOR, MYTHIC_ON_DARK, onFrame } from '../theme'
 import { isOwnRoll, useIsPending, useTableRolls } from '../services/rolls'
 import { isSupabaseConfigured } from '../services/supabase'
 import { resultsFor, useCombatResults, type ResultDegree } from '../services/combatResults'
@@ -61,21 +62,40 @@ const raysLabel = (roll: TableRoll) => RAYS_TEXT[raysKind(roll)].one
 /** Fortuna: o d20 que ficou de fora (só para a mesa conferir; não entra em estatística nenhuma). */
 const discardedText = (d: number) => tr(`Fortuna: rolou 2d20 e ficou com o maior (o outro foi ${d})`, `Fortune: rolled 2d20 and kept the higher (the other was ${d})`)
 
+const reveal = keyframes`
+    from { opacity: 0; transform: translateY(-8px) scale(.97); }
+    to { opacity: 1; transform: none; }
+`
+const entrance = { '@media (prefers-reduced-motion: no-preference)': { animation: `${reveal} 240ms ease-out` } }
+
 /** A manchete do cartão: "Ataque 30 acertou False Hydra", "Ataque 12 errou…", "Ogro falhou no teste de…". */
 const VerdictLines = ({ roll, verdict, only, check = roll.check }: { roll: TableRoll; verdict: Verdict; only?: number; check?: TableRoll['check'] }) => (
     <Box sx={{ mt: 0.75 }}>
         {verdict.lines.map((line, i) => {
             if (only !== undefined && only !== i) return null
-            const good = favors(verdict, line)
             const crit = line.degree === 'critSuccess' || line.degree === 'critFail'
-            const hurt = verdictDamage(line)
+            const tone = !line.degree ? onFrame.page : isMiss(line.degree) ? chrome.linkMissing : gold.bright
+            const label = line.degree && (verdict.kind === 'attack' ? ATTACK_DEGREE : SAVE_DEGREE)[line.degree]
             return (
-                <Box key={i} sx={{ mt: i && only === undefined ? 0.5 : 0, textAlign: 'center', overflowWrap: 'anywhere' }}>
-                    <Typography sx={{ fontWeight: 800, lineHeight: 1.25, fontSize: crit ? '1.15rem' : '1.02rem',
-                        color: good === null ? onFrame.page : good ? gold.bright : chrome.linkMissing }}>
-                        {verdictText(verdict, line, { ...roll, check })}
-                    </Typography>
-                    {hurt && <Typography variant="body2" sx={{ fontWeight: 700 }}>{hurt}</Typography>}
+                <Box key={i} sx={{ ...entrance, mt: i && only === undefined ? .75 : 0, overflowWrap: 'anywhere',
+                    bgcolor: chrome.hero, border: '1px solid ' + tone + '66', borderRadius: 2, px: 1.25, py: 1,
+                    display: 'flex', gap: 1, alignItems: 'center' }}>
+                    <Box sx={{ flex: 1, textAlign: 'left' }}>
+                        {label && <Typography sx={{ color: tone, fontFamily: displayFont, fontWeight: 700, lineHeight: 1.25 }}>
+                            {crit && '✦ '}{label}
+                        </Typography>}
+                        <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                            {verdictText(verdict, line, { ...roll, check })}
+                        </Typography>
+                    </Box>
+                    {line.damage !== undefined && <Box sx={{ textAlign: 'center', pl: 1, borderLeft: '1px solid ' + chrome.lineStrong }}>
+                        <Typography sx={{ fontSize: '1.6rem', fontWeight: 800, lineHeight: 1, color: line.damage ? chrome.linkMissing : chrome.text }}>
+                            {line.damage}
+                        </Typography>
+                        <Typography variant="caption" sx={{ display: 'block', maxWidth: 66, lineHeight: 1.1 }}>
+                            {tr('Dano recebido', 'Damage taken')}
+                        </Typography>
+                    </Box>}
                 </Box>
             )
         })}
@@ -95,8 +115,8 @@ const DamageBlock = ({ damage, degree, attack, color, compact }: {
     return (
         <Box sx={{ mt: 1 }}>
             {attack && <Divider sx={{ borderColor: `${gold.main}55`, mb: 0.75 }} />}
-            <Caption color={gold.bright}>{crit ? <b>{tr('DANO CRÍTICO', 'CRITICAL DAMAGE')}</b>
-                : attack && !degree ? tr('Dano se acertar', 'Damage on a hit') : tr('Dano', 'Damage')}</Caption>
+            <Caption color={gold.bright}>{crit ? <b>{tr('Dano crítico rolado', 'Critical damage rolled')}</b>
+                : attack && !degree ? tr('Dano se acertar', 'Damage on a hit') : tr('Dano rolado', 'Damage rolled')}</Caption>
             {/* No crítico a bandeja já mostra o total final; a conta (dobro, dados só do crítico) vem logo abaixo. */}
             <DiceTray dice={dice.dice} flat={dice.flat} total={total} color={color} compact={compact} />
             <Caption>{damage.parts.filter((p) => !p.persistent).map((p) => `${p.label} ${p.total}`).join(' · ')}</Caption>
@@ -171,18 +191,18 @@ const RollCard = ({ roll, linked, onClose }: { roll: TableRoll; /** Saiu daqui c
     return (
         <Box
             sx={{
-                position: 'relative',
-                px: 2,
+                position: 'relative', ...entrance, overflowWrap: 'anywhere',
+                px: 1.5,
                 py: 1.25,
-                width: 'min(360px, calc(100vw - 32px))',
+                width: 'min(380px, calc(100vw - 24px))',
                 borderRadius: 2,
-                backgroundColor: `${mapChrome.label}F2`,
+                background: `radial-gradient(ellipse at top, ${chrome.active}, ${chrome.hero} 75%)`,
                 border: `2px solid ${roll.check?.mythic || roll.rays?.[0]?.check.mythic ? MYTHIC_ON_DARK : gold.main}`,
                 // Vários raios fazem um cartão alto: rola por dentro em vez de passar da tela.
-                maxHeight: 'calc(100vh - 32px)',
+                maxHeight: 'calc(100dvh - var(--tabbar-h, 0px) - 136px)',
                 overflowY: 'auto',
                 overflowX: 'hidden',
-                boxShadow: '0 6px 24px #00000080',
+                boxShadow: '0 6px 24px ' + chrome.hero + '80',
                 color: onFrame.page,
                 pointerEvents: 'auto',
             }}
@@ -202,7 +222,7 @@ const RollCard = ({ roll, linked, onClose }: { roll: TableRoll; /** Saiu daqui c
                 <CloseIcon fontSize="small" />
             </IconButton>
             {/* Recuo dos dois lados para o título centrado não passar por baixo do ×. */}
-            <Typography variant="caption" sx={{ display: 'block', textAlign: 'center', color: gold.bright, fontWeight: 700, px: 3.5 }}>
+            <Typography variant="caption" sx={{ display: 'block', textAlign: 'center', color: gold.bright, fontWeight: 700, px: 3.5, fontSize: '0.95rem', lineHeight: 1.25, mb: .5 }}>
                 {roll.by || tr('Alguém', 'Someone')} · {roll.title}
             </Typography>
             {roll.sub && <Caption>{roll.sub}</Caption>}
@@ -225,7 +245,7 @@ const RollCard = ({ roll, linked, onClose }: { roll: TableRoll; /** Saiu daqui c
 
             {roll.damage && !(checking && roll.check) && (
                 <>
-                    <DamageBlock damage={roll.damage} degree={degree} attack={!!roll.check} color={roll.color} compact={!!roll.check} />
+                    <DamageBlock damage={roll.damage} degree={degree} attack={!!roll.check} color={roll.color} compact={!!roll.check || !!shown} />
                     {roll.damage.basic && !shown?.lines.every((l) => l.degree) && <Caption>{basicSaveLine(roll.damage.total)}</Caption>}
                 </>
             )}
@@ -289,6 +309,10 @@ export const RollFeedLayer = memo(function RollFeedLayer() {
 
     useEffect(() => () => { timers.current.forEach(clearTimeout) }, [])
 
+    const [previousFor, setPreviousFor] = useState('')
+    const latest = shown.at(-1)
+    const current = previousFor === latest?.id ? shown[0] : latest
+    const other = shown.find(s => s !== current)
     if (shown.length === 0) return null
     return (
         <Box
@@ -308,8 +332,17 @@ export const RollFeedLayer = memo(function RollFeedLayer() {
             }}
         >
             {shown.map(({ id, roll }) => (
-                <RollCard key={id} roll={rolls.find((r) => r.id === id) ?? roll} linked={isOwnRoll(id) && !!(roll.targeting ?? roll.versus)} onClose={() => setShown((prev) => prev.filter((s) => s.id !== id))} />
+                <Box key={id} sx={{ display: id === current?.id ? 'block' : 'none' }}>
+                    <RollCard roll={rolls.find((r) => r.id === id) ?? roll} linked={isOwnRoll(id) && !!(roll.targeting ?? roll.versus)} onClose={() => setShown((prev) => prev.filter((s) => s.id !== id))} />
+                </Box>
             ))}
+            {other && <Button onClick={() => setPreviousFor(other === latest ? '' : latest!.id)} sx={{ pointerEvents: 'auto', maxWidth: 'min(360px, 90vw)',
+                bgcolor: chrome.hero, color: chrome.text, border: '1px solid ' + gold.main, borderRadius: 5, px: 2,
+                '&:hover': { bgcolor: chrome.active } }}>
+                <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {other === shown[0] ? tr('← Anterior', '← Previous') : tr('Mais recente →', 'Latest →')} · {other.roll.by} · {other.roll.title}
+                </Box>
+            </Button>}
         </Box>
     )
 })
