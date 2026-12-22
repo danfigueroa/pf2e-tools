@@ -10,6 +10,9 @@ export function canonicalCompanionText(pt: string, en: string) {
     return en
 }
 
+/** O lado português de um texto canônico já registrado, para compor outro. */
+export const portugueseCompanionText = (en: string) => portuguese.get(en) ?? en
+
 export function localizeCompanion(result: SpecialCompanionResult) {
     const block = result.block
     if (block) {

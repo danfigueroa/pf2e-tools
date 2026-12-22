@@ -94,4 +94,35 @@ export default [
             }
         },
     },
+    {
+        name: 'O bloco do eidolon mostra resistências, fraquezas, sentidos e alcance dos talentos e do tipo',
+        source: 'Impossible Magic pp. 76 (Ooze), 78, 80, 82 e 84; Rage of Elements pg. 38; Battlecry! pg. 72',
+        async run(lab) {
+            const block = async (level, type, choices, options) => special((await summoner(lab, level, type, choices, options)).compiled).block
+            const heart = { 'evolution-feat-1': feat(9223), 'class-feat-4': feat(9237) }
+            const energy = { 'energy-heart-attack': value('primary'), 'energy-heart-type': value('acid'), 'dual-energy-heart-type': value('cold') }
+            lab.assert.ok((await block(7, 'Beast', heart, energy)).features.includes('Resistances: acid 3, cold 3.'))
+            const full = await block(17, 'Beast', { ...heart, 'class-feat-8': feat(9253), 'class-feat-10': feat(9254), 'class-feat-12': feat(9270), 'class-feat-14': feat(9273) }, energy)
+            for (const line of ['Resistances: acid 17, cold 17, physical 6.', 'Reach 15 feet.']) lab.assert.ok(full.features.includes(line), `faltou "${line}" em ${full.features}`)
+            lab.assert.equal(full.size, 'huge')
+            lab.assert.ok((await block(1, 'Ooze')).features.includes('Resistances: acid 1, critical hits 1, precision 1.'))
+            const fire = (await block(9, 'Elemental', {}, { element: value('fire') })).features
+            for (const line of ['Resistances: fire 4.', 'Weaknesses: cold 4, water 4.']) lab.assert.ok(fire.includes(line), line)
+            lab.assert.ok((await block(5, 'Swarm')).features.includes('Weaknesses: area damage 5.'))
+            const senses = (await block(1, 'Beast', { 'evolution-feat-1': feat(9224) })).senses
+            lab.assert.deepEqual(senses, ['low-light vision', 'darkvision', 'Scent (imprecise) 30 feet'])
+        },
+    },
+    {
+        name: "Dragon Breath pede a área e o dano da tradição e sobe 1d6 a cada dois níveis; Eidolon's Wrath pede o dano",
+        source: 'Impossible Magic pp. 75 (Dragon Breath) e 81 (Eidolon’s Wrath)',
+        async run(lab) {
+            const BREATH = { tradition: value('divine'), 'dragon-breath-area': value('cone'), 'dragon-breath-damage': value('spirit') }
+            const { compiled } = await summoner(lab, 6, 'Dragon', { 'class-feat-6': feat(9246) }, BREATH)
+            lab.assert.ok(special(compiled).block.features.includes('Dragon Breath: 3d6 spirit in a 30-foot cone, basic Reflex; recharges in 1d4 rounds.'))
+            lab.assert.ok(pends(compiled, 'companion:eidolon/eidolons-wrath-damage'))
+            const primal = (await summoner(lab, 1, 'Dragon', {}, { ...BREATH, tradition: value('primal') })).compiled
+            lab.assert.ok(pends(primal, 'companion:eidolon/dragon-breath-damage'), 'espírito é só da tradição divina')
+        },
+    },
 ]

@@ -1,5 +1,5 @@
 // AON Rules.aspx?ID=3682, Impossible Magic p. 69. Progressão: Classes.aspx?ID=77, Impossible Magic pp. 63–69.
-import { canonicalCompanionText as tr } from './companionText'
+import { canonicalCompanionText as tr, portugueseCompanionText as ptLabel } from './companionText'
 import type { CompanionBlock, CompanionOption } from '../../../pathbuilder/companionBlock'
 import type { CompanionChoice } from '../types'
 import { EIDOLONS, ELEMENT_LANGUAGES, LANGUAGES, MORTAL_SPEAKERS, PUBLISHED_FORMS } from './eidolonData'
@@ -24,6 +24,25 @@ const physicalDamage = ['bludgeoning', 'piercing', 'slashing']
 const damageLabels = [tr('Contundente', 'Bludgeoning'), tr('Perfurante', 'Piercing'), tr('Cortante', 'Slashing')]
 const energyTypes = ['acid', 'cold', 'electricity', 'fire']
 const energyLabels = [tr('Ácido', 'Acid'), tr('Frio', 'Cold'), tr('Eletricidade', 'Electricity'), tr('Fogo', 'Fire')]
+const DAMAGE_LABEL: Record<string, string> = {
+    ...Object.fromEntries(physicalDamage.map((type, i) => [type, damageLabels[i]])), ...Object.fromEntries(energyTypes.map((type, i) => [type, energyLabels[i]])),
+    poison: tr('Veneno', 'Poison'), sonic: tr('Sônico', 'Sonic'), spirit: tr('Espírito', 'Spirit'), vitality: tr('Vitalidade', 'Vitality'),
+    void: tr('Vácuo', 'Void'), force: tr('Força mágica', 'Force'), mental: tr('Mental', 'Mental'),
+}
+/** "Force if your eidolon has the arcane trait, spirit if divine, or mental if occult" (Dragon Breath, Impossible Magic pg. 75). */
+const BREATH_BY_TRADITION: Record<string, string> = { arcane: 'force', divine: 'spirit', occult: 'mental' }
+/** Tipos das defesas do bloco que não são de dano. */
+const DEFENSE_LABEL: Record<string, [pt: string, en: string]> = {
+    physical: ['físico', 'physical'], critical: ['acertos críticos', 'critical hits'], precision: ['precisão', 'precision'], water: ['água', 'water'], area: ['dano em área', 'area damage'],
+    acid: ['ácido', 'acid'], cold: ['frio', 'cold'], electricity: ['eletricidade', 'electricity'], fire: ['fogo', 'fire'],
+}
+/** Uma linha só com as resistências ou as fraquezas, no texto canônico em inglês e na tradução. */
+function defenseLine(pt: string, en: string, values: Map<string, number>): string[] {
+    if (!values.size) return []
+    const list = (side: 0 | 1) => [...values].map(([type, n]) => `${DEFENSE_LABEL[type][side]} ${n}`).join(', ')
+    return [tr(`${pt}: ${list(0)}.`, `${en}: ${list(1)}.`)]
+}
+
 const primaryProfiles: Record<string, { die: number; traits: string[] }> = {
     disarm: { die: 8, traits: ['disarm'] }, nonlethal: { die: 8, traits: ['nonlethal'] },
     shove: { die: 8, traits: ['shove'] }, trip: { die: 8, traits: ['trip'] },
@@ -113,11 +132,11 @@ export function compileEidolon(input: EidolonInput): { block?: CompanionBlock; o
     const size = smallAllowed
         ? selected('size', tr('Tamanho', 'Size'), ['medium', 'small'], [tr('Médio', 'Medium'), tr('Pequeno', 'Small')], 'medium')
         : 'medium'
-    if (id === 21 && !legacy) {
+    const dragon = id === 21 && !legacy
+    const dragonTradition = dragon ?
         selected('tradition', tr('Tradição do dragão', 'Dragon tradition'), Object.keys(traditions), [
             tr('Arcana', 'Arcane'), tr('Divina', 'Divine'), tr('Oculta', 'Occult'), tr('Primal', 'Primal'),
-        ])
-    }
+        ]) : undefined
     const element = id === 12 ? selected('element', tr('Núcleo elemental', 'Elemental Core'), ['air', 'earth', 'fire', 'metal', 'water', 'wood'], [
         tr('Ar', 'Air'), tr('Terra', 'Earth'), tr('Fogo', 'Fire'), tr('Metal', 'Metal'), tr('Água', 'Water'), tr('Madeira', 'Wood'),
     ]) : undefined
@@ -125,7 +144,7 @@ export function compileEidolon(input: EidolonInput): { block?: CompanionBlock; o
     const attackKeys = ['primary', 'secondary']
     const primary = selected('primary', tr('Perfil do golpe primário', 'Primary Strike profile'), Object.keys(primaryProfiles), primaryLabels)
     const chosenDamage = attackKeys.map((key, index) => selected(`${key}-damage`, strikeNames[index], physicalDamage, damageLabels))
-    const activeFeats = new Set((input.feats ?? []).map((feat) => feat.toLowerCase()))
+    const activeFeats = new Set((input.feats ?? []).map((feat) => feat.toLowerCase().replace('’', "'")))
     const has = (name: string) => activeFeats.has(name.toLowerCase())
     const hasInitial = !archetype || has('Initial Eidolon Ability')
     // Evoluções permanentes e escolhas que afetam o bloco (Impossible Magic pp. 78–85).
@@ -148,6 +167,13 @@ export function compileEidolon(input: EidolonInput): { block?: CompanionBlock; o
         [...damageLabels, ...energyLabels, tr('Espírito', 'Spirit'), tr('Vitalidade', 'Vitality'), tr('Vácuo', 'Void')]) : undefined
     const dualStudy = has('Dual Studies') ? selected('dual-studies-skill', tr('Perícia do eidolon em Estudos Duplos', 'Eidolon skill from Dual Studies'),
         [...SKILL_KEYS], SKILL_KEYS.map((skill) => SKILL_LABEL[skill])) : undefined
+    const typed = (key: string, label: string, types: string[]) => selected(key, label, types, types.map((type) => DAMAGE_LABEL[type]))
+    const breathArea = dragon && hasInitial ? selected('dragon-breath-area', tr('Área do Dragon Breath', 'Dragon Breath area'), ['line', 'cone'],
+        [tr('Linha de 60 pés', '60-foot line'), tr('Cone de 30 pés', '30-foot cone')]) : undefined
+    const breathDamage = dragon && hasInitial ? typed('dragon-breath-damage', tr('Dano do Dragon Breath', 'Dragon Breath damage'), [
+        ...energyTypes, 'piercing', 'poison', 'void', ...(BREATH_BY_TRADITION[dragonTradition ?? ''] ? [BREATH_BY_TRADITION[dragonTradition!]] : [])]) : undefined
+    const wrath = has("Eidolon's Wrath") ? typed('eidolons-wrath-damage', tr('Dano do eidolon’s wrath', 'Eidolon’s wrath damage'),
+        [...energyTypes, 'sonic', 'spirit', 'vitality', 'void']) : undefined
     const hasVersatile = hasInitial && (element === 'metal' || (id === 19 && !legacy))
     const versatileAttack = hasVersatile ? selected('versatile-attack', tr('Golpe versátil da habilidade inicial', 'Initial ability’s versatile Strike'), attackKeys, strikeNames) : undefined
     const versatileDamage = hasVersatile ? selected('versatile-damage', tr('Dano versátil da habilidade inicial', 'Initial ability’s versatile damage'),
@@ -216,12 +242,39 @@ export function compileEidolon(input: EidolonInput): { block?: CompanionBlock; o
         'Strikes: +1 spirit against holy targets or creatures with weakness to unholy.'))
     if (hasInitial && id === 25) features.push(tr('Golpes: toque fantasma, +1 de vácuo contra vivos e +1 de vitalidade contra mortos-vivos.',
         'Strikes: ghost touch, +1 void against living creatures, and +1 vitality against undead.'))
+    // Dragon Breath (Impossible Magic pg. 75): 1d6, mais 1d6 no 3º nível e a cada dois; Empower Breath (17º) dobra dados e área.
+    if (breathArea && breathDamage) {
+        const dice = Math.floor((level + 1) / 2), en = DAMAGE_LABEL[breathDamage], line = breathArea === 'line'
+        features.push(tr(`Dragon Breath: ${dice}d6 de ${ptLabel(en).toLowerCase()} em ${line ? 'linha de 60 pés' : 'cone de 30 pés'}, Reflexos básico; recarrega em 1d4 rodadas.`,
+            `Dragon Breath: ${dice}d6 ${en.toLowerCase()} in a ${line ? '60-foot line' : '30-foot cone'}, basic Reflex; recharges in 1d4 rounds.`))
+    }
+    if (wrath) features.push(tr(`Eidolon’s wrath: dano de ${ptLabel(DAMAGE_LABEL[wrath]).toLowerCase()}.`, `Eidolon’s wrath: ${DAMAGE_LABEL[wrath].toLowerCase()} damage.`))
+    // Defesas que não cabem nos números do bloco (Impossible Magic pp. 76, 78, 80, 82 e 84; Rage of Elements pg. 38; Battlecry! pg. 72).
+    const half = Math.max(1, Math.floor(level / 2))
+    const resistances = new Map<string, number>(), weaknesses = new Map<string, number>()
+    const resist = (type: string, n: number) => resistances.set(type, Math.max(n, resistances.get(type) ?? 0))
+    if (hasInitial && id === 23) for (const type of ['acid', 'critical', 'precision']) resist(type, half)
+    if (hasInitial && element === 'fire') {
+        resist('fire', half)
+        for (const type of ['cold', 'water']) weaknesses.set(type, half)
+    }
+    if (hasInitial && id === 13) weaknesses.set('area', level)
+    for (const type of [energy, dualEnergy]) if (type) resist(type, has('Energy Resistance') ? level : half)
+    if (has('Resilient Shell')) resist('physical', level >= 17 ? 6 : 5)
+    features.push(...defenseLine('Resistências', 'Resistances', resistances), ...defenseLine('Fraquezas', 'Weaknesses', weaknesses))
+    if (has('Spell-Repelling Form')) features.push(tr('Salvaguardas contra magia: +1 de status.', 'Saving throws against magic: +1 status.'))
+    if (has('Towering Size') || has('Hulking Size')) {
+        const reach = has('Towering Size') ? 15 : 10
+        features.push(tr(`Alcance de ${reach} pés.`, `Reach ${reach} feet.`))
+    }
     const initialStrikeTraits = [
         ...(element && hasInitial ? [element] : []),
         ...(hasInitial && !legacy && id === 15 ? ['holy'] : []),
         ...(hasInitial && !legacy && id === 19 ? ['unholy'] : []),
     ]
     const senses = [sense]
+    // "Low-light vision and darkvision, as well as scent as an imprecise sense with a range of 30 feet" (Impossible Magic pg. 78).
+    if (has('Expanded Senses')) senses.push(...['low-light vision', 'darkvision'].filter((s) => s !== sense), tr('Faro (impreciso) 30 pés', 'Scent (imprecise) 30 feet'))
     if (has('Vibration Sense')) {
         senses.push(tr('Sentido sísmico (impreciso) 30 pés', 'Tremorsense (imprecise) 30 feet'))
         if (amphibious) senses.push(tr('Sentido de ondas (impreciso) 30 pés', 'Wavesense (imprecise) 30 feet'))
