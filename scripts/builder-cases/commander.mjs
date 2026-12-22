@@ -3,6 +3,7 @@ const CLASS = 'feats/class/commander'
 const ARCHETYPE = 'feats/archetype/commander'
 const id = async (lab, path, name) => ({ id: (await lab.find(path, name)).id })
 const tactic = (n) => ({ id: `tactic:tactic-${n}` })
+const prereq = (compiled, slot) => compiled.taken.find((t) => t.slot === slot)?.prereq
 const noted = (compiled, text) => compiled.warnings.some((w) => w.message.includes(text))
 const lore = (compiled, key) => compiled.skills.lores.find((l) => l.key === `lore:${key}`)?.rank ?? 0
 const skillSlot = (compiled, key) => compiled.skillSlots.find((s) => s.key === key)
@@ -160,6 +161,27 @@ export default [
             const swap = 'class-feat-12/choice:swap-warfare'
             assert.equal(lore(await at(12, { ...raised, [swap]: { skills: ['lore:farming'] } }), 'farming'), 2, 'treinado vira perito')
             assert.equal(lore(await at(12, { ...raised, [swap]: { skills: ['lore:sailing'] } }), 'sailing'), 1, 'destreinado vira treinado')
+        },
+    },
+    {
+        name: "Officer's Medical Training e Deceptive Tactics pedem três táticas preparadas, e o arquétipo só chega lá com talentos",
+        source: 'Battlecry! pp. 30 e 52',
+        async run(lab) {
+            const { assert } = lab
+            for (const name of ["Officer's Medical Training", 'Deceptive Tactics']) {
+                assert.equal(prereq((await commander(lab, 1, { 1: name })).compiled, 'class-feat-1').result, 'ok', name)
+                const pick = async (slot, feats) => prereq((await dedicated(lab, 'Fighter', 10, feats, { [`${slot}/choice:feat`]: await id(lab, CLASS, name) })).compiled, `${slot}/choice:feat`).result
+                assert.equal(await pick('class-feat-4', { 4: 'Basic Field Training' }), 'fail', `${name}: uma tática preparada`)
+                assert.equal(await pick('class-feat-10', { 4: 'Tactical Excellence', 8: 'Tactical Excellence', 10: 'Basic Field Training' }), 'ok', `${name}: três preparadas`)
+            }
+        },
+    },
+    {
+        name: 'Deceptive Tactics: o rank de Warfare Lore vale nos talentos de Create a Diversion e Feint, e só neles',
+        source: 'Battlecry! pg. 30; Player Core pg. 254 (Confabulator)',
+        async run(lab) {
+            const skill = async (name, own) => prereq((await commander(lab, 4, own ? { 1: 'Deceptive Tactics' } : {}, { 'skill-feat-4': await id(lab, 'feats/skill', name) })).compiled, 'skill-feat-4').result
+            lab.assert.deepEqual([await skill('Confabulator', true), await skill('Confabulator', false), await skill('Lie to Me', false), await skill('Charming Liar', true)], ['ok', 'fail', 'fail', 'fail'])
         },
     },
     {

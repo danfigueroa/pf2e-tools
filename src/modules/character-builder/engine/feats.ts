@@ -25,7 +25,7 @@ import { evaluatePrereqs, orderNames, type PrereqContext, type PrereqPart } from
 import { featOptions } from './featureChoices'
 import { dedicationInstinct } from './barbarian'
 import { kineticChildCap } from './kineticist'
-import { COMMANDER_DEDICATION, COMMANDER_NOTES, DEDICATION_TACTICS, featTacticTier, type TacticTier } from './commander'
+import { COMMANDER_DEDICATION, COMMANDER_NOTES, DEDICATION_TACTICS, DIVERSION_FEATS, featTacticTier, TACTICS_REQUIREMENTS, type TacticTier } from './commander'
 import { fitsSlot, fitsSlotTraits, isDailySlot, wrongElement, type FeatKind, type FeatSlot } from './slots'
 import { effectMessage, silentEffect } from './warnText'
 import { answeredElsewhere, chosenRules, naturalAttack, optionLabel, optionValue, type ChoiceScope, type NaturalAttack } from './optionChoices'
@@ -1041,6 +1041,7 @@ export function archetypeFamily(rules: RulesIndex | undefined): (name: string) =
  * mind", Dark Archive Remastered pg. 27; no legado era "Prerequisites"), e o catálogo só guarda "Prerequisites".
  */
 const REQUIREMENT_FEATS: Record<string, string> = {
+    ...TACTICS_REQUIREMENTS,
     'feat-8332': 'wandering reverie subconscious mind', 'feat-8333': 'emotional acceptance subconscious mind',
     'feat-8334': 'precise discipline subconscious mind', 'feat-8335': 'gathered lore subconscious mind',
 }
@@ -1064,8 +1065,11 @@ function acquisition(entry: RuleEntry, { prereq, taken }: FeatSnapshot, bypassLo
     // Versatile Performance (Player Core pg. 101): "use your proficiency rank in Performance to meet the prerequisites of skill
     // feats that require a particular proficiency rank in Deception, Diplomacy, or Intimidation".
     const versatile = prereq.has.has('versatile performance') && entry.traits?.some((t) => /^skill$/i.test(t))
-    const result = evaluatePrereqs(text, versatile ? { ...prereq,
-        skillRank: (s) => Math.max(prereq.skillRank(s), PERFORMANCE_FOR.has(s) ? prereq.skillRank('performance') : 0) as Rank } : prereq)
+    // Deceptive Tactics (Battlecry! pg. 30): o rank de Warfare Lore no lugar do de Enganação.
+    const deceptive = prereq.has.has('deceptive tactics') && DIVERSION_FEATS.has(entry.aon?.id ?? '')
+    const result = evaluatePrereqs(text, versatile || deceptive ? { ...prereq,
+        skillRank: (s) => Math.max(prereq.skillRank(s), versatile && PERFORMANCE_FOR.has(s) ? prereq.skillRank('performance') : 0,
+            deceptive && s === 'deception' ? prereq.loreRank('warfare') : 0) as Rank } : prereq)
     // Dedicação (Player Core pg. 215): os outros talentos do arquétipo precisam entrar antes da nova dedicação.
     if (isDedication(entry) && !bypassLock) for (const dedication of taken.filter((feat) => isDedication(feat.entry) && feat.entry.id !== entry.id && !mergedGrant(feat, taken))) {
         const rule = lockRule(dedication.entry)

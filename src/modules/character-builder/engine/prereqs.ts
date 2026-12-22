@@ -11,6 +11,7 @@ import { oraclePrereq } from './oracle'
 import { diacriticPrereq } from './runesmith'
 import { preciseStrike } from './swashbuckler'
 import { DRAWING_DEED } from './gunslinger'
+import { TACTICS_REQUIREMENT } from './commander'
 import { thaumaturgePart } from './thaumaturge'
 import { isArmamentName } from './witch'
 import { SKILL_KEYS, type AttributeKey, type Rank, type SkillKey } from './types'
@@ -92,6 +93,8 @@ export interface PrereqContext {
     stances?: number
     /** Elementos cinéticos do Kineticist (da classe ou da dedicação) e se há postura de impulso que mexa na aura. */
     kinetic?: { elements: string[]; stance: boolean }
+    /** Quantas táticas o personagem prepara por dia (`preparedTactics`). */
+    tactics?: number
     /** Traços (minúsculas) dos talentos que o personagem tem. */
     featTraits?: Set<string>
 }
@@ -308,6 +311,8 @@ function evalOne(raw: string, ctx: PrereqContext): PrereqPart {
     // Antes das alternativas: o "or" de "one or more" não separa opções.
     const diacritic = diacriticPrereq(lower, ctx.has)
     if (diacritic !== undefined) return diacritic ? { text, result: 'ok' } : { text, result: 'fail', reason: tr('precisa de uma runa diacrítica no repertório', 'needs a diacritic rune in your repertoire') }
+    if (lower === TACTICS_REQUIREMENT.toLowerCase() && ctx.tactics !== undefined) return ctx.tactics >= 3 ? { text, result: 'ok' }
+        : { text, result: 'fail', reason: tr(`você prepara ${ctx.tactics} tática(s) por dia e o talento pede três (Battlecry! pg. 30)`, `you prepare ${ctx.tactics} tactic(s) a day and the feat asks for three (Battlecry! pg. 30)`) }
     // Fonte divina do clérigo: qualquer uma das duas basta (Divine Font, Player Core pg. 108).
     if (/^(harmful font or healing font|healing font or harmful font)$/.test(lower) && ctx.has.has('divine font')) return { text, result: 'ok' }
     // Spirit e Stitched Familiar (Player Core pg. 188): a tradição do patrono.

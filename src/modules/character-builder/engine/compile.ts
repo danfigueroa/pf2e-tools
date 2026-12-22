@@ -47,7 +47,7 @@ import { abpAt, abpSkillBonus } from './abp'
 import { featSlots, flexibilitySlots, variantFlags } from './slots'
 import { apotheosis, blastStrikes, hasAuraStance, KINETICIST_DEDICATION, kineticChildIssues, kineticElements, kineticNotes, skillJunction, type KineticContext } from './kineticist'
 import { armorTraining } from './armorTraining'
-import { commanderNotes, isOfficerTraining, officerLanguages, officerSkillAttribute, officerTraining, tacticIssue } from './commander'
+import { commanderNotes, isOfficerTraining, officerLanguages, officerSkillAttribute, officerTraining, preparedTactics, tacticIssue } from './commander'
 import { MARTIAL_PERFORMANCE, MULTIFARIOUS } from './bard'
 import { cauldron, patronSkill, taughtByFeats } from './witch'
 import { BLESSED_SHIELD_LEVELS, FEAT_NOTES } from './champion'
@@ -1750,6 +1750,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         prereq: { ...prereqContext(), focusPool: focus.points > 0,
             focusSpells: new Set([...focus.spells, ...focus.cantrips].map((x) => x.name.toLowerCase())), wardenSpells: has.has('initiate warden') || focus.spells.some((s) => isWardenSpell(s.id)), focusOpen: focus.choices.some((x) => !x.chosen),
             stances: feats.taken.filter((t) => t.entry.traits?.some((x) => /^stance$/i.test(x))).length + focus.spells.filter((s) => s.traits?.some((x) => /^stance$/i.test(x))).length,
+            tactics: preparedTactics(ownTactics, level, featAons),
             kinetic: { elements: kineticElements(feats.taken, level), stance: hasAuraStance(feats.taken) },
             featTraits: new Set(feats.taken.flatMap((t) => (t.entry.traits ?? []).map((x) => x.toLowerCase()))), proficiency: { ...proficiency.attacks, ...proficiency.defenses },
             casting: { any: casters.length > 0, slots: casters.some((x) => x.perDay.slice(1).some((n) => n > 0)), classFeature: casters.some((x) => x.key === 'class') },
