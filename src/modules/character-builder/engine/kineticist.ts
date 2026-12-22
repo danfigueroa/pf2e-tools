@@ -74,15 +74,15 @@ export function kineticChildIssues(taken: Taken[], level: number): { ref: string
         const parent = t.kind === 'child' && t.level <= level ? bySlot.get(t.slot.slice(0, t.slot.lastIndexOf('/choice:'))) : undefined
         if (!parent) return []
         const from = aonOf(parent.entry)
-        const issue = (pt: string, en: string) => [{ ref: t.slot, message: `${parent.entry.name}: ${tr(pt, en)}` }]
+        const issue = (message: string) => [{ ref: t.slot, message: `${parent.entry.name}: ${message}` }]
         if (t.entry.type === 'element') {
             const first = taken.find((x) => x !== t && x.entry.type === 'element' && x.level <= t.level)
             return from === ADD_ELEMENT && first?.entry.name === t.entry.name
-                ? issue(`você já tem ${t.entry.name}; escolha outro elemento (Rage of Elements pg. 57).`, `you already have ${t.entry.name}; choose another element (Rage of Elements pg. 57).`) : []
+                ? issue(tr(`você já tem ${t.entry.name}; escolha outro elemento (Rage of Elements pg. 57).`, `you already have ${t.entry.name}; choose another element (Rage of Elements pg. 57).`)) : []
         }
         const cap = kineticChildCap(from, parent.level)
         if (cap !== undefined && (t.entry.level ?? 1) > cap) {
-            return issue(`${t.entry.name} é de nível ${t.entry.level}, acima do limite (${cap}).`, `${t.entry.name} is level ${t.entry.level}, above the limit (${cap}).`)
+            return issue(tr(`${t.entry.name} é de nível ${t.entry.level}, acima do limite (${cap}).`, `${t.entry.name} is level ${t.entry.level}, above the limit (${cap}).`))
         }
         const wanted = impulseElements(t.entry.traits)
         if (!wanted.length) return []
@@ -90,13 +90,13 @@ export function kineticChildIssues(taken: Taken[], level: number): { ref: string
         if (!own.length) return []
         if (from === ELEMENTAL_OVERLAP) {
             return wanted.length > 1 && wanted.some((e) => own.includes(e)) ? []
-                : issue('escolha um impulso composto que inclua o seu elemento (Rage of Elements pg. 22).', 'choose a composite impulse that includes your element (Rage of Elements pg. 22).')
+                : issue(tr('escolha um impulso composto que inclua o seu elemento (Rage of Elements pg. 22).', 'choose a composite impulse that includes your element (Rage of Elements pg. 22).'))
         }
         // Add Element (pg. 57): "You gain an impulse feat for that element".
         const added = from === ADD_ELEMENT ? taken.find((x) => x.entry.type === 'element' && x.slot.startsWith(`${parent.slot}/`))?.entry.name.toLowerCase() : undefined
         if (impulseFits(t.entry.traits, own) && (!added || wanted.includes(added))) return []
-        return issue(`${t.entry.name} é impulso de ${wanted.map(nameOf).join(' + ')}, que não casa com os seus elementos (Rage of Elements pg. 13).`,
-            `${t.entry.name} is a ${wanted.map(nameOf).join(' + ')} impulse, which doesn't match your elements (Rage of Elements pg. 13).`)
+        return issue(tr(`${t.entry.name} é impulso de ${wanted.map(nameOf).join(' + ')}, que não casa com os seus elementos (Rage of Elements pg. 13).`,
+            `${t.entry.name} is a ${wanted.map(nameOf).join(' + ')} impulse, which doesn't match your elements (Rage of Elements pg. 13).`))
     })
 }
 
