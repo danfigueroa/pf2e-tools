@@ -338,3 +338,4 @@ Cada lote ocupa dois painéis consecutivos em `public/spell-art`, começando pel
 - `f6e98416` amplia o catálogo compartilhado com os retratos 4401 a 4500 (Worn Items, Held Items, Wands, Snares).
 - `95395de3` amplia o catálogo compartilhado com os retratos 4501 a 4600 (Held Items, Wands, Snares).
 - `de67fca7` amplia o catálogo compartilhado com os retratos 4601 a 4700 (Held Items, Staves, Snares, Spellhearts).
+- `6354111b` amplia o catálogo compartilhado com os retratos 4701 a 4800 (Held Items, Staves, Wands, Spellhearts).
