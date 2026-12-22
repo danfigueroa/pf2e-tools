@@ -15,8 +15,12 @@ Lado servidor de cada um: `api/AGENTS.md`. Banco e canais: `supabase/AGENTS.md`.
 - Estado, `useRole`, `canEditSheet`, e o wrapper de `fetch` (`installApiAuth`) que põe o JWT e o `lang` em **todo** `/api/*`.
 - Entrar, sair e resgatar convite recarregam a página. 403 de papel volta como `pf2e:forbidden` (aviso na tela); 401 relê o
   login. Sessão anônima antiga é descartada no boot. Sem Supabase: modo `local`, com todas as permissões.
-- `VITE_SAAS_ENABLED=1` (`publicAccounts` em `mesa.ts`): login por código de e-mail (`PublicLogin`, com "Já tenho
-  usuário e senha" para as contas antigas), mesas vêm de `auth.mesas` (id `m-…` aceito pelo `byId`) e `/conta` abre a
+- `account.ts` guarda cadastro, links, senha, e-mail, termos e exclusão; `captcha.ts`, o Turnstile (sem chave, não carrega
+  nada). `signIn` tenta o `@covil.local` direto no Auth e, recusado, pergunta ao servidor (`account-login`): a conta antiga
+  pode já ter e-mail real.
+- `signOut` sai só deste aparelho (`scope: 'local'`); o padrão do SDK derruba todos.
+- O cliente usa PKCE. Link de e-mail vai por `token_hash` + `verifyOtp`, que não depende do navegador do cadastro.
+- `VITE_SAAS_ENABLED=1` (`publicAccounts` em `mesa.ts`): cadastro por e-mail e senha (`PublicLogin`), mesas vêm de `auth.mesas` (id `m-…` aceito pelo `byId`) e `/conta` abre a
   página da conta (`JoinPage`). 402 do servidor = acesso vencido, tratado como 401. Desligado, nada muda.
 - O `load()` adota o idioma da conta e recarrega uma vez (trava em `sessionStorage`).
 

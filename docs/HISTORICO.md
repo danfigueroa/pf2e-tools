@@ -27,6 +27,23 @@ Depois da Fúria do Brukuthur, as dez fichas das duas mesas foram comparadas com
 
 Registro do que subiu nas áreas sem `PROGRESSO.md` próprio, com os commits.
 
+## Conta · Cadastro, login e recuperação
+
+Preparação para abrir ao público, sem mexer nas 11 contas existentes. Decisões, garantias e o que falta ligar:
+`docs/saas/PLANO-LOGIN.md`.
+
+- **Banco (`9155e87b`)**: migration `conta_e_recuperacao`, já aplicada. Só acrescenta: reserva o usuário das contas antigas,
+  guarda pedidos de e-mail e tentativas, registra o aceite dos termos e exclui a conta em uma transação.
+- **Servidor (`76d3f0d6`)**: `account-handler.js` e `mail.js`. O GM deixa de gerar senha para conta que tem e-mail, e o
+  admin ganha a senha provisória no painel para as que não têm.
+- **Telas (`c142b2a0`)**: o código por e-mail deu lugar a e-mail e senha com link, Google, senha esquecida e "Conta e
+  segurança". No ar para todos: trocar a senha pede a atual, o mínimo ao definir uma nova é 8, e Sair vale só para este
+  aparelho. O resto espera as variáveis de ambiente.
+- Modelos de e-mail (`549545ac`), cabeçalhos de segurança (`2c5fb72c`) e os roteiros `check-account` e
+  `check-account-ui` (`59f443fa`).
+- `9e5f551f` atualiza um caso do `check-auth` que tinha ficado para trás do `0cb2aab0`.
+- Não testado, por depender das contas externas: entrega de e-mail, ida e volta do Google e o CAPTCHA exigido pelo Supabase.
+
 ## Ficha Virtual · Magias ilustradas
 
 - `edd2fc27` inclui 89 retratos de magias das fichas publicadas e dos presets, um grimório para as demais e um teste de cobertura por nome.

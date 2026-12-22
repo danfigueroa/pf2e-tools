@@ -14,7 +14,7 @@
 - A identidade é o **UUID**. Fichas, mesas, troféus e acesso seguem o UUID, então trocar o e-mail de uma conta não muda nada disso.
 - Enquanto `saas_settings.billing_test` for falso (piloto gratuito), toda conta com registro tem acesso; o teste é contado, mas não bloqueia.
 - Papel é **por mesa** (`player` ou `gm`). Uma conta joga em uma mesa e mestra outra. Admin da plataforma (`platform_admins`) é outra coisa: não dá papel de GM em mesa nenhuma.
-- Contas antigas entram com usuário ou e-mail e senha. Contas novas entram por código enviado ao e-mail.
+- Contas antigas entram com usuário ou e-mail e senha. Contas novas usam e-mail e senha, confirmados por link, ou o Google. Detalhe em [`PLANO-LOGIN.md`](PLANO-LOGIN.md).
 - O nome mostrado para a mesa é o apelido na mesa, o nome de usuário (`app_metadata.username` ou o `@covil.local`) ou `#<início do id>`. O e-mail real nunca aparece para os outros membros.
 
 ## Painel da plataforma
@@ -31,6 +31,34 @@ Em **Painel da plataforma** (`/plataforma/admin`), visível só para quem está 
 
 Para tornar outra conta admin, insira o UUID em `public.platform_admins` pelo SQL Editor.
 
+## 0. Contas externas (só você pode criar)
+
+Cada bloco libera um recurso e pode ser feito sozinho. Nenhum muda as contas existentes.
+
+**Agora, com o modo de hoje ligado**
+
+1. **Feche o cadastro no Supabase** até o corte: Authentication → Sign In / Providers → desligue *Allow new users to sign up*. O cadastro por convite continua funcionando, porque quem cria a conta é o servidor.
+2. **Resend**: crie a conta, adicione um domínio de envio (ex.: `mail.danielfigueroa.dev`) e os registros SPF, DKIM e DMARC no DNS. Espere o *Verified* e crie uma chave de API.
+3. **"Adicionar e-mail"**: na Vercel (Production), crie `RESEND_API_KEY`, `MAIL_FROM` (`Dice Lair <nao-responda@mail...>`) e `APP_ORIGIN` (o domínio HTTPS do site) e refaça o deploy. As contas antigas passam a ver o aviso na Início.
+4. **"Esqueci a senha"**, no Supabase:
+   - Authentication → SMTP: `smtp.resend.com`, porta 465, usuário `resend`, senha = a chave, o mesmo remetente.
+   - URL Configuration → Site URL = o domínio do site. Os links dos modelos usam esse valor.
+   - Email Templates: cole `supabase/templates/confirmation.html` em *Confirm signup*, `recovery.html` em *Reset password* e `email_change.html` em *Change email address*. Os assuntos estão em `supabase/config.toml`.
+   - Senha mínima 8, *Confirm email* e *Secure email change* ligados. Deixe *Secure password change* **desligado**: ele exige um código por e-mail que a conta antiga não recebe, e o servidor já confere a senha atual.
+   - Rate Limits: envios por hora compatíveis com o plano do Resend.
+   - Na Vercel, `VITE_ACCOUNT_EMAIL=1` e novo deploy. Teste com a sua conta.
+
+**Para abrir ao público**
+
+5. **Google**: no Google Cloud, tela de consentimento externa (escopos `openid email profile`, links `/privacidade` e `/termos`) e um cliente OAuth Web com redirect `https://<ref>.supabase.co/auth/v1/callback`. No Supabase, ligue o provedor e inclua a origem do site em *Redirect URLs*. Publique a tela de consentimento e use `VITE_GOOGLE_LOGIN=1`.
+6. **Turnstile, nesta ordem** (invertida, ninguém entra):
+   1. Crie o widget *Managed* com o domínio do site e defina `VITE_TURNSTILE_SITE_KEY`. Refaça o deploy.
+   2. Confira que o login atual funciona no site publicado.
+   3. No Supabase, Attack Protection → ligue o CAPTCHA com a *secret key*.
+   4. Entre de novo. Se falhar, desligue a opção no Supabase: volta na hora.
+   Com ele ligado, os roteiros `check-*` que fazem login direto no Auth passam a ser recusados: rode-os em um projeto de ensaio.
+7. **`VITE_SUPPORT_EMAIL`**: o contato mostrado nos termos e na privacidade.
+
 ## 1. Escolher o ambiente e preservar as contas
 
 1. Anote o domínio público, o projeto Supabase e o deployment Vercel que atendem os amigos. Confirme quem pode administrar ambos e habilite MFA nos painéis. Guarde os segredos no gerenciador da equipe.
@@ -45,7 +73,7 @@ where not coalesce(u.is_anonymous,false) and u.deleted_at is null
 order by u.id, m.mesa;
 ~~~
 
-A migration fotografa todas as contas confirmadas existentes naquele instante e registra o motivo `fundador`. A identidade é o UUID, inclusive para os logins antigos em `@covil.local`. Convide os amigos a usar **Já tenho usuário e senha**. Criar uma conta com o e-mail pessoal gera outra identidade. Para recuperar uma conta antiga, o operador deve verificar a identidade do titular por um canal conhecido e recuperar a mesma conta no Auth. Um GM administra a mesa e não deve controlar credenciais globais.
+A migration fotografa todas as contas confirmadas existentes naquele instante e registra o motivo `fundador`. A identidade é o UUID, inclusive para os logins antigos em `@covil.local`. Os amigos entram com o usuário e a senha de sempre, na mesma tela de entrada. Criar uma conta com o e-mail pessoal gera outra identidade. Para recuperar uma conta antiga sem e-mail, confirme a identidade do titular por um canal conhecido e use **Senha provisória** no Painel da plataforma. Um GM administra a mesa e não deve controlar credenciais globais.
 
 ## 2. Preparar o Supabase
 
@@ -61,8 +89,8 @@ npx supabase migration list
 
 2. A migration `20261203191558_contas_e_mesas_publicas.sql` cria o acesso por conta, o histórico de vitalícios, o período de teste, as operações transacionais de mesa e o bucket privado `table-images`. Revoga os grants de **coluna** que permitiam criar vínculos diretos. As policies de Realtime e Storage consultam a participação efetiva. A tabela de mesas também deixa de poder ser enumerada pelo navegador.
 3. No **Authentication → URL Configuration**, defina o Site URL HTTPS do ambiente e os redirects exatos que você administra. No provedor **Email**, habilite o provedor e a confirmação de e-mail. Desligue anonymous sign-ins. Mantenha a criação pública de usuários desabilitada até a API protegida estar servindo. [Configuração de URLs](https://supabase.com/docs/guides/auth/redirect-urls)
-4. Configure um SMTP transacional com remetente do domínio verificado. Configure SPF, DKIM e DMARC conforme o provedor. Nos templates **Magic Link** e **Confirm signup**, inclua o código `{{ .Token }}` em texto visível. O usuário o digita no navegador onde abriu o convite. Teste primeiro acesso e retorno em dois endereços que você controla, inclusive em outro provedor de e-mail. [SMTP](https://supabase.com/docs/guides/auth/auth-smtp) · [Templates](https://supabase.com/docs/guides/auth/auth-email-templates) · [Login por código](https://supabase.com/docs/guides/auth/auth-email-passwordless)
-5. Em **Authentication → Rate Limits**, ajuste a cota de envios à capacidade do SMTP e aos usuários previstos. Comece com códigos curtos em duração, por exemplo oito dígitos com validade de dez minutos, e um intervalo mínimo entre reenvios. Verifique no painel o comportamento de 429 e acompanhe entregas e bounces. Habilitar CAPTCHA requer integrar o token do desafio ao formulário antes de ligar essa opção no painel. [Limites do Auth](https://supabase.com/docs/guides/auth/rate-limits)
+4. Configure o SMTP, os modelos e a Site URL como no passo 0.4. Os links levam `token_hash` a `/confirmar` e funcionam em outro aparelho. [SMTP](https://supabase.com/docs/guides/auth/auth-smtp) · [Templates](https://supabase.com/docs/guides/auth/auth-email-templates)
+5. Em **Authentication → Rate Limits**, ajuste a cota de envios à capacidade do SMTP e aos usuários previstos. Mantenha os links válidos por uma hora e 60 segundos entre reenvios (o par do contador na tela). Acompanhe entregas e bounces. Ligue o CAPTCHA na ordem do passo 0.6. [Limites do Auth](https://supabase.com/docs/guides/auth/rate-limits)
 6. Confira a foto dos fundadores, a configuração inicial e os grants efetivos. O campo `billing_test` deve ser falso. A última consulta deve retornar falso nos dois campos.
 
 ~~~sql
@@ -86,6 +114,11 @@ Em **Project → Settings → Environment Variables**, selecione o escopo antes 
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | Chave publicável correspondente | Cliente |
 | `AUTH_REQUIRED` | `1` | Corte do modo legado |
 | `SAAS_ENABLED` | `1` | API de contas públicas, autorização, proteção das consultas e criação de mesas |
+| `VITE_ACCOUNT_EMAIL` | `1` | "Esqueci a senha" (SMTP e modelos prontos) |
+| `RESEND_API_KEY`, `MAIL_FROM`, `APP_ORIGIN` | Resend e domínio HTTPS | "Adicionar e-mail" das contas antigas |
+| `VITE_GOOGLE_LOGIN` | `1` com o provedor ligado | Botão do Google |
+| `VITE_TURNSTILE_SITE_KEY` | Site key | CAPTCHA (passo 0.6) |
+| `VITE_SUPPORT_EMAIL` | Contato público | Termos e privacidade |
 | `VITE_SAAS_ENABLED` | `1` | Formulário de e-mail, gerenciamento de mesas e uploads privados |
 | `STRIPE_TEST_ENABLED` | `0` | Checkout desativado |
 | `CRON_SECRET` | Valor aleatório de alta entropia | Autentica o cron de manutenção na abertura pública |
@@ -96,7 +129,7 @@ Mantenha `SUPABASE_DB_URL`, senha do banco e senha de backup restritas à opera�
 
 ## 4. Criar e administrar mesas
 
-1. O novo usuário informa um e-mail, recebe um código e confirma a posse do endereço. Pode entrar com a mesma conta em outros aparelhos. O suporte pode confirmar a identidade pelo UUID no painel.
+1. O novo usuário cria a conta com e-mail e senha e confirma pelo link, ou entra com o Google. Pode entrar com a mesma conta em outros aparelhos. O suporte pode confirmar a identidade pelo UUID no painel.
 2. Em **Minha conta e mesas** crie uma mesa pelo nome. O banco cria o grupo e seu primeiro GM na mesma transação. Nomes podem coincidir. O ID estável é gerado a partir de um UUID. A mesma tentativa repetida retorna a mesma mesa. Cada conta pode criar cinco mesas por janela móvel de 24 horas.
 3. Na mesa, o GM abre **Membros**, gera um convite de jogador, define validade e quantidade de usos e envia o link. O usuário pode entrar pelo link ou digitar o código. Copiar o link de navegação da mesa não concede participação. Divulgue um convite de GM somente quando a intenção for conceder esse papel.
 4. Um jogador pode mestrar outra campanha na mesma conta. A troca de mesa recarrega a página e usa armazenamento e canais da mesa escolhida. O nome no seletor vem das participações do usuário. Os IDs e as chaves locais das duas mesas originais são preservados.
@@ -142,7 +175,7 @@ where user_id = 'UUID_DE_TESTE'::uuid and lifetime_reason is null;
 | Verificação | Resultado esperado |
 | --- | --- |
 | Conta antiga nas duas mesas | Mesmo UUID, dono das mesmas fichas, acesso vitalício |
-| E-mail novo, código inválido e válido | A confirmação válida abre a conta e inicia uma única semana |
+| E-mail novo, link vencido e válido | A confirmação válida abre a conta e inicia uma única semana |
 | Dois usuários criam mesas com o mesmo nome | IDs diferentes, cada criador GM apenas da própria mesa |
 | Convite de uso único, vencido e revogado | Um novo membro no primeiro caso, nenhum nos demais |
 | Jogador e GM em mesas diferentes | A lista de mesas, os dados e os canais seguem a participação. O último GM permanece |

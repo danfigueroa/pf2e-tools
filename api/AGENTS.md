@@ -143,9 +143,20 @@ histórico (`?diary=`) → `src/modules/session-diary/AGENTS.md`; rolagens e est
   companheiro com `companionOf` dele). Rolar com `slug` = dono ou GM.
 - **Feito de troféu de jogador só vale para o DONO da ficha** (`ownerOf`). Troféu sempre dentro de `safely`: nunca derruba a ação.
 - Conta (`auth-handler.js`): criada pelo servidor no `register` (o convite é a credencial; resgate que falha apaga a conta
-  recém-criada). Usuário 3–30 de `[a-z0-9._-]`, senha ≥ 6. Senha esquecida: o GM gera provisória (`member-reset-password`).
+  recém-criada). Usuário 3–30 de `[a-z0-9._-]`, senha de 8 a 72 bytes (`validPassword`; a antiga de 6 continua entrando). Senha esquecida de conta
+  **sem e-mail**: o GM gera provisória (`member-reset-password`) ou, no painel, o admin (`platform-reset-password`). Conta com
+  e-mail é recusada (409): um GM não pode assumir a conta de quem joga na mesa dele.
   `accept_invite` é atômica, quem já é membro não consome. Convite vale para a mesa onde foi criado. A mesa nunca fica sem GM (409).
   Só o servidor escreve `role` (grant de coluna).
+- **Conta da pessoa (`account-handler.js`, ações `account-*`, sem mesa)**: chamada antes de papel e de assinatura.
+  - Senha errada é **400**, nunca 401/403 (o cliente os lê como sessão vencida e falta de papel).
+  - Confira senha com `prove` (`check_account_password` + limite), não com `signInWithPassword`: o CAPTCHA o recusaria.
+  - `account-login` usa a chave **publicável**: com a secreta o Auth pularia o CAPTCHA. Usuário inexistente e senha errada
+    respondem igual, e o e-mail nunca sai na resposta.
+  - Leia o e-mail da conta com `getUserById`; o do JWT fica velho até o token renovar.
+  - Troque a senha com o JWT da pessoa (`PUT /auth/v1/user`), que derruba as outras sessões. Pelo admin, cairiam todas.
+  - Link de e-mail nosso usa `APP_ORIGIN` (`mail.js`), nunca o `Host`. No banco fica só o hash do token.
+  - Nada de e-mail, senha ou token no log.
 - **Contas públicas (`saas.js`, `SAAS_ENABLED=1`)**: liga também a cobrança de login, e o `gate` responde 402
   (`access-expired`) quando `account_status` não está ativo. Desligada, nada muda: é o modo das duas mesas de hoje.
   Ligada, os caches de papel/dono ficam desligados (revogar tem que valer na hora), o `register` por convite fecha, o GM

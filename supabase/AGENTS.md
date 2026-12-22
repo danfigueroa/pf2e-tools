@@ -64,3 +64,11 @@ O Redis e o Vercel Blob saíram; os stores do servidor mantiveram as mesmas fun�
 - Em cadeia, `combat_saves` e `monster_saves` só devolvem o salto seguinte depois da resposta do anterior: pedir a todos faria rolar quem a cadeia talvez não alcance.
 - Canal `mesa:<mesa>:gm:…` é só do mestre (policy restritiva). `broadcast_map_field` manda por ele o PV dos monstros e tudo de mapa privado; a mesa recebe o PV em doze avos no evento `wound` (`masked_hp`, par de `maskHp` em `map-store.js`). Trigger novo com número de monstro usa esse canal.
 - Policy nova em `realtime`, `storage` ou `mesa_members` soma às restritivas que negam sessão anônima; não as remova.
+
+## Conta (`conta_e_recuperacao`)
+
+- `account_usernames` reserva o nome da conta antiga para sempre, por trigger em `auth.users`. Não apague linhas: é o que
+  deixa a pessoa entrar pelo usuário depois de adicionar um e-mail.
+- Excluir conta é só por `delete_account` (trava as mesas, barra a última GM, apaga em cascata). FK nova para `auth.users`
+  precisa de `on delete cascade` ou `set null`, senão a exclusão para de funcionar.
+- `supabase/templates/` são os modelos de e-mail. O projeto hospedado não os lê do repositório: mudou, cole no painel.

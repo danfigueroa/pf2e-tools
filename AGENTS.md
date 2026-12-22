@@ -77,6 +77,7 @@ npm run lint       # eslint + check-i18n
 | `palette.ts` | `node scripts/check-contrast.mjs` |
 | SQL do histórico | `node --env-file=.env scripts/check-diary.mjs` |
 | acesso, papéis, convites, donos, rascunho de publicação | `node --env-file=.env scripts/check-auth.mjs` (cria e apaga usuários de teste) |
+| conta: cadastro, links, senha, e-mail, termos, exclusão | `node --env-file=.env scripts/check-account.mjs` (API) e `node --env-file=.env scripts/check-account-ui.mjs` (telas a 320 px no Brave); não rode junto com o `check-auth` (limite de logins do Supabase) |
 | combate com alvos: regra (`check-combat`), banco e permissões (`check-combat-live`) | `node scripts/build-engine.mjs` (o servidor usa o pacote), `node scripts/check-combat.mjs` e `node --env-file=.env scripts/check-combat-live.mjs` (mestre e dois jogadores reais; cria e apaga) |
 | migration nova | `node --env-file=.env scripts/check-migrations.mjs` (roda as pendentes em `BEGIN…ROLLBACK`) |
 | importação da base de regras (`rules-normalize.js`) ou parsers de descrição (`aon-parse.js`) | `node --env-file=.env scripts/check-local-aon.mjs` (o banco devolve o mesmo documento da AON) |
@@ -116,7 +117,8 @@ Scripts de manutenção, à mão: `fetch-creature-tables.mjs` (confira o diff!),
    - `SLUG_ALIASES` (`charId.ts` ↔ `sheet-store.js`: o Thalos virou `Thalos Alba` e segue `thalos`)
    - Criador (F2): `sanitizeBuildState` (`character-builder/sanitize.ts` ↔ `build-sanitize.js`), forma e padrões de
      `MesaRules` (cliente ↔ `build-store.js`) e `slugify` do build (`charId.ts` ↔ `build-store.js`).
-   - `USER_DOMAIN` (`auth-handler.js` ↔ `services/auth.ts`); `FIX_FIELDS` (cliente ↔ `fix-store.js`); tetos de `notes.ts` ↔ `notes-store.js`
+   - `USER_DOMAIN` (`auth-handler.js` ↔ `services/auth.ts`); `MIN_PASSWORD` (`account-handler.js` ↔ `services/auth.ts` ↔ painel do Supabase);
+     `TERMS_VERSION` (`account-handler.js` ↔ `services/account.ts`); `FIX_FIELDS` (cliente ↔ `fix-store.js`); tetos de `notes.ts` ↔ `notes-store.js`
    - `summarize` (`stats.ts`) ↔ SQL `diary_summary` ↔ `summarizeRolls` (`roll-store.js`)
    - `namesCompatible` (`aon-parse.js` ↔ `descriptions.ts`); `TRAIT_PT` e `traitName` (`rule-core.js` ↔ `weaponTraits.ts`)
    - `foldName` ↔ `fold` ↔ `wiki_fold`; links de `blocks.ts` ↔ `wiki-secrets.js`
@@ -160,7 +162,8 @@ padrão) e **Arton 1515** (`arton-1515`).
 
 ## Login e papéis (resumo)
 
-Usuário + senha, sem e-mail (conta fictícia `<usuário>@covil.local`, decisão do usuário). Papéis por mesa em
+Conta antiga: usuário + senha (e-mail fictício `<usuário>@covil.local`), que pode ganhar um e-mail e **nunca pode perder o acesso**.
+Conta nova, no modo público: e-mail e senha ou Google. Detalhe: `docs/saas/PLANO-LOGIN.md`. Papéis por mesa em
 `mesa_members.role` (`player` | `gm`); entra-se por convite. **Ficha tem dono** (`sheets.owner_id`): só o dono e o GM
 publicam por cima, restauram e escrevem o estado do personagem; ler é de qualquer membro.
 - **Estado do rollout**: contas criadas e toda ficha com dono. A migration

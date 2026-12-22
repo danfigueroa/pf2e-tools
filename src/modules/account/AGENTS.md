@@ -1,10 +1,17 @@
 # Conta e tela de entrada (`LoginPage.tsx`, `PublicLogin.tsx`, `onboarding/`, `components/AuthGate.tsx`)
 
 - Carregue cada entrada sob demanda pelo `AuthGate` para que a vitrine fique fora do bundle de quem já está logado.
-- No modo público (`VITE_SAAS_ENABLED=1`), use `PublicLanding` com a vitrine guiada e `PublicLogin` para cadastro por
-  código de e-mail sem convite. Mantenha usuário e senha só no login de contas existentes para preservar suas fichas.
-- Na retomada por e-mail, guarde apenas o endereço e a hora de envio na aba. Limpe-os ao entrar. Nunca persista o código
-  ou a senha. Mantenha um único campo com `one-time-code` para aceitar colagem e preenchimento automático.
+- No modo público (`VITE_SAAS_ENABLED=1`), use `PublicLanding` com a vitrine guiada e `PublicLogin` (e-mail e senha ou
+  Google, sem convite). O campo de entrar aceita também o **usuário** das contas antigas: nunca exija `@` nele.
+- **`/confirmar` (`ConfirmPage`) só gasta o token no clique**, nunca ao montar: antivírus e prévias de e-mail abrem o link
+  sozinhos. O `AuthGate` a mostra antes de olhar a sessão. A senha nova é digitada ali mesmo, antes de gastar o link.
+- **Nunca diga se um e-mail tem conta**: cadastro, senha esquecida e troca de e-mail respondem igual nos dois casos.
+- Recurso que depende de serviço externo só aparece com a sua variável (`accountEmail`, `googleLogin`, `captchaEnabled`,
+  `canAddEmail` do servidor): botão que falha é pior do que botão ausente.
+- Toda tela que chama o Auth sem sessão monta um `Captcha` (um por tela) e pede token novo a cada tentativa.
+- "Conta e segurança" (`AccountDialog`) abre pelo menu, pela página da conta e pelo evento `OPEN_ACCOUNT`.
+- Mudou `LegalPage`? Suba `TERMS_VERSION` nos dois lados: o `TermsGate` pede o aceite de novo. Os textos só ficam no ar no
+  modo público, fora do `AuthGate`.
 - Use a mesma PublicLanding nos dois modos para que o visual publicado corresponda à prévia. Escolha os passos e o
   formulário por publicAccounts. Sem cadastro público, carregue InviteForm no diálogo e preserve o convite.
 - **Vitrine "Conheça o Dice Lair"**: cenas animadas **desenhadas em código** (decisão do usuário: nada de captura de tela),
@@ -24,6 +31,6 @@
     Com movimento reduzido, mostre o quadro final e deixe a troca de cena a cargo da pessoa.
 - Sucesso espera o "Bem-vindo!" (`beforeReload` de `signIn`/`register`) antes de recarregar; erro treme o painel (`SHAKE`) e
   devolve o foco à senha.
-- Preserve o convite de `/convite/<código>` até o login. No modo público, abra o acesso por e-mail e aplique o convite após
+- Preserve o convite de `/convite/<código>` até o login. No modo público, abra o cadastro e aplique o convite após
   a confirmação. No privado, abra "Criar conta" com o código preenchido. Quem já tem conta pode entrar nos dois modos.
-  O código fica em `localStorage` (`pf2e:invite`). Troca de senha pelo menu da conta (`updateUser`).
+  O código fica em `localStorage` (`pf2e:invite`). Troca de senha pelo servidor (`account-password`), que confere a atual.

@@ -62,7 +62,7 @@ Princípios:
 
 ### 🧭 Plataforma
 
--   **Contas e papéis**: entra-se com **usuário e senha** (sem e-mail). Cada mesa tem **jogadores** e **GM**; entra-se
+-   **Contas e papéis**: entra-se com **usuário e senha**; o cadastro público por e-mail está pronto e desligado (`docs/saas/PLANO-LOGIN.md`). Cada mesa tem **jogadores** e **GM**; entra-se
     por um **convite** que o GM gera em `/membros` (link `/convite/<código>`). Esqueceu a senha: o GM gera uma
     provisória. Cada **ficha tem dono** — só ele e o GM a publicam e mexem nos PV, slots e condições dela; a ficha de
     outra pessoa abre **somente leitura** (tudo visível, nada clicável).
