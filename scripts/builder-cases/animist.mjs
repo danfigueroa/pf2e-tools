@@ -147,7 +147,7 @@ export default [
             const pick = async (n) => (await dedicated(lab, 12, { 'class-feat-4': feat(7221), 'class-feat-12': feat(7222), [key]: feat(n) })).compiled
             const wandering = await pick(7133), fine = await pick(7129)
             const child = fine.featChildren.find((c) => c.key === key)
-            lab.assert.deepEqual([child.filter.traits, child.filter.maxLevel, child.filter.without], [['animist'], 6, 'wandering'])
+            lab.assert.deepEqual([child.filter.traits, child.filter.maxLevel, child.filter.without], [['animist'], 6, ['wandering']])
             const refused = (c) => c.warnings.some((w) => w.code === 'WRONG_SLOT' && w.ref === key)
             lab.assert.deepEqual([refused(wandering), refused(fine)], [true, false])
         },
