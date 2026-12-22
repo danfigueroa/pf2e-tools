@@ -296,6 +296,11 @@ function evalOne(raw: string, ctx: PrereqContext): PrereqPart {
     const lower = text.toLowerCase().replace(/\.$/, '')
     const special = sanctificationPart(text, lower, ctx) ?? evalCult(text, lower, ctx) ?? championPart(text, lower, ctx) ?? inventorPart(text, lower, ctx) ?? kineticistPart(text, lower, ctx) ?? thaumaturgePart(text, lower, ctx) ?? animistPart(text, lower, ctx)
     if (special) return special
+    // Summoner (Impossible Magic pp. 81 e 83): Phase Out e Weighty Impact olham o eidolon. Antes das alternativas: o "or" é dos traços.
+    if (ctx.eidolon && lower === 'your eidolon is a phantom') return ctx.eidolon.phantom ? { text, result: 'ok' } : { text, result: 'fail', reason: tr('o eidolon não é um fantasma', 'the eidolon is not a phantom') }
+    if (ctx.eidolon?.attackTraits && lower === 'your eidolon has an unarmed attack with the shove or trip trait') {
+        return ['shove', 'trip'].some((t) => ctx.eidolon!.attackTraits!.has(t)) ? { text, result: 'ok' } : { text, result: 'fail', reason: tr('nenhum ataque do eidolon tem Shove ou Trip', 'no eidolon attack has shove or trip') }
+    }
     // Fonte divina do clérigo: qualquer uma das duas basta (Divine Font, Player Core pg. 108).
     if (/^(harmful font or healing font|healing font or harmful font)$/.test(lower) && ctx.has.has('divine font')) return { text, result: 'ok' }
     // Alternativas: basta uma.
@@ -364,11 +369,6 @@ function evalOne(raw: string, ctx: PrereqContext): PrereqPart {
     if (/^(the )?ability to cast focus spells$/.test(lower) && ctx.focusPool) return { text, result: 'ok' }
     // Sorcerer (Player Core 2 pp. 153–156): magia de linhagem, tradição da linhagem e magia no repertório.
     if (lower === 'bloodline spell' && ctx.bloodline?.own) return { text, result: 'ok' }
-    // Summoner (Impossible Magic pp. 81 e 83): Phase Out e Weighty Impact olham o eidolon.
-    if (ctx.eidolon && lower === 'your eidolon is a phantom') return ctx.eidolon.phantom ? { text, result: 'ok' } : { text, result: 'fail', reason: tr('o eidolon não é um fantasma', 'the eidolon is not a phantom') }
-    if (ctx.eidolon?.attackTraits && lower === 'your eidolon has an unarmed attack with the shove or trip trait') {
-        return ['shove', 'trip'].some((t) => ctx.eidolon!.attackTraits!.has(t)) ? { text, result: 'ok' } : { text, result: 'fail', reason: tr('nenhum ataque do eidolon tem Shove ou Trip', 'no eidolon attack has shove or trip') }
-    }
     const grants = /^bloodline that grants (arcane|divine|occult|primal) spells$/.exec(lower)
     if (grants && ctx.bloodline?.tradition) return ctx.bloodline.tradition === grants[1] ? { text, result: 'ok' } : { text, result: 'fail', reason: tr(`precisa de ${text}`, `needs ${text}`) }
     const tradition = /^(arcane|divine|occult|primal) spells$/.exec(lower)
