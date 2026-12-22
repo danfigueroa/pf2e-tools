@@ -37,6 +37,8 @@ export const apparitionSpellId = (id: number) => `spell:spell-${id}`
 
 /** True Channel Spell (War of Immortals pg. 26): "You gain a single 10th-rank spell slot and can prepare a spell in that slot". */
 export const TRUE_CHANNEL = 'feat-7153'
+/** Circle of Spirits (War of Immortals pg. 22): reserva de foco igual ao maior entre magias de foco e aparições sintonizadas. */
+export const CIRCLE_OF_SPIRITS = 'feat:feat-7121'
 
 export const PRIMARY_APPARITION = 'animist-primary'
 export const SECOND_PRIMARY_APPARITION = 'animist-primary-second'

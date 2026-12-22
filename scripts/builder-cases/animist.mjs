@@ -32,6 +32,38 @@ export default [
         },
     },
     {
+        name: 'Cada prática dá os talentos dela, e o familiar do Shaman cresce no 2º e no 9º',
+        source: 'War of Immortals pp. 14–16 e 26',
+        async run(lab) {
+            const granted = async (level, practice) => (await animist(lab, level, practice)).compiled.taken.filter((t) => t.slot.startsWith('awarded:practice-') && t.slot.includes('/grant:')).map((t) => t.entry.name)
+            lab.assert.deepEqual([await granted(1, 'Liturgist'), await granted(1, 'Medium'), await granted(1, 'Seer')], [['Circle of Spirits'], ['Relinquish Control'], ['Apparition Sense']])
+            const abilities = async (level) => (await animist(lab, level, 'Shaman')).compiled.companionRequirements.find((c) => c.kind === 'familiar')?.abilities
+            lab.assert.deepEqual([await abilities(1), await abilities(2), await abilities(9)], [2, 4, 6])
+        },
+    },
+    {
+        name: 'Circle of Spirits: a reserva de foco acompanha o número de aparições sintonizadas',
+        source: 'War of Immortals pp. 10, 15 e 22 (Circle of Spirits)',
+        async run(lab) {
+            const points = async (level, practice, extra) => (await animist(lab, level, practice, extra)).compiled.focus.points
+            lab.assert.deepEqual([await points(1, 'Liturgist'), await points(1, 'Seer'), await points(7, 'Liturgist'), await points(7, 'Seer'), await points(15, 'Seer')], [2, 1, 3, 2, 3])
+            const dual = { 'animist-primary': apparition(9), 'animist-primary-second': apparition(5) }
+            const { focus } = (await animist(lab, 9, 'Medium', dual)).compiled
+            lab.assert.deepEqual([focus.spells.map((s) => s.name).sort(), focus.points], [['Store Time', "Trickster's Mirrors"], 3])
+        },
+    },
+    {
+        name: 'Seer: resistência a spirit e void do 9º em diante, e a visão de aparições, precisa no 17º',
+        source: 'War of Immortals pp. 15 (Seer) e 22 (Apparition Sense)',
+        async run(lab) {
+            const at = async (level, practice = 'Seer') => { const { sheet, compiled } = await animist(lab, level, practice); return [sheet.build.resistances, compiled.senses] }
+            lab.assert.deepEqual(await at(8), [[], ['Apparition Sight (imprecise) 30 ft']])
+            lab.assert.deepEqual(await at(9), [['spirit 4', 'void 4'], ['Apparition Sight (imprecise) 30 ft']])
+            lab.assert.deepEqual(await at(17), [['spirit 8', 'void 8'], ['Apparition Sight (precise) 30 ft']])
+            lab.assert.deepEqual(await at(17, 'Medium'), [[], []])
+        },
+    },
+    {
         name: 'Talentos que somam magia ao repertório das aparições a entregam na ficha',
         source: 'War of Immortals pp. 23 (Embodiment of the Balance), 24 (Walk the Wilds), 25 (Wind Seeker) e 26 (Monstrous Inclinations)',
         async run(lab) {

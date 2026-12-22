@@ -1,4 +1,4 @@
-import { APPARITIONS, PRIMARY_APPARITION, SECOND_PRIMARY_APPARITION, apparitionSpellId, primaryApparitions } from './animist'
+import { APPARITIONS, CIRCLE_OF_SPIRITS, PRIMARY_APPARITION, SECOND_PRIMARY_APPARITION, apparitionData, apparitionSpellId, primaryApparitions } from './animist'
 // `compileBuild`: escolhas (BuildState) → números, pendências e avisos (MOTOR-DE-REGRAS §1). F3 cobre o nível 1 "de
 // corpo": origem, atributos, proficiências iniciais da classe, perícias, idiomas e os derivados. Regras na AON, Remaster:
 // - Proficiência: destreinado +0; treinado/perito/mestre/lendário = nível + 2/4/6/8 (Player Core pg. 11).
@@ -1425,7 +1425,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         grants.granted.push({ id: MANIFEST_WILL, from: 'Seneschal' })
     }
     for (const e of primary) {
-        const vessel = APPARITIONS[e.aon?.id ?? e.id.split(':')[1]]?.vessel
+        const vessel = apparitionData(e)?.vessel
         if (!vessel) continue
         const id = apparitionSpellId(vessel)
         if (!rules.get(id)) missingRefs.add(id)
@@ -1463,7 +1463,8 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
 
     if (primary.length) {
         const extra = level >= 15 ? 2 : level >= 7 ? 1 : 0
-        focus.points = Math.min(3, Math.max(focus.points + extra, primary.length))
+        const circle = feats.taken.some((t) => t.entry.id === CIRCLE_OF_SPIRITS && t.level <= level) ? attuned.length : 0
+        focus.points = Math.min(3, Math.max(focus.points + extra, primary.length, circle))
     }
 
     // Ajustes permanentes à mão (com motivo): entram nos números, sempre com aviso.

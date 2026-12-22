@@ -162,6 +162,10 @@ const predicateLevel = (predicate: unknown): number => Math.max(0, ...(Array.isA
     return Array.isArray(gte) && gte[0] === 'self:level' && typeof gte[1] === 'number' ? gte[1] : 0
 }))
 
+/** O predicado só pede nível, e o personagem já chegou (Invocation of Protection do Seer, War of Immortals pg. 15). */
+const levelReached = (predicate: unknown, level: number): boolean => Array.isArray(predicate) && predicate.length > 0
+    && predicate.every((p) => predicateLevel([p]) > 0) && predicateLevel(predicate) <= level
+
 /** Caminho do ActiveEffectLike → alvo do motor (`skill:athletics`, `fortitude`, `attack:martial`…). */
 export function rankTarget(path: string): string | null {
     let m = /^system\.skills\.([a-z-]+)\.rank$/.exec(path)
@@ -658,7 +662,7 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
                 if (granted && !has.has(granted.name.toLowerCase())) take(granted, `${slot}/grant:${granted.aon.id}`, Math.max(slotLevel, from), 'granted', depth + 1, false, preselected(entry, rule, selections))
                 continue
             }
-            if (rule.predicate) continue
+            if (rule.predicate && !(rule.key === 'Resistance' && rule.type !== 'custom' && levelReached(rule.predicate, level))) continue
             if (rule.key === 'Strike') {
                 // O golpe de uma postura só existe nela: fica na ação da postura.
                 const attack = entry.traits?.some((t) => /^stance$/i.test(t)) ? null : naturalAttack(rule, entry)
@@ -721,6 +725,8 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
         if (!limited && rulesNow.some((r) => r.key === 'Strike' && r.predicate && !r.fist)) warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: slot, message: effectMessage(entry.name, 'Strike') })
         const sense = FEAT_SENSES[entry.aon?.id ?? '']
         if (sense && !mods.senses.includes(sense)) mods.senses.push(sense)
+        // Apparition Sense (War of Immortals pg. 22); preciso com a Invocation of Resilience do Seer no 17º (pg. 15).
+        if (entry.id === 'feat:feat-7120') mods.senses.push(level >= 17 && has.has('seer') ? 'Apparition Sight (precise) 30 ft' : 'Apparition Sight (imprecise) 30 ft')
         // Peerless Form (Player Core 2 pg. 126): +2 de status em Fortitude e Vontade, sempre ligado.
         if (entry.id === 'feat:feat-6034') for (const s of ['fortitude', 'will'] as const) mods.stat[s] = (mods.stat[s] ?? 0) + 2
         // A escolha é o próprio caminho e o efeito ficou fora do catálogo ("ActiveEffectLike:{item|…}" em `unsupported`):
