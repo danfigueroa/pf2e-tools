@@ -234,4 +234,14 @@ export default [
             lab.assert.equal(skilled.compiled.skills.rank.medicine, 3)
         },
     },
+    {
+        name: 'Toughness e Canny Acumen não avisam que ficaram fora da conta',
+        source: 'Player Core pp. 253 e 263',
+        async run(lab) {
+            for (const n of [5227, 5130]) {
+                const { compiled } = await taking(lab, n, 3, {}, { slot: 'general-feat-3' })
+                lab.assert.deepEqual(compiled.warnings.filter((w) => w.ref === 'general-feat-3' && /não soma nos números/.test(w.message)), [], `feat-${n}`)
+            }
+        },
+    },
 ]

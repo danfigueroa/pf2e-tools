@@ -131,6 +131,8 @@ const FEAT_SENSES: Record<string, string> = { 'feat-7525': 'Darkvision', 'feat-7
 
 /** Efeito que o motor aplica por conta própria e o catálogo marca como não calculado: sem aviso. */
 const APPLIED: Record<string, RegExp> = {
+    'feat:feat-5227': /dying$/, 'feat:feat-855': /dying$/, // Toughness (`FEAT_NOTES`)
+    'feat:feat-5130': /rulesSelections$/, 'feat:feat-764': /rulesSelections$/, // Canny Acumen (`PATH_CHOICE_GRANTS`)
     'feat:feat-6034': /^FlatModifier:(fortitude|will)/, // Peerless Form
     'feat:feat-6214': /^FlatModifier:land-speed/, // Monk Moves
     'feat:feat-6216': /^ActiveEffectLike:system\.saves/, // Perfection's Path
@@ -463,7 +465,10 @@ export interface FeatsOutcome {
 const SPLINTER_FAITH = tr('os quatro domínios escolhidos passam a ser os da divindade; o Criador segue oferecendo os originais, então anote os seus (Divine Mysteries pg. 9).',
     'your four chosen domains become your deity’s domains; the Builder still offers the original ones, so note yours (Divine Mysteries pg. 9).')
 /** Talentos cujo efeito o motor não calcula e o catálogo não marca como `unsupported`. */
+const TOUGHNESS = tr('os PV já entram na conta; em jogo, a CD do teste de recuperação é 9 + o valor de morrendo (Player Core pg. 263).',
+    'the Hit Points are already counted; in play, your recovery check DC is 9 + your dying value (Player Core pg. 263).')
 const FEAT_NOTES: Record<string, string> = {
+    'feat:feat-5227': TOUGHNESS, 'feat:feat-855': TOUGHNESS,
     ...BARD_NOTES, ...EXEMPLAR_NOTES, ...SUMMONER_NOTES, ...WITCH_NOTES, ...COMMANDER_NOTES, ...NECROMANCER_NOTES,
     'feat:feat-3498': tr('a resistência não vale contra força, vitalidade nem arma com a runa ghost touch, e sobe para 2, 4 ou 5 (4º, 10º e 16º) contra fonte não mágica (Book of the Dead pg. 47).',
         'the resistance does not apply to force, vitality or a weapon with the ghost touch rune, and rises to 2, 4 or 5 (4th, 10th and 16th) against a non-magical source (Book of the Dead pg. 47).'),
