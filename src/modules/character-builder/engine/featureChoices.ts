@@ -8,6 +8,7 @@ import type { ClassChoiceSlot } from './classChoices'
 import type { FeatSlot } from './slots'
 import type { Rank, RulesIndex } from './types'
 import { schoolBranchOptions } from './arcaneSchool'
+import { evolutionOptions, INSTINCT_CHOICES, INSTINCT_DETAIL, instinctAbilityOptions, INSTINCT_KEY } from './barbarian'
 
 export interface FeatureOption {
     value: string
@@ -150,6 +151,13 @@ export function featureChoices({ cls, choices, classChoices, rules }: FeatureCon
 
     if (cls.name === 'Champion') add(/^blessing of the devoted$/i, 'class-choice:feature-blessing', BLESSINGS)
 
+    if (cls.name === 'Barbarian') {
+        // "Select an animal from the Animal Instincts table", o dragão, o elemento… (Player Core 2 pp. 74–75; Rage of Elements pg. 54).
+        const instinct = rules.get(classChoices.find((c) => c.key === INSTINCT_KEY)?.chosen)
+        const own = INSTINCT_CHOICES[instinct?.name ?? '']
+        if (own) add(own.at === 'instinct' ? /^instinct$/i : /^raging resistance$/i, own.key, own.options, { label: own.label, read: { name: instinct!.name, id: instinct!.id } })
+    }
+
     // Voice of Nature (Player Core pg. 122): o talento escolhido entra como concedido.
     if (cls.name === 'Druid') add(/^voice of nature$/i, 'class-choice:feature-voice-of-nature', [
         { value: 'animal', name: 'Voice of Nature: Animal Empathy', label: 'Animal Empathy', hint: tr('Fala com animais e pode fazer Request.', 'You can communicate with animals and Request from them.') },
@@ -224,6 +232,10 @@ export function featureFeatSlots({ cls, choices, classChoices, rules }: FeatureC
     // Evolution Feat (Impossible Magic pg. 63): "You select one evolution feat for your eidolon at 1st level".
     const evolution = cls.class?.features?.find((f) => /^evolution feat$/i.test(f.name))
     if (evolution) return [{ key: `evolution-feat-${evolution.level}`, kind: 'class', level: evolution.level, maxLevel: evolution.level, label: evolution.name, trait: 'evolution' }]
+    // Fury (Player Core 2 pg. 75): "You gain a bonus 1st-level barbarian feat".
+    if (cls.name === 'Barbarian' && rules.get(classChoices.find((c) => c.key === INSTINCT_KEY)?.chosen)?.name === 'Fury') {
+        return [{ key: 'instinct-feat-1', kind: 'class', level: 1, maxLevel: 1, trait: 'barbarian', label: tr('Talento do instinto Fury', 'Fury instinct feat') }]
+    }
     if (cls.name !== 'Kineticist') return []
     const slot = (key: string, level: number, elements: string[], plain: boolean): FeatSlot => ({ key, kind: 'class', level, maxLevel: level, trait: 'impulse',
         label: tr('Talento de impulso', 'Impulse feat'), ...(elements.length ? { elements: elements.map((e) => e.toLowerCase()) } : {}), ...(plain ? { noComposite: true } : {}) })
@@ -269,6 +281,9 @@ export function featOptions(aon: string | undefined, choices: Choices, rules: Ru
     if (aon === 'feat-6202') return native('divineAlly', BLESSINGS)
     if (aon === 'feat-4866') return { flag: 'favoredTerrain', options: FAVORED_TERRAINS }
     if (aon === 'feat-4874') return { flag: 'favoredPrey', options: FAVORED_PREY }
+    // Elemental Evolution (Rage of Elements pg. 54) e Instinct Ability (Player Core 2 pg. 176).
+    if (aon === 'feat-4353') return { flag: 'damage', options: evolutionOptions(choices) }
+    if (aon === 'feat-6194') return { flag: INSTINCT_DETAIL, options: instinctAbilityOptions(choices, rules) }
     const branch = schoolBranchOptions(aon)
     if (branch) return branch
     // "You can select this feat up to three times. Each time, choose a different type of mercy" (Player Core 2 pg. 95).

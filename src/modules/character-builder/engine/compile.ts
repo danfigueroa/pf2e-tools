@@ -29,6 +29,7 @@ import {
     ADVANCED_SCHOOL_SPELL, adjustedClass, archetypeOfSubclass, AVENGER, BLOODRAGER, LIGHT_MORTAR, chosenSubclasses, DEITY_DEDICATIONS, DEITY_SUBCLASSES, subclassAdjustedClass, SUBCLASS_CLASS_DC, SUBCLASS_DEDICATIONS, SUBCLASS_GRANTS, VINDICATION, CLASS_ARCHETYPE, CLASS_ARCHETYPES, CURSED_WEAKNESS, CURSED_WEAKNESS_TYPES, DIEHARD, MANIFEST_WILL, PALATINE_DETECTIVE, SENESCHAL, WARRIOR_OF_LEGEND,
     QUICK_IDENTIFICATION, RUNELORD, selectedClassArchetype, WAR_MAGE,
 } from './classArchetypes'
+import { ANIMAL_KEY, animalAttacks, INSTINCT_DETAIL, INSTINCT_KEY, rageSummary } from './barbarian'
 import { armorClass, BULK_LIMIT_BONUS, compileEquipment, GROUP_FEATURES } from './equipment'
 import { relinkCustomFeats, withCustom } from './custom'
 import { allowsBook } from '../mesaRules'
@@ -779,6 +780,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     // os talentos delas cabem na vaga de ancestralidade (Player Core pp. 82–83 e 252).
     const ancestryTraits = [ancestry?.name, ...(heritage && !heritage.heritage?.ancestry ? [heritage.name, versatileParent(heritage.name)] : []),
         ...adoptedAncestries(state, (id) => { const e = rules.get(id); return e?.type === 'ancestry' ? e : undefined })].filter((t): t is string => !!t)
+    const instinct = cls?.name === 'Barbarian' ? rules.get(classChoices.find((x) => x.key === INSTINCT_KEY)?.chosen) : undefined
     // Fonte, santificação e arma da divindade, para os pré-requisitos (Player Core pg. 108–109). A santificação obrigatória
     // e única vale sem escolha para quem segue a divindade como clérigo ou campeão.
     const cultContext = (): PrereqContext['cult'] => {
@@ -820,11 +822,12 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             renamed: (name) => rules.named(name).flatMap((e) => (e.type === 'feat' ? [e.name.toLowerCase()] : [])),
             skillRank: (s) => skills.result.rank[s], loreRank: (l) => skills.result.lores.find((x) => x.key === `lore:${l.replace(/\s+/g, '-')}`)?.rank ?? 0,
             stat: { perception: proficiency.perception, fortitude: proficiency.fortitude, reflex: proficiency.reflex, will: proficiency.will },
-            attribute: mod, deity: state.origin.deity, classHp: c?.hp,
+            attribute: mod, deity: state.origin.deity, instinct: instinct?.name.toLowerCase(), classHp: c?.hp,
             ...(sanctified !== undefined ? { sanctification: sanctified } : {}),
             ...(cause ? { cause: [cause.name, ...(cause.legacyNames ?? [])].map((n) => n.toLowerCase()) } : {}),
         })
-    const feats = compileFeats(state, slots, rules, { level, className: cls?.name, ancestryTraits, awarded, has, archetypes: [...subclassIds].flatMap((id) => SUBCLASS_DEDICATIONS[id]?.archetype ?? []), missing: missingRefs }, warnings)
+    const feats = compileFeats(state, slots, rules, { level, className: cls?.name, ancestryTraits, awarded, has, archetypes: [...subclassIds].flatMap((id) => SUBCLASS_DEDICATIONS[id]?.archetype ?? []), missing: missingRefs,
+        con: mod.con, skillRank: (s) => skills.result.rank[s] ?? 0 }, warnings)
     if (flags.mythic) mythicDestinyWarnings(state, feats.taken, level, warnings)
     // Dedicação de arquétipo de classe (traço Class): é o talento de classe do 2º nível, e só um arquétipo de classe
     // (Core Rulebook pg. 219: "you must take that archetype's dedication feat at 2nd level"; "never have more than one").
@@ -1153,7 +1156,11 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         ...feats.taken.filter((t) => t.level <= level && BULK_LIMIT_BONUS[t.entry.name.toLowerCase()])
             .map((t) => ({ label: t.entry.name, value: BULK_LIMIT_BONUS[t.entry.name.toLowerCase()] })),
     ]
-    const equipment = compileEquipment(state, rules, { level, mod, attacks: proficiency.attacks, groupRanks, specialization, abp, features: strikeFeatures, weaponRanks, traitRank,
+    // O animal da classe ou o da Instinct Ability do arquétipo, que não tem a Weapon Specialization do Barbarian.
+    const animalPick = instinct ? (instinct.name === 'Animal' ? state.choices[ANIMAL_KEY] : undefined)
+        : feats.taken.filter((t) => t.entry.aon?.id === 'feat-6194' && t.level <= level).map((t) => state.choices[`${t.slot}/choice:${INSTINCT_DETAIL}`])[0]
+    const animals = animalAttacks(animalPick && 'value' in animalPick ? animalPick.value : undefined, !!instinct && specialization > 0)
+    const equipment = compileEquipment(state, rules, { animalAttacks: animals, level, mod, attacks: proficiency.attacks, groupRanks, specialization, abp, features: strikeFeatures, weaponRanks, traitRank,
         dieStepWeapons: feats.taken.some((t) => t.level <= level && isDeadlySimplicity(t.entry.id)) ? favored : [], favoredWeapons: favored,
         size: ancestrySize, bulkBonuses }, warnings)
     if (abp && equipment.armor) {
@@ -1382,6 +1389,8 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     const statusSpeed = [
         // Bênção do Champion (Player Core 2 pg. 86): +5 de status; montado, o bônus é da montaria.
         ...(has.has('blessed swiftness') ? [part('Blessed Swiftness', 5)] : []),
+        // Furious Footfalls (Player Core 2 pg. 70): os +10 em Fúria são da mesa.
+        ...(reached(/^furious footfalls$/i) ? [part('Furious Footfalls', 5)] : []),
         ...(unarmored && reached(/^incredible movement$/i) ? [part('Incredible Movement', incredibleMovement(level))] : []),
         ...(unarmored && feats.taken.some((t) => t.entry.id === MONK_MOVES && t.level <= level) ? [part('Monk Moves', 10)] : []),
         ...(feats.taken.some((t) => t.entry.id === SWASHBUCKLERS_SPEED && t.level <= level) ? [part("Swashbuckler's Speed", 5)] : []),
@@ -1418,6 +1427,16 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             `Light mortar (Battlecry! pg. 64): AC ${dc}, HP ${hp} (BT ${Math.floor(hp / 2)}), Hardness ${hardness}, Fortitude and Reflex +${save}; Launch ${dice}d6 bludgeoning in a 10-foot burst, basic Reflex DC ${dc}. Note the chosen modification on the sheet.`) })
     }
 
+    // Fúria e Raging Resistance (Player Core 2 pp. 70 e 74–75): só valem em Fúria, então vão no aviso e não nos números fixos.
+    if (instinct) {
+        const juggernaut = feats.taken.some((t) => t.level <= level && t.entry.name === 'Unstoppable Juggernaut')
+        const summary = rageSummary({ aon: instinct.aon.id, name: instinct.name }, state.choices, { specialization,
+            resistance: reached(/^raging resistance$/i) ? Math.max(0, (juggernaut ? 8 : 3) + mod.con) : null })
+        if (summary) warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: 'class', message: summary })
+        if (instinct.aon.id === 'instinct-11') warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: 'equipment', message: tr(
+            'Titan Mauler (Player Core 2 pg. 75): você começa com uma arma comum de até 9 po, de um tamanho maior, de graça. Adicione-a em Equipamento como recebida.',
+            'Titan Mauler (Player Core 2 pg. 75): you start with one common weapon of 9 gp or less, one size larger, for free. Add it in Equipment as given.') })
+    }
     // "You gain a fly Speed equal to your Speed" (Celestial Form, Divine Mysteries pg. 277).
     for (const kind of feats.mods.landSpeeds) feats.mods.speeds[kind] = Math.max(feats.mods.speeds[kind] ?? 0, stats.speed.total)
 

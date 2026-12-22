@@ -29,7 +29,12 @@ const ALIASES: Record<string, { className?: string; specials?: string[]; backgro
 /** A ficha tem a característica, venha ela do Criador ou do Pathbuilder. */
 export function hasSpecial(build: SpecialsOf, name: string): boolean {
     const wanted = norm(name)
-    const owned = (build.specials ?? []).map(norm)
+    // O catálogo desfaz nome repetido com a classe ou o nível: "Greater Weapon Specialization (Barbarian)", "(Level 15)".
+    const isTag = (t: string) => /^level \d+$/.test(t) || t === norm(build.class)
+    const owned = (build.specials ?? []).map(norm).flatMap((s) => {
+        const m = /^(.+) \(([^)]*)\)$/.exec(s)
+        return m && isTag(m[2]) ? [s, m[1]] : [s]
+    })
     if (owned.includes(wanted)) return true
     const alias = ALIASES[wanted]
     if (!alias || (alias.className && norm(build.class) !== alias.className)) return false

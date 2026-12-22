@@ -19,6 +19,7 @@ import type { BuildState } from '../types'
 import type { RuleEntry } from '../rules/types'
 import { evaluatePrereqs, orderNames, type PrereqContext, type PrereqPart } from './prereqs'
 import { featOptions } from './featureChoices'
+import { dedicationInstinct } from './barbarian'
 import { fitsSlot, fitsSlotTraits, isDailySlot, type FeatKind, type FeatSlot } from './slots'
 import { effectMessage, silentEffect } from './warnText'
 import { SAVE_LABEL } from './skills'
@@ -94,7 +95,7 @@ const STAT_SELECTORS = new Set(['perception', 'fortitude', 'reflex', 'will'])
 function damageTypes(rule: Record<string, unknown>, selections: Record<string, string>): string[] {
     // O tipo pode vir da escolha da própria entrada (Deep Fetchling: "cold, electricity…").
     const list = (Array.isArray(rule.type) ? rule.type : [rule.type]).filter((t): t is string => typeof t === 'string')
-        .map((t) => t.replace(/\{item\|flags\.system\.rulesSelections\.([\w-]+)\}/g, (raw, flag: string) => selections[flag] ?? raw)).filter((t) => !t.includes('{'))
+        .map((t) => t.replace(/\{item\|flags\.system\.rulesSelections\.([\w-]+)\}/g, (raw, flag: string) => selections[flag] ?? raw).replace(/^all-damage$/, 'all damage')).filter((t) => !t.includes('{'))
     if (list[0] !== 'custom') return list
     const [only, ...rest] = Array.isArray(rule.definition) ? rule.definition as unknown[] : []
     const any = only && typeof only === 'object' ? (only as { or?: unknown }).or : undefined
@@ -186,6 +187,23 @@ export function ownedPredicate(predicate: unknown, owned: ReadonlySet<string>): 
     }
     const all = (list: unknown[]): boolean | null => { const r = list.map(atom); return r.includes(null) ? null : r.every(Boolean) }
     return atom(predicate)
+}
+
+/**
+ * Predicado só de graduação de perícia ("skill:intimidation:rank:4", { gte: ["skill:intimidation:rank", 1] }) do talento
+ * concedido quando se cumpre o pré-requisito (Raging Intimidation, Player Core 2 pg. 77); outro termo devolve `null`.
+ */
+function rankPredicate(predicate: unknown, rankOf: (skill: SkillKey) => Rank): boolean | null {
+    if (!Array.isArray(predicate) || !predicate.length) return null
+    const results = predicate.map((p) => {
+        const gte = p && typeof p === 'object' ? (p as { gte?: unknown }).gte : undefined
+        const m = typeof p === 'string' ? /^skill:([a-z]+):rank:(\d)$/.exec(p)
+            : Array.isArray(gte) && typeof gte[0] === 'string' ? /^skill:([a-z]+):rank$/.exec(gte[0]) : null
+        if (!m || !(SKILL_KEYS as string[]).includes(m[1])) return null
+        const rank = rankOf(m[1] as SkillKey)
+        return typeof p === 'string' ? rank === Number(m[2]) : rank >= Number((gte as unknown[])[1])
+    })
+    return results.includes(null) ? null : results.every(Boolean)
 }
 
 /** Escolha de magia que outra parte do motor pede (Diverse Mystery e Parallel Breakthrough: `focusGrants`, pela vaga `focus-choice:<aon>`). */
@@ -371,6 +389,10 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
     archetypes?: string[]
     /** Ids de talentos concedidos que não estão nas listas carregadas. */
     missing?: Set<string>
+    /** Modificador de CON, para a resistência "3 + your Constitution modifier". */
+    con: number
+    /** Rank de perícia no nível atual, para o talento concedido "as soon as you meet the prerequisites". */
+    skillRank: (skill: SkillKey) => Rank
 }, warnings: Warning[]): FeatsOutcome {
     const mods: Modifiers = { hp: 0, hpPerLevel: 0, speed: 0, stat: {}, skill: {}, ranks: {}, rankRefs: [], sources: [], senses: [], speeds: {}, landSpeeds: [], resistances: [], weaknesses: [], immunities: [] }
     const taken: TakenFeat[] = []
@@ -399,6 +421,9 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
         if (!Array.isArray(predicate)) return true
         return predicate.every((term) => {
             if (typeof term !== 'string') return true
+            // Instinct Ability: o talento extra é só do instinto Fury (Player Core 2 pg. 75 e 176).
+            const instinct = /^feature:([a-z]+)-instinct$/.exec(term)
+            if (instinct) return dedicationInstinct(state.choices, rules)?.toLowerCase() === instinct[1]
             const sep = term.lastIndexOf(':')
             const sibling = sep > 0 ? (entry.rules ?? []).find((r) => r.key === 'ChoiceSet' && r.rollOption === term.slice(0, sep)) : undefined
             const flag = typeof sibling?.flag === 'string' ? sibling.flag : sibling && itemOrigins(entry).has(sibling.rollOption as string) ? sibling.rollOption as string : null
@@ -555,6 +580,7 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
                 // O Foundry concede automaticamente a dedicação de Bloodrager pelo instinto.
                 // Na mesa ela consome o talento de classe do nível 2 (War of Immortals pg. 60).
                 if (entry.id === CLASS_ARCHETYPES[BLOODRAGER].subclass && rule.flag === 'bloodragerDedication') continue
+                if (rankPredicate(rule.predicate, ctx.skillRank) === false) continue
                 const from = predicateLevel(rule.predicate)
                 if (from > level) continue
                 const granted = grantedFeat(rule, rules, ctx.missing)
@@ -584,7 +610,9 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
             if (rule.key === 'Resistance' || rule.key === 'Weakness' || rule.key === 'Immunity') {
                 const types = damageTypes(rule, selections)
                 if (!types.length) warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: slot, message: effectMessage(entry.name, rule.key) })
-                const value = rule.key === 'Immunity' ? 0 : numeric(rule.value, level)
+                // "Resistance equal to 3 + your Constitution modifier" (Unstoppable Juggernaut, Player Core 2 pg. 85).
+                const con = typeof rule.value === 'string' ? /^@actor\.abilities\.con\.mod\+(\d+)$/.exec(rule.value.replace(/\s+/g, '')) : null
+                const value = rule.key === 'Immunity' ? 0 : con ? Math.max(0, ctx.con + Number(con[1])) : numeric(rule.value, level)
                 if (value === null || (value === 0 && rule.key !== 'Immunity')) continue
                 const list = rule.key === 'Resistance' ? mods.resistances : rule.key === 'Weakness' ? mods.weaknesses : mods.immunities
                 for (const type of types) list.push(rule.key === 'Immunity' ? type : `${type} ${value}`)
@@ -628,6 +656,8 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
             const value = [...pathChoice.ranks].reverse().find(([at]) => level >= at)?.[1]
             if (target && value) upgrade(target, value)
         }
+        const fixed = RANK_GRANTS[entry.aon?.id ?? '']
+        if (fixed && !limited) upgrade(...fixed)
     }
 
     /**
@@ -706,9 +736,9 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
 
     for (const feat of taken) {
         const source = RESILIENCY.exec(feat.entry.name)?.[1].toLowerCase()
-        if (!source) continue
+        if (!source || feat.level > level || feat.limited) continue
         const is = (t: TakenFeat, trait: string) => t.entry.traits?.some((x) => x.toLowerCase() === trait) ?? false
-        const value = 3 * taken.filter((t) => is(t, 'archetype') && !is(t, 'skill') && archetypesOf(t.entry).includes(source)).length
+        const value = 3 * taken.filter((t) => t.level <= level && !t.limited && is(t, 'archetype') && !is(t, 'skill') && archetypesOf(t.entry).includes(source)).length
         mods.hp += value
         mods.sources.push({ label: feat.entry.name, target: 'hp', value })
     }
@@ -975,4 +1005,12 @@ export function featHistory(taken: TakenFeat[], children: ChildSlot[], state: Bu
 /** ChoiceSet cujo valor é o caminho do rank, com o efeito que o catálogo não estrutura: flag e [nível, rank]. */
 const PATH_CHOICE_GRANTS: Record<string, { flag: string; ranks: [number, Rank][] }> = {
     'canny acumen': { flag: 'cannyAcumen', ranks: [[1, 2], [17, 3]] },
+}
+
+/** Graduação fixa que o texto do talento dá e o catálogo não estrutura: [alvo, rank]. */
+const RANK_GRANTS: Record<string, [string, Rank]> = {
+    // Animal Skin (Player Core 2 pg. 78): "Your proficiency in unarmored defense increases to expert".
+    'feat-5824': ['defense:unarmored', 2],
+    // Juggernaut's Fortitude (Player Core 2 pg. 176): "Your proficiency rank in Fortitude saves increases to master".
+    'feat-6195': ['fortitude', 3],
 }

@@ -1,6 +1,7 @@
 // Pré-requisitos (MOTOR-DE-REGRAS §11). O texto vem da AON ("trained in Athletics; Power Attack"). Cada parte sai
 // `ok | fail | unknown`; `unknown` vira aviso "confira", nunca reprova (regra global 8: avisa, não trava).
 import { tr } from '../../../i18n'
+import { RETYPES_RAGE } from './barbarian'
 import { animalLine, familiarSource } from './companionSources'
 import { SAVE_LABEL, SKILL_LABEL } from './skills'
 import { SKILL_KEYS, type AttributeKey, type Rank, type SkillKey } from './types'
@@ -31,6 +32,10 @@ export interface PrereqContext {
     stat: Partial<Record<'perception' | 'fortitude' | 'reflex' | 'will', Rank>>
     attribute: Record<AttributeKey, number>
     deity?: string
+    /** PV por nível da classe. */
+    classHp?: number
+    /** Instinto escolhido na classe Barbarian (minúsculas). */
+    instinct?: string
     /** Fontes de foco e sentidos já concedidos no retrato da aquisição. */
     focusPool?: boolean
     /** Nomes (minúsculas) das magias de foco que o personagem tem. */
@@ -68,8 +73,6 @@ export interface PrereqContext {
     focusOpen?: boolean
     /** Quantas posturas o personagem conhece (talentos e magias de foco com o traço Stance). */
     stances?: number
-    /** PV por nível da classe, sem a CON. */
-    classHp?: number
     /** Traços (minúsculas) dos talentos que o personagem tem. */
     featTraits?: Set<string>
 }
@@ -337,6 +340,12 @@ function evalOne(raw: string, ctx: PrereqContext): PrereqPart {
     if (sub?.[2] === 'instinct' && ctx.className && ctx.className !== 'Barbarian' && !ctx.has.has('barbarian dedication')) return { text, result: 'fail', reason: tr(`precisa de ${text}`, `needs ${text}`) }
     // Mente subconsciente é escolha única do Psychic, e a dedicação não dá nenhuma (Dark Archive Remastered pp. 9 e 48).
     if (sub?.[2] === 'subconscious mind' && ctx.className && (ctx.className !== 'Psychic' || SUBCONSCIOUS.some((n) => ctx.has.has(n)))) return { text, result: 'fail', reason: tr(`precisa de ${text}`, `needs ${text}`) }
+    // Só há um instinto (Player Core 2 pg. 74): com outro já escolhido na classe, o talento é de outro.
+    if (sub?.[2] === 'instinct' && ctx.instinct && ctx.instinct !== sub[1]) return { text, result: 'fail', reason: tr(`precisa de ${text}`, `needs ${text}`) }
+    // Scouring Rage (Player Core 2 pg. 80): o instinto que troca o tipo do dano da Fúria.
+    if (/^an instinct that allows you to change your additional damage\b/.test(lower) && ctx.instinct) {
+        return RETYPES_RAGE.has(ctx.instinct) ? { text, result: 'ok' } : { text, result: 'fail', reason: tr('precisa de um instinto que troque o tipo do dano da Fúria', 'needs an instinct that changes the Rage damage type') }
+    }
     // Magia de foco que já se tem: "_tempest surge_ order spell" (Storm Retribution, Player Core pg. 131).
     const focusSpell = /^_?([^_]+?)_? (?:order|focus|warden) spell$/.exec(lower)
     if (focusSpell && ctx.focusSpells?.has(focusSpell[1])) return { text, result: 'ok' }

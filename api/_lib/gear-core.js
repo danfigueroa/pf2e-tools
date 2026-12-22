@@ -85,6 +85,24 @@ const num = (v) => {
   return Number.isFinite(n) ? n : null
 }
 
+/**
+ * Ataques do instinto Animal do Barbarian (Player Core 2 pg. 74), que não são item da AON. O nome é o que o Criador publica,
+ * "Jaws (Bear)" (`character-builder/engine/barbarian.ts`): mudou um, mude o par (o caso do Barbarian confere).
+ */
+const ANIMAL_TRAITS = {
+  'Fist (Ape)': ['Grapple'], 'Jaws (Bear)': [], 'Claw (Bear)': ['Agile'], 'Horn (Bull)': ['Shove'], 'Jaws (Cat)': [], 'Claw (Cat)': ['Agile'],
+  'Antler (Deer)': ['Grapple'], 'Jaws (Frog)': [], 'Tongue (Frog)': ['Agile'], 'Jaws (Shark)': ['Grapple'], 'Fangs (Snake)': ['Grapple'], 'Jaws (Wolf)': ['Trip'],
+  'Tail (Ankylosaurus)': ['Razing'], 'Mandibles (Ant)': ['Grapple'], 'Fangs (Bat)': [], 'Wings (Bat)': ['Parry'], 'Beak (Bird)': [], 'Talon (Bird)': ['Agile'],
+  'Tail (Brontosaurus)': ['Trip'], 'Big Claw (Crab)': ['Razing'], 'Claw (Crab)': ['Parry'], 'Jaws (Crocodile)': [], 'Tail (Crocodile)': ['Agile'],
+  'Jaws (Orca)': ['Forceful'], 'Stinger (Scorpion)': ['Reach', 'Venomous'], 'Pincer (Scorpion)': ['Parry'], 'Jaws (Seal)': ['Grapple'],
+  'Fangs (Spider)': ['Grapple', 'Venomous'], 'Jaws (Tyrannosaurus)': ['Deadly d12'], 'Tail (Tyrannosaurus)': ['Agile'],
+  'Stinger (Wasp)': ['Backstabber', 'Deadly d8', 'Venomous'],
+}
+export function animalAttackEntry(name) {
+  if (!Object.hasOwn(ANIMAL_TRAITS, name)) return null
+  return { kind: 'weapon', name, base: name, traits: [...ANIMAL_TRAITS[name], 'Unarmed'], weaponType: 'melee', group: 'Brawling' }
+}
+
 function armorEntry(name, base) {
   return {
     kind: 'armor',
@@ -106,12 +124,14 @@ function armorEntry(name, base) {
  * @returns {Promise<Record<string, object>>}
  */
 async function resolveGearUncached(names) {
-  const wanted = [...new Set(names.map((n) => String(n || '').trim()).filter(Boolean))]
+  const all = [...new Set(names.map((n) => String(n || '').trim()).filter(Boolean))]
     .slice(0, MAX_GEAR_NAMES)
-  if (wanted.length === 0) return {}
+  const animal = Object.fromEntries(all.flatMap((n) => { const e = animalAttackEntry(n); return e ? [[n, e]] : [] }))
+  const wanted = all.filter((n) => !animal[n])
+  if (wanted.length === 0) return animal
 
   const [weapons, armors] = await Promise.all([byNames('weapon', wanted), byNames('armor', wanted)])
-  const out = {}
+  const out = { ...animal }
   const missing = []
   for (const name of wanted) {
     const w = weapons.get(norm(name))
