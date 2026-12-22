@@ -29,6 +29,8 @@ export const panels: string[][] = [
     ["Toxic Cloud","Transmute Rock and Mud","Truespeech","Twist Reality","Umbral Journey","Unravel Existence","Wall of Ice","Wall of Stone","Wave of Despair","Weight of the World","Wisdom of the Winds","Wyvern Sting","Arrow Salvo","Aura of the Unremarkable","Awaken Entropy","Boots on the Ground","Bound in Death","Catch Your Name","Chromatic Image","Collective Transposition","Crimson Breath","Curse Of The Toad Prince","Cursed Metamorphosis","Daemon Form","Demon Form"],
     ["Devil Form","Disintegrate","Dominate","Doom Mark","Dragon Form","Earth and Sky","Elemental Confluence","Explosive Barrage","Field of Razors","Flame Vortex","Frost Pillar","Halcyon Infusion","Incarnate Wild Rose","Lignify","Living Thunderbolt","Mislead","Missed Cue","Necrotize","Never Mind","Patron's Protector","Personal Ocean","Petrify","Phantasmal Calamity","Phantom Orchestra","Poltergeist's Fury"],
     ["Proximal Shift","Purple Worm Sting","Ravenous Darkness","Repulsion","Scrying","Seize Identity","Siege Weapon's Blessing","Silver Spear","Skeleton Army","Spellwrack","Suffocate","Tangling Creepers","Teleport","Temporal Ward","Tentacular Innervation","Truesight","Unexpected Transposition","Utter Destruction","Vampiric Exsanguination","Vibrant Pattern","Vitrifying Blast","Wall of Force","Wall of Metal","Word of Revision","Zero Gravity"],
+    ["Beheading Buzz Saw","Blightburn Blast","Chrysopoetic Curse","Comet Charge","Contingency","Control Sand","Corrosive Body","Dancing Fountain","Defy the Gods","Devouring Void","Diabolical Mantle","Duplicate Foe","Eclipse Burst","Energy Aegis","Entrancing Eyes","Fiery Body","Final Fate of The Locust Host","Frigid Flurry","Heaving Earth","Hungry Depths","Incarnate Tempest of Shades","Indolent Haze","Inexhaustible Cynicism","Infinitesimal Collapse Field","Interplanar Teleport"],
+    ["Leng Sting","Lifewood Cage","Love's Sacrifice","Mask of Terror","Maze of Locked Doors","Momentary Recovery","Planar Palace","Planar Seal","Pollen Pods","Power Word Blind","Prismatic Armor","Prismatic Spray","Project Image","Puppet Strings","Recall Legacy","Restore Ground","Retrocognition","Return to Essence","Reverse Gravity","Shadow Form","Shadow Raid","Spell Riposte","Telekinetic Bombardment","Time Beacon","True Target"],
 ]
 
 export const aliases: Record<string, string> = {
@@ -107,6 +109,12 @@ export const aliases: Record<string, string> = {
     "Feeblemind": "Never Mind",
     "Flesh to Stone": "Petrify",
     "True Seeing": "Truesight",
+    "Tempest of Shades": "Incarnate Tempest of Shades",
+    "Plane Shift": "Interplanar Teleport",
+    "Force Cage": "Lifewood Cage",
+    "Magnificent Mansion": "Planar Palace",
+    "Dimensional Lock": "Planar Seal",
+    "Spell Turning": "Spell Riposte",
     "Neutralize Poison": "Cleanse Affliction",
     "Remove Curse": "Cleanse Affliction",
     "Remove Disease": "Cleanse Affliction",
