@@ -23,6 +23,8 @@ export const panels: string[][] = [
     ["Glass Form","Grasp of the Deep","Grasping Earth","Hop, Skip, Jump","Incarnate Shadow Minuet","Infiltrator's Tunnel","Invisibility Curtain","It Is Written","Life-Draining Roots","Liminal Doorway","Living Terrain","Lost Things Returned","Magic Mailbox","Magnetize","Mantis's Grasp","Mercurial Stride","Mirage","Mirror's Misfortune","Misty Memory","Morass of Ages","Mountain Resilience","Mutilate","Necrotic Radiation","Nightmare","Ocular Overload"],
     ["Outcast's Curse","Peaceful Bubble","Pest Swarm","Planar Tether","Procyal Philosophy","Prophet's Luck","Ranage's Circle","Ravenous Portal","Rebounding Barrier","Reflective Scales","Replicate","Rigid Form","Rust Cloud","Sage's Curse","Sanguine Mist","Seal Fate","Shadow Strike","Shape Stone","Sliding Blocks","Soft Landing","Solid Fog","Spell Immunity","Steal Voice","Stifling Stillness","Stonesense"],
     ["Sudden Swarm","Suggestion","Swarming Wasp Stings","Telepathy","Translocate","Trickster's Feathers","Umbral Graft","Unending Tears","Unfettered Movement","Vampiric Maiden","Vapor Form","Variable Gravity","Vision of Beauty","Wall of Fire","Wall of Mirrors","Weapon Storm","Winning Streak","Ymeri's Mark","Zephyr Slip","Acid Storm","Bandit's Doom","Belittling Boast","Blazing Fissure","Blind Eye","Blinding Bottle"],
+    ["Blinding Foam","Blink Charge","Blister","Blood Feast","Boomerang Shot","Bottle Memory","Brimstone Rain","Calcium Rain","Chromatic Wall","Cloak of Colors","Control Water","Corrosive Muck","Crucible of Iron","Desperate Repair","Diadem of Divine Radiance","Domora's Defense","Drop Dead","Elemental Form","Ember Doppelgänger","Engrave Memory","Entwined Roots","Etheric Shards","False Vision","Fire's Pathway","Flame Dancer"],
+    ["Flames of Ego","Flammable Fumes","Flowing Strike","Forceful Hand","Freezing Rain","Geyser","Glacial Skewer","Glimmer of Charm","Grisly Growths","Hallucination","Horizon's Veil","Illusory Scene","Imaginary Lockbox","Impaling Spike","Incendiary Fog","Infectious Comedy","Instant Minefield","Invoke Spirits","King's Castle","Lashunta's Life Bubble","Magic Passage","Mantle of the Frozen Heart","Mantle of the Magma Heart","Mantle of the Melting Heart","Mantle of the Unwavering Heart"],
 ]
 
 export const aliases: Record<string, string> = {
@@ -89,6 +91,8 @@ export const aliases: Record<string, string> = {
     "Gaseous Form": "Vapor Form",
     "Phantasmal Killer": "Vision of Death",
     "Cone of Cold": "Howling Blizzard",
+    "Secret Chest": "Imaginary Lockbox",
+    "Passwall": "Magic Passage",
     "Neutralize Poison": "Cleanse Affliction",
     "Remove Curse": "Cleanse Affliction",
     "Remove Disease": "Cleanse Affliction",
