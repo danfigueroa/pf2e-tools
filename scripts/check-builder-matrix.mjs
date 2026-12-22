@@ -86,7 +86,8 @@ for (const cls of classes) {
                 if (branch && compiled.classChoices.find((c) => c.key === branch.key)?.chosen !== branch.id) fails.push({ check: 'ramo', detail: `${branch.key} não ficou ${branch.id}` })
                 // Agenda do nível contra a tabela da AON.
                 const row = expected.levels[String(level)]
-                const count = (kind) => compiled.featSlots.filter((s) => s.level === level && s.kind === kind).length
+                // Vaga com traço (Evolution Feat, impulsos do Kineticist) vem do texto de uma característica, fora da coluna de talentos.
+                const count = (kind) => compiled.featSlots.filter((s) => s.level === level && s.kind === kind && !s.trait).length
                 const want = { class: row.class, skill: row.skill, general: row.general, ancestry: row.ancestry + (level === 1 ? 1 : 0) }
                 for (const [kind, n] of Object.entries(want)) if (count(kind) !== n) fails.push({ check: `agenda.${kind}`, detail: `motor ${count(kind)}, AON ${n}` })
                 // Só os da classe: os de característica (`skill-increase-3-stylish`) e os à mão não estão na tabela.
