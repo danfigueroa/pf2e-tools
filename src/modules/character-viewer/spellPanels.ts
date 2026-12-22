@@ -73,6 +73,8 @@ export const panels: string[][] = [
     ["Shadow Illusion","Shambling Horror","Speaking Sky","Spellsurge","Tempest Form","Allegro","Darklight","Hasted Assault","Litany of Depravity","Litany of Righteousness","Recurring Nightmare","Shadow's Web","Skeletal Lancers","Soothing Ballad","Unblinking Flame Emblem","Unbreaking Wave Barrier","Unfolding Wind Blitz","Untwisting Iron Augmentation","Flesh Tsunami","Impaling Briars","Medusa's Wrath","Temporary Possession","Touch of Death","Arcane Explosion","Calcification"],
     ["Dread Mosquito Storm","Embrace Nothingness","Qi Form","Reanimate Foe","Storm Lord","Unblinking Flame Ignition","Unbreaking Wave Containment","Unfolding Wind Crash","Untwisting Iron Pillar","Apex Companion","Fatal Aria","Hero's Defiance","Living Graveyard","Perfected Thrall","Pied Piping","Song of the Fallen","ritual:Angelic Messenger","ritual:Confound the Eye and Confuse the Mind","ritual:Daemonic Pact","ritual:Demonic Pact","ritual:Diabolic Pact","ritual:Div Pact","ritual:Elemental Sentinel","ritual:Fey Abeyance","ritual:Harrowing"],
     ["ritual:Resolute Obliteration","ritual:Sweep And Soap","ritual:Animate Object","ritual:Army of Shadows","ritual:Bonding Meal","ritual:Consecrate","ritual:Corpse Communion","ritual:Create Undead","ritual:Festive Finery","ritual:Glance of the Divine","ritual:Gnaw At The Moon","ritual:Heartbond","ritual:Inveigle","ritual:Last Night's Vigil","ritual:Lucky Month","ritual:Oil-Slicked Walls","ritual:Open the Wall of Ghosts","ritual:Phantom Ship","ritual:Power of the Beasts","ritual:Purify Soul Path","ritual:Regale the Lost Ones","ritual:Release the Ego to Restore the Soul","ritual:Rite of Repatriation","ritual:Still Life Storage","ritual:Sweetest Solstice"],
+    ["ritual:Arcane Weaving","ritual:Awaken Portal","ritual:Band Of Heroes","ritual:Beckon the Blasphemous Brethren","ritual:Butterfly Bender","ritual:Contact Friends","ritual:Geas","ritual:Guardian's Aegis","ritual:Labyrinthine Prison","ritual:Mindscape Door","ritual:Mindscape Shift","ritual:Mystic Carriage","ritual:Owb Pact","ritual:Phantasmal Custodians","ritual:Ransack the Night","ritual:Reincarnate","ritual:Rite of the Blood Crown","ritual:Rolling Boulders","ritual:Rune Trap","ritual:Sculpt Appearance","ritual:Secure Siege Weapons","ritual:Seed of Mercy","ritual:Tattoo Whispers","ritual:Unseen Heralds","ritual:Wild Allegiance"],
+    ["ritual:Winter's Breath","ritual:Amity Cycle","ritual:Ash-Strewn Ending","ritual:Atone","ritual:Blight","ritual:Commune With Corazal","ritual:Community Repair","ritual:Concealment's Curtain","ritual:Concealments's Curtain","ritual:Divine Keystone","ritual:Extract Brain","ritual:Garden of Death","ritual:Plant Growth","ritual:Recall Past Life","ritual:Reinforced Rations","ritual:Rest Eternal","ritual:Retreat Among the Rains","ritual:Shadow Double","ritual:Transmigrate","ritual:Unsealing of Secrets","ritual:Wild Feast","ritual:Astral Projection","ritual:Bountiful Oasis","ritual:Call Spirit","ritual:Construct Mindscape"],
 ]
 
 export const aliases: Record<string, string> = {
@@ -244,5 +246,8 @@ export const aliases: Record<string, string> = {
     "Ki Form": "Qi Form",
     "ritual:Abyssal Pact": "ritual:Demonic Pact",
     "ritual:Infernal Pact": "ritual:Diabolic Pact",
-    "ritual:Gnaw at the Moon": "ritual:Gnaw At The Moon"
+    "ritual:Gnaw at the Moon": "ritual:Gnaw At The Moon",
+    "ritual:Unseen Custodians": "ritual:Phantasmal Custodians",
+    "ritual:Glyph of Warding": "ritual:Rune Trap",
+    "ritual:Simulacrum": "ritual:Shadow Double"
 }
