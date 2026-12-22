@@ -1,3 +1,4 @@
+import { tr } from '../../../i18n'
 import type { BuildState } from '../types'
 import type { RuleEntry } from '../rules/types'
 
@@ -39,6 +40,42 @@ export const apparitionSpellId = (id: number) => `spell:spell-${id}`
 export const TRUE_CHANNEL = 'feat-7153'
 /** Circle of Spirits (War of Immortals pg. 22): reserva de foco igual ao maior entre magias de foco e aparições sintonizadas. */
 export const CIRCLE_OF_SPIRITS = 'feat:feat-7121'
+
+/**
+ * Talentos cujo "Requirements" pede uma aparição que dê certo Saber (War of Immortals pp. 25–26). O traço wandering (pg. 222)
+ * manda conferir isso ao escolher o talento: "require you to have attuned to an apparition who matches".
+ */
+const LORE_FEATS: Record<string, [string, string?]> = {
+    'feat-7131': ['Battlegrounds', 'Volcano'], 'feat-7132': ['Heraldry', 'Underworld'], 'feat-7134': ['Mountain'], 'feat-7142': ['Hunting', 'Underworld'],
+    'feat-7146': ['Forest', 'Herbalism'], 'feat-7147': ['Circus', 'Fey'], 'feat-7148': ['Forest', 'Ocean'],
+}
+const APPARITION_LORE = /^an apparition that grants (\w+)(?: or (\w+))? lore$/
+/** O requisito de aparição do talento, na forma de pré-requisito. */
+export const apparitionRequirement = (aonId: string | undefined): string | undefined => {
+    const lores = LORE_FEATS[aonId ?? '']
+    return lores && `an apparition that grants ${lores.filter(Boolean).join(' or ')} Lore`
+}
+/** Saberes (minúsculas) das aparições sintonizadas hoje: o talento wandering troca a cada preparação, então não importa o nível da vaga. */
+export function attunedLores(state: BuildState, entry: (id: string) => RuleEntry | undefined): string[] {
+    return Object.entries(state.choices).flatMap(([key, v]) => (key.startsWith('class-choice:apparition:') && 'id' in v
+        ? apparitionData(entry(v.id))?.lores.map((l) => l.toLowerCase()) ?? [] : []))
+}
+const PRACTICES = ['liturgist', 'medium', 'seer', 'shaman']
+const ANIMIST_STANCES = ["channeler's stance", "forest's heart", "jester's gambol", 'spiritual spellshape stance']
+/** Requisitos dos talentos do Animist. `undefined`: não é um deles; `ok: null`: a aparição ou a prática ainda não foi escolhida. */
+export function animistPrereq(lower: string, lores: string[] | undefined, has: ReadonlySet<string>): { ok: boolean | null; reason: string } | undefined {
+    const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+    const wanted = APPARITION_LORE.exec(lower)?.slice(1).filter(Boolean)
+    if (wanted) {
+        const names = wanted.map(cap).join('/')
+        return { ok: lores?.length ? wanted.some((w) => lores.includes(w)) : null, reason: tr(`precisa de uma aparição que dê o Saber ${names}`, `needs an apparition that grants ${names} Lore`) }
+    }
+    // Cycle of Souls (War of Immortals pg. 26): "liturgist practice; at least one animist stance".
+    const practice = /^(liturgist|medium|seer|shaman) practice$/.exec(lower)?.[1]
+    if (practice) return { ok: has.has(practice) || (PRACTICES.some((p) => has.has(p)) ? false : null), reason: tr(`precisa da prática ${cap(practice)}`, `needs the ${cap(practice)} practice`) }
+    if (lower === 'at least one animist stance') return { ok: ANIMIST_STANCES.some((s) => has.has(s)), reason: tr('precisa conhecer uma postura de Animist', 'needs a known animist stance') }
+    return undefined
+}
 
 export const PRIMARY_APPARITION = 'animist-primary'
 export const SECOND_PRIMARY_APPARITION = 'animist-primary-second'

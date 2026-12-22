@@ -7,6 +7,7 @@ const animist = async (lab, level, practice, choices = {}, apparitions = FOUR) =
     'class-choice:practice': { id: `practice:practice-${PRACTICES[practice]}` },
     ...Object.fromEntries(apparitions.slice(0, level >= 15 ? 4 : level >= 7 ? 3 : 2).map((n, i) => [`class-choice:apparition:${i + 1}`, apparition(n)])), ...choices })
 const lores = ({ compiled }) => Object.fromEntries(compiled.skills.lores.filter((l) => l.name !== 'Farming').map((l) => [l.name, l.rank]))
+const prereq = ({ compiled }, n) => compiled.taken.find((t) => t.entry.id === `feat:feat-${n}`)?.prereq.result
 const row = (...ranks) => [...ranks, ...Array(11 - ranks.length).fill(0)]
 
 export const plan = { subclass: { practice: 'Liturgist' } }
@@ -83,6 +84,29 @@ export default [
         async run(lab) {
             const tenth = async (extra) => (await animist(lab, 20, 'Liturgist', extra)).sheet.build.spellCasters.map((c) => c.perDay[10])
             lab.assert.deepEqual([await tenth({}), await tenth({ 'class-feat-20': feat(7153) })], [[0, 1], [1, 1]])
+        },
+    },
+    {
+        name: 'Talento que exige um Saber da aparição reprova sem ela, e vale com uma aparição ganha depois',
+        source: 'War of Immortals pp. 25–26 e 222 (traço wandering)',
+        async run(lab) {
+            const grudge = { 'class-feat-6': feat(7132) }
+            lab.assert.equal(prereq(await animist(lab, 6, 'Seer', grudge), 7132), 'fail')
+            lab.assert.equal(prereq(await animist(lab, 6, 'Seer', grudge, [9, 6]), 7132), 'ok') // Impostor in Hidden Places: Underworld
+            lab.assert.equal(prereq(await animist(lab, 7, 'Seer', grudge, [9, 5, 13]), 7132), 'ok') // Witness to Ancient Battles: Heraldry
+            const needs = { 7131: [11, 13], 7134: [11, 12, 15], 7142: [6, 10], 7146: [4, 10], 7147: [8, 9], 7148: [7, 10] }
+            for (const [id, mine] of Object.entries(needs)) for (const n of [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]) {
+                lab.assert.equal(prereq(await animist(lab, 16, 'Seer', { 'class-feat-16': feat(id) }, [n, n]), id), mine.includes(n) ? 'ok' : 'fail', `talento ${id}, aparição ${n}`)
+            }
+        },
+    },
+    {
+        name: 'Cycle of Souls pede a prática Liturgist e uma postura de Animist',
+        source: 'War of Immortals pg. 26 (Cycle of Souls)',
+        async run(lab) {
+            const cycle = async (practice, extra = {}) => prereq(await animist(lab, 18, practice, { 'class-feat-18': feat(7150), ...extra }), 7150)
+            const stance = { 'class-feat-2': feat(7434) }
+            lab.assert.deepEqual([await cycle('Liturgist', stance), await cycle('Liturgist'), await cycle('Medium', stance)], ['ok', 'fail', 'fail'])
         },
     },
 ]

@@ -1,4 +1,4 @@
-import { APPARITIONS, CIRCLE_OF_SPIRITS, PRIMARY_APPARITION, SECOND_PRIMARY_APPARITION, apparitionData, apparitionSpellId, primaryApparitions } from './animist'
+import { APPARITIONS, CIRCLE_OF_SPIRITS, PRIMARY_APPARITION, SECOND_PRIMARY_APPARITION, apparitionData, apparitionSpellId, attunedLores, primaryApparitions } from './animist'
 // `compileBuild`: escolhas (BuildState) → números, pendências e avisos (MOTOR-DE-REGRAS §1). F3 cobre o nível 1 "de
 // corpo": origem, atributos, proficiências iniciais da classe, perícias, idiomas e os derivados. Regras na AON, Remaster:
 // - Proficiência: destreinado +0; treinado/perito/mestre/lendário = nível + 2/4/6/8 (Player Core pg. 11).
@@ -891,6 +891,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             skillRank: (s) => (s === 'medicine' && subclassIds.has(CHIRURGEON) ? Math.max(skills.result.rank.medicine, skills.result.rank.crafting) as Rank : skills.result.rank[s]), loreRank: (l) => skills.result.lores.find((x) => x.key === `lore:${l.replace(/\s+/g, '-')}`)?.rank ?? 0,
             stat: { perception: proficiency.perception, fortitude: proficiency.fortitude, reflex: proficiency.reflex, will: proficiency.will },
             implements: ownImplements,
+            ...(cls?.name === 'Animist' ? { apparitionLores: attunedLores(state, rules.get) } : {}),
             attribute: mod, deity: state.origin.deity, instinct: instinct?.name.toLowerCase(), classHp: c?.hp,
             ...(sanctified !== undefined ? { sanctification: sanctified } : {}),
             ...(cause ? { cause: [cause.name, ...(cause.legacyNames ?? [])].map((n) => n.toLowerCase()) } : {}),

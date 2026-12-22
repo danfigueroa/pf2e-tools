@@ -6,6 +6,7 @@ import { RETYPES_RAGE } from './barbarian'
 import { MUSES } from './bard'
 import { animalLine, familiarSource, stageOf } from './companionSources'
 import { SAVE_LABEL, SKILL_LABEL } from './skills'
+import { animistPrereq } from './animist'
 import { oraclePrereq } from './oracle'
 import { preciseStrike } from './swashbuckler'
 import { DRAWING_DEED } from './gunslinger'
@@ -40,6 +41,8 @@ export interface PrereqContext {
     stat: Partial<Record<'perception' | 'fortitude' | 'reflex' | 'will', Rank>>
     attribute: Record<AttributeKey, number>
     deity?: string
+    /** Saberes das aparições sintonizadas do Animist (minúsculas). */
+    apparitionLores?: string[]
     /** PV por nível da classe. */
     classHp?: number
     /** Instinto escolhido na classe Barbarian (minúsculas). */
@@ -273,6 +276,12 @@ function championPart(text: string, lower: string, ctx: PrereqContext): PrereqPa
     return null
 }
 
+/** Requisitos do Animist (War of Immortals pp. 25–26): Saber da aparição, prática e postura. `undefined` = não é um deles. */
+function animistPart(text: string, lower: string, ctx: PrereqContext): PrereqPart | undefined {
+    const need = animistPrereq(lower, ctx.apparitionLores, ctx.has)
+    return need && { text, result: need.ok === null ? 'unknown' : need.ok ? 'ok' : 'fail', ...(need.ok === false ? { reason: need.reason } : {}) }
+}
+
 function evalOne(raw: string, ctx: PrereqContext): PrereqPart {
     const text = raw.trim()
     // "[Druid] animal order" (Animal Companion, Player Core pg. 127): só vale para quem o pega por aquela classe.
@@ -283,7 +292,7 @@ function evalOne(raw: string, ctx: PrereqContext): PrereqPart {
         return mine ? { ...inner, text } : { text, result: 'ok' }
     }
     const lower = text.toLowerCase().replace(/\.$/, '')
-    const special = sanctificationPart(text, lower, ctx) ?? evalCult(text, lower, ctx) ?? championPart(text, lower, ctx) ?? inventorPart(text, lower, ctx) ?? kineticistPart(text, lower, ctx) ?? thaumaturgePart(text, lower, ctx)
+    const special = sanctificationPart(text, lower, ctx) ?? evalCult(text, lower, ctx) ?? championPart(text, lower, ctx) ?? inventorPart(text, lower, ctx) ?? kineticistPart(text, lower, ctx) ?? thaumaturgePart(text, lower, ctx) ?? animistPart(text, lower, ctx)
     if (special) return special
     // Fonte divina do clérigo: qualquer uma das duas basta (Divine Font, Player Core pg. 108).
     if (/^(harmful font or healing font|healing font or harmful font)$/.test(lower) && ctx.has.has('divine font')) return { text, result: 'ok' }
