@@ -63,6 +63,8 @@ export const panels: string[][] = [
     ["Aberrant Whispers","Access Lore","Ancestral Defense","Angelic Wings","Armor of Bones","Astral Rain","Battlefield Persistence","Beastmaster Trance","Bind Heroic Spirit","Blinding Beauty","Blood in the Water","Bloody Tendrils","Censure Falsehoods","Combustion","Conjurer's Countermeasure","Deceiver's Cloak","Delay Affliction","Dirge of Doom","Dragon Breath","Drain Life","Eidolon's Wrath","Electrified Crystal Ward","Elemental Motion","Embrace the Pit","Ephemeral Tracking"],
     ["Extend Blood Magic","Extend Spell","Eyes of the Dead","Fey Disappearance","Ghostly Shift","Heart's Desire","Horrific Visage","Incendiary Ashes","Inscrutable Mask","Interstellar Void","Invoke the Harrow","Ki Cutting Sight","Litany Against Wrath","Malicious Shadow","Mycological Malady","Omnidirectional Scan","Personal Blizzard","Powerful Inhalation","Pulverizing Cascade","Purging Toxins","Qi Blast","Ranger's Bramble","Return the Favor","Shatter Mind","Sheltering Wings"],
     ["Shrink the Span","Shroud of Flame","Song of Marching","Spirit Veil","Steal Shadow","Stone Lance","Subjugate Undead","Sun's Fury","Swamp of Sloth","Threatening Mimicry","Thunderburst","Time Skip","Unblinking Flame Revelation","Unbreaking Wave Advance","Unravel Knowledge","Untwisting Iron Buffer","Vector Screen","Warning Stripes","Whirling Flames","Wings of the Valkyrie","Zombie Horde","Achaekek's Clutch","Adaptive Ablation","Artistic Flourish","Asterism"],
+    ["Bottle the Storm","Call the Ten","Capital Dividend","Captivating Adoration","Choking Fog","Clinging Shadows Stance","Commanding Lash","Community Restoration","Competitive Edge","Confront Selves","Conglomerate of Limbs","Conjured Clockwork","Darkened Sight","Debilitating Dichotomy","Delusional Pride","Destructive Aura","Diamond Dust","Dimensional Steps","Disperse into Air","Door to Beyond","Downpour","Dread Aura","Dreamer's Call","Dust Storm","Dutiful Challenge"],
+    ["Ectoplasmic Interstice","Elemental Sheath","Elemental Tempest","Enduring Might","Energy Absorption","Ephemeral Hazards","Eradicate Undeath","Euphoric Renewal","Fallow Field","Familiar Form","Fearful Feast","Flame Barrier","Font of Serenity","Fortissimo Composition","Foul Miasma","Ghostly Transcription","Glimpse The Netherworld","Glimpse the Truth","Hot Air","Inevitable Destination","Interdisciplinary Incantation","Invisibility Cloak","Isolation","Know the Enemy","Life Siphon"],
 ]
 
 export const aliases: Record<string, string> = {
@@ -220,5 +222,7 @@ export const aliases: Record<string, string> = {
     "Inspire Defense": "Rallying Anthem",
     "Cascade Countermeasure": "Conjurer's Countermeasure",
     "Ki Blast": "Qi Blast",
-    "Abundant Step": "Shrink the Span"
+    "Abundant Step": "Shrink the Span",
+    "Darkened Eyes": "Darkened Sight",
+    "Inspire Heroics": "Fortissimo Composition"
 }
