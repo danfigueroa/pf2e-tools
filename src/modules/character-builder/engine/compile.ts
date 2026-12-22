@@ -180,6 +180,15 @@ const UNCALCULATED_VARIANTS: [VariantKey, string, string][] = [
  */
 const snareFormulas = (has: ReadonlySet<string>, crafting: Rank) => (has.has('snare crafting') ? 4 : 0) + (has.has('snare specialist') ? 3 * Math.max(0, crafting - 1) : 0)
 
+const ALCHEMICAL_SCIENCES = new Set(['methodology:methodology-5', 'methodology:methodology-1'])
+const ALCHEMICAL_DISCOVERIES = 'feat:feat-5946'
+/**
+ * Fórmulas alquímicas fora da classe Alchemist: quatro do Alchemical Crafting (Player Core pg. 252); com Alchemical Sciences, mais
+ * duas no 1º e uma por nível ganho (Player Core 2 pg. 103), ou duas depois do Alchemical Discoveries (pg. 108).
+ */
+const alchemicalFormulas = (has: ReadonlySet<string>, sciencesLevel: number, discoveriesAt?: number) => (has.has('alchemical crafting') ? 4 : 0)
+    + (sciencesLevel ? 2 + (sciencesLevel - 1) + (discoveriesAt ? Math.max(0, sciencesLevel - discoveriesAt) : 0) : 0)
+
 /**
  * Quem deixa o punho em 1d6, como a característica Powerful Fist: Monk Dedication (Player Core 2 pg. 179), Arcane Fists (Impossible
  * Magic pg. 16), Martial Artist (Player Core 2 pg. 206), Spirit Warrior (Tian Xia Character Guide pg. 92), Mummy e Hand of the Lich
@@ -765,6 +774,8 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
                 return picked && 'value' in picked ? [{ ref: `skill:${picked.value}`, level: at, source: entry!.name, expertIfTrained: true }] : []
             }
             if (r.value !== 1) return []
+            const lore = /^system\.skills\.([a-z-]+)-lore\.rank$/.exec(r.path)?.[1]
+            if (lore) return [{ ref: `lore:${lore}`, level: at, source: entry!.name }]
             const fixed = /^system\.skills\.([a-z]+)\.rank$/.exec(r.path)?.[1]
             const flag = /^system\.skills\.\{item\|flags\.system\.rulesSelections\.([A-Za-z]+)\}\.rank$/.exec(r.path)?.[1]
             const picked = flag ? state.choices[`${key}/choice:${flag}`] : undefined
@@ -915,11 +926,6 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: CLASS_ARCHETYPE, message: tr(
             'Runelord: o vínculo arcano é uma polearm ou spear, e a personal rune (cajado com as magias do pecado) não entra nas magias; anote à parte.',
             'Runelord: your arcane bond is a polearm or spear, and the personal rune (a staff with your sin spells) is not in the spell lists; note it separately.') })
-    }
-    if (archetypeId === PALATINE_DETECTIVE) {
-        warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: CLASS_ARCHETYPE, message: tr(
-            'Esoterica: os dois truques inatos (um divino, um oculto) e o treino em ataque e CD de magia (INT) ainda não entram nas magias; anote à parte.',
-            'Esoterica: the two innate cantrips (one divine, one occult) and trained spell attack and DC (INT) are not in the spell lists yet; note them separately.') })
     }
     if (archetypeId === BLOODRAGER) {
         warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: CLASS_ARCHETYPE, message: tr(
@@ -1230,11 +1236,28 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     if (knownSnares < snares) warnings.push({ code: 'SNARE_FORMULAS', level: 'info', ref: 'equipment', message: tr(
         `Livro de fórmulas: seus talentos dão ${snares} fórmulas de armadilha (snare), e há ${knownSnares}. Escolha as que faltam em Equipamento.`,
         `Formula book: your feats grant ${snares} snare formulas, and there are ${knownSnares}. Choose the missing ones under Equipment.`) })
-    if (alchemy) {
-        const known = new Set(state.formulas.flatMap((id) => { const e = rules.get(id); return e?.traits?.includes('Snare') ? [] : [formulaBase(e?.name ?? id)] })).size
-        const formulas = formulaMessage(alchemy, known)
+    const knownFormulas = new Set(state.formulas.flatMap((id) => { const e = rules.get(id); return e?.traits?.includes('Snare') ? [] : [formulaBase(e?.name ?? id)] })).size
+    if (alchemy) for (const message of alchemySummary(alchemy)) warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: 'class', message })
+    if (alchemy && ownAlchemy) {
+        const formulas = formulaMessage(alchemy, knownFormulas)
         if (formulas) warnings.push({ code: 'ALCHEMY_FORMULAS', level: 'info', ref: 'equipment', message: formulas })
-        for (const message of alchemySummary(alchemy)) warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: 'class', message })
+    } else {
+        const discoveries = feats.taken.find((t) => t.entry.id === ALCHEMICAL_DISCOVERIES)
+        const sciences = [...subclassIds].some((id) => ALCHEMICAL_SCIENCES.has(id))
+        // As quatro do Alchemical Crafting já estão na conta da dedicação.
+        const wanted = alchemicalFormulas(alchemy ? new Set() : has, sciences ? level : 0, discoveries?.level)
+        if (alchemy) {
+            const formulas = formulaMessage(alchemy, knownFormulas, wanted)
+            if (formulas) warnings.push({ code: 'ALCHEMY_FORMULAS', level: 'info', ref: 'equipment', message: formulas })
+        } else if (knownFormulas < wanted) warnings.push({ code: 'ALCHEMICAL_FORMULAS', level: 'info', ref: 'equipment', message: tr(
+            `Livro de fórmulas: seu personagem conhece ${wanted} fórmulas alquímicas, e há ${knownFormulas}. Escolha as que faltam em Equipamento.`,
+            `Formula book: your character knows ${wanted} alchemical formulas, and there are ${knownFormulas}. Choose the missing ones under Equipment.`) })
+        if (sciences) {
+            const vials = Math.max(0, mod.int + (discoveries ? Math.max(0, skills.result.rank.crafting - 1) : 0))
+            warnings.push({ code: 'VERSATILE_VIALS', level: 'info', ref: 'equipment', message: tr(
+                `Alchemical Sciences: ${vials} versatile vials por dia (Player Core 2 pp. 103 e 108); cada um vira, com Quick Tincture, um elixir ou ferramenta do seu livro.`,
+                `Alchemical Sciences: ${vials} versatile vials per day (Player Core 2 pp. 103 and 108); Quick Tincture turns each into an elixir or tool from your book.`) })
+        }
     }
     const checkIds = (ids: Iterable<string | undefined>, ref: string) => {
         for (const id of new Set(ids)) {

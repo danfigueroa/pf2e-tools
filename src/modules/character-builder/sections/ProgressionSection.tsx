@@ -54,7 +54,7 @@ const EXEMPLARS: Record<string, string> = { arcane: tr('Arcano', 'Arcane'), divi
 
 /** Nome da vaga: a da característica que a abre (Combat Flexibility, Stylish Tricks) ou o tipo do talento. */
 const slotTitle = (slot: FeatSlot): string => (slot.maxLevel ? `${slot.label} (≤ ${slot.maxLevel})`
-  : slot.skills ? `${featKindLabel(slot.kind)} · ${slot.label} (${slot.skills.map((s) => skillRefLabel(`skill:${s}`)).join(tr(' ou ', ' or '))})` : featKindLabel(slot.kind));
+  : slot.mentalSkill ? slot.label : slot.skills ? `${featKindLabel(slot.kind)} · ${slot.label} (${slot.skills.map((s) => skillRefLabel(`skill:${s}`)).join(tr(' ou ', ' or '))})` : featKindLabel(slot.kind));
 /** Rótulo de opção de ChoiceSet: o Foundry manda chave de tradução ("PF2E.SavesWill"); o valor é mais legível. */
 function optionLabel(o: { value: string; label: string }): string {
   if (NAMED_OPTIONS[o.value] && (o.label === o.value || o.label.startsWith('PF2E.'))) return NAMED_OPTIONS[o.value];

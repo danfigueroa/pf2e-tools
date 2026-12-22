@@ -81,8 +81,9 @@ const FIELD_FORMULAS: Record<string, string> = {
     [BOMBER]: tr('duas bombas', 'two bombs'), [CHIRURGEON]: tr('dois elixires de cura', 'two healing elixirs'),
     [MUTAGENIST]: tr('dois mutagênicos', 'two mutagens'), [TOXICOLOGIST]: tr('dois venenos', 'two poisons'),
 }
-export function formulaMessage(ctx: AlchemyContext, known: number): string | null {
-    const total = alchemyFormulas(ctx)
+/** `extraKnown`: fórmulas de outra fonte (Alchemical Sciences do Investigator). */
+export function formulaMessage(ctx: AlchemyContext, known: number, extraKnown = 0): string | null {
+    const total = alchemyFormulas(ctx) + extraKnown
     if (known >= total) return null
     const field = ctx.field && FIELD_FORMULAS[ctx.field]
     const extra = field ? tr(`, entre elas ${field} de 1º nível do campo de pesquisa`, `, including ${field} of 1st level from your research field`) : ''

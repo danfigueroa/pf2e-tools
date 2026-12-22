@@ -2,6 +2,9 @@
 // fechada vem do ChoiceSet do Foundry (`item:slug:*`) e a tradição, os usos e o rank, do texto da AON. Pela id da AON.
 import type { InnateGrant } from '../rules/types'
 
+const esoteric = ({ rank, minLevel }: { rank: number; minLevel?: number }, i: number): InnateGrant => ({ uses: 1, choose: 1, rank, attribute: 'int',
+    list: { traditions: ['occult', 'divine'], rank }, ...(minLevel ? { minLevel } : {}), ...(i ? { sameTradition: true } : {}) })
+
 export const INNATE_SUPPLEMENT: Record<string, InnateGrant[]> = {
     // Born of Elements (Tian Xia Character Guide pg. 84): "Choose electric arc, frostbite, ignition, needle darts, timber,
     // scatter scree, slashing gust, or spout. You can cast this spell as an innate primal cantrip at will."
@@ -42,6 +45,14 @@ export const INNATE_SUPPLEMENT: Record<string, InnateGrant[]> = {
     'feat-4744': [{ uses: 1, tradition: 'primal', attribute: 'wis', spells: ['spell-1637'], slotOffset: 0, unless: 'feat-4713' }],
     // True Shapeshifter (Player Core pg. 135): "Once per day you can cast nature incarnate, even if you don't have it prepared".
     'feat-4767': [{ uses: 1, tradition: 'primal', attribute: 'wis', spells: ['spell-1612'] }],
+    // Esoterica (Divine Mysteries pg. 288): "choose one common cantrip from the divine spell list and one common cantrip from the
+    // occult spell list … innate spells at will … Intelligence is your spellcasting attribute".
+    'methodology-9': [{ uses: 0, choose: 1, cantrip: true, attribute: 'int', list: { tradition: 'divine', cantrip: true } },
+        { uses: 0, choose: 1, cantrip: true, attribute: 'int', list: { tradition: 'occult', cantrip: true } }],
+    // Esoteric Spellcasting e Greater (Divine Mysteries pp. 288–289): uma magia de cada rank por dia, todas da tradição
+    // escolhida no talento, com a INT da Esoterica.
+    'feat-7558': [{ rank: 1 }, { rank: 2, minLevel: 6 }, { rank: 3, minLevel: 8 }].map(esoteric),
+    'feat-7564': [{ rank: 4 }, { rank: 5, minLevel: 12 }, { rank: 6, minLevel: 14 }].map(esoteric),
 }
 
 /** As concessões inatas da entrada: as do suplemento, que completa o que o leitor não entende, ou as do catálogo. */

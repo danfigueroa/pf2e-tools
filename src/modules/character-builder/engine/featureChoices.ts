@@ -338,6 +338,12 @@ export function featOptions(aon: string | undefined, choices: Choices, rules: Ru
         const host = hostOf(choices, rules, inventory)
         return native('modification', own?.initial.filter((m) => !used.includes(m.value) && modificationFits(m.value, m.only, host, new Set())))
     }
+    // Basic Modification (Guns & Gears Remastered pg. 49): uma modificação inicial da inovação escolhida na Inventor Dedication.
+    if (aon === 'feat-3117') {
+        const picked = Object.entries(choices).find(([key]) => key.endsWith('/choice:innovation'))?.[1]
+        const own = picked && 'id' in picked ? MODIFICATIONS[rules.get(picked.id)?.name ?? ''] : undefined
+        return { flag: 'modification', options: own?.initial ?? [] }
+    }
     return undefined
 }
 

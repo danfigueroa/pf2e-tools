@@ -101,6 +101,7 @@ const RACKETS = ['avenger', 'eldritch trickster', 'mastermind', 'ruffian', 'scou
  */
 const ORDER_ALSO: Record<string, string[]> = { cultivation: ['leaf'], spore: ['leaf'], untamed: ['wild'], wild: ['untamed'] }
 export const orderNames = (name: string): string[] => [name.toLowerCase(), ...(ORDER_ALSO[name.toLowerCase()] ?? [])].map((n) => `${n} order`)
+const METHODOLOGY = /^(alchemical sciences|empiricism|esoterica|forensic medicine|interrogation)( methodology)?$/
 const DRUID_ORDER = /^(animal|cultivation|flame|leaf|spore|stone|storm|untamed|wave|wild) order$/
 
 /** Estudos híbridos do Magus (Impossible Magic pp. 13–14, Tian Xia Character Guide pg. 112, Rival Academies pg. 82): lista fechada. */
@@ -357,6 +358,9 @@ function evalOne(raw: string, ctx: PrereqContext): PrereqPart {
         && ((ctx.className && ctx.className !== 'Magus') || [...ctx.has].some((n) => HYBRID_STUDY.test(n)))) return { text, result: 'fail', reason: tr(`precisa de ${text}`, `needs ${text}`) }
     // "animal instinct" não é a ordem Animal do druida, que tem o mesmo nome.
     if (sub && ctx.has.has(sub[1]) && !(sub[2] === 'instinct' && ctx.has.has(`${sub[1]} order`))) return { text, result: 'ok' }
+    // A metodologia do Investigator é uma só (Player Core 2 pg. 102): quem tem outra reprova; sem nenhuma, fica para conferir.
+    // A lista "empiricism or interrogation methodology" (Lie Detector, pg. 107) chega partida, sem a palavra na primeira.
+    if (METHODOLOGY.test(lower) && [...ctx.has].some((n) => METHODOLOGY.test(n))) return { text, result: 'fail', reason: tr(`precisa de ${text}`, `needs ${text}`) }
     // Outro racket já escolhido, ou outra classe (a Rogue Dedication não dá racket, Player Core pg. 221): reprova.
     if (sub?.[2] === 'racket' && RACKETS.includes(sub[1]) && ctx.className && (ctx.className !== 'Rogue' || RACKETS.some((r) => ctx.has.has(r)))) return { text, result: 'fail', reason: tr(`precisa de ${text}`, `needs ${text}`) }
     // "sneak attack 2d6" (Analyze Weakness, Player Core pg. 172): os dados do Rogue; o Sneak Attacker fica num só (pg. 221).

@@ -170,6 +170,14 @@ export function compileSkills(state: BuildState, background: RuleEntry | undefin
         slots.push({ key, label: 'Esoterica', level: 1, count: 1, options, kind: 'train', chosen })
         if (chosen[0]) train(chosen[0], 'Esoterica', false)
     }
+    const methodology = cls?.name === 'Investigator' && classArchetype !== PALATINE_DETECTIVE ? state.choices['class-choice:methodology'] : undefined
+    if (methodology && 'id' in methodology && EMPIRICISM.has(methodology.id)) {
+        const key = 'skills-empiricism'
+        // Todo Lore é perícia de Inteligência (Player Core pg. 240).
+        const chosen = choiceSkills(state, key).filter((s) => INT_SKILLS.includes(s) || s.startsWith('lore:')).slice(0, 1)
+        slots.push({ key, label: tr('Empiricism: perícia de Inteligência', 'Empiricism: Intelligence-based skill'), level: 1, count: 1, options: INT_SKILLS, kind: 'train', chosen, blocked: trainedNow() })
+        for (const ref of chosen) train(ref, 'Empiricism', false)
+    }
 
     // Livres do 1º nível: as da classe + INT + repetidas (a INT negativa não tira treino: "number of additional skills
     // equal to N plus your Intelligence modifier" — com INT −1 sobra N − 1).
@@ -397,8 +405,14 @@ const ORDER_SKILLS: Record<string, string> = {
     // Variantes de Leaf com perícia própria (Severed at the Root pg. 72).
     cultivation: 'crafting', spore: 'intimidation',
 }
+/** Perícia da metodologia do Investigator, que o catálogo também não traz em regra (Player Core 2 pp. 103–104). */
+const METHODOLOGY_SKILLS: Record<string, string> = { 'alchemical sciences': 'crafting', 'forensic medicine': 'medicine', interrogation: 'diplomacy' }
 export const subclassSkill = (entry: { type?: string; name: string } | undefined): string | undefined =>
-    entry?.type === 'druidic-order' ? ORDER_SKILLS[entry.name.toLowerCase()] : undefined
+    entry?.type === 'druidic-order' ? ORDER_SKILLS[entry.name.toLowerCase()]
+        : entry?.type === 'methodology' ? METHODOLOGY_SKILLS[entry.name.toLowerCase()] : undefined
+/** Empiricism, a atual e a legada: "You are trained in one Intelligence-based skill of your choice" (Player Core 2 pg. 104). */
+const EMPIRICISM = new Set(['methodology:methodology-6', 'methodology:methodology-2'])
+const INT_SKILLS = ['skill:arcana', 'skill:crafting', 'skill:occultism', 'skill:society']
 
 const FEAT_LORES: Record<string, { increases: number[] }> = { 'additional lore': { increases: [3, 7, 15] } }
 export const featLoreGrant = (feat: RuleEntry) => FEAT_LORES[feat.name.toLowerCase()]

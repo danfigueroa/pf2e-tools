@@ -1409,13 +1409,13 @@ export function compileInnate(sources: { entry: RuleEntry; level: number }[], st
             let traditionChoice: InnateChoice['tradition']
             const options = (grant.list?.traditions ?? []).filter((t): t is Tradition => (TRADITIONS as string[]).includes(t))
             if (!tradition && options.length) {
-                const key = `innate-tradition:${base}`
+                const key = `innate-tradition:${grant.sameTradition ? `${entry.id}:0` : base}`
                 used.add(key)
                 const raw = state.choices[key]
                 const chosen = raw && 'value' in raw && (options as string[]).includes(raw.value) ? raw.value as Tradition : undefined
                 tradition = chosen ?? null
-                traditionChoice = { key, options, chosen }
-                if (!chosen) pending.push({ key, label: tr(`${entry.name}: tradição da magia inata`, `${entry.name}: innate spell tradition`), level: at, missing: 1 })
+                if (!grant.sameTradition) traditionChoice = { key, options, chosen }
+                if (!chosen && !grant.sameTradition) pending.push({ key, label: tr(`${entry.name}: tradição da magia inata`, `${entry.name}: innate spell tradition`), level: at, missing: 1 })
             }
             // Mythic Magic (War of Immortals pg. 83): proficiência mítica, nível + 10.
             const attribute = grant.attribute ?? (grant.mythic ? ctx.castingAttribute ?? 'cha' : 'cha')

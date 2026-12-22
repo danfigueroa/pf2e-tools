@@ -31,15 +31,21 @@ export interface FeatSlot {
     elements?: string[]
     /** Impulso de um elemento só: o composto não serve. */
     noComposite?: boolean
+    /** Só talento de perícia de Inteligência, Sabedoria ou Carisma (Skillful Lessons). */
+    mentalSkill?: boolean
     /** Só talento de uma destas perícias (Stylish Tricks). */
     skills?: SkillKey[]
 }
 
+const PHYSICAL_SKILLS = new Set(['acrobatics', 'athletics', 'stealth', 'thievery'])
+/** O talento é só de perícias de Força ou Destreza. Sem a perícia no catálogo (Assurance), não dá para afirmar. */
+const physicalOnly = (feat: RuleEntry) => !!feat.feat?.skill?.length && feat.feat.skill.every((s) => PHYSICAL_SKILLS.has(s.toLowerCase()))
+
 /** O traço, o elemento, a perícia e a proibição de composto que a vaga pede; vaga comum aceita qualquer um. */
-export function fitsSlotTraits(feat: RuleEntry, slot: Pick<FeatSlot, 'trait' | 'elements' | 'noComposite' | 'skills'>): boolean {
+export function fitsSlotTraits(feat: RuleEntry, slot: Pick<FeatSlot, 'trait' | 'elements' | 'noComposite' | 'skills' | 'mentalSkill'>): boolean {
     const traits = (feat.traits ?? []).map((t) => t.toLowerCase())
     return (!slot.trait || traits.includes(slot.trait)) && (!slot.elements || slot.elements.some((e) => traits.includes(e)))
-        && !(slot.noComposite && traits.includes('composite')) && fitsSkills(feat, slot.skills)
+        && !(slot.noComposite && traits.includes('composite')) && fitsSkills(feat, slot.skills) && !(slot.mentalSkill && physicalOnly(feat))
 }
 
 /**
@@ -115,6 +121,14 @@ export function featSlots(cls: RuleEntry | undefined, flags: VariantFlags, extra
     for (const feature of cls?.class?.features ?? []) {
         const spec = FEATURE_SLOTS.find((f) => f.name.test(feature.name))
         if (spec) slots.push({ key: `${spec.key}-feat-${feature.level}`, kind: spec.kind, level: feature.level, maxLevel: spec.maxLevel, trait: spec.trait, label: feature.name })
+    }
+    // Skillful Lessons (Player Core 2 pg. 100): o talento de perícia dos níveis ímpares, do 3º em diante, é "for an Intelligence-,
+    // Wisdom-, or Charisma-based skill, or for the skill you gained from your methodology" (que também é sempre de uma delas).
+    if (cls?.class?.features?.some((f) => /^skillful lessons$/i.test(f.name))) {
+        for (const slot of slots) if (slot.kind === 'skill' && slot.level >= 3 && slot.level % 2) {
+            slot.mentalSkill = true
+            slot.label = tr('Talento de perícia (INT, SAB ou CAR)', 'Skill feat (INT, WIS, or CHA)')
+        }
     }
     if (flags.freeArchetype) add('archetype', EVEN)
     if (flags.mythic) add('mythic', EVEN)

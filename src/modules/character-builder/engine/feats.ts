@@ -127,8 +127,9 @@ function numeric(value: unknown, level: number): number | null {
     const half = typeof value === 'string' ? /^(?:max\(1,floor\(@actor\.level\/2\)\)|max\(floor\(@actor\.level\/2\),1\)|floor\(@actor\.level\/2\))$/.exec(value.replace(/\s+/g, '')) : null
     if (half) return half[0].startsWith('max') ? Math.max(1, Math.floor(level / 2)) : Math.floor(level / 2)
     // "ternary(gte(@actor.level,5),2,1)": o Skilled Human vira especialista no 5º (Player Core pg. 43).
-    const t = typeof value === 'string' ? /^ternary\(gte\(@actor\.level,(\d+)\),(-?\d+),(-?\d+)\)$/.exec(value.replace(/\s+/g, '')) : null
-    if (t) return level >= Number(t[1]) ? Number(t[2]) : Number(t[3])
+    // Em cadeia, "…,4,ternary(…,3,2))": perito, mestre no 7º e lendário no 15º (Brilliant Crafter, Guns & Gears Remastered pg. 49).
+    const t = typeof value === 'string' ? /^ternary\(gte\(@actor\.level,(\d+)\),(-?\d+),(-?\d+|ternary\(.+\))\)$/.exec(value.replace(/\s+/g, '')) : null
+    if (t) return level >= Number(t[1]) ? Number(t[2]) : t[3].startsWith('t') ? numeric(t[3], level) : Number(t[3])
     return null
 }
 
@@ -321,6 +322,12 @@ const ANY_SKILL: NonNullable<RuleEntry['rules']> = [{ key: 'ChoiceSet', flag: 's
 const FEAT_SUPPLEMENT: Record<string, NonNullable<RuleEntry['rules']>> = {
     // Arcane Evolution e Occult Evolution (Player Core 2 pg. 153): "You become trained in one skill of your choice".
     'feat-6094': ANY_SKILL, 'feat-6096': ANY_SKILL,
+    // Investigator Dedication (Player Core 2 pg. 178): "trained in Society and another skill of your choice"; o catálogo só traz Society.
+    'feat-6203': ANY_SKILL,
+    // Master Spotter do arquétipo (Player Core 2 pg. 178): "Your proficiency rank in Perception increases to master".
+    'feat-6209': [{ key: 'ActiveEffectLike', mode: 'upgrade', path: 'system.perception.rank', value: 3 }],
+    // Underworld Investigator (Player Core 2 pg. 107): "You become trained in Underworld Lore".
+    'feat-5939': [{ key: 'ActiveEffectLike', mode: 'upgrade', path: 'system.skills.underworld-lore.rank', value: 1 }],
     // Soulsight (Player Core pg. 105): "spiritsense as an imprecise sense with a range of 60 feet".
     'feat-4609': [{ key: 'Sense', selector: 'spiritsense', range: 60 }],
     // Uncanny Awareness (Ancestry Guide pg. 93): "motion sense as an imprecise sense out to 30 feet".
@@ -368,6 +375,8 @@ const FEAT_NOTES: Record<string, string> = {
         'the second deity is not in the Builder; note its domain (Cloistered Cleric) or the second favored weapon (Warpriest) (Gods & Magic pg. 105).'),
     'feat:feat-7510': tr('os dois espaços de creed (2º rank; 3º no 10º nível; 4º no 14º) e as magias deles não entram na conta; anote-os (Divine Mysteries pg. 274).',
         'the two creed spell slots (2nd rank; 3rd at 10th level; 4th at 14th) and their spells are not counted; note them (Divine Mysteries pg. 274).'),
+    'feat:feat-5935': tr('a cada dia, você fica treinado em uma perícia à escolha até a próxima preparação; ela não entra na conta nem serve de pré-requisito (Player Core 2 pg. 106).',
+        'each day you become trained in one skill of your choice until you next prepare; it is not counted and cannot meet prerequisites (Player Core 2 pg. 106).'),
     'feat:feat-6146': tr('com panache, você tem escalada e natação iguais à metade do Deslocamento; a ficha não os lista (Player Core 2 pg. 165).',
         'while you have panache, you have climb and swim Speeds equal to half your land Speed; the sheet does not list them (Player Core 2 pg. 165).'),
     'feat:feat-6183': tr('você fica acelerado (quickened) para sempre, com uma ação extra só para ação com bravado; a Ficha não marca isso (Player Core 2 pg. 169).',
@@ -714,6 +723,9 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
         if (!fitsSlot(entry, slot.kind, { className: ctx.className, ancestryTraits: ctx.ancestryTraits, archetypes: archetypesAt(slot.level) }) || !fitsSlotTraits(entry, slot)) {
             warnings.push({ code: 'WRONG_SLOT', level: 'warn', ref: slot.key, message: isDailySlot(slot.key)
                 ? tr(`${entry.name} não é talento de Fighter e não cabe em ${slot.label}.`, `${entry.name} is not a fighter feat and doesn't fit ${slot.label}.`)
+                : slot.mentalSkill && fitsSlotTraits(entry, { ...slot, mentalSkill: false }) && entry.traits?.some((t) => /^skill$/i.test(t))
+                ? tr(`${entry.name}: neste nível o talento é de uma perícia de Inteligência, Sabedoria ou Carisma (Skillful Lessons, Player Core 2 pg. 100).`,
+                    `${entry.name}: at this level the feat must be for an Intelligence-, Wisdom-, or Charisma-based skill (Skillful Lessons, Player Core 2 pg. 100).`)
                 : slot.skills && fitsSlot(entry, 'skill', { ancestryTraits: [] }) ? tr(`${slot.label}: ${entry.name} não é talento de ${slot.skills.map((s) => SKILL_LABEL[s]).join(' nem de ')}.`, `${slot.label}: ${entry.name} is not a feat for ${slot.skills.map((s) => SKILL_LABEL[s]).join(' or ')}.`)
                 : tr(`${entry.name} não é ${slot.label.toLowerCase()}.`, `${entry.name} is not a ${slot.label.toLowerCase()}.`) })
         }

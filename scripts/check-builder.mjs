@@ -1357,8 +1357,8 @@ console.log('Paridade com o elenco (estado congelado → compilar → exportar) 
     const palOut = compile(pal)
     expect('Palatine: Esoterica fixa e Religion treinada pela escolha', [palOut.classChoices.find((c) => c.type === 'methodology')?.chosen, palOut.skills.rank.religion,
         palOut.skillSlots.find((x) => x.key === 'skills-esoterica')?.options], ['methodology:methodology-9', 1, ['skill:occultism', 'skill:religion']])
-    expect('Palatine: Quick Identification concedido; truques inatos avisam', [palOut.taken.some((t) => t.entry.id === 'feat:feat-5195'),
-        palOut.warnings.some((w) => w.code === 'UNSUPPORTED_EFFECT' && w.message.includes('Esoterica'))], [true, true])
+    expect('Palatine: Quick Identification concedido; os dois truques inatos pendentes', [palOut.taken.some((t) => t.entry.id === 'feat:feat-5195'),
+        palOut.pending.filter((x) => x.key.startsWith('innate:methodology')).length], [true, 2])
     expect('Palatine: a escolha de perícia pendente quando vazia', compile({ ...pal, choices: { ...pal.choices, 'skills-esoterica': undefined } }).pending.some((x) => x.key === 'skills-esoterica'), true)
 }
 

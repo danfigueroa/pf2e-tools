@@ -34,6 +34,12 @@ function weaponDisplay(item: Compiled['equipment']['items'][number] | undefined,
     return built.replace(/\b(Greater|Major) Striking\b/, 'Striking ($1)')
 }
 
+/**
+ * Característica de classe que o talento de arquétipo dá inteira (Player Core 2 pg. 178). A Ficha a procura em `specials`. O
+ * Investigator's Stratagem fica de fora: por ele a INT não entra no ataque, e a Ficha a somaria.
+ */
+const ARCHETYPE_FEATURES: Record<string, string> = { 'feat:feat-6203': 'On the Case', 'feat:feat-6207': 'Keen Recollection' }
+
 export interface ExportContext {
     rules: RulesIndex
     buildId?: string
@@ -132,6 +138,7 @@ export function exportBuild(state: BuildState, compiled: Compiled, ctx: ExportCo
             const raw = asked && state.choices[`${t.slot}/choice:${asked.flag}`]
             return raw && 'value' in raw ? asked.options.find((o) => o.value === raw.value)?.name ?? [] : []
         }),
+        ...compiled.taken.flatMap((t) => ARCHETYPE_FEATURES[t.entry.id] ?? []),
         ...compiled.senses,
         ...(heritage ? [heritage.name] : []),
     ]

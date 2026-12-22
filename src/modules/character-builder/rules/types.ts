@@ -77,6 +77,8 @@ export interface InnateGrant {
     slotOffset?: number
     /** "Heightened to … half your level rounded up", em magia que não é truque. */
     halfLevel?: boolean
+    /** Da mesma tradição que o jogador escolheu na primeira concessão da entrada ("of the same tradition you chose"). */
+    sameTradition?: boolean
     /** Não vale para quem tem este talento (id da AON). */
     unless?: string
 }

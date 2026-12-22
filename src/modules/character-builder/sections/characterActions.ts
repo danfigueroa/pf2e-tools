@@ -12,6 +12,16 @@ export interface CharacterAction {
 }
 
 const HUNT_PREY = 'action:action-2257'; // Player Core p. 154.
+/**
+ * Ações que o texto dá e o catálogo não liga: as das metodologias, atuais e legadas (Player Core 2 pp. 103–104), e as do On the
+ * Case pela Investigator Dedication (pg. 178).
+ */
+const TEXT_ACTIONS: Record<string, string[]> = {
+  'methodology:methodology-1': ['Quick Tincture'], 'methodology:methodology-5': ['Quick Tincture'],
+  'methodology:methodology-2': ['Expeditious Inspection'], 'methodology:methodology-6': ['Expeditious Inspection'],
+  'methodology:methodology-4': ['Pointed Question'], 'methodology:methodology-8': ['Pointed Question'],
+  'feat:feat-6203': ['Pursue a Lead', 'Clue In'],
+};
 const activityTraits = /^(exploration|downtime)$/i;
 
 export function characterActions({ state, compiled, index }: Pick<SectionProps, 'state' | 'compiled' | 'index'>, catalog: RuleEntry[]): CharacterAction[] {
@@ -52,6 +62,7 @@ export function characterActions({ state, compiled, index }: Pick<SectionProps, 
       if (action && (action.source.id === entry?.source.id || action.traits?.includes(cls?.name ?? ''))) add(action, sourceName, level);
     }
     if (entry && (entry.actions || entry.type === 'action' || entry.traits?.some((t) => activityTraits.test(t)))) add(entry, sourceName, level);
+    for (const action of TEXT_ACTIONS[entry?.id ?? ''] ?? []) add(actions.byName(action, 'action'), sourceName, level);
     for (const rule of entry?.rules ?? []) {
       const granted = grantedActionName(rule.predicate && holds(rule.predicate) ? { ...rule, predicate: undefined } : rule);
       if (granted) add(actions.byName(granted, 'action'), sourceName, level);
