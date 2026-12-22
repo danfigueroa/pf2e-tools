@@ -22,6 +22,7 @@ import { DEADLY_SIMPLICITY, favoredCategory, favoredWeapons, isDeadlySimplicity,
 import { RED_MANTIS } from './optionChoices'
 import { archetypeFamily, compileFeats, featHistory, ownedPredicate, rankTarget, rulesOf, skillPathFlag, skillPathOptions, slugOf, type TakenFeat } from './feats'
 import { markStylishTricks, STYLISH_TRICKS, swashbucklerNotes, vivaciousSpeed } from './swashbuckler'
+import { sanctifiedSoul } from './exemplar'
 import { ADVANCED_SHOOTER, ADVANCED_SHOOTER_ID, isMunition, munitionNotes, waySkill } from './gunslinger'
 import { armorResistances, damagingReflexNote, mightyBulwark, strongest } from './armorDefense'
 import { ARMOR_SPEEDS, innovationGear, innovationNotes, MANIFOLD, PERSISTENT_BOOST, SUIT_KEY, SUIT_ROW, suitResistances, suitSpeed, UBIQUITOUS, UNDEAD_DEDICATION, VISUAL_FIDELITY } from './inventor'
@@ -690,9 +691,9 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     }
     // "If you 'must be' holy or unholy, you gain the trait automatically" (Player Core 2 pg. 86). Divindade só no legado, sem
     // esse dado, ou da mesa: não se sabe (`undefined`).
-    const sanctified = !deity || (deity.remaster === false && !sanctification) ? undefined
+    const sanctified = sanctifiedSoul(state.choices, level) ?? (!deity || (deity.remaster === false && !sanctification) ? undefined
         : sanctification?.required && sanctification.options.length === 1 ? sanctification.options[0]
-        : state.origin.sanctification && sanctification?.options.includes(state.origin.sanctification) ? state.origin.sanctification : null
+        : state.origin.sanctification && sanctification?.options.includes(state.origin.sanctification) ? state.origin.sanctification : null)
     // Talentos por nível: slots da classe e das variantes, concessões e efeitos.
     const flags = variantFlags(state, ctx.mesaRules)
     // Variantes que a mesa liga e o motor não calcula (a tela de regras da mesa promete o aviso).
@@ -883,7 +884,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     const prereqContext = (): PrereqContext => ({
             cult: cultContext(),
             level, className: cls?.name, ancestryName: ancestry?.name, heritageName: heritage?.name, has,
-            known: (name) => !!rules.byName(name, 'feat') || [...(c?.features ?? []), ...(baseClass?.class?.features ?? [])].some((f) => f.name.toLowerCase() === name),
+            known: (name) => !!rules.byName(name, 'feat') || !!rules.byName(name, 'epithet') || [...(c?.features ?? []), ...(baseClass?.class?.features ?? [])].some((f) => f.name.toLowerCase() === name),
             renamed: (name) => rules.named(name).flatMap((e) => (e.type === 'feat' ? [e.name.toLowerCase()] : [])),
             // Chirurgeon (Player Core 2 pg. 61): "You can use your proficiency rank in Crafting for anything that requires a
             // proficiency rank in Medicine (such as prerequisites)".

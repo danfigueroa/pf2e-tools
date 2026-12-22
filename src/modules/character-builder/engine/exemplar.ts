@@ -15,6 +15,14 @@ export const EXEMPLAR_RULES: Record<string, RuleElement[]> = {
     // Restless as the Tides (pg. 33): "You gain the Energized Spark feat for your choice of water or cold". O catálogo o traz sem regra.
     'epithet-11': [{ key: 'ChoiceSet', flag: 'energizedSpark', choices: ['cold', 'water'].map((value) => ({ value, label: value })) },
         { key: 'GrantItem', uuid: 'Compendium.pf2e.feats-srd.Item.Energized Spark', grantId: 'feat:feat-7154', preselectChoices: { energizedSpark: '{item|flags.system.rulesSelections.energizedSpark}' } }],
+    // Extract Vow of Nonviolence (pg. 39): "When you gain this feat, choose cold iron, duskwood, dawnsilver, or silver".
+    'feat-7177': [{ key: 'ChoiceSet', flag: 'vowMaterial', choices: [
+        { value: 'cold-iron', label: tr('Ferro frio', 'Cold iron') }, { value: 'duskwood', label: tr('Madeira crepuscular (duskwood)', 'Duskwood') },
+        { value: 'dawnsilver', label: tr('Prata do alvorecer (dawnsilver)', 'Dawnsilver') }, { value: 'silver', label: tr('Prata', 'Silver') }] }],
+}
+export const EXEMPLAR_NOTES: Record<string, string> = {
+    'feat:feat-7159': tr('com a centelha nessa ikon você tem Powerful Leap e Quick Jump; os dois não entram na lista de talentos (War of Immortals pg. 35).',
+        'while that ikon is empowered you have Powerful Leap and Quick Jump; they aren\'t added to the feat list (War of Immortals pg. 35).'),
 }
 
 /** O valor que a entrada já escolheu e passa ao talento concedido (`preselectChoices`): o epíteto responde o Energized Spark (pg. 33). */
@@ -35,6 +43,20 @@ export const humbleStrike = (features: ReadonlySet<string>, category: string): b
 export function spiritStriking(features: ReadonlySet<string>, rank: Rank): string | null {
     if (rank < 2 || !features.has('spirit striking')) return null
     return `${rank * (features.has('greater spirit striking') ? 2 : 1)} spirit`
+}
+
+/* ---------- Santificação ---------- */
+
+const SANCTIFIED_SOUL = 'feat:feat-7155'
+const MORTAL_DEFIANCE = 'feat:feat-7157'
+/** Sanctified Soul (pg. 35): "You gain either the holy trait or the unholy trait", sem divindade. */
+export function sanctifiedSoul(choices: Choices, level: number): 'holy' | 'unholy' | undefined {
+    for (const [key, c] of Object.entries(choices)) {
+        if (!('id' in c) || c.id !== SANCTIFIED_SOUL || Number(/-(\d+)/.exec(key)?.[1] ?? 1) > level) continue
+        const side = valueOf(choices, `${key}/choice:sanctification`)
+        if (side === 'holy' || side === 'unholy') return side
+    }
+    return undefined
 }
 
 /* ---------- A ikon de cada talento ---------- */
@@ -150,5 +172,9 @@ export function exemplarChoices(taken: TakenFeat[], choices: Choices, rules: Rul
             if (second) used.add(`${t.entry.id}|${second}`)
         }
     }
+    const vow = taken.find((t) => t.entry.id === MORTAL_DEFIANCE)
+    const soul = taken.find((t) => t.entry.id === SANCTIFIED_SOUL)
+    if (vow && soul && soul.level >= vow.level) warnings.push({ code: 'SANCTIFICATION', level: 'warn', ref: soul.slot, message: tr(
+        'Sanctified Soul: quem tem o Vow of Mortal Defiance não pode se santificar (War of Immortals pg. 35).', 'Sanctified Soul: with Vow of Mortal Defiance you can\'t become sanctified (War of Immortals pg. 35).') })
     return { children, warnings }
 }

@@ -25,7 +25,7 @@ import { kineticChildCap } from './kineticist'
 import { fitsSlot, fitsSlotTraits, isDailySlot, wrongElement, type FeatKind, type FeatSlot } from './slots'
 import { effectMessage, silentEffect } from './warnText'
 import { answeredElsewhere, chosenRules, naturalAttack, optionLabel, optionValue, type ChoiceScope, type NaturalAttack } from './optionChoices'
-import { EXEMPLAR_RULES, exemplarChoices, isIkonFeat, preselected } from './exemplar'
+import { EXEMPLAR_NOTES, EXEMPLAR_RULES, exemplarChoices, isIkonFeat, preselected } from './exemplar'
 import { SAVE_LABEL, SKILL_LABEL } from './skills'
 import { SKILL_KEYS, type Rank, type RulesIndex, type SkillKey, type Warning } from './types'
 
@@ -390,7 +390,7 @@ const SPLINTER_FAITH = tr('os quatro domínios escolhidos passam a ser os da div
     'your four chosen domains become your deity’s domains; the Builder still offers the original ones, so note yours (Divine Mysteries pg. 9).')
 /** Talentos cujo efeito o motor não calcula e o catálogo não marca como `unsupported`. */
 const FEAT_NOTES: Record<string, string> = {
-    ...BARD_NOTES,
+    ...BARD_NOTES, ...EXEMPLAR_NOTES,
     'feat:feat-477': tr('você fala e entende todos os idiomas falados; a lista de idiomas não muda (Core Rulebook pg. 165).', 'you speak and understand all spoken languages; the language list does not change (Core Rulebook pg. 165).'),
     'feat:feat-6048': tr('você fica acelerado (quickened) para sempre, com uma ação extra restrita; a Ficha não marca isso (Player Core 2 pg. 127).',
         'you are permanently quickened, with a restricted extra action; the sheet does not track it (Player Core 2 pg. 127).'),

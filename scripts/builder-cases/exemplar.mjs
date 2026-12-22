@@ -19,6 +19,7 @@ async function hero(lab, level, { ikons = [], epithets = [], feats = {}, choices
 const child = (compiled, key) => compiled.featChildren.find((c) => c.key === key)
 const names = (compiled, key) => child(compiled, key)?.options?.map((o) => o.label).sort().join()
 const codes = (compiled, ref) => compiled.warnings.filter((w) => w.ref === ref).map((w) => w.code)
+const prereq = (compiled, slot) => compiled.taken.find((t) => t.slot === slot)?.prereq.result
 
 export default [
     {
@@ -122,6 +123,24 @@ export default [
             lab.assert.ok(!fourth.warnings.some((w) => w.code === 'IKON_REPEATED'))
             lab.assert.ok(child(fourth, 'class-feat-8/choice:ikon/choice:starshot-origin'), 'a quarta ikon não pede a arma')
             lab.assert.ok(!fourth.featChildren.some((c) => /victorsWreath/i.test(c.key)), 'pergunta sem efeito')
+        },
+    },
+    {
+        name: 'santificação, votos e epítetos no pré-requisito', source: 'War of Immortals pp. 35, 37 e 39',
+        async run(lab) {
+            const soul = { 'class-feat-2': 'Sanctified Soul' }, holy = { 'class-feat-2/choice:sanctification': v('holy') }
+            const first = await hero(lab, 4, { feats: { ...soul, 'class-feat-4': 'Vow of Mortal Defiance' }, choices: holy })
+            lab.assert.equal(first.compiled.sanctification, 'holy')
+            lab.assert.equal(first.sheet.build.covil.sanctification, 'holy', 'a Ficha não mostra o traço')
+            lab.assert.equal(prereq(first.compiled, 'class-feat-4'), 'fail', 'Vow com Sanctified Soul')
+            const after = await hero(lab, 4, { feats: { 'class-feat-1': 'Vow of Mortal Defiance', ...soul }, choices: holy })
+            lab.assert.equal(prereq(after.compiled, 'class-feat-1'), 'ok')
+            lab.assert.ok(codes(after.compiled, 'class-feat-2').includes('SANCTIFICATION'), 'santificou depois do voto')
+            const battle = async (epithet) => prereq((await hero(lab, 8, { epithets: [null, epithet], feats: { 'class-feat-8': 'Raise Island' } })).compiled, 'class-feat-8')
+            lab.assert.equal(await battle('Restless as the Tides'), 'ok')
+            lab.assert.equal(await battle('Dancer in the Seasons'), 'fail', 'outro epíteto ficou em "confira"')
+            const vow = await hero(lab, 12, { feats: { 'class-feat-12': 'Extract Vow of Nonviolence' } })
+            lab.assert.equal(child(vow.compiled, 'class-feat-12/choice:vowMaterial')?.options.length, 4, 'não pede o material')
         },
     },
 ]
