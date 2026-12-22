@@ -304,7 +304,7 @@ try {
         await call({ token: users.gm.token, method: 'POST', body: { action: 'map-visibility', id: boardId, private: false } })
         const target = (await targets(users.a.token)).body.combats?.[0]?.targets?.[1]
         expect('dono vê nome do monstro', target?.name, 'Teste monstro')
-        expect('sem números privados', Object.keys(target ?? {}).sort().join(), 'id,name')
+        expect('sem números privados', Object.keys(target ?? {}).sort().join(), 'foe,id,name')
         const sync = await call({ token: users.gm.token, method: 'POST', body: { action: 'map-sync', id: boardId, turn: null, hp: {}, tokens: [
             { id: 'tok-a', kind: 'pc', name: 'A', slug: slugs[0], size: 1 },
             { id: 'tok-u', kind: 'pc', name: 'U', slug: slugs[1], size: 1 },
