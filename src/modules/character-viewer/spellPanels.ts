@@ -61,6 +61,8 @@ export const panels: string[][] = [
     ["Ulcerous Canker","Undeath's Blessing","Unexpected Windfall","Unfetter Eidolon","Unimpeded Stride","Unraveling Blast","Untamed Form","Untamed Shift","Updraft","Uplifting Overture","Veil of Confidence","Veil of Dreams","Vengeful Glare","Vibrant Thorns","Victory Cry","Vindicator's Mark","Waking Nightmare","Warped Terrain","Weapon Surge","Weapon Trance","Whispering Quiet","Wildfire","Wilding Word","Winter Bolt","Wish Market"],
     ["Withering Grasp","Word of Truth","Zenith Star","Animal Feature","Bony Barrage","Canopy Crawler","Enlarge Companion","Harmonize Self","Hunter's Luck","Imitate Fauna","Invoke the Crimson Oath","Lifelink Surge","Light of Revelation","Luminous Stardust Healing","Magic Warrior Aspect","Magic Warrior Transformation","Menacing Lament","Pin The Spears In The Lamb","Rallying Anthem","Shining Starlight Attack","Spirit of the Beast","Sun Blade","Triple Time","Valiant Anthem","Vision of Weakness"],
     ["Aberrant Whispers","Access Lore","Ancestral Defense","Angelic Wings","Armor of Bones","Astral Rain","Battlefield Persistence","Beastmaster Trance","Bind Heroic Spirit","Blinding Beauty","Blood in the Water","Bloody Tendrils","Censure Falsehoods","Combustion","Conjurer's Countermeasure","Deceiver's Cloak","Delay Affliction","Dirge of Doom","Dragon Breath","Drain Life","Eidolon's Wrath","Electrified Crystal Ward","Elemental Motion","Embrace the Pit","Ephemeral Tracking"],
+    ["Extend Blood Magic","Extend Spell","Eyes of the Dead","Fey Disappearance","Ghostly Shift","Heart's Desire","Horrific Visage","Incendiary Ashes","Inscrutable Mask","Interstellar Void","Invoke the Harrow","Ki Cutting Sight","Litany Against Wrath","Malicious Shadow","Mycological Malady","Omnidirectional Scan","Personal Blizzard","Powerful Inhalation","Pulverizing Cascade","Purging Toxins","Qi Blast","Ranger's Bramble","Return the Favor","Shatter Mind","Sheltering Wings"],
+    ["Shrink the Span","Shroud of Flame","Song of Marching","Spirit Veil","Steal Shadow","Stone Lance","Subjugate Undead","Sun's Fury","Swamp of Sloth","Threatening Mimicry","Thunderburst","Time Skip","Unblinking Flame Revelation","Unbreaking Wave Advance","Unravel Knowledge","Untwisting Iron Buffer","Vector Screen","Warning Stripes","Whirling Flames","Wings of the Valkyrie","Zombie Horde","Achaekek's Clutch","Adaptive Ablation","Artistic Flourish","Asterism"],
 ]
 
 export const aliases: Record<string, string> = {
@@ -216,5 +218,7 @@ export const aliases: Record<string, string> = {
     "Forced Quiet": "Whispering Quiet",
     "Wholeness of Body": "Harmonize Self",
     "Inspire Defense": "Rallying Anthem",
-    "Cascade Countermeasure": "Conjurer's Countermeasure"
+    "Cascade Countermeasure": "Conjurer's Countermeasure",
+    "Ki Blast": "Qi Blast",
+    "Abundant Step": "Shrink the Span"
 }
