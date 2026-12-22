@@ -94,12 +94,11 @@ Cria e evolui personagens de PF2e Remaster dentro do Dice Lair, no lugar do Path
 -   **Avisa, não trava**: pré-requisito não cumprido, livro não liberado, raridade, efeito não calculado — tudo vira aviso.
     O GM define as regras de criação da mesa em `/mesa` (livros, raridade, Free Archetype, Mítico…) e libera exceções.
 -   **Aplicar na mesa**: a ficha que a mesa usa só muda quando o jogador aplica, pelo mesmo preparo da publicação.
-    Ficha publicada do Pathbuilder pode ser **importada** para o Criador mantendo PV, token e anotações.
 
 ### 📜 Ficha Virtual
 
-Ficha pensada para a mesa: **abas** no desktop, **acordeão** no celular. Vem do Criador; o JSON do **Pathbuilder 2e**
-entra só como migração de quem já tem a ficha lá.
+Ficha pensada para a mesa: **abas** no desktop, **acordeão** no celular. Vem do Criador;
+não há envio de arquivo do Pathbuilder.
 
 **Publicação**
 
@@ -415,8 +414,8 @@ completo das rotas do `state` está em `api/AGENTS.md`.
 
 ## 📋 Formato de Dados
 
-A ficha publicada tem a forma do JSON do **Pathbuilder 2e**: o Criador gera essa forma, e quem migra pode enviar o export
-do Pathbuilder, que vira personagem do Criador:
+A ficha publicada tem a forma do JSON do **Pathbuilder 2e**: o Criador gera essa forma, a mesma
+dos presets antigos:
 
 ```json
 {
