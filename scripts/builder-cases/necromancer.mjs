@@ -153,4 +153,45 @@ export default [
             assert.ok(!noted((await lab.compile(await lab.blank('Fighter', 5))).compiled, 'thrall'))
         },
     },
+    {
+        name: 'Conjuração oculta por INT: 5 truques, 1 espaço por rank novo e 2 depois, um só de 10º, Harm no dirge e 2 magias por nível',
+        source: 'Impossible Magic pp. 26–27 (tabela, Dirge, Epitaph) e 41 (Mortem Ultimatum)',
+        async run(lab) {
+            const { assert } = lab
+            for (const [level, rank] of [[1, 1], [6, 1], [7, 2], [14, 2], [15, 3], [18, 3], [19, 4], [20, 4]]) {
+                const { compiled } = await necromancer(lab, level)
+                const c = caster(compiled)
+                const expected = Array.from({ length: 11 }, (_, r) => (r === 0 ? 5 : r === 10 ? (level >= 19 ? 1 : 0) : level >= 2 * r ? 2 : level === 2 * r - 1 ? 1 : 0))
+                assert.deepEqual(c.perDay, expected, `nível ${level}`)
+                assert.deepEqual([c.type, c.tradition, c.attribute, c.rank], ['prepared', 'occult', 'int', rank])
+                assert.deepEqual([c.known.cantrips, c.known.spells], [8, 4 + 2 * (level - 1)])
+                assert.ok(c.granted.some((g) => g.id === 'spell:spell-1552'))
+            }
+            assert.equal(caster((await necromancer(lab, 20, { feats: { 20: 'Mortem Ultimatum' } })).compiled).perDay[10], 2)
+        },
+    },
+    {
+        name: 'Cada fascinação dá a sua grave spell, com Necrotic Bomb, os dois truques e 2 Pontos de Foco',
+        source: 'Impossible Magic pp. 27 (Grave Spells) e 30 (Grim Fascinations)',
+        async run(lab) {
+            for (const [fascination, spell] of [['blood', 'Blood Infusion'], ['bone', 'Bone Spear'], ['flesh', 'Dead Weight'], ['spirit', 'Life Tap']]) {
+                const { focus } = (await necromancer(lab, 1, { fascination })).compiled
+                lab.assert.deepEqual([focus.spells.map((s) => s.name).sort(), focus.cantrips.map((s) => s.name).sort(), focus.points],
+                    [[spell, 'Necrotic Bomb'].sort(), ['Create Thrall', 'Thrall Charge'], 2], fascination)
+            }
+        },
+    },
+    {
+        name: 'Necromancer Dedication: 2 truques ocultos por INT, Ocultismo e os espaços do Basic, Expert e Master',
+        source: 'Impossible Magic pg. 89; Player Core pg. 215 (multiclass spellcasting)',
+        async run(lab) {
+            const { assert } = lab
+            const { compiled } = await dedicated(lab, 'Fighter', 20, { 4: 'Basic Necromancer Spellcasting', 8: 'Necrotic Bomber', 12: 'Expert Necromancer Spellcasting', 18: 'Master Necromancer Spellcasting' })
+            const c = caster(compiled, 'archetype:necromancer')
+            assert.deepEqual([c.type, c.tradition, c.attribute, c.perDay], ['prepared', 'occult', 'int', [2, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0]])
+            assert.equal(compiled.skills.rank.occultism, 1)
+            assert.deepEqual([compiled.focus.spells.map((s) => s.name), compiled.focus.points], [['Necrotic Bomb'], 1])
+            assert.deepEqual([prereq(compiled, 'class-feat-12'), prereq(compiled, 'class-feat-18')], ['fail', 'fail'], 'Occultism mestre e lendário')
+        },
+    },
 ]
