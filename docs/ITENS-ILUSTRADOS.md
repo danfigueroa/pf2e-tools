@@ -35,3 +35,4 @@ O recorte inicial do catálogo importado dos Archives of Nethys tem 9.971 IDs. O
 - 20 · 1901–2000 · `14930eb8` · Consumables.
 - 21 · 2001–2100 · `fefe40b3` · Consumables.
 - 22 · 2101–2200 · `91feb574` · Consumables.
+- 23 · 2201–2300 · `045970db` · Consumables.
