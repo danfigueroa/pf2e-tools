@@ -1,3 +1,4 @@
+import { ItemPortrait } from '../../../components/item-portraits/ItemPortrait'
 import { useRef } from 'react'
 import { Button, DialogActions, DialogContent, DialogTitle, TextField, Typography } from '@mui/material'
 import { EmbedDialog } from './EmbedDialog'
@@ -20,7 +21,7 @@ export function AttackNameDialog({ open, original, current, onSave, onClose }: {
     const save = () => { onSave(input.current?.value ?? ''); onClose() }
     return (
         <EmbedDialog open={open} onClose={onClose} fullWidth maxWidth="xs">
-            <DialogTitle>{tr('Nome próprio', 'Custom name')}</DialogTitle>
+            <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}><ItemPortrait name={original} size={40} fallback={null} />{tr('Nome próprio', 'Custom name')}</DialogTitle>
             <DialogContent>
                 <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
                     {tr('As regras, os traços e as runas continuam sendo os de ', 'The rules, traits and runes are still those of ')}<b>{original}</b>{tr('; só o nome muda na ficha e nas rolagens da mesa.', '; only the name changes on the sheet and in the table\'s rolls.')}</Typography>

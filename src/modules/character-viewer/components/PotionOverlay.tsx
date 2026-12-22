@@ -1,3 +1,4 @@
+import { ItemPortrait } from '../../../components/item-portraits/ItemPortrait'
 import { useEffect, useState } from 'react'
 import { Box, Button, Chip, DialogActions, DialogContent, Stack, Typography, useTheme } from '@mui/material'
 import { LocalDrink as DrinkIcon } from '@mui/icons-material'
@@ -91,15 +92,17 @@ const PotionContent = ({ drink, onClose }: { drink: DrinkEvent; onClose: () => v
                 sx={{ pt: 3, pb: 1, textAlign: 'center', cursor: skipped ? 'default' : 'pointer' }}
             >
                 <Stack alignItems="center" spacing={0.5} sx={{ mb: 2 }}>
-                    <DrinkIcon
+                    <Box
                         sx={{
-                            fontSize: 44,
+                            display: 'inline-flex',
                             color: HP_COLOR,
                             transformOrigin: '50% 80%',
                             transform: phase === 'drink' ? undefined : 'rotate(-20deg)',
                             animation: phase === 'drink' ? `${tilt} ${DRINK_MS}ms ease-in-out forwards` : 'none',
                         }}
-                    />
+                    >
+                        <ItemPortrait name={drink.name} size={56} fallback={<DrinkIcon sx={{ fontSize: 44 }} />} />
+                    </Box>
                     <Typography variant="h6" sx={{ fontWeight: 700, lineHeight: 1.2 }}>
                         {drink.name}
                     </Typography>
