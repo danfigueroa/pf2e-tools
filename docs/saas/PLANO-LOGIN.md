@@ -71,10 +71,28 @@ São contas de usuário e senha com um e-mail fictício (`<usuário>@covil.local
 Os três usam contas de teste e as apagam. Nenhum manda e-mail. O Supabase aceita 30 logins por 5 minutos por IP: rodar
 estes roteiros junto com o `check-auth` pode estourar o limite e reprovar logins que estão certos.
 
-## Antes de abrir ao público
+## Pendências
 
-1. Revisão jurídica de `src/pages/LegalPage.tsx` (é um rascunho) e `VITE_SUPPORT_EMAIL` preenchido.
-2. Plano de e-mail compatível com a divulgação: o Resend gratuito manda 100 por dia, o que serve para o piloto.
-3. Contas externas e corte, na ordem de `IMPLANTACAO.md`.
+Marque aqui o que for concluído. O passo a passo de cada item está na seção 0 de [`IMPLANTACAO.md`](IMPLANTACAO.md).
+
+**Já, com o modo de hoje**
+
+- [ ] Abrir o site publicado e entrar com uma conta antiga: a conferência automática parou na verificação de robôs da Vercel.
+- [ ] Fechar o cadastro no Supabase (*Allow new users to sign up*) até o corte. O convite continua funcionando.
+
+**Antes de abrir**
+
+- [ ] Resend: conta, domínio de envio verificado e chave.
+- [ ] Ligar "Adicionar e-mail" (`RESEND_API_KEY`, `MAIL_FROM`, `APP_ORIGIN`) e testar a entrega real.
+- [ ] Pedir às contas antigas que adicionem um e-mail: 10 das 11 não têm como recuperar a senha sozinhas.
+- [ ] Ligar "Esqueci a senha": SMTP, modelos, Site URL e senha mínima 8 no Supabase; depois `VITE_ACCOUNT_EMAIL=1`. Testar a entrega real.
+
+**Para abrir ao público**
+
+- [ ] Google: cliente OAuth, provedor no Supabase, `VITE_GOOGLE_LOGIN=1`. Testar a ida e volta.
+- [ ] CAPTCHA: `VITE_TURNSTILE_SITE_KEY` publicada **antes** de ligar a opção no Supabase; invertido, ninguém entra.
+- [ ] `VITE_SUPPORT_EMAIL` e revisão jurídica de `src/pages/LegalPage.tsx`, que é um rascunho.
+- [ ] Plano de e-mail compatível com a divulgação: o Resend gratuito manda 100 por dia, o que serve para o piloto.
+- [ ] Corte: reabrir o cadastro no Supabase, `SAAS_ENABLED=1` e `VITE_SAAS_ENABLED=1`, seguindo `IMPLANTACAO.md`.
 
 Fora desta entrega: verificação em duas etapas, passkeys e exportação dos dados pela tela (hoje, por pedido ao contato).
