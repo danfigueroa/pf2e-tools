@@ -35,6 +35,8 @@ export const panels: string[][] = [
     ["Power Word Stun","Prismatic Wall","Prying Survey","Quandary","Rainbow Fumarole","Roar Of Freedom","Stars of Another Sky","Sudden Transposition","Summon Elemental Herald","Summon Irii","Take Your Places","Uncontrollable Dance","Undermine Reality","Unrelenting Observation","Whirlpool","Astral Labyrinth","Beseech Arcanotheign","Bilocation","Call Fluxwraith","Detonate Magic","Dimensional Excision","Divinity Leech","Falling Stars","Foresight","Forest of Gates"],
     ["Implosion","Incarnate Draconic Legion","Linnorm Sting","Magnetic Dominion","Massacre","Metamorphosis","Phantasmagoria","Pierce the Sky","Power Word Kill","Prismatic Shield","Prismatic Sphere","Proliferating Eyes","Remake Physiology","Resplendent Mansion","Summon Ancient Fleshforged","Telepathic Demand","Trim the Blight","Under Sunless Skies","Unspeakable Shadow","Upheaval","Vampiric Revelry","Cataclysm","Conquering Soldiers","Dragon Turret","Fated Confrontation"],
     ["Freeze Time","Gate","Indestructibility","Jassim's Allegiance","Manifestation","Nullify","Planar Collision","Remake","Shadow Army","Summon Oliphaunt Of Jandelay","Veil of Broken Reality","Wish","Bane","Benediction","Beseech the Sphinx","Bless","Blessing of Vigor","Celestial Accord","Cleanse Cuisine","Concordant Choir","Curse of Recoil","Cycle of Retribution","Defended By Spirits","Detect Alignment","Detect Poison"],
+    ["Devil's Horseshoe","Divine Lance","Fated Healing","Forced Mercy","Funeral Flames","Harm","Haunting Hymn","Infuse Vitality","Inside Ropes","Know Location","Know the Way","Magic Stone","Malediction","Protection","Purifying Icicle","Putrefy Food and Drink","Read the Air","Rousing Splash","Sacred Beasts","Sanctuary","Sky Sight","Spirit Link","Spirit Ward","Summon Lesser Servitor","Vitality Lash"],
+    ["Wash Your Luck","Advanced Scurvy","Augury","Blazing Blade","Bralani Referendum","Brand the Impenitent","Break With Fate","Calm","Claws of the Otter","Clawsong","Clear Mind","Coiling Dance","Death Knell","Gentle Breeze","Ghoulish Cravings","Grave Impressions","Guiding Star","Imp Sting","Imprinting Hand","Inner Radiance Torrent","Manifestation Of Spirits","Mimic Undead","Palm-Held Sun","Reaper’s Lantern","Restoration"],
 ]
 
 export const aliases: Record<string, string> = {
@@ -134,9 +136,15 @@ export const aliases: Record<string, string> = {
     "Time Stop": "Freeze Time",
     "Enhance Victuals": "Cleanse Cuisine",
     "Purify Food and Drink": "Cleanse Cuisine",
+    "Disrupting Weapons": "Infuse Vitality",
+    "Know Direction": "Know the Way",
+    "Disrupt Undead": "Vitality Lash",
+    "Calm Emotions": "Calm",
     "Neutralize Poison": "Cleanse Affliction",
     "Remove Curse": "Cleanse Affliction",
     "Remove Disease": "Cleanse Affliction",
+    "Remove Fear": "Clear Mind",
+    "Reaper's Lantern": "Reaper’s Lantern",
     "Searing Light": "Holy Light",
     "Zone of Truth": "Ring of Truth"
 }
