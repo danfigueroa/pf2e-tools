@@ -1,5 +1,9 @@
 # Histórico
 
+## Ficha Virtual · Descrição de magia
+
+- `2e66478b` mostra a mesma ilustração da lista junto ao título e às ações na gaveta de descrição.
+
 Registro do que subiu nas áreas sem `PROGRESSO.md` próprio, com os commits.
 
 ## Ficha Virtual · Magias ilustradas

@@ -1,5 +1,7 @@
 # Criador de Personagem
 
+- Use `SpellPortrait` com o nome canônico da entrada em opções, escolhas e detalhes de magia, porque o nome traduzido não identifica a arte da Ficha.
+
 - Consulte `docs/character-builder/ROADMAP.md` e `PROGRESSO.md` antes de editar para respeitar as dependências entre fases.
 - Use o catálogo importado da AON para conteúdo e descrições para que o Criador funcione sem consultar a AON durante a edição.
 - Identifique conteúdo oficial por `tipo:aon_id` para distinguir homônimos e preservar os vínculos quando o nome mudar.

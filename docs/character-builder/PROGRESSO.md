@@ -1,5 +1,9 @@
 # Progresso do Criador de Personagem
 
+## Retratos de magias
+
+- `e186c14d` usa os retratos da Ficha nas opções, na prévia e nas escolhas do Criador, incluindo grimório, preparação, repertório e foco. A imagem acompanha o nome canônico mesmo quando o título está traduzido.
+
 ## Auditoria de regras, achados 1–9
 
 - A trilha de níveis e o contador de Perícias mostram o aumento de perícia de cada nível, e o contador leva à vaga aberta (`83e9540`). Era o caso do personagem de 11º que não achava o aumento.
