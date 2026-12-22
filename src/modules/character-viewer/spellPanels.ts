@@ -51,6 +51,8 @@ export const panels: string[][] = [
     ["Whirlwind","Nature’s Enmity","One with the Land","Wrathful Storm","Dinosaur Fort","Element Embodied","Incarnate Kaiju","Nature Incarnate","Primal Herd","Primal Phenomenon","Biting Words","Connective Current","Ill Omen","Imprint Message","Join Pasts","Liberating Command","Object Reading","Phantom Pain","Soothe","Animus Mine","Blistering Invective","Cutting Insult","Paranoia","Sonata Span","Teeth to Terror"],
     ["With Friends Like These","Burglar's Blind","Sculpt Sound","Sudden Recollection","Chroma Leach","Curse Of Verse","Haunting Spirit","Honeyed Words","Infectious Melody","Life's Flowing River","Rewrite Memory","Aberrant Form","Dreaming Potential","Ectoplasmic Expulsion","Portrait of the Artist","Psychic Outburst","Strange Geometry","Synaptic Pulse","Synesthesia","Expunge Blood","Lure Dream","Curse of the Spirit Orchestra","Orb of Twisting Fate","Possession","Visions of Danger"],
     ["Hypnopompic Terrors","Shipwreck","Unfathomable Song","Alter Reality","Fabricated Truth","Adapt Self","Agile Feet","All-Encompassing Hunger","Ancestral Memories","Ancestral Touch","Angelic Halo","Appeal to Authority","Appearance of Wealth","Arms Of Nature","Ashen Wind","Athletic Rush","Augmented Body","Barbed Spear","Bit of Luck","Blood Infusion","Blood Ward","Bone Spear","Booming Blast","Boost Eidolon","Brain Drain"],
+    ["Buzzing Bites","Cackle","Call to Arms","Charged Javelin","Charming Push","Charming Touch","Chastising Retort","Cinder Gaze","Circle of Weakness","Clinging Ice","Cloak of Shadow","Clouded Focus","Control Currents","Cornucopia","Counter Performance","Courageous Anthem","Create Thrall","Creative Splash","Crescent Scepter","Crown of Prophets","Crushing Ground","Cry of Destruction","Cutting Eye","Darkened Forest Form","Dazzling Flash"],
+    ["Dead Weight","Death's Call","Deathly Scream","Debilitating Terror","Delay Consequence","Devouring Dark Form","Diabolic Edict","Dim the Light","Discern Secrets","Discomfiting Whisper","Distortion Lens","Distracting Decoy","Divine Plagues","Diviner's Sight","Draconic Barrage","Dragon Claws","Earth's Bile","Earthworks","Eject Soul","Elemental Betrayal","Elemental Toss","Embodiment of Battle","Entreat Spirit","Evil Eye","Evolution Surge"],
 ]
 
 export const aliases: Record<string, string> = {
@@ -187,5 +189,10 @@ export const aliases: Record<string, string> = {
     "Summon Kaiju": "Incarnate Kaiju",
     "Glibness": "Honeyed Words",
     "Modify Memory": "Rewrite Memory",
-    "Arms of Nature": "Arms Of Nature"
+    "Arms of Nature": "Arms Of Nature",
+    "Charming Words": "Charming Push",
+    "Hyperfocus": "Clouded Focus",
+    "Goodberry": "Cornucopia",
+    "Inspire Courage": "Courageous Anthem",
+    "Splash of Art": "Creative Splash"
 }
