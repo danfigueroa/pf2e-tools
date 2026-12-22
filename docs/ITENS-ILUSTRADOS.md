@@ -53,3 +53,4 @@ O recorte inicial do catálogo importado dos Archives of Nethys tem 9.971 IDs. O
 - 38 · 3701–3800 · `65baf77a` · Consumables, Worn Items, Relics, Services.
 - 39 · 3801–3900 · `6aac34fc` · Worn Items.
 - 40 · 3901–4000 · `b3c3b77c` · Worn Items, Held Items, Services.
+- 41 · 4001–4100 · `a7f4bc89` · Worn Items, Held Items, Services.
