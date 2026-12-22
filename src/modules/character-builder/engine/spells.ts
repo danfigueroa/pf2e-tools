@@ -8,6 +8,7 @@ import { APPARITIONS, APPARITION_CASTER, apparitionSpellId } from './animist'
 //   Magias de foco e truques são elevados à metade do nível, arredondada para cima.
 import { innateGrants } from './innateSupplement'
 import { ALL_SIGNATURE, FACELESS_SPELLS, FACELESS_TRICKSTER, MUSE_SPELLS } from './bard'
+import { addGiftedPower, GIFTED_POWER, MYSTERIOUS_REPERTOIRE } from './oracle'
 import { BLOODLINE_VARIABLE, bloodlineTradition, DRACONIC } from './bloodlineGifts'
 import { customLabel } from './custom'
 import { BATTLE_CREED, BLOODRAGER, CLASS_ARCHETYPES, SENESCHAL } from './classArchetypes'
@@ -44,6 +45,8 @@ export interface Caster {
     accessible?: string[]
     /** Talentos que deram o acesso (Fey Caller); sem eles, foi a divindade. */
     accessFrom?: string
+    /** Quantas magias de fora da tradição o repertório aceita (Mysterious Repertoire). */
+    offList?: number
     automaticPrepared?: Record<string, string[]>
     signatureRanks?: number[]
     signatureCount?: number
@@ -255,9 +258,11 @@ export function focusGrants(state: BuildState, sources: { aon?: string; name: st
     for (const { aon, name, level: at } of sources) {
         const remaster = aon && DIVERSE_MYSTERY[aon]
         if (remaster === undefined || at > level) continue
-        const own = new Set(sources.filter((x) => x.subclass && x.aon?.startsWith('mystery-')).map((x) => x.aon))
-        const options = Object.entries(FOCUS_GRANTS).filter(([id]) => id.startsWith('mystery-') && !own.has(id))
-            .flatMap(([, g]) => [...(g.initial ?? []), ...(g.advanced ?? [])])
+        // Pelo nome: o Time saiu em Divine Mysteries e em Dark Archive (Remastered); vale o de id maior, como no seletor.
+        const nameOf = (id: string) => rules(`mystery:${id}`)?.name ?? id
+        const own = new Set(sources.flatMap((x) => (x.subclass && x.aon?.startsWith('mystery-') ? [nameOf(x.aon)] : [])))
+        const mysteries = new Map(Object.entries(FOCUS_GRANTS).flatMap(([id, g]) => (id.startsWith('mystery-') && !own.has(nameOf(id)) ? [[nameOf(id), g] as const] : [])))
+        const options = [...mysteries.values()].flatMap((g) => [...(g.initial ?? []), ...(g.advanced ?? [])])
             .filter((id) => { const e = rules(id); return !e || (e.remaster !== false) === remaster })
         const key = `focus-choice:${aon}`
         used.add(key)
@@ -599,6 +604,7 @@ export function compileCasters(state: BuildState, cls: RuleEntry | undefined, ct
         perDay[rank] += extra
         if (rank === 0 && known?.perRank) known.perRank[0] += extra
     }
+    if ((ctx.taken ?? []).some((e) => e.aon?.id === GIFTED_POWER) && slug === 'oracle') addGiftedPower(perDay)
     if ((ctx.taken ?? []).some((e) => CONSCIOUS_SPECIALIZATION.has(e.aon?.id ?? ''))) for (let r = 1; r <= (ctx.level >= 18 ? 5 : 4); r++) if (perDay[r]) perDay[r]++
     if (known?.perRank && (ctx.taken ?? []).some((e) => REPERTOIRE_PER_RANK.has(e.aon?.id ?? ''))) {
         for (const [rank, n] of perDay.entries()) if (rank > 0 && n > 0) known.perRank[rank] = (known.perRank[rank] ?? 0) + 1
@@ -610,7 +616,8 @@ export function compileCasters(state: BuildState, cls: RuleEntry | undefined, ct
         key: 'class', name: cls.name, tradition, type, attribute, rank: ctx.spellRank, perDay,
         dc: 10 + prof + ctx.mod[attribute], attack: prof + ctx.mod[attribute],
         spellbook: type === 'prepared' && SPELLBOOK_CLASSES.has(slug), source: row.source, known,
-        ...(granted.length ? { granted } : {}), restricted, accessible, patronChoice, ...(added.length ? { accessFrom: added.map((e) => e.name).join(', ') } : {}),
+        ...(granted.length ? { granted } : {}), restricted, accessible, patronChoice,
+        ...(slug === 'oracle' && (ctx.taken ?? []).some((e) => e.aon?.id === MYSTERIOUS_REPERTOIRE) ? { offList: 1 } : {}), ...(added.length ? { accessFrom: added.map((e) => e.name).join(', ') } : {}),
     }
     const signatureFeature = cls.class?.features?.find((f) => /signature spells/i.test(f.name))
     const signatureLevel = signatureFeature?.level ?? 3
@@ -805,6 +812,10 @@ export function heightenGain(spell: RuleEntry, rank: number): { gains: boolean; 
     return { gains, next: nexts.length ? Math.min(...nexts) : undefined }
 }
 
+/** A magia está fora da lista do conjurador: nem a tradição nem um acesso a trazem. */
+export const offTradition = (caster: Pick<Caster, 'tradition' | 'accessible'>, spell: RuleEntry) => !!caster.tradition
+    && !caster.accessible?.includes(spell.id) && !(spell.spell?.traditions ?? []).some((t) => t.toLowerCase() === caster.tradition)
+
 /** Escolhas de magia por conjurador: avisos de contagem e de tradição/rank. */
 export function checkSpellChoices(state: BuildState, casters: Caster[], spells: (id: string) => RuleEntry | undefined,
     pending: Pending[], warnings: Warning[], level = 1) {
@@ -814,6 +825,7 @@ export function checkSpellChoices(state: BuildState, casters: Caster[], spells: 
         const bookIds = new Set([...(choices.spellbook ?? []), ...(caster.granted ?? []).map((g) => g.id)])
         const curriculumKey = `${caster.key}:curriculum`
         const curriculum = state.spellcasting[curriculumKey]?.prepared ?? {}
+        let offList = 0
         for (let rank = 0; rank <= 10; rank++) {
             const slots = (caster.perDay[rank] ?? 0) - (caster.restricted?.kind === 'curriculum' ? caster.restricted.perDay[rank] ?? 0 : 0)
             const chosen = lists[String(rank)] ?? []
@@ -865,7 +877,7 @@ export function checkSpellChoices(state: BuildState, casters: Caster[], spells: 
                 if (caster.restricted?.kind === 'font' && !caster.restricted.optionsByRank[rank]?.includes(spell.id)) warnings.push({
                     code: 'SPELL_FONT', level: 'warn', ref, message: tr('Esta magia não cabe na Fonte Divina.', 'This spell does not fit the Divine Font.'),
                 })
-                if (!granted && !caster.accessible?.includes(spell.id) && caster.tradition && !(spell.spell?.traditions ?? []).some((t) => t.toLowerCase() === caster.tradition)) {
+                if (!granted && offTradition(caster, spell) && ++offList > (caster.offList ?? 0)) {
                     warnings.push({ code: 'SPELL_TRADITION', level: 'warn', ref: `spells:${caster.key}:${rank}`, message: tr(`${spell.name} não é da tradição ${caster.tradition}.`, `${spell.name} is not on the ${caster.tradition} list.`) })
                 }
             }
@@ -1156,6 +1168,9 @@ export function explainCaster(caster: Caster, level: number, name: (id: string) 
             + (caster.signatureExtra ? tr(` Mais ${caster.signatureExtra.count} de rank base até ${caster.signatureExtra.maxRank}.`, ` Plus ${caster.signatureExtra.count} of base rank ${caster.signatureExtra.maxRank} or lower.`) : '') })
     if (caster.restricted?.kind === 'curriculum') notes.push({ kind: 'restricted', text: tr('Vaga extra por rank só para magias do currículo da escola, que precisam estar no grimório (Player Core pg. 192).', 'One extra slot per rank only for your school curriculum spells, which must be in the spellbook (Player Core pg. 192).') })
     if (caster.restricted?.kind === 'font') notes.push({ kind: 'restricted', text: tr('A Fonte Divina enche o rank mais alto de Curar ou Ferir, à parte dos espaços comuns (Player Core pg. 109).', 'The Divine Font fills your highest rank with heal or harm, separate from normal slots (Player Core pg. 109).') })
+    if (caster.offList) notes.push({ kind: 'access', text: tr(
+        'Mysterious Repertoire: uma magia do repertório pode ser de qualquer tradição; você a lança como divina (Player Core 2 pg. 142).',
+        'Mysterious Repertoire: one repertoire spell can come from any tradition; you cast it as a divine spell (Player Core 2 pg. 142).') })
     if (caster.accessible?.length && caster.key !== 'class:font' && caster.restricted?.kind !== 'curriculum') notes.push({ kind: 'access', text: caster.accessFrom
         ? tr(`${caster.accessFrom} põe na sua lista: ${caster.accessible.map(name).join(', ')}.`, `${caster.accessFrom} adds to your list: ${caster.accessible.map(name).join(', ')}.`)
         : tr(`A divindade dá acesso a: ${caster.accessible.map(name).join(', ')}.`, `Your deity grants access to: ${caster.accessible.map(name).join(', ')}.`) })
@@ -1334,6 +1349,7 @@ export function compileArchetypeCasters(state: BuildState, taken: { entry: RuleE
                 if (repertoire && breadth.repertoire) repertoire[r]++
             }
         }
+        if (slug === 'oracle' && takenIds.has(`feat:${GIFTED_POWER}`)) addGiftedPower(perDay)
         // Uma graduação só em ataque e CD de magia (Player Core pg. 403, Rules ID=2292): vale a maior entre a do arquétipo e a
         // que a classe já dá (Magus Expert Spellcaster, Ranger Expertise…), calculada pela compilação em `spellRank`.
         rank = Math.max(rank, ctx.spellRank ?? 0) as Rank
@@ -1341,9 +1357,10 @@ export function compileArchetypeCasters(state: BuildState, taken: { entry: RuleE
         // appropriate rank from the cleric archetype."
         const fromDeity = slug === 'cleric' && perDay.slice(1).some((n) => n > 0) ? deitySpells(ctx.deitySpells, ctx.spellByName, `spells:${key}`, warnings) : []
         // Basic Psychic Spellcasting (Dark Archive Remastered pg. 48): "a common occult spell, one of the granted spells from your
-        // conscious mind, or another spell you've learned".
-        const mind = slug === 'psychic' ? ctx.subclassFor?.(slot) : undefined
-        const fromMind = (mind?.grantedSpells ?? []).filter((g) => perDay[g.rank] > 0).map((g) => `spell:${g.spell}`)
+        // conscious mind, or another spell you've learned". Basic Oracle Spellcasting (Player Core 2 pg. 180): "including the
+        // granted spells associated with your mystery", nos ranks em que há espaço (truque não).
+        const mind = slug === 'psychic' || slug === 'oracle' ? ctx.subclassFor?.(slot) : undefined
+        const fromMind = (mind?.grantedSpells ?? []).filter((g) => perDay[g.rank] > 0 && (g.rank > 0 || slug === 'psychic')).map((g) => `spell:${g.spell}`)
         const faceless = slug === 'bard' && takenIds.has(FACELESS_TRICKSTER) ? facelessSpells(perDay) : []
         const prof = ctx.level + 2 * rank
         const caster: Caster = {

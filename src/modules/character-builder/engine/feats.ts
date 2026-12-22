@@ -387,6 +387,8 @@ const FEAT_NOTES: Record<string, string> = {
     'feat:feat-8340': tr('os espaços a mais já entram na conta, mas só lançam as magias da sua mente consciente (Dark Archive Remastered pg. 28).',
         'the extra slots are already counted, but they cast only the spells granted by your conscious mind (Dark Archive Remastered pg. 28).'),
     'feat:feat-7596': SPLINTER_FAITH,
+    'feat:feat-6064': tr('o espaço a mais do rank mais alto (até o 9º) já entra na conta, mas só lança as magias concedidas pelo mistério, pelo Divine Access ou pelo Mysterious Repertoire (Player Core 2 pg. 140).',
+        'the extra slot of your highest rank (up to 9th) is already counted, but it casts only spells granted by your mystery, Divine Access, or Mysterious Repertoire (Player Core 2 pg. 140).'),
     'feat:feat-6078': tr('você só voa enquanto está cursebound; a ficha não lista o Deslocamento de voo (Player Core 2 pg. 142).',
         'you fly only while cursebound; the sheet does not list the fly Speed (Player Core 2 pg. 142).'),
     'feat:feat-1490': tr('as até três magias da divindade não entram na lista; anote-as. No Remaster isso é a característica do 11º nível (Advanced Player\'s Guide pg. 79; Player Core 2 pg. 128).',

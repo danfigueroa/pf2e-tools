@@ -104,6 +104,16 @@ export default [
         },
     },
     {
+        name: 'Basic Oracle Spellcasting aceita as magias do mistério no repertório',
+        source: 'Player Core 2 pg. 180 (Basic Oracle Spellcasting)',
+        async run(lab) {
+            const id = async (name) => (await lab.find('spells/arcane', name)).id
+            const spellcasting = { 'archetype:oracle': { repertoire: { 1: [await id('Breathe Fire')], 2: [await id('Blazing Bolt')] } } }
+            const off = async (n) => (await dedicated(lab, 6, n, { 'class-feat-4': feat(6219) }, { spellcasting })).compiled.warnings.filter((w) => w.code === 'SPELL_TRADITION').length
+            lab.assert.deepEqual([await off(16), await off(12)], [0, 2])
+        },
+    },
+    {
         name: 'Pré-requisito de mistério e de magia de revelação se resolve sozinho',
         source: 'Player Core 2 pp. 140–143 e 180; Dark Archive (Remastered) pg. 189',
         async run(lab) {
@@ -116,6 +126,43 @@ export default [
             const advanced = async (extra) => prereq(await dedicated(lab, 12, 16, { 'class-feat-4': feat(6218), 'class-feat-4/choice:basicMysteries': feat(6054), ...extra,
                 'class-feat-12': feat(6221), 'class-feat-12/choice:advancedFeat': feat(6063) }), 6063)
             lab.assert.deepEqual([await advanced({ 'class-feat-6': feat(6220) }), await advanced({})], ['ok', 'fail'])
+        },
+    },
+    {
+        name: 'Diverse Mystery: cada revelação de outro mistério uma vez, nunca a do próprio',
+        source: 'Player Core 2 pg. 143 (Diverse Mystery)',
+        async run(lab) {
+            const names = await spellNames(lab)
+            for (const n of [16, 22, 23]) {
+                const { compiled } = await oracle(lab, 16, n, { 'class-feat-16': feat(6082) })
+                const options = compiled.focus.choices.find((c) => c.key === 'focus-choice:feat-6082').options.map((id) => names.get(id))
+                const expected = Object.values(MYSTERIES).filter(([name]) => name !== (n === 16 ? 'Flames' : 'Time')).flatMap(([, , , , r]) => r.slice(0, 2))
+                lab.assert.deepEqual([...options].sort(), expected.sort(), `mistério ${n}`)
+            }
+        },
+    },
+    {
+        name: 'Gifted Power soma um espaço do rank mais alto (nunca de 10º), sem magia nova no repertório, e avisa o limite',
+        source: 'Player Core 2 pp. 128 (Oracular Clarity) e 140 (Gifted Power)',
+        async run(lab) {
+            for (const [level, rank] of [[6, 3], [20, 9]]) {
+                const slot = `class-feat-${level}`
+                const plain = (await oracle(lab, level, 16)).compiled, gifted = (await oracle(lab, level, 16, { [slot]: feat(6064) })).compiled
+                lab.assert.deepEqual(gifted.casters[0].perDay.map((n, r) => n - plain.casters[0].perDay[r]), plain.casters[0].perDay.map((_, r) => (r === rank ? 1 : 0)))
+                lab.assert.deepEqual(gifted.casters[0].known.perRank, plain.casters[0].known.perRank)
+                lab.assert.ok(gifted.warnings.some((w) => w.ref === slot && w.code === 'UNSUPPORTED_EFFECT'), 'sem aviso do limite')
+            }
+        },
+    },
+    {
+        name: 'Mysterious Repertoire libera uma magia de outra tradição, não duas',
+        source: 'Player Core 2 pg. 142 (Mysterious Repertoire)',
+        async run(lab) {
+            const id = async (name) => (await lab.find('spells/arcane', name)).id
+            const [missile, wall] = [await id('Force Barrage'), await id('Wall of Fire')]
+            const off = async (repertoire, choices = { 'class-feat-14': feat(6079) }) =>
+                (await oracle(lab, 14, 12, choices, { spellcasting: { class: { repertoire } } })).compiled.warnings.filter((w) => w.code === 'SPELL_TRADITION').length
+            lab.assert.deepEqual([await off({ 1: [missile] }), await off({ 1: [missile], 4: [wall] }), await off({ 1: [missile] }, {})], [0, 1, 1])
         },
     },
     {

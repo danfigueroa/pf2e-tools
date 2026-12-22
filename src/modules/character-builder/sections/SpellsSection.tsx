@@ -16,7 +16,7 @@ import { APPARITION_CASTER, PRIMARY_APPARITION, SECOND_PRIMARY_APPARITION, prima
 import { attributeLabel } from '../engine/attributes';
 import { proficiencyBonus, rankName } from '../engine/compile';
 import { customLabel } from '../engine/custom';
-import { bookCounts, clearSpellField, copySpellAt, explainCaster, heightenGain, removeSpellSource, spellBalance, swapSpellAt, trimSpells, type Caster, type InnateCaster, type InnateChoice } from '../engine/spells';
+import { bookCounts, clearSpellField, copySpellAt, explainCaster, heightenGain, offTradition, removeSpellSource, spellBalance, swapSpellAt, trimSpells, type Caster, type InnateCaster, type InnateChoice } from '../engine/spells';
 import type { RuleEntry } from '../rules/types';
 import type { CasterChoices } from '../types';
 import { ActionGlyph, BandHead, Label, PendCount, Pill, SectionHead, SlotCard } from '../components/ui';
@@ -249,8 +249,12 @@ export function SpellsSection({ state, update, compiled, canEdit, core, index, m
     changeList(caster, field, rank, (prev) => prev.filter((_, j) => j !== i));
 
   const topRank = (caster: Caster) => caster.perDay.reduce((m, n, r) => (n > 0 ? r : m), 0);
-  const ofTradition = (caster: Caster) => spells.filter((s) => s.type === 'spell' && !s.spell?.focus && !isRitual(s)
-    && (!caster.tradition || caster.accessible?.includes(s.id) || (s.spell?.traditions ?? []).some((t) => t.toLowerCase() === caster.tradition)));
+  const ofTradition = (caster: Caster) => {
+    // Mysterious Repertoire: qualquer tradição, enquanto a magia de fora ainda não foi escolhida.
+    const off = caster.offList ? Object.values(lists(caster.key).repertoire ?? {}).flat().map(entryOf)
+      .filter((e) => e && offTradition(caster, e) && !caster.granted?.some((g) => g.id === e.id)).length : 0;
+    return spells.filter((s) => s.type === 'spell' && !s.spell?.focus && !isRitual(s) && (off < (caster.offList ?? 0) || !offTradition(caster, s)));
+  };
   /** Preparado de livro (grimório, familiar, dirge): prepara do que está no livro, se o livro já tem algo. */
   const entriesOf = (ids: string[]) => [...new Set(ids)].map(entryOf).filter((e): e is RuleEntry => !!e);
   const bookEntries = (caster: Caster) => entriesOf([...(lists(caster.key).spellbook ?? []), ...(caster.granted ?? []).map((g) => g.id)]);

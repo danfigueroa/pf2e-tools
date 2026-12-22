@@ -86,11 +86,11 @@ export interface CoreLists {
 /**
  * Listas de magia que o personagem precisa: as tradições dos conjuradores e das inatas, e as quatro quando uma concessão
  * escolhe da lista sem tradição (Mythic Magic, War of Immortals pg. 83: "choose up to three spells of 1st or 2nd rank",
- * qualquer tradição; uma Heal precisa da lista divina mesmo num Magus arcano).
+ * qualquer tradição; uma Heal precisa da lista divina mesmo num Magus arcano). O Mysterious Repertoire também abre as quatro.
  */
 export function spellTraditions(compiled: Pick<Compiled, 'casters' | 'innate'>): string[] {
     const own = [...compiled.casters, ...compiled.innate].map((c) => c.tradition).filter((t): t is NonNullable<typeof t> => !!t)
-    const open = compiled.innate.some((c) => c.choices.some((x) => x.list && !x.list.tradition && !x.tradition?.options.length))
+    const open = compiled.casters.some((c) => c.offList) || compiled.innate.some((c) => c.choices.some((x) => x.list && !x.list.tradition && !x.tradition?.options.length))
     return [...new Set([...own, ...(open ? ['arcane', 'divine', 'occult', 'primal'] : [])])].sort()
 }
 
