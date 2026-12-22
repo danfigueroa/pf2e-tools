@@ -59,6 +59,8 @@ export const panels: string[][] = [
     ["Rising Surf","River Carving Mountains","Savor the Sting","Scholarly Recollection","Scramble Body","Scrounger's Glee","Sepulchral Mask","Serrate","Share Burden","Share Vision","Shields of the Spirit","Shooting Star","Shroud of Night","Silver's Refrain","Sky Laughs at Waves","Slime Spit","Snare Hopping","Song of Strength","Song of the Soul","Soothing Words","Soul Siphon","Spinning Staff","Spirit Object","Split the Tongue","Spray of Stars"],
     ["Sting of the Sea","Stoke the Heart","Store Time","String of Fate","Stumbling Curse","Sudden Shift","Swarmsense","Swear Oath","Sweet Dream","Telekinetic Rend","Tempest Touch","Temporal Distortion","Tentacular Limbs","The Night Is Mine","Thrall Charge","Thunderous Strike","Tidal Surge","Touch of Corruption","Touch of Obedience","Touch of the Void","Touch of Undeath","Trade Death for Life","Traveling Workshop","Trickster's Mirrors","Turbulent Tide"],
     ["Ulcerous Canker","Undeath's Blessing","Unexpected Windfall","Unfetter Eidolon","Unimpeded Stride","Unraveling Blast","Untamed Form","Untamed Shift","Updraft","Uplifting Overture","Veil of Confidence","Veil of Dreams","Vengeful Glare","Vibrant Thorns","Victory Cry","Vindicator's Mark","Waking Nightmare","Warped Terrain","Weapon Surge","Weapon Trance","Whispering Quiet","Wildfire","Wilding Word","Winter Bolt","Wish Market"],
+    ["Withering Grasp","Word of Truth","Zenith Star","Animal Feature","Bony Barrage","Canopy Crawler","Enlarge Companion","Harmonize Self","Hunter's Luck","Imitate Fauna","Invoke the Crimson Oath","Lifelink Surge","Light of Revelation","Luminous Stardust Healing","Magic Warrior Aspect","Magic Warrior Transformation","Menacing Lament","Pin The Spears In The Lamb","Rallying Anthem","Shining Starlight Attack","Spirit of the Beast","Sun Blade","Triple Time","Valiant Anthem","Vision of Weakness"],
+    ["Aberrant Whispers","Access Lore","Ancestral Defense","Angelic Wings","Armor of Bones","Astral Rain","Battlefield Persistence","Beastmaster Trance","Bind Heroic Spirit","Blinding Beauty","Blood in the Water","Bloody Tendrils","Censure Falsehoods","Combustion","Conjurer's Countermeasure","Deceiver's Cloak","Delay Affliction","Dirge of Doom","Dragon Breath","Drain Life","Eidolon's Wrath","Electrified Crystal Ward","Elemental Motion","Embrace the Pit","Ephemeral Tracking"],
 ]
 
 export const aliases: Record<string, string> = {
@@ -211,5 +213,8 @@ export const aliases: Record<string, string> = {
     "Wild Shape": "Untamed Form",
     "Wild Morph": "Untamed Shift",
     "Inspire Competence": "Uplifting Overture",
-    "Forced Quiet": "Whispering Quiet"
+    "Forced Quiet": "Whispering Quiet",
+    "Wholeness of Body": "Harmonize Self",
+    "Inspire Defense": "Rallying Anthem",
+    "Cascade Countermeasure": "Conjurer's Countermeasure"
 }
