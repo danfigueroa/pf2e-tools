@@ -27,6 +27,8 @@ export const panels: string[][] = [
     ["Flames of Ego","Flammable Fumes","Flowing Strike","Forceful Hand","Freezing Rain","Geyser","Glacial Skewer","Glimmer of Charm","Grisly Growths","Hallucination","Horizon's Veil","Illusory Scene","Imaginary Lockbox","Impaling Spike","Incendiary Fog","Infectious Comedy","Instant Minefield","Invoke Spirits","King's Castle","Lashunta's Life Bubble","Magic Passage","Mantle of the Frozen Heart","Mantle of the Magma Heart","Mantle of the Melting Heart","Mantle of the Unwavering Heart"],
     ["Mariner's Curse","Mirror Malefactors","Pillars of Sand","Plasma Whirl","Pressure Zone","Quicken Time","Return Beacon","Rewinding Step","Ritual Obstruction","Sawtooth Terrain","Scouring Pulse","Scouting Eye","Searing Rain","Sending","Shadow Siphon","Shock and Awe","Slither","Space Fold Gate","Stagnate Time","Subconscious Suggestion","Summon Dragon","Telekinetic Haul","Telepathic Bond","Temporary Glyph","Tornadic Gale"],
     ["Toxic Cloud","Transmute Rock and Mud","Truespeech","Twist Reality","Umbral Journey","Unravel Existence","Wall of Ice","Wall of Stone","Wave of Despair","Weight of the World","Wisdom of the Winds","Wyvern Sting","Arrow Salvo","Aura of the Unremarkable","Awaken Entropy","Boots on the Ground","Bound in Death","Catch Your Name","Chromatic Image","Collective Transposition","Crimson Breath","Curse Of The Toad Prince","Cursed Metamorphosis","Daemon Form","Demon Form"],
+    ["Devil Form","Disintegrate","Dominate","Doom Mark","Dragon Form","Earth and Sky","Elemental Confluence","Explosive Barrage","Field of Razors","Flame Vortex","Frost Pillar","Halcyon Infusion","Incarnate Wild Rose","Lignify","Living Thunderbolt","Mislead","Missed Cue","Necrotize","Never Mind","Patron's Protector","Personal Ocean","Petrify","Phantasmal Calamity","Phantom Orchestra","Poltergeist's Fury"],
+    ["Proximal Shift","Purple Worm Sting","Ravenous Darkness","Repulsion","Scrying","Seize Identity","Siege Weapon's Blessing","Silver Spear","Skeleton Army","Spellwrack","Suffocate","Tangling Creepers","Teleport","Temporal Ward","Tentacular Innervation","Truesight","Unexpected Transposition","Utter Destruction","Vampiric Exsanguination","Vibrant Pattern","Vitrifying Blast","Wall of Force","Wall of Metal","Word of Revision","Zero Gravity"],
 ]
 
 export const aliases: Record<string, string> = {
@@ -102,6 +104,9 @@ export const aliases: Record<string, string> = {
     "Shadow Walk": "Umbral Journey",
     "Crushing Despair": "Wave of Despair",
     "Baleful Polymorph": "Cursed Metamorphosis",
+    "Feeblemind": "Never Mind",
+    "Flesh to Stone": "Petrify",
+    "True Seeing": "Truesight",
     "Neutralize Poison": "Cleanse Affliction",
     "Remove Curse": "Cleanse Affliction",
     "Remove Disease": "Cleanse Affliction",
