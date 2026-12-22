@@ -266,11 +266,12 @@ export const DescriptionContent = ({ request, onClose, onNavigate, onRoll, onSha
         return { title: tr(`NESTE RANK (${request?.type === 'spell' ? request.level : ''})`, `AT THIS RANK (${request?.type === 'spell' ? request.level : ''})`), entries: visible, levelAware: true }
     }, [heightenedEntries, levelAware, heightenedDamage, request, scaled])
 
+    const ritual = request.type === 'special' && request.name.endsWith(' [ritual]')
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', height: embedded ? 'auto' : '100%', minHeight: 0 }}>
             <Box sx={embedded ? {} : { overflowY: 'auto', flex: 1, overflowWrap: 'anywhere' }}>
                 {!embedded && (
-                    <DetailBanner kind={request.type} label={TYPE_LABEL[request.type]} controls={<>
+                    <DetailBanner kind={request.type} label={ritual ? tr('Ritual', 'Ritual') : TYPE_LABEL[request.type]} controls={<>
                         {onShare && !state.loading && (spell || entry) && (
                             <ShareButton key={request.name} onShare={() => onShare(request)} />
                         )}
@@ -279,6 +280,7 @@ export const DescriptionContent = ({ request, onClose, onNavigate, onRoll, onSha
                         </IconButton>
                     </>}>
                         <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                            {ritual && <SpellPortrait ritual name={descriptionName(request.name)} />}
                             {request.type === 'spell' && <SpellPortrait name={request.name} />}
                             <Box component="span" sx={{ minWidth: 0 }}>
                                 {descriptionName(request.name)}

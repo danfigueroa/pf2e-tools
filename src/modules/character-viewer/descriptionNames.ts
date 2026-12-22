@@ -36,7 +36,8 @@ export function characterDescriptionNames(build: BuildInfo): DescriptionNames {
         feat: unique((build.feats ?? []).flatMap((f, index) => homebrew.has(index) ? [] : [parseFeatEntry(f).name])),
         // Aba de Habilidades.
         // Com a classe nas características que várias classes têm (`specialLookupName`): é a chave da descrição.
-        special: unique([...(build.specials ?? []).map((s) => specialLookupName(build, String(s))), ...relicGiftNames(build, 'power')]),
+        special: unique([...(build.specials ?? []).map((s) => specialLookupName(build, String(s))), ...relicGiftNames(build, 'power'),
+            ...(build.rituals ?? []).map(name => `${name} [ritual]`)]),
         // Aba de Inventário (armas e armaduras inclusas).
         item: unique([...inventoryRows(build).map((row) => row.name), ...relicGiftNames(build, 'rune')]),
     }

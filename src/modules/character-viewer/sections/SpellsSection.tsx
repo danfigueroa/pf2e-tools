@@ -55,6 +55,8 @@ const SpellsSectionView = ({ query, onQuery, build, onSelect, onRoll, mods, myth
     const matches = (name: string) => pins.show('spells', name) && name.toLowerCase().includes(needle)
     const hasCasters = build.spellCasters?.some(c => c.spells.some(l => l.list.length > 0))
     const focusSpells = useMemo(() => collectFocusSpells(build), [build])
+    const rituals = [...new Set(build.rituals ?? [])]
+    const shownRituals = rituals.filter(name => pins.show('spells', `ritual:${name}`) && name.toLowerCase().includes(needle))
     const focusRank = castRankForSlot(0, build.level)
     const focusMax = build.focusPoints ?? 0
     const slots = useSpellSlots(slotsKeyFor(build), focusMax, legacyCharKey(build))
@@ -91,7 +93,7 @@ const SpellsSectionView = ({ query, onQuery, build, onSelect, onRoll, mods, myth
         setProgress(null)
     }
 
-    if (!hasCasters && focusSpells.length === 0) {
+    if (!hasCasters && focusSpells.length === 0 && !rituals.length) {
         return (
             <Card>
                 <CardContent>
@@ -112,7 +114,7 @@ const SpellsSectionView = ({ query, onQuery, build, onSelect, onRoll, mods, myth
         <Stack spacing={2}>
             {full && <TextField fullWidth size="small" type="search" label={tr('Buscar magia pelo nome', 'Find a spell by name')}
                 value={query} onChange={event => onQuery(event.target.value)} />}
-            {needle && !allNames.some(matches) && <Typography role="status">{tr('Nenhuma magia encontrada.', 'No spells found.')}</Typography>}
+            {needle && !shownRituals.length && !allNames.some(matches) && <Typography role="status">{tr('Nenhuma magia encontrada.', 'No spells found.')}</Typography>}
             <EmbedDialog open={confirmNewDay} onClose={() => setConfirmNewDay(false)}>
                 <DialogTitle>{tr('Começar um novo dia?', 'Start a new day?')}</DialogTitle>
                 <DialogContent>
@@ -240,6 +242,17 @@ const SpellsSectionView = ({ query, onQuery, build, onSelect, onRoll, mods, myth
                             </Box>
                         )}
                     </CardContent>
+                </Card>
+            )}
+            {shownRituals.length > 0 && (
+                <Card>
+                    <CollectionTitle mark="journal">{tr('Rituais', 'Rituals')}</CollectionTitle>
+                    <Box sx={collectionGrid}>
+                        {shownRituals.map(name => (
+                            <SpellRow key={name} name={name} accent={gold.deep} onSelect={onSelect}
+                                request={{ type: 'special', name: `${name} [ritual]` }} />
+                        ))}
+                    </Box>
                 </Card>
             )}
             <Snackbar
@@ -544,7 +557,8 @@ interface SpellRowProps {
 }
 
 const SpellRow = ({ name, count, accent, request, onSelect, pips, spend, dimmed, psycheOn, signature }: SpellRowProps) => {
-    const cached = getCachedSpell(name)
+    const ritual = request.type === 'special'
+    const cached = ritual ? undefined : getCachedSpell(name)
     // Dano já no nível do slot (request.level = rank efetivo de conjuração).
     const castRank = request.type === 'spell' ? request.level : undefined
     // Já traz o tipo ("10d6 fogo", "3d8 contundente + 3d8 frio").
@@ -579,7 +593,7 @@ const SpellRow = ({ name, count, accent, request, onSelect, pips, spend, dimmed,
                 '&:focus-within': { outline: `2px solid ${accent}` },
             }}
         >
-            <SpellPortrait name={name} dimmed={dimmed} />
+            <SpellPortrait name={name} ritual={ritual} dimmed={dimmed} />
             <Box role="button"
                 tabIndex={0}
                 onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(request) } }}
@@ -643,7 +657,7 @@ const SpellRow = ({ name, count, accent, request, onSelect, pips, spend, dimmed,
                 )}
             </Box>
             <Stack alignItems="center" justifyContent="space-between" sx={{ alignSelf: 'stretch', maxWidth: 48 }}>
-                <Pin group="spells" id={name} />
+                <Pin group="spells" id={ritual ? `ritual:${name}` : name} />
                 {pips && (
                     <SlotPips
                         total={pips.total}

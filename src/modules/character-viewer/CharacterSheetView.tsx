@@ -175,7 +175,7 @@ const SECTIONS: SectionDef[] = [
         visible: (b) => {
             const hasCasters = b.spellCasters?.some(c => c.spells.some(l => l.list.length > 0))
             const hasFocus = !!b.focus && Object.keys(b.focus).length > 0
-            return !!(hasCasters || hasFocus)
+            return !!(hasCasters || hasFocus || b.rituals?.length)
         },
     },
     {
