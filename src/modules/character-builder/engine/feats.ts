@@ -50,7 +50,9 @@ export interface ChildSlot {
         /** Sem as opções de arquétipo de classe (`SUBCLASS_DEDICATIONS`), que pedem a própria classe. */
         ownClassOnly?: boolean
         /** Só dedicação multiclasse de conjurador, de qualquer nível (Eldritch Trickster). */
-        spellcastingDedication?: boolean }
+        spellcastingDedication?: boolean
+        /** Traço que a vaga recusa (Animist's Power: "can’t use this feat to gain animist feats with the wandering trait"). */
+        without?: string }
     chosen?: string
 }
 
@@ -281,7 +283,7 @@ const TAG_OPTION: Record<string, string> = {
     'witch-patron': 'patron', 'witch-lesson': 'lesson', 'oracle-mystery': 'mystery', 'swashbuckler-style': 'style',
     'inventor-innovation': 'innovation', 'gunslinger-way': 'way', 'psychic-conscious-mind': 'conscious-mind',
     'barbarian-instinct': 'instinct', 'champion-cause': 'cause', 'thaumaturge-implement': 'implement',
-    'kineticist-kinetic-gate': 'element', 'exemplar-ikon': 'ikon',
+    'kineticist-kinetic-gate': 'element', 'exemplar-ikon': 'ikon', 'animist-apparition': 'apparition',
 }
 
 function parseFilter(filter: unknown[]): ChildSlot['filter'] {
@@ -305,6 +307,8 @@ function parseFilter(filter: unknown[]): ChildSlot['filter'] {
         if (m) out.maxLevel = Number(m[1])
         m = /^item:category:([a-z]+)$/.exec(part)
         if (m) out.category = m[1]
+        m = /^item:without:([a-z-]+)$/.exec(part)
+        if (m) out.without = m[1]
         m = /^item:trait:([a-z-]+)$/.exec(part)
         if (m) out.traits.push(m[1])
     }
@@ -335,6 +339,8 @@ const CHOSEN_PATH_EFFECT = 'ActiveEffectLike:{item|flags.system.rulesSelections'
  * vem sem a escolha (o Foundry a deixa para o jogador arrastar), e sem ela o talento escolhido sumia da ficha.
  */
 const ADVANCED_FEAT = /^you gain (?:an?|one) ([a-z]+) feat\.?$/i
+/** Animist's Power (War of Immortals pg. 56). */
+const ANIMISTS_POWER = 'feat:feat-7222'
 const ANY_SKILL: NonNullable<RuleEntry['rules']> = [{ key: 'ChoiceSet', flag: 'skill', choices: { config: 'skills' } },
     { key: 'ActiveEffectLike', mode: 'upgrade', path: 'system.skills.{item|flags.system.rulesSelections.skill}.rank', value: 1 }]
 /** Efeito que a AON escreve só em texto, na forma da regra que o Foundry usa nos talentos irmãos. */
@@ -344,6 +350,8 @@ const FEAT_SUPPLEMENT: Record<string, NonNullable<RuleEntry['rules']>> = {
     'feat-6094': ANY_SKILL, 'feat-6096': ANY_SKILL,
     // Investigator Dedication (Player Core 2 pg. 178): "trained in Society and another skill of your choice"; o catálogo só traz Society.
     'feat-6203': ANY_SKILL,
+    // Animist Dedication (War of Immortals pg. 56): "Choose a single apparition from those available to the animist".
+    'feat-7219': [{ key: 'ChoiceSet', flag: 'apparition', choices: { filter: ['item:tag:animist-apparition'] } }],
     // Master Spotter do arquétipo (Player Core 2 pg. 178): "Your proficiency rank in Perception increases to master".
     'feat-6209': [{ key: 'ActiveEffectLike', mode: 'upgrade', path: 'system.perception.rank', value: 3 }],
     // Underworld Investigator (Player Core 2 pg. 107): "You become trained in Underworld Lore".
@@ -379,7 +387,7 @@ function catalogRules(entry: RuleEntry, level: number): NonNullable<RuleEntry['r
     const className = rules.length || !entry.feat?.archetype?.length ? undefined : ADVANCED_FEAT.exec((entry.summary ?? '').trim())?.[1]
     if (!className) return rules
     return [{ key: 'ChoiceSet', flag: 'advancedFeat', choices: { itemType: 'feat',
-        filter: ['item:category:class', `item:trait:${className.toLowerCase()}`, `item:level:${Math.floor(level / 2)}`] } }]
+        filter: ['item:category:class', `item:trait:${className.toLowerCase()}`, `item:level:${Math.floor(level / 2)}`, ...(entry.id === ANIMISTS_POWER ? ['item:without:wandering'] : [])] } }]
 }
 
 export interface FeatsOutcome {
@@ -409,6 +417,10 @@ const FEAT_NOTES: Record<string, string> = {
     'feat:feat-7897': tr('com armadura média ou pesada, resistência a dano físico igual à metade do nível, só no dano que você sofre pelo Intercept Attack; ela não entra nas resistências da ficha (Battlecry! pg. 53).',
         'in medium or heavy armor, resistance to physical damage equal to half your level, only against damage you take from Intercept Attack; it is not in the sheet\'s resistances (Battlecry! pg. 53).'),
     'feat:feat-7596': SPLINTER_FAITH,
+    'feat:feat-7122': tr('escolha uma aparição para este vínculo; todo dia ela tem de estar entre as sintonizadas (War of Immortals pg. 22).',
+        'choose one apparition for this bond; it must be among those you attune to every day (War of Immortals pg. 22).'),
+    'feat:feat-7223': tr('os espaços a mais já entram na conta, mas só preparam magias da sua aparição (War of Immortals pg. 56).',
+        'the extra slots are already counted, but they can only hold your apparition’s spells (War of Immortals pg. 56).'),
     'feat:feat-6064': tr('o espaço a mais do rank mais alto (até o 9º) já entra na conta, mas só lança as magias concedidas pelo mistério, pelo Divine Access ou pelo Mysterious Repertoire (Player Core 2 pg. 140).',
         'the extra slot of your highest rank (up to 9th) is already counted, but it casts only spells granted by your mystery, Divine Access, or Mysterious Repertoire (Player Core 2 pg. 140).'),
     'feat:feat-6078': tr('você só voa enquanto está cursebound; a ficha não lista o Deslocamento de voo (Player Core 2 pg. 142).',
@@ -623,6 +635,10 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
                     warnings.push({ code: 'WRONG_SLOT', level: 'warn', ref: key, message: tr(`${own.archetype} é um arquétipo da própria classe (${own.source}): escolha outra opção em ${entry.name}.`, `${own.archetype} is an archetype of the class itself (${own.source}): choose another option for ${entry.name}.`) })
                     chosen = child.chosen = undefined
                 }
+                const barred = child.filter?.without && chosen ? rules.get(chosen) : undefined
+                if (barred?.traits?.some((t) => t.toLowerCase() === child.filter!.without)) warnings.push({ code: 'WRONG_SLOT', level: 'warn', ref: key, message: tr(
+                    `${barred.name}: ${entry.name} não dá talento com o traço ${child.filter!.without} (War of Immortals pg. 56).`,
+                    `${barred.name}: ${entry.name} can't grant a feat with the ${child.filter!.without} trait (War of Immortals pg. 56).`) })
                 if (child.filter?.spellcastingDedication && chosen) {
                     const dedication = rules.get(chosen)
                     if (dedication && !isSpellcastingDedication(dedication)) warnings.push({ code: 'WRONG_SLOT', level: 'warn', ref: key, message: tr(

@@ -1347,6 +1347,8 @@ export function compileArchetypeCasters(state: BuildState, taken: { entry: RuleE
         // Arcane Breadth e afins (Player Core pg. 223): +1 em cada rank de espaço, menos os dois mais altos; o Breadth
         // de repertório (Occult, Bloodline, Mysterious) também soma uma magia ao repertório nesses ranks.
         const breadth = taken.find((t) => t.entry.feat?.breadth?.className.toLowerCase() === AS_WIZARD(cls))?.entry.feat?.breadth
+            // Apparition Magic (War of Immortals pg. 56): a mesma conta; os espaços só levam magia da aparição (aviso do talento).
+            ?? (slug === 'animist' && takenIds.has('feat:feat-7223') ? { className: cls, repertoire: false } : undefined)
         if (breadth) {
             const ranks = perDay.map((n, r) => (r > 0 && n > 0 ? r : 0)).filter(Boolean)
             for (const r of ranks.slice(0, -2)) {
@@ -1364,8 +1366,10 @@ export function compileArchetypeCasters(state: BuildState, taken: { entry: RuleE
         // Basic Psychic Spellcasting (Dark Archive Remastered pg. 48): "a common occult spell, one of the granted spells from your
         // conscious mind, or another spell you've learned". Basic Oracle Spellcasting (Player Core 2 pg. 180): "including the
         // granted spells associated with your mystery", nos ranks em que há espaço (truque não).
-        const mind = slug === 'psychic' || slug === 'oracle' ? ctx.subclassFor?.(slot) : undefined
-        const fromMind = (mind?.grantedSpells ?? []).filter((g) => perDay[g.rank] > 0 && (g.rank > 0 || slug === 'psychic')).map((g) => `spell:${g.spell}`)
+        // Animist Dedication e Basic Animist Spellcasting (War of Immortals pg. 56): o truque e as magias da aparição.
+        const mind = slug === 'psychic' || slug === 'oracle' || slug === 'animist' ? ctx.subclassFor?.(slot) : undefined
+        const fromMind = slug === 'animist' ? (apparitionData(mind)?.spells ?? []).flatMap((id, r) => (perDay[r] > 0 ? [apparitionSpellId(id)] : []))
+            : (mind?.grantedSpells ?? []).filter((g) => perDay[g.rank] > 0 && (g.rank > 0 || slug === 'psychic')).map((g) => `spell:${g.spell}`)
         const faceless = slug === 'bard' && takenIds.has(FACELESS_TRICKSTER) ? facelessSpells(perDay) : []
         const prof = ctx.level + 2 * rank
         const caster: Caster = {

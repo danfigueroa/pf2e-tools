@@ -6,9 +6,14 @@ const FOUR = [9, 5, 16, 10] // Reveler in Lost Glee, Echo of Lost Moments, Lamen
 const animist = async (lab, level, practice, choices = {}, apparitions = FOUR) => lab.choose(await lab.blank('Animist', level), {
     'class-choice:practice': { id: `practice:practice-${PRACTICES[practice]}` },
     ...Object.fromEntries(apparitions.slice(0, level >= 15 ? 4 : level >= 7 ? 3 : 2).map((n, i) => [`class-choice:apparition:${i + 1}`, apparition(n)])), ...choices })
+// Fighter com SAB +2, para a Animist Dedication; o antecedente Farmhand já dá Farming Lore.
+const WIS = { 'boosts-ancestry': { boosts: ['wis', 'dex'] }, 'boosts-1': { boosts: ['wis', 'dex', 'con', 'cha'] } }
+const DEDICATION = 'class-feat-2/choice:apparition'
+const dedicated = async (lab, level, choices = {}) => lab.choose(await lab.blank('Fighter', level), { ...WIS, 'class-feat-2': feat(7219), [DEDICATION]: apparition(9), ...choices })
 const lores = ({ compiled }) => Object.fromEntries(compiled.skills.lores.filter((l) => l.name !== 'Farming').map((l) => [l.name, l.rank]))
 const prereq = ({ compiled }, n) => compiled.taken.find((t) => t.entry.id === `feat:feat-${n}`)?.prereq.result
 const row = (...ranks) => [...ranks, ...Array(11 - ranks.length).fill(0)]
+const spellNames = async (lab) => new Map((await Promise.all(['divine', 'arcane', 'occult', 'primal', 'focus'].map((t) => lab.list(`spells/${t}`)))).flat().map((e) => [e.id, e.name]))
 
 export const plan = { subclass: { practice: 'Liturgist' } }
 
@@ -107,6 +112,44 @@ export default [
             const cycle = async (practice, extra = {}) => prereq(await animist(lab, 18, practice, { 'class-feat-18': feat(7150), ...extra }), 7150)
             const stance = { 'class-feat-2': feat(7434) }
             lab.assert.deepEqual([await cycle('Liturgist', stance), await cycle('Liturgist'), await cycle('Medium', stance)], ['ok', 'fail', 'fail'])
+        },
+    },
+    {
+        name: 'Animist Dedication: pede a aparição, treina os Saberes dela e libera as magias dela, sem magia de receptáculo',
+        source: 'War of Immortals pg. 56 (Animist Dedication, Basic Animist Spellcasting)',
+        async run(lab) {
+            const names = await spellNames(lab)
+            const open = await dedicated(lab, 2, { [DEDICATION]: undefined })
+            lab.assert.ok(open.compiled.pending.some((p) => p.key === DEDICATION), 'não pede a aparição')
+            for (const [level, rank] of [[2, 1], [8, 2], [16, 3]]) lab.assert.deepEqual(lores(await dedicated(lab, level)), { Circus: rank, 'Fortune-Telling': rank }, `nível ${level}`)
+            const access = ({ compiled }) => compiled.casters[0].accessible.map((id) => names.get(id))
+            const first = await dedicated(lab, 2), basic = await dedicated(lab, 8, { 'class-feat-4': feat(7220) })
+            lab.assert.deepEqual([access(first), access(basic)], [['Prestidigitation'], ['Prestidigitation', 'Dizzying Colors', 'Laughing Fit', 'Hypnotize']])
+            lab.assert.deepEqual([first.compiled.focus.points, first.compiled.focus.spells.length, first.compiled.casters[0].perDay[0]], [0, 0, 2])
+            lab.assert.ok(first.sheet.build.lores.some(([n]) => n === 'Circus'), 'o Saber não chega à ficha')
+        },
+    },
+    {
+        name: 'Apparition Magic soma um espaço por rank, menos nos dois mais altos, e avisa que é só da aparição',
+        source: 'War of Immortals pg. 56 (Apparition Magic)',
+        async run(lab) {
+            const feats = { 'class-feat-4': feat(7220), 'class-feat-8': feat(7223) }
+            const { compiled } = await dedicated(lab, 8, feats)
+            lab.assert.deepEqual(compiled.casters[0].perDay, row(2, 2, 1, 1))
+            lab.assert.ok(compiled.warnings.some((w) => w.ref === 'class-feat-8' && w.code === 'UNSUPPORTED_EFFECT'), 'sem aviso da restrição')
+        },
+    },
+    {
+        name: 'Animist\'s Power dá um talento de Animist até metade do nível, nunca wandering',
+        source: 'War of Immortals pg. 56 (Animist\'s Power)',
+        async run(lab) {
+            const key = 'class-feat-12/choice:advancedFeat'
+            const pick = async (n) => (await dedicated(lab, 12, { 'class-feat-4': feat(7221), 'class-feat-12': feat(7222), [key]: feat(n) })).compiled
+            const wandering = await pick(7133), fine = await pick(7129)
+            const child = fine.featChildren.find((c) => c.key === key)
+            lab.assert.deepEqual([child.filter.traits, child.filter.maxLevel, child.filter.without], [['animist'], 6, 'wandering'])
+            const refused = (c) => c.warnings.some((w) => w.code === 'WRONG_SLOT' && w.ref === key)
+            lab.assert.deepEqual([refused(wandering), refused(fine)], [true, false])
         },
     },
 ]

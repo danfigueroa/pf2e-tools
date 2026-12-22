@@ -1,4 +1,4 @@
-import { APPARITIONS, CIRCLE_OF_SPIRITS, PRIMARY_APPARITION, SECOND_PRIMARY_APPARITION, apparitionData, apparitionSpellId, attunedLores, primaryApparitions } from './animist'
+import { CIRCLE_OF_SPIRITS, PRIMARY_APPARITION, SECOND_PRIMARY_APPARITION, apparitionData, apparitionSpellId, attunedLores, primaryApparitions } from './animist'
 // `compileBuild`: escolhas (BuildState) → números, pendências e avisos (MOTOR-DE-REGRAS §1). F3 cobre o nível 1 "de
 // corpo": origem, atributos, proficiências iniciais da classe, perícias, idiomas e os derivados. Regras na AON, Remaster:
 // - Proficiência: destreinado +0; treinado/perito/mestre/lendário = nível + 2/4/6/8 (Player Core pg. 11).
@@ -1372,13 +1372,14 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     if (animist) {
         used.add(PRIMARY_APPARITION)
         used.add(SECOND_PRIMARY_APPARITION)
-        const loreRank: Rank = level >= 16 ? 3 : level >= 8 ? 2 : 1
-        for (const e of attuned) for (const name of APPARITIONS[e.aon?.id ?? e.id.split(':')[1]]?.lores ?? []) {
-            const key = `lore:${slugOf(name)}`
-            const lore = skills.result.lores.find((l) => l.key === key)
-            if (lore) lore.rank = Math.max(loreRank, lore.rank) as Rank
-            else skills.result.lores.push({ key, name, rank: loreRank })
-        }
+    }
+    // Saberes das aparições sintonizadas (War of Immortals pg. 17) ou da única aparição da Animist Dedication (pg. 56): a mesma escala.
+    const loreRank: Rank = level >= 16 ? 3 : level >= 8 ? 2 : 1
+    for (const e of animist ? attuned : feats.taken.filter((t) => t.entry.type === 'apparition').map((t) => t.entry)) for (const name of apparitionData(e)?.lores ?? []) {
+        const key = `lore:${slugOf(name)}`
+        const lore = skills.result.lores.find((l) => l.key === key)
+        if (lore) lore.rank = Math.max(loreRank, lore.rank) as Rank
+        else skills.result.lores.push({ key, name, rank: loreRank })
     }
     const perfectionQi = (t: (typeof feats.taken)[number]) => t.slot.endsWith('/grant:feat-5981')
         && feats.taken.some((p) => p.entry.id === STUDENT_OF_PERFECTION && t.slot.startsWith(`${p.slot}/`))
