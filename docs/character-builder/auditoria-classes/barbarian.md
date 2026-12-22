@@ -16,7 +16,7 @@ pg. 60, Pathfinder #202 pp. 70–71). Casos de regressão em `scripts/builder-ca
 | Equipamento | Barbarian Kit (Player Core 2 pg. 277): itens, opções e preço; machado e punho em 1, 7, 13 e 15 | Certo |
 | Companheiros | A classe não dá nenhum | Não se aplica |
 | Arquétipo | Dedicação, Instinct Ability, Juggernaut's Fortitude e Resiliency num Fighter e num Wizard | 3 erros corrigidos |
-| Detalhes e ficha | `sheet.build` com golpes, deslocamento, resistências e características | Certo; ver a Fúria na Ficha em aberto |
+| Detalhes e ficha | `sheet.build` com golpes, deslocamento, resistências e características | Certo; a Ficha calcula a Fúria pelo instinto (`character-viewer/rage.ts`, casos no `check-rolls`) |
 
 ## Erros corrigidos
 
@@ -42,8 +42,7 @@ da de `engine/barbarian.ts`, e o caso do instinto Animal compara as duas.
 
 ## Fica em aberto
 
-- **A Ficha só conhece a Fúria básica** (`character-viewer/rage.ts`): +2 para todo instinto. Titan Mauler e Raging Resistance são
-  presos a um personagem pelo nome, com o tipo de dano fixo. Conserto: ler o instinto e a escolha de `specials`.
+- **Fury, Superstition e Elemental** resistem pela origem do dano, que a Ficha não sabe: a Raging Resistance deles fica só no aviso.
 - **Animal Skin em Fúria** (+2 ou +3 de item na CA, DES máx. +3): situacional, fica no aviso do talento.
 - **A arma grátis do Giant** entra à mão em Equipamento, como recebida; o tamanho Large da arma não é modelado.
 - **A teia do instinto Animal (Spider)** não causa dano: fica na dica da opção, sem golpe.

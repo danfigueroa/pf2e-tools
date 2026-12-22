@@ -41,7 +41,6 @@ modificação, Explode nem Overdrive, e isso já estava certo.
 
 ## Fica em aberto
 
-- **Ficha Virtual, bônus de investigação:** o Pursue a Lead soma sempre +1; no 9º (Investigator Expertise) é +2 (Player Core 2 pg. 100).
 - **Ficha Virtual, Takedown Expert:** as armas de clava de uma mão não contam para o Devise a Stratagem (Player Core 2 pg. 107).
 - **Investigator's Stratagem (arquétipo):** a Ficha não oferece o Devise a Stratagem, de propósito: ela somaria a INT, e por ele a INT não entra.
 - **Basic Modification com o constructo:** a inovação Construct não pede a modificação.
