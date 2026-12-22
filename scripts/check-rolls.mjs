@@ -331,6 +331,16 @@ const raging = (titan = true) => rage.withRage(NO_MODIFIERS, rage.activeRage({ a
 const flatOf = (strike, mods, o = {}) => strikes.planStrike(party.brukuthur, strike, mods, opts(o)).weapon.flat
 eq(flatOf(axeStrike, NO_MODIFIERS), axe.damageBonus, 'Sem Fúria o dano é o da ficha')
 eq(flatOf(axeStrike, raging()), axe.damageBonus + 10, 'Greataxe Grande em Fúria soma +10')
+// Ficha publicada pelo Criador: o instinto vem como "Giant", sem o "Instinct" do Pathbuilder.
+{
+    const built = { ...party.brukuthur, specials: party.brukuthur.specials.map((x) => (x === 'Giant Instinct' ? 'Giant' : x)) }
+    ok(built.specials.includes('Giant') && !built.specials.includes('Giant Instinct'), 'Ficha do Criador: instinto "Giant"')
+    const builtSpec = rage.rageSpec(built)
+    eq(JSON.stringify(builtSpec), JSON.stringify(spec), 'A Fúria é a mesma na ficha do Criador e na do Pathbuilder')
+    const mods = rage.withRage(NO_MODIFIERS, rage.activeRage({ active: true, titan: true }, builtSpec))
+    eq(strikes.planStrike(built, strikes.weaponStrike(built, axe, GEAR.Greataxe), mods, opts()).weapon.flat, axe.damageBonus + 10, 'Ficha do Criador: Greataxe Grande em Fúria soma +10')
+    eq(rage.rageSpec({ ...built, specials: built.specials.filter((x) => x !== 'Giant') }).titan, null, 'Sem o instinto Giant não há Titan Mauler')
+}
 eq(flatOf(axeStrike, raging(false)), axe.damageBonus + 2, 'Arma Grande guardada: a Fúria volta a +2')
 eq(flatOf(axeStrike, raging(), { mode: 'thrown' }), axe.damageBonus, 'Arremessada não é Golpe corpo a corpo: sem Fúria')
 const agileSword = { ...axe, name: 'Shortsword', extraDamage: [] }

@@ -298,7 +298,8 @@ O custo vem da **própria AON** (`actions`, `traits`, `trigger`, `frequency`, e 
   encerrar tira só o que a Fúria deu, `granted`; nova Fúria em 1 min não dá). +2 corpo a corpo, metade com ágil. Dano viaja
   como **regra** (`ConditionModifiers.rage` + `meleeBonusParts`), não número. Titan Mauler (`GIANT_BARBARIANS`, por nome):
   +6/+10/+18 com arma Grande e Desajeitado 1 **permanente enquanto a empunha** (derivado; decisão do usuário), interruptor
-  `titan`. Raging Resistance só para Giant catalogado. Fim por inconsciência/encontro não é automático.
+  `titan`. O instinto vem como `Giant` (Criador) ou `Giant Instinct` (Pathbuilder): aceite os dois, senão somem o dano, o
+  Desajeitado e a resistência. Raging Resistance só para Giant catalogado. Fim por inconsciência/encontro não é automático.
 - **Magus** (`magus.ts`, `MagusBar`, campo `magus`): Arcane Cascade (+1/+2/+3 por especialização, tipo escolhido pelo
   jogador, só corpo a corpo, `planStrike` `key: 'arcane-cascade'`); Laughing Shadow (3/5/7 com o chip desprevenido).
   **Spellstrike** (`SpellstrikePanel`, `spellstrike.ts`): magias de **qualquer bloco** (inclui Mythic Magic, que gasta Ponto

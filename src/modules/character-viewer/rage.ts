@@ -105,11 +105,14 @@ export interface RageSpec {
 const hasSpecial = (build: BuildInfo, name: string) =>
     (build.specials ?? []).some((s) => String(s).trim().toLowerCase() === name.toLowerCase())
 
+/** O instinto Giant: "Giant" no Criador (o nome da opção na AON), "Giant Instinct" no Pathbuilder. */
+const hasGiantInstinct = (build: BuildInfo) => hasSpecial(build, 'Giant') || hasSpecial(build, 'Giant Instinct')
+
 /** `null` = não é uma ficha com Fúria. */
 export function rageSpec(build: BuildInfo): RageSpec | null {
     if (!hasSpecial(build, 'Rage')) return null
     const con = abilityMod(build.abilities.con)
-    const giant = hasSpecial(build, 'Giant Instinct')
+    const giant = hasGiantInstinct(build)
         ? GIANT_BARBARIANS.find((e) => e.character(build)) ?? null
         : null
 

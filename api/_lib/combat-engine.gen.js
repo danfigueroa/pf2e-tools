@@ -2555,10 +2555,11 @@ var GIANT_BARBARIANS = [
   { character: nameStarts("brukuthur"), weapons: ["Greataxe"], energy: "fire" }
 ];
 var hasSpecial = (build, name) => (build.specials ?? []).some((s) => String(s).trim().toLowerCase() === name.toLowerCase());
+var hasGiantInstinct = (build) => hasSpecial(build, "Giant") || hasSpecial(build, "Giant Instinct");
 function rageSpec(build) {
   if (!hasSpecial(build, "Rage")) return null;
   const con = abilityMod(build.abilities.con);
-  const giant = hasSpecial(build, "Giant Instinct") ? GIANT_BARBARIANS.find((e) => e.character(build)) ?? null : null;
+  const giant = hasGiantInstinct(build) ? GIANT_BARBARIANS.find((e) => e.character(build)) ?? null : null;
   const titanDamage = hasSpecial(build, "Greater Weapon Specialization") ? 18 : build.level >= 7 ? 10 : 6;
   const resist = {};
   if (giant && hasSpecial(build, "Raging Resistance")) {
