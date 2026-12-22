@@ -749,8 +749,10 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         const forced = sanctification?.required && sanctification.options.length === 1
             && (deityFeature || has.has('cleric dedication') || has.has('champion dedication')) ? sanctification.options[0] : undefined
         const chosenFont = state.choices['class-divine-font']
-        const font = !has.has('divine font') || !data?.font ? undefined : data.font.length === 1 ? data.font[0]
-            : chosenFont && 'value' in chosenFont && data.font.includes(chosenFont.value) ? chosenFont.value : undefined
+        const pickedFont = chosenFont && 'value' in chosenFont ? chosenFont.value : undefined
+        // Divindade da mesa não tem dados de culto: vale a fonte que o jogador escolheu.
+        const font = !has.has('divine font') ? undefined : !data?.font ? (customDeity ? pickedFont : undefined) : data.font.length === 1 ? data.font[0]
+            : pickedFont && data.font.includes(pickedFont) ? pickedFont : undefined
         const simple = favored.length ? simplicityApplies(favored, rules) : 'unknown'
         const ranks = favored.map((w) => proficiency.attacks[favoredCategory(w, rules)?.category as 'simple'] ?? 0)
         return {
