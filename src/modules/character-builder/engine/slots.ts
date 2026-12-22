@@ -9,6 +9,8 @@
 import { tr } from '../../../i18n'
 import type { BuildState, MesaRules } from '../types'
 import type { RuleEntry } from '../rules/types'
+import { fitsSkills } from './swashbuckler'
+import type { SkillKey } from './types'
 
 export type FeatKind = 'ancestry' | 'class' | 'general' | 'skill' | 'archetype' | 'mythic' | 'paragon'
 
@@ -29,13 +31,15 @@ export interface FeatSlot {
     elements?: string[]
     /** Impulso de um elemento só: o composto não serve. */
     noComposite?: boolean
+    /** Só talento de uma destas perícias (Stylish Tricks). */
+    skills?: SkillKey[]
 }
 
-/** O traço, o elemento e a proibição de composto que a vaga pede; vaga comum aceita qualquer um. */
-export function fitsSlotTraits(feat: RuleEntry, slot: Pick<FeatSlot, 'trait' | 'elements' | 'noComposite'>): boolean {
+/** O traço, o elemento, a perícia e a proibição de composto que a vaga pede; vaga comum aceita qualquer um. */
+export function fitsSlotTraits(feat: RuleEntry, slot: Pick<FeatSlot, 'trait' | 'elements' | 'noComposite' | 'skills'>): boolean {
     const traits = (feat.traits ?? []).map((t) => t.toLowerCase())
     return (!slot.trait || traits.includes(slot.trait)) && (!slot.elements || slot.elements.some((e) => traits.includes(e)))
-        && !(slot.noComposite && traits.includes('composite'))
+        && !(slot.noComposite && traits.includes('composite')) && fitsSkills(feat, slot.skills)
 }
 
 /**

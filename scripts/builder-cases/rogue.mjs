@@ -170,7 +170,7 @@ export default [
             const speed = async (level) => (await rogue(lab, 'Thief', { level, choices: { ...await style('Rascal'), 'class-feat-4': await feat(lab, 'Finishing Precision', list), 'class-feat-8': await feat(lab, "Swashbuckler's Speed", list) } })).compiled
             const before = await speed(7), after = await speed(8)
             lab.assert.equal(after.stats.speed.total - before.stats.speed.total, 5)
-            lab.assert.ok(after.warnings.some((w) => /^Finishing Precision/.test(w.message)))
+            lab.assert.ok(after.warnings.some((w) => /^Precise Strike.*1d6/.test(w.message)))
         },
     },
     {

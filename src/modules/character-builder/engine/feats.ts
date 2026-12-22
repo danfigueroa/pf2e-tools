@@ -22,7 +22,7 @@ import { featOptions } from './featureChoices'
 import { dedicationInstinct } from './barbarian'
 import { fitsSlot, fitsSlotTraits, isDailySlot, type FeatKind, type FeatSlot } from './slots'
 import { effectMessage, silentEffect } from './warnText'
-import { SAVE_LABEL } from './skills'
+import { SAVE_LABEL, SKILL_LABEL } from './skills'
 import { SKILL_KEYS, type Rank, type RulesIndex, type SkillKey, type Warning } from './types'
 
 export interface ChildSlot {
@@ -368,8 +368,10 @@ const FEAT_NOTES: Record<string, string> = {
         'the second deity is not in the Builder; note its domain (Cloistered Cleric) or the second favored weapon (Warpriest) (Gods & Magic pg. 105).'),
     'feat:feat-7510': tr('os dois espaços de creed (2º rank; 3º no 10º nível; 4º no 14º) e as magias deles não entram na conta; anote-os (Divine Mysteries pg. 274).',
         'the two creed spell slots (2nd rank; 3rd at 10th level; 4th at 14th) and their spells are not counted; note them (Divine Mysteries pg. 274).'),
-    'feat:feat-6235': tr('o dano do precise strike (com panache, 1 de precisão; no finisher, 1d6) não entra nos golpes; some-o em jogo (Player Core 2 pg. 182).',
-        'the precise strike damage (1 precision with panache; 1d6 on a finisher) is not added to your Strikes; add it in play (Player Core 2 pg. 182).'),
+    'feat:feat-6146': tr('com panache, você tem escalada e natação iguais à metade do Deslocamento; a ficha não os lista (Player Core 2 pg. 165).',
+        'while you have panache, you have climb and swim Speeds equal to half your land Speed; the sheet does not list them (Player Core 2 pg. 165).'),
+    'feat:feat-6183': tr('você fica acelerado (quickened) para sempre, com uma ação extra só para ação com bravado; a Ficha não marca isso (Player Core 2 pg. 169).',
+        'you are permanently quickened, with an extra action only for bravado actions; the sheet does not track it (Player Core 2 pg. 169).'),
     'feat:feat-4654': tr('a armadura de 2 de Volume ou mais conta como 1 a menos; o total do Equipamento não desconta (Player Core pg. 116).',
         'armor of 2 Bulk or higher counts as 1 Bulk lighter; the Equipment total does not subtract it (Player Core pg. 116).'),
     'feat:feat-9070': tr('escolha uma magia do seu livro que sirva para o Spellstrike, até o maior rank dos seus espaços, e anote-a: o Criador não a pede (Impossible Magic pg. 22).',
@@ -712,6 +714,7 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
         if (!fitsSlot(entry, slot.kind, { className: ctx.className, ancestryTraits: ctx.ancestryTraits, archetypes: archetypesAt(slot.level) }) || !fitsSlotTraits(entry, slot)) {
             warnings.push({ code: 'WRONG_SLOT', level: 'warn', ref: slot.key, message: isDailySlot(slot.key)
                 ? tr(`${entry.name} não é talento de Fighter e não cabe em ${slot.label}.`, `${entry.name} is not a fighter feat and doesn't fit ${slot.label}.`)
+                : slot.skills && fitsSlot(entry, 'skill', { ancestryTraits: [] }) ? tr(`${slot.label}: ${entry.name} não é talento de ${slot.skills.map((s) => SKILL_LABEL[s]).join(' nem de ')}.`, `${slot.label}: ${entry.name} is not a feat for ${slot.skills.map((s) => SKILL_LABEL[s]).join(' or ')}.`)
                 : tr(`${entry.name} não é ${slot.label.toLowerCase()}.`, `${entry.name} is not a ${slot.label.toLowerCase()}.`) })
         }
         const before = seen.get(entry.id)

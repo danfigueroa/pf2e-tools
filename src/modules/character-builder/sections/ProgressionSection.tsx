@@ -51,6 +51,9 @@ const NAMED_OPTIONS: Record<string, string> = {
 /** Exemplar da linhagem Draconic sem dragão próprio: o da tradição (Player Core 2 pg. 150). */
 const EXEMPLARS: Record<string, string> = { arcane: tr('Arcano', 'Arcane'), divine: tr('Divino', 'Divine'), occult: tr('Oculto', 'Occult'), primal: tr('Primal', 'Primal') };
 
+/** Nome da vaga: a da característica que a abre (Combat Flexibility, Stylish Tricks) ou o tipo do talento. */
+const slotTitle = (slot: FeatSlot): string => (slot.maxLevel ? `${slot.label} (≤ ${slot.maxLevel})`
+  : slot.skills ? `${featKindLabel(slot.kind)} · ${slot.label} (${slot.skills.map((s) => skillRefLabel(`skill:${s}`)).join(tr(' ou ', ' or '))})` : featKindLabel(slot.kind));
 /** Rótulo de opção de ChoiceSet: o Foundry manda chave de tradução ("PF2E.SavesWill"); o valor é mais legível. */
 function optionLabel(o: { value: string; label: string }): string {
   if (NAMED_OPTIONS[o.value] && (o.label === o.value || o.label.startsWith('PF2E.'))) return NAMED_OPTIONS[o.value];
@@ -210,7 +213,7 @@ export function ProgressionSection(props: ProgressionProps) {
       if (saved && !entries.some((e) => e.id === saved.id)) entries.push(saved);
       const canBrowse = !slot.requiredFeat && !slot.trait && (slot.kind === 'class' || slot.kind === 'archetype') && core.archetypes.some((a) => (a.level ?? Infinity) <= cap);
       return (
-        <ContentPicker open title={`${slot.maxLevel ? `${slot.label} (≤ ${slot.maxLevel})` : featKindLabel(slot.kind)} — ${tr(`nível ${slot.level}`, `level ${slot.level}`)}`}
+        <ContentPicker open title={`${slotTitle(slot)} — ${tr(`nível ${slot.level}`, `level ${slot.level}`)}`}
           subtitle={subtitle(slot.level)} entries={entries}
           value={value} onPick={(id) => pickFeat(slot.key, id)} onClose={() => setPicking(null)}
           mesaRules={mesaRules} prereq={(e) => compiled.featEligibility(slot.key, slot.level, e)} note={takenNote(slot.key)}
@@ -319,7 +322,7 @@ export function ProgressionSection(props: ProgressionProps) {
             const listedBy = taken?.entry.feat?.archetype ?? [];
             const archetype = listedBy.find((a) => dedicationLevels.has(ruleListSlug(a))) ?? (taken?.entry.traits?.some((t) => /^archetype$/i.test(t)) ? listedBy[0] : undefined);
             const Icon = featIcons[slot.kind];
-            const kicker = slot.maxLevel ? `${slot.label} (≤ ${slot.maxLevel})` : featKindLabel(slot.kind);
+            const kicker = slotTitle(slot);
             const why = bad ? (
               <><WarnIcon sx={{ fontSize: 14, color: status.warning }} />
                 {taken!.prereq.result === 'fail'

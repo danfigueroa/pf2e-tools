@@ -27,6 +27,7 @@ import { tr } from '../../../i18n'
 import type { BuildState, InventoryEntry } from '../types'
 import { simplicityDie } from './favoredWeapon'
 import { sneakAttackDice } from './rogue'
+import { preciseStrikeDamage } from './swashbuckler'
 import type { RuleEntry } from '../rules/types'
 import type { AttributeKey, Rank, RulesIndex, Stat, Warning } from './types'
 
@@ -420,6 +421,8 @@ export function compileEquipment(state: BuildState, rules: RulesIndex, ctx: {
         const sneak = sneakAttackDice(features, ctx.level, { ranged, finesse, agile: low.includes('agile'), category, die,
             favored: (ctx.favoredWeapons ?? []).some((f) => f.toLowerCase() === base.name.toLowerCase()) })
         if (sneak) extraDamage.push(sneak)
+        const precise = preciseStrikeDamage(features, ctx.level, { ranged, finesse, agile: low.includes('agile'), thrown: low.includes('thrown') })
+        if (precise) extraDamage.push(precise)
         for (const extra of inv?.weapon?.extraDamage ?? []) if (!extraDamage.includes(extra)) extraDamage.push(extra)
         const matEntry = inv?.material ? rules.get(inv.material.id) : undefined
         const material = matEntry ? (inv?.material?.grade ? `${matEntry.name} (${GRADE_LABEL[inv.material.grade]})` : matEntry.name) : undefined

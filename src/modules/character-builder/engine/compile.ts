@@ -20,6 +20,7 @@ import { backgroundLoreChoice, compileSkills, featLoreGrant, subclassSkill, type
 import { adoptedAncestries, versatileParent } from './ancestryAccess'
 import { DEADLY_SIMPLICITY, favoredCategory, favoredWeapons, isDeadlySimplicity, SIMPLICITY_GRANTS, simplicityApplies } from './favoredWeapon'
 import { archetypeFamily, compileFeats, featHistory, ownedPredicate, rankTarget, rulesOf, skillPathFlag, skillPathOptions, slugOf, type TakenFeat } from './feats'
+import { markStylishTricks, STYLISH_TRICKS, swashbucklerNotes, vivaciousSpeed } from './swashbuckler'
 import { ELDRITCH_TRICKSTER, SKILL_MASTERY, SWASHBUCKLERS_SPEED, TRICKSTER_DEDICATION } from './rogue'
 import type { PrereqContext } from './prereqs'
 import { bloodlineSkills, sorcererNotes, variableGiftNote } from './bloodlineGifts'
@@ -673,6 +674,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             `${name} (${source}) is on, but the Builder doesn't calculate it: numbers come out without it.`) })
     }
     const slots = featSlots(cls, flags, [...featureFeatSlots(featureCtx), ...(cls?.name === 'Fighter' ? flexibilitySlots(state.choices) : [])])
+    if (cls?.class?.features?.some((f) => f.id === STYLISH_TRICKS)) markStylishTricks(slots, subclassTrained.map((t) => t.ref.replace(/^skill:/, '')))
     const dedicationSlot = slots.find((s) => s.key === 'class-feat-2')
     if (dedicationSlot && spec) {
         dedicationSlot.requiredFeat = spec.dedication
@@ -1139,6 +1141,8 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         ...classChoices.filter((x) => x.chosen && x.level <= level).map((x) => (rules.get(x.chosen)?.name ?? '').toLowerCase()),
         ...(feats.taken.some((t) => t.level <= level && !t.limited && D6_FIST.has(t.entry.name.toLowerCase())) ? ['powerful fist'] : []),
         ...(feats.taken.some((t) => t.level <= level && t.entry.aon?.id === 'feat-5094') ? ['sneak attacker'] : []),
+        // Mudam o alcance do Precise Strike ou o dão a quem é de outra classe (Player Core 2 pp. 163 e 182).
+        ...feats.taken.filter((t) => t.level <= level && /^(flying blade|finishing precision)$/i.test(t.entry.name)).map((t) => t.entry.name.toLowerCase()),
     ]
     if (Object.keys(weaponRanks).length) proficiency.weapons = { ...weaponRanks }
     // MartialProficiency por traço ("item:trait:monk" e simples ou marcial): Monastic Weaponry (Player Core 2 pg. 118) e as
@@ -1394,6 +1398,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         ...(unarmored && reached(/^incredible movement$/i) ? [part('Incredible Movement', incredibleMovement(level))] : []),
         ...(unarmored && feats.taken.some((t) => t.entry.id === MONK_MOVES && t.level <= level) ? [part('Monk Moves', 10)] : []),
         ...(feats.taken.some((t) => t.entry.id === SWASHBUCKLERS_SPEED && t.level <= level) ? [part("Swashbuckler's Speed", 5)] : []),
+        ...(reached(/^vivacious speed$/i) ? [part('Vivacious Speed', vivaciousSpeed(level).always)] : []),
     ].sort((a, b) => b.value - a.value).slice(0, 1)
     const stats: Compiled['stats'] = {
         hp: stat([...hpParts, ...(adjust.hp ? [part(tr('Ajuste', 'Adjustment'), adjust.hp)] : []), ...(feats.mods.hp ? [part(tr('Talentos', 'Feats'), feats.mods.hp)] : []),
@@ -1412,6 +1417,15 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             ...statusSpeed,
             ...(equipment.armor?.speedPenalty ? [part(tr('Armadura', 'Armor'), equipment.armor.speedPenalty)] : []),
             ...(adjust.speed ? [part(tr('Ajuste', 'Adjustment'), adjust.speed)] : [])]),
+    }
+    const swashbuckler = cls?.name === 'Swashbuckler'
+    if (swashbuckler || has.has('swashbuckler dedication')) {
+        const always = statusSpeed[0]?.value ?? 0
+        const panache = swashbuckler ? vivaciousSpeed(level).panache : has.has("swashbuckler's speed") ? 10 : 5
+        const base = stats.speed.total
+        for (const message of swashbucklerNotes(new Set(strikeFeatures), level, { now: base, panache: base - always + Math.max(always, panache) })) {
+            warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: 'class', message })
+        }
     }
     // Light mortar do Munitions Master (Battlecry! pg. 64): CA e CD do Launch são a CD de classe; PV 10 + (2 + INT) por nível;
     // Dureza 5/10/15/20 no 1º/5º/10º/15º; Reflexos e Fortitude treinados (expert no 10º, mestre no 15º) pela INT; 2d6 e mais

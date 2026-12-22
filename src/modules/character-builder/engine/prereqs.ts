@@ -4,6 +4,7 @@ import { tr } from '../../../i18n'
 import { RETYPES_RAGE } from './barbarian'
 import { animalLine, familiarSource } from './companionSources'
 import { SAVE_LABEL, SKILL_LABEL } from './skills'
+import { preciseStrike } from './swashbuckler'
 import { SKILL_KEYS, type AttributeKey, type Rank, type SkillKey } from './types'
 
 export type PrereqResult = 'ok' | 'fail' | 'unknown'
@@ -335,6 +336,11 @@ function evalOne(raw: string, ctx: PrereqContext): PrereqPart {
     // "sneak attack 2d6" (Analyze Weakness, Player Core pg. 172): os dados do Rogue; o Sneak Attacker fica num só (pg. 221).
     const sneak = /^sneak attack (\d)d6$/.exec(lower)
     if (sneak && ctx.className) return ctx.className === 'Rogue' && 1 + [5, 11, 17].filter((l) => ctx.level >= l).length >= Number(sneak[1])
+        ? { text, result: 'ok' } : { text, result: 'fail', reason: tr(`precisa de ${text}`, `needs ${text}`) }
+    // "precise strike" (Flying Blade), "precise strike 6d6" (Lethal Finisher) e "vivacious speed" (Player Core 2 pp. 158, 163 e
+    // 169): do Swashbuckler; o Finishing Precision do arquétipo dá o precise strike, parado em 1d6 (pg. 182).
+    const precise = /^precise strike(?: (\d)d6)?$/.exec(lower)
+    if ((precise || lower === 'vivacious speed') && ctx.className) return precise && (preciseStrike(ctx.has, ctx.level) ?? 0) >= Number(precise[1] ?? 1)
         ? { text, result: 'ok' } : { text, result: 'fail', reason: tr(`precisa de ${text}`, `needs ${text}`) }
     // Instinto é só do Barbarian: sem a classe nem a dedicação, reprova.
     if (sub?.[2] === 'instinct' && ctx.className && ctx.className !== 'Barbarian' && !ctx.has.has('barbarian dedication')) return { text, result: 'fail', reason: tr(`precisa de ${text}`, `needs ${text}`) }
