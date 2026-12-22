@@ -1,0 +1,270 @@
+// Escolhas que o texto de uma característica de classe pede e que não são a subclasse: a bênção do Champion, as
+// modificações do Inventor, o método do Necromancer, o portão do Kineticist… Sem entrada aqui (ou em `classChoices.ts`),
+// a característica aparece como "automática" e a escolha não existe em lugar nenhum.
+import { tr } from '../../../i18n'
+import type { RuleEntry } from '../rules/types'
+import type { BuildState } from '../types'
+import type { ClassChoiceSlot } from './classChoices'
+import type { FeatSlot } from './slots'
+import type { Rank, RulesIndex } from './types'
+
+export interface FeatureOption {
+    value: string
+    /** Nome da regra, em inglês como no catálogo: é o que a ficha publicada e os pré-requisitos leem. */
+    name: string
+    label: string
+    /** O que a opção faz, em uma linha. */
+    hint?: string
+}
+
+export interface FeatureChoice {
+    key: string
+    level: number
+    label: string
+    options: FeatureOption[]
+    chosen?: string
+    /** De onde ler as opções por extenso. */
+    read: { name: string; id?: string }
+    /** Prefixo na ficha ("Implement Adept: Weapon"); sem ele, vai só o nome da opção. */
+    prefix?: string
+}
+
+type Choices = BuildState['choices']
+const valueOf = (choices: Choices, key: string) => { const raw = choices[key]; return raw && 'value' in raw ? raw.value : undefined }
+const slugOf = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+
+/* ---------- Champion ---------- */
+
+/** Blessing of the Devoted (Player Core 2 pg. 86). */
+export const BLESSINGS: FeatureOption[] = [
+    { value: 'armament', name: 'Blessed Armament', label: 'Blessed Armament', hint: tr(
+        'Uma arma ganha o efeito de especialização crítica e uma runa: fearsome, ghost touch, returning, shifting ou vitalizing. Arma e runa mudam nas preparações diárias.',
+        'One weapon gains its critical specialization effect and a rune: fearsome, ghost touch, returning, shifting, or vitalizing. You can change both during daily preparations.') },
+    { value: 'shield', name: 'Blessed Shield', label: 'Blessed Shield', hint: tr(
+        'Nas suas mãos, o escudo tem a runa reinforcing do seu nível; se já tem, a Dureza sobe 1.',
+        'In your hands, a shield has the reinforcing rune for your level; if it already does, its Hardness increases by 1.') },
+    { value: 'swiftness', name: 'Blessed Swiftness', label: 'Blessed Swiftness', hint: tr(
+        '+5 pés de Deslocamento (status), ou para a montaria; aliados na aura têm +2 nas defesas contra reações ao movimento deles.',
+        '+5-foot status bonus to Speed, or to your mount; allies in your aura get +2 to defenses against reactions triggered by their movement.') },
+]
+
+/* ---------- Inventor ---------- */
+
+const RESTRICTION: Record<string, string> = {
+    power: tr('só Power Suit', 'Power Suit only'), subterfuge: tr('só Subterfuge Suit', 'Subterfuge Suit only'),
+    ranged: tr('só à distância', 'ranged only'), melee: tr('só corpo a corpo', 'melee only'), simple: tr('só arma simples', 'simple weapon only'),
+    onehand: tr('só arma de uma mão', 'one-handed weapon only'), thrown: tr('só de arremesso', 'thrown only'),
+}
+const mods = (...list: (string | [string, string])[]): FeatureOption[] => list.map((m) => {
+    const [name, only] = typeof m === 'string' ? [m, ''] : m
+    return { value: slugOf(name), name, label: only ? `${name} (${RESTRICTION[only]})` : name }
+})
+type Tier = 'initial' | 'breakthrough' | 'revolutionary'
+/** Modificações por inovação (Guns & Gears Remastered pp. 16–20; Light Mortar, Battlecry! pg. 64). As do constructo ficam em `construct.ts`. */
+const MODIFICATIONS: Record<string, Record<Tier, FeatureOption[]>> = {
+    Armor: {
+        initial: mods('Harmonic Oscillator', 'Metallic Reactance', ['Muscular Exoskeleton', 'power'], 'Otherworldly Protection', 'Phlogistonic Regulator', 'Speed Boosters', ['Subtle Dampeners', 'subterfuge']),
+        breakthrough: mods('Antimagic Plating', ['Camouflage Pigmentation', 'subterfuge'], 'Dense Plating', 'Enhanced Resistance', ['Heavy Construction', 'power'], 'Hyper Boosters', 'Layered Mesh', 'Tensile Absorption'),
+        revolutionary: mods('Automated Impediments', 'Energy Barrier', 'Incredible Resistance', ['Multisensory Mask', 'subterfuge'], ['Perfect Fortification', 'power'], 'Physical Protections', 'Rune Capacity'),
+    },
+    Weapon: {
+        initial: mods(['Blunt Shot', 'ranged'], ['Complex Simplicity', 'simple'], ['Dynamic Weighting', 'onehand'], ['Entangling Form', 'melee'], ['Hampering Spikes', 'melee'], ['Hefty Composition', 'melee'],
+            'Modular Head', ['Pacification Tools', 'melee'], ['Razor Prongs', 'melee'], 'Segmented Frame', 'Advanced Design'),
+        breakthrough: mods(['Advanced Rangefinder', 'ranged'], ['Aerodynamic Construction', 'melee'], ['Inconspicuous Appearance', 'melee'], ['Integrated Gauntlet', 'onehand'], 'Manifold Alloy', ['Rope Shot', 'ranged'], ['Tangle Line', 'thrown']),
+        revolutionary: mods('Attack Refiner', 'Deadly Strike', 'Enhanced Damage', ['Extensible Weapon', 'melee'], 'Impossible Alloy', 'Momentum Enhancer', ['Omnirange Stabilizers', 'ranged'], 'Rune Capacity'),
+    },
+    'Light Mortar': {
+        initial: mods('Contained Shrapnel', 'Enhanced Shrapnel', 'Spring-Loaded'),
+        breakthrough: mods('Blanching Chamber', 'Earthbreaker', 'Narrow Blast'),
+        revolutionary: mods('Enhanced Damage', 'Impossible Alloy', 'Precise Blast'),
+    },
+}
+/** Offensive Boost (Guns & Gears Remastered pg. 15). O do constructo fica com ele, em Companheiros. */
+const OFFENSIVE_BOOSTS: FeatureOption[] = ([
+    ['Chill', tr('frio', 'cold')], ['Ignition', tr('fogo', 'fire')], ['Jolt', tr('eletricidade', 'electricity')], ['Momentum', tr('contundente', 'bludgeoning')],
+    ['Saws', tr('cortante', 'slashing')], ['Spike', tr('perfurante', 'piercing')], ['Vitriol', tr('ácido', 'acid')],
+] as const).map(([name, type]) => ({ value: slugOf(name), name: `Offensive Boost: ${name}`, label: `${name} (${type})` }))
+
+const innovationOf = (choices: Choices, rules: RulesIndex) => { const raw = choices['class-choice:innovation']; return raw && 'id' in raw ? rules.get(raw.id) : undefined }
+const MODIFICATION_KEYS: [Tier, string][] = [['initial', 'class-choice:feature-modification-initial'], ['breakthrough', 'class-choice:feature-modification-breakthrough'], ['revolutionary', 'class-choice:feature-modification-revolutionary']]
+
+/* ---------- Kineticist (Rage of Elements pp. 13–14) ---------- */
+
+const JUNCTIONS: [string, string, string][] = [
+    ['critical', 'Critical Blast', tr('Explosão crítica', 'Critical blast')], ['resistance', 'Elemental Resistance', tr('Resistência elemental', 'Elemental resistance')],
+    ['impulse', 'Impulse Junction', tr('Junção de impulso', 'Impulse junction')], ['aura', 'Aura Junction', tr('Junção de aura', 'Aura junction')],
+    ['skill', 'Skill Junction', tr('Junção de perícia', 'Skill junction')],
+]
+const THRESHOLD = /gate's threshold$/i
+const thresholdKey = (level: number) => `class-choice:feature-threshold-${level}`
+export const GATE_KEY = 'class-choice:feature-gate'
+
+/** Níveis em que a classe ganha um Gate's Threshold. */
+const thresholds = (cls: RuleEntry) => (cls.class?.features ?? []).filter((f) => THRESHOLD.test(f.name)).map((f) => f.level)
+
+/** Mais elementos: o segundo do portão duplo e um a cada "Fork the Path". */
+export function elementSlots(cls: RuleEntry | undefined, choices: Choices, options: RuleEntry[]): ClassChoiceSlot[] {
+    if (cls?.name !== 'Kineticist') return []
+    const list = options.filter((o) => o.type === 'element')
+    const slot = (n: number, level: number): ClassChoiceSlot => ({ key: `class-choice:element:${n}`, type: 'element', level, counted: true, options: list,
+        label: level === 1 ? tr('Segundo elemento', 'Second element') : tr('Elemento novo', 'New element') })
+    return [
+        ...(valueOf(choices, GATE_KEY) === 'dual' ? [slot(2, 1)] : []),
+        ...thresholds(cls).filter((l) => valueOf(choices, thresholdKey(l)) === 'fork').map((l) => slot(l, l)),
+    ]
+}
+
+/* ---------- Tabela por classe ---------- */
+
+export interface FeatureContext {
+    cls: RuleEntry | undefined
+    choices: Choices
+    classChoices: (ClassChoiceSlot & { chosen?: string })[]
+    rules: RulesIndex
+}
+
+export function featureChoices({ cls, choices, classChoices, rules }: FeatureContext): FeatureChoice[] {
+    if (!cls) return []
+    const out: FeatureChoice[] = []
+    const feature = (re: RegExp) => (cls.class?.features ?? []).find((f) => re.test(f.name))
+    const add = (re: RegExp, key: string, options: FeatureOption[], over: Partial<FeatureChoice> = {}) => {
+        const f = feature(re)
+        if (!f || !options.length) return
+        out.push({ key, level: f.level, label: f.name, options, chosen: valueOf(choices, key), read: { name: f.name, id: f.id }, ...over })
+    }
+    const without = (options: FeatureOption[], used: (string | undefined)[]) => options.filter((o) => !used.includes(o.value))
+
+    if (cls.name === 'Champion') add(/^blessing of the devoted$/i, 'class-choice:feature-blessing', BLESSINGS)
+
+    // Voice of Nature (Player Core pg. 122): o talento escolhido entra como concedido.
+    if (cls.name === 'Druid') add(/^voice of nature$/i, 'class-choice:feature-voice-of-nature', [
+        { value: 'animal', name: 'Voice of Nature: Animal Empathy', label: 'Animal Empathy', hint: tr('Fala com animais e pode fazer Request.', 'You can communicate with animals and Request from them.') },
+        { value: 'plant', name: 'Voice of Nature: Plant Empathy', label: 'Plant Empathy', hint: tr('Fala com plantas e pode fazer Request.', 'You can communicate with plants and Request from them.') },
+    ])
+
+    // Fatal Method (Impossible Magic pp. 27 e 29).
+    if (cls.name === 'Necromancer') add(/^fatal method$/i, 'class-choice:feature-fatal-method', [
+        { value: 'puppeteer', name: 'Puppeteer', label: 'Puppeteer', hint: tr('Ação Consume Thrall (recupera 1 Ponto de Foco por dia) e um thrall a mais por create thrall.', 'Consume Thrall action (regain 1 Focus Point per day) and one extra thrall when you cast create thrall.') },
+        { value: 'reaper', name: 'Reaper', label: 'Reaper', hint: tr('Treino em armas marciais e armadura média (especialista no 11º e no 13º) e Strike grátis depois de create thrall.', 'Trained in martial weapons and medium armor (expert at 11th and 13th) and a free Strike after create thrall.') },
+    ])
+
+    if (cls.name === 'Thaumaturge') {
+        // Dark Archive (Remastered) pg. 31: adept no 7º em um dos dois implementos; o 11º dá ao outro; paragon no 17º em um dos dois.
+        const implementsNow = classChoices.filter((c) => c.type === 'implement' && c.level < 15 && c.chosen)
+            .map((c) => rules.get(c.chosen)).filter((e): e is RuleEntry => !!e).map((e) => ({ value: slugOf(e.name), name: e.name, label: e.name }))
+        add(/^implement adept$/i, 'class-choice:feature-implement-adept', implementsNow, { prefix: 'Implement Adept' })
+        add(/^implement paragon$/i, 'class-choice:feature-implement-paragon', implementsNow, { prefix: 'Implement Paragon' })
+    }
+
+    if (cls.name === 'Inventor') {
+        const innovation = innovationOf(choices, rules)
+        const own = MODIFICATIONS[innovation?.name ?? '']
+        if (own) {
+            const read = { name: innovation!.name, id: innovation!.id }
+            const taken = MODIFICATION_KEYS.map(([, key]) => valueOf(choices, key))
+            const [first, second] = taken
+            // "You can choose an initial modification … instead if you prefer" (pg. 15): o degrau de cima aceita os de baixo.
+            add(/^innovation$/i, MODIFICATION_KEYS[0][1], own.initial, { label: tr('Modificação inicial', 'Initial modification'), read })
+            add(/^breakthrough innovation$/i, MODIFICATION_KEYS[1][1], without([...own.breakthrough, ...own.initial], [first]), { label: tr('Modificação de avanço', 'Breakthrough modification'), read })
+            add(/^revolutionary innovation$/i, MODIFICATION_KEYS[2][1], without([...own.revolutionary, ...own.breakthrough, ...own.initial], [first, second]),
+                { label: tr('Modificação revolucionária', 'Revolutionary modification'), read })
+            if (innovation!.name !== 'Light Mortar') add(/^offensive boost$/i, 'class-choice:feature-offensive-boost', OFFENSIVE_BOOSTS)
+        }
+    }
+
+    if (cls.name === 'Kineticist') {
+        add(/^kinetic gate$/i, GATE_KEY, [
+            { value: 'single', name: 'Single Gate', label: tr('Portão único', 'Single Gate'), hint: tr('Um elemento, dois talentos de impulso dele e a junção de impulso.', 'One element, two of its impulse feats, and its impulse junction.') },
+            { value: 'dual', name: 'Dual Gate', label: tr('Portão duplo', 'Dual Gate'), hint: tr('Dois elementos e um talento de impulso de cada.', 'Two elements and one impulse feat for each.') },
+        ])
+        const used: (string | undefined)[] = []
+        for (const f of (cls.class?.features ?? []).filter((x) => THRESHOLD.test(x.name))) {
+            const key = thresholdKey(f.level)
+            const read = { name: f.name, id: f.id ?? feature(/^gate's threshold$/i)?.id }
+            const chosen = valueOf(choices, key)
+            out.push({ key, level: f.level, label: f.name, chosen, read, options: [
+                { value: 'expand', name: 'Expand the Portal', label: 'Expand the Portal', hint: tr('Um talento de impulso e uma junção de um elemento que você já tem.', 'An impulse feat and a gate junction for an element you already have.') },
+                { value: 'fork', name: 'Fork the Path', label: 'Fork the Path', hint: tr('Um elemento novo e um talento de impulso dele.', 'A new element and one of its impulse feats.') },
+            ] })
+            if (chosen !== 'expand') continue
+            const junction = `class-choice:feature-junction-${f.level}`
+            const options = elementsAt(classChoices, rules, f.level).flatMap((e) => JUNCTIONS
+                // O portão único já começa com a junção de impulso do primeiro elemento.
+                .filter(([id]) => !(id === 'impulse' && valueOf(choices, GATE_KEY) === 'single' && e === elementsAt(classChoices, rules, 1)[0]))
+                .map(([id, name, label]) => ({ value: `${slugOf(e)}-${id}`, name: `${name}: ${e}`, label: `${e}: ${label}` })))
+            if (options.length) out.push({ key: junction, level: f.level, label: tr('Junção do portão', 'Gate junction'), options: without(options, used), chosen: valueOf(choices, junction), read })
+            used.push(valueOf(choices, junction))
+        }
+    }
+    return out
+}
+
+/** Elementos cinéticos (nomes) até o nível, na ordem em que vieram. */
+const elementsAt = (classChoices: FeatureContext['classChoices'], rules: RulesIndex, level: number): string[] => classChoices
+    .filter((c) => c.type === 'element' && c.level <= level && c.chosen).sort((a, b) => a.level - b.level)
+    .flatMap((c) => rules.get(c.chosen)?.name ?? [])
+
+/** Vagas de talento que só existem por uma característica, com o traço que o texto exige. */
+export function featureFeatSlots({ cls, choices, classChoices, rules }: FeatureContext): FeatSlot[] {
+    if (!cls) return []
+    // Evolution Feat (Impossible Magic pg. 63): "You select one evolution feat for your eidolon at 1st level".
+    const evolution = cls.class?.features?.find((f) => /^evolution feat$/i.test(f.name))
+    if (evolution) return [{ key: `evolution-feat-${evolution.level}`, kind: 'class', level: evolution.level, maxLevel: evolution.level, label: evolution.name, trait: 'evolution' }]
+    if (cls.name !== 'Kineticist') return []
+    const slot = (key: string, level: number, elements: string[], plain: boolean): FeatSlot => ({ key, kind: 'class', level, maxLevel: level, trait: 'impulse',
+        label: tr('Talento de impulso', 'Impulse feat'), ...(elements.length ? { elements: elements.map((e) => e.toLowerCase()) } : {}), ...(plain ? { noComposite: true } : {}) })
+    const [first, second] = elementsAt(classChoices, rules, 1)
+    const dual = valueOf(choices, GATE_KEY) === 'dual'
+    return [
+        slot('impulse-feat-1', 1, first ? [first] : [], true),
+        slot('gate-feat-1', 1, dual ? (second ? [second] : []) : first ? [first] : [], true),
+        ...thresholds(cls).map((l) => {
+            const fork = valueOf(choices, thresholdKey(l)) === 'fork'
+            const fresh = classChoices.filter((c) => c.type === 'element' && c.level === l && c.chosen).flatMap((c) => rules.get(c.chosen)?.name ?? [])
+            return slot(`impulse-feat-${l}`, l, fork ? fresh : elementsAt(classChoices, rules, l), fork)
+        }),
+    ]
+}
+
+/** O que a opção escolhida muda na ficha: proficiências e talentos concedidos. */
+export const FEATURE_EFFECTS: Record<string, { proficiencies?: { target: string; rank: Rank; level: number }[]; feat?: string }> = {
+    'class-choice:feature-fatal-method=reaper': { proficiencies: [
+        { target: 'martial', rank: 1, level: 1 }, { target: 'medium', rank: 1, level: 1 }, { target: 'martial', rank: 2, level: 11 }, { target: 'medium', rank: 2, level: 13 }] },
+    'class-choice:feature-voice-of-nature=animal': { feat: 'feat:feat-4709' },
+    'class-choice:feature-voice-of-nature=plant': { feat: 'feat:feat-4711' },
+}
+
+/**
+ * Talentos que repetem uma escolha de característica: Second Blessing (Player Core 2 pg. 97, "different from your first
+ * one"), Devout Blessing (pg. 177) e Manifold Modifications (Guns & Gears Remastered, "another initial modification"). O
+ * catálogo traz a escolha sem saber o que já se tem nem qual é a inovação; a chave e os valores são os dele, para a escolha
+ * já salva continuar valendo.
+ */
+export function featOptions(aon: string | undefined, choices: Choices, rules: RulesIndex): { flag: string; options: FeatureOption[] } | undefined {
+    const native = (flag: string, options: FeatureOption[] = []) => ({ flag, options: options.map((o) => ({ ...o, value: `Compendium.pf2e.classfeatures.Item.${o.name}` })) })
+    if (aon === 'feat-5907') return native('blessing', BLESSINGS.filter((b) => b.value !== valueOf(choices, 'class-choice:feature-blessing')))
+    if (aon === 'feat-6202') return native('divineAlly', BLESSINGS)
+    if (aon === 'feat-3066') {
+        const used = MODIFICATION_KEYS.map(([, key]) => valueOf(choices, key))
+        const own = MODIFICATIONS[innovationOf(choices, rules)?.name ?? '']
+        // O constructo não está na tabela: a modificação dele se escolhe em Companheiros.
+        return native('modification', own?.initial.filter((m) => !used.includes(m.value)))
+    }
+    return undefined
+}
+
+/* ---------- Divine Access (Oracle, Player Core 2 pg. 128) ---------- */
+
+export const DIVINE_ACCESS = 'class-choice:divine-access'
+export const DIVINE_ACCESS_SPELLS = 3
+/** As magias da divindade que entram: todas, se são até três; senão, as escolhidas. */
+export function divineAccessChoices(deity: RuleEntry | undefined, level: number, choices: Choices): FeatureChoice[] {
+    const spells = [...new Set(deity?.deity?.clericSpells ?? [])]
+    if (spells.length <= DIVINE_ACCESS_SPELLS) return []
+    const keys = Array.from({ length: DIVINE_ACCESS_SPELLS }, (_, i) => `class-choice:feature-divine-access-${i + 1}`)
+    return keys.map((key, i) => {
+        const others = keys.filter((k) => k !== key).map((k) => valueOf(choices, k))
+        return { key, level, label: tr(`Divine Access: magia ${i + 1}`, `Divine Access: spell ${i + 1}`), chosen: valueOf(choices, key), read: { name: deity!.name, id: deity!.id },
+            prefix: 'Divine Access', options: spells.map((name) => ({ value: slugOf(name), name, label: name })).filter((o) => !others.includes(o.value)) }
+    })
+}

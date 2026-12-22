@@ -10,7 +10,9 @@ import {
 import { displayFont, gold, greenInk, ink, status } from '../../../theme';
 import { locale, tr } from '../../../i18n';
 import { ContentPicker } from '../components/ContentPicker';
-import { featKindLabel, fitsSlot, type FeatSlot } from '../engine/slots';
+import { featKindLabel, fitsSlot, fitsSlotTraits, type FeatSlot } from '../engine/slots';
+import { FeatureChoiceField } from '../components/FeatureChoiceField';
+import { loadRuleList } from '../rules/loader';
 import type { ChildSlot } from '../engine/feats';
 import { grantInventoryKey, itemMatches } from '../engine/itemPredicate';
 import type { Compiled } from '../engine/types';
@@ -132,8 +134,22 @@ export function ProgressionSection(props: ProgressionProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialSlot, focusNonce]);
 
+  // Divine Access (Oracle): as divindades não vêm no núcleo; a lista baixa quando a vaga abre.
+  const [deities, setDeities] = useState<RuleEntry[] | null>(null);
+  const wantsDeities = picking?.kind === 'classChoice' && compiled.classChoices.some((c) => c.key === picking.key && c.type === 'divine-access');
+  useEffect(() => {
+    if (!wantsDeities || deities) return;
+    let alive = true;
+    void loadRuleList<RuleEntry[]>('core/deities').catch(() => [] as RuleEntry[]).then((all) => { if (alive) setDeities(all.filter((e) => e.type === 'deity')); });
+    return () => { alive = false; };
+  }, [wantsDeities, deities]);
+  const accessDeities = (domains: string[], chosen?: string) => (deities ?? []).filter((d) => d.id === chosen || !domains.length
+    || [...(d.deity?.domains ?? []), ...(d.deity?.alternateDomains ?? [])].some((x) => domains.includes(x.toLowerCase())));
+
   /** Candidatos de um slot pelo tipo e teto de nível. */
   const candidates = (kind: FeatSlot['kind'], cap: number, filter?: ChildSlot['filter']) => feats.filter((f) => {
+    // `feats` traz também magias e itens do personagem: a magia Lay on Hands tem o traço Champion e passava por talento.
+    if (f.type !== 'feat') return false;
     if ((f.level ?? 0) > cap) return false;
     if (filter) {
       const traits = (f.traits ?? []).map((t) => t.toLowerCase());
@@ -176,11 +192,11 @@ export function ProgressionSection(props: ProgressionProps) {
       const value = raw && 'id' in raw ? raw.id : undefined;
       const cap = slot.maxLevel ?? slot.level;
       const belongsToDedication = (e: RuleEntry) => e.feat?.archetype?.some((a) => (dedicationLevels.get(ruleListSlug(a)) ?? Infinity) <= slot.level);
-      const entries = candidates(slot.kind, cap).filter((e) => e.id === value || e.id === slot.requiredFeat || e.homebrew ||
+      const entries = candidates(slot.kind, cap).filter((e) => fitsSlotTraits(e, slot)).filter((e) => e.id === value || e.id === slot.requiredFeat || e.homebrew ||
         !e.traits?.some((t) => /^archetype$/i.test(t)) || belongsToDedication(e));
       const saved = index.get(value);
       if (saved && !entries.some((e) => e.id === saved.id)) entries.push(saved);
-      const canBrowse = !slot.requiredFeat && (slot.kind === 'class' || slot.kind === 'archetype') && core.archetypes.some((a) => (a.level ?? Infinity) <= cap);
+      const canBrowse = !slot.requiredFeat && !slot.trait && (slot.kind === 'class' || slot.kind === 'archetype') && core.archetypes.some((a) => (a.level ?? Infinity) <= cap);
       return (
         <ContentPicker open title={`${slot.maxLevel ? `${slot.label} (≤ ${slot.maxLevel})` : featKindLabel(slot.kind)} — ${tr(`nível ${slot.level}`, `level ${slot.level}`)}`}
           subtitle={subtitle(slot.level)} entries={entries}
@@ -217,7 +233,8 @@ export function ProgressionSection(props: ProgressionProps) {
     const slot = compiled.classChoices.find((c) => c.key === picking.key);
     if (!slot) return null;
     return (
-      <ContentPicker open title={slot.label} subtitle={subtitle(slot.level)} entries={slot.options} value={slot.chosen}
+      <ContentPicker open title={slot.label} subtitle={subtitle(slot.level)} entries={slot.type === 'divine-access' ? accessDeities(slot.domains ?? [], slot.chosen) : slot.options} value={slot.chosen}
+        emptyText={slot.type === 'divine-access' ? (deities ? tr('Nenhuma divindade concede um domínio do seu mistério.', 'No deity grants one of your mystery’s domains.') : tr('Abrindo as divindades…', 'Loading deities…')) : undefined}
         onPick={(id) => setChoice(update, slot.key, { id })} onClose={() => setPicking(null)} mesaRules={mesaRules} />
     );
   })();
@@ -260,12 +277,13 @@ export function ProgressionSection(props: ProgressionProps) {
     const features = compiled.classFeatures.filter((f) => f.level === lvl);
     const slots = compiled.featSlots.filter((s) => s.level === lvl);
     const classChoices = compiled.classChoices.filter((c) => c.level === lvl);
+    const featureChoices = compiled.featureChoices.filter((c) => c.level === lvl);
     const saveChoices = compiled.saveChoices.filter((c) => c.level === lvl);
     const groupChoices = compiled.groupChoices.filter((c) => c.level === lvl);
     const children = compiled.featChildren.filter((c) => c.level === lvl);
     // Aumentos e treinos de perícia do nível (os do 1º são da criação): a escolha fica em Perícias, o cartão leva até lá.
     const skillSlots = lvl > 1 ? compiled.skillSlots.filter((s) => s.level === lvl && s.count > 0) : [];
-    if (!features.length && !slots.length && !classChoices.length && !saveChoices.length && !groupChoices.length && !children.length && !skillSlots.length) return null;
+    if (!features.length && !slots.length && !classChoices.length && !featureChoices.length && !saveChoices.length && !groupChoices.length && !children.length && !skillSlots.length) return null;
     return (
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0,1fr)', lg: 'repeat(2, minmax(0, 1fr))' }, gap: 1 }}>
@@ -324,6 +342,10 @@ export function ProgressionSection(props: ProgressionProps) {
             </Button>
           ) : null;
         })}
+        {featureChoices.map((c) => (
+          <FeatureChoiceField key={c.key} choice={c} planned={planned} canEdit={canEdit} onRead={readFeature}
+            onChange={(value) => setChoice(update, c.key, value ? { value } : null)} />
+        ))}
         {saveChoices.map((c) => (
           <TextField key={c.key} data-builder-slot={c.key} select size="small" label={c.label} value={c.chosen ?? ''} disabled={!canEdit} error={!c.chosen && !planned}
             onChange={(e) => setChoice(update, c.key, e.target.value ? { value: e.target.value } : null)}>

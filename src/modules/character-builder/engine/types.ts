@@ -8,6 +8,7 @@ import type { SkillSlot } from './skills'
 import type { ChildSlot, TakenFeat } from './feats'
 import type { FeatSlot } from './slots'
 import type { ClassChoiceSlot } from './classChoices'
+import type { FeatureChoice } from './featureChoices'
 import type { PrereqContext } from './prereqs'
 import type { Caster, FocusInfo, InnateCaster, SpellSlotTable } from './spells'
 import type { EquipmentResult } from './equipment'
@@ -167,6 +168,8 @@ export interface Compiled {
     /** Escolhas de classe (subclasse) e de salvaguarda (Path to Perfection). */
     classChoices: (ClassChoiceSlot & { chosen?: string; fixed?: boolean })[]
     saveChoices: { key: string; level: number; label: string; rank: Rank; chosen?: string }[]
+    /** Escolhas pedidas pelo texto de uma característica (bênção, modificação, junção…). */
+    featureChoices: FeatureChoice[]
     /** Para avaliar a elegibilidade de candidatos no seletor (o mesmo contexto do motor). */
     prereq: PrereqContext
     featEligibility: (slot: string, level: number, entry: RuleEntry) => TakenFeat['prereq']

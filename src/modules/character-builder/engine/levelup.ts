@@ -90,7 +90,7 @@ export interface ReduceResult {
 export function slotLevels(c: Compiled): Map<string, number> {
     const out = new Map<string, number>()
     const put = (list: { key: string; level: number }[]) => { for (const s of list) out.set(s.key, s.level) }
-    put(c.featSlots); put(c.featChildren); put(c.classChoices); put(c.saveChoices); put(c.groupChoices); put(c.skillSlots); put(c.boostGroups)
+    put(c.featSlots); put(c.featChildren); put(c.classChoices); put(c.saveChoices); put(c.featureChoices); put(c.groupChoices); put(c.skillSlots); put(c.boostGroups)
     return out
 }
 

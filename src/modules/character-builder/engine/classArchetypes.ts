@@ -179,11 +179,14 @@ export const SUBCLASS_GRANTS: Record<string, SubclassGrant[]> = {
     ...given('Warrior', { 'muse:muse-4': [1633], 'muse:muse-8': [4576] }),
     ...given('Cloistered Cleric', { 'doctrine:doctrine-2': [265], 'doctrine:doctrine-4': [4644] }),
     ...given('Warpriest', { 'doctrine:doctrine-3': [839], 'doctrine:doctrine-5': [5212] }),
-    // Ordens druídicas legadas ("You also gain the X druid feat"); as do Remaster já vêm com a regra.
-    ...given('Animal', { 'druidic-order:druidic-order-1': [311] }),
-    ...given('Leaf', { 'druidic-order:druidic-order-2': [312] }),
-    ...given('Storm', { 'druidic-order:druidic-order-3': [314] }),
+    // Ordens druídicas legadas ("You also gain the X druid feat") e do Remaster (Player Core pp. 125–126; Severed at the Root pg. 72).
+    ...given('Animal', { 'druidic-order:druidic-order-1': [311], 'druidic-order:druidic-order-8': [4708] }),
+    ...given('Leaf', { 'druidic-order:druidic-order-2': [312], 'druidic-order:druidic-order-9': [4710] }),
+    ...given('Storm', { 'druidic-order:druidic-order-3': [314], 'druidic-order:druidic-order-10': [4712] }),
     ...given('Wild', { 'druidic-order:druidic-order-4': [316] }),
+    ...given('Untamed', { 'druidic-order:druidic-order-11': [4713] }),
+    ...given('Cultivation', { 'druidic-order:druidic-order-12': [4710] }),
+    ...given('Spore', { 'druidic-order:druidic-order-13': [4710] }),
     ...given('Flame', { 'druidic-order:druidic-order-5': [2970] }),
     ...given('Stone', { 'druidic-order:druidic-order-6': [2972] }),
     ...given('Wave', { 'druidic-order:druidic-order-7': [2971] }),

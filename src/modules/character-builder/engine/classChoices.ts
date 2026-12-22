@@ -33,6 +33,8 @@ export const CLASS_CHOICE_TYPES: Record<string, ChoiceType> = {
     style: { className: 'Swashbuckler', label: tr('Estilo', 'Style'), feature: /style/i },
     way: { className: 'Gunslinger', label: tr('Caminho', 'Way'), feature: /\bway\b/i },
     // Player Core pg. 192: uma tese no 1º nível.
+    // Rage of Elements pg. 13: o primeiro elemento; os outros vêm do portão duplo e do Fork the Path (`featureChoices.ts`).
+    element: { className: 'Kineticist', label: tr('Elemento', 'Element'), feature: /kinetic gate/i },
     'arcane-thesis': { className: 'Wizard', label: tr('Tese arcana', 'Arcane thesis'), feature: /arcane thesis/i },
 }
 
@@ -41,7 +43,12 @@ export const CLASS_CHOICE_TYPES: Record<string, ChoiceType> = {
  * de tabela). `sameLevel`: só opções do nível do degrau (epíteto raiz 3, domínio 7, soberania 15).
  */
 interface CountStep { feature?: RegExp; level?: number; count: number; sameLevel?: boolean }
-export const COUNTED_CHOICE_TYPES: Record<string, { className: string; label: string; steps: CountStep[]; upToLevel?: boolean }> = {
+export const COUNTED_CHOICE_TYPES: Record<string, { className: string; label: string; steps: CountStep[]; upToLevel?: boolean
+    /** Vagas antes destas: a do 1º nível já está em `CLASS_CHOICE_TYPES`. */
+    after?: number }> = {
+    // Dark Archive (Remastered) pg. 31: Second e Third Implement, de tipos diferentes dos anteriores.
+    implement: { className: 'Thaumaturge', label: tr('Implemento', 'Implement'), after: 1, steps: [
+        { feature: /^second implement$/i, count: 1 }, { feature: /^third implement$/i, count: 1 }] },
     // War of Immortals pg. 28: "Select three ikons".
     ikon: { className: 'Exemplar', label: tr('Ikon', 'Ikon'), steps: [{ feature: /ikons/i, count: 3 }] },
     // War of Immortals pg. 28: Root, Dominion e Sovereignty Epithet, uma de cada.
@@ -73,6 +80,8 @@ export interface ClassChoiceSlot {
     options: RuleEntry[]
     /** Uma de várias vagas do mesmo tipo (ikons, táticas…), não a subclasse. */
     counted?: boolean
+    /** Divine Access: domínios do mistério; a tela busca as divindades que têm um deles (a lista não vem no núcleo). */
+    domains?: string[]
 }
 
 /** Slots de escolha de classe para a classe escolhida, com o nível da característica que os abre. */
@@ -90,7 +99,7 @@ export function classChoiceSlots(cls: RuleEntry | undefined, options: RuleEntry[
         if (spec.className.toLowerCase() !== cls.name.toLowerCase()) continue
         const list = options.filter((o) => o.type === type)
         if (!list.length) continue
-        let n = 0
+        let n = spec.after ?? 0
         for (const step of spec.steps) {
             const level = step.level ?? (step.feature ? features.find((f) => step.feature!.test(f.name))?.level : undefined)
             if (level === undefined) continue

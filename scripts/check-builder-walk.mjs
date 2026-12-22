@@ -23,6 +23,7 @@ const { classChoiceSlots } = await import('../src/modules/character-builder/engi
 const { advanceState, reduceState } = await import('../src/modules/character-builder/engine/levelup.ts')
 const { emptyBuildState, sanitizeBuildState } = await import('../src/modules/character-builder/sanitize.ts')
 const { pickerEditions } = await import('../src/modules/character-builder/remaster.ts')
+const { fitsSlotTraits } = await import('../src/modules/character-builder/engine/slots.ts')
 
 const args = process.argv.slice(2)
 const only = args.includes('--class') ? args[args.indexOf('--class') + 1] : null
@@ -78,6 +79,7 @@ async function fill(state, compiled, level, className) {
     for (const c of compiled.classChoices.filter((c) => c.level === level && !c.chosen && !c.fixed && c.options?.length)) {
         choices[c.key] = { id: pickerEditions(c.options, null)[0].id }
     }
+    for (const f of compiled.featureChoices.filter((f) => f.level <= level && !f.chosen && f.options.length)) choices[f.key] = { value: f.options[0].value }
     for (const s of compiled.saveChoices.filter((s) => s.level === level && !s.chosen)) choices[s.key] = { value: 'reflex' }
     for (const g of compiled.groupChoices.filter((g) => g.level === level && !g.chosen)) choices[g.key] = { value: 'sword' }
     const takenIds = new Set(compiled.taken.map((t) => t.entry.id))
@@ -87,7 +89,7 @@ async function fill(state, compiled, level, className) {
         if (!path) continue
         const cap = slot.maxLevel ?? level
         const candidates = pickerEditions(await list(path), null)
-            .filter((e) => (e.level ?? 1) <= cap && plain(e) && !takenIds.has(e.id))
+            .filter((e) => (e.level ?? 1) <= cap && fitsSlotTraits(e, slot) && plain(e) && !takenIds.has(e.id))
             .sort((a, b) => (b.level ?? 1) - (a.level ?? 1) || a.name.localeCompare(b.name))
         const pick = candidates.find((e) => compiled.featEligibility(slot.key, level, e)?.result === 'ok')
         if (pick) { choices[slot.key] = { id: pick.id }; takenIds.add(pick.id) }

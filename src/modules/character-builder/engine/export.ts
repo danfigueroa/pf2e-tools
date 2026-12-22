@@ -11,6 +11,7 @@ import { attributeScore } from './attributes'
 import { ATTRIBUTES, SKILL_KEYS, type AttributeKey, type Compiled, type RulesIndex } from './types'
 import { featKindLabel, type FeatSlot } from './slots'
 import { GRADE_LABEL, propertyRuneSlots, REINFORCING_NAME } from './equipment'
+import { featOptions } from './featureChoices'
 import { customLabel, withCustom } from './custom'
 
 const ATTR_LABEL: Record<AttributeKey, string> = { str: 'Str', dex: 'Dex', con: 'Con', int: 'Int', wis: 'Wis', cha: 'Cha' }
@@ -118,6 +119,15 @@ export function exportBuild(state: BuildState, compiled: Compiled, ctx: ExportCo
             return save ? `${f.name} (${save.chosen!.charAt(0).toUpperCase()}${save.chosen!.slice(1)})` : f.name
         }),
         ...compiled.classChoices.filter((c) => c.chosen && c.level <= level).map((c) => name(c.chosen!)),
+        ...compiled.featureChoices.filter((f) => f.chosen && f.level <= level).map((f) => {
+            const option = f.options.find((o) => o.value === f.chosen)!
+            return f.prefix ? `${f.prefix}: ${option.name}` : option.name
+        }),
+        ...compiled.taken.flatMap((t) => {
+            const asked = t.limited ? undefined : featOptions(t.entry.aon?.id, state.choices, rules)
+            const raw = asked && state.choices[`${t.slot}/choice:${asked.flag}`]
+            return raw && 'value' in raw ? asked.options.find((o) => o.value === raw.value)?.name ?? [] : []
+        }),
         ...compiled.senses,
         ...(heritage ? [heritage.name] : []),
     ]

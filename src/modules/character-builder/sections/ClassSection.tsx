@@ -4,6 +4,9 @@ import { CheckRounded as DoneIcon, ChevronRight as OpenIcon, ShieldOutlined as C
 import { greenInk, ink, parchment } from '../../../theme';
 import { tr } from '../../../i18n';
 import { ContentPicker } from '../components/ContentPicker';
+import { descriptionRequest, featureRequest } from '../components/descriptionRequest';
+import { FeatureChoiceField } from '../components/FeatureChoiceField';
+import { RuleDialog, type Reading } from '../components/RuleDialog';
 import { DeityField } from '../components/DeityField';
 import { optionFacts } from '../components/entryFacts';
 import { ContentBadge, Folio, Label, PendCount, Pill, ProfPill, SectionHead } from '../components/ui';
@@ -89,6 +92,7 @@ export function ClassSection({ state, update, core, mesaRules, canEdit, index, c
     else update((s) => ({ ...s, class: switchClass(s, entry, core.classes, (x) => index.get(x)).state.class }));
   };
   const kept = useMemo(() => foreignClassChoices(state, cls, core.classes, (x) => index.get(x)), [state, cls, core.classes, index]);
+  const [reading, setReading] = useState<Reading | null>(null);
   const subclasses = compiled.classChoices.filter((c) => c.level === 1);
   const deityRequired = compiled.deityRequired ?? compiled.classFeatures.some((f) => f.level === 1 && /^deity\b/i.test(f.name));
   const chevron = <OpenIcon sx={{ color: ink.secondary }} />;
@@ -146,6 +150,14 @@ export function ClassSection({ state, update, core, mesaRules, canEdit, index, c
         );
       })}
 
+      {compiled.featureChoices.filter((f) => f.level === 1).map((f) => (
+        <Box key={f.key} sx={{ display: 'flex', flexDirection: 'column', gap: 1, mt: 0.5 }}>
+          <SectionHead note={tr('escolha de classe · nível 1', 'class choice · level 1')}>{f.label}</SectionHead>
+          <FeatureChoiceField choice={f} canEdit={canEdit} onChange={(value) => setChoice(update, f.key, value ? { value } : null)}
+            onRead={(r) => { const entry = r.id ? index.get(r.id) : undefined; setReading({ title: r.name, request: entry ? descriptionRequest(entry) : featureRequest(r) }); }} />
+        </Box>
+      ))}
+
       {deityRequired && (
         <Box data-builder-slot="class-deity" sx={{ display: 'flex', flexDirection: 'column', gap: 1, mt: 0.5 }}>
           <SectionHead note={tr('Player Core pg. 108 · Player Core 2 pg. 86', 'Player Core p. 108 · Player Core 2 p. 86')}>{tr('Divindade', 'Deity')}</SectionHead>
@@ -194,6 +206,7 @@ export function ClassSection({ state, update, core, mesaRules, canEdit, index, c
         </Box>
       )}
 
+      <RuleDialog reading={reading} onClose={() => setReading(null)} />
       <ContentPicker open={picker === 'archetype'} title={tr('Arquétipo de classe', 'Class archetype')} entries={available}
         value={archetypeId} onPick={(id) => setChoice(update, CLASS_ARCHETYPE, { id })}
         onClose={() => setPicker(null)} mesaRules={mesaRules} />

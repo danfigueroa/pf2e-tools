@@ -2381,9 +2381,65 @@ init_define_import_meta_env();
 
 // src/services/supabase.ts
 init_define_import_meta_env();
+
+// src/services/deviceStorage.ts
+init_define_import_meta_env();
+var CACHE_RE = /^pf2e:(v\d+|gear|item|shield|rule):/;
+var RESERVE = "x".repeat(64 * 1024);
+var RESERVE_KEY = "pf2e:reserve";
+function dropCaches() {
+  try {
+    const keys = Object.keys(localStorage).filter((k) => CACHE_RE.test(k));
+    for (const k of keys) localStorage.removeItem(k);
+    return keys.length;
+  } catch {
+    return 0;
+  }
+}
+function tryWrite(key, value) {
+  try {
+    localStorage.setItem(key, value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+var writeOrMakeRoom = (key, value) => tryWrite(key, value) || dropCaches() > 0 && tryWrite(key, value);
+function ensureRoom() {
+  writeOrMakeRoom(RESERVE_KEY, RESERVE);
+  try {
+    localStorage.removeItem(RESERVE_KEY);
+  } catch {
+  }
+}
+var memory = /* @__PURE__ */ new Map();
+var sessionStore = {
+  getItem(key) {
+    if (memory.has(key)) return memory.get(key);
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  },
+  setItem(key, value) {
+    if (writeOrMakeRoom(key, value)) memory.delete(key);
+    else memory.set(key, value);
+  },
+  removeItem(key) {
+    memory.delete(key);
+    try {
+      localStorage.removeItem(key);
+    } catch {
+    }
+  }
+};
+
+// src/services/supabase.ts
 var env = define_import_meta_env_default ?? {};
 var URL2 = env.VITE_SUPABASE_URL;
 var KEY = env.VITE_SUPABASE_PUBLISHABLE_KEY;
+var SESSION_KEY = "pf2e:supabase:auth";
 var isSupabaseConfigured = Boolean(URL2 && KEY);
 var authClientPromise = null;
 var readyPromise = null;
@@ -2403,8 +2459,9 @@ function getAuthClient() {
 async function createAuthClient() {
   try {
     const { createClient } = await Promise.resolve().then(() => __toESM(require_supabase_js(), 1));
+    ensureRoom();
     const client = createClient(URL2, KEY, {
-      auth: { persistSession: true, autoRefreshToken: true, storageKey: "pf2e:supabase:auth" }
+      auth: { persistSession: true, autoRefreshToken: true, storage: sessionStore, storageKey: SESSION_KEY, flowType: "pkce" }
     });
     client.auth.onAuthStateChange((_event, session) => {
       accessToken = session?.access_token ?? null;

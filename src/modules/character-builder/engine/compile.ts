@@ -22,6 +22,7 @@ import { archetypeFamily, compileFeats, featHistory, ownedPredicate, rankTarget,
 import type { PrereqContext } from './prereqs'
 import { variableGiftNote } from './bloodlineGifts'
 import { checkSpellChoices, compileArchetypeCasters, compileCasters, compileFocus, compileInnate, CLASS_FOCUS, focusGrants, focusPoolExtras, FOCUS_TRADITION_CHOICE, type FocusInfo } from './spells'
+import { MANUAL_FOCUS, OWN_DOMAIN_LIST } from './focusChoices'
 import {
     ADVANCED_SCHOOL_SPELL, adjustedClass, archetypeOfSubclass, AVENGER, BATTLE_CREED, BLOODRAGER, LIGHT_MORTAR, chosenSubclasses, DEITY_SUBCLASSES, subclassAdjustedClass, SUBCLASS_CLASS_DC, SUBCLASS_DEDICATIONS, SUBCLASS_GRANTS, VINDICATION, CLASS_ARCHETYPE, CLASS_ARCHETYPES, CURSED_WEAKNESS, CURSED_WEAKNESS_TYPES, DIEHARD, MANIFEST_WILL, PALATINE_DETECTIVE, SENESCHAL, WARRIOR_OF_LEGEND,
     QUICK_IDENTIFICATION, RUNELORD, selectedClassArchetype, WAR_MAGE,
@@ -33,6 +34,8 @@ import { abpAt, abpSkillBonus } from './abp'
 import { featSlots, variantFlags } from './slots'
 import { effectMessage, orphanMessage, silentEffect } from './warnText'
 import { grantInventoryKey, itemMatches, itemSlug } from './itemPredicate'
+import { DIVINE_ACCESS, DIVINE_ACCESS_SPELLS, divineAccessChoices, elementSlots, FEATURE_EFFECTS, featureChoices as featureChoicesOf, featureFeatSlots } from './featureChoices'
+import { MYSTERY_DOMAINS } from './domainSpells.gen'
 import { classChoiceSlots, SAVE_CHOICE_FEATURES, UNCOUNTED_CHOICE_TYPES } from './classChoices'
 import { SKILL_ATTRIBUTE, type CompileContext, type Compiled, type Pending, type Rank, type SkillKey, type Stat, type Warning } from './types'
 
@@ -414,7 +417,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             'Battle Harbinger: with a simple favored weapon or an unarmed attack, you gain Deadly Simplicity (Divine Mysteries pg. 272); add it as a granted feat.') })
     }
     // A subclasse entra como concessão, com efeitos e escolhas filhas.
-    const classChoices: Compiled['classChoices'] = classChoiceSlots(cls, ctx.classOptions ?? []).map((slot) => {
+    const classChoices: Compiled['classChoices'] = [...classChoiceSlots(cls, ctx.classOptions ?? []), ...elementSlots(cls, state.choices, ctx.classOptions ?? [])].map((slot) => {
         const raw = state.choices[slot.key]
         const fixed = spec?.subclass?.startsWith(slot.type + ':') ? spec.subclass : undefined
         const saved = raw && 'id' in raw ? raw.id : undefined
@@ -460,6 +463,45 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         const others = new Set(classChoices.filter((o) => o.type === slot.type && o.key !== slot.key && o.chosen).map((o) => o.chosen))
         slot.options = slot.options.filter((o) => !others.has(o.id))
         if (slot.chosen && others.has(slot.chosen)) warnings.push({ code: 'DUPLICATE_FEAT', level: 'warn', ref: slot.key, message: tr(`${slot.label}: a mesma opção foi escolhida duas vezes.`, `${slot.label}: the same option was chosen twice.`) })
+    }
+    // Escolhas que o texto de uma característica pede (bênção do Champion, modificações do Inventor, método do Necromancer…).
+    const features20 = c?.features ?? []
+    const featureCtx = { cls, choices: state.choices, classChoices, rules }
+    const featureChoices = featureChoicesOf(featureCtx)
+    // Divine Access (Player Core 2 pg. 128): uma divindade com um dos domínios do mistério e até três magias dela.
+    const accessFeature = cls?.name === 'Oracle' ? features20.find((f) => /^divine access$/i.test(f.name)) : undefined
+    let accessSpells: string[] = []
+    let accessDeity: RuleEntry | undefined
+    if (accessFeature) {
+        const raw = state.choices[DIVINE_ACCESS]
+        const chosen = raw && 'id' in raw ? raw.id : undefined
+        const mystery = classChoices.find((x) => x.type === 'mystery')?.chosen
+        const domains = MYSTERY_DOMAINS[mystery?.split(':')[1] ?? ''] ?? []
+        classChoices.push({ key: DIVINE_ACCESS, type: 'divine-access', level: accessFeature.level, label: 'Divine Access', options: [], chosen, domains, counted: true })
+        if (accessFeature.level <= level) {
+            used.add(DIVINE_ACCESS)
+            accessDeity = rules.get(chosen)
+            if (!chosen) pending.push({ key: DIVINE_ACCESS, label: 'Divine Access', level: accessFeature.level, missing: 1 })
+            else if (accessDeity && domains.length && ![...(accessDeity.deity?.domains ?? []), ...(accessDeity.deity?.alternateDomains ?? [])].some((d) => domains.includes(d.toLowerCase()))) {
+                warnings.push({ code: 'DIVINE_ACCESS', level: 'warn', ref: DIVINE_ACCESS, message: tr(
+                    `Divine Access: ${accessDeity.name} não concede nenhum domínio do seu mistério (Player Core 2 pg. 128).`, `Divine Access: ${accessDeity.name} grants none of your mystery's domains (Player Core 2 pg. 128).`) })
+            }
+        }
+        const picks = divineAccessChoices(rules.get(chosen), accessFeature.level, state.choices)
+        featureChoices.push(...picks)
+        accessSpells = picks.length ? picks.flatMap((p) => p.options.find((o) => o.value === p.chosen)?.name ?? []) : (accessDeity?.deity?.clericSpells ?? []).slice(0, DIVINE_ACCESS_SPELLS)
+    }
+    for (const choice of featureChoices) {
+        // Opção que saiu da lista (a inovação ou o elemento mudou) não vale mais: a vaga reabre.
+        const option = choice.options.find((o) => o.value === choice.chosen)
+        if (!option) choice.chosen = undefined
+        if (choice.level > level) continue
+        used.add(choice.key)
+        if (!option) { pending.push({ key: choice.key, label: choice.label, level: choice.level, missing: 1 }); continue }
+        has.add(option.name.toLowerCase())
+        const effect = FEATURE_EFFECTS[`${choice.key}=${option.value}`]
+        for (const p of effect?.proficiencies ?? []) if (p.level <= level) upgrade(p.target, p.rank)
+        if (effect?.feat) grant(effect.feat, choice.level, choice.label)
     }
     // Mítico (War of Immortals pg. 77): o chamado vem quando o personagem ganha o poder mítico; no 12º, o talento mítico
     // extra é obrigatoriamente o de destino.
@@ -572,7 +614,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             `${name} (${source}) está ligada, mas o Criador não a calcula: os números saem sem ela.`,
             `${name} (${source}) is on, but the Builder doesn't calculate it: numbers come out without it.`) })
     }
-    const slots = featSlots(cls, flags)
+    const slots = featSlots(cls, flags, featureFeatSlots(featureCtx))
     const dedicationSlot = slots.find((s) => s.key === 'class-feat-2')
     if (dedicationSlot && spec) {
         dedicationSlot.requiredFeat = spec.dedication
@@ -991,7 +1033,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     const spells = (id: string) => rules.get(id)
     const subclassSlots = Object.fromEntries(classChoices.flatMap((slot) => slot.chosen ? [[slot.chosen, slot.key]] : []))
     const casters = compileCasters(state, cls, {
-        level, keyAttribute, mod, spellRank: proficiency.spell, table: ctx.tables?.spellSlots, subclasses, subclassSlots,
+        level, keyAttribute, mod, spellRank: proficiency.spell, table: ctx.tables?.spellSlots, subclasses, subclassSlots, divineAccess: accessDeity && accessSpells.length ? { deity: accessDeity.name, spells: accessSpells } : undefined,
         deity, spells, spellByName: (name) => rules.byName(name, 'spell'), taken: feats.taken.map((t) => t.entry), classArchetype: archetypeId,
     }, pending, warnings, used)
     casters.push(...compileArchetypeCasters(state, feats.taken, {
@@ -1026,11 +1068,21 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         // O Seneschal perde o truque de maldição do patrono (War of Immortals pg. 62); o manifest will entra abaixo.
         ...classChoices.flatMap((slot) => slot.chosen && slot.type !== 'apparition' && !(archetypeId === SENESCHAL && slot.type === 'patron')
             ? [{ aon: slot.chosen.split(':')[1], name: rules.get(slot.chosen)?.name ?? slot.chosen, level: slot.level, subclass: true }] : []),
-        ...feats.taken.filter((t) => t.entry.type !== 'apparition' && t.entry.type !== 'conscious-mind' && !(archetypeId === SENESCHAL && t.entry.type === 'patron'))
-            .map((t) => ({ aon: t.entry.aon?.id, name: t.entry.name, level: 0 })),
+        // A subclasse da dedicação multiclasse e a ordem de Order Explorer não dão magia sozinhas (vão no contexto abaixo), e
+        // o Domain Initiate de quem tem lista própria de domínios já conta pelo talento que o concede.
+        ...feats.taken.filter((t) => t.entry.type !== 'apparition' && t.entry.type !== 'conscious-mind' && t.entry.type !== 'druidic-order' && !t.limited
+            && !(t.slot.endsWith('/grant:feat-4644') && feats.taken.some((p) => t.slot.startsWith(`${p.slot}/`) && OWN_DOMAIN_LIST.has(p.entry.aon?.id ?? '')))
+            && !(archetypeId === SENESCHAL && t.entry.type === 'patron'))
+            .map((t) => ({ aon: t.entry.aon?.id, name: t.entry.name, level: t.level })),
     ]
     const grants = focusGrants(state, focusSources, level, (id) => rules.get(id), pending, used, missingRefs,
-        feats.taken.find((t) => t.entry.type === 'conscious-mind')?.entry.aon?.id)
+        feats.taken.find((t) => t.entry.type === 'conscious-mind')?.entry.aon?.id, {
+            deity, dedication: feats.taken.flatMap((t) => t.limited && t.entry.aon?.id ? [t.entry.aon.id] : []),
+            orders: feats.taken.flatMap((t) => t.entry.type === 'druidic-order' && !t.limited && /\/choice:/.test(t.slot) ? [t.entry.aon.id] : []),
+        })
+    for (const t of feats.taken) if (MANUAL_FOCUS.has(t.entry.aon?.id ?? '')) warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: 'spells:focus', message: tr(
+        `${t.entry.name}: as magias de domínio deste talento mudam no jogo; ponha as suas em Magias de foco, "+ Escolher".`,
+        `${t.entry.name}: this feat's domain spells change during play; add yours under Focus spells, "+ Choose".`) })
     if (archetypeId === SENESCHAL) {
         if (!rules.get(MANIFEST_WILL)) missingRefs.add(MANIFEST_WILL)
         grants.granted.push({ id: MANIFEST_WILL, from: 'Seneschal' })
@@ -1203,6 +1255,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         deityRequired: deityFeature,
         classChoices,
         saveChoices,
+        featureChoices,
         prereq: { ...prereqContext(), focusPool: focus.points > 0, proficiency: { ...proficiency.attacks, ...proficiency.defenses },
             casting: { any: casters.length > 0, slots: casters.some((x) => x.perDay.slice(1).some((n) => n > 0)), classFeature: casters.some((x) => x.key === 'class') },
             senses: [...(ancestry?.ancestry?.senses ?? []), ...(heritage?.ancestry?.senses ?? []), ...feats.mods.senses] },

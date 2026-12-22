@@ -16,7 +16,8 @@ import { tr } from '../../../i18n'
 import type { BuildState } from '../types'
 import type { RuleEntry } from '../rules/types'
 import { evaluatePrereqs, type PrereqContext, type PrereqPart } from './prereqs'
-import { fitsSlot, type FeatKind, type FeatSlot } from './slots'
+import { featOptions } from './featureChoices'
+import { fitsSlot, fitsSlotTraits, type FeatKind, type FeatSlot } from './slots'
 import { effectMessage, silentEffect } from './warnText'
 import { SKILL_KEYS, type Rank, type RulesIndex, type SkillKey, type Warning } from './types'
 
@@ -275,7 +276,17 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
     const apply = (entry: RuleEntry, slot: string, slotLevel: number, depth: number, limited = false) => {
         const selections: Record<string, string> = {}
         const hadHuntPrey = hasHuntPrey
+        const asked = limited ? undefined : featOptions(entry.aon?.id, state.choices, rules)
+        if (asked?.options.length) {
+            const key = choiceKey(slot, asked.flag)
+            const raw = state.choices[key]
+            const chosen = raw && 'value' in raw && asked.options.some((o) => o.value === raw.value) ? raw.value : undefined
+            children.push({ key, parent: slot, label: `${entry.name}: ${tr('escolha', 'choice')}`, level: slotLevel, kind: 'value', chosen, options: asked.options.map(({ value, label }) => ({ value, label })) })
+            const name = asked.options.find((o) => o.value === chosen)?.name
+            if (name) has.add(name.toLowerCase())
+        }
         for (const rule of rulesOf(entry, level)) {
+            if (asked && rule.key === 'ChoiceSet' && rule.flag === asked.flag) continue
             if (rule.key === 'ActiveEffectLike' && rule.mode === 'upgrade' && typeof rule.path === 'string' && rule.predicate && !limited
                 && ownedPredicate(rule.predicate, new Set()) !== null) {
                 owned.push({ path: rule.path, value: rule.value, predicate: rule.predicate })
@@ -339,7 +350,7 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
                 }
                 const key = choiceKey(slot, rule.flag)
                 const raw = state.choices[key]
-                const chosen = raw && ('value' in raw ? raw.value : 'id' in raw ? raw.id : undefined)
+                let chosen = raw && ('value' in raw ? raw.value : 'id' in raw ? raw.id : undefined)
                 const child: ChildSlot = { key, parent: slot, label: `${entry.name}: ${tr('escolha', 'choice')}`, level: slotLevel, kind: 'value', chosen }
                 const skillOf = (c: { value?: unknown }) => (c.value && typeof c.value === 'object' && typeof (c.value as { skill?: unknown }).skill === 'string'
                     ? (c.value as { skill: string }).skill : undefined)
@@ -365,6 +376,12 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
                         child.filter = parseFilter(spec.filter)
                     } else continue
                 } else continue
+                // Ficha antiga com uma magia no lugar do talento (o seletor de Natural Ambition a oferecia): a vaga reabre.
+                const wrong = child.kind === 'feat' && !child.filter?.optionType && chosen ? rules.get(chosen) : undefined
+                if (wrong?.type === 'spell') {
+                    warnings.push({ code: 'WRONG_SLOT', level: 'warn', ref: key, message: tr(`${wrong.name} é magia, não talento: escolha o talento em ${entry.name}.`, `${wrong.name} is a spell, not a feat: choose the feat for ${entry.name}.`) })
+                    chosen = child.chosen = undefined
+                }
                 children.push(child)
                 if (chosen) selections[rule.flag] = chosen
                 if (chosen && child.kind === 'feat' && depth < 2) {
@@ -464,7 +481,7 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
         if ((entry.level ?? 0) > cap) {
             warnings.push({ code: 'LEVEL_TOO_LOW', level: 'warn', ref: slot.key, message: tr(`${entry.name} é de nível ${entry.level}, acima do limite do slot (${cap}).`, `${entry.name} is level ${entry.level}, above the slot limit (${cap}).`) })
         }
-        if (!fitsSlot(entry, slot.kind, { className: ctx.className, ancestryTraits: ctx.ancestryTraits })) {
+        if (!fitsSlot(entry, slot.kind, { className: ctx.className, ancestryTraits: ctx.ancestryTraits }) || !fitsSlotTraits(entry, slot)) {
             warnings.push({ code: 'WRONG_SLOT', level: 'warn', ref: slot.key, message: tr(`${entry.name} não é ${slot.label.toLowerCase()}.`, `${entry.name} is not a ${slot.label.toLowerCase()}.`) })
         }
         const before = seen.get(entry.id)

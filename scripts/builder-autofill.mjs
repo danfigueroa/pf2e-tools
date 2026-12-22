@@ -5,6 +5,9 @@
 // pré-requisito; o que não souber preencher fica pendente, e o relatório mostra.
 import { sanitizeBuildState } from '../src/modules/character-builder/sanitize.ts'
 import { grantInventoryKey, itemMatches } from '../src/modules/character-builder/engine/itemPredicate.ts'
+import { fitsSlotTraits } from '../src/modules/character-builder/engine/slots.ts'
+import { pickableAbility } from '../src/modules/character-builder/engine/companions.ts'
+import { ABILITY_NEEDS } from '../src/modules/character-builder/engine/companionSources.ts'
 
 export const ATTRS = ['str', 'dex', 'con', 'int', 'wis', 'cha']
 export const SKILLS = ['acrobatics', 'arcana', 'athletics', 'crafting', 'deception', 'diplomacy', 'intimidation', 'medicine', 'nature',
@@ -26,9 +29,9 @@ export function makeAutofill({ list, pickerEditions, plan = {} }) {
     const skillOrder = ordered(plan.skills ?? [], SKILLS)
 
     const prefer = new Set(plan.feats ?? [])
-    async function featCandidates(path, cap, taken) {
+    async function featCandidates(path, cap, taken, slot = {}) {
         return pickerEditions(await list(path), null)
-            .filter((e) => e.type === 'feat' && (e.level ?? 1) <= cap && plain(e, path === 'feats/mythic') && !taken.has(e.id))
+            .filter((e) => e.type === 'feat' && fitsSlotTraits(e, slot) && (e.level ?? 1) <= cap && plain(e, path === 'feats/mythic') && !taken.has(e.id))
             .sort((a, b) => Number(prefer.has(b.name)) - Number(prefer.has(a.name)) || (b.level ?? 1) - (a.level ?? 1) || a.name.localeCompare(b.name))
     }
 
@@ -62,7 +65,7 @@ export function makeAutofill({ list, pickerEditions, plan = {} }) {
                 if (pick) break
                 // Segunda dedicação só fora do arquétipo do plano e depois de dois talentos dele (Player Core pg. 215, o motor confere).
                 const other = slot.kind === 'archetype' && path !== plan.archetypeList
-                for (const e of await featCandidates(path, cap, taken)) {
+                for (const e of await featCandidates(path, cap, taken, slot)) {
                     if (e.name.endsWith(' Dedication') !== (destiny || (other && !compiled.taken.some((t) => (t.entry.traits ?? []).includes('Archetype') && path.endsWith(slugOf(t.entry.name.replace(/ Dedication$/, ''))))))) continue
                     const result = compiled.featEligibility(slot.key, level, e)?.result
                     if (result === 'ok') { pick = e; break }
@@ -73,7 +76,7 @@ export function makeAutofill({ list, pickerEditions, plan = {} }) {
             pick ??= maybe
             if (pick) { choices[slot.key] = { id: pick.id }; taken.add(pick.id) }
             else if (process.env.AUTOFILL_DEBUG) {
-                const seen = (await Promise.all(paths.map((p) => featCandidates(p, cap, taken)))).flat()
+                const seen = (await Promise.all(paths.map((p) => featCandidates(p, cap, taken, slot)))).flat()
                 console.log(`[autofill] ${slot.key} (${slot.kind}, nível ${level}): ${seen.length} candidatos`,
                     seen.slice(0, 6).map((e) => { const r = compiled.featEligibility(slot.key, level, e); return `${e.name}=${r?.result}${r?.result === 'fail' ? ` [${(r.parts ?? []).filter((x) => x.result === 'fail').map((x) => x.reason ?? x.text).join('; ')}]` : ''}` }).join(', '))
             }
@@ -183,6 +186,16 @@ export function makeAutofill({ list, pickerEditions, plan = {} }) {
                 const animal = pickerEditions(await list('companions/animal'), null).find((e) => e.type === 'animal-companion' && (e.rarity ?? 'common') === 'common')
                 if (animal) c.type = animal.id
             }
+            if (r.kind === 'animal') {
+                // O avanço e as especializações que os talentos já abriram.
+                const animals = await list('companions/animal')
+                const need = { 'animal-companion-advanced': r.incredible ? 1 : 0, 'animal-companion-specialization': r.specializations }
+                for (const [type, count] of Object.entries(need)) for (const e of pickerEditions(animals.filter((x) => x.type === type), null)) {
+                    const have = Object.values(c.choices).filter((v) => animals.find((x) => x.id === v.id)?.type === type)
+                    if (have.length >= count) break
+                    if (!have.some((v) => v.id === e.id)) c.choices = { ...c.choices, [`advance-${Object.keys(c.choices).length + 1}`]: { id: e.id } }
+                }
+            }
             // Eidolon e construto: as opções do bloco (atributos, tradição, golpes, aumentos), as primeiras que cabem.
             for (const option of r.special?.options ?? []) {
                 if (!option.required || c.choices[option.key]) continue
@@ -196,7 +209,7 @@ export function makeAutofill({ list, pickerEditions, plan = {} }) {
             if (r.kind === 'familiar' && !c.type) {
                 const wanted = (r.abilities ?? 0) - (r.granted?.count ?? 0)
                 const have = Object.values(c.choices).filter((v) => 'id' in v).length
-                const pool = pickerEditions(await list('companions/familiar'), null).filter((e) => e.type === 'familiar-ability' && !(e.rules ?? []).length)
+                const pool = pickerEditions((await list('companions/familiar')).filter(pickableAbility), null).filter((e) => !(e.rules ?? []).length && !r.always.includes(e.name) && !ABILITY_NEEDS[e.name.toLowerCase()])
                 const used = new Set(Object.values(c.choices).flatMap((v) => ('id' in v ? [v.id] : [])))
                 let n = 0
                 for (const e of pool) {
@@ -242,6 +255,7 @@ export function makeAutofill({ list, pickerEditions, plan = {} }) {
         }
         // Magia de foco com escolha ("your choice of X or Y").
         for (const f of compiled.focus?.choices ?? []) if (!f.chosen && !choices[f.key] && f.options.length) choices[f.key] = { id: f.options[0] }
+        for (const f of (compiled.featureChoices ?? []).filter((f) => f.level <= level && !f.chosen && f.options.length)) choices[f.key] = { value: f.options[0].value }
         for (const s of compiled.saveChoices.filter((s) => s.level === level && !s.chosen)) choices[s.key] = { value: 'reflex' }
         for (const g of compiled.groupChoices.filter((g) => g.level === level && !g.chosen)) choices[g.key] = { value: 'sword' }
         // Escolhas filhas (ChoiceSet do talento, da herança, do antecedente): valor ou perícia, a primeira opção livre.

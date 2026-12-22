@@ -23,6 +23,19 @@ export interface FeatSlot {
     parent?: string
     /** Teto de nível do talento quando menor que o do slot (Combat Flexibility: 8º ou menor). */
     maxLevel?: number
+    /** Traço que o texto da característica exige (Evolution Feat, talento de impulso). */
+    trait?: string
+    /** Impulso: precisa do traço de um destes elementos. */
+    elements?: string[]
+    /** Impulso de um elemento só: o composto não serve. */
+    noComposite?: boolean
+}
+
+/** O traço, o elemento e a proibição de composto que a vaga pede; vaga comum aceita qualquer um. */
+export function fitsSlotTraits(feat: RuleEntry, slot: Pick<FeatSlot, 'trait' | 'elements' | 'noComposite'>): boolean {
+    const traits = (feat.traits ?? []).map((t) => t.toLowerCase())
+    return (!slot.trait || traits.includes(slot.trait)) && (!slot.elements || slot.elements.some((e) => traits.includes(e)))
+        && !(slot.noComposite && traits.includes('composite'))
 }
 
 /**
@@ -68,8 +81,8 @@ const EVEN = Array.from({ length: 10 }, (_, i) => (i + 1) * 2)
 const ODD = Array.from({ length: 10 }, (_, i) => i * 2 + 1)
 
 /** Todos os slots de talento do 1 ao 20 (o plano mostra os futuros esmaecidos). */
-export function featSlots(cls: RuleEntry | undefined, flags: VariantFlags): FeatSlot[] {
-    const slots: FeatSlot[] = []
+export function featSlots(cls: RuleEntry | undefined, flags: VariantFlags, extra: FeatSlot[] = []): FeatSlot[] {
+    const slots: FeatSlot[] = [...extra]
     const add = (kind: FeatKind, levels: number[]) => {
         for (const level of levels) slots.push({ key: `${kind}-feat-${level}`, kind, level, label: KIND_LABEL[kind] })
     }
@@ -95,6 +108,8 @@ export function featSlots(cls: RuleEntry | undefined, flags: VariantFlags): Feat
 
 /** O talento serve para o slot? (pelos traços; o motor avisa, não trava). */
 export function fitsSlot(feat: RuleEntry, kind: FeatKind, ctx: { className?: string; ancestryTraits: string[] }): boolean {
+    // Magia e item também têm o traço da classe (Lay on Hands é "Champion") e entram no índice: só talento ocupa a vaga.
+    if (feat.type !== 'feat') return false
     const traits = new Set((feat.traits ?? []).map((t) => t.toLowerCase()))
     switch (kind) {
     // Talento de arquétipo também ocupa slot de classe (Player Core pg. 215: "archetype feats … class feat").

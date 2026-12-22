@@ -797,7 +797,7 @@ export function SpellsSection({ state, update, compiled, canEdit, core, index, m
         {([['focus0', tr('Truques de foco (não contam no pool)', 'Focus cantrips (not counted in the pool)')], ['focus1', tr('Magias de foco', 'Focus spells')]] as const).map(([f, label]) => {
           const wantCantrip = f === 'focus0';
           // Concedidas pela classe, subclasse e talentos (texto da AON): sem ×; a escolha de uma concessão tira pela escolha.
-          const granted = focus.granted.filter((g) => { const e = entryOf(g.id); return e ? isCantrip(e) === wantCantrip : !wantCantrip; });
+          const granted = focus.granted.filter((g) => !focus.choices.some((c) => c.listed && c.chosen === g.id)).filter((g) => { const e = entryOf(g.id); return e ? isCantrip(e) === wantCantrip : !wantCantrip; });
           const own = focusChoices[wantCantrip ? '0' : '1'] ?? [];
           return (
             <Box key={f} sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
@@ -815,7 +815,7 @@ export function SpellsSection({ state, update, compiled, canEdit, core, index, m
                   })}
                 </Box>
               )}
-              {spellChips(own, (i) => removeAt('focus', 'repertoire', wantCantrip ? 0 : 1, i), () => setPicking({ caster: 'focus', field: f, rank: 0 }), granted.length ? 0 : 1, undefined,
+              {spellChips(own, (i) => removeAt('focus', 'repertoire', wantCantrip ? 0 : 1, i), () => setPicking({ caster: 'focus', field: f, rank: 0 }), 1, undefined,
                 { onSwap: (i) => setPicking({ caster: 'focus', field: f, rank: 0, replaceAt: i, replaceId: own[i] }) })}
             </Box>
           );

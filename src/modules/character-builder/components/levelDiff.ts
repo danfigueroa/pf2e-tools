@@ -80,6 +80,7 @@ export function levelAsks(c: Compiled, level: number): { key: string; label: str
     return [
         ...c.featSlots.filter((s) => s.level === level).map((s) => ({ key: s.key, label: s.maxLevel ? `${s.label} (≤ ${s.maxLevel})` : featKindLabel(s.kind) })),
         ...c.classChoices.filter((s) => s.level === level && !s.fixed).map((s) => ({ key: s.key, label: s.label })),
+        ...c.featureChoices.filter((s) => s.level === level).map((s) => ({ key: s.key, label: s.label })),
         ...c.saveChoices.filter((s) => s.level === level).map((s) => ({ key: s.key, label: s.label })),
         ...c.groupChoices.filter((s) => s.level === level).map((s) => ({ key: s.key, label: s.label })),
         ...c.skillSlots.filter((s) => s.level === level && s.count > 0 && level > 1).map((s) => ({ key: s.key, label: s.label })),

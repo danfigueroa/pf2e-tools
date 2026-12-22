@@ -11,6 +11,7 @@ import { BLOODLINE_VARIABLE } from './bloodlineGifts'
 import { customLabel } from './custom'
 import { BATTLE_CREED, BLOODRAGER, CLASS_ARCHETYPES, SENESCHAL } from './classArchetypes'
 import { FOCUS_GRANTS } from './focusGrants.gen'
+import { DEDICATION_INITIAL, TIER_FEATS, focusOptions, grantOf, isAdvancedDomain, typeOfAon, type FocusContext } from './focusChoices'
 import { tr } from '../../../i18n'
 import type { BuildState, CasterChoices } from '../types'
 import type { RuleEntry } from '../rules/types'
@@ -168,50 +169,69 @@ export interface FocusChoice {
     level: number
     options: string[]
     chosen?: string
-}
-
-/**
- * Talentos que sobem o degrau da magia da subclasse (texto da AON): "You gain the advanced bloodline spell associated
- * with your bloodline" (Advanced Bloodline, feat-6099), Greater Bloodline (feat-6108), Advanced Revelation (feat-6063),
- * Greater Revelation (feat-6076) e Advanced School Spell (feat-5036).
- */
-const TIER_FEATS: Record<string, 'advanced' | 'greater'> = {
-    'feat-6099': 'advanced', 'feat-6108': 'greater', 'feat-6063': 'advanced', 'feat-6076': 'greater', 'feat-5036': 'advanced',
+    /** A resposta veio da lista de foco do jogador (ficha importada), não da escolha: some da lista, volta a pendência. */
+    listed?: boolean
 }
 
 /**
  * Magias de foco concedidas, pela tabela lida do texto da AON (`focusGrants.gen.ts`, de `fetch-focus-grants.mjs`): as
  * características de classe até o nível, a subclasse escolhida (inicial, e avançada/maior com o talento que a sobe) e os
  * talentos. Concessão com escolha vira pendência `focus-choice:<aon_id>`. Id fora das listas carregadas vai para
- * `missing`, que o carregador busca e recompila.
+ * `missing`, que o carregador busca e recompila. O talento repetido ganha a ocorrência na chave (`focus-choice:<aon_id>:2`).
  */
 export function focusGrants(state: BuildState, sources: { aon?: string; name: string; level: number; subclass?: boolean }[], level: number,
-    rules: (id: string) => RuleEntry | undefined, pending: Pending[], used: Set<string>, missing: Set<string>, dedicationMind?: string) {
+    rules: (id: string) => RuleEntry | undefined, pending: Pending[], used: Set<string>, missing: Set<string>, dedicationMind?: string,
+    context: Partial<FocusContext> = {}) {
     const granted: { id: string; from: string }[] = []
     const choices: FocusChoice[] = []
-    const taken = new Set(sources.map((s) => s.aon))
-    const tiers = new Set(Object.entries(TIER_FEATS).filter(([id]) => taken.has(id)).map(([, tier]) => tier))
+    const ctx: FocusContext = { deity: context.deity, orders: context.orders ?? [], dedication: context.dedication ?? [],
+        subclasses: sources.flatMap((s) => s.subclass && s.aon ? [s.aon] : []), remaster: (id) => rules(id)?.remaster !== false }
+    const active = sources.filter((s) => s.aon && s.level <= level)
+    const taken = new Set(active.map((s) => s.aon))
+    const tiers = Object.entries(TIER_FEATS).filter(([id]) => taken.has(id)).map(([, t]) => t)
     const add = (id: string, from: string) => {
         if (!rules(id)) missing.add(id)
         if (!granted.some((g) => g.id === id)) granted.push({ id, from })
     }
-    for (const { aon, name, level: at, subclass } of sources) {
-        const g = aon ? FOCUS_GRANTS[aon] : undefined
-        if (!g || at > level) continue
-        const reached = (id: string) => (g.atLevel?.[id] ?? 0) <= level
-        for (const id of g.initial ?? []) if (reached(id)) add(id, name)
-        if (subclass) for (const tier of tiers) for (const id of g[tier] ?? []) add(id, name)
-        if (subclass) for (const id of PSI_STANDARD[aon!] ?? []) add(id, name)
-        if (g.choice?.length) {
-            const key = `focus-choice:${aon}`
-            used.add(key)
-            const raw = state.choices[key]
-            const chosen = raw && 'id' in raw && g.choice.includes(raw.id) ? raw.id : undefined
-            for (const id of g.choice) if (!rules(id)) missing.add(id)
-            choices.push({ key, from: name, level: at, options: g.choice, chosen })
-            if (chosen) add(chosen, name)
-            else pending.push({ key, label: tr(`Magia de foco: ${name}`, `Focus spell: ${name}`), level: at, missing: 1 })
+    // O que já está na lista de foco (ficha importada) responde a uma escolha, uma vez cada.
+    const listed = new Set(Object.values(state.spellcasting.focus?.repertoire ?? {}).flat().map((id) => focusName(rules(id)?.name ?? customLabel(id) ?? id)))
+    const tierSpells = (aon: string, name: string) => {
+        for (const t of tiers) if (t.type === typeOfAon(aon)) for (const id of grantOf(aon)?.[t.tier] ?? []) add(id, name)
+    }
+    for (const { aon, name, subclass } of active) {
+        const g = grantOf(aon!)
+        for (const id of g?.initial ?? []) if ((g?.atLevel?.[id] ?? 0) <= level) add(id, name)
+        if (subclass) {
+            tierSpells(aon!, name)
+            for (const id of PSI_STANDARD[aon!] ?? []) add(id, name)
         }
+        const type = DEDICATION_INITIAL[aon!]
+        if (type) for (const id of ctx.dedication) if (typeOfAon(id) === type) for (const x of grantOf(id)?.initial ?? []) add(x, name)
+    }
+    for (const id of ctx.dedication) tierSpells(id, rules(`${typeOfAon(id)}:${id}`)?.name ?? id)
+    // Escolhas: as avançadas de domínio por último, porque dependem das iniciais.
+    const times = new Map<string, number>()
+    for (const { aon, name, level: at } of [...active].sort((a, b) => Number(isAdvancedDomain(a.aon!)) - Number(isAdvancedDomain(b.aon!)))) {
+        const own = new Set(Object.values(state.spellcasting.focus?.repertoire ?? {}).flat())
+        const found = focusOptions(aon!, ctx, new Set([...granted.map((g) => g.id), ...(isAdvancedDomain(aon!) ? own : [])]))
+        if (!found) continue
+        const n = (times.get(aon!) ?? 0) + 1
+        times.set(aon!, n)
+        const key = `focus-choice:${aon}${n > 1 ? `:${n}` : ''}`
+        used.add(key)
+        const { options } = found
+        // Sem opção: a magia inicial ainda não foi escolhida (a pendência é a dela) ou já se tem todas.
+        if (!options.length) continue
+        for (const id of options) if (!rules(id)) missing.add(id)
+        if (found.auto && options.length === 1) { add(options[0], name); continue }
+        const raw = state.choices[key]
+        const picked = raw && 'id' in raw && options.includes(raw.id) ? raw.id : undefined
+        const fromList = picked ? undefined : options.find((id) => listed.has(focusName(rules(id)?.name ?? '')))
+        const chosen = picked ?? fromList
+        if (fromList) listed.delete(focusName(rules(fromList)?.name ?? ''))
+        choices.push({ key, from: name, level: at, options, chosen, ...(fromList ? { listed: true } : {}) })
+        if (chosen) add(chosen, name)
+        else pending.push({ key, label: tr(`Magia de foco: ${name}`, `Focus spell: ${name}`), level: at, missing: 1 })
     }
     // Diverse Mystery (Player Core 2 pg. 143; Advanced Player's Guide pg. 81): "Select one revelation spell from a mystery
     // other than your own. You can choose only an initial revelation spell or an advanced revelation spell." Na mesma edição
@@ -254,7 +274,6 @@ export function focusGrants(state: BuildState, sources: { aon?: string; name: st
     // o outro padrão ou o único de superfície. O que já está na lista de foco (ficha importada) responde a escolha.
     const surface = dedicationMind ? (FOCUS_GRANTS[dedicationMind]?.initial ?? []).filter((id) => !FOCUS_GRANTS[dedicationMind]?.atLevel?.[id]) : []
     const standard = dedicationMind ? PSI_STANDARD[dedicationMind] ?? [] : []
-    const listed = new Set((state.spellcasting.focus?.repertoire?.['0'] ?? []).map((id) => focusName(rules(id)?.name ?? customLabel(id) ?? id)))
     const picked = new Set<string>()
     for (const { aon, name, level: at } of sources) {
         const development = aon ? PSI_DEDICATION[aon] : undefined
@@ -264,8 +283,9 @@ export function focusGrants(state: BuildState, sources: { aon?: string; name: st
         const key = `focus-choice:${aon}`
         used.add(key)
         const raw = state.choices[key]
-        const chosen = raw && 'id' in raw && options.includes(raw.id) ? raw.id : options.find((id) => listed.has(focusName(rules(id)?.name ?? '')))
-        choices.push({ key, from: name, level: at, options, chosen })
+        const direct = raw && 'id' in raw && options.includes(raw.id) ? raw.id : undefined
+        const chosen = direct ?? options.find((id) => listed.has(focusName(rules(id)?.name ?? '')))
+        choices.push({ key, from: name, level: at, options, chosen, ...(chosen && !direct ? { listed: true } : {}) })
         if (chosen) { picked.add(chosen); add(chosen, name) }
         else pending.push({ key, label: tr(`Psi cantrip: ${name}`, `Psi cantrip: ${name}`), level: at, missing: 1 })
     }
@@ -353,6 +373,8 @@ export function compileCasters(state: BuildState, cls: RuleEntry | undefined, ct
     deity?: RuleEntry
     spells?: (id: string) => RuleEntry | undefined
     spellByName?: (name: string) => RuleEntry | undefined
+    /** Divine Access do Oracle: até três magias da divindade, no repertório quando a classe conjura o rank (Player Core 2 pg. 128). */
+    divineAccess?: { deity: string; spells: string[] }
     taken?: RuleEntry[]
     /** Arquétipo de classe escolhido no 1º nível (Seneschal troca a lição do patrono). */
     classArchetype?: string
@@ -411,9 +433,19 @@ export function compileCasters(state: BuildState, cls: RuleEntry | undefined, ct
                 if ((perDay[Number(rank)] ?? 0) > 0) granted.push({ id: `spell:${id}`, rank: Number(rank), from: sub.name })
             }
         }
+        const access: NonNullable<Caster['granted']> = []
+        for (const name of ctx.divineAccess?.spells ?? []) {
+            const spell = ctx.spellByName?.(name)
+            const rank = spell?.level ?? 0
+            if (spell && (perDay[rank] ?? 0) > 0) access.push({ id: spell.id, rank, from: ctx.divineAccess!.deity })
+            else if (!spell) warnings.push({ code: 'DEITY_SPELL_UNKNOWN', level: 'info', ref: 'spells:class', message: tr(
+                `Magia da divindade sem referência de catálogo: ${name}.`, `Deity spell without a catalog reference: ${name}.`) })
+        }
         if (known?.perRank && GIFTS_IN_TABLE.has(cls.name.toLowerCase())) {
             for (const g of granted) known.perRank[g.rank] = Math.max(0, (known.perRank[g.rank] ?? 0) - 1)
         }
+        // Fora da tabela da classe: o acesso soma ao repertório.
+        for (const g of access) if (!granted.some((x) => x.id === g.id && x.rank === g.rank)) granted.push(g)
     }
     const book = known?.kind === 'book' ? known : undefined
     let restricted: Caster['restricted']

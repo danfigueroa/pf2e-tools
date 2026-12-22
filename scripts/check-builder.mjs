@@ -1570,7 +1570,7 @@ console.log('Relíquias do GM Core e traços de equipamento')
 // Execute cada suíte com seu loader isolado para não encadear registros ESM.
 const { execFileSync } = await import('node:child_process')
 const { fileURLToPath: suitePath } = await import('node:url')
-for (const suite of ['history', 'navigation', 'spells', 'spell-editor', 'publication', 'levelup', 'companions', 'construct', 'entry']) {
+for (const suite of ['history', 'navigation', 'spells', 'spell-editor', 'publication', 'levelup', 'companions', 'construct', 'entry', 'focus']) {
     execFileSync(process.execPath, [suitePath(new URL(`./check-builder-${suite}.mjs`, import.meta.url))], { stdio: 'inherit' })
 }
 

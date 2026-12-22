@@ -2,6 +2,7 @@
 // IndexedDB): o editor usa com o loader do navegador e o servidor usa no "Aplicar na mesa" (F10.1), com o pacote gerado
 // por `scripts/build-engine.mjs`. Os dois decidem as listas pela mesma função, senão o número da mesa e o do editor
 // divergiriam por uma lista que um baixou e o outro não.
+import { DIVINE_ACCESS } from './featureChoices'
 import type { BuildState, MesaRules } from '../types'
 import type { RuleEntry } from '../rules/types'
 import type { Compiled, RulesIndex } from './types'
@@ -114,7 +115,8 @@ export function needsOf(state: BuildState, core: CoreLists, mesaRules: MesaRules
         multiclass: [...new Set(core.classes.map((c) => c.name))].filter((c) => [...archetypes].some((a) => ruleListSlug(a) === ruleListSlug(c))).sort(),
         items: state.inventory.length > 0 || state.formulas.length > 0 || !!extra.itemsWanted,
         companions: state.companions.length > 0 || !!extra.itemsWanted,
-        traditions: [...new Set([...own, ...(extra.traditions ?? [])])].map((t) => t.toLowerCase()),
+        // As magias que a divindade dá costumam ser de outras tradições (Divine Access, Player Core 2 pg. 128).
+        traditions: [...new Set([...own, ...(cls?.name === 'Oracle' && state.choices[DIVINE_ACCESS] ? ['arcane', 'divine', 'occult', 'primal'] : []), ...(extra.traditions ?? [])])].map((t) => t.toLowerCase()),
     }
 }
 
