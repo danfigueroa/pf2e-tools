@@ -11,12 +11,16 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { currentMesa } from './mesa'
+import { ensureRoom, sessionStore } from './deviceStorage'
 
 // Fora do Vite (os scripts de conferência carregam estes módulos no Node) não
 // há `import.meta.env`: aí o Supabase simplesmente não está configurado.
 const env = (import.meta.env ?? {}) as Partial<ImportMetaEnv>
 const URL = env.VITE_SUPABASE_URL as string | undefined
 const KEY = env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined
+
+/** Onde a sessão fica no aparelho. */
+export const SESSION_KEY = 'pf2e:supabase:auth'
 
 /** Sem as variáveis o app segue como antes: sem login, sem tempo real. */
 export const isSupabaseConfigured = Boolean(URL && KEY)
@@ -50,9 +54,10 @@ export function getAuthClient(): Promise<SupabaseClient | null> {
 async function createAuthClient(): Promise<SupabaseClient | null> {
     try {
         const { createClient } = await import('@supabase/supabase-js')
+        ensureRoom()
         // PKCE: a volta do Google traz um código que só este navegador troca por sessão, nunca o token na URL.
         const client = createClient(URL!, KEY!, {
-            auth: { persistSession: true, autoRefreshToken: true, storageKey: 'pf2e:supabase:auth', flowType: 'pkce' },
+            auth: { persistSession: true, autoRefreshToken: true, storage: sessionStore, storageKey: SESSION_KEY, flowType: 'pkce' },
         })
         client.auth.onAuthStateChange((_event, session) => {
             accessToken = session?.access_token ?? null

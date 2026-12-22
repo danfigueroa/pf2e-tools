@@ -5,6 +5,7 @@
 import { useSyncExternalStore } from 'react'
 import type { FeatDescription, SpellDescription, CompanionStats } from '../pathbuilder/types'
 import { stateApi } from './mesa'
+import { writeOrMakeRoom } from './deviceStorage'
 import { applyFix, subscribeFixes, type FixKind } from './translationFixes'
 import { lang, type Lang } from '../i18n'
 
@@ -165,18 +166,13 @@ export function useDescriptionCacheVersion(): number {
     return useSyncExternalStore(subscribeCache, () => cacheVersion)
 }
 
-function writeCache(kind: Kind, name: string, value: unknown, notify = true) {
+function writeCache(kind: Kind, name: string, value: unknown) {
     const k = key(kind, name)
     memory.set(k, value)
-    if (notify) {
-        cacheVersion++
-        cacheListeners.forEach((l) => l())
-    }
-    try {
-        localStorage.setItem(k, JSON.stringify(value))
-    } catch {
-        // quota exceeded — a memória segura a sessão
-    }
+    cacheVersion++
+    cacheListeners.forEach((l) => l())
+    // Cota cheia: descarta os caches antigos em vez de deixar o aparelho lotado (a memória segura esta carga).
+    writeOrMakeRoom(k, JSON.stringify(value))
 }
 
 // Para evitar duplicar requisições simultâneas para o mesmo item
@@ -325,8 +321,9 @@ const STORED_ENDPOINT: Record<'feat' | 'special' | 'item' | 'spell', string> = {
 
 /**
  * Pré-carrega do BANCO, de uma vez, as descrições de uma lista (o seletor ao abrir): o servidor devolve só o que já
- * está guardado, sem AON nem tradutor (`storedOnly`). O que vier entra no mesmo cache do clique, que fica instantâneo;
- * o que faltar continua indo pelo caminho de sempre quando alguém abrir.
+ * está guardado, sem AON nem tradutor (`storedOnly`). O que vier entra no cache em memória, e o clique fica instantâneo;
+ * o que faltar continua indo pelo caminho de sempre quando alguém abrir. Só na memória: as listas do Criador são milhares
+ * de descrições e encheriam o `localStorage`, onde mora a sessão.
  */
 const askedStored = new Set<string>()
 
@@ -347,7 +344,7 @@ export async function prefetchStoredDescriptions(kind: 'feat' | 'special' | 'ite
             let wrote = false
             for (const name of chunk) {
                 const item = data[name]
-                if (item && isValidString(item.description) && !item.translationPending) { writeCache(kind, name, item, false); wrote = true }
+                if (item && isValidString(item.description) && !item.translationPending) { memory.set(key(kind, name), item); wrote = true }
             }
             // Um aviso só por lote (cada aviso re-renderiza quem lê o cache).
             if (wrote) { cacheVersion++; cacheListeners.forEach((l) => l()) }

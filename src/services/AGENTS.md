@@ -6,6 +6,10 @@ Lado servidor de cada um: `api/AGENTS.md`. Banco e canais: `supabase/AGENTS.md`.
 
 - Chave publicável + a sessão de quem entrou. **O navegador não escreve nada no banco**; entrar numa mesa é o servidor.
 - O SDK é `import()` num chunk próprio: **nunca o importe estaticamente**.
+- A sessão se grava pelo `sessionStore` (`deviceStorage.ts`), nunca pelo padrão do SDK: com o `localStorage` cheio ele troca em
+  silêncio para a memória, e a pessoa cai na tela de entrada a cada recarga. Cache novo refazível entra na `CACHE_RE`, que é o que
+  se descarta quando falta espaço; rascunho e estado da mesa, nunca.
+- Pré-carga em lote de descrições fica só em memória: o catálogo passa da cota do `localStorage`.
 - `listenMesaChannel` é o único jeito de ouvir um canal. A cada SUBSCRIBED (inclusive reconexão), releia o que pode ter perdido.
 - Canal aberto no módulo e nunca fechado quando o StrictMode sai e entra no mesmo tópico em seguida (senão volta o canal
   que estava saindo e o aparelho para de ouvir) — ou feche com folga (o `mapLive` espera 3 s).

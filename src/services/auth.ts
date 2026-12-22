@@ -11,7 +11,8 @@
 
 import { useSyncExternalStore } from 'react'
 import { currentMesa, publicAccounts, stateApi, switchMesa } from './mesa'
-import { authHeaders, getAuthClient, isSupabaseConfigured } from './supabase'
+import { authHeaders, getAuthClient, isSupabaseConfigured, SESSION_KEY } from './supabase'
+import { sessionSaved } from './deviceStorage'
 import { captchaToken } from './captcha'
 import { setRulesVersion } from './rulesVersion'
 import { isEn, lang, rememberLanguage, storedLanguage, type Lang, tr } from '../i18n'
@@ -278,6 +279,7 @@ interface EnterOptions {
 export const UNREACHABLE = tr('Não foi possível falar com o servidor de login', 'Could not reach the sign-in server')
 export const TOO_MANY = tr('Muitas tentativas seguidas — espere um minuto', 'Too many attempts in a row — wait a minute')
 export const CAPTCHA_FAILED = tr('Não foi possível confirmar que você é uma pessoa. Tente de novo.', 'Could not confirm you are human. Try again.')
+export const NOT_SAVED = tr('Este navegador não deixou guardar a sua entrada. Libere o armazenamento do site (ou saia da janela privada) e tente de novo.', 'This browser did not let us save your sign-in. Allow storage for this site (or leave private browsing) and try again.')
 /** A tela compara com este texto para oferecer o reenvio do link. */
 export const NOT_CONFIRMED = tr('Falta confirmar o e-mail. Abra o link que enviamos.', 'Your email is not confirmed yet. Open the link we sent.')
 
@@ -310,6 +312,8 @@ export async function signIn(
         if (error.status === undefined || error.status === 0 || error.status >= 500) return UNREACHABLE
         return tr('Usuário ou senha incorretos', 'Wrong username or password')
     }
+    // Sem gravar a sessão, recarregar voltaria a esta tela sem explicação.
+    if (!sessionSaved(SESSION_KEY)) return NOT_SAVED
     // O idioma da conta já vale na carga seguinte (o recarregamento abaixo), sem uma segunda.
     const saved = accountLanguage(data.user?.user_metadata)
     if (saved) rememberLanguage(saved)

@@ -259,6 +259,27 @@ try {
     await click('Entrar')
     check('a conta antiga entra como antes', await sees('Próxima sessão'))
     await shot('inicio-hoje')
+    // Aparelho com o armazenamento lotado de descrições: a sessão sobrevive, entrar de novo funciona e o rascunho fica.
+    const fill = `(() => {
+        localStorage.setItem('pf2e:builder:draft:teste', '1')
+        for (let size = 20000, n = 0; size >= 1; size = Math.floor(size / 2)) {
+            for (;;) { try { localStorage.setItem('pf2e:v13:feat:Falso ' + n, 'x'.repeat(size)); n += 1 } catch { break } }
+        }
+    })()`
+    await evaluate(fill)
+    await go(`http://localhost:${PORT.legacy}/`)
+    check('armazenamento cheio não derruba a sessão', await sees('Próxima sessão'))
+    await evaluate("localStorage.removeItem('pf2e:supabase:auth')")
+    await evaluate(fill)
+    await go(`http://localhost:${PORT.legacy}/`)
+    await click('Entrar')
+    await type('Usuário ou e-mail', username)
+    await type('Senha', 'antiga')
+    await click('Entrar')
+    check('entra com o armazenamento cheio', await sees('Próxima sessão'))
+    await go(`http://localhost:${PORT.legacy}/`)
+    check('e continua dentro ao recarregar', await sees('Próxima sessão'))
+    check('o rascunho não foi descartado', await evaluate("localStorage.getItem('pf2e:builder:draft:teste') === '1'"))
     await go(`http://localhost:${PORT.legacy}/termos`)
     check('os textos legais ficam fora do ar', !(await sees('Seu conteúdo', 2000)))
     const wide = async (name, url) => { await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false }); await clean(PORT.saas); await go(url); await sleep(800); await shot(name) }
