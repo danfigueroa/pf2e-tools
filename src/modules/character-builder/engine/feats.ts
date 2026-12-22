@@ -12,7 +12,7 @@ import { REPEATABLE_FEATS } from './repeatableFeats'
 import { INNATE_SUPPLEMENT, innateGrants } from './innateSupplement'
 import { grantedActionName, grantedFeat, PREREQ_ACTIONS } from './rulesIndex'
 import { BARD_NOTES, MULTIFARIOUS, PERFORMANCE_FOR } from './bard'
-import { lessonWarnings, MAJOR_LESSON, majorLessonWarning } from './witch'
+import { ARMAMENTS, armamentName, hairStrikes, lessonWarnings, MAJOR_LESSON, majorLessonWarning, WITCH_NOTES } from './witch'
 import { BLOODRAGER, CLASS_ARCHETYPES, SUBCLASS_DEDICATIONS, SUBCLASS_GRANTS } from './classArchetypes'
 import { isDeadlySimplicity } from './favoredWeapon'
 import { featLevel, isSpellcastingDedication, ROGUE_RULES, SWASHBUCKLER_DEDICATION, withRascal } from './rogue'
@@ -129,6 +129,7 @@ const APPLIED: Record<string, RegExp> = {
     'feat:feat-4185': /^ActiveEffectLike:flags/, 'feat:feat-4337': /^DamageAlteration/, // tipos e dados da rajada (`kineticist.ts`)
     'feat:feat-6413': /^AdjustModifier$/, // Mighty Bulwark (`armorDefense.ts`)
     'feat:feat-7835': /damage-dice-faces/, // Shield Warfare (`shieldStep`)
+    'feat:feat-4995': /^ItemAlteration:/, 'feat:feat-5414': /^ItemAlteration:/, 'feat:feat-2690': /^ItemAlteration:/, // `hairStrikes`
     'feat:feat-6364': /damage-dice-faces/, 'feat:feat-9044': /damage-dice-faces/, // punho em d6 (`D6_FIST`)
 }
 
@@ -417,7 +418,7 @@ const SPLINTER_FAITH = tr('os quatro domínios escolhidos passam a ser os da div
     'your four chosen domains become your deity’s domains; the Builder still offers the original ones, so note yours (Divine Mysteries pg. 9).')
 /** Talentos cujo efeito o motor não calcula e o catálogo não marca como `unsupported`. */
 const FEAT_NOTES: Record<string, string> = {
-    ...BARD_NOTES, ...EXEMPLAR_NOTES, ...SUMMONER_NOTES,
+    ...BARD_NOTES, ...EXEMPLAR_NOTES, ...SUMMONER_NOTES, ...WITCH_NOTES,
     'feat:feat-477': tr('você fala e entende todos os idiomas falados; a lista de idiomas não muda (Core Rulebook pg. 165).', 'you speak and understand all spoken languages; the language list does not change (Core Rulebook pg. 165).'),
     'feat:feat-6048': tr('você fica acelerado (quickened) para sempre, com uma ação extra restrita; a Ficha não marca isso (Player Core 2 pg. 127).',
         'you are permanently quickened, with a restricted extra action; the sheet does not track it (Player Core 2 pg. 127).'),
@@ -754,7 +755,7 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
             }
         }
         // Golpe que só vale em forma, efeito ou modo que a ficha não marca (Werecreature, Core Cannon).
-        if (!limited && rulesNow.some((r) => r.key === 'Strike' && r.predicate && !r.fist)) warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: slot, message: effectMessage(entry.name, 'Strike') })
+        if (!limited && rulesNow.some((r) => r.key === 'Strike' && r.predicate && !r.fist) && !WITCH_NOTES[entry.id]) warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: slot, message: effectMessage(entry.name, 'Strike') })
         const sense = FEAT_SENSES[entry.aon?.id ?? '']
         if (sense && !mods.senses.includes(sense)) mods.senses.push(sense)
         // Apparition Sense (War of Immortals pg. 22); preciso com a Invocation of Resilience do Seer no 17º (pg. 15).
@@ -813,7 +814,10 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
         taken.push({ slot, level: slotLevel, entry, kind, prereq, ...(limited ? { limited: true } : {}) })
         has.add(entry.name.toLowerCase())
         // Talento legado sem sucessor cita o nome antigo do pré-requisito ("Power Attack" é o Vicious Swing de hoje).
-        if (entry.type === 'feat') for (const old of entry.legacyNames ?? []) has.add(old.toLowerCase())
+        // Witch's Armaments junta "Living Hair" e "Eldritch Nails": só vale o ataque escolhido.
+        const armament = entry.id === ARMAMENTS ? armamentName(state.choices, slot) : undefined
+        if (armament) has.add(armament)
+        else if (entry.type === 'feat' && entry.id !== ARMAMENTS) for (const old of entry.legacyNames ?? []) has.add(old.toLowerCase())
         if (entry.type === 'druidic-order') for (const order of orderNames(entry.name)) has.add(order)
         apply(entry, slot, slotLevel, depth, limited, answered)
     }
@@ -913,7 +917,7 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
             if (target && value !== null && ownedPredicate(o.predicate, slugs)) upgrade(target, value)
         }
     }
-    return { taken, children, mods, attacks, has }
+    return { taken, children, mods, attacks: hairStrikes(attacks, taken), has }
 }
 
 const isDedication = (entry: RuleEntry) => entry.traits?.some((trait) => /^dedication$/i.test(trait)) ?? false

@@ -1,4 +1,6 @@
 // Casos de regressão da Witch no Criador (ver `check-builder-cases.mjs`).
+import { naturalAttackEntry } from '../../api/_lib/natural-attacks.js'
+
 export const plan = { subclass: { patron: 'The Resentment' } }
 
 const v = (value) => ({ value })
@@ -13,6 +15,8 @@ const witch = async (lab, level, choices = {}, own = RESENTMENT) => lab.choose(a
 const taking = (n, at, id) => ({ [`class-feat-${at}`]: feat(n), ...(id ? { [`class-feat-${at}/choice:lesson`]: lesson(id) } : {}) })
 const codes = ({ compiled }) => compiled.warnings.map((w) => w.code)
 const granted = (compiled, key = 'class') => (compiled.casters.find((c) => c.key === key)?.granted ?? []).map((g) => `${g.id.replace('spell:spell-', '')}@${g.rank}`)
+const result = ({ compiled }, id) => compiled.taken.find((t) => t.entry.id === `feat:feat-${id}`)?.prereq.result
+const strike = ({ compiled }, name) => compiled.equipment.strikes.find((s) => s.name === name)
 
 export default [
     {
@@ -53,6 +57,32 @@ export default [
             lab.assert.equal(await majors(10, 14, 16), 1)
             lab.assert.equal(await majors(10, 14, 18), 0)
             lab.assert.equal(await majors(10, 14, 18, 20), 1)
+        },
+    },
+    {
+        name: "Living Hair do Witch's Armaments vale só com o cabelo, e os talentos dele mudam o golpe",
+        source: 'Player Core pg. 186; Pathfinder #166 pg. 74; Pathfinder #168 pg. 75; Howl of the Wild pg. 63',
+        async run(lab) {
+            const arms = (pick, choices) => witch(lab, 20, { 'class-feat-2': feat(4995), 'class-feat-2/choice:witchsArmaments': v(pick), ...choices })
+            const deadly = { 'class-feat-6': feat(2690) }, locks = { 'class-feat-8': feat(2691) }, demon = { 'class-feat-20': feat(2746) }
+            lab.assert.equal(result(await arms('nails', deadly), 2690), 'fail', 'unhas passaram por Living Hair')
+            lab.assert.equal(result(await arms('hair', deadly), 2690), 'ok')
+            const base = ['Agile', 'Disarm', 'Finesse', 'Trip']
+            for (const [choices, name, die, more] of [
+                [deadly, 'Deadly Hair', 'd6', ['Grapple']], [locks, 'Hexed Locks', 'd4', ['Reach']], [demon, "Demon's Hair", 'd6', ['Reach', 'Versatile S']],
+                [{ ...deadly, ...demon }, "Deadly Hair, Demon's Hair", 'd8', ['Grapple', 'Reach', 'Versatile S']], [{ ...deadly, ...locks }, 'Deadly Hair, Hexed Locks', 'd6', ['Grapple', 'Reach']],
+                [{ ...locks, ...demon }, "Hexed Locks, Demon's Hair", 'd6', ['Reach', 'Versatile S', 'Sweep']],
+                [{ ...deadly, ...locks, ...demon }, "Deadly Hair, Hexed Locks, Demon's Hair", 'd8', ['Grapple', 'Reach', 'Versatile S', 'Sweep']]]) {
+                const hair = strike(await arms('hair', choices), `Living Hair (${name})`)
+                lab.assert.ok(hair, `faltou o golpe com ${name}`)
+                lab.assert.deepEqual([hair.die, hair.traits], [die, [...base, ...more, 'Unarmed']], name)
+                lab.assert.deepEqual(naturalAttackEntry(hair.name)?.traits, hair.traits, `a Ficha não conhece ${hair.name}`)
+            }
+            const quills = "Quills (Wild Witch's Armaments)"
+            const wild = strike(await arms('hair', { 'class-feat-6': feat(5414) }), quills)
+            lab.assert.deepEqual([wild?.die, wild?.damageType], ['d4', 'Piercing'])
+            lab.assert.equal(naturalAttackEntry(quills)?.group, 'Dart')
+            lab.assert.equal(strike(await arms('teeth', { 'class-feat-6': feat(5414) }), quills), undefined)
         },
     },
     {

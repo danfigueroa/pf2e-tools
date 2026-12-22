@@ -11,6 +11,7 @@ import { oraclePrereq } from './oracle'
 import { preciseStrike } from './swashbuckler'
 import { DRAWING_DEED } from './gunslinger'
 import { thaumaturgePart } from './thaumaturge'
+import { isArmamentName } from './witch'
 import { SKILL_KEYS, type AttributeKey, type Rank, type SkillKey } from './types'
 
 export type PrereqResult = 'ok' | 'fail' | 'unknown'
@@ -390,6 +391,8 @@ function evalOne(raw: string, ctx: PrereqContext): PrereqPart {
     if (/^(you )?(follow|worship) a deity$|^worshiper of a specific deity$/.test(lower)) return ctx.deity ? { text, result: 'ok' } : { text, result: 'fail', reason: tr('precisa de uma divindade', 'needs a deity') }
     // Talento ou característica possuída, pelo nome (inclui dedicação: "Wizard Dedication").
     if (ctx.has.has(lower) || (RENAMED[lower] && ctx.has.has(RENAMED[lower]))) return { text, result: 'ok' }
+    // "Living Hair" (Pathfinder #166 pg. 74): o ataque escolhido no Witch's Armaments, não o talento inteiro.
+    if (isArmamentName(lower)) return { text, result: 'fail', reason: tr(`precisa de ${text} (Witch's Armaments)`, `needs ${text} (Witch's Armaments)`) }
     // Talento que o Remaster renomeou: "Green Empathy" (Green Tongue, Core Rulebook pg. 138) é a Plant Empathy.
     if (ctx.renamed?.(lower).some((name) => ctx.has.has(name))) return { text, result: 'ok' }
     // "This counts as the wizard archetype" (Spellshot Dedication, Guns & Gears Remastered pg. 140).

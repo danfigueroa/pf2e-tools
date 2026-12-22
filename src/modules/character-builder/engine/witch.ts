@@ -1,7 +1,9 @@
-// Regras da Witch que o catálogo não estrutura: lições e o que o familiar aprende por talento (Player Core pp. 178–191).
+// Regras da Witch que o catálogo não estrutura: lições, caldeirão, golpes do Witch's Armaments e o que o familiar aprende por
+// talento (Player Core pp. 178–191).
 import { tr } from '../../../i18n'
 import type { RuleEntry } from '../rules/types'
 import type { BuildState } from '../types'
+import type { NaturalAttack } from './optionChoices'
 import type { Warning } from './types'
 
 type Taken = { entry: RuleEntry; slot: string; level: number }
@@ -75,4 +77,47 @@ export function taughtByFeats(taken: { entry: RuleEntry; slot: string }[], choic
         const n = spells.length > 1 ? spells.find((s) => raw && 'value' in raw && raw.value === `spell:spell-${s}`) : spells[0]
         return n ? [{ id: `spell:spell-${n}`, rank: SPELL_RANK[n], from: entry.name }] : []
     })
+}
+
+/* ---------- Witch's Armaments ---------- */
+
+export const ARMAMENTS = 'feat:feat-4995'
+const ARMAMENT_NAMES: Record<string, string> = { nails: 'eldritch nails', teeth: 'iron teeth', hair: 'living hair' }
+/** O ataque escolhido, pelo nome que os pré-requisitos citam ("Living Hair", Pathfinder #166 pg. 74). */
+export const armamentName = (choices: Choices, slot: string): string | undefined => {
+    const raw = choices[`${slot}/choice:witchsArmaments`]
+    return raw && 'value' in raw ? ARMAMENT_NAMES[raw.value] : undefined
+}
+export const isArmamentName = (lower: string) => Object.values(ARMAMENT_NAMES).includes(lower)
+
+const HAIR = "Living Hair (Witch's Armaments)" // i18n-ok: nome da AON
+const DEADLY_HAIR = 'feat:feat-2690', HEXED_LOCKS = 'feat:feat-2691', DEMONS_HAIR = 'feat:feat-2746', WILD_ARMAMENTS = 'feat:feat-5414'
+/**
+ * O golpe de cabelo com os talentos que o mudam: Syu Tak-Nwa's Deadly Hair (1d6 e grapple) e Hexed Locks (reach), Pathfinder #166 pg.
+ * 74; Demon's Hair (um passo de dado, versatile S e reach, ou sweep se já tinha reach), Pathfinder #168 pg. 75. E os espinhos do Wild
+ * Witch's Armaments (Howl of the Wild pg. 63: 1d4 perfurante, 15 pés, grupo dardo). A Ficha acha os traços pelo nome do golpe em
+ * `api/_lib/natural-attacks.js`: combinação nova pede uma linha lá.
+ */
+export function hairStrikes(attacks: NaturalAttack[], taken: { entry: RuleEntry }[]): NaturalAttack[] {
+    const got = (id: string) => taken.find((t) => t.entry.id === id)?.entry
+    const deadly = got(DEADLY_HAIR), locks = got(HEXED_LOCKS), demon = got(DEMONS_HAIR), wild = got(WILD_ARMAMENTS)
+    return attacks.flatMap((a) => {
+        if (a.name !== HAIR) return [a]
+        const from = [...(deadly ? ['Deadly Hair'] : []), ...(locks ? ['Hexed Locks'] : []), ...(demon ? ["Demon's Hair"] : [])] // i18n-ok: nomes da AON
+        const die = deadly ? 'd6' : a.die
+        const hair: NaturalAttack = !from.length ? a : { ...a, name: `Living Hair (${from.join(', ')})`, die: demon ? (die === 'd6' ? 'd8' : 'd6') : die,
+            traits: [...a.traits.filter((t) => t !== 'Unarmed'), ...(deadly ? ['Grapple'] : []), ...(locks || demon ? ['Reach'] : []),
+                ...(demon ? ['Versatile S'] : []), ...(demon && locks ? ['Sweep'] : []), 'Unarmed'] }
+        return [hair, ...(wild ? [{ name: `Quills (${wild.name})`, source: wild, die: 'd4', damageType: 'Piercing', traits: ['Unarmed'], group: 'Dart', range: 15 }] : [])]
+    })
+}
+
+/* ---------- Avisos ---------- */
+
+/** Efeitos que o Criador não calcula, no aviso do talento. */
+export const WITCH_NOTES: Record<string, string> = {
+    [WILD_ARMAMENTS]: tr('os espinhos do Living Hair já entram nos golpes; com Eldritch Nails, o segundo acerto seguido no mesmo inimigo soma metade do nível em dano cortante, e um crítico com Iron Teeth pede Fortitude ou enjoado 1 (Howl of the Wild pg. 63).',
+        'the Living Hair quills are already in your strikes; with Eldritch Nails, the second consecutive hit on the same enemy adds half your level in slashing damage, and an Iron Teeth critical calls for Fortitude or sickened 1 (Howl of the Wild pg. 63).'),
+    [DEMONS_HAIR]: tr('com o familiar vivo a até 30 pés, você fica acelerado (quickened), com a ação extra só para um golpe de cabelo; a Ficha não marca isso (Pathfinder #168 pg. 75).',
+        'while your familiar is alive within 30 feet, you are quickened, with the extra action only for a hair Strike; the sheet does not track it (Pathfinder #168 pg. 75).'),
 }
