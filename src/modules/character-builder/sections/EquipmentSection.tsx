@@ -134,7 +134,7 @@ export function EquipmentSection({ state, update, compiled, canEdit, mesaRules, 
   // A conta do limite: tamanho (Player Core pg. 270) e aumentos como Robust e Hefty Hauler.
   const sizeFactor = ({ tiny: ' ÷ 2', large: ' × 2', huge: ' × 4', gargantuan: ' × 8' } as Record<string, string>)[eq.bulk.size] ?? '';
   const bulkFormula = `${sizeFactor ? '(' : ''}5 + ${tr('FOR', 'STR')}${sizeFactor ? `)${sizeFactor}` : ''}${eq.bulk.bonuses.map((b) => ` + ${b.value} ${b.label}`).join('')}`;
-  const investTone = eq.invested > 10 ? 'warn' : 'ok';
+  const investTone = eq.invested > eq.investedMax ? 'warn' : 'ok';
   const openCatalog = (tab: 'catalog' | 'custom' = 'catalog') => setCatalog(tab);
   const loadingItems = !items.length;
 
@@ -172,7 +172,7 @@ export function EquipmentSection({ state, update, compiled, canEdit, mesaRules, 
             `encumbered over ${eq.bulk.encumberedAt} (${bulkFormula})${eq.bulk.light ? ` · ${10 - eq.bulk.light} more light items add 1` : ''}`)}>
           <Meter label={tr('Volume carregado', 'Bulk carried')} tone={bulkTone} fraction={eq.bulk.max > 0 ? eq.bulk.total / eq.bulk.max : 1} mark={eq.bulk.max > 0 ? eq.bulk.encumberedAt / eq.bulk.max : undefined} />
         </Gauge>
-        <Gauge icon={ICON_PATH.invested} label={tr('Investidos', 'Invested')} tone={investTone} value={String(eq.invested)} small="/ 10"
+        <Gauge icon={ICON_PATH.invested} label={tr('Investidos', 'Invested')} tone={investTone} value={String(eq.invested)} small={`/ ${eq.investedMax}`}
           foot={investedNames.length ? investedNames.join(', ') : tr('nenhum item investido', 'no invested item')}>
           <InvestPips used={eq.invested} />
         </Gauge>
@@ -204,7 +204,7 @@ export function EquipmentSection({ state, update, compiled, canEdit, mesaRules, 
         </Box>
       </Collapse>
 
-      {(eq.money.remaining < 0 || bulkTone !== 'ok' || eq.invested > 10) && (
+      {(eq.money.remaining < 0 || bulkTone !== 'ok' || eq.invested > eq.investedMax) && (
         <Stack spacing={1}>
           {eq.money.remaining < 0 && (
             <Notice tone="error"><span><b>{tr(`Compras passam do dinheiro em ${formatGp(-eq.money.remaining)}.`, `Purchases exceed the money by ${formatGp(-eq.money.remaining)}.`)}</b>{' '}
@@ -215,7 +215,7 @@ export function EquipmentSection({ state, update, compiled, canEdit, mesaRules, 
               ? tr(`Volume ${eq.bulk.total} passa do máximo de ${eq.bulk.max} (Player Core pg. 269).`, `Bulk ${eq.bulk.total} is over the maximum of ${eq.bulk.max} (Player Core pg. 269).`)
               : tr(`Volume ${eq.bulk.total} acima de ${eq.bulk.encumberedAt}: sobrecarregado (desajeitado 1, −10 pés).`, `Bulk ${eq.bulk.total} over ${eq.bulk.encumberedAt}: encumbered (clumsy 1, −10 feet).`)}</Notice>
           )}
-          {eq.invested > 10 && <Notice tone="warn">{tr(`${eq.invested} itens investidos; o limite é 10 (GM Core pg. 219).`, `${eq.invested} invested items; the limit is 10 (GM Core pg. 219).`)}</Notice>}
+          {eq.invested > eq.investedMax && <Notice tone="warn">{tr(`${eq.invested} itens investidos; o limite é ${eq.investedMax} (GM Core pg. 219).`, `${eq.invested} invested items; the limit is ${eq.investedMax} (GM Core pg. 219).`)}</Notice>}
           <Box sx={{ fontSize: 12, color: ink.secondary }}>{tr('Nada aqui impede salvar ou aplicar na mesa.', 'Nothing here stops saving or applying to the table.')}</Box>
         </Stack>
       )}
