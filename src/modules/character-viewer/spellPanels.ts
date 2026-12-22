@@ -25,6 +25,8 @@ export const panels: string[][] = [
     ["Sudden Swarm","Suggestion","Swarming Wasp Stings","Telepathy","Translocate","Trickster's Feathers","Umbral Graft","Unending Tears","Unfettered Movement","Vampiric Maiden","Vapor Form","Variable Gravity","Vision of Beauty","Wall of Fire","Wall of Mirrors","Weapon Storm","Winning Streak","Ymeri's Mark","Zephyr Slip","Acid Storm","Bandit's Doom","Belittling Boast","Blazing Fissure","Blind Eye","Blinding Bottle"],
     ["Blinding Foam","Blink Charge","Blister","Blood Feast","Boomerang Shot","Bottle Memory","Brimstone Rain","Calcium Rain","Chromatic Wall","Cloak of Colors","Control Water","Corrosive Muck","Crucible of Iron","Desperate Repair","Diadem of Divine Radiance","Domora's Defense","Drop Dead","Elemental Form","Ember Doppelgänger","Engrave Memory","Entwined Roots","Etheric Shards","False Vision","Fire's Pathway","Flame Dancer"],
     ["Flames of Ego","Flammable Fumes","Flowing Strike","Forceful Hand","Freezing Rain","Geyser","Glacial Skewer","Glimmer of Charm","Grisly Growths","Hallucination","Horizon's Veil","Illusory Scene","Imaginary Lockbox","Impaling Spike","Incendiary Fog","Infectious Comedy","Instant Minefield","Invoke Spirits","King's Castle","Lashunta's Life Bubble","Magic Passage","Mantle of the Frozen Heart","Mantle of the Magma Heart","Mantle of the Melting Heart","Mantle of the Unwavering Heart"],
+    ["Mariner's Curse","Mirror Malefactors","Pillars of Sand","Plasma Whirl","Pressure Zone","Quicken Time","Return Beacon","Rewinding Step","Ritual Obstruction","Sawtooth Terrain","Scouring Pulse","Scouting Eye","Searing Rain","Sending","Shadow Siphon","Shock and Awe","Slither","Space Fold Gate","Stagnate Time","Subconscious Suggestion","Summon Dragon","Telekinetic Haul","Telepathic Bond","Temporary Glyph","Tornadic Gale"],
+    ["Toxic Cloud","Transmute Rock and Mud","Truespeech","Twist Reality","Umbral Journey","Unravel Existence","Wall of Ice","Wall of Stone","Wave of Despair","Weight of the World","Wisdom of the Winds","Wyvern Sting","Arrow Salvo","Aura of the Unremarkable","Awaken Entropy","Boots on the Ground","Bound in Death","Catch Your Name","Chromatic Image","Collective Transposition","Crimson Breath","Curse Of The Toad Prince","Cursed Metamorphosis","Daemon Form","Demon Form"],
 ]
 
 export const aliases: Record<string, string> = {
@@ -93,6 +95,13 @@ export const aliases: Record<string, string> = {
     "Cone of Cold": "Howling Blizzard",
     "Secret Chest": "Imaginary Lockbox",
     "Passwall": "Magic Passage",
+    "Prying Eye": "Scouting Eye",
+    "Black Tentacles": "Slither",
+    "Cloudkill": "Toxic Cloud",
+    "Tongues": "Truespeech",
+    "Shadow Walk": "Umbral Journey",
+    "Crushing Despair": "Wave of Despair",
+    "Baleful Polymorph": "Cursed Metamorphosis",
     "Neutralize Poison": "Cleanse Affliction",
     "Remove Curse": "Cleanse Affliction",
     "Remove Disease": "Cleanse Affliction",
