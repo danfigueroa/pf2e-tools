@@ -4,6 +4,7 @@ const id = async (lab, path, name) => ({ id: (await lab.find(path, name)).id })
 /** Inventário com a armadura vestida. */
 const wearing = async (lab, name, runes) => [{ key: 'armor', item: (await lab.find('items/armor', name)).id, qty: 1, worn: true, acquired: 'given', ...(runes ? { runes } : {}) }]
 const dressed = async (lab, cls, level, armor, runes, choices = {}) => lab.choose(await lab.blank(cls, level, { inventory: await wearing(lab, armor, runes) }), choices)
+const noted = (compiled, text) => compiled.warnings.some((w) => w.message.includes(text))
 
 export default [
     {
@@ -35,6 +36,24 @@ export default [
                 const { compiled } = await dressed(lab, cls, level, armor, { potency })
                 lab.assert.deepEqual(compiled.resistances, expected, `${cls} ${level} de ${armor} +${potency}`)
             }
+        },
+    },
+    {
+        name: 'Mighty Bulwark põe +4 no lugar da DES em todos os Reflexos com armadura Bulwark; sem ele, o +3 fica no aviso',
+        source: 'Player Core pg. 271 (Bulwark); Battlecry! pp. 37 (Guardian Mastery) e 45 (Mighty Bulwark)',
+        async run(lab) {
+            const { assert } = lab
+            const mighty = { 'class-feat-8': await id(lab, CLASS, 'Mighty Bulwark') }
+            const plain = (await dressed(lab, 'Guardian', 8, 'Full Plate')).compiled
+            const { dex } = plain.attributes.mod
+            const strong = await dressed(lab, 'Guardian', 8, 'Full Plate', undefined, mighty)
+            assert.equal(strong.compiled.stats.reflex.total, plain.stats.reflex.total - dex + 4)
+            assert.equal(strong.sheet.build.mods.Reflex?.['Mighty Bulwark'], 4 - dex, 'ficha publicada')
+            assert.equal((await dressed(lab, 'Guardian', 8, 'Breastplate', undefined, mighty)).compiled.stats.reflex.total, plain.stats.reflex.total, 'sem Bulwark')
+            assert.ok(noted(plain, `+${plain.stats.reflex.total - dex + 3}`), 'faltou o Reflexo do Bulwark')
+            // Full Plate +3 no 19º: 6 da armadura, 3 da potência e 1 do Bulwark.
+            const master = (await dressed(lab, 'Guardian', 19, 'Full Plate', { potency: 3 })).compiled
+            assert.ok(noted(master, `+${master.stats.reflex.total - dex + 10}`), 'faltou o Reflexo da Guardian Mastery')
         },
     },
     {

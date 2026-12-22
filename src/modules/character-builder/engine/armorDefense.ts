@@ -1,6 +1,6 @@
 // Defesas que dependem da armadura vestida: a resistência do Guardian, a especialização de armadura (Champion, Fighter,
-// Commander e os arquétipos que a dão). O catálogo as traz com predicado de armadura
-// ("armor:category:heavy"), que `feats.ts` não avalia; a do Commander nem regra tem.
+// Commander e os arquétipos que a dão) e o Bulwark nos Reflexos. O catálogo as traz com predicado de armadura
+// ("armor:category:heavy"), que `feats.ts` não avalia; a do Commander e o traço nem regra têm.
 import { tr } from '../../../i18n'
 import type { Rank } from './types'
 
@@ -10,6 +10,9 @@ interface WornArmor {
     /** Nome da armadura base ("Hellknight Plate"). */
     base: string
     potency: number
+    bulwark: boolean
+    /** Bônus de item na CA (armadura + potência). */
+    itemBonus: number
 }
 interface DefenseContext {
     level: number
@@ -20,6 +23,9 @@ interface DefenseContext {
 
 const GUARDIANS_ARMOR = 'class-feature-1115'
 const UNYIELDING_FORCE = 'feat-7885'
+const GUARDIAN_MASTERY = 'class-feature-1136'
+/** Mighty Bulwark (Battlecry! pg. 45; Player Core 2 pg. 215) e a versão do Advanced Player's Guide pg. 191. */
+const MIGHTY_BULWARK = ['feat-6413', 'feat-2066']
 
 /**
  * Quem ganha "the armor specialization effects of medium and heavy armor": Armor Expertise do Fighter (Player Core pg. 136),
@@ -60,6 +66,25 @@ export function armorResistances(armor: WornArmor, { level, owned, rank }: Defen
     else notes.push(tr(`Especialização da armadura de madeira: quem acertar um crítico corpo a corpo adjacente a você, ou com ataque desarmado, sofre ${value} de dano perfurante (Treasure Vault pg. 9).`,
         `Wood armor specialization: a foe that critically hits you in melee while adjacent, or with an unarmed attack, takes ${value} piercing damage (Treasure Vault pg. 9).`))
     return { resistances, notes }
+}
+
+/** O que a Mighty Bulwark soma aos Reflexos: "+3 to +4, and it applies on all Reflex saves", no lugar da DES menor. */
+export const mightyBulwark = (armor: WornArmor | null, owned: ReadonlySet<string>, dex: number): number =>
+    (armor?.bulwark && MIGHTY_BULWARK.some((id) => owned.has(id)) ? Math.max(0, 4 - dex) : 0)
+
+/**
+ * Reflexos contra efeito que causa dano, quando a armadura entra no lugar da DES: Bulwark, +3 (Player Core pg. 271), e
+ * Guardian Mastery, o bônus de item da armadura, +1 com Bulwark (Battlecry! pg. 37). `without`: os Reflexos sem a DES.
+ */
+export function damagingReflexNote(armor: WornArmor | null, owned: ReadonlySet<string>, reflex: { without: number; total: number }): string | null {
+    if (!armor || armor.category === 'unarmored') return null
+    if (owned.has(GUARDIAN_MASTERY)) {
+        const bonus = armor.itemBonus + (armor.bulwark ? 1 : 0)
+        return tr(`Guardian Mastery: contra efeito que causa dano, você pode usar +${bonus} da armadura no lugar da DES, e os Reflexos ficam em +${reflex.without + bonus}; o sucesso vira sucesso crítico (Battlecry! pg. 37).`,
+            `Guardian Mastery: against a damaging effect, you can use your armor's +${bonus} instead of DEX, for a Reflex save of +${reflex.without + bonus}; a success becomes a critical success (Battlecry! pg. 37).`)
+    }
+    return armor.bulwark && reflex.without + 3 > reflex.total ? tr(`Bulwark: contra efeito que causa dano, os Reflexos ficam em +${reflex.without + 3} (+3 no lugar da DES, Player Core pg. 271).`,
+        `Bulwark: against a damaging effect, your Reflex save is +${reflex.without + 3} (+3 instead of DEX, Player Core pg. 271).`) : null
 }
 
 /** Uma resistência por tipo, a maior: "they apply only one, usually the highest" (Player Core pg. 408). */

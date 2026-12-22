@@ -121,6 +121,7 @@ const APPLIED: Record<string, RegExp> = {
     'way:way-5': /^FlatModifier:gunslinger$/, 'way:way-11': /^FlatModifier:gunslinger$/, // INT na CD de classe (`SUBCLASS_CLASS_DC`)
     'feat:feat-3158': /^CraftingAbility$/, 'feat:feat-3172': /^(CraftingAbility|SpecialResource)$/, // `munitionNotes`
     'feat:feat-4185': /^ActiveEffectLike:flags/, 'feat:feat-4337': /^DamageAlteration/, // tipos e dados da rajada (`kineticist.ts`)
+    'feat:feat-6413': /^AdjustModifier$/, // Mighty Bulwark (`armorDefense.ts`)
     'feat:feat-6364': /damage-dice-faces/, 'feat:feat-9044': /damage-dice-faces/, // punho em d6 (`D6_FIST`)
 }
 

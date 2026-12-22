@@ -23,7 +23,7 @@ import { RED_MANTIS } from './optionChoices'
 import { archetypeFamily, compileFeats, featHistory, ownedPredicate, rankTarget, rulesOf, skillPathFlag, skillPathOptions, slugOf, type TakenFeat } from './feats'
 import { markStylishTricks, STYLISH_TRICKS, swashbucklerNotes, vivaciousSpeed } from './swashbuckler'
 import { ADVANCED_SHOOTER, ADVANCED_SHOOTER_ID, isMunition, munitionNotes, waySkill } from './gunslinger'
-import { armorResistances, strongest } from './armorDefense'
+import { armorResistances, damagingReflexNote, mightyBulwark, strongest } from './armorDefense'
 import { ARMOR_SPEEDS, innovationGear, innovationNotes, MANIFOLD, PERSISTENT_BOOST, SUIT_KEY, SUIT_ROW, suitResistances, suitSpeed, UBIQUITOUS, UNDEAD_DEDICATION, VISUAL_FIDELITY } from './inventor'
 import { ELDRITCH_TRICKSTER, SKILL_MASTERY, SWASHBUCKLERS_SPEED, TRICKSTER_DEDICATION } from './rogue'
 import type { PrereqContext } from './prereqs'
@@ -1536,11 +1536,13 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         ...(reached(/^vivacious speed$/i) ? [part('Vivacious Speed', vivaciousSpeed(level).always)] : []),
         ...(suited && suitSpeed(innovation!.mods) ? [part(innovation!.mods.includes('hyper-boosters') ? 'Hyper Boosters' : 'Speed Boosters', suitSpeed(innovation!.mods))] : []),
     ].sort((a, b) => b.value - a.value).slice(0, 1)
-    // Resistência que sai da armadura vestida (`armorDefense.ts`).
+    // Resistência e Reflexos que saem da armadura vestida (`armorDefense.ts`).
     const worn = equipment.armor
-    const armor = worn && { category: worn.category, group: worn.item.base?.item?.armor?.group, base: worn.item.base?.name ?? '', potency: worn.potency }
+    const armor = worn && { category: worn.category, group: worn.item.base?.item?.armor?.group, base: worn.item.base?.name ?? '', potency: worn.potency,
+        bulwark: !!worn.traits?.some((t) => /^bulwark$/i.test(t)), itemBonus: worn.ac + worn.potency }
     const ownedIds = new Set([...(c?.features ?? []).filter((f) => f.level <= level).flatMap((f) => f.id?.split(':')[1] ?? []),
         ...feats.taken.filter((t) => t.level <= level && !t.limited).map((t) => t.entry.aon?.id ?? '')])
+    const bulwark = mightyBulwark(armor, ownedIds, mod.dex)
     const stats: Compiled['stats'] = {
         hp: stat([...hpParts, ...(adjust.hp ? [part(tr('Ajuste', 'Adjustment'), adjust.hp)] : []), ...(feats.mods.hp ? [part(tr('Talentos', 'Feats'), feats.mods.hp)] : []),
             ...(feats.mods.hpPerLevel ? [part(tr(`Talentos × ${level}`, `Feats × ${level}`), feats.mods.hpPerLevel * level)] : [])]),
@@ -1549,7 +1551,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             return adjust.items.ac ? { total: ac.total + adjust.items.ac, parts: [...ac.parts, part(tr('Item (ajuste)', 'Item (adjustment)'), adjust.items.ac)] } : ac
         })(),
         fortitude: stat([p(proficiency.fortitude), attrPart('con'), ...featPart('fortitude')]),
-        reflex: stat([p(proficiency.reflex), attrPart('dex'), ...featPart('reflex')]),
+        reflex: stat([p(proficiency.reflex), attrPart('dex'), ...(bulwark ? [part('Mighty Bulwark', bulwark)] : []), ...featPart('reflex')]),
         will: stat([p(proficiency.will), attrPart('wis'), ...featPart('will')]),
         perception: stat([p(proficiency.perception), attrPart('wis'), ...featPart('perception')]),
         classDC: cls && classDcAttribute ? stat([p(proficiency.classDC), attrPart(classDcAttribute)], 10) : null,
@@ -1563,7 +1565,8 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     if (armor) {
         const { resistances, notes } = armorResistances(armor, { level, owned: ownedIds, rank: (k) => proficiency.defenses[k as 'heavy'] ?? 0 })
         feats.mods.resistances.push(...resistances)
-        for (const message of notes) warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: 'equipment', message })
+        const reflexNote = damagingReflexNote(armor, ownedIds, { without: stats.reflex.total - mod.dex - bulwark, total: stats.reflex.total })
+        for (const message of [...notes, ...(reflexNote ? [reflexNote] : [])]) warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: 'equipment', message })
     }
     const swashbuckler = cls?.name === 'Swashbuckler'
     if (swashbuckler || has.has('swashbuckler dedication')) {

@@ -375,6 +375,9 @@ export function exportBuild(state: BuildState, compiled: Compiled, ctx: ExportCo
             const m: Record<string, Record<string, number>> = {}
             const savePot = compiled.stats.fortitude.parts.find((p) => /resil|ABP/i.test(p.label))?.value ?? resilient
             if (savePot) for (const k of ['Fortitude', 'Reflex', 'Will']) m[k] = { 'Item Bonus': savePot }
+            // A Ficha monta os Reflexos com a DES; a diferença da Mighty Bulwark vai à parte.
+            const mighty = compiled.stats.reflex.parts.find((p) => p.label === 'Mighty Bulwark')?.value
+            if (mighty) m.Reflex = { ...m.Reflex, 'Mighty Bulwark': mighty }
             const percPot = compiled.stats.perception.parts.find((p) => /ABP/.test(p.label))?.value
             if (percPot) m.Perception = { 'Item Bonus': percPot }
             for (const [skill, bonus] of Object.entries(compiled.skillBonus)) if (bonus) m[skill.charAt(0).toUpperCase() + skill.slice(1)] = { 'Item Bonus': bonus }
