@@ -41,6 +41,8 @@ export const panels: string[][] = [
     ["Infectious Ennui","Life Connection","Life Pact","Lively Flight","Martyr's Intervention","Moonlight Ray","Positive Attunement","Reblooded","Show The Way","Sign of Conviction","Soothing Blossoms","Soul Cutter","Speak with Plants","Spectral Blade","Strength of Mind","Wanderer’s Guide","Whirling Scarves","Air Walk","Anathematic Reprisal","Bloodspray Curse","Cloak of Light","Dawnflower's Light","Dirge of Remembrance","Fallen Soldier's Lament","Ghostly Tragedy"],
     ["Girzanje's March","Holy Cascade","Implement of Destruction","Internal Insurrection","Life's Fresh Bloom","Movanic Glimmer","Painful Vibrations","Pernicious Poltergeist","Phantasmal Protagonist","Phoenix Ward","Radiant Beam","Radiant Heart of Devotion","Reflected Beauty","Sacred Nimbus","Soothing Spring","Spiritual Anamnesis","Spiritual Attunement","Spiritual Renewal","Talking Corpse","Vital Seed","Whispers of the Void","Abyssal Plague","Blackfinger's Blades","Blessing of Defiance","Blood-Feasting Breath"],
     ["Breath of Life","Confusing Cry","Death Ward","Divine Dragon's Watch","Divine Immolation","Glossolalia","Healing Well","Incarnate Skeletal Giant","Inevitable Disaster","Mirecloak","Rallying Banner","Ravening Maw","Repelling Pulse","Rip the Spirit","Root In Place","Shadow Blast","Soulshelter Vessel","Speak with Stones","Spiritual Guardian","Spiritual Torrent","Spiritual Transport","Summon Anarch","Summon Axiom","Summon Celestial","Summon Fiend"],
+    ["Summon Healing Servitor","Summon Monitor","Tree of Life and Death","Wall of Flesh","Warshard Shot","Whispers of a Dead Goddess","Blessed Boundary","Blinding Fury","Bounty of The Sky","Cryostasis","Fateful Condemnation","Field of Life","Gray Shadow","Heartbolt","Heinous Future","Kiss The Ring","Mantle of Heaven's Slopes","Pain Of Ages","Raise Dead","Sacred Form","Scintillating Safeguard","Speak with Water","Spirit Blast","Stone to Flesh","Suspended Retribution"],
+    ["Tanglecurse","Zealous Conviction","Angel Form","Attacked From Within","Cosmic Form","Deity's Strike","Divine Decree","Divine Vessel","Ethereal Jaunt","Execute","Fiendish Rift","Incarnate Ancient Specter","Moonburst","Ray of Corruption","Regenerate","Shock to the System","Sunburst","Vibrant Vibrato","Canticle of Everlasting Grief","Devour Life","Divine Armageddon","Divine Aura","Divine Inspiration","Holy Host","Incarnate Deific Herald"],
 ]
 
 export const aliases: Record<string, string> = {
@@ -160,5 +162,9 @@ export const aliases: Record<string, string> = {
     "Wanderer's Guide": "Wanderer’s Guide",
     "Enervation": "Whispers of the Void",
     "Flame Strike": "Divine Immolation",
-    "Stone Tell": "Speak with Stones"
+    "Stone Tell": "Speak with Stones",
+    "Blade Barrier": "Blessed Boundary",
+    "Righteous Might": "Sacred Form",
+    "Finger of Death": "Execute",
+    "Summon Deific Herald": "Incarnate Deific Herald"
 }
