@@ -7,6 +7,7 @@ import type { BuildState } from '../types'
 import type { ClassChoiceSlot } from './classChoices'
 import type { FeatSlot } from './slots'
 import type { Rank, RulesIndex } from './types'
+import { schoolBranchOptions } from './arcaneSchool'
 
 export interface FeatureOption {
     value: string
@@ -238,12 +239,14 @@ export const FEATURE_EFFECTS: Record<string, { proficiencies?: { target: string;
  * Talentos que repetem uma escolha de característica: Second Blessing (Player Core 2 pg. 97, "different from your first
  * one"), Devout Blessing (pg. 177) e Manifold Modifications (Guns & Gears Remastered, "another initial modification"). O
  * catálogo traz a escolha sem saber o que já se tem nem qual é a inovação; a chave e os valores são os dele, para a escolha
- * já salva continuar valendo.
+ * já salva continuar valendo. O ramo ou o pecado da escola arcana segue o mesmo caminho (`arcaneSchool.ts`).
  */
 export function featOptions(aon: string | undefined, choices: Choices, rules: RulesIndex): { flag: string; options: FeatureOption[] } | undefined {
     const native = (flag: string, options: FeatureOption[] = []) => ({ flag, options: options.map((o) => ({ ...o, value: `Compendium.pf2e.classfeatures.Item.${o.name}` })) })
     if (aon === 'feat-5907') return native('blessing', BLESSINGS.filter((b) => b.value !== valueOf(choices, 'class-choice:feature-blessing')))
     if (aon === 'feat-6202') return native('divineAlly', BLESSINGS)
+    const branch = schoolBranchOptions(aon)
+    if (branch) return branch
     if (aon === 'feat-3066') {
         const used = MODIFICATION_KEYS.map(([, key]) => valueOf(choices, key))
         const own = MODIFICATIONS[innovationOf(choices, rules)?.name ?? '']

@@ -449,6 +449,7 @@ export function compileCasters(state: BuildState, cls: RuleEntry | undefined, ct
     }
     const book = known?.kind === 'book' ? known : undefined
     let restricted: Caster['restricted']
+    const accessible: string[] = []
     const school = subclasses.find((e) => e.type === 'arcane-school')
     // Player Core pp. 192, 195, 200. A Teoria Unificada ganha uma 1ª magia em vez de vagas ou currículo.
     if (book && school?.id === 'arcane-school:arcane-school-21') book.spells = (book.spells ?? 0) + 1
@@ -470,9 +471,11 @@ export function compileCasters(state: BuildState, cls: RuleEntry | undefined, ct
         book.curriculum = { ids: Object.values(optionsByRank).flat(), spells: Object.values(learnByRank).reduce((a, b) => a + b, 0), learnByRank, optionsByRank }
         const eligible = Object.fromEntries(perDay.map((_, r) => [r, r === 0 ? optionsByRank[0] ?? [] :
             Object.entries(optionsByRank).filter(([rank]) => Number(rank) > 0 && Number(rank) <= r).flatMap(([, ids]) => ids)]))
+        // Magia do currículo fora da lista arcana (Wrathful Storm, as marcadas com * do Runelord): "You still cast these spells as
+        // arcane spells" (Rival Academies pg. 114).
+        accessible.push(...book.curriculum.ids)
         restricted = { kind: 'curriculum', perDay: perDay.map((n, r) => n > 0 && r < 10 && eligible[r].length ? 1 : 0), optionsByRank: eligible }
     }
-    const accessible: string[] = []
     let patronChoice: Caster['patronChoice']
     if (slug === 'witch' && ctx.classArchetype === SENESCHAL) {
         // War of Immortals pg. 62: "Instead of your patron's lesson … your familiar learns one common 1st-rank spell of your
@@ -1034,7 +1037,7 @@ export function explainCaster(caster: Caster, level: number, name: (id: string) 
         : tr(`Assinatura: uma por rank de espaço (${caster.signatureRanks?.join(', ')}), escolhida entre as do repertório.`, `Signature: one per slot rank (${caster.signatureRanks?.join(', ')}), chosen from the repertoire.`) })
     if (caster.restricted?.kind === 'curriculum') notes.push({ kind: 'restricted', text: tr('Vaga extra por rank só para magias do currículo da escola, que precisam estar no grimório (Player Core pg. 192).', 'One extra slot per rank only for your school curriculum spells, which must be in the spellbook (Player Core pg. 192).') })
     if (caster.restricted?.kind === 'font') notes.push({ kind: 'restricted', text: tr('A Fonte Divina enche o rank mais alto de Curar ou Ferir, à parte dos espaços comuns (Player Core pg. 109).', 'The Divine Font fills your highest rank with heal or harm, separate from normal slots (Player Core pg. 109).') })
-    if (caster.accessible?.length && caster.key === 'class') notes.push({ kind: 'access', text: tr(`A divindade dá acesso a: ${caster.accessible.map(name).join(', ')}.`, `Your deity grants access to: ${caster.accessible.map(name).join(', ')}.`) })
+    if (caster.accessible?.length && caster.key === 'class' && !caster.restricted) notes.push({ kind: 'access', text: tr(`A divindade dá acesso a: ${caster.accessible.map(name).join(', ')}.`, `Your deity grants access to: ${caster.accessible.map(name).join(', ')}.`) })
     return notes
 }
 

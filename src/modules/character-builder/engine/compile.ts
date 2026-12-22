@@ -36,6 +36,7 @@ import { effectMessage, orphanMessage, silentEffect } from './warnText'
 import { grantInventoryKey, itemMatches, itemSlug } from './itemPredicate'
 import { DIVINE_ACCESS, DIVINE_ACCESS_SPELLS, divineAccessChoices, elementSlots, FEATURE_EFFECTS, featureChoices as featureChoicesOf, featureFeatSlots } from './featureChoices'
 import { MYSTERY_DOMAINS } from './domainSpells.gen'
+import { schoolBranchFocus, withSchoolBranch } from './arcaneSchool'
 import { classChoiceSlots, SAVE_CHOICE_FEATURES, UNCOUNTED_CHOICE_TYPES } from './classChoices'
 import { SKILL_ATTRIBUTE, type CompileContext, type Compiled, type Pending, type Rank, type SkillKey, type Stat, type Warning } from './types'
 
@@ -1030,6 +1031,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     // 7. Magias: o conjurador da classe e o foco (as magias de foco são escolha do jogador: o Foundry quase nunca as concede
     // por regra). Guardadas em `spellcasting.focus.repertoire` — "0" truques de foco, "1" magias de foco.
     const subclasses = classChoices.filter((slot) => slot.chosen && slot.level <= level).map((slot) => rules.get(slot.chosen)).filter((e): e is RuleEntry => !!e)
+        .map((e) => withSchoolBranch(e, state.choices))
     const spells = (id: string) => rules.get(id)
     const subclassSlots = Object.fromEntries(classChoices.flatMap((slot) => slot.chosen ? [[slot.chosen, slot.key]] : []))
     const casters = compileCasters(state, cls, {
@@ -1083,6 +1085,12 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     for (const t of feats.taken) if (MANUAL_FOCUS.has(t.entry.aon?.id ?? '')) warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: 'spells:focus', message: tr(
         `${t.entry.name}: as magias de domínio deste talento mudam no jogo; ponha as suas em Magias de foco, "+ Escolher".`,
         `${t.entry.name}: this feat's domain spells change during play; add yours under Focus spells, "+ Choose".`) })
+    for (const slot of classChoices) {
+        const focus = slot.type === 'arcane-school' ? schoolBranchFocus(slot.chosen?.split(':')[1], state.choices) : undefined
+        if (!focus) continue
+        if (!rules.get(focus.id)) missingRefs.add(focus.id)
+        grants.granted.push(focus)
+    }
     if (archetypeId === SENESCHAL) {
         if (!rules.get(MANIFEST_WILL)) missingRefs.add(MANIFEST_WILL)
         grants.granted.push({ id: MANIFEST_WILL, from: 'Seneschal' })

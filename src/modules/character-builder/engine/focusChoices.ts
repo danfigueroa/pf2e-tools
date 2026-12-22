@@ -29,6 +29,8 @@ const EXTRA_GRANTS: Record<string, Grant> = {
     'feat-8805': { choice: [spell(2054), spell(2053)] },
     // Additional Shadow Magic: a magia de Shadow Magic que ainda falta.
     'feat-2070': { choice: [spell(662), spell(664)] },
+    // Runelord (Rival Academies pg. 114): Personal Runewell é a avançada; a inicial vem do pecado (`arcaneSchool.ts`).
+    'arcane-school-25': { advanced: [spell(2325)] },
     // Cathartic Focus Spell (Secrets of Magic pg. 195): a da emoção escolhida na dedicação, que o motor não guarda.
     'feat-2965': { choice: [1818, 1836, 1832, 1824, 1794, 1806, 1800, 1826, 1786, 1808].map(spell) },
 }
