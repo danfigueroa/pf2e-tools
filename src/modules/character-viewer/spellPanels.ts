@@ -9,6 +9,8 @@ export const panels: string[][] = [
     ["Shell Game","Shielded Arm","Shockwave","Sigil","Signal Skyrocket","Slashing Gust","Snowball","Spider Sting","Spout","Stick On","Summon Animal","Summon Construct","Summon Instrument","Summon Undead","Synchronize","Synchronize Steps","Tailwind","Take Root","Tangle Vine","Temporary Tool","Tether","Thicket of Knives","Thoughtful Gift","Threefold Limb","Thunderstrike"],
     ["Timber","Time Sense","Torturous Trauma","Tremor Signs","Unbroken Panoply","Ventriloquism","Wall of Shrubs","Warp Step","Weaken Earth","Weave Wood","Wooden Fists","Acid Grip","Allfood","Animated Assault","Ash Cloud","Bee-Man's Summons","Befitting Attire","Binding Muzzle","Blast of the Bellows","Blazing Armory","Blood Duplicate","Blood Runs Cold","Blood Vendetta","Bone Spray","Boneshaker"],
     ["Brine Dragon Bile","Burrow Ward","Buzzing Servants","Carrion Mire","Cauterize Wounds","Charitable Urge","Clad in Metal","Cleanse Air","Confetti Cloud","Create Food","Dancing Shield","Darkness","Deafness","Dimensional Drop","Disintegrating Puddle","Dismantle","Disorienting Flash","Electrostatic Glider","Elemental Zone","Embed Message","Empathic Link","Empty Pack","Enlarge","Entangling Flora","Environmental Endurance"],
+    ["Everlight","Expeditious Excavation","Exploding Earth","Explosive Dust","Extract Poison","False Vitality","Falsify Heat","Familiar's Resurrection","Far-Flung Fetch","Fear the Sun","Feast of Ashes","Final Sacrifice","Fireproof","Flame Wisp","Floating Flame","Floating Harness","Frozen Lungs","Gecko Grip","Ghostly Carrier","Glacial Causeway","Heat Metal","Helpful Reload","Helpful Scribe","Helpful Wood Spirits","Hidebound"],
+    ["Horrifying Blood Loss","Humanoid Form","Ignite Fireworks","Illusory Creature","Illusory Shroud","Impeccable Flow","Infernal Supervision","Instant Armor","Iron Gut","Kgalaserke's Axes","Knock","Laughing Fit","Lock Item","Loose Time's Arrow","Lucky Number","Magnetic Attraction","Magnetic Repulsion","Mark of Blood","Marvelous Mount","Mental Map","Metal Reverberation","Mind Games","Mirror Image","Misdirection","Mist"],
 ]
 
 export const aliases: Record<string, string> = {
@@ -40,6 +42,14 @@ export const aliases: Record<string, string> = {
     "Magic Mouth": "Embed Message",
     "Entangle": "Entangling Flora",
     "Endure Elements": "Environmental Endurance",
+    "Continual Flame": "Everlight",
+    "False Life": "False Vitality",
+    "Flaming Sphere": "Floating Flame",
+    "Spider Climb": "Gecko Grip",
+    "Spectral Hand": "Ghostly Carrier",
+    "Hideous Laughter": "Laughing Fit",
+    "Phantom Steed": "Marvelous Mount",
+    "Obscuring Mist": "Mist",
     "Resilient Sphere": "Containment",
     "Phantasmal Killer": "Vision of Death",
     "Cone of Cold": "Howling Blizzard",
