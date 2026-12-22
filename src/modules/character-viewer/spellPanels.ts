@@ -39,6 +39,8 @@ export const panels: string[][] = [
     ["Wash Your Luck","Advanced Scurvy","Augury","Blazing Blade","Bralani Referendum","Brand the Impenitent","Break With Fate","Calm","Claws of the Otter","Clawsong","Clear Mind","Coiling Dance","Death Knell","Gentle Breeze","Ghoulish Cravings","Grave Impressions","Guiding Star","Imp Sting","Imprinting Hand","Inner Radiance Torrent","Manifestation Of Spirits","Mimic Undead","Palm-Held Sun","Reaper’s Lantern","Restoration"],
     ["Share Life","Silence","Sound Body","Spirit Sense","Spiritual Armament","Status","Sudden Blight","Sure Footing","The Parrot's Whisper","Undetectable Alignment","Annunciation of the Outer Gate","Anointed Ground","Begone","Behold the Weave","Chilling Darkness","Circle of Protection","Claim Curse","Companion's Shadow","Consecrate Flesh","Crisis of Faith","Defensive Prescience","Fate's Travels","Focusing Hum","Fractious Echo","Heroism"],
     ["Infectious Ennui","Life Connection","Life Pact","Lively Flight","Martyr's Intervention","Moonlight Ray","Positive Attunement","Reblooded","Show The Way","Sign of Conviction","Soothing Blossoms","Soul Cutter","Speak with Plants","Spectral Blade","Strength of Mind","Wanderer’s Guide","Whirling Scarves","Air Walk","Anathematic Reprisal","Bloodspray Curse","Cloak of Light","Dawnflower's Light","Dirge of Remembrance","Fallen Soldier's Lament","Ghostly Tragedy"],
+    ["Girzanje's March","Holy Cascade","Implement of Destruction","Internal Insurrection","Life's Fresh Bloom","Movanic Glimmer","Painful Vibrations","Pernicious Poltergeist","Phantasmal Protagonist","Phoenix Ward","Radiant Beam","Radiant Heart of Devotion","Reflected Beauty","Sacred Nimbus","Soothing Spring","Spiritual Anamnesis","Spiritual Attunement","Spiritual Renewal","Talking Corpse","Vital Seed","Whispers of the Void","Abyssal Plague","Blackfinger's Blades","Blessing of Defiance","Blood-Feasting Breath"],
+    ["Breath of Life","Confusing Cry","Death Ward","Divine Dragon's Watch","Divine Immolation","Glossolalia","Healing Well","Incarnate Skeletal Giant","Inevitable Disaster","Mirecloak","Rallying Banner","Ravening Maw","Repelling Pulse","Rip the Spirit","Root In Place","Shadow Blast","Soulshelter Vessel","Speak with Stones","Spiritual Guardian","Spiritual Torrent","Spiritual Transport","Summon Anarch","Summon Axiom","Summon Celestial","Summon Fiend"],
 ]
 
 export const aliases: Record<string, string> = {
@@ -155,5 +157,8 @@ export const aliases: Record<string, string> = {
     "Searing Light": "Holy Light",
     "Zone of Truth": "Ring of Truth",
     "Show the Way": "Show The Way",
-    "Wanderer's Guide": "Wanderer’s Guide"
+    "Wanderer's Guide": "Wanderer’s Guide",
+    "Enervation": "Whispers of the Void",
+    "Flame Strike": "Divine Immolation",
+    "Stone Tell": "Speak with Stones"
 }
