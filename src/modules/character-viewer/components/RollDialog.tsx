@@ -1,3 +1,4 @@
+import { exprText } from '../../../dice/roll'
 import type { Versus } from '../../../dice/verdict'
 import { anySave, basicDefense, physicalType } from '../../../dice/targeting'
 import { useCombatTargets } from './useCombatTargets'
@@ -29,8 +30,9 @@ import { useArmed, pop } from '../../../motion/motion'
 import { Add, Remove, Casino as DiceIcon, WorkspacePremium, FitnessCenter, Backpack, Shield, AutoAwesome, Tune, LocalFireDepartment, TrendingDown, Stars } from '@mui/icons-material'
 import type { BuildInfo, SpellDescription, Weapon } from '../../../pathbuilder/types'
 import { CombatChoice } from '../../../components/CombatChoices'
-import { Check as CheckIcon } from '@mui/icons-material'
-import { parchment, chrome, displayFont, gold, green, greenInk, ink, rule, CONDITION_COLOR, MYTHIC_COLOR, PSYCHE_COLOR } from '../../../theme'
+import { ExpandMore } from '@mui/icons-material'
+import { StrikeEffect } from './StrikeEffect'
+import { chrome, displayFont, gold, green, greenInk, ink, rule, CONDITION_COLOR, MYTHIC_COLOR, PSYCHE_COLOR } from '../../../theme'
 import { characterMaxHp, signed, spellcasterStats } from '../helpers'
 import { defaultParts, partsByActions, skipsSave } from '../castParts'
 import { psycheApplies, psycheDamageBonus } from '../psyche'
@@ -223,7 +225,7 @@ function Memorial({ parts, total, title }: { parts: CheckPart[]; total: number; 
 }
 
 /** Campo de ajuste livre: entra cru, sem a regra de empilhamento. */
-const AdjustField = ({ label, value, onChange }: { label: string; value: number; onChange: (n: number) => void }) => (
+const AdjustField = ({ label, value, onChange, compact }: { compact?: boolean; label: string; value: number; onChange: (n: number) => void }) => (
     <TextField
         label={label}
         type="number"
@@ -248,7 +250,7 @@ const AdjustField = ({ label, value, onChange }: { label: string; value: number;
                 </InputAdornment>,
             },
         }}
-        helperText={tr("Entra como está — confira você se o tipo empilha (status, circunstância).", 'Goes in as is — check yourself whether the type stacks (status, circumstance).')}
+        helperText={!compact && tr("Entra como está — confira você se o tipo empilha (status, circunstância).", 'Goes in as is — check yourself whether the type stacks (status, circumstance).')}
         fullWidth
     />
 )
@@ -957,7 +959,7 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
     const critExtras = [
         plan.deadly ? `deadly ${plan.deadly.count}d${plan.deadly.faces}` : null,
         plan.fatal ? tr(`fatal: dados da arma em d${plan.fatal} e +1d${plan.fatal}`, `fatal: weapon dice at d${plan.fatal} and +1d${plan.fatal}`) : null,
-        ...plan.critEffects.map((c) => c.label),
+        ...plan.critEffects.filter(c => c.source !== 'spec' || c.damage).map(c => c.label),
     ].filter(Boolean)
     const spec = strike.spec
     const specOn = specActive(strike, mods, opts.extrasOn)
@@ -1041,47 +1043,38 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
 
                     <Memorial title={tr("Ataque", 'Attack')} parts={plan.attackParts} total={plan.attackTotal} />
 
-                    <Box sx={{ bgcolor: parchment.page, borderLeft: '3px solid ' + gold.main, px: 1.5, py: 1 }}>
-                        <Typography variant="overline" color="text.secondary" sx={{ display: 'block', lineHeight: 1.6, fontWeight: 700 }}>
-                            {tr('Dano', 'Damage')}</Typography>
-                        <Typography variant="body2" sx={{ fontWeight: 600 }}>{damageText}</Typography>
-                        {plan.damageParts.length > 1 && (
-                            <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
-                                {tr('Fixo: ', 'Flat: ')}{plan.damageParts.map((p) => `${p.label} ${signed(p.value)}`).join(' · ')}
-                            </Typography>
-                        )}
-                        <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                    <Box sx={{ p: 1.75, borderRadius: 2.5, color: chrome.text, background: `linear-gradient(115deg, ${green.mid}, ${green.deepest})` }}>
+                        <Stack direction="row" alignItems="center" spacing={1}>
+                            <DiceIcon sx={{ color: gold.bright }} />
+                            <Typography sx={{ fontFamily: displayFont, fontWeight: 700 }}>{tr('Dano no acerto', 'Damage on hit')}</Typography>
+                        </Stack>
+                        <Typography aria-live="polite" sx={{ my: .5, textWrap: 'balance', fontSize: '1.12rem', lineHeight: 1.25, fontWeight: 700 }}>
+                            {damageText}
+                            {simplePoison && poisonUsed && tr(` + ${simpleDice.count}d${simpleDice.faces} veneno`, ` + ${simpleDice.count}d${simpleDice.faces} poison`)}
+                        </Typography>
+                        {plan.damageParts.length > 1 && <Typography variant="body2">
+                            {tr('Fixo: ', 'Flat: ')}{plan.damageParts.map((p) => `${p.label} ${signed(p.value)}`).join(' · ')}
+                        </Typography>}
+                        <Typography variant="body2" sx={{ color: chrome.textSoft }}>
                             {tr('Crítico: dobra o rolado', 'Critical: doubles what\'s rolled')}{critExtras.length ? tr(`, mais ${critExtras.join(' e ')} por fora do dobro`, `, plus ${critExtras.join(' and ')} outside the doubling`) : ''}.
+                            {simplePoison && poisonUsed && tr(' O veneno não dobra.', ' Poison is not doubled.')}
                         </Typography>
                     </Box>
 
-                    {strike.extras.length > 0 && (
-                        <Box>
-                            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.5 }}>
-                                {tr('Dano extra — ligue só o que vale neste golpe', 'Extra damage — turn on only what applies to this Strike')}</Typography>
-                            <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 0.75 }}>
-                                {strike.extras.map((e) => {
-                                    const on = extraEnabled(e, opts.extrasOn, mods)
-                                    return (
-                                        <Chip
-                                            key={e.key}
-                                            icon={on ? <CheckIcon /> : <Add />}
-                                            label={extraLabel(e)}
-                                            color={on ? 'primary' : 'default'}
-                                            variant={on ? 'filled' : 'outlined'}
-                                            onClick={() => toggleExtra(e.key, !on)}
-                                            aria-pressed={on}
-                                            sx={{ minHeight: 40 }}
-                                        />
-                                    )
-                                })}
-                            </Stack>
-                            {strike.extras.some((e) => e.precision) && (
-                                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
-                                    {tr('Precisão é condicional (Ataque Furtivo, Hunter\'s Edge…) e não afeta criatura imune a precisão.', 'Precision is conditional (Sneak Attack, Hunter\'s Edge…) and doesn\'t affect creatures immune to precision.')}</Typography>
-                            )}
+                    {strike.extras.length > 0 && <Stack spacing={1}>
+                        <Typography variant="body2" sx={{ fontWeight: 700 }}>{tr('Escolha o dano extra deste golpe', 'Choose extra damage for this Strike')}</Typography>
+                        <Box sx={{ display: 'grid', gap: 1, gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,205px),1fr))' }}>
+                            {strike.extras.map(e => {
+                                const on = extraEnabled(e, opts.extrasOn, mods)
+                                return <StrikeEffect key={e.key} kind={e.type} title={extraLabel(e)} active={on}
+                                    hint={e.precision ? e.defaultOn ? tr('Da arma', 'From weapon') : tr('Da ficha', 'From sheet') : undefined}
+                                    onToggle={() => toggleExtra(e.key, !on)} />
+                            })}
                         </Box>
-                    )}
+                        {strike.extras.some(e => e.precision) && <Typography variant="body2" color="text.secondary">
+                            {tr('Use precisão apenas se a condição se cumprir. Alvos imunes ignoram esse dano.', 'Use precision only when the condition is met. Immune targets ignore this damage.')}
+                        </Typography>}
+                    </Stack>}
 
                     {hasFearsomeBrute(build) && (
                         <Box>
@@ -1273,14 +1266,8 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
                     )}
                     {canApplyPoison && (
                         <Box>
-                            <Chip
-                                label={tr("Aplicar veneno antes do Golpe · +1 ação", 'Apply poison before the Strike · +1 action')}
-                                color={applyNow ? 'primary' : 'default'}
-                                variant={applyNow ? 'filled' : 'outlined'}
-                                onClick={() => setApplyNow(!applyNow)}
-                                aria-pressed={applyNow}
-                                sx={{ minHeight: 32 }}
-                            />
+                            <StrikeEffect kind="poison" title={tr('Aplicar veneno', 'Apply poison')} active={applyNow}
+                                hint={tr('Antes do golpe · +1 ação', 'Before the Strike · +1 action')} onToggle={() => setApplyNow(!applyNow)} />
                             {applyNow && (
                                 <Stack spacing={0.5} sx={{ mt: 0.75 }}>
                                     <Select
@@ -1313,46 +1300,24 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
                             )}
                         </Box>
                     )}
-                    {weapon && rogue.stored.poison && (
-                        <Box>
-                            <Stack direction="row" alignItems="center" sx={{ flexWrap: 'wrap', gap: 0.75 }}>
-                                <Chip
-                                    label={simplePoison ? tr(`Arma envenenada · veneno simples ${simpleDice.count}d${simpleDice.faces}`, `Poisoned weapon · simple poison ${simpleDice.count}d${simpleDice.faces}`) : tr(`Arma envenenada · ${poisonNote(rogue.stored.poison, poisonDef).replace('veneno: ', '')}`, `Poisoned weapon · ${poisonNote(rogue.stored.poison, poisonDef).replace('poison: ', '')}`)}
-                                    color={poisonOn ? 'primary' : 'default'}
-                                    variant={poisonOn ? 'filled' : 'outlined'}
-                                    onClick={() => setPoisonOn(!poisonOn)}
-                                    aria-pressed={poisonOn}
-                                    sx={{ minHeight: 32 }}
-                                />
-                                <Button size="small" color="inherit" onClick={rogue.clearPoison}>
-                                    {tr('Veneno usado', 'Poison used')}</Button>
-                            </Stack>
-                            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
-                                {simplePoison
-                                    ? tr(`Rola ${simpleDice.count}d${simpleDice.faces} de veneno junto, sem salvaguarda e sem dobrar no crítico — vale se o Golpe acertar. Quando acertar, toque "Veneno usado".`, `Rolls ${simpleDice.count}d${simpleDice.faces} poison along, no saving throw and not doubled on a critical — applies if the Strike hits. When it hits, tap "Poison used".`)
-                                    : tr('O veneno entra se o Golpe acertar; a rolagem diz qual é. Quando acertar, toque "Veneno usado".', 'The poison applies if the Strike hits; the roll says which one. When it hits, tap "Poison used".')}
-                            </Typography>
+                    {weapon && rogue.stored.poison && <Box>
+                        <StrikeEffect kind="poison" active={poisonOn} onToggle={() => setPoisonOn(!poisonOn)}
+                            title={simplePoison ? tr(`Veneno simples · ${simpleDice.count}d${simpleDice.faces}`, `Simple poison · ${simpleDice.count}d${simpleDice.faces}`) : poisonNote(rogue.stored.poison, poisonDef)}
+                            hint={poisonOn ? simplePoison ? tr('No acerto, sem salvaguarda. Não dobra no crítico.', 'On hit, no save. Not doubled on a critical hit.')
+                                : tr('No acerto, confira o efeito do veneno.', 'On hit, check the poison effect.')
+                                : tr('Na arma, fora desta rolagem.', 'On the weapon, excluded from this roll.')} />
+                        <Stack direction="row" sx={{ justifyContent: 'flex-end', alignItems: 'center', flexWrap: 'wrap', gap: 1, mt: .5 }}>
+                            <Typography variant="body2">{tr('Após acertar com veneno', 'After a poisoned hit')}</Typography>
+                            <Button size="small" variant="outlined" onClick={rogue.clearPoison}>{tr('Marcar veneno usado', 'Mark poison used')}</Button>
+                        </Stack>
+                    </Box>}
+                    {canDebilitate && <Stack spacing={1}>
+                        <Typography variant="body2">{tr('Debilitating Strike · Se acertar um alvo desprevenido, escolha um efeito como ação livre.', 'Debilitating Strike · On hitting an off-guard target, choose an effect as a free action.')}</Typography>
+                        <Box sx={{ display: 'grid', gap: 1, gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,205px),1fr))' }}>
+                            {DEBILITATIONS.map(d => <StrikeEffect key={d.id} kind={d.id === 'speed' ? 'slow' : 'weaken'} title={d.label.replace(/ (m|feet)$/, '\u00a0$1')}
+                                active={debil === d.id} onToggle={() => setDebil(debil === d.id ? null : d.id)} />)}
                         </Box>
-                    )}
-                    {canDebilitate && (
-                        <Box>
-                            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.5 }}>
-                                {tr('Debilitating Strike — se acertar um alvo desprevenido (ação livre)', 'Debilitating Strike — if it hits an off-guard target (free action)')}</Typography>
-                            <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 0.75 }}>
-                                {DEBILITATIONS.map((d) => (
-                                    <Chip
-                                        key={d.id}
-                                        label={d.label}
-                                        color={debil === d.id ? 'primary' : 'default'}
-                                        variant={debil === d.id ? 'filled' : 'outlined'}
-                                        onClick={() => setDebil(debil === d.id ? null : d.id)}
-                                        aria-pressed={debil === d.id}
-                                        sx={{ minHeight: 32 }}
-                                    />
-                                ))}
-                            </Stack>
-                        </Box>
-                    )}
+                    </Stack>}
                     {gravityApplies(strike, mods) && (
                         <Box>
                             <Chip
@@ -1382,28 +1347,11 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
                         </Box>
                     )}
 
-                    {spec && (spec.source.kind === 'prey' || spec.source.kind === 'situational') && (
-                        <Box>
-                            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.5 }}>
-                                {tr('Se o golpe for crítico', 'If the Strike is a critical')}</Typography>
-                            <Chip
-                                label={`${spec.effect.label}${spec.effect.damage ? '' : tr(' (aviso)', ' (warning)')}`}
-                                color={specOn ? 'primary' : 'default'}
-                                variant={specOn ? 'filled' : 'outlined'}
-                                onClick={() => toggleExtra(SPEC_KEY, !specOn)}
-                                aria-pressed={specOn}
-                                sx={{ minHeight: 32 }}
-                            />
-                            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
-                                {spec.source.reason}.
-                            </Typography>
-                        </Box>
-                    )}
-                    {spec && (spec.source.kind === 'always' || spec.source.kind === 'raging') && (
-                        <Typography variant="caption" color={specOn ? 'text.secondary' : 'warning.main'} sx={{ display: 'block' }}>
-                            {spec.effect.label}: {specOn ? tr('vale neste golpe', 'applies to this Strike') : tr('só vale em Fúria', 'only applies while raging')} — {spec.source.reason}.
-                        </Typography>
-                    )}
+                    {spec && <StrikeEffect kind="critical" active={specOn}
+                        title={tr('No crítico · ', 'On critical hit · ') + spec.effect.label}
+                        hint={[spec.source.kind === 'raging' && !specOn && tr('Inativo', 'Inactive'), spec.source.reason, spec.effect.note,
+                            !spec.effect.damage && tr('Aplique o efeito à mão.', 'Apply the effect manually.')].filter(Boolean).join(' · ')}
+                        onToggle={spec.source.kind === 'prey' || spec.source.kind === 'situational' ? () => toggleExtra(SPEC_KEY, !specOn) : undefined} />}
 
                     {plan.warnings.map((w) => <Alert key={w} severity="warning" sx={{ py: 0 }}>{w}</Alert>)}
                     {loading && <Typography variant="caption" color="text.secondary">{tr('Buscando os traços da arma no AON…', 'Looking up the weapon\'s traits on AON…')}</Typography>}
@@ -1430,11 +1378,28 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
                         </Box>
                     )}
 
-                    <Stack spacing={2}>
-                        <AdjustField label={tr("Ajuste no ataque", 'Attack adjustment')} value={opts.attackAdjust} onChange={(n) => setOpts({ ...opts, attackAdjust: n })} />
-                        <AdjustField label={tr("Ajuste no dano", 'Damage adjustment')} value={opts.damageAdjust} onChange={(n) => setOpts({ ...opts, damageAdjust: n })} />
-                    </Stack>
-                    <ExtraDiceField onChange={(expr, valid) => { setOpts((o) => ({ ...o, extraDice: expr })); setDiceValid(valid) }} />
+                    <Box component="details" sx={{ borderTop: '1px solid ' + rule, '&[open] .arrow': { transform: 'rotate(180deg)' } }}>
+                        <Box component="summary" sx={{ display: 'flex', gap: 1, alignItems: 'center', cursor: 'pointer', py: 1.5,
+                            color: greenInk.main, fontWeight: 700, '&::-webkit-details-marker': { display: 'none' } }}>
+                            <Tune />
+                            <Box component="span" sx={{ flex: 1 }}>
+                                {tr('Ajustes e dados extras', 'Adjustments and extra dice')}
+                                {!!opts.attackAdjust && tr(` · Ataque ${signed(opts.attackAdjust)}`, ` · Attack ${signed(opts.attackAdjust)}`)}
+                                {!!opts.damageAdjust && tr(` · Dano ${signed(opts.damageAdjust)}`, ` · Damage ${signed(opts.damageAdjust)}`)}
+                                {opts.extraDice && ' · ' + exprText(opts.extraDice)}
+                                {!diceValid && tr(' · Corrija os dados', ' · Check dice')}
+                            </Box>
+                            <ExpandMore className="arrow" />
+                        </Box>
+                        <Stack spacing={1.5}>
+                            <Box sx={{ display: 'grid', gap: 1, gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,180px),1fr))' }}>
+                                <AdjustField compact label={tr("Ajuste no ataque", 'Attack adjustment')} value={opts.attackAdjust} onChange={(n) => setOpts({ ...opts, attackAdjust: n })} />
+                                <AdjustField compact label={tr("Ajuste no dano", 'Damage adjustment')} value={opts.damageAdjust} onChange={(n) => setOpts({ ...opts, damageAdjust: n })} />
+                            </Box>
+                            <Typography variant="caption" color="text.secondary">{tr('Confira se bônus do mesmo tipo se acumulam antes de somar.', 'Check whether bonuses of the same type stack before adding them.')}</Typography>
+                            <ExtraDiceField onChange={(expr, valid) => { setOpts((o) => ({ ...o, extraDice: expr })); setDiceValid(valid) }} />
+                        </Stack>
+                    </Box>
                 </Stack>
             </DialogContent>
             <RollActions
