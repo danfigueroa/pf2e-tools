@@ -1,6 +1,7 @@
 // Escolas arcanas do Wizard com segunda escolha: o ramo da School of Rooted Wisdom e o pecado da School of Thassilonian Rune
 // Magic somam magias ao currículo (e, no pecado, a magia de foco inicial). A página da escola na AON só traz a parte comum;
 // a lista de cada opção está nas barras laterais "Branch Curriculums" e "Sin Curriculums".
+import { tr } from '../../../i18n'
 import type { RuleEntry } from '../rules/types'
 import type { BuildState } from '../types'
 import type { FeatureOption } from './featureChoices'
@@ -64,4 +65,40 @@ export function withSchoolBranch(entry: RuleEntry, choices: BuildState['choices'
 export function schoolBranchFocus(aon: string | undefined, choices: BuildState['choices']): { id: string; from: string } | undefined {
     const branch = chosenBranch(aon, choices)
     return branch?.initial ? { id: `spell:spell-${branch.initial}`, from: branch.name } : undefined
+}
+
+/** Escolas do Core Rulebook (pp. 207–210) sem sucessora no Remaster, que não tem escola nas magias; a 9 é a Universalist. */
+const LEGACY_SCHOOL = /^arcane-school-[1-8]$/
+
+/** O que a escola, a tese ou o talento muda nas magias do dia e o motor não soma: `[ref, mensagem]`. */
+export function wizardNotes(chosen: { entry: RuleEntry; ref: string }[], level: number): { ref: string; message: string }[] {
+    const out: { ref: string; message: string }[] = []
+    for (const { entry, ref } of chosen) {
+        const aon = entry.aon?.id ?? ''
+        const note = (text: string) => out.push({ ref, message: `${entry.name}: ${text}` })
+        if (LEGACY_SCHOOL.test(aon)) note(tr(
+            'escola legada, sem currículo. O truque e o espaço a mais por rank para magias da escola, a magia a mais no grimório e a magia de foco avançada não entram; anote à parte ou escolha uma escola do Player Core.',
+            'legacy school, without a curriculum. The extra cantrip and slot per rank for school spells, the extra spellbook spell and the advanced focus spell are not included; note them separately or choose a Player Core school.'))
+        if (aon === 'arcane-school-9') note(tr(
+            'escola legada. Some em Detalhes o talento de classe a mais (Core Rulebook pg. 210).',
+            'legacy school. Add the extra class feat in Details (Core Rulebook pg. 210).'))
+        if (/^arcane-thesis-[38]$/.test(aon)) note(tr(
+            'nas preparações diárias, dois espaços do mesmo rank viram um de até dois ranks acima, ou um espaço vira dois truques. A aba Magias mostra as vagas sem a troca (Player Core pg. 195).',
+            'during daily preparations, two slots of the same rank become one of up to two ranks higher, or one slot becomes two cantrips. The Spells tab shows the slots without the trade (Player Core pg. 195).'))
+        if (/^arcane-thesis-(5|10)$/.test(aon)) {
+            const spells = level >= 16 ? 3 : level >= 8 ? 2 : 1
+            note(tr(`o cajado improvisado (um truque e uma magia de 1º rank do grimório) não entra no Equipamento; anote as duas magias. Cargas: gaste até ${spells} ${spells > 1 ? 'magias' : 'magia'} por dia, com o rank de cada uma (Player Core pg. 195).`,
+                `the makeshift staff (one cantrip and one 1st-rank spell from your spellbook) is not in Equipment; note both spells. Charges: expend up to ${spells} ${spells > 1 ? 'spells' : 'spell'} per day, adding each one's rank (Player Core pg. 195).`))
+        }
+        if (/^arcane-thesis-[26]$/.test(aon) && level >= 4) note(tr(
+            `o talento spellshape de cada dia (até o nível ${Math.floor(level / 2)}) muda nas preparações e não entra na ficha (Player Core pg. 195).`,
+            `the daily spellshape feat (up to level ${Math.floor(level / 2)}) changes during preparations and is not on the sheet (Player Core pg. 195).`))
+        if (aon === 'feat-5055' || aon === 'feat-1169') note(tr(
+            'as quatro magias dominadas, cada uma de um rank até o 9º, têm espaço próprio, que a aba Magias não soma (Player Core pg. 205).',
+            'the four mastered spells, each of a different rank up to 9th, have their own slots, which the Spells tab does not add (Player Core pg. 205).'))
+        if (aon === 'feat-7487') note(tr(
+            'o espaço a mais para uma magia do currículo, até dois ranks abaixo do mais alto, não entra nas vagas (Rival Academies pg. 117).',
+            'the extra slot for a curriculum spell, up to two ranks below your highest, is not in the slot count (Rival Academies pg. 117).'))
+    }
+    return out
 }

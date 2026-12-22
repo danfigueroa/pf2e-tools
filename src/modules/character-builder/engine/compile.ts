@@ -36,7 +36,7 @@ import { effectMessage, orphanMessage, silentEffect } from './warnText'
 import { grantInventoryKey, itemMatches, itemSlug } from './itemPredicate'
 import { DIVINE_ACCESS, DIVINE_ACCESS_SPELLS, divineAccessChoices, elementSlots, FEATURE_EFFECTS, featureChoices as featureChoicesOf, featureFeatSlots } from './featureChoices'
 import { MYSTERY_DOMAINS } from './domainSpells.gen'
-import { schoolBranchFocus, withSchoolBranch } from './arcaneSchool'
+import { schoolBranchFocus, withSchoolBranch, wizardNotes } from './arcaneSchool'
 import { classChoiceSlots, SAVE_CHOICE_FEATURES, UNCOUNTED_CHOICE_TYPES } from './classChoices'
 import { SKILL_ATTRIBUTE, type CompileContext, type Compiled, type Pending, type Rank, type SkillKey, type Stat, type Warning } from './types'
 
@@ -766,6 +766,9 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         warnings.push({ code: 'ITEM_CHOICE_ORPHAN', level: 'info', ref: inv.key, message: tr(
             `${name} foi concedido por uma escolha que não existe mais; apague-o no Equipamento se não for ficar.`,
             `${name} was granted by a choice that no longer exists; delete it in Equipment if it should go.`) })
+    }
+    if (cls?.name === 'Wizard') for (const n of wizardNotes(feats.taken.filter((t) => !t.limited).map((t) => ({ entry: t.entry, ref: t.slot })), level)) {
+        warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ...n })
     }
     if (archetypeId === RUNELORD) {
         warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: CLASS_ARCHETYPE, message: tr(

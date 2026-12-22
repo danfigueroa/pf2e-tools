@@ -464,8 +464,13 @@ export function compileCasters(state: BuildState, cls: RuleEntry | undefined, ct
     let restricted: Caster['restricted']
     const accessible: string[] = []
     const school = subclasses.find((e) => e.type === 'arcane-school')
-    // Player Core pp. 192, 195, 200. A Teoria Unificada ganha uma 1ª magia em vez de vagas ou currículo.
-    if (book && school?.id === 'arcane-school:arcane-school-21') book.spells = (book.spells ?? 0) + 1
+    // Player Core pp. 192, 195, 200. A Teoria Unificada ganha uma 1ª magia em vez de vagas ou currículo; a Universalist (Core
+    // Rulebook pg. 210), legada, também.
+    if (book && (school?.id === 'arcane-school:arcane-school-21' || school?.id === 'arcane-school:arcane-school-9')) {
+        book.spells = (book.spells ?? 0) + 1
+        book.note = tr('Sem currículo: a magia de 1º rank a mais da escola já está nesta conta. Drain Bonded Item: uma vez por dia para cada rank de magia que você conjura.',
+            'No curriculum: the school\'s extra 1st-rank spell is already in this count. Drain Bonded Item: once per day for each rank of spell you can cast.')
+    } else if (book && school && !school.curriculum?.length) book.note = undefined
     if (slug === 'wizard' && book) {
         // Player Core pp. 194–195: as duas magias de cada nível usam os espaços daquele nível.
         const slots = Array<number>(11).fill(0)
