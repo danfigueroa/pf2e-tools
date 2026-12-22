@@ -201,6 +201,22 @@ var JUNCTIONS = [
 ];
 var THRESHOLD = /gate's threshold$/i;
 var thresholdKey = (level) => `class-choice:feature-threshold-${level}`;
+var MERCIES = [
+  { value: "body", name: "Mercy of the Body", label: tr("Do corpo (blinded, dazzled, deafened, enfeebled, sickened)", "Of the Body (blinded, dazzled, deafened, enfeebled, sickened)") },
+  { value: "grace", name: "Mercy of Grace", label: tr("Da gra\xE7a (clumsy, grabbed, paralyzed)", "Of Grace (clumsy, grabbed, paralyzed)") },
+  { value: "mind", name: "Mercy of the Mind", label: tr("Da mente (fleeing, frightened, stupefied)", "Of the Mind (fleeing, frightened, stupefied)") }
+];
+var MOUNT_TERRAINS = [
+  ["aquatic", tr("Aqu\xE1tico", "Aquatic")],
+  ["arctic", tr("\xC1rtico", "Arctic")],
+  ["desert", tr("Deserto", "Desert")],
+  ["forest", tr("Floresta", "Forest")],
+  ["mountain", tr("Montanha", "Mountain")],
+  ["plains", tr("Plan\xEDcie", "Plains")],
+  ["sky", tr("C\xE9u", "Sky")],
+  ["swamp", tr("P\xE2ntano", "Swamp")],
+  ["underground", tr("Subterr\xE2neo", "Underground")]
+].map(([value, label]) => ({ value, label, name: `Acclimated Mount: ${value.charAt(0).toUpperCase()}${value.slice(1)}` }));
 var GATE_KEY = "class-choice:feature-gate";
 var thresholds = (cls) => (cls.class?.features ?? []).filter((f) => THRESHOLD.test(f.name)).map((f) => f.level);
 function elementSlots(cls, choices, options) {
@@ -322,12 +338,21 @@ var FEATURE_EFFECTS = {
   "class-choice:feature-voice-of-nature=animal": { feat: "feat:feat-4709" },
   "class-choice:feature-voice-of-nature=plant": { feat: "feat:feat-4711" }
 };
-function featOptions(aon, choices, rules) {
+function featOptions(aon, choices, rules, slot = "") {
   const native = (flag, options = []) => ({ flag, options: options.map((o) => ({ ...o, value: `Compendium.pf2e.classfeatures.Item.${o.name}` })) });
   if (aon === "feat-5907") return native("blessing", BLESSINGS.filter((b) => b.value !== valueOf2(choices, "class-choice:feature-blessing")));
   if (aon === "feat-6202") return native("divineAlly", BLESSINGS);
   const branch = schoolBranchOptions(aon);
   if (branch) return branch;
+  if (aon === "feat-5897") {
+    const used = Object.entries(choices).flatMap(([key, c]) => {
+      const parent = /^(.+)\/choice:mercy$/.exec(key)?.[1];
+      const feat = parent && parent !== slot ? choices[parent] : void 0;
+      return feat && "id" in feat && feat.id === "feat:feat-5897" && "value" in c ? [c.value] : [];
+    });
+    return { flag: "mercy", options: MERCIES.filter((m) => !used.includes(m.value)) };
+  }
+  if (aon === "feat-7991") return { flag: "terrain", options: MOUNT_TERRAINS };
   if (aon === "feat-3066") {
     const used = MODIFICATION_KEYS.map(([, key]) => valueOf2(choices, key));
     const own = MODIFICATIONS[innovationOf(choices, rules)?.name ?? ""];
@@ -1374,6 +1399,7 @@ var BATTLE_CREED = "doctrine:doctrine-6";
 var LIGHT_MORTAR = "innovation:innovation-4";
 var VINDICATION = "hunters-edge:hunters-edge-7";
 var DEITY_SUBCLASSES = /* @__PURE__ */ new Set([AVENGER, VINDICATION]);
+var DEITY_DEDICATIONS = /* @__PURE__ */ new Set(["feat:feat-5066", "feat:feat-694", "feat:feat-6196", "feat:feat-686"]);
 var chosenSubclasses = (choices, className) => new Set(Object.entries(choices).flatMap(([k, c]) => {
   const type = k.startsWith("class-choice:") ? k.slice(13) : void 0;
   return type && "id" in c && CLASS_CHOICE_TYPES[type]?.className === className ? [c.id] : [];
@@ -2408,6 +2434,48 @@ function adoptedAncestries(state, ancestry) {
   return Object.entries(state.choices).flatMap(([key, v]) => /\/choice:ancestry$/.test(key) && v && "id" in v ? [ancestry(v.id)?.name] : []).filter((n) => !!n);
 }
 
+// src/modules/character-builder/engine/favoredWeapon.ts
+var DEADLY_SIMPLICITY = "feat:feat-4642";
+var DEADLY_SIMPLICITY_IDS = /* @__PURE__ */ new Set([DEADLY_SIMPLICITY, "feat:feat-264"]);
+var isDeadlySimplicity = (id) => DEADLY_SIMPLICITY_IDS.has(id);
+var SIMPLICITY_GRANTS = {
+  "doctrine:doctrine-5": { className: "Cleric", source: "Warpriest (Player Core pg. 112)" },
+  "doctrine:doctrine-3": { className: "Cleric", source: "Warpriest (Core Rulebook pg. 120)" },
+  [BATTLE_CREED]: { className: "Cleric", source: "Battle Creed (Divine Mysteries pg. 272)" },
+  [VINDICATION]: { className: "Ranger", source: "Vindicator (War of Immortals pg. 64)", smallUnarmed: true }
+};
+var NATURAL_ATTACK = /^(claws?|fangs?|jaws?|nails|tail)$/i;
+function favoredWeapons(state, rules) {
+  const listed = rules.get(state.origin.deity)?.deity?.favoredWeapon;
+  if (listed) return listed;
+  const custom = state.origin.deity?.startsWith("custom:") ? state.origin.custom?.deity?.weapon : void 0;
+  return custom ? [custom] : [];
+}
+function favoredCategory(name, rules) {
+  const weapon = rules.byName(name, "weapon")?.item?.weapon;
+  if (weapon?.category) return { category: weapon.category.toLowerCase(), die: weapon.die };
+  return NATURAL_ATTACK.test(name.trim()) ? { category: "unarmed" } : void 0;
+}
+function simplicityApplies(favored, rules, smallUnarmed = false) {
+  const results = favored.map((name) => {
+    const found = favoredCategory(name, rules);
+    if (!found) return "unknown";
+    if (found.category === "simple") return "yes";
+    if (found.category !== "unarmed") return "no";
+    if (!smallUnarmed) return "yes";
+    return found.die ? dieFaces(found.die) < 6 ? "yes" : "no" : "unknown";
+  });
+  return results.includes("yes") ? "yes" : results.includes("unknown") ? "unknown" : "no";
+}
+var dieFaces = (die) => Number(/d(\d+)/.exec(die)?.[1] ?? 0);
+var DIE_STEPS = [4, 6, 8, 10, 12];
+function simplicityDie(die, category) {
+  const at = DIE_STEPS.indexOf(dieFaces(die));
+  if (at < 0 || !["simple", "unarmed"].includes(category)) return die;
+  if (category === "unarmed" && DIE_STEPS[at] < 6) return "d6";
+  return `d${DIE_STEPS[Math.min(at + 1, DIE_STEPS.length - 1)]}`;
+}
+
 // src/modules/character-builder/engine/bloodlineGifts.ts
 var BLOODLINE_VARIABLE = {
   "bloodline-24": { flag: "elementalBloodline", byChoice: {
@@ -2535,7 +2603,52 @@ var REPEATABLE_FEATS = /* @__PURE__ */ new Set([
   "seeker of truths",
   "advanced seeker of truths",
   "wormskin",
-  "mercy"
+  "mercy",
+  // Os que o Special limita a duas ou mais vezes ("a second time", "twice", "take this feat again", "up to three times").
+  "additional servings",
+  "advanced hallowed spell",
+  "advanced herbalism",
+  "advanced poisoncraft",
+  "aeon resonance",
+  "align armament",
+  "arcane shroud",
+  "ceremony of the evened hand",
+  "chronomancer's secrets",
+  "crystal luminescence",
+  "debilitating venom",
+  "deeper dabbler",
+  "dream magic",
+  "elaborate talisman esoterica",
+  "esoteric spellcasting",
+  "eyes of night (midnight illusionist)",
+  "fighting horn",
+  "fully flighted",
+  "ganzi gaze",
+  "greater esoteric spellcasting",
+  "hallowed initiate",
+  "holy bloom",
+  "holy flower",
+  "hungry eyes",
+  "improved invigorating elixir",
+  "major lesson",
+  "night's glow",
+  "night's shine",
+  "officer's education",
+  "primal guardian",
+  "reclaimant plea",
+  "rupture stomp",
+  "sea gremlin",
+  "settlement scholastics",
+  "skill mastery (investigator)",
+  "soul arsenal",
+  "special sentinel technique",
+  "stargazer's eyes",
+  "tactical excellence",
+  "twilight dweller",
+  "ubiquitous gadgets",
+  "vigilant benediction",
+  "voluminous vials",
+  "wyldsinger"
 ]);
 
 // src/modules/character-builder/engine/innateSupplement.ts
@@ -2567,6 +2680,9 @@ var INNATE_SUPPLEMENT = {
     tradition: "arcane",
     spells: ["spell-3", "spell-1509", "spell-236", "spell-245", "spell-1565"]
   }],
+  // Sacral Monarch (Dark Archive Remastered pg. 177): "you can cast banishment and inevitable disaster as innate divine
+  // spells, each once per day", no próprio território; as duas são de 5º rank (Player Core pg. 317, Impossible Magic pg. 148).
+  "feat-8479": [{ uses: 1, rank: 5, tradition: "divine", spells: ["spell-1448", "spell-2747"] }],
   // Merge with the Source (Howl of the Wild pg. 33): uma vez por dia como inata de 7º rank; divina (angel, daemon, demon,
   // devil form) para Faithspeaker, primal (elemental, plant form) para Greenspeaker. A tradição é do jogador.
   "feat-5341": [{
@@ -2657,6 +2773,63 @@ function splitParts(text) {
     return items.length > 1 && /^or\b/i.test(items[items.length - 1]) ? [items.join(", ")] : items;
   });
 }
+function evalCult(text, lower2, ctx) {
+  const cult = ctx.cult ?? {};
+  const decide = (met) => met === void 0 ? { text, result: "unknown" } : met ? { text, result: "ok" } : { text, result: "fail", reason: tr(`precisa de: ${text}`, `needs: ${text}`) };
+  const font = /^(harmful|healing) font$/.exec(lower2);
+  if (font) return decide(cult.font && cult.font === (font[1] === "healing" ? "heal" : "harm"));
+  if (/^deity that allows clerics to have both fonts$/.test(lower2)) return decide(cult.fonts && cult.fonts.length > 1);
+  if (/^you follow a deity with [“"]holy[”"] or [“"]unholy[”"] sanctification$/.test(lower2)) return decide(cult.sanctions && cult.sanctions.length > 0);
+  if (/^you (are not|aren['’]t) sanctified with the holy or unholy trait$/.test(lower2)) return decide(!cult.sanctification);
+  const not = /^you (?:are not|aren['’]t|do not have the|don['’]t have the) (holy|unholy)(?: trait)?$/.exec(lower2);
+  if (not) return decide(cult.sanctification !== not[1]);
+  const trait = /^(?:\[champion\] |you are )?(holy|unholy)(?: trait)?$/.exec(lower2);
+  if (trait) return decide(cult.sanctification ? cult.sanctification === trait[1] : cult.sanctions && !cult.sanctions.includes(trait[1]) ? false : void 0);
+  if (/^deity with a simple or unarmed attack favored weapon$/.test(lower2)) return decide(cult.simpleWeapon);
+  if (/^trained with your deity['’]s favored weapon$/.test(lower2)) return decide(cult.weaponRank === void 0 ? void 0 : cult.weaponRank >= 1);
+  if (/^can['’]t be .*\bor\b/.test(lower2)) return decide(void 0);
+  return void 0;
+}
+var DEVOTION_SPELLS = ["lay on hands", "shields of the spirit", "touch of the void"];
+function sanctificationPart(text, lower2, ctx) {
+  const m = /^(you aren['’]t |you are |you do not have the |you are not sanctified with the )?(holy|unholy|holy or unholy)( trait)?$/.exec(lower2);
+  if (!m) return null;
+  if (ctx.sanctification === void 0) return null;
+  const has = ctx.sanctification !== null && m[2].split(" or ").includes(ctx.sanctification);
+  if (/\b(?:aren['’]t|not)\b/.test(m[1] ?? "")) return has ? { text, result: "fail", reason: tr(`n\xE3o vale para quem \xE9 ${ctx.sanctification}`, `not available if you're ${ctx.sanctification}`) } : { text, result: "ok" };
+  const want = m[2].replace(" or ", tr(" ou ", " or "));
+  return has ? { text, result: "ok" } : { text, result: "fail", reason: tr(`precisa ser ${want} (santifica\xE7\xE3o da divindade)`, `needs to be ${want} (your deity's sanctification)`) };
+}
+function championPart(text, lower2, ctx) {
+  const own = ctx.className === "Champion";
+  const ok = { text, result: "ok" };
+  const plain = lower2.replace(/’/g, "'");
+  if (plain === "champion's aura") return own || ctx.has.has("champion dedication") ? ok : null;
+  const fail = (reason) => ({ text, result: "fail", reason });
+  const mine = ctx.cause?.[0];
+  if (/^champion's reaction\b/.test(plain)) {
+    if (!own && !ctx.has.has("champion's reaction")) return null;
+    const listed = /\(including the (.+?) causes\)/.exec(plain)?.[1].split(/,\s*(?:and\s+)?|\s+and\s+/);
+    if (!listed) return ok;
+    if (!mine) return null;
+    return listed.includes(mine) ? ok : fail(tr(`a rea\xE7\xE3o da causa ${mine} n\xE3o serve (${listed.join(", ")})`, `the ${mine} cause's reaction doesn't qualify (${listed.join(", ")})`));
+  }
+  const cause = /^(.+) cause$/.exec(plain)?.[1];
+  if (cause && mine) return ctx.cause.includes(cause) ? ok : fail(tr(`precisa da causa ${cause}`, `needs the ${cause} cause`));
+  if (plain === "retributive strike" && mine) return mine === "justice" && (own || ctx.has.has("champion's reaction")) ? ok : fail(tr("precisa da causa justice", "needs the justice cause"));
+  const ally = /^divine ally \((blade|shield|steed)\)$/.exec(plain)?.[1];
+  if (ally) return ctx.has.has({ blade: "blessed armament", shield: "blessed shield", steed: "faithful steed" }[ally]) ? ok : null;
+  if (/^blessed (armament|shield|swiftness)$/.test(plain) && !ctx.has.has(plain) && [...ctx.has].some((n) => /^blessed (armament|shield|swiftness)$/.test(n))) {
+    return fail(tr(`precisa da b\xEAn\xE7\xE3o ${text}`, `needs the ${text} blessing`));
+  }
+  const spell2 = /^(?:devotion spell )?\(?_([^_]+)_\)?$/.exec(plain)?.[1];
+  if (spell2 && ctx.focusSpells) {
+    if (ctx.focusSpells.has(spell2)) return ok;
+    if (DEVOTION_SPELLS.includes(spell2) && !ctx.focusOpen) return fail(tr(`precisa da magia de devo\xE7\xE3o ${spell2}`, `needs the ${spell2} devotion spell`));
+  }
+  if (/^any feat with the oath\s+trait$/.test(plain) && ctx.featTraits) return ctx.featTraits.has("oath") ? ok : fail(tr("precisa de um talento com o tra\xE7o Oath", "needs a feat with the oath trait"));
+  return null;
+}
 function evalOne(raw, ctx) {
   const text = raw.trim();
   const only2 = /^\[([A-Za-z]+)\]\s+(.+)$/.exec(text);
@@ -2666,6 +2839,8 @@ function evalOne(raw, ctx) {
     return mine ? { ...inner, text } : { text, result: "ok" };
   }
   const lower2 = text.toLowerCase().replace(/\.$/, "");
+  const special = sanctificationPart(text, lower2, ctx) ?? evalCult(text, lower2, ctx) ?? championPart(text, lower2, ctx);
+  if (special) return special;
   if (/^(harmful font or healing font|healing font or harmful font)$/.test(lower2) && ctx.has.has("divine font")) return { text, result: "ok" };
   const alts = /\bor\b/.test(lower2) && !/^(trained|expert|master|legendary) in \w+ or \w+$/.test(lower2) ? lower2.split(/\s*,\s*(?:or\b\s*)?|\s+\bor\b\s*/).map((a) => a.trim().replace(/^or\s+/, "")).filter(Boolean) : [];
   if (alts.length > 1) {
@@ -2693,6 +2868,8 @@ function evalOne(raw, ctx) {
       else if (t === "perception") have = ctx.stat.perception ?? 0;
       else if (/^(fortitude|reflex|will)( saves?)?$/.test(t)) have = ctx.stat[t.split(" ")[0]] ?? 0;
       else if (/ lore$/.test(t) && !/\ba lore\b|\bany\b/.test(t)) have = ctx.loreRank(t.replace(/ lore$/, ""));
+      else if (/^your deity['’]s favored weapon$/.test(t)) have = ctx.cult?.weaponRank ?? null;
+      else if (/^your deity['’]s divine skill$/.test(t)) have = ctx.cult?.skill ? ctx.skillRank(ctx.cult.skill) : null;
       else if (t === "at least one skill") have = Math.max(...SKILL_KEYS.map((s) => ctx.skillRank(s)));
       else if (ctx.proficiency && proficiencyKey(t)) have = ctx.proficiency[proficiencyKey(t)] ?? 0;
       if (have === null) continue;
@@ -2720,7 +2897,7 @@ function evalOne(raw, ctx) {
     return mine.includes(name) ? { text, result: "ok" } : { text, result: "fail", reason: tr(`precisa de ${text}`, `needs ${text}`) };
   }
   if (ctx.ancestryName && lower2 === ctx.ancestryName.toLowerCase()) return { text, result: "ok" };
-  if (/^(you )?(follow|worship) a deity$/.test(lower2)) return ctx.deity ? { text, result: "ok" } : { text, result: "fail", reason: tr("precisa de uma divindade", "needs a deity") };
+  if (/^(you )?(follow|worship) a deity$|^worshiper of a specific deity$/.test(lower2)) return ctx.deity ? { text, result: "ok" } : { text, result: "fail", reason: tr("precisa de uma divindade", "needs a deity") };
   if (ctx.has.has(lower2) || RENAMED[lower2] && ctx.has.has(RENAMED[lower2])) return { text, result: "ok" };
   if (ctx.renamed?.(lower2).some((name) => ctx.has.has(name))) return { text, result: "ok" };
   if (DRUID_ORDER.test(lower2) && [...ctx.has].some((n) => DRUID_ORDER.test(n))) return { text, result: "fail", reason: tr(`precisa de ${text}`, `needs ${text}`) };
@@ -2794,6 +2971,15 @@ var MONSTER_HUNTER = "feat:feat-4863";
 var ORDER_EXPLORER = /* @__PURE__ */ new Set(["feat-4718", "feat-319"]);
 var WEAPON_GROUPS = ["axe", "bomb", "bow", "brawling", "club", "crossbow", "dart", "firearm", "flail", "hammer", "knife", "pick", "polearm", "shield", "sling", "spear", "sword"];
 var STAT_SELECTORS = /* @__PURE__ */ new Set(["perception", "fortitude", "reflex", "will"]);
+function damageTypes(rule, selections) {
+  const list = (Array.isArray(rule.type) ? rule.type : [rule.type]).filter((t) => typeof t === "string").map((t) => t.replace(/\{item\|flags\.system\.rulesSelections\.([\w-]+)\}/g, (raw, flag) => selections[flag] ?? raw)).filter((t) => !t.includes("{"));
+  if (list[0] !== "custom") return list;
+  const [only2, ...rest] = Array.isArray(rule.definition) ? rule.definition : [];
+  const any = only2 && typeof only2 === "object" ? only2.or : void 0;
+  const types = (Array.isArray(any) ? any : []).map((x) => typeof x === "string" ? /^damage:type:([a-z]+)$/.exec(x)?.[1] : void 0);
+  return rest.length || types.some((t) => !t) ? [] : types;
+}
+var FEAT_SENSES = { "feat-7525": "Darkvision", "feat-7526": "Darkvision" };
 function numeric(value, level) {
   if (typeof value === "number") return value;
   if (value === "@actor.level") return level;
@@ -2803,6 +2989,16 @@ function numeric(value, level) {
   if (t) return level >= Number(t[1]) ? Number(t[2]) : Number(t[3]);
   return null;
 }
+function rankSources(value) {
+  if (typeof value !== "string") return null;
+  const list = (/^max\(([^()]*)\)$/.exec(value.replace(/\s+/g, ""))?.[1] ?? value).split(",");
+  const from = list.map((v) => /^@actor\.system\.proficiencies\.(attacks|defenses)\.(\w+)\.rank$/.exec(v));
+  return from.every(Boolean) ? from.map((m) => `${m[1] === "attacks" ? "attack" : "defense"}:${m[2]}`) : null;
+}
+var predicateLevel = (predicate) => Math.max(0, ...(Array.isArray(predicate) ? predicate : []).map((p) => {
+  const gte = p && typeof p === "object" ? p.gte : void 0;
+  return Array.isArray(gte) && gte[0] === "self:level" && typeof gte[1] === "number" ? gte[1] : 0;
+}));
 function rankTarget(path) {
   let m = /^system\.skills\.([a-z-]+)\.rank$/.exec(path);
   if (m) return SKILL_KEYS.includes(m[1]) ? `skill:${m[1]}` : `lore:${m[1].replace(/-lore$/, "")}`;
@@ -2928,8 +3124,28 @@ function rulesOf(entry2, level) {
     filter: ["item:category:class", `item:trait:${className.toLowerCase()}`, `item:level:${Math.floor(level / 2)}`]
   } }];
 }
+var SPLINTER_FAITH = tr(
+  "os quatro dom\xEDnios escolhidos passam a ser os da divindade; o Criador segue oferecendo os originais, ent\xE3o anote os seus (Divine Mysteries pg. 9).",
+  "your four chosen domains become your deity\u2019s domains; the Builder still offers the original ones, so note yours (Divine Mysteries pg. 9)."
+);
+var FEAT_NOTES = {
+  "feat:feat-7596": SPLINTER_FAITH,
+  "feat:feat-1173": SPLINTER_FAITH,
+  "feat:feat-1186": tr(
+    "a segunda divindade n\xE3o entra no Criador; anote o dom\xEDnio dela (Cloistered Cleric) ou a segunda arma favorecida (Warpriest) (Gods & Magic pg. 105).",
+    "the second deity is not in the Builder; note its domain (Cloistered Cleric) or the second favored weapon (Warpriest) (Gods & Magic pg. 105)."
+  ),
+  "feat:feat-7510": tr(
+    "os dois espa\xE7os de creed (2\xBA rank; 3\xBA no 10\xBA n\xEDvel; 4\xBA no 14\xBA) e as magias deles n\xE3o entram na conta; anote-os (Divine Mysteries pg. 274).",
+    "the two creed spell slots (2nd rank; 3rd at 10th level; 4th at 14th) and their spells are not counted; note them (Divine Mysteries pg. 274)."
+  ),
+  "feat:feat-4654": tr(
+    "a armadura de 2 de Volume ou mais conta como 1 a menos; o total do Equipamento n\xE3o desconta (Player Core pg. 116).",
+    "armor of 2 Bulk or higher counts as 1 Bulk lighter; the Equipment total does not subtract it (Player Core pg. 116)."
+  )
+};
 function compileFeats(state, slots, rules, ctx, warnings) {
-  const mods3 = { hp: 0, hpPerLevel: 0, speed: 0, stat: {}, skill: {}, ranks: {}, sources: [], senses: [], speeds: {}, resistances: [], weaknesses: [], immunities: [] };
+  const mods3 = { hp: 0, hpPerLevel: 0, speed: 0, stat: {}, skill: {}, ranks: {}, rankRefs: [], sources: [], senses: [], speeds: {}, landSpeeds: [], resistances: [], weaknesses: [], immunities: [] };
   const taken = [];
   const children = [];
   const has = ctx.has;
@@ -2955,7 +3171,7 @@ function compileFeats(state, slots, rules, ctx, warnings) {
   const apply = (entry2, slot, slotLevel, depth, limited = false) => {
     const selections = {};
     const hadHuntPrey = hasHuntPrey;
-    const asked = limited ? void 0 : featOptions(entry2.aon?.id, state.choices, rules);
+    const asked = limited ? void 0 : featOptions(entry2.aon?.id, state.choices, rules, slot);
     if (asked?.options.length) {
       const key = choiceKey(slot, asked.flag);
       const raw = state.choices[key];
@@ -3079,9 +3295,12 @@ function compileFeats(state, slots, rules, ctx, warnings) {
       if (rule.key === "GrantItem" && typeof rule.uuid === "string" && depth < 2) {
         if (grantedActionName(rule)?.toLowerCase() === "hunt prey") hasHuntPrey = true;
         if (entry2.id === CLASS_ARCHETYPES[BLOODRAGER].subclass && rule.flag === "bloodragerDedication") continue;
+        const from = predicateLevel(rule.predicate);
+        if (from > level) continue;
         const granted = grantedFeat(rule, rules, ctx.missing);
+        if (granted && SUBCLASS_DEDICATIONS[entry2.id]?.dedication === granted.id) continue;
         if (entry2.id === BOUNTY_HUNTER_DEDICATION && granted?.id === MONSTER_HUNTER && !hadHuntPrey) continue;
-        if (granted && !has.has(granted.name.toLowerCase())) take(granted, `${slot}/grant:${granted.aon.id}`, slotLevel, "granted", depth + 1);
+        if (granted && !has.has(granted.name.toLowerCase())) take(granted, `${slot}/grant:${granted.aon.id}`, Math.max(slotLevel, from), "granted", depth + 1);
         continue;
       }
       if (rule.predicate) continue;
@@ -3093,20 +3312,18 @@ function compileFeats(state, slots, rules, ctx, warnings) {
         continue;
       }
       if (rule.key === "BaseSpeed" && typeof rule.selector === "string") {
+        if (rule.value === "@actor.system.movement.speeds.land.value" && /^[a-z]+$/.test(rule.selector)) mods3.landSpeeds.push(rule.selector);
         const value = numeric(rule.value, level);
         if (value !== null) mods3.speeds[rule.selector] = Math.max(mods3.speeds[rule.selector] ?? 0, value);
         continue;
       }
-      if ((rule.key === "Resistance" || rule.key === "Weakness" || rule.key === "Immunity") && typeof rule.type === "string") {
+      if (rule.key === "Resistance" || rule.key === "Weakness" || rule.key === "Immunity") {
+        const types = damageTypes(rule, selections);
+        if (!types.length) warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref: slot, message: effectMessage(entry2.name, rule.key) });
         const value = rule.key === "Immunity" ? 0 : numeric(rule.value, level);
-        const type = rule.type.replace(/\{item\|flags\.system\.rulesSelections\.([\w-]+)\}/g, (raw, flag) => selections[flag] ?? raw);
-        if (value === null || type.includes("{") || value === 0 && rule.key !== "Immunity") continue;
-        if (type === "custom") {
-          warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref: slot, message: effectMessage(entry2.name, rule.key) });
-          continue;
-        }
+        if (value === null || value === 0 && rule.key !== "Immunity") continue;
         const list = rule.key === "Resistance" ? mods3.resistances : rule.key === "Weakness" ? mods3.weaknesses : mods3.immunities;
-        list.push(rule.key === "Immunity" ? type : `${type} ${value}`);
+        for (const type of types) list.push(rule.key === "Immunity" ? type : `${type} ${value}`);
         continue;
       }
       if (rule.key === "FlatModifier" && typeof rule.selector === "string") {
@@ -3128,8 +3345,14 @@ function compileFeats(state, slots, rules, ctx, warnings) {
         const target = path.includes("?") ? null : rankTarget(path);
         const value = numeric(rule.value, level);
         if (target && value !== null) upgrade(target, value);
+        else if (target && !target.includes("-weapons")) {
+          const from = rankSources(rule.value);
+          if (from) mods3.rankRefs.push({ target, from });
+        }
       }
     }
+    const sense = FEAT_SENSES[entry2.aon?.id ?? ""];
+    if (sense && !mods3.senses.includes(sense)) mods3.senses.push(sense);
     const pathChoice = PATH_CHOICE_GRANTS[entry2.name.toLowerCase()];
     if (pathChoice && !limited) {
       const target = selections[pathChoice.flag] ? rankTarget(selections[pathChoice.flag]) : null;
@@ -3195,8 +3418,11 @@ function compileFeats(state, slots, rules, ctx, warnings) {
     ) });
   }
   for (const feat of taken) {
+    const note = FEAT_NOTES[feat.entry.id];
+    if (note) warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref: feat.slot, message: `${feat.entry.name}: ${note}` });
     for (const effect of feat.entry.unsupported ?? []) {
       if (silentEffect(effect) || variableGiftNote(feat.entry, effect)) continue;
+      if (isDeadlySimplicity(feat.entry.id) && effect === "ItemAlteration:damage-dice-faces") continue;
       if (INNATE_SUPPLEMENT[feat.entry.aon?.id ?? ""] && !/^[A-Z]\w+:/.test(effect)) continue;
       warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref: feat.slot, message: effectMessage(feat.entry.name, effect) });
     }
@@ -5895,7 +6121,7 @@ var DEDICATION_INITIAL = {
 var typeOfAon = (aon) => aon.replace(/-\d+$/, "");
 var ANY = Object.keys(DOMAIN_SPELLS);
 var lower = (list) => (list ?? []).map((d) => d.toLowerCase());
-var deityDomains = ({ deity }) => deity?.deity?.domains?.length ? lower(deity.deity.domains) : ANY;
+var deityDomains = ({ deity, splinter }) => !splinter && deity?.deity?.domains?.length ? lower(deity.deity.domains) : ANY;
 var alternateDomains = ({ deity }) => deity ? lower(deity.deity?.alternateDomains) : ANY;
 var mysteryDomains = ({ subclasses, dedication }) => {
   const own = [...subclasses, ...dedication].flatMap((id) => MYSTERY_DOMAINS[id] ?? []);
@@ -6067,6 +6293,7 @@ function focusGrants(state, sources, level, rules, pending, used, missing, dedic
   };
   const active = sources.filter((s) => s.aon && s.level <= level);
   const taken = new Set(active.map((s) => s.aon));
+  ctx.splinter = taken.has("feat-7596");
   const tiers = Object.entries(TIER_FEATS).filter(([id]) => taken.has(id)).map(([, t]) => t);
   const add = (id, from) => {
     if (!rules(id)) missing.add(id);
@@ -6262,6 +6489,18 @@ var FEAT_SLOTS = {
   // Perfection (Player Core 2 pp. 143 e 157), Mind over Matter (Dark Archive Remastered pg. 29), Mortem Ultimatum (Impossible Magic pg. 41).
   ...Object.fromEntries([212, 4638, 309, 4706, 353, 4765, 1591, 5022, 662, 5053, 1510, 6087, 631, 6125, 3695, 8349, 9165].map((n) => [`feat-${n}`, [10, 1]]))
 };
+function deitySpells(names, byName, ref, warnings) {
+  const legacyRefs = { Charm: "spell:spell-1463", Enthrall: "spell:spell-1516", Mislead: "spell:spell-1605" };
+  return (names ?? []).flatMap((name) => {
+    const id = byName?.(name)?.id ?? legacyRefs[name];
+    if (id) return [id];
+    warnings.push({ code: "DEITY_SPELL_UNKNOWN", level: "info", ref, message: tr(
+      `Magia da divindade sem refer\xEAncia de cat\xE1logo: ${name}.`,
+      `Deity spell without a catalog reference: ${name}.`
+    ) });
+    return [];
+  });
+}
 function compileCasters(state, cls, ctx, pending, warnings, used) {
   const casting = cls?.class?.casting;
   if (!cls || !casting) return [];
@@ -6384,15 +6623,7 @@ function compileCasters(state, cls, ctx, pending, warnings, used) {
     if (book) book.spells = (book.spells ?? 1) - 1;
   }
   if (slug === "cleric") {
-    const legacyRefs = { Charm: "spell:spell-1463", Enthrall: "spell:spell-1516", Mislead: "spell:spell-1605" };
-    for (const name of ctx.deity?.deity?.clericSpells ?? []) {
-      const id = ctx.spellByName?.(name)?.id ?? legacyRefs[name];
-      if (id) accessible.push(id);
-      else warnings.push({ code: "DEITY_SPELL_UNKNOWN", level: "info", ref: "spells:class", message: tr(
-        `Magia da divindade sem refer\xEAncia de cat\xE1logo: ${name}.`,
-        `Deity spell without a catalog reference: ${name}.`
-      ) });
-    }
+    accessible.push(...deitySpells(ctx.deity?.deity?.clericSpells, ctx.spellByName, "spells:class", warnings));
   }
   const added = (ctx.taken ?? []).filter((e) => LIST_ADDITIONS[e.aon?.id ?? ""] && e.traits?.includes(cls.name));
   accessible.push(...added.flatMap((e) => LIST_ADDITIONS[e.aon.id]));
@@ -6965,6 +7196,7 @@ function compileArchetypeCasters(state, taken, ctx, pending, warnings, used) {
       }
     }
     rank = Math.max(rank, ctx.spellRank ?? 0);
+    const fromDeity = slug === "cleric" && perDay.slice(1).some((n) => n > 0) ? deitySpells(ctx.deitySpells, ctx.spellByName, `spells:${key}`, warnings) : [];
     const prof = ctx.level + 2 * rank;
     const caster = {
       key,
@@ -6979,6 +7211,7 @@ function compileArchetypeCasters(state, taken, ctx, pending, warnings, used) {
       spellbook: casting.type === "prepared" && SPELLBOOK_CLASSES.has(cls.toLowerCase()),
       source: "Player Core pg. 215",
       ...attributeChoice ? { attributeChoice } : {},
+      ...fromDeity.length ? { accessible: fromDeity } : {},
       ...casting.traditions?.length ? { traditionOptions: casting.traditions } : {},
       ...repertoire && !bloodrager ? { known: { kind: "repertoire", name: tr("Repert\xF3rio", "Repertoire"), source: "Player Core pg. 215", perRank: repertoire } } : {}
     };
@@ -7479,6 +7712,7 @@ function compileEquipment(state, rules, ctx, warnings) {
   const items = resolveItems(state, rules, warnings);
   const str = ctx.mod.str;
   const features = new Set(ctx.features ?? []);
+  const stepped = new Set((ctx.dieStepWeapons ?? []).map((w) => w.toLowerCase()));
   const coins = Math.floor((state.money.pp + state.money.gp + state.money.sp + state.money.cp) / 1e3);
   const size = (ctx.size ?? "medium").toLowerCase();
   const tenths = items.reduce((sum, i) => sum + (i.entry?.item ? unitTenths(i.entry.item.bulk, size) * i.qty : Math.round(i.bulk * 10)), 0);
@@ -7591,7 +7825,8 @@ function compileEquipment(state, rules, ctx, warnings) {
     const matEntry = inv?.material ? rules.get(inv.material.id) : void 0;
     const material = matEntry ? inv?.material?.grade ? `${matEntry.name} (${GRADE_LABEL[inv.material.grade]})` : matEntry.name : void 0;
     const display = [potency ? `+${potency}` : "", STRIKING_NAME[striking] ?? "", ...runes, material ?? "", name].filter(Boolean).join(" ");
-    const die = key === "fist" && features.has("powerful fist") ? "d6" : (w.die ?? "d4").replace(/^1/, "");
+    const own = key === "fist" && features.has("powerful fist") ? "d6" : (w.die ?? "d4").replace(/^1/, "");
+    const die = stepped.has(base2.name.toLowerCase()) ? simplicityDie(own, category) : own;
     return {
       key,
       name,
@@ -7712,6 +7947,54 @@ function allowsBook(entry2, rules) {
   if (!entry2.remaster) return allowsLegacyBook(rules, entry2.source.id);
   return (!restrictsSources(rules) || rules.sources.allow.includes(entry2.source.id)) && !(rules.sources.deny ?? []).includes(entry2.source.id);
 }
+
+// src/modules/character-builder/engine/armorTraining.ts
+var ARMORS = ["light", "medium", "heavy"];
+var TRAINING = {
+  "feat-5120": "next",
+  // Armor Proficiency, Player Core pg. 252: perito no 13º
+  "feat-6196": "pair",
+  "feat-7892": "pair",
+  "feat-6409": "pair",
+  // Champion, Guardian e Sentinel Dedication
+  "feat-5092": { adds: ["light"], follows: [] },
+  // Rogue Dedication, Player Core pg. 221
+  "feat-5841": { adds: ["heavy"], follows: ["medium"] },
+  // Invulnerable Rager, Player Core 2 pg. 81
+  "feat-4173": { adds: ["medium", "heavy"], follows: ARMORS }
+  // Mountain Skin, Highhelm pg. 110
+};
+function armorTraining(feats, base2, level) {
+  const now = { ...base2 };
+  const best = (keys) => Math.max(0, ...keys.map((k) => base2[k] ?? 0));
+  const out = [];
+  const give = (key, rank) => {
+    out.push([key, rank]);
+    now[key] = Math.max(now[key] ?? 0, rank);
+  };
+  for (const { aon } of [...feats].sort((a, b) => a.level - b.level)) {
+    const kind = TRAINING[aon ?? ""];
+    if (!kind) continue;
+    if (kind === "next") {
+      const key = ARMORS.find((k) => !now[k]);
+      if (key) give(key, level >= 13 ? 2 : 1);
+    } else if (kind === "pair") {
+      const rank = Math.max(1, best(ARMORS), level >= 13 ? Math.min(base2.unarmored ?? 0, 2) : 0);
+      for (const key of now.light && now.medium ? ["heavy"] : ["light", "medium"]) give(key, rank);
+    } else for (const key of kind.adds) give(key, Math.max(1, best(kind.follows)));
+  }
+  return out;
+}
+
+// src/modules/character-builder/engine/champion.ts
+var BLESSED_SHIELD_LEVELS = [1, 7, 10, 13, 16, 19];
+var BLESSED_HARDNESS = "Blessed Shield (+1 Hardness)";
+var FEAT_NOTES2 = {
+  "feat-5923": tr(
+    "Auspicious Mount: a especializa\xE7\xE3o auspice (Player Core 2 pg. 98) n\xE3o est\xE1 na lista; se for ela, deixe a vaga da especializa\xE7\xE3o vazia e anote os efeitos da descri\xE7\xE3o.",
+    "Auspicious Mount: the auspice specialization (Player Core 2 pg. 98) is not in the list; if you want it, leave the specialization empty and note its effects from the description."
+  )
+};
 
 // src/modules/character-builder/engine/itemPredicate.ts
 var itemSlug = (value) => value.normalize("NFKD").replace(new RegExp("\\p{M}", "gu"), "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -8088,10 +8371,15 @@ function compileSnapshot(state, baseCtx) {
   if (archetypeId === PALATINE_DETECTIVE) grant(QUICK_IDENTIFICATION, 1, "Esoterica");
   if (archetypeId === WARRIOR_OF_LEGEND) grant(DIEHARD, 1, "Warrior of Legend");
   for (const id of subclassIds) for (const g of SUBCLASS_GRANTS[id] ?? []) if (g.level <= level) grant(g.id, g.level, g.source);
-  if (subclassIds.has(BATTLE_CREED) && cls?.name === "Cleric") {
-    warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref: "class-deity", message: tr(
-      "Battle Harbinger: com arma favorecida simples ou ataque desarmado, voc\xEA ganha Deadly Simplicity (Divine Mysteries pg. 272); anote-o como talento concedido.",
-      "Battle Harbinger: with a simple favored weapon or an unarmed attack, you gain Deadly Simplicity (Divine Mysteries pg. 272); add it as a granted feat."
+  const favored = favoredWeapons(state, rules);
+  const simplicity = [...subclassIds].map((id) => SIMPLICITY_GRANTS[id]).find((g) => g?.className === cls?.name);
+  const simplicityNoted = Object.entries(state.choices).some(([key, c2]) => key.startsWith("extra-") && "id" in c2 && isDeadlySimplicity(c2.id));
+  if (simplicity && favored.length && !simplicityNoted) {
+    const applies = simplicityApplies(favored, rules, simplicity.smallUnarmed);
+    if (applies === "yes") grant(DEADLY_SIMPLICITY, 1, simplicity.source);
+    else if (applies === "unknown") warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref: "class-deity", message: tr(
+      `${simplicity.source}: confira se a arma favorecida (${favored.join(", ")}) d\xE1 Deadly Simplicity; se der, anote-o como talento concedido.`,
+      `${simplicity.source}: check whether the favored weapon (${favored.join(", ")}) grants Deadly Simplicity; if so, add it as a granted feat.`
     ) });
   }
   if (spec?.drops) used.add(`class-choice:${spec.drops}`);
@@ -8274,6 +8562,7 @@ function compileSnapshot(state, baseCtx) {
   if (deity && state.origin.sanctification && !(sanctification?.options ?? []).includes(state.origin.sanctification)) {
     warnings.push({ code: "SANCTIFICATION", level: "warn", ref: "class-deity", message: tr(`${deity.name} n\xE3o permite essa santifica\xE7\xE3o.`, `${deity.name} doesn't allow that sanctification.`) });
   }
+  const sanctified = !deity || deity.remaster === false && !sanctification ? void 0 : sanctification?.required && sanctification.options.length === 1 ? sanctification.options[0] : state.origin.sanctification && sanctification?.options.includes(state.origin.sanctification) ? state.origin.sanctification : null;
   const flags = variantFlags(state, ctx.mesaRules);
   for (const [key, name, source] of UNCALCULATED_VARIANTS) {
     if (!(state.options.variants?.[key] ?? ctx.mesaRules?.variants[key])) continue;
@@ -8337,7 +8626,9 @@ function compileSnapshot(state, baseCtx) {
     if (featLore) return [{ ref: "", level: at, source: entry2.name, loreKey: `${key}/choice:lore`, increases: featLore.increases }];
     const order = subclassSkill(entry2);
     if (order) return [{ ref: `skill:${order}`, level: at, source: entry2.name, swapKey: `${key}/choice:swap-${order}` }];
-    return (entry2?.rules ?? []).flatMap((r2) => {
+    const deitySkill = DEITY_DEDICATIONS.has(entry2.id) ? deity?.deity?.skill ?? customDeity?.skill : void 0;
+    const fromDeity = deitySkill ? [{ ref: `skill:${deitySkill}`, level: at, source: entry2.name, swapKey: `${key}/choice:swap-${deitySkill}` }] : [];
+    return fromDeity.concat((entry2?.rules ?? []).flatMap((r2) => {
       if (r2.key !== "ActiveEffectLike" || r2.mode !== "upgrade" || r2.predicate || r2.situational || typeof r2.path !== "string") return [];
       const paired = /^system\.skills\.\{item\|flags\.system\.rulesSelections\.([A-Za-z]+)\.skill\}\.rank$/.exec(r2.path)?.[1];
       if (paired && r2.value === `{item|flags.system.rulesSelections.${paired}.rank}`) {
@@ -8351,8 +8642,12 @@ function compileSnapshot(state, baseCtx) {
       const skill = fixed ?? (picked2 && "value" in picked2 ? picked2.value : void 0);
       const dedication = (entry2.traits ?? []).some((t) => t.toLowerCase() === "dedication") || entry2.type === "heritage" || entry2.type === "ancestry";
       return skill ? [{ ref: `skill:${skill}`, level: at, source: entry2.name, ...dedication ? { swapKey: `${key}/choice:swap-${skill}` } : {} }] : [];
-    });
+    }));
   });
+  const deityDedication = sources.find((x) => x.level <= level && x.entry && DEITY_DEDICATIONS.has(x.entry.id));
+  if (deityDedication && !deityFeature && !state.origin.deity) {
+    pending.push({ key: "deity", label: tr(`Divindade (${deityDedication.entry.name})`, `Deity (${deityDedication.entry.name})`), level: deityDedication.level, missing: 1 });
+  }
   const skills = compileSkills(state, background, cls, attrs.intAt1, attrs.intGains, cls?.class?.skillIncreaseLevels ?? [], pending, warnings, archetypeId, subclassTrained, featTrained);
   for (const s of skills.slots) used.add(s.key);
   const ancestryTraits = [
@@ -8363,7 +8658,36 @@ function compileSnapshot(state, baseCtx) {
       return e?.type === "ancestry" ? e : void 0;
     })
   ].filter((t) => !!t);
+  const cultContext = () => {
+    const data = deity?.deity;
+    const sanctions = data ? sanctification?.options ?? [] : void 0;
+    const forced = sanctification?.required && sanctification.options.length === 1 && (deityFeature || has.has("cleric dedication") || has.has("champion dedication")) ? sanctification.options[0] : void 0;
+    const chosenFont = state.choices["class-divine-font"];
+    const font = !has.has("divine font") || !data?.font ? void 0 : data.font.length === 1 ? data.font[0] : chosenFont && "value" in chosenFont && data.font.includes(chosenFont.value) ? chosenFont.value : void 0;
+    const simple = favored.length ? simplicityApplies(favored, rules) : "unknown";
+    const ranks = favored.map((w) => proficiency.attacks[favoredCategory(w, rules)?.category] ?? 0);
+    return {
+      sanctions,
+      sanctification: forced ?? (state.origin.sanctification && sanctions?.includes(state.origin.sanctification) ? state.origin.sanctification : void 0),
+      fonts: data?.font,
+      font: font === "heal" || font === "harm" ? font : void 0,
+      simpleWeapon: simple === "unknown" ? void 0 : simple === "yes",
+      weaponRank: favored.length ? Math.max(deityWeaponRank, ...ranks) : void 0,
+      skill: data?.skill ?? customDeity?.skill
+    };
+  };
+  const causeSlot = [
+    ...classChoices.filter((x) => x.type === "cause" && x.chosen).map((x) => ({ key: x.key, id: x.chosen })),
+    ...Object.entries(state.choices).flatMap(([key, v]) => /^(?:class|archetype|extra-\w+)-feat-\d+(?:-\d+)?\/choice:cause$/.test(key) && "id" in v ? [{ key, id: v.id }] : [])
+  ][0];
+  const cause = causeSlot ? rules.get(causeSlot.id) : void 0;
+  const causeNeeds = (cause?.traits ?? []).map((t) => t.toLowerCase()).find((t) => t === "holy" || t === "unholy");
+  if (causeNeeds && sanctified !== void 0 && sanctified !== causeNeeds) {
+    const allowed = !sanctification || sanctification.options.includes(causeNeeds);
+    warnings.push({ code: "CAUSE_SANCTIFICATION", level: "warn", ref: causeSlot.key, message: allowed && sanctification ? tr(`${cause.name} exige a santifica\xE7\xE3o ${causeNeeds}: escolha-a junto da divindade.`, `${cause.name} requires ${causeNeeds} sanctification: choose it with your deity.`) : tr(`${cause.name} exige a santifica\xE7\xE3o ${causeNeeds}, que ${deity.name} n\xE3o d\xE1.`, `${cause.name} requires ${causeNeeds} sanctification, which ${deity.name} doesn't grant.`) });
+  }
   const prereqContext = () => ({
+    cult: cultContext(),
     level,
     className: cls?.name,
     ancestryName: ancestry?.name,
@@ -8375,7 +8699,9 @@ function compileSnapshot(state, baseCtx) {
     loreRank: (l) => skills.result.lores.find((x) => x.key === `lore:${l.replace(/\s+/g, "-")}`)?.rank ?? 0,
     stat: { perception: proficiency.perception, fortitude: proficiency.fortitude, reflex: proficiency.reflex, will: proficiency.will },
     attribute: mod,
-    deity: state.origin.deity
+    deity: state.origin.deity,
+    ...sanctified !== void 0 ? { sanctification: sanctified } : {},
+    ...cause ? { cause: [cause.name, ...cause.legacyNames ?? []].map((n) => n.toLowerCase()) } : {}
   });
   const feats = compileFeats(state, slots, rules, { level, className: cls?.name, ancestryTraits, awarded, has, missing: missingRefs }, warnings);
   if (flags.mythic) mythicDestinyWarnings(state, feats.taken, level, warnings);
@@ -8487,6 +8813,7 @@ function compileSnapshot(state, baseCtx) {
       if (target && Number.isFinite(value) && ownedPredicate(o.predicate, slugs)) upgrade(target, value);
     }
   }
+  for (const [key, rank] of armorTraining(feats.taken.map((t) => ({ aon: t.entry.aon?.id, level: t.level })), proficiency.defenses, level)) upgrade(key, rank);
   for (const [target, rank] of Object.entries({ ...extraRanks, ...feats.mods.ranks })) {
     const best = Math.max(rank, extraRanks[target] ?? 0, feats.mods.ranks[target] ?? 0);
     if (target.startsWith("skill:")) {
@@ -8507,10 +8834,11 @@ function compileSnapshot(state, baseCtx) {
   if (archetypeId === WARRIOR_OF_LEGEND) proficiency.defenses.heavy = 0;
   if (subclassIds.has(VINDICATION) && cls?.name === "Ranger") {
     upgrade("deity-weapon", Math.max(1, proficiency.attacks.martial ?? 0));
-    warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref: "class-deity", message: tr(
-      "Vindicator: com arma favorecida simples ou ataque desarmado de dado menor que d6, voc\xEA ganha Deadly Simplicity (War of Immortals pg. 64); anote-o como talento concedido.",
-      "Vindicator: with a simple favored weapon or an unarmed attack with a damage die smaller than d6, you gain Deadly Simplicity (War of Immortals pg. 64); add it as a granted feat."
-    ) });
+  }
+  for (const { target, from } of feats.mods.rankRefs) {
+    const best = Math.max(0, ...from.map((f) => (f.startsWith("attack:") ? proficiency.attacks[f.slice(7)] : proficiency.defenses[f.slice(8)]) ?? 0));
+    if (target.startsWith("defense:")) upgrade(target.slice(8), best);
+    else if ((feats.mods.ranks[target] ?? 0) < best) feats.mods.ranks[target] = best;
   }
   const ancestryLanguages = ancestry?.ancestry?.languages ?? [];
   const extraLanguages = [];
@@ -8616,7 +8944,6 @@ function compileSnapshot(state, baseCtx) {
   const specialization = reached(/^greater weapon specialization$/i) ? 2 : reached(/^weapon specialization$/i) ? 1 : 0;
   const abp = flags.abp ? abpAt(level) : null;
   const weaponRanks = {};
-  const favored = rules.get(state.origin.deity)?.deity?.favoredWeapon ?? (state.origin.deity?.startsWith("custom:") && state.origin.custom?.deity?.weapon ? [state.origin.custom.deity.weapon] : []);
   if (deityWeaponRank > 0) for (const w of favored) weaponRanks[w.toLowerCase()] = deityWeaponRank;
   for (const def of [...customDefs, ...martialDefs]) {
     const bases = [];
@@ -8670,6 +8997,7 @@ function compileSnapshot(state, baseCtx) {
     abp,
     features: strikeFeatures,
     weaponRanks,
+    dieStepWeapons: feats.taken.some((t) => t.level <= level && isDeadlySimplicity(t.entry.id)) ? favored : [],
     size: ancestrySize,
     bulkBonuses
   }, warnings);
@@ -8739,6 +9067,8 @@ function compileSnapshot(state, baseCtx) {
     table: ctx.tables?.spellSlots?.archetype,
     classByName: (n) => rules.byName(n, "class"),
     spells,
+    deitySpells: deity?.deity?.clericSpells,
+    spellByName: (name) => rules.byName(name, "spell"),
     subclassFor: (slot) => feats.taken.find((t) => t.limited && t.slot.startsWith(`${slot}/`))?.entry
   }, pending, warnings, used));
   for (const caster of casters) for (const id of [
@@ -8810,6 +9140,11 @@ function compileSnapshot(state, baseCtx) {
   const focusIds = [...grants.granted.map((g) => g.id), ...Object.values(state.spellcasting.focus?.repertoire ?? {}).flat()];
   const poolExtras = focusPoolExtras(c?.features ?? [], new Set(feats.taken.map((t) => t.entry.name.toLowerCase())), level);
   const focus = { ...compileFocus(focusIds.map((id) => rules.get(id)).filter((e) => !!e), level, { ...poolExtras, keep: new Set(focusIds) }), granted: grants.granted, choices: grants.choices };
+  for (const t of feats.taken) {
+    if (t.level > level) continue;
+    const note = FEAT_NOTES2[t.entry.aon?.id ?? ""];
+    if (note) warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref: t.slot, message: note });
+  }
   for (const t of feats.taken) {
     if (t.level > level || !["feat-8323", "feat-3669"].includes(t.entry.aon?.id ?? "")) continue;
     warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref: `focus-choice:${t.entry.aon?.id}`, message: tr(
@@ -8915,6 +9250,8 @@ function compileSnapshot(state, baseCtx) {
     speed: stat([
       ...ancestry?.ancestry?.speed !== void 0 ? [part(tr("Ancestralidade", "Ancestry"), ancestry.ancestry.speed)] : [],
       ...feats.mods.speed ? [part(tr("Talentos", "Feats"), feats.mods.speed)] : [],
+      // Bênção do Champion (Player Core 2 pg. 86): +5 de status; montado, o bônus é da montaria.
+      ...has.has("blessed swiftness") ? [part("Blessed Swiftness", 5)] : [],
       ...equipment.armor?.speedPenalty ? [part(tr("Armadura", "Armor"), equipment.armor.speedPenalty)] : [],
       ...adjust.speed ? [part(tr("Ajuste", "Adjustment"), adjust.speed)] : []
     ])
@@ -8930,6 +9267,7 @@ function compileSnapshot(state, baseCtx) {
       `Light mortar (Battlecry! pg. 64): AC ${dc}, HP ${hp} (BT ${Math.floor(hp / 2)}), Hardness ${hardness}, Fortitude and Reflex +${save}; Launch ${dice}d6 bludgeoning in a 10-foot burst, basic Reflex DC ${dc}. Note the chosen modification on the sheet.`
     ) });
   }
+  for (const kind of feats.mods.landSpeeds) feats.mods.speeds[kind] = Math.max(feats.mods.speeds[kind] ?? 0, stats.speed.total);
   const senses = [...ancestry?.ancestry?.senses ?? []];
   for (const sense of feats.mods.senses) if (!senses.some((x) => sense.toLowerCase().startsWith(x.toLowerCase()))) senses.push(sense);
   for (const key of Object.keys(state.choices)) {
@@ -8965,13 +9303,17 @@ function compileSnapshot(state, baseCtx) {
     taken: feats.taken,
     classFeatures: features,
     deityRequired: deityFeature,
+    sanctification: sanctified ?? null,
+    blessedShield: has.has("blessed shield") ? BLESSED_SHIELD_LEVELS.filter((at) => level >= at).length : 0,
     classChoices,
     saveChoices,
     featureChoices: featureChoices2,
     prereq: {
       ...prereqContext(),
       focusPool: focus.points > 0,
-      focusSpells: new Set(focus.spells.map((s) => s.name.toLowerCase())),
+      focusSpells: new Set(focus.spells.map((x) => x.name.toLowerCase())),
+      focusOpen: focus.choices.some((x) => !x.chosen),
+      featTraits: new Set(feats.taken.flatMap((t) => (t.entry.traits ?? []).map((x) => x.toLowerCase()))),
       proficiency: { ...proficiency.attacks, ...proficiency.defenses },
       casting: { any: casters.length > 0, slots: casters.some((x) => x.perDay.slice(1).some((n) => n > 0)), classFeature: casters.some((x) => x.key === "class") },
       senses: [...ancestry?.ancestry?.senses ?? [], ...heritage?.ancestry?.senses ?? [], ...feats.mods.senses]
@@ -9086,7 +9428,7 @@ function exportBuild(state, compiled, ctx) {
       return f.prefix ? `${f.prefix}: ${option.name}` : option.name;
     }),
     ...compiled.taken.flatMap((t) => {
-      const asked = t.limited ? void 0 : featOptions(t.entry.aon?.id, state.choices, rules);
+      const asked = t.limited ? void 0 : featOptions(t.entry.aon?.id, state.choices, rules, t.slot);
       const raw = asked && state.choices[`${t.slot}/choice:${asked.flag}`];
       return raw && "value" in raw ? asked.options.find((o) => o.value === raw.value)?.name ?? [] : [];
     }),
@@ -9169,6 +9511,10 @@ function exportBuild(state, compiled, ctx) {
     recordRelic(i, "armor", idx);
     const slots = propertyRuneSlots(i.inv.runes?.potency ?? 0, i.inv.material?.id, rules);
     const capacity = relicRuneCapacity(i.inv.relic, state.level, i.base?.item?.armor ? "armor" : void 0, slots, i.inv.runes?.property ?? []);
+    const etched = i.inv.runes?.reinforcing ?? 0;
+    const blessed = i.base?.item?.shield ? compiled.blessedShield ?? 0 : 0;
+    const already = blessed > 0 && (etched >= blessed || new RegExp(`^sturdy shield \\(${REINFORCING_NAME[blessed]}\\)$`, "i").test(i.entry?.name ?? ""));
+    const reinforcing = already ? etched : Math.max(etched, blessed);
     return {
       name: i.entry?.name ?? i.name,
       qty: i.qty,
@@ -9178,7 +9524,7 @@ function exportBuild(state, compiled, ctx) {
       mat: i.inv.material ? i.inv.material.grade ? `${name(i.inv.material.id)} (${GRADE_LABEL[i.inv.material.grade]})` : name(i.inv.material.id) : null,
       display: i.inv.customName ?? "",
       worn: !!i.inv.worn,
-      runes: [...i.inv.runes?.reinforcing ? [`Reinforcing (${REINFORCING_NAME[i.inv.runes.reinforcing]})`] : [], ...capacity.activeEtched.map(name), ...capacity.activeGifts.map((g) => g.name)],
+      runes: [...reinforcing ? [`Reinforcing (${REINFORCING_NAME[reinforcing]})`] : [], ...already ? [BLESSED_HARDNESS] : [], ...capacity.activeEtched.map(name), ...capacity.activeGifts.map((g) => g.name)],
       grade: ""
     };
   });
@@ -9376,6 +9722,7 @@ function exportBuild(state, compiled, ctx) {
       rulesVersion: state.rulesVersion,
       // CD de classe por outro atributo que o chave (Spellshot, Guns & Gears pg. 140).
       ...compiled.classDcAttribute ? { classDcAttribute: compiled.classDcAttribute } : {},
+      ...compiled.sanctification ? { sanctification: compiled.sanctification } : {},
       warnings: compiled.warnings.filter((w) => w.level !== "info").slice(0, 40).map((w) => ({ code: w.code, message: w.message })),
       ...Object.keys(homebrewFeats).length ? { homebrewFeats } : {},
       ids: Object.fromEntries(Object.entries(state.choices).flatMap(([k, v]) => "id" in v ? [[k, v.id]] : [])),
@@ -9478,7 +9825,7 @@ function featListPaths(needs) {
     ...(needs.traditions ?? []).map((t) => `spells/${t}`),
     "spells/focus",
     "spells/rituals",
-    ...needs.items ? ITEM_LISTS.map((l) => `items/${l}`) : [],
+    ...needs.items ? ITEM_LISTS.map((l) => `items/${l}`) : needs.weapons ? ["items/weapons"] : [],
     ...needs.companions ? ["companions/animal", "companions/familiar"] : []
   ].filter((p) => Boolean(p));
 }
@@ -9501,12 +9848,14 @@ function needsOf(state, core, mesaRules, extra = {}) {
   const list = cls?.class?.casting?.traditions ?? [];
   const chosen = state.choices["spell-tradition"];
   const own = list.length === 1 ? list : chosen && "value" in chosen ? [chosen.value] : [];
+  const subclasses = chosenSubclasses(state.choices, cls?.name);
+  const deitySpells2 = cls?.name === "Cleric" || archetypes.has("cleric") ? !!state.origin.deity : cls?.name === "Oracle" && !!state.choices[DIVINE_ACCESS];
   return {
     // A dedicação que a subclasse exige no 2º nível (Vindicator, Battle Harbinger…) vem com a lista dela, para o botão de escolher.
     references: [.../* @__PURE__ */ new Set([
       ...chosenRuleIds(state),
       ...extra.references ?? [],
-      ...[...chosenSubclasses(state.choices, cls?.name)].flatMap((id) => [...SUBCLASS_DEDICATIONS[id] ? [SUBCLASS_DEDICATIONS[id].dedication] : [], ...(SUBCLASS_GRANTS[id] ?? []).map((g) => g.id)])
+      ...[...subclasses].flatMap((id) => [...SIMPLICITY_GRANTS[id] ? [DEADLY_SIMPLICITY] : [], ...SUBCLASS_DEDICATIONS[id] ? [SUBCLASS_DEDICATIONS[id].dedication] : [], ...(SUBCLASS_GRANTS[id] ?? []).map((g) => g.id)])
     ])].sort(),
     className: cls?.name,
     ancestryName: anc?.name,
@@ -9516,9 +9865,12 @@ function needsOf(state, core, mesaRules, extra = {}) {
     archetypes: [...archetypes].sort(),
     multiclass: [...new Set(core.classes.map((c) => c.name))].filter((c) => [...archetypes].some((a) => ruleListSlug(a) === ruleListSlug(c))).sort(),
     items: state.inventory.length > 0 || state.formulas.length > 0 || !!extra.itemsWanted,
+    // O clérigo sempre: o Deadly Simplicity também é talento de classe, e o pré-requisito olha a arma da divindade.
+    weapons: !!state.origin.deity && (cls?.name === "Cleric" || [...subclasses].some((id) => SIMPLICITY_GRANTS[id]?.className === cls?.name)),
     companions: state.companions.length > 0 || !!extra.itemsWanted,
-    // As magias que a divindade dá costumam ser de outras tradições (Divine Access, Player Core 2 pg. 128).
-    traditions: [.../* @__PURE__ */ new Set([...own, ...cls?.name === "Oracle" && state.choices[DIVINE_ACCESS] ? ["arcane", "divine", "occult", "primal"] : [], ...extra.traditions ?? []])].map((t) => t.toLowerCase())
+    // As magias que a divindade dá são quase sempre de outras tradições (Cleric, "Deity", Player Core pg. 108; Divine
+    // Access, Player Core 2 pg. 128): sem as quatro listas, o nome delas não acha a magia.
+    traditions: [.../* @__PURE__ */ new Set([...own, ...deitySpells2 ? ["arcane", "divine", "occult", "primal"] : [], ...extra.traditions ?? []])].map((t) => t.toLowerCase())
   };
 }
 async function locate(ids, reader, read) {

@@ -227,6 +227,7 @@ function shieldStats(item, aon) {
     hp = Math.min(rune.max[1], hp + rune.hp);
     bt = Math.min(rune.max[2], bt + rune.bt);
   }
+  if (item.runes.some((r) => /^blessed shield \(\+1/i.test(r))) hardness += 1;
   return {
     name: item.name,
     bonus: item.bonus ?? aon.bonus,

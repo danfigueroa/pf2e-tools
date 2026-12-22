@@ -11,6 +11,7 @@ import { displayFont, gold, greenInk, ink, status } from '../../../theme';
 import { locale, tr } from '../../../i18n';
 import { ContentPicker } from '../components/ContentPicker';
 import { featKindLabel, fitsSlot, fitsSlotTraits, type FeatSlot } from '../engine/slots';
+import { SKILL_LABEL } from '../engine/skills';
 import { FeatureChoiceField } from '../components/FeatureChoiceField';
 import { loadRuleList } from '../rules/loader';
 import type { ChildSlot } from '../engine/feats';
@@ -41,6 +42,7 @@ const SAVES = [
  * shaitan de jabali, o efreeti de ifrit e o marid de faydhaan).
  */
 const NAMED_OPTIONS: Record<string, string> = {
+  ...SKILL_LABEL,
   air: tr('Ar', 'Air'), earth: tr('Terra', 'Earth'), fire: tr('Fogo', 'Fire'), metal: tr('Metal', 'Metal'), water: tr('Água', 'Water'), wood: tr('Madeira', 'Wood'),
   jaathoom: 'Djinni', jabali: 'Shaitan', ifrit: 'Efreeti', faydhaan: 'Marid', janni: 'Janni', // i18n-ok
 };
