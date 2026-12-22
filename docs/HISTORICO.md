@@ -302,3 +302,4 @@ Cada lote ocupa dois painéis consecutivos em `public/spell-art`, começando pel
 - `f311fdc2` amplia o catálogo compartilhado com os retratos 801 a 900 (Adventuring Gear).
 - `3dcbb5d2` amplia o catálogo compartilhado com os retratos 901 a 1000 (Adventuring Gear, Weapons).
 - `093319f6` amplia o catálogo compartilhado com os retratos 1001 a 1100 (Weapons).
+- `3c55d6d6` amplia o catálogo compartilhado com os retratos 1101 a 1200 (Weapons).
