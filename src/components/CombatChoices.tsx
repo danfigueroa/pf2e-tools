@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Box, Button, Stack, Typography } from '@mui/material'
 import { AdsClick, Casino, Check, Shield, Tune } from '@mui/icons-material'
+import { sanitizeFit, fitStyle, type TokenFit } from '../modules/battle-map/tokenFit'
 import { useImageUrl } from '../services/images'
 import { tr } from '../i18n'
 import { pop, useArmed } from '../motion/motion'
@@ -46,7 +47,7 @@ export const CoverChoice = ({ value, onChange, label = tr('Cobertura do alvo', "
     options={[[0, tr('Nenhuma', 'None')], [1, tr('Parcial +1', 'Lesser +1')], [2, tr('Padrão +2', 'Standard +2')], [4, tr('Maior +4', 'Greater +4')]]} />
 
 export function TargetGrid({ targets, selected, label, onPick, instant, disabled, chain, compact }: {
-    targets: { id: string; name: string; token?: string }[]; selected: string[]; label: string; onPick: (id: string) => void
+    targets: { id: string; name: string; token?: string; fit?: TokenFit }[]; selected: string[]; label: string; onPick: (id: string) => void
     instant?: boolean; disabled?: boolean; chain?: boolean; compact?: boolean
 }) {
     const armed = useArmed(150)
@@ -65,20 +66,20 @@ export function TargetGrid({ targets, selected, label, onPick, instant, disabled
                 {expanded ? tr('Recolher', 'Collapse') : tr('Trocar', 'Change')}
             </Button>}
         </Box>
-        <Box sx={{ display: 'grid', gap: 1, gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,150px),1fr))',
+        <Box sx={{ display: 'grid', gap: 1, gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,180px),1fr))',
             '@container (max-width: 375px)': {
-                gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,120px),1fr))',
+                gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,150px),1fr))',
                 '& button': { gap: .5, px: .5, minHeight: 48 },
                 '& button > span': { fontSize: '.9rem' },
                 '& .aim': { display: 'none' },
             } }}>
-            {list.map(({ id, name, token }) => {
+            {list.map(({ id, name, token, fit }) => {
                 const index = selected.indexOf(id)
                 const active = index >= 0
                 return <Button key={id} disabled={disabled} aria-pressed={instant ? undefined : active}
                     onClick={() => { setLastPick(id); onPick(id); setExpanded(false) }}
                     sx={{ ...option, gap: 1, textAlign: 'left', minHeight: 56, backgroundImage: 'linear-gradient(110deg,' + gold.bright + '22,transparent)' }}>
-                    <TargetPortrait name={name} token={token} />
+                    <TargetPortrait name={name} token={token} fit={fit} />
                     <Box component="span" sx={{ flex: 1, fontSize: '1rem' }}>{active && chain ? `${index + 1}. ` : ''}{name}</Box>
                     {instant ? <Casino className="aim" sx={{ color: gold.deep, fontSize: 19 }} /> : active ?
                         <Check sx={{ color: gold.bright, '@media (prefers-reduced-motion: no-preference)': { animation: armed && lastPick === id ? `${pop} 240ms` : 'none' } }} /> : null}
@@ -88,15 +89,17 @@ export function TargetGrid({ targets, selected, label, onPick, instant, disabled
     </Stack>
 }
 
-export function TargetPortrait({ name, token }: { name: string; token?: string }) {
+export function TargetPortrait({ name, token, fit }: { name: string; token?: string; fit?: TokenFit }) {
     const src = useImageUrl(token)
+    const [aspect, setAspect] = useState(1)
     const [broken, setBroken] = useState<string>()
-    return <Box aria-hidden sx={{ display: 'grid', placeItems: 'center', width: 34, height: 34, flexShrink: 0,
+    return <Box aria-hidden sx={{ display: 'grid', placeItems: 'center', position: 'relative', width: 44, height: 44, flexShrink: 0,
         borderRadius: '50%', overflow: 'hidden', fontFamily: displayFont, fontWeight: 700, fontSize: 17,
         color: gold.bright, bgcolor: green.deepest, border: '1px solid ' + gold.main, boxShadow: 'inset 0 0 0 3px ' + green.mid }}>
         {src && src !== broken
             ? <img src={src} alt="" referrerPolicy="no-referrer" onError={() => setBroken(src)}
-                style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                onLoad={({ currentTarget: img }) => setAspect(img.naturalWidth / img.naturalHeight)}
+                style={{ position: 'absolute', maxWidth: 'none', ...fitStyle(sanitizeFit(fit), aspect) }} />
             : Array.from(name.trim())[0]?.toUpperCase()}
     </Box>
 }

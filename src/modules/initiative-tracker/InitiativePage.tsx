@@ -38,6 +38,7 @@ import { encounterReducer, activeOrder, peekNext } from './encounterReducer'
 import { currentMapId, loadEncounter, saveEncounter, setCurrentMapId } from './encounterStorage'
 import { useEncounterCloud } from './useEncounterCloud'
 import { useInitiativeRolls } from './useInitiativeRolls'
+import { sanitizeFit } from '../battle-map/tokenFit'
 import { useMapSync } from './useMapSync'
 import { EncounterMapPicker } from './components/EncounterMapPicker'
 import { deleteImage } from '../../services/images'
@@ -174,7 +175,7 @@ const GmInitiative = () => {
 
     // Os combatentes viram os tokens do mapa ligado; o PV dos monstros anda nos
     // dois sentidos.
-    useMapSync(mapId, state, views, dispatch)
+    const tokenFits = useMapSync(mapId, state, views, dispatch)
 
     // Encontro daqui com mudanças que a nuvem venceu: fica a um "Desfazer" de distância.
     const mapIdRef = useRef(mapId)
@@ -977,10 +978,13 @@ const GmInitiative = () => {
                             view={view}
                             monsterActions={isGm && state.combatId && state.activeId && view.combatant.kind === 'npc' ? {
                                 targets: views.filter(v => v.combatant.id !== view.combatant.id && !v.combatant.defeated && (v.current > 0 || v.combatant.kind === 'pc'))
-                                    .map(({ combatant: c }) => ({
-                                        id: c.id, name: c.name, foe: onPartySide(c) !== onPartySide(view.combatant),
-                                        token: c.kind === 'pc' ? party.snapshot[c.slug]?.token : c.tokenImage,
-                                    })),
+                                    .map(({ combatant: c }) => {
+                                        const fit = sanitizeFit(tokenFits?.[c.id] ?? (c.kind === 'npc' ? c.tokenFit : null))
+                                        return {
+                                            id: c.id, name: c.name, fit, foe: onPartySide(c) !== onPartySide(view.combatant),
+                                            token: c.kind === 'pc' ? party.snapshot[c.slug]?.token : fit.url ?? c.tokenImage,
+                                        }
+                                    }),
                                 attack: (id, strike, map, cover) => {
                                     const attack = monsterAttack(state.combatId!, view.combatant.name, id, strike, map, { mods: view.mods, cover })
                                     if (!attack) {

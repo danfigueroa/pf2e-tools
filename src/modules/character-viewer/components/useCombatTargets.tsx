@@ -14,7 +14,7 @@ interface Combat {
     combatId: string
     mapName: string | null
     /** `foe`: monstro de pé. O que a ficha oferece primeiro a uma rolagem hostil. */
-    targets: Array<{ id: string; name: string; token?: string; foe?: boolean }>
+    targets: Array<{ id: string; name: string; token?: string; fit?: import('../../battle-map/tokenFit').TokenFit; foe?: boolean }>
 }
 
 /** O último alvo escolhido por personagem nesta sessão: o segundo ataque do turno quase sempre vai no mesmo. */
@@ -28,10 +28,11 @@ async function available(slug: string): Promise<Combat[]> {
         const { portrait } = await import('../../initiative-tracker/partySlice')
         return [{ combatId, mapName: null, targets: combatants.map(c => ({
             id: c.id, name: c.name, token: c.kind === 'pc' ? portrait(readLocal(c.slug, 'token')) : c.tokenImage,
+            fit: c.kind === 'npc' ? c.tokenFit : undefined,
             foe: c.kind === 'npc' && !c.companionOf && !c.defeated && c.current > 0,
         })) }]
     }
-    const response = await fetch(stateApi('?combatTargets=' + encodeURIComponent(slug)))
+    const response = await fetch(stateApi('?combatTargets=' + encodeURIComponent(slug)), { cache: 'no-store' })
     return response.ok ? (await response.json()).combats : []
 }
 
@@ -115,7 +116,7 @@ export function useCombatTargets(slug: string, mode: 'strike' | 'area' | 'mentio
             onChange={e => { remember(e.target.value); setShotIds(Array.from({ length: rays.shots }, (_, j) => j === i ? e.target.value : shots[j])) }}>
             <MenuItem value="">{tr('Sem alvo', 'No target')}</MenuItem>
             {current.targets.map(t => <MenuItem key={t.id} value={t.id} sx={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>
-                <Stack direction="row" alignItems="center" spacing={1}><TargetPortrait name={t.name} token={t.token} /><span>{t.name}</span></Stack>
+                <Stack direction="row" alignItems="center" spacing={1}><TargetPortrait name={t.name} token={t.token} fit={t.fit} /><span>{t.name}</span></Stack>
             </MenuItem>)}
         </TextField>)}
         {current && !rays && <>

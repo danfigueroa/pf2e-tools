@@ -72,7 +72,7 @@ export function useMapSync(
     state: EncounterState,
     views: CombatantView[],
     dispatch: Dispatch<EncounterAction>,
-): void {
+) {
     // A Iniciativa é ferramenta do GM: lê o mapa mesmo privado (é ali que se monta o encontro escondido).
     const { data } = useMapData(mapId, true)
 
@@ -158,4 +158,6 @@ export function useMapSync(
         if (timer.current) clearTimeout(timer.current)
         timer.current = setTimeout(() => { void send() }, PUSH_DEBOUNCE_MS)
     }, [mapId, readyFor, state, views])
+
+    return data?.id === mapId ? data.fit : undefined
 }
