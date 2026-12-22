@@ -261,3 +261,4 @@ Cada lote ocupa dois painéis consecutivos em `public/spell-art`, começando pel
 - Lote 22 (`823c4c4a`) inclui 50 retratos de magias divinas e magias primais. 1100 novos retratos acumulados.
 - Lote 23 (`f7398ac1`) inclui 50 retratos de magias primais. 1150 novos retratos acumulados.
 - Lote 24 (`7dbda531`) inclui 50 retratos de magias primais e magias ocultas. 1200 novos retratos acumulados.
+- Lote 25 (`437aee6b`) inclui 50 retratos de magias ocultas e magias sem tradição. 1250 novos retratos acumulados.
