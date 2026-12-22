@@ -1,19 +1,20 @@
 import { Box, ButtonBase, Typography } from '@mui/material'
-import { Add, Check, Bolt, LocalFireDepartment, AcUnit, WaterDrop, ArrowDownward, DirectionsRun } from '@mui/icons-material'
+import { Add, Check, Bolt, Favorite, Shield, Psychology, WbSunny, Nightlight, AutoAwesome, GraphicEq, Science, LocalFireDepartment, AcUnit, WaterDrop, ArrowDownward, DirectionsRun } from '@mui/icons-material'
 import { tr } from '../../../i18n'
 import { chrome, gold, green, greenInk, ink, parchment, rule, TROPHY_TIERS } from '../../../theme'
 
 const metal = TROPHY_TIERS.ouro
 const silver = TROPHY_TIERS.prata
 const icons: Record<string, typeof Bolt> = {
-    fire: LocalFireDepartment, cold: AcUnit, bleed: WaterDrop, weaken: ArrowDownward, slow: DirectionsRun,
+    healing: Favorite, tempHp: Shield, mental: Psychology, vitality: WbSunny, void: Nightlight,
+    force: AutoAwesome, spirit: AutoAwesome, sonic: GraphicEq, acid: Science, fire: LocalFireDepartment, cold: AcUnit, bleed: WaterDrop, weaken: ArrowDownward, slow: DirectionsRun,
 }
 
-function StrikeSeal({ kind }: { kind: string }) {
+export function StrikeSeal({ kind }: { kind: string }) {
     const Icon = icons[kind] ?? Bolt
     return <Box aria-hidden sx={{ flexShrink: 0, width: 46, height: 46, borderRadius: '50%', display: 'grid', placeItems: 'center',
         background: `radial-gradient(circle at 35% 25%, ${green.mid}, ${green.deepest} 76%)`,
-        border: '2px solid ' + gold.main, boxShadow: 'inset 0 0 0 2px ' + green.deepest, color: metal.hi }}>
+        border: '2px solid ' + gold.main, boxShadow: 'inset 0 0 0 2px ' + green.deepest, color: kind === 'fire' ? chrome.linkMissing : kind === 'healing' ? chrome.online : metal.hi }}>
         {kind === 'precision' || kind === 'poison' || kind === 'critical' ?
             <svg viewBox="0 0 48 48" width="40" height="40" fill="none" stroke={metal.hi} strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round">
                 {kind === 'precision' ? <>
@@ -42,8 +43,8 @@ function StrikeSeal({ kind }: { kind: string }) {
     </Box>
 }
 
-export function StrikeEffect({ kind, title, hint, active, onToggle }: {
-    kind: string; title: string; hint?: string; active: boolean; onToggle?: () => void
+export function StrikeEffect({ kind, title, hint, active, onToggle, disabled }: {
+    kind: string; title: string; hint?: string; active: boolean; onToggle?: () => void; disabled?: boolean
 }) {
     const content = <>
         <StrikeSeal kind={kind} />
@@ -58,6 +59,7 @@ export function StrikeEffect({ kind, title, hint, active, onToggle }: {
     </>
     const sx = {
         display: 'flex', gap: 1, p: 1, alignItems: 'center', width: '100%', borderRadius: 2, textAlign: 'left',
+        '&.Mui-disabled': { opacity: .75 },
         '&:hover': { borderColor: gold.main },
         border: '1px solid ' + (active ? gold.main : rule),
         background: active ? `linear-gradient(110deg, ${gold.bright}26, ${greenInk.main}0B)` : parchment.paper,
@@ -68,7 +70,7 @@ export function StrikeEffect({ kind, title, hint, active, onToggle }: {
             '&:active > :last-child': { transform: 'scale(.8)' },
         },
     } as const
-    return onToggle ? <ButtonBase sx={sx} onClick={onToggle} aria-pressed={active} title={active ? tr('Desativar', 'Turn off') : tr('Ativar', 'Turn on')}>
+    return onToggle ? <ButtonBase disabled={disabled} sx={sx} onClick={onToggle} aria-pressed={active} title={active ? tr('Desativar', 'Turn off') : tr('Ativar', 'Turn on')}>
         {content}
     </ButtonBase> : <Box sx={sx}>{content}</Box>
 }

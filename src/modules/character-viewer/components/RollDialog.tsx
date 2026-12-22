@@ -31,7 +31,8 @@ import { Add, Remove, Casino as DiceIcon, WorkspacePremium, FitnessCenter, Backp
 import type { BuildInfo, SpellDescription, Weapon } from '../../../pathbuilder/types'
 import { CombatChoice } from '../../../components/CombatChoices'
 import { ExpandMore } from '@mui/icons-material'
-import { StrikeEffect } from './StrikeEffect'
+import { SpellActions } from './SpellActions'
+import { StrikeEffect, StrikeSeal } from './StrikeEffect'
 import { chrome, displayFont, gold, green, greenInk, ink, rule, CONDITION_COLOR, MYTHIC_COLOR, PSYCHE_COLOR } from '../../../theme'
 import { characterMaxHp, signed, spellcasterStats } from '../helpers'
 import { defaultParts, partsByActions, skipsSave } from '../castParts'
@@ -254,6 +255,37 @@ const AdjustField = ({ label, value, onChange, compact }: { compact?: boolean; l
         fullWidth
     />
 )
+
+function RollAdjustments({ attack, damage, dice, valid, healing, onAttack, onDamage, onDice }: {
+    attack: number; damage: number; dice?: DiceExpr | null; valid: boolean; healing?: boolean
+    onAttack?: (n: number) => void; onDamage?: (n: number) => void
+    onDice: (dice: DiceExpr | null, valid: boolean) => void
+}) {
+    return (
+        <Box component="details" sx={{ borderTop: '1px solid ' + rule, '&[open] .arrow': { transform: 'rotate(180deg)' } }}>
+            <Box component="summary" sx={{ display: 'flex', gap: 1, alignItems: 'center', cursor: 'pointer', py: 1.5,
+                color: greenInk.main, fontWeight: 700, '&::-webkit-details-marker': { display: 'none' } }}>
+                <Tune />
+                <Box component="span" sx={{ flex: 1 }}>
+                    {tr('Ajustes e dados extras', 'Adjustments and extra dice')}
+                    {onAttack && !!attack && tr(` · Ataque ${signed(attack)}`, ` · Attack ${signed(attack)}`)}
+                    {onDamage && !!damage && (healing ? tr(` · Cura ${signed(damage)}`, ` · Healing ${signed(damage)}`) : tr(` · Dano ${signed(damage)}`, ` · Damage ${signed(damage)}`))}
+                    {onDamage && dice && ' · ' + exprText(dice)}
+                    {!valid && tr(' · Corrija os dados', ' · Check dice')}
+                </Box>
+                <ExpandMore className="arrow" />
+            </Box>
+            <Stack spacing={1.5}>
+                <Box sx={{ display: 'grid', gap: 1, gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,180px),1fr))' }}>
+                    {onAttack && <AdjustField compact label={tr("Ajuste no ataque", 'Attack adjustment')} value={attack} onChange={onAttack} />}
+                    {onDamage && <AdjustField compact label={healing ? tr('Ajuste na cura', 'Healing adjustment') : tr("Ajuste no dano", 'Damage adjustment')} value={damage} onChange={onDamage} />}
+                </Box>
+                <Typography variant="caption" color="text.secondary">{tr('Confira se bônus do mesmo tipo se acumulam antes de somar.', 'Check whether bonuses of the same type stack before adding them.')}</Typography>
+                {onDamage && <ExtraDiceField onChange={onDice} />}
+            </Stack>
+        </Box>
+    )
+}
 
 /** Penalidades e notas que não viram número sozinhas (Surdo em teste de som…). */
 const SituationalNotes = ({ mods }: { mods: ConditionModifiers }) =>
@@ -1378,28 +1410,10 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
                         </Box>
                     )}
 
-                    <Box component="details" sx={{ borderTop: '1px solid ' + rule, '&[open] .arrow': { transform: 'rotate(180deg)' } }}>
-                        <Box component="summary" sx={{ display: 'flex', gap: 1, alignItems: 'center', cursor: 'pointer', py: 1.5,
-                            color: greenInk.main, fontWeight: 700, '&::-webkit-details-marker': { display: 'none' } }}>
-                            <Tune />
-                            <Box component="span" sx={{ flex: 1 }}>
-                                {tr('Ajustes e dados extras', 'Adjustments and extra dice')}
-                                {!!opts.attackAdjust && tr(` · Ataque ${signed(opts.attackAdjust)}`, ` · Attack ${signed(opts.attackAdjust)}`)}
-                                {!!opts.damageAdjust && tr(` · Dano ${signed(opts.damageAdjust)}`, ` · Damage ${signed(opts.damageAdjust)}`)}
-                                {opts.extraDice && ' · ' + exprText(opts.extraDice)}
-                                {!diceValid && tr(' · Corrija os dados', ' · Check dice')}
-                            </Box>
-                            <ExpandMore className="arrow" />
-                        </Box>
-                        <Stack spacing={1.5}>
-                            <Box sx={{ display: 'grid', gap: 1, gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,180px),1fr))' }}>
-                                <AdjustField compact label={tr("Ajuste no ataque", 'Attack adjustment')} value={opts.attackAdjust} onChange={(n) => setOpts({ ...opts, attackAdjust: n })} />
-                                <AdjustField compact label={tr("Ajuste no dano", 'Damage adjustment')} value={opts.damageAdjust} onChange={(n) => setOpts({ ...opts, damageAdjust: n })} />
-                            </Box>
-                            <Typography variant="caption" color="text.secondary">{tr('Confira se bônus do mesmo tipo se acumulam antes de somar.', 'Check whether bonuses of the same type stack before adding them.')}</Typography>
-                            <ExtraDiceField onChange={(expr, valid) => { setOpts((o) => ({ ...o, extraDice: expr })); setDiceValid(valid) }} />
-                        </Stack>
-                    </Box>
+                    <RollAdjustments attack={opts.attackAdjust} onAttack={attackAdjust => setOpts({ ...opts, attackAdjust })}
+                        damage={opts.damageAdjust} onDamage={damageAdjust => setOpts({ ...opts, damageAdjust })}
+                        dice={opts.extraDice} valid={diceValid}
+                        onDice={(expr, valid) => { setOpts(o => ({ ...o, extraDice: expr })); setDiceValid(valid) }} />
                 </Stack>
             </DialogContent>
             <RollActions
@@ -1655,7 +1669,49 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
             <RollTitle color={who.color}>{request.name}{castRank != null ? ` (rank ${castRank})` : ''}</RollTitle>
             <DialogContent>
                 <Stack spacing={1.5} sx={{ pt: 0.5 }}>
+                    {range && <SpellActions range={range} name={request.name} rank={castRank} opts={variantOpts} value={nActions!}
+                        onChange={n => {
+                            if (n === nActions) return
+                            setChosenActions(n)
+                            const next = castRank == null ? null : variantFor(request.name, castRank, n, variantOpts)
+                            targets.limitRays(next?.rays ?? 1)
+                            if (next?.components || partsByActions(request.name)) setSelected(defaultParts(request.name, next?.components ?? components, n))
+                        }} />}
+                    {spell && <Box sx={{ p: 1.5, color: chrome.text, borderRadius: 2.5, overflowWrap: 'anywhere',
+                        background: `radial-gradient(ellipse at 0 0, ${green.mid}, ${green.deepest} 85%)` }}>
+                        <Stack direction="row" alignItems="center" spacing={1.25}>
+                            <StrikeSeal kind={chosen[0]?.kind === 'damage' ? chosen[0].types[0] : chosen[0]?.kind ?? 'force'} />
+                            <Box sx={{ flex: 1, minWidth: 0 }} aria-live="polite">
+                                <Typography variant="body2" sx={{ color: gold.bright, fontWeight: 700 }}>
+                                    {attackParts ? tr('Ataque de magia', 'Spell attack') : defenseText || (healing ? tr('Cura', 'Healing') : tr('Efeito', 'Effect'))}
+                                    {!attackParts && defenseText && request.dc ? tr(` · CD ${request.dc}`, ` · DC ${request.dc}`) : ''}
+                                </Typography>
+                                <Typography sx={{ fontWeight: 700, fontSize: '1.12rem', lineHeight: 1.25 }}>
+                                    {rayCount > 1 && rolled.length > 0 && `${rayCount} × `}
+                                    {rolled.length ? rolled.map(componentLabel).join(' + ') : castOnly ? tr('Só conjurar', 'Cast only') : tr('Só ataque', 'Attack only')}
+                                </Typography>
+                                {userExtra.length > 0 && <Typography variant="body2" sx={{ color: chrome.textSoft }}>
+                                    {rayCount > 1 ? tr('No primeiro raio', 'On first ray') : tr('Ajustes', 'Adjustments')}
+                                    {' · '}{[damageAdjust ? signed(damageAdjust) : '', extraDice ? exprText(extraDice) : ''].filter(Boolean).join(' · ')}
+                                </Typography>}
+                            </Box>
+                            {total != null && <Typography key={total} sx={{ fontFamily: displayFont, fontWeight: 700, fontSize: '1.45rem',
+                                '@media (prefers-reduced-motion: no-preference)': { animation: (map || adjust) ? `${pop} 280ms` : 'none' } }}>{signed(total)}</Typography>}
+                        </Stack>
+                        {costText && <Typography variant="body2" sx={{ color: chrome.textSoft, borderTop: '1px solid ' + chrome.lineStrong, mt: 1, pt: .75 }}>
+                            {castOnly ? tr('Conjurar', 'Cast') : tr('Rolar', 'Roll')} {tr(' gasta ', ' spends ')}{costText}.
+                            {resource.kind === 'slot' || resource.kind === 'spontaneous' ? tr(' Um slot já marcado não é gasto de novo.', ' A marked slot is not spent again.') : ''}
+                        </Typography>}
+                    </Box>}
+                    {range && (maxRays > 1 ? <Typography variant="body2" color="text.secondary">
+                        {tr(`Até ${maxRays} raios, um por alvo. A penalidade de ataques múltiplos só aumenta depois de todos os raios.`,
+                            `Up to ${maxRays} rays, one per target. Your multiple attack penalty increases only after all rays.`)}
+                    </Typography> : variant ? variant.notes.map(note => <Typography key={note} variant="body2" color="text.secondary">{note}</Typography>)
+                        : <Alert severity="info">{tr('Confira na descrição como as ações mudam o alcance, os alvos e o dano.', 'Check the description for how actions affect range, targets, and damage.')}</Alert>)}
                     {targets.picker}
+                    {attackParts && maxRays > 1 && !targets.targeting && <CombatChoice
+                        label={tr('Raios na rolagem livre', 'Rays for untargeted roll')} value={rayCount} onChange={setRayChoice}
+                        options={Array.from({ length: maxRays }, (_, i) => [i + 1, i ? tr(`${i + 1} raios`, `${i + 1} rays`) : tr('1 raio', '1 ray')])} />}
                     {energyPick && (
                         <TextField select size="small" label={tr('Energia escolhida', 'Chosen energy')} value={energyType} onChange={(e) => setEnergyType(e.target.value)}>
                             {energyPick.types.map((t) => <MenuItem key={t} value={t}>{translateDamageType(t)}</MenuItem>)}
@@ -1665,7 +1721,9 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
                         <>
                             <CombatChoice<0 | 1 | 2> label={tr('Ataque', 'Attack')} value={map} onChange={setMap}
                                 options={[[0, tr('1º', '1st')], [1, tr('2º (−5)', '2nd (−5)')], [2, tr('3º (−10)', '3rd (−10)')]]} />
-                            <Memorial title={tr("Ataque de magia", 'Spell attack')} parts={attackParts} total={total!} />
+                            {spell ? <Typography variant="body2" color="text.secondary">
+                                {attackParts.map(p => `${p.label} ${signed(p.value)}`).join(' · ')}
+                            </Typography> : <Memorial title={tr("Ataque de magia", 'Spell attack')} parts={attackParts} total={total!} />}
                             {isMythicAttackSpell(request.name) && !attack!.alreadyMythic && (
                                 <Typography variant="caption" sx={{ color: MYTHIC_COLOR }}>
                                     {tr('Magia mítica: o ataque usa a proficiência mítica (nível + 10), como a AON manda.', 'Mythic spell: the attack uses mythic proficiency (level + 10), as AON says.')}</Typography>
@@ -1677,37 +1735,6 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
                         </>
                     )}
 
-                    {range && (
-                        <Box>
-                            <Typography variant="caption" color="text.secondary">{tr('Quantas ações você gasta nesta magia', 'How many actions you spend on this spell')}</Typography>
-                            <ToggleButtonGroup
-                                exclusive
-                                size="small"
-                                value={nActions}
-                                onChange={(_, v: number | null) => {
-                                    if (v == null) return
-                                    setChosenActions(v)
-                                    const nextVariant = castRank != null ? variantFor(request.name, castRank, v, variantOpts) : null
-                                    targets.limitRays(nextVariant?.rays ?? 1)
-                                    const next = nextVariant?.components
-                                    if (next || partsByActions(request.name)) setSelected(defaultParts(request.name, next ?? components, v))
-                                }}
-                                fullWidth
-                            >
-                                {Array.from({ length: range.max - range.min + 1 }, (_, i) => range.min + i).map((n) => (
-                                    <ToggleButton key={n} value={n}>{n} {n === 1 ? tr('ação', 'action') : tr('ações', 'actions')}</ToggleButton>
-                                ))}
-                            </ToggleButtonGroup>
-                            {variant ? (
-                                variant.notes.map((note) => (
-                                    <Typography key={note} variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>{note}</Typography>
-                                ))
-                            ) : (
-                                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
-                                    {tr('O efeito desta magia muda com as ações (alvos, área, dano). Os números aqui são os da descrição — confira o que o seu número de ações faz.', 'This spell\'s effect changes with the actions (targets, area, damage). The numbers here are the description\'s — check what your number of actions does.')}</Typography>
-                            )}
-                        </Box>
-                    )}
                     {ampDef && castRank != null && (
                         <Box>
                             <Chip
@@ -1756,31 +1783,20 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
 
                     {components.length > 0 && (
                         <Box>
-                            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.5 }}>
-                                {components.length > 1 ? tr('Dano — às vezes as parcelas somam, às vezes são alternativas: ligue as que valem', 'Damage — sometimes the parts add up, sometimes they\'re alternatives: turn on the ones that apply') : tr('Dano', 'Damage')}
+                            <Typography variant="body2" sx={{ fontWeight: 700, mb: .75 }}>
+                                {components.length > 1 ? tr('Escolha os efeitos que se aplicam', 'Choose the effects that apply') : tr('Efeito da magia', 'Spell effect')}
                             </Typography>
-                            <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 0.75 }}>
-                                {components.map((c) => {
-                                    const on = selected.has(c.id) && !c.uncertain
-                                    return (
-                                        <Chip
-                                            key={c.id}
-                                            label={componentLabel(c)}
-                                            color={on ? 'primary' : 'default'}
-                                            variant={on ? 'filled' : 'outlined'}
-                                            disabled={!!c.uncertain}
-                                            aria-pressed={on}
-                                            onClick={() => setSelected((prev) => {
-                                                const next = new Set(prev)
-                                                if (next.has(c.id)) next.delete(c.id)
-                                                else next.add(c.id)
-                                                return next
-                                            })}
-                                            sx={{ minHeight: 32 }}
-                                        />
-                                    )
-                                })}
-                            </Stack>
+                            <Box sx={{ display: 'grid', gap: 1, gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,205px),1fr))' }}>
+                                {components.map(c => <StrikeEffect key={c.id} kind={c.kind === 'damage' ? c.types[0] : c.kind}
+                                    title={componentLabel(c)} active={selected.has(c.id) && !c.uncertain} disabled={c.uncertain}
+                                    hint={c.uncertain ? tr('Role à mão', 'Roll manually') : c.persistent ? tr('No fim do turno', 'At end of turn')
+                                        : maxRays > 1 ? tr('Por raio que acertar', 'Per ray that hits') : undefined}
+                                    onToggle={() => setSelected(prev => {
+                                        const next = new Set(prev)
+                                        if (!next.delete(c.id)) next.add(c.id)
+                                        return next
+                                    })} />)}
+                            </Box>
                             {components.some((c) => c.uncertain) && (
                                 <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
                                     {tr('"(?)": o número deste rank não pôde ser lido com segurança — role à mão.', '"(?)": this rank\'s number couldn\'t be read safely — roll it by hand.')}</Typography>
@@ -1808,11 +1824,6 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
                     {spell && components.length === 0 && scaled && !attackParts && (
                         <Alert severity="info" sx={{ py: 0 }}>{tr('Esta magia não tem ataque nem dano para rolar: "Conjurar" só registra o gasto.', 'This spell has no attack or damage to roll: "Cast" only records the spending.')}</Alert>
                     )}
-                    {spell && costText && (
-                        <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
-                            {castOnly ? tr('Conjurar', 'Cast') : tr('Rolar', 'Roll')} {tr(' gasta ', ' spends ')}{costText}.{resourceText ? tr(' Se você já marcou o slot na lista, não conta de novo.', ' If you already marked the slot in the list, it doesn\'t count again.') : ''}
-                        </Typography>
-                    )}
                     {spell && resourceLacking && (
                         <Alert severity="warning" sx={{ py: 0 }}>
                             {resource.kind === 'mythic' ? tr('Você não tem Pontos Míticos.', 'You have no Mythic Points.') : resource.kind === 'focus' ? tr('Você não tem pontos de foco.', 'You have no focus points.') : tr('Não há slot disponível deste rank.', 'There\'s no slot available at this rank.')} {tr(' Dá para conjurar mesmo assim, mas nada é descontado.', ' You can cast anyway, but nothing is deducted.')}</Alert>
@@ -1834,28 +1845,12 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
                     )}
                     {attackParts && <SituationalNotes mods={mods} />}
                     {attackParts && <FortuneChips fortune={fortune} />}
-                    {attackParts && maxRays > 1 && !targets.targeting && (
-                        <Box>
-                            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: .5 }}>
-                                {tr('Raios (um por alvo diferente)', 'Rays (one per different target)')}</Typography>
-                            <Stack direction="row" useFlexGap sx={{ flexWrap: 'wrap', gap: 1 }}>
-                                {Array.from({ length: maxRays }, (_, i) => i + 1).map((n) => (
-                                    <Chip key={n} label={n} size="small" color={n === rayCount ? 'primary' : 'default'} variant={n === rayCount ? 'filled' : 'outlined'}
-                                        onClick={() => setRayChoice(n)} sx={{ minWidth: 40, minHeight: 32 }} />
-                                ))}
-                            </Stack>
-                        </Box>
-                    )}
-                    {attackParts && <AdjustField label={tr("Ajuste no ataque", 'Attack adjustment')} value={adjust} onChange={setAdjust} />}
-                    {extraTarget && (
-                        <>
-                            <AdjustField label={extraTarget.kind === 'healing' ? tr('Ajuste na cura', 'Healing adjustment') : tr('Ajuste no dano', 'Damage adjustment')} value={damageAdjust} onChange={setDamageAdjust} />
-                            <ExtraDiceField onChange={(expr, valid) => { setExtraDice(expr); setDiceValid(valid) }} />
-                            {rayCount > 1 && (damageAdjust !== 0 || extraDice) && (
-                                <Typography variant="caption" color="text.secondary">
-                                    {tr('Com vários raios, o que você somou entra só no primeiro.', 'With several rays, what you added goes only into the first one.')}</Typography>
-                            )}
-                        </>
+                    {(attackParts || extraTarget) && <RollAdjustments attack={adjust} damage={damageAdjust} valid={diceValid} dice={extraDice}
+                        healing={extraTarget?.kind === 'healing'} onAttack={attackParts ? setAdjust : undefined} onDamage={extraTarget ? setDamageAdjust : undefined}
+                        onDice={(expr, valid) => { setExtraDice(expr); setDiceValid(valid) }} />}
+                    {rayCount > 1 && extraTarget && (damageAdjust !== 0 || extraDice) && (
+                        <Typography variant="caption" color="text.secondary">
+                            {tr('Com vários raios, o que você somou entra só no primeiro.', 'With several rays, what you added goes only into the first one.')}</Typography>
                     )}
                 </Stack>
             </DialogContent>
@@ -1868,7 +1863,7 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
                 onClose={onClose}
                 disabled={(nothing && !castOnly) || !diceValid}
                 label={castOnly ? tr('Conjurar', 'Cast') : attackParts && maxRays > 1
-                    ? !targets.targeting ? tr(`Rolar sem alvo · ${rayCount}`, `Roll untargeted · ${rayCount}`)
+                    ? !targets.targeting ? tr(`Rolar sem alvo (${rayCount})`, `Roll untargeted (${rayCount})`)
                         : tr(`Rolar ${rayCount} ${rayCount === 1 ? 'raio' : 'raios'} · ${signed(total!)}`, `Roll ${rayCount} ${rayCount === 1 ? 'ray' : 'rays'} · ${signed(total!)}`)
                     : undefined}
                 onRoll={(mythic) => {
