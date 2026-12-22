@@ -299,3 +299,4 @@ Cada lote ocupa dois painéis consecutivos em `public/spell-art`, começando pel
 - `d6f54c89` amplia o catálogo compartilhado com os retratos 501 a 600 (Weapons, Armor).
 - `9232ad5c` amplia o catálogo compartilhado com os retratos 601 a 700 (Adventuring Gear).
 - `c769bec1` amplia o catálogo compartilhado com os retratos 701 a 800 (Adventuring Gear).
+- `f311fdc2` amplia o catálogo compartilhado com os retratos 801 a 900 (Adventuring Gear).
