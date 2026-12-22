@@ -30,6 +30,7 @@ import { nextDie, simplicityDie } from './favoredWeapon'
 import { suitEntry, tuneWeapon, type InnovationGear } from './inventor'
 import { sneakAttackDice } from './rogue'
 import { preciseStrikeDamage } from './swashbuckler'
+import { humbleStrike, spiritStriking } from './exemplar'
 import { rangedHalf, slingersPrecision, weaponGroup } from './gunslinger'
 import type { RuleEntry } from '../rules/types'
 import type { AttributeKey, Rank, RulesIndex, Stat, Warning } from './types'
@@ -452,8 +453,10 @@ export function compileEquipment(state: BuildState, rules: RulesIndex, ctx: {
         if (features.has('precision')) extraDamage.push(`${ctx.level >= 19 ? 3 : ctx.level >= 11 ? 2 : 1}d8 precision`)
         // Powerful Fist (Player Core 2 pg. 114): o punho passa de d4 para d6, também o das Handwraps, cuja base é ele.
         const own = base.name === 'Fist' && features.has('powerful fist') ? 'd6' : (w.die ?? 'd4').replace(/^1/, '')
-        const die = stepped.has(base.name.toLowerCase()) ? simplicityDie(own, category)
+        const die = stepped.has(base.name.toLowerCase()) || humbleStrike(features, category) ? simplicityDie(own, category)
             : ctx.shieldStep && /^shield (bash|boss|spikes)$/i.test(base.name) ? nextDie(own) : own
+        const spirit = spiritStriking(features, rank)
+        if (spirit) extraDamage.push(spirit)
         const sneak = sneakAttackDice(features, ctx.level, { ranged, finesse, agile: low.includes('agile'), category, die,
             favored: (ctx.favoredWeapons ?? []).some((f) => f.toLowerCase() === base.name.toLowerCase()) })
         if (sneak) extraDamage.push(sneak)
