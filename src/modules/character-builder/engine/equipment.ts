@@ -9,7 +9,7 @@ import { relicRuneCapacity, chosenGifts } from '../../../pathbuilder/playerRelic
 // - Escudo: não soma na CA até ser erguido (a Ficha soma); o export leva `shieldBonus` à parte.
 // - Resiliente: bônus de item nas salvaguardas; potência de armadura: bônus de item na CA (GM Core pg. 226).
 // - Potência de arma: bônus de item no ataque e uma runa de propriedade por ponto; striking soma dados (GM Core pg. 236).
-// - Ataque corpo a corpo: FOR, ou DES com acuidade; à distância: DES. Dano corpo a corpo: + FOR; arremesso: + FOR;
+// - Ataque corpo a corpo: FOR, ou DES com acuidade; à distância, inclusive de arremesso: DES. Dano corpo a corpo: + FOR; arremesso: + FOR;
 //   propulsiva: + metade da FOR (a FOR inteira se negativa) (Player Core pg. 275).
 // - Especialização: +2/+3/+4 (perito/mestre/lendário); a maior dobra para 4/6/8 (texto das características na AON).
 // - Preço de runa: o item vale a base mais o preço de cada runa gravada, no degrau em que está (GM Core pg. 223–224,
@@ -359,14 +359,16 @@ export function compileEquipment(state: BuildState, rules: RulesIndex, ctx: {
         const rank = Math.max(ctx.attacks[category] ?? 0, (group ? ctx.groupRanks[group]?.[category] : 0) ?? 0,
             ctx.weaponRanks?.[base.name.toLowerCase()] ?? 0, ctx.weaponRanks?.[name.toLowerCase()] ?? 0) as Rank
         const prof = rank > 0 ? ctx.level + 2 * rank : 0
-        const ranged = !!w.range && !low.includes('thrown')
+        // Arma à distância de arremesso (Javelin, Dart, Shuriken: alcance na tabela e "Thrown" sem distância) ataca com DES e
+        // soma a FOR no dano (Player Core pg. 275 e 283); a corpo a corpo de arremesso traz a distância no traço ("Thrown 10 ft.").
+        const ranged = !!w.range && !traits.some((t) => /^thrown \d/i.test(t))
         const finesse = low.includes('finesse')
         const attr: AttributeKey = inv?.weapon?.attackAttribute ?? (ranged ? 'dex' : finesse && ctx.mod.dex > ctx.mod.str ? 'dex' : 'str')
         const potency = ctx.abp ? ctx.abp.attack : inv?.runes?.potency ?? 0
         const striking = ctx.abp ? ctx.abp.dice - 1 : inv?.runes?.striking ?? 0
         // Thief (Player Core pg. 167): corpo a corpo com acuidade, DES no dano no lugar da FOR.
         const thiefDex = !ranged && finesse && features.has('thief') && ctx.mod.dex > str
-        const strDamage = ranged ? (low.includes('propulsive') ? (str > 0 ? Math.floor(str / 2) : str) : 0) : thiefDex ? ctx.mod.dex : str
+        const strDamage = ranged && !low.includes('thrown') ? (low.includes('propulsive') ? (str > 0 ? Math.floor(str / 2) : str) : 0) : thiefDex ? ctx.mod.dex : str
         const spec = specBonus(rank)
         const attackParts = [{ label: tr('Proficiência', 'Proficiency'), value: prof }, { label: ATTR_LABEL[attr], value: ctx.mod[attr] }, ...(potency ? [{ label: tr('Potência', 'Potency'), value: potency }] : [])]
         const damageParts = [...(strDamage ? [{ label: thiefDex ? tr('DES (Thief)', 'DEX (Thief)') : tr('FOR', 'STR'), value: strDamage }] : []), ...(spec ? [{ label: tr('Especialização', 'Specialization'), value: spec }] : [])]

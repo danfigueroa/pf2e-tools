@@ -1,0 +1,77 @@
+// Casos de regressão do Fighter no Criador (ver `check-builder-cases.mjs`).
+import { slugOf } from '../builder-autofill.mjs'
+
+export const plan = { attrs: ['str', 'dex', 'con', 'wis'] }
+
+const FEATS = 'feats/class/fighter'
+const strike = (r, name) => r.compiled.equipment.strikes.find((s) => s.key === slugOf(name))
+/** Inventário com as armas pelo nome; a chave é o slug dele. */
+const armed = async (lab, names) => Promise.all(names.map(async (n) => ({ key: slugOf(n), item: (await lab.find('items/weapons', n)).id, qty: 1, acquired: 'given' })))
+const group = (value, level = 5) => ({ [`class-choice:weapon-group-${level}`]: { value } })
+const feat = async (lab, name) => ({ id: (await lab.find(FEATS, name)).id })
+const failed = (compiled, slot) => compiled.taken.find((t) => t.slot === slot)?.prereq.result
+
+export default [
+    {
+        name: 'Arma à distância de arremesso (Javelin) ataca com DES e soma a FOR no dano; a adaga segue no corpo a corpo',
+        source: 'Player Core pg. 275 (Attack Rolls, Damage Rolls) e 283 (Thrown)',
+        async run(lab) {
+            const { assert, full, compile } = lab
+            const { state, compiled } = full.levels[1]
+            const { str, dex } = compiled.attributes.mod
+            assert.notEqual(str, dex, 'o caso precisa de FOR e DES diferentes')
+            const r = await compile({ ...state, inventory: await armed(lab, ['Javelin', 'Dagger', 'Trident']) })
+            assert.equal(strike(r, 'Javelin').attack, 1 + 4 + dex, 'ataque do Javelin')
+            assert.equal(strike(r, 'Javelin').damageBonus, str, 'dano do Javelin')
+            assert.equal(strike(r, 'Dagger').attack, 1 + 4 + Math.max(str, dex), 'ataque da Dagger')
+            assert.equal(strike(r, 'Trident').attack, 1 + 4 + str, 'ataque do Trident')
+        },
+    },
+    {
+        name: 'Fighter Weapon Mastery: mestre só no grupo escolhido, especialista nas avançadas dele, e a vaga fica pendente sem escolha',
+        source: 'Player Core pg. 136 (Fighter Weapon Mastery, Weapon Specialization)',
+        async run(lab) {
+            const { assert, full, compile } = lab
+            const { state } = full.levels[7]
+            const inventory = await armed(lab, ['Longsword', 'Battle Axe', 'Dwarven Waraxe'])
+            // Sem o Advanced Weapon Training que o preenchimento automático escolhe no 6º.
+            const base = { ...state.choices, 'class-feat-6': await feat(lab, 'Shatter Defenses') }
+            const r = await compile({ ...state, inventory, choices: { ...base, ...group('axe') } })
+            const { str } = r.compiled.attributes.mod
+            assert.deepEqual(['Longsword', 'Battle Axe', 'Dwarven Waraxe'].map((k) => strike(r, k).attack - 7 - str), [4, 6, 4], 'ataque por grupo')
+            assert.deepEqual(['Longsword', 'Battle Axe', 'Dwarven Waraxe'].map((k) => strike(r, k).damageBonus - str), [2, 3, 2], 'especialização por grupo')
+            const { 'class-choice:weapon-group-5': _drop, ...open } = base
+            assert.ok((await compile({ ...state, choices: open })).compiled.pending.some((p) => p.key === 'class-choice:weapon-group-5'), 'grupo sem escolha não ficou pendente')
+        },
+    },
+    {
+        name: 'Weapon Legend e Versatile Legend: lendário no grupo do 13º, mestre no resto, e lendário em tudo no 19º',
+        source: 'Player Core pg. 136 (Weapon Legend, Versatile Legend)',
+        async run(lab) {
+            const { assert, full, compile } = lab
+            const ranks = async (level) => {
+                const { state } = full.levels[level]
+                const r = await compile({ ...state, inventory: await armed(lab, ['Longsword', 'Battle Axe', 'Longbow', 'Dwarven Waraxe']),
+                    choices: { ...state.choices, 'class-feat-6': await feat(lab, 'Shatter Defenses'), ...group('sword'), ...group('axe', 13) } })
+                const { str, dex } = r.compiled.attributes.mod
+                return ['Longsword', 'Battle Axe', 'Longbow', 'Dwarven Waraxe'].map((k) => (strike(r, k).attack - level - (k === 'Longbow' ? dex : str)) / 2)
+            }
+            assert.deepEqual(await ranks(13), [3, 4, 3, 3])
+            assert.deepEqual(await ranks(19), [4, 4, 4, 3])
+        },
+    },
+    {
+        name: 'Atributo-chave FOR ou DES: o escolhido recebe o aumento e forma a CD de classe',
+        source: 'Player Core pg. 136 (Key Attribute; Fighter Expertise; Versatile Legend)',
+        async run({ assert, full, compile }) {
+            for (const key of ['str', 'dex']) {
+                const { state } = full.levels[1]
+                const { compiled, sheet } = await compile({ ...state, class: { ...state.class, keyAttribute: key } })
+                assert.equal(compiled.keyAttribute, key)
+                assert.deepEqual(compiled.attributes.breakdown.classBoosts, [key])
+                assert.equal(compiled.stats.classDC.total, 10 + 1 + 2 + compiled.attributes.mod[key])
+                assert.equal(sheet.build.keyability, key)
+            }
+        },
+    },
+]
