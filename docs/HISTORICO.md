@@ -272,3 +272,4 @@ Cada lote ocupa dois painéis consecutivos em `public/spell-art`, começando pel
 - Lote 33 (`ed6c6167`) inclui 50 retratos de magias sem tradição. 1650 novos retratos acumulados.
 - Lote 34 (`4e84a0d8`) inclui 50 retratos de magias sem tradição. 1700 novos retratos acumulados.
 - Lote 35 (`c6224ea5`) inclui 50 retratos de magias sem tradição. 1750 novos retratos acumulados.
+- Lote 36 (`2227b007`) inclui 50 retratos de magias sem tradição e rituais. 1800 novos retratos acumulados.
