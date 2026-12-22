@@ -53,6 +53,8 @@ export const panels: string[][] = [
     ["Hypnopompic Terrors","Shipwreck","Unfathomable Song","Alter Reality","Fabricated Truth","Adapt Self","Agile Feet","All-Encompassing Hunger","Ancestral Memories","Ancestral Touch","Angelic Halo","Appeal to Authority","Appearance of Wealth","Arms Of Nature","Ashen Wind","Athletic Rush","Augmented Body","Barbed Spear","Bit of Luck","Blood Infusion","Blood Ward","Bone Spear","Booming Blast","Boost Eidolon","Brain Drain"],
     ["Buzzing Bites","Cackle","Call to Arms","Charged Javelin","Charming Push","Charming Touch","Chastising Retort","Cinder Gaze","Circle of Weakness","Clinging Ice","Cloak of Shadow","Clouded Focus","Control Currents","Cornucopia","Counter Performance","Courageous Anthem","Create Thrall","Creative Splash","Crescent Scepter","Crown of Prophets","Crushing Ground","Cry of Destruction","Cutting Eye","Darkened Forest Form","Dazzling Flash"],
     ["Dead Weight","Death's Call","Deathly Scream","Debilitating Terror","Delay Consequence","Devouring Dark Form","Diabolic Edict","Dim the Light","Discern Secrets","Discomfiting Whisper","Distortion Lens","Distracting Decoy","Divine Plagues","Diviner's Sight","Draconic Barrage","Dragon Claws","Earth's Bile","Earthworks","Eject Soul","Elemental Betrayal","Elemental Toss","Embodiment of Battle","Entreat Spirit","Evil Eye","Evolution Surge"],
+    ["Extend Boost","Extradimensional Cover","Face in the Crowd","Fact Check","Faerie Dust","Fire Ray","Flurry of Claws","Forbidden Thought","Force Bolt","Force Fling","Fortify Summoning","Frenzied Revelry","Friendly Push","Frost's Touch","Garden of Healing","Genie's Veil","Gift of the Anemos","Glimpse Weakness","Glutton's Jaws","Grasping Vine","Guided Introspection","Halcyon Mists","Hallowed Ground","Heal Animal","Heal Companion"],
+    ["Healer's Blessing","Heart's Hook","Hollow Heart","Home Among Mulberry Leaves","Hurtling Stone","Hymn of Healing","Ignite Ambition","Incendiary Aura","Information Overload","Jealous Hex","Keen Smell","Lament","Lay on Hands","Life Boost","Life Link","Life Tap","Lift Nature's Caul","Lingering Composition","Loremaster's Etude","Magic Hide","Magic's Vessel","Manifest Will","Moonbeam","Murmuration","Muscle Barrier"],
 ]
 
 export const aliases: Record<string, string> = {
@@ -194,5 +196,8 @@ export const aliases: Record<string, string> = {
     "Hyperfocus": "Clouded Focus",
     "Goodberry": "Cornucopia",
     "Inspire Courage": "Courageous Anthem",
-    "Splash of Art": "Creative Splash"
+    "Splash of Art": "Creative Splash",
+    "Augment Summoning": "Fortify Summoning",
+    "Glutton's Jaw": "Glutton's Jaws",
+    "Blind Ambition": "Ignite Ambition"
 }
