@@ -321,3 +321,4 @@ Cada lote ocupa dois painéis consecutivos em `public/spell-art`, começando pel
 - `b0d1033a` amplia o catálogo compartilhado com os retratos 2701 a 2800 (Runes, Adjustments, Animals and Gear, Apex Items).
 - `d4ef1ec0` amplia o catálogo compartilhado com os retratos 2801 a 2900 (Apex Items, Artifacts).
 - `9293d07e` amplia o catálogo compartilhado com os retratos 2901 a 3000 (Artifacts, Assistive Items).
+- `e2aecdee` amplia o catálogo compartilhado com os retratos 3001 a 3100 (Assistive Items, Banners, Blighted Boons, Censer, Contracts).
