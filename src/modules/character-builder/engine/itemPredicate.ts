@@ -6,8 +6,14 @@ import type { RuleEntry } from '../rules/types'
 /** Slug da base pelo nome, como o Foundry ("Bo Staff" → "bo-staff"). */
 export const itemSlug = (value: string) => value.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 
+interface Facts {
+    level: number; type: string; traits: string[]; rarity: string; group?: string; base: string; damage?: string; hands: string; range: number; magical: boolean
+    /** Só na definição de proficiência (`weaponFits`). */
+    category?: string
+}
+
 /** Os fatos que os termos `item:*` consultam. */
-function facts(entry: RuleEntry) {
+function facts(entry: RuleEntry): Facts {
     const w = entry.item?.weapon
     const traits = (entry.traits ?? []).map(itemSlug)
     const range = typeof w?.range === 'number' ? w.range : 0
@@ -26,13 +32,14 @@ function facts(entry: RuleEntry) {
     }
 }
 
-type Facts = ReturnType<typeof facts>
-
 function term(f: Facts, t: string): boolean {
     const [, ...parts] = t.split(':')
     const [kind, ...rest] = parts
     const value = rest.join(':')
     switch (kind) {
+        // Fora da definição de proficiência estes dois não barram.
+        case 'category': return f.category === undefined || f.category === value
+        case 'id': return f.category === undefined
         case 'level': return f.level === Number(value)
         case 'melee': return f.type === 'weapon' && !f.range
         case 'ranged': return f.range > 0
@@ -65,6 +72,17 @@ export function itemMatches(entry: RuleEntry, filter: { itemType: string; terms:
     if (entry.type !== filter.itemType) return false
     const f = facts(entry)
     return filter.terms.every((p) => holds(f, p))
+}
+
+/**
+ * A arma cabe na `definition` de um MartialProficiency ("item:trait:monk" + simples ou marcial)? Aqui a categoria conta, e o
+ * traço também vem da linha da arma.
+ */
+export function weaponFits(entry: RuleEntry, definition: unknown): boolean {
+    if (!Array.isArray(definition) || !definition.length) return false
+    const w = entry.item?.weapon
+    const f: Facts = { ...facts(entry), category: (w?.category ?? 'simple').toLowerCase(), traits: [...(entry.traits ?? []), ...(w?.traitsRaw ?? [])].map(itemSlug) }
+    return definition.every((p) => holds(f, p))
 }
 
 /** Chave do item concedido no inventário (o `KEY_RE` do sanitizador não aceita `/` nem maiúscula). */

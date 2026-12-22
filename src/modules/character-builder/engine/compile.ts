@@ -20,7 +20,7 @@ import { backgroundLoreChoice, compileSkills, featLoreGrant, subclassSkill, type
 import { adoptedAncestries, versatileParent } from './ancestryAccess'
 import { DEADLY_SIMPLICITY, favoredCategory, favoredWeapons, isDeadlySimplicity, SIMPLICITY_GRANTS, simplicityApplies } from './favoredWeapon'
 import { archetypeFamily, compileFeats, featHistory, ownedPredicate, rankTarget, rulesOf, skillPathFlag, skillPathOptions, slugOf, type TakenFeat } from './feats'
-import { ELDRITCH_TRICKSTER, SKILL_MASTERY, TRICKSTER_DEDICATION } from './rogue'
+import { ELDRITCH_TRICKSTER, SKILL_MASTERY, SWASHBUCKLERS_SPEED, TRICKSTER_DEDICATION } from './rogue'
 import type { PrereqContext } from './prereqs'
 import { bloodlineSkills, sorcererNotes, variableGiftNote } from './bloodlineGifts'
 import { checkSpellChoices, compileArchetypeCasters, compileCasters, compileFocus, compileInnate, CLASS_FOCUS, focusGrants, focusPoolExtras, FOCUS_TRADITION_CHOICE, type FocusInfo } from './spells'
@@ -37,7 +37,8 @@ import { featSlots, flexibilitySlots, variantFlags } from './slots'
 import { armorTraining } from './armorTraining'
 import { BLESSED_SHIELD_LEVELS, FEAT_NOTES } from './champion'
 import { effectMessage, orphanMessage, silentEffect } from './warnText'
-import { grantInventoryKey, itemMatches, itemSlug } from './itemPredicate'
+import { grantInventoryKey, itemMatches, itemSlug, weaponFits } from './itemPredicate'
+import { FIST_D6, incredibleMovement, MONK_MOVES, PERFECTIONS_PATH, stanceNote, STUDENT_OF_PERFECTION, weaponRules } from './monk'
 import { DIVINE_ACCESS, DIVINE_ACCESS_SPELLS, divineAccessChoices, elementSlots, FEATURE_EFFECTS, featureChoices as featureChoicesOf, featureFeatSlots } from './featureChoices'
 import { MYSTERY_DOMAINS } from './domainSpells.gen'
 import { schoolBranchFocus, withSchoolBranch, wizardNotes } from './arcaneSchool'
@@ -578,11 +579,12 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         if (!chosen) pending.push({ key, label: ref.name, level: ref.level, missing: 1 })
         else if (chosen === 'fortitude' || chosen === 'reflex' || chosen === 'will') upgrade(chosen, spec.rank)
     }
-    const picked = saveChoices.filter((s) => s.level <= level && s.chosen)
-    if (picked.length >= 2 && picked[0].chosen === picked[1].chosen) {
+    // Pela posição: com a do 7º em branco, a segunda e a terceira iguais não são repetição.
+    const picked = saveChoices.filter((s) => s.level <= level)
+    if (picked[1]?.chosen && picked[0].chosen === picked[1].chosen) {
         warnings.push({ code: 'SAVE_CHOICE_REPEAT', level: 'warn', ref: picked[1].key, message: tr(`${picked[1].label}: escolha uma salvaguarda diferente da primeira (Player Core 2 pg. 114).`, `${picked[1].label}: choose a different save than the first (Player Core 2 pg. 114).`) })
     }
-    if (picked.length >= 3 && !picked.slice(0, 2).some((s) => s.chosen === picked[2].chosen)) {
+    if (picked[2]?.chosen && picked.slice(0, 2).every((s) => s.chosen && s.chosen !== picked[2].chosen)) {
         warnings.push({ code: 'SAVE_CHOICE_REPEAT', level: 'warn', ref: picked[2].key, message: tr(`${picked[2].label}: precisa ser uma das duas já escolhidas (Player Core 2 pg. 114).`, `${picked[2].label}: must be one of the two already chosen (Player Core 2 pg. 114).`) })
     }
 
@@ -736,6 +738,8 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         }
         const deitySkill = DEITY_DEDICATIONS.has(entry.id) ? deity?.deity?.skill ?? customDeity?.skill : undefined
         const fromDeity: FeatTraining[] = deitySkill ? [{ ref: `skill:${deitySkill}`, level: at, source: entry.name, swapKey: `${key}/choice:swap-${deitySkill}` }] : []
+        const perfection = entry.id === STUDENT_OF_PERFECTION
+        if (perfection) fromDeity.push({ ref: 'lore:warfare', level: at, source: entry.name, expertIfTrained: true })
         return fromDeity.concat(rulesOf(entry, level).flatMap((r): FeatTraining[] => {
             if (r.key !== 'ActiveEffectLike' || r.mode !== 'upgrade' || r.predicate || r.situational || typeof r.path !== 'string') return []
             // "Trained in that skill, or expert if you were already trained" (Hedge Mage, Impossible Magic pg. 94): o rank vem
@@ -753,7 +757,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             // Dedicação: "if you were already trained in X, you instead become trained in a skill of your choice"
             // (Wizard, Druid e Fighter Dedication, Player Core pp. 219, 216 e 217; Psychic, Dark Archive Remastered).
             const dedication = (entry!.traits ?? []).some((t) => t.toLowerCase() === 'dedication') || entry!.type === 'heritage' || entry!.type === 'ancestry'
-            return skill ? [{ ref: `skill:${skill}`, level: at, source: entry!.name, ...(dedication ? { swapKey: `${key}/choice:swap-${skill}` } : {}) }] : []
+            return skill ? [{ ref: `skill:${skill}`, level: at, source: entry!.name, ...(perfection ? { expertIfTrained: true } : dedication ? { swapKey: `${key}/choice:swap-${skill}` } : {}) }] : []
         }))
     })
     const deityDedication = sources.find((x) => x.level <= level && x.entry && DEITY_DEDICATIONS.has(x.entry.id))
@@ -808,7 +812,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             renamed: (name) => rules.named(name).flatMap((e) => (e.type === 'feat' ? [e.name.toLowerCase()] : [])),
             skillRank: (s) => skills.result.rank[s], loreRank: (l) => skills.result.lores.find((x) => x.key === `lore:${l.replace(/\s+/g, '-')}`)?.rank ?? 0,
             stat: { perception: proficiency.perception, fortitude: proficiency.fortitude, reflex: proficiency.reflex, will: proficiency.will },
-            attribute: mod, deity: state.origin.deity,
+            attribute: mod, deity: state.origin.deity, classHp: c?.hp,
             ...(sanctified !== undefined ? { sanctification: sanctified } : {}),
             ...(cause ? { cause: [cause.name, ...(cause.legacyNames ?? [])].map((n) => n.toLowerCase()) } : {}),
         })
@@ -924,6 +928,15 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         else if (target.startsWith('defense:')) upgrade(target.slice(8), best)
         else upgrade(target, best)
     }
+    // Perfection's Path (Player Core 2 pg. 179): a salvaguarda escolhida, em que já se é perito, vai a mestre.
+    for (const t of feats.taken) if (t.entry.id === PERFECTIONS_PATH && t.level <= level) {
+        const raw = Object.entries(state.choices).find(([k]) => k.startsWith(`${t.slot}/choice:`))?.[1]
+        const save = raw && 'value' in raw ? (['fortitude', 'reflex', 'will'] as const).find((s) => s === raw.value) : undefined
+        if (!save) continue
+        if (proficiency[save] >= 2) upgrade(save, 3)
+        else warnings.push({ code: 'SAVE_NOT_EXPERT', level: 'warn', ref: t.slot, message: tr("Perfection's Path: escolha uma salvaguarda em que você já é perito (Player Core 2 pg. 179).",
+            "Perfection's Path: choose a saving throw in which you're already an expert (Player Core 2 pg. 179).") })
+    }
     if (subclassIds.has(AVENGER) && cls?.name === 'Rogue') {
         // War of Immortals pg. 58: "When you gain light armor expertise, you also gain expert proficiency in medium armor"
         // (e mestre com a maestria); a arma favorecida é treinada e sobe com as armas simples e marciais.
@@ -981,7 +994,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     const groupRanks: Record<string, Partial<Record<'simple' | 'martial' | 'advanced' | 'unarmed', Rank>>> = {}
     // MartialProficiency dos talentos, com a arma escolhida no lugar de "{item|flags.system.rulesSelections.<flag>}"
     // (Surki Weapon Familiarity: a base da arma escolhida, pelo slug do nome).
-    const martialSources = [...feats.taken.map((t) => ({ slot: t.slot, rules: t.entry.rules ?? [] })), { slot: 'background', rules: background?.rules ?? [] }]
+    const martialSources = [...feats.taken.map((t) => ({ slot: t.slot, rules: weaponRules(t.entry) })), { slot: 'background', rules: background?.rules ?? [] }]
     const martialDefs = martialSources.flatMap((t) => t.rules.filter((r) => r.key === 'MartialProficiency' && !r.predicate).map((r) => {
         const text = JSON.stringify(r)
         if (!text.includes('{item|flags.system.rulesSelections.')) return r
@@ -992,7 +1005,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         })) as typeof r
     }))
     // MartialProficiency do Foundry com categoria e grupos fixos ("item:category:simple" + "item:group:firearm"): vira rank
-    // por grupo, como o grupo escolhido do Fighter. Definição por traço (Elven Weapon Familiarity) fica de fora.
+    // por grupo, como o grupo escolhido do Fighter. Definição por traço vai no `traitRank`.
     // Com `sameAs` ("as if they were martial weapons of their weapon group", Advanced Weapon Training, Player Core pg. 144) o
     // rank é o da outra categoria naquele grupo; por isso roda depois do grupo escolhido.
     const applyGroupDef = (def: NonNullable<RuleEntry['rules']>[number]) => {
@@ -1112,22 +1125,38 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         ...(c?.features ?? []).filter((f) => f.level <= level).map((f) => f.name.toLowerCase()),
         ...classChoices.filter((x) => x.chosen && x.level <= level).map((x) => (rules.get(x.chosen)?.name ?? '').toLowerCase()),
         // Monk Dedication concede a característica Powerful Fist (Player Core 2 pg. 179).
-        ...(feats.taken.some((t) => t.level <= level && /^monk dedication$/i.test(t.entry.name)) ? ['powerful fist'] : []),
+        ...(feats.taken.some((t) => t.level <= level && (/^monk dedication$/i.test(t.entry.name) || FIST_D6.has(t.entry.id))) ? ['powerful fist'] : []),
         ...(feats.taken.some((t) => t.level <= level && t.entry.aon?.id === 'feat-5094') ? ['sneak attacker'] : []),
     ]
     if (Object.keys(weaponRanks).length) proficiency.weapons = { ...weaponRanks }
+    // MartialProficiency por traço ("item:trait:monk" e simples ou marcial): Monastic Weaponry (Player Core 2 pg. 118) e as
+    // familiaridades de ancestralidade, que põem as armas marciais do povo como simples (Player Core pg. 49).
+    const traitDefs = martialDefs.filter((d) => JSON.stringify(d.definition ?? '').includes('"item:trait:'))
+    const traitRank = (base: RuleEntry): Rank => Math.max(0, ...traitDefs.filter((d) => weaponFits(base, d.definition)).map((d) => {
+        const same = d.sameAs as 'simple' | 'martial' | 'advanced' | 'unarmed' | undefined
+        if (!same) return Math.max(typeof d.value === 'number' ? d.value : 1, feats.mods.ranks[`attack:${d.slug}`] ?? 0, extraRanks[String(d.slug)] ?? 0)
+        const rank = Math.max(proficiency.attacks[same] ?? 0, groupRanks[base.item?.weapon?.group?.toLowerCase() ?? '']?.[same] ?? 0)
+        return d.maxRank === 'master' ? Math.min(3, rank) : rank
+    })) as Rank
     // Limites de Volume: o tamanho da ancestralidade e os aumentos (Robust do Centaur, Hefty Hauler…).
     const bulkBonuses = [
         ...(/^centaur$/i.test(ancestry?.name ?? '') ? [{ label: 'Robust', value: BULK_LIMIT_BONUS.robust }] : []),
         ...feats.taken.filter((t) => t.level <= level && BULK_LIMIT_BONUS[t.entry.name.toLowerCase()])
             .map((t) => ({ label: t.entry.name, value: BULK_LIMIT_BONUS[t.entry.name.toLowerCase()] })),
     ]
-    const equipment = compileEquipment(state, rules, { level, mod, attacks: proficiency.attacks, groupRanks, specialization, abp, features: strikeFeatures, weaponRanks,
+    const equipment = compileEquipment(state, rules, { level, mod, attacks: proficiency.attacks, groupRanks, specialization, abp, features: strikeFeatures, weaponRanks, traitRank,
         dieStepWeapons: feats.taken.some((t) => t.level <= level && isDeadlySimplicity(t.entry.id)) ? favored : [], favoredWeapons: favored,
         size: ancestrySize, bulkBonuses }, warnings)
     if (abp && equipment.armor) {
         equipment.armor.potency = abp.defense
         equipment.armor.resilient = 0
+    }
+    const unarmed = equipment.strikes.filter((s) => s.category === 'unarmed')
+    const unarmedRank = Math.max(proficiency.attacks.unarmed ?? 0, groupRanks.brawling?.unarmed ?? 0) as Rank
+    for (const t of feats.taken) {
+        const note = t.level <= level && stanceNote(t.entry, { level, mod, rank: unarmedRank, spec: unarmedRank < 2 ? 0 : unarmedRank * specialization,
+            potency: abp?.attack ?? Math.max(0, ...unarmed.map((s) => s.potency)), dice: abp?.dice ?? Math.max(1, ...unarmed.map((s) => s.dice)) })
+        if (note) warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: t.slot, message: note })
     }
     const abpOrder = (() => { const c = state.choices['abp-skills']; return c && 'skills' in c ? c.skills : [] })()
     if (abp) {
@@ -1199,6 +1228,10 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             else skills.result.lores.push({ key, name, rank: loreRank })
         }
     }
+    const perfectionQi = (t: (typeof feats.taken)[number]) => t.slot.endsWith('/grant:feat-5981')
+        && feats.taken.some((p) => p.entry.id === STUDENT_OF_PERFECTION && t.slot.startsWith(`${p.slot}/`))
+    // A resposta que o Criador pedia antes continua no build: não é escolha sem dono.
+    if (feats.taken.some(perfectionQi)) used.add('focus-choice:feat-5981')
     // Foco: o que a classe, a subclasse e os talentos concedem (texto da AON) mais o que o jogador escolheu à mão.
     const focusSources = [
         // O id do catálogo é `tipo:aon_id`: a característica vale mesmo fora das listas carregadas.
@@ -1211,7 +1244,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         // A linhagem do Crossblooded Evolution dá só a blood magic (Player Core 2 pg. 154).
         ...feats.taken.filter((t) => !(t.entry.type === 'bloodline' && t.kind === 'child') && t.entry.type !== 'apparition' && t.entry.type !== 'conscious-mind' && t.entry.type !== 'druidic-order' && !t.limited
             && !(t.slot.endsWith('/grant:feat-4644') && feats.taken.some((p) => t.slot.startsWith(`${p.slot}/`) && OWN_DOMAIN_LIST.has(p.entry.aon?.id ?? '')))
-            && !(archetypeId === SENESCHAL && t.entry.type === 'patron'))
+            && !(archetypeId === SENESCHAL && t.entry.type === 'patron') && !perfectionQi(t))
             .map((t) => ({ aon: t.entry.aon?.id, name: t.entry.name, level: t.level })),
     ]
     const grants = focusGrants(state, focusSources, level, (id) => rules.get(id), pending, used, missingRefs,
@@ -1254,7 +1287,13 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             `${t.entry.name}: a vaga oferece o truque único das outras mentes; se preferir um truque comum com o amp, anote-o no repertório.`,
             `${t.entry.name}: the slot offers the other minds' unique cantrips; if you prefer a common cantrip and its amp, note it in your repertoire.`) })
     }
-    const focusOptions = FOCUS_TRADITION_CHOICE[(cls?.name ?? '').toLowerCase()]
+    // Sem conjuração própria nem de arquétipo, vale a classe da magia: qi pela Monk Dedication (Player Core 2 pg. 179). Sem
+    // isto a magia do Fighter com Basic Kata não chegava à Ficha.
+    const ownFocus = (cls?.name ?? '').toLowerCase()
+    const focusClass = CLASS_FOCUS[ownFocus] || casters.length ? ownFocus
+        : Object.keys(CLASS_FOCUS).find((k) => focus.spells.some((s) => s.traits?.some((t) => t.toLowerCase() === k))) ?? ownFocus
+    const occultQi = ownFocus !== 'monk' && has.has('student of perfection dedication') && !has.has('monk dedication')
+    const focusOptions = occultQi ? undefined : FOCUS_TRADITION_CHOICE[focusClass]
     if (focusOptions && (focus.spells.length || focus.cantrips.length)) {
         used.add('focus-tradition')
         const raw = state.choices['focus-tradition']
@@ -1262,10 +1301,11 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         focus.tradition = raw && 'value' in raw && focusOptions.includes(raw.value) ? raw.value : null
         if (!focus.tradition) pending.push({ key: 'focus-tradition', label: tr('Tradição das magias de foco', 'Focus spell tradition'), level: 1, missing: 1 })
     }
-    const classFocus = CLASS_FOCUS[(cls?.name ?? '').toLowerCase()]
+    const classFocus = CLASS_FOCUS[focusClass]
     if (classFocus && (focus.spells.length || focus.cantrips.length)) {
         focus.attribute = classFocus.attribute
         // Vindicator (War of Immortals pg. 64): "You learn warden spells as divine spells instead of primal spells".
+        if (occultQi && focusClass === 'monk') focus.tradition = 'occult'
         if (classFocus.tradition) focus.tradition = subclassIds.has(VINDICATION) && cls?.name === 'Ranger' ? 'divine' : classFocus.tradition
     }
 
@@ -1334,6 +1374,15 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         if (type) cursedWeakness.push(`${type} ${Math.max(1, Math.floor(level / 2))}`)
         else pending.push({ key: CURSED_WEAKNESS, label: tr('Fraqueza amaldiçoada', 'Cursed weakness'), level: 1, missing: 1 })
     }
+    // Bônus de status no Deslocamento não somam entre si: vale o maior.
+    const unarmored = !equipment.armor || equipment.armor.category === 'unarmored'
+    const statusSpeed = [
+        // Bênção do Champion (Player Core 2 pg. 86): +5 de status; montado, o bônus é da montaria.
+        ...(has.has('blessed swiftness') ? [part('Blessed Swiftness', 5)] : []),
+        ...(unarmored && reached(/^incredible movement$/i) ? [part('Incredible Movement', incredibleMovement(level))] : []),
+        ...(unarmored && feats.taken.some((t) => t.entry.id === MONK_MOVES && t.level <= level) ? [part('Monk Moves', 10)] : []),
+        ...(feats.taken.some((t) => t.entry.id === SWASHBUCKLERS_SPEED && t.level <= level) ? [part("Swashbuckler's Speed", 5)] : []),
+    ].sort((a, b) => b.value - a.value).slice(0, 1)
     const stats: Compiled['stats'] = {
         hp: stat([...hpParts, ...(adjust.hp ? [part(tr('Ajuste', 'Adjustment'), adjust.hp)] : []), ...(feats.mods.hp ? [part(tr('Talentos', 'Feats'), feats.mods.hp)] : []),
             ...(feats.mods.hpPerLevel ? [part(tr(`Talentos × ${level}`, `Feats × ${level}`), feats.mods.hpPerLevel * level)] : [])]),
@@ -1348,8 +1397,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         classDC: cls && classDcAttribute ? stat([p(proficiency.classDC), attrPart(classDcAttribute)], 10) : null,
         speed: stat([...(ancestry?.ancestry?.speed !== undefined ? [part(tr('Ancestralidade', 'Ancestry'), ancestry.ancestry.speed)] : []),
             ...(feats.mods.speed ? [part(tr('Talentos', 'Feats'), feats.mods.speed)] : []),
-            // Bênção do Champion (Player Core 2 pg. 86): +5 de status; montado, o bônus é da montaria.
-            ...(has.has('blessed swiftness') ? [part('Blessed Swiftness', 5)] : []),
+            ...statusSpeed,
             ...(equipment.armor?.speedPenalty ? [part(tr('Armadura', 'Armor'), equipment.armor.speedPenalty)] : []),
             ...(adjust.speed ? [part(tr('Ajuste', 'Adjustment'), adjust.speed)] : [])]),
     }
@@ -1422,6 +1470,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         featureChoices,
         prereq: { ...prereqContext(), focusPool: focus.points > 0,
             focusSpells: new Set(focus.spells.map((x) => x.name.toLowerCase())), wardenSpells: has.has('initiate warden') || focus.spells.some((s) => isWardenSpell(s.id)), focusOpen: focus.choices.some((x) => !x.chosen),
+            stances: feats.taken.filter((t) => t.entry.traits?.some((x) => /^stance$/i.test(x))).length + focus.spells.filter((s) => s.traits?.some((x) => /^stance$/i.test(x))).length,
             featTraits: new Set(feats.taken.flatMap((t) => (t.entry.traits ?? []).map((x) => x.toLowerCase()))), proficiency: { ...proficiency.attacks, ...proficiency.defenses },
             casting: { any: casters.length > 0, slots: casters.some((x) => x.perDay.slice(1).some((n) => n > 0)), classFeature: casters.some((x) => x.key === 'class') },
             traditions: casters.flatMap((x) => x.tradition ?? []),

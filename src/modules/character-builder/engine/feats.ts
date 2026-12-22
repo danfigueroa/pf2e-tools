@@ -21,6 +21,7 @@ import { evaluatePrereqs, orderNames, type PrereqContext, type PrereqPart } from
 import { featOptions } from './featureChoices'
 import { fitsSlot, fitsSlotTraits, isDailySlot, type FeatKind, type FeatSlot } from './slots'
 import { effectMessage, silentEffect } from './warnText'
+import { SAVE_LABEL } from './skills'
 import { SKILL_KEYS, type Rank, type RulesIndex, type SkillKey, type Warning } from './types'
 
 export interface ChildSlot {
@@ -102,7 +103,20 @@ function damageTypes(rule: Record<string, unknown>, selections: Record<string, s
 }
 
 /** Sentido que o texto dá e o catálogo não traz: Celestial e Fiendish Form, "You gain darkvision" (Divine Mysteries pg. 277). */
-const FEAT_SENSES: Record<string, string> = { 'feat-7525': 'Darkvision', 'feat-7526': 'Darkvision' }
+const FEAT_SENSES: Record<string, string> = { 'feat-7525': 'Darkvision', 'feat-7526': 'Darkvision',
+    // Sense Ki (Pathfinder #167 pg. 75): lifesense impreciso de 30 pés.
+    'feat-2730': 'Lifesense (imprecise) 30 ft' }
+
+/** Efeito que o motor aplica por conta própria e o catálogo marca como não calculado: sem aviso. */
+const APPLIED: Record<string, RegExp> = {
+    'feat:feat-6034': /^FlatModifier:(fortitude|will)/, // Peerless Form
+    'feat:feat-6214': /^FlatModifier:land-speed/, // Monk Moves
+    'feat:feat-6216': /^ActiveEffectLike:system\.saves/, // Perfection's Path
+    'feat:feat-6364': /damage-dice-faces/, 'feat:feat-9044': /damage-dice-faces/, // punho em d6 (FIST_D6)
+}
+
+/** +3 PV por talento de classe do arquétipo que se tem (Fighter, Player Core pg. 219; Monk, Player Core 2 pg. 179). */
+const RESILIENCY = /^(Barbarian|Champion|Exemplar|Fighter|Guardian|Monk|Ranger) Resiliency$/i
 
 /** Valor numérico de um rule element: número ou "@actor.level". O resto não é calculado. */
 function numeric(value: unknown, level: number): number | null {
@@ -317,6 +331,9 @@ const SPLINTER_FAITH = tr('os quatro domínios escolhidos passam a ser os da div
     'your four chosen domains become your deity’s domains; the Builder still offers the original ones, so note yours (Divine Mysteries pg. 9).')
 /** Talentos cujo efeito o motor não calcula e o catálogo não marca como `unsupported`. */
 const FEAT_NOTES: Record<string, string> = {
+    'feat:feat-477': tr('você fala e entende todos os idiomas falados; a lista de idiomas não muda (Core Rulebook pg. 165).', 'you speak and understand all spoken languages; the language list does not change (Core Rulebook pg. 165).'),
+    'feat:feat-6048': tr('você fica acelerado (quickened) para sempre, com uma ação extra restrita; a Ficha não marca isso (Player Core 2 pg. 127).',
+        'you are permanently quickened, with a restricted extra action; the sheet does not track it (Player Core 2 pg. 127).'),
     'feat:feat-7596': SPLINTER_FAITH,
     'feat:feat-1173': SPLINTER_FAITH,
     'feat:feat-1186': tr('a segunda divindade não entra no Criador; anote o domínio dela (Cloistered Cleric) ou a segunda arma favorecida (Warpriest) (Gods & Magic pg. 105).',
@@ -479,6 +496,8 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
                     if (spec.config === 'skills') {
                         child.kind = 'skill'
                         child.options = SKILL_KEYS.map((s) => ({ value: s, label: s }))
+                    } else if (spec.config === 'saves') {
+                        child.options = ['fortitude', 'reflex', 'will'].map((s) => ({ value: s, label: SAVE_LABEL[s] }))
                     } else if (spec.config === 'weaponGroups') {
                         child.weaponGroups = true
                         child.options = WEAPON_GROUPS.map((g) => ({ value: g, label: g.charAt(0).toUpperCase() + g.slice(1) }))
@@ -531,7 +550,9 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
             }
             if (rule.predicate) continue
             if (rule.key === 'Sense' && typeof rule.selector === 'string') {
-                const name = rule.selector.split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
+                // "low-light-vision" é "Low-Light Vision", como a ancestralidade escreve: sem o hífen, o Orc Sight do Dromaar não
+                // reconhecia a visão da herança e o elfo a teria duas vezes.
+                const name = rule.selector.split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ').replace('Low Light', 'Low-Light')
                 const range = numeric(rule.range, level)
                 const label = range ? `${name} ${range} ft` : name
                 if (!mods.senses.some((x) => x.toLowerCase().startsWith(name.toLowerCase()))) mods.senses.push(label)
@@ -580,6 +601,8 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
         }
         const sense = FEAT_SENSES[entry.aon?.id ?? '']
         if (sense && !mods.senses.includes(sense)) mods.senses.push(sense)
+        // Peerless Form (Player Core 2 pg. 126): +2 de status em Fortitude e Vontade, sempre ligado.
+        if (entry.id === 'feat:feat-6034') for (const s of ['fortitude', 'will'] as const) mods.stat[s] = (mods.stat[s] ?? 0) + 2
         // A escolha é o próprio caminho e o efeito ficou fora do catálogo ("ActiveEffectLike:{item|…}" em `unsupported`):
         // Canny Acumen (Player Core pg. 253), especialista na escolha e mestre no 17º.
         const pathChoice = PATH_CHOICE_GRANTS[entry.name.toLowerCase()]
@@ -665,10 +688,19 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
     }
 
     for (const feat of taken) {
+        const source = RESILIENCY.exec(feat.entry.name)?.[1].toLowerCase()
+        if (!source) continue
+        const is = (t: TakenFeat, trait: string) => t.entry.traits?.some((x) => x.toLowerCase() === trait) ?? false
+        const value = 3 * taken.filter((t) => is(t, 'archetype') && !is(t, 'skill') && archetypesOf(t.entry).includes(source)).length
+        mods.hp += value
+        mods.sources.push({ label: feat.entry.name, target: 'hp', value })
+    }
+
+    for (const feat of taken) {
         const note = FEAT_NOTES[feat.entry.id]
         if (note) warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: feat.slot, message: `${feat.entry.name}: ${note}` })
         for (const effect of feat.entry.unsupported ?? []) {
-            if (silentEffect(effect) || variableGiftNote(feat.entry, effect)) continue
+            if (silentEffect(effect) || APPLIED[feat.entry.id]?.test(effect) || variableGiftNote(feat.entry, effect)) continue
             // O dado maior já entra no golpe (`dieStepWeapons`).
             if (effect === CHOSEN_PATH_EFFECT && skillPathFlag(feat.entry)) continue
             if (isDeadlySimplicity(feat.entry.id) && effect === 'ItemAlteration:damage-dice-faces') continue

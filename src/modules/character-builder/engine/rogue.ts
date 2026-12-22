@@ -46,9 +46,6 @@ const skillFeat = [{ key: 'ChoiceSet', flag: 'skillFeat', choices: { itemType: '
 export const ROGUE_RULES: Record<string, NonNullable<RuleEntry['rules']>> = {
     // Evasiveness: "Your proficiency rank for Reflex saves increases to master" (Player Core pg. 221; Player Core 2 pg. 182).
     'feat-5098': reflexMaster, 'feat-6239': reflexMaster,
-    // Swashbuckler's Speed (Player Core 2 pg. 182): "You gain a +5-foot status bonus to your Speeds" sem condição nenhuma; os
-    // +10 com panache ficam no texto. O catálogo traz as duas metades como situacionais.
-    'feat-6238': [{ key: 'FlatModifier', type: 'untyped', selector: 'land-speed', value: 5 }],
     // Skill Mastery: "You gain a skill feat associated with one of the skills you chose". Os dois aumentos estão em `skills.ts`.
     'feat-5096': skillFeat, 'feat-6208': skillFeat,
 }
@@ -58,5 +55,7 @@ export const ROGUE_RULES: Record<string, NonNullable<RuleEntry['rules']>> = {
  * lista a do Rascal, Thievery (pg. 161); as dos outros estilos saem pelo predicado da opção.
  */
 export const SWASHBUCKLER_DEDICATION = 'feat-6233'
+/** "You gain a +5-foot status bonus to your Speeds" (pg. 182), sem condição; os +10 com panache ficam no texto. */
+export const SWASHBUCKLERS_SPEED = 'feat:feat-6238'
 export const withRascal = (rules: NonNullable<RuleEntry['rules']>): NonNullable<RuleEntry['rules']> => rules.map((r) => (r.key === 'ChoiceSet' && r.flag === 'skill' && Array.isArray(r.choices)
     ? { ...r, choices: [...r.choices, { label: 'PF2E.Skill.Thievery', value: 'thievery', predicate: ['feature:rascal'] }] } : r))

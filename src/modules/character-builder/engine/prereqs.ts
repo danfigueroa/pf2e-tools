@@ -66,6 +66,10 @@ export interface PrereqContext {
     cause?: string[]
     /** Ainda falta escolher uma magia de foco: não ter a pedida não reprova. */
     focusOpen?: boolean
+    /** Quantas posturas o personagem conhece (talentos e magias de foco com o traço Stance). */
+    stances?: number
+    /** PV por nível da classe, sem a CON. */
+    classHp?: number
     /** Traços (minúsculas) dos talentos que o personagem tem. */
     featTraits?: Set<string>
 }
@@ -113,7 +117,8 @@ const ATTR: Record<string, AttributeKey> = {
 function proficiencyKey(target: string): string | undefined {
     const m = /^(simple|martial|advanced) weapons?$|^(light|medium|heavy) armor$/.exec(target)
     if (m) return m[1] ?? m[2]
-    if (/^unarmed attacks?$/.test(target)) return 'unarmed'
+    // "expert in unarmed strikes" é o texto do Cobra Envenom (Player Core 2).
+    if (/^unarmed (attacks?|strikes?)$/.test(target)) return 'unarmed'
     if (/^unarmored defense$/.test(target)) return 'unarmored'
     return undefined
 }
@@ -260,6 +265,7 @@ function evalOne(raw: string, ctx: PrereqContext): PrereqPart {
             else if (/ lore$/.test(t) && !/\ba lore\b|\bany\b/.test(t)) have = ctx.loreRank(t.replace(/ lore$/, ''))
             else if (/^your deity['’]s favored weapon$/.test(t)) have = ctx.cult?.weaponRank ?? null
             else if (/^your deity['’]s divine skill$/.test(t)) have = ctx.cult?.skill ? ctx.skillRank(ctx.cult.skill) : null
+            else if (t === 'at least one saving throw') have = Math.max(ctx.stat.fortitude ?? 0, ctx.stat.reflex ?? 0, ctx.stat.will ?? 0) as Rank
             else if (t === 'at least one skill') have = Math.max(...SKILL_KEYS.map((s) => ctx.skillRank(s))) as Rank
             else if (ctx.proficiency && proficiencyKey(t)) have = ctx.proficiency[proficiencyKey(t)!] ?? 0
             if (have === null) continue
@@ -329,6 +335,21 @@ function evalOne(raw: string, ctx: PrereqContext): PrereqPart {
     if (lower === 'warden spells') {
         if (ctx.wardenSpells) return { text, result: 'ok' }
         if (ctx.focusPool === false) return { text, result: 'fail', reason: tr('precisa de uma magia de warden (Initiate Warden)', 'needs a warden spell (Initiate Warden)') }
+    }
+    // Qi do Monk: "ki spells" do legado e "_Inner Upheaval_" (Elemental Fist).
+    const qi = lower === 'ki spells' ? /^(qi|ki) |^inner upheaval$/ : lower === '_inner upheaval_' ? /^inner upheaval$/ : null
+    if (qi && ctx.focusSpells) {
+        if ([...ctx.focusSpells].some((s) => qi.test(s))) return { text, result: 'ok' }
+        if (!ctx.focusOpen) return { text, result: 'fail', reason: tr(`precisa de ${text.replace(/_/g, '')} (Qi Spells)`, `needs ${text.replace(/_/g, '')} (Qi Spells)`) }
+    }
+    if (lower === 'at least two stances' && ctx.stances !== undefined) {
+        return ctx.stances >= 2 ? { text, result: 'ok' } : { text, result: 'fail', reason: tr('precisa conhecer duas posturas', 'needs two known stances') }
+    }
+    // Talentos Resiliency de multiclasse (Player Core pg. 219).
+    const hp = /^class granting no more hit points(?: per level)? than (\d+) \+ your constitution modifier$/.exec(lower)
+    if (hp && ctx.classHp !== undefined) {
+        return ctx.classHp <= Number(hp[1]) ? { text, result: 'ok' }
+            : { text, result: 'fail', reason: tr(`a classe dá ${ctx.classHp} PV por nível; o limite é ${hp[1]}`, `your class grants ${ctx.classHp} HP per level; the limit is ${hp[1]}`) }
     }
     // Só aprovam (o motor pode não ver toda fonte de foco ou de sentido): o que não achar fica para conferir.
     if (lower === 'focus pool' && ctx.focusPool) return { text, result: 'ok' }

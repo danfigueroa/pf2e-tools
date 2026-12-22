@@ -285,6 +285,8 @@ export function compileEquipment(state: BuildState, rules: RulesIndex, ctx: {
     features?: string[]
     /** Proficiência numa arma só (nome minúsculo), por ajuste: vale o maior entre ela e a da categoria. */
     weaponRanks?: Record<string, Rank>
+    /** Proficiência que um talento dá pelo traço da arma (Monastic Weaponry, familiaridades de ancestralidade). */
+    traitRank?: (base: RuleEntry) => Rank
     /** Armas favorecidas com o dado aumentado pelo Deadly Simplicity (Player Core pg. 113). */
     dieStepWeapons?: string[]
     /** Armas favorecidas da divindade: o Sneak Attack do Avenger vale nelas. */
@@ -373,7 +375,7 @@ export function compileEquipment(state: BuildState, rules: RulesIndex, ctx: {
         const category = (w.category ?? 'simple').toLowerCase() as 'simple' | 'martial' | 'advanced' | 'unarmed'
         const group = w.group?.toLowerCase()
         const rank = Math.max(ctx.attacks[category] ?? 0, (group ? ctx.groupRanks[group]?.[category] : 0) ?? 0,
-            ctx.weaponRanks?.[base.name.toLowerCase()] ?? 0, ctx.weaponRanks?.[name.toLowerCase()] ?? 0) as Rank
+            ctx.traitRank?.(base) ?? 0, ctx.weaponRanks?.[base.name.toLowerCase()] ?? 0, ctx.weaponRanks?.[name.toLowerCase()] ?? 0) as Rank
         const prof = rank > 0 ? ctx.level + 2 * rank : 0
         // Arma à distância de arremesso (Javelin, Dart, Shuriken: alcance na tabela e "Thrown" sem distância) ataca com DES e
         // soma a FOR no dano (Player Core pg. 275 e 283); a corpo a corpo de arremesso traz a distância no traço ("Thrown 10 ft.").
@@ -409,8 +411,8 @@ export function compileEquipment(state: BuildState, rules: RulesIndex, ctx: {
         if (noHit.length) warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: 'equipment', message: tr(`Efeito não calculado: runas de ${name} sem dano fixo no acerto (${noHit.join(', ')}).`, `Effect not calculated: ${name}'s runes without flat hit damage (${noHit.join(', ')}).`) })
         // Os dois valem também para o ataque desarmado (o punho é ágil e de acuidade).
         if (features.has('precision')) extraDamage.push(`${ctx.level >= 19 ? 3 : ctx.level >= 11 ? 2 : 1}d8 precision`)
-        // Powerful Fist (Player Core 2 pg. 114): o punho passa de d4 para d6.
-        const own = key === 'fist' && features.has('powerful fist') ? 'd6' : (w.die ?? 'd4').replace(/^1/, '')
+        // Powerful Fist (Player Core 2 pg. 114): o punho passa de d4 para d6, também o das Handwraps, cuja base é ele.
+        const own = base.name === 'Fist' && features.has('powerful fist') ? 'd6' : (w.die ?? 'd4').replace(/^1/, '')
         const die = stepped.has(base.name.toLowerCase()) ? simplicityDie(own, category) : own
         const sneak = sneakAttackDice(features, ctx.level, { ranged, finesse, agile: low.includes('agile'), category, die,
             favored: (ctx.favoredWeapons ?? []).some((f) => f.toLowerCase() === base.name.toLowerCase()) })
