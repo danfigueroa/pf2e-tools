@@ -57,7 +57,8 @@ import { DIVINE_ACCESS, DIVINE_ACCESS_SPELLS, divineAccessChoices, elementsAt, e
 import { MYSTERY_DOMAINS } from './domainSpells.gen'
 import { mysteryLore, mysterySkill } from './oracle'
 import { schoolBranchFocus, withSchoolBranch, wizardNotes } from './arcaneSchool'
-import { classChoiceSlots, SAVE_CHOICE_FEATURES } from './classChoices'
+import { classChoiceSlots, SAVE_CHOICE_FEATURES, UNCOUNTED_CHOICE_TYPES } from './classChoices'
+import { runesmithNotes, runeSlots } from './runesmith'
 import { SKILL_ATTRIBUTE, type CompileContext, type Compiled, type Pending, type Rank, type SkillKey, type Stat, type Warning } from './types'
 
 /** As 29 classes Remaster da AON: "Trained in <classe> class DC" (conferido em 2026-11-25). */
@@ -494,7 +495,8 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     }
     // A subclasse entra como concessão, com efeitos e escolhas filhas.
     if (spec?.drops) used.add(`class-choice:${spec.drops}`)
-    const classChoices: Compiled['classChoices'] = [...classChoiceSlots(cls, ctx.classOptions ?? []).filter((slot) => slot.type !== spec?.drops), ...elementSlots(cls, state.choices, ctx.classOptions ?? [])].map((slot) => {
+    const classChoices: Compiled['classChoices'] = [...classChoiceSlots(cls, ctx.classOptions ?? []).filter((slot) => slot.type !== spec?.drops), ...elementSlots(cls, state.choices, ctx.classOptions ?? []),
+        ...runeSlots(state.choices, ctx.classOptions ?? [], !!variantFlags(state, ctx.mesaRules).freeArchetype, state.origin.heritage)].map((slot) => {
         const raw = state.choices[slot.key]
         const fixed = spec?.subclass?.startsWith(slot.type + ':') ? spec.subclass : undefined
         const saved = raw && 'id' in raw ? raw.id : undefined
@@ -1632,6 +1634,9 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ...n })
         }
     }
+    if (cls?.name === 'Runesmith' || has.has('runesmith dedication')) for (const n of runesmithNotes({ level, own: cls?.name === 'Runesmith', int: mod.int,
+        classRank: proficiency.classDC, abp: !!abp, feats: feats.taken.filter((t) => t.level <= level).map((t) => ({ id: t.entry.id, slot: t.slot })),
+        formulas: state.formulas.map((id) => rules.get(id)) })) warnings.push({ level: 'info', ...n })
     // Light mortar do Munitions Master (Battlecry! pg. 64): CA e CD do Launch são a CD de classe; PV 10 + (2 + INT) por nível;
     // Dureza 5/10/15/20 no 1º/5º/10º/15º; Reflexos e Fortitude treinados (expert no 10º, mestre no 15º) pela INT; 2d6 e mais
     // um dado no 5º e a cada 4 níveis. A Ficha não tem bloco de arma de cerco: os números vão no aviso.

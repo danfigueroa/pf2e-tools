@@ -8,6 +8,7 @@ import { animalLine, familiarSource, stageOf } from './companionSources'
 import { SAVE_LABEL, SKILL_LABEL } from './skills'
 import { animistPrereq } from './animist'
 import { oraclePrereq } from './oracle'
+import { diacriticPrereq } from './runesmith'
 import { preciseStrike } from './swashbuckler'
 import { DRAWING_DEED } from './gunslinger'
 import { thaumaturgePart } from './thaumaturge'
@@ -304,6 +305,9 @@ function evalOne(raw: string, ctx: PrereqContext): PrereqPart {
     if (ctx.eidolon?.attackTraits && lower === 'your eidolon has an unarmed attack with the shove or trip trait') {
         return ['shove', 'trip'].some((t) => ctx.eidolon!.attackTraits!.has(t)) ? { text, result: 'ok' } : { text, result: 'fail', reason: tr('nenhum ataque do eidolon tem Shove ou Trip', 'no eidolon attack has shove or trip') }
     }
+    // Antes das alternativas: o "or" de "one or more" não separa opções.
+    const diacritic = diacriticPrereq(lower, ctx.has)
+    if (diacritic !== undefined) return diacritic ? { text, result: 'ok' } : { text, result: 'fail', reason: tr('precisa de uma runa diacrítica no repertório', 'needs a diacritic rune in your repertoire') }
     // Fonte divina do clérigo: qualquer uma das duas basta (Divine Font, Player Core pg. 108).
     if (/^(harmful font or healing font|healing font or harmful font)$/.test(lower) && ctx.has.has('divine font')) return { text, result: 'ok' }
     // Spirit e Stitched Familiar (Player Core pg. 188): a tradição do patrono.

@@ -13,6 +13,7 @@ import { schoolBranchOptions } from './arcaneSchool'
 import { evolutionOptions, INSTINCT_CHOICES, INSTINCT_DETAIL, instinctAbilityOptions, INSTINCT_KEY } from './barbarian'
 import { junctionHint } from './kineticist'
 import { ADEPT_KEY, dedicationImplement, IMPLEMENT_INITIATE, laterAdepts, PARAGON_KEY, WAND_DAMAGE } from './thaumaturge'
+import { RUNIC_TATTOO, tattooOptions } from './runesmith'
 import { BOOST_WEAPON_KEY, INNOVATION_WEAPON_KEY, innovationWeapons, manifoldPick, modificationFits, SUIT_KEY, type InnovationHost, type Restriction } from './inventor'
 
 export interface FeatureOption {
@@ -360,6 +361,7 @@ export function featOptions(aon: string | undefined, choices: Choices, rules: Ru
     }
     // Implement Initiate (Dark Archive Remastered pg. 49) com a Wand da dedicação: o tipo de dano do Fling Magic.
     if (aon === IMPLEMENT_INITIATE.slice(5) && dedicationImplement(choices, rules)?.name === 'Wand') return { flag: 'wandDamage', options: WAND_DAMAGE }
+    if (aon === RUNIC_TATTOO) return { flag: 'tattoo', options: tattooOptions(choices, rules) }
     if (aon === 'feat-7991') return { flag: 'terrain', options: MOUNT_TERRAINS }
     if (aon === 'feat-3066') {
         const used = MODIFICATION_KEYS.map(([, key]) => valueOf(choices, key))
