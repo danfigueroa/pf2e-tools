@@ -37,6 +37,8 @@ export const panels: string[][] = [
     ["Freeze Time","Gate","Indestructibility","Jassim's Allegiance","Manifestation","Nullify","Planar Collision","Remake","Shadow Army","Summon Oliphaunt Of Jandelay","Veil of Broken Reality","Wish","Bane","Benediction","Beseech the Sphinx","Bless","Blessing of Vigor","Celestial Accord","Cleanse Cuisine","Concordant Choir","Curse of Recoil","Cycle of Retribution","Defended By Spirits","Detect Alignment","Detect Poison"],
     ["Devil's Horseshoe","Divine Lance","Fated Healing","Forced Mercy","Funeral Flames","Harm","Haunting Hymn","Infuse Vitality","Inside Ropes","Know Location","Know the Way","Magic Stone","Malediction","Protection","Purifying Icicle","Putrefy Food and Drink","Read the Air","Rousing Splash","Sacred Beasts","Sanctuary","Sky Sight","Spirit Link","Spirit Ward","Summon Lesser Servitor","Vitality Lash"],
     ["Wash Your Luck","Advanced Scurvy","Augury","Blazing Blade","Bralani Referendum","Brand the Impenitent","Break With Fate","Calm","Claws of the Otter","Clawsong","Clear Mind","Coiling Dance","Death Knell","Gentle Breeze","Ghoulish Cravings","Grave Impressions","Guiding Star","Imp Sting","Imprinting Hand","Inner Radiance Torrent","Manifestation Of Spirits","Mimic Undead","Palm-Held Sun","Reaper’s Lantern","Restoration"],
+    ["Share Life","Silence","Sound Body","Spirit Sense","Spiritual Armament","Status","Sudden Blight","Sure Footing","The Parrot's Whisper","Undetectable Alignment","Annunciation of the Outer Gate","Anointed Ground","Begone","Behold the Weave","Chilling Darkness","Circle of Protection","Claim Curse","Companion's Shadow","Consecrate Flesh","Crisis of Faith","Defensive Prescience","Fate's Travels","Focusing Hum","Fractious Echo","Heroism"],
+    ["Infectious Ennui","Life Connection","Life Pact","Lively Flight","Martyr's Intervention","Moonlight Ray","Positive Attunement","Reblooded","Show The Way","Sign of Conviction","Soothing Blossoms","Soul Cutter","Speak with Plants","Spectral Blade","Strength of Mind","Wanderer’s Guide","Whirling Scarves","Air Walk","Anathematic Reprisal","Bloodspray Curse","Cloak of Light","Dawnflower's Light","Dirge of Remembrance","Fallen Soldier's Lament","Ghostly Tragedy"],
 ]
 
 export const aliases: Record<string, string> = {
@@ -145,6 +147,13 @@ export const aliases: Record<string, string> = {
     "Remove Disease": "Cleanse Affliction",
     "Remove Fear": "Clear Mind",
     "Reaper's Lantern": "Reaper’s Lantern",
+    "Shield Other": "Share Life",
+    "Restore Senses": "Sound Body",
+    "Spiritual Weapon": "Spiritual Armament",
+    "Remove Paralysis": "Sure Footing",
+    "Sanctified Ground": "Anointed Ground",
     "Searing Light": "Holy Light",
-    "Zone of Truth": "Ring of Truth"
+    "Zone of Truth": "Ring of Truth",
+    "Show the Way": "Show The Way",
+    "Wanderer's Guide": "Wanderer’s Guide"
 }
