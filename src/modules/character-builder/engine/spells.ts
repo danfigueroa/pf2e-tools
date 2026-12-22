@@ -341,9 +341,9 @@ const SPELLBOOK_CLASSES = new Set(['wizard', 'magus'])
 /** Spellshot Dedication: um grimório com quatro truques, e "counts as the wizard archetype" (Guns & Gears Remastered pg. 140). */
 const AS_WIZARD = (cls: string) => (cls.toLowerCase() === 'spellshot' ? 'wizard' : cls.toLowerCase())
 
-// Secrets of Magic Remastered, Eidolons. As linhagens ficam em `bloodlineGifts.ts`.
+// Impossible Magic pp. 70–77, Rage of Elements pg. 38 (Elemental) e Battlecry! pg. 72 (Swarm). As linhagens ficam em `bloodlineGifts.ts`.
 const SUBCLASS_TRADITION: Record<string, Tradition> = {
-    'eidolon-13': 'primal', 'eidolon-14': 'occult', 'eidolon-15': 'divine', 'eidolon-16': 'occult',
+    'eidolon-12': 'primal', 'eidolon-13': 'primal', 'eidolon-14': 'occult', 'eidolon-15': 'divine', 'eidolon-16': 'occult',
     'eidolon-17': 'primal', 'eidolon-18': 'arcane', 'eidolon-19': 'divine', 'eidolon-20': 'occult',
     'eidolon-22': 'primal', 'eidolon-23': 'arcane', 'eidolon-24': 'primal',
     'eidolon-25': 'divine', 'eidolon-26': 'divine',

@@ -2,7 +2,7 @@
 import { canonicalCompanionText as tr } from './companionText'
 import type { CompanionBlock, CompanionOption } from '../../../pathbuilder/companionBlock'
 import type { CompanionChoice } from '../types'
-import { EIDOLONS } from './eidolonData'
+import { EIDOLONS, PUBLISHED_FORMS } from './eidolonData'
 import { SKILL_LABEL } from './skills'
 import { SKILL_KEYS } from './types'
 
@@ -96,7 +96,7 @@ export function compileEidolon(input: EidolonInput): { block?: CompanionBlock; o
         : selected('form', tr('Atributo-chave', 'Key attribute'), ['str', 'dex'], attributeLabels)
     const initial = legacy && legacyForms
         ? legacyForms.find(([name]) => name === form)?.slice(1) as number[] | undefined
-        : form && [form === 'str' ? 4 : 2, form === 'dex' ? 4 : 2, ...baseAttributes]
+        : form && PUBLISHED_FORMS[id]?.[form] || form && [form === 'str' ? 4 : 2, form === 'dex' ? 4 : 2, ...baseAttributes]
     const size = smallAllowed
         ? selected('size', tr('Tamanho', 'Size'), ['medium', 'small'], [tr('Médio', 'Medium'), tr('Pequeno', 'Small')], 'medium')
         : 'medium'

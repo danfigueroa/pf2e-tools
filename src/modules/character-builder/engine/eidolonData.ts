@@ -3,6 +3,14 @@
 type LegacyForm = [name: string, str: number, dex: number, con: number, int: number, wis: number, cha: number]
 type Profile = [page: number, name: string, attributes: [number, number, number, number], skills: string[],
     sense: string, smallAllowed: boolean, features: [string, string, string], legacyForms?: LegacyForm[]]
+/**
+ * Elemental e Swarm não estão no Impossible Magic: cada forma tem o conjunto completo do livro dela (Rage of Elements pg. 38;
+ * Battlecry! pg. 72), e a ágil não repete os outros atributos da forte.
+ */
+export const PUBLISHED_FORMS: Record<number, Record<string, number[]>> = {
+    12: { str: [4, 2, 3, -1, 1, 0], dex: [1, 4, 3, 0, 1, 0] },
+    13: { str: [4, 2, 3, 0, 0, 0], dex: [2, 4, 3, 0, 1, -1] },
+}
 export const EIDOLONS: Record<number, Profile> = {
     14: [70,"Aberrant",[2, 1, 1, -1], ["athletics", "occultism"], "darkvision",true,["Surprising Anatomy", "Unfathomable Mind", "Maddening Whispers"]],
     15: [71,"Angel",[1, -1, 1, 2], ["diplomacy", "religion"], "darkvision",true,["Hallowed Strikes", "Traveler’s Aura", "Angelic Mercy"], [["Angelic Avenger", 4, 2, 3, -1, 1, 0], ["Angelic Emissary", 1, 4, 1, 0, 1, 2]]],
