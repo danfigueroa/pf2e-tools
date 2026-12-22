@@ -123,7 +123,7 @@ function fieldNote(ctx) {
 function alchemySummary(ctx) {
   const items = advancedAlchemyItems(ctx);
   const vials = versatileVials(ctx);
-  const range = bombRange(ctx);
+  const range2 = bombRange(ctx);
   const power = ctx.own ? ctx.level >= 5 : has(ctx, 6189);
   const rank = power ? 2 : 1;
   const dc = ctx.own ? ctx.classDC : 10 + ctx.level + 2 * rank + ctx.int;
@@ -133,7 +133,7 @@ function alchemySummary(ctx) {
     ctx.own && ctx.level >= 9 && tr("a Quick Alchemy cria dois itens", "Quick Alchemy creates two items"),
     !ctx.own && tr(`CD de classe de alquimista ${dc}`, `alchemist class DC ${dc}`),
     power && tr(`a CD dos itens infundidos pode ser ${dc}`, `infused items can use DC ${dc}`),
-    range && tr(`bombas com alcance de ${range} p\xE9s`, `bombs with a ${range}-foot range increment`)
+    range2 && tr(`bombas com alcance de ${range2} p\xE9s`, `bombs with a ${range2}-foot range increment`)
   ].filter(Boolean).join("; ");
   const page = ctx.own ? "Player Core 2 pg. 56" : "Player Core 2 pg. 175";
   const field = ctx.own && ctx.field && FIELDS.has(ctx.field) ? fieldNote(ctx) : "";
@@ -952,10 +952,10 @@ function thaumaturgeNotes({ level, own, initiate, adept, paragon, feats, classDC
   }
   if (initiate.includes("Wand")) {
     const dice = 3 + Math.floor((level - 1) / 2);
-    const range = paragon === "Wand" ? 180 : adept.includes("Wand") ? 120 : 60;
+    const range2 = paragon === "Wand" ? 180 : adept.includes("Wand") ? 120 : 60;
     note("class", tr(
-      `Wand: Fling Magic causa ${dice}d4 (${dice}d6 com a carga extra) a at\xE9 ${range} p\xE9s, Reflexos b\xE1sico contra CD ${classDC} (Dark Archive Remastered pg. 41).`,
-      `Wand: Fling Magic deals ${dice}d4 (${dice}d6 when boosted) within ${range} feet, basic Reflex against DC ${classDC} (Dark Archive Remastered pg. 41).`
+      `Wand: Fling Magic causa ${dice}d4 (${dice}d6 com a carga extra) a at\xE9 ${range2} p\xE9s, Reflexos b\xE1sico contra CD ${classDC} (Dark Archive Remastered pg. 41).`,
+      `Wand: Fling Magic deals ${dice}d4 (${dice}d6 when boosted) within ${range2} feet, basic Reflex against DC ${classDC} (Dark Archive Remastered pg. 41).`
     ));
   }
   const slotOf = (id) => feats.find((f) => f.id === id)?.slot;
@@ -989,12 +989,109 @@ function thaumaturgeNotes({ level, own, initiate, adept, paragon, feats, classDC
   return notes;
 }
 
+// src/modules/character-builder/engine/runesmith.ts
+var upTo2 = (steps2, level) => steps2.filter((l) => level >= l).length;
+var RUNESMITH_DEDICATION = "feat:feat-9301";
+var RUNIC_EXPERTISE = "feat:feat-9418";
+var RUNE = "runesmith-rune";
+var RUNE_PREFIX = `class-choice:${RUNE}:`;
+var RUNE_FEATS = {
+  [RUNESMITH_DEDICATION]: { name: "Runesmith Dedication", count: 2, max: 1 },
+  // pg. 90
+  "feat:feat-9305": { name: "Expanded Repertoire", count: 2, max: 5 },
+  // pg. 90
+  "feat:feat-9306": { name: "Greater Expanded Repertoire", count: 2, max: 9 },
+  // pg. 90
+  "feat:feat-9204": { name: "Expanded Glossary", count: 2, max: 9 },
+  // pg. 52
+  "feat:feat-9215": { name: "Living Lexicon", count: 1, max: 20 }
+  // pg. 53
+};
+function runeSlots(choices, options, freeArchetype, heritage) {
+  const list = options.filter((o) => o.type === RUNE);
+  return Object.entries(choices).flatMap(([key, c]) => {
+    const feat = "id" in c ? RUNE_FEATS[c.id] : void 0;
+    const level = heritage && key.startsWith(`awarded:${heritage.split(":")[1]}/`) ? 1 : Number(/^[a-z-]*feat-(\d+)/.exec(key)?.[1]);
+    if (!feat || !level || key.startsWith("archetype-feat-") && !freeArchetype) return [];
+    const { name } = feat;
+    return Array.from({ length: feat.count }, (_, i) => ({
+      key: `${RUNE_PREFIX}${"id" in c ? c.id.split(":")[1] : ""}:${i + 1}`,
+      type: RUNE,
+      level,
+      counted: true,
+      label: feat.count > 1 ? tr(`${name}: runa ${i + 1}`, `${name}: rune ${i + 1}`) : tr(`${name}: runa`, `${name}: rune`),
+      options: list.filter((o) => (o.level ?? 0) <= feat.max)
+    }));
+  }).sort((a, b) => a.level - b.level);
+}
+var DIACRITIC = /, diacritic rune of /i;
+var diacriticPrereq = (lower2, has2) => lower2 === "one or more diacritic runes" ? [...has2].some((n) => DIACRITIC.test(n)) : void 0;
+var NOT_ON_BODY = new Set([5, 9, 26, 31, 35, 36, 44].map((n) => `${RUNE}-${n}`));
+var RUNIC_TATTOO = "feat-9180";
+function tattooOptions(choices, rules) {
+  const taken = new Set(Object.values(choices).flatMap((c) => "id" in c ? [c.id] : []));
+  const known = Object.entries(choices).flatMap(([key, c]) => {
+    const feat = key.startsWith(RUNE_PREFIX) ? /^feat-\d+/.exec(key.slice(RUNE_PREFIX.length))?.[0] : void 0;
+    return key.startsWith(RUNE_PREFIX) && "id" in c && (!feat || taken.has(`feat:${feat}`)) ? rules.get(c.id) ?? [] : [];
+  });
+  return known.filter((r, i) => known.indexOf(r) === i && !DIACRITIC.test(r.name) && !NOT_ON_BODY.has(r.aon.id)).map((r) => ({ value: r.aon.id, name: `Runic Tattoo: ${r.name}`, label: r.name }));
+}
+var optimizationDamage = (tier, striking) => striking > 0 ? (striking + 1) * tier : 0;
+var isPropertyRune = (entry2, level) => /^(armor|weapon) property runes?$/i.test(entry2?.item?.subcategory ?? "") && (entry2?.level ?? 0) <= level;
+function runesmithNotes({ level, own, int, classRank, abp, feats, formulas }) {
+  const notes = [];
+  const note = (ref, message, code = "UNSUPPORTED_EFFECT") => notes.push({ code, ref, message });
+  const slotOf = (id) => feats.find((f) => f.id === id)?.slot;
+  const rank = own ? classRank : slotOf(RUNIC_EXPERTISE) ? 2 : 1;
+  const dc = 10 + level + 2 * rank + int;
+  const counteract = Math.ceil(level / 2);
+  if (own) {
+    const etched = 2 + upTo2([5, 9, 13, 17], level);
+    note("class", tr(
+      `Runas: at\xE9 ${etched} gravadas (etched) ao mesmo tempo, com CD ${dc}; todas t\xEAm o seu n\xEDvel, rank ${counteract} para neutralizar (Impossible Magic pg. 43).`,
+      `Runes: up to ${etched} etched at a time, with DC ${dc}; all have your level, counteract rank ${counteract} (Impossible Magic pg. 43).`
+    ));
+    const wanted = level >= 4 ? Math.floor(level / 2) - 1 : 0;
+    const known = formulas.filter((f) => isPropertyRune(f, level)).length;
+    if (known < wanted) note("equipment", tr(
+      `Runic Crafter: at\xE9 este n\xEDvel voc\xEA aprende ${wanted} f\xF3rmula(s) de runa de propriedade de arma ou armadura, de at\xE9 o seu n\xEDvel; no livro de f\xF3rmulas h\xE1 ${known}. Escolha o que falta em Equipamento; as fundamentais voc\xEA j\xE1 sabe (Impossible Magic pg. 43).`,
+      `Runic Crafter: by this level you learn ${wanted} weapon or armor property rune formula(s), of up to your level; your formula book has ${known}. Choose what's missing under Equipment; you already know the fundamental ones (Impossible Magic pg. 43).`
+    ), "RUNE_FORMULAS");
+    if (abp && level >= 7) note("class", tr(
+      "Runic Optimization: o dano extra pede uma runa striking na arma, que a Automatic Bonus Progression tira do jogo; combine com o mestre (Impossible Magic pg. 43).",
+      "Runic Optimization: the extra damage needs a striking rune on the weapon, which Automatic Bonus Progression removes; settle it with your GM (Impossible Magic pg. 43)."
+    ));
+  } else {
+    const etched = 1 + upTo2([9, 17], level);
+    note(slotOf(RUNESMITH_DEDICATION) ?? "class", tr(
+      `Runesmith Dedication: CD de classe de Runesmith ${dc}; ${etched > 1 ? `at\xE9 ${etched} runas gravadas (etched) ao mesmo tempo` : "uma runa gravada (etched) por vez"}. Solitary Invocation (1 a\xE7\xE3o): invoca uma runa sua a at\xE9 30 p\xE9s (Impossible Magic pg. 90).`,
+      `Runesmith Dedication: Runesmith class DC ${dc}; ${etched > 1 ? `up to ${etched} etched runes at a time` : "one etched rune at a time"}. Solitary Invocation (1 action): invoke one of your runes within 30 feet (Impossible Magic pg. 90).`
+    ));
+  }
+  const lexicon = slotOf("feat:feat-9215");
+  if (lexicon) note(lexicon, tr(
+    "Living Lexicon: a cada dia voc\xEA pode trocar uma runa do repert\xF3rio por outra do mesmo n\xEDvel; a ficha mostra as escolhidas aqui (Impossible Magic pg. 53).",
+    "Living Lexicon: each day you can swap one rune in your repertoire for another of the same level; the sheet shows the ones chosen here (Impossible Magic pg. 53)."
+  ));
+  const ammunition = slotOf("feat:feat-9199");
+  if (ammunition) note(ammunition, tr(
+    `Overloaded Ammunition: por dia, duas muni\xE7\xF5es viram ${level >= 14 ? "greater explosive ammunition" : "explosive ammunition"} com CD ${dc}; elas n\xE3o entram no Equipamento (Impossible Magic pg. 51).`,
+    `Overloaded Ammunition: each day, two pieces of ammunition become ${level >= 14 ? "greater explosive ammunition" : "explosive ammunition"} with DC ${dc}; they are not added to Equipment (Impossible Magic pg. 51).`
+  ));
+  const word = slotOf("feat:feat-9217");
+  if (word) note(word, tr(
+    "Forge New Word: escolha uma magia de at\xE9 4\xBA rank que se lance com 1 ou 2 a\xE7\xF5es e d\xEA nome \xE0 runa; o Criador n\xE3o a pede, ent\xE3o anote-a (Impossible Magic pg. 53).",
+    "Forge New Word: choose a spell of 4th rank or lower that takes 1 or 2 actions to cast and name your rune; the Builder doesn't ask for it, so note it (Impossible Magic pg. 53)."
+  ));
+  return notes;
+}
+
 // src/modules/character-builder/engine/itemPredicate.ts
 var itemSlug = (value) => value.normalize("NFKD").replace(new RegExp("\\p{M}", "gu"), "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 function facts(entry2) {
   const w = entry2.item?.weapon;
   const traits = (entry2.traits ?? []).map(itemSlug);
-  const range = typeof w?.range === "number" ? w.range : 0;
+  const range2 = typeof w?.range === "number" ? w.range : 0;
   return {
     level: entry2.level ?? 0,
     type: entry2.type,
@@ -1004,7 +1101,7 @@ function facts(entry2) {
     base: itemSlug(entry2.name),
     damage: w?.damageType ? itemSlug(w.damageType) : void 0,
     hands: String(entry2.item?.hands ?? ""),
-    range,
+    range: range2,
     // Arma ou escudo base não tem runa nem traço mágico; os específicos têm nível ou o traço.
     magical: traits.includes("magical") || !/^base /i.test(entry2.item?.subcategory ?? "base ")
   };
@@ -1202,14 +1299,14 @@ function tuneWeapon(entry2, mods3) {
       else add("Deadly d8");
     }
   }
-  let range = w.range;
-  if (range && mods3.includes("advanced-rangefinder")) range += 20;
+  let range2 = w.range;
+  if (range2 && mods3.includes("advanced-rangefinder")) range2 += 20;
   if (mods3.includes("omnirange-stabilizers")) {
     if (traits.some((t) => /^volley/i.test(t))) traits = traits.filter((t) => !/^volley/i.test(t));
-    else if (range) range += Math.max(50, w.range ?? 0);
+    else if (range2) range2 += Math.max(50, w.range ?? 0);
   }
   const bigger = mods3.includes("complex-simplicity") || mods3.includes("enhanced-damage");
-  return { weapon: { ...w, range, traitsRaw: traits, die: bigger ? step(w.die ?? "d4") : w.die }, clash };
+  return { weapon: { ...w, range: range2, traitsRaw: traits, die: bigger ? step(w.die ?? "d4") : w.die }, clash };
 }
 var BOOST_DAMAGE = { chill: "Cold", ignition: "Fire", jolt: "Electricity", momentum: "Bludgeoning", saws: "Slashing", spike: "Piercing", vitriol: "Acid" };
 function manifoldPick(choices) {
@@ -1275,16 +1372,16 @@ function innovationGear({ innovation, featureChoices: featureChoices2, level, ch
   const kind = { Armor: "armor", Weapon: "weapon", "Light Mortar": "mortar" }[innovation ?? ""];
   if (!kind) return void 0;
   const now = featureChoices2.filter((f) => f.level <= level && f.chosen);
-  const pick = (key) => now.find((f) => f.key === key)?.chosen;
+  const pick2 = (key) => now.find((f) => f.key === key)?.chosen;
   const extra = manifold ? manifoldPick(choices) : void 0;
-  const type = BOOST_DAMAGE[pick("class-choice:feature-offensive-boost") ?? ""];
+  const type = BOOST_DAMAGE[pick2("class-choice:feature-offensive-boost") ?? ""];
   return {
     kind,
     mods: [...now.filter((f) => f.key.startsWith("class-choice:feature-modification-")).map((f) => f.chosen), ...extra ? [extra] : []],
-    key: kind === "armor" ? pick(SUIT_KEY) ? SUIT_ROW : void 0 : kind === "weapon" ? pick(INNOVATION_WEAPON_KEY) : void 0,
+    key: kind === "armor" ? pick2(SUIT_KEY) ? SUIT_ROW : void 0 : kind === "weapon" ? pick2(INNOVATION_WEAPON_KEY) : void 0,
     // Persistent Boost (pg. 31): "that foe also takes 1d8 persistent damage of the same damage type".
     boost: type ? [`1d6 ${type}`, ...persistent ? [`1d8 persistent ${type}`] : []] : [],
-    boostWeapon: pick(BOOST_WEAPON_KEY)
+    boostWeapon: pick2(BOOST_WEAPON_KEY)
   };
 }
 function innovationNotes({ innovation, suited, row, weapon, has: has2, crafting, ubiquitous, formulas, choices }) {
@@ -1639,6 +1736,7 @@ function featOptions(aon, choices, rules, slot = "", inventory = []) {
     return { flag: "invigoration", options: INVIGORATIONS.filter((o) => !used.includes(o.value)) };
   }
   if (aon === IMPLEMENT_INITIATE.slice(5) && dedicationImplement(choices, rules)?.name === "Wand") return { flag: "wandDamage", options: WAND_DAMAGE };
+  if (aon === RUNIC_TATTOO) return { flag: "tattoo", options: tattooOptions(choices, rules) };
   if (aon === "feat-7991") return { flag: "terrain", options: MOUNT_TERRAINS };
   if (aon === "feat-3066") {
     const used = MODIFICATION_KEYS.map(([, key]) => valueOf3(choices, key));
@@ -2317,7 +2415,7 @@ function computeConstruct(level, stage, choice, modificationTiers = [], offensiv
     const saved = choice.choices[key];
     return saved && "value" in saved ? saved.value : void 0;
   };
-  const pick = (key, label, values) => {
+  const pick2 = (key, label, values) => {
     options.push({ key, label, values, required: true });
     return values.find(({ value }) => value === read(key))?.value;
   };
@@ -2344,7 +2442,7 @@ function computeConstruct(level, stage, choice, modificationTiers = [], offensiv
       "Uma modifica\xE7\xE3o guardada tem um pr\xE9-requisito pendente.",
       "A saved modification has an unmet prerequisite."
     ));
-    const value = pick(key, modLabels[tier], values);
+    const value = pick2(key, modLabels[tier], values);
     if (value) {
       selected.add(value);
       features.push(values.find((mod) => mod.value === value).label);
@@ -2353,7 +2451,7 @@ function computeConstruct(level, stage, choice, modificationTiers = [], offensiv
   const has2 = (value) => selected.has(value);
   const sizes = [entry("small", canonicalCompanionText("Pequeno", "Small")), entry("medium", canonicalCompanionText("M\xE9dio", "Medium"))];
   if (advanced) sizes.push(entry("large", canonicalCompanionText("Grande", "Large")));
-  const size = has2("increased-size") ? "large" : pick("construct-size", canonicalCompanionText("Tamanho", "Size"), sizes);
+  const size = has2("increased-size") ? "large" : pick2("construct-size", canonicalCompanionText("Tamanho", "Size"), sizes);
   const damage = [
     entry("bludgeoning", canonicalCompanionText("Contundente", "Bludgeoning")),
     entry("piercing", canonicalCompanionText("Perfurante", "Piercing")),
@@ -2366,9 +2464,9 @@ function computeConstruct(level, stage, choice, modificationTiers = [], offensiv
     ...damage,
     entry("acid", canonicalCompanionText("\xC1cido", "Acid"))
   ];
-  const boost = offensiveBoost && pick("construct-offensive-boost", canonicalCompanionText("Impulso ofensivo", "Offensive Boost"), boostTypes);
-  const agile = pick("construct-agile-damage", canonicalCompanionText("Dano do golpe \xE1gil", "Agile Strike damage"), damage.slice(1));
-  const ranged = has2("launcher") ? pick("construct-launcher-damage", canonicalCompanionText("Dano do lan\xE7ador", "Launcher damage"), damage.slice(0, 2)) : void 0;
+  const boost = offensiveBoost && pick2("construct-offensive-boost", canonicalCompanionText("Impulso ofensivo", "Offensive Boost"), boostTypes);
+  const agile = pick2("construct-agile-damage", canonicalCompanionText("Dano do golpe \xE1gil", "Agile Strike damage"), damage.slice(1));
+  const ranged = has2("launcher") ? pick2("construct-launcher-damage", canonicalCompanionText("Dano do lan\xE7ador", "Launcher damage"), damage.slice(0, 2)) : void 0;
   const increase = Number(advanced) + 2 * Number(incredible) + Number(paragon);
   const str = 3 + increase;
   const dex = 3 + increase;
@@ -2388,8 +2486,8 @@ function computeConstruct(level, stage, choice, modificationTiers = [], offensiv
   }
   if (has2("miracle")) {
     const label = canonicalCompanionText("Per\xEDcia lend\xE1ria", "Legendary skill");
-    const first = pick("construct-miracle-skill-1", label, mentalSkills);
-    const second = pick("construct-miracle-skill-2", label, mentalSkills.filter(({ value }) => value !== first));
+    const first = pick2("construct-miracle-skill-1", label, mentalSkills);
+    const second = pick2("construct-miracle-skill-2", label, mentalSkills.filter(({ value }) => value !== first));
     for (const skill of [first, second]) {
       if (skill) skills[skill] = rank(4) + (["Deception", "Diplomacy", "Intimidation", "Performance"].includes(skill) ? 0 : int);
     }
@@ -2432,18 +2530,18 @@ function computeConstruct(level, stage, choice, modificationTiers = [], offensiv
     ));
   }
   if (has2("weaponry")) {
-    const target = pick(
+    const target = pick2(
       "construct-weaponry-target",
       canonicalCompanionText("Golpe a modificar", "Strike to modify"),
       has2("launcher") ? strikeTypes : strikeTypes.slice(0, 2)
     );
-    const modification = target && pick(
+    const modification = target && pick2(
       "construct-weaponry-mod",
       canonicalCompanionText("Modifica\xE7\xE3o de arma", "Weapon modification"),
       weaponMods.filter(({ value }) => target === "launcher" ? ["blunt", "modular", "segmented"].includes(value) : value !== "blunt")
     );
     const versatile = (value, primary) => {
-      const alternate = value === primary ? pick(
+      const alternate = value === primary ? pick2(
         "construct-weaponry-versatile",
         canonicalCompanionText("Dano vers\xE1til", "Versatile damage"),
         damage.filter((option) => option.value !== primary)
@@ -2575,6 +2673,119 @@ var LANGUAGES = {
 var ELEMENT_LANGUAGES = { air: "Sussuran", earth: "Petran", fire: "Pyric", metal: "Talican", water: "Thalassic", wood: "Muan" };
 var MORTAL_SPEAKERS = [16, 18, 20];
 
+// src/modules/character-builder/engine/commander.ts
+var range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+var TIERS = {
+  1: [...range(1, 14), 33],
+  2: [...range(15, 20), 34, 35],
+  3: [...range(21, 26), 36],
+  4: [...range(27, 32), 37]
+};
+var TIER_OF = new Map(Object.entries(TIERS).flatMap(([tier, ids]) => ids.map((n) => [`tactic:tactic-${n}`, Number(tier)])));
+var TIER_LABEL = { 1: tr("de mobilidade ou ofensiva", "mobility or offensive"), 2: "expert", 3: "master", 4: "legendary" };
+var tacticTier = (id) => TIER_OF.get(id) ?? 1;
+var COMMANDER_DEDICATION = "feat-7886";
+var TACTICAL_EXCELLENCE = "feat-7888";
+var TACTICAL_EXPANSION = "feat-7802";
+var EFFICIENT_PREPARATION = "feat-7810";
+var DRILLED_REFLEXES = "feat-7816";
+var PRACTICED_REFLEXES = "feat-7828";
+var GLORIOUS_BANNER = "feat-7829";
+var OFFICERS_MEDICAL_TRAINING = "feat-7795";
+var OFFICERS_EDUCATION = "feat-7812";
+var OFFICERS_EXPERTISE = "feat-7890";
+var OFFICERS_MASTERY = "feat-7891";
+var DECEPTIVE_TACTICS = "feat-7794";
+var TACTICS_REQUIREMENT = "You can prepare at least three tactics";
+var TACTICS_REQUIREMENTS = { [DECEPTIVE_TACTICS]: TACTICS_REQUIREMENT, [OFFICERS_MEDICAL_TRAINING]: TACTICS_REQUIREMENT };
+var DEDICATION_TACTICS = ["firstTactic", "secondTactic"].map((flag) => ({
+  key: "ChoiceSet",
+  flag,
+  choices: { itemType: "action", filter: ["item:trait:tactic", { or: ["item:tag:commander-mobility-tactic", "item:tag:commander-offensive-tactic"] }] }
+}));
+var tacticianTier = (level) => level >= 19 ? 4 : level >= 15 ? 3 : level >= 7 ? 2 : 1;
+function featTacticTier(aon, level, own, repeated) {
+  if (aon === TACTICAL_EXPANSION && own) return tacticianTier(level);
+  return aon === TACTICAL_EXCELLENCE && repeated && level >= 8 ? 2 : 1;
+}
+function preparedTactics(own, level, aons) {
+  const count = (id) => aons.filter((a) => a === id).length;
+  if (!own && !count(COMMANDER_DEDICATION)) return 0;
+  return (own ? 2 + tacticianTier(level) : 1 + count(TACTICAL_EXCELLENCE)) + count(EFFICIENT_PREPARATION);
+}
+var isOfficerTraining = (aon) => !!aon && [COMMANDER_DEDICATION, OFFICERS_MEDICAL_TRAINING, OFFICERS_EDUCATION, OFFICERS_EXPERTISE, OFFICERS_MASTERY].includes(aon);
+function officerTraining(aon, slot, level, source, picked) {
+  const base2 = { level, source };
+  if (aon === COMMANDER_DEDICATION) return [{ ...base2, ref: "lore:warfare", swapKey: `${slot}/choice:swap-warfare`, swapLore: true }];
+  if (aon === OFFICERS_EXPERTISE || aon === OFFICERS_MASTERY) return [{ ...base2, ref: "lore:warfare", raiseTo: aon === OFFICERS_MASTERY ? 3 : 2, swapKey: `${slot}/choice:swap-warfare`, swapLore: true }];
+  if (aon === OFFICERS_MEDICAL_TRAINING) return [{ ...base2, ref: "skill:medicine", swapKey: `${slot}/choice:swap-medicine` }];
+  return [
+    ...["firstTrainedSkill", "secondTrainedSkill"].flatMap((flag) => {
+      const s = picked(flag);
+      return s ? [{ ...base2, ref: `skill:${s}`, exact: `${slot}/choice:${flag}` }] : [];
+    }),
+    ...[picked("expertSkill")].flatMap((s) => s ? [{ ...base2, ref: `skill:${s}`, raiseTo: 2, exact: `${slot}/choice:expertSkill` }] : [])
+  ];
+}
+var officerLanguages = (aons) => aons.filter((a) => a === OFFICERS_EDUCATION).length;
+var officerSkillAttribute = (aons, mod) => aons.includes(OFFICERS_MEDICAL_TRAINING) && mod.int > mod.wis ? { medicine: "int" } : {};
+var DIVERSION_FEATS = /* @__PURE__ */ new Set(["feat-5176", "feat-810", "feat-5136", "feat-769", "feat-4122", "feat-6132", "feat-1517", "feat-4917", "feat-1780", "feat-5619", "feat-1277"]);
+function tacticIssue(slot, name, id, limit, repeated) {
+  const tier = tacticTier(id);
+  if (tier > limit) return tr(
+    `${slot.label}: ${name} \xE9 t\xE1tica ${TIER_LABEL[tier]}, e esta vaga (n\xEDvel ${slot.level}) vai at\xE9 ${TIER_LABEL[limit]} (Battlecry! pg. 21).`,
+    `${slot.label}: ${name} is ${tier === 1 ? "a" : "an"} ${TIER_LABEL[tier]} tactic, and this slot (level ${slot.level}) goes up to ${TIER_LABEL[limit]} (Battlecry! pg. 21).`
+  );
+  return repeated ? tr(`${slot.label}: ${name} j\xE1 est\xE1 no f\xF3lio; escolha outra t\xE1tica (Battlecry! pg. 21).`, `${slot.label}: ${name} is already in your folio; choose another tactic (Battlecry! pg. 21).`) : void 0;
+}
+function commanderNotes({ own, level, aons, folio, int }) {
+  const prepared = preparedTactics(own, level, aons);
+  if (!prepared) return [];
+  const squad = Math.max(0, 2 + int);
+  const glorious = aons.includes(GLORIOUS_BANNER);
+  const allies = aons.includes(PRACTICED_REFLEXES) ? 4 : aons.includes(DRILLED_REFLEXES) ? 2 : 1;
+  const rank = aons.includes(OFFICERS_MASTERY) ? 3 : aons.includes(OFFICERS_EXPERTISE) ? 2 : 1;
+  const notes = [tr(
+    `T\xE1ticas (Battlecry! pg. ${own ? 21 : 52}): ${folio} no f\xF3lio, ${prepared} preparada(s) por dia, para at\xE9 ${squad} companheiros de esquadr\xE3o (2 + INT). Dez minutos de treino trocam as preparadas; a Ficha lista o f\xF3lio inteiro.`,
+    `Tactics (Battlecry! pg. ${own ? 21 : 52}): ${folio} in your folio, ${prepared} prepared each day, for up to ${squad} squadmates (2 + INT). Ten minutes of drilling change the prepared ones; the sheet lists the whole folio.`
+  )];
+  if (own) notes.push(tr(
+    `Drilled Reactions (Battlecry! pg. 21): uma vez por rodada, ao usar uma t\xE1tica, d\xEA uma rea\xE7\xE3o extra a at\xE9 ${allies} aliado(s), s\xF3 para ela.`,
+    `Drilled Reactions (Battlecry! pg. 21): once per round when you use a tactic, give up to ${allies} ally(ies) an extra reaction, only for that tactic.`
+  ));
+  else notes.push(tr(
+    `CD de classe de Commander: ${10 + level + 2 * rank + int} (10 + n\xEDvel + rank + INT; Battlecry! pg. 52). Use-a nas t\xE1ticas e nos talentos de Commander; a CD da ficha \xE9 a da sua classe.`,
+    `Commander class DC: ${10 + level + 2 * rank + int} (10 + level + rank + INT; Battlecry! pg. 52). Use it for tactics and commander feats; the DC on the sheet is your own class's.`
+  ));
+  if (glorious) notes.push(tr(
+    "Estandarte com Glorious Banner (Battlecry! pg. 35): aura de 18 m; voc\xEA e aliados, +2 de status em Vontade e CD contra medo e +1 em CA, Fortitude e Reflexos; inimigos, \u22122 em Vontade. Nada disso entra nos n\xFAmeros da ficha.",
+    "Banner with Glorious Banner (Battlecry! pg. 35): 60-foot aura; you and allies get a +2 status bonus to Will saves and DCs against fear and +1 to AC, Fortitude, and Reflex; enemies take \u20132 to Will. None of it is in the sheet's numbers."
+  ));
+  else if (own) notes.push(tr(
+    "Commander's Banner (Battlecry! pg. 21): \xE0 vista e com voc\xEA, aura de 9 m; voc\xEA e aliados, +1 de status em Vontade e CD contra medo. O b\xF4nus n\xE3o entra nos n\xFAmeros da ficha.",
+    "Commander's Banner (Battlecry! pg. 21): while visible and in your possession, a 30-foot aura; you and allies get a +1 status bonus to Will saves and DCs against fear. The bonus is not in the sheet's numbers."
+  ));
+  else notes.push(tr(
+    "O estandarte da dedica\xE7\xE3o tem aura de 9 m s\xF3 para as t\xE1ticas, sem o b\xF4nus contra medo (Battlecry! pg. 52).",
+    "The dedication's banner has a 30-foot aura only for your tactics, without the bonus against fear (Battlecry! pg. 52)."
+  ));
+  return notes;
+}
+var COMMANDER_NOTES = {
+  "feat:feat-7792": tr(
+    "a armadura pesada conta como 1 de Volume a menos; o total do Equipamento n\xE3o desconta (Battlecry! pg. 30).",
+    "heavy armor counts as 1 Bulk lighter; the Equipment total does not subtract it (Battlecry! pg. 30)."
+  ),
+  "feat:feat-7794": tr(
+    "use o modificador de Warfare Lore no lugar de Engana\xE7\xE3o em Create a Diversion e Feint; o total de Engana\xE7\xE3o da ficha n\xE3o muda (Battlecry! pg. 30).",
+    "use your Warfare Lore modifier instead of Deception to Create a Diversion and Feint; the Deception total on the sheet does not change (Battlecry! pg. 30)."
+  ),
+  "feat:feat-7825": tr(
+    "no lugar da especializa\xE7\xE3o da lista, o companheiro pode ser um peerless mascot: aura igual \xE0 do estandarte, tra\xE7o beast, INT +2, SAB +1, perito em Warfare Lore, um idioma, PV +20 (+25 no 18\xBA, +30 no 20\xBA) e escalada e nata\xE7\xE3o iguais ao Deslocamento. O Criador n\xE3o o oferece; anote-o (Battlecry! pg. 35).",
+    "instead of a listed specialization, your companion can be a peerless mascot: an aura like your banner's, the beast trait, INT +2, WIS +1, expert in Warfare Lore, one language, +20 HP (+25 at 18th, +30 at 20th), and climb and swim Speeds equal to its land Speed. The Builder doesn't offer it; note it (Battlecry! pg. 35)."
+  )
+};
+
 // src/modules/character-builder/engine/classChoices.ts
 var CLASS_CHOICE_TYPES = {
   "arcane-school": { className: "Wizard", label: tr("Escola arcana", "Arcane school"), feature: /arcane school/i },
@@ -2619,12 +2830,12 @@ var COUNTED_CHOICE_TYPES = {
     { feature: /^dominion epithet$/i, count: 1, sameLevel: true },
     { feature: /^sovereignty epithet$/i, count: 1, sameLevel: true }
   ] },
-  // Battlecry! pg. 21: folio com cinco táticas; Expert, Master e Legendary Tactician somam duas cada.
+  // Battlecry! pg. 21: folio com cinco táticas; Expert, Master e Legendary Tactician somam duas cada e abrem o grupo delas.
   tactic: { className: "Commander", label: tr("T\xE1tica", "Tactic"), steps: [
-    { feature: /^tactics$/i, count: 5 },
-    { feature: /^expert tactician$/i, count: 2 },
-    { feature: /^master tactician$/i, count: 2 },
-    { feature: /^legendary tactician$/i, count: 2 }
+    { feature: /^tactics$/i, count: 5, tier: 1 },
+    { feature: /^expert tactician$/i, count: 2, tier: 2 },
+    { feature: /^master tactician$/i, count: 2, tier: 3 },
+    { feature: /^legendary tactician$/i, count: 2, tier: 4 }
   ] },
   // Impossible Magic pg. 43 (Runic Repertoire): 4 runas no 1º, 6 no 5º, 8 no 9º, 10 no 13º e 12 no 17º; runa até o nível.
   "runesmith-rune": { className: "Runesmith", label: tr("Runa", "Rune"), upToLevel: true, steps: [
@@ -2659,10 +2870,10 @@ function classChoiceSlots(cls, options) {
     for (const step3 of spec.steps) {
       const level = step3.level ?? (step3.feature ? features.find((f) => step3.feature.test(f.name))?.level : void 0);
       if (level === void 0) continue;
-      const opts = step3.sameLevel ? list.filter((o) => o.level === level) : spec.upToLevel ? list.filter((o) => (o.level ?? 0) <= level) : list;
+      const opts = step3.sameLevel ? list.filter((o) => o.level === level) : spec.upToLevel ? list.filter((o) => (o.level ?? 0) <= level) : step3.tier ? list.filter((o) => tacticTier(o.id) <= step3.tier) : list;
       for (let i = 0; i < step3.count; i++) {
         n++;
-        out.push({ key: `class-choice:${type}:${n}`, type, level, label: `${spec.label} ${n}`, options: opts.length ? opts : list, counted: true });
+        out.push({ key: `class-choice:${type}:${n}`, type, level, label: `${spec.label} ${n}`, options: opts.length ? opts : list, counted: true, ...step3.tier ? { tier: step3.tier } : {} });
       }
     }
   }
@@ -2839,6 +3050,154 @@ var SUBCLASS_GRANTS = {
   ...given("Sparkling Targe", { "hybrid-study:hybrid-study-3": [839] })
 };
 var SUBCLASS_CLASS_DC = { "way:way-5": "int", "way:way-11": "int" };
+
+// src/modules/character-builder/engine/backgroundData.ts
+var featUuid = (name) => `Compendium.pf2e.feats-srd.Item.${name}`;
+var pick = (flag, values) => ({ key: "ChoiceSet", flag, choices: values.map((value) => ({ value, label: loreLabel(value) })) });
+var FLAG = /\{item\|flags\.system\.rulesselections\.([a-z0-9_]+)(?:\.([a-z]+))?\}/i;
+var loreLabel = (slug) => slug.split("-").map((w) => w === "of" ? w : w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+var trains = (flag) => ({ key: "ActiveEffectLike", mode: "upgrade", path: `system.skills.{item|flags.system.rulesSelections.${flag}}.rank`, value: 1 });
+var PLANES = ["air", "earth", "fire", "metal", "water", "wood"];
+var planeLores = PLANES.map((p) => `plane-of-${p}-lore`);
+var EXTRA = {
+  // Saber fixo, um entre dois ou três, ou livre, que o catálogo deixou só em aviso. Player Core pp. 86–87 (Guard, Noble); Player Core 2
+  // pp. 50–51 (Pilgrim, Squire); Guns & Gears Remastered pg. 123; Agents of Edgewatch Player's Guide pp. 6–9; Rage of Elements pp. 44–45;
+  // Rival Academies pp. 22–23; Pathfinder Society Year 4 Rule Updates; Hell's Destiny Player's Guide pp. 8–9; Sky King's Tomb Player's Guide pg. 12.
+  ...Object.fromEntries(Object.entries({
+    427: ["legal", "warfare"],
+    435: ["genealogy", "heraldry"],
+    460: ["heraldry", "warfare"],
+    274: ["engineering", "mining"],
+    48: ["darklands", "desert", "jungle"],
+    163: ["guild", "heraldry", "mercantile"],
+    190: ["legal", "underworld"],
+    192: ["labor", "underworld"],
+    193: ["sailing", "hunting"],
+    198: ["gladiatorial", "genealogy"],
+    354: ["genie", "sarenrae"],
+    383: PLANES.map((p) => `plane-of-${p}`),
+    385: PLANES.map((p) => `plane-of-${p}`),
+    389: ["accounting", "underworld"],
+    643: ["cheliax", "legal"],
+    645: ["devil", "hellknight"],
+    644: ["sailing", "warfare"],
+    689: ["netherworld", "nidal"]
+  }).map(([id, lores]) => [`background-${id}`, { clear: true, rules: [pick("lore", lores.map((l) => `${l}-lore`)), trains("lore")] }])),
+  ...Object.fromEntries(Object.entries({
+    352: ["society", "Legal Lore"],
+    654: ["religion", "Azlant Lore"],
+    351: ["thievery", "Underworld Lore"],
+    350: ["crafting", "Engineering Lore"],
+    208: ["crafting", "Mining Lore", "Engineering Lore"],
+    390: ["Cave Lore"],
+    220: ["Axis Lore", "Gladiatorial Lore", "Goka Lore"]
+  }).map(([id, skills]) => [`background-${id}`, { clear: true, skills }])),
+  ...Object.fromEntries([191, 226, 279, 353, 355, 454, 483, 486, 491, 492, 493, 494, 495, 496, 497, 498, 499].map((id) => [`background-${id}`, { clear: true, lores: 1 }])),
+  "background-196": { clear: true, lores: 1, languages: 1 },
+  "background-245": { clear: true, lores: 3 },
+  // Secrets of Magic pg. 31
+  "background-404": { skills: [] },
+  // Rusthenge pg. 61: a perícia é só a escolhida
+  "background-479": { skills: ["Cooking Lore"], rules: [pick("skill", ["crafting", "society"]), trains("skill")] },
+  // Tian Xia Character Guide pg. 11
+  // Hell's Destiny Player's Guide pg. 8: o talento segue a perícia escolhida.
+  "background-641": { clear: true, feats: [], rules: [pick("lore", ["cheliax-lore", "engineering-lore"]), trains("lore")] },
+  // Child of Notoriety (Sky King's Tomb Player's Guide pg. 12) e Brevic Noble (Kingmaker Adventure Path pg. 12): o Saber segue a escolha.
+  "background-387": { loreBy: { diplomacy: "genealogy", intimidation: "underworld" } },
+  "background-338": { loreBy: { garess: "architecture", lebeda: "mercantile", lodovka: "fishing", medvyed: "hunting", orlovsky: "brevoy", surtova: "politics" } },
+  "background-66": { feats: ["Terrain Stalker"] },
+  // World Guide pg. 46
+  "background-153": { feats: ["Combat Climber"] },
+  "background-155": { feats: ["Arcane Sense"] },
+  "background-156": { feats: ["Recognize Spell"] },
+  // Organized Play Foundation
+  "background-159": { feats: ["Group Coercion"] },
+  "background-161": { clear: true, feats: ["Cat Fall"], rules: [pick("lore", ["elemental-lords-lore", ...planeLores]), trains("lore")] },
+  // Sally Guard Neophyte (Agents of Edgewatch Player's Guide pg. 8): "trained in the Nature skill and your choice of Hunting Lore or Stabling Lore".
+  "background-197": {
+    skills: ["nature"],
+    rules: [pick("lore", ["hunting-lore", "stabling-lore"]), trains("lore")],
+    note: tr("voc\xEA come\xE7a com um cavalo de montaria, meia-armadura, espada longa e lan\xE7a de m\xE1 qualidade (shoddy); adicione-os no Equipamento.", "you start with a riding horse and shoddy half plate, longsword and lance; add them in Equipment.")
+  },
+  "background-265": { feats: ["Battle Medicine"] },
+  "background-272": { feats: ["Terrain Stalker"] },
+  // Guns & Gears Remastered pp. 47 e 122
+  // Scion of Slayers (Book of the Dead pg. 16) e Tyrant Witness (Knights of Lastwall pg. 73): disrupt undead, hoje vitality lash.
+  "background-307": { innate: [{ uses: 0, cantrip: true, tradition: "divine", attribute: "int", spells: ["spell-1744"] }] },
+  "background-317": { innate: [{ uses: 0, cantrip: true, tradition: "divine", spells: ["spell-1744"] }] },
+  "background-328": { innate: [{ uses: 1, tradition: "divine", spells: ["spell-1445"] }], note: tr("augury \xE9 uma vez por semana, e n\xE3o por dia (Travel Guide pg. 122).", "augury is once per week, not per day (Travel Guide pg. 122).") },
+  "background-330": { lores: 1, innate: [{ uses: 1, tradition: "occult", spells: ["spell-1566"] }] },
+  "background-339": { feats: ["Haughty Obstinacy"] },
+  // Kingmaker Adventure Path pg. 12
+  // Gold Falls Regular (Pathfinder Society Year 4 Rule Updates): o catálogo traz Acrobatics no lugar de Performance.
+  "background-356": { skills: ["performance"], feats: ["Impressive Performance"], rules: [pick("lore", ["cooking-lore", "volcano-lore"]), trains("lore")] },
+  "background-372": { innate: [{ uses: 0, choose: 1, cantrip: true, tradition: "occult", list: { tradition: "occult", cantrip: true } }] },
+  // Pathfinder #192 pg. 67
+  // Concordance Researcher (Rage of Elements pg. 44): "trained in four of the following".
+  "background-382": { rules: [1, 2, 3, 4].flatMap((n) => [pick(`lore${n}`, planeLores), trains(`lore${n}`)]) },
+  "background-384": { rules: [pick("plane", PLANES)] },
+  // ver `PLANE_CANTRIPS`
+  "background-388": { feats: ["Multilingual"] },
+  // Sky King's Tomb Player's Guide pg. 12
+  "background-391": { skills: ["occultism", "Dwarven Pantheon Lore"] },
+  "background-392": { skills: ["Dwarf Lore"], rules: [
+    { key: "ChoiceSet", flag: "skill", choices: [
+      { value: { feat: featUuid("Impressive Performance"), skill: "performance" } },
+      { value: { feat: featUuid("Dubious Knowledge"), skill: "society" } }
+    ] },
+    { ...trains("skill"), path: "system.skills.{item|flags.system.rulesSelections.skill.skill}.rank" },
+    { key: "GrantItem", uuid: "{item|flags.system.rulesSelections.skill.feat}" }
+  ] },
+  "background-464": { innate: [{ uses: 0, cantrip: true, tradition: "divine", spells: ["spell-1549"] }] },
+  // Player Core 2 pg. 52
+  "background-469": { feats: ["Diehard", "Additional Lore"], note: tr("o Additional Lore \xE9 para Boneyard Lore (Player Core 2 pg. 53).", "the Additional Lore is for Boneyard Lore (Player Core 2 pg. 53).") },
+  "background-485": { lores: 2, note: tr("longe do rival voc\xEA tem o Diehard, que n\xE3o entra na lista de talentos (Tian Xia Character Guide pg. 12).", "away from your rival you have Diehard, which isn't added to the feat list (Tian Xia Character Guide pg. 12).") },
+  "background-488": {
+    skills: ["athletics", "Kaiju Lore"],
+    rules: [{ key: "ChoiceSet", flag: "feat", choices: { itemType: "feat", filter: ["item:category:skill", "item:level:1"] } }],
+    note: tr("o talento de per\xEDcia \xE0 escolha tem de ser de Atletismo (Tian Xia Character Guide pg. 13).", "the skill feat of your choice must be an Athletics one (Tian Xia Character Guide pg. 13).")
+  },
+  "background-504": { feats: ["No Cause for Alarm"] },
+  // Wardens of Wildwood Player's Guide pg. 8
+  "background-516": { clear: true, skills: ["society", "Orc Pantheon Lore"] },
+  // Triumph of the Tusk Player's Guide pg. 10
+  "background-530": { innate: [{ uses: 0, cantrip: true, tradition: "arcane", spells: ["spell-2008"] }] },
+  // Shades of Blood Player's Guide pg. 10
+  "background-707": { innate: [{ uses: 1, tradition: "occult", spells: ["spell-1653"] }] }
+  // Feybound pg. 89
+};
+var PLANE_CANTRIPS = { air: "spell-1994", earth: "spell-2021", fire: "spell-1565", metal: "spell-1375", water: "spell-2031", wood: "spell-1409" };
+var SIGNS = {
+  "background-332": { tradition: "occult", signs: {
+    "The Thrush": ["dex", "spell-1528", 0],
+    "The Lantern Bearer": ["wis", "spell-1585", 0],
+    "The Newlyweds": ["cha", "spell-1463", 1],
+    "The Bridge": ["con", "spell-1517", 1, "w"],
+    "The Daughter": ["cha", "spell-1549", 0],
+    "The Rider": ["str", "spell-1594", 1, "w"],
+    "The Patriarch": ["str", "spell-1582", 0],
+    "The Wagon": ["con", "spell-1711", 1, "w"],
+    "The Pack": ["dex", "spell-1680", 1, "w"],
+    "The Mother": ["wis", "spell-1469", 1, "w"],
+    "The Star Gazer": ["int", "spell-1709", 1, "w"],
+    "The Stranger": ["cha", "spell-1598", 0],
+    "The Follower": ["int", "spell-1689", 0]
+  } },
+  "background-490": { tradition: "divine", signs: {
+    "The Underworld Dragon": ["int", "spell-1565", 0],
+    "The Swordswoman": ["dex", "spell-1994", 0],
+    "The Sea Dragon": ["con", "spell-1755", 1, "w"],
+    "The Swallow": ["dex", "spell-1580", 1],
+    "The Ox": ["str", "spell-1442", 1],
+    "The Sovereign Dragon": ["cha", "spell-1470", 1],
+    "The Ogre": ["str", "spell-1524", 1],
+    "The Forest Dragon": ["wis", "spell-1713", 0],
+    "The Blossom": ["cha", "spell-1500", 1],
+    "The Dog": ["con", "spell-1469", 1, "w"],
+    "The Sky Dragon": ["int", "spell-1451", 1],
+    "The Archer": ["dex", "spell-1709", 1]
+  } }
+};
 
 // src/modules/character-builder/engine/types.ts
 var ATTRIBUTES = ["str", "dex", "con", "int", "wis", "cha"];
@@ -3056,7 +3415,20 @@ function compileSkills(state, background, cls, intMod1, intGains, skillIncreaseL
   const featTrainUpTo = (level) => {
     while (pendingFeatTraining.length && pendingFeatTraining[0].level <= level) {
       const t = pendingFeatTraining.shift();
-      if (!t.free && get(t.ref) === 0) set(t.ref, 1);
+      if (t.exact) {
+        const need = t.raiseTo ? 1 : 0;
+        if (get(t.ref) === need) set(t.ref, need + 1);
+        else warnings.push({ code: "SKILL_TRAIN_WASTED", level: "warn", ref: t.exact, message: need ? tr(`${t.source}: ${t.ref.replace(/^\w+:/, "")} precisa estar treinada, e s\xF3 treinada, para subir a perita.`, `${t.source}: ${t.ref.replace(/^\w+:/, "")} must be trained, and only trained, to become expert.`) : tr(`${t.source}: ${t.ref.replace(/^\w+:/, "")} j\xE1 estava treinada; escolha uma per\xEDcia nova.`, `${t.source}: ${t.ref.replace(/^\w+:/, "")} was already trained; choose a new skill.`) });
+      } else if (t.raiseTo && get(t.ref) < t.raiseTo) set(t.ref, t.raiseTo);
+      else if (t.swapKey && t.swapLore && get(t.ref) > 0) {
+        const top = t.raiseTo ?? 1;
+        const chosen = choiceSkills(state, t.swapKey).filter((ref) => ref.startsWith("lore:")).slice(0, 1);
+        slots.push({ key: t.swapKey, label: tr(`${t.source}: outro Lore (Warfare Lore j\xE1 tem o rank)`, `${t.source}: another Lore (Warfare Lore already has the rank)`), level: t.level, count: 1, options: [], loreOnly: true, kind: "train", chosen });
+        for (const ref of chosen) {
+          if (get(ref) >= top) warnings.push({ code: "SKILL_TRAIN_WASTED", level: "warn", ref: t.swapKey, message: tr(`${t.source}: o Lore ${loreName(ref)} j\xE1 tem esse rank; escolha outro.`, `${t.source}: ${loreName(ref)} Lore already has that rank; choose another.`) });
+          else set(ref, get(ref) + 1);
+        }
+      } else if (!t.free && get(t.ref) === 0) set(t.ref, 1);
       else if (t.expertIfTrained && get(t.ref) === 1) set(t.ref, 2);
       else if (t.swapKey && t.oneOf?.some((ref) => get(ref) === 0)) {
         const left = t.oneOf.filter((ref) => get(ref) === 0).map((ref) => ref.replace(/^\w+:/, "")).join(", ");
@@ -3087,6 +3459,7 @@ function compileSkills(state, background, cls, intMod1, intGains, skillIncreaseL
   for (const t of masteries) for (const [from, name] of [[2, tr("de perito a mestre", "from expert to master")], [1, tr("de treinado a perito", "from trained to expert")]]) {
     increases.push({ level: t.level, key: `${t.mastery}/choice:mastery-${from}`, label: `${t.source}: ${name}`, options: t.masteryOptions ?? [], from });
   }
+  if (cls?.name === "Commander" || warfareLore) increases.unshift(...[3, 7, 15].map((level) => ({ level, key: "auto:lore:warfare", label: "Warfare Lore", options: ["lore:warfare"], auto: true })));
   increases.sort((a, b) => a.level - b.level);
   for (const { level, key, label, options, loreOnly, auto, from } of increases) {
     if (level > state.level) break;
@@ -3176,14 +3549,18 @@ var METHODOLOGY_SKILLS = { "alchemical sciences": "crafting", "forensic medicine
 var subclassSkill = (entry2) => entry2?.type === "druidic-order" ? ORDER_SKILLS[entry2.name.toLowerCase()] : entry2?.type === "methodology" ? METHODOLOGY_SKILLS[entry2.name.toLowerCase()] : void 0;
 var EMPIRICISM = /* @__PURE__ */ new Set(["methodology:methodology-6", "methodology:methodology-2"]);
 var INT_SKILLS = ["skill:arcana", "skill:crafting", "skill:occultism", "skill:society"];
-var FEAT_LORES = { "additional lore": { increases: [3, 7, 15] } };
+var FEAT_LORES = {
+  "additional lore": { increases: [3, 7, 15] },
+  // "You gain the Additional Lore feat for a topic the spirit knew in life" (Final Union, Impossible Magic pg. 41).
+  "final union": { increases: [3, 7, 15] }
+};
 var featLoreGrant = (feat) => FEAT_LORES[feat.name.toLowerCase()];
-var backgroundLoreGrant = (background) => background ? BACKGROUND_LORES[background.name.toLowerCase()] : void 0;
+var backgroundLoreGrant = (background) => background && (BACKGROUND_LORES[background.name.toLowerCase()] ?? (EXTRA[background.aon?.id]?.lores ? { lores: EXTRA[background.aon.id].lores, increases: [] } : void 0));
 function backgroundSkillOptions(background) {
   const rules = background?.rules ?? [];
   const set = rules.find((r) => r.key === "ChoiceSet" && r.flag === "skill" && Array.isArray(r.choices));
-  const trains = rules.some((r) => r.key === "ActiveEffectLike" && r.mode === "upgrade" && r.value === 1 && r.path === "system.skills.{item|flags.system.rulesSelections.skill}.rank");
-  if (!set || !trains) return void 0;
+  const trains2 = rules.some((r) => r.key === "ActiveEffectLike" && r.mode === "upgrade" && r.value === 1 && r.path === "system.skills.{item|flags.system.rulesSelections.skill}.rank");
+  if (!set || !trains2) return void 0;
   const options = set.choices.map((c) => typeof c.value === "string" && SKILL_SET.has(c.value) ? `skill:${c.value}` : "").filter(Boolean);
   return options.length ? options : void 0;
 }
@@ -3691,8 +4068,8 @@ var FEATURE_SLOTS = [
 ];
 var ULTIMATE_FLEXIBILITY = /* @__PURE__ */ new Set(["feat:feat-4858", "feat:feat-1732", "feat:feat-1171"]);
 function flexibilitySlots(choices) {
-  const pick = choices["class-feat-20"];
-  return pick && "id" in pick && ULTIMATE_FLEXIBILITY.has(pick.id) ? [{ key: "flexibility-feat-20", kind: "class", level: 20, maxLevel: 18, trait: "fighter", label: "Ultimate Flexibility" }] : [];
+  const pick2 = choices["class-feat-20"];
+  return pick2 && "id" in pick2 && ULTIMATE_FLEXIBILITY.has(pick2.id) ? [{ key: "flexibility-feat-20", kind: "class", level: 20, maxLevel: 18, trait: "fighter", label: "Ultimate Flexibility" }] : [];
 }
 var isDailySlot = (key) => /^flexibility-feat-\d+$/.test(key);
 function variantFlags(state, mesa) {
@@ -3988,319 +4365,6 @@ function compileAttributes(state, ancestry, background, cls, pending, warnings) 
 }
 var attributeScore = (mod, partial) => 10 + 2 * mod + (partial ? 1 : 0);
 
-// src/modules/character-builder/engine/ancestryAccess.ts
-var VERSATILE_PARENT = { aiuvarin: "Elf", dromaar: "Orc", "half-elf": "Elf", "half-orc": "Orc" };
-var versatileParent = (heritage) => heritage ? VERSATILE_PARENT[heritage.toLowerCase()] : void 0;
-function adoptedAncestries(state, ancestry) {
-  return Object.entries(state.choices).flatMap(([key, v]) => /\/choice:ancestry$/.test(key) && v && "id" in v ? [ancestry(v.id)?.name] : []).filter((n) => !!n);
-}
-
-// src/modules/character-builder/engine/favoredWeapon.ts
-var DEADLY_SIMPLICITY = "feat:feat-4642";
-var DEADLY_SIMPLICITY_IDS = /* @__PURE__ */ new Set([DEADLY_SIMPLICITY, "feat:feat-264"]);
-var isDeadlySimplicity = (id) => DEADLY_SIMPLICITY_IDS.has(id);
-var SIMPLICITY_GRANTS = {
-  "doctrine:doctrine-5": { className: "Cleric", source: "Warpriest (Player Core pg. 112)" },
-  "doctrine:doctrine-3": { className: "Cleric", source: "Warpriest (Core Rulebook pg. 120)" },
-  [BATTLE_CREED]: { className: "Cleric", source: "Battle Creed (Divine Mysteries pg. 272)" },
-  [VINDICATION]: { className: "Ranger", source: "Vindicator (War of Immortals pg. 64)", smallUnarmed: true }
-};
-var NATURAL_ATTACK = /^(claws?|fangs?|jaws?|nails|tail)$/i;
-function favoredWeapons(state, rules) {
-  const listed2 = rules.get(state.origin.deity)?.deity?.favoredWeapon;
-  if (listed2) return listed2;
-  const custom = state.origin.deity?.startsWith("custom:") ? state.origin.custom?.deity?.weapon : void 0;
-  return custom ? [custom] : [];
-}
-function favoredCategory(name, rules) {
-  const weapon = rules.byName(name, "weapon")?.item?.weapon;
-  if (weapon?.category) return { category: weapon.category.toLowerCase(), die: weapon.die };
-  return NATURAL_ATTACK.test(name.trim()) ? { category: "unarmed" } : void 0;
-}
-function simplicityApplies(favored, rules, smallUnarmed = false) {
-  const results = favored.map((name) => {
-    const found = favoredCategory(name, rules);
-    if (!found) return "unknown";
-    if (found.category === "simple") return "yes";
-    if (found.category !== "unarmed") return "no";
-    if (!smallUnarmed) return "yes";
-    return found.die ? dieFaces(found.die) < 6 ? "yes" : "no" : "unknown";
-  });
-  return results.includes("yes") ? "yes" : results.includes("unknown") ? "unknown" : "no";
-}
-var dieFaces = (die) => Number(/d(\d+)/.exec(die)?.[1] ?? 0);
-var DIE_STEPS = [4, 6, 8, 10, 12];
-function simplicityDie(die, category) {
-  const at = DIE_STEPS.indexOf(dieFaces(die));
-  if (at < 0 || !["simple", "unarmed"].includes(category)) return die;
-  if (category === "unarmed" && DIE_STEPS[at] < 6) return "d6";
-  return nextDie(die);
-}
-function nextDie(die) {
-  const at = DIE_STEPS.indexOf(dieFaces(die));
-  return at < 0 ? die : `d${DIE_STEPS[Math.min(at + 1, DIE_STEPS.length - 1)]}`;
-}
-
-// src/modules/character-builder/engine/optionChoices.ts
-var ANSWERED = {
-  "feat-5120": "armorTraining",
-  "feat-6409": "armorTraining",
-  "feat-7892": "armorTraining",
-  "feat-6196": "armorTraining",
-  "feat-5897": "featOptions",
-  "feat-5783": "featOptions",
-  "feat-8077": "SPEED_RULES",
-  "feat-8076": "SPEED_RULES",
-  "feat-7175": "exemplarChoices",
-  // Ikon vestida: item novo ou um que já tem (War of Immortals pp. 43–47) não muda nada na ficha.
-  ...Object.fromEntries([1, 3, 8, 12, 16, 18, 21].map((n) => [`ikon-${n}`, "WORN"]))
-};
-var NOT_ASKED = /* @__PURE__ */ new Set(["sanctification", "bloodline-mutation-traits"]);
-var answeredElsewhere = (entry2, rule) => !!ANSWERED[entry2.aon?.id ?? ""] || NOT_ASKED.has(typeof rule.rollOption === "string" ? rule.rollOption : "");
-var SPEED_RULES = {
-  "feat-8076": [{ key: "BaseSpeed", selector: "swim", value: 15 }],
-  "feat-8077": [{ key: "BaseSpeed", selector: "climb", value: 20 }]
-};
-var ANIMAL_ATTACKS = [
-  ["antler", "d6", "piercing", ["finesse"]],
-  ["beak", "d6", "piercing", ["finesse"]],
-  ["claw", "d4", "slashing", ["agile", "finesse"]],
-  ["fangs", "d6", "piercing", ["finesse"]],
-  ["fist", "", "", []],
-  ["horn", "d6", "piercing", ["finesse"]],
-  ["jaws", "d6", "piercing", ["finesse"]],
-  ["tail", "d6", "bludgeoning", ["finesse", "trip"]],
-  ["talon", "d4", "piercing", ["agile", "finesse"]],
-  ["tongue", "d6", "bludgeoning", ["finesse"]],
-  ["wing", "d4", "bludgeoning", ["agile", "finesse"]]
-];
-var ANIMAL_ATTACK_RULES = [
-  { key: "ChoiceSet", flag: "animalAttack", rollOption: "animal-attack", choices: ANIMAL_ATTACKS.map(([value]) => ({ value, label: `PF2E.${value}` })) },
-  ...ANIMAL_ATTACKS.filter(([, die]) => die).map(([slug, die, damageType, traits]) => ({
-    key: "Strike",
-    slug,
-    category: "unarmed",
-    group: "brawling",
-    damage: { base: { die, dice: 1, damageType } },
-    traits: [...traits, "unarmed"],
-    predicate: [`animal-attack:${slug}`]
-  }))
-];
-var camel = (text) => text.toLowerCase().replace(/[^a-z0-9]+([a-z0-9])/g, (_, c) => c.toUpperCase());
-var valueAt = (choices, key) => {
-  const c = choices[key];
-  return c && "value" in c ? c.value : void 0;
-};
-var RANKED = /^([a-z]+)-(?:trained|expert)$/;
-var rankedSkill = (value) => {
-  const name = typeof value === "string" ? RANKED.exec(value)?.[1].replace("imtimidation", "intimidation") : void 0;
-  return name && SKILL_KEYS.includes(name) ? name : void 0;
-};
-var optionValue = (value) => {
-  if (typeof value === "string") return value;
-  const o = value ?? {};
-  return typeof o.slug === "string" ? o.slug : typeof o.constellation === "string" ? o.constellation : void 0;
-};
-function evaluate(p, truth) {
-  const every = (list) => {
-    const r = list.map((x) => evaluate(x, truth));
-    return r.includes(false) ? false : r.includes(null) ? null : true;
-  };
-  if (typeof p === "string") return truth(p);
-  if (Array.isArray(p)) return every(p);
-  const o = p ?? {};
-  if (Array.isArray(o.and)) return every(o.and);
-  if (Array.isArray(o.or)) {
-    const r = o.or.map((x) => evaluate(x, truth));
-    return r.includes(true) ? true : r.includes(null) ? null : false;
-  }
-  if ("not" in o) {
-    const r = evaluate(o.not, truth);
-    return r === null ? null : !r;
-  }
-  return null;
-}
-var RED_MANTIS = "feat:feat-6519";
-function chosenRules(entry2, source, level, scope, origins = /* @__PURE__ */ new Set()) {
-  const aon = entry2.aon?.id ?? "";
-  if (SPEED_RULES[aon]) return SPEED_RULES[aon];
-  if (entry2.id === RED_MANTIS) return ["stealth", "assassin-lore"].map((s) => ({ key: "ActiveEffectLike", mode: "upgrade", path: `system.skills.${s}.rank`, value: 1 }));
-  let rules = source;
-  if (rules.some((r) => typeof r.uuid === "string" && r.uuid.endsWith(".Item.Animal Attack"))) rules = [...rules, ...ANIMAL_ATTACK_RULES];
-  if (aon === "feat-5454") rules = level >= 8 ? rules.filter((r) => r.key === "ChoiceSet").slice(0, 1).map((r) => ({ ...r, predicate: void 0 })) : [];
-  if (!rules.some((r) => r.key === "ChoiceSet")) return rules;
-  const answers = /* @__PURE__ */ new Map();
-  const literal = /* @__PURE__ */ new Map();
-  const out = [];
-  for (const rule of rules) {
-    if (rule.key !== "ChoiceSet") {
-      out.push(rule);
-      continue;
-    }
-    const option = typeof rule.rollOption === "string" ? rule.rollOption : void 0;
-    const own = typeof rule.flag === "string" ? rule.flag : void 0;
-    if (!own && option && origins.has(option)) {
-      answers.set(option, valueAt(scope.choices, `${scope.slot}/choice:${option}`));
-      out.push(rule);
-      continue;
-    }
-    if (!own && answeredElsewhere(entry2, rule) || typeof rule.choices === "string" && !own) {
-      out.push(rule);
-      continue;
-    }
-    const flag = own ?? camel(option ?? entry2.name);
-    const list = Array.isArray(rule.choices) ? rule.choices : void 0;
-    const byHeritage = list?.length && list.every((c) => JSON.stringify(c.predicate ?? "").includes("self:heritage:"));
-    if (byHeritage) {
-      const mine = list.find((c) => evaluate(c.predicate, (t) => t === `self:heritage:${scope.heritage}`) === true)?.value;
-      out.push({ key: "Fixed", flag, value: mine });
-      continue;
-    }
-    const skills = list?.map((c) => rankedSkill(c.value));
-    if (option && skills?.length && skills.every(Boolean)) {
-      const ref = `{item|flags.system.rulesSelections.${flag}`;
-      out.push(
-        { ...rule, flag, predicate: void 0, rollOption: void 0, choices: [...new Set(skills)].map((skill) => ({ value: { skill, rank: 1 } })) },
-        { key: "ActiveEffectLike", mode: "upgrade", path: `system.skills.${ref}.skill}.rank`, value: `${ref}.rank}` }
-      );
-      for (const c of list) literal.set(`${option}:${c.value}`, false);
-      continue;
-    }
-    const picked = valueAt(scope.choices, `${scope.slot}/choice:${flag}`);
-    if (option && typeof rule.choices !== "string") answers.set(option, picked);
-    const taken = new Set(Object.entries(scope.choices).flatMap(([key, c]) => (/\/choice:(\w+)$/.exec(key)?.[1] === flag || key.endsWith("/choice:animalAttack")) && !key.startsWith(`${scope.slot}/choice:`) && "value" in c ? [c.value] : []));
-    const speaker = flag === "centaurSpeaker" ? [...taken][0] : void 0;
-    const refused = (c) => {
-      const value = optionValue(c.value);
-      if (speaker) return value !== speaker;
-      return !!value && taken.has(value) && new RegExp(`\\{"not":"[\\w-]+:${value}"\\}`).test(JSON.stringify(c.predicate ?? ""));
-    };
-    out.push({ ...rule, flag, ...list ? { choices: list.filter((c) => !refused(c)) } : {} });
-    if (list && rules.some((r) => r.key === "RollOption" && r.option === `{item|flags.system.rulesSelections.${flag}}`)) {
-      for (const c of list) if (typeof c.value === "string") literal.set(c.value, c.value === picked);
-    }
-  }
-  const fixed = out.find((r) => r.key === "Fixed");
-  const truth = (strike) => (term2) => {
-    if (literal.has(term2)) return literal.get(term2);
-    const sep = term2.lastIndexOf(":");
-    const option = sep > 0 ? term2.slice(0, sep) : "";
-    if (answers.has(option)) return answers.get(option) === term2.slice(sep + 1);
-    if (strike && option === "self:heritage" && scope.heritage) return term2 === `self:heritage:${scope.heritage}`;
-    if (strike && option === "self:effect") return false;
-    return null;
-  };
-  return out.flatMap((rule) => {
-    if (rule.key === "Fixed") return [];
-    let r = rule;
-    if (fixed && r.key === "Strike") {
-      const value = fixed.value;
-      if (!value) return [];
-      r = JSON.parse(JSON.stringify(r).replace(/\{item\|flags\.system\.rulesSelections\.\w+\.(\w+)\}/g, (raw, field) => value[field] ?? raw));
-    }
-    if (Array.isArray(r.choices)) {
-      const is = truth(false);
-      r = { ...r, choices: r.choices.filter((c) => evaluate(c.predicate ?? [], is) !== false) };
-    }
-    if (!Array.isArray(r.predicate)) return [r];
-    const result = evaluate(r.predicate, truth(r.key === "Strike"));
-    if (result === false) return [];
-    return result ? [{ ...r, predicate: void 0, situational: void 0 }] : [r];
-  });
-}
-var OPTION_LABELS = {
-  darkvision: tr("Vis\xE3o no escuro", "Darkvision"),
-  "greater-darkvision": tr("Vis\xE3o no escuro maior", "Greater darkvision"),
-  echolocation: tr("Ecolocaliza\xE7\xE3o", "Echolocation"),
-  "low-light-vision": tr("Vis\xE3o na penumbra", "Low-light vision"),
-  scent: tr("Faro", "Scent"),
-  tremorsense: tr("Sentido s\xEDsmico", "Tremorsense"),
-  antler: tr("Galhada", "Antler"),
-  beak: tr("Bico", "Beak"),
-  claw: tr("Garra", "Claw"),
-  fangs: tr("Presas", "Fangs"),
-  fist: tr("Punho", "Fist"),
-  horn: tr("Chifre", "Horn"),
-  jaws: tr("Mand\xEDbulas", "Jaws"),
-  tail: tr("Cauda", "Tail"),
-  talon: tr("Garra de ave", "Talon"),
-  tongue: tr("L\xEDngua", "Tongue"),
-  wing: tr("Asa", "Wing"),
-  hoof: tr("Casco", "Hoof"),
-  pincer: tr("Pin\xE7a", "Pincer"),
-  nails: tr("Unhas", "Nails"),
-  teeth: tr("Dentes", "Teeth"),
-  hair: tr("Cabelo", "Hair"),
-  blade: tr("L\xE2mina", "Blade"),
-  spoke: tr("Raio de roda", "Spoke"),
-  wrap: tr("Correia", "Wrap"),
-  rubble: tr("Escombros", "Rubble"),
-  snow: tr("Neve", "Snow"),
-  underbrush: tr("Vegeta\xE7\xE3o rasteira", "Underbrush"),
-  climb: tr("Escalada", "Climb"),
-  swim: tr("Nata\xE7\xE3o", "Swim"),
-  fly: tr("Voo", "Fly"),
-  amphibious: tr("Anf\xEDbio", "Amphibious"),
-  resistance: tr("Resist\xEAncia a energia", "Energy resistance"),
-  aquatic: tr("Aqu\xE1tico (30 p\xE9s; respira s\xF3 na \xE1gua)", "Aquatic (30 feet; breathes only water)"),
-  "water-dwelling": tr("Vive na \xE1gua (20 p\xE9s; prende o f\xF4lego)", "Water-dwelling (20 feet; holds breath)"),
-  faithspeaker: "Faithspeaker",
-  greenspeaker: "Greenspeaker",
-  // i18n-ok
-  holy: tr("Sagrado", "Holy"),
-  unholy: tr("Profano", "Unholy"),
-  splash: tr("Dano de respingo", "Splash damage"),
-  persistent: tr("Dano persistente", "Persistent damage"),
-  acid: tr("\xC1cido", "Acid"),
-  cold: tr("Frio", "Cold"),
-  electricity: tr("Eletricidade", "Electricity"),
-  fire: tr("Fogo", "Fire"),
-  sonic: tr("S\xF4nico", "Sonic"),
-  void: tr("Vazio", "Void"),
-  poison: tr("Veneno", "Poison"),
-  "burning-sun": "Burning Sun (Diplomacy)",
-  "deaths-head": "Death's Head (Survival)",
-  "defiled-corpse": "Defiled Corpse (Religion)",
-  "empty-hand": "Empty Hand (Intimidation)",
-  // i18n-ok
-  "feature:dynamo:manual-power": tr("Manual, potente (1d8, shove)", "Manual, power (1d8, shove)"),
-  "feature:dynamo:automatic-power": tr("Autom\xE1tico, potente (1d6, shove)", "Automatic, power (1d6, shove)"),
-  "feature:dynamo:manual-percussive": tr("Manual, percussivo (1d6, agile, finesse)", "Manual, percussive (1d6, agile, finesse)"),
-  "feature:dynamo:automatic-percussive": tr("Autom\xE1tico, percussivo", "Automatic, percussive")
-};
-var words = (slug) => slug.split(/[-_ ]/).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
-function optionLabel(value, label) {
-  if (typeof label === "string" && !label.startsWith("PF2E.")) return label;
-  return OPTION_LABELS[value] ?? (/^[a-z]+(-[a-z]+)+$/.test(value) ? words(value) : typeof label === "string" ? label : value);
-}
-var ATTACK_NAMES = { "razortooth-jaws": "Jaws", "slag-may-claw": "Claw", "sprites-spark": "Spark", nails: "Nails" };
-var attackName = (rule, entry2) => {
-  const key = typeof rule.slug === "string" ? rule.slug : typeof rule.baseType === "string" ? rule.baseType : void 0;
-  if (key) return ATTACK_NAMES[key] ?? words(key);
-  const label = typeof rule.label === "string" ? rule.label.split(".").pop() : "";
-  return /^(|Label|StrikeLabel)$/.test(label) ? entry2.name.replace(/ Dedication$/, "") : label.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, (c) => c.toUpperCase());
-};
-var traitText = (slug) => {
-  const [head, ...rest] = slug.split("-");
-  return [words(head), ...rest.map((r) => /^d\d/.test(r) ? r : r.toUpperCase())].join(" ");
-};
-function naturalAttack(rule, entry2) {
-  const base2 = rule.damage?.base;
-  if (rule.key !== "Strike" || rule.fist || rule.predicate || typeof base2?.die !== "string" || base2.dice !== 1 || typeof base2.damageType !== "string") return null;
-  const traits = (Array.isArray(rule.traits) ? rule.traits : []).map(traitText);
-  const name = attackName(rule, entry2);
-  const range = rule.range?.increment;
-  return {
-    name: name === entry2.name ? name : `${name} (${entry2.name})`,
-    source: entry2,
-    die: base2.die,
-    damageType: words(base2.damageType),
-    traits: traits.includes("Unarmed") ? traits : [...traits, "Unarmed"],
-    group: typeof rule.group === "string" ? words(rule.group) : "",
-    ...typeof range === "number" ? { range } : {}
-  };
-}
-
 // src/modules/character-builder/engine/bloodlineGifts.ts
 var BLOODLINE_VARIABLE = {
   "bloodline-24": { flag: "elementalBloodline", byChoice: {
@@ -4573,7 +4637,20 @@ var esoteric = ({ rank, minLevel }, i) => ({
   ...minLevel ? { minLevel } : {},
   ...i ? { sameTradition: true } : {}
 });
+var runic = (traditionRank, spells, over = {}) => ({
+  uses: 1,
+  spells,
+  halfLevel: true,
+  traditionRank,
+  list: { traditions: ["arcane", "divine", "occult", "primal"] },
+  ...over
+});
 var INNATE_SUPPLEMENT = {
+  // Backup Runic Enhancement (Impossible Magic pg. 47): sigil à vontade e runic body ou runic weapon uma vez por dia.
+  "feat-9168": [runic(1, ["spell-1657", "spell-1658"], { choose: 1 }), runic(1, ["spell-1673"], { uses: 0, cantrip: true, sameTradition: true })],
+  // Writing on the Wall (pg. 49), embed message; Maze of Runes (pg. 53), quandary.
+  "feat-9186": [runic(2, ["spell-1511"])],
+  "feat-9211": [runic(4, ["spell-1644"])],
   // Born of Elements (Tian Xia Character Guide pg. 84): "Choose electric arc, frostbite, ignition, needle darts, timber,
   // scatter scree, slashing gust, or spout. You can cast this spell as an innate primal cantrip at will."
   "heritage-414": [{
@@ -4713,6 +4790,152 @@ var BARD_NOTES = {
     "your animal companion becomes trained in Performance (expert if already trained); its stat block does not show it (Howl of the Wild pg. 65)."
   )
 };
+
+// src/modules/character-builder/engine/necromancer.ts
+var upTo3 = (steps2, level) => steps2.filter((l) => level >= l).length;
+var UNDEAD_LORE = "lore:undead";
+var undeadLoreRank = (level) => 1 + upTo3([3, 7, 15], level);
+var METHODS = ["puppeteer", "reaper"];
+var FASCINATIONS = ["blood", "bone", "flesh", "spirit"];
+function necromancerPrereq(lower2, className, has2) {
+  const own = className === "Necromancer";
+  if (lower2 === "mastery of life and death") return own;
+  const wanted = /^(puppeteer|reaper) fatal method$|^(blood|bone|flesh|spirit) grim fascination$/.exec(lower2);
+  if (!wanted) return void 0;
+  if (!own) return false;
+  if (has2.has(wanted[1] ?? wanted[2])) return true;
+  return (wanted[1] ? METHODS : FASCINATIONS).some((n) => has2.has(n)) ? false : null;
+}
+var deadSanctification = (has2) => has2.has("the hallowed dead") ? "holy" : has2.has("the unholy dead") ? "unholy" : void 0;
+var REINFORCED_SKELETON = "feat:feat-9141";
+var CONJURER = "feat-9118";
+var EXPANDED = "feat-9132";
+var RESURRECTION = "feat-9150";
+var DIRGE_FEATS = {
+  // "You learn the summon undead spell" (Conjurer of Corpses, pg. 36).
+  [CONJURER]: [["spell:spell-1706", 1]],
+  // Grisly Growths, e "as soon as you gain the ability to cast necromancer spells of that rank" Execute, Desiccate e Massacre
+  // (Expanded Necromancy, pg. 37).
+  [EXPANDED]: [["spell:spell-1998", 5], ["spell:spell-1519", 7], ["spell:spell-1484", 8], ["spell:spell-1596", 9]],
+  // "You add raise dead to your dirge and can cast it as an occult spell" (Unholy Resurrection, pg. 39).
+  [RESURRECTION]: [["spell:spell-1645", 6]]
+};
+var dirgeSpells = (taken, perDay, own) => taken.flatMap((feat) => (DIRGE_FEATS[feat.id] ?? []).filter(([id, rank]) => (perDay[rank] ?? 0) > 0 && !(feat.id === CONJURER && own.has(id))).map(([id, rank]) => ({ id, rank, from: feat.name })));
+function addDirgeSlots(taken, perDay) {
+  const top = perDay.reduce((high, n, rank) => rank > 0 && rank < 10 && n > 0 ? rank : high, 0);
+  for (const id of [CONJURER, RESURRECTION]) if (top && taken.has(id)) perDay[top]++;
+}
+var NECROMANCER_NOTES = {
+  "feat:feat-9105": tr(
+    "voc\xEA aprende o ritual Create Undead e o lan\xE7a sem conjurador secund\xE1rio; marque-o nos rituais da aba Magias (Impossible Magic pg. 35).",
+    "you learn the Create Undead ritual and cast it without a secondary caster; mark it under rituals on the Spells tab (Impossible Magic pg. 35)."
+  ),
+  "feat:feat-9109": tr(
+    "cada thrall que voc\xEA cria ganha escalada ou nata\xE7\xE3o (ou voo, do 8\xBA n\xEDvel em diante), igual ao Deslocamento dele (Impossible Magic pg. 35).",
+    "each thrall you create gains a climb or swim Speed (or a fly Speed, from 8th level), equal to its land Speed (Impossible Magic pg. 35)."
+  ),
+  "feat:feat-9110": tr(
+    "a arma de osso n\xE3o entra no invent\xE1rio: +1 striking; +2 striking no 10\xBA, +2 greater striking no 12\xBA, +3 greater striking no 16\xBA e +3 major striking no 19\xBA (Impossible Magic pg. 35).",
+    "the bone weapon is not in the inventory: +1 striking; +2 striking at 10th, +2 greater striking at 12th, +3 greater striking at 16th, and +3 major striking at 19th (Impossible Magic pg. 35)."
+  ),
+  "feat:feat-9118": tr(
+    "Summon Undead j\xE1 est\xE1 no dirge, e o espa\xE7o a mais do rank mais alto (at\xE9 o 9\xBA) j\xE1 entra na conta, mas s\xF3 prepara Summon Undead (Impossible Magic pg. 36).",
+    "Summon Undead is already in your dirge, and the extra slot of your highest rank (up to 9th) is already counted, but it prepares only Summon Undead (Impossible Magic pg. 36)."
+  ),
+  "feat:feat-9129": tr(
+    "ao destruir um thrall, voo de 30 p\xE9s por 1 minuto, uma vez por hora (sem limite de uso nem de dura\xE7\xE3o do 16\xBA n\xEDvel em diante); a ficha n\xE3o lista esse Deslocamento (Impossible Magic pg. 37).",
+    "when you destroy a thrall, fly Speed 30 feet for 1 minute, once per hour (no use or duration limit from 16th level); the sheet does not list this Speed (Impossible Magic pg. 37)."
+  ),
+  "feat:feat-9141": tr(
+    "o +5 de status no Deslocamento j\xE1 entra na conta; ao destruir um thrall ele vira +10 por 1 rodada, e isso se soma em jogo (Impossible Magic pg. 39).",
+    "the +5 status bonus to Speed is already counted; when you destroy a thrall it becomes +10 for 1 round, which you add in play (Impossible Magic pg. 39)."
+  ),
+  "feat:feat-9150": tr(
+    "Raise Dead j\xE1 est\xE1 no dirge, e o espa\xE7o a mais do rank mais alto (at\xE9 o 9\xBA) j\xE1 entra na conta, mas s\xF3 prepara Raise Dead; quem volta ganha o tra\xE7o undead (Impossible Magic pg. 39).",
+    "Raise Dead is already in your dirge, and the extra slot of your highest rank (up to 9th) is already counted, but it prepares only Raise Dead; the returned creature gains the undead trait (Impossible Magic pg. 39)."
+  ),
+  "feat:feat-9162": tr(
+    "voc\xEA est\xE1 sempre sob Bind Heroic Spirit de 10\xBA rank: +2 de status em ataques e salvaguardas; os n\xFAmeros n\xE3o incluem isso, ent\xE3o some-o em jogo (Impossible Magic pp. 41 e 180).",
+    "you are always under a 10th-rank Bind Heroic Spirit: +2 status to attack rolls and saves; the numbers do not include it, so add it in play (Impossible Magic pp. 41 and 180)."
+  )
+};
+function thrallNote({ level, own, has: has2, attack }) {
+  const dice = 1 + upTo3([5, 9, 13, 17], level);
+  const mine = (name) => own && has2.has(name);
+  const holy = deadSanctification(has2);
+  const extra = level >= 10 ? 2 : 1;
+  const speed = mine("bone") ? 20 : 15;
+  const hit = attack >= 0 ? `+${attack}` : `${attack}`;
+  const parts = [
+    own ? tr(
+      "Create Thrall cria 2 thralls, ou 1 que j\xE1 age com Command a Thrall; a quantidade n\xE3o sobe com o n\xEDvel",
+      "Create Thrall makes 2 thralls, or 1 that acts at once with Command a Thrall; the number does not rise with level"
+    ) : tr("uma a\xE7\xE3o, uma vez por turno, cria 1 thrall a at\xE9 30 p\xE9s", "a single action, once per turn, creates 1 thrall within 30 feet"),
+    tr(
+      `cada um dura 1 minuto, tem 1 PV e Deslocamento ${speed} p\xE9s, e o Strike dele \xE9 ${hit} para ${dice}d6${holy ? ` + ${extra} espiritual (${holy})` : ""}`,
+      `each lasts 1 minute, has 1 HP and Speed ${speed} feet, and its Strike is ${hit} for ${dice}d6${holy ? ` + ${extra} spirit (${holy})` : ""}`
+    ),
+    ...mine("puppeteer") ? [tr(
+      "Puppeteer: uma vez por rodada, 1 thrall a mais; Consume Thrall, uma vez por dia com 0 Pontos de Foco, d\xE1 1 ponto s\xF3 para grave spells",
+      "Puppeteer: once per round, 1 more thrall; Consume Thrall, once per day at 0 Focus Points, gives 1 point only for grave spells"
+    )] : [],
+    ...mine("reaper") ? [tr(
+      "Reaper: uma vez por rodada, depois de Create Thrall, um Strike corpo a corpo como a\xE7\xE3o livre contra uma criatura adjacente a um thrall seu",
+      "Reaper: once per round, after Create Thrall, a melee Strike as a free action against a creature adjacent to one of your thralls"
+    )] : [],
+    // Os PV do Blood sobem nos mesmos níveis que os dados do Strike.
+    ...mine("blood") ? [tr(`Blood: voc\xEA recupera ${dice} PV sempre que um thrall seu \xE9 destru\xEDdo`, `Blood: you regain ${dice} HP whenever one of your thralls is destroyed`)] : [],
+    ...mine("flesh") ? [tr("Flesh: o thrall destru\xEDdo pode deixar terreno dif\xEDcil no espa\xE7o dele por 10 minutos", "Flesh: a destroyed thrall can leave difficult terrain in its space for 10 minutes")] : [],
+    ...mine("spirit") ? [tr("Spirit: o Strike dos thralls pode causar dano espiritual ou de vazio", "Spirit: the thralls' Strikes can deal spirit or void damage")] : []
+  ].join("; ");
+  return own ? tr(`Thralls: ${parts} (Impossible Magic pp. 27\u201330 e 181).`, `Thralls: ${parts} (Impossible Magic pp. 27\u201330 and 181).`) : tr(`Thralls: ${parts} (Impossible Magic pp. 27 e 89).`, `Thralls: ${parts} (Impossible Magic pp. 27 and 89).`);
+}
+
+// src/modules/character-builder/engine/favoredWeapon.ts
+var DEADLY_SIMPLICITY = "feat:feat-4642";
+var DEADLY_SIMPLICITY_IDS = /* @__PURE__ */ new Set([DEADLY_SIMPLICITY, "feat:feat-264"]);
+var isDeadlySimplicity = (id) => DEADLY_SIMPLICITY_IDS.has(id);
+var SIMPLICITY_GRANTS = {
+  "doctrine:doctrine-5": { className: "Cleric", source: "Warpriest (Player Core pg. 112)" },
+  "doctrine:doctrine-3": { className: "Cleric", source: "Warpriest (Core Rulebook pg. 120)" },
+  [BATTLE_CREED]: { className: "Cleric", source: "Battle Creed (Divine Mysteries pg. 272)" },
+  [VINDICATION]: { className: "Ranger", source: "Vindicator (War of Immortals pg. 64)", smallUnarmed: true }
+};
+var NATURAL_ATTACK = /^(claws?|fangs?|jaws?|nails|tail)$/i;
+function favoredWeapons(state, rules) {
+  const listed2 = rules.get(state.origin.deity)?.deity?.favoredWeapon;
+  if (listed2) return listed2;
+  const custom = state.origin.deity?.startsWith("custom:") ? state.origin.custom?.deity?.weapon : void 0;
+  return custom ? [custom] : [];
+}
+function favoredCategory(name, rules) {
+  const weapon = rules.byName(name, "weapon")?.item?.weapon;
+  if (weapon?.category) return { category: weapon.category.toLowerCase(), die: weapon.die };
+  return NATURAL_ATTACK.test(name.trim()) ? { category: "unarmed" } : void 0;
+}
+function simplicityApplies(favored, rules, smallUnarmed = false) {
+  const results = favored.map((name) => {
+    const found = favoredCategory(name, rules);
+    if (!found) return "unknown";
+    if (found.category === "simple") return "yes";
+    if (found.category !== "unarmed") return "no";
+    if (!smallUnarmed) return "yes";
+    return found.die ? dieFaces(found.die) < 6 ? "yes" : "no" : "unknown";
+  });
+  return results.includes("yes") ? "yes" : results.includes("unknown") ? "unknown" : "no";
+}
+var dieFaces = (die) => Number(/d(\d+)/.exec(die)?.[1] ?? 0);
+var DIE_STEPS = [4, 6, 8, 10, 12];
+function simplicityDie(die, category) {
+  const at = DIE_STEPS.indexOf(dieFaces(die));
+  if (at < 0 || !["simple", "unarmed"].includes(category)) return die;
+  if (category === "unarmed" && DIE_STEPS[at] < 6) return "d6";
+  return nextDie(die);
+}
+function nextDie(die) {
+  const at = DIE_STEPS.indexOf(dieFaces(die));
+  return at < 0 ? die : `d${DIE_STEPS[Math.min(at + 1, DIE_STEPS.length - 1)]}`;
+}
 
 // src/modules/character-builder/engine/rogue.ts
 var ELDRITCH_TRICKSTER = "racket:racket-4";
@@ -5002,6 +5225,9 @@ function evalOne(raw, ctx) {
   if (ctx.eidolon?.attackTraits && lower2 === "your eidolon has an unarmed attack with the shove or trip trait") {
     return ["shove", "trip"].some((t) => ctx.eidolon.attackTraits.has(t)) ? { text, result: "ok" } : { text, result: "fail", reason: tr("nenhum ataque do eidolon tem Shove ou Trip", "no eidolon attack has shove or trip") };
   }
+  const diacritic = diacriticPrereq(lower2, ctx.has);
+  if (diacritic !== void 0) return diacritic ? { text, result: "ok" } : { text, result: "fail", reason: tr("precisa de uma runa diacr\xEDtica no repert\xF3rio", "needs a diacritic rune in your repertoire") };
+  if (lower2 === TACTICS_REQUIREMENT.toLowerCase() && ctx.tactics !== void 0) return ctx.tactics >= 3 ? { text, result: "ok" } : { text, result: "fail", reason: tr(`voc\xEA prepara ${ctx.tactics} t\xE1tica(s) por dia e o talento pede tr\xEAs (Battlecry! pg. 30)`, `you prepare ${ctx.tactics} tactic(s) a day and the feat asks for three (Battlecry! pg. 30)`) };
   if (/^(harmful font or healing font|healing font or harmful font)$/.test(lower2) && ctx.has.has("divine font")) return { text, result: "ok" };
   const patron = /^(arcane|divine|occult|primal) or (arcane|divine|occult|primal) patron$/.exec(lower2);
   if (patron && ctx.patronTradition) return patron.slice(1).includes(ctx.patronTradition) ? { text, result: "ok" } : { text, result: "fail", reason: tr(`precisa de ${text}`, `needs ${text}`) };
@@ -5066,6 +5292,8 @@ function evalOne(raw, ctx) {
   if (known && ctx.repertoire?.has(known[1])) return { text, result: "ok" };
   const oracle = oraclePrereq(lower2, ctx.className, ctx.has);
   if (oracle !== void 0) return oracle === null ? { text, result: "unknown" } : oracle ? { text, result: "ok" } : { text, result: "fail", reason: tr(`precisa de ${text}`, `needs ${text}`) };
+  const necromancer = necromancerPrereq(lower2, ctx.className, ctx.has);
+  if (necromancer !== void 0) return necromancer === null ? { text, result: "unknown" } : necromancer ? { text, result: "ok" } : { text, result: "fail", reason: tr(`precisa de ${text}`, `needs ${text}`) };
   const heritage = /^(.+?) (heritage|ancestry)$/.exec(lower2);
   if (heritage) {
     const name = heritage[1];
@@ -5157,7 +5385,7 @@ var isRuleElement = (effect) => {
   const head = effect.trim().split(/[:(\s]/)[0];
   return RULE_ELEMENTS.has(head) || /^[A-Z][a-z]+(?:[A-Z][a-z]*)+$/.test(head);
 };
-var silentEffect = (effect) => /^(ActiveEffectLike:(flags\.|system\.attributes\.familiarAbilities|system\.resources\.investiture|system\.skills\.bardic-lore$)|ItemAlteration:name$)/.test(effect.trim());
+var silentEffect = (effect) => /^(ActiveEffectLike:(flags\.|system\.attributes\.familiarAbilities|system\.resources\.investiture|system\.skills\.(bardic|warfare)-lore$)|ItemAlteration:name$)/.test(effect.trim());
 function effectMessage(name, effect) {
   if (isRuleElement(effect)) {
     return tr(
@@ -5189,6 +5417,266 @@ function orphanMessage(key, choice, rules) {
     `${slot}${value ? ` (${value})` : ""} ficou sem vaga: o n\xEDvel, a classe ou uma regra mudou. Descarte, ou volte ao que era para recuperar.`,
     `${slot}${value ? ` (${value})` : ""} no longer has a slot: the level, class or a rule changed. Discard it, or change back to recover it.`
   );
+}
+
+// src/modules/character-builder/engine/optionChoices.ts
+var ANSWERED = {
+  "feat-5120": "armorTraining",
+  "feat-6409": "armorTraining",
+  "feat-7892": "armorTraining",
+  "feat-6196": "armorTraining",
+  "feat-5897": "featOptions",
+  "feat-5783": "featOptions",
+  "feat-8077": "SPEED_RULES",
+  "feat-8076": "SPEED_RULES",
+  "feat-7175": "exemplarChoices",
+  // Ikon vestida: item novo ou um que já tem (War of Immortals pp. 43–47) não muda nada na ficha.
+  ...Object.fromEntries([1, 3, 8, 12, 16, 18, 21].map((n) => [`ikon-${n}`, "WORN"]))
+};
+var NOT_ASKED = /* @__PURE__ */ new Set(["sanctification", "bloodline-mutation-traits"]);
+var answeredElsewhere = (entry2, rule) => !!ANSWERED[entry2.aon?.id ?? ""] || NOT_ASKED.has(typeof rule.rollOption === "string" ? rule.rollOption : "");
+var SPEED_RULES = {
+  "feat-8076": [{ key: "BaseSpeed", selector: "swim", value: 15 }],
+  "feat-8077": [{ key: "BaseSpeed", selector: "climb", value: 20 }]
+};
+var ANIMAL_ATTACKS = [
+  ["antler", "d6", "piercing", ["finesse"]],
+  ["beak", "d6", "piercing", ["finesse"]],
+  ["claw", "d4", "slashing", ["agile", "finesse"]],
+  ["fangs", "d6", "piercing", ["finesse"]],
+  ["fist", "", "", []],
+  ["horn", "d6", "piercing", ["finesse"]],
+  ["jaws", "d6", "piercing", ["finesse"]],
+  ["tail", "d6", "bludgeoning", ["finesse", "trip"]],
+  ["talon", "d4", "piercing", ["agile", "finesse"]],
+  ["tongue", "d6", "bludgeoning", ["finesse"]],
+  ["wing", "d4", "bludgeoning", ["agile", "finesse"]]
+];
+var ANIMAL_ATTACK_RULES = [
+  { key: "ChoiceSet", flag: "animalAttack", rollOption: "animal-attack", choices: ANIMAL_ATTACKS.map(([value]) => ({ value, label: `PF2E.${value}` })) },
+  ...ANIMAL_ATTACKS.filter(([, die]) => die).map(([slug, die, damageType, traits]) => ({
+    key: "Strike",
+    slug,
+    category: "unarmed",
+    group: "brawling",
+    damage: { base: { die, dice: 1, damageType } },
+    traits: [...traits, "unarmed"],
+    predicate: [`animal-attack:${slug}`]
+  }))
+];
+var camel = (text) => text.toLowerCase().replace(/[^a-z0-9]+([a-z0-9])/g, (_, c) => c.toUpperCase());
+var valueAt = (choices, key) => {
+  const c = choices[key];
+  return c && "value" in c ? c.value : void 0;
+};
+var RANKED = /^([a-z]+)-(?:trained|expert)$/;
+var rankedSkill = (value) => {
+  const name = typeof value === "string" ? RANKED.exec(value)?.[1].replace("imtimidation", "intimidation") : void 0;
+  return name && SKILL_KEYS.includes(name) ? name : void 0;
+};
+var optionValue = (value) => {
+  if (typeof value === "string") return value;
+  const o = value ?? {};
+  return typeof o.slug === "string" ? o.slug : typeof o.constellation === "string" ? o.constellation : void 0;
+};
+function evaluate(p, truth) {
+  const every = (list) => {
+    const r = list.map((x) => evaluate(x, truth));
+    return r.includes(false) ? false : r.includes(null) ? null : true;
+  };
+  if (typeof p === "string") return truth(p);
+  if (Array.isArray(p)) return every(p);
+  const o = p ?? {};
+  if (Array.isArray(o.and)) return every(o.and);
+  if (Array.isArray(o.or)) {
+    const r = o.or.map((x) => evaluate(x, truth));
+    return r.includes(true) ? true : r.includes(null) ? null : false;
+  }
+  if ("not" in o) {
+    const r = evaluate(o.not, truth);
+    return r === null ? null : !r;
+  }
+  return null;
+}
+var RED_MANTIS = "feat:feat-6519";
+function chosenRules(entry2, source, level, scope, origins = /* @__PURE__ */ new Set()) {
+  const aon = entry2.aon?.id ?? "";
+  if (SPEED_RULES[aon]) return SPEED_RULES[aon];
+  if (entry2.id === RED_MANTIS) return ["stealth", "assassin-lore"].map((s) => ({ key: "ActiveEffectLike", mode: "upgrade", path: `system.skills.${s}.rank`, value: 1 }));
+  let rules = source;
+  if (rules.some((r) => typeof r.uuid === "string" && r.uuid.endsWith(".Item.Animal Attack"))) rules = [...rules, ...ANIMAL_ATTACK_RULES];
+  if (aon === "feat-5454") rules = level >= 8 ? rules.filter((r) => r.key === "ChoiceSet").slice(0, 1).map((r) => ({ ...r, predicate: void 0 })) : [];
+  if (!rules.some((r) => r.key === "ChoiceSet")) return rules;
+  const answers = /* @__PURE__ */ new Map();
+  const literal = /* @__PURE__ */ new Map();
+  const out = [];
+  for (const rule of rules) {
+    if (rule.key !== "ChoiceSet") {
+      out.push(rule);
+      continue;
+    }
+    const option = typeof rule.rollOption === "string" ? rule.rollOption : void 0;
+    const own = typeof rule.flag === "string" ? rule.flag : void 0;
+    if (!own && option && origins.has(option)) {
+      answers.set(option, valueAt(scope.choices, `${scope.slot}/choice:${option}`));
+      out.push(rule);
+      continue;
+    }
+    if (!own && answeredElsewhere(entry2, rule) || typeof rule.choices === "string" && !own) {
+      out.push(rule);
+      continue;
+    }
+    const flag = own ?? camel(option ?? entry2.name);
+    const list = Array.isArray(rule.choices) ? rule.choices : void 0;
+    const byHeritage = list?.length && list.every((c) => JSON.stringify(c.predicate ?? "").includes("self:heritage:"));
+    if (byHeritage) {
+      const mine = list.find((c) => evaluate(c.predicate, (t) => t === `self:heritage:${scope.heritage}`) === true)?.value;
+      out.push({ key: "Fixed", flag, value: mine });
+      continue;
+    }
+    const skills = list?.map((c) => rankedSkill(c.value));
+    if (option && skills?.length && skills.every(Boolean)) {
+      const ref = `{item|flags.system.rulesSelections.${flag}`;
+      out.push(
+        { ...rule, flag, predicate: void 0, rollOption: void 0, choices: [...new Set(skills)].map((skill) => ({ value: { skill, rank: 1 } })) },
+        { key: "ActiveEffectLike", mode: "upgrade", path: `system.skills.${ref}.skill}.rank`, value: `${ref}.rank}` }
+      );
+      for (const c of list) literal.set(`${option}:${c.value}`, false);
+      continue;
+    }
+    const picked = valueAt(scope.choices, `${scope.slot}/choice:${flag}`);
+    if (option && typeof rule.choices !== "string") answers.set(option, picked);
+    const taken = new Set(Object.entries(scope.choices).flatMap(([key, c]) => (/\/choice:(\w+)$/.exec(key)?.[1] === flag || key.endsWith("/choice:animalAttack")) && !key.startsWith(`${scope.slot}/choice:`) && "value" in c ? [c.value] : []));
+    const speaker = flag === "centaurSpeaker" ? [...taken][0] : void 0;
+    const refused = (c) => {
+      const value = optionValue(c.value);
+      if (speaker) return value !== speaker;
+      return !!value && taken.has(value) && new RegExp(`\\{"not":"[\\w-]+:${value}"\\}`).test(JSON.stringify(c.predicate ?? ""));
+    };
+    out.push({ ...rule, flag, ...list ? { choices: list.filter((c) => !refused(c)) } : {} });
+    if (list && rules.some((r) => r.key === "RollOption" && r.option === `{item|flags.system.rulesSelections.${flag}}`)) {
+      for (const c of list) if (typeof c.value === "string") literal.set(c.value, c.value === picked);
+    }
+  }
+  const fixed = out.find((r) => r.key === "Fixed");
+  const truth = (strike) => (term2) => {
+    if (literal.has(term2)) return literal.get(term2);
+    const sep = term2.lastIndexOf(":");
+    const option = sep > 0 ? term2.slice(0, sep) : "";
+    if (answers.has(option)) return answers.get(option) === term2.slice(sep + 1);
+    if (strike && option === "self:heritage" && scope.heritage) return term2 === `self:heritage:${scope.heritage}`;
+    if (strike && option === "self:effect") return false;
+    return null;
+  };
+  return out.flatMap((rule) => {
+    if (rule.key === "Fixed") return [];
+    let r = rule;
+    if (fixed && r.key === "Strike") {
+      const value = fixed.value;
+      if (!value) return [];
+      r = JSON.parse(JSON.stringify(r).replace(/\{item\|flags\.system\.rulesSelections\.\w+\.(\w+)\}/g, (raw, field) => value[field] ?? raw));
+    }
+    if (Array.isArray(r.choices)) {
+      const is = truth(false);
+      r = { ...r, choices: r.choices.filter((c) => evaluate(c.predicate ?? [], is) !== false) };
+    }
+    if (!Array.isArray(r.predicate)) return [r];
+    const result = evaluate(r.predicate, truth(r.key === "Strike"));
+    if (result === false) return [];
+    return result ? [{ ...r, predicate: void 0, situational: void 0 }] : [r];
+  });
+}
+var OPTION_LABELS = {
+  darkvision: tr("Vis\xE3o no escuro", "Darkvision"),
+  "greater-darkvision": tr("Vis\xE3o no escuro maior", "Greater darkvision"),
+  echolocation: tr("Ecolocaliza\xE7\xE3o", "Echolocation"),
+  "low-light-vision": tr("Vis\xE3o na penumbra", "Low-light vision"),
+  scent: tr("Faro", "Scent"),
+  tremorsense: tr("Sentido s\xEDsmico", "Tremorsense"),
+  antler: tr("Galhada", "Antler"),
+  beak: tr("Bico", "Beak"),
+  claw: tr("Garra", "Claw"),
+  fangs: tr("Presas", "Fangs"),
+  fist: tr("Punho", "Fist"),
+  horn: tr("Chifre", "Horn"),
+  jaws: tr("Mand\xEDbulas", "Jaws"),
+  tail: tr("Cauda", "Tail"),
+  talon: tr("Garra de ave", "Talon"),
+  tongue: tr("L\xEDngua", "Tongue"),
+  wing: tr("Asa", "Wing"),
+  hoof: tr("Casco", "Hoof"),
+  pincer: tr("Pin\xE7a", "Pincer"),
+  nails: tr("Unhas", "Nails"),
+  teeth: tr("Dentes", "Teeth"),
+  hair: tr("Cabelo", "Hair"),
+  blade: tr("L\xE2mina", "Blade"),
+  spoke: tr("Raio de roda", "Spoke"),
+  wrap: tr("Correia", "Wrap"),
+  rubble: tr("Escombros", "Rubble"),
+  snow: tr("Neve", "Snow"),
+  underbrush: tr("Vegeta\xE7\xE3o rasteira", "Underbrush"),
+  climb: tr("Escalada", "Climb"),
+  swim: tr("Nata\xE7\xE3o", "Swim"),
+  fly: tr("Voo", "Fly"),
+  amphibious: tr("Anf\xEDbio", "Amphibious"),
+  resistance: tr("Resist\xEAncia a energia", "Energy resistance"),
+  aquatic: tr("Aqu\xE1tico (30 p\xE9s; respira s\xF3 na \xE1gua)", "Aquatic (30 feet; breathes only water)"),
+  "water-dwelling": tr("Vive na \xE1gua (20 p\xE9s; prende o f\xF4lego)", "Water-dwelling (20 feet; holds breath)"),
+  faithspeaker: "Faithspeaker",
+  greenspeaker: "Greenspeaker",
+  // i18n-ok
+  holy: tr("Sagrado", "Holy"),
+  unholy: tr("Profano", "Unholy"),
+  splash: tr("Dano de respingo", "Splash damage"),
+  persistent: tr("Dano persistente", "Persistent damage"),
+  acid: tr("\xC1cido", "Acid"),
+  cold: tr("Frio", "Cold"),
+  electricity: tr("Eletricidade", "Electricity"),
+  fire: tr("Fogo", "Fire"),
+  sonic: tr("S\xF4nico", "Sonic"),
+  void: tr("Vazio", "Void"),
+  poison: tr("Veneno", "Poison"),
+  "burning-sun": "Burning Sun (Diplomacy)",
+  "deaths-head": "Death's Head (Survival)",
+  "defiled-corpse": "Defiled Corpse (Religion)",
+  "empty-hand": "Empty Hand (Intimidation)",
+  // i18n-ok
+  "feature:dynamo:manual-power": tr("Manual, potente (1d8, shove)", "Manual, power (1d8, shove)"),
+  "feature:dynamo:automatic-power": tr("Autom\xE1tico, potente (1d6, shove)", "Automatic, power (1d6, shove)"),
+  "feature:dynamo:manual-percussive": tr("Manual, percussivo (1d6, agile, finesse)", "Manual, percussive (1d6, agile, finesse)"),
+  "feature:dynamo:automatic-percussive": tr("Autom\xE1tico, percussivo", "Automatic, percussive")
+};
+var words = (slug) => slug.split(/[-_ ]/).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+function optionLabel(value, label) {
+  if (typeof label === "string" && !label.startsWith("PF2E.")) return label;
+  return OPTION_LABELS[value] ?? (/^[a-z]+(-[a-z]+)+$/.test(value) ? words(value) : typeof label === "string" ? label : value);
+}
+var ATTACK_NAMES = { "razortooth-jaws": "Jaws", "slag-may-claw": "Claw", "sprites-spark": "Spark", nails: "Nails" };
+var attackName = (rule, entry2) => {
+  const key = typeof rule.slug === "string" ? rule.slug : typeof rule.baseType === "string" ? rule.baseType : void 0;
+  if (key) return ATTACK_NAMES[key] ?? words(key);
+  const label = typeof rule.label === "string" ? rule.label.split(".").pop() : "";
+  return /^(|Label|StrikeLabel)$/.test(label) ? entry2.name.replace(/ Dedication$/, "") : label.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, (c) => c.toUpperCase());
+};
+var traitText = (slug) => {
+  const [head, ...rest] = slug.split("-");
+  return [words(head), ...rest.map((r) => /^d\d/.test(r) ? r : r.toUpperCase())].join(" ");
+};
+function naturalAttack(rule, entry2) {
+  const base2 = rule.damage?.base;
+  if (rule.key !== "Strike" || rule.fist || rule.predicate || typeof base2?.die !== "string" || base2.dice !== 1 || typeof base2.damageType !== "string") return null;
+  const traits = (Array.isArray(rule.traits) ? rule.traits : []).map(traitText);
+  const name = attackName(rule, entry2);
+  const range2 = rule.range?.increment;
+  return {
+    name: name === entry2.name ? name : `${name} (${entry2.name})`,
+    source: entry2,
+    die: base2.die,
+    damageType: words(base2.damageType),
+    traits: traits.includes("Unarmed") ? traits : [...traits, "Unarmed"],
+    group: typeof rule.group === "string" ? words(rule.group) : "",
+    ...typeof range2 === "number" ? { range: range2 } : {}
+  };
 }
 
 // src/modules/character-builder/engine/exemplar.ts
@@ -5223,13 +5711,6 @@ var EXEMPLAR_NOTES = {
     "your exemplar class DC becomes expert; the Builder keeps a single class DC, your own class's (War of Immortals pg. 57)."
   )
 };
-function preselected(entry2, rule, selections) {
-  if (entry2.type !== "epithet" || !rule.preselectChoices) return void 0;
-  return Object.fromEntries(Object.entries(rule.preselectChoices).flatMap(([flag, raw]) => {
-    const from = /^\{item\|flags\.system\.rulesSelections\.(\w+)\}$/.exec(String(raw))?.[1];
-    return from ? [[flag, selections[from] ?? ""]] : [];
-  }));
-}
 var humbleStrike = (features, category) => features.has("humble strikes") && category === "simple";
 function spiritStriking(features, rank) {
   if (rank < 2 || !features.has("spirit striking")) return null;
@@ -5391,9 +5872,17 @@ var FEAT_SENSES = {
   "feat-7255": "Darkvision",
   // Patron Reborn (War of Immortals pg. 63)
   // Sense Ki (Pathfinder #167 pg. 75): lifesense impreciso de 30 pés.
-  "feat-2730": "Lifesense (imprecise) 30 ft"
+  "feat-2730": "Lifesense (imprecise) 30 ft",
+  // Runesight (Impossible Magic pg. 53): "sense the presence of all rune-bearers within 60 feet as a precise sense".
+  "feat-9213": "Runesight (precise) 60 ft"
 };
 var APPLIED = {
+  "feat:feat-5227": /dying$/,
+  "feat:feat-855": /dying$/,
+  // Toughness (`FEAT_NOTES`)
+  "feat:feat-5130": /rulesSelections$/,
+  "feat:feat-764": /rulesSelections$/,
+  // Canny Acumen (`PATH_CHOICE_GRANTS`)
   "feat:feat-6034": /^FlatModifier:(fortitude|will)/,
   // Peerless Form
   "feat:feat-6214": /^FlatModifier:land-speed/,
@@ -5424,6 +5913,11 @@ var APPLIED = {
   "feat:feat-4998": /^ItemAlteration:traits$/,
   "feat:feat-5003": /^ItemAlteration:traits$/,
   "feat:feat-5018": /^ItemAlteration:traits$/,
+  "feat:feat-7795": /^FlatModifier:medicine$/,
+  "feat:feat-7812": /^ActiveEffectLike:system\.skills/,
+  "feat:feat-7829": /^Aura$/,
+  "feat:feat-7886": /^Aura$/,
+  // `commander.ts`
   "feat:feat-6364": /damage-dice-faces/,
   "feat:feat-9044": /damage-dice-faces/
   // punho em d6 (`D6_FIST`)
@@ -5448,6 +5942,23 @@ var predicateLevel = (predicate) => Math.max(0, ...(Array.isArray(predicate) ? p
   const gte = p && typeof p === "object" ? p.gte : void 0;
   return Array.isArray(gte) && gte[0] === "self:level" && typeof gte[1] === "number" ? gte[1] : 0;
 }));
+function preselected(entry2, rule, selections) {
+  if (entry2.type === "class-feature" || !rule.preselectChoices) return void 0;
+  return Object.fromEntries(Object.entries(rule.preselectChoices).flatMap(([flag, raw]) => {
+    const from = /^\{item\|flags\.system\.rulesSelections\.(\w+)\}$/.exec(String(raw))?.[1];
+    const value = from ? selections[from] ?? (entry2.type === "epithet" ? "" : void 0) : String(raw);
+    return value === void 0 || value.includes("{") ? [] : [[flag, value]];
+  }));
+}
+function answeredFlags(entry2, answered) {
+  const sets = (entry2.rules ?? []).filter((r) => r.key === "ChoiceSet");
+  const given2 = Object.entries(answered ?? {});
+  if (!sets.length || !given2.length) return void 0;
+  const flags = sets.flatMap((r) => typeof r.flag === "string" ? [r.flag] : []);
+  if (!flags.length) return answered;
+  if (flags.length === 1 && given2.length === 1) return { [flags[0]]: given2[0][1] };
+  return Object.fromEntries(given2.filter(([flag]) => flags.includes(flag)));
+}
 var levelReached = (predicate, level) => Array.isArray(predicate) && predicate.length > 0 && predicate.every((p) => predicateLevel([p]) > 0) && predicateLevel(predicate) <= level;
 function rankTarget(path) {
   let m = /^system\.skills\.([a-z-]+)\.rank$/.exec(path);
@@ -5601,6 +6112,8 @@ var ANY_SKILL = [
 ];
 var CHOOSE_EIDOLON = [{ key: "ChoiceSet", flag: "eidolon", choices: { filter: ["item:tag:summoner-eidolon"] } }];
 var DUAL_STUDIES = [...ANY_SKILL, { ...ANY_SKILL[1], value: "ternary(gte(@actor.level,7),2,1)" }];
+var rankUp = (path, value) => ({ key: "ActiveEffectLike", mode: "upgrade", path: `system.proficiencies.${path}.rank`, value });
+var WEAPON_EXPERT = [rankUp("attacks.simple", 2), rankUp("attacks.martial", 2), rankUp("attacks.advanced", 1)];
 var FEAT_SUPPLEMENT = {
   ...EXEMPLAR_RULES,
   // Arcane Evolution e Occult Evolution (Player Core 2 pg. 153): "You become trained in one skill of your choice".
@@ -5615,6 +6128,16 @@ var FEAT_SUPPLEMENT = {
   "feat-6203": ANY_SKILL,
   // Animist Dedication (War of Immortals pg. 56): "Choose a single apparition from those available to the animist".
   "feat-7219": [{ key: "ChoiceSet", flag: "apparition", choices: { filter: ["item:tag:animist-apparition"] } }],
+  // Diverse Weapon Expert (Player Core pg. 219): simples e marciais peritas, avançadas treinadas; Diverse Armor Expert (Core Rulebook
+  // pg. 223): armaduras leves, médias e pesadas e defesa sem armadura peritas.
+  "feat-5086": WEAPON_EXPERT,
+  "feat-714": WEAPON_EXPERT,
+  "feat-693": ["light", "medium", "heavy", "unarmored"].map((k) => rankUp(`defenses.${k}`, 2)),
+  // Ghostly Resistance (Book of the Dead pg. 47): −nível nos PV; resistência a tudo 1, 2 no 10º e 3 no 16º.
+  "feat-3498": [
+    { key: "FlatModifier", selector: "hp-per-level", value: -1 },
+    { key: "Resistance", type: "all-damage", value: "ternary(gte(@actor.level,16),3,ternary(gte(@actor.level,10),2,1))" }
+  ],
   // Master Spotter do arquétipo (Player Core 2 pg. 178): "Your proficiency rank in Perception increases to master".
   "feat-6209": [{ key: "ActiveEffectLike", mode: "upgrade", path: "system.perception.rank", value: 3 }],
   // Underworld Investigator (Player Core 2 pg. 107): "You become trained in Underworld Lore".
@@ -5632,12 +6155,13 @@ var FEAT_SUPPLEMENT = {
   "feat-4338": [{ key: "ChoiceSet", flag: "impulse", choices: { itemType: "feat", filter: ["item:category:class", "item:trait:impulse"] } }],
   // Kineticist Dedication (pg. 57): "You gain the Elemental Blast action", que o Foundry dá pela característica Impulses.
   "feat-4333": [{ key: "GrantItem", uuid: "Compendium.pf2e.actionspf2e.Item.Elemental Blast" }],
+  [COMMANDER_DEDICATION]: DEDICATION_TACTICS,
   // Constant Levitation (Dark Archive Remastered pg. 29): "a constant fly spell"; fly: "a fly Speed equal to its Speed or 20
   // feet, whichever is greater" (Player Core pg. 332).
   "feat-8343": [{ key: "BaseSpeed", selector: "fly", value: "@actor.system.movement.speeds.land.value" }, { key: "BaseSpeed", selector: "fly", value: 20 }]
 };
 function rulesOf(entry2, level, scope) {
-  const rules = catalogRules(entry2, level);
+  const rules = catalogRules(entry2, scope?.takenAt ?? level);
   return scope ? chosenRules(entry2, rules, level, scope, itemOrigins(entry2)) : rules;
 }
 function catalogRules(entry2, level) {
@@ -5664,11 +6188,23 @@ var SPLINTER_FAITH = tr(
   "os quatro dom\xEDnios escolhidos passam a ser os da divindade; o Criador segue oferecendo os originais, ent\xE3o anote os seus (Divine Mysteries pg. 9).",
   "your four chosen domains become your deity\u2019s domains; the Builder still offers the original ones, so note yours (Divine Mysteries pg. 9)."
 );
+var TOUGHNESS = tr(
+  "os PV j\xE1 entram na conta; em jogo, a CD do teste de recupera\xE7\xE3o \xE9 9 + o valor de morrendo (Player Core pg. 263).",
+  "the Hit Points are already counted; in play, your recovery check DC is 9 + your dying value (Player Core pg. 263)."
+);
 var FEAT_NOTES = {
+  "feat:feat-5227": TOUGHNESS,
+  "feat:feat-855": TOUGHNESS,
   ...BARD_NOTES,
   ...EXEMPLAR_NOTES,
   ...SUMMONER_NOTES,
   ...WITCH_NOTES,
+  ...COMMANDER_NOTES,
+  ...NECROMANCER_NOTES,
+  "feat:feat-3498": tr(
+    "a resist\xEAncia n\xE3o vale contra for\xE7a, vitalidade nem arma com a runa ghost touch, e sobe para 2, 4 ou 5 (4\xBA, 10\xBA e 16\xBA) contra fonte n\xE3o m\xE1gica (Book of the Dead pg. 47).",
+    "the resistance does not apply to force, vitality or a weapon with the ghost touch rune, and rises to 2, 4 or 5 (4th, 10th and 16th) against a non-magical source (Book of the Dead pg. 47)."
+  ),
   "feat:feat-477": tr("voc\xEA fala e entende todos os idiomas falados; a lista de idiomas n\xE3o muda (Core Rulebook pg. 165).", "you speak and understand all spoken languages; the language list does not change (Core Rulebook pg. 165)."),
   "feat:feat-6048": tr(
     "voc\xEA fica acelerado (quickened) para sempre, com uma a\xE7\xE3o extra restrita; a Ficha n\xE3o marca isso (Player Core 2 pg. 127).",
@@ -5784,7 +6320,7 @@ function compileFeats(state, slots, rules, ctx, warnings) {
       const name = asked.options.find((o) => o.value === chosen)?.name;
       if (name) has2.add(name.toLowerCase());
     }
-    const rulesNow = rulesOf(entry2, level, { choices: state.choices, slot, heritage: ctx.heritageName && slugOf3(ctx.heritageName) });
+    const rulesNow = rulesOf(entry2, level, { choices: state.choices, slot, takenAt: slotLevel, heritage: ctx.heritageName && slugOf3(ctx.heritageName) });
     for (const rule of rulesNow) {
       if (rule.key === "ChoiceSet" && typeof rule.flag === "string" && rule.flag in answered) continue;
       if (asked && rule.key === "ChoiceSet" && rule.flag === asked.flag) continue;
@@ -5891,6 +6427,15 @@ function compileFeats(state, slots, rules, ctx, warnings) {
             child.filter = parseFilter(spec.filter);
             const cap2 = child.filter?.optionType ? void 0 : kineticChildCap(entry2.aon?.id, slotLevel);
             if (cap2 !== void 0) child.filter.maxLevel = cap2;
+            if (child.filter?.optionType === "tactic") child.filter.tier = featTacticTier(
+              entry2.aon?.id,
+              slotLevel,
+              ctx.className === "Commander",
+              slots.some((s) => {
+                const c = state.choices[s.key];
+                return s.level < slotLevel && c && "id" in c && c.id === entry2.id;
+              })
+            );
           } else continue;
         } else continue;
         const wrong = child.kind === "feat" && !child.filter?.optionType && chosen ? rules.get(chosen) : void 0;
@@ -5938,7 +6483,7 @@ function compileFeats(state, slots, rules, ctx, warnings) {
         const granted = grantedFeat(rule, rules, ctx.missing);
         if (granted && SUBCLASS_DEDICATIONS[entry2.id]?.dedication === granted.id) continue;
         if (entry2.id === BOUNTY_HUNTER_DEDICATION && granted?.id === MONSTER_HUNTER && !hadHuntPrey) continue;
-        if (granted && !has2.has(granted.name.toLowerCase())) take(granted, `${slot}/grant:${granted.aon.id}`, Math.max(slotLevel, from), "granted", depth + 1, false, preselected(entry2, rule, selections));
+        if (granted && !has2.has(granted.name.toLowerCase())) take(granted, `${slot}/grant:${granted.aon.id}`, Math.max(slotLevel, from), "granted", depth + 1, false, answeredFlags(granted, preselected(entry2, rule, selections)));
         continue;
       }
       if (rule.predicate && !(rule.key === "Resistance" && rule.type !== "custom" && levelReached(rule.predicate, level))) continue;
@@ -5949,8 +6494,8 @@ function compileFeats(state, slots, rules, ctx, warnings) {
       }
       if (rule.key === "Sense" && typeof rule.selector === "string") {
         const name = rule.selector.split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ").replace("Low Light", "Low-Light");
-        const range = numeric(rule.range, level);
-        const label = range ? `${name} ${range} ft` : name;
+        const range2 = numeric(rule.range, level);
+        const label = range2 ? `${name} ${range2} ft` : name;
         if (!mods3.senses.some((x) => x.toLowerCase().startsWith(name.toLowerCase()))) mods3.senses.push(label);
         continue;
       }
@@ -6043,7 +6588,7 @@ function compileFeats(state, slots, rules, ctx, warnings) {
     const majors = entry2.id === MAJOR_LESSON ? taken.filter((t) => t.entry.id === entry2.id).length : 0;
     const again = majors ? majorLessonWarning(slot, slotLevel, majors) : void 0;
     if (again) warnings.push(again);
-    taken.push({ slot, level: slotLevel, entry: entry2, kind, prereq, ...limited ? { limited: true } : {} });
+    taken.push({ slot, level: slotLevel, entry: entry2, kind, prereq, ...limited ? { limited: true } : {}, ...answered && Object.keys(answered).length ? { answered } : {} });
     has2.add(entry2.name.toLowerCase());
     const armament = entry2.id === ARMAMENTS ? armamentName(state.choices, slot) : void 0;
     if (armament) has2.add(armament);
@@ -6051,7 +6596,7 @@ function compileFeats(state, slots, rules, ctx, warnings) {
     if (entry2.type === "druidic-order") for (const order of orderNames(entry2.name)) has2.add(order);
     apply(entry2, slot, slotLevel, depth, limited, answered);
   };
-  for (const award of ctx.awarded) if (award.level <= level) take(award.entry, `awarded:${award.entry.aon.id}`, award.level, "granted", 0);
+  for (const award of ctx.awarded) if (award.level <= level) take(award.entry, `awarded:${award.entry.aon.id}`, award.level, "granted", 0, false, award.answered && answeredFlags(award.entry, award.answered));
   const dedications = slots.flatMap((slot) => {
     const raw = state.choices[slot.key];
     const entry2 = raw && "id" in raw ? rules.get(raw.id) : void 0;
@@ -6177,13 +6722,14 @@ function archetypeFamily(rules) {
     return family;
   };
 }
-var SUBCONSCIOUS_FEATS = {
+var REQUIREMENT_FEATS = {
+  ...TACTICS_REQUIREMENTS,
   "feat-8332": "wandering reverie subconscious mind",
   "feat-8333": "emotional acceptance subconscious mind",
   "feat-8334": "precise discipline subconscious mind",
   "feat-8335": "gathered lore subconscious mind"
 };
-var prerequisiteOf = (entry2) => entry2.prerequisites?.text ?? SUBCONSCIOUS_FEATS[entry2.aon?.id ?? ""] ?? apparitionRequirement(entry2.aon?.id);
+var prerequisiteOf = (entry2) => entry2.prerequisites?.text ?? apparitionRequirement(entry2.aon?.id) ?? REQUIREMENT_FEATS[entry2.aon?.id ?? ""];
 var GUARDIAN_AND_ARCHETYPE = /* @__PURE__ */ new Set(["feat-6413", "feat-6266"]);
 var asGuardianFeat = (entry2, slot, className) => GUARDIAN_AND_ARCHETYPE.has(entry2.aon?.id ?? "") && (/^class-feat-\d+$/.test(slot) ? className === "Guardian" : /\/choice:(feat|advancedFeat)$/.test(slot));
 function acquisition(entry2, { prereq, taken }, bypassLock = false, family = archetypeFamily(void 0), slot = "") {
@@ -6191,9 +6737,14 @@ function acquisition(entry2, { prereq, taken }, bypassLock = false, family = arc
   const loremaster = prereq.has.has("loremaster dedication") && entry2.feat?.archetype?.includes("Loremaster");
   const text = loremaster ? prerequisiteOf(entry2)?.split(";").filter((p) => p.trim().toLowerCase() !== "enigma muse").join(";") : prerequisiteOf(entry2);
   const versatile = prereq.has.has("versatile performance") && entry2.traits?.some((t) => /^skill$/i.test(t));
-  const result = evaluatePrereqs(text, versatile ? {
+  const deceptive = prereq.has.has("deceptive tactics") && DIVERSION_FEATS.has(entry2.aon?.id ?? "");
+  const result = evaluatePrereqs(text, versatile || deceptive ? {
     ...prereq,
-    skillRank: (s) => Math.max(prereq.skillRank(s), PERFORMANCE_FOR.has(s) ? prereq.skillRank("performance") : 0)
+    skillRank: (s) => Math.max(
+      prereq.skillRank(s),
+      versatile && PERFORMANCE_FOR.has(s) ? prereq.skillRank("performance") : 0,
+      deceptive && s === "deception" ? prereq.loreRank("warfare") : 0
+    )
   } : prereq);
   if (isDedication(entry2) && !bypassLock) for (const dedication of taken.filter((feat) => isDedication(feat.entry) && feat.entry.id !== entry2.id && !mergedGrant(feat, taken))) {
     const rule = lockRule(dedication.entry);
@@ -6350,6 +6901,166 @@ var RANK_GRANTS = {
   // Ironclad Fortitude (Battlecry! pg. 53): "Your proficiency rank in Fortitude saves increases to master".
   "feat-7898": ["fortitude", 3]
 };
+
+// src/modules/character-builder/engine/background.ts
+var keyOf = (background, flag) => `awarded:${background.aon.id}/choice:${flag}`;
+var skillIn = (value) => {
+  const o = value ?? {};
+  return o.skill ?? o.slug;
+};
+function optionalSkills(entry2) {
+  const flags = (entry2.rules ?? []).flatMap((r) => r.key === "ActiveEffectLike" && typeof r.path === "string" && r.path.startsWith("system.skills.") ? FLAG.exec(r.path)?.[1] ?? [] : []);
+  return new Set((entry2.rules ?? []).flatMap((r) => r.key === "ChoiceSet" && flags.includes(String(r.flag)) && Array.isArray(r.choices) ? r.choices.map((c) => typeof c.value === "string" ? c.value : skillIn(c.value) ?? "") : []));
+}
+function completeBackground(entry2) {
+  if (!entry2) return entry2;
+  const extra = EXTRA[entry2.aon.id] ?? (SIGNS[entry2.aon.id] ? { skills: ["Astrology Lore"] } : {});
+  const optional = optionalSkills(entry2);
+  const skills = extra.skills ?? entry2.background?.skills?.filter((s) => !optional.has(s.toLowerCase()));
+  return {
+    ...entry2,
+    rules: [...entry2.rules ?? [], ...extra.rules ?? []],
+    ...extra.clear ? { unsupported: (entry2.unsupported ?? []).filter((u) => !/lore/i.test(u)) } : {},
+    background: { ...entry2.background, ...skills ? { skills } : {}, ...extra.feats ? { feats: extra.feats } : {} }
+  };
+}
+var LOW_LIGHT = "self:low-light-vision:from-ancestry";
+function backgroundGrants(background, choices, lowLightVision) {
+  const answers = /* @__PURE__ */ new Map();
+  const picked = /* @__PURE__ */ new Map();
+  const facts2 = /* @__PURE__ */ new Map();
+  const fixedFeats = background.background?.feats ?? [];
+  const own = new Set((background.background?.skills ?? []).map((s) => s.toLowerCase()));
+  const out = [];
+  const actions = [];
+  const languages = [];
+  let languageSlots = EXTRA[background.aon.id]?.languages ?? 0;
+  const warnings = [];
+  const note = (message) => warnings.push({ code: "BACKGROUND_NOTE", level: "info", ref: "background", message: `${background.name}: ${message}` });
+  const chosenAt = (flag) => {
+    const raw = choices[keyOf(background, flag)];
+    return raw && ("value" in raw ? raw.value : "id" in raw ? raw.id : void 0);
+  };
+  const holds2 = (predicate) => !predicate || Array.isArray(predicate) && predicate.every((term2) => {
+    if (term2 === LOW_LIGHT) return lowLightVision;
+    if (typeof term2 !== "string") return false;
+    const at = term2.lastIndexOf(":");
+    return at > 0 && facts2.get(term2.slice(0, at)) === term2.slice(at + 1);
+  });
+  const fill = (text) => {
+    const m = FLAG.exec(text);
+    if (!m) return text;
+    const p = [...picked].find(([flag]) => flag.toLowerCase() === m[1].toLowerCase())?.[1];
+    const value = p && (m[2] === "feat" ? p.feat : m[2] === "skill" || text.startsWith("system.") ? p.skill ?? p.value : p.feat ?? p.value);
+    return value === void 0 ? void 0 : text.replace(m[0], value);
+  };
+  const skillFlag = backgroundSkillOptions(background) ? "skill" : void 0;
+  const sign = SIGNS[background.aon.id];
+  const source = sign ? [{ key: "ChoiceSet", flag: "sign", choices: Object.entries(sign.signs).map(([name, [attr]]) => ({ value: slugOf3(name), label: `${name} (${attr.toUpperCase()})` })) }] : background.rules ?? [];
+  for (const rule of source) {
+    const option = typeof rule.rollOption === "string" ? rule.rollOption : void 0;
+    if (rule.key === "ChoiceSet") {
+      const flag = typeof rule.flag === "string" ? rule.flag : "option";
+      const spec = rule.choices;
+      if (option === "background-variant" || flag === "variant" || spec && !Array.isArray(spec) && spec.itemType === "weapon") continue;
+      if (flag === skillFlag) {
+        const raw = choices["background-skill"];
+        const ref = raw && "skills" in raw ? raw.skills[0]?.replace(/^skill:/, "") : void 0;
+        if (ref) picked.set(flag, { value: ref });
+        if (option) facts2.set(option, ref);
+        continue;
+      }
+      if (!holds2(rule.predicate)) continue;
+      if (!Array.isArray(spec)) {
+        out.push({ ...rule, predicate: void 0 });
+        continue;
+      }
+      const taken = [...picked].filter(([f]) => /^lore\d$/.test(f) && /^lore\d$/.test(flag)).map(([, p]) => p.value);
+      const options = spec.flatMap((c) => {
+        if (typeof c.value === "string") {
+          const feat = c.value.startsWith(featUuid("")) ? c.value : void 0;
+          const name2 = feat?.slice(featUuid("").length);
+          return taken.includes(c.value) ? [] : [{ value: name2 ? slugOf3(name2) : c.value, label: name2 ?? c.label ?? c.value, feat }];
+        }
+        const o = c.value ?? {};
+        const skill = skillIn(c.value);
+        if (!skill) return [];
+        const name = o.feat?.slice(featUuid("").length);
+        return [{ value: skill, label: `${loreLabel(skill)}${name ? ` (${name})` : ""}`, feat: o.feat, skill }];
+      });
+      out.push({ key: "ChoiceSet", flag, choices: options.map(({ value, label }) => ({ value, label })) });
+      const now = options.find((o) => o.value === chosenAt(flag));
+      if (now) picked.set(flag, now);
+      if (option) facts2.set(option, now?.value);
+    } else if (rule.key === "GrantItem" && typeof rule.uuid === "string") {
+      if (!holds2(rule.predicate)) continue;
+      const uuid = fill(rule.uuid);
+      const [, pack, name] = /^Compendium\.pf2e\.([a-z0-9-]+)\.Item\.(.+)$/.exec(uuid ?? "") ?? [];
+      if (pack === "actionspf2e") actions.push(name);
+      if (pack !== "feats-srd") continue;
+      const pre = Object.fromEntries(Object.entries(rule.preselectChoices ?? {}).flatMap(([flag, raw]) => {
+        const v = fill(String(raw));
+        return [[flag, v ?? ""]];
+      }));
+      if (fixedFeats.some((f) => f.toLowerCase() === name.toLowerCase())) {
+        if (Object.keys(pre).length) answers.set(name.toLowerCase(), pre);
+      } else out.push({ key: "GrantItem", uuid, ...rule.uuid === uuid && rule.grantId ? { grantId: rule.grantId } : {}, ...Object.keys(pre).length ? { preselectChoices: pre } : {} });
+    } else if (rule.key === "ActiveEffectLike" && typeof rule.path === "string" && rule.value === 1 && rule.path.startsWith("system.skills.")) {
+      if (skillFlag && /rulesSelections\.skill\}/.test(rule.path)) continue;
+      const path = holds2(rule.predicate) ? fill(rule.path) : void 0;
+      const skill = path && /^system\.skills\.([a-z-]+)\.rank$/.exec(path)?.[1];
+      if (skill && !own.has(skill) && !own.has(skill.replace(/-/g, " "))) out.push({ key: "ActiveEffectLike", mode: "upgrade", path, value: 1 });
+    } else if (rule.key === "ActiveEffectLike" && rule.path === "system.build.languages.granted") {
+      const slug = rule.value?.slug;
+      if (slug) languages.push(loreLabel(slug));
+    } else if (rule.key === "ActiveEffectLike" && rule.path === "system.build.languages.max" && typeof rule.value === "number") {
+      languageSlots += rule.value;
+    } else if (rule.key === "Sense" || rule.key === "Resistance") {
+      const type = typeof rule.type === "string" ? fill(rule.type) : void 0;
+      if (holds2(rule.predicate) && (rule.key === "Sense" || type)) out.push({ ...rule, ...type ? { type } : {}, predicate: void 0 });
+    }
+  }
+  const loreBy = EXTRA[background.aon.id]?.loreBy;
+  const paired = loreBy && [...picked.values()].map((p) => loreBy[p.value]).find(Boolean);
+  if (paired) out.push({ key: "ActiveEffectLike", mode: "upgrade", path: `system.skills.${paired}-lore.rank`, value: 1 });
+  let innate = EXTRA[background.aon.id]?.innate;
+  const plane = background.aon.id === "background-384" ? picked.get("plane")?.value : void 0;
+  if (plane) {
+    out.push({ key: "ActiveEffectLike", mode: "upgrade", path: `system.skills.plane-of-${plane}-lore.rank`, value: 1 });
+    innate = [{ uses: 0, cantrip: true, tradition: "primal", spells: [PLANE_CANTRIPS[plane]] }];
+  }
+  if (background.aon.id === "background-66") answers.set("terrain stalker", { terrainStalker: "underbrush" });
+  const chosenSign = sign && Object.entries(sign.signs).find(([name]) => slugOf3(name) === picked.get("sign")?.value);
+  if (chosenSign) {
+    const [name, [attr, spell2, uses, weekly]] = chosenSign;
+    innate = [{ uses, ...uses ? {} : { cantrip: true }, tradition: sign.tradition, spells: [spell2] }];
+    note(tr(
+      `um dos dois boosts do background tem de ser em ${attr.toUpperCase()}, o atributo de ${name}${weekly ? "; a magia \xE9 uma vez por semana, e n\xE3o por dia" : ""}.`,
+      `one of the two background boosts must go to ${attr.toUpperCase()}, the attribute of ${name}${weekly ? "; the spell is once per week, not per day" : ""}.`
+    ));
+  }
+  if (actions.length) note(tr(
+    `d\xE1 a a\xE7\xE3o ${actions.join(", ")}; leia-a na descri\xE7\xE3o do background, porque ela n\xE3o entra na lista de talentos.`,
+    `grants the ${actions.join(", ")} action; read it in the background's description, as it isn't in the feat list.`
+  ));
+  const extraNote = EXTRA[background.aon.id]?.note;
+  if (extraNote) note(extraNote);
+  const given2 = (background.rules ?? []).some((r) => r.key === "GrantItem" && !/campaign-effects/.test(String(r.uuid)) || r.key === "MartialProficiency" || r.key === "ChoiceSet" && r.flag !== skillFlag);
+  if (!given2 && !fixedFeats.length && !extraNote && !innate && !sign && !background.homebrew && background.aon.id !== "background-590") {
+    note(tr(
+      "n\xE3o d\xE1 talento de per\xEDcia; leia na descri\xE7\xE3o o que ele d\xE1 al\xE9m de boosts e per\xEDcias, porque o Criador n\xE3o o calcula.",
+      "gives no skill feat; read in the description what it gives besides boosts and skills, as the Builder doesn't compute it."
+    ));
+  }
+  return { ...out.length || innate ? { entry: { ...background, rules: out, unsupported: void 0, innate } } : {}, answers, warnings, languages, languageSlots };
+}
+
+// src/modules/character-builder/engine/ancestryAccess.ts
+var VERSATILE_PARENT = { aiuvarin: "Elf", dromaar: "Orc", "half-elf": "Elf", "half-orc": "Orc" };
+var versatileParent = (heritage) => heritage ? VERSATILE_PARENT[heritage.toLowerCase()] : void 0;
+function adoptedAncestries(state, ancestry) {
+  return Object.entries(state.choices).flatMap(([key, v]) => /\/choice:ancestry$/.test(key) && v && "id" in v ? [ancestry(v.id)?.name] : []).filter((n) => !!n);
+}
 
 // src/modules/character-builder/engine/armorDefense.ts
 var GUARDIANS_ARMOR = "class-feature-1115";
@@ -9210,6 +9921,7 @@ var PARALLEL_BREAKTHROUGH = { "feat-8323": true, "feat-3669": false };
 var DIVERSE_MYSTERY = { "feat-6082": true, "feat-1505": false };
 var TRADITIONS = ["arcane", "divine", "occult", "primal"];
 var SKILL_TRADITION = { arcana: "arcane", nature: "primal", occultism: "occult", religion: "divine" };
+var TRADITION_SKILL2 = Object.fromEntries(Object.entries(SKILL_TRADITION).map(([skill, t]) => [t, skill]));
 var SPELLBOOK_CLASSES = /* @__PURE__ */ new Set(["wizard", "magus"]);
 var AS_WIZARD = (cls) => cls.toLowerCase() === "spellshot" ? "wizard" : cls.toLowerCase();
 var SUBCLASS_TRADITION = {
@@ -9425,6 +10137,8 @@ function compileCasters(state, cls, ctx, pending, warnings, used) {
   if (slug === "necromancer") {
     granted.push({ id: "spell:spell-1552", rank: 1, from: cls.name });
     if (book) book.spells = (book.spells ?? 1) - 1;
+    const own = new Set((state.spellcasting?.class?.spellbook ?? []).map((id) => ctx.spells?.(id)?.id ?? id));
+    granted.push(...dirgeSpells((ctx.taken ?? []).map((e) => ({ id: e.aon?.id ?? "", name: e.name })), perDay, own));
   }
   if (slug === "magus") {
     const own = new Set((state.spellcasting?.class?.spellbook ?? []).map((id) => ctx.spells?.(id)?.id ?? id));
@@ -9454,6 +10168,7 @@ function compileCasters(state, cls, ctx, pending, warnings, used) {
   }
   if (animist && ctx.level >= 20 && (ctx.taken ?? []).some((e) => e.aon?.id === TRUE_CHANNEL)) perDay[10] = 1;
   if ((ctx.taken ?? []).some((e) => e.aon?.id === GIFTED_POWER) && slug === "oracle") addGiftedPower(perDay);
+  if (slug === "necromancer") addDirgeSlots(new Set((ctx.taken ?? []).map((e) => e.aon?.id ?? "")), perDay);
   if ((ctx.taken ?? []).some((e) => CONSCIOUS_SPECIALIZATION.has(e.aon?.id ?? ""))) {
     for (let r = 1; r <= (ctx.level >= 18 ? 5 : 4); r++) if (perDay[r]) perDay[r]++;
   }
@@ -10111,12 +10826,12 @@ function compileInnate(sources, state, ctx, pending, warnings, used, missing) {
       const base2 = `${entry2.id}:${g}`;
       let tradition = grant.tradition ?? grant.list?.tradition ?? (grant.patron ? ctx.patronTradition : null) ?? null;
       let traditionChoice;
-      const options = (grant.list?.traditions ?? []).filter((t) => TRADITIONS.includes(t));
+      const options = (grant.list?.traditions ?? []).filter((t) => TRADITIONS.includes(t) && (!grant.traditionRank || ctx.skillRank(TRADITION_SKILL2[t]) >= grant.traditionRank));
       if (!tradition && options.length) {
         const key = `innate-tradition:${grant.sameTradition ? `${entry2.id}:0` : base2}`;
         used.add(key);
         const raw = state.choices[key];
-        const chosen = raw && "value" in raw && options.includes(raw.value) ? raw.value : void 0;
+        const chosen = raw && "value" in raw && options.includes(raw.value) ? raw.value : grant.traditionRank && options.length === 1 ? options[0] : void 0;
         tradition = chosen ?? null;
         if (!grant.sameTradition) traditionChoice = { key, options, chosen };
         if (!chosen && !grant.sameTradition) pending.push({ key, label: tr(`${entry2.name}: tradi\xE7\xE3o da magia inata`, `${entry2.name}: innate spell tradition`), level: at, missing: 1 });
@@ -10143,8 +10858,10 @@ function compileInnate(sources, state, ctx, pending, warnings, used, missing) {
       }
       let ids = [];
       const count = grant.choose ?? (grant.spells?.length ? 0 : 1);
-      if (grant.spells?.length && !grant.choose) ids = grant.spells.map((s) => `spell:${s}`);
-      else {
+      if (grant.spells?.length && !grant.choose) {
+        ids = grant.spells.map((s) => `spell:${s}`);
+        if (traditionChoice) caster.choices.push({ key: `innate:${base2}`, label: entry2.name, level: at, count: 0, options: ids, chosen: [], tradition: traditionChoice });
+      } else {
         const chosen = [];
         for (let n = 0; n < count; n++) {
           const key = `innate:${base2}:${n}`;
@@ -10687,8 +11404,13 @@ function compileEquipment(state, rules, ctx, warnings) {
     const thiefDex = !ranged && finesse && features.has("thief") && ctx.mod.dex > str;
     const strDamage = ranged && !low2.includes("thrown") ? low2.includes("propulsive") ? str > 0 ? Math.floor(str / 2) : str : 0 : thiefDex ? ctx.mod.dex : str;
     const spec = specBonus(rank);
+    const optimized = category === "unarmed" || ctx.abp ? 0 : optimizationDamage(ctx.runicOptimization ?? 0, striking);
     const attackParts = [{ label: tr("Profici\xEAncia", "Proficiency"), value: prof }, { label: ATTR_LABEL2[attr], value: ctx.mod[attr] }, ...potency ? [{ label: tr("Pot\xEAncia", "Potency"), value: potency }] : []];
-    const damageParts = [...strDamage ? [{ label: thiefDex ? tr("DES (Thief)", "DEX (Thief)") : tr("FOR", "STR"), value: strDamage }] : [], ...spec ? [{ label: tr("Especializa\xE7\xE3o", "Specialization"), value: spec }] : []];
+    const damageParts = [
+      ...strDamage ? [{ label: thiefDex ? tr("DES (Thief)", "DEX (Thief)") : tr("FOR", "STR"), value: strDamage }] : [],
+      ...spec ? [{ label: tr("Especializa\xE7\xE3o", "Specialization"), value: spec }] : [],
+      ...optimized ? [{ label: "Runic Optimization", value: optimized }] : []
+    ];
     let attack = attackParts.reduce((s, p) => s + p.value, 0);
     let damageBonus = damageParts.reduce((s, p) => s + p.value, 0);
     const o = inv?.weapon?.overrides;
@@ -11186,7 +11908,7 @@ function compileSnapshot(state, baseCtx) {
   const missingRefs = /* @__PURE__ */ new Set();
   const ancestry = rules.get(state.origin.ancestry);
   const heritage = rules.get(state.origin.heritage);
-  const background = rules.get(state.origin.background);
+  const background = completeBackground(rules.get(state.origin.background));
   const baseClass = rules.get(state.class.id);
   const choice = state.choices[CLASS_ARCHETYPE];
   const archetypeId = selectedClassArchetype(choice, baseClass);
@@ -11331,7 +12053,11 @@ function compileSnapshot(state, baseCtx) {
     ) });
   }
   if (spec?.drops) used.add(`class-choice:${spec.drops}`);
-  const classChoices = [...classChoiceSlots(cls, ctx.classOptions ?? []).filter((slot) => slot.type !== spec?.drops), ...elementSlots(cls, state.choices, ctx.classOptions ?? [])].map((slot) => {
+  const classChoices = [
+    ...classChoiceSlots(cls, ctx.classOptions ?? []).filter((slot) => slot.type !== spec?.drops),
+    ...elementSlots(cls, state.choices, ctx.classOptions ?? []),
+    ...runeSlots(state.choices, ctx.classOptions ?? [], !!variantFlags(state, ctx.mesaRules).freeArchetype, state.origin.heritage)
+  ].map((slot) => {
     const raw = state.choices[slot.key];
     const fixed = spec?.subclass?.startsWith(slot.type + ":") ? spec.subclass : void 0;
     const saved = raw && "id" in raw ? raw.id : void 0;
@@ -11473,11 +12199,14 @@ function compileSnapshot(state, baseCtx) {
     warnings.push({ code: "SAVE_CHOICE_REPEAT", level: "warn", ref: picked[2].key, message: tr(`${picked[2].label}: precisa ser uma das duas j\xE1 escolhidas (Player Core 2 pg. 114).`, `${picked[2].label}: must be one of the two already chosen (Player Core 2 pg. 114).`) });
   }
   for (const entry2 of [ancestry, heritage]) if (entry2?.rules?.length) awarded.push({ entry: entry2, level: 1, source: entry2.name });
+  const origin = background && backgroundGrants(background, state.choices, (ancestry?.ancestry?.senses ?? []).some((s) => /low-light/i.test(s)));
+  if (origin) warnings.push(...origin.warnings);
   for (const name of background?.background?.feats ?? []) {
     const feat = rules.byName(name, "feat");
-    if (feat) awarded.push({ entry: feat, level: 1, source: background.name });
+    if (feat) awarded.push({ entry: feat, level: 1, source: background.name, answered: origin?.answers.get(name.toLowerCase()) });
     else warnings.push({ code: "ENTRY_NOT_FOUND", level: "info", ref: "background", message: tr(`Talento do background fora das listas carregadas: ${name}.`, `Background feat not in the loaded lists: ${name}.`) });
   }
+  if (origin?.entry) awarded.push({ entry: origin.entry, level: 1, source: background.name });
   const chosenPathSkill = (entry2, key) => {
     const flag = skillPathFlag(entry2);
     const raw = flag ? state.choices[`${key}/choice:${flag}`] : void 0;
@@ -11541,8 +12270,8 @@ function compileSnapshot(state, baseCtx) {
   const dedicationSlot = slots.find((s) => s.key === "class-feat-2");
   if (dedicationSlot && spec) {
     dedicationSlot.requiredFeat = spec.dedication;
-    const pick = state.choices[dedicationSlot.key];
-    if (level >= 2 && pick && (!("id" in pick) || pick.id !== spec.dedication)) {
+    const pick2 = state.choices[dedicationSlot.key];
+    if (level >= 2 && pick2 && (!("id" in pick2) || pick2.id !== spec.dedication)) {
       warnings.push({
         code: "CLASS_DEDICATION",
         level: "warn",
@@ -11558,8 +12287,8 @@ function compileSnapshot(state, baseCtx) {
       const want = rules.get(required.dedication)?.id ?? required.dedication;
       dedicationSlot.requiredFeat = want;
       dedicationSlot.label = rules.get(want)?.name ?? dedicationSlot.label;
-      const pick = state.choices[dedicationSlot.key];
-      if (level >= 2 && pick && (!("id" in pick) || (rules.get(pick.id)?.id ?? pick.id) !== want)) {
+      const pick2 = state.choices[dedicationSlot.key];
+      if (level >= 2 && pick2 && (!("id" in pick2) || (rules.get(pick2.id)?.id ?? pick2.id) !== want)) {
         warnings.push({ code: "CLASS_DEDICATION", level: "warn", ref: dedicationSlot.key, message: tr(
           `${rules.get(want)?.name ?? "A dedica\xE7\xE3o"} precisa ser o talento de classe do n\xEDvel 2 (${required.source}).`,
           `${rules.get(want)?.name ?? "The dedication"} must be your 2nd-level class feat (${required.source}).`
@@ -11581,6 +12310,7 @@ function compileSnapshot(state, baseCtx) {
   const featKeys = [...subclassIds.has(ELDRITCH_TRICKSTER) ? [{ key: TRICKSTER_DEDICATION, level: 1 }] : [], ...slots];
   const sources = [
     ...[["heritage", heritage], ["ancestry", ancestry]].flatMap(([key, e]) => e && typeof e !== "string" ? [{ key, level: 1, entry: e }] : []),
+    ...origin?.entry ? [{ key: `awarded:${origin.entry.aon.id}`, level: 1, entry: origin.entry }] : [],
     // O mistério da classe: a perícia dele já está nos treinos da classe (`subclassTrained`); aqui, só o Lore à escolha.
     ...classChoices.flatMap((c2) => c2.type === "mystery" && c2.chosen ? [{ key: `awarded:${rules.get(c2.chosen)?.aon.id}`, level: c2.level, entry: rules.get(c2.chosen) }] : []),
     // Epíteto raiz do Exemplar: "If you are already trained in the granted skill, you become trained in a different skill" (War of Immortals pg. 28).
@@ -11596,12 +12326,17 @@ function compileSnapshot(state, baseCtx) {
       const e = k.startsWith(`${key}/choice:`) && "id" in c2 ? rules.get(c2.id) : void 0;
       const parent = state.choices[k.slice(0, k.lastIndexOf("/choice:"))];
       const dedication = parent && "id" in parent && rules.get(parent.id)?.traits?.some((t) => /^dedication$/i.test(t));
+      if (isOfficerTraining(e?.aon?.id)) return [{ key: k, level: at, entry: e }];
       if (e?.traits?.some((t) => /^dedication$/i.test(t))) return [{ key: k, level: at, entry: e }];
       return e && dedication && !SUBCLASS_DEDICATIONS[e.id] && (e.type === "eidolon" || subclassSkill(e) || patronSkill(e) || mysterySkill(e) || waySkill(e, state.choices, k) || bloodlineSkills(e, state.choices, key)) ? [{ key: k, level: at, entry: e }] : [];
     }))
   ];
   const featTrained = sources.flatMap(({ key, level: at, entry: entry2 }) => {
     if (at > level || !entry2) return [];
+    if (isOfficerTraining(entry2.aon?.id)) return officerTraining(entry2.aon?.id, key, at, entry2.name, (flag) => {
+      const c2 = state.choices[`${key}/choice:${flag}`];
+      return c2 && "value" in c2 ? c2.value : void 0;
+    });
     const mystery = mysterySkill(entry2);
     if (mystery) return [
       ...cls?.name === "Oracle" ? [] : [{ ref: `skill:${mystery}`, level: at, source: entry2.name, swapKey: `${key}/choice:swap-${mystery}` }],
@@ -11646,6 +12381,13 @@ function compileSnapshot(state, baseCtx) {
         const picked3 = state.choices[`${key}/choice:${paired}`];
         return picked3 && "value" in picked3 ? [{ ref: `skill:${picked3.value}`, level: at, source: entry2.name, expertIfTrained: true }] : [];
       }
+      const steps2 = Array.from({ length: level - at + 1 }, (_, i) => ({ level: at + i, rank: numeric(r2.value, at + i) ?? 0 })).filter((x, i, all) => x.rank > (all[i - 1]?.rank ?? 0));
+      if (r2.value !== 1 && steps2.length) {
+        const flag2 = /^system\.skills\.\{item\|flags\.system\.rulesSelections\.([A-Za-z]+)\}\.rank$/.exec(r2.path)?.[1];
+        const picked3 = flag2 ? state.choices[`${key}/choice:${flag2}`] : void 0;
+        const skill2 = /^system\.skills\.([a-z]+)\.rank$/.exec(r2.path)?.[1] ?? (picked3 && "value" in picked3 ? picked3.value : void 0);
+        return skill2 && SKILL_KEYS.includes(skill2) ? steps2.map((x) => ({ ref: `skill:${skill2}`, level: x.level, source: entry2.name, ...x.rank > 1 ? { raiseTo: x.rank } : {} })) : [];
+      }
       if (r2.value !== 1) return [];
       const lore = /^system\.skills\.([a-z-]+)-lore\.rank$/.exec(r2.path)?.[1];
       if (lore) return [{ ref: `lore:${lore}`, level: at, source: entry2.name, ...entry2.id === RED_MANTIS ? { expertIfTrained: true } : {} }];
@@ -11653,7 +12395,7 @@ function compileSnapshot(state, baseCtx) {
       const flag = /^system\.skills\.\{item\|flags\.system\.rulesSelections\.([A-Za-z]+)\}\.rank$/.exec(r2.path)?.[1];
       const picked2 = flag ? state.choices[`${key}/choice:${flag}`] : void 0;
       const skill = fixed ?? (picked2 && "value" in picked2 ? picked2.value : void 0);
-      const dedication = (entry2.traits ?? []).some((t) => t.toLowerCase() === "dedication") || entry2.type === "heritage" || entry2.type === "ancestry" || entry2.type === "epithet";
+      const dedication = (entry2.traits ?? []).some((t) => t.toLowerCase() === "dedication") || entry2.type === "heritage" || entry2.type === "ancestry" || entry2.type === "epithet" || entry2.type === "background";
       return skill ? [{ ref: `skill:${skill}`, level: at, source: entry2.name, ...perfection || entry2.id === RED_MANTIS ? { expertIfTrained: true } : dedication ? { swapKey: `${key}/choice:swap-${skill}` } : {} }] : [];
     }));
   });
@@ -11671,6 +12413,10 @@ function compileSnapshot(state, baseCtx) {
     const rank = esotericLoreRank(level);
     skills.result.lores = [...skills.result.lores.filter((l) => l.key !== ESOTERIC_LORE), { key: ESOTERIC_LORE, name: "Esoteric", rank, attribute: "cha" }];
     for (const s of skills.slots) if (s.kind === "increase") s.blocked = [...s.blocked ?? [], ESOTERIC_LORE];
+  }
+  if (cls?.name === "Necromancer") {
+    skills.result.lores = [...skills.result.lores.filter((l) => l.key !== UNDEAD_LORE), { key: UNDEAD_LORE, name: "Undead", rank: undeadLoreRank(level) }];
+    for (const s of skills.slots) if (s.kind === "increase") s.blocked = [...s.blocked ?? [], UNDEAD_LORE];
   }
   const ancestryTraits = [
     ancestry?.name,
@@ -11692,7 +12438,7 @@ function compileSnapshot(state, baseCtx) {
     const ranks = favored.map((w) => proficiency.attacks[favoredCategory(w, rules)?.category] ?? 0);
     return {
       sanctions,
-      sanctification: forced ?? (state.origin.sanctification && sanctions?.includes(state.origin.sanctification) ? state.origin.sanctification : void 0),
+      sanctification: forced ?? (state.origin.sanctification && sanctions?.includes(state.origin.sanctification) ? state.origin.sanctification : deadSanctification(has2)),
       fonts: data?.font,
       font: font === "heal" || font === "harm" ? font : void 0,
       simpleWeapon: simple === "unknown" ? void 0 : simple === "yes",
@@ -11710,6 +12456,7 @@ function compileSnapshot(state, baseCtx) {
     const allowed = !sanctification || sanctification.options.includes(causeNeeds);
     warnings.push({ code: "CAUSE_SANCTIFICATION", level: "warn", ref: causeSlot.key, message: allowed && sanctification ? tr(`${cause.name} exige a santifica\xE7\xE3o ${causeNeeds}: escolha-a junto da divindade.`, `${cause.name} requires ${causeNeeds} sanctification: choose it with your deity.`) : tr(`${cause.name} exige a santifica\xE7\xE3o ${causeNeeds}, que ${deity.name} n\xE3o d\xE1.`, `${cause.name} requires ${causeNeeds} sanctification, which ${deity.name} doesn't grant.`) });
   }
+  const holiness = () => sanctified ?? deadSanctification(has2) ?? sanctified;
   const prereqContext = () => ({
     cult: cultContext(),
     level,
@@ -11730,7 +12477,7 @@ function compileSnapshot(state, baseCtx) {
     deity: state.origin.deity,
     instinct: instinct?.name.toLowerCase(),
     classHp: c?.hp,
-    ...sanctified !== void 0 ? { sanctification: sanctified } : {},
+    ...holiness() !== void 0 ? { sanctification: holiness() } : {},
     ...cause ? { cause: [cause.name, ...cause.legacyNames ?? []].map((n) => n.toLowerCase()) } : {}
   });
   const feats = compileFeats(state, slots, rules, {
@@ -11896,8 +12643,21 @@ function compileSnapshot(state, baseCtx) {
     if (target.startsWith("defense:")) upgrade(target.slice(8), best);
     else if ((feats.mods.ranks[target] ?? 0) < best) feats.mods.ranks[target] = best;
   }
+  const featAons = feats.taken.flatMap((t) => t.level <= level && !t.limited && t.entry.aon?.id ? [t.entry.aon.id] : []);
+  const ownTactics = cls?.name === "Commander";
+  const folio = [...classChoices.filter((x) => x.type === "tactic" && x.level <= level), ...feats.children.filter((x) => x.filter?.optionType === "tactic")];
+  for (const slot of folio) {
+    const others = folio.flatMap((x) => x !== slot && x.chosen ? [x.chosen] : []);
+    const child = "parent" in slot ? slot : void 0;
+    if (child) child.filter.taken = others;
+    else if ("tier" in slot) slot.options = slot.options.filter((o) => !others.includes(o.id));
+    const limit = child ? child.filter.tier : "tier" in slot ? slot.tier : void 0;
+    const issue = slot.chosen && limit ? tacticIssue(slot, rules.get(slot.chosen)?.name ?? slot.chosen, slot.chosen, limit, !!child && others.includes(slot.chosen)) : void 0;
+    if (issue) warnings.push({ code: "TACTIC_CHOICE", level: "warn", ref: slot.key, message: issue });
+  }
+  for (const message of commanderNotes({ own: ownTactics, level, aons: featAons, folio: folio.length, int: mod.int })) warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref: "class", message });
   const ancestryLanguages = ancestry?.ancestry?.languages ?? [];
-  const extraLanguages = [];
+  const extraLanguages = [...origin?.languages ?? []];
   if (archetypeId === RUNELORD) extraLanguages.push("Thassilonian");
   if ((c?.features ?? []).some((f) => /^wildsong$/i.test(f.name) && f.level <= level)) extraLanguages.push("Wildsong");
   for (const t of feats.taken) {
@@ -11912,7 +12672,7 @@ function compileSnapshot(state, baseCtx) {
   const countedLanguages = chosenLanguages.filter((n) => !granted.has(n.toLowerCase()));
   const society = skills.result.rank.society;
   const multilingual = feats.taken.filter((t) => t.entry.name.toLowerCase() === "multilingual").length;
-  const languageSlots = skills.languageSlots + (/^human$/i.test(ancestry?.name ?? "") ? 1 : 0) + (eidolonSpeaks.includes(MORTAL_LANGUAGE) ? 1 : 0) + multilingual * (2 + (society >= 3 ? 1 : 0) + (society >= 4 ? 1 : 0));
+  const languageSlots = skills.languageSlots + (origin?.languageSlots ?? 0) + (/^human$/i.test(ancestry?.name ?? "") ? 1 : 0) + officerLanguages(featAons) + (eidolonSpeaks.includes(MORTAL_LANGUAGE) ? 1 : 0) + multilingual * (2 + (society >= 3 ? 1 : 0) + (society >= 4 ? 1 : 0));
   if (ancestry) {
     if (countedLanguages.length < languageSlots) {
       pending.push({ key: "languages", label: tr("Idiomas", "Languages"), level: 1, missing: languageSlots - countedLanguages.length });
@@ -12001,6 +12761,7 @@ function compileSnapshot(state, baseCtx) {
   for (const def of [...customDefs, ...martialDefs]) applyGroupDef(def);
   const reached = (re) => (c?.features ?? []).some((f) => f.level <= level && re.test(f.name));
   const specialization = reached(/^greater weapon specialization\b/i) ? 2 : reached(/^(psychic )?weapon specialization$/i) ? 1 : 0;
+  const runicOptimization = reached(/^greater runic optimization$/i) ? 2 : reached(/^runic optimization$/i) ? 1 : 0;
   const abp = flags.abp ? abpAt(level) : null;
   const weaponRanks = {};
   if (deityWeaponRank > 0) for (const w of favored) weaponRanks[w.toLowerCase()] = deityWeaponRank;
@@ -12087,6 +12848,7 @@ function compileSnapshot(state, baseCtx) {
     attacks: proficiency.attacks,
     groupRanks,
     specialization,
+    runicOptimization,
     abp,
     features: strikeFeatures,
     weaponRanks,
@@ -12443,6 +13205,8 @@ function compileSnapshot(state, baseCtx) {
     ...unarmored && feats.taken.some((t) => t.entry.id === MONK_MOVES && t.level <= level) ? [part("Monk Moves", 10)] : [],
     ...feats.taken.some((t) => t.entry.id === SWASHBUCKLERS_SPEED && t.level <= level) ? [part("Swashbuckler's Speed", 5)] : [],
     ...reached(/^vivacious speed$/i) ? [part("Vivacious Speed", vivaciousSpeed(level).always)] : [],
+    // Reinforced Skeleton (Impossible Magic pg. 39): os +10 da rodada em que um thrall é destruído são da mesa.
+    ...feats.taken.some((t) => t.entry.id === REINFORCED_SKELETON && t.level <= level) ? [part("Reinforced Skeleton", 5)] : [],
     ...suited && suitSpeed(innovation.mods) ? [part(innovation.mods.includes("hyper-boosters") ? "Hyper Boosters" : "Speed Boosters", suitSpeed(innovation.mods))] : []
   ].sort((a, b) => b.value - a.value).slice(0, 1);
   const worn = equipment.armor;
@@ -12499,13 +13263,15 @@ function compileSnapshot(state, baseCtx) {
       warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref: "class", message });
     }
   }
+  const thralls = casters.find((x) => x.key === (cls?.name === "Necromancer" ? "class" : "archetype:necromancer"));
+  if (thralls) warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref: "class", message: thrallNote({ level, own: thralls.key === "class", has: has2, attack: thralls.attack }) });
   const munitions = munitionNotes(new Map(feats.taken.filter((t) => t.level <= level).map((t) => [t.entry.id, t.slot])), level, state.formulas.filter((id) => isMunition(rules.get(id))).length);
   for (const n of munitions) warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ...n });
   if (cls?.name === "Thaumaturge" || has2.has("thaumaturge dedication")) {
     const taken = feats.taken.filter((t) => t.level <= level);
     const value = (key) => {
-      const pick = featureChoices2.find((f) => f.key === key && f.level <= level);
-      return pick?.options.find((o) => o.value === pick.chosen)?.name;
+      const pick2 = featureChoices2.find((f) => f.key === key && f.level <= level);
+      return pick2?.options.find((o) => o.value === pick2.chosen)?.name;
     };
     const own = classChoices.filter((x) => x.type === "implement" && x.level <= level);
     const adept = [value(ADEPT_KEY), ...laterAdepts(state.choices, own, rules).filter((a) => a.level <= level).map((a) => a.name)].filter((n) => !!n);
@@ -12522,6 +13288,15 @@ function compileSnapshot(state, baseCtx) {
       warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ...n });
     }
   }
+  if (cls?.name === "Runesmith" || has2.has("runesmith dedication")) for (const n of runesmithNotes({
+    level,
+    own: cls?.name === "Runesmith",
+    int: mod.int,
+    classRank: proficiency.classDC,
+    abp: !!abp,
+    feats: feats.taken.filter((t) => t.level <= level).map((t) => ({ id: t.entry.id, slot: t.slot })),
+    formulas: state.formulas.map((id) => rules.get(id))
+  })) warnings.push({ level: "info", ...n });
   if (subclassIds.has(LIGHT_MORTAR) && cls?.name === "Inventor" && stats.classDC) {
     const hp = 10 + (2 + mod.int) * level;
     const hardness = level >= 15 ? 20 : level >= 10 ? 15 : level >= 5 ? 10 : 5;
@@ -12597,7 +13372,7 @@ function compileSnapshot(state, baseCtx) {
     taken: feats.taken,
     classFeatures: features,
     deityRequired: deityFeature,
-    sanctification: sanctified ?? null,
+    sanctification: holiness() ?? null,
     blessedShield: has2.has("blessed shield") ? BLESSED_SHIELD_LEVELS.filter((at) => level >= at).length : 0,
     classChoices,
     saveChoices,
@@ -12609,6 +13384,7 @@ function compileSnapshot(state, baseCtx) {
       wardenSpells: has2.has("initiate warden") || focus.spells.some((s) => isWardenSpell(s.id)),
       focusOpen: focus.choices.some((x) => !x.chosen),
       stances: feats.taken.filter((t) => t.entry.traits?.some((x) => /^stance$/i.test(x))).length + focus.spells.filter((s) => s.traits?.some((x) => /^stance$/i.test(x))).length,
+      tactics: preparedTactics(ownTactics, level, featAons),
       kinetic: { elements: kineticElements(feats.taken, level), stance: hasAuraStance(feats.taken) },
       featTraits: new Set(feats.taken.flatMap((t) => (t.entry.traits ?? []).map((x) => x.toLowerCase()))),
       proficiency: { ...proficiency.attacks, ...proficiency.defenses },
@@ -12627,6 +13403,7 @@ function compileSnapshot(state, baseCtx) {
     equipment,
     groupChoices,
     skillBonus: feats.mods.skill,
+    skillAttribute: officerSkillAttribute(featAons, mod),
     skillPenalty: armorSkillPenalty(equipment.armor)
   };
 }
@@ -12708,12 +13485,13 @@ function exportBuild(state, compiled, ctx) {
     }
     const slot = slotByKey.get(t.slot);
     const picked = state.choices[`${t.slot}/choice:assurance`];
-    const assurance = picked && "value" in picked ? titleCase(picked.value) : imbuedIkon(t.entry, t.slot, state.choices, rules);
+    const assurance = picked && "value" in picked ? titleCase(picked.value) : t.answered?.assurance ? titleCase(t.answered.assurance) : imbuedIkon(t.entry, t.slot, state.choices, rules);
     if (t.kind === "granted") {
       if (["ancestry", "heritage", "class-feature"].includes(t.entry.type) || t.entry.type !== "feat") continue;
       feats.push([t.entry.name, assurance, "Awarded Feat", t.level]);
       continue;
     }
+    if (t.entry.type === "tactic") continue;
     if (t.kind === "child") {
       const parentKey = t.slot.split("/")[0];
       const parent = slotByKey.get(parentKey);
@@ -12741,6 +13519,7 @@ function exportBuild(state, compiled, ctx) {
       const raw = asked && state.choices[`${t.slot}/choice:${asked.flag}`];
       return raw && "value" in raw ? asked.options.find((o) => o.value === raw.value)?.name ?? [] : [];
     }),
+    ...compiled.taken.filter((t) => t.kind === "child" && t.entry.type === "tactic" && t.level <= level).map((t) => t.entry.name),
     ...compiled.taken.flatMap((t) => ARCHETYPE_FEATURES[t.entry.id] ?? []),
     // Os implementos: o adept do 11º e do Intense Implement; o da dedicação, com o benefício só pelo Implement Initiate.
     ...laterAdepts(state.choices, compiled.classChoices.filter((c) => c.level <= level), rules).filter((a) => a.level <= level).map((a) => `${a.source}: ${a.name}`),
@@ -13034,6 +13813,10 @@ function exportBuild(state, compiled, ctx) {
       const percPot = compiled.stats.perception.parts.find((p) => /ABP/.test(p.label))?.value;
       if (percPot) m.Perception = { "Item Bonus": percPot };
       for (const [skill, bonus] of Object.entries(compiled.skillBonus)) if (bonus) m[skill.charAt(0).toUpperCase() + skill.slice(1)] = { "Item Bonus": bonus };
+      for (const [skill, attr] of Object.entries(compiled.skillAttribute)) {
+        const usual = SKILL_ATTRIBUTE[skill], k = skill.charAt(0).toUpperCase() + skill.slice(1);
+        m[k] = { ...m[k], [`${ATTR_LABEL3[attr]} \u2212 ${ATTR_LABEL3[usual]}`]: mod[attr] - mod[usual] };
+      }
       for (const l of compiled.skills.lores) if (l.attribute && mod[l.attribute] !== mod.int) m[`${l.name} Lore`] = { [`${ATTR_LABEL3[l.attribute]} \u2212 Int`]: mod[l.attribute] - mod.int };
       return m;
     })(),
