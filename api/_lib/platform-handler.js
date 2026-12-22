@@ -3,6 +3,8 @@
 // da mesa do pedido, por isso o roteador chama antes do portão da mesa.
 import { forbidden, isPlatformAdmin } from './access.js'
 import { supabase } from './supabase.js'
+import { isLegacyEmail } from './account-handler.js'
+import { newPassword } from './auth-handler.js'
 
 const ok = (body) => ({ status: 200, body: { ok: true, ...body } })
 const fail = (status, error) => ({ status, body: { error } })
@@ -12,7 +14,7 @@ const check = ({ data, error }) => { if (error) throw new Error(error.message); 
 
 export function isPlatformRequest(method, query, body) {
     if (method === 'GET') return query.platform !== undefined
-    if (method === 'POST') return body?.action === 'platform-lifetime'
+    if (method === 'POST') return body?.action === 'platform-lifetime' || body?.action === 'platform-reset-password'
     return false
 }
 
@@ -55,6 +57,19 @@ export async function handlePlatformRequest(method, query, body, access) {
         const done = check(await db.rpc('admin_set_lifetime', { p_admin: access.userId, p_user: user, p_reason: reason }))
         if (!done) return fail(404, 'Conta não encontrada')
         return ok({})
+    }
+    // Resgate de conta antiga: sem e-mail não há "Esqueci a senha", e no modo público o GM não troca senha de ninguém.
+    if (method === 'POST' && body.action === 'platform-reset-password') {
+        const user = String(body.user ?? '')
+        if (!UUID.test(user)) return fail(400, 'Campo "user" inválido')
+        const { data } = await db.auth.admin.getUserById(user)
+        if (!data?.user) return fail(404, 'Conta não encontrada')
+        if (!isLegacyEmail(data.user.email)) return fail(409, 'Essa conta tem e-mail — a própria pessoa recupera a senha')
+        const password = newPassword()
+        const { error } = await db.auth.admin.updateUserById(user, { password })
+        if (error) throw new Error(error.code ?? 'updateUserById')
+        console.log('[platform] Senha provisória', { admin: access.userId, user })
+        return ok({ password })
     }
     return fail(400, 'Pedido inválido')
 }

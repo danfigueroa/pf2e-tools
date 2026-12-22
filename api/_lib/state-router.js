@@ -74,7 +74,7 @@ async function route({ req, method, query, body }) {
     }
 
     if (isAuthRequest(method, query, body)) {
-        return run('Erro na conta', 'Erro ao tratar a conta', () => handleAuthRequest(mesa, method, query, body, access))
+        return run('Erro na conta', 'Erro ao tratar a conta', () => handleAuthRequest(mesa, method, query, body, access, { req, lang: langOf(query) }))
     }
 
     // Painel da plataforma: conta-nível, só admin (conferido no handler), sem depender da mesa.

@@ -47,6 +47,21 @@ export async function billingLink(access, body) {
     return { status: 200, body: { url: session.url } }
 }
 
+/** Cancela na hora o que estiver vivo (exclusão de conta). `false` = não deu para garantir. */
+export async function cancelSubscriptions(customer) {
+    const cfg = config()
+    if (!cfg) return false
+    try {
+        for await (const sub of cfg.stripe.subscriptions.list({ customer, status: 'all', limit: 100 })) {
+            if (!['canceled', 'incomplete_expired'].includes(sub.status)) await cfg.stripe.subscriptions.cancel(sub.id)
+        }
+        return true
+    } catch (error) {
+        console.error('[stripe-test] Cancelamento na exclusão:', error.message)
+        return false
+    }
+}
+
 // Cada entrega relê a Stripe. A revisão impede que uma leitura mais antiga termine por último.
 async function reconcile(db, cfg, customer) {
     const row = check(await db.from('account_access').select('user_id,revision').eq('stripe_customer', customer).maybeSingle())

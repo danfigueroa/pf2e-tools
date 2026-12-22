@@ -38,7 +38,9 @@ import { deleteImages, imagePath } from './images.js'
 import { endSession, safely, startSession } from './trophy-store.js'
 import { currentRulesVersion } from './rules-core.js'
 
+import { mailConfig } from './mail.js'
 import { publicAccounts, expired } from './saas.js'
+import { handleAccountRequest, isAccountRequest, isLegacyEmail, validPassword } from './account-handler.js'
 
 const ok = (body = {}) => ({ status: 200, body: { ok: true, ...body, storeReady: isSupabaseConfigured() } })
 const fail = (status, error) => ({ status, body: { error } })
@@ -71,6 +73,7 @@ export const usernameOf = (email) =>
     typeof email === 'string' && email.endsWith(`@${USER_DOMAIN}`) ? email.slice(0, -USER_DOMAIN.length - 1) : null
 
 export function isAuthRequest(method, query, body) {
+    if (isAccountRequest(method, query, body)) return true
     if (method === 'GET') return !!query.me || !!query.members || !!query.avatars
     if (method === 'POST') return ACTIONS.has(body?.action)
     return false
@@ -84,10 +87,9 @@ function randomText(length) {
 
 const newCode = () => randomText(12)
 // Senha provisória que o GM passa à pessoa: fácil de ditar na mesa, sem 0/O/1/I/L.
-const newPassword = () => `${randomText(4)}-${randomText(4)}`.toLowerCase()
+export const newPassword = () => `${randomText(4)}-${randomText(4)}`.toLowerCase()
 
 const cleanCode = (code) => String(code ?? '').trim().toUpperCase()
-const validPassword = (password) => typeof password === 'string' && password.length >= 6 && password.length <= 72
 
 /**
  * Cria a conta a partir de um convite: confere o convite (sem consumir), cria o usuário já
@@ -102,7 +104,7 @@ async function register(db, body) {
     if (!USERNAME.test(username)) {
         return fail(400, 'Usuário: de 3 a 30 caracteres, só letras minúsculas, números, ponto, hífen ou sublinhado')
     }
-    if (!validPassword(body.password)) return fail(400, 'A senha precisa ter pelo menos 6 caracteres')
+    if (!validPassword(body.password)) return fail(400, 'A senha precisa ter de 8 a 72 caracteres')
     const name = String(body.name ?? '').trim().slice(0, 40)
 
     const invite = check(
@@ -112,6 +114,10 @@ async function register(db, body) {
         return fail(404, 'Convite inválido, vencido ou já usado')
     }
 
+    // O nome de quem já trocou o `@covil.local` por um e-mail continua sendo dele.
+    if (check(await db.rpc('account_login_email', { p_username: username }))) {
+        return fail(409, 'Esse nome de usuário já existe — escolha outro')
+    }
     const created = await db.auth.admin.createUser({
         email: emailOf(username),
         password: body.password,
@@ -134,6 +140,19 @@ async function register(db, body) {
         check(await db.from('mesa_members').update({ display_name: name }).eq('mesa', joined.o_mesa).eq('user_id', userId))
     }
     return ok({ mesa: joined.o_mesa, role: joined.o_role, username })
+}
+
+/** Conta de e-mail não tem usuário: entra na mesa com o nome do cadastro (ou o primeiro nome do Google), nunca com o e-mail. */
+async function nameInTable(db, mesa, userId) {
+    if (!publicAccounts()) return
+    const { data } = await db.auth.admin.getUserById(userId)
+    const meta = data?.user?.user_metadata ?? {}
+    const name = [meta.display_name, meta.given_name, String(meta.full_name ?? '').split(' ')[0]]
+        .find((n) => typeof n === 'string' && n.trim())?.trim().slice(0, 40)
+    if (!name) return
+    const { error } = await db.from('mesa_members').update({ display_name: name })
+        .eq('mesa', mesa).eq('user_id', userId).is('display_name', null)
+    if (error) console.error('[auth] nome na mesa:', error.message)
 }
 
 function check(result) {
@@ -180,7 +199,8 @@ async function readMe(db, access) {
         account: access.account ?? null,
         rulesVersion: await currentRulesVersion(),
         ...(platformAdmin ? { platformAdmin: true, rulesNews: await ruleNewsCount().catch(() => 0) } : {}),
-        user: { id: access.userId, email: access.email, username: access.username ?? usernameOf(access.email) },
+        // `legacy`: ainda sem e-mail real, a tela oferece adicionar um (se o envio estiver configurado).
+        user: { id: access.userId, email: access.email, canAddEmail: isLegacyEmail(access.email) && mailConfig() !== null, username: access.username ?? usernameOf(access.email) },
         mesas: (rows ?? []).map((r) => ({
             id: r.mesa,
             name: r.mesas?.name ?? r.mesa,
@@ -272,7 +292,8 @@ async function readMembers(db, mesa) {
 }
 
 /** `access`: o que `resolveAccess` devolveu (`userId`, `email`, `role`, `enforce`). */
-export async function handleAuthRequest(mesa, method, query, body, access) {
+export async function handleAuthRequest(mesa, method, query, body, access, { req, lang } = {}) {
+    if (isAccountRequest(method, query, body)) return handleAccountRequest(method, body, access, req, lang)
     const db = supabase()
     if (!db) return fail(503, 'O login precisa do Supabase configurado no servidor')
     // Criar a conta é o único pedido sem sessão: o convite é a credencial.
@@ -296,6 +317,7 @@ export async function handleAuthRequest(mesa, method, query, body, access) {
         if (!UUID.test(String(body.requestId))) return fail(400, 'Conta inválida')
         const id = check(await db.rpc('create_owned_table', { p_user: access.userId, p_request: body.requestId, p_name: name }))
         if (!id) return fail(429, 'Limite diário de criação de mesas atingido')
+        await nameInTable(db, id, access.userId)
         return ok({ mesa: id })
     }
     // Gestão de conta exige GM DE VERDADE mesmo com a cobrança desligada: ali `access.role` vem
@@ -321,6 +343,7 @@ export async function handleAuthRequest(mesa, method, query, body, access) {
         const joined = Array.isArray(rows) ? rows[0] : rows
         if (!joined) return fail(404, 'Convite inválido, vencido ou já usado')
         forgetMember(joined.o_mesa, access.userId)
+        await nameInTable(db, joined.o_mesa, access.userId)
         return ok({ mesa: joined.o_mesa, role: joined.o_role })
     }
 
@@ -417,6 +440,9 @@ export async function handleAuthRequest(mesa, method, query, body, access) {
         const user = String(body.user ?? '')
         if (!UUID.test(user)) return fail(400, 'Campo "user" inválido')
         if (!(await memberRole(mesa, user))) return fail(404, 'Essa pessoa não está na mesa')
+        // Conta com e-mail recupera por ele: um GM não pode assumir a conta de quem só joga na mesa dele.
+        const { data: target } = await db.auth.admin.getUserById(user)
+        if (!isLegacyEmail(target?.user?.email)) return fail(409, 'Essa conta tem e-mail — a própria pessoa recupera a senha')
         const password = newPassword()
         const { error } = await db.auth.admin.updateUserById(user, { password })
         if (error) throw new Error(error.message)
