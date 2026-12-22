@@ -326,3 +326,4 @@ Cada lote ocupa dois painéis consecutivos em `public/spell-art`, começando pel
 - `18c5be73` amplia o catálogo compartilhado com os retratos 3201 a 3300 (Grafts, Grimoires, High-Tech, Intelligent Items).
 - `abe33c6d` amplia o catálogo compartilhado com os retratos 3301 a 3400 (Consumables, Worn Items, Intelligent Items, Materials).
 - `fad0c5a8` amplia o catálogo compartilhado com os retratos 3401 a 3500 (Consumables, Worn Items, Materials).
+- `f13bb036` amplia o catálogo compartilhado com os retratos 3501 a 3600 (Consumables, Worn Items).

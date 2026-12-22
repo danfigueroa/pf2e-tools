@@ -48,3 +48,4 @@ O recorte inicial do catálogo importado dos Archives of Nethys tem 9.971 IDs. O
 - 33 · 3201–3300 · `18c5be73` · Grafts, Grimoires, High-Tech, Intelligent Items.
 - 34 · 3301–3400 · `abe33c6d` · Consumables, Worn Items, Intelligent Items, Materials.
 - 35 · 3401–3500 · `fad0c5a8` · Consumables, Worn Items, Materials.
+- 36 · 3501–3600 · `f13bb036` · Consumables, Worn Items.
