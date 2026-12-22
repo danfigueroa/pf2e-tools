@@ -1,5 +1,12 @@
 # Histórico
 
+## Conta · Login com o armazenamento do navegador cheio
+
+- Com o `localStorage` cheio, o SDK do Supabase guardava a sessão só em memória: a senha era aceita, a página recarregava e
+  voltava à tela de entrada, sem erro. Quem enchia era a pré-carga de descrições das listas do Criador.
+- `109281d1`: a sessão tem prioridade sobre os caches refazíveis, as listas do Criador ficam só em memória e, se o navegador
+  não deixar gravar, o login diz isso. Rascunhos nunca são descartados. O `check-account-ui` cobre o caso.
+
 ## Ficha Virtual · Auditoria das dez fichas publicadas
 
 Depois da Fúria do Brukuthur, as dez fichas das duas mesas foram comparadas com o export antigo e recompiladas no motor.
