@@ -51,6 +51,15 @@ export function pickerEditions(entries: RuleEntry[], rules: MesaRules | null, ex
     const byName = (e: RuleEntry) => (e.type && !GENERIC_TYPES.has(e.type) ? `${e.type}|${e.name.toLowerCase()}` : undefined)
     const remastered = new Set(entries.filter((e) => e.remaster && e.source.id !== 'mesa').map(byName).filter(Boolean))
     for (const e of entries) if (!e.remaster && remastered.has(byName(e))) replaced.add(e.id)
+    // Talento reimpresso que a AON não liga ao sucessor (Spell Mastery, Broken Promises pg. 76 e Player Core pg. 205): mesmo nome,
+    // mesmo nível e um traço de regra em comum (a classe). Talento de arquétipo fica: o homônimo dele é outra regra.
+    const shared = (e: RuleEntry) => (e.traits ?? []).filter((t) => !/^(common|uncommon|rare|unique|general|skill)$/i.test(t))
+    const feats = new Map(entries.filter((e) => e.type === 'feat' && e.remaster && e.source.id !== 'mesa').map((e) => [`${e.name.toLowerCase()}|${e.level}`, e]))
+    for (const e of entries) {
+        if (e.type !== 'feat' || e.remaster || e.source.id === 'mesa' || e.traits?.includes('Archetype')) continue
+        const next = feats.get(`${e.name.toLowerCase()}|${e.level}`)
+        if (next && shared(e).some((t) => shared(next).includes(t))) replaced.add(e.id)
+    }
     // A mesma regra reimpressa em dois livros Remaster vira dois documentos na AON (Time e The Unseen Broker: Divine
     // Mysteries e Dark Archive Remastered): fica o mais recente, de id maior.
     const aonNumber = (e: RuleEntry) => Number(/-(\d+)$/.exec(e.aon.id ?? '')?.[1] ?? 0)
