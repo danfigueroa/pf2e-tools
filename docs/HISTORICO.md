@@ -294,3 +294,4 @@ Cada lote ocupa dois painéis consecutivos em `public/spell-art`, começando pel
 - `c27591d8` leva o mesmo catálogo às escolhas do Criador.
 - `1c8756b7` amplia o catálogo compartilhado com os retratos 101 a 200 (Consumables, Weapons).
 - `e02382a6` amplia o catálogo compartilhado com os retratos 201 a 300 (Weapons).
+- `83ddf565` amplia o catálogo compartilhado com os retratos 301 a 400 (Weapons, Armor, Shields).
