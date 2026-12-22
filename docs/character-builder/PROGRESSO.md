@@ -30,7 +30,6 @@ Pedido do usuário ao montar um Champion: a magia de foco não aparecia em Magia
 - Os "Advanced …" de arquétipo multiclasse pedem o talento de classe, até metade do nível (`961f1811`). Faltava em Brukuthur, Ceros e Miranda.
 - Talentos que só o texto da subclasse concede: metodologias, musa Warrior, doutrinas, ordens druídicas legadas, mistérios Ash e Time e Sparkling Targe legado (`4915dfac`).
 - As oito fichas afetadas foram aplicadas na mesa em 2026-12-22, a pedido do usuário, pelo caminho do "Aplicar na mesa" e com o dono de sempre. Os "Advanced" receberam o talento do export antigo: Slam Down e Quick Reversal (Brukuthur), Snowdrift Spell (Ceros) e Searing Restoration (Miranda). O `check-published-sheets` não aponta diferença nem escolha em aberto.
-- Deadly Simplicity do Warpriest depende da arma favorecida e ainda não é concedido sozinho.
 
 ## Retratos de magias
 
