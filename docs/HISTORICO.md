@@ -263,3 +263,4 @@ Cada lote ocupa dois painéis consecutivos em `public/spell-art`, começando pel
 - Lote 24 (`7dbda531`) inclui 50 retratos de magias primais e magias ocultas. 1200 novos retratos acumulados.
 - Lote 25 (`437aee6b`) inclui 50 retratos de magias ocultas e magias sem tradição. 1250 novos retratos acumulados.
 - Lote 26 (`8793b876`) inclui 50 retratos de magias sem tradição. 1300 novos retratos acumulados.
+- Lote 27 (`a7ba96ef`) inclui 50 retratos de magias sem tradição. 1350 novos retratos acumulados.
