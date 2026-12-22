@@ -11,6 +11,8 @@ export const panels: string[][] = [
     ["Brine Dragon Bile","Burrow Ward","Buzzing Servants","Carrion Mire","Cauterize Wounds","Charitable Urge","Clad in Metal","Cleanse Air","Confetti Cloud","Create Food","Dancing Shield","Darkness","Deafness","Dimensional Drop","Disintegrating Puddle","Dismantle","Disorienting Flash","Electrostatic Glider","Elemental Zone","Embed Message","Empathic Link","Empty Pack","Enlarge","Entangling Flora","Environmental Endurance"],
     ["Everlight","Expeditious Excavation","Exploding Earth","Explosive Dust","Extract Poison","False Vitality","Falsify Heat","Familiar's Resurrection","Far-Flung Fetch","Fear the Sun","Feast of Ashes","Final Sacrifice","Fireproof","Flame Wisp","Floating Flame","Floating Harness","Frozen Lungs","Gecko Grip","Ghostly Carrier","Glacial Causeway","Heat Metal","Helpful Reload","Helpful Scribe","Helpful Wood Spirits","Hidebound"],
     ["Horrifying Blood Loss","Humanoid Form","Ignite Fireworks","Illusory Creature","Illusory Shroud","Impeccable Flow","Infernal Supervision","Instant Armor","Iron Gut","Kgalaserke's Axes","Knock","Laughing Fit","Lock Item","Loose Time's Arrow","Lucky Number","Magnetic Attraction","Magnetic Repulsion","Mark of Blood","Marvelous Mount","Mental Map","Metal Reverberation","Mind Games","Mirror Image","Misdirection","Mist"],
+    ["Noise Blast","Oaken Resilience","Osseous Cage","Pave Ground","Peaceful Rest","Penumbral Disguise","Persistent Servant","Phantasmal Treasure","Phantom Crowd","Piercing Jet","Propulsive Breeze","Pyrefowl Rebuke","Resist Energy","Retrieving Hook","Revealing Light","Rime Slick","Rubble Step","Sea Surge","See the Unseen","Shadow Zombie","Shape Wood","Shift Perspective","Shrink","Slough Skin","Splinter Volley"],
+    ["Spray Of Salt","Spy's Mark","Steel Fortifications","Sticky Fire","Stupefy","Sudden Bolt","Summoner's Precaution","Summoner's Visage","Swallow Light","Telekinetic Maneuver","The Queen's Rainbow","Thermal Remedy","Thunder Echo","Timely Reminder","Timely Tutor","Tracing Bond","Translate","Tremorsense","Umbral Extraction","Umbral Mindtheft","Uncover Device","Unrelenting Gravity","Veil Of Spirits","Vicious Jealousy","Voice on the Breeze"],
 ]
 
 export const aliases: Record<string, string> = {
@@ -50,6 +52,14 @@ export const aliases: Record<string, string> = {
     "Hideous Laughter": "Laughing Fit",
     "Phantom Steed": "Marvelous Mount",
     "Obscuring Mist": "Mist",
+    "Sound Burst": "Noise Blast",
+    "Barkskin": "Oaken Resilience",
+    "Gentle Repose": "Peaceful Rest",
+    "Faerie Fire": "Revealing Light",
+    "Glitterdust": "Revealing Light",
+    "See Invisibility": "See the Unseen",
+    "Touch of Idiocy": "Stupefy",
+    "Comprehend Language": "Translate",
     "Resilient Sphere": "Containment",
     "Phantasmal Killer": "Vision of Death",
     "Cone of Cold": "Howling Blizzard",
