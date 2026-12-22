@@ -66,6 +66,8 @@ export interface PrereqContext {
     bloodline?: { tradition: string | null; own: boolean }
     /** Eidolon da classe ou da dedicação: a tradição dele, se é um fantasma e os traços dos ataques já escolhidos (sem o perfil, não se sabe). */
     eidolon?: { tradition: string | null; phantom: boolean; attackTraits?: ReadonlySet<string> }
+    /** Tradição do patrono da Witch (da classe ou da dedicação). */
+    patronTradition?: string
     /** O que a divindade escolhida dá; campo ausente = o motor não sabe, e o requisito fica para conferir. */
     cult?: {
         /** Fontes divinas que a divindade permite e a que o personagem tem. */
@@ -304,6 +306,9 @@ function evalOne(raw: string, ctx: PrereqContext): PrereqPart {
     }
     // Fonte divina do clérigo: qualquer uma das duas basta (Divine Font, Player Core pg. 108).
     if (/^(harmful font or healing font|healing font or harmful font)$/.test(lower) && ctx.has.has('divine font')) return { text, result: 'ok' }
+    // Spirit e Stitched Familiar (Player Core pg. 188): a tradição do patrono.
+    const patron = /^(arcane|divine|occult|primal) or (arcane|divine|occult|primal) patron$/.exec(lower)
+    if (patron && ctx.patronTradition) return patron.slice(1).includes(ctx.patronTradition) ? { text, result: 'ok' } : { text, result: 'fail', reason: tr(`precisa de ${text}`, `needs ${text}`) }
     // Alternativas: basta uma.
     // O "or" que sobra no começo ("Musetouched, or or another lineage feat", erro de digitação da AON em Celestial Magic)
     // sai; sem duas alternativas, segue como requisito único, senão a mesma frase voltaria para cá sem fim.
@@ -499,9 +504,13 @@ export function evaluatePrereqs(text: string | undefined, ctx: PrereqContext): {
     const skill = TRADITION_SKILL[ctx.bloodline?.tradition ?? '']
     const plain = text.replace(/((?:expert|master|legendary) in )(Arcana, Nature, Occultism, or Religion), depending on bloodline/i,
         (_, rank: string, all: string) => rank + (skill ? skill.charAt(0).toUpperCase() + skill.slice(1) : all))
-    // "master in the skill associated with your eidolon's tradition" (Expert Summoner Spellcasting, Impossible Magic pg. 91).
-    const bond = TRADITION_SKILL[ctx.eidolon?.tradition ?? '']
-    const all = splitParts(bond ? plain.replace(/the skill associated with your eidolon['’]s tradition/i, bond.charAt(0).toUpperCase() + bond.slice(1)) : plain)
+    // A perícia da tradição do eidolon ou do patrono: "master in the skill associated with your eidolon's tradition" (Expert Summoner
+    // Spellcasting, Impossible Magic pg. 91) e "… with your patron's tradition" (Expert Witch Spellcasting, Player Core pg. 222).
+    const bonded = [['eidolon', ctx.eidolon?.tradition], ['patron', ctx.patronTradition]].reduce((out, [who, tradition]) => {
+        const skill = TRADITION_SKILL[tradition ?? '']
+        return skill ? out.replace(new RegExp(`the skill associated with your ${who}['’]s tradition`, 'i'), skill.charAt(0).toUpperCase() + skill.slice(1)) : out
+    }, plain)
+    const all = splitParts(bonded)
     const mine = all.some((p) => own(p)?.[1] === ctx.className)
     const parts = all.filter((p) => !mine || !own(p) || own(p)![1] === ctx.className).map((p) => evalOne(mine ? own(p)?.[2] ?? p : p, ctx))
     const result: PrereqResult = parts.some((p) => p.result === 'fail') ? 'fail' : parts.some((p) => p.result === 'unknown') ? 'unknown' : 'ok'

@@ -7,7 +7,7 @@ const v = (value) => ({ value })
 const feat = (n) => ({ id: `feat:feat-${n}` })
 const patron = (n) => ({ id: `patron:patron-${n}` })
 const lesson = (n) => ({ id: `lesson:lesson-${n}` })
-const FLAMEKEEPER = 12, RESENTMENT = 14, SILENCE = 15
+const FLAMEKEEPER = 12, INSCRIBED = 13, RESENTMENT = 14, SILENCE = 15
 const BASIC = 4996, GREATER = 5002, MAJOR = 5010
 
 const witch = async (lab, level, choices = {}, own = RESENTMENT) => lab.choose(await lab.blank('Witch', level),
@@ -86,6 +86,22 @@ export default [
             lab.assert.deepEqual([wild?.die, wild?.damageType], ['d4', 'Piercing'])
             lab.assert.equal(naturalAttackEntry(quills)?.group, 'Dart')
             lab.assert.equal(strike(await arms('teeth', { 'class-feat-6': feat(5414) }), quills), undefined)
+        },
+    },
+    {
+        name: 'Requisitos de tradição do patrono: Spirit e Stitched Familiar, Expert e Master Witch Spellcasting',
+        source: 'Player Core pp. 188 e 222',
+        async run(lab) {
+            const familiar = async (own, id) => result(await witch(lab, 8, { 'class-feat-8': feat(id) }, own), id)
+            lab.assert.equal(await familiar(RESENTMENT, 5006), 'ok')
+            lab.assert.equal(await familiar(INSCRIBED, 5006), 'fail')
+            lab.assert.equal(await familiar(INSCRIBED, 5007), 'ok')
+            lab.assert.equal(await familiar(FLAMEKEEPER, 5007), 'fail')
+            const expert = async (skill) => result(await dedicated(lab, 'Fighter', 12, RESENTMENT, { 'class-feat-4': feat(5100), 'class-feat-12': feat(5104),
+                'skill-increase-3': { skills: [skill] }, 'skill-increase-7': { skills: [skill] } }), 5104)
+            const master = await expert('skill:occultism')
+            lab.assert.equal(master, 'ok')
+            lab.assert.equal(await expert('skill:athletics'), 'fail', 'mestre em outra perícia')
         },
     },
     {

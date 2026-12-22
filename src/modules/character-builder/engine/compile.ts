@@ -288,6 +288,9 @@ export function compileBuild(input: BuildState, baseCtx: CompileContext): Compil
     return { ...compiled, ...companionConfig, featEligibility }
 }
 
+/** A conjuração de Witch, da classe ou da Witch Dedication. */
+const witchCaster = (casters: Compiled['casters']) => casters.find((c) => c.key === 'class' && c.name === 'Witch') ?? casters.find((c) => c.key === 'archetype:witch')
+
 /** Linhagem para os pré-requisitos: a da classe Sorcerer ou, sem ela, a da Sorcerer Dedication. */
 function bloodlineOf(casters: Compiled['casters']): PrereqContext['bloodline'] {
     const own = casters.find((c) => c.key === 'class' && c.name === 'Sorcerer')
@@ -1716,6 +1719,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
                 .flatMap((id) => rules.get(id)?.name.toLowerCase() ?? [])),
             bloodline: bloodlineOf(casters),
             eidolon: eidolonOf(eidolonType, casters, state, has),
+            patronTradition: witchCaster(casters)?.tradition ?? undefined,
             senses: [...(ancestry?.ancestry?.senses ?? []), ...(heritage?.ancestry?.senses ?? []), ...feats.mods.senses] },
         ancestryTraits,
         casters,
