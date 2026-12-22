@@ -311,6 +311,28 @@ export function partFormula(part: Pick<RolledPart, 'dice' | 'flat'>): string {
     return dice ? `${dice}${sign}${Math.abs(part.flat)}` : String(part.flat)
 }
 
+/**
+ * A nota do crítico em pedaços: a conta e cada efeito (runa, especialização, persistente). O rótulo da especialização
+ * leva o próprio separador ("Especialização · Axe"), então ele volta a colar no grupo.
+ */
+export function critNoteParts(note: string): { math: string; effects: string[] } {
+    const [math = '', ...rest] = note.split(' · ')
+    const effects: string[] = []
+    for (const bit of rest) {
+        const last = effects.length - 1
+        // O rótulo vem no idioma de quem rolou.
+        if (last >= 0 && /^(Especialização|Specialization)$/.test(effects[last])) effects[last] += ` · ${bit}` // i18n-ok
+        else effects.push(bit)
+    }
+    return { math, effects }
+}
+
+/** Acrescenta à CONTA do crítico (veneno, magia do Spellstrike), antes dos efeitos. */
+export function addCritMath(note: string, more: string): string {
+    const at = note.indexOf(' · ')
+    return at < 0 ? note + more : note.slice(0, at) + more + note.slice(at)
+}
+
 /** O dano de todos os raios somado, se todos acertarem. */
 export const rayTotal = (rays: RollRay[]): number => rays.reduce((n, r) => n + r.damage.total, 0)
 

@@ -40,7 +40,7 @@ import { KI_KEY, kiStrikeApplies, kiStrikeDice, kiTypeOf } from './monk'
 import { hasStrategicStrike, stratagemOn, stratagemQualifies, strategicStrikeDice } from './investigator'
 import type { UnarmedAttack } from './unarmed'
 import type { MagicWeaponRules } from './magicWeapons'
-import { runeCritEffects, specCritEffect, specSourceFor, type CritEffect, type SpecSource } from './critEffects'
+import { runeCritEffects, specCritEffect, specSourceFor, type CritDamage, type CritEffect, type SpecSource } from './critEffects'
 
 export interface WeaponTraits {
     agile: boolean
@@ -216,7 +216,10 @@ export function weaponStrike(
     const die = (w.increasedDice ? stepUpDie(w.die) : w.die).toLowerCase().replace(/^d?/, '')
     const baseAbility = pathbuilderAbility(build, traits)
     const effect = specCritEffect(gear?.group, w.pot || 0)
-    const source = effect ? specSourceFor(build, { group: gear?.group, ...traits, rank: weaponRank(build, w, baseAbility) }) : null
+    const source = effect ? specSourceFor(build, {
+        group: gear?.group, ...traits, rank: weaponRank(build, w, baseAbility), name: w.name, traitNames: gear?.traits,
+        unarmed: (w.prof || '').toLowerCase() === 'unarmed',
+    }) : null
     return {
         key: `w:${w.name}:${profileIndex}`,
         // O nome base ("Warhammer"), não o do Pathbuilder com as runas todas —
@@ -244,7 +247,7 @@ export function weaponStrike(
 export function unarmedStrike(build: BuildInfo, u: UnarmedAttack): Strike {
     const expr = parseDiceExpr(u.damage) ?? { groups: [{ count: 1, faces: 4 }], flat: 0 }
     const brawling = specCritEffect('Brawling', 0)
-    const brawlingSource = brawling ? specSourceFor(build, { group: 'Brawling', ranged: false, thrown: false, agile: u.agile, finesse: u.finesse, rank: build.proficiencies.unarmed ?? 0 }) : null
+    const brawlingSource = brawling ? specSourceFor(build, { group: 'Brawling', ranged: false, thrown: false, agile: u.agile, finesse: u.finesse, unarmed: true, rank: build.proficiencies.unarmed ?? 0 }) : null
     return {
         key: `u:${u.en}`,
         name: u.name,
@@ -535,6 +538,17 @@ export function planStrike(build: BuildInfo, s: Strike, mods: ConditionModifiers
     }
 }
 
+/** "2d10", "1d6+1", "6": a fórmula do dano que o crítico acrescenta. */
+export const critFormula = (d: CritDamage, weaponDice: number): string => {
+    const flat = d.expr.flat + (d.perDie ?? 0) * weaponDice
+    return d.expr.groups.some((g) => g.count > 0) ? exprText({ groups: d.expr.groups, flat }) : String(flat)
+}
+
+/** O que o crítico acrescenta, para a prévia: "Flaming 2d10 fogo persistente"; sem dano, só o nome. */
+export const critEffectText = (c: CritEffect, weaponDice: number): string => (c.damage
+    ? `${c.label} ${critFormula(c.damage, weaponDice)} ${translateDamageType(c.damage.type)}${c.damage.persistent ? tr(' persistente', ' persistent') : ''}${c.damage.to === 'armor' ? tr(' na armadura', ' to the armor') : ''}`
+    : c.label)
+
 /** Uma parcela do dano rolado, como aparece no memorial e na bandeja. */
 export interface DamagePartRoll {
     label: string
@@ -593,14 +607,17 @@ export function rollStrikeDamage(plan: StrikePlan, damageType: string): DamageRo
     for (const c of plan.critEffects) {
         if (c.damage) {
             const d = c.damage
-            const flat = d.expr.flat + (d.perDie ?? 0) * weaponDice
-            const rolled = rollGroups(d.expr.groups, flat)
             const type = translateDamageType(d.type)
-            const label = `${c.label}: ${rolled.dice.length ? exprText({ groups: d.expr.groups, flat }) : flat} ${type}${d.persistent ? tr(' persistente', ' persistent') : ''}`
-            extra.push({ label, rolled, persistent: d.persistent })
-            if (d.to === 'armor') aside.push(tr(`${c.label}: ${rolled.total} ${type} na armadura/escudo do alvo`, `${c.label}: ${rolled.total} ${type} to the target's armor/shield`))
-            else if (d.persistent) aside.push(tr(`${c.label}: ${rolled.total} ${type} persistente`, `${c.label}: ${rolled.total} persistent ${type}`))
-            else { outside += rolled.total; note += ` + ${c.label} ${rolled.total}` }
+            const formula = critFormula(d, weaponDice)
+            if (d.persistent) {
+                // Os dados rolam de novo a cada fim de turno do alvo: um número sorteado aqui estaria errado.
+                aside.push(tr(`${c.label}: ${formula} ${type} persistente`, `${c.label}: ${formula} persistent ${type}`))
+            } else {
+                const rolled = rollGroups(d.expr.groups, d.expr.flat + (d.perDie ?? 0) * weaponDice)
+                extra.push({ label: `${c.label}: ${formula} ${type}`, rolled, persistent: false })
+                if (d.to === 'armor') aside.push(tr(`${c.label}: ${rolled.total} ${type} na armadura/escudo do alvo`, `${c.label}: ${rolled.total} ${type} to the target's armor/shield`))
+                else { outside += rolled.total; note += ` + ${c.label} ${rolled.total}` }
+            }
         }
         if (c.mirrors) {
             // Mesmo dano do extra do tipo, em outras criaturas: não soma ao alvo, não dobra.
@@ -610,13 +627,15 @@ export function rollStrikeDamage(plan: StrikePlan, damageType: string): DamageRo
                 ? tr(`${c.label}: ${hit.rolled.total} ${translateDamageType(c.mirrors)} em até 2 criaturas a 3 m do alvo`, `${c.label}: ${hit.rolled.total} ${translateDamageType(c.mirrors)} to up to 2 creatures within 10 feet of the target`)
                 : tr(`${c.label}: mesmo dano ${translateDamageType(c.mirrors)} em até 2 criaturas a 3 m do alvo`, `${c.label}: same ${translateDamageType(c.mirrors)} damage to up to 2 creatures within 10 feet of the target`))
         }
-        if (c.note) aside.push(`${c.label}: ${c.note}`)
+        const dealt = c.weaponDice ? ` (${weapon.dice.reduce((n, d) => n + d.value, 0)} ${damageType})` : ''
+        if (c.note) aside.push(`${c.label}: ${c.note}${dealt}`)
     }
 
     const critTotal = 2 * critBase + outside
-    const persistent = parts.filter((p) => p.persistent)
-    if (persistent.length) note += tr(` · persistente dobrado: `, ` · persistent doubled: `) + persistent.map((p) => 2 * p.rolled.total).join(' + ')
     note = `${note} = ${critTotal}`
+    // O persistente do ACERTO dobra (Player Core pg. 406); o que só existe no crítico, não.
+    const doubled = plan.extras.filter((e) => e.persistent).map((e) => `2 × (${exprText(e.expr)}) ${translateDamageType(e.type)}`)
+    if (doubled.length) aside.unshift(tr(`Persistente dobrado: ${doubled.join(' + ')}`, `Persistent doubled: ${doubled.join(' + ')}`))
     if (aside.length) note += ` · ${aside.join(' · ')}`
     return { parts, total, crit: { total: critTotal, note, extra } }
 }

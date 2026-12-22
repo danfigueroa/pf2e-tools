@@ -199,18 +199,16 @@ const critPlan = (build, weapon, group, extrasOn = {}, mods = NO_MODIFIERS, trai
     const flamingW = { ...warhammer, runes: ['Flaming'], extraDamage: [] }
     for (let i = 0; i < 100; i++) {
         const r = strikes.rollStrikeDamage(critPlan(party.ghan, flamingW, 'Sword'), 'contundente')
-        const f = r.crit.extra.find((p) => p.persistent)
-        ok(f && f.rolled.dice.length === 1 && f.rolled.dice[0].faces === 10, 'Flaming: 1d10 persistente de fogo')
         eq(r.crit.total, 2 * r.total, 'persistente do crítico não entra no total imediato')
-        ok(r.crit.note.includes(`${f.rolled.total} fogo persistente`), 'persistente aparece na nota')
+        ok(r.crit.note.endsWith('· Flaming: 1d10 fogo persistente'), 'Flaming: a fórmula do persistente na nota, porque rola de novo a cada turno')
     }
     const greater = { ...flamingW, runes: ['Greater Flaming'] }
-    eq(strikes.rollStrikeDamage(critPlan(party.ghan, greater, 'Sword'), 'x').crit.extra[0].rolled.dice.length, 2, 'Greater Flaming = 2d10')
+    ok(strikes.rollStrikeDamage(critPlan(party.ghan, greater, 'Sword'), 'x').crit.note.includes('Flaming: 2d10 fogo persistente'), 'Greater Flaming = 2d10')
 
     // Ranger: contra a presa caçada, ligada por padrão; o chip desliga. Faca = sangramento + bônus de item.
     const knife = { ...warhammer, name: 'Dagger', runes: [], extraDamage: [], pot: 2, str: 'striking' }
     const kr = strikes.rollStrikeDamage(critPlan(party.ceros, knife, 'Knife'), 'perfurante')
-    eq(kr.crit.extra.find((p) => p.persistent).rolled.flat, 2, 'sangramento da faca soma o bônus de item')
+    ok(/1d6 ?\+ ?2 sangramento persistente/.test(kr.crit.note), 'sangramento da faca soma o bônus de item')
     eq(critPlan(party.ceros, knife, 'Knife', { [strikes.SPEC_KEY]: false }).critEffects.length, 0, 'Ranger desliga pelo chip')
     // Rogue: só situacional (desprevenido), desligado até o jogador ligar; arma sem ágil/acuidade nem oferece.
     eq(critPlan(party.eldarion, knife, 'Knife', {}, NO_MODIFIERS, ['Agile']).critEffects.length, 0, 'Rogue: situacional começa desligada')
@@ -228,6 +226,70 @@ const critPlan = (build, weapon, group, extrasOn = {}, mods = NO_MODIFIERS, trai
     const pickW = { ...warhammer, name: 'Pick', runes: [], extraDamage: [], str: 'greaterStriking' }
     const pr = strikes.rollStrikeDamage(critPlan(fighterPick, pickW, 'Pick'), 'perfurante')
     eq(pr.crit.total, 2 * pr.total + 2 * 3, 'Pick: +2 por dado da arma (3 dados), por fora do dobro')
+
+    // Axe (Player Core pg. 283): o RESULTADO dos dados da arma na outra criatura, sem dobrar nem somar nada.
+    for (let i = 0; i < 50; i++) {
+        const r = strikes.rollStrikeDamage(critPlan(party.brukuthur, axe, 'Axe', {}, raging), 'cortante')
+        const dice = r.parts[0].rolled.dice.reduce((n, d) => n + d.value, 0)
+        ok(r.crit.note.includes(`sem dobrar (${dice} cortante)`), 'Axe: o resultado dos dados, não a quantidade')
+        eq(r.crit.total, 2 * r.total, 'Axe não soma ao alvo')
+    }
+    // Persistente do acerto (Wounding) dobra e não entra na conta do imediato.
+    const wounding = { ...flamingW, runes: ['Wounding'], extraDamage: ['1d6 persistent bleed'] }
+    const wr = strikes.rollStrikeDamage(critPlan(party.ghan, wounding, 'Sword'), 'x')
+    ok(wr.crit.note.startsWith(`2 × ${wr.total} = ${2 * wr.total} · Persistente dobrado: 2 × (1d6) `), 'persistente do acerto dobra, fora da conta: ' + wr.crit.note)
+
+    // Sneak Attack e runa dobram; deadly e o que só existe no crítico, não. Conta independente, nas armas reais.
+    const { withRelicRunes } = await import('../src/modules/character-viewer/relics.ts')
+    const faces = (die) => Number(String(die).replace(/\D/g, ''))
+    for (const [who, build] of Object.entries(party)) for (const w of withRelicRunes(build, undefined, 'casa-do-gordo').weapons ?? []) {
+        const strike = strikes.weaponStrike(build, w, { ...gearOf(w.name, 'Sword', ['Deadly d10', 'Finesse']) })
+        const every = Object.fromEntries(strike.extras.map((e) => [e.key, true]))
+        const plan = strikes.planStrike(build, strike, NO_MODIFIERS, opts({ extrasOn: every }))
+        const str = { striking: 2, greaterstriking: 3, majorstriking: 4 }[String(w.str ?? '').toLowerCase().replace(/\s/g, '')] ?? 1
+        for (let i = 0; i < 40; i++) {
+            const r = strikes.rollStrikeDamage(plan, 'x')
+            const now = r.parts.filter((p) => !p.persistent)
+            ok(now[0].rolled.dice.length === str && now[0].rolled.dice.every((d) => d.faces === faces(w.die)), `${who} ${w.name}: dados da arma`)
+            eq(now.length, 1 + (w.extraDamage ?? []).length, `${who} ${w.name}: todo dano extra entra`)
+            const hit = now.reduce((n, p) => n + p.rolled.dice.reduce((a, d) => a + d.value, 0) + p.rolled.flat, 0)
+            const deadly = r.crit.extra.find((p) => p.label.startsWith('deadly'))
+            eq(deadly.rolled.dice.length, Math.max(1, str - 1), `${who} ${w.name}: dados de deadly`)
+            eq(r.crit.total, 2 * hit + deadly.rolled.total, `${who} ${w.name}: 2 × acerto + deadly`)
+        }
+    }
+    const bowNow = withRelicRunes(party.ceros).weapons.find((w) => w.name === 'Composite Longbow')
+    ok(bowNow.runes.includes('Shock') && bowNow.runes.includes('Corrosive'), 'Ceros: a Shock gravada tem efeito de crítico')
+    eq(bowNow.extraDamage.filter((e) => /electricity/i.test(e)).length, 1, 'Ceros: um 1d6 de eletricidade só')
+
+    // Runas cujo crítico é aviso, com a CD de cada versão (GM Core pg. 236-239, Rage of Elements pg. 202).
+    const noteOf = (rune) => critFx.runeCritEffects([rune])[0]?.note ?? ''
+    ok(noteOf('Astral').includes('CD 26') && noteOf('Astral (Greater)').includes('CD 36'), 'Astral: Vontade 26 / 36')
+    ok(noteOf('Brilliant').includes('CD 29') && noteOf('Greater Brilliant').includes('CD 41'), 'Brilliant: Fortitude 29 / 41')
+    ok(noteOf('Fearsome').endsWith('1') && noteOf('Fearsome (Greater)').endsWith('2'), 'Fearsome: amedrontado 1 / 2')
+    eq(['Rooting', 'Rooting (Greater)', 'Rooting (Major)', 'Rooting (True)'].map((r) => /CD (\d+)/.exec(noteOf(r))[1]).join(), '23,28,34,41', 'Rooting: CD por versão')
+    eq(critFx.runeCritEffects(['Fearsome (Greater)'])[0].label, 'Fearsome', 'rótulo da runa sem a versão')
+    eq(critFx.runeCritEffects(['Extending', 'Shifting', 'Returning']).length, 0, 'runa sem efeito de crítico não avisa nada')
+
+    // Quem ganha a especialização por talento ou por outra classe.
+    const spec = (build, name, group, traits = [], extra = {}) => critFx.specSourceFor(build, { name, group, traitNames: traits, ranged: false, thrown: false, agile: false, finesse: false, rank: 4, ...extra })?.kind ?? null
+    const who = (cls, level, feats, specials = []) => ({ class: cls, level, specials, feats: feats.map((f) => [f]) })
+    eq(spec(who('Wizard', 5, ['Elven Weapon Familiarity']), 'Longbow', 'Bow'), 'always', 'Elven Weapon Familiarity: longbow no 5º')
+    eq(spec(who('Wizard', 4, ['Elven Weapon Familiarity']), 'Longbow', 'Bow'), null, 'antes do 5º, não')
+    eq(spec(who('Wizard', 5, ['Elven Weapon Familiarity']), 'Shortsword', 'Sword'), null, 'arma fora da lista, não')
+    eq(spec(who('Wizard', 5, ['Elven Weapon Familiarity']), 'Elven Curve Blade', 'Sword', ['Elf']), 'always', 'arma com o traço elf')
+    eq(spec(who('Fighter', 11, ['Jotunborn Weapon Familiarity']), 'Greataxe', 'Axe'), null, 'Jotunborn não dá especialização')
+    eq(spec(who('Wizard', 6, ['Archer Dedication']), 'Shortbow', 'Bow', [], { rank: 2 }), null, 'Archer pede perito')
+    eq(spec(who('Wizard', 6, ['Archer Dedication']), 'Shortbow', 'Bow'), 'always', 'Archer perito')
+    eq(spec(who('Monk', 5, ['Monastic Weaponry'], ['Expert Strikes']), 'Kama', 'Knife', ['Monk']), 'always', 'Monastic Weaponry')
+    eq(spec(who('Cleric', 7, [], ['Warpriest']), 'Longsword', 'Sword'), 'situational', 'Warpriest no 7º: chip')
+    eq(spec(who('Cleric', 7, [], ['Cloistered Cleric']), 'Longsword', 'Sword'), null, 'Cloistered só no 11º')
+
+    // A nota em pedaços, e a conta que cresce antes dos efeitos.
+    const tableRoll = await import('../src/dice/tableRoll.ts')
+    const cut = tableRoll.critNoteParts('2 × 5 = 10 · Shock: 3 · Especialização · Axe: outra criatura')
+    eq(JSON.stringify(cut), JSON.stringify({ math: '2 × 5 = 10', effects: ['Shock: 3', 'Especialização · Axe: outra criatura'] }), 'nota do crítico em pedaços')
+    eq(tableRoll.addCritMath('2 × 5 = 10 · Shock: 3', ' + veneno 4 = 14'), '2 × 5 = 10 + veneno 4 = 14 · Shock: 3', 'a conta cresce antes dos efeitos')
 }
 
 // Iniciativa pela ficha: a marca viaja só com um teste de d20, nos DOIS sanitizadores,

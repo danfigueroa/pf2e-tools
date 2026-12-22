@@ -117,11 +117,17 @@ ponto no mesmo clique). Tudo vai para o feed.
   acuidade = o melhor **depois** das condições. MAP −5/−10, ágil −4/−8. Enfraquecido no dano só se a arma soma FOR. Piso 1.
 - **Crítico**: dobra o rolado (dados, fixo, extras, precisão); deadly soma 1/2/3 dados por fora; fatal troca o dado e soma
   +1 por fora. O cartão mostra acerto e crítico juntos (o app não sabe a CA — decisão do usuário).
-- **Efeitos de crítico** (`critEffects.ts`, GM Core pg. 237-239): runa vale sempre (Flaming persistente, Shock, Corrosive,
-  Frost/Thundering como aviso, Decaying 2d4 persistente). **Especialização crítica** pelo grupo (`search?gear=`) e só se a
-  ficha permite (`specSourceFor`): Fighter com o grupo nas características e Swashbuckler sempre; Barbarian com Brutality em
-  Fúria corpo a corpo; Ranger contra a presa (chip ligado); Rogue/Bard situacionais (chip desligado); Monge perito no
-  brawling. Sem característica, sem chip. Persistente e dano fora do alvo vão na nota, nunca dobram.
+- **Efeitos de crítico** (`critEffects.ts`, GM Core pg. 236-239): a runa vale sempre; a que pede salvaguarda, condição ou
+  depende do alvo sai como aviso. Runa nova: leia o texto e a CD de cada versão na AON.
+- **Persistente do crítico é fórmula na nota ("2d10 fogo persistente"), nunca número sorteado**: os dados rolam de novo no fim
+  de cada turno (Player Core pg. 445). O persistente do acerto (Wounding) dobra; o que só existe no crítico, não.
+- **Especialização crítica** pelo grupo (`search?gear=`) e só se a ficha permite (`specSourceFor`): característica de classe ou
+  talento (`critFeats.ts`: familiaridade de ancestralidade, arquétipo). O que depende de escolha ou situação que a ficha não
+  sabe é chip desligado, com o motivo. Sem nada disso, sem chip. No grupo Axe, a outra criatura sofre o **resultado** dos
+  dados da arma (Player Core pg. 283).
+- A nota do crítico é `conta · efeito · efeito`: some à conta com `addCritMath` e leia com `critNoteParts`, porque o feed põe
+  cada efeito numa linha.
+- **Runa sem nome não tem efeito de crítico.** O export que traz só o dano ("1d6 Electricity") pede `etched` na relíquia.
 - **Rank do ✦ da arma** (`weaponRank`): conta de volta (ataque − nível − atributo − potência); usa se fecha num rank real,
   senão a categoria; categoria desconhecida = sem ✦.
 - **Chips de dano extra** lembrados por arma no `localStorage`: energia ligada, precisão desligada, perfil situacional

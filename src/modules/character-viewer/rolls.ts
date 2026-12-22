@@ -15,7 +15,7 @@ import type { ConditionModifiers } from './conditions'
 import type { DescriptionRequest } from './components/DescriptionContent'
 import type { TableShare } from '../../services/tableShare'
 import { rollDie, rollGroups, type DiceExpr, type RolledExpr } from '../../dice/roll'
-import { newRollId, type RolledPart, type TableRoll } from '../../dice/tableRoll'
+import { addCritMath, newRollId, type RolledPart, type TableRoll } from '../../dice/tableRoll'
 import { rollStrikeDamage, type Strike, type StrikePlan } from './strikes'
 import { componentLabel, type ScaledComponent } from './heightening'
 import { DEGREE_LABEL, GODLESS_HEALING_BONUS, treatWoundsOutcome, type Degree, type TreatVariant, type TreatWoundsOption } from './treatWounds'
@@ -186,12 +186,13 @@ export function scrapShotRoll(who: RollerIdentity, title: string, attackParts: C
 }
 
 /**
- * O crítico de um Golpe com o quanto é de cada parcela: as extras dobram, e a da arma leva o resto (fatal, deadly). Efeito
+ * O crítico de um Golpe com o quanto é de cada parcela: as extras dobram, e a da arma leva o resto (fatal, deadly, o +2 por
+ * dado do grupo Pick). Efeito
  * de crítico com dano de outro tipo não tem parcela onde entrar: aí vai só o total, e o mestre confere.
  */
 function strikeCrit(plan: StrikePlan, parts: RolledPart[], crit: { total: number; note: string }): NonNullable<NonNullable<TableRoll['damage']>['crit']> {
     const base = { total: crit.total, note: crit.note }
-    if (plan.critEffects.some((c) => c.damage && !c.damage.persistent && c.damage.to !== 'armor')) return base
+    if (plan.critEffects.some((c) => c.source !== 'spec' && c.damage && !c.damage.persistent && c.damage.to !== 'armor')) return base
     const share = parts.map((p, i) => (i === 0 || p.persistent ? 0 : 2 * p.total))
     share[0] = crit.total - share.reduce((s, n) => s + n, 0)
     return share.every((n) => n >= 0) ? { ...base, parts: share } : base
@@ -299,7 +300,7 @@ export function withSimplePoison(roll: TableRoll, dice: { count: number; faces: 
             parts,
             total: dmg.total + rolled.total,
             ...(dmg.crit
-                ? { crit: { ...share, total: dmg.crit.total + rolled.total, note: tr(`${dmg.crit.note} + veneno ${rolled.total} (não dobra)`, `${dmg.crit.note} + poison ${rolled.total} (not doubled)`) } }
+                ? { crit: { ...share, total: dmg.crit.total + rolled.total, note: addCritMath(dmg.crit.note, tr(` + veneno ${rolled.total} (não dobra) = ${dmg.crit.total + rolled.total}`, ` + poison ${rolled.total} (not doubled) = ${dmg.crit.total + rolled.total}`)) } }
                 : {}),
         },
     }
@@ -348,7 +349,7 @@ export function spellstrikeRoll(
         dmg.crit = {
             ...share,
             total: dmg.crit.total + extra,
-            note: tr(`${dmg.crit.note} + magia ${spell.usesAttack ? `2 × ${spellTotal}` : spellTotal} = ${dmg.crit.total + extra}`, `${dmg.crit.note} + spell ${spell.usesAttack ? `2 × ${spellTotal}` : spellTotal} = ${dmg.crit.total + extra}`),
+            note: addCritMath(dmg.crit.note, tr(` + magia ${spell.usesAttack ? `2 × ${spellTotal}` : spellTotal} = ${dmg.crit.total + extra}`, ` + spell ${spell.usesAttack ? `2 × ${spellTotal}` : spellTotal} = ${dmg.crit.total + extra}`)),
         }
     }
     return roll

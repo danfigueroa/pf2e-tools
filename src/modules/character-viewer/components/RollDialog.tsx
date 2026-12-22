@@ -54,6 +54,7 @@ import {
     DEFAULT_STRIKE_OPTIONS,
     extraEnabled,
     SPEC_KEY,
+    critEffectText,
     specActive,
     extraLabel,
     planStrike,
@@ -991,7 +992,7 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
     const critExtras = [
         plan.deadly ? `deadly ${plan.deadly.count}d${plan.deadly.faces}` : null,
         plan.fatal ? tr(`fatal: dados da arma em d${plan.fatal} e +1d${plan.fatal}`, `fatal: weapon dice at d${plan.fatal} and +1d${plan.fatal}`) : null,
-        ...plan.critEffects.filter(c => c.source !== 'spec' || c.damage).map(c => c.label),
+        ...plan.critEffects.filter(c => c.source !== 'spec' || c.damage).map(c => critEffectText(c, strike.weaponDice.count)),
     ].filter(Boolean)
     const spec = strike.spec
     const specOn = specActive(strike, mods, opts.extrasOn)

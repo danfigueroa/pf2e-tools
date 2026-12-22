@@ -12,10 +12,13 @@
 // - O que vira número entra no crítico; o resto (salvaguarda, condição, empurrão)
 //   sai como aviso na nota, nunca como número inventado.
 // - Dano do crítico NÃO é dobrado: é somado por fora, como o deadly.
+// - Persistente é FÓRMULA, nunca número: os dados rolam de novo no fim de cada turno do alvo (Player Core pg. 445).
 
 import { hasSpecial } from '../../pathbuilder/specials'
+import { critFeatFor, type CritWeapon } from './critFeats'
 import type { DiceExpr } from '../../dice/roll'
 import { parseDiceExpr } from '../../dice/roll'
+import { parseFeatEntry, type BuildInfo } from '../../pathbuilder/types'
 import { tr } from '../../i18n'
 
 export interface CritDamage {
@@ -37,6 +40,8 @@ export interface CritEffect {
     damage?: CritDamage
     /** Dano de outra criatura igual ao extra do tipo (Shock): rolado uma vez, repetido. */
     mirrors?: string
+    /** Outra criatura sofre o resultado dos dados da arma, sem dobrar nem somar nada (grupo Axe). */
+    weaponDice?: true
     /** O que não vira número: salvaguarda, condição, movimento. */
     note?: string
 }
@@ -50,6 +55,49 @@ export function runeParts(raw: string): { base: string; greater: boolean } {
     const text = raw.toLowerCase().trim()
     const greater = /\b(greater|major|true)\b/.test(text)
     return { base: text.replace(/\((greater|major|true)\)|\b(greater|major|true)\b/g, '').replace(/\s+/g, ' ').trim(), greater }
+}
+
+/** Rooting (Rage of Elements pg. 202): a CD de Escapar por versão. */
+const rootingDc = (raw: string) => (/\btrue\b/i.test(raw) ? 41 : /\bmajor\b/i.test(raw) ? 34 : /\bgreater\b/i.test(raw) ? 28 : 23)
+
+/**
+ * O aviso das runas cujo crítico é salvaguarda, condição ou depende do alvo. Runa cujo efeito é reação, ativação ou só do
+ * acerto (Holy, Vorpal, Wounding) fica de fora: já tem lugar próprio na ficha.
+ */
+function runeCritNote(base: string, greater: boolean, raw: string): string | null {
+    const until = tr('até o fim do seu próximo turno', 'until the end of your next turn')
+    switch (base) {
+        // GM Core pg. 236-239.
+        case 'astral': return tr(`Se o alvo possui outra criatura: Vontade CD ${greater ? 36 : 26} ou é expulso e não possui ninguém por 1d4 rodadas`, `If the target is possessing a creature: Will DC ${greater ? 36 : 26} or it is expelled and can't possess for 1d4 rounds`)
+        case 'brilliant': return tr(`Fortitude CD ${greater ? 41 : 29} ou cego por 1 rodada`, `Fortitude DC ${greater ? 41 : 29} or blinded for 1 round`)
+        case 'fearsome': return tr(`Alvo fica amedrontado ${greater ? 2 : 1}`, `Target is frightened ${greater ? 2 : 1}`)
+        case 'vitalizing': return greater
+            ? tr('Morto-vivo fica enfraquecido 1 e estupefato 1 enquanto durar o persistente da runa', 'Undead is enfeebled 1 and stupefied 1 while it has the rune\'s persistent damage')
+            : tr(`Morto-vivo fica enfraquecido 1 ${until}`, `Undead is enfeebled 1 ${until}`)
+        // Impossible Magic pg. 204.
+        case 'impactful': return tr(`À sua escolha, Fortitude CD ${greater ? 37 : 27} ou empurrado ${greater ? '3 m' : '1,5 m'}`, `Your choice: Fortitude DC ${greater ? 37 : 27} or pushed ${greater ? 10 : 5} feet`)
+        case 'energy vulnerability': return tr(`Alvo ganha fraqueza ${greater ? 10 : 5} à energia da runa ${until}`, `Target gains weakness ${greater ? 10 : 5} to the rune's energy ${until}`)
+        // Rage of Elements pg. 202; Treasure Vault (Remastered) pg. 33.
+        case 'rooting': return tr(`Alvo fica imobilizado por 1 rodada (Escapar CD ${rootingDc(raw)}) e desajeitado 1`, `Target is immobilized for 1 round (Escape DC ${rootingDc(raw)}) and clumsy 1`)
+        case 'merciful': return tr('Alvo fica fascinado por você por 1 min (no lugar da especialização, à sua escolha)', 'Target is fascinated with you for 1 min (instead of the specialization, your choice)')
+        // Legado: Grand Bazaar pg. 42, 80 e 84; Kingmaker Companion Guide pg. 24 e 96; Seven Dooms for Sandpoint pg. 182 e 185;
+        // Ancestry Guide pg. 139; Pathfinder Special: Fumbus.
+        case 'bloodthirsty': return tr('Se o alvo tem sangramento persistente, fica drenado 1', 'If the target has persistent bleed damage, it is drained 1')
+        case 'crushing': return tr(`Alvo fica desajeitado ${greater ? 2 : 1} e enfraquecido ${greater ? 2 : 1} ${until}`, `Target is clumsy ${greater ? 2 : 1} and enfeebled ${greater ? 2 : 1} ${until}`)
+        case 'anchoring': return tr(`Dimensional Anchor no alvo (CD ${greater ? 38 : 27})`, `Dimensional anchor on the target (DC ${greater ? 38 : 27})`)
+        case 'hopeful': return tr(`Aliados a até 9 m que compartilham seus valores têm +1 de estado no ataque ${until}`, `Allies within 30 feet who share your values get +1 status to attack rolls ${until}`)
+        case 'giant-killing': return greater
+            ? tr('Gigante: Fortitude CD 34 contra enfraquecido e dano mental extra', 'Giant: Fortitude DC 34 against enfeebled and extra mental damage')
+            : tr(`Gigante fica enfraquecido 1 ${until}`, `A giant is enfeebled 1 ${until}`)
+        case 'deathdrinking': return tr('+1d6 de vitalidade ou vazio, o que ferir a criatura (some à mão)', '+1d6 vitality or void, whichever harms the creature (add it manually)')
+        case 'flickering': return tr('Alvo fica ofuscado por 1 rodada', 'Target is dazzled for 1 round')
+        case 'nightmare': return tr('Alvo fica estupefato 1; se já estava, também amedrontado 2', 'Target is stupefied 1; if it already was, also frightened 2')
+        case 'conducting': return tr('1d8 persistente do tipo canalizado, se você usou Conduct Energy', '1d8 persistent of the channeled type, if you used Conduct Energy')
+        case 'demolishing': return tr('Constructo: 1d12 de força persistente no lugar do 1d6', 'Construct: 1d12 persistent force instead of the 1d6')
+        // GM Core pg. 238: muda o grau, e o grau é de quem confere a CA.
+        case 'keen': return tr('19 no dado que acerta também é crítico', 'A 19 on the die that hits is also a critical hit')
+    }
+    return null
 }
 
 export function runeCritEffects(runes: string[] | undefined): CritEffect[] {
@@ -90,6 +138,10 @@ export function runeCritEffects(runes: string[] | undefined): CritEffect[] {
                     note: tr(`Fortitude CD ${dc} ou surdo ${greater ? 'permanente' : 'por 1 min (1 h na falha crítica)'}`, `Fortitude DC ${dc} or deafened ${greater ? 'permanently' : 'for 1 min (1 h on a critical failure)'}`),
                 })
                 break
+            default: {
+                const note = runeCritNote(base, greater, raw)
+                if (note) out.push({ key, source: 'rune', label: raw.replace(/\s*\((greater|major|true)\)|\b(greater|major|true)\b\s*/gi, '').trim(), note })
+            }
         }
     }
     return out
@@ -112,7 +164,8 @@ export function specCritEffect(group: string | null | undefined, bonus: number):
         case 'crossbow': return bleed('1d8')
         case 'pick':
             return { key, source: 'spec', label, damage: { expr: dice('0'), perDie: PICK_PER_DIE, type: 'piercing', persistent: false, to: 'target' } }
-        case 'axe': return note(tr('Outra criatura adjacente ao alvo e ao alcance, com CA menor que o ataque, sofre dano igual ao nº de dados da arma', 'Another creature adjacent to the target and within reach, with AC lower than the attack, takes damage equal to the number of weapon damage dice'))
+        // Player Core pg. 283: o RESULTADO dos dados da arma (com os do striking), sem dobrar nem somar nada.
+        case 'axe': return { ...note(tr('Outra criatura adjacente ao alvo e ao alcance, com CA menor que o ataque, sofre o resultado dos dados da arma, sem dobrar', 'Another creature adjacent to the target and within reach, with AC lower than the attack, takes the result of the weapon damage dice, not doubled')), weaponDice: true }
         case 'bomb': return note(tr('Raio do respingo vai a 3 m', 'The splash radius increases to 10 feet'))
         case 'bow': return note(tr('Alvo preso a uma superfície adjacente fica imobilizado (Atletismo/Fuga para soltar)', 'Target pinned to an adjacent surface is immobilized (Athletics/Escape to break free)'))
         case 'brawling': return note(tr('Fortitude contra sua CD de classe ou lento 1 até o fim do seu próximo turno', 'Fortitude against your class DC or slowed 1 until the end of your next turn'))
@@ -143,20 +196,26 @@ export function specCritEffect(group: string | null | undefined, bonus: number):
 export type SpecSource =
     | { kind: 'always' | 'raging' | 'prey' | 'situational'; reason: string }
 
-export interface SpecContext {
-    group: string | null | undefined
+export interface SpecContext extends CritWeapon {
     ranged: boolean
     thrown: boolean
     agile: boolean
     finesse: boolean
-    /** Rank de proficiência do ataque (2 treinado … 8 lendário). */
-    rank?: number | null
 }
 
 export function specSourceFor(
-    build: { class: string; specials: string[] },
+    build: { class: string; specials: string[]; level?: number; feats?: BuildInfo['feats'] },
     ctx: SpecContext,
 ): SpecSource | null {
+    const byClass = classSpecSource(build, ctx)
+    if (byClass && byClass.kind !== 'situational') return byClass
+    // O talento que vale sempre ganha do que a classe dá só em certa situação.
+    const feat = critFeatFor(build, ctx)
+    if (feat && !feat.ask) return { kind: 'always', reason: feat.feat }
+    return byClass ?? (feat ? { kind: 'situational', reason: `${feat.feat}: ${feat.ask}` } : null)
+}
+
+function classSpecSource(build: { class: string; specials: string[]; level?: number; feats?: BuildInfo['feats'] }, ctx: SpecContext): SpecSource | null {
     const has = (name: string) => hasSpecial(build, name)
     const cls = build.class.toLowerCase()
     const group = (ctx.group || '').toLowerCase()
@@ -176,6 +235,30 @@ export function specSourceFor(
     }
     if (cls === 'monk' && has('Expert Strikes') && group === 'brawling') {
         return { kind: 'always', reason: tr('Expert Strikes (ataque desarmado do grupo brawling)', 'Expert Strikes (brawling group unarmed attack)') }
+    }
+    // Player Core 2 pg. 118: o Monastic Weaponry leva a especialização do desarmado às armas com o traço monk.
+    if (cls === 'monk' && has('Expert Strikes') && (build.feats ?? []).some((f) => parseFeatEntry(f).name === 'Monastic Weaponry')
+        && ctx.traitNames?.some((t) => t.trim().toLowerCase() === 'monk')) {
+        return { kind: 'always', reason: 'Monastic Weaponry' }
+    }
+    // Battlecry! pg. 21: toda arma em que é perito.
+    if (cls === 'commander' && has('Military Expertise') && (ctx.rank ?? 0) >= 4) {
+        return { kind: 'always', reason: 'Military Expertise' }
+    }
+    // Player Core pg. 112: o Warpriest no 7º nível e o Cloistered Cleric no 11º, com a arma da divindade.
+    const level = build.level ?? 0
+    if (cls === 'cleric' && ((has('Warpriest') && level >= 7) || (has('Cloistered Cleric') && level >= 11))) {
+        return { kind: 'situational', reason: tr('Doutrina, só com a arma favorecida da sua divindade', 'Doctrine, only with your deity\'s favored weapon') }
+    }
+    // Player Core 2 pg. 86; Guns & Gears (Remastered) pg. 15; Dark Archive (Remastered) pg. 41.
+    if (cls === 'champion' && (has('Blessed Armament') || has('Blessing of the Devoted: Blessed Armament'))) {
+        return { kind: 'situational', reason: tr('Blessed Armament, só na arma abençoada', 'Blessed Armament, only with the blessed weapon') }
+    }
+    if (cls === 'inventor' && has('Inventor Weapon Expertise')) {
+        return { kind: 'situational', reason: tr('Inventor Weapon Expertise, só com a arma da inovação', 'Inventor Weapon Expertise, only with your weapon innovation') }
+    }
+    if (cls === 'thaumaturge' && level >= 5 && !ctx.unarmed) {
+        return { kind: 'situational', reason: tr('Só com o implemento Arma', 'Only with the weapon implement') }
     }
     if (cls === 'ranger' && has('Ranger Weapon Expertise')) {
         return { kind: 'prey', reason: tr('Ranger Weapon Expertise, contra a presa caçada', 'Ranger Weapon Expertise, against the hunted prey') }
