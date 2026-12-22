@@ -652,10 +652,13 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     const sources = [
         ...[['heritage', heritage], ['ancestry', ancestry]].flatMap(([key, e]) => (e && typeof e !== 'string' ? [{ key: key as string, level: 1, entry: e as RuleEntry }] : [])),
         ...slots.map(({ key, level: at }) => { const c = state.choices[key]; return { key, level: at, entry: c && 'id' in c ? rules.get(c.id) : undefined } }),
-        // A ordem que a Druid Dedication escolhe (filha do slot) treina a perícia dela.
+        // A ordem que a Druid Dedication escolhe (filha do slot) treina a perícia dela. A de Order Explorer não: "You don't
+        // gain any of the other benefits of the order you chose" (Player Core pg. 129).
         ...slots.flatMap(({ key, level: at }) => Object.entries(state.choices).flatMap(([k, c]) => {
             const e = k.startsWith(`${key}/choice:`) && 'id' in c ? rules.get(c.id) : undefined
-            return e && subclassSkill(e) ? [{ key: k, level: at, entry: e }] : []
+            const parent = state.choices[k.slice(0, k.lastIndexOf('/choice:'))]
+            const dedication = parent && 'id' in parent && rules.get(parent.id)?.traits?.some((t) => /^dedication$/i.test(t))
+            return e && dedication && subclassSkill(e) ? [{ key: k, level: at, entry: e }] : []
         })),
     ]
     const featTrained = sources.flatMap(({ key, level: at, entry }): FeatTraining[] => {
@@ -695,6 +698,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     const prereqContext = (): PrereqContext => ({
             level, className: cls?.name, ancestryName: ancestry?.name, heritageName: heritage?.name, has,
             known: (name) => !!rules.byName(name, 'feat') || [...(c?.features ?? []), ...(baseClass?.class?.features ?? [])].some((f) => f.name.toLowerCase() === name),
+            renamed: (name) => rules.named(name).flatMap((e) => (e.type === 'feat' ? [e.name.toLowerCase()] : [])),
             skillRank: (s) => skills.result.rank[s], loreRank: (l) => skills.result.lores.find((x) => x.key === `lore:${l.replace(/\s+/g, '-')}`)?.rank ?? 0,
             stat: { perception: proficiency.perception, fortitude: proficiency.fortitude, reflex: proficiency.reflex, will: proficiency.will },
             attribute: mod, deity: state.origin.deity,
@@ -829,6 +833,8 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     const extraLanguages: string[] = []
     // Rival Academies pg. 114: "You learn the Thassilonian language."
     if (archetypeId === RUNELORD) extraLanguages.push('Thassilonian')
+    // "You know the Wildsong … in addition to any languages you know through your ancestry" (Druid, Player Core pg. 122).
+    if ((c?.features ?? []).some((f) => /^wildsong$/i.test(f.name) && f.level <= level)) extraLanguages.push('Wildsong')
     // Idioma que o talento dá, sem gastar vaga: "You learn the Wildsong language" (Druid Dedication, Player Core pg. 216).
     for (const t of feats.taken) { const l = LANGUAGE_GRANTS[t.entry.name.toLowerCase()]; if (l) extraLanguages.push(l) }
     // O idioma da ancestralidade (Comum) e o que um talento dá não gastam vaga, mesmo guardados entre os escolhidos.
@@ -1171,7 +1177,8 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     const innate = compileInnate([...(heritage ? [{ entry: heritage, level: 1 }] : []), ...feats.taken.map((t) => ({ entry: t.entry, level: t.level }))],
         state, { level, mod, skillRank: (s) => skills.result.rank[s as keyof typeof skills.result.rank] ?? 0, spells: (id) => rules.get(id),
             castingAttribute: casters[0]?.attribute ?? null,
-            spellRank: Math.max(proficiency.spell, ...casters.map((x) => x.rank)) as Rank },
+            spellRank: Math.max(proficiency.spell, ...casters.map((x) => x.rank)) as Rank,
+            topRank: Math.max(0, ...casters.flatMap((x) => x.perDay.map((n, rank) => (n > 0 ? rank : 0)))) },
         pending, warnings, used, missingRefs)
     // 5. Derivados.
     const part = (label: string, value: number) => ({ label, value })
@@ -1271,7 +1278,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         classChoices,
         saveChoices,
         featureChoices,
-        prereq: { ...prereqContext(), focusPool: focus.points > 0, proficiency: { ...proficiency.attacks, ...proficiency.defenses },
+        prereq: { ...prereqContext(), focusPool: focus.points > 0, focusSpells: new Set(focus.spells.map((s) => s.name.toLowerCase())), proficiency: { ...proficiency.attacks, ...proficiency.defenses },
             casting: { any: casters.length > 0, slots: casters.some((x) => x.perDay.slice(1).some((n) => n > 0)), classFeature: casters.some((x) => x.key === 'class') },
             senses: [...(ancestry?.ancestry?.senses ?? []), ...(heritage?.ancestry?.senses ?? []), ...feats.mods.senses] },
         ancestryTraits,

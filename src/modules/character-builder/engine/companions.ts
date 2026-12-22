@@ -137,6 +137,11 @@ export function compileCompanions(state: BuildState, cls: RuleEntry | undefined,
         // O mesmo talento chega pela ordem e pela concessão do catálogo: uma origem só. Additional Companion se repete.
         if (/^additional companion$/i.test(origin.name) ? !list.some((o) => o.ref === origin.ref)
             : !list.some((o) => o.ref === origin.ref || o.name.toLowerCase() === origin.name.toLowerCase())) list.push(origin)
+        else {
+            // Fica a vaga da subclasse, que obriga a configurar: a ordem Leaf começa com o familiar (Player Core pg. 125).
+            const known = list.find((o) => o.name.toLowerCase() === origin.name.toLowerCase())
+            if (known && origin.ref.startsWith('class-choice:')) known.ref = origin.ref
+        }
     }
     const grant = (kind: Kind, origin: Origin, type?: string) => {
         if (kind === 'animal') return add(animals, origin)
@@ -192,6 +197,15 @@ export function compileCompanions(state: BuildState, cls: RuleEntry | undefined,
         r.always = [...new Set(from.flatMap((f) => f.always ?? []))]
         r.freeOne = [...new Set(from.flatMap((f) => f.freeOne ?? []))]
         r.notes = from.flatMap((f) => f.note ?? [])
+        // "you must create a fungus leshy" (Severed at the Root pg. 72).
+        if (classChoices.some((s) => s.type === 'druidic-order' && s.chosen && rules.get(s.chosen)?.name === 'Spore')) {
+            r.freeOne = ['Fungus']
+            r.notes.push(tr('Pela ordem Spore, o familiar é um leshy de fungo.', 'The Spore order makes your familiar a fungus leshy.'))
+        }
+        // As três habilidades moram no texto do talento, não na lista de habilidades de familiar da AON.
+        if (sources.some((s) => /^leshy familiar secrets$/i.test(s.name))) r.notes.push(tr(
+            'Leshy Familiar Secrets: por dia, mais uma entre Grasping Tendrils, Purify Air e Verdant Burst, fora do limite (Player Core pg. 130). Anote a do dia.',
+            'Leshy Familiar Secrets: each day, one more from Grasping Tendrils, Purify Air, and Verdant Burst, outside the limit (Player Core pg. 130). Note the one for the day.'))
         r.relief = sources.some((s) => /^improved familiar$/i.test(s.name)) ? 2 : 0
         requirements.push(r)
     }
@@ -225,6 +239,9 @@ export function compileCompanions(state: BuildState, cls: RuleEntry | undefined,
             const { limit, required, short } = familiarLimit(r, c)
             const counted = countedAbilities(r, c, (id) => rules.get(id))
             const kept = c.type ? counted : counted.slice(0, limit)
+            // Leshy Familiar: "your choice of either the plant or fungus familiar ability" (Player Core pg. 127).
+            const free = r.freeOne.length > 0 && !selected.some(([, v]) => 'id' in v && same(r.freeOne, rules.get(v.id)?.name))
+            if (!c.type && free) need(r.freeOne.join(tr(' ou ', ' or ')))
             if (!c.type && kept.length < limit) need(tr('Habilidades do familiar', 'Familiar abilities'), limit - kept.length)
             if (short) issue(r.key, tr(`${rules.get(c.type)?.name ?? c.name} exige ${required} habilidades por dia; este familiar tem ${r.abilities}.`,
                 `${rules.get(c.type)?.name ?? c.name} requires ${required} abilities per day; this familiar has ${r.abilities}.`))

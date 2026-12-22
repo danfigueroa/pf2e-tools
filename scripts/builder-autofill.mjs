@@ -207,9 +207,13 @@ export function makeAutofill({ list, pickerEditions, plan = {} }) {
                     : { value: values[0] } }
             }
             if (r.kind === 'familiar' && !c.type) {
-                const wanted = (r.abilities ?? 0) - (r.granted?.count ?? 0)
+                const all = pickerEditions(await list('companions/familiar'), null)
+                // A que a origem dá fora do limite (plant ou fungus do Leshy Familiar).
+                const free = all.find((e) => r.freeOne.includes(e.name))
+                if (free && !Object.values(c.choices).some((v) => r.freeOne.includes(all.find((e) => e.id === v.id)?.name))) c.choices = { ...c.choices, 'ability-free': { id: free.id } }
+                const wanted = (r.abilities ?? 0) - (r.granted?.count ?? 0) + (free ? 1 : 0)
                 const have = Object.values(c.choices).filter((v) => 'id' in v).length
-                const pool = pickerEditions((await list('companions/familiar')).filter(pickableAbility), null).filter((e) => !(e.rules ?? []).length && !r.always.includes(e.name) && !ABILITY_NEEDS[e.name.toLowerCase()])
+                const pool = pickerEditions((await list('companions/familiar')).filter(pickableAbility), null).filter((e) => !(e.rules ?? []).length && !r.always.includes(e.name) && !r.freeOne.includes(e.name) && !ABILITY_NEEDS[e.name.toLowerCase()])
                 const used = new Set(Object.values(c.choices).flatMap((v) => ('id' in v ? [v.id] : [])))
                 let n = 0
                 for (const e of pool) {

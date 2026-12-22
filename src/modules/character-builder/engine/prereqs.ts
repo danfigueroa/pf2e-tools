@@ -1,6 +1,7 @@
 // Pré-requisitos (MOTOR-DE-REGRAS §11). O texto vem da AON ("trained in Athletics; Power Attack"). Cada parte sai
 // `ok | fail | unknown`; `unknown` vira aviso "confira", nunca reprova (regra global 8: avisa, não trava).
 import { tr } from '../../../i18n'
+import { familiarSource } from './companionSources'
 import { SAVE_LABEL, SKILL_LABEL } from './skills'
 import { SKILL_KEYS, type AttributeKey, type Rank, type SkillKey } from './types'
 
@@ -23,6 +24,8 @@ export interface PrereqContext {
     has: Set<string>
     /** Nomes conhecidos no catálogo, inclusive quando usados numa alternativa. */
     known?: (name: string) => boolean
+    /** Nomes atuais (minúsculas) dos talentos que já tiveram esse nome. */
+    renamed?: (name: string) => string[]
     skillRank: (skill: SkillKey) => Rank
     loreRank: (lore: string) => Rank
     stat: Partial<Record<'perception' | 'fortitude' | 'reflex' | 'will', Rank>>
@@ -30,6 +33,8 @@ export interface PrereqContext {
     deity?: string
     /** Fontes de foco e sentidos já concedidos no retrato da aquisição. */
     focusPool?: boolean
+    /** Nomes (minúsculas) das magias de foco que o personagem tem. */
+    focusSpells?: ReadonlySet<string>
     senses?: string[]
     /** Proficiência em categoria de arma e armadura (simple, martial, advanced, unarmed, light, medium, heavy, unarmored). */
     proficiency?: Partial<Record<string, Rank>>
@@ -42,6 +47,13 @@ const SUBCLASS_WORDS = /^(.+?) (instinct|order|muse|mystery|patron|racket|bloodl
 
 /** Característica que o Remaster renomeou e o talento legado cita pelo nome antigo (Impassable Wall Stance, Character Guide pg. 90). */
 const RENAMED: Record<string, string> = { 'attack of opportunity': 'reactive strike' }
+/**
+ * "leaf order" dos pré-requisitos: a ordem do druida e as de que ela é variante. "If you have the cultivation order, you
+ * count as a member of the leaf order" (Severed at the Root pg. 72, também a Spore); a Untamed é a Wild do legado.
+ */
+const ORDER_ALSO: Record<string, string[]> = { cultivation: ['leaf'], spore: ['leaf'], untamed: ['wild'], wild: ['untamed'] }
+export const orderNames = (name: string): string[] => [name.toLowerCase(), ...(ORDER_ALSO[name.toLowerCase()] ?? [])].map((n) => `${n} order`)
+const DRUID_ORDER = /^(animal|cultivation|flame|leaf|spore|stone|storm|untamed|wave|wild) order$/
 
 const RANKS: Record<string, Rank> = { trained: 1, expert: 2, master: 3, legendary: 4 }
 const RANK_PT: Record<string, string> = {
@@ -88,6 +100,13 @@ function splitParts(text: string): string[] {
 
 function evalOne(raw: string, ctx: PrereqContext): PrereqPart {
     const text = raw.trim()
+    // "[Druid] animal order" (Animal Companion, Player Core pg. 127): só vale para quem o pega por aquela classe.
+    const only = /^\[([A-Za-z]+)\]\s+(.+)$/.exec(text)
+    if (only) {
+        const inner = evalOne(only[2], ctx)
+        const mine = ctx.className?.toLowerCase() === only[1].toLowerCase() || ctx.has.has(`${only[1].toLowerCase()} dedication`)
+        return mine ? { ...inner, text } : { text, result: 'ok' }
+    }
     const lower = text.toLowerCase().replace(/\.$/, '')
     // Fonte divina do clérigo: qualquer uma das duas basta (Divine Font, Player Core pg. 108).
     if (/^(harmful font or healing font|healing font or harmful font)$/.test(lower) && ctx.has.has('divine font')) return { text, result: 'ok' }
@@ -159,9 +178,21 @@ function evalOne(raw: string, ctx: PrereqContext): PrereqPart {
     if (/^(you )?(follow|worship) a deity$/.test(lower)) return ctx.deity ? { text, result: 'ok' } : { text, result: 'fail', reason: tr('precisa de uma divindade', 'needs a deity') }
     // Talento ou característica possuída, pelo nome (inclui dedicação: "Wizard Dedication").
     if (ctx.has.has(lower) || (RENAMED[lower] && ctx.has.has(RENAMED[lower]))) return { text, result: 'ok' }
+    // Talento que o Remaster renomeou: "Green Empathy" (Green Tongue, Core Rulebook pg. 138) é a Plant Empathy.
+    if (ctx.renamed?.(lower).some((name) => ctx.has.has(name))) return { text, result: 'ok' }
     // Subclasse pelo nome da opção: "Giant instinct" = a opção Giant escolhida. Só aprova; não achar fica para conferir.
+    // A ordem do druida é uma lista fechada: quem tem outra reprova; sem ordem nenhuma ainda, fica para conferir.
+    if (DRUID_ORDER.test(lower) && [...ctx.has].some((n) => DRUID_ORDER.test(n))) return { text, result: 'fail', reason: tr(`precisa de ${text}`, `needs ${text}`) }
     const sub = SUBCLASS_WORDS.exec(lower)
-    if (sub && ctx.has.has(sub[1])) return { text, result: 'ok' }
+    // "animal instinct" não é a ordem Animal do druida, que tem o mesmo nome.
+    if (sub && ctx.has.has(sub[1]) && !(sub[2] === 'instinct' && ctx.has.has(`${sub[1]} order`))) return { text, result: 'ok' }
+    // Instinto é só do Barbarian: sem a classe nem a dedicação, reprova.
+    if (sub?.[2] === 'instinct' && ctx.className && ctx.className !== 'Barbarian' && !ctx.has.has('barbarian dedication')) return { text, result: 'fail', reason: tr(`precisa de ${text}`, `needs ${text}`) }
+    // Magia de foco que já se tem: "_tempest surge_ order spell" (Storm Retribution, Player Core pg. 131).
+    const focusSpell = /^_?([^_]+?)_? (?:order|focus) spell$/.exec(lower)
+    if (focusSpell && ctx.focusSpells?.has(focusSpell[1])) return { text, result: 'ok' }
+    // "a familiar" (Enhanced Familiar, Player Core pg. 129): qualquer talento ou característica que dá um.
+    if (lower === 'a familiar' && [...ctx.has].some((n) => familiarSource(n))) return { text, result: 'ok' }
     // Só aprovam (o motor pode não ver toda fonte de foco ou de sentido): o que não achar fica para conferir.
     if (lower === 'focus pool' && ctx.focusPool) return { text, result: 'ok' }
     if (/^(low-light vision|darkvision|greater darkvision|scent|tremorsense)$/.test(lower) && (ctx.senses ?? []).some((s) => s.toLowerCase().startsWith(lower))) return { text, result: 'ok' }

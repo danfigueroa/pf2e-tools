@@ -25,8 +25,16 @@ export const INNATE_SUPPLEMENT: Record<string, InnateGrant[]> = {
     'feat-4541': [{ uses: 1, rank: 4, choose: 1, tradition: 'occult',
         spells: ['spell-1445', 'spell-1463', 'spell-1465', 'spell-1466', 'spell-1503', 'spell-1568', 'spell-1615', 'spell-1506',
             'spell-1560', 'spell-1756', 'spell-1558', 'spell-1620'] }],
+    // Grown of Oak (Player Core pg. 131): oaken resilience "at will as an innate primal spell with a spell rank one lower
+    // than the highest rank of spells you can cast".
+    'feat-4729': [{ uses: 0, tradition: 'primal', spells: ['spell-1617'], slotOffset: -1 }],
+    // Plant Shape (Player Core pg. 133): "If you don't have untamed form, you can cast plant form once per day, heightened to
+    // the same rank as your highest-rank druid spell slot".
+    'feat-4744': [{ uses: 1, tradition: 'primal', attribute: 'wis', spells: ['spell-1637'], slotOffset: 0, unless: 'feat-4713' }],
+    // True Shapeshifter (Player Core pg. 135): "Once per day you can cast nature incarnate, even if you don't have it prepared".
+    'feat-4767': [{ uses: 1, tradition: 'primal', attribute: 'wis', spells: ['spell-1612'] }],
 }
 
-/** As concessões inatas da entrada: as do catálogo ou as do suplemento. */
+/** As concessões inatas da entrada: as do suplemento, que completa o que o leitor não entende, ou as do catálogo. */
 export const innateGrants = (entry: { innate?: InnateGrant[]; aon?: { id: string } }): InnateGrant[] | undefined =>
-    entry.innate?.length ? entry.innate : INNATE_SUPPLEMENT[entry.aon?.id ?? '']
+    INNATE_SUPPLEMENT[entry.aon?.id ?? ''] ?? (entry.innate?.length ? entry.innate : undefined)

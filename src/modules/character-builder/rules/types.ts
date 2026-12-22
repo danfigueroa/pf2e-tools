@@ -73,6 +73,10 @@ export interface InnateGrant {
     mythic?: boolean
     /** A concessão só vale a partir deste nível ("At 14th level, add one spell"). */
     minLevel?: number
+    /** Elevada ao rank mais alto dos espaços de magia, mais isto (0, ou -1 em "one lower than the highest rank"). */
+    slotOffset?: number
+    /** Não vale para quem tem este talento (id da AON). */
+    unless?: string
 }
 
 export interface RuleEntry {

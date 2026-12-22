@@ -11,11 +11,11 @@ import { variableGiftNote } from './bloodlineGifts'
 import { REPEATABLE_FEATS } from './repeatableFeats'
 import { INNATE_SUPPLEMENT, innateGrants } from './innateSupplement'
 import { grantedActionName, grantedFeat } from './rulesIndex'
-import { BLOODRAGER, CLASS_ARCHETYPES } from './classArchetypes'
+import { BLOODRAGER, CLASS_ARCHETYPES, SUBCLASS_GRANTS } from './classArchetypes'
 import { tr } from '../../../i18n'
 import type { BuildState } from '../types'
 import type { RuleEntry } from '../rules/types'
-import { evaluatePrereqs, type PrereqContext, type PrereqPart } from './prereqs'
+import { evaluatePrereqs, orderNames, type PrereqContext, type PrereqPart } from './prereqs'
 import { featOptions } from './featureChoices'
 import { fitsSlot, fitsSlotTraits, isDailySlot, type FeatKind, type FeatSlot } from './slots'
 import { effectMessage, silentEffect } from './warnText'
@@ -54,6 +54,7 @@ export interface TakenFeat {
 // Bounty Hunter Dedication (Player Core 2 p. 191) concede Hunt Prey e só dá Monster Hunter a quem já tinha a ação.
 export const BOUNTY_HUNTER_DEDICATION = 'feat:feat-6281'
 export const MONSTER_HUNTER = 'feat:feat-4863'
+const ORDER_EXPLORER = new Set(['feat-4718', 'feat-319'])
 
 export interface Modifiers {
     hp: number
@@ -404,6 +405,7 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
                     // Psychic e Thaumaturge no Dark Archive Remastered). O Foundry concede a opção inteira.
                     const multiclass = (entry.traits ?? []).some((t) => /^multiclass$/i.test(t)) && (entry.traits ?? []).some((t) => /^dedication$/i.test(t))
                     if (feat) take(feat, key, slotLevel, 'child', depth + 1, multiclass && feat.type !== 'feat')
+                    if (feat && ORDER_EXPLORER.has(entry.aon?.id)) exploreOrder(feat, key, slotLevel)
                 }
                 continue
             }
@@ -432,9 +434,13 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
             }
             if ((rule.key === 'Resistance' || rule.key === 'Weakness' || rule.key === 'Immunity') && typeof rule.type === 'string') {
                 const value = rule.key === 'Immunity' ? 0 : numeric(rule.value, level)
-                if (value === null) continue
+                // O tipo pode vir da escolha da própria entrada (Deep Fetchling: "cold, electricity…").
+                const type = rule.type.replace(/\{item\|flags\.system\.rulesSelections\.([\w-]+)\}/g, (raw, flag: string) => selections[flag] ?? raw)
+                if (value === null || type.includes('{') || (value === 0 && rule.key !== 'Immunity')) continue
+                // Tipo que só o texto diz (Battle Scars): "custom 5" não diz nada na ficha.
+                if (type === 'custom') { warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: slot, message: effectMessage(entry.name, rule.key) }); continue }
                 const list = rule.key === 'Resistance' ? mods.resistances : rule.key === 'Weakness' ? mods.weaknesses : mods.immunities
-                list.push(rule.key === 'Immunity' ? rule.type : `${rule.type} ${value}`)
+                list.push(rule.key === 'Immunity' ? type : `${type} ${value}`)
                 continue
             }
             if (rule.key === 'FlatModifier' && typeof rule.selector === 'string') {
@@ -469,12 +475,30 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
         }
     }
 
+    /**
+     * Order Explorer (Player Core pg. 129): "Choose an order other than your own. You gain a 1st-level feat that lists that
+     * order as a prerequisite". Cada ordem tem um só, o mesmo que ela concede a quem é dela.
+     */
+    const exploreOrder = (order: RuleEntry, slot: string, slotLevel: number) => {
+        if (taken.some((t) => t.slot !== slot && t.entry.type === order.type && t.entry.name === order.name)) {
+            warnings.push({ code: 'ORDER_REPEATED', level: 'warn', ref: slot, message: tr(
+                `Order Explorer: você já é da ordem ${order.name}; escolha outra (Player Core pg. 129).`, `Order Explorer: you're already in the ${order.name} order; choose another (Player Core pg. 129).`) })
+            return
+        }
+        for (const { id } of SUBCLASS_GRANTS[order.id] ?? []) {
+            const feat = rules.get(id)
+            if (!feat) ctx.missing?.add(id)
+            else if (!has.has(feat.name.toLowerCase())) take(feat, `${slot}/grant:${feat.aon.id}`, slotLevel, 'granted', 1)
+        }
+    }
+
     const take = (entry: RuleEntry, slot: string, slotLevel: number, kind: TakenFeat['kind'], depth: number, limited = false) => {
         const prereq: TakenFeat['prereq'] = { result: 'ok', parts: [] }
         taken.push({ slot, level: slotLevel, entry, kind, prereq, ...(limited ? { limited: true } : {}) })
         has.add(entry.name.toLowerCase())
         // Talento legado sem sucessor cita o nome antigo do pré-requisito ("Power Attack" é o Vicious Swing de hoje).
         if (entry.type === 'feat') for (const old of entry.legacyNames ?? []) has.add(old.toLowerCase())
+        if (entry.type === 'druidic-order') for (const order of orderNames(entry.name)) has.add(order)
         apply(entry, slot, slotLevel, depth, limited)
     }
 

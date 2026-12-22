@@ -31,6 +31,8 @@ const EXTRA_GRANTS: Record<string, Grant> = {
     'feat-2070': { choice: [spell(662), spell(664)] },
     // Runelord (Rival Academies pg. 114): Personal Runewell é a avançada; a inicial vem do pecado (`arcaneSchool.ts`).
     'arcane-school-25': { advanced: [spell(2325)] },
+    // Advanced Elemental Spell (Secrets of Magic pg. 199): só a da ordem de quem o pega (`ELEMENTAL_ORDER`).
+    'feat-2976': {},
     // Cathartic Focus Spell (Secrets of Magic pg. 195): a da emoção escolhida na dedicação, que o motor não guarda.
     'feat-2965': { choice: [1818, 1836, 1832, 1824, 1794, 1806, 1800, 1826, 1786, 1808].map(spell) },
 }
@@ -118,6 +120,12 @@ const WARDEN: [number, number[]][] = [
 ]
 const WARDEN_FEATS: Record<string, number> = { 'feat-4862': 1, 'feat-4870': 2, 'feat-4878': 3, 'feat-4890': 5 }
 
+/** "if you're a member of the flame order, you gain combustion; … stone lance; … powerful inhalation; … pulverizing cascade". */
+const ELEMENTAL_ORDER: Record<string, string> = {
+    'druidic-order-5': spell(1052), 'druidic-order-6': spell(1057), 'druidic-order-3': spell(1054), 'druidic-order-10': spell(1054),
+    'druidic-order-7': spell(1055),
+}
+
 const initialsOf = (type: string, except: string[], remaster: (id: string) => boolean) => Object.keys({ ...FOCUS_GRANTS, ...EXTRA_GRANTS })
     .filter((id) => typeOfAon(id) === type && !except.includes(id) && remaster(`${type}:${id}`)).flatMap((id) => grantOf(id)?.initial ?? [])
 
@@ -144,6 +152,7 @@ export function focusOptions(aon: string, ctx: FocusContext, have: ReadonlySet<s
     if (aon === 'feat-4726') return ctx.orders.length
         ? { options: fresh(ctx.orders.flatMap((id) => grantOf(id)?.initial ?? [])), auto: true }
         : { options: fresh(initialsOf('druidic-order', ctx.subclasses, ctx.remaster)) }
+    if (aon === 'feat-2976') return { options: fresh([...ctx.subclasses, ...ctx.dedication, ...ctx.orders].flatMap((id) => ELEMENTAL_ORDER[id] ?? [])), auto: true }
     // Hybrid Study Spell (Impossible Magic pg. 88): "the conflux spell from a hybrid study of your choice". Widespread Fascination: a de outra fascinação.
     if (aon === 'feat-9287') return { options: fresh(initialsOf('hybrid-study', [], ctx.remaster)) }
     if (aon === 'feat-9097') return { options: fresh(initialsOf('grim-fascination', ctx.subclasses, ctx.remaster)) }

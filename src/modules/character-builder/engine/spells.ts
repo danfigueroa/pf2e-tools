@@ -41,6 +41,8 @@ export interface Caster {
     restricted?: { kind: 'curriculum' | 'font'; perDay: number[]; optionsByRank: Record<number, string[]> }
     /** Magias conhecidas concedidas e acesso à lista fora da tradição. */
     accessible?: string[]
+    /** Talentos que deram o acesso (Fey Caller); sem eles, foi a divindade. */
+    accessFrom?: string
     automaticPrepared?: Record<string, string[]>
     signatureRanks?: number[]
     signatureCount?: number
@@ -112,6 +114,10 @@ const REPERTOIRE_NOTE: Record<string, string> = {
  * Spells") e no Psychic (Dark Archive pg. 9, "Conscious Mind") elas somam por fora.
  */
 const GIFTS_IN_TABLE = new Set(['sorcerer'])
+/** Talento que põe magias de outra tradição na lista da classe: Fey Caller (Player Core pg. 131) e Forgotten Presence (Dark Archive Remastered pg. 65). */
+const LIST_ADDITIONS: Record<string, string[]> = {
+    'feat-4735': ['spell:spell-1568', 'spell:spell-1569', 'spell:spell-1570'], 'feat-8421': ['spell:spell-1655'],
+}
 
 const TRADITION_LIST: Record<Tradition, string> = {
     arcane: tr('Lista arcana', 'Arcane list'), divine: tr('Lista divina', 'Divine list'), occult: tr('Lista oculta', 'Occult list'), primal: tr('Lista primal', 'Primal list'),
@@ -529,6 +535,8 @@ export function compileCasters(state: BuildState, cls: RuleEntry | undefined, ct
                 `Magia da divindade sem referência de catálogo: ${name}.`, `Deity spell without a catalog reference: ${name}.`) })
         }
     }
+    const added = (ctx.taken ?? []).filter((e) => LIST_ADDITIONS[e.aon?.id ?? ''] && e.traits?.includes(cls.name))
+    accessible.push(...added.flatMap((e) => LIST_ADDITIONS[e.aon.id]))
     if (restricted) for (const [r, count] of restricted.perDay.entries()) perDay[r] += count
     for (const id of new Set((ctx.taken ?? []).map((e) => e.aon?.id ?? ''))) {
         const [rank, extra] = FEAT_SLOTS[id] ?? []
@@ -543,7 +551,7 @@ export function compileCasters(state: BuildState, cls: RuleEntry | undefined, ct
         key: 'class', name: cls.name, tradition, type, attribute, rank: ctx.spellRank, perDay,
         dc: 10 + prof + ctx.mod[attribute], attack: prof + ctx.mod[attribute],
         spellbook: type === 'prepared' && SPELLBOOK_CLASSES.has(slug), source: row.source, known,
-        ...(granted.length ? { granted } : {}), restricted, accessible, patronChoice,
+        ...(granted.length ? { granted } : {}), restricted, accessible, patronChoice, ...(added.length ? { accessFrom: added.map((e) => e.name).join(', ') } : {}),
     }
     const signatureFeature = cls.class?.features?.find((f) => /signature spells/i.test(f.name))
     const signatureLevel = signatureFeature?.level ?? 3
@@ -1061,7 +1069,9 @@ export function explainCaster(caster: Caster, level: number, name: (id: string) 
         : tr(`Assinatura: uma por rank de espaço (${caster.signatureRanks?.join(', ')}), escolhida entre as do repertório.`, `Signature: one per slot rank (${caster.signatureRanks?.join(', ')}), chosen from the repertoire.`) })
     if (caster.restricted?.kind === 'curriculum') notes.push({ kind: 'restricted', text: tr('Vaga extra por rank só para magias do currículo da escola, que precisam estar no grimório (Player Core pg. 192).', 'One extra slot per rank only for your school curriculum spells, which must be in the spellbook (Player Core pg. 192).') })
     if (caster.restricted?.kind === 'font') notes.push({ kind: 'restricted', text: tr('A Fonte Divina enche o rank mais alto de Curar ou Ferir, à parte dos espaços comuns (Player Core pg. 109).', 'The Divine Font fills your highest rank with heal or harm, separate from normal slots (Player Core pg. 109).') })
-    if (caster.accessible?.length && caster.key === 'class' && !caster.restricted) notes.push({ kind: 'access', text: tr(`A divindade dá acesso a: ${caster.accessible.map(name).join(', ')}.`, `Your deity grants access to: ${caster.accessible.map(name).join(', ')}.`) })
+    if (caster.accessible?.length && caster.key === 'class' && caster.restricted?.kind !== 'curriculum') notes.push({ kind: 'access', text: caster.accessFrom
+        ? tr(`${caster.accessFrom} põe na sua lista: ${caster.accessible.map(name).join(', ')}.`, `${caster.accessFrom} adds to your list: ${caster.accessible.map(name).join(', ')}.`)
+        : tr(`A divindade dá acesso a: ${caster.accessible.map(name).join(', ')}.`, `Your deity grants access to: ${caster.accessible.map(name).join(', ')}.`) })
     return notes
 }
 
@@ -1301,6 +1311,8 @@ export function compileInnate(sources: { entry: RuleEntry; level: number }[], st
     castingAttribute?: AttributeKey | null
     /** Maior proficiência em ataque e CD de magia que o personagem já tem (classe ou arquétipo). */
     spellRank?: Rank
+    /** O rank mais alto que os espaços de magia dele alcançam. */
+    topRank?: number
 }, pending: Pending[], warnings: Warning[], used: Set<string>, missing: Set<string>): InnateCaster[] {
     // Player Core pg. 298: as inatas dão treinado em ataque e CD de magia, especialista no 12º. Ataque e CD de magia são
     // uma estatística só, então vale o maior entre esse piso e o grau que a conjuração da classe já deu.
@@ -1315,6 +1327,7 @@ export function compileInnate(sources: { entry: RuleEntry; level: number }[], st
         const byTradition = new Map<string, InnateCaster>()
         grants.forEach((grant, g) => {
             if (grant.minLevel !== undefined && ctx.level < grant.minLevel) return
+            if (grant.unless && sources.some((s) => s.entry.aon?.id === grant.unless)) return
             const base = `${entry.id}:${g}`
             // Tradição: a do texto, a da lista, ou a escolhida pelo jogador.
             let tradition = (grant.tradition ?? grant.list?.tradition ?? null) as Tradition | null
@@ -1391,6 +1404,7 @@ export function compileInnate(sources: { entry: RuleEntry; level: number }[], st
                     if (h.level !== undefined && ctx.level >= h.level) r = Math.max(r, h.rank)
                     if (h.skill && h.skillRank !== undefined && ctx.skillRank(h.skill) >= h.skillRank) r = Math.max(r, h.rank)
                 }
+                if (grant.slotOffset !== undefined) r = Math.max(r, (ctx.topRank ?? 0) + grant.slotOffset)
                 caster.spells.push({ id: spell.id, rank: r, uses: grant.uses })
             }
         })

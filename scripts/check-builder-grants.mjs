@@ -23,7 +23,7 @@ const NOT_A_GRANT = {
 }
 /** Só concede com a escolha anterior (subclasse, domínio inicial): o talento e o que falta. */
 const DEPENDS = new Set(['feat-6063', 'feat-6076', 'feat-6099', 'feat-6108', 'feat-5036', 'feat-5902', 'feat-4666', 'feat-6074', 'feat-8913', 'feat-8855',
-    'feat-9498', 'feat-2665', 'feat-3413', 'feat-7576', 'feat-5076', 'feat-5107', 'feat-6220', 'feat-6228'])
+    'feat-9498', 'feat-2665', 'feat-3413', 'feat-7576', 'feat-5076', 'feat-5107', 'feat-6220', 'feat-6228', 'feat-2976'])
 
 /** Classe · característica que pede escolha → a chave que tem de existir no nível dela. */
 const FEATURE_ASKS = {

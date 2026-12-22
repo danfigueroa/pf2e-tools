@@ -376,6 +376,8 @@ const BACKGROUND_LORES: Record<string, { lores: number; increases: number[] }> =
 const ORDER_SKILLS: Record<string, string> = {
     animal: 'athletics', leaf: 'diplomacy', storm: 'acrobatics', untamed: 'intimidation', wild: 'intimidation',
     flame: 'acrobatics', stone: 'crafting', wave: 'medicine',
+    // Variantes de Leaf com perícia própria (Severed at the Root pg. 72).
+    cultivation: 'crafting', spore: 'intimidation',
 }
 export const subclassSkill = (entry: { type?: string; name: string } | undefined): string | undefined =>
     entry?.type === 'druidic-order' ? ORDER_SKILLS[entry.name.toLowerCase()] : undefined

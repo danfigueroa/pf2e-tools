@@ -1,8 +1,8 @@
 /* i18n-ignore-file */
 /**
  * Talentos que a regra deixa escolher mais de uma vez ("You can select this feat more than once", no Special de cada um).
- * O resumo do catálogo não traz o Special, então a lista vem da AON: busca por "this feat more than once" e "this feat
- * multiple times" em talentos, sem as frases negativas (nenhuma apareceu) e sem os de reino (Kingmaker), que não são de
+ * O resumo do catálogo não traz o Special, então a lista vem da AON: busca por "this feat more than once", "this feat
+ * multiple times" e "this feat up to" em talentos, sem as frases negativas (nenhuma apareceu) e sem os de reino (Kingmaker), que não são de
  * personagem. Talento novo assim: acrescente o nome em minúsculas.
  */
 export const REPEATABLE_FEATS: ReadonlySet<string> = new Set([
@@ -97,4 +97,19 @@ export const REPEATABLE_FEATS: ReadonlySet<string> = new Set([
     'widespread fascination',
     'wilderness spotter',
     "witch's armaments",
+    // "You can select this feat up to three times" (Skill Mastery, cinco).
+    'specialized companion (druid)',
+    'specialized companion (ranger)',
+    'specialized mount',
+    'specialized megafauna companion',
+    'specialized spirit companion',
+    'skill mastery',
+    'skill mastery (rogue)',
+    'behold, a pale horse',
+    'diabolic usurpation',
+    'archdiabolic usurpation',
+    'seeker of truths',
+    'advanced seeker of truths',
+    'wormskin',
+    'mercy',
 ])
