@@ -264,7 +264,7 @@ histórico (`?diary=`) → `src/modules/session-diary/AGENTS.md`; rolagens e est
 
 ## Combate com alvos
 
-- Use `GET ?combatTargets=<slug>` para a escolha na ficha. Confira membro e dono ou GM mesmo sem cobrança de login, filtre mapas privados e devolva só id e nome dos alvos. A lista não concede permissão para alterar PV.
+- Use `GET ?combatTargets=<slug>` para a escolha na ficha. Confira membro e dono ou GM mesmo sem cobrança de login, filtre mapas privados e limite cada alvo a id, nome, indicação de inimigo de pé e URL do token. Leia os tokens de personagem em lote só para o seletor, sem encarecer a validação de rolagens. A lista não concede permissão para alterar PV.
 - Use `combatSaves` com o slug do defensor ou com rollId para o mestre. A resposta passa por `answer_combat_save` com o usuário da sessão. Não aceite um d20 enviado pelo cliente nessa rota.
 - Magia ou habilidade de monstro não tem rolagem no banco: o pedido vai por `combat-save-request` (`request_monster_saves`) e a resposta pela mesma rota. `monster_saves` devolve a CD só ao mestre; nunca a mande ao jogador.
 - Número de monstro só sai para o mestre: encontro por `publicEncounter` (lista do que SAI, então campo novo nasce privado) e mapa por `publicMap` (PV em doze avos, `maskHp`). Encontro com combatente `hidden` é recusado na gravação: seria a cópia de um jogador apagando os números.

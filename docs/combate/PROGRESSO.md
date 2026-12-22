@@ -175,3 +175,11 @@ Limites: condições por grau (Amedrontado etc.) são do mestre; a rerrolagem do
 - 109d25bb — O resultado destaca o grau e o dano recebido por alvo. A bandeja mostra o dano rolado em separado. Duas rolagens recentes dividem o mesmo espaço com um botão para alternar entre elas.
 
 Conferência local com dados simulados no Brave a 320 e 1000 px, nos temas claro e escuro, inclusive com movimento reduzido. Testados o alvo e a cobertura no golpe da Ficha e do monstro, a seleção de dois alvos de uma habilidade e a distinção entre 50 rolados e 25 recebidos. Sem alterações nas regras ou no banco.
+
+### Tokens na escolha do alvo
+
+- 1ecd4c30 — O teste de sigilo da CD ignora id e horário, que podem conter os dígitos da CD por coincidência.
+- 58135bf9 — A consulta de alvos inclui a URL do token do encontro ou da ficha. Os testes conferem a resposta para personagem e monstro, inclusive a exclusão do mapa privado.
+- e722ba93 — A Ficha e a Iniciativa exibem o token junto do nome, inclusive nas opções por disparo. Sem imagem ou em caso de erro, aparece a inicial. O recorte é central e não usa substituições exclusivas do mapa.
+
+Verificados no Brave a 320 px com imagens locais e uma URL inválida. Build, lint, check-combat e check-rolls passaram.
