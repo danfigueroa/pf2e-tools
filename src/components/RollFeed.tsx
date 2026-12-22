@@ -8,7 +8,7 @@ import { chrome, gold, displayFont, MYTHIC_COLOR, MYTHIC_ON_DARK, onFrame } from
 import { isOwnRoll, useIsPending, useTableRolls } from '../services/rolls'
 import { isSupabaseConfigured } from '../services/supabase'
 import { resultsFor, useCombatResults, type ResultDegree } from '../services/combatResults'
-import { basicSaveLine, partFormula, rayCritTotal, rayTotal, rollSummaryText, type RolledPart, type RollRay, type TableRoll } from '../dice/tableRoll'
+import { basicSaveLine, critNoteParts, partFormula, rayCritTotal, rayTotal, rollSummaryText, type RolledPart, type RollRay, type TableRoll } from '../dice/tableRoll'
 import { favors, isMiss, verdictDamage, verdictText, type Verdict, type VerdictDegree } from '../dice/verdict'
 import { locale, tr } from '../i18n'
 
@@ -112,6 +112,8 @@ const DamageBlock = ({ damage, degree, attack, color, compact }: {
     const dice = damageDice(damage.parts)
     const crit = attack && degree === 'critSuccess'
     const total = crit ? damage.crit?.total ?? 2 * damage.total : damage.total
+    const note = critNoteParts(damage.crit?.note ?? '')
+    const doubled = crit && note.effects.some((text) => /^(Persistente dobrado|Persistent doubled)/.test(text)) // i18n-ok
     return (
         <Box sx={{ mt: 1 }}>
             {attack && <Divider sx={{ borderColor: `${gold.main}55`, mb: 0.75 }} />}
@@ -120,11 +122,15 @@ const DamageBlock = ({ damage, degree, attack, color, compact }: {
             {/* No crítico a bandeja já mostra o total final; a conta (dobro, dados só do crítico) vem logo abaixo. */}
             <DiceTray dice={dice.dice} flat={dice.flat} total={total} color={color} compact={compact} />
             <Caption>{damage.parts.filter((p) => !p.persistent).map((p) => `${p.label} ${p.total}`).join(' · ')}</Caption>
-            {crit && <Caption color={gold.bright}>{damage.crit?.note || `2 × ${damage.total}`}</Caption>}
-            {damage.parts.filter((p) => p.persistent).map((p, i) => (
-                <Caption key={i}>+ {p.label}: {p.total} {tr(' no fim de cada turno', ' at the end of each turn')}</Caption>
+            {crit && <Caption color={gold.bright}>{note.math || `2 × ${damage.total}`}</Caption>}
+            {crit && note.effects.map((text, i) => <Caption key={`e${i}`} color={gold.bright}>✦ {text}</Caption>)}
+            {/* No crítico do Golpe, a linha do persistente dobrado já está nos efeitos. */}
+            {!doubled && damage.parts.filter((p) => p.persistent).map((p, i) => (
+                <Caption key={i}>+ {p.label}: {partFormula(p)} {tr(' no fim de cada turno', ' at the end of each turn')}</Caption>
             ))}
             {attack && !degree && damage.crit && <Caption>{tr('Crítico: ', 'Critical: ')}{damage.crit.total}</Caption>}
+            {/* Sem o grau, quem joga precisa saber o que o crítico ainda acrescenta (persistente, runa, especialização). */}
+            {attack && !degree && note.effects.length > 0 && <Caption>{tr('No crítico, também: ', 'On a critical, also: ')}{note.effects.join(' · ')}</Caption>}
         </Box>
     )
 }
