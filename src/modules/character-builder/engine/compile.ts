@@ -86,6 +86,8 @@ export function armorSkillPenalty(armor: { checkPenalty: number; rawCheckPenalty
 
 export const proficiencyBonus = (rank: Rank, level: number) => (rank > 0 ? level + 2 * rank : 0)
 
+/** "You gain the Shield Block general feat": o catálogo só liga o talento em parte das classes (falta no Guardian, no Champion e no Druid). */
+const SHIELD_BLOCK_GRANT = { key: 'GrantItem', uuid: 'Compendium.pf2e.feats-srd.Item.Shield Block', grantId: 'feat:feat-5212' }
 const stat = (parts: { label: string; value: number }[], base = 0): Stat => ({
     total: base + parts.reduce((sum, p) => sum + p.value, 0),
     parts: base ? [{ label: tr('Base', 'Base'), value: base }, ...parts] : parts,
@@ -435,7 +437,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             && !(/^\s*alchemical bombs → /i.test(u.slice(12)) && customUpgrades['weapon-base-alchemical-bomb']))) {
             warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: 'class', message: effectMessage(entry.name, note.slice(13)) })
         }
-        for (const rule of entry.rules ?? []) {
+        for (const rule of entry.rules ?? (entry.name === 'Shield Block' ? [SHIELD_BLOCK_GRANT] : [])) {
             const feat = grantedFeat(rule, rules, missingRefs)
             if (feat) awarded.push({ entry: feat, level: ref.level, source: entry.name })
             const action = grantedActionName(rule)?.toLowerCase()

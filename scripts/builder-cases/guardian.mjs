@@ -132,6 +132,17 @@ export default [
         },
     },
     {
+        name: 'Shield Block da classe é o talento geral: escolhê-lo de novo avisa, também no Champion',
+        source: 'Battlecry! pg. 37 e Player Core 2 pg. 86 (Shield Block); Player Core pg. 262',
+        async run(lab) {
+            const block = await id(lab, 'feats/general', 'Shield Block')
+            for (const cls of ['Guardian', 'Champion', 'Fighter']) {
+                const { compiled } = await lab.choose(await lab.blank(cls, 3), { 'general-feat-3': block })
+                lab.assert.ok(compiled.warnings.some((w) => w.code === 'DUPLICATE_FEAT' && w.ref === 'general-feat-3'), cls)
+            }
+        },
+    },
+    {
         name: 'Tabela do Guardian: armadura até lendária, defesas, armas, Percepção, CD de classe por FOR e Diehard no 3º',
         source: 'Battlecry! pp. 36–37 (Guardian Advancement)',
         async run({ assert, full }) {
