@@ -130,6 +130,9 @@ const APPLIED: Record<string, RegExp> = {
     'feat:feat-6413': /^AdjustModifier$/, // Mighty Bulwark (`armorDefense.ts`)
     'feat:feat-7835': /damage-dice-faces/, // Shield Warfare (`shieldStep`)
     'feat:feat-4995': /^ItemAlteration:/, 'feat:feat-5414': /^ItemAlteration:/, 'feat:feat-2690': /^ItemAlteration:/, // `hairStrikes`
+    'feat:feat-4993': /^CraftingAbility$/, 'feat:feat-5009': /crafting/, // `cauldron`
+    // Familiar's Language, Witch's Charge e Siphon Power: o talento só ganha o traço da tradição (Player Core pp. 187, 188 e 191).
+    'feat:feat-4998': /^ItemAlteration:traits$/, 'feat:feat-5003': /^ItemAlteration:traits$/, 'feat:feat-5018': /^ItemAlteration:traits$/,
     'feat:feat-6364': /damage-dice-faces/, 'feat:feat-9044': /damage-dice-faces/, // punho em d6 (`D6_FIST`)
 }
 

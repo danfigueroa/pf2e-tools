@@ -47,7 +47,7 @@ import { featSlots, flexibilitySlots, variantFlags } from './slots'
 import { apotheosis, blastStrikes, hasAuraStance, KINETICIST_DEDICATION, kineticChildIssues, kineticElements, kineticNotes, skillJunction, type KineticContext } from './kineticist'
 import { armorTraining } from './armorTraining'
 import { MARTIAL_PERFORMANCE, MULTIFARIOUS } from './bard'
-import { patronSkill, taughtByFeats } from './witch'
+import { cauldron, patronSkill, taughtByFeats } from './witch'
 import { BLESSED_SHIELD_LEVELS, FEAT_NOTES } from './champion'
 import { effectMessage, orphanMessage, silentEffect } from './warnText'
 import { grantInventoryKey, itemMatches, itemSlug, weaponFits } from './itemPredicate'
@@ -1381,6 +1381,13 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         ...Object.values(caster.restricted?.optionsByRank ?? {}).flat(),
     ]) if (!spells(id)) missingRefs.add(id)
     checkSpellChoices(state, casters, (id) => rules.get(id), pending, warnings, level)
+    const brew = cauldron(feats.taken, level, Math.max(proficiency.spell, ...casters.map((x) => x.rank)) as Rank)
+    if (brew) {
+        const known = state.formulas.filter((id) => rules.get(id)?.traits?.some((t) => t === 'Oil' || t === 'Potion')).length
+        warnings.push({ code: 'CAULDRON_FORMULAS', level: 'info', ref: 'equipment', message: tr(
+            `Cauldron: ${brew.formulas} fórmulas comuns de óleo ou poção (há ${known} em Equipamento) e ${brew.daily} temporário(s) por dia, que o app não cria (Player Core pp. 186 e 189).`,
+            `Cauldron: ${brew.formulas} common oil or potion formulas (${known} under Equipment) and ${brew.daily} temporary item(s) per day, which the app doesn't create (Player Core pp. 186 and 189).`) })
+    }
     const animist = cls?.name === 'Animist'
     const attuned = [...new Map(subclasses.filter((e) => e.type === 'apparition').map((e) => [e.id, e])).values()]
     const dualInvocation = level >= 9 && subclasses.some((e) => e.type === 'practice' && e.name === 'Medium')

@@ -20,6 +20,7 @@ const codes = ({ compiled }) => compiled.warnings.map((w) => w.code)
 const granted = (compiled, key = 'class') => (compiled.casters.find((c) => c.key === key)?.granted ?? []).map((g) => `${g.id.replace('spell:spell-', '')}@${g.rank}`)
 const result = ({ compiled }, id) => compiled.taken.find((t) => t.entry.id === `feat:feat-${id}`)?.prereq.result
 const strike = ({ compiled }, name) => compiled.equipment.strikes.find((s) => s.name === name)
+const message = ({ compiled }, code) => compiled.warnings.find((w) => w.code === code)?.message ?? ''
 
 export default [
     {
@@ -114,6 +115,18 @@ export default [
         },
     },
     {
+        name: 'Cauldron conta as fórmulas e os temporários do dia, e Double, Double dobra',
+        source: 'Player Core pp. 186 e 189',
+        async run(lab) {
+            const count = async (level, extra) => message(await witch(lab, level, { 'class-feat-2': feat(4993), ...extra }), 'CAULDRON_FORMULAS').match(/\d+/g)?.map(Number)
+            const at = async (level, extra) => { const m = await count(level, extra); return m && [m[0], m[2]] }
+            lab.assert.deepEqual(await at(2), [4, 1])
+            lab.assert.deepEqual(await at(6), [6, 1])
+            lab.assert.deepEqual(await at(15), [10, 2])
+            lab.assert.deepEqual(await at(20, { 'class-feat-10': feat(5009) }), [13, 6])
+        },
+    },
+    {
         name: 'Rites of Transfiguration ensina a Cursed Metamorphosis, mesmo a quem é divino',
         source: 'Player Core pg. 190',
         async run(lab) {
@@ -136,6 +149,14 @@ export default [
             const tradition = compiled.casters.find((c) => c.key === 'archetype:witch').tradition
             lab.assert.deepEqual(sheet.build.focus[tradition].int.focusSpells, compiled.focus.spells.filter((s) => s.traits.includes('Hex')).map((s) => s.name))
             lab.assert.ok(!sheet.build.focus.divine?.wis?.focusSpells.length, 'a maldição saiu com a CD do Cleric')
+        },
+    },
+    {
+        name: 'Talento sem conta a fazer não manda ler efeito que o app não soma',
+        source: "Player Core pp. 186–191 (Witch's Armaments, Familiar's Language, Witch's Charge, Siphon Power)",
+        async run(lab) {
+            const { compiled } = await witch(lab, 16, { 'class-feat-2': feat(4998), 'class-feat-4': feat(4995), 'class-feat-4/choice:witchsArmaments': v('nails'), 'class-feat-6': feat(5003), 'class-feat-16': feat(5018) })
+            lab.assert.deepEqual(compiled.warnings.filter((w) => w.code === 'UNSUPPORTED_EFFECT' && w.ref.startsWith('class-feat')).map((w) => w.message), [])
         },
     },
 ]

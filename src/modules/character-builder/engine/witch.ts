@@ -4,7 +4,7 @@ import { tr } from '../../../i18n'
 import type { RuleEntry } from '../rules/types'
 import type { BuildState } from '../types'
 import type { NaturalAttack } from './optionChoices'
-import type { Warning } from './types'
+import type { Rank, Warning } from './types'
 
 type Taken = { entry: RuleEntry; slot: string; level: number }
 type Choices = BuildState['choices']
@@ -116,6 +116,21 @@ export function hairStrikes(attacks: NaturalAttack[], taken: { entry: RuleEntry 
     })
 }
 
+/* ---------- Cauldron ---------- */
+
+/**
+ * Cauldron (Player Core pg. 186): quatro fórmulas de óleo ou poção de 1º nível, mais uma no 4º nível e a cada dois; por dia, um
+ * temporário, dois com mestre e três com lendário na CD de magia. Double, Double (pg. 189) dobra cada um.
+ */
+export function cauldron(taken: { entry: RuleEntry; level: number }[], level: number, spellRank: Rank): { formulas: number; daily: number } | undefined {
+    const at = taken.find((t) => t.entry.id === 'feat:feat-4993')?.level
+    if (at === undefined || at > level) return undefined
+    let formulas = 4
+    for (let l = Math.max(4, at + (at % 2)); l <= level; l += 2) formulas++
+    const batch = spellRank >= 4 ? 3 : spellRank >= 3 ? 2 : 1
+    return { formulas, daily: batch * (taken.some((t) => t.entry.id === 'feat:feat-5009') ? 2 : 1) }
+}
+
 /* ---------- Avisos ---------- */
 
 /** Efeitos que o Criador não calcula, no aviso do talento. */
@@ -124,4 +139,6 @@ export const WITCH_NOTES: Record<string, string> = {
         'the Living Hair quills are already in your strikes; with Eldritch Nails, the second consecutive hit on the same enemy adds half your level in slashing damage, and an Iron Teeth critical calls for Fortitude or sickened 1 (Howl of the Wild pg. 63).'),
     [DEMONS_HAIR]: tr('com o familiar vivo a até 30 pés, você fica acelerado (quickened), com a ação extra só para um golpe de cabelo; a Ficha não marca isso (Pathfinder #168 pg. 75).',
         'while your familiar is alive within 30 feet, you are quickened, with the extra action only for a hair Strike; the sheet does not track it (Pathfinder #168 pg. 75).'),
+    'feat:feat-3633': tr('por dia, o familiar ganha mais uma habilidade, fora do limite: Erudite, Luminous, Medic ou Radiant; anote a do dia (Knights of Lastwall pg. 83).',
+        'each day, your familiar gains one more ability, outside the limit: Erudite, Luminous, Medic, or Radiant; note the one for the day (Knights of Lastwall pg. 83).'),
 }
