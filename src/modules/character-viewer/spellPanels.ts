@@ -65,6 +65,8 @@ export const panels: string[][] = [
     ["Shrink the Span","Shroud of Flame","Song of Marching","Spirit Veil","Steal Shadow","Stone Lance","Subjugate Undead","Sun's Fury","Swamp of Sloth","Threatening Mimicry","Thunderburst","Time Skip","Unblinking Flame Revelation","Unbreaking Wave Advance","Unravel Knowledge","Untwisting Iron Buffer","Vector Screen","Warning Stripes","Whirling Flames","Wings of the Valkyrie","Zombie Horde","Achaekek's Clutch","Adaptive Ablation","Artistic Flourish","Asterism"],
     ["Bottle the Storm","Call the Ten","Capital Dividend","Captivating Adoration","Choking Fog","Clinging Shadows Stance","Commanding Lash","Community Restoration","Competitive Edge","Confront Selves","Conglomerate of Limbs","Conjured Clockwork","Darkened Sight","Debilitating Dichotomy","Delusional Pride","Destructive Aura","Diamond Dust","Dimensional Steps","Disperse into Air","Door to Beyond","Downpour","Dread Aura","Dreamer's Call","Dust Storm","Dutiful Challenge"],
     ["Ectoplasmic Interstice","Elemental Sheath","Elemental Tempest","Enduring Might","Energy Absorption","Ephemeral Hazards","Eradicate Undeath","Euphoric Renewal","Fallow Field","Familiar Form","Fearful Feast","Flame Barrier","Font of Serenity","Fortissimo Composition","Foul Miasma","Ghostly Transcription","Glimpse The Netherworld","Glimpse the Truth","Hot Air","Inevitable Destination","Interdisciplinary Incantation","Invisibility Cloak","Isolation","Know the Enemy","Life Siphon"],
+    ["Localized Quake","Lucky Break","Malignant Sustenance","Mantis Form","Mystic Beacon","Nature's Bounty","Ordained Purpose","Overflowing Sorrow","Path of Least Resistance","Perfected Body","Personal Runewell","Precious Metals","Protector's Sphere","Pulse of Civilization","Purifying Veil","Quantic Dampening","Rapid Retreat","Rebuke Death","Remember the Lost","Repel Metal","Retributive Pain","Roar of the Dragon","Rune of Observation","Safeguard Secret","Sanguine Transference"],
+    ["Shaken Confidence","Shared Nightmare","Shielding Formation","Shifting Form","Show the Path","Shroud of the Mantis","Songbird's Call","Spiral of Horrors","Stasis","Stormwind Flight","Swarm Form","Take its Course","Tempt Fate","Tenebrous Freedom","Tireless Worker","Touch of the Moon","Transcribe Moment","Traveler's Transit","Trickster's Twin","Unbounded Sphere","Unity","Unsettling Knowledge","Unsettling Perspective","Vicious Howl","Vital Luminance"],
 ]
 
 export const aliases: Record<string, string> = {
@@ -224,5 +226,10 @@ export const aliases: Record<string, string> = {
     "Ki Blast": "Qi Blast",
     "Abundant Step": "Shrink the Span",
     "Darkened Eyes": "Darkened Sight",
-    "Inspire Heroics": "Fortissimo Composition"
+    "Inspire Heroics": "Fortissimo Composition",
+    "Perfected Form": "Perfected Body",
+    "Pulse of the City": "Pulse of Civilization",
+    "Roar of the Wyrm": "Roar of the Dragon",
+    "Vigilant Eye": "Rune of Observation",
+    "Positive Luminance": "Vital Luminance"
 }
