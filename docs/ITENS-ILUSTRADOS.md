@@ -30,3 +30,4 @@ O recorte inicial do catálogo importado dos Archives of Nethys tem 9.971 IDs. O
 - 15 · 1401–1500 · `bf1ecc02` · Alchemical Items.
 - 16 · 1501–1600 · `15970db9` · Alchemical Items.
 - 17 · 1601–1700 · `cc970b62` · Alchemical Items.
+- 18 · 1701–1800 · `9fd6e2a0` · Alchemical Items.
