@@ -29,6 +29,7 @@ import { armorResistances, damagingReflexNote, mightyBulwark, strongest } from '
 import { ARMOR_SPEEDS, innovationGear, innovationNotes, MANIFOLD, PERSISTENT_BOOST, SUIT_KEY, SUIT_ROW, suitResistances, suitSpeed, UBIQUITOUS, UNDEAD_DEDICATION, VISUAL_FIDELITY } from './inventor'
 import { ELDRITCH_TRICKSTER, SKILL_MASTERY, SWASHBUCKLERS_SPEED, TRICKSTER_DEDICATION } from './rogue'
 import type { PrereqContext } from './prereqs'
+import { UNDEAD_LORE, undeadLoreRank } from './necromancer'
 import { ADEPT_KEY, dedicationImplement, ESOTERIC_LORE, esotericLoreRank, IMPLEMENT_INITIATE, investedLimit, isShieldImplement, laterAdepts, MAGICAL_KNOWLEDGE, PARAGON_KEY, thaumaturgeNotes, THAUMATURGE_SKILLS } from './thaumaturge'
 import { mixedBloodline, RANGED_COMBATANT, dedicationEidolon } from './summoner'
 import { bloodlineSkills, sorcererNotes, variableGiftNote } from './bloodlineGifts'
@@ -874,6 +875,11 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         const rank = esotericLoreRank(level)
         skills.result.lores = [...skills.result.lores.filter((l) => l.key !== ESOTERIC_LORE), { key: ESOTERIC_LORE, name: 'Esoteric', rank, attribute: 'cha' }]
         for (const s of skills.slots) if (s.kind === 'increase') s.blocked = [...(s.blocked ?? []), ESOTERIC_LORE]
+    }
+    // Undead Lore (Impossible Magic pg. 27): também sobe sozinho até o teto de cada nível.
+    if (cls?.name === 'Necromancer') {
+        skills.result.lores = [...skills.result.lores.filter((l) => l.key !== UNDEAD_LORE), { key: UNDEAD_LORE, name: 'Undead', rank: undeadLoreRank(level) }]
+        for (const s of skills.slots) if (s.kind === 'increase') s.blocked = [...(s.blocked ?? []), UNDEAD_LORE]
     }
 
     // A herança versátil traz o traço da ancestralidade de origem (Aiuvarin: elfo) e o Adopted Ancestry, o da adotada:

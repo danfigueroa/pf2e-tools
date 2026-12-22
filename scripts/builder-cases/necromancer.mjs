@@ -1,0 +1,42 @@
+// Casos de regressão do Necromancer no Criador (ver `check-builder-cases.mjs`).
+const CLASS = 'feats/class/necromancer'
+const ARCHETYPE = 'feats/archetype/necromancer'
+const id = async (lab, path, name) => ({ id: (await lab.find(path, name)).id })
+
+const FASCINATION = { blood: 1, bone: 2, flesh: 3, spirit: 4 }
+/** A fascinação e o método das escolhas de classe. */
+const calling = (fascination, method) => ({
+    ...(fascination ? { 'class-choice:grim-fascination': { id: `grim-fascination:grim-fascination-${FASCINATION[fascination]}` } } : {}),
+    ...(method ? { 'class-choice:feature-fatal-method': { value: method } } : {}),
+})
+/** Necromancer do nível, com talentos de classe `{ nível: nome }`. */
+async function necromancer(lab, level, { fascination = 'bone', method = 'puppeteer', feats = {}, extra = {} } = {}) {
+    const choices = calling(fascination, method)
+    for (const [at, name] of Object.entries(feats)) choices[`class-feat-${at}`] = await id(lab, CLASS, name)
+    return lab.choose(await lab.blank('Necromancer', level, extra), choices)
+}
+
+/** Outra classe com INT +2, a dedicação no 2º e os talentos do arquétipo. */
+async function dedicated(lab, cls, level, feats = {}, more = {}) {
+    const choices = { 'boosts-ancestry': { boosts: ['int', 'str'] }, 'boosts-1': { boosts: ['int', 'con', 'dex', 'str'] },
+        'class-feat-2': await id(lab, ARCHETYPE, 'Necromancer Dedication') }
+    for (const [at, name] of Object.entries(feats)) choices[`class-feat-${at}`] = await id(lab, ARCHETYPE, name)
+    return lab.choose(await lab.blank(cls, level), { ...choices, ...more })
+}
+
+export default [
+    {
+        name: 'Undead Lore: treinado no 1º, perito no 3º, mestre no 7º e lendário no 15º, na ficha publicada, e nenhum aumento de perícia vai para ele',
+        source: 'Impossible Magic pg. 27 (Undead Lore)',
+        async run(lab) {
+            const { assert } = lab
+            for (const [level, rank] of [[1, 1], [2, 1], [3, 2], [6, 2], [7, 3], [14, 3], [15, 4], [20, 4]]) {
+                const { compiled, sheet } = await necromancer(lab, level)
+                assert.deepEqual(compiled.skills.lores.filter((l) => l.key === 'lore:undead').map((l) => l.rank), [rank], `nível ${level}`)
+                assert.deepEqual(sheet.build.lores.find(([name]) => name === 'Undead'), ['Undead', rank * 2])
+                for (const slot of compiled.skillSlots.filter((s) => s.kind === 'increase')) assert.ok(slot.blocked?.includes('lore:undead'), slot.key)
+            }
+            assert.ok(!(await dedicated(lab, 'Fighter', 7)).compiled.skills.lores.some((l) => l.key === 'lore:undead'), 'a dedicação não dá o Lore')
+        },
+    },
+]
