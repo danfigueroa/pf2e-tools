@@ -7,7 +7,7 @@ import { actionsKeyFor, charSlug } from '../charId'
 import { clearStratagem, useStratagemPending } from '../stratagemPending'
 import type { ConditionModifiers } from '../conditions'
 import {
-    MAX_LEADS, clock, cooldownLeft, hasClueIn, hasDetectivesReadiness, hasExpeditiousInspection, hasPursueALead, isDropped,
+    MAX_LEADS, clock, cooldownLeft, hasClueIn, hasDetectivesReadiness, hasExpeditiousInspection, hasPursueALead, investigationBonus, isDropped,
 } from '../investigator'
 import { FeatureRow } from './FeatureRow'
 import type { InvestigatorApi } from './useInvestigator'
@@ -113,7 +113,7 @@ export const InvestigatorBar = ({ build, investigator, mods }: Props) => {
                             )}
                             {stored.leads.map((l) => (
                                 <FeatureRow key={l.id} title={l.name}>
-                                    <Chip label={tr("ativa · +1", 'active · +1')} size="small" sx={{ ...chipSx, bgcolor: INVESTIGATOR_COLOR, color: onSolid }} />
+                                    <Chip label={tr(`ativa · +${investigationBonus(build)}`, `active · +${investigationBonus(build)}`)} size="small" sx={{ ...chipSx, bgcolor: INVESTIGATOR_COLOR, color: onSolid }} />
                                     <Button size="small" variant="outlined" onClick={() => investigator.close(l.id)} sx={{ ml: 'auto' }}>{tr('Resolvida', 'Resolved')}</Button>
                                     <Button size="small" color="inherit" onClick={() => investigator.abandon(l.id)} title={tr("Sai da lista e não volta até a próxima preparação diária", 'It leaves the list and doesn\'t come back until the next daily preparations')}>
                                         {tr('Abandonar', 'Abandon')}</Button>
@@ -181,7 +181,7 @@ export const InvestigatorBar = ({ build, investigator, mods }: Props) => {
 
                     {hasDetectivesReadiness(build) && stored.leads.length > 0 && (
                         <Typography variant="caption" color="text.secondary">
-                            {tr('Detective\'s Readiness: o +1 vale também nas salvaguardas contra a criatura ou o efeito ligado a uma investigação aberta, e o Clue In ajuda a salvaguarda de um aliado.', 'Detective\'s Readiness: the +1 also applies to saving throws against the creature or effect tied to an open investigation, and Clue In helps an ally\'s saving throw.')}</Typography>
+                            {tr('Detective\'s Readiness: o bônus vale também nas salvaguardas contra a criatura ou o efeito ligado a uma investigação aberta, e o Clue In ajuda a salvaguarda de um aliado.', 'Detective\'s Readiness: the bonus also applies to saving throws against the creature or effect tied to an open investigation, and Clue In helps an ally\'s saving throw.')}</Typography>
                     )}
                     {stored.dropped.length > 0 && (
                         <Stack direction="row" alignItems="center" spacing={1} sx={{ flexWrap: 'wrap' }}>

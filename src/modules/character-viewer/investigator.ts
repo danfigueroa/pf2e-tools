@@ -85,8 +85,8 @@ export interface InvestigatorStored {
 
 export const MAX_LEADS = 2
 export const COOLDOWN_MS = 10 * 60 * 1000
-/** Bônus de investigação de Pursue a Lead: +1 de circunstância. */
-export const INVESTIGATION_BONUS = 1
+/** +1 de circunstância; +2 com o Investigator Expertise, do 9º (Player Core 2 pg. 100). A dedicação não o dá. */
+export const investigationBonus = (build: BuildInfo): number => (hasSpecial(build, 'Investigator Expertise') ? 2 : 1)
 
 export const NO_INVESTIGATOR: InvestigatorStored = { leads: [], dropped: [], pursuedAt: null, clueAt: null, inspectedAt: null }
 
@@ -158,13 +158,13 @@ export function investigationEligible(en: string, ability: string | null): boole
 }
 
 /**
- * As parcelas da investigação num teste: o +1 de Pursue a Lead e, com o estratagema de perícia
+ * As parcelas da investigação num teste: o bônus de Pursue a Lead (`investigationBonus`) e, com o estratagema de perícia
  * (Devise a Stratagem, modo perícia), +1 — que, havendo o bônus da investigação, AUMENTA esse
- * bônus em vez de ser um segundo de circunstância. A soma é a mesma (+2); o rótulo diz de onde vem.
+ * bônus em vez de ser um segundo de circunstância. A soma é a mesma; o rótulo diz de onde vem.
  */
-export function investigationParts(investigating: boolean, skillStratagem: boolean): Array<{ label: string; value: number; kind: 'other' }> {
+export function investigationParts(investigating: boolean, skillStratagem: boolean, bonus = 1): Array<{ label: string; value: number; kind: 'other' }> {
     const out: Array<{ label: string; value: number; kind: 'other' }> = []
-    if (investigating) out.push({ label: tr('Investigação ativa (circunstância)', 'Active investigation (circumstance)'), value: INVESTIGATION_BONUS, kind: 'other' })
+    if (investigating) out.push({ label: tr('Investigação ativa (circunstância)', 'Active investigation (circumstance)'), value: bonus, kind: 'other' })
     if (skillStratagem) {
         out.push({
             label: investigating ? tr('Estratagema de perícia (aumenta o bônus da investigação)', 'Skill stratagem (raises the investigation bonus)') : tr('Estratagema de perícia (circunstância)', 'Skill stratagem (circumstance)'),

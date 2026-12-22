@@ -1954,6 +1954,9 @@ ok(spellstrike.spellstrikeIssue({ name: 'X', actions: 'Two Actions to Three Acti
     // O bônus: +1 da investigação, +1 do estratagema de perícia (que, com a investigação, sobe o bônus dela).
     const sumOf = (parts) => parts.reduce((n, p) => n + p.value, 0)
     eq(sumOf(investigator.investigationParts(true, false)), 1, 'Investigação ativa: +1')
+    const lead = (specials) => investigator.investigationBonus({ class: 'Investigator', level: 9, specials })
+    eq([lead(['On the Case']), lead(['On the Case', 'Investigator Expertise'])].join(), '1,2', 'Investigator Expertise (9º): a investigação dá +2')
+    eq(sumOf(investigator.investigationParts(true, true, 2)), 3, 'No 9º, investigação + estratagema de perícia: +3')
     eq(sumOf(investigator.investigationParts(false, true)), 1, 'Estratagema de perícia sozinho: +1')
     eq(sumOf(investigator.investigationParts(true, true)), 2, 'Investigação + estratagema de perícia: +2')
     ok(investigator.investigationEligible('Perception', null) && investigator.investigationEligible('Occultism', 'int') && !investigator.investigationEligible('Athletics', 'str'), 'O +1 vale em Percepção e perícias de INT/SAB/CAR, não em Atletismo')

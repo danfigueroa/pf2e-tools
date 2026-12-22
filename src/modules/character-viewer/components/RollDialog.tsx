@@ -77,7 +77,7 @@ import { CASCADE_TYPES, hasLaughingShadow, hasSpellstrike, isStudiousSpell, laug
 import { FIRST_STRIKE_KEY, HUNTERS_AIM_KEY, gravityBonus } from '../ranger'
 import {
     KNOWN_WEAKNESSES_KEY, LEAD_KEY, SHARED_STRATAGEM_KEY, STRATAGEM_KEY,
-    assuranceResult, hasDeviseAStratagem, hasKnownWeaknesses, hasSharedStratagem, investigationEligible, investigationParts,
+    assuranceResult, hasDeviseAStratagem, hasKnownWeaknesses, hasSharedStratagem, investigationBonus, investigationEligible, investigationParts,
     keenRecollectionBonus, readinessApplies, stratagemCost, stratagemOn,
 } from '../investigator'
 import { useInvestigator } from './useInvestigator'
@@ -438,7 +438,7 @@ const CheckBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
         ? [{ label: tr(`Assurance: 10 + proficiência (${assur.proficiency})`, `Assurance: 10 + proficiency (${assur.proficiency})`), value: assur.total, kind: 'base' as const }]
         : [
         ...check.parts,
-        ...investigationParts(investigating, stratagemSkill),
+        ...investigationParts(investigating, stratagemSkill, investigationBonus(build)),
         ...(keen ? [{ label: tr('Keen Recollection (nível, destreinada)', 'Keen Recollection (level, untrained)'), value: keen, kind: 'other' as const }] : []),
         ...(surge && surgeOn ? [{ label: `Emotion Surge · ${surge.emotion} (status)`, value: 1, kind: 'other' as const }] : []),
         ...(iniBonus && iniBonus.value ? [{ label: tr(`Iniciativa: ${iniBonus.from.join(' / ')} (circunstância)`, `Initiative: ${iniBonus.from.join(' / ')} (circumstance)`), value: iniBonus.value, kind: 'other' as const }] : []),
@@ -669,7 +669,7 @@ const CheckBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
                                 {canInvestigate && (
                                     <Chip
                                         size="small"
-                                        label={isSave ? tr('Detective\'s Readiness · +1 (contra o alvo da investigação)', 'Detective\'s Readiness · +1 (against the investigation\'s target)') : tr('Investigação ativa · +1', 'Active investigation · +1')}
+                                        label={isSave ? tr(`Detective's Readiness · +${investigationBonus(build)} (contra o alvo da investigação)`, `Detective's Readiness · +${investigationBonus(build)} (against the investigation's target)`) : tr(`Investigação ativa · +${investigationBonus(build)}`, `Active investigation · +${investigationBonus(build)}`)}
                                         color={investigating ? 'primary' : 'default'}
                                         variant={investigating ? 'filled' : 'outlined'}
                                         onClick={() => setInvestigate(!investigate)}
