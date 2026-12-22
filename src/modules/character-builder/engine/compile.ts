@@ -1084,7 +1084,9 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     }
     for (const def of [...customDefs, ...martialDefs]) applyGroupDef(def)
     const reached = (re: RegExp) => (c?.features ?? []).some((f) => f.level <= level && re.test(f.name))
-    const specialization = reached(/^greater weapon specialization$/i) ? 2 : reached(/^weapon specialization$/i) ? 1 : 0
+    // A AON põe a classe ou o nível no nome de algumas: "Psychic Weapon Specialization", "Greater Weapon Specialization (Level 15)"
+    // (Gunslinger, Inventor, Investigator, Monk) e "(Barbarian)". A do eidolon não é do Summoner.
+    const specialization = reached(/^greater weapon specialization\b/i) ? 2 : reached(/^(psychic )?weapon specialization$/i) ? 1 : 0
     // Automatic Bonus Progression (GM Core pg. 83): potência pelo nível no lugar das runas e itens (menos a armadura).
     const abp = flags.abp ? abpAt(level) : null
     // Proficiências de ajuste à mão entram antes do equipamento (a arma usa o rank); `weapon:<nome>` é a proficiência de
@@ -1211,7 +1213,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         deity, spells, spellByName: (name) => rules.byName(name, 'spell'), taken: feats.taken.map((t) => t.entry), classArchetype: archetypeId,
     }, pending, warnings, used)
     casters.push(...compileArchetypeCasters(state, feats.taken, {
-        level, mod, keyAttribute, spellRank: proficiency.spell, classArchetype: archetypeId, table: ctx.tables?.spellSlots?.archetype, classByName: (n) => rules.byName(n, 'class'),
+        level, mod, keyAttribute, spellRank: proficiency.spell, classArchetype: archetypeId, table: ctx.tables?.spellSlots?.archetype, classCasts: casters.length > 0, classByName: (n) => rules.byName(n, 'class'),
         spells, deitySpells: deity?.deity?.clericSpells, spellByName: (name) => rules.byName(name, 'spell'), subclassFor: (slot) => feats.taken.find((t) => t.limited && t.slot.startsWith(`${slot}/`))?.entry,
     }, pending, warnings, used))
     // Concessões de outras tradições e opções restritas podem estar fora das listas carregadas.
@@ -1245,7 +1247,8 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         ...(c?.features ?? []).map((f) => ({ aon: f.id?.split(':')[1], name: f.name, level: f.level })),
         // O Seneschal perde o truque de maldição do patrono (War of Immortals pg. 62); o manifest will entra abaixo.
         ...classChoices.flatMap((slot) => slot.chosen && slot.type !== 'apparition' && !(archetypeId === SENESCHAL && slot.type === 'patron')
-            ? [{ aon: slot.chosen.split(':')[1], name: rules.get(slot.chosen)?.name ?? slot.chosen, level: slot.level, subclass: true }] : []),
+            // A opção legada vale pelo sucessor, como nas magias do repertório: o Psychic do Dark Archive ficava sem psi cantrips.
+            ? [{ aon: rules.get(slot.chosen)?.aon?.id ?? slot.chosen.split(':')[1], name: rules.get(slot.chosen)?.name ?? slot.chosen, level: slot.level, subclass: true }] : []),
         // A subclasse da dedicação multiclasse e a ordem de Order Explorer não dão magia sozinhas (vão no contexto abaixo), e
         // o Domain Initiate de quem tem lista própria de domínios já conta pelo talento que o concede.
         // A linhagem do Crossblooded Evolution dá só a blood magic (Player Core 2 pg. 154).
@@ -1286,13 +1289,6 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         if (t.level > level) continue
         const note = FEAT_NOTES[t.entry.aon?.id ?? '']
         if (note) warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: t.slot, message: note })
-    }
-    // Parallel Breakthrough: a vaga oferece o truque único de superfície; a outra opção do talento fica à parte.
-    for (const t of feats.taken) {
-        if (t.level > level || !['feat-8323', 'feat-3669'].includes(t.entry.aon?.id ?? '')) continue
-        warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: `focus-choice:${t.entry.aon?.id}`, message: tr(
-            `${t.entry.name}: a vaga oferece o truque único das outras mentes; se preferir um truque comum com o amp, anote-o no repertório.`,
-            `${t.entry.name}: the slot offers the other minds' unique cantrips; if you prefer a common cantrip and its amp, note it in your repertoire.`) })
     }
     // Sem conjuração própria nem de arquétipo, vale a classe da magia: qi pela Monk Dedication (Player Core 2 pg. 179). Sem
     // isto a magia do Fighter com Basic Kata não chegava à Ficha.

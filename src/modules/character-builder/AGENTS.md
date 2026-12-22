@@ -164,6 +164,7 @@
 - Use para as magias inatas o maior grau entre o piso do Player Core pg. 298 e a conjuração da classe ou do arquétipo, porque ataque e CD de magia são uma estatística só.
 - Nada do que o jogador escolheu pode sumir no retrato: escolha filha, qualificador e lista de foco têm de chegar ao `exportBuild` ou virar aviso. Mexeu em `compileFocus`, `compileFeats` ou `exportBuild`? Rode `node --env-file=.env scripts/check-published-sheets.mjs` (só leitura), que recompila as fichas das duas mesas e falha se algo se perder.
 - Psi cantrip não tem o traço Focus: `compileFocus` o mantém por `keep` (concedidas e lista de foco). Os do arquétipo Psychic saem em grupo próprio (`occult`, atributo da dedicação), porque a CD não é a da outra classe; Psychic Dedication e Psi Development perguntam qual (`PSI_STANDARD`), e o que já está na lista responde.
+- Fixe o atributo-chave do Psychic pela mente subconsciente (`SUBCONSCIOUS_KEY`), porque ela o determina, ao contrário do racket do Rogue, que só abre uma opção. O requisito das psyche actions, que o Remaster escreve em "Requirements", entra em `SUBCONSCIOUS_FEATS`.
 - Os "Advanced …" de arquétipo multiclasse não trazem ChoiceSet no catálogo: `rulesOf` (`feats.ts`) o monta pelo resumo ("You gain a fighter feat"), com teto de metade do nível. A lista da classe vem por `needs.multiclass`.
 - Subclasse cujo texto diz "You gain the X feat" sem regra no catálogo entra em `SUBCLASS_GRANTS`, com a id da AON do legado e do Remaster.
 

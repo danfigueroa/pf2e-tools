@@ -307,6 +307,12 @@ const FEAT_SUPPLEMENT: Record<string, NonNullable<RuleEntry['rules']>> = {
     'feat-4609': [{ key: 'Sense', selector: 'spiritsense', range: 60 }],
     // Uncanny Awareness (Ancestry Guide pg. 93): "motion sense as an imprecise sense out to 30 feet".
     'feat-2524': [{ key: 'Sense', selector: 'motion-sense', range: 30 }],
+    // Thoughtsense (Dark Archive Remastered pg. 27): "thoughtsense as a vague sense that has a range of 30 feet". O Foundry só
+    // traz o sentido impreciso da psique liberada.
+    'feat-8330': [{ key: 'Sense', selector: 'thoughtsense', range: 30 }],
+    // Constant Levitation (Dark Archive Remastered pg. 29): "a constant fly spell"; fly: "a fly Speed equal to its Speed or 20
+    // feet, whichever is greater" (Player Core pg. 332).
+    'feat-8343': [{ key: 'BaseSpeed', selector: 'fly', value: '@actor.system.movement.speeds.land.value' }, { key: 'BaseSpeed', selector: 'fly', value: 20 }],
 }
 export function rulesOf(entry: RuleEntry, level: number): NonNullable<RuleEntry['rules']> {
     if (entry.aon?.id === SWASHBUCKLER_DEDICATION) return withRascal(entry.rules ?? [])
@@ -336,6 +342,8 @@ const FEAT_NOTES: Record<string, string> = {
     'feat:feat-477': tr('você fala e entende todos os idiomas falados; a lista de idiomas não muda (Core Rulebook pg. 165).', 'you speak and understand all spoken languages; the language list does not change (Core Rulebook pg. 165).'),
     'feat:feat-6048': tr('você fica acelerado (quickened) para sempre, com uma ação extra restrita; a Ficha não marca isso (Player Core 2 pg. 127).',
         'you are permanently quickened, with a restricted extra action; the sheet does not track it (Player Core 2 pg. 127).'),
+    'feat:feat-8340': tr('os espaços a mais já entram na conta, mas só lançam as magias da sua mente consciente (Dark Archive Remastered pg. 28).',
+        'the extra slots are already counted, but they cast only the spells granted by your conscious mind (Dark Archive Remastered pg. 28).'),
     'feat:feat-7596': SPLINTER_FAITH,
     'feat:feat-1173': SPLINTER_FAITH,
     'feat:feat-1186': tr('a segunda divindade não entra no Criador; anote o domínio dela (Cloistered Cleric) ou a segunda arma favorecida (Warpriest) (Gods & Magic pg. 105).',
@@ -796,8 +804,18 @@ export function archetypeFamily(rules: RulesIndex | undefined): (name: string) =
     }
 }
 
+/**
+ * O pré-requisito do talento. As psyche actions do Remaster escrevem o seu em "Requirements" ("precise discipline subconscious
+ * mind", Dark Archive Remastered pg. 27; no legado era "Prerequisites"), e o catálogo só guarda "Prerequisites".
+ */
+const SUBCONSCIOUS_FEATS: Record<string, string> = {
+    'feat-8332': 'wandering reverie subconscious mind', 'feat-8333': 'emotional acceptance subconscious mind',
+    'feat-8334': 'precise discipline subconscious mind', 'feat-8335': 'gathered lore subconscious mind',
+}
+const prerequisiteOf = (entry: RuleEntry): string | undefined => entry.prerequisites?.text ?? SUBCONSCIOUS_FEATS[entry.aon?.id ?? '']
+
 function acquisition(entry: RuleEntry, { prereq, taken }: FeatSnapshot, bypassLock = false, family = archetypeFamily(undefined)): TakenFeat['prereq'] {
-    const result = evaluatePrereqs(entry.prerequisites?.text, prereq)
+    const result = evaluatePrereqs(prerequisiteOf(entry), prereq)
     // Dedicação (Player Core pg. 215): os outros talentos do arquétipo precisam entrar antes da nova dedicação.
     if (isDedication(entry) && !bypassLock) for (const dedication of taken.filter((feat) => isDedication(feat.entry) && feat.entry.id !== entry.id && !mergedGrant(feat, taken))) {
         const rule = lockRule(dedication.entry)
@@ -844,7 +862,7 @@ export function featHistory(taken: TakenFeat[], children: ChildSlot[], state: Bu
     for (const feat of choices) delete initial[feat.slot]
     const earlier = new Map<number, BuildState['choices']>()
     let accepted = initial
-    const needsContext = (entry: RuleEntry) => !!entry.prerequisites?.text?.trim() || isDedication(entry)
+    const needsContext = (entry: RuleEntry) => !!prerequisiteOf(entry)?.trim() || isDedication(entry)
 
     // Só refaz o retrato quando existe requisito a avaliar. Concessões e efeitos da escolha reaparecem juntos
     // quando a escolha entra; um talento não pode usar o efeito que ele mesmo (ou um dependente dele) dá.

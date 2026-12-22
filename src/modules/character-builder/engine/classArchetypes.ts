@@ -101,6 +101,13 @@ export const SUBCLASS_KEY_ATTRIBUTES: Record<string, AttributeKey[]> = {
     [AVENGER]: ['str'],
 }
 
+/**
+ * Mente subconsciente do Psychic: "This choice will determine your key attribute" (Dark Archive Remastered pp. 9 e 15–16; os
+ * legados nas mesmas páginas do Dark Archive). Ao contrário do racket, não abre opção: fixa o atributo.
+ */
+const SUBCONSCIOUS_KEY: Record<string, AttributeKey> = Object.fromEntries(
+    (['cha', 'int', 'int', 'cha'] as const).flatMap((key, i) => [i + 1, i + 5].map((n) => [`subconscious-mind:subconscious-mind-${n}`, key])))
+
 /** Battle Harbinger (Divine Mysteries pg. 272): a doutrina Battle Creed faz do Cleric o arquétipo de classe. */
 export const BATTLE_CREED = 'doctrine:doctrine-6'
 
@@ -132,6 +139,8 @@ export function subclassAdjustedClass(cls: RuleEntry | undefined, subclasses: Se
     let c = cls.class
     const keys = [...subclasses].flatMap((id) => SUBCLASS_KEY_ATTRIBUTES[id] ?? [])
     if (keys.length && c.keyAttribute?.length) c = { ...c, keyAttribute: [...new Set([...c.keyAttribute, ...keys])] }
+    const fixed = [...subclasses].map((id) => SUBCONSCIOUS_KEY[id]).find(Boolean)
+    if (fixed) c = { ...c, keyAttribute: [fixed] }
     if (subclasses.has(AVENGER) && cls.name === 'Rogue') {
         // "trained in Intimidation, Religion, Stealth, the divine skill … and … 3 plus your Intelligence modifier, instead of
         // your normal starting skill proficiencies"; "You do not gain the surprise attack class feature".

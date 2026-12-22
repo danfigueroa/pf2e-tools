@@ -80,6 +80,8 @@ const TRADITION_SKILL: Record<string, string> = { arcane: 'arcana', primal: 'nat
 /** Tipos de subclasse que o texto do pré-requisito põe depois do nome ("Giant instinct", "storm order"). */
 const SUBCLASS_WORDS = /^(.+?) (instinct|order|muse|mystery|patron|racket|bloodline|doctrine|style|way|methodology|school|cause|innovation|implement|research field|hunter['’]s edge|edge|conscious mind|subconscious mind|ikon|lesson|practice|hybrid study)$/
 
+const SUBCONSCIOUS = ['emotional acceptance', 'gathered lore', 'precise discipline', 'wandering reverie']
+
 /** Característica que o Remaster renomeou e o talento legado cita pelo nome antigo (Impassable Wall Stance, Character Guide pg. 90). */
 const RENAMED: Record<string, string> = { 'attack of opportunity': 'reactive strike',
     // A tabela do Rogue diz "Debilitating Strikes" (Player Core pg. 164) e os talentos, "Debilitating Strike" (pg. 175).
@@ -333,6 +335,8 @@ function evalOne(raw: string, ctx: PrereqContext): PrereqPart {
         ? { text, result: 'ok' } : { text, result: 'fail', reason: tr(`precisa de ${text}`, `needs ${text}`) }
     // Instinto é só do Barbarian: sem a classe nem a dedicação, reprova.
     if (sub?.[2] === 'instinct' && ctx.className && ctx.className !== 'Barbarian' && !ctx.has.has('barbarian dedication')) return { text, result: 'fail', reason: tr(`precisa de ${text}`, `needs ${text}`) }
+    // Mente subconsciente é escolha única do Psychic, e a dedicação não dá nenhuma (Dark Archive Remastered pp. 9 e 48).
+    if (sub?.[2] === 'subconscious mind' && ctx.className && (ctx.className !== 'Psychic' || SUBCONSCIOUS.some((n) => ctx.has.has(n)))) return { text, result: 'fail', reason: tr(`precisa de ${text}`, `needs ${text}`) }
     // Magia de foco que já se tem: "_tempest surge_ order spell" (Storm Retribution, Player Core pg. 131).
     const focusSpell = /^_?([^_]+?)_? (?:order|focus|warden) spell$/.exec(lower)
     if (focusSpell && ctx.focusSpells?.has(focusSpell[1])) return { text, result: 'ok' }

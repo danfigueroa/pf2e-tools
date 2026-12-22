@@ -106,7 +106,7 @@ const WHOLE_LIST: Record<string, string> = { cleric: 'Player Core pg. 108', drui
 /** O que o repertório soma por fora da tabela (texto de "Spell Repertoire" de cada classe). */
 const REPERTOIRE_NOTE: Record<string, string> = {
     sorcerer: tr('Em cada rank novo, a primeira magia é o dom da linhagem, que entra sozinho e ocupa uma das vagas (Player Core 2 pg. 147).', 'At each new rank, the first spell is your bloodline\'s gift, added automatically and filling one of the spaces (Player Core 2 pg. 147).'),
-    psychic: tr('A mente consciente soma magias ao repertório, fora desta conta (Dark Archive pg. 9).', 'Your conscious mind adds spells to the repertoire, outside this count (Dark Archive pg. 9).'),
+    psychic: tr('A mente consciente soma magias ao repertório, fora desta conta (Dark Archive Remastered pg. 9).', 'Your conscious mind adds spells to the repertoire, outside this count (Dark Archive Remastered pg. 9).'),
     oracle: tr('O mistério soma magias ao repertório, fora desta conta (Player Core 2 pg. 134).', 'Your mystery adds spells to the repertoire, outside this count (Player Core 2 pg. 134).'),
 }
 
@@ -264,15 +264,16 @@ export function focusGrants(state: BuildState, sources: { aon?: string; name: st
         else pending.push({ key, label: tr(`Magia de foco: ${name}`, `Focus spell: ${name}`), level: at, missing: 1 })
     }
     // Parallel Breakthrough (Dark Archive Remastered pg. 25): "a 1st-rank psi cantrip for a conscious mind other than your
-    // own; this can be either the unique surface cantrip or one of the common cantrips and the accompanying amp". Aqui, o
-    // truque único de superfície (o inicial sem nível mínimo) das outras mentes, na edição do talento.
+    // own; this can be either the unique surface cantrip or one of the common cantrips and the accompanying amp". O único de
+    // superfície é o inicial sem nível mínimo; os comuns, os padrão (`PSI_STANDARD`). Vale também para a mente da dedicação.
     for (const { aon, name, level: at } of sources) {
         const remaster = aon && PARALLEL_BREAKTHROUGH[aon]
         if (remaster === undefined || at > level) continue
         const own = new Set(sources.filter((x) => x.subclass && x.aon?.startsWith('conscious-mind-')).map((x) => x.aon))
+        if (dedicationMind) own.add(dedicationMind)
         const options = Object.entries(FOCUS_GRANTS).filter(([id]) => id.startsWith('conscious-mind-') && !own.has(id)
             && (rules(`conscious-mind:${id}`)?.remaster !== false) === remaster)
-            .flatMap(([, g]) => (g.initial ?? []).filter((id) => !g.atLevel?.[id]))
+            .flatMap(([mind, g]) => [...(g.initial ?? []).filter((id) => !g.atLevel?.[id]), ...(PSI_STANDARD[mind] ?? [])])
         for (const id of options) if (!rules(id)) missing.add(id)
         const key = `focus-choice:${aon}`
         used.add(key)
@@ -375,6 +376,7 @@ const PATRON_SPELLS: Record<string, number[]> = {
     'patron-25': [1675], 'patron-26': [1470], 'patron-27': [1975], 'patron-28': [1626], 'patron-29': [1470],
 }
 
+const CANTRIP_EXPANSION = new Set(['feat-183', 'feat-4580'])
 /**
  * Talentos que somam vaga à tabela da própria classe, pelo id da AON (legado / Remaster): `[rank, vagas]`. No espontâneo os
  * dois truques entram no repertório; o espaço de 10º a mais não muda o repertório.
@@ -387,6 +389,13 @@ const FEAT_SLOTS: Record<string, [number, number]> = {
     // Perfection (Player Core 2 pp. 143 e 157), Mind over Matter (Dark Archive Remastered pg. 29), Mortem Ultimatum (Impossible Magic pg. 41).
     ...Object.fromEntries([212, 4638, 309, 4706, 353, 4765, 1591, 5022, 662, 5053, 1510, 6087, 631, 6125, 3695, 8349, 9165].map((n) => [`feat-${n}`, [10, 1]])),
 }
+
+/**
+ * Conscious Spell Specialization (Dark Archive Remastered pg. 28): "an additional spell slot of 1st, 2nd, 3rd, and 4th ranks …
+ * to cast only a spell granted by your conscious mind. At 18th level, you also gain an additional 5th-rank spell slot". Os
+ * espaços não ensinam magia; a restrição vai no aviso do talento (`FEAT_NOTES`).
+ */
+const CONSCIOUS_SPECIALIZATION = new Set(['feat-8340', 'feat-3685'])
 
 /** "Add one spell to your spell repertoire for each spell rank you can cast": Greater Mental Evolution (Player Core 2 pg. 157). */
 const REPERTOIRE_PER_RANK = new Set(['feat-6119'])
@@ -581,6 +590,7 @@ export function compileCasters(state: BuildState, cls: RuleEntry | undefined, ct
         perDay[rank] += extra
         if (rank === 0 && known?.perRank) known.perRank[0] += extra
     }
+    if ((ctx.taken ?? []).some((e) => CONSCIOUS_SPECIALIZATION.has(e.aon?.id ?? ''))) for (let r = 1; r <= (ctx.level >= 18 ? 5 : 4); r++) if (perDay[r]) perDay[r]++
     if (known?.perRank && (ctx.taken ?? []).some((e) => REPERTOIRE_PER_RANK.has(e.aon?.id ?? ''))) {
         for (const [rank, n] of perDay.entries()) if (rank > 0 && n > 0) known.perRank[rank] = (known.perRank[rank] ?? 0) + 1
     }
@@ -1173,6 +1183,8 @@ export function compileArchetypeCasters(state: BuildState, taken: { entry: RuleE
     mod: Record<AttributeKey, number>
     keyAttribute: AttributeKey | null
     table?: ArchetypeSlotTable
+    /** A classe já conjura (tem truques e espaços próprios). */
+    classCasts?: boolean
     classByName: (name: string) => RuleEntry | undefined
     subclassFor?: (slot: string) => RuleEntry | undefined
     spells?: (id: string) => RuleEntry | undefined
@@ -1276,6 +1288,10 @@ export function compileArchetypeCasters(state: BuildState, taken: { entry: RuleE
         if (bloodrager && takenIds.has(bloodMagic.master)) {
             for (let r = 1; r < perDay.length; r++) if (perDay[r]) perDay[r]++
         }
+        // Cantrip Expansion tomado pelo talento do arquétipo (Basic Thoughtform, Basic Dogma…): numa classe que não conjura, os
+        // dois truques são os do arquétipo (Player Core pg. 101). Na que conjura, a conta dela já os soma (`FEAT_SLOTS`).
+        if (!ctx.classCasts && taken.some((t) => CANTRIP_EXPANSION.has(t.entry.aon?.id ?? '')
+            && taken.some((p) => t.slot.startsWith(`${p.slot}/`) && p.entry.feat?.archetype?.some((a) => a.toLowerCase() === archetype)))) perDay[0] += 2
         // Repertório de arquétipo (Basic Bard Spellcasting, Player Core pg. 216): os truques da dedicação e uma magia por
         // rank em que o arquétipo dá espaço.
         const repertoire = casting.type === 'spontaneous' ? perDay.map((n, r) => (r === 0 ? n : n > 0 ? 1 : 0)) : undefined
@@ -1295,6 +1311,10 @@ export function compileArchetypeCasters(state: BuildState, taken: { entry: RuleE
         // Basic Cleric Spellcasting (Player Core pg. 217): "You can prepare your deity's spells in your spell slots of the
         // appropriate rank from the cleric archetype."
         const fromDeity = slug === 'cleric' && perDay.slice(1).some((n) => n > 0) ? deitySpells(ctx.deitySpells, ctx.spellByName, `spells:${key}`, warnings) : []
+        // Basic Psychic Spellcasting (Dark Archive Remastered pg. 48): "a common occult spell, one of the granted spells from your
+        // conscious mind, or another spell you've learned".
+        const mind = slug === 'psychic' ? ctx.subclassFor?.(slot) : undefined
+        const fromMind = (mind?.grantedSpells ?? []).filter((g) => perDay[g.rank] > 0).map((g) => `spell:${g.spell}`)
         const prof = ctx.level + 2 * rank
         const caster: Caster = {
             key, name: `Archetype ${cls}`, tradition, type: casting.type, attribute, rank, perDay,
@@ -1302,6 +1322,7 @@ export function compileArchetypeCasters(state: BuildState, taken: { entry: RuleE
             spellbook: casting.type === 'prepared' && SPELLBOOK_CLASSES.has(cls.toLowerCase()), source: 'Player Core pg. 215',
             ...(attributeChoice ? { attributeChoice } : {}),
             ...(fromDeity.length ? { accessible: fromDeity } : {}),
+            ...(fromMind.length ? { accessible: fromMind, accessFrom: mind!.name } : {}),
             ...(casting.traditions?.length ? { traditionOptions: casting.traditions as Tradition[] } : {}),
             ...(repertoire && !bloodrager ? { known: { kind: 'repertoire' as const, name: tr('Repertório', 'Repertoire'), source: 'Player Core pg. 215', perRank: repertoire } } : {}),
         }
