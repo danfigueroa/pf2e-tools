@@ -694,7 +694,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         ...adoptedAncestries(state, (id) => { const e = rules.get(id); return e?.type === 'ancestry' ? e : undefined })].filter((t): t is string => !!t)
     const prereqContext = (): PrereqContext => ({
             level, className: cls?.name, ancestryName: ancestry?.name, heritageName: heritage?.name, has,
-            known: (name) => !!rules.byName(name, 'feat') || (c?.features ?? []).some((f) => f.name.toLowerCase() === name),
+            known: (name) => !!rules.byName(name, 'feat') || [...(c?.features ?? []), ...(baseClass?.class?.features ?? [])].some((f) => f.name.toLowerCase() === name),
             skillRank: (s) => skills.result.rank[s], loreRank: (l) => skills.result.lores.find((x) => x.key === `lore:${l.replace(/\s+/g, '-')}`)?.rank ?? 0,
             stat: { perception: proficiency.perception, fortitude: proficiency.fortitude, reflex: proficiency.reflex, will: proficiency.will },
             attribute: mod, deity: state.origin.deity,
