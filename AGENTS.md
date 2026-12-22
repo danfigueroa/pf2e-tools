@@ -114,7 +114,7 @@ Roteiros prontos em `.claude/skills/` (o Codex os lê por `.agents/skills`): `pu
    - `USER_DOMAIN` (`auth-handler.js` ↔ `services/auth.ts`); `MIN_PASSWORD` (`account-handler.js` ↔ `services/auth.ts` ↔ painel do Supabase);
      `TERMS_VERSION` (`account-handler.js` ↔ `services/account.ts`); `FIX_FIELDS` (cliente ↔ `fix-store.js`); tetos de `notes.ts` ↔ `notes-store.js`
    - `summarize` (`stats.ts`) ↔ SQL `diary_summary` ↔ `summarizeRolls` (`roll-store.js`)
-   - `naturalAttack` (`character-builder/engine/optionChoices.ts`) ↔ `natural-attacks.js` (`check-builder-cases.mjs --class geral` compara)
+   - `naturalAttack` (`character-builder/engine/optionChoices.ts`) ↔ `natural-attacks.js`; `blastStrikes` (`engine/kineticist.ts`) ↔ `elementalBlastEntry` (`gear-core.js`) (`check-builder-cases.mjs` compara)
    - `namesCompatible` (`aon-parse.js` ↔ `descriptions.ts`); `TRAIT_PT` e `traitName` (`rule-core.js` ↔ `weaponTraits.ts`)
    - `foldName` ↔ `fold` ↔ `wiki_fold`; links de `blocks.ts` ↔ `wiki-secrets.js`
    - as duas cores inline do `index.html` ↔ `palette.ts`
