@@ -20,8 +20,23 @@ export const APPARITIONS: Record<string, { spells: number[]; vessel: number; lor
     'apparition-13': { spells: [1671, 1709, 1514, 1544, 1758, 1578, 1630, 1726, 1459, 2044], vessel: 2146, lores: ['Battlegrounds', 'Heraldry'] }, // Witness to Ancient Battles
 }
 
+/** Os dados da aparição escolhida, na classe ou na Animist Dedication. */
+export const apparitionData = (entry: RuleEntry | undefined) => APPARITIONS[entry?.aon?.id ?? entry?.id.split(':')[1] ?? '']
+
+/**
+ * "You add … to your apparition spell repertoire" (War of Immortals pp. 23–26): Embodiment of the Balance (heal e harm), Walk
+ * the Wilds (animal form), Wind Seeker (aerial form) e Monstrous Inclinations (monstrosity form).
+ */
+export const APPARITION_FEAT_SPELLS: Record<string, { spell: number; rank: number }[]> = {
+    'feat-7124': [{ spell: 1554, rank: 1 }, { spell: 1552, rank: 1 }], 'feat-7129': [{ spell: 1440, rank: 2 }],
+    'feat-7138': [{ spell: 1437, rank: 4 }], 'feat-7148': [{ spell: 1608, rank: 8 }],
+}
+
 export const APPARITION_CASTER = 'class:apparition'
 export const apparitionSpellId = (id: number) => `spell:spell-${id}`
+
+/** True Channel Spell (War of Immortals pg. 26): "You gain a single 10th-rank spell slot and can prepare a spell in that slot". */
+export const TRUE_CHANNEL = 'feat-7153'
 
 export const PRIMARY_APPARITION = 'animist-primary'
 export const SECOND_PRIMARY_APPARITION = 'animist-primary-second'

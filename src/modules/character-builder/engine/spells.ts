@@ -1,4 +1,4 @@
-import { APPARITIONS, APPARITION_CASTER, apparitionSpellId } from './animist'
+import { APPARITION_CASTER, APPARITION_FEAT_SPELLS, TRUE_CHANNEL, apparitionData, apparitionSpellId } from './animist'
 // Magias (MOTOR-DE-REGRAS §8). Regras e dados conferidos na AON:
 // - Conjuração da classe (tradições, tipo, atributo) derivada do texto de cada classe (`class.casting`).
 // - Magias por dia: tabela de cada classe gerada da AON por `fetch-rules-tables.mjs` (`core/tables` → `spellSlots`).
@@ -604,6 +604,7 @@ export function compileCasters(state: BuildState, cls: RuleEntry | undefined, ct
         perDay[rank] += extra
         if (rank === 0 && known?.perRank) known.perRank[0] += extra
     }
+    if (animist && ctx.level >= 20 && (ctx.taken ?? []).some((e) => e.aon?.id === TRUE_CHANNEL)) perDay[10] = 1
     if ((ctx.taken ?? []).some((e) => e.aon?.id === GIFTED_POWER) && slug === 'oracle') addGiftedPower(perDay)
     if ((ctx.taken ?? []).some((e) => CONSCIOUS_SPECIALIZATION.has(e.aon?.id ?? ''))) for (let r = 1; r <= (ctx.level >= 18 ? 5 : 4); r++) if (perDay[r]) perDay[r]++
     if (known?.perRank && (ctx.taken ?? []).some((e) => REPERTOIRE_PER_RANK.has(e.aon?.id ?? ''))) {
@@ -642,7 +643,7 @@ export function compileCasters(state: BuildState, cls: RuleEntry | undefined, ct
         }
         const repertoire = new Map<string, NonNullable<Caster['granted']>[number]>()
         for (const sub of subclasses.filter((entry) => entry.type === 'apparition')) {
-            const data = APPARITIONS[sub.aon?.id ?? sub.id.split(':')[1]]
+            const data = apparitionData(sub)
             if (!data) {
                 warnings.push({ code: 'APPARITION_DATA', level: 'warn', ref: `spells:${APPARITION_CASTER}`, message: tr(
                     `O catálogo ainda não tem as magias de ${sub.name}.`, `The catalog does not yet have spell data for ${sub.name}.`) })
@@ -653,6 +654,10 @@ export function compileCasters(state: BuildState, cls: RuleEntry | undefined, ct
                 const id = apparitionSpellId(spell)
                 if (!repertoire.has(id)) repertoire.set(id, { id, rank, from: sub.name })
             }
+        }
+        for (const t of ctx.taken ?? []) for (const { spell, rank } of APPARITION_FEAT_SPELLS[t.aon?.id ?? ''] ?? []) {
+            const id = apparitionSpellId(spell)
+            if (apparition.perDay[rank] && !repertoire.has(id)) repertoire.set(id, { id, rank, from: t.name })
         }
         if (apparition.perDay[10] && repertoire.size) {
             const id = apparitionSpellId(1446)
