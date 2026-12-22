@@ -13,6 +13,10 @@ apague os dados de teste no fim.
 **Leia o `AGENTS.md` de cada área afetada antes de editar**, inclusive quando a mudança cruzar módulos (por exemplo,
 ao alterar o handler da wiki em `api/_lib/` ou o `tableState.ts` a partir da ficha).
 
+Cada `AGENTS.md` de área tem ao lado um `CLAUDE.md` com só `@AGENTS.md`: sem ele, o Claude Code não carrega a regra quando lê
+o arquivo pelo terminal. Área nova = os dois arquivos; escreva sempre no `AGENTS.md`. **Não crie `CLAUDE.md` na raiz**: ele
+tomaria o lugar do `AGENTS.md` dela.
+
 | Área | Arquivo |
 | --- | --- |
 | Backend, AON, tradução, fichas publicadas, descrições, idioma no servidor, autorização | `api/AGENTS.md` |
