@@ -23,9 +23,11 @@ export function RollTitle({ color, children }: { color: string; children: React.
             display: 'flex', gap: 1.75, alignItems: 'center', color: chrome.text, p: 2,
             background: `radial-gradient(ellipse at 0 0, ${green.mid}, ${green.deepest} 80%)`,
             borderBottom: `2px solid ${gold.main}`, fontFamily: displayFont, fontWeight: 700,
+            '@container (max-width: 400px)': { p: 1.25, gap: 1, maxHeight: '25dvh', overflowY: 'auto', alignItems: 'safe center' },
             '& .MuiTypography-body2': { color: chrome.textSoft },
         }}>
             <Box sx={{ width: 62, height: 62, flexShrink: 0, filter: `drop-shadow(0 0 10px ${color}77)`,
+                '@container (max-width: 400px)': { width: 40, height: 40 },
                 '@media (prefers-reduced-motion: no-preference)': { transition: 'transform 300ms', '&:hover': { transform: 'rotate(18deg)' } } }}>
                 <Die3D value={20} animate={false} color={color} />
             </Box>

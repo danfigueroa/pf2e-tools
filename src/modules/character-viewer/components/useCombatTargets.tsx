@@ -1,3 +1,4 @@
+import { CoverChoice, TargetGrid } from '../../../components/CombatChoices'
 import { useEffect, useState } from 'react'
 import { MenuItem, Stack, TextField, Typography } from '@mui/material'
 import type { TableRoll } from '../../../dice/tableRoll'
@@ -110,35 +111,29 @@ export function useCombatTargets(slug: string, mode: 'strike' | 'area' | 'mentio
             <MenuItem value="">{tr('Sem alvo', 'No target')}</MenuItem>
             {current.targets.map(t => <MenuItem key={t.id} value={t.id} sx={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{t.name}</MenuItem>)}
         </TextField>)}
-        {current && !rays && <TextField select size="small" label={area ? tr('Alvos', 'Targets') : tr('Alvo', 'Target')}
-            value={area ? selected : selected[0] ?? ''}
-            SelectProps={{ multiple: area, ...(chain ? { renderValue: () => selected.map(id => current.targets.find(t => t.id === id)?.name).join(' → ') } : {}) }} error={excess}
-            helperText={excess
-                ? tr(`Esta magia alcança até ${maxTargets} alvo(s). Ajuste a escolha ou role sem alvo e peça a exceção ao mestre.`,
+        {current && !rays && <>
+            <TargetGrid targets={current.targets} selected={selected} chain={chain} compact={!area || maxTargets === 1}
+                label={!area || maxTargets === 1 ? tr('Alvo', 'Target') : tr('Alvos', 'Targets')}
+                onPick={id => {
+                    if (!area && !selected.includes(id)) remember(id)
+                    const ids = selected.includes(id) ? selected.filter(v => v !== id)
+                        : !area || maxTargets === 1 ? [id] : [...selected, id]
+                    setSelection({ combatId: chosen, ids })
+                }} />
+            <Typography variant="caption" color={excess ? 'error' : 'text.secondary'}>
+                {excess
+                    ? tr(`Esta magia alcança até ${maxTargets} alvo(s). Ajuste a escolha ou role sem alvo e peça a exceção ao mestre.`,
                     `This spell reaches up to ${maxTargets} target(s). Adjust the choice or roll without targets and ask the GM for an exception.`)
                 : chain ? tr('Escolha na ordem dos saltos, cada um a até 9 m do anterior. A cadeia acaba no primeiro sucesso crítico.',
                     'Choose in jump order, each within 30 feet of the last. The chain ends at the first critical success.')
                 : mention ? (hostile ? tr('Opcional. O app diz na hora quem resistiu; o mestre aplica o efeito.', 'Optional. The app says right away who resisted; the GM applies the effect.')
                     : tr('Opcional. A mesa vê o alvo; o mestre decide o efeito.', 'Optional. The table sees the target; the GM decides the effect.'))
                 : tr('Opcional. O app diz na hora se acertou e já aplica o dano.', 'Optional. The app says right away whether it hit and applies the damage.')}
-            onChange={e => {
-                const value = e.target.value
-                if (!Array.isArray(value)) remember(value)
-                const ids: string[] = Array.isArray(value) ? value : value ? value.split(',') : []
-                // Magia de um alvo só: escolher outro troca (somar ao que já vinha marcado passaria do limite).
-                setSelection({ combatId: chosen, ids: maxTargets === 1 ? ids.slice(-1) : ids })
-            }}>
-            {!area && <MenuItem value="">{tr('Sem alvo', 'No target')}</MenuItem>}
-            {current.targets.map(t => <MenuItem key={t.id} value={t.id} sx={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{t.name}</MenuItem>)}
-        </TextField>}
-        {[...new Set(attacked)].map(id => <TextField key={'cover-' + id} select size="small" value={cover[id] ?? 0}
-            label={attacked.length > 1 ? tr(`Cobertura · ${current?.targets.find(t => t.id === id)?.name}`, `Cover · ${current?.targets.find(t => t.id === id)?.name}`) : tr('Cobertura do alvo', 'Target\'s cover')}
-            onChange={e => setCover(prev => ({ ...prev, [id]: Number(e.target.value) as Cover }))}>
-            <MenuItem value={0}>{tr('Sem cobertura', 'No cover')}</MenuItem>
-            <MenuItem value={1}>{tr('Parcial (+1 na CA)', 'Lesser (+1 to AC)')}</MenuItem>
-            <MenuItem value={2}>{tr('Padrão (+2 na CA)', 'Standard (+2 to AC)')}</MenuItem>
-            <MenuItem value={4}>{tr('Maior (+4 na CA)', 'Greater (+4 to AC)')}</MenuItem>
-        </TextField>)}
+            </Typography>
+        </>}
+        {[...new Set(attacked)].map(id => <CoverChoice key={id} value={cover[id] ?? 0}
+            label={attacked.length > 1 ? tr(`Cobertura · ${current?.targets.find(t => t.id === id)?.name}`, `Cover · ${current?.targets.find(t => t.id === id)?.name}`) : undefined}
+            onChange={value => setCover(prev => ({ ...prev, [id]: value }))} />)}
     </Stack>
     /** O vínculo sem dano a aplicar: quem usa junta a defesa testada (`versus`). */
     const link = current && selected.length && !excess ? { combatId: chosen, ids: selected } : undefined

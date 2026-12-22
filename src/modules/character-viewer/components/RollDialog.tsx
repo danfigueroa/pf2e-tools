@@ -28,7 +28,9 @@ import {
 import { useArmed, pop } from '../../../motion/motion'
 import { Add, Remove, Casino as DiceIcon, WorkspacePremium, FitnessCenter, Backpack, Shield, AutoAwesome, Tune, LocalFireDepartment, TrendingDown, Stars } from '@mui/icons-material'
 import type { BuildInfo, SpellDescription, Weapon } from '../../../pathbuilder/types'
-import { chrome, displayFont, gold, green, greenInk, ink, rule, CONDITION_COLOR, MYTHIC_COLOR, PSYCHE_COLOR } from '../../../theme'
+import { CombatChoice } from '../../../components/CombatChoices'
+import { Check as CheckIcon } from '@mui/icons-material'
+import { parchment, chrome, displayFont, gold, green, greenInk, ink, rule, CONDITION_COLOR, MYTHIC_COLOR, PSYCHE_COLOR } from '../../../theme'
 import { characterMaxHp, signed, spellcasterStats } from '../helpers'
 import { defaultParts, partsByActions, skipsSave } from '../castParts'
 import { psycheApplies, psycheDamageBonus } from '../psyche'
@@ -194,14 +196,14 @@ function Memorial({ parts, total, title }: { parts: CheckPart[]; total: number; 
     return (
         <Box>
             <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', mb: 1.25 }}>
-                <Typography sx={{ color: greenInk.main, fontFamily: displayFont, fontWeight: 700 }}>{title ?? tr('Modificador total', 'Total modifier')}</Typography>
+                <Typography sx={{ color: greenInk.main, fontFamily: displayFont, fontWeight: 700 }}>{title ?? tr('Modificador total', 'Total modifier')}{title && parts.length === 1 && ' · ' + parts[0].label}</Typography>
                 <Box sx={{ flex: 1, height: '1px', bgcolor: rule }} />
                 <Box aria-live="polite" sx={{ py: .25, px: 1.75, borderRadius: 6, bgcolor: green.main, color: chrome.text }}>
                     <Typography key={total} variant="h5" sx={{ fontWeight: 700,
                         '@media (prefers-reduced-motion: no-preference)': { animation: armed ? `${pop} 300ms` : 'none' } }}>{signed(total)}</Typography>
                 </Box>
             </Box>
-            <Box sx={{ display: 'grid', gap: .75, gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,76px),1fr))' }}>
+            {(!title || parts.length !== 1) && <Box sx={{ display: 'grid', gap: .75, gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,76px),1fr))' }}>
                 {parts.map((part, i) => {
                     const Icon = partIcons[part.kind]
                     const color = part.kind === 'condition' || part.kind === 'armor' ? CONDITION_COLOR
@@ -215,7 +217,7 @@ function Memorial({ parts, total, title }: { parts: CheckPart[]; total: number; 
                         </Box>
                     )
                 })}
-            </Box>
+            </Box>}
         </Box>
     )
 }
@@ -982,35 +984,13 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
                 <Stack spacing={1.5} sx={{ pt: 0.5 }}>
                     {targets.picker}
                     {rules && rules.profiles.length > 0 && (
-                        <ToggleButtonGroup
-                            exclusive
-                            size="small"
-                            orientation="vertical"
-                            value={profile}
-                            onChange={(_, v) => { if (v !== null) setProfile(v) }}
-                            fullWidth
-                        >
-                            <ToggleButton value={0} sx={{ textTransform: 'none' }}>{rules.baseLabel}</ToggleButton>
-                            {rules.profiles.map((p, i) => (
-                                <ToggleButton key={p.when} value={i + 1} sx={{ textTransform: 'none' }}>{p.when}</ToggleButton>
-                            ))}
-                        </ToggleButtonGroup>
+                        <CombatChoice vertical label={tr('Condição do golpe', 'Strike condition')} value={profile} onChange={setProfile}
+                            options={[[0, rules.baseLabel], ...rules.profiles.map((p, i): [number, string] => [i + 1, p.when])]} />
                     )}
 
-                    <Box>
-                        <Typography variant="caption" color="text.secondary">{tr('Penalidade de ataques múltiplos', 'Multiple attack penalty')}{traits.agile ? tr(' (ágil)', ' (agile)') : ''}</Typography>
-                        <ToggleButtonGroup
-                            exclusive
-                            size="small"
-                            value={opts.map}
-                            onChange={(_, v) => { if (v !== null) setOpts({ ...opts, map: v }) }}
-                            fullWidth
-                        >
-                            <ToggleButton value={0}>1º</ToggleButton>
-                            <ToggleButton value={1}>2º ({traits.agile ? '−4' : '−5'})</ToggleButton>
-                            <ToggleButton value={2}>3º ({traits.agile ? '−8' : '−10'})</ToggleButton>
-                        </ToggleButtonGroup>
-                    </Box>
+                    <CombatChoice<0 | 1 | 2> label={tr('Ataque', 'Attack') + (traits.agile ? tr(' (ágil)', ' (agile)') : '')}
+                        value={opts.map} onChange={map => setOpts({ ...opts, map })}
+                        options={[[0, tr('1º', '1st')], [1, tr('2º', '2nd') + (traits.agile ? ' (−4)' : ' (−5)')], [2, tr('3º', '3rd') + (traits.agile ? ' (−8)' : ' (−10)')]]} />
 
                     {/* Arremesso muda o atributo do ataque; sem traços, quem rola diz qual vale. */}
                     {(traits.thrown && !traits.ranged) && (
@@ -1061,7 +1041,7 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
 
                     <Memorial title={tr("Ataque", 'Attack')} parts={plan.attackParts} total={plan.attackTotal} />
 
-                    <Box sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1, px: 1.25, py: 0.75 }}>
+                    <Box sx={{ bgcolor: parchment.page, borderLeft: '3px solid ' + gold.main, px: 1.5, py: 1 }}>
                         <Typography variant="overline" color="text.secondary" sx={{ display: 'block', lineHeight: 1.6, fontWeight: 700 }}>
                             {tr('Dano', 'Damage')}</Typography>
                         <Typography variant="body2" sx={{ fontWeight: 600 }}>{damageText}</Typography>
@@ -1085,12 +1065,13 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
                                     return (
                                         <Chip
                                             key={e.key}
+                                            icon={on ? <CheckIcon /> : <Add />}
                                             label={extraLabel(e)}
                                             color={on ? 'primary' : 'default'}
                                             variant={on ? 'filled' : 'outlined'}
                                             onClick={() => toggleExtra(e.key, !on)}
                                             aria-pressed={on}
-                                            sx={{ minHeight: 32 }}
+                                            sx={{ minHeight: 40 }}
                                         />
                                     )
                                 })}
@@ -1716,14 +1697,8 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
                     )}
                     {attackParts && (
                         <>
-                            <Box>
-                                <Typography variant="caption" color="text.secondary">{tr('Penalidade de ataques múltiplos', 'Multiple attack penalty')}</Typography>
-                                <ToggleButtonGroup exclusive size="small" value={map} onChange={(_, v) => { if (v !== null) setMap(v) }} fullWidth>
-                                    <ToggleButton value={0}>1º</ToggleButton>
-                                    <ToggleButton value={1}>2º (−5)</ToggleButton>
-                                    <ToggleButton value={2}>3º (−10)</ToggleButton>
-                                </ToggleButtonGroup>
-                            </Box>
+                            <CombatChoice<0 | 1 | 2> label={tr('Ataque', 'Attack')} value={map} onChange={setMap}
+                                options={[[0, tr('1º', '1st')], [1, tr('2º (−5)', '2nd (−5)')], [2, tr('3º (−10)', '3rd (−10)')]]} />
                             <Memorial title={tr("Ataque de magia", 'Spell attack')} parts={attackParts} total={total!} />
                             {isMythicAttackSpell(request.name) && !attack!.alreadyMythic && (
                                 <Typography variant="caption" sx={{ color: MYTHIC_COLOR }}>
