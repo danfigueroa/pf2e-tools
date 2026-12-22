@@ -2,6 +2,18 @@
 
 O que está aberto: [O que falta](#o-que-falta-consolidado). As fases F0 a F10 estão em [PROGRESSO-FASES.md](PROGRESSO-FASES.md).
 
+## Magias de foco, companheiros e escolhas de característica
+
+Pedido do usuário ao montar um Champion: a magia de foco não aparecia em Magias e o companheiro aceitava habilidades sem limite.
+
+- Toda magia de foco concedida por classe, subclasse ou talento chega à aba Magias, com a escolha quando o texto dá mais de uma: devoção pela fonte da divindade, domínios, ordens druídicas, mistérios, wardens e arquétipos. A dedicação de Wizard, Oracle e Sorcerer não dá mais a magia antes da hora (`424b840d`).
+- Companheiros: cada origem tem a sua escada, com o talento e o nível de cada degrau, e a tela trava no limite. Entram montarias e dedicações (Cavalier, Beastmaster, Unicorn Rider, Mammoth Lord, Drake Rider…) e os familiares de Alchemist, Necromancer, Runesmith e ancestralidades (`552beb53`).
+- Características que mandavam escolher e apareciam só como "Automático": Blessing of the Devoted, Voice of Nature, Fatal Method, implementos do Thaumaturge, modificações do Inventor, elemento, portão, impulsos e junções do Kineticist, Evolution Feat e Divine Access (`424b840d`).
+- O seletor de talento oferecia magia com o traço da classe (Lay on Hands em Natural Ambition). A escolha antiga reabre, com aviso (`424b840d`).
+- 232 nomes de magias de foco em português estavam errados (`9a125097`). Os de magia comum ainda não foram revistos.
+- As fichas das mesas não mudam de conteúdo, só a ordem das magias de foco em duas. Hearts Folly ganha uma escolha em aberto: a magia de Qi Spells.
+- Falta: os efeitos das bênçãos, modificações e junções não entram nos números; a tela explica a opção e a ficha leva o nome.
+
 ## Escolhas que sumiam na ficha publicada
 
 - Psi cantrips: o filtro de foco os descartava por não terem o traço Focus. Voltam os cinco do Thalos e os dois do arquétipo do Loki, com CD própria (`5092313d`).
