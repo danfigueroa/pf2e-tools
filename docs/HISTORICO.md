@@ -292,3 +292,4 @@ Cada lote ocupa dois painéis consecutivos em `public/spell-art`, começando pel
 - `b01cd794` inicia o [catálogo de retratos](ITENS-ILUSTRADOS.md) com 100 imagens para 288 IDs e itens das mesas.
 - `d6513eeb` integra o inventário, os detalhes e o combate mantendo a imagem personalizada da ficha.
 - `c27591d8` leva o mesmo catálogo às escolhas do Criador.
+- `1c8756b7` amplia o catálogo compartilhado com os retratos 101 a 200 (Consumables, Weapons).
