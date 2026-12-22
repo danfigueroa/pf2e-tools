@@ -66,6 +66,19 @@ export default [
         },
     },
     {
+        name: 'Mighty Bulwark e Shield Salvation são talento de Guardian sem a dedicação do Sentinel ou do Bastion, que segue exigida pelo arquétipo',
+        source: 'Battlecry! pg. 45 (Mighty Bulwark); Player Core 2 pp. 187 e 215',
+        async run(lab) {
+            for (const [name, slot] of [['Mighty Bulwark', 10], ['Shield Salvation', 12]]) {
+                const feat = await id(lab, CLASS, name)
+                const at = async (cls, key) => prereq((await lab.choose(await lab.blank(cls, 20, { options: { variants: { freeArchetype: true } } }), { [key]: feat })).compiled, key)
+                lab.assert.equal(await at('Guardian', `class-feat-${slot}`), 'ok', `${name} no Guardian`)
+                lab.assert.equal(await at('Fighter', `class-feat-${slot}`), 'fail', `${name} no Fighter`)
+                lab.assert.equal(await at('Guardian', `archetype-feat-${slot}`), 'fail', `${name} na vaga de arquétipo`)
+            }
+        },
+    },
+    {
         name: 'Mighty Bulwark põe +4 no lugar da DES em todos os Reflexos com armadura Bulwark; sem ele, o +3 fica no aviso',
         source: 'Player Core pg. 271 (Bulwark); Battlecry! pp. 37 (Guardian Mastery) e 45 (Mighty Bulwark)',
         async run(lab) {

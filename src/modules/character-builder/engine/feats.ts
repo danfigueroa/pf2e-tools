@@ -932,7 +932,17 @@ const SUBCONSCIOUS_FEATS: Record<string, string> = {
 }
 const prerequisiteOf = (entry: RuleEntry): string | undefined => entry.prerequisites?.text ?? SUBCONSCIOUS_FEATS[entry.aon?.id ?? '']
 
-function acquisition(entry: RuleEntry, { prereq, taken }: FeatSnapshot, bypassLock = false, family = archetypeFamily(undefined)): TakenFeat['prereq'] {
+/**
+ * Mighty Bulwark (Battlecry! pg. 45) e Shield Salvation (Player Core 2 pg. 187) são talento de Guardian e, na mesma página da
+ * AON, do Sentinel e do Bastion: a dedicação que ela pede é de quem os pega pelo arquétipo, não na vaga de talento da classe
+ * nem no talento de Guardian que o Basic e o Advanced Defender dão.
+ */
+const GUARDIAN_AND_ARCHETYPE = new Set(['feat-6413', 'feat-6266'])
+const asGuardianFeat = (entry: RuleEntry, slot: string, className: string | undefined): boolean => GUARDIAN_AND_ARCHETYPE.has(entry.aon?.id ?? '')
+    && (/^class-feat-\d+$/.test(slot) ? className === 'Guardian' : /\/choice:(feat|advancedFeat)$/.test(slot))
+
+function acquisition(entry: RuleEntry, { prereq, taken }: FeatSnapshot, bypassLock = false, family = archetypeFamily(undefined), slot = ''): TakenFeat['prereq'] {
+    if (asGuardianFeat(entry, slot, prereq.className)) return { result: 'ok', parts: [] }
     // Loremaster Dedication (Advanced Player's Guide pg. 179): "You can take feats in the loremaster's additional feats entry even
     // if you don't meet the enigma muse prerequisite".
     const loremaster = prereq.has.has('loremaster dedication') && entry.feat?.archetype?.includes('Loremaster')
@@ -1005,7 +1015,7 @@ export function featHistory(taken: TakenFeat[], children: ChildSlot[], state: Bu
                 const parent = parents.get(feat.slot)
                 const available = parent === undefined || !!selected[parent] || read().taken.some((t) => t.slot === parent)
                 let result: TakenFeat['prereq']
-                if (available) result = needsContext(feat.entry) ? acquisition(feat.entry, read(), bypass.has(feat.slot), family) : feat.prereq
+                if (available) result = needsContext(feat.entry) ? acquisition(feat.entry, read(), bypass.has(feat.slot), family, feat.slot) : feat.prereq
                 else {
                     const text = tr('A escolha que concede esta vaga precisa ser elegível.', 'The choice that grants this slot must be eligible.')
                     result = { result: 'fail', parts: [{ text, result: 'fail' }] }
@@ -1063,7 +1073,7 @@ export function featHistory(taken: TakenFeat[], children: ChildSlot[], state: Bu
     }
     // Combat Flexibility escolhe de novo a cada dia: o que falhava no nível da vaga vale se o personagem de hoje cumpre.
     for (const feat of daily) {
-        const today = acquisition(feat.entry, snapshot({ ...state, choices: accepted }), bypass.has(feat.slot), family)
+        const today = acquisition(feat.entry, snapshot({ ...state, choices: accepted }), bypass.has(feat.slot), family, feat.slot)
         if (today.result !== 'fail') {
             feat.prereq = today
             if (!invalid.has(feat.slot)) accepted = { ...accepted, [feat.slot]: state.choices[feat.slot] }
@@ -1084,7 +1094,7 @@ export function featHistory(taken: TakenFeat[], children: ChildSlot[], state: Bu
             context = resolve(level, next, slot).read()
             at.set(slot, context)
         }
-        const result = acquisition(entry, context, bypass.has(slot), family)
+        const result = acquisition(entry, context, bypass.has(slot), family, slot)
         if (result.result !== 'fail' || !isDailySlot(slot)) return result
         const key = `${slot}@today`
         let today = at.get(key)
@@ -1094,7 +1104,7 @@ export function featHistory(taken: TakenFeat[], children: ChildSlot[], state: Bu
             today = snapshot({ ...state, choices: others })
             at.set(key, today)
         }
-        return acquisition(entry, today, bypass.has(slot), family)
+        return acquisition(entry, today, bypass.has(slot), family, slot)
     }
 }
 
