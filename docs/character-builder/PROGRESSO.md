@@ -26,6 +26,10 @@ Roteiro, resultado e relatórios em [auditoria-classes/](auditoria-classes/READM
 - Escolhas de talento sem chave no catálogo e ataques desarmados de talento e herança, comuns a todas as classes (`a48a4962`; ver `auditoria-classes/geral.md`).
 - Gunslinger: Slinger's Precision, armas de combinação, caminhos, munição alquímica, arquétipo e Spellshot (`0ccd3596`).
 - Bard: magia da musa no repertório, Multifarious Muse, pré-requisitos de musa e talentos de repertório (`5902d6d7`).
+- Oracle: perícia de cada mistério, pré-requisitos de mistério e revelação, Gifted Power e Mysterious Repertoire (`d6f24e75` a `4c72c25c`).
+- Kineticist: rajada elemental, elementos dos impulsos, junções, pré-requisitos e dedicação (`a9028de4`).
+- Thaumaturge: Esoteric Lore, implementos, aumentos do 9º e 17º, limite de investidos e arquétipo (`4fb2390c`).
+- Ficha Virtual: Fúria pelo instinto de cada personagem (`97db3085`) e investigação ativa em +2 no 9º (`a1b10c3f`).
 
 ## Magias de foco, companheiros e escolhas de característica
 

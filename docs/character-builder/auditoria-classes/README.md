@@ -32,11 +32,14 @@ Cada classe é verificada do 1º ao 20º nível contra a AON, em todas as etapas
 | Gunslinger | 12 | [10](../../../scripts/builder-cases/gunslinger.mjs) | [gunslinger.md](gunslinger.md) |
 | Inventor | 10 | [11](../../../scripts/builder-cases/inventor.mjs) | [inventor.md](inventor.md) |
 | Investigator | 11 | [11](../../../scripts/builder-cases/investigator.mjs) | [investigator.md](investigator.md) |
+| Kineticist | 11 | [11](../../../scripts/builder-cases/kineticist.mjs) | [kineticist.md](kineticist.md) |
 | Magus | 7 | [10](../../../scripts/builder-cases/magus.mjs) | [magus.md](magus.md) |
 | Monk | 13 | [12](../../../scripts/builder-cases/monk.mjs) | [monk.md](monk.md) |
+| Oracle | 10 | [10](../../../scripts/builder-cases/oracle.mjs) | [oracle.md](oracle.md) |
 | Psychic | 8 | [9](../../../scripts/builder-cases/psychic.mjs) | [psychic.md](psychic.md) |
 | Ranger | 9 | [12](../../../scripts/builder-cases/ranger.mjs) | [ranger.md](ranger.md) |
 | Rogue | 13 | [12](../../../scripts/builder-cases/rogue.mjs) | [rogue.md](rogue.md) |
 | Sorcerer | 14 | [13](../../../scripts/builder-cases/sorcerer.mjs) | [sorcerer.md](sorcerer.md) |
 | Swashbuckler | 7 | [9](../../../scripts/builder-cases/swashbuckler.mjs) | [swashbuckler.md](swashbuckler.md) |
+| Thaumaturge | 9 | [12](../../../scripts/builder-cases/thaumaturge.mjs) | [thaumaturge.md](thaumaturge.md) |
 | Wizard | 10 | [13](../../../scripts/builder-cases/wizard.mjs) | [wizard.md](wizard.md) |
