@@ -208,6 +208,15 @@ export function itemRunes(inv: InventoryEntry, base: RuleEntry | null, rules: Ru
     return out
 }
 
+/**
+ * Runas que já vêm no item comprado pronto e estão no nome dele: "Handwraps of Mighty Blows (+2 greater striking)" (GM
+ * Core pg. 290). As gravadas à mão valem quando são maiores.
+ */
+function builtInRunes(entry: RuleEntry | null): { potency: number; striking: number } {
+    const m = /\(\+([1-3])(?: (greater |major )?(striking))?\)$/i.exec(entry?.name ?? '')
+    return { potency: Number(m?.[1] ?? 0), striking: !m?.[3] ? 0 : /major/i.test(m[2] ?? '') ? 3 : /greater/i.test(m[2] ?? '') ? 2 : 1 }
+}
+
 /** Grupo escolhido nas características de grupo de arma (Player Core pg. 136). */
 export const GROUP_FEATURES: { name: RegExp; ranks: { simple: Rank; martial: Rank; unarmed: Rank; advanced: Rank } }[] = [
     { name: /^fighter weapon mastery$/i, ranks: { simple: 3, martial: 3, unarmed: 3, advanced: 2 } },
@@ -364,8 +373,9 @@ export function compileEquipment(state: BuildState, rules: RulesIndex, ctx: {
         const ranged = !!w.range && !traits.some((t) => /^thrown \d/i.test(t))
         const finesse = low.includes('finesse')
         const attr: AttributeKey = inv?.weapon?.attackAttribute ?? (ranged ? 'dex' : finesse && ctx.mod.dex > ctx.mod.str ? 'dex' : 'str')
-        const potency = ctx.abp ? ctx.abp.attack : inv?.runes?.potency ?? 0
-        const striking = ctx.abp ? ctx.abp.dice - 1 : inv?.runes?.striking ?? 0
+        const builtIn = builtInRunes(inv ? rules.get(inv.item) ?? null : null)
+        const potency = ctx.abp ? ctx.abp.attack : Math.max(inv?.runes?.potency ?? 0, builtIn.potency)
+        const striking = ctx.abp ? ctx.abp.dice - 1 : Math.max(inv?.runes?.striking ?? 0, builtIn.striking)
         // Thief (Player Core pg. 167): corpo a corpo com acuidade, DES no dano no lugar da FOR.
         const thiefDex = !ranged && finesse && features.has('thief') && ctx.mod.dex > str
         const strDamage = ranged && !low.includes('thrown') ? (low.includes('propulsive') ? (str > 0 ? Math.floor(str / 2) : str) : 0) : thiefDex ? ctx.mod.dex : str

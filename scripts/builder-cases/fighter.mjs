@@ -61,6 +61,17 @@ export default [
         },
     },
     {
+        name: 'Handwraps of Mighty Blows (+1 striking) já traz as runas no golpe desarmado',
+        source: 'GM Core pg. 290 (Handwraps of Mighty Blows)',
+        async run(lab) {
+            const { assert, full, compile, find } = lab
+            const wraps = await find('items/worn', 'Handwraps of Mighty Blows (+1 striking)')
+            const r = await compile({ ...full.levels[4].state, inventory: [{ key: 'wraps', item: wraps.id, qty: 1, invested: true, acquired: 'given' }] })
+            assert.equal(strike(r, 'wraps').attack, strike(r, 'fist').attack + 1, 'potência +1')
+            assert.equal(strike(r, 'wraps').dice, 2, 'striking: dois dados')
+        },
+    },
+    {
         name: 'Atributo-chave FOR ou DES: o escolhido recebe o aumento e forma a CD de classe',
         source: 'Player Core pg. 136 (Key Attribute; Fighter Expertise; Versatile Legend)',
         async run({ assert, full, compile }) {
