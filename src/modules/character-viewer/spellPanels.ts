@@ -71,6 +71,8 @@ export const panels: string[][] = [
     ["Gluttonous Growth","Grasping Grave","Hellfire Plume","Hologram Cage","House of Imaginary Walls","Hunter's Vision","Let not the Fallen Rest","Litany against Sloth","Litany of Self-Interest","Ode to Ouroboros","Over the Coals","Pack Breaker","Pulverizing Wake","Restorative Moment","Rewrite Possibility","Shadow Jump","Shall Not Falter, Shall Not Rout","Shepherd of Souls","Spectral Advance","Spellmaster's Ward","Steal the Sky","Symphony of the Unfettered Heart","Tesseract Tunnel","Theatrical Throwdown","Unblinking Flame Aura"],
     ["Unbreaking Wave Vapor","Unfolding Wind Buffet","Untwisting Iron Roots","Unusual Anatomy","Vindicator's Judgement","Wind Jump","Wish-Twisted Form","Wronged Monk's Wrath","You're Mine","Accelerated Decomposition","Ancestral Form","Ash Form","Bridge of Graves","Champion's Sacrifice","Claim Undead","Dread Secret","Entreat the Many","Flaming Fusillade","For Love, For Lightning","Heroic Feat","Life-Giving Form","Manifold Lives","Moonlight Bridge","Primal Summons","Revel in Retribution"],
     ["Shadow Illusion","Shambling Horror","Speaking Sky","Spellsurge","Tempest Form","Allegro","Darklight","Hasted Assault","Litany of Depravity","Litany of Righteousness","Recurring Nightmare","Shadow's Web","Skeletal Lancers","Soothing Ballad","Unblinking Flame Emblem","Unbreaking Wave Barrier","Unfolding Wind Blitz","Untwisting Iron Augmentation","Flesh Tsunami","Impaling Briars","Medusa's Wrath","Temporary Possession","Touch of Death","Arcane Explosion","Calcification"],
+    ["Dread Mosquito Storm","Embrace Nothingness","Qi Form","Reanimate Foe","Storm Lord","Unblinking Flame Ignition","Unbreaking Wave Containment","Unfolding Wind Crash","Untwisting Iron Pillar","Apex Companion","Fatal Aria","Hero's Defiance","Living Graveyard","Perfected Thrall","Pied Piping","Song of the Fallen","ritual:Angelic Messenger","ritual:Confound the Eye and Confuse the Mind","ritual:Daemonic Pact","ritual:Demonic Pact","ritual:Diabolic Pact","ritual:Div Pact","ritual:Elemental Sentinel","ritual:Fey Abeyance","ritual:Harrowing"],
+    ["ritual:Resolute Obliteration","ritual:Sweep And Soap","ritual:Animate Object","ritual:Army of Shadows","ritual:Bonding Meal","ritual:Consecrate","ritual:Corpse Communion","ritual:Create Undead","ritual:Festive Finery","ritual:Glance of the Divine","ritual:Gnaw At The Moon","ritual:Heartbond","ritual:Inveigle","ritual:Last Night's Vigil","ritual:Lucky Month","ritual:Oil-Slicked Walls","ritual:Open the Wall of Ghosts","ritual:Phantom Ship","ritual:Power of the Beasts","ritual:Purify Soul Path","ritual:Regale the Lost Ones","ritual:Release the Ego to Restore the Soul","ritual:Rite of Repatriation","ritual:Still Life Storage","ritual:Sweetest Solstice"],
 ]
 
 export const aliases: Record<string, string> = {
@@ -237,5 +239,10 @@ export const aliases: Record<string, string> = {
     "Vigilant Eye": "Rune of Observation",
     "Positive Luminance": "Vital Luminance",
     "Abyssal Wrath": "Chthonian Wrath",
-    "Quivering Palm": "Touch of Death"
+    "Quivering Palm": "Touch of Death",
+    "Empty Body": "Embrace Nothingness",
+    "Ki Form": "Qi Form",
+    "ritual:Abyssal Pact": "ritual:Demonic Pact",
+    "ritual:Infernal Pact": "ritual:Diabolic Pact",
+    "ritual:Gnaw at the Moon": "ritual:Gnaw At The Moon"
 }
