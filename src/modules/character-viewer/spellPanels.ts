@@ -67,6 +67,8 @@ export const panels: string[][] = [
     ["Ectoplasmic Interstice","Elemental Sheath","Elemental Tempest","Enduring Might","Energy Absorption","Ephemeral Hazards","Eradicate Undeath","Euphoric Renewal","Fallow Field","Familiar Form","Fearful Feast","Flame Barrier","Font of Serenity","Fortissimo Composition","Foul Miasma","Ghostly Transcription","Glimpse The Netherworld","Glimpse the Truth","Hot Air","Inevitable Destination","Interdisciplinary Incantation","Invisibility Cloak","Isolation","Know the Enemy","Life Siphon"],
     ["Localized Quake","Lucky Break","Malignant Sustenance","Mantis Form","Mystic Beacon","Nature's Bounty","Ordained Purpose","Overflowing Sorrow","Path of Least Resistance","Perfected Body","Personal Runewell","Precious Metals","Protector's Sphere","Pulse of Civilization","Purifying Veil","Quantic Dampening","Rapid Retreat","Rebuke Death","Remember the Lost","Repel Metal","Retributive Pain","Roar of the Dragon","Rune of Observation","Safeguard Secret","Sanguine Transference"],
     ["Shaken Confidence","Shared Nightmare","Shielding Formation","Shifting Form","Show the Path","Shroud of the Mantis","Songbird's Call","Spiral of Horrors","Stasis","Stormwind Flight","Swarm Form","Take its Course","Tempt Fate","Tenebrous Freedom","Tireless Worker","Touch of the Moon","Transcribe Moment","Traveler's Transit","Trickster's Twin","Unbounded Sphere","Unity","Unsettling Knowledge","Unsettling Perspective","Vicious Howl","Vital Luminance"],
+    ["Waking Dream","Weaponize Secret","Web of Influence","Wild Winds Stance","Wind Whispers","Wood Walk","Word of Freedom","Wordsmith","Zeal for Battle","Arcane Countermeasure","Blossoming Gore","Celestial Brand","Chthonian Wrath","Cleansing Flames","Consuming Darkness","Contagious Idea","Curse of Death","Dance of Darkness","Dancing Blade","Dragon Wings","Elemental Blast","Establish Ward","Fey Glamour","Foresee the Path","Glacial Heart"],
+    ["Gluttonous Growth","Grasping Grave","Hellfire Plume","Hologram Cage","House of Imaginary Walls","Hunter's Vision","Let not the Fallen Rest","Litany against Sloth","Litany of Self-Interest","Ode to Ouroboros","Over the Coals","Pack Breaker","Pulverizing Wake","Restorative Moment","Rewrite Possibility","Shadow Jump","Shall Not Falter, Shall Not Rout","Shepherd of Souls","Spectral Advance","Spellmaster's Ward","Steal the Sky","Symphony of the Unfettered Heart","Tesseract Tunnel","Theatrical Throwdown","Unblinking Flame Aura"],
 ]
 
 export const aliases: Record<string, string> = {
@@ -231,5 +233,6 @@ export const aliases: Record<string, string> = {
     "Pulse of the City": "Pulse of Civilization",
     "Roar of the Wyrm": "Roar of the Dragon",
     "Vigilant Eye": "Rune of Observation",
-    "Positive Luminance": "Vital Luminance"
+    "Positive Luminance": "Vital Luminance",
+    "Abyssal Wrath": "Chthonian Wrath"
 }
