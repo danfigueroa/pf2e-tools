@@ -4,6 +4,22 @@ const id = async (lab, path, name) => ({ id: (await lab.find(path, name)).id })
 
 export default [
     {
+        name: 'Runic Optimization soma 2, 3 ou 4 ao dano da arma com runa striking, o dobro no 15º, e nada no ataque desarmado',
+        source: 'Impossible Magic pg. 43 (Runic Optimization, Greater Runic Optimization); Player Core pg. 275 (ataque desarmado não é arma)',
+        async run(lab) {
+            const { assert } = lab
+            const sword = (await lab.find('items/weapons', 'Longsword')).id
+            const rows = [[6, 1, 0], [7, 0, 0], [7, 1, 2], [12, 2, 3], [14, 3, 4], [15, 1, 4], [15, 2, 6], [19, 3, 8]]
+            for (const [level, striking, bonus] of rows) {
+                const inventory = [{ key: 'sword', item: sword, qty: 1, acquired: 'given', runes: { potency: 1, striking } }]
+                const { compiled } = await lab.compile(await lab.blank('Runesmith', level, { inventory }))
+                const part = (name) => compiled.equipment.strikes.find((s) => s.name === name).damageParts.find((p) => p.label === 'Runic Optimization')?.value ?? 0
+                assert.equal(part('Longsword'), bonus, `striking ${striking} no ${level}º`)
+                assert.equal(part('Fist'), 0, 'Fist')
+            }
+        },
+    },
+    {
         name: 'Backup Runic Enhancement, Writing on the Wall e Maze of Runes: magia no rank de metade do nível e tradição da perícia',
         source: 'Impossible Magic pp. 47, 49 e 53',
         async run(lab) {

@@ -29,6 +29,7 @@ import type { BuildState, InventoryEntry } from '../types'
 import { nextDie, simplicityDie } from './favoredWeapon'
 import { suitEntry, tuneWeapon, type InnovationGear } from './inventor'
 import { sneakAttackDice } from './rogue'
+import { optimizationDamage } from './runesmith'
 import { preciseStrikeDamage } from './swashbuckler'
 import { humbleStrike, spiritStriking } from './exemplar'
 import { rangedHalf, slingersPrecision, weaponGroup } from './gunslinger'
@@ -298,6 +299,8 @@ export function compileEquipment(state: BuildState, rules: RulesIndex, ctx: {
     attacks: Partial<Record<'simple' | 'martial' | 'advanced' | 'unarmed', Rank>>
     groupRanks: Record<string, Partial<Record<'simple' | 'martial' | 'advanced' | 'unarmed', Rank>>>
     specialization: 0 | 1 | 2
+    /** Runic Optimization e Greater (Impossible Magic pg. 43): dano a mais na arma com runa striking. */
+    runicOptimization?: 0 | 1 | 2
     /** ABP (GM Core pg. 83): potência de ataque e dados devastadores no lugar das runas. */
     abp?: { attack: number; dice: number } | null
     /** Nomes (minúsculos) das características e subclasses que mudam o golpe: "sneak attack", "thief", "precision". */
@@ -429,8 +432,11 @@ export function compileEquipment(state: BuildState, rules: RulesIndex, ctx: {
         const thiefDex = !ranged && finesse && features.has('thief') && ctx.mod.dex > str
         const strDamage = ranged && !low.includes('thrown') ? (low.includes('propulsive') ? (str > 0 ? Math.floor(str / 2) : str) : 0) : thiefDex ? ctx.mod.dex : str
         const spec = specBonus(rank)
+        // "Weapons bearing a striking rune": ataque desarmado não é arma (Player Core pg. 275), e a ABP não tem a runa.
+        const optimized = category === 'unarmed' || ctx.abp ? 0 : optimizationDamage(ctx.runicOptimization ?? 0, striking)
         const attackParts = [{ label: tr('Proficiência', 'Proficiency'), value: prof }, { label: ATTR_LABEL[attr], value: ctx.mod[attr] }, ...(potency ? [{ label: tr('Potência', 'Potency'), value: potency }] : [])]
-        const damageParts = [...(strDamage ? [{ label: thiefDex ? tr('DES (Thief)', 'DEX (Thief)') : tr('FOR', 'STR'), value: strDamage }] : []), ...(spec ? [{ label: tr('Especialização', 'Specialization'), value: spec }] : [])]
+        const damageParts = [...(strDamage ? [{ label: thiefDex ? tr('DES (Thief)', 'DEX (Thief)') : tr('FOR', 'STR'), value: strDamage }] : []), ...(spec ? [{ label: tr('Especialização', 'Specialization'), value: spec }] : []),
+            ...(optimized ? [{ label: 'Runic Optimization', value: optimized }] : [])]
         let attack = attackParts.reduce((s, p) => s + p.value, 0)
         let damageBonus = damageParts.reduce((s, p) => s + p.value, 0)
         const o = inv?.weapon?.overrides

@@ -1188,6 +1188,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     // A AON põe a classe ou o nível no nome de algumas: "Psychic Weapon Specialization", "Greater Weapon Specialization (Level 15)"
     // (Gunslinger, Inventor, Investigator, Monk) e "(Barbarian)". A do eidolon não é do Summoner.
     const specialization = reached(/^greater weapon specialization\b/i) ? 2 : reached(/^(psychic )?weapon specialization$/i) ? 1 : 0
+    const runicOptimization = reached(/^greater runic optimization$/i) ? 2 : reached(/^runic optimization$/i) ? 1 : 0
     // Automatic Bonus Progression (GM Core pg. 83): potência pelo nível no lugar das runas e itens (menos a armadura).
     const abp = flags.abp ? abpAt(level) : null
     // Proficiências de ajuste à mão entram antes do equipamento (a arma usa o rank); `weapon:<nome>` é a proficiência de
@@ -1271,7 +1272,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         crafting: (craftingRank ? level + 2 * craftingRank : 0) + mod.int + (feats.mods.skill.crafting ?? 0),
     } : null
     const equipment = compileEquipment(state, rules, { animalAttacks: animals, naturalAttacks: feats.attacks,
-        alchemy: alchemy ? { splash: bombSplash(alchemy), range: bombRange(alchemy), poison: subclassIds.has(TOXICOLOGIST) } : undefined, level, mod, attacks: proficiency.attacks, groupRanks, specialization, abp, features: strikeFeatures, weaponRanks, traitRank,
+        alchemy: alchemy ? { splash: bombSplash(alchemy), range: bombRange(alchemy), poison: subclassIds.has(TOXICOLOGIST) } : undefined, level, mod, attacks: proficiency.attacks, groupRanks, specialization, runicOptimization, abp, features: strikeFeatures, weaponRanks, traitRank,
         dieStepWeapons: feats.taken.some((t) => t.level <= level && isDeadlySimplicity(t.entry.id)) ? favored : [], favoredWeapons: favored,
         shieldStep: feats.taken.some((t) => t.level <= level && t.entry.aon?.id === 'feat-7835'),
         size: ancestrySize, bulkBonuses, innovation, investedMax: investedLimit(new Set(feats.taken.filter((t) => t.level <= level).map((t) => t.entry.name.toLowerCase())), mod.cha) }, warnings)
