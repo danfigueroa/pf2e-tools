@@ -268,3 +268,4 @@ Cada lote ocupa dois painéis consecutivos em `public/spell-art`, começando pel
 - Lote 29 (`f686cdbc`) inclui 50 retratos de magias sem tradição. 1450 novos retratos acumulados.
 - Lote 30 (`1d12befa`) inclui 50 retratos de magias sem tradição. 1500 novos retratos acumulados.
 - Lote 31 (`48258a01`) inclui 50 retratos de magias sem tradição. 1550 novos retratos acumulados.
+- Lote 32 (`ab51ac09`) inclui 50 retratos de magias sem tradição. 1600 novos retratos acumulados.
