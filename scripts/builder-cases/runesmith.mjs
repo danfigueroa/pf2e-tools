@@ -21,6 +21,15 @@ export default [
         },
     },
     {
+        name: 'Runesight entra nos sentidos',
+        source: 'Impossible Magic pg. 53 (Runesight)',
+        async run(lab) {
+            const feat = await lab.find(CLASS, 'Runesight')
+            const { compiled } = await lab.choose(await lab.blank('Runesmith', 20), { [`class-feat-${feat.level}`]: { id: feat.id } })
+            lab.assert.ok(compiled.senses.some((s) => /^Runesight \(precise\) 60 ft/.test(s)), compiled.senses.join(', '))
+        },
+    },
+    {
         name: 'Proficiências por nível, Magical Crafting e Shield Block de graça, e nenhuma especialização de arma',
         source: 'Impossible Magic pg. 43 (tabela e características do Runesmith)',
         async run(lab) {

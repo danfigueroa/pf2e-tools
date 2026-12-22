@@ -120,7 +120,9 @@ function damageTypes(rule: Record<string, unknown>, selections: Record<string, s
 const FEAT_SENSES: Record<string, string> = { 'feat-7525': 'Darkvision', 'feat-7526': 'Darkvision',
     'feat-7255': 'Darkvision', // Patron Reborn (War of Immortals pg. 63)
     // Sense Ki (Pathfinder #167 pg. 75): lifesense impreciso de 30 pés.
-    'feat-2730': 'Lifesense (imprecise) 30 ft' }
+    'feat-2730': 'Lifesense (imprecise) 30 ft',
+    // Runesight (Impossible Magic pg. 53): "sense the presence of all rune-bearers within 60 feet as a precise sense".
+    'feat-9213': 'Runesight (precise) 60 ft' }
 
 /** Efeito que o motor aplica por conta própria e o catálogo marca como não calculado: sem aviso. */
 const APPLIED: Record<string, RegExp> = {
