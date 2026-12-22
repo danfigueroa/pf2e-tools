@@ -1,5 +1,13 @@
 # Histórico
 
+## Ficha Virtual · Fúria do Giant Instinct
+
+- A Fúria do Brukuthur somava só +2 com a arma Grande, em vez de +10. O Criador publica o instinto como `Giant` e a regra
+  procurava `Giant Instinct`, o nome do Pathbuilder. Pelo mesmo motivo faltavam o Desajeitado 1 do Titan Mauler e a Raging
+  Resistance (contundente e fogo 7). As duas grafias valem agora, na Ficha e no motor de combate do servidor (`411e233b`).
+  Regra: Player Core 2 pg. 75. O `check-rolls` testa a ficha no formato do Criador.
+- Encontro montado antes da correção guarda a Fúria antiga: tire e ponha o Brukuthur de novo para a resistência valer.
+
 ## Ficha Virtual · Descrição de magia
 
 - `2e66478b` mostra a mesma ilustração da lista junto ao título e às ações na gaveta de descrição.
