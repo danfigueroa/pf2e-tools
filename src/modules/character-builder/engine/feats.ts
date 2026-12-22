@@ -387,6 +387,10 @@ const FEAT_NOTES: Record<string, string> = {
     'feat:feat-8340': tr('os espaços a mais já entram na conta, mas só lançam as magias da sua mente consciente (Dark Archive Remastered pg. 28).',
         'the extra slots are already counted, but they cast only the spells granted by your conscious mind (Dark Archive Remastered pg. 28).'),
     'feat:feat-7596': SPLINTER_FAITH,
+    'feat:feat-6078': tr('você só voa enquanto está cursebound; a ficha não lista o Deslocamento de voo (Player Core 2 pg. 142).',
+        'you fly only while cursebound; the sheet does not list the fly Speed (Player Core 2 pg. 142).'),
+    'feat:feat-1490': tr('as até três magias da divindade não entram na lista; anote-as. No Remaster isso é a característica do 11º nível (Advanced Player\'s Guide pg. 79; Player Core 2 pg. 128).',
+        'the up to three deity spells are not added to your list; note them. In the Remaster this is the 11th-level class feature (Advanced Player\'s Guide pg. 79; Player Core 2 pg. 128).'),
     'feat:feat-1173': SPLINTER_FAITH,
     'feat:feat-1186': tr('a segunda divindade não entra no Criador; anote o domínio dela (Cloistered Cleric) ou a segunda arma favorecida (Warpriest) (Gods & Magic pg. 105).',
         'the second deity is not in the Builder; note its domain (Cloistered Cleric) or the second favored weapon (Warpriest) (Gods & Magic pg. 105).'),
@@ -759,7 +763,8 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
         return entry && isDedication(entry) ? [{ level: slot.level, names: archetypesOf(entry) }] : []
     })
     const archetypesAt = (at: number) => new Set([...(ctx.archetypes ?? []), ...dedications.flatMap((d) => d.level <= at ? d.names : [])].map((n) => n.toLowerCase()))
-    const seen = new Map<string, string>()
+    // O que a subclasse e o antecedente já dão conta como escolhido (Whispers of Weakness do mistério Ancestors).
+    const seen = new Map(taken.flatMap((t) => (t.entry.type === 'feat' ? [[t.entry.id, tr('concedido', 'granted')] as [string, string]] : [])))
     for (const slot of slots) {
         if (slot.level > level) continue
         const raw = state.choices[slot.key]

@@ -118,4 +118,13 @@ export default [
             lab.assert.deepEqual([await advanced({ 'class-feat-6': feat(6220) }), await advanced({})], ['ok', 'fail'])
         },
     },
+    {
+        name: 'Talento que o mistério já deu, escolhido de novo, avisa; voo do Lighter than Air e o Divine Access legado também',
+        source: 'Player Core 2 pp. 135 (Ancestors) e 142 (Lighter than Air); Advanced Player\'s Guide pg. 79 (Divine Access)',
+        async run(lab) {
+            const has = async (level, id, code) => (await oracle(lab, level, 12, { [`class-feat-${level}`]: feat(id) })).compiled.warnings.some((w) => w.code === code && w.ref === `class-feat-${level}`)
+            lab.assert.deepEqual([await has(2, 6057, 'DUPLICATE_FEAT'), await has(2, 6056, 'DUPLICATE_FEAT')], [true, false])
+            lab.assert.deepEqual([await has(14, 6078, 'UNSUPPORTED_EFFECT'), await has(4, 1490, 'UNSUPPORTED_EFFECT')], [true, true])
+        },
+    },
 ]
