@@ -1,6 +1,8 @@
 // Commander (Battlecry! pp. 20–35) e Commander Dedication (pg. 52): o fólio de táticas, o que cabe em cada vaga, quantas se
 // preparam, os Lores do arquétipo e o que só vale à mesa. As táticas moram no catálogo (`tactic:*`), que não traz o grupo.
 import { tr } from '../../../i18n'
+import type { FeatTraining } from './skills'
+import type { AttributeKey, SkillKey } from './types'
 
 /** Grupo da tática: 1 mobilidade ou ofensiva, 2 expert, 3 master, 4 legendary. */
 export type TacticTier = 1 | 2 | 3 | 4
@@ -28,6 +30,7 @@ const DRILLED_REFLEXES = 'feat-7816'
 const PRACTICED_REFLEXES = 'feat-7828'
 const GLORIOUS_BANNER = 'feat-7829'
 const OFFICERS_MEDICAL_TRAINING = 'feat-7795'
+const OFFICERS_EDUCATION = 'feat-7812'
 const OFFICERS_EXPERTISE = 'feat-7890'
 const OFFICERS_MASTERY = 'feat-7891'
 const DECEPTIVE_TACTICS = 'feat-7794'
@@ -58,6 +61,34 @@ export function preparedTactics(own: boolean, level: number, aons: string[]): nu
     if (!own && !count(COMMANDER_DEDICATION)) return 0
     return (own ? 2 + tacticianTier(level) : 1 + count(TACTICAL_EXCELLENCE)) + count(EFFICIENT_PREPARATION)
 }
+
+/** Talentos que treinam perícia com troca ou subida que o catálogo não traz: precisam entrar na ordem dos níveis. */
+export const isOfficerTraining = (aon: string | undefined) => !!aon
+    && [COMMANDER_DEDICATION, OFFICERS_MEDICAL_TRAINING, OFFICERS_EDUCATION, OFFICERS_EXPERTISE, OFFICERS_MASTERY].includes(aon)
+
+export function officerTraining(aon: string | undefined, slot: string, level: number, source: string, picked: (flag: string) => string | undefined): FeatTraining[] {
+    const base = { level, source }
+    // "if you were already trained in Warfare Lore, you become trained in another Lore skill of your choice" (pg. 52).
+    if (aon === COMMANDER_DEDICATION) return [{ ...base, ref: 'lore:warfare', swapKey: `${slot}/choice:swap-warfare`, swapLore: true }]
+    // "If you're already an expert in Warfare Lore, you instead become an expert in another Lore skill you're trained in or
+    // trained in another Lore skill of your choice" (pg. 52); a Mastery, um degrau acima.
+    if (aon === OFFICERS_EXPERTISE || aon === OFFICERS_MASTERY) return [{ ...base, ref: 'lore:warfare', raiseTo: aon === OFFICERS_MASTERY ? 3 : 2, swapKey: `${slot}/choice:swap-warfare`, swapLore: true }]
+    // "If you are already trained in Medicine, you instead become trained in another skill of your choosing" (pg. 30).
+    if (aon === OFFICERS_MEDICAL_TRAINING) return [{ ...base, ref: 'skill:medicine', swapKey: `${slot}/choice:swap-medicine` }]
+    // "You become trained in two skills you are not already trained in, become an expert in one skill you are currently
+    // trained in" (pg. 32).
+    return [
+        ...['firstTrainedSkill', 'secondTrainedSkill'].flatMap((flag) => { const s = picked(flag); return s ? [{ ...base, ref: `skill:${s}`, exact: `${slot}/choice:${flag}` }] : [] }),
+        ...[picked('expertSkill')].flatMap((s) => (s ? [{ ...base, ref: `skill:${s}`, raiseTo: 2 as const, exact: `${slot}/choice:expertSkill` }] : [])),
+    ]
+}
+
+/** Officer's Education (pg. 32): "learn one common language you do not already know", a cada vez. */
+export const officerLanguages = (aons: string[]) => aons.filter((a) => a === OFFICERS_EDUCATION).length
+
+/** Officer's Medical Training (pg. 30): "you can use your Intelligence modifier in place of your Wisdom modifier for Medicine checks". */
+export const officerSkillAttribute = (aons: string[], mod: Record<AttributeKey, number>): Partial<Record<SkillKey, AttributeKey>> =>
+    (aons.includes(OFFICERS_MEDICAL_TRAINING) && mod.int > mod.wis ? { medicine: 'int' } : {})
 
 /**
  * Deceptive Tactics (pg. 30): o rank de Warfare Lore serve nos pré-requisitos "of feats that modify the Create a Diversion or

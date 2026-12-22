@@ -191,6 +191,8 @@ export interface Compiled {
     groupChoices: { key: string; level: number; label: string; chosen?: string }[]
     /** Bônus fixos de talento por perícia (Incredible Initiative não: é situacional). */
     skillBonus: Partial<Record<SkillKey, number>>
+    /** Perícia que usa outro atributo (Officer's Medical Training: INT em Medicina). */
+    skillAttribute: Partial<Record<SkillKey, AttributeKey>>
     /** Penalidade de armadura por perícia (Player Core pg. 271), à parte do bônus: a Ficha calcula a dela. */
     skillPenalty: Partial<Record<SkillKey, number>>
 }

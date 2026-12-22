@@ -4,6 +4,8 @@ const ARCHETYPE = 'feats/archetype/commander'
 const id = async (lab, path, name) => ({ id: (await lab.find(path, name)).id })
 const tactic = (n) => ({ id: `tactic:tactic-${n}` })
 const noted = (compiled, text) => compiled.warnings.some((w) => w.message.includes(text))
+const lore = (compiled, key) => compiled.skills.lores.find((l) => l.key === `lore:${key}`)?.rank ?? 0
+const skillSlot = (compiled, key) => compiled.skillSlots.find((s) => s.key === key)
 /** INT +2 ou mais, que a dedicação pede. */
 const SMART = { 'boosts-ancestry': { boosts: ['str', 'int'] }, 'boosts-1': { boosts: ['str', 'int', 'dex', 'con'] } }
 
@@ -71,6 +73,66 @@ export default [
         },
     },
     {
+        name: 'Warfare Lore sobe sozinho até o teto do nível e não aceita aumento de perícia',
+        source: 'Battlecry! pg. 21',
+        async run(lab) {
+            const { assert } = lab
+            for (const [level, rank] of [[1, 1], [2, 1], [3, 2], [6, 2], [7, 3], [14, 3], [15, 4], [20, 4]]) assert.equal(lore((await commander(lab, level)).compiled, 'warfare'), rank, `${level}º`)
+            const { compiled } = await commander(lab, 5, {}, { 'skill-increase-3': { skills: ['lore:warfare'] }, 'skill-increase-5': { skills: ['skill:society'] } })
+            assert.ok(skillSlot(compiled, 'skill-increase-3').blocked.includes('lore:warfare'))
+            assert.ok(compiled.pending.some((p) => p.key === 'skill-increase-3'), 'o aumento perdido volta a ficar em aberto')
+            assert.equal(compiled.skills.rank.society, 2)
+        },
+    },
+    {
+        name: "Officer's Medical Training: troca o treino de quem já tem Medicina e usa a INT nela",
+        source: 'Battlecry! pg. 30',
+        async run(lab) {
+            const { assert } = lab
+            const feat = { 1: "Officer's Medical Training" }
+            const first = (await commander(lab, 1, feat)).compiled
+            assert.deepEqual([first.skills.rank.medicine, !!skillSlot(first, 'class-feat-1/choice:swap-medicine')], [1, false])
+            const { compiled, sheet } = await commander(lab, 1, feat, { 'skills-1': { skills: ['skill:medicine'] }, 'class-feat-1/choice:swap-medicine': { skills: ['skill:arcana'] } })
+            assert.equal(compiled.skills.rank.arcana, 1, 'a perícia da troca')
+            const { int, wis } = compiled.attributes.mod
+            assert.equal(compiled.skillAttribute.medicine, 'int')
+            assert.equal(sheet.build.mods.Medicine['Int − Wis'], int - wis, 'a Ficha soma a diferença')
+            assert.ok(!noted(compiled, "Officer's Medical Training tem um efeito"))
+        },
+    },
+    {
+        name: "Officer's Education: dois treinos novos, um perito que segue subindo, um idioma e um talento geral, a cada vez",
+        source: 'Battlecry! pg. 32',
+        async run(lab) {
+            const { assert } = lab
+            const at = 'class-feat-8/choice:'
+            const { compiled } = await commander(lab, 9, { 8: "Officer's Education" }, { 'skills-1': { skills: ['skill:athletics'] }, [`${at}firstTrainedSkill`]: { value: 'arcana' }, [`${at}secondTrainedSkill`]: { value: 'nature' },
+                [`${at}expertSkill`]: { value: 'athletics' }, 'skill-increase-9': { skills: ['skill:athletics'] } })
+            const r = compiled.skills.rank
+            assert.deepEqual([r.arcana, r.nature, r.athletics], [1, 1, 3], 'o aumento do 9º parte do perito do talento')
+            assert.equal(compiled.languageSlots, (await commander(lab, 9)).compiled.languageSlots + 1)
+            assert.ok(compiled.featChildren.some((c) => c.key === `${at}feat` && c.filter.traits.includes('general')))
+            const wasted = (await commander(lab, 8, { 8: "Officer's Education" }, { [`${at}firstTrainedSkill`]: { value: 'society' }, [`${at}expertSkill`]: { value: 'arcana' } })).compiled
+            assert.deepEqual(wasted.warnings.filter((w) => w.code === 'SKILL_TRAIN_WASTED').map((w) => w.ref), [`${at}firstTrainedSkill`, `${at}expertSkill`])
+        },
+    },
+    {
+        name: 'Commander Dedication: duas táticas de mobilidade ou ofensivas, Warfare Lore (ou outro Lore) e a CD de classe de Commander',
+        source: 'Battlecry! pg. 52',
+        async run(lab) {
+            const { assert } = lab
+            for (const cls of ['Fighter', 'Wizard', 'Guardian']) {
+                const { compiled } = await dedicated(lab, cls, 2)
+                assert.deepEqual(compiled.featChildren.filter((c) => c.filter?.optionType === 'tactic').map((c) => c.filter.tier), [1, 1], cls)
+                assert.equal(lore(compiled, 'warfare'), 1, cls)
+                assert.ok(noted(compiled, '2 no fólio, 1 preparada(s)'), cls)
+                assert.ok(noted(compiled, `CD de classe de Commander: ${14 + compiled.attributes.mod.int}`), cls)
+            }
+            const again = (await dedicated(lab, 'Fighter', 2, {}, { 'skills-1': { skills: ['lore:warfare'] }, 'class-feat-2/choice:swap-warfare': { skills: ['lore:sailing'] } })).compiled
+            assert.deepEqual([skillSlot(again, 'class-feat-2/choice:swap-warfare').loreOnly, lore(again, 'sailing')], [true, 1])
+        },
+    },
+    {
         name: 'Tactical Excellence: mais uma preparada por vez, e só a segunda, a partir do 8º, aceita tática expert',
         source: 'Battlecry! pg. 52',
         async run(lab) {
@@ -80,6 +142,24 @@ export default [
             assert.ok(noted(compiled, '6 no fólio, 3 preparada(s)'))
             const once = (await dedicated(lab, 'Fighter', 8, { 8: 'Tactical Excellence' })).compiled
             assert.equal(once.featChildren.find((c) => c.key === 'class-feat-8/choice:firstTactic').filter.tier, 1, 'a primeira, mesmo no 8º')
+        },
+    },
+    {
+        name: "Officer's Expertise e Officer's Mastery sobem a CD de Commander e o Warfare Lore, ou outro Lore de quem já tem o rank",
+        source: 'Battlecry! pg. 52',
+        async run(lab) {
+            const { assert } = lab
+            const feats = { 4: 'Tactical Excellence', 12: "Officer's Expertise", 18: "Officer's Mastery" }
+            const at = async (level, more) => (await dedicated(lab, 'Fighter', level, Object.fromEntries(Object.entries(feats).filter(([l]) => l <= level)), more)).compiled
+            for (const [level, rank] of [[11, 1], [12, 2], [18, 3]]) {
+                const compiled = await at(level)
+                assert.equal(lore(compiled, 'warfare'), rank, `${level}º`)
+                assert.ok(noted(compiled, `CD de classe de Commander: ${10 + level + 2 * rank + compiled.attributes.mod.int}`), `CD no ${level}º`)
+            }
+            const raised = { 'skill-increase-3': { skills: ['lore:warfare'] } }
+            const swap = 'class-feat-12/choice:swap-warfare'
+            assert.equal(lore(await at(12, { ...raised, [swap]: { skills: ['lore:farming'] } }), 'farming'), 2, 'treinado vira perito')
+            assert.equal(lore(await at(12, { ...raised, [swap]: { skills: ['lore:sailing'] } }), 'sailing'), 1, 'destreinado vira treinado')
         },
     },
     {

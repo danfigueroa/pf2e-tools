@@ -142,7 +142,7 @@ const APPLIED: Record<string, RegExp> = {
     'feat:feat-4993': /^CraftingAbility$/, 'feat:feat-5009': /crafting/, // `cauldron`
     // Familiar's Language, Witch's Charge e Siphon Power: o talento só ganha o traço da tradição (Player Core pp. 187, 188 e 191).
     'feat:feat-4998': /^ItemAlteration:traits$/, 'feat:feat-5003': /^ItemAlteration:traits$/, 'feat:feat-5018': /^ItemAlteration:traits$/,
-    'feat:feat-7829': /^Aura$/, 'feat:feat-7886': /^Aura$/, // `commander.ts`
+    'feat:feat-7795': /^FlatModifier:medicine$/, 'feat:feat-7812': /^ActiveEffectLike:system\.skills/, 'feat:feat-7829': /^Aura$/, 'feat:feat-7886': /^Aura$/, // `commander.ts`
     'feat:feat-6364': /damage-dice-faces/, 'feat:feat-9044': /damage-dice-faces/, // punho em d6 (`D6_FIST`)
 }
 

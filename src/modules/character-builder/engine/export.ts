@@ -9,7 +9,7 @@ import type { BuildInfo, FeatArray, HomebrewFeatRef, Pet, Familiar, Weapon, Armo
 import type { BuildState } from '../types'
 import type { RuleEntry } from '../rules/types'
 import { attributeScore } from './attributes'
-import { ATTRIBUTES, SKILL_KEYS, type AttributeKey, type Compiled, type RulesIndex } from './types'
+import { ATTRIBUTES, SKILL_ATTRIBUTE, SKILL_KEYS, type AttributeKey, type Compiled, type RulesIndex, type SkillKey } from './types'
 import { featKindLabel, type FeatSlot } from './slots'
 import { GRADE_LABEL, propertyRuneSlots, REINFORCING_NAME } from './equipment'
 import { BLESSED_HARDNESS } from './champion'
@@ -396,6 +396,11 @@ export function exportBuild(state: BuildState, compiled: Compiled, ctx: ExportCo
             const percPot = compiled.stats.perception.parts.find((p) => /ABP/.test(p.label))?.value
             if (percPot) m.Perception = { 'Item Bonus': percPot }
             for (const [skill, bonus] of Object.entries(compiled.skillBonus)) if (bonus) m[skill.charAt(0).toUpperCase() + skill.slice(1)] = { 'Item Bonus': bonus }
+            // Officer's Medical Training (Battlecry! pg. 30): a Ficha soma SAB em Medicina; a diferença vai à parte.
+            for (const [skill, attr] of Object.entries(compiled.skillAttribute) as [SkillKey, AttributeKey][]) {
+                const usual = SKILL_ATTRIBUTE[skill], k = skill.charAt(0).toUpperCase() + skill.slice(1)
+                m[k] = { ...m[k], [`${ATTR_LABEL[attr]} − ${ATTR_LABEL[usual]}`]: mod[attr] - mod[usual] }
+            }
             // A Ficha soma INT em todo Lore; o Esoteric Lore usa CHA (Dark Archive Remastered pg. 31): a diferença vai como bônus.
             for (const l of compiled.skills.lores) if (l.attribute && mod[l.attribute] !== mod.int) m[`${l.name} Lore`] = { [`${ATTR_LABEL[l.attribute]} − Int`]: mod[l.attribute] - mod.int }
             return m

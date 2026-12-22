@@ -9,7 +9,7 @@ import { SKILLS } from '../../character-viewer/checks';
 import { attributeLabel } from '../engine/attributes';
 import { proficiencyBonus } from '../engine/compile';
 import { loreName } from '../engine/skills';
-import { SKILL_ATTRIBUTE, type Rank, type SkillKey } from '../engine/types';
+import { type Rank, type SkillKey } from '../engine/types';
 import type { SkillSlot } from '../engine/skills';
 import { PendCount, Pill, Pips, SectionHead } from '../components/ui';
 import { cardSx, signed, tint } from '../components/uiTokens';
@@ -42,7 +42,7 @@ export function SkillsSection({ state, update, compiled, canEdit }: SectionProps
     if (!name) return;
     const ref = `lore:${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`;
     // Vaga de uma escolha só (aumento, dedicação): o Lore novo substitui a escolha.
-    const single = slot.count === 1 && (slot.kind === 'increase' || slot.key === 'skills-dedication-2');
+    const single = slot.count === 1 && (slot.kind === 'increase' || slot.key === 'skills-dedication-2' || slot.key.includes('/choice:swap-'));
     if (ref !== 'lore:' && !slot.chosen.includes(ref)) setChoice(update, slot.key, { skills: single ? [ref] : [...slot.chosen, ref] });
     setLore({ ...lore, [slot.key]: '' });
   };
@@ -94,9 +94,8 @@ export function SkillsSection({ state, update, compiled, canEdit }: SectionProps
       <Box sx={{ display: 'grid', gap: 1, gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,225px),1fr))' }}>
         {SKILLS.map((sk) => {
           const r = rank[sk.key as SkillKey] ?? 0;
-          const attr = SKILL_ATTRIBUTE[sk.key as SkillKey];
           const c = skillCheck(compiled, sk.key as SkillKey);
-          return row(`skill:${sk.key}`, sk.label, attributeLabel(attr), r, c.total, c.parts, c.penalty);
+          return row(`skill:${sk.key}`, sk.label, attributeLabel(c.attr), r, c.total, c.parts, c.penalty);
         })}
         {lores.map((l) => row(l.key, tr(`Lore (${l.name})`, `${l.name} Lore`), attributeLabel(l.attribute ?? 'int'), l.rank, proficiencyBonus(l.rank, level) + mod[l.attribute ?? 'int'],
           skillParts(l.rank, level, attributeLabel(l.attribute ?? 'int'), mod[l.attribute ?? 'int'])))}

@@ -89,6 +89,12 @@ export interface SkillOutcome {
 
 /** Treino dado por talento. Com `loreKey`, o Lore é escolhido numa vaga própria e ganha `increases` (Additional Lore). */
 export interface FeatTraining { ref: string; level: number; source: string; expertIfTrained?: boolean; loreKey?: string; increases?: number[]; swapKey?: string
+    /** A troca do `swapKey` é outro Lore. */
+    swapLore?: boolean
+    /** Sobe até este rank (Officer's Expertise); com `swapLore` e o rank já alcançado, outro Lore sobe um degrau. */
+    raiseTo?: Rank
+    /** Perícia escolhida em `exact` (a vaga): nova, ou treinada quando há `raiseTo`; fora disso, avisa. */
+    exact?: string
     /** Perícia à escolha, sem condição ("plus one skill of your choice"); `swapKey` é a vaga. */
     free?: boolean
     /** A troca do `swapKey` só vale com todas estas já treinadas ("if you are already trained in both"). */
@@ -271,7 +277,22 @@ export function compileSkills(state: BuildState, background: RuleEntry | undefin
     const featTrainUpTo = (level: number) => {
         while (pendingFeatTraining.length && pendingFeatTraining[0].level <= level) {
             const t = pendingFeatTraining.shift()!
-            if (!t.free && get(t.ref) === 0) set(t.ref, 1)
+            if (t.exact) {
+                const need = t.raiseTo ? 1 : 0
+                if (get(t.ref) === need) set(t.ref, (need + 1) as Rank)
+                else warnings.push({ code: 'SKILL_TRAIN_WASTED', level: 'warn', ref: t.exact, message: need
+                    ? tr(`${t.source}: ${t.ref.replace(/^\w+:/, '')} precisa estar treinada, e só treinada, para subir a perita.`, `${t.source}: ${t.ref.replace(/^\w+:/, '')} must be trained, and only trained, to become expert.`)
+                    : tr(`${t.source}: ${t.ref.replace(/^\w+:/, '')} já estava treinada; escolha uma perícia nova.`, `${t.source}: ${t.ref.replace(/^\w+:/, '')} was already trained; choose a new skill.`) })
+            } else if (t.raiseTo && get(t.ref) < t.raiseTo) set(t.ref, t.raiseTo)
+            else if (t.swapKey && t.swapLore && get(t.ref) > 0) {
+                const top = t.raiseTo ?? 1
+                const chosen = choiceSkills(state, t.swapKey).filter((ref) => ref.startsWith('lore:')).slice(0, 1)
+                slots.push({ key: t.swapKey, label: tr(`${t.source}: outro Lore (Warfare Lore já tem o rank)`, `${t.source}: another Lore (Warfare Lore already has the rank)`), level: t.level, count: 1, options: [], loreOnly: true, kind: 'train', chosen })
+                for (const ref of chosen) {
+                    if (get(ref) >= top) warnings.push({ code: 'SKILL_TRAIN_WASTED', level: 'warn', ref: t.swapKey, message: tr(`${t.source}: o Lore ${loreName(ref)} já tem esse rank; escolha outro.`, `${t.source}: ${loreName(ref)} Lore already has that rank; choose another.`) })
+                    else set(ref, (get(ref) + 1) as Rank)
+                }
+            } else if (!t.free && get(t.ref) === 0) set(t.ref, 1)
             else if (t.expertIfTrained && get(t.ref) === 1) set(t.ref, 2)
             else if (t.swapKey && t.oneOf?.some((ref) => get(ref) === 0)) {
                 const left = t.oneOf.filter((ref) => get(ref) === 0).map((ref) => ref.replace(/^\w+:/, '')).join(', ')
@@ -312,6 +333,9 @@ export function compileSkills(state: BuildState, background: RuleEntry | undefin
     for (const t of masteries) for (const [from, name] of [[2, tr('de perito a mestre', 'from expert to master')], [1, tr('de treinado a perito', 'from trained to expert')]] as const) {
         increases.push({ level: t.level, key: `${t.mastery}/choice:mastery-${from}`, label: `${t.source}: ${name}`, options: t.masteryOptions ?? [], from })
     }
+    // Warfare Lore do Commander (Battlecry! pg. 21: expert no 3º, mestre no 7º, lendário no 15º) entra antes do aumento do mesmo
+    // nível: fica sempre no teto, e um aumento gasto nele seria perdido.
+    if (cls?.name === 'Commander') increases.unshift(...[3, 7, 15].map((level) => ({ level, key: 'auto:lore:warfare', label: 'Warfare Lore', options: ['lore:warfare'], auto: true })))
     increases.sort((a, b) => a.level - b.level)
     for (const { level, key, label, options, loreOnly, auto, from } of increases) {
         if (level > state.level) break

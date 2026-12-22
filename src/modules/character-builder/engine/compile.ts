@@ -47,7 +47,7 @@ import { abpAt, abpSkillBonus } from './abp'
 import { featSlots, flexibilitySlots, variantFlags } from './slots'
 import { apotheosis, blastStrikes, hasAuraStance, KINETICIST_DEDICATION, kineticChildIssues, kineticElements, kineticNotes, skillJunction, type KineticContext } from './kineticist'
 import { armorTraining } from './armorTraining'
-import { commanderNotes, tacticIssue } from './commander'
+import { commanderNotes, isOfficerTraining, officerLanguages, officerSkillAttribute, officerTraining, tacticIssue } from './commander'
 import { MARTIAL_PERFORMANCE, MULTIFARIOUS } from './bard'
 import { cauldron, patronSkill, taughtByFeats } from './witch'
 import { BLESSED_SHIELD_LEVELS, FEAT_NOTES } from './champion'
@@ -782,6 +782,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             const e = k.startsWith(`${key}/choice:`) && 'id' in c ? rules.get(c.id) : undefined
             const parent = state.choices[k.slice(0, k.lastIndexOf('/choice:'))]
             const dedication = parent && 'id' in parent && rules.get(parent.id)?.traits?.some((t) => /^dedication$/i.test(t))
+            if (isOfficerTraining(e?.aon?.id)) return [{ key: k, level: at, entry: e }]
             // A dedicação que outro talento concede à escolha (Multitalented, Player Core pg. 65) treina como na vaga própria.
             if (e?.traits?.some((t) => /^dedication$/i.test(t))) return [{ key: k, level: at, entry: e }]
             return e && dedication && !SUBCLASS_DEDICATIONS[e.id] && (e.type === 'eidolon' || subclassSkill(e) || patronSkill(e) || mysterySkill(e) || waySkill(e, state.choices, k) || bloodlineSkills(e, state.choices, key)) ? [{ key: k, level: at, entry: e }] : []
@@ -790,6 +791,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     const featTrained = sources.flatMap(({ key, level: at, entry }): FeatTraining[] => {
         if (at > level || !entry) return []
         // "Occultism and one Lore skill of your choice" (mistério Lore, Player Core 2 pg. 137), na classe e na Oracle Dedication.
+        if (isOfficerTraining(entry.aon?.id)) return officerTraining(entry.aon?.id, key, at, entry.name, (flag) => { const c = state.choices[`${key}/choice:${flag}`]; return c && 'value' in c ? c.value : undefined })
         const mystery = mysterySkill(entry)
         if (mystery) return [...(cls?.name === 'Oracle' ? [] : [{ ref: `skill:${mystery}`, level: at, source: entry.name, swapKey: `${key}/choice:swap-${mystery}` }]),
             ...(mysteryLore(entry) ? [{ ref: '', level: at, source: tr('Mistério Lore', 'Lore mystery'), loreKey: `${key}/choice:lore` }] : [])]
@@ -1104,7 +1106,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     const society = skills.result.rank.society
     const multilingual = feats.taken.filter((t) => t.entry.name.toLowerCase() === 'multilingual').length
     const languageSlots = skills.languageSlots + (origin?.languageSlots ?? 0) + (/^human$/i.test(ancestry?.name ?? '') ? 1 : 0)
-        + (eidolonSpeaks.includes(MORTAL_LANGUAGE) ? 1 : 0) + multilingual * (2 + (society >= 3 ? 1 : 0) + (society >= 4 ? 1 : 0))
+        + officerLanguages(featAons) + (eidolonSpeaks.includes(MORTAL_LANGUAGE) ? 1 : 0) + multilingual * (2 + (society >= 3 ? 1 : 0) + (society >= 4 ? 1 : 0))
     if (ancestry) {
         if (countedLanguages.length < languageSlots) {
             pending.push({ key: 'languages', label: tr('Idiomas', 'Languages'), level: 1, missing: languageSlots - countedLanguages.length })
@@ -1765,6 +1767,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         equipment,
         groupChoices,
         skillBonus: feats.mods.skill,
+        skillAttribute: officerSkillAttribute(featAons, mod),
         skillPenalty: armorSkillPenalty(equipment.armor),
     }
 }

@@ -19,7 +19,7 @@ export const ARMOR_NOTE = tr('Não vale em ação com o traço ataque (Agarrar, 
 /** Total e conta da perícia `key` no personagem compilado. */
 export function skillCheck(compiled: Compiled, key: SkillKey) {
   const rank = compiled.skills.rank[key] ?? 0;
-  const attr = SKILL_ATTRIBUTE[key];
+  const attr = compiled.skillAttribute?.[key] ?? SKILL_ATTRIBUTE[key];
   const mod = compiled.attributes.mod[attr];
   const bonus = compiled.skillBonus[key] ?? 0;
   const penalty = compiled.skillPenalty?.[key] ?? 0;
