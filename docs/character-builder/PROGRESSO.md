@@ -2,6 +2,13 @@
 
 O que está aberto: [O que falta](#o-que-falta-consolidado). As fases F0 a F10 estão em [PROGRESSO-FASES.md](PROGRESSO-FASES.md).
 
+## Auditoria classe a classe
+
+Cada classe verificada do 1º ao 20º contra a AON, em todas as etapas; o que falha vira caso no `check-builder-cases` (`9cb96f3e`).
+Roteiro, resultado e relatórios em [auditoria-classes/](auditoria-classes/README.md).
+
+- Wizard: ramo da Rooted Wisdom e pecado do Runelord no currículo (`75302c46`), sem tese no War Mage e no Runelord (`f4c0f37f`), Cantrip Expansion e espaço de 10º em toda classe conjuradora (`94120faa`), Spell Mastery sem repetição (`1e87ec07`), avisos (`101dfaef`, `a89cb88b`, `52aa41ec`).
+
 ## Magias de foco, companheiros e escolhas de característica
 
 Pedido do usuário ao montar um Champion: a magia de foco não aparecia em Magias e o companheiro aceitava habilidades sem limite.

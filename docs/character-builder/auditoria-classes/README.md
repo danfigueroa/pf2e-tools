@@ -22,3 +22,4 @@ Cada classe é verificada do 1º ao 20º nível contra a AON, em todas as etapas
 
 | Classe | Erros achados | Casos | Relatório |
 | --- | --- | --- | --- |
+| Wizard | 10 | [13](../../../scripts/builder-cases/wizard.mjs) | [wizard.md](wizard.md) |
