@@ -55,6 +55,8 @@ export const panels: string[][] = [
     ["Dead Weight","Death's Call","Deathly Scream","Debilitating Terror","Delay Consequence","Devouring Dark Form","Diabolic Edict","Dim the Light","Discern Secrets","Discomfiting Whisper","Distortion Lens","Distracting Decoy","Divine Plagues","Diviner's Sight","Draconic Barrage","Dragon Claws","Earth's Bile","Earthworks","Eject Soul","Elemental Betrayal","Elemental Toss","Embodiment of Battle","Entreat Spirit","Evil Eye","Evolution Surge"],
     ["Extend Boost","Extradimensional Cover","Face in the Crowd","Fact Check","Faerie Dust","Fire Ray","Flurry of Claws","Forbidden Thought","Force Bolt","Force Fling","Fortify Summoning","Frenzied Revelry","Friendly Push","Frost's Touch","Garden of Healing","Genie's Veil","Gift of the Anemos","Glimpse Weakness","Glutton's Jaws","Grasping Vine","Guided Introspection","Halcyon Mists","Hallowed Ground","Heal Animal","Heal Companion"],
     ["Healer's Blessing","Heart's Hook","Hollow Heart","Home Among Mulberry Leaves","Hurtling Stone","Hymn of Healing","Ignite Ambition","Incendiary Aura","Information Overload","Jealous Hex","Keen Smell","Lament","Lay on Hands","Life Boost","Life Link","Life Tap","Lift Nature's Caul","Lingering Composition","Loremaster's Etude","Magic Hide","Magic's Vessel","Manifest Will","Moonbeam","Murmuration","Muscle Barrier"],
+    ["Necrotic Bomb","Needle of Vengeance","Nudge Fate","Nymph's Grace","Nymph's Token","Oathkeeper's Insignia","Object Memory","Overstuff","Pact Broker","Parch","Patron's Puppet","Perfected Mind","Phase Familiar","Physical Boost","Practice Makes Perfect","Precious Gleam","Protective Wards","Protector's Sacrifice","Pushing Gust","Qi Rush","Read Fate","Reclined Apport","Redact","Reinforce Eidolon","Rejuvenating Flames"],
+    ["Rising Surf","River Carving Mountains","Savor the Sting","Scholarly Recollection","Scramble Body","Scrounger's Glee","Sepulchral Mask","Serrate","Share Burden","Share Vision","Shields of the Spirit","Shooting Star","Shroud of Night","Silver's Refrain","Sky Laughs at Waves","Slime Spit","Snare Hopping","Song of Strength","Song of the Soul","Soothing Words","Soul Siphon","Spinning Staff","Spirit Object","Split the Tongue","Spray of Stars"],
 ]
 
 export const aliases: Record<string, string> = {
@@ -199,5 +201,9 @@ export const aliases: Record<string, string> = {
     "Splash of Art": "Creative Splash",
     "Augment Summoning": "Fortify Summoning",
     "Glutton's Jaw": "Glutton's Jaws",
-    "Blind Ambition": "Ignite Ambition"
+    "Blind Ambition": "Ignite Ambition",
+    "Protective Ward": "Protective Wards",
+    "Ki Rush": "Qi Rush",
+    "Efficient Apport": "Reclined Apport",
+    "Call of the Grave": "Scramble Body"
 }
