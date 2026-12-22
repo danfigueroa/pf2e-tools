@@ -366,3 +366,4 @@ O custo vem da **própria AON** (`actions`, `traits`, `trigger`, `frequency`, e 
 - Parcela que entra depois do plano do Golpe (veneno, magia do Spellstrike) passa o tipo no terceiro argumento do `send`: sem um tipo por parcela, o servidor descarta todos e nada se aplica sozinho.
 - O que não tem dano a aplicar vai com `versus` (perícia de `SKILL_DEFENSE`: CD do alvo; magia não básica: salvaguarda; ataque sem dano: CA). O servidor devolve só o grau, em `verdict`.
 - "Will" na linha Defense com dano de básica no texto (Daze, Vision of Death): o nome só entra em `BASIC_CHECKED` (`castPlan.ts`) depois de lido, porque o automático tira PV sem o mestre conferir.
+- Use `TargetGrid` com `compact` apenas para alvo único. Deixe os alvos de área visíveis e mantenha um destino por disparo nos raios e projéteis.

@@ -167,3 +167,11 @@ Pedido da mesa: o cartão já diz "Ataque 30 acertou X" ou "errou X", mostra só
 Testes: build, lint, check-rolls, check-combat, check-combat-sync, check-combat-live (mestre e dois jogadores reais, inclusive três golpes simultâneos), check-builder, check-scaling, check-migrations. Navegador com contas reais em arton-1515, sem a Iniciativa aberta (acerto, erro, Fear) e pela ficha da hidra (mordida, Dominate, Inaudible Song, Phantasmal Calamity com desfazer, Figment); ficha a 320 px.
 
 Limites: condições por grau (Amedrontado etc.) são do mestre; a rerrolagem do jogador só existe quando a salvaguarda é pedida a ele (modo manual), porque no automático o dano já caiu (o mestre desfaz); personagem a 0 PV manda a rolagem para "Conferir".
+
+## Interface de combate com alvos
+
+- e912ecb0 — Na Iniciativa, a gravura identifica golpe, magia ou habilidade. O mestre toca para rolar contra um alvo ou marca vários e confere a contagem antes de confirmar. Os saltos mostram a ordem da escolha.
+- 5874adcd — A Ficha usa os mesmos cartões e opções de cobertura. Com um alvo único selecionado, “Trocar” abre a lista e “Sem alvo” libera a rolagem. Os efeitos extras mostram uma marca quando ativos. Raios e projéteis mantêm um seletor por disparo.
+- 109d25bb — O resultado destaca o grau e o dano recebido por alvo. A bandeja mostra o dano rolado em separado. Duas rolagens recentes dividem o mesmo espaço com um botão para alternar entre elas.
+
+Conferência local com dados simulados no Brave a 320 e 1000 px, nos temas claro e escuro, inclusive com movimento reduzido. Testados o alvo e a cobertura no golpe da Ficha e do monstro, a seleção de dois alvos de uma habilidade e a distinção entre 50 rolados e 25 recebidos. Sem alterações nas regras ou no banco.

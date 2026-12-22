@@ -145,3 +145,4 @@ Criaturas da AON que entram com o personagem — **não** são os `pets`/`famili
 - O "antes" da aplicação transacional vem de `storedField`, nunca de `readLocal`: o cache do aparelho pode estar vazio e todo dano viraria conflito.
 - Jogador vê `PlayerInitiative` (só leitura, por `combatStatus`): o encontro dele vem sem números e não pode passar por `localStorage` nem por `useEncounterCloud`.
 - Combate em andamento sem `combatId` ganha um por `identify` ao abrir a Iniciativa do mestre: sem ele a ficha não oferece alvos.
+- Reutilize `TargetGrid`, `CombatChoice` e `CoverChoice` de `components/CombatChoices` na Ficha e na Iniciativa. Reserve `instant` para o toque que já executa a ação do monstro.

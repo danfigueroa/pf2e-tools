@@ -63,3 +63,7 @@ A moldura vai no chunk principal: sem `Tooltip` do MUI (use `title`), lista do s
 - Situação de uma linha vai na faixa `accent` da `Row`, não em pontinho colorido: a lista não pode parecer planilha.
 - Sobre a `Hero`, texto `chrome.*` e botões `HeroButton` (ouro = principal, contorno = secundário); uma faixa por página.
 - Cor de dado sobre a `Hero` (barra das contas): `ACCOUNT_MIX`, ordem fixa e validada; vencida é o trilho vazio, não uma cor.
+
+## Resultados de combate
+
+- Separe o dano recebido (`verdict.lines[].damage`) do total rolado na bandeja. Mantenha os dois cartões recentes montados ao alternar para não repetir a animação dos dados.
