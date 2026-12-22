@@ -95,7 +95,7 @@ PV, slots, foco, pontos míticos, condições… são **da mesa, não do navegad
 
 - Presence do Realtime em `mesa:<mesa>:presence`; chave = a conta (duas abas = uma linha). Anuncia `who`, a ficha aberta
   (`announceSheet`) e a página. Nome opcional do aparelho (`pf2e:device-name`, global). É presença, não estado: nada vai ao banco.
-- A lista é `React.lazy` (`PresenceSlot`), baixada só quando há alguém.
+- A lista é `React.lazy` na `Sidebar`, baixada só quando há alguém.
 
 ## Outros
 

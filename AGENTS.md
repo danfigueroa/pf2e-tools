@@ -55,13 +55,7 @@ tomaria o lugar do `AGENTS.md` dela.
 
 ## Comandos
 
-```bash
-npm run dev        # Vite (~5173)
-npm run dev:api    # backend local (server/index.mjs, porta 3001)
-npm run dev:full   # os dois
-npm run build      # tsc -b && vite build
-npm run lint       # eslint + check-i18n
-```
+`npm run dev:full` sobe o Vite (~5173) e o backend local (3001); `dev` e `dev:api` sobem um de cada vez.
 
 **Antes de dar algo por pronto: `npm run build`, `npm run lint` e o script da área que você mexeu** (não há framework de
 teste; estes scripts são os testes). Rode juntos os que não dependem um do outro:
@@ -160,29 +154,19 @@ padrão) e **Arton 1515** (`arton-1515`).
 
 ## Login e papéis (resumo)
 
-Conta antiga: usuário + senha (e-mail fictício `<usuário>@covil.local`), que pode ganhar um e-mail e **nunca pode perder o acesso**.
-Conta nova, no modo público: e-mail e senha ou Google. Detalhe: `docs/saas/PLANO-LOGIN.md`. Papéis por mesa em
-`mesa_members.role` (`player` | `gm`); entra-se por convite. **Ficha tem dono** (`sheets.owner_id`): só o dono e o GM
-publicam por cima, restauram e escrevem o estado do personagem; ler é de qualquer membro.
-- **Estado do rollout**: contas criadas e toda ficha com dono. A migration
-  `contas_e_mesas_publicas` tira o `insert`/`update` direto de `mesa_members` do `authenticated`. O servidor
-  nasce fechado (`authRequired` em `access.js`): `AUTH_REQUIRED=0` só vale no backend local. Sessão anônima está desligada no
-  Auth e negada nas policies; as linhas anônimas antigas de `mesa_members` não dão acesso a nada (falta só apagá-las).
-- **Abertura pública (SaaS)**: atrás de `SAAS_ENABLED`/`VITE_SAAS_ENABLED`, desligadas. Contas por e-mail, mesas criadas
-  pelos usuários, teste de 7 dias, vitalícios e Stripe só em sandbox. Ativação: `docs/saas/IMPLANTACAO.md`.
-- **Gestão de conta (membros, papéis, senhas, convites), Diário de Campanha e permissões da Wiki exigem o papel real
-  SEMPRE**, mesmo com `AUTH_REQUIRED` desligado.
-- Os endpoints da AON (`feat`, `search`, `spell`…) exigem conta (`catalogAllowed`); limpar o cache, admin da plataforma. Só `/api/health` é aberto.
-- Detalhe: `api/AGENTS.md` (servidor), `src/services/AGENTS.md` (cliente), `src/modules/character-viewer/AGENTS.md` (ficha
-  só leitura).
+- Conta antiga: usuário + senha (e-mail fictício `<usuário>@covil.local`); pode ganhar um e-mail e **nunca pode perder o
+  acesso**. Conta nova, no modo público: e-mail e senha ou Google.
+- Papel por mesa em `mesa_members.role` (`player` | `gm`); entra-se por convite. **Ficha tem dono** (`sheets.owner_id`): só ele
+  e o GM publicam por cima, restauram e escrevem o estado do personagem; ler é de qualquer membro.
+- **O servidor nasce fechado** (`authRequired` em `access.js`): tudo exige conta, menos `/api/health`. `AUTH_REQUIRED=0` só vale
+  no backend local, e mesmo com ele a gestão de conta, o Diário de Campanha e as permissões da Wiki exigem o papel real.
+- **Abertura pública (SaaS)**: atrás de `SAAS_ENABLED`/`VITE_SAAS_ENABLED`, desligadas; Stripe só em sandbox. O que falta está em
+  "Pendências" de `docs/saas/PLANO-LOGIN.md`; a ativação, em `docs/saas/IMPLANTACAO.md`.
 
 ## Banco e migrations (resumo)
 
-- Crie com `npx supabase migration new <nome>`. Antes do commit, `check-migrations`. Depois do push, confira com
-  `npx supabase migration list`; se seguir pendente, `npx supabase db push` (autorizado pelo usuário). **Nunca edite migration
-  já aplicada** — crie outra.
-- **Tabela nova não tem privilégio nenhum** (projeto sem "expose new tables", RLS automático): a migration faz os `grant`.
-- Detalhe: `supabase/AGENTS.md`.
+Siga a skill `nova-migration` e o `supabase/AGENTS.md`. **Nunca edite migration já aplicada**, e toda tabela nova precisa dos
+`grant` na própria migration, porque nasce sem privilégio nenhum. `npx supabase db push` está autorizado pelo usuário.
 
 ## Interface
 

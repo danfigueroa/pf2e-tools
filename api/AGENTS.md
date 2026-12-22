@@ -53,7 +53,7 @@ histórico (`?diary=`) → `src/modules/session-diary/AGENTS.md`; rolagens e est
   `resolveAonTemplates`, senão o modelo aparece cru na tela e no tradutor.
 - **Ritual tem a regra fora da prosa** (conjuradores secundários, testes, alcance, área, alvos, duração e o "Heightened"
   depois de outro `---`): `RITUAL_FIELDS` em `feat-core.js` leva tudo para o payload, na mesma chamada de tradução.
-- **Nome cru primeiro** (`resolveEntry`): o parêntese às vezes É o nome ("Staff of Healing (Greater)"); só sem casamento
+- **Nome cru primeiro** (`prepareEntry`): o parêntese às vezes É o nome ("Staff of Healing (Greater)"); só sem casamento
   exato cai no `cleanSearchName` ("Assurance (Athletics)").
 - **Acerto aproximado só com nome compatível** (`namesCompatible`, igual em `descriptions.ts`): mesmas palavras; o pedido é
   o FIM do achado ("Cognitive Crossover" ↔ "Kreighton's…"); ou o achado é começo/fim do pedido e não é entrada genérica
@@ -71,7 +71,7 @@ histórico (`?diary=`) → `src/modules/session-diary/AGENTS.md`; rolagens e est
   - `creature?name=` = ficha completa para o Escalar Monstro (`monster-core.js` + `creature-parse.js`), com o degrau de
     benchmark de cada número. Ver `src/modules/monster-scaler/AGENTS.md` para as armadilhas do índice.
   - `pickHit` procura o **nome exato antes** de descartar legacy ("Adult Red Dragon" só existe no Bestiary).
-- `?affliction=` (`affliction-core.js`): só a primeira ocorrência de uma condição vira link no `stage_markdown`; casamento por
+- `?affliction=` (`affliction-core.js`): só a primeira ocorrência de uma condição vira link no markdown dos estágios; casamento por
   texto contra `conditions.ts`; `flat-footed` = `off-guard`.
 - `?spells=1` (`spell-list-core.js`): `level` é o RANK; `maxRank` é teto.
 - `?rule=` (`rule-core.js`): em **inglês, sem tradução**; quem chama diz a categoria (`creature-ability`, `condition`,
@@ -165,8 +165,8 @@ histórico (`?diary=`) → `src/modules/session-diary/AGENTS.md`; rolagens e est
   `mesas` para esse formato. `mesa-create` usa `create_owned_table` (cria a mesa e o GM juntos, 5 por dia, repetir o
   mesmo `requestId` devolve a mesma mesa). Ações da conta (`me`, `invite-accept`, `mesa-create`, `subscription-*`) vão
   para `/api/state` sem `?mesa=`.
-- Endpoints da AON passam pelo `catalogAllowed` (sessão + conta ativa) só com `SAAS_ENABLED`; `clear-cache` e as
-  correções viram só de admin. `/api/health` exige `Bearer CRON_SECRET` nesse modo (o cron da Vercel manda sozinho).
+- Com `SAAS_ENABLED`, o `catalogAllowed` confere também se a conta está ativa, além da sessão que sempre exige, e as
+  correções viram só de admin (o `clear-cache` já é). `/api/health` exige `Bearer CRON_SECRET` nesse modo (o cron da Vercel manda sozinho).
 - **Stripe só em sandbox** (`stripe-test.js`): recusa `VERCEL_ENV=production` e chave que não seja `sk_test_`. O preço
   vem das variáveis, nunca do cliente. O webhook mora em `/api/clear-cache?stripe=1` (limite de 12 funções, corpo bruto)
   e **relê as assinaturas na Stripe** a cada evento, gravando com `revision` otimista: evento fora de ordem não regride.
