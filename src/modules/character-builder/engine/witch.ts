@@ -141,4 +141,6 @@ export const WITCH_NOTES: Record<string, string> = {
         'while your familiar is alive within 30 feet, you are quickened, with the extra action only for a hair Strike; the sheet does not track it (Pathfinder #168 pg. 75).'),
     'feat:feat-3633': tr('por dia, o familiar ganha mais uma habilidade, fora do limite: Erudite, Luminous, Medic ou Radiant; anote a do dia (Knights of Lastwall pg. 83).',
         'each day, your familiar gains one more ability, outside the limit: Erudite, Luminous, Medic, or Radiant; note the one for the day (Knights of Lastwall pg. 83).'),
+    'feat:feat-7255': tr('truesight constante, a visão dos planos transitivos e o ritual wish não entram na conta; anote-os (War of Immortals pg. 63).',
+        'constant truesight, sight into transitive planes, and the wish ritual are not counted; note them (War of Immortals pg. 63).'),
 }

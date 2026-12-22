@@ -79,6 +79,8 @@ export interface InnateGrant {
     halfLevel?: boolean
     /** Da mesma tradição que o jogador escolheu na primeira concessão da entrada ("of the same tradition you chose"). */
     sameTradition?: boolean
+    /** Da tradição do patrono da Witch. */
+    patron?: boolean
     /** Não vale para quem tem este talento (id da AON). */
     unless?: string
 }

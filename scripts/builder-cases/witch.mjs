@@ -134,6 +134,17 @@ export default [
         },
     },
     {
+        name: 'Seneschal: as inatas saem na tradição do patrono, a Illusory Disguise no rank dos truques, e o Patron Reborn dá visão no escuro',
+        source: 'War of Immortals pp. 62–63',
+        async run(lab) {
+            const { compiled } = await witch(lab, 20, { 'class-archetype': { id: 'archetype:archetype-284' }, 'class-feat-2': feat(7247), 'class-feat-4': feat(7248), 'class-feat-10': feat(7253), 'class-feat-20': feat(7255) })
+            const of = (name) => compiled.innate.find((c) => c.name === name)
+            lab.assert.deepEqual([of("Patron's Glamour").tradition, of("Patron's Glamour").spells[0].rank, of("Patron's Glamour").spells[0].uses], ['occult', 10, 1])
+            lab.assert.equal(of("Patron's Whisper").tradition, 'occult')
+            lab.assert.ok(compiled.senses.some((s) => /^Darkvision/.test(s)), compiled.senses.join())
+        },
+    },
+    {
         name: 'Witch Dedication: a perícia repetida vira outra à escolha, e a lição entra com a tradição e a Inteligência da Witch',
         source: 'Player Core pp. 185 e 222 (Witch Dedication, Basic Witchcraft)',
         async run(lab) {

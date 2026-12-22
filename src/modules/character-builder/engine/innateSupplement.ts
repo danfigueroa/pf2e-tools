@@ -40,6 +40,10 @@ export const INNATE_SUPPLEMENT: Record<string, InnateGrant[]> = {
     // Grown of Oak (Player Core pg. 131): oaken resilience "at will as an innate primal spell with a spell rank one lower
     // than the highest rank of spells you can cast".
     'feat-4729': [{ uses: 0, tradition: 'primal', spells: ['spell-1617'], slotOffset: -1 }],
+    // Patron's Glamour (War of Immortals pg. 62): "illusory disguise as an innate spell of your patron's tradition, automatically
+    // heightened to the rank of your witch cantrips"; Patron's Whisper (pg. 63), message, "innate cantrip of your former patron's tradition".
+    'feat-7248': [{ uses: 1, patron: true, spells: ['spell-1568'], halfLevel: true }],
+    'feat-7253': [{ uses: 0, patron: true, spells: ['spell-1598'], cantrip: true }],
     // Plant Shape (Player Core pg. 133): "If you don't have untamed form, you can cast plant form once per day, heightened to
     // the same rank as your highest-rank druid spell slot".
     'feat-4744': [{ uses: 1, tradition: 'primal', attribute: 'wis', spells: ['spell-1637'], slotOffset: 0, unless: 'feat-4713' }],

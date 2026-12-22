@@ -1469,6 +1469,8 @@ export function compileInnate(sources: { entry: RuleEntry; level: number }[], st
     spellRank?: Rank
     /** O rank mais alto que os espaços de magia dele alcançam. */
     topRank?: number
+    /** A tradição do patrono (`InnateGrant.patron`). */
+    patronTradition?: Tradition | null
 }, pending: Pending[], warnings: Warning[], used: Set<string>, missing: Set<string>): InnateCaster[] {
     // Player Core pg. 298: as inatas dão treinado em ataque e CD de magia, especialista no 12º. Ataque e CD de magia são
     // uma estatística só, então vale o maior entre esse piso e o grau que a conjuração da classe já deu.
@@ -1486,7 +1488,7 @@ export function compileInnate(sources: { entry: RuleEntry; level: number }[], st
             if (grant.unless && sources.some((s) => s.entry.aon?.id === grant.unless)) return
             const base = `${entry.id}:${g}`
             // Tradição: a do texto, a da lista, ou a escolhida pelo jogador.
-            let tradition = (grant.tradition ?? grant.list?.tradition ?? null) as Tradition | null
+            let tradition = (grant.tradition ?? grant.list?.tradition ?? (grant.patron ? ctx.patronTradition : null) ?? null) as Tradition | null
             let traditionChoice: InnateChoice['tradition']
             const options = (grant.list?.traditions ?? []).filter((t): t is Tradition => (TRADITIONS as string[]).includes(t))
             if (!tradition && options.length) {

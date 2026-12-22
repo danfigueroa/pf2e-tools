@@ -116,6 +116,7 @@ function damageTypes(rule: Record<string, unknown>, selections: Record<string, s
 
 /** Sentido que o texto dá e o catálogo não traz: Celestial e Fiendish Form, "You gain darkvision" (Divine Mysteries pg. 277). */
 const FEAT_SENSES: Record<string, string> = { 'feat-7525': 'Darkvision', 'feat-7526': 'Darkvision',
+    'feat-7255': 'Darkvision', // Patron Reborn (War of Immortals pg. 63)
     // Sense Ki (Pathfinder #167 pg. 75): lifesense impreciso de 30 pés.
     'feat-2730': 'Lifesense (imprecise) 30 ft' }
 
