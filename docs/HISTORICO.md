@@ -258,3 +258,4 @@ Cada lote ocupa dois painéis consecutivos em `public/spell-art`, começando pel
 - Lote 19 (`f4c9ee81`) inclui 50 retratos de magias divinas. 950 novos retratos acumulados.
 - Lote 20 (`f41779bf`) inclui 50 retratos de magias divinas. 1000 novos retratos acumulados.
 - Lote 21 (`f9b76a58`) inclui 50 retratos de magias divinas. 1050 novos retratos acumulados.
+- Lote 22 (`823c4c4a`) inclui 50 retratos de magias divinas e magias primais. 1100 novos retratos acumulados.
