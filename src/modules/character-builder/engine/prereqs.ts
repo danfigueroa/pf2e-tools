@@ -7,6 +7,7 @@ import { MUSES } from './bard'
 import { animalLine, familiarSource, stageOf } from './companionSources'
 import { SAVE_LABEL, SKILL_LABEL } from './skills'
 import { animistPrereq } from './animist'
+import { necromancerPrereq } from './necromancer'
 import { oraclePrereq } from './oracle'
 import { diacriticPrereq } from './runesmith'
 import { preciseStrike } from './swashbuckler'
@@ -393,6 +394,9 @@ function evalOne(raw: string, ctx: PrereqContext): PrereqPart {
     // Mistério e magia de revelação do Oracle (Player Core 2 pp. 140–143).
     const oracle = oraclePrereq(lower, ctx.className, ctx.has)
     if (oracle !== undefined) return oracle === null ? { text, result: 'unknown' } : oracle ? { text, result: 'ok' } : { text, result: 'fail', reason: tr(`precisa de ${text}`, `needs ${text}`) }
+    // Método, fascinação e Mastery of Life and Death do Necromancer (Impossible Magic pp. 32–41).
+    const necromancer = necromancerPrereq(lower, ctx.className, ctx.has)
+    if (necromancer !== undefined) return necromancer === null ? { text, result: 'unknown' } : necromancer ? { text, result: 'ok' } : { text, result: 'fail', reason: tr(`precisa de ${text}`, `needs ${text}`) }
     // Herança/ancestralidade: "elf", "dwarf heritage", "Cavern Elf heritage".
     const heritage = /^(.+?) (heritage|ancestry)$/.exec(lower)
     if (heritage) {

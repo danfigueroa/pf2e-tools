@@ -2,6 +2,7 @@
 const CLASS = 'feats/class/necromancer'
 const ARCHETYPE = 'feats/archetype/necromancer'
 const id = async (lab, path, name) => ({ id: (await lab.find(path, name)).id })
+const prereq = (compiled, slot) => compiled.taken.find((t) => t.slot === slot)?.prereq.result
 
 const FASCINATION = { blood: 1, bone: 2, flesh: 3, spirit: 4 }
 /** A fascinação e o método das escolhas de classe. */
@@ -37,6 +38,32 @@ export default [
                 for (const slot of compiled.skillSlots.filter((s) => s.kind === 'increase')) assert.ok(slot.blocked?.includes('lore:undead'), slot.key)
             }
             assert.ok(!(await dedicated(lab, 'Fighter', 7)).compiled.skills.lores.some((l) => l.key === 'lore:undead'), 'a dedicação não dá o Lore')
+        },
+    },
+    {
+        name: 'Talento que pede fascinação ou método vale para quem o tem, reprova quem tem outro e fica a conferir antes da escolha',
+        source: 'Impossible Magic pp. 35–40 (pré-requisitos) e 29–30 (métodos e fascinações)',
+        async run(lab) {
+            const { assert } = lab
+            const rows = [
+                ['Reinforced Skeleton', 'bone', 'puppeteer', 'blood', 'puppeteer'], ['Sanguine Mastery', 'blood', 'puppeteer', 'flesh', 'puppeteer'],
+                ['Thick Skin', 'flesh', 'puppeteer', 'spirit', 'puppeteer'], ['Become as Spirit', 'spirit', 'puppeteer', 'bone', 'puppeteer'],
+                ['Beckoning Dirge', 'bone', 'puppeteer', 'bone', 'reaper'], ['Conjurer of Corpses', 'bone', 'puppeteer', 'bone', 'reaper'],
+                ['Bind Heroic Spirit', 'bone', 'reaper', 'bone', 'puppeteer'],
+            ]
+            for (const [name, f1, m1, f2, m2] of rows) {
+                const result = async (fascination, method) => prereq((await necromancer(lab, 16, { fascination, method, feats: { 16: name } })).compiled, 'class-feat-16')
+                assert.deepEqual([await result(f1, m1), await result(f2, m2), await result(null, null)], ['ok', 'fail', 'unknown'], name)
+            }
+        },
+    },
+    {
+        name: 'A dedicação não dá Mastery of Life and Death: Invert Harm reprova por ela e vale para o Necromancer',
+        source: 'Impossible Magic pp. 27 (Mastery of Life and Death), 34 (Invert Harm) e 89 (Necromancer Dedication)',
+        async run(lab) {
+            const { compiled } = await dedicated(lab, 'Fighter', 6, { 4: 'Basic Death Dealing', 6: 'Advanced Death Dealing' }, { 'class-feat-6/choice:advancedFeat': await id(lab, CLASS, 'Invert Harm') })
+            lab.assert.equal(prereq(compiled, 'class-feat-6/choice:advancedFeat'), 'fail')
+            lab.assert.equal(prereq((await necromancer(lab, 2, { feats: { 2: 'Invert Harm' } })).compiled, 'class-feat-2'), 'ok')
         },
     },
 ]
