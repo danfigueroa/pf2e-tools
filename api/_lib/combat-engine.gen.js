@@ -1827,6 +1827,177 @@ init_define_import_meta_env();
 // src/modules/character-viewer/rage.ts
 init_define_import_meta_env();
 
+// src/modules/character-builder/engine/barbarian.ts
+init_define_import_meta_env();
+var ANIMAL_KEY = "class-choice:feature-animal";
+var DRAGON_KEY = "class-choice:feature-dragon";
+var ELEMENT_KEY = "class-choice:feature-element";
+var GIANT_KEY = "class-choice:feature-giant-resistance";
+var TRADITIONS_KEY = "class-choice:feature-superstition-traditions";
+var slugOf = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+var DAMAGE = {
+  acid: tr("\xE1cido", "acid"),
+  bludgeoning: tr("contundente", "bludgeoning"),
+  cold: tr("frio", "cold"),
+  electricity: tr("eletricidade", "electricity"),
+  fire: tr("fogo", "fire"),
+  force: tr("for\xE7a", "force"),
+  mental: tr("mental", "mental"),
+  piercing: tr("perfurante", "piercing"),
+  poison: tr("veneno", "poison"),
+  slashing: tr("cortante", "slashing"),
+  sonic: tr("s\xF4nico", "sonic"),
+  spirit: tr("esp\xEDrito", "spirit"),
+  void: tr("vazio", "void")
+};
+var TRADITION = { arcane: tr("arcana", "arcane"), divine: tr("divina", "divine"), occult: tr("oculta", "occult"), primal: tr("primal", "primal") };
+var cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+var ANIMALS = {
+  Ape: [["Fist", "d10", "Bludgeoning", "Grapple"]],
+  Bear: [["Jaws", "d10", "Piercing"], ["Claw", "d6", "Slashing", "Agile"]],
+  Bull: [["Horn", "d10", "Piercing", "Shove"]],
+  Cat: [["Jaws", "d10", "Piercing"], ["Claw", "d6", "Slashing", "Agile"]],
+  Deer: [["Antler", "d10", "Piercing", "Grapple"]],
+  Frog: [["Jaws", "d10", "Bludgeoning"], ["Tongue", "d6", "Bludgeoning", "Agile"]],
+  Shark: [["Jaws", "d10", "Piercing", "Grapple"]],
+  Snake: [["Fangs", "d10", "Piercing", "Grapple"]],
+  Wolf: [["Jaws", "d10", "Piercing", "Trip"]],
+  Ankylosaurus: [["Tail", "d10", "Bludgeoning", "Razing"]],
+  Ant: [["Mandibles", "d10", "Piercing", "Grapple"]],
+  Bat: [["Fangs", "d10", "Piercing"], ["Wings", "d4", "Piercing", "Parry"]],
+  Bird: [["Beak", "d10", "Piercing"], ["Talon", "d6", "Slashing", "Agile"]],
+  Brontosaurus: [["Tail", "d10", "Bludgeoning", "Trip"]],
+  Crab: [["Big Claw", "d10", "Bludgeoning", "Razing"], ["Claw", "d4", "Slashing", "Parry"]],
+  Crocodile: [["Jaws", "d10", "Piercing"], ["Tail", "d6", "Bludgeoning", "Agile"]],
+  Orca: [["Jaws", "d8", "Piercing", "Forceful"]],
+  Scorpion: [["Stinger", "d6", "Piercing", "Reach, Venomous"], ["Pincer", "d4", "Slashing", "Parry"]],
+  Seal: [["Jaws", "d10", "Piercing", "Grapple"]],
+  // A teia do Spider não causa dano (Special): fica na dica da opção.
+  Spider: [["Fangs", "d8", "Piercing", "Grapple, Venomous"]],
+  Tyrannosaurus: [["Jaws", "d8", "Piercing", "Deadly d12"], ["Tail", "d6", "Bludgeoning", "Agile"]],
+  Wasp: [["Stinger", "d4", "Piercing", "Backstabber, Deadly d8, Venomous"]]
+};
+var WEB = tr("; teia (4,5 m) sem dano, \u221210 p\xE9s nos Deslocamentos do alvo por 1 rodada", "; web (15 feet) with no damage, \u201310 feet to the target\u2019s Speeds for 1 round");
+var ANIMAL_OPTIONS = Object.entries(ANIMALS).map(([animal, rows]) => ({
+  value: slugOf(animal),
+  name: `Animal Instinct: ${animal}`,
+  label: animal,
+  hint: rows.map(([name, die, type, traits]) => `${name} 1${die} ${DAMAGE[type.toLowerCase()]}${traits ? ` (${traits.toLowerCase()})` : ""}`).join("; ") + (animal === "Spider" ? WEB : "")
+}));
+var CORE_DRAGONS = {
+  Adamantine: ["primal", "bludgeoning"],
+  Conspirator: ["occult", "poison"],
+  Diabolic: ["divine", "fire"],
+  Empyreal: ["divine", "spirit"],
+  Fortune: ["arcane", "force"],
+  Horned: ["primal", "poison"],
+  Mirage: ["arcane", "mental"],
+  Omen: ["occult", "mental"]
+};
+var CODEX_DRAGONS = {
+  Barrage: ["arcane", "force"],
+  Bog: ["primal", "acid"],
+  Brine: ["primal", "bludgeoning"],
+  Cinder: ["primal", "fire"],
+  Cloud: ["primal", "electricity"],
+  Coral: ["primal", "bludgeoning"],
+  Crystal: ["primal", "piercing"],
+  Delight: ["divine", "spirit"],
+  Despair: ["occult", "sonic"],
+  Executor: ["divine", "sonic"],
+  Forest: ["primal", "piercing"],
+  Magma: ["primal", "fire"],
+  Mocking: ["occult", "bludgeoning"],
+  Oath: ["divine", "spirit"],
+  Phase: ["arcane", "force"],
+  Requiem: ["divine", "spirit"],
+  Resurrection: ["divine", "void"],
+  Rime: ["primal", "cold"],
+  Rune: ["arcane", "fire"],
+  Sage: ["occult", "mental"],
+  Sea: ["arcane", "bludgeoning"],
+  Sky: ["divine", "electricity"],
+  Sovereign: ["occult", "mental"],
+  Stormcrown: ["primal", "electricity"],
+  Time: ["arcane", "force"],
+  Umbral: ["occult", "void"],
+  Underworld: ["arcane", "fire"],
+  Vizier: ["occult", "fire"],
+  Vorpal: ["arcane", "void"],
+  Wailing: ["arcane", "sonic"],
+  Whisper: ["occult", "mental"],
+  Wish: ["arcane", "mental"]
+};
+var LEGACY_DRAGONS = {
+  Black: "acid",
+  Blue: "electricity",
+  Green: "poison",
+  Red: "fire",
+  White: "cold",
+  Brass: "fire",
+  Bronze: "electricity",
+  Copper: "acid",
+  Gold: "fire",
+  Silver: "cold"
+};
+var dragon = (name, tradition, type, note = "") => ({
+  value: slugOf(name),
+  name: `Dragon Instinct: ${name}`,
+  label: name,
+  hint: tr(`Tradi\xE7\xE3o ${TRADITION[tradition]}, sopro de ${DAMAGE[type]}.${note}`, `${cap(tradition)} tradition, ${type} dragon breath.${note}`)
+});
+var DRAGON_OPTIONS = [
+  ...Object.entries(CORE_DRAGONS).map(([n, [t, d]]) => dragon(n, t, d)),
+  ...Object.entries(CODEX_DRAGONS).map(([n, [t, d]]) => dragon(n, t, d, tr(" Com aval do Mestre (Draconic Codex pg. 206).", " With GM permission (Draconic Codex pg. 206)."))),
+  ...Object.entries(LEGACY_DRAGONS).map(([n, d]) => dragon(n, "arcane", d, tr(" Legado (Core Rulebook pg. 86).", " Legacy (Core Rulebook pg. 86).")))
+];
+var DRAGON_BREATH = Object.fromEntries([
+  ...Object.entries({ ...CORE_DRAGONS, ...CODEX_DRAGONS }).map(([n, [, d]]) => [slugOf(n), d]),
+  ...Object.entries(LEGACY_DRAGONS).map(([n, d]) => [slugOf(n), d])
+]);
+var ELEMENTS = {
+  Air: ["electricity", "slashing"],
+  Earth: ["bludgeoning", "piercing"],
+  Fire: ["fire"],
+  Metal: ["piercing", "slashing"],
+  Water: ["bludgeoning", "cold"],
+  Wood: ["bludgeoning", "piercing"]
+};
+var ELEMENT_OPTIONS = Object.entries(ELEMENTS).flatMap(([element, types]) => types.map((type) => ({
+  value: `${slugOf(element)}-${type}`,
+  name: `Elemental Instinct: ${element} (${cap(type)})`,
+  label: `${element}: ${DAMAGE[type]}`
+})));
+var GIANT_OPTIONS = ["cold", "electricity", "fire"].map((type) => ({ value: type, name: `Giant Instinct Resistance: ${cap(type)}`, label: cap(DAMAGE[type]) }));
+var TRADITION_OPTIONS = [["arcane", "occult"], ["arcane", "primal"], ["divine", "occult"], ["divine", "primal"]].map(([a, b]) => ({
+  value: `${a}-${b}`,
+  name: `Superstition Instinct Resistance: ${cap(a)} and ${cap(b)}`,
+  label: tr(`${cap(TRADITION[a])} e ${TRADITION[b]}`, `${cap(a)} and ${b}`)
+}));
+var INSTINCT_CHOICES = {
+  Animal: { key: ANIMAL_KEY, at: "instinct", label: tr("Animal do instinto", "Instinct animal"), options: ANIMAL_OPTIONS },
+  Dragon: { key: DRAGON_KEY, at: "instinct", label: tr("Tipo de drag\xE3o", "Dragon type"), options: DRAGON_OPTIONS },
+  Elemental: { key: ELEMENT_KEY, at: "instinct", label: tr("Elemento e tipo de dano", "Element and damage type"), options: ELEMENT_OPTIONS },
+  Giant: { key: GIANT_KEY, at: "resistance", label: tr("Raging Resistance: tipo de dano", "Raging Resistance: damage type"), options: GIANT_OPTIONS },
+  Superstition: { key: TRADITIONS_KEY, at: "resistance", label: tr("Raging Resistance: tradi\xE7\xF5es", "Raging Resistance: traditions"), options: TRADITION_OPTIONS }
+};
+var RAGE_DAMAGE = {
+  // Player Core 2 pp. 74–75.
+  "instinct-8": { damage: [2, 5, 12], note: tr("com os ataques do animal", "with your animal attacks") },
+  "instinct-9": { damage: [4, 8, 16], note: tr("do tipo do sopro do drag\xE3o", "of your dragon breath type") },
+  "instinct-10": { damage: [3, 7, 13], note: "" },
+  "instinct-11": { damage: [6, 10, 18], note: tr("com arma de um tamanho maior, desajeitado 1", "with a larger weapon, clumsy 1") },
+  "instinct-12": { damage: [3, 7, 13], note: tr("de esp\xEDrito, com ghost touch", "spirit, with ghost touch") },
+  "instinct-13": { damage: [3, 7, 13], note: "" },
+  // Rage of Elements pg. 54.
+  "instinct-7": { damage: [4, 6, 12], note: tr("do tipo do elemento", "of your element type") },
+  // War of Immortals pg. 60.
+  "instinct-14": { damage: [2, 4, 8], note: tr("mais metade em sangramento persistente", "plus half as persistent bleed") },
+  // Pathfinder #202 pp. 70–71.
+  "instinct-15": { damage: [6, 10, 18], note: tr("de veneno", "poison") },
+  "instinct-16": { damage: [6, 10, 18], note: tr("com \u221210 p\xE9s de Deslocamento", "with \u201310 feet to Speed") }
+};
+
 // src/pathbuilder/specials.ts
 init_define_import_meta_env();
 var norm2 = (s) => String(s ?? "").trim().toLowerCase();
@@ -2100,21 +2271,57 @@ var GIANT_BARBARIANS = [
   // O Pathbuilder exporta "Brukuthur, The Barbarian Android".
   { character: nameStarts("brukuthur"), weapons: ["Greataxe"], energy: "fire" }
 ];
+var INSTINCTS = {
+  Animal: "instinct-8",
+  Dragon: "instinct-9",
+  Fury: "instinct-10",
+  Giant: "instinct-11",
+  Spirit: "instinct-12",
+  Superstition: "instinct-13",
+  Elemental: "instinct-7",
+  Bloodrager: "instinct-14",
+  Decay: "instinct-15",
+  Ligneous: "instinct-16"
+};
+var instinctOf = (build) => build.class?.trim().toLowerCase() !== "barbarian" ? void 0 : Object.keys(INSTINCTS).find((name) => hasSpecial(build, name) || hasSpecial(build, `${name} Instinct`));
+var instinctChoice = (build, prefix) => build.specials.find((s) => s.startsWith(`${prefix}: `))?.slice(prefix.length + 2).toLowerCase();
+function ragingTypes(build, instinct, energy) {
+  switch (instinct) {
+    case "Animal":
+    case "Ligneous":
+      return ["piercing", "slashing"];
+    case "Dragon":
+      return ["piercing", DRAGON_BREATH[instinctChoice(build, "Dragon Instinct") ?? ""]].filter(Boolean);
+    case "Giant":
+      return energy ? ["bludgeoning", energy] : ["bludgeoning"];
+    case "Spirit":
+      return ["void"];
+    case "Bloodrager":
+      return ["slashing"];
+    case "Decay":
+      return ["poison"];
+    default:
+      return [];
+  }
+}
 function rageSpec(build) {
   if (!hasSpecial(build, "Rage")) return null;
   const con = abilityMod(build.abilities.con);
-  const giant = hasSpecial(build, "Giant Instinct") ? GIANT_BARBARIANS.find((e) => e.character(build)) ?? null : null;
-  const titanDamage = hasSpecial(build, "Greater Weapon Specialization") ? 18 : build.level >= 7 ? 10 : 6;
+  const instinct = instinctOf(build);
+  const known = instinct === "Giant" ? GIANT_BARBARIANS.find((e) => e.character(build)) : void 0;
+  const tier = hasSpecial(build, "Greater Weapon Specialization") ? 2 : build.level >= 7 ? 1 : 0;
+  const damage = instinct ? RAGE_DAMAGE[INSTINCTS[instinct]].damage[tier] : 2;
+  const animal = instinct === "Animal" ? instinctChoice(build, "Animal Instinct") : void 0;
   const resist = {};
-  if (giant && hasSpecial(build, "Raging Resistance")) {
-    const value = Math.max(0, 3 + con);
-    resist.bludgeoning = value;
-    resist[giant.energy] = value;
+  if (hasSpecial(build, "Raging Resistance")) {
+    const energy = instinctChoice(build, "Giant Instinct Resistance") ?? known?.energy;
+    for (const type of ragingTypes(build, instinct, energy)) resist[type] = Math.max(0, 3 + con);
   }
   return {
     tempHp: Math.max(0, build.level + con),
-    damage: 2,
-    titan: giant ? { weapons: giant.weapons, damage: titanDamage } : null,
+    damage: instinct === "Giant" || instinct === "Animal" ? 2 : damage,
+    ...animal ? { animal: { name: animal, damage } } : {},
+    titan: instinct === "Giant" ? { weapons: known?.weapons ?? [...new Set(build.weapons.map((w) => w.name))], damage } : null,
     resist,
     brutality: hasSpecial(build, "Brutality"),
     quickTempered: hasSpecial(build, "Quick-Tempered")
@@ -2150,7 +2357,14 @@ var RESIST_LABEL = {
   slashing: tr("cortante", "slashing"),
   fire: tr("fogo", "fire"),
   cold: tr("frio", "cold"),
-  electricity: tr("eletricidade", "electricity")
+  electricity: tr("eletricidade", "electricity"),
+  acid: tr("\xE1cido", "acid"),
+  force: tr("for\xE7a", "force"),
+  mental: tr("mental", "mental"),
+  poison: tr("veneno", "poison"),
+  sonic: tr("s\xF4nico", "sonic"),
+  spirit: tr("esp\xEDrito", "spirit"),
+  void: tr("vazio", "void")
 };
 
 // src/modules/initiative-tracker/encounterReducer.ts
