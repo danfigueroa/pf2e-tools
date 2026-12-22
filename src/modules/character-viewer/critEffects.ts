@@ -38,7 +38,7 @@ export interface CritEffect {
     /** Rótulo curto: "Flaming", "Grupo Faca". */
     label: string
     damage?: CritDamage
-    /** Dano de outra criatura igual ao extra do tipo (Shock): rolado uma vez, repetido. */
+    /** Dano de outra criatura igual ao extra do tipo (Shock): o que o alvo sofreu dele no crítico. */
     mirrors?: string
     /** Outra criatura sofre o resultado dos dados da arma, sem dobrar nem somar nada (grupo Axe). */
     weaponDice?: true

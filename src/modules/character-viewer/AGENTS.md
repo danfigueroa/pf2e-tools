@@ -121,6 +121,7 @@ ponto no mesmo clique). Tudo vai para o feed.
   depende do alvo sai como aviso. Runa nova: leia o texto e a CD de cada versão na AON.
 - **Persistente do crítico é fórmula na nota ("2d10 fogo persistente"), nunca número sorteado**: os dados rolam de novo no fim
   de cada turno (Player Core pg. 445). O persistente do acerto (Wounding) dobra; o que só existe no crítico, não.
+- **O arco da Shock leva o dano elétrico já dobrado** ("an equal amount", GM Core pg. 238; decisão do usuário).
 - **Especialização crítica** pelo grupo (`search?gear=`) e só se a ficha permite (`specSourceFor`): característica de classe ou
   talento (`critFeats.ts`: familiaridade de ancestralidade, arquétipo). O que depende de escolha ou situação que a ficha não
   sabe é chip desligado, com o motivo. Sem nada disso, sem chip. No grupo Axe, a outra criatura sofre o **resultado** dos

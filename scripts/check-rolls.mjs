@@ -191,7 +191,7 @@ const critPlan = (build, weapon, group, extrasOn = {}, mods = NO_MODIFIERS, trai
     for (let i = 0; i < 100; i++) {
         const r = strikes.rollStrikeDamage(on, 'contundente')
         const elec = r.parts[1 + on.extras.findIndex((e) => e.type === 'electricity')]
-        ok(r.crit.note.includes(`Shock: ${elec.rolled.total} `), 'Shock repete o dano elétrico rolado em outras criaturas')
+        ok(r.crit.note.includes(`Shock: ${2 * elec.rolled.total} `), 'Shock leva às outras criaturas o dano elétrico já dobrado')
         eq(r.crit.total, 2 * r.total, 'Shock/Thundering/martelo não somam ao alvo')
         ok(r.crit.note.includes('Thundering: Fortitude CD 24'), 'Thundering avisa a salvaguarda')
     }

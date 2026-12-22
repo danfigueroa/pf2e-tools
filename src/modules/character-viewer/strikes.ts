@@ -620,11 +620,11 @@ export function rollStrikeDamage(plan: StrikePlan, damageType: string): DamageRo
             }
         }
         if (c.mirrors) {
-            // Mesmo dano do extra do tipo, em outras criaturas: não soma ao alvo, não dobra.
+            // "An equal amount" (GM Core pg. 238): o que o alvo sofreu do tipo, já dobrado (decisão da mesa). Não soma ao alvo.
             const at = plan.extras.findIndex((e) => !e.persistent && e.type === c.mirrors)
             const hit = at >= 0 ? parts[at + 1] : null
             aside.push(hit
-                ? tr(`${c.label}: ${hit.rolled.total} ${translateDamageType(c.mirrors)} em até 2 criaturas a 3 m do alvo`, `${c.label}: ${hit.rolled.total} ${translateDamageType(c.mirrors)} to up to 2 creatures within 10 feet of the target`)
+                ? tr(`${c.label}: ${2 * hit.rolled.total} ${translateDamageType(c.mirrors)} em até 2 criaturas a 3 m do alvo`, `${c.label}: ${2 * hit.rolled.total} ${translateDamageType(c.mirrors)} to up to 2 creatures within 10 feet of the target`)
                 : tr(`${c.label}: mesmo dano ${translateDamageType(c.mirrors)} em até 2 criaturas a 3 m do alvo`, `${c.label}: same ${translateDamageType(c.mirrors)} damage to up to 2 creatures within 10 feet of the target`))
         }
         const dealt = c.weaponDice ? ` (${weapon.dice.reduce((n, d) => n + d.value, 0)} ${damageType})` : ''
