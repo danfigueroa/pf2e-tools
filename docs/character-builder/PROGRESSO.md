@@ -17,6 +17,9 @@ Roteiro, resultado e relatórios em [auditoria-classes/](auditoria-classes/READM
 - Rogue: Sneak Attack por racket, Mastermind, Eldritch Trickster, Minor Magic e dedicações de Rogue e Swashbuckler (`2d4b0d4c`).
 - Monk: Deslocamento, armas de monge, punho, posturas, qi e talentos Resiliency (`bda80a3a`).
 - Magus: magias estudiosas, pré-requisitos e punho d6 (`946b2081`); estudos que faltavam na Ficha (`e2b61c2d`).
+- Barbarian: escolhas dos instintos, ataques do animal, números da Fúria e efeitos dos talentos (`f60f8dbf`).
+- Psychic: atributo-chave pela mente subconsciente, mentes legadas, Parallel Breakthrough, sentidos e espaços; Greater Weapon Specialization no 15º de cinco classes (`3c540b02`).
+- Swashbuckler: Vivacious Speed, Precise Strike, Stylish Tricks e o arquétipo (`02fffdcf`).
 
 ## Magias de foco, companheiros e escolhas de característica
 
