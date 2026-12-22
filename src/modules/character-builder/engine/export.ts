@@ -60,6 +60,8 @@ function featType(entry: RuleEntry, slot: FeatSlot | undefined, className: strin
     return slot ? featKindLabel(slot.kind) : 'Feat'
 }
 
+const titleCase = (slug: string) => slug.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+
 const spellLists = (byRank: Record<string, string[]> | undefined, name: (id: string) => string) =>
     Object.entries(byRank ?? {}).map(([rank, ids]) => ({ spellLevel: Number(rank), list: ids.map(name) })).sort((a, b) => a.spellLevel - b.spellLevel)
 
@@ -88,20 +90,23 @@ export function exportBuild(state: BuildState, compiled: Compiled, ctx: ExportCo
             homebrewFeats[feats.length] = { id: t.entry.id, name: t.entry.name, ...(t.kind === 'granted' ? {} : { slot: t.slot }) }
         }
         const slot = slotByKey.get(t.slot)
+        // Assurance é por perícia (Player Core pg. 252): a Ficha lê a escolha daqui, venha o talento de onde vier.
+        const picked = state.choices[`${t.slot}/choice:assurance`]
+        const assurance = picked && 'value' in picked ? titleCase(picked.value) : null
         if (t.kind === 'granted') {
             if (['ancestry', 'heritage', 'class-feature'].includes(t.entry.type) || t.entry.type !== 'feat') continue
-            feats.push([t.entry.name, null, 'Awarded Feat', t.level])
+            feats.push([t.entry.name, assurance, 'Awarded Feat', t.level])
             continue
         }
         if (t.kind === 'child') {
             const parentKey = t.slot.split('/')[0]
             const parent = slotByKey.get(parentKey)
-            feats.push([t.entry.name, null, featType(t.entry, undefined, className), t.level, `${t.entry.name}`, 'childChoice', parent ? slotLabel(parent, className, ancestryName) : null])
+            feats.push([t.entry.name, assurance, featType(t.entry, undefined, className), t.level, `${t.entry.name}`, 'childChoice', parent ? slotLabel(parent, className, ancestryName) : null])
             continue
         }
         const choice = state.choices[t.slot]
         const qualifier = choice && 'qualifier' in choice && choice.qualifier && !choice.qualifier.startsWith('archetype:')
-            ? choice.qualifier.split(':')[1].replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()) : null
+            ? titleCase(choice.qualifier.split(':')[1]) : assurance
         const hasChild = compiled.taken.some((x) => x.kind === 'child' && x.slot.startsWith(`${t.slot}/`))
         feats.push([t.entry.name, qualifier, featType(t.entry, slot, className), t.level, slot ? slotLabel(slot, className, ancestryName) : '', hasChild ? 'parentChoice' : 'standardChoice', null])
     }
