@@ -85,3 +85,39 @@ begin
         then raise exception 'E-mail fictício exposto'; end if;
     raise notice 'OK: painel, vitalício pelo admin com histórico, filtros e nomes.';
 end $$;
+
+-- Conta e recuperação (conta_e_recuperacao).
+do $$
+declare
+    gm uuid := gen_random_uuid(); player uuid := gen_random_uuid(); old uuid := gen_random_uuid(); alone uuid := gen_random_uuid();
+    shared text; mine text; res jsonb; f text;
+begin
+    -- Toda conta antiga tem o nome reservado, no usuário certo.
+    if exists(select from auth.users u where u.email like '%@covil.local' and u.email_confirmed_at is not null
+        and public.account_login_email(split_part(u.email,'@',1)) is distinct from u.email::text) then raise exception 'Usuário antigo sem reserva'; end if;
+    foreach f in array array['account_login_email(text)','account_email_taken(text)','check_account_password(uuid,text)','account_attempt(text,int,int)','account_deletion_blocks(uuid)','delete_account(uuid)'] loop
+        if has_function_privilege('authenticated','public.'||f,'EXECUTE') or has_function_privilege('anon','public.'||f,'EXECUTE') then raise exception 'Grant em %', f; end if;
+    end loop;
+    if has_table_privilege('authenticated','public.account_usernames','SELECT') or has_table_privilege('authenticated','public.account_email_requests','SELECT') then raise exception 'Tabela exposta'; end if;
+    insert into auth.users(id,email,is_anonymous,email_confirmed_at,encrypted_password) values
+        (gm,gm||'@example.test',false,now(),extensions.crypt('senha-certa',extensions.gen_salt('bf'))),(player,player||'@example.test',false,now(),''),
+        (alone,alone||'@example.test',false,now(),''),(old,'teste-reserva@covil.local',false,now(),'');
+    if public.account_login_email('TESTE-reserva') <> 'teste-reserva@covil.local' then raise exception 'Reserva automática'; end if;
+    update auth.users set email=old||'@example.test' where id=old;
+    if public.account_login_email('teste-reserva') <> old||'@example.test' then raise exception 'Usuário depois do e-mail'; end if;
+    if not public.check_account_password(gm,'senha-certa') or public.check_account_password(gm,'errada') or public.check_account_password(player,'') is not null then raise exception 'Senha'; end if;
+    if not public.account_attempt('teste:a',2,60) or not public.account_attempt('teste:a',2,60) or public.account_attempt('teste:a',2,60) or not public.account_attempt('teste:b',2,60) then raise exception 'Limite'; end if;
+    shared := public.create_owned_table(gm,gen_random_uuid(),'teste-dividida'); mine := public.create_owned_table(gm,gen_random_uuid(),'teste-sozinha');
+    insert into public.mesa_members(mesa,user_id,role) values (shared,player,'player');
+    res := public.delete_account(gm);
+    if jsonb_array_length(res->'blocked') <> 1 or res->'blocked'->0->>'id' <> shared or not exists(select from public.mesas where id=mine) then raise exception 'Última GM: %', res; end if;
+    update public.mesa_members set role='gm' where mesa=shared and user_id=player;
+    res := public.delete_account(gm); -- comando à parte: na mesma expressão, os `exists` leriam o retrato de antes
+    if not (res->>'deleted')::boolean or exists(select from public.mesas where id=mine) or not exists(select from public.mesas where id=shared)
+        or exists(select from auth.users where id=gm) then raise exception 'Exclusão'; end if;
+    insert into public.mesa_members(mesa,user_id,role) values ('arton-1515',alone,'player');
+    res := public.delete_account(alone);
+    if not (res->>'deleted')::boolean or not exists(select from public.mesas where id='arton-1515') then raise exception 'Exclusão de jogador'; end if;
+    if not (public.delete_account((select user_id from public.platform_admins limit 1))->>'admin')::boolean then raise exception 'Admin excluído'; end if;
+    raise notice 'OK: usuário reservado, senha, limite, última GM, exclusão e grants.';
+end $$;
