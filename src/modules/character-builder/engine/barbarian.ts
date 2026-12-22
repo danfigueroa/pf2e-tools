@@ -89,7 +89,8 @@ const DRAGON_OPTIONS: FeatureOption[] = [
     ...Object.entries(CODEX_DRAGONS).map(([n, [t, d]]) => dragon(n, t, d, tr(' Com aval do Mestre (Draconic Codex pg. 206).', ' With GM permission (Draconic Codex pg. 206).'))),
     ...Object.entries(LEGACY_DRAGONS).map(([n, d]) => dragon(n, 'arcane', d, tr(' Legado (Core Rulebook pg. 86).', ' Legacy (Core Rulebook pg. 86).'))),
 ]
-const DRAGON_BREATH: Record<string, string> = Object.fromEntries([
+/** Tipo do sopro pelo slug do dragão; a Ficha usa na Raging Resistance. */
+export const DRAGON_BREATH: Record<string, string> = Object.fromEntries([
     ...Object.entries({ ...CORE_DRAGONS, ...CODEX_DRAGONS }).map(([n, [, d]]) => [slugOf(n), d]), ...Object.entries(LEGACY_DRAGONS).map(([n, d]) => [slugOf(n), d])])
 
 /* ---------- Elemental (Rage of Elements pg. 54) ---------- */
@@ -151,7 +152,7 @@ export function animalAttacks(animal: string | undefined, specialized: boolean):
 /* ---------- Números da Fúria ---------- */
 
 /** Dano adicional da Fúria sem especialização, com a Weapon Specialization (7º) e com a Greater (15º). */
-const RAGE_DAMAGE: Record<string, { damage: [number, number, number]; note: string }> = {
+export const RAGE_DAMAGE: Record<string, { damage: [number, number, number]; note: string }> = {
     // Player Core 2 pp. 74–75.
     'instinct-8': { damage: [2, 5, 12], note: tr('com os ataques do animal', 'with your animal attacks') },
     'instinct-9': { damage: [4, 8, 16], note: tr('do tipo do sopro do dragão', 'of your dragon breath type') },

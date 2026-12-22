@@ -162,6 +162,8 @@ const DamageChip = ({ spec, titan }: { spec: RageSpec; titan: { weapons: string[
             label={
                 titan
                     ? tr(`+${titan.damage} dano com ${titan.weapons.join(', ')} · +${spec.damage} nas demais`, `+${titan.damage} damage with ${titan.weapons.join(', ')} · +${spec.damage} with the others`)
+                    : spec.animal
+                        ? tr(`+${spec.animal.damage} dano com os ataques do animal · +${spec.damage} nos demais`, `+${spec.animal.damage} damage with your animal attacks · +${spec.damage} with the others`)
                     : tr(`+${spec.damage} dano corpo a corpo`, `+${spec.damage} melee damage`)
             }
             size="small"

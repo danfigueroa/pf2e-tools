@@ -451,6 +451,24 @@ eq(flatOf(axeStrike, raging()), axe.damageBonus + 10, 'Greataxe Grande em Fúria
     eq(strikes.planStrike(built, strikes.weaponStrike(built, axe, GEAR.Greataxe), mods, opts()).weapon.flat, axe.damageBonus + 10, 'Ficha do Criador: Greataxe Grande em Fúria soma +10')
     eq(rage.rageSpec({ ...built, specials: built.specials.filter((x) => x !== 'Giant') }).titan, null, 'Sem o instinto Giant não há Titan Mauler')
 }
+// O instinto e a escolha vêm da ficha do Criador (Player Core 2 pp. 74–75), sem depender do nome do personagem.
+{
+    const as = (instinct, extra, o = {}) => ({ ...party.brukuthur, name: 'Teste', ...o,
+        specials: [...party.brukuthur.specials.filter((x) => x !== 'Giant Instinct'), instinct, ...extra, ...(o.greater ? ['Greater Weapon Specialization'] : [])] })
+    const giant = rage.rageSpec(as('Giant', ['Giant Instinct Resistance: Cold']))
+    eq(JSON.stringify(giant.resist), JSON.stringify({ bludgeoning: 7, cold: 7 }), 'Giant com frio escolhido resiste a frio, não a fogo')
+    ok(giant.titan.damage === 10 && giant.titan.weapons.includes('Greataxe'), 'Todo Giant tem Titan Mauler, com as armas da ficha')
+    const dragon = as('Dragon', ['Dragon Instinct: Mirage'])
+    eq(rage.rageSpec({ ...dragon, level: 1 }).damage, 4, 'Dragon no 1º: +4')
+    eq(rage.rageSpec(dragon).damage, 8, 'Dragon com Weapon Specialization: +8')
+    eq(rage.rageSpec(as('Dragon', [], { greater: true })).damage, 16, 'Dragon com a Greater: +16')
+    eq(JSON.stringify(rage.rageSpec(dragon).resist), JSON.stringify({ piercing: 7, mental: 7 }), 'Dragon: perfurante e o tipo do sopro')
+    eq(rage.rageSpec(as('Fury', [])).damage, 7, 'Fury com Weapon Specialization: +7')
+    eq(rage.rageSpec(as('Dragon', [], { class: 'Fighter' })).damage, 2, 'Fora da classe, "Dragon" não é instinto')
+    const bear = rage.withRage(NO_MODIFIERS, rage.activeRage({ active: true, titan: true }, rage.rageSpec(as('Animal', ['Animal Instinct: Bear']))))
+    const part = (name, agile) => rage.meleeBonusParts(bear, { name, agile })[0].value
+    eq([part('Jaws (Bear)', false), part('Claw (Bear)', true), part('Greataxe', false)].join(), '5,2,2', 'Animal: +5 nas mandíbulas, metade na garra ágil, +2 na arma')
+}
 eq(flatOf(axeStrike, raging(false)), axe.damageBonus + 2, 'Arma Grande guardada: a Fúria volta a +2')
 eq(flatOf(axeStrike, raging(), { mode: 'thrown' }), axe.damageBonus, 'Arremessada não é Golpe corpo a corpo: sem Fúria')
 const agileSword = { ...axe, name: 'Shortsword', extraDamage: [] }
