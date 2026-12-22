@@ -694,6 +694,10 @@ function compileCompanions(state, cls, taken, classChoices, rules, pending, warn
   const animals = [], familiars = [];
   const add = (list, origin) => {
     if (/^additional companion$/i.test(origin.name) ? !list.some((o) => o.ref === origin.ref) : !list.some((o) => o.ref === origin.ref || o.name.toLowerCase() === origin.name.toLowerCase())) list.push(origin);
+    else {
+      const known = list.find((o) => o.name.toLowerCase() === origin.name.toLowerCase());
+      if (known && origin.ref.startsWith("class-choice:")) known.ref = origin.ref;
+    }
   };
   const grant = (kind, origin, type) => {
     if (kind === "animal") return add(animals, origin);
@@ -746,6 +750,14 @@ function compileCompanions(state, cls, taken, classChoices, rules, pending, warn
     r.always = [...new Set(from.flatMap((f) => f.always ?? []))];
     r.freeOne = [...new Set(from.flatMap((f) => f.freeOne ?? []))];
     r.notes = from.flatMap((f) => f.note ?? []);
+    if (classChoices.some((s) => s.type === "druidic-order" && s.chosen && rules.get(s.chosen)?.name === "Spore")) {
+      r.freeOne = ["Fungus"];
+      r.notes.push(tr("Pela ordem Spore, o familiar \xE9 um leshy de fungo.", "The Spore order makes your familiar a fungus leshy."));
+    }
+    if (sources.some((s) => /^leshy familiar secrets$/i.test(s.name))) r.notes.push(tr(
+      "Leshy Familiar Secrets: por dia, mais uma entre Grasping Tendrils, Purify Air e Verdant Burst, fora do limite (Player Core pg. 130). Anote a do dia.",
+      "Leshy Familiar Secrets: each day, one more from Grasping Tendrils, Purify Air, and Verdant Burst, outside the limit (Player Core pg. 130). Note the one for the day."
+    ));
     r.relief = sources.some((s) => /^improved familiar$/i.test(s.name)) ? 2 : 0;
     requirements.push(r);
   }
@@ -780,6 +792,8 @@ function compileCompanions(state, cls, taken, classChoices, rules, pending, warn
       const { limit, required, short } = familiarLimit(r, c);
       const counted = countedAbilities(r, c, (id) => rules.get(id));
       const kept = c.type ? counted : counted.slice(0, limit);
+      const free = r.freeOne.length > 0 && !selected.some(([, v]) => "id" in v && same(r.freeOne, rules.get(v.id)?.name));
+      if (!c.type && free) need(r.freeOne.join(tr(" ou ", " or ")));
       if (!c.type && kept.length < limit) need(tr("Habilidades do familiar", "Familiar abilities"), limit - kept.length);
       if (short) issue(r.key, tr(
         `${rules.get(c.type)?.name ?? c.name} exige ${required} habilidades por dia; este familiar tem ${r.abilities}.`,
@@ -1730,7 +1744,10 @@ var ORDER_SKILLS = {
   wild: "intimidation",
   flame: "acrobatics",
   stone: "crafting",
-  wave: "medicine"
+  wave: "medicine",
+  // Variantes de Leaf com perícia própria (Severed at the Root pg. 72).
+  cultivation: "crafting",
+  spore: "intimidation"
 };
 var subclassSkill = (entry2) => entry2?.type === "druidic-order" ? ORDER_SKILLS[entry2.name.toLowerCase()] : void 0;
 var FEAT_LORES = { "additional lore": { increases: [3, 7, 15] } };
@@ -2503,7 +2520,22 @@ var REPEATABLE_FEATS = /* @__PURE__ */ new Set([
   "weapon proficiency",
   "widespread fascination",
   "wilderness spotter",
-  "witch's armaments"
+  "witch's armaments",
+  // "You can select this feat up to three times" (Skill Mastery, cinco).
+  "specialized companion (druid)",
+  "specialized companion (ranger)",
+  "specialized mount",
+  "specialized megafauna companion",
+  "specialized spirit companion",
+  "skill mastery",
+  "skill mastery (rogue)",
+  "behold, a pale horse",
+  "diabolic usurpation",
+  "archdiabolic usurpation",
+  "seeker of truths",
+  "advanced seeker of truths",
+  "wormskin",
+  "mercy"
 ]);
 
 // src/modules/character-builder/engine/innateSupplement.ts
@@ -2566,13 +2598,24 @@ var INNATE_SUPPLEMENT = {
       "spell-1558",
       "spell-1620"
     ]
-  }]
+  }],
+  // Grown of Oak (Player Core pg. 131): oaken resilience "at will as an innate primal spell with a spell rank one lower
+  // than the highest rank of spells you can cast".
+  "feat-4729": [{ uses: 0, tradition: "primal", spells: ["spell-1617"], slotOffset: -1 }],
+  // Plant Shape (Player Core pg. 133): "If you don't have untamed form, you can cast plant form once per day, heightened to
+  // the same rank as your highest-rank druid spell slot".
+  "feat-4744": [{ uses: 1, tradition: "primal", attribute: "wis", spells: ["spell-1637"], slotOffset: 0, unless: "feat-4713" }],
+  // True Shapeshifter (Player Core pg. 135): "Once per day you can cast nature incarnate, even if you don't have it prepared".
+  "feat-4767": [{ uses: 1, tradition: "primal", attribute: "wis", spells: ["spell-1612"] }]
 };
-var innateGrants = (entry2) => entry2.innate?.length ? entry2.innate : INNATE_SUPPLEMENT[entry2.aon?.id ?? ""];
+var innateGrants = (entry2) => INNATE_SUPPLEMENT[entry2.aon?.id ?? ""] ?? (entry2.innate?.length ? entry2.innate : void 0);
 
 // src/modules/character-builder/engine/prereqs.ts
 var SUBCLASS_WORDS = /^(.+?) (instinct|order|muse|mystery|patron|racket|bloodline|doctrine|style|way|methodology|school|cause|innovation|implement|research field|hunter['’]s edge|edge|conscious mind|subconscious mind|ikon|lesson|practice|hybrid study)$/;
 var RENAMED = { "attack of opportunity": "reactive strike" };
+var ORDER_ALSO = { cultivation: ["leaf"], spore: ["leaf"], untamed: ["wild"], wild: ["untamed"] };
+var orderNames = (name) => [name.toLowerCase(), ...ORDER_ALSO[name.toLowerCase()] ?? []].map((n) => `${n} order`);
+var DRUID_ORDER = /^(animal|cultivation|flame|leaf|spore|stone|storm|untamed|wave|wild) order$/;
 var RANKS = { trained: 1, expert: 2, master: 3, legendary: 4 };
 var RANK_PT = {
   trained: tr("treinado", "trained"),
@@ -2616,6 +2659,12 @@ function splitParts(text) {
 }
 function evalOne(raw, ctx) {
   const text = raw.trim();
+  const only2 = /^\[([A-Za-z]+)\]\s+(.+)$/.exec(text);
+  if (only2) {
+    const inner = evalOne(only2[2], ctx);
+    const mine = ctx.className?.toLowerCase() === only2[1].toLowerCase() || ctx.has.has(`${only2[1].toLowerCase()} dedication`);
+    return mine ? { ...inner, text } : { text, result: "ok" };
+  }
   const lower2 = text.toLowerCase().replace(/\.$/, "");
   if (/^(harmful font or healing font|healing font or harmful font)$/.test(lower2) && ctx.has.has("divine font")) return { text, result: "ok" };
   const alts = /\bor\b/.test(lower2) && !/^(trained|expert|master|legendary) in \w+ or \w+$/.test(lower2) ? lower2.split(/\s*,\s*(?:or\b\s*)?|\s+\bor\b\s*/).map((a) => a.trim().replace(/^or\s+/, "")).filter(Boolean) : [];
@@ -2673,8 +2722,14 @@ function evalOne(raw, ctx) {
   if (ctx.ancestryName && lower2 === ctx.ancestryName.toLowerCase()) return { text, result: "ok" };
   if (/^(you )?(follow|worship) a deity$/.test(lower2)) return ctx.deity ? { text, result: "ok" } : { text, result: "fail", reason: tr("precisa de uma divindade", "needs a deity") };
   if (ctx.has.has(lower2) || RENAMED[lower2] && ctx.has.has(RENAMED[lower2])) return { text, result: "ok" };
+  if (ctx.renamed?.(lower2).some((name) => ctx.has.has(name))) return { text, result: "ok" };
+  if (DRUID_ORDER.test(lower2) && [...ctx.has].some((n) => DRUID_ORDER.test(n))) return { text, result: "fail", reason: tr(`precisa de ${text}`, `needs ${text}`) };
   const sub = SUBCLASS_WORDS.exec(lower2);
-  if (sub && ctx.has.has(sub[1])) return { text, result: "ok" };
+  if (sub && ctx.has.has(sub[1]) && !(sub[2] === "instinct" && ctx.has.has(`${sub[1]} order`))) return { text, result: "ok" };
+  if (sub?.[2] === "instinct" && ctx.className && ctx.className !== "Barbarian" && !ctx.has.has("barbarian dedication")) return { text, result: "fail", reason: tr(`precisa de ${text}`, `needs ${text}`) };
+  const focusSpell = /^_?([^_]+?)_? (?:order|focus) spell$/.exec(lower2);
+  if (focusSpell && ctx.focusSpells?.has(focusSpell[1])) return { text, result: "ok" };
+  if (lower2 === "a familiar" && [...ctx.has].some((n) => familiarSource(n))) return { text, result: "ok" };
   if (lower2 === "focus pool" && ctx.focusPool) return { text, result: "ok" };
   if (/^(low-light vision|darkvision|greater darkvision|scent|tremorsense)$/.test(lower2) && (ctx.senses ?? []).some((s) => s.toLowerCase().startsWith(lower2))) return { text, result: "ok" };
   if (/^(you )?can['’]?t have a (patron )?deity$/.test(lower2)) return ctx.deity ? { text, result: "fail", reason: tr("n\xE3o pode ter divindade", "can't have a deity") } : { text, result: "ok" };
@@ -2736,6 +2791,7 @@ function orphanMessage(key, choice, rules) {
 // src/modules/character-builder/engine/feats.ts
 var BOUNTY_HUNTER_DEDICATION = "feat:feat-6281";
 var MONSTER_HUNTER = "feat:feat-4863";
+var ORDER_EXPLORER = /* @__PURE__ */ new Set(["feat-4718", "feat-319"]);
 var WEAPON_GROUPS = ["axe", "bomb", "bow", "brawling", "club", "crossbow", "dart", "firearm", "flail", "hammer", "knife", "pick", "polearm", "shield", "sling", "spear", "sword"];
 var STAT_SELECTORS = /* @__PURE__ */ new Set(["perception", "fortitude", "reflex", "will"]);
 function numeric(value, level) {
@@ -3016,6 +3072,7 @@ function compileFeats(state, slots, rules, ctx, warnings) {
           const feat = rules.get(chosen);
           const multiclass = (entry2.traits ?? []).some((t) => /^multiclass$/i.test(t)) && (entry2.traits ?? []).some((t) => /^dedication$/i.test(t));
           if (feat) take(feat, key, slotLevel, "child", depth + 1, multiclass && feat.type !== "feat");
+          if (feat && ORDER_EXPLORER.has(entry2.aon?.id)) exploreOrder(feat, key, slotLevel);
         }
         continue;
       }
@@ -3042,9 +3099,14 @@ function compileFeats(state, slots, rules, ctx, warnings) {
       }
       if ((rule.key === "Resistance" || rule.key === "Weakness" || rule.key === "Immunity") && typeof rule.type === "string") {
         const value = rule.key === "Immunity" ? 0 : numeric(rule.value, level);
-        if (value === null) continue;
+        const type = rule.type.replace(/\{item\|flags\.system\.rulesSelections\.([\w-]+)\}/g, (raw, flag) => selections[flag] ?? raw);
+        if (value === null || type.includes("{") || value === 0 && rule.key !== "Immunity") continue;
+        if (type === "custom") {
+          warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref: slot, message: effectMessage(entry2.name, rule.key) });
+          continue;
+        }
         const list = rule.key === "Resistance" ? mods3.resistances : rule.key === "Weakness" ? mods3.weaknesses : mods3.immunities;
-        list.push(rule.key === "Immunity" ? rule.type : `${rule.type} ${value}`);
+        list.push(rule.key === "Immunity" ? type : `${type} ${value}`);
         continue;
       }
       if (rule.key === "FlatModifier" && typeof rule.selector === "string") {
@@ -3075,11 +3137,26 @@ function compileFeats(state, slots, rules, ctx, warnings) {
       if (target && value) upgrade(target, value);
     }
   };
+  const exploreOrder = (order, slot, slotLevel) => {
+    if (taken.some((t) => t.slot !== slot && t.entry.type === order.type && t.entry.name === order.name)) {
+      warnings.push({ code: "ORDER_REPEATED", level: "warn", ref: slot, message: tr(
+        `Order Explorer: voc\xEA j\xE1 \xE9 da ordem ${order.name}; escolha outra (Player Core pg. 129).`,
+        `Order Explorer: you're already in the ${order.name} order; choose another (Player Core pg. 129).`
+      ) });
+      return;
+    }
+    for (const { id } of SUBCLASS_GRANTS[order.id] ?? []) {
+      const feat = rules.get(id);
+      if (!feat) ctx.missing?.add(id);
+      else if (!has.has(feat.name.toLowerCase())) take(feat, `${slot}/grant:${feat.aon.id}`, slotLevel, "granted", 1);
+    }
+  };
   const take = (entry2, slot, slotLevel, kind, depth, limited = false) => {
     const prereq = { result: "ok", parts: [] };
     taken.push({ slot, level: slotLevel, entry: entry2, kind, prereq, ...limited ? { limited: true } : {} });
     has.add(entry2.name.toLowerCase());
     if (entry2.type === "feat") for (const old of entry2.legacyNames ?? []) has.add(old.toLowerCase());
+    if (entry2.type === "druidic-order") for (const order of orderNames(entry2.name)) has.add(order);
     apply(entry2, slot, slotLevel, depth, limited);
   };
   for (const award of ctx.awarded) if (award.level <= level) take(award.entry, `awarded:${award.entry.aon.id}`, award.level, "granted", 0);
@@ -5790,6 +5867,8 @@ var EXTRA_GRANTS = {
   "feat-2070": { choice: [spell(662), spell(664)] },
   // Runelord (Rival Academies pg. 114): Personal Runewell é a avançada; a inicial vem do pecado (`arcaneSchool.ts`).
   "arcane-school-25": { advanced: [spell(2325)] },
+  // Advanced Elemental Spell (Secrets of Magic pg. 199): só a da ordem de quem o pega (`ELEMENTAL_ORDER`).
+  "feat-2976": {},
   // Cathartic Focus Spell (Secrets of Magic pg. 195): a da emoção escolhida na dedicação, que o motor não guarda.
   "feat-2965": { choice: [1818, 1836, 1832, 1824, 1794, 1806, 1800, 1826, 1786, 1808].map(spell) }
 };
@@ -5884,6 +5963,13 @@ var WARDEN = [
   [5, [1872, 1873, 1935, 1936, 1937]]
 ];
 var WARDEN_FEATS = { "feat-4862": 1, "feat-4870": 2, "feat-4878": 3, "feat-4890": 5 };
+var ELEMENTAL_ORDER = {
+  "druidic-order-5": spell(1052),
+  "druidic-order-6": spell(1057),
+  "druidic-order-3": spell(1054),
+  "druidic-order-10": spell(1054),
+  "druidic-order-7": spell(1055)
+};
 var initialsOf = (type, except, remaster) => Object.keys({ ...FOCUS_GRANTS, ...EXTRA_GRANTS }).filter((id) => typeOfAon(id) === type && !except.includes(id) && remaster(`${type}:${id}`)).flatMap((id) => grantOf(id)?.initial ?? []);
 var isAdvancedDomain = (aon) => aon in ADVANCED_DOMAIN;
 function focusOptions(aon, ctx, have) {
@@ -5900,6 +5986,7 @@ function focusOptions(aon, ctx, have) {
     return { options: fresh(WARDEN.filter(([rank]) => rank <= top).reverse().flatMap(([, ids]) => ids.map(spell))) };
   }
   if (aon === "feat-4726") return ctx.orders.length ? { options: fresh(ctx.orders.flatMap((id) => grantOf(id)?.initial ?? [])), auto: true } : { options: fresh(initialsOf("druidic-order", ctx.subclasses, ctx.remaster)) };
+  if (aon === "feat-2976") return { options: fresh([...ctx.subclasses, ...ctx.dedication, ...ctx.orders].flatMap((id) => ELEMENTAL_ORDER[id] ?? [])), auto: true };
   if (aon === "feat-9287") return { options: fresh(initialsOf("hybrid-study", [], ctx.remaster)) };
   if (aon === "feat-9097") return { options: fresh(initialsOf("grim-fascination", ctx.subclasses, ctx.remaster)) };
   return null;
@@ -5942,6 +6029,10 @@ var REPERTOIRE_NOTE = {
   oracle: tr("O mist\xE9rio soma magias ao repert\xF3rio, fora desta conta (Player Core 2 pg. 134).", "Your mystery adds spells to the repertoire, outside this count (Player Core 2 pg. 134).")
 };
 var GIFTS_IN_TABLE = /* @__PURE__ */ new Set(["sorcerer"]);
+var LIST_ADDITIONS = {
+  "feat-4735": ["spell:spell-1568", "spell:spell-1569", "spell:spell-1570"],
+  "feat-8421": ["spell:spell-1655"]
+};
 var TRADITION_LIST = {
   arcane: tr("Lista arcana", "Arcane list"),
   divine: tr("Lista divina", "Divine list"),
@@ -6303,6 +6394,8 @@ function compileCasters(state, cls, ctx, pending, warnings, used) {
       ) });
     }
   }
+  const added = (ctx.taken ?? []).filter((e) => LIST_ADDITIONS[e.aon?.id ?? ""] && e.traits?.includes(cls.name));
+  accessible.push(...added.flatMap((e) => LIST_ADDITIONS[e.aon.id]));
   if (restricted) for (const [r, count] of restricted.perDay.entries()) perDay[r] += count;
   for (const id of new Set((ctx.taken ?? []).map((e) => e.aon?.id ?? ""))) {
     const [rank, extra] = FEAT_SLOTS[id] ?? [];
@@ -6329,7 +6422,8 @@ function compileCasters(state, cls, ctx, pending, warnings, used) {
     ...granted.length ? { granted } : {},
     restricted,
     accessible,
-    patronChoice
+    patronChoice,
+    ...added.length ? { accessFrom: added.map((e) => e.name).join(", ") } : {}
   };
   const signatureFeature = cls.class?.features?.find((f) => /signature spells/i.test(f.name));
   const signatureLevel = signatureFeature?.level ?? 3;
@@ -6910,6 +7004,7 @@ function compileInnate(sources, state, ctx, pending, warnings, used, missing) {
     const byTradition = /* @__PURE__ */ new Map();
     grants.forEach((grant, g) => {
       if (grant.minLevel !== void 0 && ctx.level < grant.minLevel) return;
+      if (grant.unless && sources.some((s) => s.entry.aon?.id === grant.unless)) return;
       const base2 = `${entry2.id}:${g}`;
       let tradition = grant.tradition ?? grant.list?.tradition ?? null;
       let traditionChoice;
@@ -6999,6 +7094,7 @@ function compileInnate(sources, state, ctx, pending, warnings, used, missing) {
           if (h.level !== void 0 && ctx.level >= h.level) r = Math.max(r, h.rank);
           if (h.skill && h.skillRank !== void 0 && ctx.skillRank(h.skill) >= h.skillRank) r = Math.max(r, h.rank);
         }
+        if (grant.slotOffset !== void 0) r = Math.max(r, (ctx.topRank ?? 0) + grant.slotOffset);
         caster.spells.push({ id: spell2.id, rank: r, uses: grant.uses });
       }
     });
@@ -8226,10 +8322,13 @@ function compileSnapshot(state, baseCtx) {
       const c2 = state.choices[key];
       return { key, level: at, entry: c2 && "id" in c2 ? rules.get(c2.id) : void 0 };
     }),
-    // A ordem que a Druid Dedication escolhe (filha do slot) treina a perícia dela.
+    // A ordem que a Druid Dedication escolhe (filha do slot) treina a perícia dela. A de Order Explorer não: "You don't
+    // gain any of the other benefits of the order you chose" (Player Core pg. 129).
     ...slots.flatMap(({ key, level: at }) => Object.entries(state.choices).flatMap(([k, c2]) => {
       const e = k.startsWith(`${key}/choice:`) && "id" in c2 ? rules.get(c2.id) : void 0;
-      return e && subclassSkill(e) ? [{ key: k, level: at, entry: e }] : [];
+      const parent = state.choices[k.slice(0, k.lastIndexOf("/choice:"))];
+      const dedication = parent && "id" in parent && rules.get(parent.id)?.traits?.some((t) => /^dedication$/i.test(t));
+      return e && dedication && subclassSkill(e) ? [{ key: k, level: at, entry: e }] : [];
     }))
   ];
   const featTrained = sources.flatMap(({ key, level: at, entry: entry2 }) => {
@@ -8271,6 +8370,7 @@ function compileSnapshot(state, baseCtx) {
     heritageName: heritage?.name,
     has,
     known: (name) => !!rules.byName(name, "feat") || [...c?.features ?? [], ...baseClass?.class?.features ?? []].some((f) => f.name.toLowerCase() === name),
+    renamed: (name) => rules.named(name).flatMap((e) => e.type === "feat" ? [e.name.toLowerCase()] : []),
     skillRank: (s) => skills.result.rank[s],
     loreRank: (l) => skills.result.lores.find((x) => x.key === `lore:${l.replace(/\s+/g, "-")}`)?.rank ?? 0,
     stat: { perception: proficiency.perception, fortitude: proficiency.fortitude, reflex: proficiency.reflex, will: proficiency.will },
@@ -8415,6 +8515,7 @@ function compileSnapshot(state, baseCtx) {
   const ancestryLanguages = ancestry?.ancestry?.languages ?? [];
   const extraLanguages = [];
   if (archetypeId === RUNELORD) extraLanguages.push("Thassilonian");
+  if ((c?.features ?? []).some((f) => /^wildsong$/i.test(f.name) && f.level <= level)) extraLanguages.push("Wildsong");
   for (const t of feats.taken) {
     const l = LANGUAGE_GRANTS[t.entry.name.toLowerCase()];
     if (l) extraLanguages.push(l);
@@ -8765,7 +8866,8 @@ function compileSnapshot(state, baseCtx) {
       skillRank: (s) => skills.result.rank[s] ?? 0,
       spells: (id) => rules.get(id),
       castingAttribute: casters[0]?.attribute ?? null,
-      spellRank: Math.max(proficiency.spell, ...casters.map((x) => x.rank))
+      spellRank: Math.max(proficiency.spell, ...casters.map((x) => x.rank)),
+      topRank: Math.max(0, ...casters.flatMap((x) => x.perDay.map((n, rank) => n > 0 ? rank : 0)))
     },
     pending,
     warnings,
@@ -8869,6 +8971,7 @@ function compileSnapshot(state, baseCtx) {
     prereq: {
       ...prereqContext(),
       focusPool: focus.points > 0,
+      focusSpells: new Set(focus.spells.map((s) => s.name.toLowerCase())),
       proficiency: { ...proficiency.attacks, ...proficiency.defenses },
       casting: { any: casters.length > 0, slots: casters.some((x) => x.perDay.slice(1).some((n) => n > 0)), classFeature: casters.some((x) => x.key === "class") },
       senses: [...ancestry?.ancestry?.senses ?? [], ...heritage?.ancestry?.senses ?? [], ...feats.mods.senses]
