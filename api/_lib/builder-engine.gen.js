@@ -358,6 +358,337 @@ function rageSummary(instinct, choices, ctx) {
 }
 var RETYPES_RAGE = /* @__PURE__ */ new Set(["dragon", "elemental", "spirit", "decay"]);
 
+// src/modules/character-builder/engine/itemPredicate.ts
+var itemSlug = (value) => value.normalize("NFKD").replace(new RegExp("\\p{M}", "gu"), "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+function facts(entry2) {
+  const w = entry2.item?.weapon;
+  const traits = (entry2.traits ?? []).map(itemSlug);
+  const range = typeof w?.range === "number" ? w.range : 0;
+  return {
+    level: entry2.level ?? 0,
+    type: entry2.type,
+    traits,
+    rarity: (entry2.rarity ?? "common").toLowerCase(),
+    group: w?.group ? itemSlug(w.group) : void 0,
+    base: itemSlug(entry2.name),
+    damage: w?.damageType ? itemSlug(w.damageType) : void 0,
+    hands: String(entry2.item?.hands ?? ""),
+    range,
+    // Arma ou escudo base não tem runa nem traço mágico; os específicos têm nível ou o traço.
+    magical: traits.includes("magical") || !/^base /i.test(entry2.item?.subcategory ?? "base ")
+  };
+}
+function term(f, t) {
+  const [, ...parts] = t.split(":");
+  const [kind, ...rest] = parts;
+  const value = rest.join(":");
+  switch (kind) {
+    case "category":
+      return f.category === void 0 || f.category === value;
+    case "id":
+      return f.category === void 0;
+    case "level":
+      return f.level === Number(value);
+    case "melee":
+      return f.type === "weapon" && !f.range;
+    case "ranged":
+      return f.range > 0;
+    case "magical":
+      return f.magical;
+    case "trait":
+      return f.traits.includes(value);
+    case "group":
+      return f.group === value;
+    case "base":
+      return f.base === value;
+    case "rarity":
+      return f.rarity === value;
+    case "type":
+      return f.type === value;
+    case "damage":
+      return rest[0] === "type" && f.damage === rest[1];
+    case "usage":
+      return rest[0] === "hands" && f.hands === rest[1];
+    default:
+      return true;
+  }
+}
+function holds(f, p) {
+  if (typeof p === "string") return p.startsWith("item:") ? term(f, p) : true;
+  if (!p || typeof p !== "object") return true;
+  const o = p;
+  if ("not" in o) return !holds(f, o.not);
+  if (Array.isArray(o.nor)) return !o.nor.some((x) => holds(f, x));
+  if (Array.isArray(o.or)) return o.or.some((x) => holds(f, x));
+  if (Array.isArray(o.and)) return o.and.every((x) => holds(f, x));
+  if (Array.isArray(o.gte) && o.gte[0] === "item:range-increment") return f.range >= Number(o.gte[1]);
+  return true;
+}
+function itemMatches(entry2, filter) {
+  if (entry2.type !== filter.itemType) return false;
+  const f = facts(entry2);
+  return filter.terms.every((p) => holds(f, p));
+}
+function weaponFits(entry2, definition) {
+  if (!Array.isArray(definition) || !definition.length) return false;
+  const w = entry2.item?.weapon;
+  const f = { ...facts(entry2), category: (w?.category ?? "simple").toLowerCase(), traits: [...entry2.traits ?? [], ...w?.traitsRaw ?? []].map(itemSlug) };
+  return definition.every((p) => holds(f, p));
+}
+var grantInventoryKey = (choiceKey2) => `grant:${choiceKey2.toLowerCase().replace(/[^a-z0-9:_-]+/g, ":")}`.slice(0, 60);
+
+// src/modules/character-builder/engine/inventor.ts
+var SUIT_KEY = "class-choice:feature-innovation-suit";
+var INNOVATION_WEAPON_KEY = "class-choice:feature-innovation-weapon";
+var BOOST_WEAPON_KEY = "class-choice:feature-boost-weapon";
+var MANIFOLD = "feat:feat-3066";
+var SUIT_ARMOR = {
+  power: { name: "Power Suit", bulk: 2, armor: { ac: 5, dexCap: 1, checkPenalty: -2, speedPenalty: -5, strength: 3, category: "Medium", group: "Composite" } },
+  subterfuge: { name: "Subterfuge Suit", bulk: 1, armor: { ac: 2, dexCap: 4, checkPenalty: -1, speedPenalty: 0, strength: 0, category: "Medium", group: "Composite" } }
+};
+var SUIT_ITEM = /^custom:(power|subterfuge)-suit$/;
+var SUIT_ROW = grantInventoryKey(SUIT_KEY);
+function suitEntry(item, heavy = false) {
+  const kind = SUIT_ITEM.exec(item)?.[1];
+  if (!kind) return null;
+  const base2 = SUIT_ARMOR[kind];
+  const plated = heavy && kind === "power";
+  return {
+    id: item,
+    name: base2.name,
+    type: "armor",
+    level: 0,
+    rarity: "common",
+    source: { id: "source:source-98", page: 16 },
+    aon: { id: "innovation-1", url: "/Innovations.aspx?ID=1" },
+    remaster: true,
+    ...plated ? { traits: ["Bulwark", "Entrench Melee", "Entrench Ranged"] } : {},
+    item: {
+      category: "Armor",
+      subcategory: "Base Armor",
+      bulk: plated ? 3 : base2.bulk,
+      armor: plated ? { ...base2.armor, speedPenalty: -10, category: "Heavy", group: "Plate" } : base2.armor
+    }
+  };
+}
+var low = (w) => (w.traitsRaw ?? []).map((t) => t.toLowerCase().replace(/\s+/g, " "));
+var isRanged = (w) => !!w.range && !low(w).some((t) => /^thrown \d/.test(t));
+function innovationWeapons(inventory, rules, meleeOnly = false) {
+  return inventory.flatMap((inv) => {
+    const entry2 = rules.get(inv.item);
+    const w = entry2?.item?.weapon;
+    if (!entry2 || !w || !["simple", "martial", "advanced"].includes((w.category ?? "").toLowerCase())) return [];
+    if (meleeOnly ? isRanged(w) : (entry2.level ?? 0) > 0) return [];
+    return [{ key: inv.key, name: inv.customName ?? entry2.name, entry: entry2 }];
+  });
+}
+function modificationFits(value, only2, host, owned) {
+  const needs = MODIFICATION_NEEDS[value];
+  if (needs && !needs.some((n) => owned.has(n))) return false;
+  if (only2 === "power" || only2 === "subterfuge") return !host.suit || host.suit === only2;
+  const w = host.weapon?.item?.weapon;
+  if (!w) return true;
+  const advanced = /^advanced$/i.test(w.category ?? "");
+  if (value === "advanced-design") return advanced;
+  if (advanced && WEAPON_INITIAL.has(value)) return false;
+  const traits = low(w);
+  const has = (re) => traits.some((t) => re.test(t));
+  const oneHand = /^1\+?$/.test(String(host.weapon?.item?.hands ?? ""));
+  switch (only2) {
+    case "ranged":
+      return isRanged(w);
+    case "melee":
+      return !isRanged(w);
+    case "simple":
+      return /^simple$/i.test(w.category ?? "");
+    case "thrown":
+      return has(/^thrown/);
+    case "light-onehand":
+      return oneHand && !isRanged(w) && !has(/^(agile|attached|free-hand)/);
+    case "onehand":
+      return oneHand && !has(/^(two-hand|fatal aim)/) && !owned.has("dynamic-weighting");
+    default:
+      return true;
+  }
+}
+var WEAPON_INITIAL = /* @__PURE__ */ new Set([
+  "blunt-shot",
+  "complex-simplicity",
+  "dynamic-weighting",
+  "entangling-form",
+  "hampering-spikes",
+  "hefty-composition",
+  "modular-head",
+  "pacification-tools",
+  "razor-prongs",
+  "segmented-frame"
+]);
+var MODIFICATION_NEEDS = {
+  "hyper-boosters": ["speed-boosters"],
+  "energy-barrier": ["harmonic-oscillator", "metallic-reactance", "phlogistonic-regulator"],
+  "incredible-resistance": ["dense-plating", "layered-mesh", "tensile-absorption"],
+  "physical-protections": ["dense-plating", "layered-mesh", "tensile-absorption"]
+};
+var WEAPON_TRAITS = {
+  "blunt-shot": ["Concussive", "Ranged Trip"],
+  "entangling-form": ["Disarm", "Grapple", "Trip"],
+  "hampering-spikes": ["Hampering", "Trip", "Versatile P"],
+  "hefty-composition": ["Shove", "Razing", "Versatile B"],
+  "modular-head": ["Modular B, P, or S"],
+  "pacification-tools": ["Disarm", "Hampering", "Nonlethal"],
+  "razor-prongs": ["Tearing", "Trip", "Versatile S"],
+  "segmented-frame": ["Modular B, P, or S"],
+  "dynamic-weighting": ["Versatile B"],
+  "advanced-rangefinder": ["Backstabber"],
+  "aerodynamic-construction": ["Sweep", "Versatile S"],
+  "inconspicuous-appearance": ["Backstabber", "Versatile P"],
+  "integrated-gauntlet": ["Free-Hand"],
+  "rope-shot": ["Climbing", "Ranged Trip"],
+  "tangle-line": ["Parry", "Ranged Trip", "Tethered"],
+  "attack-refiner": ["Backswing", "Forceful"],
+  "extensible-weapon": ["Reach"],
+  "momentum-enhancer": ["Agile"]
+};
+var step = (die, by = 1) => `d${Math.min(12, Number(die.replace(/^\d*d/i, "")) + 2 * by)}`;
+function tuneWeapon(entry2, mods3) {
+  const w = entry2.item.weapon;
+  let traits = [...w.traitsRaw ?? []];
+  const clash = [];
+  const add = (t) => {
+    const same2 = traits.some((x) => x.toLowerCase() === t.toLowerCase()) || t === `Versatile ${(w.damageType ?? "").charAt(0).toUpperCase()}`;
+    if (!same2) traits.push(t);
+    else if (/^versatile/i.test(t)) clash.push(t);
+  };
+  const thrown = low(w).some((t) => t.startsWith("thrown"));
+  for (const m of mods3) {
+    for (const t of WEAPON_TRAITS[m] ?? []) add(t);
+    if (m === "dynamic-weighting") add(`Two-Hand ${step(w.die ?? "d4")}`);
+    if (thrown && (m === "dynamic-weighting" || m === "rope-shot")) add("Tethered");
+    if (m === "inconspicuous-appearance" && entry2.item?.bulk === "L") add("Concealable");
+    if (m === "deadly-strike") {
+      const deadly = traits.find((t) => /^deadly/i.test(t));
+      if (deadly) traits = traits.map((t) => t === deadly ? `Deadly ${step(/d\d+/i.exec(t)?.[0] ?? "d4", 2)}` : t);
+      else add("Deadly d8");
+    }
+  }
+  let range = w.range;
+  if (range && mods3.includes("advanced-rangefinder")) range += 20;
+  if (mods3.includes("omnirange-stabilizers")) {
+    if (traits.some((t) => /^volley/i.test(t))) traits = traits.filter((t) => !/^volley/i.test(t));
+    else if (range) range += Math.max(50, w.range ?? 0);
+  }
+  const bigger = mods3.includes("complex-simplicity") || mods3.includes("enhanced-damage");
+  return { weapon: { ...w, range, traitsRaw: traits, die: bigger ? step(w.die ?? "d4") : w.die }, clash };
+}
+var BOOST_DAMAGE = { chill: "Cold", ignition: "Fire", jolt: "Electricity", momentum: "Bludgeoning", saws: "Slashing", spike: "Piercing", vitriol: "Acid" };
+function manifoldPick(choices) {
+  for (const [key, c] of Object.entries(choices)) {
+    const parent = /^(.+)\/choice:modification$/.exec(key)?.[1];
+    const feat = parent ? choices[parent] : void 0;
+    if (feat && "id" in feat && feat.id === MANIFOLD && "value" in c) return c.value.split("Item.").pop().toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  }
+  return void 0;
+}
+function suitResistances(mods3, level, body) {
+  const half = Math.floor(level / 2);
+  const has = (m) => mods3.includes(m);
+  const best = /* @__PURE__ */ new Map();
+  const put = (types, value) => {
+    for (const t of types) if (value > (best.get(t) ?? 0)) best.set(t, value);
+  };
+  const initial = {
+    "harmonic-oscillator": [["force", "sonic"], 3],
+    "metallic-reactance": [["acid", "electricity"], 3],
+    "phlogistonic-regulator": [["cold", "fire"], 0],
+    "otherworldly-protection": [[body.voidHealing ? "vitality" : "void", "spirit", ...body.sanctification ? [body.sanctification === "holy" ? "unholy" : "holy"] : []], 3]
+  };
+  let enhanced = has("enhanced-resistance");
+  for (const m of mods3) {
+    if (!initial[m]) continue;
+    put(initial[m][0], initial[m][1] + (enhanced ? level : half));
+    enhanced = false;
+  }
+  let incredible = has("incredible-resistance");
+  for (const [m, type] of [["dense-plating", "slashing"], ["layered-mesh", "piercing"], ["tensile-absorption", "bludgeoning"]]) {
+    if (!has(m)) continue;
+    put([type], incredible ? level : half);
+    incredible = false;
+  }
+  if (has("energy-barrier")) put(["acid", "cold", "electricity", "fire", "force", "sonic", "vitality", "void"], 2 + half);
+  if (has("physical-protections")) put(["physical", "bleed"], half);
+  if (has("perfect-fortification")) put(["precision"], 2 + half);
+  return [...best].map(([type, value]) => `${type} ${value}`);
+}
+var suitSpeed = (mods3) => mods3.includes("hyper-boosters") ? 10 : mods3.includes("speed-boosters") ? 5 : 0;
+function weaponNote(name, entry2, mods3) {
+  const { weapon, clash } = tuneWeapon(entry2, mods3);
+  const before = new Set((entry2.item?.weapon?.traitsRaw ?? []).map((t) => t.toLowerCase()));
+  const added = (weapon.traitsRaw ?? []).filter((t) => !before.has(t.toLowerCase()));
+  return [
+    added.length ? tr(
+      `${name}: a inova\xE7\xE3o ganha ${added.join(", ")} (Guns & Gears Remastered pp. 17\u201320). A Ficha l\xEA os tra\xE7os da arma base; anote estes.`,
+      `${name}: the innovation gains ${added.join(", ")} (Guns & Gears Remastered pp. 17\u201320). The Sheet reads the base weapon's traits; note these.`
+    ) : "",
+    mods3.includes("complex-simplicity") ? tr("Complex Simplicity d\xE1 ainda dois tra\xE7os \xE0 escolha: versatile B, P ou S, ou razing.", "Complex Simplicity also grants two traits of your choice: versatile B, P or S, or razing.") : "",
+    clash.length ? tr(`A arma j\xE1 causa esse dano (${clash.join(", ")}): escolha outro tipo para o Versatile.`, `The weapon already deals that damage (${clash.join(", ")}): choose another type for Versatile.`) : ""
+  ].filter(Boolean).join(" ");
+}
+var gadgetFormulas = (has, crafting) => has.has("gadget specialist") ? 3 * Math.max(1, crafting - 1) : 0;
+var gadgetsPerDay = (crafting, ubiquitous) => Math.max(2, crafting) + 2 * ubiquitous;
+var PERSISTENT_BOOST = "feat:feat-3083";
+var UBIQUITOUS = "feat:feat-3068";
+var VISUAL_FIDELITY = "feat:feat-3063";
+var ARMOR_SPEEDS = { "feat:feat-3056": "swim", "feat:feat-3080": "fly" };
+var UNDEAD_DEDICATION = /^(ghost|ghoul|lich|mummy|vampire|zombie) dedication$/i;
+function innovationGear({ innovation, featureChoices: featureChoices2, level, choices, manifold, persistent }) {
+  const kind = { Armor: "armor", Weapon: "weapon", "Light Mortar": "mortar" }[innovation ?? ""];
+  if (!kind) return void 0;
+  const now = featureChoices2.filter((f) => f.level <= level && f.chosen);
+  const pick = (key) => now.find((f) => f.key === key)?.chosen;
+  const extra = manifold ? manifoldPick(choices) : void 0;
+  const type = BOOST_DAMAGE[pick("class-choice:feature-offensive-boost") ?? ""];
+  return {
+    kind,
+    mods: [...now.filter((f) => f.key.startsWith("class-choice:feature-modification-")).map((f) => f.chosen), ...extra ? [extra] : []],
+    key: kind === "armor" ? pick(SUIT_KEY) ? SUIT_ROW : void 0 : kind === "weapon" ? pick(INNOVATION_WEAPON_KEY) : void 0,
+    // Persistent Boost (pg. 31): "that foe also takes 1d8 persistent damage of the same damage type".
+    boost: type ? [`1d6 ${type}`, ...persistent ? [`1d8 persistent ${type}`] : []] : [],
+    boostWeapon: pick(BOOST_WEAPON_KEY)
+  };
+}
+function innovationNotes({ innovation, suited, row, weapon, has, crafting, ubiquitous, formulas, choices }) {
+  const out = [];
+  const effect = (ref, message) => out.push({ code: "UNSUPPORTED_EFFECT", ref, message });
+  if (innovation?.kind === "armor" && innovation.key && !row) out.push({ code: "ITEM_CHOICE_MISSING", ref: SUIT_KEY, message: tr(
+    "O traje da inova\xE7\xE3o n\xE3o est\xE1 no Equipamento; escolha-o de novo na aba Classe para adicion\xE1-lo.",
+    "Your innovation suit is not in Equipment; choose it again in the Class tab to add it."
+  ) });
+  else if (innovation?.kind === "armor" && innovation.key && !suited) effect(SUIT_KEY, tr(
+    "O traje da inova\xE7\xE3o n\xE3o \xE9 a armadura vestida: as modifica\xE7\xF5es dele n\xE3o entram nos n\xFAmeros.",
+    "Your innovation suit is not the armor you are wearing: its modifications are not in the numbers."
+  ));
+  if (innovation?.kind === "weapon" && !innovation.key) effect("equipment", tr(
+    "Inova\xE7\xE3o de arma: ponha a arma (n\xEDvel 0) no Equipamento e marque-a na aba Classe, para as modifica\xE7\xF5es e o Offensive Boost entrarem no golpe (Guns & Gears Remastered pg. 17).",
+    "Weapon innovation: add the weapon (level 0) to Equipment and mark it in the Class tab, so its modifications and Offensive Boost apply to the Strike (Guns & Gears Remastered pg. 17)."
+  ));
+  if (innovation?.kind === "weapon" && row && weapon?.item?.weapon) {
+    const note = weaponNote(row.customName ?? weapon.name, weapon, innovation.mods);
+    if (note) effect(INNOVATION_WEAPON_KEY, note);
+  }
+  const need = gadgetFormulas(has, crafting);
+  if (need) effect("equipment", tr(
+    `Gadget Specialist: ${gadgetsPerDay(crafting, ubiquitous)} gadgets tempor\xE1rios por dia. O talento d\xE1 ${need} f\xF3rmulas de gadget, e h\xE1 ${formulas} no livro de f\xF3rmulas (Guns & Gears Remastered pg. 26).`,
+    `Gadget Specialist: ${gadgetsPerDay(crafting, ubiquitous)} temporary gadgets per day. The feat grants ${need} gadget formulas, and there are ${formulas} in the formula book (Guns & Gears Remastered pg. 26).`
+  ));
+  const modulated = Object.entries(choices).flatMap(([key, c]) => /\/choice:boostModulation(First|Second)$/.test(key) && "value" in c ? [c.value] : []);
+  const main = innovation?.boost[0]?.split(" ")[1].toLowerCase();
+  if (has.has("boost modulation") && (/* @__PURE__ */ new Set([...modulated, ...main ? [main] : []])).size < modulated.length + (main ? 1 : 0)) out.push({ code: "DUPLICATE_FEAT", ref: "class", message: tr(
+    "Boost Modulation: escolha dois impulsos diferentes entre si e do seu Offensive Boost.",
+    "Boost Modulation: choose two boosts different from each other and from your Offensive Boost."
+  ) });
+  return out;
+}
+
 // src/modules/character-builder/engine/featureChoices.ts
 var valueOf3 = (choices, key) => {
   const raw = choices[key];
@@ -385,11 +716,12 @@ var RESTRICTION = {
   melee: tr("s\xF3 corpo a corpo", "melee only"),
   simple: tr("s\xF3 arma simples", "simple weapon only"),
   onehand: tr("s\xF3 arma de uma m\xE3o", "one-handed weapon only"),
+  "light-onehand": tr("s\xF3 corpo a corpo de uma m\xE3o", "one-handed melee only"),
   thrown: tr("s\xF3 de arremesso", "thrown only")
 };
 var mods = (...list) => list.map((m) => {
-  const [name, only2] = typeof m === "string" ? [m, ""] : m;
-  return { value: slugOf2(name), name, label: only2 ? `${name} (${RESTRICTION[only2]})` : name };
+  const [name, only2] = typeof m === "string" ? [m, void 0] : m;
+  return { value: slugOf2(name), name, label: only2 ? `${name} (${RESTRICTION[only2]})` : name, ...only2 ? { only: only2 } : {} };
 });
 var MODIFICATIONS = {
   Armor: {
@@ -401,7 +733,7 @@ var MODIFICATIONS = {
     initial: mods(
       ["Blunt Shot", "ranged"],
       ["Complex Simplicity", "simple"],
-      ["Dynamic Weighting", "onehand"],
+      ["Dynamic Weighting", "light-onehand"],
       ["Entangling Form", "melee"],
       ["Hampering Spikes", "melee"],
       ["Hefty Composition", "melee"],
@@ -432,6 +764,15 @@ var OFFENSIVE_BOOSTS = [
 var innovationOf = (choices, rules) => {
   const raw = choices["class-choice:innovation"];
   return raw && "id" in raw ? rules.get(raw.id) : void 0;
+};
+var SUITS = [
+  { value: "power", name: "Power Suit", label: "Power Suit", hint: tr("CA +5, DES m\xE1x. +1, testes \u22122, \u22125 p\xE9s, For\xE7a +3, Volume 2.", "AC +5, Dex cap +1, check \u22122, \u22125 feet, Strength +3, Bulk 2.") },
+  { value: "subterfuge", name: "Subterfuge Suit", label: "Subterfuge Suit", hint: tr("CA +2, DES m\xE1x. +4, testes \u22121, sem penalidade de Deslocamento, Volume 1.", "AC +2, Dex cap +4, check \u22121, no Speed penalty, Bulk 1.") }
+];
+var hostOf = (choices, rules, inventory) => {
+  const kind = innovationOf(choices, rules)?.name;
+  const key = valueOf3(choices, INNOVATION_WEAPON_KEY);
+  return { suit: kind === "Armor" ? valueOf3(choices, SUIT_KEY) : void 0, weapon: kind === "Weapon" ? innovationWeapons(inventory, rules).find((w) => w.key === key)?.entry : void 0 };
 };
 var MODIFICATION_KEYS = [["initial", "class-choice:feature-modification-initial"], ["breakthrough", "class-choice:feature-modification-breakthrough"], ["revolutionary", "class-choice:feature-modification-revolutionary"]];
 var JUNCTIONS = [
@@ -477,7 +818,7 @@ function elementSlots(cls, choices, options) {
     ...thresholds(cls).filter((l) => valueOf3(choices, thresholdKey(l)) === "fork").map((l) => slot(l, l))
   ];
 }
-function featureChoices({ cls, choices, classChoices, rules }) {
+function featureChoices({ cls, choices, classChoices, rules, inventory = [] }) {
   if (!cls) return [];
   const out = [];
   const feature = (re) => (cls.class?.features ?? []).find((f) => re.test(f.name));
@@ -511,17 +852,29 @@ function featureChoices({ cls, choices, classChoices, rules }) {
     const own = MODIFICATIONS[innovation?.name ?? ""];
     if (own) {
       const read = { name: innovation.name, id: innovation.id };
-      const taken = MODIFICATION_KEYS.map(([, key]) => valueOf3(choices, key));
-      const [first, second] = taken;
-      add(/^innovation$/i, MODIFICATION_KEYS[0][1], own.initial, { label: tr("Modifica\xE7\xE3o inicial", "Initial modification"), read });
-      add(/^breakthrough innovation$/i, MODIFICATION_KEYS[1][1], without([...own.breakthrough, ...own.initial], [first]), { label: tr("Modifica\xE7\xE3o de avan\xE7o", "Breakthrough modification"), read });
+      const manifold = manifoldPick(choices);
+      const host = hostOf(choices, rules, inventory);
+      const tier = (at, options) => {
+        const others = [...MODIFICATION_KEYS.filter((_, i) => i !== at).map(([, key]) => valueOf3(choices, key)), manifold];
+        const owned = new Set(others.filter((v) => !!v));
+        const below = [...MODIFICATION_KEYS.slice(0, at).map(([, key]) => valueOf3(choices, key)), ...at ? [manifold] : []];
+        return without(options, below).filter((o) => modificationFits(o.value, o.only, host, owned));
+      };
+      if (innovation.name === "Armor") add(/^innovation$/i, SUIT_KEY, SUITS, { label: tr("Traje da inova\xE7\xE3o", "Innovation suit"), read });
+      if (innovation.name === "Weapon") {
+        const weapons = innovationWeapons(inventory, rules).map((w) => ({ value: w.key, name: `Innovation: ${w.name}`, label: w.name }));
+        add(/^innovation$/i, INNOVATION_WEAPON_KEY, weapons, { label: tr("Arma que \xE9 a inova\xE7\xE3o", "Weapon that is your innovation"), read });
+      }
+      add(/^innovation$/i, MODIFICATION_KEYS[0][1], tier(0, own.initial), { label: tr("Modifica\xE7\xE3o inicial", "Initial modification"), read });
+      add(/^breakthrough innovation$/i, MODIFICATION_KEYS[1][1], tier(1, [...own.breakthrough, ...own.initial]), { label: tr("Modifica\xE7\xE3o de avan\xE7o", "Breakthrough modification"), read });
       add(
         /^revolutionary innovation$/i,
         MODIFICATION_KEYS[2][1],
-        without([...own.revolutionary, ...own.breakthrough, ...own.initial], [first, second]),
+        tier(2, [...own.revolutionary, ...own.breakthrough, ...own.initial]),
         { label: tr("Modifica\xE7\xE3o revolucion\xE1ria", "Revolutionary modification"), read }
       );
-      if (innovation.name !== "Light Mortar") add(/^offensive boost$/i, "class-choice:feature-offensive-boost", OFFENSIVE_BOOSTS);
+      add(/^offensive boost$/i, "class-choice:feature-offensive-boost", OFFENSIVE_BOOSTS);
+      if (innovation.name === "Armor") add(/^offensive boost$/i, BOOST_WEAPON_KEY, innovationWeapons(inventory, rules, true).map((w) => ({ value: w.key, name: `Offensive Boost: ${w.name}`, label: w.name })), { label: tr("Arma com o Offensive Boost", "Weapon with the Offensive Boost") });
     }
   }
   if (cls.name === "Kineticist") {
@@ -602,7 +955,7 @@ var FAVORED_TERRAINS = listed(
   ["Underground", tr("Subterr\xE2neo", "Underground")]
 );
 var FAVORED_PREY = listed("Favored Prey", ["Animals", tr("Animais", "Animals")], ["Beasts", tr("Feras", "Beasts")], ["Dragons", tr("Drag\xF5es", "Dragons")], ["Fungi and Plants", tr("Fungos e plantas", "Fungi and Plants")]);
-function featOptions(aon, choices, rules, slot = "") {
+function featOptions(aon, choices, rules, slot = "", inventory = []) {
   const native = (flag, options = []) => ({ flag, options: options.map((o) => ({ ...o, value: `Compendium.pf2e.classfeatures.Item.${o.name}` })) });
   if (aon === "feat-5907") return native("blessing", BLESSINGS.filter((b) => b.value !== valueOf3(choices, "class-choice:feature-blessing")));
   if (aon === "feat-6202") return native("divineAlly", BLESSINGS);
@@ -624,7 +977,8 @@ function featOptions(aon, choices, rules, slot = "") {
   if (aon === "feat-3066") {
     const used = MODIFICATION_KEYS.map(([, key]) => valueOf3(choices, key));
     const own = MODIFICATIONS[innovationOf(choices, rules)?.name ?? ""];
-    return native("modification", own?.initial.filter((m) => !used.includes(m.value)));
+    const host = hostOf(choices, rules, inventory);
+    return native("modification", own?.initial.filter((m) => !used.includes(m.value) && modificationFits(m.value, m.only, host, /* @__PURE__ */ new Set())));
   }
   return void 0;
 }
@@ -1255,7 +1609,7 @@ function computeConstruct(level, stage, choice, modificationTiers = [], offensiv
   const advanced = stage !== "prototype";
   const incredible = stage === "incredible" || stage === "paragon";
   const paragon = stage === "paragon";
-  for (const tier of ["initial", "breakthrough", "manifold", "revolutionary"]) {
+  for (const tier of ["initial", "manifold", "breakthrough", "revolutionary"]) {
     if (!modificationTiers.includes(tier)) continue;
     const available = (mod) => {
       if (mod === "marvelous") return selected.has("wonder");
@@ -1371,7 +1725,7 @@ function computeConstruct(level, stage, choice, modificationTiers = [], offensiv
     const modification = target && pick(
       "construct-weaponry-mod",
       canonicalCompanionText("Modifica\xE7\xE3o de arma", "Weapon modification"),
-      weaponMods.filter(({ value }) => target === "launcher" ? ["blunt", "modular"].includes(value) : value !== "blunt")
+      weaponMods.filter(({ value }) => target === "launcher" ? ["blunt", "modular", "segmented"].includes(value) : value !== "blunt")
     );
     const versatile = (value, primary) => {
       const alternate = value === primary ? pick(
@@ -1572,11 +1926,11 @@ function classChoiceSlots(cls, options) {
     const list = options.filter((o) => o.type === type);
     if (!list.length) continue;
     let n = spec.after ?? 0;
-    for (const step2 of spec.steps) {
-      const level = step2.level ?? (step2.feature ? features.find((f) => step2.feature.test(f.name))?.level : void 0);
+    for (const step3 of spec.steps) {
+      const level = step3.level ?? (step3.feature ? features.find((f) => step3.feature.test(f.name))?.level : void 0);
       if (level === void 0) continue;
-      const opts = step2.sameLevel ? list.filter((o) => o.level === level) : spec.upToLevel ? list.filter((o) => (o.level ?? 0) <= level) : list;
-      for (let i = 0; i < step2.count; i++) {
+      const opts = step3.sameLevel ? list.filter((o) => o.level === level) : spec.upToLevel ? list.filter((o) => (o.level ?? 0) <= level) : list;
+      for (let i = 0; i < step3.count; i++) {
         n++;
         out.push({ key: `class-choice:${type}:${n}`, type, level, label: `${spec.label} ${n}`, options: opts.length ? opts : list, counted: true });
       }
@@ -1676,6 +2030,19 @@ var chosenSubclasses = (choices, className) => new Set(Object.entries(choices).f
   const type = k.startsWith("class-choice:") ? k.slice(13) : void 0;
   return type && "id" in c && CLASS_CHOICE_TYPES[type]?.className === className ? [c.id] : [];
 }));
+var FEATURE_NAMES = {
+  "class-feature:class-feature-498": "Resolve",
+  "class-feature:class-feature-499": "Alertness",
+  "class-feature:class-feature-506": "Juggernaut"
+};
+function namedFeatures(cls) {
+  if (!cls?.class?.features) return cls;
+  const features = cls.class.features.map((f) => {
+    const name = FEATURE_NAMES[f.id ?? ""] ?? f.name.replace(/^(Greater Weapon Specialization|Light Armor Mastery) \(.+\)$/, "$1");
+    return name === f.name ? f : { ...f, name };
+  });
+  return { ...cls, class: { ...cls.class, features } };
+}
 function subclassAdjustedClass(cls, subclasses) {
   if (!cls?.class) return cls;
   let c = cls.class;
@@ -2398,7 +2765,7 @@ function compileEidolon(input) {
 }
 
 // src/modules/character-builder/engine/abp.ts
-var step = (level, levels) => levels.filter((l) => level >= l).length;
+var step2 = (level, levels) => levels.filter((l) => level >= l).length;
 var SKILL_POTENCY = [
   [20, [3, 3, 2, 2, 1, 1]],
   [17, [3, 2, 2, 1, 1]],
@@ -2410,11 +2777,11 @@ var SKILL_POTENCY = [
 ];
 function abpAt(level) {
   return {
-    attack: step(level, [2, 10, 16]),
-    dice: 1 + step(level, [4, 12, 19]),
-    defense: step(level, [5, 11, 18]),
-    perception: step(level, [7, 13, 19]),
-    save: step(level, [8, 14, 20]),
+    attack: step2(level, [2, 10, 16]),
+    dice: 1 + step2(level, [4, 12, 19]),
+    defense: step2(level, [5, 11, 18]),
+    perception: step2(level, [7, 13, 19]),
+    save: step2(level, [8, 14, 20]),
     skillSlots: SKILL_POTENCY.find(([l]) => level >= l)?.[1] ?? [],
     apex: level >= 17
   };
@@ -3211,6 +3578,25 @@ var ORDER_ALSO = { cultivation: ["leaf"], spore: ["leaf"], untamed: ["wild"], wi
 var orderNames = (name) => [name.toLowerCase(), ...ORDER_ALSO[name.toLowerCase()] ?? []].map((n) => `${n} order`);
 var DRUID_ORDER = /^(animal|cultivation|flame|leaf|spore|stone|storm|untamed|wave|wild) order$/;
 var HYBRID_STUDY = /^(aloof firmament|inexorable iron|laughing shadow|resurgent maelstrom|sparkling targe|starlit span|twisting tree|twofold tine|unfurling brocade|volatile spark)( hybrid study)?$/;
+var INNOVATIONS = ["armor", "construct", "weapon", "light mortar"];
+function inventorPart(text, lower2, ctx) {
+  const ok = { text, result: "ok" };
+  const fail = { text, result: "fail", reason: tr(`precisa de: ${text}`, `needs: ${text}`) };
+  const own = ctx.className === "Inventor";
+  if (/\binnovation$/.test(lower2)) {
+    const wanted = lower2.replace(/ innovation\b/g, "").split(/,\s*(?:or\s+)?|\s+or\s+/);
+    if (!wanted.every((n) => INNOVATIONS.includes(n))) return null;
+    if (!own && !ctx.has.has("inventor dedication")) return ctx.className ? fail : null;
+    const mine = INNOVATIONS.filter((n) => ctx.has.has(n));
+    return !mine.length ? null : mine.some((n) => wanted.includes(n)) ? ok : fail;
+  }
+  if (lower2 === "construct companion") {
+    if (ctx.has.has("prototype companion") || (own || ctx.has.has("inventor dedication")) && ctx.has.has("construct")) return ok;
+    return own && INNOVATIONS.some((n) => ctx.has.has(n)) ? fail : null;
+  }
+  if (lower2 === "initial modification" && own) return ok;
+  return null;
+}
 var RANKS = { trained: 1, expert: 2, master: 3, legendary: 4 };
 var RANK_PT = {
   trained: tr("treinado", "trained"),
@@ -3318,7 +3704,7 @@ function evalOne(raw, ctx) {
     return mine ? { ...inner, text } : { text, result: "ok" };
   }
   const lower2 = text.toLowerCase().replace(/\.$/, "");
-  const special = sanctificationPart(text, lower2, ctx) ?? evalCult(text, lower2, ctx) ?? championPart(text, lower2, ctx);
+  const special = sanctificationPart(text, lower2, ctx) ?? evalCult(text, lower2, ctx) ?? championPart(text, lower2, ctx) ?? inventorPart(text, lower2, ctx);
   if (special) return special;
   if (/^(harmful font or healing font|healing font or harmful font)$/.test(lower2) && ctx.has.has("divine font")) return { text, result: "ok" };
   const alts = /\bor\b/.test(lower2) && !/^(trained|expert|master|legendary) in \w+ or \w+$/.test(lower2) ? lower2.split(/\s*,\s*(?:or\b\s*)?|\s+\bor\b\s*/).map((a) => a.trim().replace(/^or\s+/, "")).filter(Boolean) : [];
@@ -3782,7 +4168,7 @@ function compileFeats(state, slots, rules, ctx, warnings) {
   const apply = (entry2, slot, slotLevel, depth, limited = false) => {
     const selections = {};
     const hadHuntPrey = hasHuntPrey;
-    const asked = limited ? void 0 : featOptions(entry2.aon?.id, state.choices, rules, slot);
+    const asked = limited ? void 0 : featOptions(entry2.aon?.id, state.choices, rules, slot, state.inventory);
     if (asked?.options.length) {
       const key = choiceKey(slot, asked.flag);
       const raw = state.choices[key];
@@ -8374,9 +8760,9 @@ function customBase(inv) {
     item: c.weapon ? { category: "Weapons", weapon: { die: c.weapon.die, damageType: c.weapon.damageType, category: c.weapon.category, range: c.weapon.range, traitsRaw: inv.weapon?.extraTraits } } : { category: "Armor", armor: { ac: c.armor.ac, dexCap: c.armor.dexCap, category: c.armor.category } }
   };
 }
-function resolveItems(state, rules, warnings) {
+function resolveItems(state, rules, warnings, innovation) {
   return state.inventory.map((inv) => {
-    const entry2 = rules.get(inv.item) ?? null;
+    const entry2 = rules.get(inv.item) ?? suitEntry(inv.item, innovation?.mods.includes("heavy-construction"));
     const baseName = entry2?.item?.baseItem ? [entry2.item.baseItem].flat()[0] : void 0;
     const base2 = entry2 && (entry2.item?.weapon || entry2.item?.armor || entry2.item?.shield) ? entry2 : baseName ? rules.byName(baseName) ?? null : !entry2 && inv.custom ? customBase(inv) : null;
     if (!entry2 && inv.item.startsWith("custom:") && inv.custom) {
@@ -8406,13 +8792,15 @@ function resolveItems(state, rules, warnings) {
       price: (entry2?.item?.price?.gp ?? 0) * inv.qty,
       runes,
       runePrice: runes.reduce((sum, rune) => sum + rune.price, 0) * inv.qty,
-      inv
+      inv,
+      ...innovation?.key === inv.key && innovation.mods.includes("rune-capacity") ? { extraSlots: 1 } : {}
     };
   });
 }
 var GRADES = ["Minor", "Lesser", "Moderate", "Greater", "Major", "True", "Low-Grade", "Standard-Grade", "High-Grade"];
 function compileEquipment(state, rules, ctx, warnings) {
-  const items = resolveItems(state, rules, warnings);
+  const { innovation } = ctx;
+  const items = resolveItems(state, rules, warnings, innovation);
   const str = ctx.mod.str;
   const features = new Set(ctx.features ?? []);
   const stepped = new Set((ctx.dieStepWeapons ?? []).map((w) => w.toLowerCase()));
@@ -8444,6 +8832,7 @@ function compileEquipment(state, rules, ctx, warnings) {
   if (wornArmor) {
     const a = wornArmor.base.item.armor;
     const strengthMet = (a.strength ?? 0) <= str;
+    const plated = innovation?.kind === "armor" && innovation.key === wornArmor.key && innovation.mods.includes("heavy-construction") && a.category === "Heavy";
     const rawSpeed = typeof a.speedPenalty === "number" ? a.speedPenalty : Number(String(a.speedPenalty ?? "0").replace(/[^-\d]/g, "")) || 0;
     armor = {
       item: wornArmor,
@@ -8453,12 +8842,13 @@ function compileEquipment(state, rules, ctx, warnings) {
       potency: wornArmor.inv.runes?.potency ?? 0,
       resilient: wornArmor.inv.runes?.resilient ?? 0,
       checkPenalty: strengthMet ? 0 : a.checkPenalty ?? 0,
-      speedPenalty: strengthMet ? Math.min(0, rawSpeed + 5) : rawSpeed,
+      speedPenalty: strengthMet ? plated ? 0 : Math.min(0, rawSpeed + 5) : rawSpeed,
       strengthMet,
+      ...plated ? { rankAs: "medium" } : {},
       rawCheckPenalty: a.checkPenalty ?? 0,
       traits: [...wornArmor.base?.traits ?? [], ...wornArmor.entry?.traits ?? []]
     };
-    const slots = propertyRuneSlots(armor.potency, wornArmor.inv.material?.id, rules);
+    const slots = Math.min(4, propertyRuneSlots(armor.potency, wornArmor.inv.material?.id, rules) + (wornArmor.extraSlots ?? 0));
     if (relicRuneCapacity(wornArmor.inv.relic, ctx.level, "armor", slots, wornArmor.inv.runes?.property ?? []).used > slots) {
       warnings.push({ code: "RUNE_SLOTS", level: "warn", ref: "equipment", message: tr(`${wornArmor.name}: mais runas de propriedade que a pot\xEAncia permite.`, `${wornArmor.name}: more property runes than the potency allows.`) });
     }
@@ -8476,14 +8866,16 @@ function compileEquipment(state, rules, ctx, warnings) {
   const strikes = [];
   const specBonus = (rank) => ctx.specialization === 0 || rank < 2 ? 0 : [0, 0, 2, 3, 4][rank] * ctx.specialization;
   const weaponStrike = (key, name, base2, inv) => {
-    const w = base2.item?.weapon;
+    const owned = innovation?.kind === "weapon" && !!inv && innovation.key === inv.key ? innovation : void 0;
+    const w = owned && base2.item?.weapon ? tuneWeapon(base2, owned.mods).weapon : base2.item?.weapon;
     if (!w) return null;
     const traits = (w.traitsRaw ?? []).map((t) => t);
-    const low = traits.map(TRAIT);
+    const low2 = traits.map(TRAIT);
     const category = (w.category ?? "simple").toLowerCase();
     const group = w.group?.toLowerCase();
     const rank = Math.max(
       ctx.attacks[category] ?? 0,
+      owned && category === "advanced" ? ctx.attacks.martial ?? 0 : 0,
       (group ? ctx.groupRanks[group]?.[category] : 0) ?? 0,
       ctx.traitRank?.(base2) ?? 0,
       ctx.weaponRanks?.[base2.name.toLowerCase()] ?? 0,
@@ -8491,13 +8883,13 @@ function compileEquipment(state, rules, ctx, warnings) {
     );
     const prof = rank > 0 ? ctx.level + 2 * rank : 0;
     const ranged = !!w.range && !traits.some((t) => /^thrown \d/i.test(t));
-    const finesse = low.includes("finesse");
+    const finesse = low2.includes("finesse");
     const attr = inv?.weapon?.attackAttribute ?? (ranged ? "dex" : finesse && ctx.mod.dex > ctx.mod.str ? "dex" : "str");
     const builtIn = builtInRunes(inv ? rules.get(inv.item) ?? null : null);
     const potency = ctx.abp ? ctx.abp.attack : Math.max(inv?.runes?.potency ?? 0, builtIn.potency);
     const striking = ctx.abp ? ctx.abp.dice - 1 : Math.max(inv?.runes?.striking ?? 0, builtIn.striking);
     const thiefDex = !ranged && finesse && features.has("thief") && ctx.mod.dex > str;
-    const strDamage = ranged && !low.includes("thrown") ? low.includes("propulsive") ? str > 0 ? Math.floor(str / 2) : str : 0 : thiefDex ? ctx.mod.dex : str;
+    const strDamage = ranged && !low2.includes("thrown") ? low2.includes("propulsive") ? str > 0 ? Math.floor(str / 2) : str : 0 : thiefDex ? ctx.mod.dex : str;
     const spec = specBonus(rank);
     const attackParts = [{ label: tr("Profici\xEAncia", "Proficiency"), value: prof }, { label: ATTR_LABEL2[attr], value: ctx.mod[attr] }, ...potency ? [{ label: tr("Pot\xEAncia", "Potency"), value: potency }] : []];
     const damageParts = [...strDamage ? [{ label: thiefDex ? tr("DES (Thief)", "DEX (Thief)") : tr("FOR", "STR"), value: strDamage }] : [], ...spec ? [{ label: tr("Especializa\xE7\xE3o", "Specialization"), value: spec }] : []];
@@ -8510,7 +8902,7 @@ function compileEquipment(state, rules, ctx, warnings) {
       if (o.damage !== void 0) damageBonus = o.damage;
     }
     const etched = (inv?.runes?.property ?? []).map((id) => rules.get(id)?.name ?? id);
-    const slots = propertyRuneSlots(inv?.relic ? inv.runes?.potency ?? 0 : potency, inv?.material?.id, rules);
+    const slots = Math.min(4, propertyRuneSlots(inv?.relic ? inv.runes?.potency ?? 0 : potency, inv?.material?.id, rules) + (owned?.mods.includes("rune-capacity") ? 1 : 0));
     const capacity = relicRuneCapacity(inv?.relic, ctx.level, "weapon", slots, etched);
     const runes = capacity.activeGifts.length ? [.../* @__PURE__ */ new Set([...capacity.activeEtched, ...capacity.activeGifts.map((g) => g.rune)])] : capacity.activeEtched;
     if (capacity.used > slots) warnings.push({ code: "RUNE_SLOTS", level: "warn", ref: "equipment", message: tr(`${name}: mais runas de propriedade que a pot\xEAncia permite (GM Core pp. 224\u2013225).`, `${name}: more property runes than the potency allows (GM Core pp. 224\u2013225).`) });
@@ -8527,14 +8919,16 @@ function compileEquipment(state, rules, ctx, warnings) {
     const sneak = sneakAttackDice(features, ctx.level, {
       ranged,
       finesse,
-      agile: low.includes("agile"),
+      agile: low2.includes("agile"),
       category,
       die,
       favored: (ctx.favoredWeapons ?? []).some((f) => f.toLowerCase() === base2.name.toLowerCase())
     });
     if (sneak) extraDamage.push(sneak);
-    const precise = preciseStrikeDamage(features, ctx.level, { ranged, finesse, agile: low.includes("agile"), thrown: low.includes("thrown") });
+    const precise = preciseStrikeDamage(features, ctx.level, { ranged, finesse, agile: low2.includes("agile"), thrown: low2.includes("thrown") });
     if (precise) extraDamage.push(precise);
+    const boosted = innovation?.kind === "armor" ? category === "unarmed" ? !ranged : !!inv && !ranged && innovation.boostWeapon === inv.key : !!owned;
+    if (boosted) extraDamage.push(...innovation.boost);
     for (const extra2 of inv?.weapon?.extraDamage ?? []) if (!extraDamage.includes(extra2)) extraDamage.push(extra2);
     const matEntry = inv?.material ? rules.get(inv.material.id) : void 0;
     const material = matEntry ? inv?.material?.grade ? `${matEntry.name} (${GRADE_LABEL[inv.material.grade]})` : matEntry.name : void 0;
@@ -8632,7 +9026,7 @@ function compileEquipment(state, rules, ctx, warnings) {
 }
 function armorClass(eq, ctx) {
   const cat = eq.armor?.category ?? "unarmored";
-  const rank = ctx.defenses[cat] ?? 0;
+  const rank = Math.max(ctx.defenses[cat] ?? 0, eq.armor?.rankAs ? ctx.defenses[eq.armor.rankAs] ?? 0 : 0);
   const prof = rank > 0 ? ctx.level + 2 * rank : 0;
   const dex = eq.armor ? Math.min(ctx.dex, eq.armor.dexCap) : ctx.dex;
   const parts = [{ label: tr("Base", "Base"), value: 10 }, { label: tr("DES", "DEX"), value: dex }, { label: ctx.label(rank), value: prof }];
@@ -8716,85 +9110,6 @@ var FEAT_NOTES2 = {
     "Auspicious Mount: the auspice specialization (Player Core 2 pg. 98) is not in the list; if you want it, leave the specialization empty and note its effects from the description."
   )
 };
-
-// src/modules/character-builder/engine/itemPredicate.ts
-var itemSlug = (value) => value.normalize("NFKD").replace(new RegExp("\\p{M}", "gu"), "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-function facts(entry2) {
-  const w = entry2.item?.weapon;
-  const traits = (entry2.traits ?? []).map(itemSlug);
-  const range = typeof w?.range === "number" ? w.range : 0;
-  return {
-    level: entry2.level ?? 0,
-    type: entry2.type,
-    traits,
-    rarity: (entry2.rarity ?? "common").toLowerCase(),
-    group: w?.group ? itemSlug(w.group) : void 0,
-    base: itemSlug(entry2.name),
-    damage: w?.damageType ? itemSlug(w.damageType) : void 0,
-    hands: String(entry2.item?.hands ?? ""),
-    range,
-    // Arma ou escudo base não tem runa nem traço mágico; os específicos têm nível ou o traço.
-    magical: traits.includes("magical") || !/^base /i.test(entry2.item?.subcategory ?? "base ")
-  };
-}
-function term(f, t) {
-  const [, ...parts] = t.split(":");
-  const [kind, ...rest] = parts;
-  const value = rest.join(":");
-  switch (kind) {
-    case "category":
-      return f.category === void 0 || f.category === value;
-    case "id":
-      return f.category === void 0;
-    case "level":
-      return f.level === Number(value);
-    case "melee":
-      return f.type === "weapon" && !f.range;
-    case "ranged":
-      return f.range > 0;
-    case "magical":
-      return f.magical;
-    case "trait":
-      return f.traits.includes(value);
-    case "group":
-      return f.group === value;
-    case "base":
-      return f.base === value;
-    case "rarity":
-      return f.rarity === value;
-    case "type":
-      return f.type === value;
-    case "damage":
-      return rest[0] === "type" && f.damage === rest[1];
-    case "usage":
-      return rest[0] === "hands" && f.hands === rest[1];
-    default:
-      return true;
-  }
-}
-function holds(f, p) {
-  if (typeof p === "string") return p.startsWith("item:") ? term(f, p) : true;
-  if (!p || typeof p !== "object") return true;
-  const o = p;
-  if ("not" in o) return !holds(f, o.not);
-  if (Array.isArray(o.nor)) return !o.nor.some((x) => holds(f, x));
-  if (Array.isArray(o.or)) return o.or.some((x) => holds(f, x));
-  if (Array.isArray(o.and)) return o.and.every((x) => holds(f, x));
-  if (Array.isArray(o.gte) && o.gte[0] === "item:range-increment") return f.range >= Number(o.gte[1]);
-  return true;
-}
-function itemMatches(entry2, filter) {
-  if (entry2.type !== filter.itemType) return false;
-  const f = facts(entry2);
-  return filter.terms.every((p) => holds(f, p));
-}
-function weaponFits(entry2, definition) {
-  if (!Array.isArray(definition) || !definition.length) return false;
-  const w = entry2.item?.weapon;
-  const f = { ...facts(entry2), category: (w?.category ?? "simple").toLowerCase(), traits: [...entry2.traits ?? [], ...w?.traitsRaw ?? []].map(itemSlug) };
-  return definition.every((p) => holds(f, p));
-}
-var grantInventoryKey = (choiceKey2) => `grant:${choiceKey2.toLowerCase().replace(/[^a-z0-9:_-]+/g, ":")}`.slice(0, 60);
 
 // src/modules/character-builder/engine/monk.ts
 var incredibleMovement = (level) => level < 3 ? 0 : 10 + 5 * Math.floor((level - 3) / 4);
@@ -9052,7 +9367,7 @@ function compileSnapshot(state, baseCtx) {
   const spec = archetypeId ? CLASS_ARCHETYPES[archetypeId] : void 0;
   const archetype = rules.get(archetypeId);
   const subclassIds = chosenSubclasses(state.choices, baseClass?.name);
-  const cls = subclassAdjustedClass(adjustedClass(baseClass, archetypeId), subclassIds);
+  const cls = subclassAdjustedClass(adjustedClass(namedFeatures(baseClass), archetypeId), subclassIds);
   if (archetypeId) {
     used.add(CLASS_ARCHETYPE);
     if (archetype) sourceWarnings(archetype, ctx, CLASS_ARCHETYPE, warnings);
@@ -9241,7 +9556,7 @@ function compileSnapshot(state, baseCtx) {
     if (slot.chosen && others.has(slot.chosen)) warnings.push({ code: "DUPLICATE_FEAT", level: "warn", ref: slot.key, message: tr(`${slot.label}: a mesma op\xE7\xE3o foi escolhida duas vezes.`, `${slot.label}: the same option was chosen twice.`) });
   }
   const features20 = c?.features ?? [];
-  const featureCtx = { cls, choices: state.choices, classChoices, rules };
+  const featureCtx = { cls, choices: state.choices, classChoices, rules, inventory: state.inventory };
   const featureChoices2 = featureChoices(featureCtx);
   const accessFeature = cls?.name === "Oracle" ? features20.find((f) => /^divine access$/i.test(f.name)) : void 0;
   let accessSpells = [];
@@ -9629,6 +9944,7 @@ function compileSnapshot(state, baseCtx) {
     }
   }
   const grantKeys = new Set(feats.children.filter((c2) => c2.kind === "item" && c2.grants && c2.chosen).map((c2) => grantInventoryKey(c2.key)));
+  if (featureChoices2.some((f) => f.key === SUIT_KEY && f.chosen)) grantKeys.add(SUIT_ROW);
   for (const inv of state.inventory) {
     if (!inv.key.startsWith("grant:") || grantKeys.has(inv.key)) continue;
     const name = inv.customName ?? rules.get(inv.item)?.name ?? inv.item;
@@ -9862,6 +10178,14 @@ function compileSnapshot(state, baseCtx) {
     .../^centaur$/i.test(ancestry?.name ?? "") ? [{ label: "Robust", value: BULK_LIMIT_BONUS.robust }] : [],
     ...feats.taken.filter((t) => t.level <= level && BULK_LIMIT_BONUS[t.entry.name.toLowerCase()]).map((t) => ({ label: t.entry.name, value: BULK_LIMIT_BONUS[t.entry.name.toLowerCase()] }))
   ];
+  const innovation = innovationGear({
+    innovation: cls?.name === "Inventor" ? rules.get(classChoices.find((x) => x.type === "innovation")?.chosen)?.name : void 0,
+    featureChoices: featureChoices2,
+    level,
+    choices: state.choices,
+    manifold: feats.taken.some((t) => t.entry.id === MANIFOLD && !t.limited && t.level <= level),
+    persistent: feats.taken.some((t) => t.entry.id === PERSISTENT_BOOST && t.level <= level)
+  });
   const animalPick = instinct ? instinct.name === "Animal" ? state.choices[ANIMAL_KEY] : void 0 : feats.taken.filter((t) => t.entry.aon?.id === "feat-6194" && t.level <= level).map((t) => state.choices[`${t.slot}/choice:${INSTINCT_DETAIL}`])[0];
   const animals = animalAttacks(animalPick && "value" in animalPick ? animalPick.value : void 0, !!instinct && specialization > 0);
   const equipment = compileEquipment(state, rules, {
@@ -9878,8 +10202,26 @@ function compileSnapshot(state, baseCtx) {
     dieStepWeapons: feats.taken.some((t) => t.level <= level && isDeadlySimplicity(t.entry.id)) ? favored : [],
     favoredWeapons: favored,
     size: ancestrySize,
-    bulkBonuses
+    bulkBonuses,
+    innovation
   }, warnings);
+  const suited = innovation?.kind === "armor" && equipment.armor?.item.key === SUIT_ROW;
+  if (cls?.name === "Inventor") {
+    const row = innovation && state.inventory.find((i) => i.key === innovation.key);
+    const entry2 = row && rules.get(row.item);
+    const has2 = new Set(feats.taken.filter((t) => t.level <= level).map((t) => t.entry.name.toLowerCase()));
+    for (const n of innovationNotes({
+      innovation,
+      suited,
+      row,
+      weapon: entry2,
+      has: has2,
+      crafting: skills.result.rank.crafting,
+      choices: state.choices,
+      ubiquitous: feats.taken.filter((t) => t.entry.id === UBIQUITOUS && t.level <= level).length,
+      formulas: state.formulas.filter((id) => rules.get(id)?.traits?.includes("Gadget")).length
+    })) warnings.push({ level: "info", ...n });
+  }
   if (abp && equipment.armor) {
     equipment.armor.potency = abp.defense;
     equipment.armor.resilient = 0;
@@ -10139,7 +10481,8 @@ function compileSnapshot(state, baseCtx) {
     ...unarmored && reached(/^incredible movement$/i) ? [part("Incredible Movement", incredibleMovement(level))] : [],
     ...unarmored && feats.taken.some((t) => t.entry.id === MONK_MOVES && t.level <= level) ? [part("Monk Moves", 10)] : [],
     ...feats.taken.some((t) => t.entry.id === SWASHBUCKLERS_SPEED && t.level <= level) ? [part("Swashbuckler's Speed", 5)] : [],
-    ...reached(/^vivacious speed$/i) ? [part("Vivacious Speed", vivaciousSpeed(level).always)] : []
+    ...reached(/^vivacious speed$/i) ? [part("Vivacious Speed", vivaciousSpeed(level).always)] : [],
+    ...suited && suitSpeed(innovation.mods) ? [part(innovation.mods.includes("hyper-boosters") ? "Hyper Boosters" : "Speed Boosters", suitSpeed(innovation.mods))] : []
   ].sort((a, b) => b.value - a.value).slice(0, 1);
   const stats = {
     hp: stat([
@@ -10180,9 +10523,11 @@ function compileSnapshot(state, baseCtx) {
     const save = mod.int + level + 2 * (level >= 15 ? 3 : level >= 10 ? 2 : 1);
     const dice = 2 + [5, 9, 13, 17].filter((l) => level >= l).length;
     const dc = stats.classDC.total;
+    const boost = innovation?.boost.length ? ` + ${innovation.boost.join(" + ")}` : "";
+    const launch = `${dice}d${innovation?.mods.includes("enhanced-damage") ? 8 : 6}`;
     warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref: "class", message: tr(
-      `Light mortar (Battlecry! pg. 64): CA ${dc}, PV ${hp} (limiar ${Math.floor(hp / 2)}), Dureza ${hardness}, Fortitude e Reflexos +${save}; Launch ${dice}d6 de concuss\xE3o em explos\xE3o de 3 m, Reflexos b\xE1sico CD ${dc}. A modifica\xE7\xE3o escolhida fica por conta da ficha.`,
-      `Light mortar (Battlecry! pg. 64): AC ${dc}, HP ${hp} (BT ${Math.floor(hp / 2)}), Hardness ${hardness}, Fortitude and Reflex +${save}; Launch ${dice}d6 bludgeoning in a 10-foot burst, basic Reflex DC ${dc}. Note the chosen modification on the sheet.`
+      `Light mortar (Battlecry! pg. 64): CA ${dc}, PV ${hp} (limiar ${Math.floor(hp / 2)}), Dureza ${hardness}, Fortitude e Reflexos +${save}; Launch ${launch} de concuss\xE3o${boost} em explos\xE3o de 3 m, Reflexos b\xE1sico CD ${dc}. A Ficha n\xE3o tem bloco de arma de cerco: anote-o l\xE1.`,
+      `Light mortar (Battlecry! pg. 64): AC ${dc}, HP ${hp} (BT ${Math.floor(hp / 2)}), Hardness ${hardness}, Fortitude and Reflex +${save}; Launch ${launch} bludgeoning${boost} in a 10-foot burst, basic Reflex DC ${dc}. The Sheet has no siege weapon block: note it there.`
     ) });
   }
   if (instinct) {
@@ -10197,9 +10542,19 @@ function compileSnapshot(state, baseCtx) {
       "Titan Mauler (Player Core 2 pg. 75): you start with one common weapon of 9 gp or less, one size larger, for free. Add it in Equipment as given."
     ) });
   }
+  if (suited) {
+    feats.mods.resistances.push(...suitResistances(innovation.mods, level, {
+      sanctification: sanctified,
+      voidHealing: /^dhampir$/i.test(heritage?.name ?? "") || /^skeleton$/i.test(ancestry?.name ?? "") || feats.taken.some((t) => UNDEAD_DEDICATION.test(t.entry.name))
+    }));
+    for (const [id, kind] of Object.entries(ARMOR_SPEEDS)) if (feats.taken.some((t) => t.entry.id === id && t.level <= level)) feats.mods.landSpeeds.push(kind);
+  }
   for (const kind of feats.mods.landSpeeds) feats.mods.speeds[kind] = Math.max(feats.mods.speeds[kind] ?? 0, stats.speed.total);
   const senses = [...ancestry?.ancestry?.senses ?? []];
   for (const sense of feats.mods.senses) if (!senses.some((x) => sense.toLowerCase().startsWith(x.toLowerCase()))) senses.push(sense);
+  if (feats.taken.some((t) => t.entry.id === VISUAL_FIDELITY && t.level <= level)) {
+    for (const sense of ["Low-Light Vision", "Darkvision"]) if (!senses.some((s) => s.toLowerCase().startsWith(sense.toLowerCase()))) senses.push(sense);
+  }
   if (feats.taken.some((t) => t.entry.aon?.id === "feat-1170")) {
     const has2 = (sense) => senses.some((s) => s.toLowerCase().startsWith(sense));
     if (!has2("darkvision") && !has2("greater darkvision")) senses.push(has2("low-light") ? "Darkvision" : "Low-Light Vision");
@@ -10368,7 +10723,7 @@ function exportBuild(state, compiled, ctx) {
     }),
     ...bloodlineOptionNames(state.choices, rules.get(compiled.classChoices.find((c) => c.type === "bloodline")?.chosen)?.aon?.id),
     ...compiled.taken.flatMap((t) => {
-      const asked = t.limited ? void 0 : featOptions(t.entry.aon?.id, state.choices, rules, t.slot);
+      const asked = t.limited ? void 0 : featOptions(t.entry.aon?.id, state.choices, rules, t.slot, state.inventory);
       const raw = asked && state.choices[`${t.slot}/choice:${asked.flag}`];
       return raw && "value" in raw ? asked.options.find((o) => o.value === raw.value)?.name ?? [] : [];
     }),
@@ -10449,7 +10804,7 @@ function exportBuild(state, compiled, ctx) {
   });
   const armor = eq.items.filter((i) => i.base?.item?.armor || i.base?.item?.shield).map((i, idx) => {
     recordRelic(i, "armor", idx);
-    const slots = propertyRuneSlots(i.inv.runes?.potency ?? 0, i.inv.material?.id, rules);
+    const slots = propertyRuneSlots(i.inv.runes?.potency ?? 0, i.inv.material?.id, rules) + (i.extraSlots ?? 0);
     const capacity = relicRuneCapacity(i.inv.relic, state.level, i.base?.item?.armor ? "armor" : void 0, slots, i.inv.runes?.property ?? []);
     const etched = i.inv.runes?.reinforcing ?? 0;
     const blessed = i.base?.item?.shield ? compiled.blessedShield ?? 0 : 0;
