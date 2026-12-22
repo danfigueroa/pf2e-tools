@@ -31,6 +31,8 @@ export const panels: string[][] = [
     ["Proximal Shift","Purple Worm Sting","Ravenous Darkness","Repulsion","Scrying","Seize Identity","Siege Weapon's Blessing","Silver Spear","Skeleton Army","Spellwrack","Suffocate","Tangling Creepers","Teleport","Temporal Ward","Tentacular Innervation","Truesight","Unexpected Transposition","Utter Destruction","Vampiric Exsanguination","Vibrant Pattern","Vitrifying Blast","Wall of Force","Wall of Metal","Word of Revision","Zero Gravity"],
     ["Beheading Buzz Saw","Blightburn Blast","Chrysopoetic Curse","Comet Charge","Contingency","Control Sand","Corrosive Body","Dancing Fountain","Defy the Gods","Devouring Void","Diabolical Mantle","Duplicate Foe","Eclipse Burst","Energy Aegis","Entrancing Eyes","Fiery Body","Final Fate of The Locust Host","Frigid Flurry","Heaving Earth","Hungry Depths","Incarnate Tempest of Shades","Indolent Haze","Inexhaustible Cynicism","Infinitesimal Collapse Field","Interplanar Teleport"],
     ["Leng Sting","Lifewood Cage","Love's Sacrifice","Mask of Terror","Maze of Locked Doors","Momentary Recovery","Planar Palace","Planar Seal","Pollen Pods","Power Word Blind","Prismatic Armor","Prismatic Spray","Project Image","Puppet Strings","Recall Legacy","Restore Ground","Retrocognition","Return to Essence","Reverse Gravity","Shadow Form","Shadow Raid","Spell Riposte","Telekinetic Bombardment","Time Beacon","True Target"],
+    ["Vacuum","Warp Mind","All is One, One is All","Amalgamizing Leap","Antimagic Field","Arctic Rift","Boil Blood","Burning Blossoms","Clockwork Devotion","Confusing Colors","Deluge","Desiccate","Disappearance","Dream Council","Earthbreaker Stride","Earthquake","Falling Sky","Ferrous Form","Hidden Mind","Incarnate Archmage","Metallic Meteorite Glyph","Mimic Spell","Monstrosity Form","Part the Mists To Paradise","Pinpoint"],
+    ["Power Word Stun","Prismatic Wall","Prying Survey","Quandary","Rainbow Fumarole","Roar Of Freedom","Stars of Another Sky","Sudden Transposition","Summon Elemental Herald","Summon Irii","Take Your Places","Uncontrollable Dance","Undermine Reality","Unrelenting Observation","Whirlpool","Astral Labyrinth","Beseech Arcanotheign","Bilocation","Call Fluxwraith","Detonate Magic","Dimensional Excision","Divinity Leech","Falling Stars","Foresight","Forest of Gates"],
 ]
 
 export const aliases: Record<string, string> = {
@@ -115,6 +117,15 @@ export const aliases: Record<string, string> = {
     "Magnificent Mansion": "Planar Palace",
     "Dimensional Lock": "Planar Seal",
     "Spell Turning": "Spell Riposte",
+    "Polar Ray": "Arctic Rift",
+    "Scintillating Pattern": "Confusing Colors",
+    "Horrid Wilting": "Desiccate",
+    "Mind Blank": "Hidden Mind",
+    "Summon Archmage": "Incarnate Archmage",
+    "Discern Location": "Pinpoint",
+    "Maze": "Quandary",
+    "Disjunction": "Detonate Magic",
+    "Meteor Swarm": "Falling Stars",
     "Neutralize Poison": "Cleanse Affliction",
     "Remove Curse": "Cleanse Affliction",
     "Remove Disease": "Cleanse Affliction",
