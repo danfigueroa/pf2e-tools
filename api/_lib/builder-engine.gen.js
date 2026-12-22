@@ -29,8 +29,95 @@ function tr(pt, en) {
 }
 if (typeof document !== "undefined") document.documentElement.lang = isEn ? "en" : "pt-BR";
 
+// src/modules/character-builder/engine/arcaneSchool.ts
+var ROOTED_WISDOM = "arcane-school-24";
+var THASSILONIAN = "arcane-school-25";
+var SCHOOL_BRANCHES = {
+  // Rival Academies pg. 68 (Branch Curriculums).
+  [ROOTED_WISDOM]: { flag: "branch", prefix: "Magaambya Branch", options: [
+    { name: "Cascade Bearers", spells: [[1718], [1536, 1611], [1717], [1584], [1532], [1716], [1479], [1472, 1640], [1633], [1488]] },
+    { name: "Emerald Boughs", spells: [[1703], [1463, 1491], [1653], [1564], [1471], [1661], [1662], [1726], [1490], [1537]] },
+    { name: "Rain-Scribes", spells: [[1585], [1597, 1694], [1668], [1474], [1587, 1732], [1591, 1697], [1462], [1634], [1507], [1599]] },
+    { name: "Tempest-Sun Mages", spells: [[1565], [1457, 1531], [1450], [1530], [1534], [1510], [1749], [1527], [1608], [1572]] },
+    { name: "Uzunjati", spells: [[1482], [1603, 1740], [2308], [2307], [1719], [1601, 1728], [1605], [1652], [1556], [1629]] }
+  ] },
+  // Rival Academies pg. 114 (Sin Curriculums).
+  [THASSILONIAN]: { flag: "sin", prefix: "Runelord Sin", options: [
+    { name: "Envy", initial: 2320, spells: [[1671, 1713], [2022, 1513], [1493, 1691], [1506, 2330], [1981, 1620], [1448, 1998], [1479, 1683], [1505, 1635], [1644], [1488]] },
+    { name: "Gluttony", initial: 2318, spells: [[1461, 1745], [1548, 1706], [1475, 1996], [2019, 1736], [2024, 2039], [1982, 1676], [1492, 1735], [2327, 1508], [1484], [1596]] },
+    { name: "Greed", initial: 2322, spells: [[2008, 1646], [1442, 2005], [1514, 2013], [1619, 2026], [1437, 1667], [1510, 1571], [1502, 1628], [2326, 2006], [1608], [1599]] },
+    { name: "Lust", initial: 2321, spells: [[1482, 1598], [1463, 1470], [1974, 1691], [1503, 1516], [1471, 1693], [1601, 1692], [1501, 1614], [2329, 1754], [1730], [2036]] },
+    { name: "Pride", initial: 2319, spells: [[1971, 1528], [1500, 1568], [1567, 1577], [1453, 1584], [1604, 1742], [1977, 1570], [1630, 1741], [1595, 1640], [1980], [1621]] },
+    { name: "Sloth", initial: 2323, spells: [[1715, 1718], [1675, 1513], [1543, 1698], [1474, 1677], [1990, 1724], [1697, 1716], [1978, 1720], [2328, 1634], [1644], [2018]] },
+    { name: "Wrath", initial: 2324, spells: [[1539, 1565], [1536, 1721], [1970, 1533], [1530, 1586], [2001, 1748], [1559, 1750], [1968, 1492], [1508, 1527], [1507], [1521]] }
+  ] }
+};
+var valueOf = (name) => `Compendium.pf2e.classfeatures.Item.${name}`;
+function schoolBranchOptions(aon) {
+  const school = SCHOOL_BRANCHES[aon ?? ""];
+  return school && { flag: school.flag, options: school.options.map((o) => ({ value: valueOf(o.name), name: `${school.prefix}: ${o.name}`, label: o.name })) };
+}
+var chosenBranch = (aon, choices) => {
+  const school = SCHOOL_BRANCHES[aon ?? ""];
+  const raw = school && choices[`awarded:${aon}/choice:${school.flag}`];
+  return raw && "value" in raw ? school.options.find((o) => valueOf(o.name) === raw.value) : void 0;
+};
+function withSchoolBranch(entry2, choices) {
+  const branch = chosenBranch(entry2.aon?.id, choices);
+  if (!branch) return entry2;
+  const curriculum = branch.spells.map((own, rank) => ({
+    rank,
+    spells: [.../* @__PURE__ */ new Set([...entry2.curriculum?.find((c) => c.rank === rank)?.spells ?? [], ...own.map((n) => `spell-${n}`)])]
+  }));
+  return { ...entry2, curriculum };
+}
+function schoolBranchFocus(aon, choices) {
+  const branch = chosenBranch(aon, choices);
+  return branch?.initial ? { id: `spell:spell-${branch.initial}`, from: branch.name } : void 0;
+}
+var LEGACY_SCHOOL = /^arcane-school-[1-8]$/;
+function wizardNotes(chosen, level) {
+  const out = [];
+  for (const { entry: entry2, ref } of chosen) {
+    const aon = entry2.aon?.id ?? "";
+    const note = (text) => out.push({ ref, message: `${entry2.name}: ${text}` });
+    if (LEGACY_SCHOOL.test(aon)) note(tr(
+      "escola legada, sem curr\xEDculo. O truque e o espa\xE7o a mais por rank para magias da escola, a magia a mais no grim\xF3rio e a magia de foco avan\xE7ada n\xE3o entram; anote \xE0 parte ou escolha uma escola do Player Core.",
+      "legacy school, without a curriculum. The extra cantrip and slot per rank for school spells, the extra spellbook spell and the advanced focus spell are not included; note them separately or choose a Player Core school."
+    ));
+    if (aon === "arcane-school-9") note(tr(
+      "escola legada. Some em Detalhes o talento de classe a mais (Core Rulebook pg. 210).",
+      "legacy school. Add the extra class feat in Details (Core Rulebook pg. 210)."
+    ));
+    if (/^arcane-thesis-[38]$/.test(aon)) note(tr(
+      "nas prepara\xE7\xF5es di\xE1rias, dois espa\xE7os do mesmo rank viram um de at\xE9 dois ranks acima, ou um espa\xE7o vira dois truques. A aba Magias mostra as vagas sem a troca (Player Core pg. 195).",
+      "during daily preparations, two slots of the same rank become one of up to two ranks higher, or one slot becomes two cantrips. The Spells tab shows the slots without the trade (Player Core pg. 195)."
+    ));
+    if (/^arcane-thesis-(5|10)$/.test(aon)) {
+      const spells = level >= 16 ? 3 : level >= 8 ? 2 : 1;
+      note(tr(
+        `o cajado improvisado (um truque e uma magia de 1\xBA rank do grim\xF3rio) n\xE3o entra no Equipamento; anote as duas magias. Cargas: gaste at\xE9 ${spells} ${spells > 1 ? "magias" : "magia"} por dia, com o rank de cada uma (Player Core pg. 195).`,
+        `the makeshift staff (one cantrip and one 1st-rank spell from your spellbook) is not in Equipment; note both spells. Charges: expend up to ${spells} ${spells > 1 ? "spells" : "spell"} per day, adding each one's rank (Player Core pg. 195).`
+      ));
+    }
+    if (/^arcane-thesis-[26]$/.test(aon) && level >= 4) note(tr(
+      `o talento spellshape de cada dia (at\xE9 o n\xEDvel ${Math.floor(level / 2)}) muda nas prepara\xE7\xF5es e n\xE3o entra na ficha (Player Core pg. 195).`,
+      `the daily spellshape feat (up to level ${Math.floor(level / 2)}) changes during preparations and is not on the sheet (Player Core pg. 195).`
+    ));
+    if (aon === "feat-5055" || aon === "feat-1169") note(tr(
+      "as quatro magias dominadas, cada uma de um rank at\xE9 o 9\xBA, t\xEAm espa\xE7o pr\xF3prio, que a aba Magias n\xE3o soma (Player Core pg. 205).",
+      "the four mastered spells, each of a different rank up to 9th, have their own slots, which the Spells tab does not add (Player Core pg. 205)."
+    ));
+    if (aon === "feat-7487") note(tr(
+      "o espa\xE7o a mais para uma magia do curr\xEDculo, at\xE9 dois ranks abaixo do mais alto, n\xE3o entra nas vagas (Rival Academies pg. 117).",
+      "the extra slot for a curriculum spell, up to two ranks below your highest, is not in the slot count (Rival Academies pg. 117)."
+    ));
+  }
+  return out;
+}
+
 // src/modules/character-builder/engine/featureChoices.ts
-var valueOf = (choices, key) => {
+var valueOf2 = (choices, key) => {
   const raw = choices[key];
   return raw && "value" in raw ? raw.value : void 0;
 };
@@ -128,8 +215,8 @@ function elementSlots(cls, choices, options) {
     label: level === 1 ? tr("Segundo elemento", "Second element") : tr("Elemento novo", "New element")
   });
   return [
-    ...valueOf(choices, GATE_KEY) === "dual" ? [slot(2, 1)] : [],
-    ...thresholds(cls).filter((l) => valueOf(choices, thresholdKey(l)) === "fork").map((l) => slot(l, l))
+    ...valueOf2(choices, GATE_KEY) === "dual" ? [slot(2, 1)] : [],
+    ...thresholds(cls).filter((l) => valueOf2(choices, thresholdKey(l)) === "fork").map((l) => slot(l, l))
   ];
 }
 function featureChoices({ cls, choices, classChoices, rules }) {
@@ -139,7 +226,7 @@ function featureChoices({ cls, choices, classChoices, rules }) {
   const add = (re, key, options, over = {}) => {
     const f = feature(re);
     if (!f || !options.length) return;
-    out.push({ key, level: f.level, label: f.name, options, chosen: valueOf(choices, key), read: { name: f.name, id: f.id }, ...over });
+    out.push({ key, level: f.level, label: f.name, options, chosen: valueOf2(choices, key), read: { name: f.name, id: f.id }, ...over });
   };
   const without = (options, used) => options.filter((o) => !used.includes(o.value));
   if (cls.name === "Champion") add(/^blessing of the devoted$/i, "class-choice:feature-blessing", BLESSINGS);
@@ -161,7 +248,7 @@ function featureChoices({ cls, choices, classChoices, rules }) {
     const own = MODIFICATIONS[innovation?.name ?? ""];
     if (own) {
       const read = { name: innovation.name, id: innovation.id };
-      const taken = MODIFICATION_KEYS.map(([, key]) => valueOf(choices, key));
+      const taken = MODIFICATION_KEYS.map(([, key]) => valueOf2(choices, key));
       const [first, second] = taken;
       add(/^innovation$/i, MODIFICATION_KEYS[0][1], own.initial, { label: tr("Modifica\xE7\xE3o inicial", "Initial modification"), read });
       add(/^breakthrough innovation$/i, MODIFICATION_KEYS[1][1], without([...own.breakthrough, ...own.initial], [first]), { label: tr("Modifica\xE7\xE3o de avan\xE7o", "Breakthrough modification"), read });
@@ -183,16 +270,16 @@ function featureChoices({ cls, choices, classChoices, rules }) {
     for (const f of (cls.class?.features ?? []).filter((x) => THRESHOLD.test(x.name))) {
       const key = thresholdKey(f.level);
       const read = { name: f.name, id: f.id ?? feature(/^gate's threshold$/i)?.id };
-      const chosen = valueOf(choices, key);
+      const chosen = valueOf2(choices, key);
       out.push({ key, level: f.level, label: f.name, chosen, read, options: [
         { value: "expand", name: "Expand the Portal", label: "Expand the Portal", hint: tr("Um talento de impulso e uma jun\xE7\xE3o de um elemento que voc\xEA j\xE1 tem.", "An impulse feat and a gate junction for an element you already have.") },
         { value: "fork", name: "Fork the Path", label: "Fork the Path", hint: tr("Um elemento novo e um talento de impulso dele.", "A new element and one of its impulse feats.") }
       ] });
       if (chosen !== "expand") continue;
       const junction = `class-choice:feature-junction-${f.level}`;
-      const options = elementsAt(classChoices, rules, f.level).flatMap((e) => JUNCTIONS.filter(([id]) => !(id === "impulse" && valueOf(choices, GATE_KEY) === "single" && e === elementsAt(classChoices, rules, 1)[0])).map(([id, name, label]) => ({ value: `${slugOf(e)}-${id}`, name: `${name}: ${e}`, label: `${e}: ${label}` })));
-      if (options.length) out.push({ key: junction, level: f.level, label: tr("Jun\xE7\xE3o do port\xE3o", "Gate junction"), options: without(options, used), chosen: valueOf(choices, junction), read });
-      used.push(valueOf(choices, junction));
+      const options = elementsAt(classChoices, rules, f.level).flatMap((e) => JUNCTIONS.filter(([id]) => !(id === "impulse" && valueOf2(choices, GATE_KEY) === "single" && e === elementsAt(classChoices, rules, 1)[0])).map(([id, name, label]) => ({ value: `${slugOf(e)}-${id}`, name: `${name}: ${e}`, label: `${e}: ${label}` })));
+      if (options.length) out.push({ key: junction, level: f.level, label: tr("Jun\xE7\xE3o do port\xE3o", "Gate junction"), options: without(options, used), chosen: valueOf2(choices, junction), read });
+      used.push(valueOf2(choices, junction));
     }
   }
   return out;
@@ -214,12 +301,12 @@ function featureFeatSlots({ cls, choices, classChoices, rules }) {
     ...plain ? { noComposite: true } : {}
   });
   const [first, second] = elementsAt(classChoices, rules, 1);
-  const dual = valueOf(choices, GATE_KEY) === "dual";
+  const dual = valueOf2(choices, GATE_KEY) === "dual";
   return [
     slot("impulse-feat-1", 1, first ? [first] : [], true),
     slot("gate-feat-1", 1, dual ? second ? [second] : [] : first ? [first] : [], true),
     ...thresholds(cls).map((l) => {
-      const fork = valueOf(choices, thresholdKey(l)) === "fork";
+      const fork = valueOf2(choices, thresholdKey(l)) === "fork";
       const fresh = classChoices.filter((c) => c.type === "element" && c.level === l && c.chosen).flatMap((c) => rules.get(c.chosen)?.name ?? []);
       return slot(`impulse-feat-${l}`, l, fork ? fresh : elementsAt(classChoices, rules, l), fork);
     })
@@ -237,10 +324,12 @@ var FEATURE_EFFECTS = {
 };
 function featOptions(aon, choices, rules) {
   const native = (flag, options = []) => ({ flag, options: options.map((o) => ({ ...o, value: `Compendium.pf2e.classfeatures.Item.${o.name}` })) });
-  if (aon === "feat-5907") return native("blessing", BLESSINGS.filter((b) => b.value !== valueOf(choices, "class-choice:feature-blessing")));
+  if (aon === "feat-5907") return native("blessing", BLESSINGS.filter((b) => b.value !== valueOf2(choices, "class-choice:feature-blessing")));
   if (aon === "feat-6202") return native("divineAlly", BLESSINGS);
+  const branch = schoolBranchOptions(aon);
+  if (branch) return branch;
   if (aon === "feat-3066") {
-    const used = MODIFICATION_KEYS.map(([, key]) => valueOf(choices, key));
+    const used = MODIFICATION_KEYS.map(([, key]) => valueOf2(choices, key));
     const own = MODIFICATIONS[innovationOf(choices, rules)?.name ?? ""];
     return native("modification", own?.initial.filter((m) => !used.includes(m.value)));
   }
@@ -253,12 +342,12 @@ function divineAccessChoices(deity, level, choices) {
   if (spells.length <= DIVINE_ACCESS_SPELLS) return [];
   const keys = Array.from({ length: DIVINE_ACCESS_SPELLS }, (_, i) => `class-choice:feature-divine-access-${i + 1}`);
   return keys.map((key, i) => {
-    const others = keys.filter((k) => k !== key).map((k) => valueOf(choices, k));
+    const others = keys.filter((k) => k !== key).map((k) => valueOf2(choices, k));
     return {
       key,
       level,
       label: tr(`Divine Access: magia ${i + 1}`, `Divine Access: spell ${i + 1}`),
-      chosen: valueOf(choices, key),
+      chosen: valueOf2(choices, key),
       read: { name: deity.name, id: deity.id },
       prefix: "Divine Access",
       options: spells.map((name) => ({ value: slugOf(name), name, label: name })).filter((o) => !others.includes(o.value))
@@ -1211,11 +1300,11 @@ var CLASS_ARCHETYPES = {
   // War of Immortals pg. 60 (Archetypes.aspx?ID=283).
   [BLOODRAGER]: { className: "Barbarian", dedication: "feat:feat-7239", subclass: "instinct:instinct-14" },
   // Battlecry! pg. 68 (Archetypes.aspx?ID=331).
-  [WAR_MAGE]: { className: "Wizard", dedication: "feat:feat-7976", subclass: "arcane-school:arcane-school-22" },
+  [WAR_MAGE]: { className: "Wizard", dedication: "feat:feat-7976", subclass: "arcane-school:arcane-school-22", drops: "arcane-thesis" },
   // Divine Mysteries pg. 288 (Archetypes.aspx?ID=306): a metodologia Esoterica no lugar das outras.
   [PALATINE_DETECTIVE]: { className: "Investigator", dedication: "feat:feat-7557", subclass: "methodology:methodology-9" },
   // Rival Academies pg. 114 (Archetypes.aspx?ID=303): a School of Thassilonian Rune Magic como escola arcana.
-  [RUNELORD]: { className: "Wizard", dedication: "feat:feat-7482", subclass: "arcane-school:arcane-school-25" },
+  [RUNELORD]: { className: "Wizard", dedication: "feat:feat-7482", subclass: "arcane-school:arcane-school-25", drops: "arcane-thesis" },
   // War of Immortals pg. 66 (Archetypes.aspx?ID=286).
   [WARRIOR_OF_LEGEND]: { className: "Fighter", dedication: "feat:feat-7261" },
   // War of Immortals pg. 62 (Archetypes.aspx?ID=284).
@@ -1721,14 +1810,14 @@ function resolve(type, typeName) {
   const profile = EIDOLONS[modernId];
   return profile && { id: modernId, profile, legacy: id >= 1 && id <= 11 };
 }
-function valueOf2(choices, key) {
+function valueOf3(choices, key) {
   const choice = choices[key];
   return choice && "value" in choice ? choice.value : void 0;
 }
 function eidolonGrantedSkills(type, choices, typeName) {
   const entry2 = resolve(type, typeName);
   if (!entry2) return [];
-  const tradition = entry2.legacy ? "arcane" : valueOf2(choices, "tradition") ?? "";
+  const tradition = entry2.legacy ? "arcane" : valueOf3(choices, "tradition") ?? "";
   return entry2.id === 21 && traditions[tradition] ? [...entry2.profile[3], traditions[tradition]] : entry2.profile[3];
 }
 function compileEidolon(input) {
@@ -1744,7 +1833,7 @@ function compileEidolon(input) {
   const [, , baseAttributes, , sense, smallAllowed, abilities, legacyForms] = profile;
   const selected = (key, label, values, labels = values, defaultValue) => {
     options.push({ key, label, values: values.map((value, index) => ({ value, label: labels[index] })), required: defaultValue === void 0, defaultValue });
-    const current = valueOf2(choices, key);
+    const current = valueOf3(choices, key);
     return current && values.includes(current) ? current : defaultValue;
   };
   const form = legacy && legacyForms ? selected("form", canonicalCompanionText("Forma", "Form"), legacyForms.map(([name]) => name)) : selected("form", canonicalCompanionText("Atributo-chave", "Key attribute"), ["str", "dex"], attributeLabels);
@@ -2600,7 +2689,7 @@ var isRuleElement = (effect) => {
   const head = effect.trim().split(/[:(\s]/)[0];
   return RULE_ELEMENTS.has(head) || /^[A-Z][a-z]+(?:[A-Z][a-z]*)+$/.test(head);
 };
-var silentEffect = (effect) => /^ActiveEffectLike:(flags\.|system\.attributes\.familiarAbilities|system\.skills\.bardic-lore$)/.test(effect.trim());
+var silentEffect = (effect) => /^(ActiveEffectLike:(flags\.|system\.attributes\.familiarAbilities|system\.skills\.bardic-lore$)|ItemAlteration:name$)/.test(effect.trim());
 function effectMessage(name, effect) {
   if (isRuleElement(effect)) {
     return tr(
@@ -2888,8 +2977,8 @@ function compileFeats(state, slots, rules, ctx, warnings) {
           child.kind = "skill";
           child.options = [...new Set(rule.choices.map((c) => skillOf(c)))].map((v) => ({ value: v, label: v }));
         } else if (Array.isArray(rule.choices)) {
-          const valueOf3 = (c) => typeof c.value === "string" ? c.value : c.value && typeof c.value === "object" && typeof c.value.slug === "string" ? c.value.slug : void 0;
-          child.options = rule.choices.filter((c) => valueOf3(c)).map((c) => ({ value: valueOf3(c), label: typeof c.label === "string" && typeof c.value === "string" ? c.label : valueOf3(c) }));
+          const valueOf4 = (c) => typeof c.value === "string" ? c.value : c.value && typeof c.value === "object" && typeof c.value.slug === "string" ? c.value.slug : void 0;
+          child.options = rule.choices.filter((c) => valueOf4(c)).map((c) => ({ value: valueOf4(c), label: typeof c.label === "string" && typeof c.value === "string" ? c.label : valueOf4(c) }));
         } else if (rule.choices && typeof rule.choices === "object") {
           const spec = rule.choices;
           if (spec.config === "skills") {
@@ -5656,6 +5745,8 @@ var EXTRA_GRANTS = {
   "feat-8805": { choice: [spell(2054), spell(2053)] },
   // Additional Shadow Magic: a magia de Shadow Magic que ainda falta.
   "feat-2070": { choice: [spell(662), spell(664)] },
+  // Runelord (Rival Academies pg. 114): Personal Runewell é a avançada; a inicial vem do pecado (`arcaneSchool.ts`).
+  "arcane-school-25": { advanced: [spell(2325)] },
   // Cathartic Focus Spell (Secrets of Magic pg. 195): a da emoção escolhida na dedicação, que o motor não guarda.
   "feat-2965": { choice: [1818, 1836, 1832, 1824, 1794, 1806, 1800, 1826, 1786, 1808].map(spell) }
 };
@@ -6028,6 +6119,15 @@ var PATRON_SPELLS = {
   "patron-28": [1626],
   "patron-29": [1470]
 };
+var FEAT_SLOTS = {
+  // Cantrip Expansion (Player Core pg. 101): "You can prepare two additional cantrips each day" ou "Add two additional cantrips".
+  "feat-183": [0, 2],
+  "feat-4580": [0, 2],
+  // "You gain an additional 10th-rank spell slot": Perfect Encore (Player Core pg. 107), Maker of Miracles (pg. 121),
+  // Hierophant's Power (pg. 135), Patron's Truth (pg. 191), Archwizard's Might (pg. 205), Oracular Providence e Bloodline
+  // Perfection (Player Core 2 pp. 143 e 157), Mind over Matter (Dark Archive Remastered pg. 29), Mortem Ultimatum (Impossible Magic pg. 41).
+  ...Object.fromEntries([212, 4638, 309, 4706, 353, 4765, 1591, 5022, 662, 5053, 1510, 6087, 631, 6125, 3695, 8349, 9165].map((n) => [`feat-${n}`, [10, 1]]))
+};
 function compileCasters(state, cls, ctx, pending, warnings, used) {
   const casting = cls?.class?.casting;
   if (!cls || !casting) return [];
@@ -6095,8 +6195,15 @@ function compileCasters(state, cls, ctx, pending, warnings, used) {
   }
   const book = known?.kind === "book" ? known : void 0;
   let restricted;
+  const accessible = [];
   const school = subclasses.find((e) => e.type === "arcane-school");
-  if (book && school?.id === "arcane-school:arcane-school-21") book.spells = (book.spells ?? 0) + 1;
+  if (book && (school?.id === "arcane-school:arcane-school-21" || school?.id === "arcane-school:arcane-school-9")) {
+    book.spells = (book.spells ?? 0) + 1;
+    book.note = tr(
+      "Sem curr\xEDculo: a magia de 1\xBA rank a mais da escola j\xE1 est\xE1 nesta conta. Drain Bonded Item: uma vez por dia para cada rank de magia que voc\xEA conjura.",
+      "No curriculum: the school's extra 1st-rank spell is already in this count. Drain Bonded Item: once per day for each rank of spell you can cast."
+    );
+  } else if (book && school && !school.curriculum?.length) book.note = void 0;
   if (slug === "wizard" && book) {
     const slots = Array(11).fill(0);
     slots[1] = (book.spells ?? 0) - 2 * (ctx.level - 1);
@@ -6113,9 +6220,9 @@ function compileCasters(state, cls, ctx, pending, warnings, used) {
     for (const [r, n] of perDay.entries()) if (r > 1 && r < 10 && n > 0) learnByRank[r] = 1;
     book.curriculum = { ids: Object.values(optionsByRank).flat(), spells: Object.values(learnByRank).reduce((a, b) => a + b, 0), learnByRank, optionsByRank };
     const eligible = Object.fromEntries(perDay.map((_, r) => [r, r === 0 ? optionsByRank[0] ?? [] : Object.entries(optionsByRank).filter(([rank]) => Number(rank) > 0 && Number(rank) <= r).flatMap(([, ids]) => ids)]));
+    accessible.push(...book.curriculum.ids);
     restricted = { kind: "curriculum", perDay: perDay.map((n, r) => n > 0 && r < 10 && eligible[r].length ? 1 : 0), optionsByRank: eligible };
   }
-  const accessible = [];
   let patronChoice;
   if (slug === "witch" && ctx.classArchetype === SENESCHAL) {
     if (book) {
@@ -6154,6 +6261,12 @@ function compileCasters(state, cls, ctx, pending, warnings, used) {
     }
   }
   if (restricted) for (const [r, count] of restricted.perDay.entries()) perDay[r] += count;
+  for (const id of new Set((ctx.taken ?? []).map((e) => e.aon?.id ?? ""))) {
+    const [rank, extra] = FEAT_SLOTS[id] ?? [];
+    if (rank === void 0 || !extra || !perDay[rank]) continue;
+    perDay[rank] += extra;
+    if (rank === 0 && known?.perRank) known.perRank[0] += extra;
+  }
   const bonus = state.spellcasting?.class?.bonusSlots ?? {};
   for (const [rank, extra] of Object.entries(bonus)) perDay[Number(rank)] = (perDay[Number(rank)] ?? 0) + extra;
   const prof = ctx.spellRank > 0 ? ctx.level + 2 * ctx.spellRank : 0;
@@ -7837,7 +7950,8 @@ function compileSnapshot(state, baseCtx) {
       "Battle Harbinger: with a simple favored weapon or an unarmed attack, you gain Deadly Simplicity (Divine Mysteries pg. 272); add it as a granted feat."
     ) });
   }
-  const classChoices = [...classChoiceSlots(cls, ctx.classOptions ?? []), ...elementSlots(cls, state.choices, ctx.classOptions ?? [])].map((slot) => {
+  if (spec?.drops) used.add(`class-choice:${spec.drops}`);
+  const classChoices = [...classChoiceSlots(cls, ctx.classOptions ?? []).filter((slot) => slot.type !== spec?.drops), ...elementSlots(cls, state.choices, ctx.classOptions ?? [])].map((slot) => {
     const raw = state.choices[slot.key];
     const fixed = spec?.subclass?.startsWith(slot.type + ":") ? spec.subclass : void 0;
     const saved = raw && "id" in raw ? raw.id : void 0;
@@ -7955,7 +8069,6 @@ function compileSnapshot(state, baseCtx) {
     }
   }
   for (const [type, owner] of Object.entries(UNCOUNTED_CHOICE_TYPES)) {
-    if ((archetypeId === WAR_MAGE || archetypeId === RUNELORD) && type === "arcane-thesis") continue;
     if (cls && owner.toLowerCase() === cls.name.toLowerCase()) {
       warnings.push({ code: "UNSUPPORTED_CHOICE", level: "info", ref: "class", message: tr(`Escolhas de ${type} ainda n\xE3o entram no Criador: anote \xE0 parte.`, `${type} choices are not in the Builder yet: note them separately.`) });
     }
@@ -8109,7 +8222,7 @@ function compileSnapshot(state, baseCtx) {
     ancestryName: ancestry?.name,
     heritageName: heritage?.name,
     has,
-    known: (name) => !!rules.byName(name, "feat") || (c?.features ?? []).some((f) => f.name.toLowerCase() === name),
+    known: (name) => !!rules.byName(name, "feat") || [...c?.features ?? [], ...baseClass?.class?.features ?? []].some((f) => f.name.toLowerCase() === name),
     skillRank: (s) => skills.result.rank[s],
     loreRank: (l) => skills.result.lores.find((x) => x.key === `lore:${l.replace(/\s+/g, "-")}`)?.rank ?? 0,
     stat: { perception: proficiency.perception, fortitude: proficiency.fortitude, reflex: proficiency.reflex, will: proficiency.will },
@@ -8196,6 +8309,9 @@ function compileSnapshot(state, baseCtx) {
       `${name} foi concedido por uma escolha que n\xE3o existe mais; apague-o no Equipamento se n\xE3o for ficar.`,
       `${name} was granted by a choice that no longer exists; delete it in Equipment if it should go.`
     ) });
+  }
+  if (cls?.name === "Wizard") for (const n of wizardNotes(feats.taken.filter((t) => !t.limited).map((t) => ({ entry: t.entry, ref: t.slot })), level)) {
+    warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ...n });
   }
   if (archetypeId === RUNELORD) {
     warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref: CLASS_ARCHETYPE, message: tr(
@@ -8445,7 +8561,7 @@ function compileSnapshot(state, baseCtx) {
     ...Object.values(c2.repertoire ?? {}).flat(),
     ...Object.values(c2.prepared ?? {}).flat()
   ]), "spells");
-  const subclasses = classChoices.filter((slot) => slot.chosen && slot.level <= level).map((slot) => rules.get(slot.chosen)).filter((e) => !!e);
+  const subclasses = classChoices.filter((slot) => slot.chosen && slot.level <= level).map((slot) => rules.get(slot.chosen)).filter((e) => !!e).map((e) => withSchoolBranch(e, state.choices));
   const spells = (id) => rules.get(id);
   const subclassSlots = Object.fromEntries(classChoices.flatMap((slot) => slot.chosen ? [[slot.chosen, slot.key]] : []));
   const casters = compileCasters(state, cls, {
@@ -8523,6 +8639,12 @@ function compileSnapshot(state, baseCtx) {
     `${t.entry.name}: as magias de dom\xEDnio deste talento mudam no jogo; ponha as suas em Magias de foco, "+ Escolher".`,
     `${t.entry.name}: this feat's domain spells change during play; add yours under Focus spells, "+ Choose".`
   ) });
+  for (const slot of classChoices) {
+    const focus2 = slot.type === "arcane-school" ? schoolBranchFocus(slot.chosen?.split(":")[1], state.choices) : void 0;
+    if (!focus2) continue;
+    if (!rules.get(focus2.id)) missingRefs.add(focus2.id);
+    grants.granted.push(focus2);
+  }
   if (archetypeId === SENESCHAL) {
     if (!rules.get(MANIFEST_WILL)) missingRefs.add(MANIFEST_WILL);
     grants.granted.push({ id: MANIFEST_WILL, from: "Seneschal" });
