@@ -315,3 +315,4 @@ Cada lote ocupa dois painéis consecutivos em `public/spell-art`, começando pel
 - `91feb574` amplia o catálogo compartilhado com os retratos 2101 a 2200 (Consumables).
 - `045970db` amplia o catálogo compartilhado com os retratos 2201 a 2300 (Consumables).
 - `e92600b5` amplia o catálogo compartilhado com os retratos 2301 a 2400 (Consumables).
+- `a6e0e42b` amplia o catálogo compartilhado com os retratos 2401 a 2500 (Consumables, Worn Items).
