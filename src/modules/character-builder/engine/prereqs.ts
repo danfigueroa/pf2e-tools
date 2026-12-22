@@ -1,6 +1,7 @@
 // Pré-requisitos (MOTOR-DE-REGRAS §11). O texto vem da AON ("trained in Athletics; Power Attack"). Cada parte sai
 // `ok | fail | unknown`; `unknown` vira aviso "confira", nunca reprova (regra global 8: avisa, não trava).
 import { tr } from '../../../i18n'
+import { RESEARCH_FIELDS } from './alchemist'
 import { RETYPES_RAGE } from './barbarian'
 import { animalLine, familiarSource } from './companionSources'
 import { SAVE_LABEL, SKILL_LABEL } from './skills'
@@ -369,6 +370,12 @@ function evalOne(raw: string, ctx: PrereqContext): PrereqPart {
         ? { text, result: 'ok' } : { text, result: 'fail', reason: tr(`precisa de ${text}`, `needs ${text}`) }
     // Instinto é só do Barbarian: sem a classe nem a dedicação, reprova.
     if (sub?.[2] === 'instinct' && ctx.className && ctx.className !== 'Barbarian' && !ctx.has.has('barbarian dedication')) return { text, result: 'fail', reason: tr(`precisa de ${text}`, `needs ${text}`) }
+    // Campo de pesquisa: um só, e o arquétipo não dá nenhum (Player Core 2 pp. 61 e 175). Sem escolha ainda, fica para conferir.
+    if (sub?.[2] === 'research field' && RESEARCH_FIELDS.includes(sub[1]) && ctx.className && (ctx.className !== 'Alchemist' || RESEARCH_FIELDS.some((f) => ctx.has.has(f)))) return { text, result: 'fail', reason: tr(`precisa de ${text}`, `needs ${text}`) }
+    // "advanced alchemy" (Efficient Alchemy, pg. 64) é parte da característica Alchemy; o arquétipo a dá no talento de mesmo nome.
+    if (lower === 'advanced alchemy' && ctx.className === 'Alchemist') return { text, result: 'ok' }
+    // Perpetual Infusions era do Alchemist da Core Rulebook (pg. 66), que o Remaster não tem.
+    if (lower === 'perpetual infusions' && ctx.className) return { text, result: 'fail', reason: tr('é característica do Alchemist legado', 'is a feature of the legacy Alchemist') }
     // Mente subconsciente é escolha única do Psychic, e a dedicação não dá nenhuma (Dark Archive Remastered pp. 9 e 48).
     if (sub?.[2] === 'subconscious mind' && ctx.className && (ctx.className !== 'Psychic' || SUBCONSCIOUS.some((n) => ctx.has.has(n)))) return { text, result: 'fail', reason: tr(`precisa de ${text}`, `needs ${text}`) }
     // Só há um instinto (Player Core 2 pg. 74): com outro já escolhido na classe, o talento é de outro.

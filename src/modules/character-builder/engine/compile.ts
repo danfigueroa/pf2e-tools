@@ -31,6 +31,7 @@ import {
     ADVANCED_SCHOOL_SPELL, adjustedClass, namedFeatures, archetypeOfSubclass, AVENGER, BLOODRAGER, LIGHT_MORTAR, chosenSubclasses, DEITY_DEDICATIONS, DEITY_SUBCLASSES, subclassAdjustedClass, SUBCLASS_CLASS_DC, SUBCLASS_DEDICATIONS, SUBCLASS_GRANTS, VINDICATION, CLASS_ARCHETYPE, CLASS_ARCHETYPES, CURSED_WEAKNESS, CURSED_WEAKNESS_TYPES, DIEHARD, MANIFEST_WILL, PALATINE_DETECTIVE, SENESCHAL, WARRIOR_OF_LEGEND,
     QUICK_IDENTIFICATION, RUNELORD, selectedClassArchetype, WAR_MAGE,
 } from './classArchetypes'
+import { ALCHEMIST, ALCHEMIST_DEDICATION, alchemySummary, bombRange, bombSplash, CHIRURGEON, formulaBase, formulaMessage, TOXICOLOGIST, type AlchemyContext } from './alchemist'
 import { ANIMAL_KEY, animalAttacks, INSTINCT_DETAIL, INSTINCT_KEY, rageSummary } from './barbarian'
 import { armorClass, BULK_LIMIT_BONUS, compileEquipment, GROUP_FEATURES } from './equipment'
 import { relinkCustomFeats, withCustom } from './custom'
@@ -386,9 +387,11 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     }
     for (const ref of c?.features ?? []) {
         const entry = ref.id ? rules.get(ref.id) : undefined
-        features.push({ level: ref.level, name: ref.name, id: ref.id })
+        // O catálogo traz "(Choice) Greater Field Discovery" (Alchemist, Player Core 2 pg. 56): a escolha é a do campo de pesquisa.
+        const name = ref.name.replace(/^\(Choice\) /, '')
+        features.push({ level: ref.level, name, id: ref.id })
         if (ref.level > level) continue
-        has.add(ref.name.toLowerCase())
+        has.add(name.toLowerCase())
         if (!entry) continue
         for (const p of entry.classFeature?.proficiencies ?? []) upgrade(p.target, p.rank)
         // Grupo de arma e salvaguarda escolhida viram escolha calculada abaixo: o aviso de "não calculado" não vale para elas.
@@ -823,7 +826,9 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             level, className: cls?.name, ancestryName: ancestry?.name, heritageName: heritage?.name, has,
             known: (name) => !!rules.byName(name, 'feat') || [...(c?.features ?? []), ...(baseClass?.class?.features ?? [])].some((f) => f.name.toLowerCase() === name),
             renamed: (name) => rules.named(name).flatMap((e) => (e.type === 'feat' ? [e.name.toLowerCase()] : [])),
-            skillRank: (s) => skills.result.rank[s], loreRank: (l) => skills.result.lores.find((x) => x.key === `lore:${l.replace(/\s+/g, '-')}`)?.rank ?? 0,
+            // Chirurgeon (Player Core 2 pg. 61): "You can use your proficiency rank in Crafting for anything that requires a
+            // proficiency rank in Medicine (such as prerequisites)".
+            skillRank: (s) => (s === 'medicine' && subclassIds.has(CHIRURGEON) ? Math.max(skills.result.rank.medicine, skills.result.rank.crafting) as Rank : skills.result.rank[s]), loreRank: (l) => skills.result.lores.find((x) => x.key === `lore:${l.replace(/\s+/g, '-')}`)?.rank ?? 0,
             stat: { perception: proficiency.perception, fortitude: proficiency.fortitude, reflex: proficiency.reflex, will: proficiency.will },
             attribute: mod, deity: state.origin.deity, instinct: instinct?.name.toLowerCase(), classHp: c?.hp,
             ...(sanctified !== undefined ? { sanctification: sanctified } : {}),
@@ -831,6 +836,9 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         })
     const feats = compileFeats(state, slots, rules, { level, className: cls?.name, ancestryTraits, awarded, has, archetypes: [...subclassIds].flatMap((id) => SUBCLASS_DEDICATIONS[id]?.archetype ?? []), missing: missingRefs,
         con: mod.con, skillRank: (s) => skills.result.rank[s] ?? 0 }, warnings)
+    // Field Discovery do Toxicologist (Player Core 2 pg. 62): "poison resistance equal to half your level".
+    const antidote = `poison ${Math.floor(level / 2)}`
+    if (subclassIds.has(TOXICOLOGIST) && level >= 5 && !feats.mods.resistances.includes(antidote)) feats.mods.resistances.push(antidote)
     if (flags.mythic) mythicDestinyWarnings(state, feats.taken, level, warnings)
     // Dedicação de arquétipo de classe (traço Class): é o talento de classe do 2º nível, e só um arquétipo de classe
     // (Core Rulebook pg. 219: "you must take that archetype's dedication feat at 2nd level"; "never have more than one").
@@ -1168,7 +1176,16 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     const animalPick = instinct ? (instinct.name === 'Animal' ? state.choices[ANIMAL_KEY] : undefined)
         : feats.taken.filter((t) => t.entry.aon?.id === 'feat-6194' && t.level <= level).map((t) => state.choices[`${t.slot}/choice:${INSTINCT_DETAIL}`])[0]
     const animals = animalAttacks(animalPick && 'value' in animalPick ? animalPick.value : undefined, !!instinct && specialization > 0)
-    const equipment = compileEquipment(state, rules, { animalAttacks: animals, level, mod, attacks: proficiency.attacks, groupRanks, specialization, abp, features: strikeFeatures, weaponRanks, traitRank,
+    const ownAlchemy = cls?.id === ALCHEMIST
+    const alchemyDc = proficiency.classDC > 0 ? 10 + level + 2 * proficiency.classDC + mod.int : 0
+    const craftingRank = skills.result.rank.crafting
+    const alchemy: AlchemyContext | null = ownAlchemy || feats.taken.some((t) => t.level <= level && t.entry.id === ALCHEMIST_DEDICATION) ? {
+        level, int: mod.int, own: ownAlchemy, field: [...subclassIds].find((id) => id.startsWith('research-field:')),
+        feats: feats.taken.filter((t) => t.level <= level).map((t) => ({ id: t.entry.id, level: t.level })), classDC: alchemyDc,
+        crafting: (craftingRank ? level + 2 * craftingRank : 0) + mod.int + (feats.mods.skill.crafting ?? 0),
+    } : null
+    const equipment = compileEquipment(state, rules, { animalAttacks: animals,
+        alchemy: alchemy ? { splash: bombSplash(alchemy), range: bombRange(alchemy), poison: subclassIds.has(TOXICOLOGIST) } : undefined, level, mod, attacks: proficiency.attacks, groupRanks, specialization, abp, features: strikeFeatures, weaponRanks, traitRank,
         dieStepWeapons: feats.taken.some((t) => t.level <= level && isDeadlySimplicity(t.entry.id)) ? favored : [], favoredWeapons: favored,
         size: ancestrySize, bulkBonuses, innovation }, warnings)
     const suited = innovation?.kind === 'armor' && equipment.armor?.item.key === SUIT_ROW
@@ -1213,6 +1230,12 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     if (knownSnares < snares) warnings.push({ code: 'SNARE_FORMULAS', level: 'info', ref: 'equipment', message: tr(
         `Livro de fórmulas: seus talentos dão ${snares} fórmulas de armadilha (snare), e há ${knownSnares}. Escolha as que faltam em Equipamento.`,
         `Formula book: your feats grant ${snares} snare formulas, and there are ${knownSnares}. Choose the missing ones under Equipment.`) })
+    if (alchemy) {
+        const known = new Set(state.formulas.flatMap((id) => { const e = rules.get(id); return e?.traits?.includes('Snare') ? [] : [formulaBase(e?.name ?? id)] })).size
+        const formulas = formulaMessage(alchemy, known)
+        if (formulas) warnings.push({ code: 'ALCHEMY_FORMULAS', level: 'info', ref: 'equipment', message: formulas })
+        for (const message of alchemySummary(alchemy)) warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: 'class', message })
+    }
     const checkIds = (ids: Iterable<string | undefined>, ref: string) => {
         for (const id of new Set(ids)) {
             const entry = rules.get(id)

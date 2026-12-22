@@ -138,6 +138,8 @@ const TRAIT = (t: string) => t.toLowerCase().split(' ')[0]
 
 export const VERSATILE_VIAL = 'Versatile Vial'
 const VIAL_TRAITS = ['Acid', 'Alchemical', 'Bomb', 'Consumable', 'Infused', 'Splash']
+/** O do Toxicologist tem o traço e o dano de veneno (Player Core 2 pg. 62). Nome próprio, porque `gear-core.js` lê os traços por ele. */
+export const POISON_VIAL = 'Versatile Vial (Poison)'
 /** O quadro do frasco versátil como bomba (Player Core 2, classe Alchemist), na frase das bombas da AON. */
 const VIAL_TIERS = [
     { level: 1, name: 'Lesser', text: 'The bomb deals 1d6 acid damage and 1 acid splash damage.' },
@@ -295,6 +297,8 @@ export function compileEquipment(state: BuildState, rules: RulesIndex, ctx: {
     weaponRanks?: Record<string, Rank>
     /** Proficiência que um talento dá pelo traço da arma (Monastic Weaponry, familiaridades de ancestralidade). */
     traitRank?: (base: RuleEntry) => Rank
+    /** Frascos versáteis e bombas do Alchemist, da classe ou da dedicação. */
+    alchemy?: { splash: { of: (base: number) => number; feet: number }; range?: number; poison: boolean }
     /** Ataques desarmados do instinto Animal do Barbarian. */
     animalAttacks?: AnimalAttack[]
     /** Armas favorecidas com o dado aumentado pelo Deadly Simplicity (Player Core pg. 113). */
@@ -452,7 +456,13 @@ export function compileEquipment(state: BuildState, rules: RulesIndex, ctx: {
     }
     // Bombas alquímicas (Player Core pg. 280): o golpe da arma Alchemical Bomb (marcial, grupo Bomb, 20 pés, sem Thrown:
     // DES no ataque e nada de FOR no dano), com o dano e o bônus de item da versão.
-    const bombWeapon = rules.byName('Alchemical Bomb', 'weapon')
+    const plainBomb = rules.byName('Alchemical Bomb', 'weapon')
+    const bombWeapon = plainBomb?.item?.weapon && ctx.alchemy?.range
+        ? { ...plainBomb, item: { ...plainBomb.item, weapon: { ...plainBomb.item.weapon, range: ctx.alchemy.range } } } : plainBomb
+    const splashOf = (name: string, base: number) => {
+        const total = ctx.alchemy?.splash.of(base) ?? base
+        return `${name}: ${total}${total === base ? '' : ` (base ${base})`}`
+    }
     const splashes: string[] = []
     for (const item of items) {
         if (!item.base?.item?.weapon) {
@@ -474,7 +484,7 @@ export function compileEquipment(state: BuildState, rules: RulesIndex, ctx: {
             strike.potency = Math.max(bomb.item, strike.potency)
             strike.display = item.inv.customName ?? item.name
             if (bomb.persistent) strike.extraDamage = [`${bomb.persistent} persistent ${bomb.type}`, ...strike.extraDamage]
-            if (bomb.splash) splashes.push(`${item.name}: ${bomb.splash}`)
+            if (bomb.splash) splashes.push(splashOf(item.name, bomb.splash))
             strikes.push(strike)
             continue
         }
@@ -482,12 +492,14 @@ export function compileEquipment(state: BuildState, rules: RulesIndex, ctx: {
         if (strike) strikes.push(strike)
     }
     // Versatile Vials (Player Core 2 pg. 56, na característica Alchemy): o frasco é lançado como bomba de ácido, no grau
-    // mais alto que o Alchemist sabe criar (menor 1º, moderado 4º, maior 12º, superior 18º).
-    if (features.has('alchemy') && features.has('research field') && bombWeapon?.item?.weapon) {
+    // mais alto que o Alchemist sabe criar (menor 1º, moderado 4º, maior 12º, superior 18º). A dedicação também dá frascos (pg. 175).
+    if (ctx.alchemy && bombWeapon?.item?.weapon) {
+        const vialName = ctx.alchemy.poison ? POISON_VIAL : VERSATILE_VIAL
         const tier = VIAL_TIERS.filter((t) => ctx.level >= t.level).at(-1)!
         const bomb = bombStats(tier.text)!
-        const base: RuleEntry = { ...bombWeapon, item: { ...bombWeapon.item, weapon: { ...bombWeapon.item.weapon, die: `d${bomb.faces}`, damageType: 'Acid', traitsRaw: VIAL_TRAITS } } }
-        const strike = weaponStrike('versatile-vial', VERSATILE_VIAL, base)
+        const base: RuleEntry = { ...bombWeapon, item: { ...bombWeapon.item, weapon: { ...bombWeapon.item.weapon, die: `d${bomb.faces}`, damageType: ctx.alchemy.poison ? 'Poison' : 'Acid',
+            traitsRaw: ctx.alchemy.poison ? VIAL_TRAITS.map((t) => (t === 'Acid' ? 'Poison' : t)) : VIAL_TRAITS } } }
+        const strike = weaponStrike('versatile-vial', vialName, base)
         if (strike) {
             if (bomb.item > strike.potency) {
                 strike.attack += bomb.item - strike.potency
@@ -497,13 +509,13 @@ export function compileEquipment(state: BuildState, rules: RulesIndex, ctx: {
             strike.striking = bomb.count - 1
             strike.potency = Math.max(bomb.item, strike.potency)
             strike.display = `${VERSATILE_VIAL} (${tier.name})`
-            splashes.push(`${VERSATILE_VIAL}: ${bomb.splash}`)
+            splashes.push(splashOf(vialName, bomb.splash!))
             strikes.push(strike)
         }
     }
     if (splashes.length) warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: 'equipment', message: tr(
-        `Respingo das bombas, que a Ficha não soma (acerta o alvo e quem está a 1,5 m, também no erro por pouco): ${splashes.join('; ')}.`,
-        `Bomb splash, which the Sheet does not add (hits the target and anyone within 5 feet, also on a near miss): ${splashes.join('; ')}.`) })
+        `Respingo das bombas, que a Ficha não soma (acerta o alvo e quem está a ${String((ctx.alchemy?.splash.feet ?? 5) * 0.3).replace('.', ',')} m, também no erro por pouco): ${splashes.join('; ')}.`,
+        `Bomb splash, which the Sheet does not add (hits the target and anyone within ${ctx.alchemy?.splash.feet ?? 5} feet, also on a near miss): ${splashes.join('; ')}.`) })
     // Ataques do instinto Animal (Player Core 2 pg. 74), do grupo Brawling, só em Fúria. As runas são as das Handwraps of
     // Mighty Blows investidas (GM Core pg. 290).
     if (ctx.animalAttacks?.length) {

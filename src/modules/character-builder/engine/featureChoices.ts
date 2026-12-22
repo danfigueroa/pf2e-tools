@@ -296,6 +296,9 @@ const FAVORED_TERRAINS = listed('Favored Terrain', ['Aquatic', tr('Aquático', '
 /** Favored Prey (Player Core pg. 159): "choose animals, beasts, dragons, or both fungi and plants". */
 const FAVORED_PREY = listed('Favored Prey', ['Animals', tr('Animais', 'Animals')], ['Beasts', tr('Feras', 'Beasts')], ['Dragons', tr('Dragões', 'Dragons')], ['Fungi and Plants', tr('Fungos e plantas', 'Fungi and Plants')])
 
+const INVIGORATIONS = listed('Improved Invigorating Elixir', ['Physical', tr('Física (cego, surdo, drenado, paralisado, lento)', 'Physical (blinded, deafened, drained, paralyzed, slowed)')],
+    ['Mental', tr('Mental (confuso, controlado, fugindo, amedrontado, paralisado, lento)', 'Mental (confused, controlled, fleeing, frightened, paralyzed, slowed)')])
+
 /**
  * Talentos que repetem uma escolha de característica: Second Blessing (Player Core 2 pg. 97, "different from your first
  * one"), Devout Blessing (pg. 177) e Manifold Modifications (Guns & Gears Remastered, "another initial modification"). O
@@ -321,6 +324,11 @@ export function featOptions(aon: string | undefined, choices: Choices, rules: Ru
             return feat && 'id' in feat && feat.id === 'feat:feat-5897' && 'value' in c ? [c.value] : []
         })
         return { flag: 'mercy', options: MERCIES.filter((m) => !used.includes(m.value)) }
+    }
+    // Improved Invigorating Elixir (Player Core 2 pg. 67): "You can select this feat a second time to choose a different type".
+    if (aon === 'feat-5783') {
+        const used = Object.entries(choices).flatMap(([key, c]) => (key.endsWith('/choice:invigoration') && !key.startsWith(`${slot}/`) && 'value' in c ? [c.value] : []))
+        return { flag: 'invigoration', options: INVIGORATIONS.filter((o) => !used.includes(o.value)) }
     }
     if (aon === 'feat-7991') return { flag: 'terrain', options: MOUNT_TERRAINS }
     if (aon === 'feat-3066') {

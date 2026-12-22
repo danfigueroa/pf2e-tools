@@ -2,6 +2,7 @@
 // IndexedDB): o editor usa com o loader do navegador e o servidor usa no "Aplicar na mesa" (F10.1), com o pacote gerado
 // por `scripts/build-engine.mjs`. Os dois decidem as listas pela mesma função, senão o número da mesa e o do editor
 // divergiriam por uma lista que um baixou e o outro não.
+import { ALCHEMIST, ALCHEMIST_DEDICATION } from './alchemist'
 import { DIVINE_ACCESS } from './featureChoices'
 import type { BuildState, MesaRules } from '../types'
 import type { RuleEntry } from '../rules/types'
@@ -124,7 +125,8 @@ export function needsOf(state: BuildState, core: CoreLists, mesaRules: MesaRules
         multiclass: [...new Set(core.classes.map((c) => c.name))].filter((c) => [...archetypes].some((a) => ruleListSlug(a) === ruleListSlug(c))).sort(),
         items: state.inventory.length > 0 || state.formulas.length > 0 || !!extra.itemsWanted,
         // O clérigo sempre: o Deadly Simplicity também é talento de classe, e o pré-requisito olha a arma da divindade.
-        weapons: !!state.origin.deity && (cls?.name === 'Cleric' || [...subclasses].some((id) => SIMPLICITY_GRANTS[id]?.className === cls?.name)),
+        // O Alchemist (classe ou dedicação) também: o golpe do frasco versátil sai da arma Alchemical Bomb.
+        weapons: cls?.id === ALCHEMIST || chosenRuleIds(state).has(ALCHEMIST_DEDICATION) || !!state.origin.deity && (cls?.name === 'Cleric' || [...subclasses].some((id) => SIMPLICITY_GRANTS[id]?.className === cls?.name)),
         companions: state.companions.length > 0 || !!extra.itemsWanted,
         // As magias que a divindade dá são quase sempre de outras tradições (Cleric, "Deity", Player Core pg. 108; Divine
         // Access, Player Core 2 pg. 128): sem as quatro listas, o nome delas não acha a magia.

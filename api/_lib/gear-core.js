@@ -147,8 +147,9 @@ async function resolveGearUncached(names) {
   const linked = []
   for (const name of missing) {
     // O frasco versátil do Alchemist (Player Core 2 pg. 56) não é item da AON; lançado, é bomba de ácido.
-    if (/^versatile vial$/i.test(name)) {
-      linked.push({ name, s: { trait_raw: ['Acid', 'Alchemical', 'Bomb', 'Consumable', 'Infused', 'Splash'] }, base: 'Alchemical Bomb' })
+    // O do Toxicologist é de veneno (pg. 62; `POISON_VIAL` em `engine/equipment.ts`).
+    if (/^versatile vial( \(poison\))?$/i.test(name)) {
+      linked.push({ name, s: { trait_raw: [/poison/i.test(name) ? 'Poison' : 'Acid', 'Alchemical', 'Bomb', 'Consumable', 'Infused', 'Splash'] }, base: 'Alchemical Bomb' })
       continue
     }
     const s = specifics.get(norm(name))
