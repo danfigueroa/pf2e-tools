@@ -220,4 +220,18 @@ export default [
             lab.assert.equal(await offered(20), await offered(6))
         },
     },
+    {
+        name: 'Aumento de perícia depois de um talento que já dá perito não se perde',
+        source: 'Player Core pg. 29 (Skill Increases); Player Core pg. 43 (Skilled Human); Player Core 2 pg. 208 (Medic Dedication)',
+        async run(lab) {
+            const up = (skill) => ({ skills: [`skill:${skill}`] })
+            const medic = async (level, choices) => (await lab.choose(await lab.blank('Fighter', level), { 'class-feat-2': feat(6373), ...choices })).compiled
+            lab.assert.equal((await medic(7, { 'skill-increase-7': up('medicine') })).skills.rank.medicine, 3)
+            const third = await medic(3, { 'skill-increase-3': up('medicine') })
+            lab.assert.ok(third.warnings.some((w) => w.code === 'SKILL_RANK_CAP' && w.ref === 'skill-increase-3'), 'perito no 3º já está no teto')
+            const human = await as(lab, 'Human', 'Skilled Human')
+            const skilled = await lab.choose(await lab.blank('Fighter', 7, human), { 'heritage/choice:skill': v('medicine'), 'skill-increase-7': up('medicine') })
+            lab.assert.equal(skilled.compiled.skills.rank.medicine, 3)
+        },
+    },
 ]

@@ -21,7 +21,7 @@ import { backgroundLoreChoice, compileSkills, featLoreGrant, subclassSkill, type
 import { adoptedAncestries, versatileParent } from './ancestryAccess'
 import { DEADLY_SIMPLICITY, favoredCategory, favoredWeapons, isDeadlySimplicity, SIMPLICITY_GRANTS, simplicityApplies } from './favoredWeapon'
 import { RED_MANTIS } from './optionChoices'
-import { archetypeFamily, compileFeats, featHistory, ownedPredicate, rankTarget, rulesOf, skillPathFlag, skillPathOptions, slugOf, type TakenFeat } from './feats'
+import { archetypeFamily, compileFeats, featHistory, numeric, ownedPredicate, rankTarget, rulesOf, skillPathFlag, skillPathOptions, slugOf, type TakenFeat } from './feats'
 import { markStylishTricks, STYLISH_TRICKS, swashbucklerNotes, vivaciousSpeed } from './swashbuckler'
 import { sanctifiedSoul } from './exemplar'
 import { ADVANCED_SHOOTER, ADVANCED_SHOOTER_ID, isMunition, munitionNotes, waySkill } from './gunslinger'
@@ -60,7 +60,7 @@ import { mysteryLore, mysterySkill } from './oracle'
 import { schoolBranchFocus, withSchoolBranch, wizardNotes } from './arcaneSchool'
 import { classChoiceSlots, SAVE_CHOICE_FEATURES } from './classChoices'
 import { runesmithNotes, runeSlots } from './runesmith'
-import { SKILL_ATTRIBUTE, type CompileContext, type Compiled, type Pending, type Rank, type SkillKey, type Stat, type Warning } from './types'
+import { SKILL_ATTRIBUTE, SKILL_KEYS, type CompileContext, type Compiled, type Pending, type Rank, type SkillKey, type Stat, type Warning } from './types'
 
 /** As 29 classes Remaster da AON: "Trained in <classe> class DC" (conferido em 2026-11-25). */
 const CLASS_DC_RANK: Rank = 1
@@ -832,6 +832,17 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             if (paired && r.value === `{item|flags.system.rulesSelections.${paired}.rank}`) {
                 const picked = state.choices[`${key}/choice:${paired}`]
                 return picked && 'value' in picked ? [{ ref: `skill:${picked.value}`, level: at, source: entry!.name, expertIfTrained: true }] : []
+            }
+            // "You become an expert in Medicine" (Medic Dedication) e a subida por nível (Skilled Human, Acrobat Dedication) entram na
+            // ordem dos níveis: aplicados só no fim, o aumento seguinte na mesma perícia repetiria o rank e se perderia.
+            const steps = Array.from({ length: level - at + 1 }, (_, i) => ({ level: at + i, rank: numeric(r.value, at + i) ?? 0 }))
+                .filter((x, i, all) => x.rank > (all[i - 1]?.rank ?? 0))
+            if (r.value !== 1 && steps.length) {
+                const flag = /^system\.skills\.\{item\|flags\.system\.rulesSelections\.([A-Za-z]+)\}\.rank$/.exec(r.path)?.[1]
+                const picked = flag ? state.choices[`${key}/choice:${flag}`] : undefined
+                const skill = /^system\.skills\.([a-z]+)\.rank$/.exec(r.path)?.[1] ?? (picked && 'value' in picked ? picked.value : undefined)
+                return skill && SKILL_KEYS.includes(skill as SkillKey)
+                    ? steps.map((x) => ({ ref: `skill:${skill}`, level: x.level, source: entry!.name, ...(x.rank > 1 ? { raiseTo: x.rank as Rank } : {}) })) : []
             }
             if (r.value !== 1) return []
             const lore = /^system\.skills\.([a-z-]+)-lore\.rank$/.exec(r.path)?.[1]

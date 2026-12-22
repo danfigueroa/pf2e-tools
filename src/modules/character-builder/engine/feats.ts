@@ -151,7 +151,7 @@ const APPLIED: Record<string, RegExp> = {
 const RESILIENCY = /^(Barbarian|Champion|Exemplar|Fighter|Guardian|Monk|Ranger) Resili?ency$/i
 
 /** Valor numérico de um rule element: número ou "@actor.level". O resto não é calculado. */
-function numeric(value: unknown, level: number): number | null {
+export function numeric(value: unknown, level: number): number | null {
     if (typeof value === 'number') return value
     if (value === '@actor.level') return level
     // Metade do nível, com ou sem mínimo 1: a resistência de quase toda herança e talento ("equal to half your level").

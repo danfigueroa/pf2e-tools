@@ -333,9 +333,9 @@ export function compileSkills(state: BuildState, background: RuleEntry | undefin
     for (const t of masteries) for (const [from, name] of [[2, tr('de perito a mestre', 'from expert to master')], [1, tr('de treinado a perito', 'from trained to expert')]] as const) {
         increases.push({ level: t.level, key: `${t.mastery}/choice:mastery-${from}`, label: `${t.source}: ${name}`, options: t.masteryOptions ?? [], from })
     }
-    // Warfare Lore do Commander (Battlecry! pg. 21: expert no 3º, mestre no 7º, lendário no 15º) entra antes do aumento do mesmo
+    // Warfare Lore do Commander e do War Mage (Battlecry! pp. 21 e 68: expert no 3º, mestre no 7º, lendário no 15º) entra antes do aumento do mesmo
     // nível: fica sempre no teto, e um aumento gasto nele seria perdido.
-    if (cls?.name === 'Commander') increases.unshift(...[3, 7, 15].map((level) => ({ level, key: 'auto:lore:warfare', label: 'Warfare Lore', options: ['lore:warfare'], auto: true })))
+    if (cls?.name === 'Commander' || warfareLore) increases.unshift(...[3, 7, 15].map((level) => ({ level, key: 'auto:lore:warfare', label: 'Warfare Lore', options: ['lore:warfare'], auto: true })))
     increases.sort((a, b) => a.level - b.level)
     for (const { level, key, label, options, loreOnly, auto, from } of increases) {
         if (level > state.level) break

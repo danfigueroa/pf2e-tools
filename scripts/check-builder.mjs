@@ -2316,7 +2316,7 @@ console.log('Nada do que o jogador escolheu some na ficha publicada')
     const slots = [{ key: 'archetype-feat-8', kind: 'archetype', level: 8, label: 'A' }]
     const feats = (choices) => compileFeats(base({ level: 10, choices }), slots, index, { level: 10, className: 'Barbarian', ancestryTraits: [], awarded: [], has: new Set() }, [])
     const open = feats({ 'archetype-feat-8': { id: advanced.id } })
-    expect('Advanced Maneuver pede um talento de Fighter até metade do nível (Player Core pg. 219)', open.children.map((c) => [c.key, c.kind, c.filter]), [['archetype-feat-8/choice:advancedFeat', 'feat', { traits: ['fighter'], category: 'class', maxLevel: 5 }]])
+    expect('Advanced Maneuver pede um talento de Fighter até metade do nível da vaga (Player Core pp. 219 e 440)', open.children.map((c) => [c.key, c.kind, c.filter]), [['archetype-feat-8/choice:advancedFeat', 'feat', { traits: ['fighter'], category: 'class', maxLevel: 4 }]])
     expect('O talento escolhido entra na ficha', feats({ 'archetype-feat-8': { id: advanced.id }, 'archetype-feat-8/choice:advancedFeat': { id: slam.id } }).taken.map((t) => t.entry.name), ['Advanced Maneuver', 'Slam Down'])
 
     const st = base({ level: 2, class: { id: fighter.id }, origin: { ancestry: human.id, background: artist.id }, choices: { 'skill-feat-2': { id: 'feat:feat-5121' }, 'skill-feat-2/choice:assurance': { value: 'arcana' } } })
