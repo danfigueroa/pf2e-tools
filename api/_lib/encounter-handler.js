@@ -185,7 +185,7 @@ export async function handleEncounterRequest(mesa, method, query, body, ctx = {}
         if (!await canEditSheet({ enforce: true, role, userId: ctx.userId }, mesa, slug)) {
             return forbidden('Esta ficha é de outra pessoa — só o dono ou o GM faz isso')
         }
-        return ok({ combats: await combatTargets(mesa, slug, role === 'gm') })
+        return ok({ combats: await combatTargets(mesa, slug, role === 'gm', { portraits: true }) })
     }
     const key = encounterKey(method === 'GET' ? query.encounter : body?.map)
     if (key === null) return fail(400, 'Mapa inválido')

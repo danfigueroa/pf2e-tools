@@ -62,14 +62,23 @@ const { combatTargets, writeEncounter } = await import('../api/_lib/encounter-st
 const { createMap, setMapPrivate } = await import('../api/_lib/map-store.js')
 const mesa = 'arton-1515'
 const player = { id: 'p', name: 'Teste', slug: 'teste-combate', kind: 'pc' }
-const encounter = { ...first, combatants: [player, ...first.combatants] }
+const encounter = { ...first, combatants: [player, ...first.combatants.map(c => ({ ...c, tokenImage: '/monster.webp' }))] }
 const board = await createMap(mesa, 'teste-combate')
 await writeEncounter(mesa, board.id, encounter)
 const query = () => combatTargets(mesa, player.slug, false)
+const portraits = () => combatTargets(mesa, player.slug, false, { portraits: true })
+assert.deepEqual(await portraits(), [])
 assert.deepEqual(await query(), [])
 assert.equal((await combatTargets(mesa, player.slug, true)).length, 1)
 await setMapPrivate(mesa, board.id, false)
 assert.deepEqual((await query())[0].targets[1], { id: old.id, name: old.name, foe: true })
+{
+    const { writeField } = await import('../api/_lib/table-store.js')
+    await writeField(mesa, player.slug, 'token', { url: '/hero.webp', extra: 'private' })
+    const [{ targets }] = await portraits()
+    assert.deepEqual(targets[0], { id: player.id, name: player.name, token: '/hero.webp' })
+    assert.deepEqual(targets[1], { id: old.id, name: old.name, foe: true, token: '/monster.webp' })
+}
 assert.deepEqual(await combatTargets('casa-do-gordo', player.slug, true), [])
 assert.deepEqual(await combatTargets(mesa, 'teste-ausente', false), [])
 await writeEncounter(mesa, '', { ...encounter, combatId: crypto.randomUUID() })

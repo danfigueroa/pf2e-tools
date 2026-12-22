@@ -12,6 +12,7 @@
 //
 // Sem banco, cai num Map de processo por mesa, como os outros stores.
 
+import { isValidSlug, readCharacterSlices } from './table-store.js'
 import { supabase } from './supabase.js'
 import { listMaps, isValidMapId, maskHp } from './map-store.js'
 
@@ -124,7 +125,7 @@ export async function writeEncounter(mesa, key, state, by = null, base = undefin
 
 
 /** Lista mínima para a ficha. Não reutilize o documento do GM como resposta. */
-export async function combatTargets(mesa, slug, gm) {
+export async function combatTargets(mesa, slug, gm, { portraits = false } = {}) {
     const { maps } = await listMaps(mesa, gm)
     const names = new Map(maps.map(m => [m.id, m.name]))
     names.set('', null)
@@ -141,7 +142,9 @@ export async function combatTargets(mesa, slug, gm) {
             return { map_key: key, state: row?.state, updated_at: row?.updatedAt }
         }))
     }
-    return rows.flatMap(({ map_key: map, state, updated_at }) => {
+    // Só o seletor precisa de imagens. A validação de cada rolagem não relê a ficha.
+    const actors = new Map()
+    const combats = rows.flatMap(({ map_key: map, state, updated_at }) => {
         if (!names.has(map) || !isValidEncounter(state) || !Number.isInteger(state.round) || state.round < 1
             || typeof state.combatId !== 'string' || !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(state.combatId)) return []
         const list = state.combatants
@@ -152,9 +155,24 @@ export async function combatTargets(mesa, slug, gm) {
         if (sources.length !== 1) return []
         return [{
             map: map || null, mapName: names.get(map), combatId: state.combatId, updatedAt: Number(updated_at),
-            sourceId: sources[0].id, targets: list.map(c => ({ id: c.id, name: c.name.slice(0, 120),
+            sourceId: sources[0].id, targets: list.map(c => {
+                const target = { id: c.id, name: c.name.slice(0, 120) }
                 // Monstro de pé: o alvo que a ficha sugere primeiro.
-                ...(c.kind === 'npc' && !c.companionOf && !c.defeated && c.current > 0 ? { foe: true } : {}) })),
+                if (c.kind === 'npc' && !c.companionOf && !c.defeated && c.current > 0) target.foe = true
+                if (portraits) actors.set(target, c)
+                return target
+            }),
         }]
     })
+    if (portraits) {
+        const slugs = new Set()
+        for (const c of actors.values()) if (c.kind === 'pc' && isValidSlug(c.slug)) slugs.add(c.slug)
+        // A falta do retrato não impede escolher o alvo.
+        const tokens = await readCharacterSlices(mesa, [...slugs], ['token']).catch(() => ({}))
+        for (const [target, c] of actors) {
+            const url = c.kind === 'pc' ? tokens[c.slug]?.token?.url : c.tokenImage
+            if (typeof url === 'string' && url && url.length < 2048) target.token = url
+        }
+    }
+    return combats
 }
