@@ -418,7 +418,8 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             'Battle Harbinger: with a simple favored weapon or an unarmed attack, you gain Deadly Simplicity (Divine Mysteries pg. 272); add it as a granted feat.') })
     }
     // A subclasse entra como concessão, com efeitos e escolhas filhas.
-    const classChoices: Compiled['classChoices'] = [...classChoiceSlots(cls, ctx.classOptions ?? []), ...elementSlots(cls, state.choices, ctx.classOptions ?? [])].map((slot) => {
+    if (spec?.drops) used.add(`class-choice:${spec.drops}`)
+    const classChoices: Compiled['classChoices'] = [...classChoiceSlots(cls, ctx.classOptions ?? []).filter((slot) => slot.type !== spec?.drops), ...elementSlots(cls, state.choices, ctx.classOptions ?? [])].map((slot) => {
         const raw = state.choices[slot.key]
         const fixed = spec?.subclass?.startsWith(slot.type + ':') ? spec.subclass : undefined
         const saved = raw && 'id' in raw ? raw.id : undefined
@@ -532,7 +533,6 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         }
     }
     for (const [type, owner] of Object.entries(UNCOUNTED_CHOICE_TYPES)) {
-        if ((archetypeId === WAR_MAGE || archetypeId === RUNELORD) && type === 'arcane-thesis') continue
         if (cls && owner.toLowerCase() === cls.name.toLowerCase()) {
             warnings.push({ code: 'UNSUPPORTED_CHOICE', level: 'info', ref: 'class', message: tr(`Escolhas de ${type} ainda não entram no Criador: anote à parte.`, `${type} choices are not in the Builder yet: note them separately.`) })
         }

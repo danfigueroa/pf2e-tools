@@ -28,17 +28,19 @@ interface ClassArchetype {
     dedication: string
     /** Subclasse concedida; o Warrior of Legend não troca subclasse nenhuma. */
     subclass?: string
+    /** Escolha de classe que o arquétipo tira: a já feita fica guardada, sem efeito. */
+    drops?: string
 }
 
 export const CLASS_ARCHETYPES: Record<string, ClassArchetype> = {
     // War of Immortals pg. 60 (Archetypes.aspx?ID=283).
     [BLOODRAGER]: { className: 'Barbarian', dedication: 'feat:feat-7239', subclass: 'instinct:instinct-14' },
     // Battlecry! pg. 68 (Archetypes.aspx?ID=331).
-    [WAR_MAGE]: { className: 'Wizard', dedication: 'feat:feat-7976', subclass: 'arcane-school:arcane-school-22' },
+    [WAR_MAGE]: { className: 'Wizard', dedication: 'feat:feat-7976', subclass: 'arcane-school:arcane-school-22', drops: 'arcane-thesis' },
     // Divine Mysteries pg. 288 (Archetypes.aspx?ID=306): a metodologia Esoterica no lugar das outras.
     [PALATINE_DETECTIVE]: { className: 'Investigator', dedication: 'feat:feat-7557', subclass: 'methodology:methodology-9' },
     // Rival Academies pg. 114 (Archetypes.aspx?ID=303): a School of Thassilonian Rune Magic como escola arcana.
-    [RUNELORD]: { className: 'Wizard', dedication: 'feat:feat-7482', subclass: 'arcane-school:arcane-school-25' },
+    [RUNELORD]: { className: 'Wizard', dedication: 'feat:feat-7482', subclass: 'arcane-school:arcane-school-25', drops: 'arcane-thesis' },
     // War of Immortals pg. 66 (Archetypes.aspx?ID=286).
     [WARRIOR_OF_LEGEND]: { className: 'Fighter', dedication: 'feat:feat-7261' },
     // War of Immortals pg. 62 (Archetypes.aspx?ID=284).
