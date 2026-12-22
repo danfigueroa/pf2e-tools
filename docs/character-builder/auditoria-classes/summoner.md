@@ -37,6 +37,7 @@ Battlecry! pg. 72. Casos em `scripts/builder-cases/summoner.mjs`.
 | Fey não dava Magical Understudy nem Magical Adept, e magia arcana de ilusão ou mental não podia entrar no repertório | Impossible Magic pg. 75 | Fey |
 | Phase Out, Weighty Impact e a perícia da tradição nos talentos de conjuração só diziam "confira" | Impossible Magic pp. 81, 83 e 91 | pré-requisitos |
 | Seis talentos sem efeito nos números não diziam o que anotar | Impossible Magic pp. 81–85 | avisos |
+| A aba Companheiros mostrava `eidolon:eidolon-23` no lugar do nome e mandava usar Act Together a quem só tem a dedicação | Impossible Magic pg. 91 | só na tela, conferido por foto |
 
 ## Fica em aberto
 
