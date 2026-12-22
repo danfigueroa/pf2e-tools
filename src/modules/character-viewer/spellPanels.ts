@@ -21,6 +21,8 @@ export const panels: string[][] = [
     ["Wall of Shadow","Wall of Thorns","Wall of Virtue","Wall of Water","Wall of Wind","Warding Aggression","Weapon Tide","Web of Eyes","Widow's Bite","Wooden Double","Aerial Form","Airlift","Aromatic Lure","Bestial Curse","Bridge of Vines","Call the Blood","Channel Arrogance","Chromatic Armor","Chromatic Ray","Cloud Current","Clownish Curse","Compel True Name","Confusion","Coral Eruption","Countless Eyes"],
     ["Creation","Crystallized Vapors","Daydreamer's Curse","Deathless March","Detect Creator","Detect Scrying","Discern Lies","Dispelling Globe","Draw the Lightning","Dull Ambition","Elemental Sense","Enhance Senses","Entangle Fate","False Nature","Favorable Review","Fetch","Filter Air","Fire Shield","Flicker","Force Rain","Forgotten Lines","Freezing Touch","Friends to Foes","Fulminating Impact","Gift Of Dusk"],
     ["Glass Form","Grasp of the Deep","Grasping Earth","Hop, Skip, Jump","Incarnate Shadow Minuet","Infiltrator's Tunnel","Invisibility Curtain","It Is Written","Life-Draining Roots","Liminal Doorway","Living Terrain","Lost Things Returned","Magic Mailbox","Magnetize","Mantis's Grasp","Mercurial Stride","Mirage","Mirror's Misfortune","Misty Memory","Morass of Ages","Mountain Resilience","Mutilate","Necrotic Radiation","Nightmare","Ocular Overload"],
+    ["Outcast's Curse","Peaceful Bubble","Pest Swarm","Planar Tether","Procyal Philosophy","Prophet's Luck","Ranage's Circle","Ravenous Portal","Rebounding Barrier","Reflective Scales","Replicate","Rigid Form","Rust Cloud","Sage's Curse","Sanguine Mist","Seal Fate","Shadow Strike","Shape Stone","Sliding Blocks","Soft Landing","Solid Fog","Spell Immunity","Steal Voice","Stifling Stillness","Stonesense"],
+    ["Sudden Swarm","Suggestion","Swarming Wasp Stings","Telepathy","Translocate","Trickster's Feathers","Umbral Graft","Unending Tears","Unfettered Movement","Vampiric Maiden","Vapor Form","Variable Gravity","Vision of Beauty","Wall of Fire","Wall of Mirrors","Weapon Storm","Winning Streak","Ymeri's Mark","Zephyr Slip","Acid Storm","Bandit's Doom","Belittling Boast","Blazing Fissure","Blind Eye","Blinding Bottle"],
 ]
 
 export const aliases: Record<string, string> = {
@@ -80,6 +82,11 @@ export const aliases: Record<string, string> = {
     "Rope Trick": "Liminal Doorway",
     "Hallucinatory Terrain": "Mirage",
     "Stoneskin": "Mountain Resilience",
+    "Private Sanctum": "Peaceful Bubble",
+    "Dimensional Anchor": "Planar Tether",
+    "Dimension Door": "Translocate",
+    "Freedom of Movement": "Unfettered Movement",
+    "Gaseous Form": "Vapor Form",
     "Phantasmal Killer": "Vision of Death",
     "Cone of Cold": "Howling Blizzard",
     "Neutralize Poison": "Cleanse Affliction",
