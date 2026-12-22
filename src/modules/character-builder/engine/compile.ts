@@ -864,13 +864,15 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         if (!text.includes('{item|flags.system.rulesSelections.')) return r
         return JSON.parse(text.replace(/\{item\|flags\.system\.rulesSelections\.([\w-]+)\}/g, (_, flag: string) => {
             const raw = state.choices[`${t.slot}/choice:${flag}`]
-            const name = raw && 'id' in raw ? rules.get(raw.id)?.name : undefined
+            const name = raw && 'id' in raw ? rules.get(raw.id)?.name : raw && 'value' in raw ? raw.value : undefined
             return name ? itemSlug(name) : `{${flag}}`
         })) as typeof r
     }))
     // MartialProficiency do Foundry com categoria e grupos fixos ("item:category:simple" + "item:group:firearm"): vira rank
     // por grupo, como o grupo escolhido do Fighter. Definição por traço (Elven Weapon Familiarity) fica de fora.
-    for (const def of [...customDefs, ...martialDefs]) {
+    // Com `sameAs` ("as if they were martial weapons of their weapon group", Advanced Weapon Training, Player Core pg. 144) o
+    // rank é o da outra categoria naquele grupo; por isso roda depois do grupo escolhido.
+    const applyGroupDef = (def: NonNullable<RuleEntry['rules']>[number]) => {
         const parts = Array.isArray(def.definition) ? def.definition : []
         const cats = parts.flatMap((p) => (typeof p === 'string' ? [/^item:category:(simple|martial|advanced|unarmed)$/.exec(p)?.[1]] : [])).filter(Boolean) as ('simple' | 'martial' | 'advanced' | 'unarmed')[]
         const groups: string[] = []
@@ -892,10 +894,11 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         const slug = typeof def.slug === 'string' ? def.slug : ''
         const base = typeof def.value === 'number' ? def.value : 0
         const rank = Math.max(base, feats.mods.ranks[`attack:${slug}`] ?? 0, extraRanks[slug] ?? 0) as Rank
-        if (!plain || !groups.length || !rank) continue
+        const same = ['simple', 'martial', 'advanced', 'unarmed'].includes(def.sameAs as string) ? def.sameAs as 'simple' | 'martial' | 'advanced' | 'unarmed' : undefined
+        if (!plain || !groups.length || (!rank && !same)) return
         for (const g of groups) {
             const cur = groupRanks[g] ?? {}
-            cur[cats[0]] = Math.max(cur[cats[0]] ?? 0, rank) as Rank
+            cur[cats[0]] = Math.max(cur[cats[0]] ?? 0, rank, same ? proficiency.attacks[same] ?? 0 : 0, same ? cur[same] ?? 0 : 0) as Rank
             groupRanks[g] = cur
         }
     }
@@ -935,6 +938,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             groupRanks[group] = cur
         }
     }
+    for (const def of [...customDefs, ...martialDefs]) applyGroupDef(def)
     const reached = (re: RegExp) => (c?.features ?? []).some((f) => f.level <= level && re.test(f.name))
     const specialization = reached(/^greater weapon specialization$/i) ? 2 : reached(/^weapon specialization$/i) ? 1 : 0
     // Automatic Bonus Progression (GM Core pg. 83): potência pelo nível no lugar das runas e itens (menos a armadura).

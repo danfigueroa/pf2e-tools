@@ -259,7 +259,7 @@ export function ProgressionSection(props: ProgressionProps) {
           <TextField select size="small" fullWidth label={child.label} value={child.chosen ?? ''} disabled={!canEdit}
             error={!child.chosen} onChange={(e) => setChoice(update, child.key, e.target.value ? { value: e.target.value } : null)}>
             <MenuItem value="">{tr('Escolher…', 'Choose…')}</MenuItem>
-            {(child.options ?? []).map((o) => <MenuItem key={o.value} value={o.value}>{optionLabel(o)}</MenuItem>)}
+            {(child.options ?? []).map((o) => <MenuItem key={o.value} value={o.value}>{child.weaponGroups ? WEAPON_GROUPS[o.value] ?? o.label : optionLabel(o)}</MenuItem>)}
           </TextField>
           {parent && (
             <Button size="small" sx={{ alignSelf: 'flex-start' }} onClick={() => setReading({ title: parent.name, request: descriptionRequest(parent) })}>

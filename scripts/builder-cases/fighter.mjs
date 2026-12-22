@@ -69,6 +69,24 @@ export default [
         },
     },
     {
+        name: 'Advanced Weapon Training pede o grupo e trata a arma avançada dele como marcial',
+        source: 'Player Core pg. 144 (Advanced Weapon Training)',
+        async run(lab) {
+            const { assert, full, compile } = lab
+            const { state } = full.levels[6]
+            const { 'class-feat-6/choice:group': _drop, ...rest } = state.choices
+            const base = { ...state, inventory: await armed(lab, ['Dwarven Waraxe']), choices: { ...rest, 'class-feat-6': await feat(lab, 'Advanced Weapon Training') } }
+            assert.ok((await compile(base)).compiled.featChildren.some((c) => c.key === 'class-feat-6/choice:group' && c.options.length === 17), 'o talento não pediu o grupo')
+            const rank = async (mastery, training) => {
+                const r = await compile({ ...base, choices: { ...base.choices, ...group(mastery), 'class-feat-6/choice:group': { value: training } } })
+                return (strike(r, 'Dwarven Waraxe').attack - 6 - r.compiled.attributes.mod.str) / 2
+            }
+            assert.equal(await rank('sword', 'sword'), 1, 'machado avançado sem treino no grupo: treinado')
+            assert.equal(await rank('sword', 'axe'), 2, 'como marcial: especialista')
+            assert.equal(await rank('axe', 'axe'), 3, 'como marcial do grupo da maestria: mestre')
+        },
+    },
+    {
         name: 'Handwraps of Mighty Blows (+1 striking) já traz as runas no golpe desarmado',
         source: 'GM Core pg. 290 (Handwraps of Mighty Blows)',
         async run(lab) {

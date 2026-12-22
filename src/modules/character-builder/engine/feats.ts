@@ -27,6 +27,8 @@ export interface ChildSlot {
     label: string
     level: number
     kind: 'value' | 'skill' | 'feat' | 'item'
+    /** As opções são os grupos de arma (a tela tem o nome deles nos dois idiomas). */
+    weaponGroups?: boolean
     options?: { value: string; label: string }[]
     /** Item concedido: o filtro do ChoiceSet (`itemType` e termos `item:*` do Foundry). */
     itemFilter?: { itemType: 'weapon' | 'shield'; terms: unknown[] }
@@ -69,6 +71,9 @@ export interface Modifiers {
     immunities: string[]
     sources: { label: string; target: string; value: number }[]
 }
+
+/** Grupos de arma da AON (Player Core pg. 280-282; firearm e bomb nos seus livros), para o talento que manda escolher um. */
+export const WEAPON_GROUPS = ['axe', 'bomb', 'bow', 'brawling', 'club', 'crossbow', 'dart', 'firearm', 'flail', 'hammer', 'knife', 'pick', 'polearm', 'shield', 'sling', 'spear', 'sword']
 
 const STAT_SELECTORS = new Set(['perception', 'fortitude', 'reflex', 'will'])
 
@@ -374,6 +379,9 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
                     } else if (Array.isArray(spec.filter)) {
                         child.kind = 'feat'
                         child.filter = parseFilter(spec.filter)
+                    } else if (spec.config === 'weaponGroups') {
+                        child.weaponGroups = true
+                        child.options = WEAPON_GROUPS.map((g) => ({ value: g, label: g.charAt(0).toUpperCase() + g.slice(1) }))
                     } else continue
                 } else continue
                 // Ficha antiga com uma magia no lugar do talento (o seletor de Natural Ambition a oferecia): a vaga reabre.
