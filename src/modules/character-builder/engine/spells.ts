@@ -9,6 +9,7 @@ import { taughtByFeats } from './witch'
 //   Magias de foco e truques são elevados à metade do nível, arredondada para cima.
 import { innateGrants } from './innateSupplement'
 import { ALL_SIGNATURE, FACELESS_SPELLS, FACELESS_TRICKSTER, MUSE_SPELLS } from './bard'
+import { addDirgeSlots, dirgeSpells } from './necromancer'
 import { addGiftedPower, GIFTED_POWER, MYSTERIOUS_REPERTOIRE } from './oracle'
 import { BLOODLINE_VARIABLE, bloodlineTradition, DRACONIC } from './bloodlineGifts'
 import { customLabel } from './custom'
@@ -585,6 +586,8 @@ export function compileCasters(state: BuildState, cls: RuleEntry | undefined, ct
     if (slug === 'necromancer') {
         granted.push({ id: 'spell:spell-1552', rank: 1, from: cls.name })
         if (book) book.spells = (book.spells ?? 1) - 1
+        const own = new Set((state.spellcasting?.class?.spellbook ?? []).map((id) => ctx.spells?.(id)?.id ?? id))
+        granted.push(...dirgeSpells((ctx.taken ?? []).map((e) => ({ id: e.aon?.id ?? '', name: e.name })), perDay, own))
     }
     if (slug === 'magus') {
         // A que o jogador já escreveu no livro continua contando como escolha dele.
@@ -616,6 +619,7 @@ export function compileCasters(state: BuildState, cls: RuleEntry | undefined, ct
     }
     if (animist && ctx.level >= 20 && (ctx.taken ?? []).some((e) => e.aon?.id === TRUE_CHANNEL)) perDay[10] = 1
     if ((ctx.taken ?? []).some((e) => e.aon?.id === GIFTED_POWER) && slug === 'oracle') addGiftedPower(perDay)
+    if (slug === 'necromancer') addDirgeSlots(new Set((ctx.taken ?? []).map((e) => e.aon?.id ?? '')), perDay)
     if ((ctx.taken ?? []).some((e) => CONSCIOUS_SPECIALIZATION.has(e.aon?.id ?? ''))) for (let r = 1; r <= (ctx.level >= 18 ? 5 : 4); r++) if (perDay[r]) perDay[r]++
     if (known?.perRank && (ctx.taken ?? []).some((e) => REPERTOIRE_PER_RANK.has(e.aon?.id ?? ''))) {
         for (const [rank, n] of perDay.entries()) if (rank > 0 && n > 0) known.perRank[rank] = (known.perRank[rank] ?? 0) + 1

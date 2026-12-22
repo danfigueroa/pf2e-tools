@@ -13,6 +13,7 @@ import { INNATE_SUPPLEMENT, innateGrants } from './innateSupplement'
 import { grantedActionName, grantedFeat, PREREQ_ACTIONS } from './rulesIndex'
 import { BARD_NOTES, MULTIFARIOUS, PERFORMANCE_FOR } from './bard'
 import { ARMAMENTS, armamentName, hairStrikes, lessonWarnings, MAJOR_LESSON, majorLessonWarning, WITCH_NOTES } from './witch'
+import { NECROMANCER_NOTES } from './necromancer'
 import { BLOODRAGER, CLASS_ARCHETYPES, SUBCLASS_DEDICATIONS, SUBCLASS_GRANTS } from './classArchetypes'
 import { isDeadlySimplicity } from './favoredWeapon'
 import { featLevel, isSpellcastingDedication, ROGUE_RULES, SWASHBUCKLER_DEDICATION, withRascal } from './rogue'
@@ -463,7 +464,7 @@ const SPLINTER_FAITH = tr('os quatro domínios escolhidos passam a ser os da div
     'your four chosen domains become your deity’s domains; the Builder still offers the original ones, so note yours (Divine Mysteries pg. 9).')
 /** Talentos cujo efeito o motor não calcula e o catálogo não marca como `unsupported`. */
 const FEAT_NOTES: Record<string, string> = {
-    ...BARD_NOTES, ...EXEMPLAR_NOTES, ...SUMMONER_NOTES, ...WITCH_NOTES, ...COMMANDER_NOTES,
+    ...BARD_NOTES, ...EXEMPLAR_NOTES, ...SUMMONER_NOTES, ...WITCH_NOTES, ...COMMANDER_NOTES, ...NECROMANCER_NOTES,
     'feat:feat-3498': tr('a resistência não vale contra força, vitalidade nem arma com a runa ghost touch, e sobe para 2, 4 ou 5 (4º, 10º e 16º) contra fonte não mágica (Book of the Dead pg. 47).',
         'the resistance does not apply to force, vitality or a weapon with the ghost touch rune, and rises to 2, 4 or 5 (4th, 10th and 16th) against a non-magical source (Book of the Dead pg. 47).'),
     'feat:feat-477': tr('você fala e entende todos os idiomas falados; a lista de idiomas não muda (Core Rulebook pg. 165).', 'you speak and understand all spoken languages; the language list does not change (Core Rulebook pg. 165).'),

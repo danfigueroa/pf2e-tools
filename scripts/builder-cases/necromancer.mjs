@@ -3,6 +3,7 @@ const CLASS = 'feats/class/necromancer'
 const ARCHETYPE = 'feats/archetype/necromancer'
 const id = async (lab, path, name) => ({ id: (await lab.find(path, name)).id })
 const prereq = (compiled, slot) => compiled.taken.find((t) => t.slot === slot)?.prereq.result
+const caster = (compiled, key = 'class') => compiled.casters.find((c) => c.key === key)
 
 const FASCINATION = { blood: 1, bone: 2, flesh: 3, spirit: 4 }
 /** A fascinação e o método das escolhas de classe. */
@@ -77,6 +78,41 @@ export default [
             const unholy = await necromancer(lab, 20, { feats: { 2: 'The Unholy Dead', 14: 'Unholy Resurrection', 20: 'Soul Thief' } })
             assert.equal(unholy.sheet.build.covil.sanctification, 'unholy')
             assert.deepEqual([2, 14, 20].map((n) => prereq(unholy.compiled, `class-feat-${n}`)), ['ok', 'ok', 'ok'])
+        },
+    },
+    {
+        name: 'Conjurer of Corpses e Unholy Resurrection põem a magia no dirge e um espaço a mais no rank mais alto, nunca no 10º',
+        source: 'Impossible Magic pp. 27 (Epitaph), 36 (Conjurer of Corpses) e 39 (Unholy Resurrection)',
+        async run(lab) {
+            const { assert } = lab
+            const summon = (await lab.find('spells/occult', 'Summon Undead')).id
+            const raise = (await lab.find('spells/divine', 'Raise Dead')).id
+            const day = async (level, feats) => caster((await necromancer(lab, level, { feats })).compiled).perDay
+            assert.deepEqual([(await day(6, {}))[3], (await day(6, { 6: 'Conjurer of Corpses' }))[3]], [2, 3])
+            const both = await day(20, { 6: 'Conjurer of Corpses', 14: 'Unholy Resurrection' })
+            assert.deepEqual([both[9], both[10]], [4, 1])
+            const extra = { spellcasting: { class: { prepared: { 7: [raise, summon] } } } }
+            const { compiled } = await necromancer(lab, 14, { feats: { 6: 'Conjurer of Corpses', 14: 'Unholy Resurrection' }, extra })
+            assert.ok(!compiled.warnings.some((w) => ['SPELL_NOT_KNOWN', 'SPELL_TRADITION'].includes(w.code)), 'preparadas sem aviso')
+            assert.equal(caster(compiled).known.spells, caster((await necromancer(lab, 14)).compiled).known.spells, 'não gastam escolha do dirge')
+            const own = await necromancer(lab, 6, { feats: { 6: 'Conjurer of Corpses' }, extra: { spellcasting: { class: { spellbook: [summon] } } } })
+            assert.ok(!caster(own.compiled).granted.some((g) => g.id === summon), 'a que o jogador já tinha segue como escolha dele')
+        },
+    },
+    {
+        name: 'Expanded Necromancy põe Grisly Growths no dirge e, ao alcançar o rank, Execute, Desiccate e Massacre, todas como ocultas',
+        source: 'Impossible Magic pg. 37 (Expanded Necromancy)',
+        async run(lab) {
+            const { assert } = lab
+            const names = [['spells/primal', 'Grisly Growths', 5], ['spells/divine', 'Execute', 7], ['spells/primal', 'Desiccate', 8], ['spells/primal', 'Massacre', 9]]
+            const ids = await Promise.all(names.map(async ([path, name]) => (await lab.find(path, name)).id))
+            for (const [level, count] of [[10, 1], [12, 1], [13, 2], [15, 3], [17, 4]]) {
+                const { compiled } = await necromancer(lab, level, { feats: { 10: 'Expanded Necromancy' } })
+                assert.deepEqual(caster(compiled).granted.filter((g) => g.from === 'Expanded Necromancy').map((g) => g.id), ids.slice(0, count), `nível ${level}`)
+            }
+            const prepared = Object.fromEntries(names.map(([, , rank], i) => [rank, [ids[i]]]))
+            const { compiled } = await necromancer(lab, 17, { feats: { 10: 'Expanded Necromancy' }, extra: { spellcasting: { class: { prepared } } } })
+            assert.ok(!compiled.warnings.some((w) => ['SPELL_NOT_KNOWN', 'SPELL_TRADITION'].includes(w.code)))
         },
     },
 ]
