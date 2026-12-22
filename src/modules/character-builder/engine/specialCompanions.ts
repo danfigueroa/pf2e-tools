@@ -7,6 +7,7 @@ import { companionValues, type CompanionRequirement } from './companions'
 import { computeConstruct, constructStage, type ConstructModificationTier } from './construct'
 import { localizeCompanion } from './companionText'
 import { compileEidolon } from './eidolon'
+import { rangedCombatantKey } from './summoner'
 import { abpAt, abpSkillBonus } from './abp'
 import { variantFlags } from './slots'
 
@@ -35,7 +36,9 @@ function eidolonBlock(state: BuildState, choice: CompanionChoice, ctx: CompileCo
             bonuses[key] = Math.max(bonuses[key] ?? 0, value)
         }
     }
+    const answer = (key: string) => { const c = state.choices[key]; return c && 'value' in c ? c.value : undefined }
     const result = compileEidolon({ type: choice.type, typeName: ctx.rules.get(choice.type)?.name, level: state.level, choices: choice.choices, skills, feats,
+        defaults: { tradition: answer('spell-tradition'), 'ranged-damage': answer(rangedCombatantKey(snapshot.taken)) },
         attackPotency: abp?.attack ?? potency, strikingDice: abp?.dice ?? 1 + striking,
         defensePotency: abp?.defense ?? equipment.armor?.potency, resilient: abp?.save ?? equipment.armor?.resilient,
         perceptionItemBonus: Math.max(bonuses.perception ?? 0, abp?.perception ?? 0), skillItemBonuses: bonuses })

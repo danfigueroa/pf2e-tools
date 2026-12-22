@@ -2,7 +2,7 @@
 import { canonicalCompanionText as tr } from './companionText'
 import type { CompanionBlock, CompanionOption } from '../../../pathbuilder/companionBlock'
 import type { CompanionChoice } from '../types'
-import { EIDOLONS, PUBLISHED_FORMS } from './eidolonData'
+import { EIDOLONS, ELEMENT_LANGUAGES, LANGUAGES, MORTAL_SPEAKERS, PUBLISHED_FORMS } from './eidolonData'
 import { SKILL_LABEL } from './skills'
 import { SKILL_KEYS } from './types'
 
@@ -58,6 +58,15 @@ export function eidolonGrantedSkills(type: string | undefined, choices: Choices,
     return entry.id === 21 && traditions[tradition] ? [...entry.profile[3], traditions[tradition]] : entry.profile[3]
 }
 
+/** Um idioma mortal comum, à escolha: vira uma vaga a mais. */
+export const MORTAL_LANGUAGE = 'mortal'
+/** Idiomas que o eidolon ensina; vazio para a Ooze e para o Elemental sem elemento. */
+export function eidolonLanguages(type: string | undefined, choices: Choices, typeName?: string): string[] {
+    const id = resolve(type, typeName)?.id ?? 0
+    const language = MORTAL_SPEAKERS.includes(id) ? MORTAL_LANGUAGE : id === 12 ? ELEMENT_LANGUAGES[valueOf(choices, 'element') ?? ''] : LANGUAGES[id]
+    return language ? [language] : []
+}
+
 interface EidolonInput {
     type?: string
     typeName?: string
@@ -72,6 +81,8 @@ interface EidolonInput {
     perceptionItemBonus?: number
     skillItemBonuses?: Record<string, number>
     feats?: string[]
+    /** Resposta dada em outro lugar antes de o bloco a pedir; vale até o jogador escolher no bloco. */
+    defaults?: Record<string, string | undefined>
     archetype?: { fortitude: number; reflex: number; will: number; perception: number; unarmored: number; weaponSpecialization: boolean }
 }
 
@@ -86,7 +97,9 @@ export function compileEidolon(input: EidolonInput): { block?: CompanionBlock; o
     }
     const { id, profile, legacy } = entry
     const [, , baseAttributes, , sense, smallAllowed, abilities, legacyForms] = profile
-    const selected = (key: string, label: string, values: string[], labels = values, defaultValue?: string) => {
+    const selected = (key: string, label: string, values: string[], labels = values, ownDefault?: string) => {
+        const answered = input.defaults?.[key]
+        const defaultValue = answered && values.includes(answered) ? answered : ownDefault
         options.push({ key, label, values: values.map((value, index) => ({ value, label: labels[index] })), required: defaultValue === undefined, defaultValue })
         const current = valueOf(choices, key)
         return current && values.includes(current) ? current : defaultValue

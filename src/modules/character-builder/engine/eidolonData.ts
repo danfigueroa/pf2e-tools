@@ -28,3 +28,10 @@ export const EIDOLONS: Record<number, Profile> = {
     12: [38,"Elemental",[3, 0, 1, 0], ["nature", "survival"], "darkvision",false,["Elemental Core", "Elemental Burst", "Elemental Maelstrom"]],
     13: [72,"Swarm",[3, 0, 0, 0], ["nature", "survival"], "low-light vision",false,["Swarm Form", "Sudden Shift", "Sickening Swarm"]],
 }
+/** Idioma que o eidolon sabe e ensina (Impossible Magic pp. 69–77; Rage of Elements pg. 38; Battlecry! pg. 72). A Ooze não fala. */
+export const LANGUAGES: Record<number, string> = {
+    13: 'Common', 14: 'Aklo', 15: 'Empyrean', 17: 'Fey', 19: 'Chthonian', 21: 'Draconic', 22: 'Fey', 24: 'Muan', 25: 'Requian', 26: 'Necril',
+}
+export const ELEMENT_LANGUAGES: Record<string, string> = { air: 'Sussuran', earth: 'Petran', fire: 'Pyric', metal: 'Talican', water: 'Thalassic', wood: 'Muan' }
+/** Fantasmas e construto: "one common mortal language", à escolha. */
+export const MORTAL_SPEAKERS = [16, 18, 20]

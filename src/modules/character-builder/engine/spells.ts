@@ -350,6 +350,8 @@ const SUBCLASS_TRADITION: Record<string, Tradition> = {
     'patron-26': 'occult',
 }
 
+const TRADITION_ELSEWHERE = new Set([DRACONIC, 'eidolon-21'])
+
 function subclassTradition(entry: RuleEntry, state: BuildState, slot?: string): Tradition | undefined {
     const id = entry.aon?.id ?? entry.id.split(':')[1]
     if (id === 'eidolon-7') return 'arcane'
@@ -468,8 +470,8 @@ export function compileCasters(state: BuildState, cls: RuleEntry | undefined, ct
         const raw = state.choices[key]
         const chosen = raw && 'value' in raw && (TRADITIONS as string[]).includes(raw.value) ? raw.value as Tradition : null
         if (chosen && (!options.length || options.includes(chosen))) tradition = chosen
-        // Na Draconic quem dá a tradição é o exemplar, que já é uma pendência própria.
-        else if (!subclasses.some((e) => e.aon?.id === DRACONIC)) pending.push({ key, label: tr('Tradição das magias (pela subclasse)', 'Spell tradition (from the subclass)'), level: 1, missing: 1 })
+        // Na Draconic quem dá a tradição é o exemplar, e no eidolon Dragon, a escolha dele na aba Companheiros: pendências próprias.
+        else if (!subclasses.some((e) => TRADITION_ELSEWHERE.has(e.aon?.id))) pending.push({ key, label: tr('Tradição das magias (pela subclasse)', 'Spell tradition (from the subclass)'), level: 1, missing: 1 })
     }
     // Mantém a escolha de tradição de rascunhos antigos quando ela passa a ser derivada.
     used.add('spell-tradition')
@@ -1275,7 +1277,7 @@ export function compileArchetypeCasters(state: BuildState, taken: { entry: RuleE
             if (!tradition) {
                 const raw = state.choices[choiceKey]
                 if (raw && 'value' in raw && (TRADITIONS as string[]).includes(raw.value)) tradition = raw.value as Tradition
-                else if (subclass?.aon?.id !== DRACONIC) pending.push({ key: choiceKey, label: tr(`Tradição do arquétipo ${cls}`, `${cls} archetype tradition`), level: 1, missing: 1 })
+                else if (!TRADITION_ELSEWHERE.has(subclass?.aon?.id ?? '')) pending.push({ key: choiceKey, label: tr(`Tradição do arquétipo ${cls}`, `${cls} archetype tradition`), level: 1, missing: 1 })
             }
         }
         // Atributo: o da dedicação; sem ele, o do pré-requisito que o personagem satisfaz ("the attribute you used to qualify",

@@ -9,7 +9,7 @@ import { CIRCLE_OF_SPIRITS, PRIMARY_APPARITION, SECOND_PRIMARY_APPARITION, appar
 //   "Trained in <classe> class DC".
 // O que o motor ainda não calcula (características de classe acima do 1º nível, talentos, itens) vira aviso, nunca número.
 import { configureSpecialCompanions } from './specialCompanions'
-import { eidolonGrantedSkills } from './eidolon'
+import { eidolonGrantedSkills, eidolonLanguages, MORTAL_LANGUAGE } from './eidolon'
 import { compileCompanions } from './companions'
 import { grantedActionName, grantedFeat, PREREQ_ACTIONS } from './rulesIndex'
 import { tr } from '../../../i18n'
@@ -29,6 +29,7 @@ import { ARMOR_SPEEDS, innovationGear, innovationNotes, MANIFOLD, PERSISTENT_BOO
 import { ELDRITCH_TRICKSTER, SKILL_MASTERY, SWASHBUCKLERS_SPEED, TRICKSTER_DEDICATION } from './rogue'
 import type { PrereqContext } from './prereqs'
 import { ADEPT_KEY, dedicationImplement, ESOTERIC_LORE, esotericLoreRank, IMPLEMENT_INITIATE, investedLimit, isShieldImplement, laterAdepts, MAGICAL_KNOWLEDGE, PARAGON_KEY, thaumaturgeNotes, THAUMATURGE_SKILLS } from './thaumaturge'
+import { mixedBloodline, RANGED_COMBATANT } from './summoner'
 import { bloodlineSkills, sorcererNotes, variableGiftNote } from './bloodlineGifts'
 import { checkSpellChoices, compileArchetypeCasters, compileCasters, compileFocus, compileInnate, CLASS_FOCUS, focusGrants, focusPoolExtras, FOCUS_TRADITION_CHOICE, type FocusInfo } from './spells'
 import { grantOf, isWardenSpell, MANUAL_FOCUS, OWN_DOMAIN_LIST } from './focusChoices'
@@ -115,7 +116,7 @@ function sourceWarnings(entry: RuleEntry, ctx: CompileContext, ref: string, warn
             })
         }
     }
-    for (const effect of entry.unsupported ?? []) {
+    for (const effect of mixedBloodline(entry) ? [] : entry.unsupported ?? []) {
         // Dons da linhagem pelo elemento ou pelo gênio: `BLOODLINE_VARIABLE` (bloodlineGifts.ts) os concede pela escolha.
         if (variableGiftNote(entry, effect)) continue
         // O Lore à escolha do background vira o slot `lore-background` (compileSkills).
@@ -277,7 +278,7 @@ export function compileBuild(input: BuildState, baseCtx: CompileContext): Compil
     const state = relinkCustomFeats(input, baseCtx.rules)
     const compiled = compileSnapshot(state, baseCtx)
     const featEligibility = featHistory(compiled.taken, compiled.featChildren, state, compiled.warnings,
-        (at) => compileSnapshot({ ...at, inventory: [], formulas: [], companions: [] }, baseCtx), archetypeFamily(baseCtx.rules))
+        (at) => compileSnapshot({ ...at, inventory: [], formulas: [], companions: at.companions.filter((pet) => pet.kind === 'eidolon') }, baseCtx), archetypeFamily(baseCtx.rules))
     const companionConfig = compileCompanions(state, adjustedClass(baseCtx.rules.get(state.class.id),
         selectedClassArchetype(state.choices[CLASS_ARCHETYPE], baseCtx.rules.get(state.class.id))),
     compiled.taken, compiled.classChoices, baseCtx.rules, compiled.pending, compiled.warnings)
@@ -1054,6 +1055,10 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     if ((c?.features ?? []).some((f) => /^wildsong$/i.test(f.name) && f.level <= level)) extraLanguages.push('Wildsong')
     // Idioma que o talento dá, sem gastar vaga: "You learn the Wildsong language" (Druid Dedication, Player Core pg. 216).
     for (const t of feats.taken) { const l = LANGUAGE_GRANTS[t.entry.name.toLowerCase()]; if (l) extraLanguages.push(l) }
+    // Idioma do eidolon: "You know this language, in addition to the other languages you know normally" (Impossible Magic pg. 69).
+    const eidolonType = rules.get(classChoices.find((x) => x.type === 'eidolon')?.chosen)
+    const eidolonSpeaks = eidolonType ? eidolonLanguages(eidolonType.id, state.companions.find((pet) => pet.kind === 'eidolon')?.choices ?? {}, eidolonType.name) : []
+    extraLanguages.push(...eidolonSpeaks.filter((l) => l !== MORTAL_LANGUAGE))
     // O idioma da ancestralidade (Comum) e o que um talento dá não gastam vaga, mesmo guardados entre os escolhidos.
     const granted = new Set([...extraLanguages, ...ancestryLanguages].map((l) => l.toLowerCase()))
     const chosenLanguages = (state.origin.languages ?? []).map((id) => rules.get(id)?.name ?? id)
@@ -1063,7 +1068,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     const society = skills.result.rank.society
     const multilingual = feats.taken.filter((t) => t.entry.name.toLowerCase() === 'multilingual').length
     const languageSlots = skills.languageSlots + (/^human$/i.test(ancestry?.name ?? '') ? 1 : 0)
-        + multilingual * (2 + (society >= 3 ? 1 : 0) + (society >= 4 ? 1 : 0))
+        + (eidolonSpeaks.includes(MORTAL_LANGUAGE) ? 1 : 0) + multilingual * (2 + (society >= 3 ? 1 : 0) + (society >= 4 ? 1 : 0))
     if (ancestry) {
         if (countedLanguages.length < languageSlots) {
             pending.push({ key: 'languages', label: tr('Idiomas', 'Languages'), level: 1, missing: languageSlots - countedLanguages.length })
@@ -1387,6 +1392,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     if (feats.taken.some(perfectionQi)) used.add('focus-choice:feat-5981')
     if (feats.taken.some((t) => t.entry.id === MARTIAL_PERFORMANCE)) used.add(`focus-choice:${MARTIAL_PERFORMANCE.split(':')[1]}`)
     // O mesmo no Multifarious Muse, quando a resposta é o talento que a musa já dá.
+    for (const t of feats.taken) if (t.entry.id === RANGED_COMBATANT) used.add(`${t.slot}/choice:rangedCombatant`)
     for (const t of feats.taken) if (MULTIFARIOUS.has(t.entry.id)) {
         const answer = state.choices[`${t.slot}/choice:feat`]
         const id = answer && 'id' in answer ? rules.get(answer.id)?.id : undefined

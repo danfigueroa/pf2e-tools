@@ -583,7 +583,9 @@ export function SpellsSection({ state, update, compiled, canEdit, core, index, m
     const traditions = caster.traditionOptions ?? (isArchetype ? archetypeClass : index.get(state.class.id))?.class?.casting?.traditions ?? [];
     const needsTradition = compiled.pending.some((p) => p.key === traditionKey)
       || (caster.key === 'class' || isArchetype) && !!caster.tradition && traditionKey in state.choices
-        && state.choices[traditionKey] && 'value' in state.choices[traditionKey] && state.choices[traditionKey].value === caster.tradition;
+        && state.choices[traditionKey] && 'value' in state.choices[traditionKey] && state.choices[traditionKey].value === caster.tradition
+        // O eidolon Dragon responde na aba Companheiros.
+        && !state.companions.some((pet) => pet.kind === 'eidolon' && pet.choices.tradition);
     const color = caster.tradition ? TRADITION_COLORS[caster.tradition] : ink.secondary;
     return (
       <Box key={caster.key} sx={[cardSx, { overflow: 'hidden' }]}>

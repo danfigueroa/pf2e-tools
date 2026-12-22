@@ -15,6 +15,7 @@ import { BARD_NOTES, MULTIFARIOUS, PERFORMANCE_FOR } from './bard'
 import { BLOODRAGER, CLASS_ARCHETYPES, SUBCLASS_DEDICATIONS, SUBCLASS_GRANTS } from './classArchetypes'
 import { isDeadlySimplicity } from './favoredWeapon'
 import { featLevel, isSpellcastingDedication, ROGUE_RULES, SWASHBUCKLER_DEDICATION, withRascal } from './rogue'
+import { mixedBloodline, RANGED_COMBATANT } from './summoner'
 import { tr } from '../../../i18n'
 import type { BuildState } from '../types'
 import type { RuleEntry } from '../rules/types'
@@ -378,6 +379,7 @@ export function rulesOf(entry: RuleEntry, level: number, scope?: ChoiceScope): N
     return scope ? chosenRules(entry, rules, level, scope, itemOrigins(entry)) : rules
 }
 function catalogRules(entry: RuleEntry, level: number): NonNullable<RuleEntry['rules']> {
+    if (mixedBloodline(entry)) return []
     if (entry.aon?.id === SWASHBUCKLER_DEDICATION) return withRascal(entry.rules ?? [])
     const own = ROGUE_RULES[entry.aon?.id ?? ''] ?? FEAT_SUPPLEMENT[entry.aon?.id ?? '']
     const flag = skillPathFlag(entry)
@@ -521,6 +523,8 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
             if (asked && rule.key === 'ChoiceSet' && rule.flag === asked.flag) continue
             // Multifarious Muse: o talento é o da musa escolhida (`exploreMuse`), sem segunda pergunta.
             if (MULTIFARIOUS.has(entry.id) && rule.key === 'ChoiceSet' && rule.flag === 'feat') continue
+            // O bloco do eidolon pede o dano.
+            if (entry.id === RANGED_COMBATANT && rule.key === 'ChoiceSet') continue
             if (rule.key === 'ActiveEffectLike' && rule.mode === 'upgrade' && typeof rule.path === 'string' && rule.predicate && !limited
                 && ownedPredicate(rule.predicate, new Set()) !== null) {
                 owned.push({ path: rule.path, value: rule.value, predicate: rule.predicate })
@@ -869,7 +873,7 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
     for (const feat of taken) {
         const note = FEAT_NOTES[feat.entry.id]
         if (note) warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: feat.slot, message: `${feat.entry.name}: ${note}` })
-        for (const effect of feat.entry.unsupported ?? []) {
+        for (const effect of mixedBloodline(feat.entry) ? [] : feat.entry.unsupported ?? []) {
             if (silentEffect(effect) || APPLIED[feat.entry.id]?.test(effect) || variableGiftNote(feat.entry, effect)) continue
             // O dado maior já entra no golpe (`dieStepWeapons`).
             if (effect === CHOSEN_PATH_EFFECT && skillPathFlag(feat.entry)) continue
