@@ -43,6 +43,8 @@ export const panels: string[][] = [
     ["Breath of Life","Confusing Cry","Death Ward","Divine Dragon's Watch","Divine Immolation","Glossolalia","Healing Well","Incarnate Skeletal Giant","Inevitable Disaster","Mirecloak","Rallying Banner","Ravening Maw","Repelling Pulse","Rip the Spirit","Root In Place","Shadow Blast","Soulshelter Vessel","Speak with Stones","Spiritual Guardian","Spiritual Torrent","Spiritual Transport","Summon Anarch","Summon Axiom","Summon Celestial","Summon Fiend"],
     ["Summon Healing Servitor","Summon Monitor","Tree of Life and Death","Wall of Flesh","Warshard Shot","Whispers of a Dead Goddess","Blessed Boundary","Blinding Fury","Bounty of The Sky","Cryostasis","Fateful Condemnation","Field of Life","Gray Shadow","Heartbolt","Heinous Future","Kiss The Ring","Mantle of Heaven's Slopes","Pain Of Ages","Raise Dead","Sacred Form","Scintillating Safeguard","Speak with Water","Spirit Blast","Stone to Flesh","Suspended Retribution"],
     ["Tanglecurse","Zealous Conviction","Angel Form","Attacked From Within","Cosmic Form","Deity's Strike","Divine Decree","Divine Vessel","Ethereal Jaunt","Execute","Fiendish Rift","Incarnate Ancient Specter","Moonburst","Ray of Corruption","Regenerate","Shock to the System","Sunburst","Vibrant Vibrato","Canticle of Everlasting Grief","Devour Life","Divine Armageddon","Divine Aura","Divine Inspiration","Holy Host","Incarnate Deific Herald"],
+    ["Moment of Renewal","Musical Shift","Sever Thread","Spirit Song","Spiritual Epidemic","Stop Heart","Unholy Army","Crusade","Overwhelming Presence","Sacred Covenant","Seize Soul","Undertaker","Voracious Gestalt","Wails of the Damned","Weapon of Judgment","Avatar","Garden Of The Green Man's Growth","Miracle","Revival","Tear the Veil","Theogeny","Animal Allies","Armor of Thorn and Claw","Buffeting Winds","Decompose"],
+    ["Foraging Friends","Healing Plaster","Inkshot","Juvenile Companion","Lose the Path","Mushroom Patch","Nettleskin","Protector Tree","Shillelagh","Summon Fey","Summon Plant or Fungus","Swampcall","Tame","Turnip Lantern","Vanishing Tracks","Verdant Sprout","Verminous Lure","Albatross Curse","Animal Form","Animal Messenger","Avenging Wildwood","Breath of Drought","Draw Blood","Erase Trail","Feral Shades"],
 ]
 
 export const aliases: Record<string, string> = {
@@ -166,5 +168,8 @@ export const aliases: Record<string, string> = {
     "Blade Barrier": "Blessed Boundary",
     "Righteous Might": "Sacred Form",
     "Finger of Death": "Execute",
-    "Summon Deific Herald": "Incarnate Deific Herald"
+    "Summon Deific Herald": "Incarnate Deific Herald",
+    "Bind Soul": "Seize Soul",
+    "Wail of the Banshee": "Wails of the Damned",
+    "Pass Without Trace": "Vanishing Tracks"
 }
