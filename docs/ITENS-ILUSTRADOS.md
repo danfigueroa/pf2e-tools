@@ -15,3 +15,4 @@ O recorte inicial do catálogo importado dos Archives of Nethys tem 9.971 IDs. O
 
 - 01 · 1–100 · `b01cd794` · fichas, exemplos e poções.
 - 02 · 101–200 · `1c8756b7` · Consumables, Weapons.
+- 03 · 201–300 · `e02382a6` · Weapons.
