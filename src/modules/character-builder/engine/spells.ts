@@ -329,6 +329,8 @@ const SKILL_TRADITION: Record<string, Tradition> = { arcana: 'arcane', nature: '
 
 /** Classes cujo preparado sai de um grimório (o texto da classe fala em "spellbook"). Dado conferido no texto da AON. */
 const SPELLBOOK_CLASSES = new Set(['wizard', 'magus'])
+/** Spellshot Dedication: um grimório com quatro truques, e "counts as the wizard archetype" (Guns & Gears Remastered pg. 140). */
+const AS_WIZARD = (cls: string) => (cls.toLowerCase() === 'spellshot' ? 'wizard' : cls.toLowerCase())
 
 // Secrets of Magic Remastered, Eidolons. As linhagens ficam em `bloodlineGifts.ts`.
 const SUBCLASS_TRADITION: Record<string, Tradition> = {
@@ -1297,7 +1299,7 @@ export function compileArchetypeCasters(state: BuildState, taken: { entry: RuleE
         const repertoire = casting.type === 'spontaneous' ? perDay.map((n, r) => (r === 0 ? n : n > 0 ? 1 : 0)) : undefined
         // Arcane Breadth e afins (Player Core pg. 223): +1 em cada rank de espaço, menos os dois mais altos; o Breadth
         // de repertório (Occult, Bloodline, Mysterious) também soma uma magia ao repertório nesses ranks.
-        const breadth = taken.find((t) => t.entry.feat?.breadth?.className.toLowerCase() === cls.toLowerCase())?.entry.feat?.breadth
+        const breadth = taken.find((t) => t.entry.feat?.breadth?.className.toLowerCase() === AS_WIZARD(cls))?.entry.feat?.breadth
         if (breadth) {
             const ranks = perDay.map((n, r) => (r > 0 && n > 0 ? r : 0)).filter(Boolean)
             for (const r of ranks.slice(0, -2)) {
@@ -1319,7 +1321,7 @@ export function compileArchetypeCasters(state: BuildState, taken: { entry: RuleE
         const caster: Caster = {
             key, name: `Archetype ${cls}`, tradition, type: casting.type, attribute, rank, perDay,
             dc: 10 + prof + ctx.mod[attribute], attack: prof + ctx.mod[attribute],
-            spellbook: casting.type === 'prepared' && SPELLBOOK_CLASSES.has(cls.toLowerCase()), source: 'Player Core pg. 215',
+            spellbook: casting.type === 'prepared' && SPELLBOOK_CLASSES.has(AS_WIZARD(cls)), source: 'Player Core pg. 215',
             ...(attributeChoice ? { attributeChoice } : {}),
             ...(fromDeity.length ? { accessible: fromDeity } : {}),
             ...(fromMind.length ? { accessible: fromMind, accessFrom: mind!.name } : {}),

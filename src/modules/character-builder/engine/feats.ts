@@ -43,6 +43,8 @@ export interface ChildSlot {
     filter?: { maxLevel?: number; category?: string; traits: string[]
         /** Opção de classe (`core/class-features`) pela etiqueta do Foundry: escola, ordem, musa, linhagem… */
         optionType?: string
+        /** Sem as opções de arquétipo de classe (`SUBCLASS_DEDICATIONS`), que pedem a própria classe. */
+        ownClassOnly?: boolean
         /** Só dedicação multiclasse de conjurador, de qualquer nível (Eldritch Trickster). */
         spellcastingDedication?: boolean }
     chosen?: string
@@ -114,6 +116,8 @@ const APPLIED: Record<string, RegExp> = {
     'feat:feat-6034': /^FlatModifier:(fortitude|will)/, // Peerless Form
     'feat:feat-6214': /^FlatModifier:land-speed/, // Monk Moves
     'feat:feat-6216': /^ActiveEffectLike:system\.saves/, // Perfection's Path
+    'way:way-5': /^FlatModifier:gunslinger$/, 'way:way-11': /^FlatModifier:gunslinger$/, // INT na CD de classe (`SUBCLASS_CLASS_DC`)
+    'feat:feat-3158': /^CraftingAbility$/, 'feat:feat-3172': /^(CraftingAbility|SpecialResource)$/, // `munitionNotes`
     'feat:feat-6364': /damage-dice-faces/, 'feat:feat-9044': /damage-dice-faces/, // punho em d6 (`D6_FIST`)
 }
 
@@ -274,6 +278,8 @@ function parseFilter(filter: unknown[]): ChildSlot['filter'] {
     const tags = (x: unknown): string[] => typeof x === 'string' ? [x] : x && typeof x === 'object' ? Object.values(x).flatMap((v) => Array.isArray(v) ? v.flatMap(tags) : tags(v)) : []
     for (const tag of filter.flatMap(tags)) {
         const m = /^item:tag:([a-z-]+)$/.exec(tag)
+        // Opção de um arquétipo de classe (Spellshot, Munitions Master): só para quem é da classe.
+        if (m?.[1] === 'class-archetype') out.ownClassOnly = true
         // As táticas do Commander não dizem o grupo (mobilidade, ofensiva, expert…) no catálogo: todas valem.
         if (m?.[1] === 'spellcasting-multiclass-archetype') out.spellcastingDedication = true
         if (m) out.optionType ??= TAG_OPTION[m[1]] ?? (/^commander-.*-tactic$/.test(m[1]) ? 'tactic' : undefined)
@@ -374,6 +380,8 @@ const FEAT_NOTES: Record<string, string> = {
     'feat:feat-477': tr('você fala e entende todos os idiomas falados; a lista de idiomas não muda (Core Rulebook pg. 165).', 'you speak and understand all spoken languages; the language list does not change (Core Rulebook pg. 165).'),
     'feat:feat-6048': tr('você fica acelerado (quickened) para sempre, com uma ação extra restrita; a Ficha não marca isso (Player Core 2 pg. 127).',
         'you are permanently quickened, with a restricted extra action; the sheet does not track it (Player Core 2 pg. 127).'),
+    'feat:feat-3212': tr('você fica acelerado (quickened) para sempre, com uma ação extra só para Step ou Interact de recarga; a Ficha não marca isso (Guns & Gears Remastered pg. 119).',
+        'you are permanently quickened, with an extra action only to Step or Interact to reload; the sheet does not track it (Guns & Gears Remastered pg. 119).'),
     'feat:feat-8340': tr('os espaços a mais já entram na conta, mas só lançam as magias da sua mente consciente (Dark Archive Remastered pg. 28).',
         'the extra slots are already counted, but they cast only the spells granted by your conscious mind (Dark Archive Remastered pg. 28).'),
     'feat:feat-7596': SPLINTER_FAITH,
@@ -474,7 +482,8 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
             }
             if (rule.situational) continue
             // O exemplar da Draconic define a tradição e a segunda perícia também na Sorcerer Dedication.
-            if (limited && !(rule.key === 'ChoiceSet' && rule.flag === DRAGON_FLAG) && !(rule.key === 'ActiveEffectLike' && typeof rule.path === 'string' && /^system\.skills\./.test(rule.path))) continue
+            // O Pistolero escolhe a perícia do caminho também na Gunslinger Dedication (Guns & Gears Remastered pp. 109 e 127).
+            if (limited && !(rule.key === 'ChoiceSet' && (rule.flag === DRAGON_FLAG || entry.type === 'way')) && !(rule.key === 'ActiveEffectLike' && typeof rule.path === 'string' && /^system\.skills\./.test(rule.path))) continue
             if (rule.key === 'ChoiceSet' && typeof rule.flag !== 'string' && answeredElsewhere(entry, rule)) continue
             if (rule.key === 'ChoiceSet' && typeof rule.flag !== 'string' && typeof rule.rollOption === 'string' && itemOrigins(entry).has(rule.rollOption)) {
                 if (!siblingPredicateHolds(rule.predicate, entry, slot)) continue
@@ -570,6 +579,12 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
                 const wrong = child.kind === 'feat' && !child.filter?.optionType && chosen ? rules.get(chosen) : undefined
                 if (wrong?.type === 'spell') {
                     warnings.push({ code: 'WRONG_SLOT', level: 'warn', ref: key, message: tr(`${wrong.name} é magia, não talento: escolha o talento em ${entry.name}.`, `${wrong.name} is a spell, not a feat: choose the feat for ${entry.name}.`) })
+                    chosen = child.chosen = undefined
+                }
+                // Spellshot: "Must be a gunslinger" (Guns & Gears Remastered pg. 140); Munitions Master, inventor (Battlecry! pg. 64).
+                const own = child.filter?.ownClassOnly && chosen ? SUBCLASS_DEDICATIONS[chosen] : undefined
+                if (own) {
+                    warnings.push({ code: 'WRONG_SLOT', level: 'warn', ref: key, message: tr(`${own.archetype} é um arquétipo da própria classe (${own.source}): escolha outra opção em ${entry.name}.`, `${own.archetype} is an archetype of the class itself (${own.source}): choose another option for ${entry.name}.`) })
                     chosen = child.chosen = undefined
                 }
                 if (child.filter?.spellcastingDedication && chosen) {
@@ -1046,4 +1061,6 @@ const RANK_GRANTS: Record<string, [string, Rank]> = {
     'feat-5824': ['defense:unarmored', 2],
     // Juggernaut's Fortitude (Player Core 2 pg. 176): "Your proficiency rank in Fortitude saves increases to master".
     'feat-6195': ['fortitude', 3],
+    // Eagle Eye (Guns & Gears Remastered pg. 127): "You become a master in Perception".
+    'feat-3220': ['perception', 3],
 }

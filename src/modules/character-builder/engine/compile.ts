@@ -22,6 +22,7 @@ import { DEADLY_SIMPLICITY, favoredCategory, favoredWeapons, isDeadlySimplicity,
 import { RED_MANTIS } from './optionChoices'
 import { archetypeFamily, compileFeats, featHistory, ownedPredicate, rankTarget, rulesOf, skillPathFlag, skillPathOptions, slugOf, type TakenFeat } from './feats'
 import { markStylishTricks, STYLISH_TRICKS, swashbucklerNotes, vivaciousSpeed } from './swashbuckler'
+import { ADVANCED_SHOOTER, ADVANCED_SHOOTER_ID, isMunition, munitionNotes, waySkill } from './gunslinger'
 import { ARMOR_SPEEDS, innovationGear, innovationNotes, MANIFOLD, PERSISTENT_BOOST, SUIT_KEY, SUIT_ROW, suitResistances, suitSpeed, UBIQUITOUS, UNDEAD_DEDICATION, VISUAL_FIDELITY } from './inventor'
 import { ELDRITCH_TRICKSTER, SKILL_MASTERY, SWASHBUCKLERS_SPEED, TRICKSTER_DEDICATION } from './rogue'
 import type { PrereqContext } from './prereqs'
@@ -641,7 +642,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         }
         const blood = bloodlineSkills(entry, state.choices)
         if (blood) return blood.map((skill) => ({ ref: `skill:${skill}`, source: entry!.name }))
-        const fixed = subclassSkill(entry)
+        const fixed = subclassSkill(entry) ?? waySkill(entry, state.choices, `awarded:${entry?.aon.id}`)
         if (fixed) return [{ ref: `skill:${fixed}`, source: entry!.name }]
         // Mastermind (Player Core pg. 166): "trained in Society and one of the following skills of your choice".
         const pathSkill = entry && chosenPathSkill(entry, `awarded:${entry.aon.id}`)
@@ -736,7 +737,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             const dedication = parent && 'id' in parent && rules.get(parent.id)?.traits?.some((t) => /^dedication$/i.test(t))
             // A dedicação que outro talento concede à escolha (Multitalented, Player Core pg. 65) treina como na vaga própria.
             if (e?.traits?.some((t) => /^dedication$/i.test(t))) return [{ key: k, level: at, entry: e }]
-            return e && dedication && (subclassSkill(e) || bloodlineSkills(e, state.choices, key)) ? [{ key: k, level: at, entry: e }] : []
+            return e && dedication && !SUBCLASS_DEDICATIONS[e.id] && (subclassSkill(e) || waySkill(e, state.choices, k) || bloodlineSkills(e, state.choices, key)) ? [{ key: k, level: at, entry: e }] : []
         })),
     ]
     const featTrained = sources.flatMap(({ key, level: at, entry }): FeatTraining[] => {
@@ -748,7 +749,8 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         // become trained in a skill of your choice" (Sorcerer Dedication, Player Core 2 pg. 181).
         const blood = bloodlineSkills(entry, state.choices, key.split('/')[0])
         if (blood) return blood.map((skill) => ({ ref: `skill:${skill}`, level: at, source: entry.name, swapKey: `${key}/choice:swap-${skill}` }))
-        const order = subclassSkill(entry)
+        // Caminho na Gunslinger Dedication: "if you were already trained in this skill, you become trained in a skill of your choice".
+        const order = subclassSkill(entry) ?? waySkill(entry, state.choices, key)
         if (order) return [{ ref: `skill:${order}`, level: at, source: entry.name, swapKey: `${key}/choice:swap-${order}` }]
         if (SKILL_MASTERY.has(entry.aon?.id)) return [{ ref: '', level: at, source: entry.name, mastery: key }]
         const path = chosenPathSkill(entry, key)
@@ -1024,7 +1026,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     const groupRanks: Record<string, Partial<Record<'simple' | 'martial' | 'advanced' | 'unarmed', Rank>>> = {}
     // MartialProficiency dos talentos, com a arma escolhida no lugar de "{item|flags.system.rulesSelections.<flag>}"
     // (Surki Weapon Familiarity: a base da arma escolhida, pelo slug do nome).
-    const martialSources = [...feats.taken.map((t) => ({ slot: t.slot, rules: weaponRules(t.entry) })), { slot: 'background', rules: background?.rules ?? [] }]
+    const martialSources = [...feats.taken.map((t) => ({ slot: t.slot, rules: t.entry.id === ADVANCED_SHOOTER_ID ? ADVANCED_SHOOTER : weaponRules(t.entry) })), { slot: 'background', rules: background?.rules ?? [] }]
     const martialDefs = martialSources.flatMap((t) => t.rules.filter((r) => r.key === 'MartialProficiency' && !r.predicate).map((r) => {
         const text = JSON.stringify(r)
         if (!text.includes('{item|flags.system.rulesSelections.')) return r
@@ -1488,6 +1490,8 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: 'class', message })
         }
     }
+    const munitions = munitionNotes(new Map(feats.taken.filter((t) => t.level <= level).map((t) => [t.entry.id, t.slot])), level, state.formulas.filter((id) => isMunition(rules.get(id))).length)
+    for (const n of munitions) warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ...n })
     // Light mortar do Munitions Master (Battlecry! pg. 64): CA e CD do Launch são a CD de classe; PV 10 + (2 + INT) por nível;
     // Dureza 5/10/15/20 no 1º/5º/10º/15º; Reflexos e Fortitude treinados (expert no 10º, mestre no 15º) pela INT; 2d6 e mais
     // um dado no 5º e a cada 4 níveis. A Ficha não tem bloco de arma de cerco: os números vão no aviso.

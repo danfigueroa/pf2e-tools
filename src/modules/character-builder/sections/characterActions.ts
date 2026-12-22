@@ -1,5 +1,6 @@
 import { locale } from '../../../i18n';
 import { BOUNTY_HUNTER_DEDICATION, MONSTER_HUNTER, ownedPredicate, slugOf } from '../engine/feats';
+import { archetypeWayAction } from '../engine/gunslinger';
 import { buildRulesIndex, grantedActionName } from '../engine/rulesIndex';
 import type { RuleEntry } from '../rules/types';
 import type { SectionProps } from './types';
@@ -67,6 +68,13 @@ export function characterActions({ state, compiled, index }: Pick<SectionProps, 
       const granted = grantedActionName(rule.predicate && holds(rule.predicate) ? { ...rule, predicate: undefined } : rule);
       if (granted) add(actions.byName(granted, 'action'), sourceName, level);
     }
+  }
+
+  // Slinger's Readiness e Practiced Reloads: a façanha e a recarga do caminho escolhido na Gunslinger Dedication.
+  const way = compiled.taken.find((t) => t.limited && t.entry.type === 'way')?.entry.name;
+  for (const t of compiled.taken) {
+    const action = archetypeWayAction(t.entry.name, way);
+    if (action) add(actions.byName(action, 'action'), t.entry.name, t.level);
   }
 
   const huntPrey = [...result.values()].find((action) => action.entry.id === HUNT_PREY);

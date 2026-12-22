@@ -30,6 +30,7 @@ import { simplicityDie } from './favoredWeapon'
 import { suitEntry, tuneWeapon, type InnovationGear } from './inventor'
 import { sneakAttackDice } from './rogue'
 import { preciseStrikeDamage } from './swashbuckler'
+import { rangedHalf, slingersPrecision, weaponGroup } from './gunslinger'
 import type { RuleEntry } from '../rules/types'
 import type { AttributeKey, Rank, RulesIndex, Stat, Warning } from './types'
 
@@ -400,9 +401,13 @@ export function compileEquipment(state: BuildState, rules: RulesIndex, ctx: {
         const traits = (w.traitsRaw ?? []).map((t) => t)
         const low = traits.map(TRAIT)
         const category = (w.category ?? 'simple').toLowerCase() as 'simple' | 'martial' | 'advanced' | 'unarmed'
-        const group = w.group?.toLowerCase()
+        const group = weaponGroup(base.name, w.group)?.toLowerCase()
+        // Parte corpo a corpo da arma de combinação: o Gunslinger usa a proficiência da parte à distância.
+        const half = rules.get(rangedHalf(features, base.id))
+        const halfGroup = half && weaponGroup(half.name, half.item?.weapon?.group)?.toLowerCase()
         // Arma avançada que é a inovação: "you treat this as a martial weapon for the purposes of proficiency" (Guns & Gears Remastered pg. 17).
         const rank = Math.max(ctx.attacks[category] ?? 0, owned && category === 'advanced' ? ctx.attacks.martial ?? 0 : 0, (group ? ctx.groupRanks[group]?.[category] : 0) ?? 0,
+            (halfGroup ? ctx.groupRanks[halfGroup]?.[category] : 0) ?? 0,
             ctx.traitRank?.(base) ?? 0, ctx.weaponRanks?.[base.name.toLowerCase()] ?? 0, ctx.weaponRanks?.[name.toLowerCase()] ?? 0) as Rank
         const prof = rank > 0 ? ctx.level + 2 * rank : 0
         // Arma à distância de arremesso (Javelin, Dart, Shuriken: alcance na tabela e "Thrown" sem distância) ataca com DES e
@@ -447,6 +452,8 @@ export function compileEquipment(state: BuildState, rules: RulesIndex, ctx: {
         if (sneak) extraDamage.push(sneak)
         const precise = preciseStrikeDamage(features, ctx.level, { ranged, finesse, agile: low.includes('agile'), thrown: low.includes('thrown') })
         if (precise) extraDamage.push(precise)
+        const slinger = slingersPrecision(features, group, low)
+        if (slinger) extraDamage.push(slinger)
         // Offensive Boost (Guns & Gears Remastered pg. 15): na arma da inovação; na armadura, nos golpes desarmados corpo a corpo e numa arma.
         const boosted = innovation?.kind === 'armor' ? (category === 'unarmed' ? !ranged : !!inv && !ranged && innovation.boostWeapon === inv.key) : !!owned
         if (boosted) extraDamage.push(...innovation!.boost)
@@ -455,7 +462,7 @@ export function compileEquipment(state: BuildState, rules: RulesIndex, ctx: {
         const material = matEntry ? (inv?.material?.grade ? `${matEntry.name} (${GRADE_LABEL[inv.material.grade]})` : matEntry.name) : undefined
         const display = [potency ? `+${potency}` : '', STRIKING_NAME[striking] ?? '', ...runes, material ?? '', name].filter(Boolean).join(' ')
         return {
-            key, name, display, category, group: w.group, die, dice: 1 + striking,
+            key, name, display, category, group: weaponGroup(base.name, w.group), die, dice: 1 + striking,
             damageType: w.damageType ?? '', attack, damageBonus, traits, attackParts, damageParts, range: w.range,
             potency, striking, runes, material, extraDamage,
         }

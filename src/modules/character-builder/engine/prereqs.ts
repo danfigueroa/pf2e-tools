@@ -6,6 +6,7 @@ import { RETYPES_RAGE } from './barbarian'
 import { animalLine, familiarSource } from './companionSources'
 import { SAVE_LABEL, SKILL_LABEL } from './skills'
 import { preciseStrike } from './swashbuckler'
+import { DRAWING_DEED } from './gunslinger'
 import { SKILL_KEYS, type AttributeKey, type Rank, type SkillKey } from './types'
 
 export type PrereqResult = 'ok' | 'fail' | 'unknown'
@@ -85,6 +86,7 @@ const TRADITION_SKILL: Record<string, string> = { arcane: 'arcana', primal: 'nat
 /** Tipos de subclasse que o texto do pré-requisito põe depois do nome ("Giant instinct", "storm order"). */
 const SUBCLASS_WORDS = /^(.+?) (instinct|order|muse|mystery|patron|racket|bloodline|doctrine|style|way|methodology|school|cause|innovation|implement|research field|hunter['’]s edge|edge|conscious mind|subconscious mind|ikon|lesson|practice|hybrid study)$/
 
+const WAY = /^way of the \w+$/
 const SUBCONSCIOUS = ['emotional acceptance', 'gathered lore', 'precise discipline', 'wandering reverie']
 
 /** Característica que o Remaster renomeou e o talento legado cita pelo nome antigo (Impassable Wall Stance, Character Guide pg. 90). */
@@ -303,6 +305,8 @@ function evalOne(raw: string, ctx: PrereqContext): PrereqPart {
             else if (/^your deity['’]s divine skill$/.test(t)) have = ctx.cult?.skill ? ctx.skillRank(ctx.cult.skill) : null
             else if (t === 'at least one saving throw') have = Math.max(ctx.stat.fortitude ?? 0, ctx.stat.reflex ?? 0, ctx.stat.will ?? 0) as Rank
             else if (t === 'at least one skill') have = Math.max(...SKILL_KEYS.map((s) => ctx.skillRank(s))) as Rank
+            // "expert in any kind of weapon or unarmed attack" (Advanced Firearm Familiarity, Guns & Gears Remastered pg. 127).
+            else if (ctx.proficiency && t === 'any kind of weapon') have = Math.max(...['simple', 'martial', 'advanced'].map((k) => ctx.proficiency![k] ?? 0)) as Rank
             else if (ctx.proficiency && proficiencyKey(t)) have = ctx.proficiency[proficiencyKey(t)!] ?? 0
             if (have === null) continue
             anyKnown = true
@@ -349,6 +353,13 @@ function evalOne(raw: string, ctx: PrereqContext): PrereqPart {
     if (ctx.has.has(lower) || (RENAMED[lower] && ctx.has.has(RENAMED[lower]))) return { text, result: 'ok' }
     // Talento que o Remaster renomeou: "Green Empathy" (Green Tongue, Core Rulebook pg. 138) é a Plant Empathy.
     if (ctx.renamed?.(lower).some((name) => ctx.has.has(name))) return { text, result: 'ok' }
+    // "This counts as the wizard archetype" (Spellshot Dedication, Guns & Gears Remastered pg. 140).
+    if (lower === 'wizard dedication' && ctx.has.has('spellshot dedication')) return { text, result: 'ok' }
+    // Caminho: um só, do Gunslinger ou da dedicação (Guns & Gears Remastered pp. 105 e 127). Sem escolha ainda, fica para conferir.
+    const slinger = ctx.className === 'Gunslinger' || ctx.has.has('gunslinger dedication')
+    if (WAY.test(lower) && ctx.className && (!slinger || [...ctx.has].some((n) => WAY.test(n)))) return { text, result: 'fail', reason: tr(`precisa de ${text}`, `needs ${text}`) }
+    if (lower === DRAWING_DEED && ctx.className) return ctx.className === 'Gunslinger' || ctx.has.has("slinger's readiness")
+        ? { text, result: 'ok' } : { text, result: 'fail', reason: tr("precisa da primeira façanha de um caminho (Slinger's Readiness)", "needs a way's initial deed (Slinger's Readiness)") }
     // Subclasse pelo nome da opção: "Giant instinct" = a opção Giant escolhida. Só aprova; não achar fica para conferir.
     // A ordem do druida é uma lista fechada: quem tem outra reprova; sem ordem nenhuma ainda, fica para conferir.
     if (DRUID_ORDER.test(lower) && [...ctx.has].some((n) => DRUID_ORDER.test(n))) return { text, result: 'fail', reason: tr(`precisa de ${text}`, `needs ${text}`) }

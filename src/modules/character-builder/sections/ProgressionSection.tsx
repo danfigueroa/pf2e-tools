@@ -238,7 +238,7 @@ export function ProgressionSection(props: ProgressionProps) {
       const { child } = picking;
       // Opção de classe (escola, ordem, musa…) vem das características de classe, não da lista de talentos.
       const optionType = child.filter?.optionType;
-      const entries = optionType ? pickerEditions(core.classFeatures.filter((e) => e.type === optionType), mesaRules)
+      const entries = optionType ? pickerEditions(core.classFeatures.filter((e) => e.type === optionType && !(child.filter?.ownClassOnly && SUBCLASS_DEDICATIONS[e.id])), mesaRules)
         // Eldritch Trickster: a dedicação vem "even though you don't meet its level prerequisite"; elas chegam por `references`, fora de `feats`.
         : child.filter?.spellcastingDedication ? pickerEditions(Object.values(SPELLCASTING_DEDICATIONS).flatMap((id) => index.get(id) ?? []), mesaRules)
         : candidates('general', child.filter?.maxLevel ?? child.level, child.filter);
