@@ -1,0 +1,54 @@
+// Casos de regressão do Guardian no Criador (ver `check-builder-cases.mjs`).
+const CLASS = 'feats/class/guardian'
+const id = async (lab, path, name) => ({ id: (await lab.find(path, name)).id })
+/** Inventário com a armadura vestida. */
+const wearing = async (lab, name, runes) => [{ key: 'armor', item: (await lab.find('items/armor', name)).id, qty: 1, worn: true, acquired: 'given', ...(runes ? { runes } : {}) }]
+const dressed = async (lab, cls, level, armor, runes, choices = {}) => lab.choose(await lab.blank(cls, level, { inventory: await wearing(lab, armor, runes) }), choices)
+
+export default [
+    {
+        name: "Guardian's Armor: resistência física de 1 + metade do nível só com armadura média ou pesada, e Unyielding Force a leva a 6 + metade",
+        source: "Battlecry! pg. 37 (Guardian's Armor) e 49 (Unyielding Force)",
+        async run(lab) {
+            const { assert } = lab
+            const rows = [[1, 'Full Plate', 'physical 1'], [4, 'Breastplate', 'physical 3'], [20, 'Full Plate', 'physical 11'], [20, 'Chain Shirt', undefined]]
+            for (const [level, armor, expected] of rows) {
+                const { compiled, sheet } = await dressed(lab, 'Guardian', level, armor)
+                assert.equal(compiled.resistances.find((r) => r.startsWith('physical')), expected, `${armor} no ${level}º`)
+                assert.equal(sheet.build.resistances.includes(expected ?? 'physical 11'), !!expected, 'ficha publicada')
+            }
+            const { compiled } = await dressed(lab, 'Guardian', 20, 'Full Plate', undefined, { 'class-feat-20': await id(lab, CLASS, 'Unyielding Force') })
+            assert.deepEqual(compiled.resistances, ['physical 16'])
+        },
+    },
+    {
+        name: 'Especialização de armadura: Champion no 7º, Fighter e Commander no 11º, pelo grupo e pela potência; o Guardian não a tem',
+        source: 'Player Core pp. 136 e 272; Player Core 2 pg. 86; Battlecry! pg. 21; Treasure Vault pp. 8–9',
+        async run(lab) {
+            const rows = [
+                ['Champion', 6, 'Full Plate', 1, []], ['Champion', 7, 'Full Plate', 1, ['slashing 3']], ['Champion', 7, 'Chain Mail', 1, ['critical hits 5']],
+                ['Champion', 7, 'Hide Armor', 0, ['bludgeoning 1']], ['Champion', 7, 'Leather Armor', 1, []],
+                ['Fighter', 10, 'Half Plate', 1, []], ['Fighter', 11, 'Half Plate', 2, ['slashing 4']], ['Commander', 11, 'Breastplate', 2, ['slashing 3']],
+                ['Guardian', 11, 'Full Plate', 2, ['physical 6']], ['Wizard', 11, 'Full Plate', 2, []],
+            ]
+            for (const [cls, level, armor, potency, expected] of rows) {
+                const { compiled } = await dressed(lab, cls, level, armor, { potency })
+                lab.assert.deepEqual(compiled.resistances, expected, `${cls} ${level} de ${armor} +${potency}`)
+            }
+        },
+    },
+    {
+        name: 'Tabela do Guardian: armadura até lendária, defesas, armas, Percepção, CD de classe por FOR e Diehard no 3º',
+        source: 'Battlecry! pp. 36–37 (Guardian Advancement)',
+        async run({ assert, full }) {
+            const row = (n) => { const { proficiency: p } = full.levels[n].compiled; return [p.defenses.heavy, p.defenses.light, p.fortitude, p.reflex, p.will, p.perception, p.classDC, p.attacks.martial] }
+            assert.deepEqual([1, 5, 7, 9, 11, 13, 15, 17, 19].map(row), [
+                [1, 1, 2, 1, 2, 1, 1, 1], [2, 1, 2, 1, 2, 1, 1, 2], [2, 1, 2, 2, 2, 2, 1, 2], [2, 1, 3, 2, 2, 2, 2, 2], [3, 2, 3, 2, 2, 2, 2, 2],
+                [3, 2, 3, 2, 2, 2, 2, 3], [4, 3, 3, 2, 2, 2, 2, 3], [4, 3, 3, 2, 3, 2, 2, 3], [4, 3, 3, 2, 3, 2, 3, 3],
+            ])
+            const { compiled } = full.levels[3]
+            assert.equal(compiled.stats.classDC.total, 10 + 3 + 2 + compiled.attributes.mod.str)
+            assert.ok(compiled.taken.some((t) => t.entry.name === 'Diehard'), 'Diehard do Tough to Kill')
+        },
+    },
+]
