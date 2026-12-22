@@ -919,6 +919,8 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         const allowed = !sanctification || sanctification.options.includes(causeNeeds as 'holy')
         warnings.push({ code: 'CAUSE_SANCTIFICATION', level: 'warn', ref: causeSlot!.key, message: allowed && sanctification
             ? tr(`${cause!.name} exige a santificação ${causeNeeds}: escolha-a junto da divindade.`, `${cause!.name} requires ${causeNeeds} sanctification: choose it with your deity.`)
+            // Santificado sem divindade (Sanctified Soul do Exemplar, War of Immortals pg. 35).
+            : !deity ? tr(`${cause!.name} exige a santificação ${causeNeeds}, e a sua é outra.`, `${cause!.name} requires ${causeNeeds} sanctification, and yours is different.`)
             : tr(`${cause!.name} exige a santificação ${causeNeeds}, que ${deity!.name} não dá.`, `${cause!.name} requires ${causeNeeds} sanctification, which ${deity!.name} doesn't grant.`) })
     }
     // The Hallowed Dead e The Unholy Dead (Impossible Magic pg. 32) dão o traço sem divindade.

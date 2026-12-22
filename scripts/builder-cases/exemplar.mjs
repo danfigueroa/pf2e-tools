@@ -133,6 +133,12 @@ export default [
             lab.assert.equal(first.compiled.sanctification, 'holy')
             lab.assert.equal(first.sheet.build.covil.sanctification, 'holy', 'a Ficha não mostra o traço')
             lab.assert.equal(prereq(first.compiled, 'class-feat-4'), 'fail', 'Vow com Sanctified Soul')
+            // Causa unholy na Champion Dedication, sem divindade escolhida: derrubava o Criador.
+            const cause = (await lab.list('core/class-features')).find((e) => e.type === 'cause' && e.name === 'Desecration')
+            const champion = (await lab.list('feats/archetype/champion')).find((e) => e.name === 'Champion Dedication' && e.remaster)
+            const { compiled: torn } = await lab.choose(await lab.blank('Exemplar', 4), { 'class-feat-2': { id: 'feat:feat-7155' }, ...holy,
+                'class-feat-4': { id: champion.id }, 'class-feat-4/choice:cause': { id: cause.id } })
+            lab.assert.ok(torn.warnings.some((w) => w.code === 'CAUSE_SANCTIFICATION'))
             const after = await hero(lab, 4, { feats: { 'class-feat-1': 'Vow of Mortal Defiance', ...soul }, choices: holy })
             lab.assert.equal(prereq(after.compiled, 'class-feat-1'), 'ok')
             lab.assert.ok(codes(after.compiled, 'class-feat-2').includes('SANCTIFICATION'), 'santificou depois do voto')
