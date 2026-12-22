@@ -1,0 +1,39 @@
+import { Box } from '@mui/material'
+import first from '../../../assets/spells-0.webp'
+import second from '../../../assets/spells-1.webp'
+import third from '../../../assets/spells-2.webp'
+import strip from '../../../assets/spells-3.webp'
+import presets from '../../../assets/spells-4.webp'
+import { useImageUrl } from '../../../services/images'
+import { gold } from '../../../theme'
+import { spellArt } from '../spellArt'
+
+const images = [first, second, third, strip, presets]
+
+export function SpellPortrait({ name, dimmed }: { name: string; dimmed?: boolean }) {
+    const { sheet, x, y, columns, rows } = spellArt(name)
+    const url = useImageUrl(images[sheet])
+    return <Box aria-hidden sx={{
+        width: { xs: 68, sm: 88 }, aspectRatio: '1', flexShrink: 0, position: 'relative',
+        overflow: 'hidden', borderRadius: 1.5, bgcolor: gold.main + '22',
+        filter: dimmed ? 'grayscale(85%)' : undefined,
+        '&::after': {
+            content: '""', position: 'absolute', inset: 0, borderRadius: 'inherit',
+            boxShadow: `inset 0 0 0 1px ${gold.main}88`,
+        },
+        '@media (prefers-reduced-motion: no-preference)': {
+            '& .spell-paint': { transition: 'transform 420ms ease-out, filter 300ms' },
+            '.spell-card:is(:hover,:focus-within,:active) & .spell-paint': {
+                transform: 'scale(1.12) rotate(-3deg)', filter: 'brightness(1.18)',
+            },
+        },
+    }}>
+        <Box className="spell-paint" sx={{ position: 'absolute', inset: 0 }}>
+            {url && <Box sx={{
+                position: 'absolute', top: '50%', left: '50%', transform: `translate(-${x}%, -${y}%)`,
+                width: `${columns * 110}%`, height: `${rows * (sheet === 2 ? 116 : 110)}%`,
+                backgroundImage: `url("${url}")`, backgroundSize: '100% 100%',
+            }} />}
+        </Box>
+    </Box>
+}
