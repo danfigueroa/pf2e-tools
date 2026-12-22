@@ -46,3 +46,4 @@ O recorte inicial do catálogo importado dos Archives of Nethys tem 9.971 IDs. O
 - 31 · 3001–3100 · `e2aecdee` · Assistive Items, Banners, Blighted Boons, Censer, Contracts.
 - 32 · 3101–3200 · `caf7ac23` · Contracts, Cursed Items, Customizations, Figurehead, Grafts.
 - 33 · 3201–3300 · `18c5be73` · Grafts, Grimoires, High-Tech, Intelligent Items.
+- 34 · 3301–3400 · `abe33c6d` · Consumables, Worn Items, Intelligent Items, Materials.
