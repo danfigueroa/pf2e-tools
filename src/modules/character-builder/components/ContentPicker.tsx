@@ -280,7 +280,7 @@ export function ContentPicker({ open, title, subtitle, entries, value, onPick, o
           ...(note?.(e) && { opacity: 0.72 }),
         }}>
         <Box component="span" sx={{ display: 'grid', justifyItems: 'center', gap: 0.5, pt: '3px' }}>
-          {spellColumns && <SpellPortrait name={e.name} size={40} />}
+          {spellColumns && <SpellPortrait ritual={e.type === 'ritual'} name={e.name} size={40} />}
           {e.actions ? <ActionGlyph actions={e.actions} /> : !spellColumns && emblem(e)}
         </Box>
         <Box component="span" sx={{ display: 'flex', flexDirection: 'column', gap: '3px', minWidth: 0 }}>
@@ -335,7 +335,7 @@ export function ContentPicker({ open, title, subtitle, entries, value, onPick, o
         <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.75 }}>
           <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 0.75 }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
-              {spellColumns ? <SpellPortrait name={e.name} size={56} /> : emblem(e)}
+              {spellColumns ? <SpellPortrait ritual={e.type === 'ritual'} name={e.name} size={56} /> : emblem(e)}
               <Box component="h3" sx={{ m: 0, flex: 1, font: `700 24px/1.1 ${displayFont}`, fontSize: { md: 30 }, overflowWrap: 'anywhere' }}>{entryName(e)}</Box>
               {e.actions && <ActionGlyph actions={e.actions} size={16} />}
             </Box>

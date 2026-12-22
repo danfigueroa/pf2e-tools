@@ -66,7 +66,7 @@ function SpellChip({ entry, name, onOpen, onRemove, onSwap, onCopy, up, from }: 
     }}>
       <ButtonBase onClick={onOpen} title={tr('Ler a descrição', 'Read the description')} data-view=""
         sx={{ pl: 0.375, pr: onRemove ? 0.75 : 1.375, fontSize: 14, font: 'inherit', color: ink.primary, gap: 0.5, minWidth: 0, '&:hover': { bgcolor: parchment.sunken } }}>
-        <SpellPortrait name={entry?.name ?? name} size={28} />
+        <SpellPortrait ritual={entry?.type === 'ritual'} name={entry?.name ?? name} size={28} />
         <Box component="span" sx={{ display: 'flex', flexDirection: 'column', minWidth: 0, textAlign: 'left', overflowWrap: 'anywhere' }}>
           <Box component="span">{name}</Box>
           {from && <Box component="span" sx={{ fontSize: 12, color: ink.secondary }}>{from}</Box>}

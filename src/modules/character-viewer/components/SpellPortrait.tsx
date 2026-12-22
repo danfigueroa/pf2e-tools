@@ -10,9 +10,9 @@ import { spellArt } from '../spellArt'
 
 const images = [first, second, third, strip, presets]
 
-export function SpellPortrait({ name, dimmed, size }: { name: string; dimmed?: boolean; size?: number }) {
-    const { sheet, x, y, columns, rows } = spellArt(name)
-    const url = useImageUrl(images[sheet])
+export function SpellPortrait({ name, dimmed, size, ritual }: { name: string; ritual?: boolean; dimmed?: boolean; size?: number }) {
+    const { sheet, x, y, columns, rows } = spellArt(name, ritual)
+    const url = useImageUrl(images[sheet] ?? `/spell-art/${sheet - images.length}.webp`)
     return <Box component="span" aria-hidden sx={{
         display: 'block', width: size ?? { xs: 68, sm: 88 }, aspectRatio: '1', flexShrink: 0, position: 'relative',
         overflow: 'hidden', borderRadius: 1.5, bgcolor: gold.main + '22',
@@ -29,10 +29,10 @@ export function SpellPortrait({ name, dimmed, size }: { name: string; dimmed?: b
         },
     }}>
         <Box component="span" className="spell-paint" sx={{ position: 'absolute', inset: 0 }}>
-            {url && <Box component="span" sx={{
+            {url && <Box component="img" loading="lazy" decoding="async" alt="" src={url} sx={{
                 position: 'absolute', top: '50%', left: '50%', transform: `translate(-${x}%, -${y}%)`,
                 width: `${columns * 110}%`, height: `${rows * (sheet === 2 ? 116 : 110)}%`,
-                backgroundImage: `url("${url}")`, backgroundSize: '100% 100%',
+                maxWidth: 'none', pointerEvents: 'none',
             }} />}
         </Box>
     </Box>

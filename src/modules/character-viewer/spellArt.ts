@@ -1,3 +1,5 @@
+import { aliases, panels } from './spellPanels'
+
 // Ordem física das ilustrações, da esquerda para a direita. Não ordenar por nome.
 const sheets = [
     [
@@ -29,13 +31,14 @@ const sheets = [
     ],
 ]
 
-const positions = new Map(sheets.flatMap((names, sheet) =>
+const positions = new Map([...sheets, ...panels].flatMap((names, sheet) =>
     names.map((name, index) => [name, { sheet, index }] as const)))
 
-export function spellArt(name: string) {
-    const { sheet, index } = positions.get(name) ?? { sheet: 3, index: 2 }
+export function spellArt(name: string, ritual = false) {
+    const key = ritual ? `ritual:${name}` : name
+    const { sheet, index } = positions.get(key) ?? positions.get(aliases[key]) ?? { sheet: 3, index: 2 }
     const columns = sheet === 3 ? 3 : 5
-    const rows = Math.ceil(sheets[sheet].length / columns)
+    const rows = sheet >= sheets.length ? 5 : Math.ceil(sheets[sheet].length / columns)
     const row = Math.floor(index / columns)
     // Centros medidos no terceiro painel, que tem faixas de alturas diferentes.
     const y = sheet === 2 ? [10, 30, 49, 67.3, 88][row] : (row + 0.5) * 100 / rows
