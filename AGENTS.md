@@ -110,6 +110,7 @@ Roteiros prontos em `.claude/skills/` (o Codex os lê por `.agents/skills`): `pu
    - `SLUG_ALIASES` (`charId.ts` ↔ `sheet-store.js`: o Thalos virou `Thalos Alba` e segue `thalos`)
    - Criador (F2): `sanitizeBuildState` (`character-builder/sanitize.ts` ↔ `build-sanitize.js`), forma e padrões de
      `MesaRules` (cliente ↔ `build-store.js`) e `slugify` do build (`charId.ts` ↔ `build-store.js`).
+   - `ANIMAL_TRAITS` (`gear-core.js`) ↔ os ataques do instinto Animal (`character-builder/engine/barbarian.ts`)
    - `USER_DOMAIN` (`auth-handler.js` ↔ `services/auth.ts`); `MIN_PASSWORD` (`account-handler.js` ↔ `services/auth.ts` ↔ painel do Supabase);
      `TERMS_VERSION` (`account-handler.js` ↔ `services/account.ts`); `FIX_FIELDS` (cliente ↔ `fix-store.js`); tetos de `notes.ts` ↔ `notes-store.js`
    - `summarize` (`stats.ts`) ↔ SQL `diary_summary` ↔ `summarizeRolls` (`roll-store.js`)
