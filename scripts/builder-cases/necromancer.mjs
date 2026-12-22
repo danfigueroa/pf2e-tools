@@ -3,6 +3,7 @@ const CLASS = 'feats/class/necromancer'
 const ARCHETYPE = 'feats/archetype/necromancer'
 const id = async (lab, path, name) => ({ id: (await lab.find(path, name)).id })
 const prereq = (compiled, slot) => compiled.taken.find((t) => t.slot === slot)?.prereq.result
+const noted = (compiled, text) => compiled.warnings.some((w) => w.message.includes(text))
 const caster = (compiled, key = 'class') => compiled.casters.find((c) => c.key === key)
 const speed = (compiled) => compiled.stats.speed.total
 
@@ -124,6 +125,15 @@ export default [
             const { compiled } = await necromancer(lab, 12, { feats: { 12: 'Reinforced Skeleton' } })
             assert.equal(speed(compiled) - speed((await necromancer(lab, 12)).compiled), 5)
             assert.deepEqual(compiled.featChildren.filter((c) => c.key.startsWith('class-feat-12/')).map((c) => c.options.length), [3, 2])
+        },
+    },
+    {
+        name: 'Final Union pede o Lore do Additional Lore, e Undead Creator manda marcar o ritual Create Undead',
+        source: 'Impossible Magic pp. 35 (Undead Creator) e 41 (Final Union)',
+        async run(lab) {
+            const { compiled } = await necromancer(lab, 20, { method: 'reaper', feats: { 8: 'Undead Creator', 18: 'Bind Heroic Spirit', 20: 'Final Union' } })
+            lab.assert.ok(compiled.pending.some((p) => p.key === 'class-feat-20/choice:lore'))
+            lab.assert.ok(noted(compiled, 'Create Undead') && noted(compiled, 'Bind Heroic Spirit de 10º rank'))
         },
     },
 ]

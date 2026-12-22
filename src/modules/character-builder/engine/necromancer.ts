@@ -60,10 +60,20 @@ export function addDirgeSlots(taken: ReadonlySet<string>, perDay: number[]) {
 
 /** Efeitos que o Criador não calcula, no aviso do talento. */
 export const NECROMANCER_NOTES: Record<string, string> = {
+    'feat:feat-9105': tr('você aprende o ritual Create Undead e o lança sem conjurador secundário; marque-o nos rituais da aba Magias (Impossible Magic pg. 35).',
+        'you learn the Create Undead ritual and cast it without a secondary caster; mark it under rituals on the Spells tab (Impossible Magic pg. 35).'),
+    'feat:feat-9109': tr('cada thrall que você cria ganha escalada ou natação (ou voo, do 8º nível em diante), igual ao Deslocamento dele (Impossible Magic pg. 35).',
+        'each thrall you create gains a climb or swim Speed (or a fly Speed, from 8th level), equal to its land Speed (Impossible Magic pg. 35).'),
+    'feat:feat-9110': tr('a arma de osso não entra no inventário: +1 striking; +2 striking no 10º, +2 greater striking no 12º, +3 greater striking no 16º e +3 major striking no 19º (Impossible Magic pg. 35).',
+        'the bone weapon is not in the inventory: +1 striking; +2 striking at 10th, +2 greater striking at 12th, +3 greater striking at 16th, and +3 major striking at 19th (Impossible Magic pg. 35).'),
     'feat:feat-9118': tr('Summon Undead já está no dirge, e o espaço a mais do rank mais alto (até o 9º) já entra na conta, mas só prepara Summon Undead (Impossible Magic pg. 36).',
         'Summon Undead is already in your dirge, and the extra slot of your highest rank (up to 9th) is already counted, but it prepares only Summon Undead (Impossible Magic pg. 36).'),
+    'feat:feat-9129': tr('ao destruir um thrall, voo de 30 pés por 1 minuto, uma vez por hora (sem limite de uso nem de duração do 16º nível em diante); a ficha não lista esse Deslocamento (Impossible Magic pg. 37).',
+        'when you destroy a thrall, fly Speed 30 feet for 1 minute, once per hour (no use or duration limit from 16th level); the sheet does not list this Speed (Impossible Magic pg. 37).'),
     'feat:feat-9141': tr('o +5 de status no Deslocamento já entra na conta; ao destruir um thrall ele vira +10 por 1 rodada, e isso se soma em jogo (Impossible Magic pg. 39).',
         'the +5 status bonus to Speed is already counted; when you destroy a thrall it becomes +10 for 1 round, which you add in play (Impossible Magic pg. 39).'),
     'feat:feat-9150': tr('Raise Dead já está no dirge, e o espaço a mais do rank mais alto (até o 9º) já entra na conta, mas só prepara Raise Dead; quem volta ganha o traço undead (Impossible Magic pg. 39).',
         'Raise Dead is already in your dirge, and the extra slot of your highest rank (up to 9th) is already counted, but it prepares only Raise Dead; the returned creature gains the undead trait (Impossible Magic pg. 39).'),
+    'feat:feat-9162': tr('você está sempre sob Bind Heroic Spirit de 10º rank: +2 de status em ataques e salvaguardas; os números não incluem isso, então some-o em jogo (Impossible Magic pp. 41 e 180).',
+        'you are always under a 10th-rank Bind Heroic Spirit: +2 status to attack rolls and saves; the numbers do not include it, so add it in play (Impossible Magic pp. 41 and 180).'),
 }

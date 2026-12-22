@@ -446,7 +446,11 @@ export const subclassSkill = (entry: { type?: string; name: string } | undefined
 const EMPIRICISM = new Set(['methodology:methodology-6', 'methodology:methodology-2'])
 const INT_SKILLS = ['skill:arcana', 'skill:crafting', 'skill:occultism', 'skill:society']
 
-const FEAT_LORES: Record<string, { increases: number[] }> = { 'additional lore': { increases: [3, 7, 15] } }
+const FEAT_LORES: Record<string, { increases: number[] }> = {
+    'additional lore': { increases: [3, 7, 15] },
+    // "You gain the Additional Lore feat for a topic the spirit knew in life" (Final Union, Impossible Magic pg. 41).
+    'final union': { increases: [3, 7, 15] },
+}
 export const featLoreGrant = (feat: RuleEntry) => FEAT_LORES[feat.name.toLowerCase()]
 export const backgroundLoreGrant = (background: RuleEntry | undefined) => (background && (BACKGROUND_LORES[background.name.toLowerCase()]
     ?? (EXTRA[background.aon?.id]?.lores ? { lores: EXTRA[background.aon.id].lores!, increases: [] } : undefined)))
