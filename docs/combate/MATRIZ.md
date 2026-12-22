@@ -14,17 +14,17 @@ Remaster ficam no JSON com `replacedBy` e não entram nas contagens abaixo. Lega
 escolha ao mestre. `pending` exige conferir a fonte antes de automatizar e segue pela revisão manual. Magia nova cujo teste ou dano só
 aparece no texto cai aqui ou em `assisted` até alguém ler e registrar o nome em `castPlan.ts`.
 
-- assisted: 816
-- auto: 199
+- assisted: 742
+- auto: 273
 
 ## Famílias
 
-- nonBasic: 518
+- nonBasic: 444
 - indirect: 185
-- area: 105
+- area: 140
 - mixed: 89
 - single: 71
-- list: 31
+- list: 70
 - perTarget: 11
 - missiles: 2
 - rays: 1
@@ -33,12 +33,12 @@ aparece no texto cai aqui ou em `assisted` até alguém ler e registrar o nome e
 
 ## Família e suporte
 
-- nonBasic · assisted: 518
+- nonBasic · assisted: 444
 - indirect · assisted: 185
-- area · auto: 103
+- area · auto: 138
 - mixed · assisted: 89
+- list · auto: 70
 - single · auto: 62
-- list · auto: 31
 - perTarget · assisted: 11
 - single · assisted: 9
 - missiles · auto: 2

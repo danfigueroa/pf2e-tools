@@ -124,6 +124,17 @@ function textSave(text: string): SaveKey | null {
     return found.size === 1 ? [...found][0] : null
 }
 
+/** Os quatro graus escritos por extenso com o dano da salvaguarda básica, sem outro número de dano. */
+function basicByDegree(text: string): boolean {
+    const t = plain(text).replace(/\s+/g, ' ')
+    const m = /Critical Success (.*?) Success (.*?) Failure (.*?) Critical Failure (.*?)(?= Heightened|$)/i.exec(t)
+    if (!m) return false
+    const [, none, half, full, twice] = m
+    return /\bunaffected\b|\bno damage\b/i.test(none) && /\bhalf (?:the )?damage\b/i.test(half) && /\bfull damage\b/i.test(full)
+        && /\bdouble (?:the )?damage\b/i.test(twice) && ![none, half, full, twice].some(hasNumber)
+}
+const hasNumber = (text: string) => /\b\d+d\d+\b|\bpersistent\b/i.test(text)
+
 /** Ataque de magia dito só no texto: "make a spell attack roll… on a hit". */
 const textAttack = (text: string) => /\bspell attack roll\b/i.test(plain(text)) && /\b(?:if you hit|on a hit|you hit)\b/i.test(plain(text))
 
@@ -140,6 +151,27 @@ const MINION = /^your (?:familiar|companion|eidolon)\b/i
 const TEXT_CHECKED = new Set([
     'aqueous blast', 'scorching blast', 'inkshot', 'flense', 'blinding foam', 'boomerang shot',
     'untwisting iron roots', 'ember doppelgänger', 'shatter mind', 'entreat the many',
+])
+
+/**
+ * Magias que o catálogo dá como "Will" simples, mas cujo texto tem o dano da salvaguarda básica (Daze: "basic Will";
+ * Vision of Death: nada, metade, tudo e dobro). Lidas uma a uma na AON: sem dano que mude por alvo, que só caia depois,
+ * que tenha tipo à escolha nem parcela persistente. As outras com o mesmo desenho ficam com o mestre.
+ */
+const BASIC_CHECKED = new Set([
+    'stormburst', 'gritty wheeze', 'boneshaker', 'suffocate', 'forge', 'heaving earth', 'grasp of the deep',
+    'whirlpool', 'arctic rift', 'blessed boundary', 'canticle of everlasting grief', 'daze', 'divine decree',
+    'floating flame', 'invoke spirits', 'noise blast', 'phantasmagoria', 'phantasmal calamity', 'pummeling rubble',
+    'vision of death', 'volcanic eruption', 'touch of undeath', 'clinging ice', 'slime spit', 'blister',
+    'chilling spray', 'gale blast', 'rouse skeletons', 'spirit song', 'vampiric maiden', "shadow's web",
+    'ancestral touch', 'soul siphon', 'spray of stars', 'brain drain', 'tempest touch', 'thunderburst',
+    'grasping grave', "mantis's grasp", 'arcane explosion', 'fearful feast', 'incendiary ashes',
+    'accelerated decomposition', 'manifold lives', 'trade death for life', 'buzzing bites', 'ancestral winds',
+    "eagle's cry", 'attacked from within', 'channel arrogance', 'telekinetic bombardment', 'blazing fissure',
+    'friends to foes', 'geyser', 'gravity wave', 'living terrain', 'metallic meteorite glyph', 'necrotize',
+    'painful vibrations', 'shadow army', 'stop heart', 'tornadic gale', 'deathly scream', 'unsettling perspective',
+    'agonizing despair', 'sepulchral mask', 'glacial heart', 'boil blood', 'draw ire', 'anathematic reprisal',
+    'repelling pulse',
 ])
 
 /**
@@ -319,7 +351,12 @@ export function classifySpell(spell: SpellSource): CastRule {
         if (!one) notes.push('attack-targets')
         return rule
     }
-    // Salvaguarda.
+    // Salvaguarda. "Will" na linha Defense, mas o texto diz básica (Daze), ou os quatro graus são nada, metade, tudo e
+    // dobro (Vision of Death): o dano segue a básica, e as condições de cada grau ficam com o mestre.
+    if (!defense.basic && damage && BASIC_CHECKED.has(key) && (textSave(text) === defense.save || basicByDegree(text))) {
+        rule.basic = defense.basic = true
+        notes.push('basic-in-text')
+    }
     if (!defense.basic) {
         rule.family = 'nonBasic'
         rule.support = 'assisted'

@@ -56,7 +56,7 @@ function row(entry) {
     // O teste que só o texto (ou a CA na linha Defense, sem o traço attack) diz, nas que a leitura liberou.
     const textTest = rule.support !== 'auto' ? null
         : rule.test === 'attack' && !source.traits.some(t => t.toLowerCase() === 'attack') ? 'attack'
-            : rule.test === 'save' && rule.basic && !source.defense ? rule.save : null
+            : rule.test === 'save' && rule.basic && (!source.defense || rule.notes.includes('basic-in-text')) ? rule.save : null
     const out = {
         id: entry.aon_id, name: entry.name, rank: entry.level, type: d.spell_type ?? null,
         source: d.primary_source_raw ?? null, remaster: entry.remaster, replacedBy: entry.replaced_by ?? null,
