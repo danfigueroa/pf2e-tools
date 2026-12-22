@@ -7,7 +7,7 @@ import { APPARITIONS, APPARITION_CASTER, apparitionSpellId } from './animist'
 // - Foco (Player Core pg. 298): pool = número de magias de foco que gastam ponto, até 3; truques de foco não contam.
 //   Magias de foco e truques são elevados à metade do nível, arredondada para cima.
 import { innateGrants } from './innateSupplement'
-import { BLOODLINE_VARIABLE } from './bloodlineGifts'
+import { BLOODLINE_VARIABLE, bloodlineTradition, DRACONIC } from './bloodlineGifts'
 import { customLabel } from './custom'
 import { BATTLE_CREED, BLOODRAGER, CLASS_ARCHETYPES, SENESCHAL } from './classArchetypes'
 import { FOCUS_GRANTS } from './focusGrants.gen'
@@ -46,7 +46,9 @@ export interface Caster {
     automaticPrepared?: Record<string, string[]>
     signatureRanks?: number[]
     signatureCount?: number
-    signatures?: { id: string; learnedRank: number; ranks: number[] }[]
+    /** Assinaturas além da de cada rank, de rank base até `maxRank` (`SIGNATURE_EXTRA`). */
+    signatureExtra?: { count: number; maxRank: number }
+    signatures?: { id: string; learnedRank: number; ranks: number[]; extra?: boolean }[]
     /** Atributo de dedicação sem atributo fixo: os que o personagem pode usar (o do pré-requisito) e o escolhido. */
     attributeChoice?: { key: string; options: AttributeKey[]; chosen?: AttributeKey }
     /** Tradições que a fonte de arquétipo aceita (lista fechada do texto); vazio = qualquer uma. */
@@ -126,7 +128,10 @@ const TRADITION_LIST: Record<Tradition, string> = {
 function knownSpells(cls: RuleEntry, type: 'prepared' | 'spontaneous', tradition: Tradition | null, perDay: number[], level: number, source?: string): KnownSpells | undefined {
     const slug = cls.name.toLowerCase()
     if (type === 'spontaneous') {
-        return { kind: 'repertoire', name: tr('Repertório', 'Repertoire'), source: source ?? '', perRank: [...perDay], note: REPERTOIRE_NOTE[slug] }
+        // "Add two common 10th-rank spells … to your repertoire", com um espaço só: Bloodline Paragon e Oracular Clarity (Player
+        // Core 2 pp. 144 e 128), Magnum Opus (Player Core pg. 94) e Infinite Mind (Dark Archive Remastered pg. 9).
+        const perRank = perDay.map((n, rank) => (rank === 10 && n > 0 ? 2 : n))
+        return { kind: 'repertoire', name: tr('Repertório', 'Repertoire'), source: source ?? '', perRank, note: REPERTOIRE_NOTE[slug] }
     }
     const book = BOOKS[slug]
     if (book) return { kind: 'book', name: book.name, source: book.source, cantrips: book.cantrips, spells: book.spells + 2 * Math.max(0, level - 1), note: book.note }
@@ -324,11 +329,8 @@ const SKILL_TRADITION: Record<string, Tradition> = { arcana: 'arcane', nature: '
 /** Classes cujo preparado sai de um grimório (o texto da classe fala em "spellbook"). Dado conferido no texto da AON. */
 const SPELLBOOK_CLASSES = new Set(['wizard', 'magus'])
 
-// Player Core 2 pp. 148–153 (sangue dracônico escolhe exemplar); Secrets of Magic Remastered, Eidolons.
+// Secrets of Magic Remastered, Eidolons. As linhagens ficam em `bloodlineGifts.ts`.
 const SUBCLASS_TRADITION: Record<string, Tradition> = {
-    'bloodline-19': 'occult', 'bloodline-20': 'divine', 'bloodline-21': 'divine', 'bloodline-22': 'divine',
-    'bloodline-24': 'primal', 'bloodline-25': 'primal', 'bloodline-26': 'occult', 'bloodline-27': 'arcane',
-    'bloodline-28': 'divine', 'bloodline-29': 'divine',
     'eidolon-13': 'primal', 'eidolon-14': 'occult', 'eidolon-15': 'divine', 'eidolon-16': 'occult',
     'eidolon-17': 'primal', 'eidolon-18': 'arcane', 'eidolon-19': 'divine', 'eidolon-20': 'occult',
     'eidolon-22': 'primal', 'eidolon-23': 'arcane', 'eidolon-24': 'primal',
@@ -343,17 +345,7 @@ function subclassTradition(entry: RuleEntry, state: BuildState, slot?: string): 
         const chosen = state.companions?.find((c) => c.kind === 'eidolon')?.choices.tradition
         if (chosen && 'value' in chosen && TRADITIONS.includes(chosen.value as Tradition)) return chosen.value as Tradition
     }
-    if (id === 'bloodline-23') {
-        const rule = entry.rules?.find((r) => r.key === 'ChoiceSet' && r.flag === 'dragonBloodline')
-        const raw = state.choices[slot ? `${slot}/choice:dragonBloodline` : 'class-choice:bloodline/choice:dragonBloodline']
-        if (raw && 'value' in raw && Array.isArray(rule?.choices)) {
-            const values = rule.choices.flatMap((c) => c && typeof c === 'object' && 'value' in c ? [c.value] : [])
-            const matched = values.find((v) => v && typeof v === 'object' && 'slug' in v && v.slug === raw.value)
-            if (matched && typeof matched === 'object' && 'tradition' in matched && TRADITIONS.includes(matched.tradition as Tradition)) {
-                return matched.tradition as Tradition
-            }
-        }
-    }
+    if (entry.type === 'bloodline') return bloodlineTradition(entry, state.choices, slot)
     const alias = entry.rules?.find((r) => r.path === 'system.proficiencies.aliases.witch')?.value
     if (TRADITIONS.includes(alias as Tradition)) return alias as Tradition
     return SUBCLASS_TRADITION[id]
@@ -380,6 +372,12 @@ const FEAT_SLOTS: Record<string, [number, number]> = {
     // Perfection (Player Core 2 pp. 143 e 157), Mind over Matter (Dark Archive Remastered pg. 29), Mortem Ultimatum (Impossible Magic pg. 41).
     ...Object.fromEntries([212, 4638, 309, 4706, 353, 4765, 1591, 5022, 662, 5053, 1510, 6087, 631, 6125, 3695, 8349, 9165].map((n) => [`feat-${n}`, [10, 1]])),
 }
+
+/** "Add one spell to your spell repertoire for each spell rank you can cast": Greater Mental Evolution (Player Core 2 pg. 157). */
+const REPERTOIRE_PER_RANK = new Set(['feat-6119'])
+
+/** Signature Spell Expansion (Player Core 2 pg. 154): "two additional signature spells, each … a base rank of 3rd or lower". */
+const SIGNATURE_EXTRA: Record<string, { count: number; maxRank: number }> = { 'feat-6109': { count: 2, maxRank: 3 } }
 
 /** Magias que a divindade põe na lista do clérigo (Player Core pg. 108), pelo nome que o bloco dela traz. */
 function deitySpells(names: string[] | undefined, byName: ((name: string) => RuleEntry | undefined) | undefined, ref: string, warnings: Warning[]): string[] {
@@ -435,7 +433,8 @@ export function compileCasters(state: BuildState, cls: RuleEntry | undefined, ct
         const raw = state.choices[key]
         const chosen = raw && 'value' in raw && (TRADITIONS as string[]).includes(raw.value) ? raw.value as Tradition : null
         if (chosen && (!options.length || options.includes(chosen))) tradition = chosen
-        else pending.push({ key, label: tr('Tradição das magias (pela subclasse)', 'Spell tradition (from the subclass)'), level: 1, missing: 1 })
+        // Na Draconic quem dá a tradição é o exemplar, que já é uma pendência própria.
+        else if (!subclasses.some((e) => e.aon?.id === DRACONIC)) pending.push({ key, label: tr('Tradição das magias (pela subclasse)', 'Spell tradition (from the subclass)'), level: 1, missing: 1 })
     }
     // Mantém a escolha de tradição de rascunhos antigos quando ela passa a ser derivada.
     used.add('spell-tradition')
@@ -542,6 +541,10 @@ export function compileCasters(state: BuildState, cls: RuleEntry | undefined, ct
     if (slug === 'cleric') {
         accessible.push(...deitySpells(ctx.deity?.deity?.clericSpells, ctx.spellByName, 'spells:class', warnings))
     }
+    // Blessed Blood (Gods & Magic pg. 104): "Add up to three of your deity's spells … to your spell list".
+    if (slug === 'sorcerer' && (ctx.taken ?? []).some((e) => e.aon?.id === 'feat-1177')) {
+        accessible.push(...deitySpells(ctx.deity?.deity?.clericSpells, ctx.spellByName, 'spells:class', warnings))
+    }
     const added = (ctx.taken ?? []).filter((e) => LIST_ADDITIONS[e.aon?.id ?? ''] && e.traits?.includes(cls.name))
     accessible.push(...added.flatMap((e) => LIST_ADDITIONS[e.aon.id]))
     if (restricted) for (const [r, count] of restricted.perDay.entries()) perDay[r] += count
@@ -550,6 +553,9 @@ export function compileCasters(state: BuildState, cls: RuleEntry | undefined, ct
         if (rank === undefined || !extra || !perDay[rank]) continue
         perDay[rank] += extra
         if (rank === 0 && known?.perRank) known.perRank[0] += extra
+    }
+    if (known?.perRank && (ctx.taken ?? []).some((e) => REPERTOIRE_PER_RANK.has(e.aon?.id ?? ''))) {
+        for (const [rank, n] of perDay.entries()) if (rank > 0 && n > 0) known.perRank[rank] = (known.perRank[rank] ?? 0) + 1
     }
     const bonus = state.spellcasting?.class?.bonusSlots ?? {}
     for (const [rank, extra] of Object.entries(bonus)) perDay[Number(rank)] = (perDay[Number(rank)] ?? 0) + extra
@@ -564,6 +570,7 @@ export function compileCasters(state: BuildState, cls: RuleEntry | undefined, ct
     const signatureLevel = signatureFeature?.level ?? 3
     if (caster.type === 'spontaneous' && ctx.level >= signatureLevel) {
         caster.signatureRanks = castableRanks(caster)
+        caster.signatureExtra = (ctx.taken ?? []).map((e) => SIGNATURE_EXTRA[e.aon?.id ?? '']).find(Boolean)
         resolveSignatures(caster, state, ctx.spells, warnings, /unlimited signature/i.test(signatureFeature?.name ?? ''))
     }
     const font = battle ? battleFont(caster, ctx.level, warnings)
@@ -621,7 +628,12 @@ function resolveSignatures(caster: Caster, state: BuildState, spells: ((id: stri
     caster.signatures = []
     const used = new Set<number>()
     for (const id of new Set(ids)) {
-        const learned = [...rankMap].find(([rank, list]) => list.includes(id) && (caster.signatureCount !== undefined || unlimited || !used.has(rank)))?.[0]
+        const entry = spells?.(id)
+        const own = [...rankMap].find(([rank, list]) => list.includes(id) && (caster.signatureCount !== undefined || unlimited || !used.has(rank)))?.[0]
+        // A vaga do rank já ocupada: entra numa das extras, se a magia tem rank base que caiba.
+        const spare = own === undefined && caster.signatureExtra && caster.signatures.filter((s) => s.extra).length < caster.signatureExtra.count
+            ? [...rankMap].find(([rank, list]) => list.includes(id) && (entry?.spell?.rank ?? entry?.level ?? rank) <= caster.signatureExtra!.maxRank)?.[0] : undefined
+        const learned = own ?? spare
         const max = caster.signatureCount ?? Infinity
         if (!learned || caster.signatures.length >= max) {
             warnings.push({ code: 'SIGNATURE_INVALID', level: 'warn', ref: `spells:${caster.key}:signature`, message: tr(
@@ -629,8 +641,7 @@ function resolveSignatures(caster: Caster, state: BuildState, spells: ((id: stri
             continue
         }
         used.add(learned)
-        const entry = spells?.(id)
-        caster.signatures.push({ id, learnedRank: learned, ranks: castableRanks(caster).filter((r) => r >= (entry?.spell?.rank ?? entry?.level ?? learned)) })
+        caster.signatures.push({ id, learnedRank: learned, ranks: castableRanks(caster).filter((r) => r >= (entry?.spell?.rank ?? entry?.level ?? learned)), ...(own === undefined ? { extra: true } : {}) })
     }
 }
 
@@ -824,6 +835,8 @@ export function checkSpellChoices(state: BuildState, casters: Caster[], spells: 
             for (const rank of caster.signatureRanks) if (!caster.signatures?.some((entry) => entry.learnedRank === rank)) pending.push({
                 key: `spells:${caster.key}:signature:${rank}`, label: tr(`Assinatura de rank ${rank}`, `Rank ${rank} signature spell`), level, missing: 1,
             })
+            const spare = (caster.signatureExtra?.count ?? 0) - (caster.signatures?.filter((s) => s.extra).length ?? 0)
+            if (spare > 0) pending.push({ key: `spells:${caster.key}:signature:extra`, label: tr('Assinaturas extras', 'Extra signature spells'), level, missing: spare })
         }
         const counts = bookCounts(caster, choices, spells)
         if (counts && caster.known) {
@@ -1073,7 +1086,8 @@ export function explainCaster(caster: Caster, level: number, name: (id: string) 
         `Cantrips are heightened to rank ${Math.ceil(level / 2)}. A spell in a higher slot is heightened (↑); it only gains if it has a Heightened entry at that step (Player Core pg. 297).`) })
     if (caster.signatureCount !== undefined || caster.signatureRanks?.length) notes.push({ kind: 'signature', text: caster.signatureCount !== undefined
         ? tr(`Assinatura: ${caster.signatureCount} magia(s) do repertório, que podem ser lançadas em qualquer rank acima do seu (${caster.signatures?.length ?? 0}/${caster.signatureCount}).`, `Signature: ${caster.signatureCount} repertoire spell(s) castable at any higher rank (${caster.signatures?.length ?? 0}/${caster.signatureCount}).`)
-        : tr(`Assinatura: uma por rank de espaço (${caster.signatureRanks?.join(', ')}), escolhida entre as do repertório.`, `Signature: one per slot rank (${caster.signatureRanks?.join(', ')}), chosen from the repertoire.`) })
+        : tr(`Assinatura: uma por rank de espaço (${caster.signatureRanks?.join(', ')}), escolhida entre as do repertório.`, `Signature: one per slot rank (${caster.signatureRanks?.join(', ')}), chosen from the repertoire.`)
+            + (caster.signatureExtra ? tr(` Mais ${caster.signatureExtra.count} de rank base até ${caster.signatureExtra.maxRank}.`, ` Plus ${caster.signatureExtra.count} of base rank ${caster.signatureExtra.maxRank} or lower.`) : '') })
     if (caster.restricted?.kind === 'curriculum') notes.push({ kind: 'restricted', text: tr('Vaga extra por rank só para magias do currículo da escola, que precisam estar no grimório (Player Core pg. 192).', 'One extra slot per rank only for your school curriculum spells, which must be in the spellbook (Player Core pg. 192).') })
     if (caster.restricted?.kind === 'font') notes.push({ kind: 'restricted', text: tr('A Fonte Divina enche o rank mais alto de Curar ou Ferir, à parte dos espaços comuns (Player Core pg. 109).', 'The Divine Font fills your highest rank with heal or harm, separate from normal slots (Player Core pg. 109).') })
     if (caster.accessible?.length && caster.key !== 'class:font' && caster.restricted?.kind !== 'curriculum') notes.push({ kind: 'access', text: caster.accessFrom
@@ -1173,7 +1187,7 @@ export function compileArchetypeCasters(state: BuildState, taken: { entry: RuleE
             if (!tradition) {
                 const raw = state.choices[choiceKey]
                 if (raw && 'value' in raw && (TRADITIONS as string[]).includes(raw.value)) tradition = raw.value as Tradition
-                else pending.push({ key: choiceKey, label: tr(`Tradição do arquétipo ${cls}`, `${cls} archetype tradition`), level: 1, missing: 1 })
+                else if (subclass?.aon?.id !== DRACONIC) pending.push({ key: choiceKey, label: tr(`Tradição do arquétipo ${cls}`, `${cls} archetype tradition`), level: 1, missing: 1 })
             }
         }
         // Atributo: o da dedicação; sem ele, o do pré-requisito que o personagem satisfaz ("the attribute you used to qualify",

@@ -1,3 +1,4 @@
+import { bloodlineOptionNames } from './bloodlineGifts'
 import { APPARITION_CASTER } from './animist'
 /* i18n-ignore-file */
 // O retrato aplicado (CONTRATO-FICHA): o personagem compilado no formato `BuildInfo` que a Ficha, a Iniciativa, o Mapa
@@ -124,6 +125,7 @@ export function exportBuild(state: BuildState, compiled: Compiled, ctx: ExportCo
             const option = f.options.find((o) => o.value === f.chosen)!
             return f.prefix ? `${f.prefix}: ${option.name}` : option.name
         }),
+        ...bloodlineOptionNames(state.choices, rules.get(compiled.classChoices.find((c) => c.type === 'bloodline')?.chosen)?.aon?.id),
         ...compiled.taken.flatMap((t) => {
             const asked = t.limited ? undefined : featOptions(t.entry.aon?.id, state.choices, rules, t.slot)
             const raw = asked && state.choices[`${t.slot}/choice:${asked.flag}`]

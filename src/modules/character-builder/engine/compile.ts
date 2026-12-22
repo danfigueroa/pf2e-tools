@@ -19,9 +19,9 @@ import { attributeLabel, compileAttributes } from './attributes'
 import { backgroundLoreChoice, compileSkills, featLoreGrant, subclassSkill, type FeatTraining } from './skills'
 import { adoptedAncestries, versatileParent } from './ancestryAccess'
 import { DEADLY_SIMPLICITY, favoredCategory, favoredWeapons, isDeadlySimplicity, SIMPLICITY_GRANTS, simplicityApplies } from './favoredWeapon'
-import { archetypeFamily, compileFeats, featHistory, ownedPredicate, rankTarget, slugOf, type TakenFeat } from './feats'
+import { archetypeFamily, compileFeats, featHistory, ownedPredicate, rankTarget, rulesOf, slugOf, type TakenFeat } from './feats'
 import type { PrereqContext } from './prereqs'
-import { variableGiftNote } from './bloodlineGifts'
+import { bloodlineSkills, sorcererNotes, variableGiftNote } from './bloodlineGifts'
 import { checkSpellChoices, compileArchetypeCasters, compileCasters, compileFocus, compileInnate, CLASS_FOCUS, focusGrants, focusPoolExtras, FOCUS_TRADITION_CHOICE, type FocusInfo } from './spells'
 import { MANUAL_FOCUS, OWN_DOMAIN_LIST } from './focusChoices'
 import {
@@ -245,6 +245,13 @@ export function compileBuild(input: BuildState, baseCtx: CompileContext): Compil
     configureSpecialCompanions(state, baseCtx, compiled, companionConfig.companionRequirements, companionConfig.companions)
     compiled.pending.sort((a, b) => a.level - b.level)
     return { ...compiled, ...companionConfig, featEligibility }
+}
+
+/** Linhagem para os pré-requisitos: a da classe Sorcerer ou, sem ela, a da Sorcerer Dedication. */
+function bloodlineOf(casters: Compiled['casters']): PrereqContext['bloodline'] {
+    const own = casters.find((c) => c.key === 'class' && c.name === 'Sorcerer')
+    const caster = own ?? casters.find((c) => c.key === 'archetype:sorcerer')
+    return caster && { tradition: caster.tradition, own: !!own }
 }
 
 function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compiled, 'featEligibility' | 'companions' | 'companionRequirements'> {
@@ -589,6 +596,8 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             const choices = { tradition: state.choices['spell-tradition'], ...companion?.choices }
             return eidolonGrantedSkills(entry.id, choices, entry.name).map((skill) => ({ ref: `skill:${skill}`, source: entry.name }))
         }
+        const blood = bloodlineSkills(entry, state.choices)
+        if (blood) return blood.map((skill) => ({ ref: `skill:${skill}`, source: entry!.name }))
         const fixed = subclassSkill(entry)
         if (fixed) return [{ ref: `skill:${fixed}`, source: entry!.name }]
         return (entry?.rules ?? []).flatMap((r) => {
@@ -669,12 +678,13 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         ...[['heritage', heritage], ['ancestry', ancestry]].flatMap(([key, e]) => (e && typeof e !== 'string' ? [{ key: key as string, level: 1, entry: e as RuleEntry }] : [])),
         ...slots.map(({ key, level: at }) => { const c = state.choices[key]; return { key, level: at, entry: c && 'id' in c ? rules.get(c.id) : undefined } }),
         // A ordem que a Druid Dedication escolhe (filha do slot) treina a perícia dela. A de Order Explorer não: "You don't
-        // gain any of the other benefits of the order you chose" (Player Core pg. 129).
+        // gain any of the other benefits of the order you chose" (Player Core pg. 129). A linhagem também só treina pela Sorcerer
+        // Dedication: o Crossblooded Evolution dá apenas a blood magic.
         ...slots.flatMap(({ key, level: at }) => Object.entries(state.choices).flatMap(([k, c]) => {
             const e = k.startsWith(`${key}/choice:`) && 'id' in c ? rules.get(c.id) : undefined
             const parent = state.choices[k.slice(0, k.lastIndexOf('/choice:'))]
             const dedication = parent && 'id' in parent && rules.get(parent.id)?.traits?.some((t) => /^dedication$/i.test(t))
-            return e && dedication && subclassSkill(e) ? [{ key: k, level: at, entry: e }] : []
+            return e && dedication && (subclassSkill(e) || bloodlineSkills(e, state.choices, key)) ? [{ key: k, level: at, entry: e }] : []
         })),
     ]
     const featTrained = sources.flatMap(({ key, level: at, entry }): FeatTraining[] => {
@@ -682,11 +692,15 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         // Additional Lore (Player Core pg. 252): um Lore à escolha, com aumentos próprios no 3º, 7º e 15º (FEAT_LORES).
         const featLore = entry ? featLoreGrant(entry) : undefined
         if (featLore) return [{ ref: '', level: at, source: entry!.name, loreKey: `${key}/choice:lore`, increases: featLore.increases }]
+        // "You become trained in the bloodline's two skills; for each of these skills in which you were already trained, you
+        // become trained in a skill of your choice" (Sorcerer Dedication, Player Core 2 pg. 181).
+        const blood = bloodlineSkills(entry, state.choices, key.split('/')[0])
+        if (blood) return blood.map((skill) => ({ ref: `skill:${skill}`, level: at, source: entry.name, swapKey: `${key}/choice:swap-${skill}` }))
         const order = subclassSkill(entry)
         if (order) return [{ ref: `skill:${order}`, level: at, source: entry.name, swapKey: `${key}/choice:swap-${order}` }]
         const deitySkill = DEITY_DEDICATIONS.has(entry.id) ? deity?.deity?.skill ?? customDeity?.skill : undefined
         const fromDeity: FeatTraining[] = deitySkill ? [{ ref: `skill:${deitySkill}`, level: at, source: entry.name, swapKey: `${key}/choice:swap-${deitySkill}` }] : []
-        return fromDeity.concat((entry?.rules ?? []).flatMap((r): FeatTraining[] => {
+        return fromDeity.concat(rulesOf(entry, level).flatMap((r): FeatTraining[] => {
             if (r.key !== 'ActiveEffectLike' || r.mode !== 'upgrade' || r.predicate || r.situational || typeof r.path !== 'string') return []
             // "Trained in that skill, or expert if you were already trained" (Hedge Mage, Impossible Magic pg. 94): o rank vem
             // da mesma escolha ({ skill, rank }).
@@ -831,6 +845,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     if (cls?.name === 'Wizard') for (const n of wizardNotes(feats.taken.filter((t) => !t.limited).map((t) => ({ entry: t.entry, ref: t.slot })), level)) {
         warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ...n })
     }
+    for (const n of sorcererNotes(feats.taken.map((t) => ({ entry: t.entry, ref: t.slot })), subclassIds)) warnings.push({ level: 'info', ...n })
     if (archetypeId === RUNELORD) {
         warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: CLASS_ARCHETYPE, message: tr(
             'Runelord: o vínculo arcano é uma polearm ou spear, e a personal rune (cajado com as magias do pecado) não entra nas magias; anote à parte.',
@@ -1147,7 +1162,8 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             ? [{ aon: slot.chosen.split(':')[1], name: rules.get(slot.chosen)?.name ?? slot.chosen, level: slot.level, subclass: true }] : []),
         // A subclasse da dedicação multiclasse e a ordem de Order Explorer não dão magia sozinhas (vão no contexto abaixo), e
         // o Domain Initiate de quem tem lista própria de domínios já conta pelo talento que o concede.
-        ...feats.taken.filter((t) => t.entry.type !== 'apparition' && t.entry.type !== 'conscious-mind' && t.entry.type !== 'druidic-order' && !t.limited
+        // A linhagem do Crossblooded Evolution dá só a blood magic (Player Core 2 pg. 154).
+        ...feats.taken.filter((t) => !(t.entry.type === 'bloodline' && t.kind === 'child') && t.entry.type !== 'apparition' && t.entry.type !== 'conscious-mind' && t.entry.type !== 'druidic-order' && !t.limited
             && !(t.slot.endsWith('/grant:feat-4644') && feats.taken.some((p) => t.slot.startsWith(`${p.slot}/`) && OWN_DOMAIN_LIST.has(p.entry.aon?.id ?? '')))
             && !(archetypeId === SENESCHAL && t.entry.type === 'patron'))
             .map((t) => ({ aon: t.entry.aon?.id, name: t.entry.name, level: t.level })),
@@ -1356,6 +1372,10 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             focusSpells: new Set(focus.spells.map((x) => x.name.toLowerCase())), focusOpen: focus.choices.some((x) => !x.chosen),
             featTraits: new Set(feats.taken.flatMap((t) => (t.entry.traits ?? []).map((x) => x.toLowerCase()))), proficiency: { ...proficiency.attacks, ...proficiency.defenses },
             casting: { any: casters.length > 0, slots: casters.some((x) => x.perDay.slice(1).some((n) => n > 0)), classFeature: casters.some((x) => x.key === 'class') },
+            traditions: casters.flatMap((x) => x.tradition ?? []),
+            repertoire: new Set(casters.filter((x) => x.type === 'spontaneous').flatMap((x) => [...Object.values(state.spellcasting[x.key]?.repertoire ?? {}).flat(), ...(x.granted ?? []).map((g) => g.id)])
+                .flatMap((id) => rules.get(id)?.name.toLowerCase() ?? [])),
+            bloodline: bloodlineOf(casters),
             senses: [...(ancestry?.ancestry?.senses ?? []), ...(heritage?.ancestry?.senses ?? []), ...feats.mods.senses] },
         ancestryTraits,
         casters,
