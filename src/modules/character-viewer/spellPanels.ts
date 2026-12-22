@@ -13,6 +13,8 @@ export const panels: string[][] = [
     ["Horrifying Blood Loss","Humanoid Form","Ignite Fireworks","Illusory Creature","Illusory Shroud","Impeccable Flow","Infernal Supervision","Instant Armor","Iron Gut","Kgalaserke's Axes","Knock","Laughing Fit","Lock Item","Loose Time's Arrow","Lucky Number","Magnetic Attraction","Magnetic Repulsion","Mark of Blood","Marvelous Mount","Mental Map","Metal Reverberation","Mind Games","Mirror Image","Misdirection","Mist"],
     ["Noise Blast","Oaken Resilience","Osseous Cage","Pave Ground","Peaceful Rest","Penumbral Disguise","Persistent Servant","Phantasmal Treasure","Phantom Crowd","Piercing Jet","Propulsive Breeze","Pyrefowl Rebuke","Resist Energy","Retrieving Hook","Revealing Light","Rime Slick","Rubble Step","Sea Surge","See the Unseen","Shadow Zombie","Shape Wood","Shift Perspective","Shrink","Slough Skin","Splinter Volley"],
     ["Spray Of Salt","Spy's Mark","Steel Fortifications","Sticky Fire","Stupefy","Sudden Bolt","Summoner's Precaution","Summoner's Visage","Swallow Light","Telekinetic Maneuver","The Queen's Rainbow","Thermal Remedy","Thunder Echo","Timely Reminder","Timely Tutor","Tracing Bond","Translate","Tremorsense","Umbral Extraction","Umbral Mindtheft","Uncover Device","Unrelenting Gravity","Veil Of Spirits","Vicious Jealousy","Voice on the Breeze"],
+    ["Vomit Swarm","Warping Pull","Warrior's Regret","Watchdog","Water Breathing","Water Walk","Waterproof","Web","Agonizing Despair","Aqueous Orb","Bind Undead","Blastback","Blazing Dive","Blindness","Blister Bomb","Bone Flense","Bonewall Bulwark","Bottomless Stomach","Bracing Tendrils","Burning Trail","Caster's Imposition","Chosen Gravity","Clairaudience","Cloud Dragon's Cloak","Conjured Conveyance"],
+    ["Coral Scourge","Cozy Cabin","Crashing Wave","Croak Voice","Cup of Dust","Curse of Lost Time","Day's Weight","Deep Sight","Disruptive Transfer","Distracting Chatter","Dive and Breach","Dividing Trench","Eagle's Cry","Earthbind","Echo Jump","Elemental Absorption","Elemental Annihilation Wave","Enthrall","Excise Lexicon","Familiar's Call","Familiar’s Face","Far Reach","Feet to Fins","Firework Blast","Garden of Stone"],
 ]
 
 export const aliases: Record<string, string> = {
@@ -60,6 +62,7 @@ export const aliases: Record<string, string> = {
     "See Invisibility": "See the Unseen",
     "Touch of Idiocy": "Stupefy",
     "Comprehend Language": "Translate",
+    "Familiar's Face": "Familiar’s Face",
     "Resilient Sphere": "Containment",
     "Phantasmal Killer": "Vision of Death",
     "Cone of Cold": "Howling Blizzard",
