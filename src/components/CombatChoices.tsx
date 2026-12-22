@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Box, Button, Stack, Typography } from '@mui/material'
 import { AdsClick, Casino, Check, Shield, Tune } from '@mui/icons-material'
+import { useImageUrl } from '../services/images'
 import { tr } from '../i18n'
 import { pop, useArmed } from '../motion/motion'
 import { displayFont, gold, green, greenInk, onFrame, parchment, rule } from '../theme'
@@ -45,7 +46,7 @@ export const CoverChoice = ({ value, onChange, label = tr('Cobertura do alvo', "
     options={[[0, tr('Nenhuma', 'None')], [1, tr('Parcial +1', 'Lesser +1')], [2, tr('Padrão +2', 'Standard +2')], [4, tr('Maior +4', 'Greater +4')]]} />
 
 export function TargetGrid({ targets, selected, label, onPick, instant, disabled, chain, compact }: {
-    targets: { id: string; name: string }[]; selected: string[]; label: string; onPick: (id: string) => void
+    targets: { id: string; name: string; token?: string }[]; selected: string[]; label: string; onPick: (id: string) => void
     instant?: boolean; disabled?: boolean; chain?: boolean; compact?: boolean
 }) {
     const armed = useArmed(150)
@@ -71,22 +72,31 @@ export function TargetGrid({ targets, selected, label, onPick, instant, disabled
                 '& button > span': { fontSize: '.9rem' },
                 '& .aim': { display: 'none' },
             } }}>
-            {list.map(({ id, name }) => {
+            {list.map(({ id, name, token }) => {
                 const index = selected.indexOf(id)
                 const active = index >= 0
                 return <Button key={id} disabled={disabled} aria-pressed={instant ? undefined : active}
                     onClick={() => { setLastPick(id); onPick(id); setExpanded(false) }}
                     sx={{ ...option, gap: 1, textAlign: 'left', minHeight: 56, backgroundImage: 'linear-gradient(110deg,' + gold.bright + '22,transparent)' }}>
-                    <Box aria-hidden sx={{ display: 'grid', placeItems: 'center', width: 34, height: 34, flexShrink: 0, borderRadius: '50%',
-                        fontFamily: displayFont, fontWeight: 700, fontSize: 17, color: gold.bright, bgcolor: green.deepest,
-                        border: '1px solid ' + gold.main, boxShadow: 'inset 0 0 0 3px ' + green.mid }}>
-                        {active && chain ? index + 1 : Array.from(name.trim())[0]?.toUpperCase()}
-                    </Box>
-                    <Box component="span" sx={{ flex: 1, fontSize: '1rem' }}>{name}</Box>
+                    <TargetPortrait name={name} token={token} />
+                    <Box component="span" sx={{ flex: 1, fontSize: '1rem' }}>{active && chain ? `${index + 1}. ` : ''}{name}</Box>
                     {instant ? <Casino className="aim" sx={{ color: gold.deep, fontSize: 19 }} /> : active ?
                         <Check sx={{ color: gold.bright, '@media (prefers-reduced-motion: no-preference)': { animation: armed && lastPick === id ? `${pop} 240ms` : 'none' } }} /> : null}
                 </Button>
             })}
         </Box>
     </Stack>
+}
+
+export function TargetPortrait({ name, token }: { name: string; token?: string }) {
+    const src = useImageUrl(token)
+    const [broken, setBroken] = useState<string>()
+    return <Box aria-hidden sx={{ display: 'grid', placeItems: 'center', width: 34, height: 34, flexShrink: 0,
+        borderRadius: '50%', overflow: 'hidden', fontFamily: displayFont, fontWeight: 700, fontSize: 17,
+        color: gold.bright, bgcolor: green.deepest, border: '1px solid ' + gold.main, boxShadow: 'inset 0 0 0 3px ' + green.mid }}>
+        {src && src !== broken
+            ? <img src={src} alt="" referrerPolicy="no-referrer" onError={() => setBroken(src)}
+                style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+            : Array.from(name.trim())[0]?.toUpperCase()}
+    </Box>
 }

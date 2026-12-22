@@ -27,7 +27,7 @@ type Defense3 = 'fortitude' | 'reflex' | 'will'
 
 export interface MonsterActions {
     /** `foe`: do lado oposto ao deste monstro. */
-    targets: { id: string; name: string; foe: boolean }[]
+    targets: { id: string; name: string; token?: string; foe: boolean }[]
     attack: (target: string, strike: ScaledStrike, map: number, cover: Cover) => void
     cast: (targets: string[], cast: MonsterCast) => void
     /** Sem alvos (ou sem salvaguarda), a mesa só lê que o monstro usou. */

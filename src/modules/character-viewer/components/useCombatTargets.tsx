@@ -1,4 +1,5 @@
-import { CoverChoice, TargetGrid } from '../../../components/CombatChoices'
+import { readLocal } from '../../../services/tableState'
+import { CoverChoice, TargetGrid, TargetPortrait } from '../../../components/CombatChoices'
 import { useEffect, useState } from 'react'
 import { MenuItem, Stack, TextField, Typography } from '@mui/material'
 import type { TableRoll } from '../../../dice/tableRoll'
@@ -13,7 +14,7 @@ interface Combat {
     combatId: string
     mapName: string | null
     /** `foe`: monstro de pé. O que a ficha oferece primeiro a uma rolagem hostil. */
-    targets: Array<{ id: string; name: string; foe?: boolean }>
+    targets: Array<{ id: string; name: string; token?: string; foe?: boolean }>
 }
 
 /** O último alvo escolhido por personagem nesta sessão: o segundo ataque do turno quase sempre vai no mesmo. */
@@ -24,7 +25,11 @@ async function available(slug: string): Promise<Combat[]> {
         const { loadEncounter } = await import('../../initiative-tracker/encounterStorage')
         const { combatId, combatants, activeId } = loadEncounter()
         if (!activeId || !combatId || !combatants.some(c => c.kind === 'pc' && c.slug === slug)) return []
-        return [{ combatId, mapName: null, targets: combatants.map((c) => ({ id: c.id, name: c.name, foe: c.kind === 'npc' && !c.companionOf && !c.defeated && c.current > 0 })) }]
+        const { portrait } = await import('../../initiative-tracker/partySlice')
+        return [{ combatId, mapName: null, targets: combatants.map(c => ({
+            id: c.id, name: c.name, token: c.kind === 'pc' ? portrait(readLocal(c.slug, 'token')) : c.tokenImage,
+            foe: c.kind === 'npc' && !c.companionOf && !c.defeated && c.current > 0,
+        })) }]
     }
     const response = await fetch(stateApi('?combatTargets=' + encodeURIComponent(slug)))
     return response.ok ? (await response.json()).combats : []
@@ -109,7 +114,9 @@ export function useCombatTargets(slug: string, mode: 'strike' | 'area' | 'mentio
                 : tr('Opcional. Sem todos os destinos, a rolagem vai sem alvo.', 'Optional. Without every destination, the roll goes without targets.')) : undefined}
             onChange={e => { remember(e.target.value); setShotIds(Array.from({ length: rays.shots }, (_, j) => j === i ? e.target.value : shots[j])) }}>
             <MenuItem value="">{tr('Sem alvo', 'No target')}</MenuItem>
-            {current.targets.map(t => <MenuItem key={t.id} value={t.id} sx={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{t.name}</MenuItem>)}
+            {current.targets.map(t => <MenuItem key={t.id} value={t.id} sx={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>
+                <Stack direction="row" alignItems="center" spacing={1}><TargetPortrait name={t.name} token={t.token} /><span>{t.name}</span></Stack>
+            </MenuItem>)}
         </TextField>)}
         {current && !rays && <>
             <TargetGrid targets={current.targets} selected={selected} chain={chain} compact={!area || maxTargets === 1}

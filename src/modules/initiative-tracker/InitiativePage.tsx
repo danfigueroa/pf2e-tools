@@ -977,7 +977,10 @@ const GmInitiative = () => {
                             view={view}
                             monsterActions={isGm && state.combatId && state.activeId && view.combatant.kind === 'npc' ? {
                                 targets: views.filter(v => v.combatant.id !== view.combatant.id && !v.combatant.defeated && (v.current > 0 || v.combatant.kind === 'pc'))
-                                    .map(v => ({ id: v.combatant.id, name: v.combatant.name, foe: onPartySide(v.combatant) !== onPartySide(view.combatant) })),
+                                    .map(({ combatant: c }) => ({
+                                        id: c.id, name: c.name, foe: onPartySide(c) !== onPartySide(view.combatant),
+                                        token: c.kind === 'pc' ? party.snapshot[c.slug]?.token : c.tokenImage,
+                                    })),
                                 attack: (id, strike, map, cover) => {
                                     const attack = monsterAttack(state.combatId!, view.combatant.name, id, strike, map, { mods: view.mods, cover })
                                     if (!attack) {
