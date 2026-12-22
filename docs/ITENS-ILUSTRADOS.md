@@ -57,3 +57,4 @@ O recorte inicial do catálogo importado dos Archives of Nethys tem 9.971 IDs. O
 - 42 · 4101–4200 · `fa0d6579` · Worn Items, Held Items, Services.
 - 43 · 4201–4300 · `c5dbae72` · Worn Items, Held Items, Staves, Services, Shrouds.
 - 44 · 4301–4400 · `ad04160a` · Worn Items, Held Items, Staves, Shrouds, Snares.
+- 45 · 4401–4500 · `f6e98416` · Worn Items, Held Items, Wands, Snares.
