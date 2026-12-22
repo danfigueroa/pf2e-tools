@@ -112,6 +112,26 @@ export default [
         },
     },
     {
+        name: 'Guardian Dedication: armadura pesada, Taunt nas Ações, 3 PV por talento da linha, Fortitude mestre no 12º e a resistência condicional só no aviso',
+        source: 'Battlecry! pg. 53 (Guardian Dedication, Guardian Resiliency, Armored Resistance, Ironclad Fortitude)',
+        async run(lab) {
+            const { assert } = lab
+            const { characterActions } = await import('../../src/modules/character-builder/sections/characterActions.ts')
+            const feats = { 4: 'Guardian Resiliency', 6: "Guardian's Intercept", 8: 'Armored Resistance' }
+            const inventory = await wearing(lab, 'Full Plate')
+            const before = (await dedicated(lab, 'Magus', 12, feats, { inventory })).compiled
+            const { compiled, state } = await dedicated(lab, 'Magus', 12, { ...feats, 12: 'Ironclad Fortitude' }, { inventory })
+            assert.deepEqual([before.proficiency.fortitude, compiled.proficiency.fortitude], [2, 3], 'Fortitude')
+            assert.ok(compiled.proficiency.defenses.heavy >= 1, 'armadura pesada')
+            assert.equal(compiled.stats.hp.total - before.stats.hp.total, 3, 'PV do talento a mais')
+            assert.deepEqual(compiled.resistances, [], 'a resistência do Armored Resistance é condicional')
+            assert.ok(compiled.warnings.some((w) => /Armored Resistance/.test(w.message)), 'faltou o aviso do Armored Resistance')
+            const catalog = [...await lab.list(ARCHETYPE)]
+            const actions = characterActions({ state: state ?? await lab.blank('Magus', 12), compiled, index: { get: (x) => catalog.find((e) => e.id === x) } }, await lab.list('core/actions'))
+            assert.deepEqual(actions.filter((a) => /^(Taunt|Intercept Attack)$/.test(a.entry.name)).map((a) => a.entry.id), ['action:action-3305', 'action:action-3304'])
+        },
+    },
+    {
         name: 'Tabela do Guardian: armadura até lendária, defesas, armas, Percepção, CD de classe por FOR e Diehard no 3º',
         source: 'Battlecry! pp. 36–37 (Guardian Advancement)',
         async run({ assert, full }) {

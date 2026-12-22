@@ -398,6 +398,8 @@ const FEAT_NOTES: Record<string, string> = {
         'you are permanently quickened, with an extra action only for Channel Elements, a 1-action Elemental Blast, or a 1-action stance impulse; the sheet does not track it (Rage of Elements pg. 23).'),
     'feat:feat-8340': tr('os espaços a mais já entram na conta, mas só lançam as magias da sua mente consciente (Dark Archive Remastered pg. 28).',
         'the extra slots are already counted, but they cast only the spells granted by your conscious mind (Dark Archive Remastered pg. 28).'),
+    'feat:feat-7897': tr('com armadura média ou pesada, resistência a dano físico igual à metade do nível, só no dano que você sofre pelo Intercept Attack; ela não entra nas resistências da ficha (Battlecry! pg. 53).',
+        'in medium or heavy armor, resistance to physical damage equal to half your level, only against damage you take from Intercept Attack; it is not in the sheet\'s resistances (Battlecry! pg. 53).'),
     'feat:feat-7596': SPLINTER_FAITH,
     'feat:feat-6064': tr('o espaço a mais do rank mais alto (até o 9º) já entra na conta, mas só lança as magias concedidas pelo mistério, pelo Divine Access ou pelo Mysterious Repertoire (Player Core 2 pg. 140).',
         'the extra slot of your highest rank (up to 9th) is already counted, but it casts only spells granted by your mystery, Divine Access, or Mysterious Repertoire (Player Core 2 pg. 140).'),
@@ -1124,4 +1126,6 @@ const RANK_GRANTS: Record<string, [string, Rank]> = {
     'feat-3220': ['perception', 3],
     // Resolute (Dark Archive Remastered pg. 49): "Your proficiency rank in Will saves increases to master".
     'feat-8403': ['will', 3],
+    // Ironclad Fortitude (Battlecry! pg. 53): "Your proficiency rank in Fortitude saves increases to master".
+    'feat-7898': ['fortitude', 3],
 }
