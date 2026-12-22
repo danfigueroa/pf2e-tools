@@ -212,7 +212,7 @@ export function compileCompanions(state: BuildState, cls: RuleEntry | undefined,
         if (sources.some((s) => /^leshy familiar secrets$/i.test(s.name))) r.notes.push(tr(
             'Leshy Familiar Secrets: por dia, mais uma entre Grasping Tendrils, Purify Air e Verdant Burst, fora do limite (Player Core pg. 130). Anote a do dia.',
             'Leshy Familiar Secrets: each day, one more from Grasping Tendrils, Purify Air, and Verdant Burst, outside the limit (Player Core pg. 130). Note the one for the day.'))
-        r.relief = sources.some((s) => /^improved familiar$/i.test(s.name)) ? 2 : 0
+        r.relief = sources.some((s) => bareName(s.name) === 'improved familiar') ? 2 : 0
         requirements.push(r)
     }
     requirements.push(...special.values())

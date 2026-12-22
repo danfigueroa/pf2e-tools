@@ -105,6 +105,15 @@ export default [
         },
     },
     {
+        name: 'Improved Familiar (Witch) baixa em dois o requisito do familiar específico',
+        source: "Advanced Player's Guide pg. 102",
+        async run(lab) {
+            const relief = ({ compiled }) => compiled.companionRequirements.find((r) => r.kind === 'familiar').relief
+            lab.assert.equal(relief(await witch(lab, 4)), 0)
+            lab.assert.equal(relief(await witch(lab, 4, { 'class-feat-4': feat(1572) })), 2)
+        },
+    },
+    {
         name: 'Rites of Transfiguration ensina a Cursed Metamorphosis, mesmo a quem é divino',
         source: 'Player Core pg. 190',
         async run(lab) {
