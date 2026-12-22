@@ -9,6 +9,7 @@ import type { FeatSlot } from './slots'
 import type { Rank, RulesIndex } from './types'
 import { schoolBranchOptions } from './arcaneSchool'
 import { evolutionOptions, INSTINCT_CHOICES, INSTINCT_DETAIL, instinctAbilityOptions, INSTINCT_KEY } from './barbarian'
+import { junctionHint } from './kineticist'
 import { BOOST_WEAPON_KEY, INNOVATION_WEAPON_KEY, innovationWeapons, manifoldPick, modificationFits, SUIT_KEY, type InnovationHost, type Restriction } from './inventor'
 
 export interface FeatureOption {
@@ -126,6 +127,8 @@ const MOUNT_TERRAINS: FeatureOption[] = ([
 
 export const GATE_KEY = 'class-choice:feature-gate'
 
+export const JUNCTION_KEY = 'class-choice:feature-junction-'
+
 /** Níveis em que a classe ganha um Gate's Threshold. */
 const thresholds = (cls: RuleEntry) => (cls.class?.features ?? []).filter((f) => THRESHOLD.test(f.name)).map((f) => f.level)
 
@@ -236,11 +239,11 @@ export function featureChoices({ cls, choices, classChoices, rules, inventory = 
                 { value: 'fork', name: 'Fork the Path', label: 'Fork the Path', hint: tr('Um elemento novo e um talento de impulso dele.', 'A new element and one of its impulse feats.') },
             ] })
             if (chosen !== 'expand') continue
-            const junction = `class-choice:feature-junction-${f.level}`
+            const junction = `${JUNCTION_KEY}${f.level}`
             const options = elementsAt(classChoices, rules, f.level).flatMap((e) => JUNCTIONS
                 // O portão único já começa com a junção de impulso do primeiro elemento.
                 .filter(([id]) => !(id === 'impulse' && valueOf(choices, GATE_KEY) === 'single' && e === elementsAt(classChoices, rules, 1)[0]))
-                .map(([id, name, label]) => ({ value: `${slugOf(e)}-${id}`, name: `${name}: ${e}`, label: `${e}: ${label}` })))
+                .map(([id, name, label]) => ({ value: `${slugOf(e)}-${id}`, name: `${name}: ${e}`, label: `${e}: ${label}`, hint: junctionHint(e, id) })))
             if (options.length) out.push({ key: junction, level: f.level, label: tr('Junção do portão', 'Gate junction'), options: without(options, used), chosen: valueOf(choices, junction), read })
             used.push(valueOf(choices, junction))
         }
@@ -249,7 +252,7 @@ export function featureChoices({ cls, choices, classChoices, rules, inventory = 
 }
 
 /** Elementos cinéticos (nomes) até o nível, na ordem em que vieram. */
-const elementsAt = (classChoices: FeatureContext['classChoices'], rules: RulesIndex, level: number): string[] => classChoices
+export const elementsAt = (classChoices: FeatureContext['classChoices'], rules: RulesIndex, level: number): string[] => classChoices
     .filter((c) => c.type === 'element' && c.level <= level && c.chosen).sort((a, b) => a.level - b.level)
     .flatMap((c) => rules.get(c.chosen)?.name ?? [])
 
@@ -309,6 +312,10 @@ export function featOptions(aon: string | undefined, choices: Choices, rules: Ru
     const native = (flag: string, options: FeatureOption[] = []) => ({ flag, options: options.map((o) => ({ ...o, value: `Compendium.pf2e.classfeatures.Item.${o.name}` })) })
     if (aon === 'feat-5907') return native('blessing', BLESSINGS.filter((b) => b.value !== valueOf(choices, 'class-choice:feature-blessing')))
     if (aon === 'feat-6202') return native('divineAlly', BLESSINGS)
+    // A junção de perícia da madeira dá o Terrain Expertise de floresta (Rage of Elements pg. 14).
+    if (aon === 'feat-5223' && slot === 'awarded:feat-5223' && Object.entries(choices).some(([key, c]) => key.startsWith(JUNCTION_KEY) && 'value' in c && c.value === 'wood-skill')) {
+        return { flag: 'terrain', options: [{ value: 'forest', name: 'Terrain Expertise: Forest', label: tr('Floresta', 'Forest') }] }
+    }
     if (aon === 'feat-4866') return { flag: 'favoredTerrain', options: FAVORED_TERRAINS }
     if (aon === 'feat-4874') return { flag: 'favoredPrey', options: FAVORED_PREY }
     // Elemental Evolution (Rage of Elements pg. 54) e Instinct Ability (Player Core 2 pg. 176).

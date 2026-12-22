@@ -78,6 +78,8 @@ export interface PrereqContext {
     focusOpen?: boolean
     /** Quantas posturas o personagem conhece (talentos e magias de foco com o traço Stance). */
     stances?: number
+    /** Elementos cinéticos do Kineticist (da classe ou da dedicação) e se há postura de impulso que mexa na aura. */
+    kinetic?: { elements: string[]; stance: boolean }
     /** Traços (minúsculas) dos talentos que o personagem tem. */
     featTraits?: Set<string>
 }
@@ -134,6 +136,19 @@ function inventorPart(text: string, lower: string, ctx: PrereqContext): PrereqPa
     // Toda inovação da classe já traz uma modificação inicial.
     if (lower === 'initial modification' && own) return ok
     return null
+}
+
+/** Requisitos dos talentos de Kineticist (Rage of Elements pp. 20–23); sem elemento escolhido, fica para conferir. */
+function kineticistPart(text: string, lower: string, ctx: PrereqContext): PrereqPart | null {
+    const own = ctx.className === 'Kineticist'
+    if (lower === 'base kinesis') return own ? { text, result: 'ok' } : null
+    if (!ctx.kinetic || (!own && !ctx.has.has('kineticist dedication'))) return null
+    const count = ctx.kinetic.elements.length
+    const met = lower === 'exactly one kinetic element' ? (count ? count === 1 : undefined)
+        : lower === 'two or more kinetic elements' ? (count ? count > 1 : undefined)
+        : /^one or more stance impulses that affect your kinetic aura$/.test(lower) ? ctx.kinetic.stance : undefined
+    if (met === undefined) return null
+    return met ? { text, result: 'ok' } : { text, result: 'fail', reason: tr(`precisa de: ${text}`, `needs: ${text}`) }
 }
 
 const RANKS: Record<string, Rank> = { trained: 1, expert: 2, master: 3, legendary: 4 }
@@ -265,7 +280,7 @@ function evalOne(raw: string, ctx: PrereqContext): PrereqPart {
         return mine ? { ...inner, text } : { text, result: 'ok' }
     }
     const lower = text.toLowerCase().replace(/\.$/, '')
-    const special = sanctificationPart(text, lower, ctx) ?? evalCult(text, lower, ctx) ?? championPart(text, lower, ctx) ?? inventorPart(text, lower, ctx)
+    const special = sanctificationPart(text, lower, ctx) ?? evalCult(text, lower, ctx) ?? championPart(text, lower, ctx) ?? inventorPart(text, lower, ctx) ?? kineticistPart(text, lower, ctx)
     if (special) return special
     // Fonte divina do clérigo: qualquer uma das duas basta (Divine Font, Player Core pg. 108).
     if (/^(harmful font or healing font|healing font or harmful font)$/.test(lower) && ctx.has.has('divine font')) return { text, result: 'ok' }

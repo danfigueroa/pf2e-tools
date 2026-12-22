@@ -40,13 +40,14 @@ import { relinkCustomFeats, withCustom } from './custom'
 import { allowsBook } from '../mesaRules'
 import { abpAt, abpSkillBonus } from './abp'
 import { featSlots, flexibilitySlots, variantFlags } from './slots'
+import { apotheosis, blastStrikes, hasAuraStance, KINETICIST_DEDICATION, kineticChildIssues, kineticElements, kineticNotes, skillJunction, type KineticContext } from './kineticist'
 import { armorTraining } from './armorTraining'
 import { MARTIAL_PERFORMANCE, MULTIFARIOUS } from './bard'
 import { BLESSED_SHIELD_LEVELS, FEAT_NOTES } from './champion'
 import { effectMessage, orphanMessage, silentEffect } from './warnText'
 import { grantInventoryKey, itemMatches, itemSlug, weaponFits } from './itemPredicate'
 import { incredibleMovement, MONK_MOVES, PERFECTIONS_PATH, stanceNote, STUDENT_OF_PERFECTION, weaponRules } from './monk'
-import { DIVINE_ACCESS, DIVINE_ACCESS_SPELLS, divineAccessChoices, elementSlots, FEATURE_EFFECTS, featureChoices as featureChoicesOf, featureFeatSlots } from './featureChoices'
+import { DIVINE_ACCESS, DIVINE_ACCESS_SPELLS, divineAccessChoices, elementsAt, elementSlots, FEATURE_EFFECTS, featureChoices as featureChoicesOf, featureFeatSlots, JUNCTION_KEY } from './featureChoices'
 import { MYSTERY_DOMAINS } from './domainSpells.gen'
 import { mysteryLore, mysterySkill } from './oracle'
 import { schoolBranchFocus, withSchoolBranch, wizardNotes } from './arcaneSchool'
@@ -559,6 +560,9 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         const effect = FEATURE_EFFECTS[`${choice.key}=${option.value}`]
         for (const p of effect?.proficiencies ?? []) if (p.level <= level) upgrade(p.target, p.rank)
         if (effect?.feat) grant(effect.feat, choice.level, choice.label)
+        const junction = choice.key.startsWith(JUNCTION_KEY) ? skillJunction(option.value) : undefined
+        // O background pode já dar o mesmo talento.
+        if (junction && !(background?.background?.feats ?? []).includes(junction.feat.name)) grant(junction.feat.id, choice.level, option.name)
     }
     // Mítico (War of Immortals pg. 77): o chamado vem quando o personagem ganha o poder mítico; no 12º, o talento mítico
     // extra é obrigatoriamente o de destino.
@@ -691,6 +695,11 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             `${name} (${source}) is on, but the Builder doesn't calculate it: numbers come out without it.`) })
     }
     const slots = featSlots(cls, flags, [...featureFeatSlots(featureCtx), ...(cls?.name === 'Fighter' ? flexibilitySlots(state.choices) : [])])
+    // "You can select an impulse feat only if it matches one of your kinetic elements" (Rage of Elements pg. 13).
+    if (cls?.name === 'Kineticist') for (const slot of slots) {
+        const own = slot.kind === 'class' && !slot.trait ? elementsAt(classChoices, rules, slot.level) : []
+        if (own.length) slot.kinetic = own
+    }
     if (cls?.class?.features?.some((f) => f.id === STYLISH_TRICKS)) markStylishTricks(slots, subclassTrained.map((t) => t.ref.replace(/^skill:/, '')))
     const dedicationSlot = slots.find((s) => s.key === 'class-feat-2')
     if (dedicationSlot && spec) {
@@ -797,6 +806,12 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             return skill ? [{ ref: `skill:${skill}`, level: at, source: entry!.name, ...(perfection || entry!.id === RED_MANTIS ? { expertIfTrained: true } : dedication ? { swapKey: `${key}/choice:swap-${skill}` } : {}) }] : []
         }))
     })
+    // Junção de perícia (Rage of Elements pg. 13): "makes you trained in the listed skill and grants you the listed skill feat. If
+    // you were already trained in the listed skill, you instead become trained in a skill of your choice".
+    for (const choice of featureChoices) {
+        const junction = choice.level <= level && choice.key.startsWith(JUNCTION_KEY) ? skillJunction(choice.chosen) : undefined
+        if (junction) featTrained.push({ ref: `skill:${junction.skill}`, level: choice.level, source: `Skill Junction: ${junction.element}`, swapKey: `${choice.key}/choice:swap-${junction.skill}` })
+    }
     const deityDedication = sources.find((x) => x.level <= level && x.entry && DEITY_DEDICATIONS.has(x.entry.id))
     if (deityDedication && !deityFeature && !state.origin.deity) {
         pending.push({ key: 'deity', label: tr(`Divindade (${deityDedication.entry!.name})`, `Deity (${deityDedication.entry!.name})`), level: deityDedication.level, missing: 1 })
@@ -1184,7 +1199,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     // Limites de Volume: o tamanho da ancestralidade e os aumentos (Robust do Centaur, Hefty Hauler…).
     const bulkBonuses = [
         ...(/^centaur$/i.test(ancestry?.name ?? '') ? [{ label: 'Robust', value: BULK_LIMIT_BONUS.robust }] : []),
-        ...feats.taken.filter((t) => t.level <= level && BULK_LIMIT_BONUS[t.entry.name.toLowerCase()])
+        ...feats.taken.filter((t, i, all) => t.level <= level && BULK_LIMIT_BONUS[t.entry.name.toLowerCase()] && all.findIndex((x) => x.entry.id === t.entry.id) === i)
             .map((t) => ({ label: t.entry.name, value: BULK_LIMIT_BONUS[t.entry.name.toLowerCase()] })),
     ]
     const innovation = innovationGear({ innovation: cls?.name === 'Inventor' ? rules.get(classChoices.find((x) => x.type === 'innovation')?.chosen)?.name : undefined, featureChoices, level, choices: state.choices,
@@ -1205,6 +1220,20 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         alchemy: alchemy ? { splash: bombSplash(alchemy), range: bombRange(alchemy), poison: subclassIds.has(TOXICOLOGIST) } : undefined, level, mod, attacks: proficiency.attacks, groupRanks, specialization, abp, features: strikeFeatures, weaponRanks, traitRank,
         dieStepWeapons: feats.taken.some((t) => t.level <= level && isDeadlySimplicity(t.entry.id)) ? favored : [], favoredWeapons: favored,
         size: ancestrySize, bulkBonuses, innovation }, warnings)
+    // Rajada elemental (Rage of Elements pg. 16), da classe ou da dedicação: um golpe por elemento, logo depois do punho.
+    const ownGate = cls?.name === 'Kineticist'
+    const kinetic: KineticContext | null = ownGate || feats.taken.some((t) => t.level <= level && t.entry.aon?.id === KINETICIST_DEDICATION) ? {
+        level, mod, own: ownGate, classRank: proficiency.classDC, taken: feats.taken,
+        invested: state.inventory.flatMap((i) => (i.invested ? rules.get(i.item) ?? [] : [])),
+        junctions: featureChoices.flatMap((x) => (x.level <= level && x.key.startsWith(JUNCTION_KEY) && x.chosen ? [x.chosen] : [])),
+    } : null
+    if (kinetic) {
+        const blasts = blastStrikes(kinetic, tr('Impulso', 'Impulse'))
+        if (ownGate) equipment.strikes.splice(equipment.strikes.findIndex((s) => s.key === 'fist') + 1, 0, ...blasts)
+        else equipment.strikes.push(...blasts)
+        for (const message of kineticNotes(kinetic)) warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: 'class', message })
+        for (const issue of kineticChildIssues(feats.taken, level)) warnings.push({ code: 'WRONG_SLOT', level: 'warn', ...issue })
+    }
     const suited = innovation?.kind === 'armor' && equipment.armor?.item.key === SUIT_ROW
     if (cls?.name === 'Inventor') {
         const row = innovation && state.inventory.find((i) => i.key === innovation.key)
@@ -1465,6 +1494,11 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         if (type) cursedWeakness.push(`${type} ${Math.max(1, Math.floor(level / 2))}`)
         else pending.push({ key: CURSED_WEAKNESS, label: tr('Fraqueza amaldiçoada', 'Cursed weakness'), level: 1, missing: 1 })
     }
+    // Elemental Apotheosis (Rage of Elements pg. 23): os Deslocamentos da forma elemental do elemento; o de caminhada só vale se maior.
+    const elemental = apotheosis(feats.taken, level)
+    const elementalLand = Math.max(0, (elemental?.land ?? 0) - (ancestry?.ancestry?.speed ?? 0))
+    for (const [kind, value] of Object.entries(elemental?.speeds ?? {})) feats.mods.speeds[kind] = Math.max(feats.mods.speeds[kind] ?? 0, value)
+    if (elemental) feats.mods.senses.push('Darkvision')
     // Bônus de status no Deslocamento não somam entre si: vale o maior.
     const unarmored = !equipment.armor || equipment.armor.category === 'unarmored'
     const statusSpeed = [
@@ -1491,6 +1525,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         perception: stat([p(proficiency.perception), attrPart('wis'), ...featPart('perception')]),
         classDC: cls && classDcAttribute ? stat([p(proficiency.classDC), attrPart(classDcAttribute)], 10) : null,
         speed: stat([...(ancestry?.ancestry?.speed !== undefined ? [part(tr('Ancestralidade', 'Ancestry'), ancestry.ancestry.speed)] : []),
+            ...(elementalLand ? [part('Elemental Apotheosis', elementalLand)] : []),
             ...(feats.mods.speed ? [part(tr('Talentos', 'Feats'), feats.mods.speed)] : []),
             ...statusSpeed,
             ...(equipment.armor?.speedPenalty ? [part(tr('Armadura', 'Armor'), equipment.armor.speedPenalty)] : []),
@@ -1601,6 +1636,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         prereq: { ...prereqContext(), focusPool: focus.points > 0,
             focusSpells: new Set([...focus.spells, ...focus.cantrips].map((x) => x.name.toLowerCase())), wardenSpells: has.has('initiate warden') || focus.spells.some((s) => isWardenSpell(s.id)), focusOpen: focus.choices.some((x) => !x.chosen),
             stances: feats.taken.filter((t) => t.entry.traits?.some((x) => /^stance$/i.test(x))).length + focus.spells.filter((s) => s.traits?.some((x) => /^stance$/i.test(x))).length,
+            kinetic: { elements: kineticElements(feats.taken, level), stance: hasAuraStance(feats.taken) },
             featTraits: new Set(feats.taken.flatMap((t) => (t.entry.traits ?? []).map((x) => x.toLowerCase()))), proficiency: { ...proficiency.attacks, ...proficiency.defenses },
             casting: { any: casters.length > 0, slots: casters.some((x) => x.perDay.slice(1).some((n) => n > 0)), classFeature: casters.some((x) => x.key === 'class') },
             traditions: casters.flatMap((x) => x.tradition ?? []),

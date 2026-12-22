@@ -55,6 +55,7 @@ export const REPEATABLE_FEATS: ReadonlySet<string> = new Set([
     'domain acumen',
     'domain initiate',
     'elemental overlap',
+    'improved elemental blast',
     'energized spark',
     'general training',
     'grand metamorphosis',

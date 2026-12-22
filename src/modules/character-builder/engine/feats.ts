@@ -21,7 +21,8 @@ import type { RuleEntry } from '../rules/types'
 import { evaluatePrereqs, orderNames, type PrereqContext, type PrereqPart } from './prereqs'
 import { featOptions } from './featureChoices'
 import { dedicationInstinct } from './barbarian'
-import { fitsSlot, fitsSlotTraits, isDailySlot, type FeatKind, type FeatSlot } from './slots'
+import { kineticChildCap } from './kineticist'
+import { fitsSlot, fitsSlotTraits, isDailySlot, wrongElement, type FeatKind, type FeatSlot } from './slots'
 import { effectMessage, silentEffect } from './warnText'
 import { answeredElsewhere, chosenRules, naturalAttack, optionLabel, optionValue, type ChoiceScope, type NaturalAttack } from './optionChoices'
 import { SAVE_LABEL, SKILL_LABEL } from './skills'
@@ -119,6 +120,7 @@ const APPLIED: Record<string, RegExp> = {
     'feat:feat-6216': /^ActiveEffectLike:system\.saves/, // Perfection's Path
     'way:way-5': /^FlatModifier:gunslinger$/, 'way:way-11': /^FlatModifier:gunslinger$/, // INT na CD de classe (`SUBCLASS_CLASS_DC`)
     'feat:feat-3158': /^CraftingAbility$/, 'feat:feat-3172': /^(CraftingAbility|SpecialResource)$/, // `munitionNotes`
+    'feat:feat-4185': /^ActiveEffectLike:flags/, 'feat:feat-4337': /^DamageAlteration/, // tipos e dados da rajada (`kineticist.ts`)
     'feat:feat-6364': /damage-dice-faces/, 'feat:feat-9044': /damage-dice-faces/, // punho em d6 (`D6_FIST`)
 }
 
@@ -343,6 +345,12 @@ const FEAT_SUPPLEMENT: Record<string, NonNullable<RuleEntry['rules']>> = {
     // Thoughtsense (Dark Archive Remastered pg. 27): "thoughtsense as a vague sense that has a range of 30 feet". O Foundry só
     // traz o sentido impreciso da psique liberada.
     'feat-8330': [{ key: 'Sense', selector: 'thoughtsense', range: 30 }],
+    // Elemental Overlap (Rage of Elements pg. 22): "Gain a composite impulse feat that includes your kinetic element"; Add Element
+    // (pg. 57): "You gain an impulse feat for that element". O teto de nível é o de `kineticChildCap`.
+    'feat-4194': [{ key: 'ChoiceSet', flag: 'impulse', choices: { itemType: 'feat', filter: ['item:category:class', 'item:trait:impulse', 'item:trait:composite'] } }],
+    'feat-4338': [{ key: 'ChoiceSet', flag: 'impulse', choices: { itemType: 'feat', filter: ['item:category:class', 'item:trait:impulse'] } }],
+    // Kineticist Dedication (pg. 57): "You gain the Elemental Blast action", que o Foundry dá pela característica Impulses.
+    'feat-4333': [{ key: 'GrantItem', uuid: 'Compendium.pf2e.actionspf2e.Item.Elemental Blast' }],
     // Constant Levitation (Dark Archive Remastered pg. 29): "a constant fly spell"; fly: "a fly Speed equal to its Speed or 20
     // feet, whichever is greater" (Player Core pg. 332).
     'feat-8343': [{ key: 'BaseSpeed', selector: 'fly', value: '@actor.system.movement.speeds.land.value' }, { key: 'BaseSpeed', selector: 'fly', value: 20 }],
@@ -384,6 +392,8 @@ const FEAT_NOTES: Record<string, string> = {
         'you are permanently quickened, with a restricted extra action; the sheet does not track it (Player Core 2 pg. 127).'),
     'feat:feat-3212': tr('você fica acelerado (quickened) para sempre, com uma ação extra só para Step ou Interact de recarga; a Ficha não marca isso (Guns & Gears Remastered pg. 119).',
         'you are permanently quickened, with an extra action only to Step or Interact to reload; the sheet does not track it (Guns & Gears Remastered pg. 119).'),
+    'feat:feat-4204': tr('você fica acelerado (quickened) para sempre, com uma ação extra só para Channel Elements, Elemental Blast de 1 ação ou postura de impulso de 1 ação; a Ficha não marca isso (Rage of Elements pg. 23).',
+        'you are permanently quickened, with an extra action only for Channel Elements, a 1-action Elemental Blast, or a 1-action stance impulse; the sheet does not track it (Rage of Elements pg. 23).'),
     'feat:feat-8340': tr('os espaços a mais já entram na conta, mas só lançam as magias da sua mente consciente (Dark Archive Remastered pg. 28).',
         'the extra slots are already counted, but they cast only the spells granted by your conscious mind (Dark Archive Remastered pg. 28).'),
     'feat:feat-7596': SPLINTER_FAITH,
@@ -583,6 +593,8 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
                     } else if (Array.isArray(spec.filter)) {
                         child.kind = 'feat'
                         child.filter = parseFilter(spec.filter)
+                        const cap = child.filter?.optionType ? undefined : kineticChildCap(entry.aon?.id, slotLevel)
+                        if (cap !== undefined) child.filter!.maxLevel = cap
                     } else continue
                 } else continue
                 // Ficha antiga com uma magia no lugar do talento (o seletor de Natural Ambition a oferecia): a vaga reabre.
@@ -786,6 +798,7 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
                 : slot.mentalSkill && fitsSlotTraits(entry, { ...slot, mentalSkill: false }) && entry.traits?.some((t) => /^skill$/i.test(t))
                 ? tr(`${entry.name}: neste nível o talento é de uma perícia de Inteligência, Sabedoria ou Carisma (Skillful Lessons, Player Core 2 pg. 100).`,
                     `${entry.name}: at this level the feat must be for an Intelligence-, Wisdom-, or Charisma-based skill (Skillful Lessons, Player Core 2 pg. 100).`)
+                : wrongElement(entry, slot) ? tr(`${entry.name}: impulso de elemento que você não tem no nível ${slot.level} (Rage of Elements pg. 13).`, `${entry.name}: impulse of an element you don't have at level ${slot.level} (Rage of Elements pg. 13).`)
                 : slot.skills && fitsSlot(entry, 'skill', { ancestryTraits: [] }) ? tr(`${slot.label}: ${entry.name} não é talento de ${slot.skills.map((s) => SKILL_LABEL[s]).join(' nem de ')}.`, `${slot.label}: ${entry.name} is not a feat for ${slot.skills.map((s) => SKILL_LABEL[s]).join(' or ')}.`)
                 : tr(`${entry.name} não é ${slot.label.toLowerCase()}.`, `${entry.name} is not a ${slot.label.toLowerCase()}.`) })
         }

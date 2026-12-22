@@ -1,5 +1,5 @@
 import { locale } from '../../../i18n';
-import { BOUNTY_HUNTER_DEDICATION, MONSTER_HUNTER, ownedPredicate, slugOf } from '../engine/feats';
+import { BOUNTY_HUNTER_DEDICATION, MONSTER_HUNTER, ownedPredicate, rulesOf, slugOf } from '../engine/feats';
 import { archetypeWayAction } from '../engine/gunslinger';
 import { buildRulesIndex, grantedActionName } from '../engine/rulesIndex';
 import type { RuleEntry } from '../rules/types';
@@ -64,7 +64,7 @@ export function characterActions({ state, compiled, index }: Pick<SectionProps, 
     }
     if (entry && (entry.actions || entry.type === 'action' || entry.traits?.some((t) => activityTraits.test(t)))) add(entry, sourceName, level);
     for (const action of TEXT_ACTIONS[entry?.id ?? ''] ?? []) add(actions.byName(action, 'action'), sourceName, level);
-    for (const rule of entry?.rules ?? []) {
+    for (const rule of entry ? rulesOf(entry, compiled.level) : []) {
       const granted = grantedActionName(rule.predicate && holds(rule.predicate) ? { ...rule, predicate: undefined } : rule);
       if (granted) add(actions.byName(granted, 'action'), sourceName, level);
     }

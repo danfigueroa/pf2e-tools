@@ -104,6 +104,15 @@ export function animalAttackEntry(name) {
   return { kind: 'weapon', name, base: name, traits: [...ANIMAL_TRAITS[name], 'Unarmed'], weaponType: 'melee', group: 'Brawling' }
 }
 
+/**
+ * Rajada do Kineticist (Rage of Elements pg. 16), ação e não item da AON. O nome é o que o Criador publica
+ * (`character-builder/engine/kineticist.ts`): mudou um, mude o par (o caso do Kineticist confere).
+ */
+export function elementalBlastEntry(name) {
+  const element = /^Elemental Blast \((Air|Earth|Fire|Metal|Water|Wood)\)$/.exec(name)?.[1]
+  return element ? { kind: 'weapon', name, base: name, traits: [element, 'Impulse', 'Primal'], weaponType: 'ranged', group: null } : null
+}
+
 function armorEntry(name, base) {
   return {
     kind: 'armor',
@@ -127,7 +136,7 @@ function armorEntry(name, base) {
 async function resolveGearUncached(names) {
   const all = [...new Set(names.map((n) => String(n || '').trim()).filter(Boolean))]
     .slice(0, MAX_GEAR_NAMES)
-  const animal = Object.fromEntries(all.flatMap((n) => { const e = animalAttackEntry(n) ?? naturalAttackEntry(n); return e ? [[n, e]] : [] }))
+  const animal = Object.fromEntries(all.flatMap((n) => { const e = animalAttackEntry(n) ?? naturalAttackEntry(n) ?? elementalBlastEntry(n); return e ? [[n, e]] : [] }))
   const wanted = all.filter((n) => !animal[n])
   if (wanted.length === 0) return animal
 

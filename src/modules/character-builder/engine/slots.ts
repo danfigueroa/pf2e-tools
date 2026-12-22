@@ -9,6 +9,7 @@
 import { tr } from '../../../i18n'
 import type { BuildState, MesaRules } from '../types'
 import type { RuleEntry } from '../rules/types'
+import { impulseElements, impulseFits } from './kineticist'
 import { fitsSkills } from './swashbuckler'
 import type { SkillKey } from './types'
 
@@ -29,6 +30,8 @@ export interface FeatSlot {
     trait?: string
     /** Impulso: precisa do traço de um destes elementos. */
     elements?: string[]
+    /** Elementos cinéticos do Kineticist no nível da vaga comum: o impulso de outro não serve. */
+    kinetic?: string[]
     /** Impulso de um elemento só: o composto não serve. */
     noComposite?: boolean
     /** Só talento de perícia de Inteligência, Sabedoria ou Carisma (Skillful Lessons). */
@@ -41,11 +44,15 @@ const PHYSICAL_SKILLS = new Set(['acrobatics', 'athletics', 'stealth', 'thievery
 /** O talento é só de perícias de Força ou Destreza. Sem a perícia no catálogo (Assurance), não dá para afirmar. */
 const physicalOnly = (feat: RuleEntry) => !!feat.feat?.skill?.length && feat.feat.skill.every((s) => PHYSICAL_SKILLS.has(s.toLowerCase()))
 
+/** O impulso pede um elemento que o personagem não tem no nível da vaga (o composto pede todos os dele). */
+export const wrongElement = (feat: RuleEntry, slot: Pick<FeatSlot, 'elements' | 'kinetic'>): boolean =>
+    [slot.kinetic, slot.elements].some((own) => !!own && impulseElements(feat.traits).length > 0 && !impulseFits(feat.traits, own))
+
 /** O traço, o elemento, a perícia e a proibição de composto que a vaga pede; vaga comum aceita qualquer um. */
-export function fitsSlotTraits(feat: RuleEntry, slot: Pick<FeatSlot, 'trait' | 'elements' | 'noComposite' | 'skills' | 'mentalSkill'>): boolean {
+export function fitsSlotTraits(feat: RuleEntry, slot: Pick<FeatSlot, 'trait' | 'elements' | 'kinetic' | 'noComposite' | 'skills' | 'mentalSkill'>): boolean {
     const traits = (feat.traits ?? []).map((t) => t.toLowerCase())
     return (!slot.trait || traits.includes(slot.trait)) && (!slot.elements || slot.elements.some((e) => traits.includes(e)))
-        && !(slot.noComposite && traits.includes('composite')) && fitsSkills(feat, slot.skills) && !(slot.mentalSkill && physicalOnly(feat))
+        && !wrongElement(feat, slot) && !(slot.noComposite && traits.includes('composite')) && fitsSkills(feat, slot.skills) && !(slot.mentalSkill && physicalOnly(feat))
 }
 
 /**
