@@ -35,6 +35,11 @@ Roteiro, resultado e relatórios em [auditoria-classes/](auditoria-classes/READM
 - **Animist**: magias que os talentos somam às aparições e o espaço de 10º (`24fd15e3`), reserva de foco do Liturgist e defesas do Seer (`0f1e7e70`), requisitos de Saber, prática e postura (`06009353`) e a aparição na dedicação (`5c702aaf`).
 - **Summoner**: atributos e tradição do Elemental e do Swarm (`b0499c7c`), idioma do eidolon (`dd98fabb`), defesas, sentidos e sopro no bloco dele (`59b19ca7`), talentos do Construct e do Fey (`dde48588`) e a Summoner Dedication completa (`3e31a592`).
 - **Witch**: a magia de cada lição chega ao familiar, com o tipo e a repetição conferidos (`4f652131`), golpes do Living Hair (`1c78437b`), Cauldron (`050a52a5`), Seneschal (`5dcdab46`) e a dedicação, com a CD de Witch na maldição (`0e6ab4d9`).
+- **Commander**: grupo das táticas por nível, fólio e preparadas (`065c5ac4`), Warfare Lore e talentos Officer's (`0bc5acb7`), requisito das três táticas (`7974517a`).
+- **Runesmith**: runas de talento e da dedicação (`dd45c3cf`), Runic Optimization no dano (`6b641f49`), Runesight (`3dc6063d`) e magias inatas à metade do nível (`c2fafa02`).
+- **Necromancer**: Undead Lore (`30b81588`), método e fascinação nos pré-requisitos (`243c46bb`), santificação (`c904e0e5`), magias e espaços do dirge (`84413004`), Reinforced Skeleton (`a39eb41a`), Final Union (`c0b2a0d5`) e números dos thralls (`44c14223`).
+- **Comum a todas**: os 548 antecedentes conferidos com o texto da AON (`67b132e5`); Diverse Weapon e Armor Expert, Ghostly Resistance e teto dos Advanced (`6e2c66e4`); aumento de perícia depois de talento que já dá perito (`aec77cb8`); Toughness e Canny Acumen sem aviso falso (`9cd73a43`); rodapé das inatas (`1ad7884e`). O que ficou aberto: `auditoria-classes/geral.md` (`970be3f3`).
+- Ficha Virtual: runas, táticas, epítetos, ikons e aparições no grupo da classe (`fddb7501`).
 
 ## Magias de foco, companheiros e escolhas de característica
 

@@ -28,6 +28,7 @@ Cada classe é verificada do 1º ao 20º nível contra a AON, em todas as etapas
 | Bard | 12 | [10](../../../scripts/builder-cases/bard.mjs) | [bard.md](bard.md) |
 | Champion | 13 | [12](../../../scripts/builder-cases/champion.mjs) | [champion.md](champion.md) |
 | Cleric | 11 | [11](../../../scripts/builder-cases/cleric.mjs) | [cleric.md](cleric.md) |
+| Commander | 11 | [12](../../../scripts/builder-cases/commander.mjs) | [commander.md](commander.md) |
 | Druid | 12 | [12](../../../scripts/builder-cases/druid.mjs) | [druid.md](druid.md) |
 | Exemplar | 14 | [9](../../../scripts/builder-cases/exemplar.mjs) | [exemplar.md](exemplar.md) |
 | Fighter | 9 | [13](../../../scripts/builder-cases/fighter.mjs) | [fighter.md](fighter.md) |
@@ -38,10 +39,12 @@ Cada classe é verificada do 1º ao 20º nível contra a AON, em todas as etapas
 | Kineticist | 11 | [11](../../../scripts/builder-cases/kineticist.mjs) | [kineticist.md](kineticist.md) |
 | Magus | 7 | [10](../../../scripts/builder-cases/magus.mjs) | [magus.md](magus.md) |
 | Monk | 13 | [12](../../../scripts/builder-cases/monk.mjs) | [monk.md](monk.md) |
+| Necromancer | 10 | [12](../../../scripts/builder-cases/necromancer.mjs) | [necromancer.md](necromancer.md) |
 | Oracle | 10 | [10](../../../scripts/builder-cases/oracle.mjs) | [oracle.md](oracle.md) |
 | Psychic | 8 | [9](../../../scripts/builder-cases/psychic.mjs) | [psychic.md](psychic.md) |
 | Ranger | 9 | [12](../../../scripts/builder-cases/ranger.mjs) | [ranger.md](ranger.md) |
 | Rogue | 13 | [12](../../../scripts/builder-cases/rogue.mjs) | [rogue.md](rogue.md) |
+| Runesmith | 9 | [10](../../../scripts/builder-cases/runesmith.mjs) | [runesmith.md](runesmith.md) |
 | Sorcerer | 14 | [13](../../../scripts/builder-cases/sorcerer.mjs) | [sorcerer.md](sorcerer.md) |
 | Summoner | 15 | [16](../../../scripts/builder-cases/summoner.mjs) | [summoner.md](summoner.md) |
 | Swashbuckler | 7 | [9](../../../scripts/builder-cases/swashbuckler.mjs) | [swashbuckler.md](swashbuckler.md) |
