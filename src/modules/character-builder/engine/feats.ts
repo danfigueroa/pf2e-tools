@@ -19,7 +19,7 @@ import { featLevel, isSpellcastingDedication, ROGUE_RULES, SWASHBUCKLER_DEDICATI
 import { FEY_EIDOLONS, INITIAL_ABILITY, MAGICAL_UNDERSTUDY, mixedBloodline, RANGED_COMBATANT, SUMMONER_NOTES } from './summoner'
 import { tr } from '../../../i18n'
 import type { BuildState } from '../types'
-import type { RuleEntry } from '../rules/types'
+import type { RuleElement, RuleEntry } from '../rules/types'
 import { apparitionRequirement } from './animist'
 import { evaluatePrereqs, orderNames, type PrereqContext, type PrereqPart } from './prereqs'
 import { featOptions } from './featureChoices'
@@ -28,7 +28,7 @@ import { kineticChildCap } from './kineticist'
 import { fitsSlot, fitsSlotTraits, isDailySlot, wrongElement, type FeatKind, type FeatSlot } from './slots'
 import { effectMessage, silentEffect } from './warnText'
 import { answeredElsewhere, chosenRules, naturalAttack, optionLabel, optionValue, type ChoiceScope, type NaturalAttack } from './optionChoices'
-import { EXEMPLAR_NOTES, EXEMPLAR_RULES, exemplarChoices, isIkonFeat, preselected } from './exemplar'
+import { EXEMPLAR_NOTES, EXEMPLAR_RULES, exemplarChoices, isIkonFeat } from './exemplar'
 import { SAVE_LABEL, SKILL_LABEL } from './skills'
 import { SKILL_KEYS, type Rank, type RulesIndex, type SkillKey, type Warning } from './types'
 
@@ -65,6 +65,8 @@ export interface TakenFeat {
     kind: FeatKind | 'granted' | 'child'
     /** Opção que só concede o treino de perícia da dedicação multiclasse. */
     limited?: boolean
+    /** O que a fonte já escolheu pelo talento ("Assurance" em Atletismo, no Farmhand). */
+    answered?: Record<string, string>
     prereq: { result: 'ok' | 'fail' | 'unknown'; parts: PrereqPart[] }
 }
 
@@ -172,6 +174,29 @@ const predicateLevel = (predicate: unknown): number => Math.max(0, ...(Array.isA
     return Array.isArray(gte) && gte[0] === 'self:level' && typeof gte[1] === 'number' ? gte[1] : 0
 }))
 
+/**
+ * O valor que a entrada já escolheu e passa ao talento concedido (`preselectChoices`): o epíteto responde o Energized Spark (War of
+ * Immortals pg. 33), o Deep Orc o Terrain Expertise. A escolha ainda em aberto só cala a pergunta no epíteto, que a faz ele mesmo.
+ */
+function preselected(entry: RuleEntry, rule: RuleElement, selections: Record<string, string>): Record<string, string> | undefined {
+    if (entry.type === 'class-feature' || !rule.preselectChoices) return undefined
+    return Object.fromEntries(Object.entries(rule.preselectChoices as Record<string, unknown>).flatMap(([flag, raw]) => {
+        const from = /^\{item\|flags\.system\.rulesSelections\.(\w+)\}$/.exec(String(raw))?.[1]
+        const value = from ? selections[from] ?? (entry.type === 'epithet' ? '' : undefined) : String(raw)
+        return value === undefined || value.includes('{') ? [] : [[flag, value]]
+    }))
+}
+/** A resposta pronta nas escolhas do talento: o Foundry às vezes a manda com outro nome ("performance" para `performanceType`). */
+function answeredFlags(entry: RuleEntry, answered: Record<string, string> | undefined): Record<string, string> | undefined {
+    const sets = (entry.rules ?? []).filter((r) => r.key === 'ChoiceSet')
+    const given = Object.entries(answered ?? {})
+    if (!sets.length || !given.length) return undefined
+    const flags = sets.flatMap((r) => (typeof r.flag === 'string' ? [r.flag] : []))
+    // Escolha sem `flag` (Terrain Stalker): não se pergunta, mas a resposta fica guardada.
+    if (!flags.length) return answered
+    if (flags.length === 1 && given.length === 1) return { [flags[0]]: given[0][1] }
+    return Object.fromEntries(given.filter(([flag]) => flags.includes(flag)))
+}
 /** O predicado só pede nível, e o personagem já chegou (Invocation of Protection do Seer, War of Immortals pg. 15). */
 const levelReached = (predicate: unknown, level: number): boolean => Array.isArray(predicate) && predicate.length > 0
     && predicate.every((p) => predicateLevel([p]) > 0) && predicateLevel(predicate) <= level
@@ -469,7 +494,7 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
     className?: string
     ancestryTraits: string[]
     /** Talentos concedidos por fora (o do background, características de classe), com nível. */
-    awarded: { entry: RuleEntry; level: number; source: string }[]
+    awarded: { entry: RuleEntry; level: number; source: string; answered?: Record<string, string> }[]
     has: Set<string>
     /** Arquétipo de classe que a subclasse já faz do personagem (Vindicator), desde o 1º nível. */
     archetypes?: string[]
@@ -696,7 +721,7 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
                 // 2nd-level class feat", Divine Mysteries pg. 272): a dedicação é escolha do jogador, não concessão.
                 if (granted && SUBCLASS_DEDICATIONS[entry.id]?.dedication === granted.id) continue
                 if (entry.id === BOUNTY_HUNTER_DEDICATION && granted?.id === MONSTER_HUNTER && !hadHuntPrey) continue
-                if (granted && !has.has(granted.name.toLowerCase())) take(granted, `${slot}/grant:${granted.aon.id}`, Math.max(slotLevel, from), 'granted', depth + 1, false, preselected(entry, rule, selections))
+                if (granted && !has.has(granted.name.toLowerCase())) take(granted, `${slot}/grant:${granted.aon.id}`, Math.max(slotLevel, from), 'granted', depth + 1, false, answeredFlags(granted, preselected(entry, rule, selections)))
                 continue
             }
             if (rule.predicate && !(rule.key === 'Resistance' && rule.type !== 'custom' && levelReached(rule.predicate, level))) continue
@@ -815,7 +840,7 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
         const majors = entry.id === MAJOR_LESSON ? taken.filter((t) => t.entry.id === entry.id).length : 0
         const again = majors ? majorLessonWarning(slot, slotLevel, majors) : undefined
         if (again) warnings.push(again)
-        taken.push({ slot, level: slotLevel, entry, kind, prereq, ...(limited ? { limited: true } : {}) })
+        taken.push({ slot, level: slotLevel, entry, kind, prereq, ...(limited ? { limited: true } : {}), ...(answered && Object.keys(answered).length ? { answered } : {}) })
         has.add(entry.name.toLowerCase())
         // Talento legado sem sucessor cita o nome antigo do pré-requisito ("Power Attack" é o Vicious Swing de hoje).
         // Witch's Armaments junta "Living Hair" e "Eldritch Nails": só vale o ataque escolhido.
@@ -826,7 +851,7 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
         apply(entry, slot, slotLevel, depth, limited, answered)
     }
 
-    for (const award of ctx.awarded) if (award.level <= level) take(award.entry, `awarded:${award.entry.aon.id}`, award.level, 'granted', 0)
+    for (const award of ctx.awarded) if (award.level <= level) take(award.entry, `awarded:${award.entry.aon.id}`, award.level, 'granted', 0, false, award.answered && answeredFlags(award.entry, award.answered))
 
     const dedications = slots.flatMap((slot) => {
         const raw = state.choices[slot.key]

@@ -30,15 +30,6 @@ export const EXEMPLAR_NOTES: Record<string, string> = {
         'your exemplar class DC becomes expert; the Builder keeps a single class DC, your own class\'s (War of Immortals pg. 57).'),
 }
 
-/** O valor que a entrada já escolheu e passa ao talento concedido (`preselectChoices`): o epíteto responde o Energized Spark (pg. 33). */
-export function preselected(entry: RuleEntry, rule: RuleElement, selections: Record<string, string>): Record<string, string> | undefined {
-    if (entry.type !== 'epithet' || !rule.preselectChoices) return undefined
-    return Object.fromEntries(Object.entries(rule.preselectChoices as Record<string, unknown>).flatMap(([flag, raw]) => {
-        const from = /^\{item\|flags\.system\.rulesSelections\.(\w+)\}$/.exec(String(raw))?.[1]
-        return from ? [[flag, selections[from] ?? '']] : []
-    }))
-}
-
 /* ---------- Golpes ---------- */
 
 /** Humble Strikes (pg. 28): "increase the damage die size by one step" com arma simples; o ataque desarmado não é arma simples. */

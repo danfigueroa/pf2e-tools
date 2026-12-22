@@ -16,6 +16,7 @@ import { ContentBadge, Folio, Label, OptionRow, Pill } from '../components/ui';
 import { cardSx, rarityBadge } from '../components/uiTokens';
 import { attributeLabel } from '../engine/attributes';
 import { ATTRIBUTES, type AttributeKey } from '../engine/types';
+import { backgroundSkillText, completeBackground } from '../engine/background';
 import type { RuleEntry } from '../rules/types';
 import { setChoice, type SectionProps } from './types';
 import { ANCESTRY_SIZE, ancestrySizeOptions } from '../engine/compile';
@@ -53,8 +54,8 @@ const backgroundFacts = (e: RuleEntry) => (
   <Stack spacing={0.25}>
     <Fact label={tr('Boosts', 'Boosts')} value={e.background?.boosts?.length
       ? tr(`um entre ${boostText(e.background.boosts)} e um livre`, `one of ${boostText(e.background.boosts)} and one free`) : '—'} />
-    <Fact label={tr('Perícias', 'Skills')} value={(e.background?.skills ?? []).join(', ') || '—'} />
-    <Fact label={tr('Talento', 'Feat')} value={(e.background?.feats ?? []).join(', ') || '—'} />
+    <Fact label={tr('Perícias', 'Skills')} value={backgroundSkillText(e) || '—'} />
+    <Fact label={tr('Talento', 'Feat')} value={(completeBackground(e)?.background?.feats ?? []).join(', ') || '—'} />
   </Stack>
 );
 
@@ -126,7 +127,7 @@ export function OriginSection({ state, update, core, mesaRules, compiled, canEdi
   const backgroundMeta = background?.background
     ? [background.background.boosts?.some((b) => b !== 'free')
       ? tr(`${background.background.boosts.filter((b): b is AttributeKey => b !== 'free').map(attributeLabel).join('/')} e 1 livre`, `${background.background.boosts.filter((b): b is AttributeKey => b !== 'free').map(attributeLabel).join('/')} and 1 free`)
-      : boostSummary(background.background.boosts), (background.background.skills ?? []).join(', '), (background.background.feats ?? []).join(', ')].filter(Boolean).join(' · ')
+      : boostSummary(background.background.boosts), backgroundSkillText(background), (completeBackground(background)?.background?.feats ?? []).join(', ')].filter(Boolean).join(' · ')
     : undefined;
   const chevron = <OpenIcon sx={{ color: ink.secondary }} />;
 

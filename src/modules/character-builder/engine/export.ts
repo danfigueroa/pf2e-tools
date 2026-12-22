@@ -107,7 +107,7 @@ export function exportBuild(state: BuildState, compiled: Compiled, ctx: ExportCo
         // A ikon de cada talento Ikon vai no mesmo lugar (War of Immortals pg. 28).
         // Assurance é por perícia (Player Core pg. 252): a Ficha lê a escolha daqui, venha o talento de onde vier.
         const picked = state.choices[`${t.slot}/choice:assurance`]
-        const assurance = picked && 'value' in picked ? titleCase(picked.value) : imbuedIkon(t.entry, t.slot, state.choices, rules)
+        const assurance = picked && 'value' in picked ? titleCase(picked.value) : t.answered?.assurance ? titleCase(t.answered.assurance) : imbuedIkon(t.entry, t.slot, state.choices, rules)
         if (t.kind === 'granted') {
             if (['ancestry', 'heritage', 'class-feature'].includes(t.entry.type) || t.entry.type !== 'feat') continue
             feats.push([t.entry.name, assurance, 'Awarded Feat', t.level])

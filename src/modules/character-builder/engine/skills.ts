@@ -9,6 +9,7 @@
 // classe: "equal to N plus your Intelligence modifier").
 import { BLOODRAGER, CLASS_ARCHETYPES, PALATINE_DETECTIVE, WAR_MAGE } from './classArchetypes'
 import { tr } from '../../../i18n'
+import { EXTRA } from './backgroundData'
 import type { BuildState } from '../types'
 import type { RuleEntry } from '../rules/types'
 import { THAUMATURGE_SKILLS } from './thaumaturge'
@@ -423,7 +424,8 @@ const INT_SKILLS = ['skill:arcana', 'skill:crafting', 'skill:occultism', 'skill:
 
 const FEAT_LORES: Record<string, { increases: number[] }> = { 'additional lore': { increases: [3, 7, 15] } }
 export const featLoreGrant = (feat: RuleEntry) => FEAT_LORES[feat.name.toLowerCase()]
-export const backgroundLoreGrant = (background: RuleEntry | undefined) => (background ? BACKGROUND_LORES[background.name.toLowerCase()] : undefined)
+export const backgroundLoreGrant = (background: RuleEntry | undefined) => (background && (BACKGROUND_LORES[background.name.toLowerCase()]
+    ?? (EXTRA[background.aon?.id]?.lores ? { lores: EXTRA[background.aon.id].lores!, increases: [] } : undefined)))
 
 /** O background dá um Lore à escolha que a AON escreve só em texto (fica em `unsupported`, "Lore for …"). */
 /** As perícias entre as quais o background escolhe (ChoiceSet `skill` + treino pela escolha), ou nada. */

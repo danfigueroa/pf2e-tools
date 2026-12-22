@@ -16,6 +16,7 @@ import { tr } from '../../../i18n'
 import type { BuildState, VariantKey } from '../types'
 import type { RuleEntry } from '../rules/types'
 import { attributeLabel, compileAttributes } from './attributes'
+import { backgroundGrants, completeBackground } from './background'
 import { backgroundLoreChoice, compileSkills, featLoreGrant, subclassSkill, type FeatTraining } from './skills'
 import { adoptedAncestries, versatileParent } from './ancestryAccess'
 import { DEADLY_SIMPLICITY, favoredCategory, favoredWeapons, isDeadlySimplicity, SIMPLICITY_GRANTS, simplicityApplies } from './favoredWeapon'
@@ -319,7 +320,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     // 1. Coleta.
     const ancestry = rules.get(state.origin.ancestry)
     const heritage = rules.get(state.origin.heritage)
-    const background = rules.get(state.origin.background)
+    const background = completeBackground(rules.get(state.origin.background))
     const baseClass = rules.get(state.class.id)
     const choice = state.choices[CLASS_ARCHETYPE]
     const archetypeId = selectedClassArchetype(choice, baseClass)
@@ -388,7 +389,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     // O arquétipo de classe escolhido no 1º nível é o pré-requisito da dedicação ("Seneschal Witch", "Warrior of legend",
     // "runelord"): vale pelo nome do arquétipo e pelo nome seguido da classe.
     if (archetype && baseClass) for (const n of [archetype.name, `${archetype.name} ${baseClass.name}`]) has.add(n.toLowerCase())
-    const awarded: { entry: RuleEntry; level: number; source: string }[] = []
+    const awarded: { entry: RuleEntry; level: number; source: string; answered?: Record<string, string> }[] = []
     const features: Compiled['classFeatures'] = []
     const extraRanks: Record<string, Rank> = {}
     // Arma favorecida da divindade (Cleric, Player Core pg. 108): treinada no 1º nível; as doutrinas a sobem (pg. 112).
@@ -641,11 +642,15 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     for (const entry of [ancestry, heritage]) if (entry?.rules?.length) awarded.push({ entry, level: 1, source: entry.name })
 
     // Talento de perícia do background (Player Core pg. 84: "Each background … grants … a skill feat").
+    const origin = background && backgroundGrants(background, state.choices, (ancestry?.ancestry?.senses ?? []).some((s) => /low-light/i.test(s)))
+    if (origin) warnings.push(...origin.warnings)
     for (const name of background?.background?.feats ?? []) {
         const feat = rules.byName(name, 'feat')
-        if (feat) awarded.push({ entry: feat, level: 1, source: background!.name })
+        if (feat) awarded.push({ entry: feat, level: 1, source: background!.name, answered: origin?.answers.get(name.toLowerCase()) })
         else warnings.push({ code: 'ENTRY_NOT_FOUND', level: 'info', ref: 'background', message: tr(`Talento do background fora das listas carregadas: ${name}.`, `Background feat not in the loaded lists: ${name}.`) })
     }
+    // Escolhas, talentos, sentidos e magias que o background dá por regra (`background.ts`).
+    if (origin?.entry) awarded.push({ entry: origin.entry, level: 1, source: background!.name })
 
     // Perícias e idiomas.
     /** A perícia da escolha cujo valor é o caminho do rank (`skillPathFlag`), e as opções dela. */
@@ -761,6 +766,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     const featKeys = [...(subclassIds.has(ELDRITCH_TRICKSTER) ? [{ key: TRICKSTER_DEDICATION, level: 1 }] : []), ...slots]
     const sources = [
         ...[['heritage', heritage], ['ancestry', ancestry]].flatMap(([key, e]) => (e && typeof e !== 'string' ? [{ key: key as string, level: 1, entry: e as RuleEntry }] : [])),
+        ...(origin?.entry ? [{ key: `awarded:${origin.entry.aon.id}`, level: 1, entry: origin.entry }] : []),
         // O mistério da classe: a perícia dele já está nos treinos da classe (`subclassTrained`); aqui, só o Lore à escolha.
         ...classChoices.flatMap((c) => (c.type === 'mystery' && c.chosen ? [{ key: `awarded:${rules.get(c.chosen)?.aon.id}`, level: c.level, entry: rules.get(c.chosen) }] : [])),
         // Epíteto raiz do Exemplar: "If you are already trained in the granted skill, you become trained in a different skill" (War of Immortals pg. 28).
@@ -831,7 +837,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             const skill = fixed ?? (picked && 'value' in picked ? picked.value : undefined)
             // Dedicação: "if you were already trained in X, you instead become trained in a skill of your choice"
             // (Wizard, Druid e Fighter Dedication, Player Core pp. 219, 216 e 217; Psychic, Dark Archive Remastered).
-            const dedication = (entry!.traits ?? []).some((t) => t.toLowerCase() === 'dedication') || entry!.type === 'heritage' || entry!.type === 'ancestry' || entry!.type === 'epithet'
+            const dedication = (entry!.traits ?? []).some((t) => t.toLowerCase() === 'dedication') || entry!.type === 'heritage' || entry!.type === 'ancestry' || entry!.type === 'epithet' || entry!.type === 'background'
             return skill ? [{ ref: `skill:${skill}`, level: at, source: entry!.name, ...(perfection || entry!.id === RED_MANTIS ? { expertIfTrained: true } : dedication ? { swapKey: `${key}/choice:swap-${skill}` } : {}) }] : []
         }))
     })
@@ -1059,7 +1065,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     }
 
     const ancestryLanguages = ancestry?.ancestry?.languages ?? []
-    const extraLanguages: string[] = []
+    const extraLanguages: string[] = [...(origin?.languages ?? [])]
     // Rival Academies pg. 114: "You learn the Thassilonian language."
     if (archetypeId === RUNELORD) extraLanguages.push('Thassilonian')
     // "You know the Wildsong … in addition to any languages you know through your ancestry" (Druid, Player Core pg. 122).
@@ -1078,7 +1084,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     // Multilingual (Player Core pg. 258): dois idiomas, mais um com Sociedade mestre e outro com lendária; repetível.
     const society = skills.result.rank.society
     const multilingual = feats.taken.filter((t) => t.entry.name.toLowerCase() === 'multilingual').length
-    const languageSlots = skills.languageSlots + (/^human$/i.test(ancestry?.name ?? '') ? 1 : 0)
+    const languageSlots = skills.languageSlots + (origin?.languageSlots ?? 0) + (/^human$/i.test(ancestry?.name ?? '') ? 1 : 0)
         + (eidolonSpeaks.includes(MORTAL_LANGUAGE) ? 1 : 0) + multilingual * (2 + (society >= 3 ? 1 : 0) + (society >= 4 ? 1 : 0))
     if (ancestry) {
         if (countedLanguages.length < languageSlots) {

@@ -11,6 +11,10 @@ Defeitos que apareceram na auditoria de uma classe e valiam para todas. Casos em
 | Personagem sem nenhum item não tinha nem o punho | Lista de golpes vazia | Player Core pg. 277 |
 | Red Mantis Assassin Dedication pedia uma escolha sem opções e não treinava Assassin Lore | Pendência impossível de resolver | Prey for Death pg. 108 |
 | Aqueous Dragonblood dava natação 20 | Eram 15 pés | Draconic Codex pg. 216 |
+| Background com regra ou texto fora da lista fixa (mais de 90 dos 548) não entregava o que dá | Conservator, Brevic Noble e Toymaker sem o talento; Energy Scarred sem a resistência; Knack for Contraptions e os signos sem a magia; nenhum aviso | Player Core pg. 84; página de cada um na AON |
+| Background de "treinado em A ou B" treinava as duas | Able Carter, Firebrand Follower, Blow-In e outros com uma perícia a mais | idem |
+| Saber à escolha do background ficava só em aviso | Guard, Noble, Squire, Pilgrim e cerca de 40 outros sem a vaga do Saber | Player Core pp. 86–87; Player Core 2 pp. 50–51 |
+| Talento que já vem com a escolha feita perguntava de novo | Farmhand, Deep Orc, Alloysmith: Assurance, Terrain Expertise e Specialty Crafting pendentes | Player Core pg. 86; Rage of Elements pg. 44 |
 
 ## Em aberto
 
