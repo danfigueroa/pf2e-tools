@@ -237,4 +237,35 @@ export default [
             }
         },
     },
+    {
+        name: 'Proficiências, espaços por rank, assinaturas e magias de vínculo do Summoner do 1º ao 20º',
+        source: 'Impossible Magic pp. 63–68',
+        async run(lab) {
+            const rows = { 1: [1, 2, 1, 2, 1, 1, 1], 3: [2, 2, 1, 2, 1, 1, 1], 9: [2, 2, 2, 2, 2, 1, 1], 11: [2, 3, 2, 2, 2, 1, 2], 13: [2, 3, 2, 2, 2, 2, 2],
+                15: [2, 3, 2, 3, 2, 2, 2], 17: [2, 3, 2, 3, 3, 2, 2], 20: [2, 3, 2, 3, 3, 2, 2] }
+            for (const [level, want] of Object.entries(rows)) {
+                const { proficiency: p, casters: [caster], focus } = (await summoner(lab, Number(level), 'Beast')).compiled
+                lab.assert.deepEqual([p.perception, p.fortitude, p.reflex, p.will, caster.rank, p.defenses.unarmored, p.attacks.simple], want, `nível ${level}`)
+                const top = Math.min(9, Math.ceil(level / 2))
+                lab.assert.deepEqual(caster.perDay, [5, ...Array.from({ length: 10 }, (_, i) => (i + 1 > top ? 0 : i + 1 === top && level % 2 && level < 19 ? 1 : 2))], `espaços do nível ${level}`)
+                lab.assert.equal(caster.signatureRanks?.length ?? 0, level >= 3 ? top : 0, `assinaturas do nível ${level}`)
+                lab.assert.deepEqual([focus.points, [...focus.cantrips, ...focus.spells].map((s) => s.name).sort()], [1, ['Boost Eidolon', 'Evolution Surge']], `vínculo do nível ${level}`)
+            }
+        },
+    },
+    {
+        name: 'O eidolon sobe no 5º, 7º, 11º, 13º, 15º, 17º e 19º, com as graduações da classe e sem PV próprio',
+        source: 'Impossible Magic pp. 65–69',
+        async run(lab) {
+            const boosts = Object.fromEntries([5, 10, 15, 20].map((l) => [`boosts-${l}`, { boosts: ['str', 'dex', 'con', 'wis'] }]))
+            // CA, ataque, dano do golpe primário, Fortitude, Reflexos e Vontade.
+            const rows = { 4: [20, 10, '1d8+4 slashing', 11, 8, 9], 7: [24, 15, '1d8+6 slashing', 15, 12, 13], 11: [30, 20, '1d8+7 slashing', 21, 19, 18],
+                13: [32, 24, '1d8+8 slashing', 23, 21, 20], 15: [34, 26, '1d8+11 slashing', 26, 23, 25], 19: [40, 31, '1d8+12 slashing', 30, 27, 29] }
+            for (const [level, want] of Object.entries(rows)) {
+                const { block } = special((await summoner(lab, Number(level), 'Beast', {}, { ...boosts, transcendence: value('str') })).compiled)
+                lab.assert.deepEqual([block.ac, block.strikes[0].attack, block.strikes[0].damage, block.fortitude, block.reflex, block.will], want, `nível ${level}`)
+                lab.assert.equal(block.hp, undefined)
+            }
+        },
+    },
 ]
