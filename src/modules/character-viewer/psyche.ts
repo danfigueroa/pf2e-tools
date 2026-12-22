@@ -14,6 +14,7 @@ import { tr } from '../../i18n'
  * da MESA (campo `psyche`) e o Estupefato da ressaca é DERIVADO, nunca gravado
  * (mesma política do Desajeitado do Enlarge e do Titan Mauler).
  */
+import { hasSpecial } from '../../pathbuilder/specials'
 import type { BuildInfo } from '../../pathbuilder/types'
 import type { ConditionState } from './components/useConditions'
 import type { ConditionModifiers } from './conditions'
@@ -40,7 +41,7 @@ export const isPsycheEmpty = (s: PsycheStored) => s.phase === 'idle'
 
 /** Quem tem Unleash Psyche entre as características de classe. */
 export const hasUnleashPsyche = (build: BuildInfo): boolean =>
-    (build.specials ?? []).some((s) => s.toLowerCase() === 'unleash psyche')
+    hasSpecial(build, 'Unleash Psyche')
 
 /** O que viaja nos modificadores: a psique está liberada. */
 export interface PsycheEffect {

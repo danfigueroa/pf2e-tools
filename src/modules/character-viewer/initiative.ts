@@ -13,11 +13,11 @@
  * os três valem 2. O que a ficha não vê — o Scout's Warning de um aliado, ou o
  * Shadow Mark que penaliza o ALVO — o jogador soma no ajuste livre.
  */
+import { hasSpecial } from '../../pathbuilder/specials'
 import { parseFeatEntry, type BuildInfo } from '../../pathbuilder/types'
 
 const norm = (s: string) => s.trim().toLowerCase()
 const hasFeat = (b: BuildInfo, name: string) => (b.feats ?? []).some((f) => norm(parseFeatEntry(f).name) === norm(name))
-const hasSpecial = (b: BuildInfo, name: string) => (b.specials ?? []).some((s) => norm(s) === norm(name))
 
 export interface InitiativeBonus {
     /** Valor do bônus que vale (o maior; circunstância não empilha). */

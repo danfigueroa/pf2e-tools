@@ -8,6 +8,7 @@
  * mítico ou um chamado deixa rolar com ✦ (Mentir, Causar Impressão, Coletar Informações, Track, Repair, Craft, Coerce,
  * Earn Income…) entram com `actions: 0` e a duração em `time`, só para escolher o ✦. Não gastam ação.
  */
+import { hasSpecial } from '../../pathbuilder/specials'
 import { parseFeatEntry, type BuildInfo } from '../../pathbuilder/types'
 import type { Defense } from '../../dice/verdict'
 import type { MythicContext } from './mythicUse'
@@ -118,6 +119,6 @@ export function skillActionsFor(en: string, build?: BuildInfo): ReadonlyArray<Sk
     const list = all.filter((a) => !a.feat || has(a.feat))
     // Keen Recollection: Recall Knowledge com QUALQUER perícia (o assunto fora da sua especialidade),
     // e a destreinada soma o nível em vez de +0 (`investigator.ts`).
-    const keen = (build?.specials ?? []).some((n) => n.trim().toLowerCase() === 'keen recollection')
+    const keen = !!build && hasSpecial(build, 'Keen Recollection')
     return keen && !list.some((x) => x.id === 'recall') ? [...list, recall] : list
 }

@@ -18,12 +18,12 @@
  *
  * O app não conta a "uma vez por rodada": o chip vem desligado em todo Golpe e é do jogador.
  */
+import { hasSpecial } from '../../pathbuilder/specials'
 import { parseFeatEntry, type BuildInfo } from '../../pathbuilder/types'
 import type { WeaponTraits } from './strikes'
 import { tr } from '../../i18n'
 
 const norm = (s: string) => s.trim().toLowerCase()
-const hasSpecial = (b: BuildInfo, name: string) => (b.specials ?? []).some((s) => norm(s) === norm(name))
 const hasFeat = (b: BuildInfo, name: string) => (b.feats ?? []).some((f) => norm(parseFeatEntry(f).name) === norm(name))
 
 export const hasDeviseAStratagem = (b: BuildInfo) => hasSpecial(b, 'Devise a Stratagem')

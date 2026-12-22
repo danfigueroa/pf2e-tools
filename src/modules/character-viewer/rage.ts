@@ -25,6 +25,7 @@
  * Iniciativa lê a resistência e o Desajeitado daqui. Como o Enlarge, o
  * Desajeitado do Titan Mauler é DERIVADO, nunca gravado.
  */
+import { hasSpecial } from '../../pathbuilder/specials'
 import type { BuildInfo } from '../../pathbuilder/types'
 import type { ConditionState } from './components/useConditions'
 import type { AppliedMod, ConditionModifiers } from './conditions'
@@ -102,17 +103,11 @@ export interface RageSpec {
     quickTempered: boolean
 }
 
-const hasSpecial = (build: BuildInfo, name: string) =>
-    (build.specials ?? []).some((s) => String(s).trim().toLowerCase() === name.toLowerCase())
-
-/** O instinto Giant: "Giant" no Criador (o nome da opção na AON), "Giant Instinct" no Pathbuilder. */
-const hasGiantInstinct = (build: BuildInfo) => hasSpecial(build, 'Giant') || hasSpecial(build, 'Giant Instinct')
-
 /** `null` = não é uma ficha com Fúria. */
 export function rageSpec(build: BuildInfo): RageSpec | null {
     if (!hasSpecial(build, 'Rage')) return null
     const con = abilityMod(build.abilities.con)
-    const giant = hasGiantInstinct(build)
+    const giant = hasSpecial(build, 'Giant Instinct')
         ? GIANT_BARBARIANS.find((e) => e.character(build)) ?? null
         : null
 

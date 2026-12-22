@@ -19,6 +19,7 @@
  *
  * Quem não tem o talento do contexto não vê o botão. Onde dois valem, vence o mais específico.
  */
+import { hasSpecial } from '../../pathbuilder/specials'
 import { parseFeatEntry, type BuildInfo } from '../../pathbuilder/types'
 import { tr } from '../../i18n'
 import { isMythicCharacter } from './helpers'
@@ -40,7 +41,7 @@ const norm = (s: string) => s.trim().toLowerCase()
 function has(build: BuildInfo, name: string): boolean {
     const n = norm(name)
     return (build.feats ?? []).some((f) => norm(parseFeatEntry(f).name) === n)
-        || (build.specials ?? []).some((s) => norm(String(s)) === n)
+        || hasSpecial(build, name)
 }
 
 /** Em ordem de preferência: vale o primeiro que a ficha tiver. */

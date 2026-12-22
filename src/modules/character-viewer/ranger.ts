@@ -18,6 +18,7 @@
  * Quem tem o quê vem da ficha (`specials`/`feats`/`focus`), sem catálogo por
  * nome de personagem. O estado é da MESA (campo `ranger`), como a Fúria.
  */
+import { hasSpecial } from '../../pathbuilder/specials'
 import { parseFeatEntry, type BuildInfo } from '../../pathbuilder/types'
 import type { ConditionModifiers } from './conditions'
 
@@ -39,7 +40,6 @@ export function sanitizeRanger(raw: unknown): RangerStored {
 export const isRangerEmpty = (s: RangerStored) => !s.prey && !s.gravity
 
 const norm = (s: string) => s.trim().toLowerCase()
-const hasSpecial = (b: BuildInfo, name: string) => (b.specials ?? []).some((s) => norm(s) === norm(name))
 const hasFeat = (b: BuildInfo, name: string) => (b.feats ?? []).some((f) => norm(parseFeatEntry(f).name) === norm(name))
 
 export const hasHuntPrey = (b: BuildInfo) => hasSpecial(b, 'Hunt Prey')

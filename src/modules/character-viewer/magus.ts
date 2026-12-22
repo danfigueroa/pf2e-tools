@@ -20,6 +20,7 @@
  * descoberto pela ficha, sem catálogo por nome de personagem. O estado é da MESA
  * (campo `magus`), como a Fúria e a psique.
  */
+import { hasSpecial } from '../../pathbuilder/specials'
 import { parseFeatEntry, type BuildInfo } from '../../pathbuilder/types'
 import type { ConditionModifiers } from './conditions'
 import { mythicFeatsOf } from './mythicFeats'
@@ -60,7 +61,6 @@ export const isMagusEmpty = (s: MagusStored) => !s.cascade && !s.spent && !s.sum
 
 const norm = (s: string) => s.trim().toLowerCase()
 
-const hasSpecial = (build: BuildInfo, name: string) => (build.specials ?? []).some((s) => norm(s) === norm(name))
 const hasFeat = (build: BuildInfo, name: string) =>
     (build.feats ?? []).some((f) => norm(parseFeatEntry(f).name) === norm(name))
 
@@ -101,16 +101,32 @@ export function withLaughingShadow(mods: ConditionModifiers, build: BuildInfo, o
     return { ...mods, cascade: { ...mods.cascade, damage: laughingShadowDamage(build) } }
 }
 
+/** Magias estudiosas de cada estudo híbrido nos níveis 7, 11 e 13 (Impossible Magic pp. 12–15). */
+const STUDY_SPELLS: Record<string, [string, string, string]> = {
+    'Inexorable Iron': ['Enlarge', 'Earthbind', 'Planar Tether'],
+    'Laughing Shadow': ['Blur', 'Ghostly Weapon', 'Translocate'],
+    'Sparkling Targe': ['Resist Energy', 'Warding Aggression', 'Mountain Resilience'], // i18n-ok
+    'Starlit Span': ['Telekinetic Maneuver', 'Wall of Wind', 'Unfettered Movement'],
+    'Twisting Tree': ['Oaken Resilience', 'Slow', 'Flicker'],
+    'Twofold Tine': ['Blur', 'Gravity Well', 'Unfettered Movement'],
+    'Volatile Spark': ['Entangling Flora', 'Earthbind', 'Seal Fate'],
+}
+/** As de todo Magus, nos mesmos níveis (Impossible Magic pg. 9). */
+const COMMON_STUDIOUS = ['Gecko Grip', 'Haste', 'Fly']
+const STUDIOUS_LEVELS = [7, 11, 13]
+
 /**
  * Magia estudiosa (Studious Spell, nível 7): ao conjurá-la, a Arcane Cascade pode ser a PRÓXIMA ação, como
- * ação livre. O Pathbuilder lista cada uma em `specials` ("Studious Spell: Blur").
+ * ação livre. O Pathbuilder lista cada uma em `specials` ("Studious Spell: Blur"); a ficha do Criador só traz a
+ * característica, e a lista sai do nível e do estudo híbrido.
  */
 export function isStudiousSpell(build: BuildInfo, spellName: string): boolean {
     const target = norm(spellName)
-    return (build.specials ?? []).some((s) => {
-        const m = String(s).match(/^studious spell:\s*(.+)$/i)
-        return !!m && norm(m[1]) === target
-    })
+    if (hasSpecial(build, `Studious Spell: ${spellName}`)) return true
+    if (!hasSpecial(build, 'Studious Spells') && !hasSpecial(build, 'Studious Spell')) return false
+    const studies = Object.entries(STUDY_SPELLS).filter(([study]) => hasSpecial(build, study)).map(([, spells]) => spells)
+    return STUDIOUS_LEVELS.some((level, i) => build.level >= level
+        && [COMMON_STUDIOUS[i], ...studies.map((s) => s[i])].some((n) => norm(n) === target))
 }
 
 /** O que viaja nos modificadores: a postura está ligada. */

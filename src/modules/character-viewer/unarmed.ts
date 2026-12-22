@@ -1,3 +1,4 @@
+import { hasSpecial } from '../../pathbuilder/specials'
 import type { BuildInfo } from '../../pathbuilder/types'
 import { strikingDice } from '../../pathbuilder/weapon'
 import { abilityMod } from './helpers'
@@ -174,7 +175,6 @@ function collectGrants(build: BuildInfo): Grant[] {
     return grants
 }
 
-const hasSpecial = (b: BuildInfo, name: string) => (b.specials ?? []).some((s) => s.trim().toLowerCase() === name.toLowerCase())
 
 /**
  * Weapon Specialization (Player Core): dano a mais com armas e ataques desarmados em que o personagem é

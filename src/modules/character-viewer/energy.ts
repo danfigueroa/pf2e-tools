@@ -12,6 +12,7 @@
  * Escreve só a tradição de uma ficha, por NOME de característica
  * ("The Oscillating Wave" nas `specials`), como `rage.ts` e `customRunes.ts`.
  */
+import { hasSpecial } from '../../pathbuilder/specials'
 import type { BuildInfo } from '../../pathbuilder/types'
 import { baseSpellName } from './psiAmps'
 
@@ -31,7 +32,7 @@ export function sanitizeEnergy(raw: unknown): EnergyStored {
 export const isEnergyEmpty = (s: EnergyStored) => !s.last
 
 export const hasConservation = (build: BuildInfo): boolean =>
-    (build.specials ?? []).some((s) => s.toLowerCase() === 'the oscillating wave')
+    hasSpecial(build, 'The Oscillating Wave')
 
 /** As magias concedidas (1º ao 9º) e os psi cantrips padrão da Oscillating Wave. */
 const ELIGIBLE = new Set([

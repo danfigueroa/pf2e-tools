@@ -15,6 +15,7 @@
  * CD e a salvaguarda e deixa a rolagem dizer qual veneno entrou. Quem tem cada
  * coisa vem da ficha. Estado da MESA (campo `rogue`).
  */
+import { hasSpecial } from '../../pathbuilder/specials'
 import { parseFeatEntry, type BuildInfo } from '../../pathbuilder/types'
 import type { ItemTraits } from '../../services/itemTraits'
 import { tr } from '../../i18n'
@@ -57,7 +58,7 @@ export const isSimplePoison = (name: string | null) => name === SIMPLE_POISON
 
 const norm = (s: string) => s.trim().toLowerCase()
 export const hasPoisonWeapon = (b: BuildInfo) => (b.feats ?? []).some((f) => norm(parseFeatEntry(f).name) === 'poison weapon')
-export const hasDebilitatingStrike = (b: BuildInfo) => (b.specials ?? []).some((s) => norm(s) === 'debilitating strike')
+export const hasDebilitatingStrike = (b: BuildInfo) => hasSpecial(b, 'Debilitating Strike')
 
 /** Serve para Poison Weapon: veneno de contato ou de injeção. */
 export function isApplicablePoison(traits: ItemTraits | null | undefined): boolean {

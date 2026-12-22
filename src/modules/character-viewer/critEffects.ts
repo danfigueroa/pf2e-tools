@@ -13,6 +13,7 @@
 //   sai como aviso na nota, nunca como número inventado.
 // - Dano do crítico NÃO é dobrado: é somado por fora, como o deadly.
 
+import { hasSpecial } from '../../pathbuilder/specials'
 import type { DiceExpr } from '../../dice/roll'
 import { parseDiceExpr } from '../../dice/roll'
 import { tr } from '../../i18n'
@@ -148,16 +149,20 @@ export interface SpecContext {
     thrown: boolean
     agile: boolean
     finesse: boolean
+    /** Rank de proficiência do ataque (2 treinado … 8 lendário). */
+    rank?: number | null
 }
 
 export function specSourceFor(
     build: { class: string; specials: string[] },
     ctx: SpecContext,
 ): SpecSource | null {
-    const has = (name: string) => build.specials.some((x) => x.toLowerCase() === name.toLowerCase())
+    const has = (name: string) => hasSpecial(build, name)
     const cls = build.class.toLowerCase()
     const group = (ctx.group || '').toLowerCase()
-    if (cls === 'fighter' && group && build.specials.some((x) => x.toLowerCase() === group)) {
+    // Player Core pg. 136: vale em toda arma em que o Fighter é mestre. O Pathbuilder lista o grupo escolhido; a ficha do
+    // Criador não, mas o rank do ataque diz.
+    if (cls === 'fighter' && group && (has(group) || (has('Fighter Weapon Mastery') && (ctx.rank ?? 0) >= 6))) {
         return { kind: 'always', reason: `Fighter Weapon Mastery (${ctx.group})` }
     }
     if (cls === 'swashbuckler' && has('Weapon Expertise')) {

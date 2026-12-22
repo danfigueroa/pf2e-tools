@@ -2308,6 +2308,29 @@ function sizeEffectConditions(effect) {
 // src/modules/character-viewer/rage.ts
 init_define_import_meta_env();
 
+// src/pathbuilder/specials.ts
+init_define_import_meta_env();
+var norm2 = (s) => String(s ?? "").trim().toLowerCase();
+var ALIASES = {
+  "giant instinct": { className: "barbarian", specials: ["giant"] },
+  "hunter's edge: precision": { className: "ranger", specials: ["precision"] },
+  "debilitating strike": { specials: ["debilitating strikes"] },
+  // Player Core 2 pg. 100: On the Case dá Pursue a Lead e Clue In. Pg. 104: Empiricism dá Expeditious Inspection.
+  "pursue a lead": { specials: ["on the case"] },
+  "clue in": { specials: ["on the case"] },
+  "expeditious inspection": { className: "investigator", specials: ["empiricism", "empiricism methodology"] },
+  // Secrets of Magic pg. 30: vem do antecedente.
+  "wish for luck": { background: "genie-blessed" }
+};
+function hasSpecial(build, name) {
+  const wanted = norm2(name);
+  const owned = (build.specials ?? []).map(norm2);
+  if (owned.includes(wanted)) return true;
+  const alias = ALIASES[wanted];
+  if (!alias || alias.className && norm2(build.class) !== alias.className) return false;
+  return !!alias.specials?.some((s) => owned.includes(s)) || !!alias.background && norm2(build.background) === alias.background;
+}
+
 // src/modules/character-viewer/helpers.ts
 init_define_import_meta_env();
 
@@ -2554,12 +2577,10 @@ var GIANT_BARBARIANS = [
   // O Pathbuilder exporta "Brukuthur, The Barbarian Android".
   { character: nameStarts("brukuthur"), weapons: ["Greataxe"], energy: "fire" }
 ];
-var hasSpecial = (build, name) => (build.specials ?? []).some((s) => String(s).trim().toLowerCase() === name.toLowerCase());
-var hasGiantInstinct = (build) => hasSpecial(build, "Giant") || hasSpecial(build, "Giant Instinct");
 function rageSpec(build) {
   if (!hasSpecial(build, "Rage")) return null;
   const con = abilityMod(build.abilities.con);
-  const giant = hasGiantInstinct(build) ? GIANT_BARBARIANS.find((e) => e.character(build)) ?? null : null;
+  const giant = hasSpecial(build, "Giant Instinct") ? GIANT_BARBARIANS.find((e) => e.character(build)) ?? null : null;
   const titanDamage = hasSpecial(build, "Greater Weapon Specialization") ? 18 : build.level >= 7 ? 10 : 6;
   const resist = {};
   if (giant && hasSpecial(build, "Raging Resistance")) {
@@ -2973,8 +2994,8 @@ function perceptionCheck(build, mods) {
 
 // src/modules/character-viewer/fighter.ts
 init_define_import_meta_env();
-var norm2 = (s) => s.trim().toLowerCase();
-var hasFeat2 = (b, name) => (b.feats ?? []).some((f) => norm2(parseFeatEntry(f).name) === norm2(name));
+var norm3 = (s) => s.trim().toLowerCase();
+var hasFeat2 = (b, name) => (b.feats ?? []).some((f) => norm3(parseFeatEntry(f).name) === norm3(name));
 var hasQuickShieldBlock = (b) => hasFeat2(b, "Quick Shield Block");
 
 // src/modules/initiative-tracker/importCharacter.ts

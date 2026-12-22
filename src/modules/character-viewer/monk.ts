@@ -15,12 +15,12 @@
  *
  * O estado é só a postura (campo `uses`, marcada à mão: o app não vê o fim do encontro).
  */
+import { hasSpecial } from '../../pathbuilder/specials'
 import { parseFeatEntry, type BuildInfo } from '../../pathbuilder/types'
 import type { Strike } from './strikes'
 import { tr } from '../../i18n'
 
 const norm = (s: string) => s.trim().toLowerCase()
-const hasSpecial = (b: BuildInfo, name: string) => (b.specials ?? []).some((s) => norm(s) === norm(name))
 const hasFeat = (b: BuildInfo, name: string) => (b.feats ?? []).some((f) => norm(parseFeatEntry(f).name) === norm(name))
 
 /** Todas as magias de foco da ficha, de qualquer tradição e atributo. */

@@ -13,6 +13,7 @@
 // Investigador (que também é fortuna) os desliga. O d20 descartado vai em `check.discarded`, que as estatísticas
 // nunca leem.
 
+import { hasSpecial } from '../../pathbuilder/specials'
 import type { BuildInfo } from '../../pathbuilder/types'
 import type { TableRoll } from '../../dice/tableRoll'
 import { rollDie } from '../../dice/roll'
@@ -50,7 +51,7 @@ export function sureStrikeName(build: BuildInfo): string | null {
 }
 
 export const hasWishForLuck = (build: BuildInfo): boolean =>
-    (build.specials ?? []).some((s) => s.trim().toLowerCase() === WISH_FOR_LUCK_USE)
+    hasSpecial(build, WISH_FOR_LUCK)
 
 /** As fontes de fortuna que a ficha tem para esta rolagem. */
 export function fortuneSourcesFor(build: BuildInfo, ctx: FortuneContext): FortuneSource[] {

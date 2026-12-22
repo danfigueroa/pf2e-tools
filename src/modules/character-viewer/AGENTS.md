@@ -80,6 +80,13 @@ Rodam no `parseCharacterJson` **e** no restore da sessão.
 - `fixWeaponExports` (`WEAPON_EXPORT_FIXES`): a Zarroc Sheilvean do Nathaniel vem 1 abaixo; corrige **só se o número exportado
   for exatamente 1 abaixo da conta** (reexport certo não soma de novo).
 - `dropSizeSpecials`: tira os seis tamanhos de `specials` ("Medium" é a classe Medium na AON).
+- **Nomes de característica: pergunte só por `hasSpecial(build, 'Nome')`** (`src/pathbuilder/specials.ts`), nunca com
+  `specials.some(…)`: o Criador publica o nome da AON (`Giant`, `Precision`, `Debilitating Strikes`), o Pathbuilder usava
+  outro, e a comparação à mão desliga o recurso em silêncio. Nome novo que difere entre as origens, ou que vem dentro de
+  outro (Pursue a Lead, do On the Case), entra em `ALIASES`, com a classe quando o nome é curto. Depois rode o
+  `check-published-sheets`, que confere cada nome contra o catálogo.
+- O Fighter tem especialização crítica em toda arma em que é mestre (Player Core pg. 136): sai do rank do ataque, porque a
+  ficha do Criador não traz o grupo escolhido. As magias estudiosas do Magus saem do nível e do estudo híbrido (`magus.ts`).
 - `fixFocusPool`: pool = número de magias de foco, até 3 (truque de foco não conta). **Só reduz**; não toca no Psíquico.
 - `addItemResistances`: resistência de item vestido (Arachnid Harness: poison 2) em `build.resistances`.
 - O JSON do Nathaniel foi editado à mão: *Ring of Wizardry (Type I)* no lugar do Winder's Ring, +1 de Arcanismo em `mods`; os
@@ -298,8 +305,7 @@ O custo vem da **própria AON** (`actions`, `traits`, `trigger`, `frequency`, e 
   encerrar tira só o que a Fúria deu, `granted`; nova Fúria em 1 min não dá). +2 corpo a corpo, metade com ágil. Dano viaja
   como **regra** (`ConditionModifiers.rage` + `meleeBonusParts`), não número. Titan Mauler (`GIANT_BARBARIANS`, por nome):
   +6/+10/+18 com arma Grande e Desajeitado 1 **permanente enquanto a empunha** (derivado; decisão do usuário), interruptor
-  `titan`. O instinto vem como `Giant` (Criador) ou `Giant Instinct` (Pathbuilder): aceite os dois, senão somem o dano, o
-  Desajeitado e a resistência. Raging Resistance só para Giant catalogado. Fim por inconsciência/encontro não é automático.
+  `titan`. O instinto se pergunta por `hasSpecial` (ver "Nomes de característica"). Raging Resistance só para Giant catalogado. Fim por inconsciência/encontro não é automático.
 - **Magus** (`magus.ts`, `MagusBar`, campo `magus`): Arcane Cascade (+1/+2/+3 por especialização, tipo escolhido pelo
   jogador, só corpo a corpo, `planStrike` `key: 'arcane-cascade'`); Laughing Shadow (3/5/7 com o chip desprevenido).
   **Spellstrike** (`SpellstrikePanel`, `spellstrike.ts`): magias de **qualquer bloco** (inclui Mythic Magic, que gasta Ponto

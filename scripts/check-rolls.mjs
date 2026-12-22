@@ -331,6 +331,32 @@ const raging = (titan = true) => rage.withRage(NO_MODIFIERS, rage.activeRage({ a
 const flatOf = (strike, mods, o = {}) => strikes.planStrike(party.brukuthur, strike, mods, opts(o)).weapon.flat
 eq(flatOf(axeStrike, NO_MODIFIERS), axe.damageBonus, 'Sem Fúria o dano é o da ficha')
 eq(flatOf(axeStrike, raging()), axe.damageBonus + 10, 'Greataxe Grande em Fúria soma +10')
+// ── 3a. Nomes do Criador e do Pathbuilder ───────────────────────────────────
+// Os `specials` das fichas que o Criador publica (nomes da AON), contra o que as regras perguntam.
+{
+    const fortune = await import('../src/modules/character-viewer/fortune.ts')
+    const { hasSpecial } = await import('../src/pathbuilder/specials.ts')
+    const as = (b, specials, over = {}) => ({ ...b, ...over, specials })
+    const ceros = as(party.ceros, ['Hunt Prey', "Hunter's Edge", 'Ranger Weapon Expertise', 'Precision'])
+    ok(ranger.hasPrecisionEdge(ceros) && ranger.hasPrecisionEdge(party.ceros), 'Ceros: Precision nas duas origens')
+    eq(ranger.activeRanger({ prey: true, gravity: false }, ceros)?.precisionOnPrey, true, 'Ceros: precisão liga contra a presa')
+    ok(!hasSpecial(as(party.ghan, ['Precision']), "Hunter's Edge: Precision"), 'Precision em outra classe não é o limite do Ranger')
+    ok(rogue.hasDebilitatingStrike(as(party.eldarion, ['Debilitating Strikes'])), 'Eldarion: Debilitating Strikes')
+    const ghan = as(party.ghan, ['Fighter Weapon Mastery'])
+    const hammer = strikes.weaponStrike(ghan, party.ghan.weapons[0], { ...GEAR.Warhammer, group: 'Hammer' })
+    eq(hammer.spec?.source.kind, 'always', 'Ghan: especialização na arma em que é mestre, sem o grupo na lista')
+    const expert = { ...party.ghan.weapons[0], attack: party.ghan.weapons[0].attack - 2 }
+    eq(strikes.weaponStrike(ghan, expert, { ...GEAR.Warhammer, group: 'Sword' }).spec, null, 'Ghan: arma em que é só perito não tem especialização')
+    const miranda = as(load('miranda7'), ['Devise a Stratagem', 'On the Case', 'Strategic Strike', 'Empiricism'])
+    ok(investigator.hasPursueALead(miranda) && investigator.hasClueIn(miranda) && investigator.hasExpeditiousInspection(miranda), 'Miranda: Pursue a Lead, Clue In e Expeditious Inspection')
+    const loki = as(load('loki7'), ['Arcane Cascade', 'Studious Spells', 'Laughing Shadow'])
+    ok(fortune.hasWishForLuck(loki), 'Loki: Wish for Luck vem do antecedente')
+    ok(!fortune.hasWishForLuck({ ...loki, background: 'Artist' }), 'Outro antecedente não dá Wish for Luck')
+    ok(magus.isStudiousSpell(loki, 'Blur') && magus.isStudiousSpell(loki, 'Gecko Grip'), 'Loki: magias estudiosas do nível 7')
+    ok(!magus.isStudiousSpell(loki, 'Haste') && !magus.isStudiousSpell(loki, 'Resist Energy'), 'Loki: nem as do 11 nem as de outro estudo')
+    const nath = as(party.nathaniel, ['Studious Spells', 'Sparkling Targe'], { level: 11 })
+    ok(['Gecko Grip', 'Resist Energy', 'Haste', 'Warding Aggression'].every((n) => magus.isStudiousSpell(nath, n)), 'Nathaniel 11: as quatro magias estudiosas')
+}
 // Ficha publicada pelo Criador: o instinto vem como "Giant", sem o "Instinct" do Pathbuilder.
 {
     const built = { ...party.brukuthur, specials: party.brukuthur.specials.map((x) => (x === 'Giant Instinct' ? 'Giant' : x)) }

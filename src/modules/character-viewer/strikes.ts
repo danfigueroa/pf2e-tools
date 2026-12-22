@@ -216,7 +216,7 @@ export function weaponStrike(
     const die = (w.increasedDice ? stepUpDie(w.die) : w.die).toLowerCase().replace(/^d?/, '')
     const baseAbility = pathbuilderAbility(build, traits)
     const effect = specCritEffect(gear?.group, w.pot || 0)
-    const source = effect ? specSourceFor(build, { group: gear?.group, ...traits }) : null
+    const source = effect ? specSourceFor(build, { group: gear?.group, ...traits, rank: weaponRank(build, w, baseAbility) }) : null
     return {
         key: `w:${w.name}:${profileIndex}`,
         // O nome base ("Warhammer"), não o do Pathbuilder com as runas todas —
@@ -244,7 +244,7 @@ export function weaponStrike(
 export function unarmedStrike(build: BuildInfo, u: UnarmedAttack): Strike {
     const expr = parseDiceExpr(u.damage) ?? { groups: [{ count: 1, faces: 4 }], flat: 0 }
     const brawling = specCritEffect('Brawling', 0)
-    const brawlingSource = brawling ? specSourceFor(build, { group: 'Brawling', ranged: false, thrown: false, agile: u.agile, finesse: u.finesse }) : null
+    const brawlingSource = brawling ? specSourceFor(build, { group: 'Brawling', ranged: false, thrown: false, agile: u.agile, finesse: u.finesse, rank: build.proficiencies.unarmed ?? 0 }) : null
     return {
         key: `u:${u.en}`,
         name: u.name,
