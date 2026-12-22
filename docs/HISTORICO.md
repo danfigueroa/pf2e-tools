@@ -319,3 +319,4 @@ Cada lote ocupa dois painéis consecutivos em `public/spell-art`, começando pel
 - `32a202d6` amplia o catálogo compartilhado com os retratos 2501 a 2600 (Wands, Runes).
 - `274ea400` amplia o catálogo compartilhado com os retratos 2601 a 2700 (Runes).
 - `b0d1033a` amplia o catálogo compartilhado com os retratos 2701 a 2800 (Runes, Adjustments, Animals and Gear, Apex Items).
+- `d4ef1ec0` amplia o catálogo compartilhado com os retratos 2801 a 2900 (Apex Items, Artifacts).

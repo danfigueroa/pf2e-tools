@@ -41,3 +41,4 @@ O recorte inicial do catálogo importado dos Archives of Nethys tem 9.971 IDs. O
 - 26 · 2501–2600 · `32a202d6` · Wands, Runes.
 - 27 · 2601–2700 · `274ea400` · Runes.
 - 28 · 2701–2800 · `b0d1033a` · Runes, Adjustments, Animals and Gear, Apex Items.
+- 29 · 2801–2900 · `d4ef1ec0` · Apex Items, Artifacts.
