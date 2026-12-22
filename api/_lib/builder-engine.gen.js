@@ -2495,6 +2495,92 @@ var BLOODLINE_VARIABLE = {
   } }
 };
 var variableGiftNote = (entry2, effect) => !!BLOODLINE_VARIABLE[entry2.aon?.id ?? ""] && /^(cantrip|\d+(st|nd|rd|th)): (variable|see elemental influences)/i.test(effect.trim());
+var BLOODLINES = {
+  "bloodline-11": { tradition: "arcane", skills: ["arcana", "deception"] },
+  "bloodline-12": { tradition: "primal", skills: ["diplomacy", "nature"] },
+  "bloodline-13": { tradition: "divine", skills: ["intimidation", "religion"] },
+  "bloodline-14": { tradition: "occult", skills: ["occultism", "stealth"] },
+  "bloodline-15": { tradition: "primal", skills: ["diplomacy", "nature"] },
+  "bloodline-17": { tradition: "divine", skills: ["intimidation", "religion"] },
+  "bloodline-18": { tradition: "occult", skills: ["occultism", "performance"] },
+  "bloodline-19": { tradition: "occult", skills: ["intimidation", "occultism"] },
+  "bloodline-20": { tradition: "divine", skills: ["diplomacy", "religion"] },
+  "bloodline-21": { tradition: "divine", skills: ["intimidation", "religion"] },
+  "bloodline-22": { tradition: "divine", skills: ["deception", "religion"] },
+  "bloodline-23": { skills: ["intimidation"] },
+  "bloodline-24": { tradition: "primal", skills: ["intimidation", "nature"] },
+  "bloodline-25": { tradition: "primal", skills: ["deception", "nature"] },
+  "bloodline-26": { tradition: "occult", skills: ["deception", "occultism"] },
+  "bloodline-27": { tradition: "arcane", skills: ["arcana", "society"] },
+  "bloodline-28": { tradition: "divine", skills: ["intimidation", "religion"] },
+  "bloodline-29": { tradition: "divine", skills: ["intimidation", "religion"] }
+};
+var DRACONIC = "bloodline-23";
+var DRAGON_FLAG = "dragonBloodline";
+var DRAGON_BY_SKILL = { arcana: "arcane", religion: "divine", occultism: "occult", nature: "primal" };
+var dragonSlug = (value) => DRAGON_BY_SKILL[value] ?? value;
+function dragonOf(entry2, choices, slot) {
+  const raw = [`${slot}/choice:bloodline/choice:${DRAGON_FLAG}`, `awarded:${DRACONIC}/choice:${DRAGON_FLAG}`, `class-choice:bloodline/choice:${DRAGON_FLAG}`].map((key) => choices[key]).find((c) => c && "value" in c);
+  const rule = entry2.rules?.find((r) => r.key === "ChoiceSet" && r.flag === DRAGON_FLAG);
+  if (!raw || !("value" in raw) || !Array.isArray(rule?.choices)) return void 0;
+  return rule.choices.find((c) => c.value?.slug === dragonSlug(raw.value))?.value;
+}
+var bloodlineTradition = (entry2, choices, slot) => entry2.aon?.id === DRACONIC ? dragonOf(entry2, choices, slot)?.tradition : BLOODLINES[entry2.aon?.id ?? ""]?.tradition;
+function bloodlineSkills(entry2, choices, slot) {
+  const own = BLOODLINES[entry2?.aon?.id ?? ""]?.skills;
+  const dragon = own && entry2.aon.id === DRACONIC ? dragonOf(entry2, choices, slot) : void 0;
+  return dragon ? [...own, dragon.skill] : own;
+}
+function sorcererNotes(taken, own) {
+  const TEXT = {
+    "feat-6094": tr(
+      "a assinatura (ou a magia tempor\xE1ria) escolhida a cada dia n\xE3o entra no repert\xF3rio; anote-a \xE0 parte (Player Core 2 pg. 153).",
+      "the signature (or temporary) spell chosen each day is not added to the repertoire; note it separately (Player Core 2 pg. 153)."
+    ),
+    "feat-6096": tr(
+      "a magia oculta mental escolhida a cada dia n\xE3o entra no repert\xF3rio; anote-a \xE0 parte (Player Core 2 pg. 153).",
+      "the mental occult spell chosen each day is not added to the repertoire; note it separately (Player Core 2 pg. 153)."
+    ),
+    "feat-6095": tr(
+      "o espa\xE7o a mais do rank mais alto, s\xF3 para heal ou harm, n\xE3o entra nas vagas da aba Magias (Player Core 2 pg. 153).",
+      "the extra slot of your highest rank, only for heal or harm, is not in the Spells tab slot count (Player Core 2 pg. 153)."
+    ),
+    "feat-6097": tr(
+      "o espa\xE7o a mais do rank mais alto, s\xF3 para summon animal ou summon plant or fungus, n\xE3o entra nas vagas da aba Magias (Player Core 2 pg. 153).",
+      "the extra slot of your highest rank, only for summon animal or summon plant or fungus, is not in the Spells tab slot count (Player Core 2 pg. 153)."
+    ),
+    "feat-6122": tr(
+      "as at\xE9 tr\xEAs magias de dom da linhagem secund\xE1ria n\xE3o entram sozinhas no repert\xF3rio; anote-as no rank mais alto que conjura (Player Core 2 pg. 157).",
+      "the up to three gift spells of your secondary bloodline are not added to the repertoire; note them at the highest rank you can cast (Player Core 2 pg. 157)."
+    ),
+    "feat-1820": tr(
+      "as magias inatas de ancestralidade e heran\xE7a n\xE3o entram sozinhas no repert\xF3rio; elas tamb\xE9m saem pelos seus espa\xE7os (Advanced Player's Guide pg. 140).",
+      "innate spells from your ancestry and heritage are not added to the repertoire; you can also cast them with your slots (Advanced Player's Guide pg. 140)."
+    ),
+    "feat-1177": tr(
+      "a lista aceita as magias da sua divindade; escolha at\xE9 tr\xEAs (Gods & Magic pg. 104).",
+      "your list accepts your deity's spells; choose up to three (Gods & Magic pg. 104)."
+    )
+  };
+  return taken.flatMap(({ entry: entry2, ref }) => {
+    const text = TEXT[entry2.aon?.id ?? ""];
+    if (text) return [{ code: "UNSUPPORTED_EFFECT", ref, message: `${entry2.name}: ${text}` }];
+    if (entry2.type === "bloodline" && ref.endsWith("/choice:bloodline") && own.has(entry2.id)) return [{ code: "SAME_BLOODLINE", level: "warn", ref, message: tr(
+      `Crossblooded Evolution: ${entry2.name} j\xE1 \xE9 a sua linhagem; escolha outra (Player Core 2 pg. 154).`,
+      `Crossblooded Evolution: ${entry2.name} is already your bloodline; choose another (Player Core 2 pg. 154).`
+    ) }];
+    return [];
+  });
+}
+var GENIES = { jaathoom: "Djinni", jabali: "Shaitan", ifrit: "Efreeti", faydhaan: "Marid" };
+function bloodlineOptionNames(choices, bloodline) {
+  return [[DRACONIC, DRAGON_FLAG, "Draconic Exemplar"], ["bloodline-24", "elementalBloodline", "Elemental Influence"], ["bloodline-11", "genie", "Genie Type"]].flatMap(([id, flag, prefix]) => {
+    const raw = bloodline === id ? choices[`awarded:${id}/choice:${flag}`] : void 0;
+    if (!raw || !("value" in raw)) return [];
+    const value = dragonSlug(raw.value);
+    return [`${prefix}: ${GENIES[value] ?? value.charAt(0).toUpperCase() + value.slice(1)}`];
+  });
+}
 
 // src/modules/character-builder/engine/repeatableFeats.ts
 var REPEATABLE_FEATS = /* @__PURE__ */ new Set([
@@ -2727,6 +2813,7 @@ var INNATE_SUPPLEMENT = {
 var innateGrants = (entry2) => INNATE_SUPPLEMENT[entry2.aon?.id ?? ""] ?? (entry2.innate?.length ? entry2.innate : void 0);
 
 // src/modules/character-builder/engine/prereqs.ts
+var TRADITION_SKILL = { arcane: "arcana", primal: "nature", occult: "occultism", divine: "religion" };
 var SUBCLASS_WORDS = /^(.+?) (instinct|order|muse|mystery|patron|racket|bloodline|doctrine|style|way|methodology|school|cause|innovation|implement|research field|hunter['’]s edge|edge|conscious mind|subconscious mind|ikon|lesson|practice|hybrid study)$/;
 var RENAMED = { "attack of opportunity": "reactive strike" };
 var ORDER_ALSO = { cultivation: ["leaf"], spore: ["leaf"], untamed: ["wild"], wild: ["untamed"] };
@@ -2890,6 +2977,13 @@ function evalOne(raw, ctx) {
   if (/^(the )?ability to cast spells from spell slots$/.test(lower2) && ctx.casting?.slots) return { text, result: "ok" };
   if (/^you have a spellcasting class feature$/.test(lower2) && ctx.casting?.classFeature) return { text, result: "ok" };
   if (/^(the )?ability to cast focus spells$/.test(lower2) && ctx.focusPool) return { text, result: "ok" };
+  if (lower2 === "bloodline spell" && ctx.bloodline?.own) return { text, result: "ok" };
+  const grants = /^bloodline that grants (arcane|divine|occult|primal) spells$/.exec(lower2);
+  if (grants && ctx.bloodline?.tradition) return ctx.bloodline.tradition === grants[1] ? { text, result: "ok" } : { text, result: "fail", reason: tr(`precisa de ${text}`, `needs ${text}`) };
+  const tradition = /^(arcane|divine|occult|primal) spells$/.exec(lower2);
+  if (tradition && ctx.traditions?.includes(tradition[1])) return { text, result: "ok" };
+  const known = /^_(.+)_ in your spell repertoire$/.exec(lower2);
+  if (known && ctx.repertoire?.has(known[1])) return { text, result: "ok" };
   const heritage = /^(.+?) (heritage|ancestry)$/.exec(lower2);
   if (heritage) {
     const name = heritage[1];
@@ -2918,7 +3012,12 @@ function evalOne(raw, ctx) {
 function evaluatePrereqs(text, ctx) {
   if (!text?.trim()) return { result: "ok", parts: [] };
   const own = (p) => /^\[(\w+)\]\s*(.+)$/.exec(p);
-  const all = splitParts(text);
+  const skill = TRADITION_SKILL[ctx.bloodline?.tradition ?? ""];
+  const plain = text.replace(
+    /((?:expert|master|legendary) in )(Arcana, Nature, Occultism, or Religion), depending on bloodline/i,
+    (_, rank, all2) => rank + (skill ? skill.charAt(0).toUpperCase() + skill.slice(1) : all2)
+  );
+  const all = splitParts(plain);
   const mine = all.some((p) => own(p)?.[1] === ctx.className);
   const parts = all.filter((p) => !mine || !own(p) || own(p)[1] === ctx.className).map((p) => evalOne(mine ? own(p)?.[2] ?? p : p, ctx));
   const result = parts.some((p) => p.result === "fail") ? "fail" : parts.some((p) => p.result === "unknown") ? "unknown" : "ok";
@@ -3115,8 +3214,19 @@ function parseFilter(filter) {
   return out;
 }
 var ADVANCED_FEAT = /^you gain (?:an?|one) ([a-z]+) feat\.?$/i;
+var ANY_SKILL = [
+  { key: "ChoiceSet", flag: "skill", choices: { config: "skills" } },
+  { key: "ActiveEffectLike", mode: "upgrade", path: "system.skills.{item|flags.system.rulesSelections.skill}.rank", value: 1 }
+];
+var FEAT_SUPPLEMENT = {
+  // Arcane Evolution e Occult Evolution (Player Core 2 pg. 153): "You become trained in one skill of your choice".
+  "feat-6094": ANY_SKILL,
+  "feat-6096": ANY_SKILL,
+  // Soulsight (Player Core pg. 105): "spiritsense as an imprecise sense with a range of 60 feet".
+  "feat-4609": [{ key: "Sense", selector: "spiritsense", range: 60 }]
+};
 function rulesOf(entry2, level) {
-  const rules = entry2.rules ?? [];
+  const rules = [...entry2.rules ?? [], ...FEAT_SUPPLEMENT[entry2.aon?.id ?? ""] ?? []];
   const className = rules.length || !entry2.feat?.archetype?.length ? void 0 : ADVANCED_FEAT.exec((entry2.summary ?? "").trim())?.[1];
   if (!className) return rules;
   return [{ key: "ChoiceSet", flag: "advancedFeat", choices: {
@@ -3187,7 +3297,7 @@ function compileFeats(state, slots, rules, ctx, warnings) {
         continue;
       }
       if (rule.situational) continue;
-      if (limited && !(rule.key === "ActiveEffectLike" && typeof rule.path === "string" && /^system\.skills\./.test(rule.path))) continue;
+      if (limited && !(rule.key === "ChoiceSet" && rule.flag === DRAGON_FLAG) && !(rule.key === "ActiveEffectLike" && typeof rule.path === "string" && /^system\.skills\./.test(rule.path))) continue;
       if (rule.key === "ChoiceSet" && typeof rule.flag !== "string" && typeof rule.rollOption === "string" && itemOrigins(entry2).has(rule.rollOption)) {
         if (!siblingPredicateHolds(rule.predicate, entry2, slot)) continue;
         const key = choiceKey(slot, rule.rollOption);
@@ -3258,12 +3368,14 @@ function compileFeats(state, slots, rules, ctx, warnings) {
         let chosen = raw && ("value" in raw ? raw.value : "id" in raw ? raw.id : void 0);
         const child = { key, parent: slot, label: `${entry2.name}: ${tr("escolha", "choice")}`, level: slotLevel, kind: "value", chosen };
         const skillOf = (c) => c.value && typeof c.value === "object" && typeof c.value.skill === "string" ? c.value.skill : void 0;
-        if (Array.isArray(rule.choices) && rule.choices.length && rule.choices.every((c) => skillOf(c) && SKILL_KEYS.includes(skillOf(c)))) {
+        const dragon = rule.flag === DRAGON_FLAG;
+        if (dragon && chosen) chosen = child.chosen = dragonSlug(chosen);
+        if (!dragon && Array.isArray(rule.choices) && rule.choices.length && rule.choices.every((c) => skillOf(c) && SKILL_KEYS.includes(skillOf(c)))) {
           child.kind = "skill";
           child.options = [...new Set(rule.choices.map((c) => skillOf(c)))].map((v) => ({ value: v, label: v }));
         } else if (Array.isArray(rule.choices)) {
           const valueOf4 = (c) => typeof c.value === "string" ? c.value : c.value && typeof c.value === "object" && typeof c.value.slug === "string" ? c.value.slug : void 0;
-          child.options = rule.choices.filter((c) => valueOf4(c)).map((c) => ({ value: valueOf4(c), label: typeof c.label === "string" && typeof c.value === "string" ? c.label : valueOf4(c) }));
+          child.options = rule.choices.filter((c, i, all) => valueOf4(c) && (!dragon || all.findIndex((x) => valueOf4(x) === valueOf4(c)) === i)).map((c) => ({ value: valueOf4(c), label: typeof c.label === "string" && typeof c.value === "string" ? c.label : valueOf4(c) }));
         } else if (rule.choices && typeof rule.choices === "object") {
           const spec = rule.choices;
           if (spec.config === "skills") {
@@ -6268,7 +6380,8 @@ var TRADITION_LIST = {
 function knownSpells(cls, type, tradition, perDay, level, source) {
   const slug = cls.name.toLowerCase();
   if (type === "spontaneous") {
-    return { kind: "repertoire", name: tr("Repert\xF3rio", "Repertoire"), source: source ?? "", perRank: [...perDay], note: REPERTOIRE_NOTE[slug] };
+    const perRank = perDay.map((n, rank) => rank === 10 && n > 0 ? 2 : n);
+    return { kind: "repertoire", name: tr("Repert\xF3rio", "Repertoire"), source: source ?? "", perRank, note: REPERTOIRE_NOTE[slug] };
   }
   const book = BOOKS[slug];
   if (book) return { kind: "book", name: book.name, source: book.source, cantrips: book.cantrips, spells: book.spells + 2 * Math.max(0, level - 1), note: book.note };
@@ -6414,16 +6527,6 @@ var TRADITIONS = ["arcane", "divine", "occult", "primal"];
 var SKILL_TRADITION = { arcana: "arcane", nature: "primal", occultism: "occult", religion: "divine" };
 var SPELLBOOK_CLASSES = /* @__PURE__ */ new Set(["wizard", "magus"]);
 var SUBCLASS_TRADITION = {
-  "bloodline-19": "occult",
-  "bloodline-20": "divine",
-  "bloodline-21": "divine",
-  "bloodline-22": "divine",
-  "bloodline-24": "primal",
-  "bloodline-25": "primal",
-  "bloodline-26": "occult",
-  "bloodline-27": "arcane",
-  "bloodline-28": "divine",
-  "bloodline-29": "divine",
   "eidolon-13": "primal",
   "eidolon-14": "occult",
   "eidolon-15": "divine",
@@ -6446,17 +6549,7 @@ function subclassTradition(entry2, state, slot) {
     const chosen = state.companions?.find((c) => c.kind === "eidolon")?.choices.tradition;
     if (chosen && "value" in chosen && TRADITIONS.includes(chosen.value)) return chosen.value;
   }
-  if (id === "bloodline-23") {
-    const rule = entry2.rules?.find((r) => r.key === "ChoiceSet" && r.flag === "dragonBloodline");
-    const raw = state.choices[slot ? `${slot}/choice:dragonBloodline` : "class-choice:bloodline/choice:dragonBloodline"];
-    if (raw && "value" in raw && Array.isArray(rule?.choices)) {
-      const values = rule.choices.flatMap((c) => c && typeof c === "object" && "value" in c ? [c.value] : []);
-      const matched = values.find((v) => v && typeof v === "object" && "slug" in v && v.slug === raw.value);
-      if (matched && typeof matched === "object" && "tradition" in matched && TRADITIONS.includes(matched.tradition)) {
-        return matched.tradition;
-      }
-    }
-  }
+  if (entry2.type === "bloodline") return bloodlineTradition(entry2, state.choices, slot);
   const alias = entry2.rules?.find((r) => r.path === "system.proficiencies.aliases.witch")?.value;
   if (TRADITIONS.includes(alias)) return alias;
   return SUBCLASS_TRADITION[id];
@@ -6489,6 +6582,8 @@ var FEAT_SLOTS = {
   // Perfection (Player Core 2 pp. 143 e 157), Mind over Matter (Dark Archive Remastered pg. 29), Mortem Ultimatum (Impossible Magic pg. 41).
   ...Object.fromEntries([212, 4638, 309, 4706, 353, 4765, 1591, 5022, 662, 5053, 1510, 6087, 631, 6125, 3695, 8349, 9165].map((n) => [`feat-${n}`, [10, 1]]))
 };
+var REPERTOIRE_PER_RANK = /* @__PURE__ */ new Set(["feat-6119"]);
+var SIGNATURE_EXTRA = { "feat-6109": { count: 2, maxRank: 3 } };
 function deitySpells(names, byName, ref, warnings) {
   const legacyRefs = { Charm: "spell:spell-1463", Enthrall: "spell:spell-1516", Mislead: "spell:spell-1605" };
   return (names ?? []).flatMap((name) => {
@@ -6525,7 +6620,7 @@ function compileCasters(state, cls, ctx, pending, warnings, used) {
     const raw = state.choices[key];
     const chosen = raw && "value" in raw && TRADITIONS.includes(raw.value) ? raw.value : null;
     if (chosen && (!options.length || options.includes(chosen))) tradition = chosen;
-    else pending.push({ key, label: tr("Tradi\xE7\xE3o das magias (pela subclasse)", "Spell tradition (from the subclass)"), level: 1, missing: 1 });
+    else if (!subclasses.some((e) => e.aon?.id === DRACONIC)) pending.push({ key, label: tr("Tradi\xE7\xE3o das magias (pela subclasse)", "Spell tradition (from the subclass)"), level: 1, missing: 1 });
   }
   used.add("spell-tradition");
   const attribute = casting.attribute ?? ctx.keyAttribute ?? "int";
@@ -6625,6 +6720,9 @@ function compileCasters(state, cls, ctx, pending, warnings, used) {
   if (slug === "cleric") {
     accessible.push(...deitySpells(ctx.deity?.deity?.clericSpells, ctx.spellByName, "spells:class", warnings));
   }
+  if (slug === "sorcerer" && (ctx.taken ?? []).some((e) => e.aon?.id === "feat-1177")) {
+    accessible.push(...deitySpells(ctx.deity?.deity?.clericSpells, ctx.spellByName, "spells:class", warnings));
+  }
   const added = (ctx.taken ?? []).filter((e) => LIST_ADDITIONS[e.aon?.id ?? ""] && e.traits?.includes(cls.name));
   accessible.push(...added.flatMap((e) => LIST_ADDITIONS[e.aon.id]));
   if (restricted) for (const [r, count] of restricted.perDay.entries()) perDay[r] += count;
@@ -6633,6 +6731,9 @@ function compileCasters(state, cls, ctx, pending, warnings, used) {
     if (rank === void 0 || !extra || !perDay[rank]) continue;
     perDay[rank] += extra;
     if (rank === 0 && known?.perRank) known.perRank[0] += extra;
+  }
+  if (known?.perRank && (ctx.taken ?? []).some((e) => REPERTOIRE_PER_RANK.has(e.aon?.id ?? ""))) {
+    for (const [rank, n] of perDay.entries()) if (rank > 0 && n > 0) known.perRank[rank] = (known.perRank[rank] ?? 0) + 1;
   }
   const bonus = state.spellcasting?.class?.bonusSlots ?? {};
   for (const [rank, extra] of Object.entries(bonus)) perDay[Number(rank)] = (perDay[Number(rank)] ?? 0) + extra;
@@ -6660,6 +6761,7 @@ function compileCasters(state, cls, ctx, pending, warnings, used) {
   const signatureLevel = signatureFeature?.level ?? 3;
   if (caster.type === "spontaneous" && ctx.level >= signatureLevel) {
     caster.signatureRanks = castableRanks(caster);
+    caster.signatureExtra = (ctx.taken ?? []).map((e) => SIGNATURE_EXTRA[e.aon?.id ?? ""]).find(Boolean);
     resolveSignatures(caster, state, ctx.spells, warnings, /unlimited signature/i.test(signatureFeature?.name ?? ""));
   }
   const font = battle ? battleFont(caster, ctx.level, warnings) : slug === "cleric" ? divineFont(caster, state, ctx.deity, ctx.level, ctx.taken ?? [], ctx.spells, pending, warnings, used) : void 0;
@@ -6726,7 +6828,10 @@ function resolveSignatures(caster, state, spells, warnings, unlimited = false) {
   caster.signatures = [];
   const used = /* @__PURE__ */ new Set();
   for (const id of new Set(ids)) {
-    const learned = [...rankMap].find(([rank, list]) => list.includes(id) && (caster.signatureCount !== void 0 || unlimited || !used.has(rank)))?.[0];
+    const entry2 = spells?.(id);
+    const own = [...rankMap].find(([rank, list]) => list.includes(id) && (caster.signatureCount !== void 0 || unlimited || !used.has(rank)))?.[0];
+    const spare = own === void 0 && caster.signatureExtra && caster.signatures.filter((s) => s.extra).length < caster.signatureExtra.count ? [...rankMap].find(([rank, list]) => list.includes(id) && (entry2?.spell?.rank ?? entry2?.level ?? rank) <= caster.signatureExtra.maxRank)?.[0] : void 0;
+    const learned = own ?? spare;
     const max = caster.signatureCount ?? Infinity;
     if (!learned || caster.signatures.length >= max) {
       warnings.push({ code: "SIGNATURE_INVALID", level: "warn", ref: `spells:${caster.key}:signature`, message: tr(
@@ -6736,8 +6841,7 @@ function resolveSignatures(caster, state, spells, warnings, unlimited = false) {
       continue;
     }
     used.add(learned);
-    const entry2 = spells?.(id);
-    caster.signatures.push({ id, learnedRank: learned, ranks: castableRanks(caster).filter((r) => r >= (entry2?.spell?.rank ?? entry2?.level ?? learned)) });
+    caster.signatures.push({ id, learnedRank: learned, ranks: castableRanks(caster).filter((r) => r >= (entry2?.spell?.rank ?? entry2?.level ?? learned)), ...own === void 0 ? { extra: true } : {} });
   }
 }
 function battleHarbingerSlots(level) {
@@ -6955,6 +7059,8 @@ function checkSpellChoices(state, casters, spells, pending, warnings, level = 1)
         level,
         missing: 1
       });
+      const spare = (caster.signatureExtra?.count ?? 0) - (caster.signatures?.filter((s) => s.extra).length ?? 0);
+      if (spare > 0) pending.push({ key: `spells:${caster.key}:signature:extra`, label: tr("Assinaturas extras", "Extra signature spells"), level, missing: spare });
     }
     const counts = bookCounts(caster, choices, spells);
     if (counts && caster.known) {
@@ -7129,7 +7235,7 @@ function compileArchetypeCasters(state, taken, ctx, pending, warnings, used) {
       if (!tradition) {
         const raw = state.choices[choiceKey2];
         if (raw && "value" in raw && TRADITIONS.includes(raw.value)) tradition = raw.value;
-        else pending.push({ key: choiceKey2, label: tr(`Tradi\xE7\xE3o do arqu\xE9tipo ${cls}`, `${cls} archetype tradition`), level: 1, missing: 1 });
+        else if (subclass?.aon?.id !== DRACONIC) pending.push({ key: choiceKey2, label: tr(`Tradi\xE7\xE3o do arqu\xE9tipo ${cls}`, `${cls} archetype tradition`), level: 1, missing: 1 });
       }
     }
     let attribute;
@@ -8231,6 +8337,11 @@ function compileBuild(input, baseCtx) {
   compiled.pending.sort((a, b) => a.level - b.level);
   return { ...compiled, ...companionConfig, featEligibility };
 }
+function bloodlineOf(casters) {
+  const own = casters.find((c) => c.key === "class" && c.name === "Sorcerer");
+  const caster = own ?? casters.find((c) => c.key === "archetype:sorcerer");
+  return caster && { tradition: caster.tradition, own: !!own };
+}
 function compileSnapshot(state, baseCtx) {
   const ctx = { ...baseCtx, rules: withCustom(baseCtx.rules, state) };
   const { rules } = ctx;
@@ -8538,6 +8649,8 @@ function compileSnapshot(state, baseCtx) {
       const choices = { tradition: state.choices["spell-tradition"], ...companion?.choices };
       return eidolonGrantedSkills(entry2.id, choices, entry2.name).map((skill) => ({ ref: `skill:${skill}`, source: entry2.name }));
     }
+    const blood = bloodlineSkills(entry2, state.choices);
+    if (blood) return blood.map((skill) => ({ ref: `skill:${skill}`, source: entry2.name }));
     const fixed = subclassSkill(entry2);
     if (fixed) return [{ ref: `skill:${fixed}`, source: entry2.name }];
     return (entry2?.rules ?? []).flatMap((r2) => {
@@ -8612,23 +8725,26 @@ function compileSnapshot(state, baseCtx) {
       return { key, level: at, entry: c2 && "id" in c2 ? rules.get(c2.id) : void 0 };
     }),
     // A ordem que a Druid Dedication escolhe (filha do slot) treina a perícia dela. A de Order Explorer não: "You don't
-    // gain any of the other benefits of the order you chose" (Player Core pg. 129).
+    // gain any of the other benefits of the order you chose" (Player Core pg. 129). A linhagem também só treina pela Sorcerer
+    // Dedication: o Crossblooded Evolution dá apenas a blood magic.
     ...slots.flatMap(({ key, level: at }) => Object.entries(state.choices).flatMap(([k, c2]) => {
       const e = k.startsWith(`${key}/choice:`) && "id" in c2 ? rules.get(c2.id) : void 0;
       const parent = state.choices[k.slice(0, k.lastIndexOf("/choice:"))];
       const dedication = parent && "id" in parent && rules.get(parent.id)?.traits?.some((t) => /^dedication$/i.test(t));
-      return e && dedication && subclassSkill(e) ? [{ key: k, level: at, entry: e }] : [];
+      return e && dedication && (subclassSkill(e) || bloodlineSkills(e, state.choices, key)) ? [{ key: k, level: at, entry: e }] : [];
     }))
   ];
   const featTrained = sources.flatMap(({ key, level: at, entry: entry2 }) => {
     if (at > level || !entry2) return [];
     const featLore = entry2 ? featLoreGrant(entry2) : void 0;
     if (featLore) return [{ ref: "", level: at, source: entry2.name, loreKey: `${key}/choice:lore`, increases: featLore.increases }];
+    const blood = bloodlineSkills(entry2, state.choices, key.split("/")[0]);
+    if (blood) return blood.map((skill) => ({ ref: `skill:${skill}`, level: at, source: entry2.name, swapKey: `${key}/choice:swap-${skill}` }));
     const order = subclassSkill(entry2);
     if (order) return [{ ref: `skill:${order}`, level: at, source: entry2.name, swapKey: `${key}/choice:swap-${order}` }];
     const deitySkill = DEITY_DEDICATIONS.has(entry2.id) ? deity?.deity?.skill ?? customDeity?.skill : void 0;
     const fromDeity = deitySkill ? [{ ref: `skill:${deitySkill}`, level: at, source: entry2.name, swapKey: `${key}/choice:swap-${deitySkill}` }] : [];
-    return fromDeity.concat((entry2?.rules ?? []).flatMap((r2) => {
+    return fromDeity.concat(rulesOf(entry2, level).flatMap((r2) => {
       if (r2.key !== "ActiveEffectLike" || r2.mode !== "upgrade" || r2.predicate || r2.situational || typeof r2.path !== "string") return [];
       const paired = /^system\.skills\.\{item\|flags\.system\.rulesSelections\.([A-Za-z]+)\.skill\}\.rank$/.exec(r2.path)?.[1];
       if (paired && r2.value === `{item|flags.system.rulesSelections.${paired}.rank}`) {
@@ -8787,6 +8903,7 @@ function compileSnapshot(state, baseCtx) {
   if (cls?.name === "Wizard") for (const n of wizardNotes(feats.taken.filter((t) => !t.limited).map((t) => ({ entry: t.entry, ref: t.slot })), level)) {
     warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ...n });
   }
+  for (const n of sorcererNotes(feats.taken.map((t) => ({ entry: t.entry, ref: t.slot })), subclassIds)) warnings.push({ level: "info", ...n });
   if (archetypeId === RUNELORD) {
     warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref: CLASS_ARCHETYPE, message: tr(
       "Runelord: o v\xEDnculo arcano \xE9 uma polearm ou spear, e a personal rune (cajado com as magias do pecado) n\xE3o entra nas magias; anote \xE0 parte.",
@@ -9099,7 +9216,8 @@ function compileSnapshot(state, baseCtx) {
     ...classChoices.flatMap((slot) => slot.chosen && slot.type !== "apparition" && !(archetypeId === SENESCHAL && slot.type === "patron") ? [{ aon: slot.chosen.split(":")[1], name: rules.get(slot.chosen)?.name ?? slot.chosen, level: slot.level, subclass: true }] : []),
     // A subclasse da dedicação multiclasse e a ordem de Order Explorer não dão magia sozinhas (vão no contexto abaixo), e
     // o Domain Initiate de quem tem lista própria de domínios já conta pelo talento que o concede.
-    ...feats.taken.filter((t) => t.entry.type !== "apparition" && t.entry.type !== "conscious-mind" && t.entry.type !== "druidic-order" && !t.limited && !(t.slot.endsWith("/grant:feat-4644") && feats.taken.some((p2) => t.slot.startsWith(`${p2.slot}/`) && OWN_DOMAIN_LIST.has(p2.entry.aon?.id ?? ""))) && !(archetypeId === SENESCHAL && t.entry.type === "patron")).map((t) => ({ aon: t.entry.aon?.id, name: t.entry.name, level: t.level }))
+    // A linhagem do Crossblooded Evolution dá só a blood magic (Player Core 2 pg. 154).
+    ...feats.taken.filter((t) => !(t.entry.type === "bloodline" && t.kind === "child") && t.entry.type !== "apparition" && t.entry.type !== "conscious-mind" && t.entry.type !== "druidic-order" && !t.limited && !(t.slot.endsWith("/grant:feat-4644") && feats.taken.some((p2) => t.slot.startsWith(`${p2.slot}/`) && OWN_DOMAIN_LIST.has(p2.entry.aon?.id ?? ""))) && !(archetypeId === SENESCHAL && t.entry.type === "patron")).map((t) => ({ aon: t.entry.aon?.id, name: t.entry.name, level: t.level }))
   ];
   const grants = focusGrants(
     state,
@@ -9316,6 +9434,9 @@ function compileSnapshot(state, baseCtx) {
       featTraits: new Set(feats.taken.flatMap((t) => (t.entry.traits ?? []).map((x) => x.toLowerCase()))),
       proficiency: { ...proficiency.attacks, ...proficiency.defenses },
       casting: { any: casters.length > 0, slots: casters.some((x) => x.perDay.slice(1).some((n) => n > 0)), classFeature: casters.some((x) => x.key === "class") },
+      traditions: casters.flatMap((x) => x.tradition ?? []),
+      repertoire: new Set(casters.filter((x) => x.type === "spontaneous").flatMap((x) => [...Object.values(state.spellcasting[x.key]?.repertoire ?? {}).flat(), ...(x.granted ?? []).map((g) => g.id)]).flatMap((id) => rules.get(id)?.name.toLowerCase() ?? [])),
+      bloodline: bloodlineOf(casters),
       senses: [...ancestry?.ancestry?.senses ?? [], ...heritage?.ancestry?.senses ?? [], ...feats.mods.senses]
     },
     ancestryTraits,
@@ -9427,6 +9548,7 @@ function exportBuild(state, compiled, ctx) {
       const option = f.options.find((o) => o.value === f.chosen);
       return f.prefix ? `${f.prefix}: ${option.name}` : option.name;
     }),
+    ...bloodlineOptionNames(state.choices, rules.get(compiled.classChoices.find((c) => c.type === "bloodline")?.chosen)?.aon?.id),
     ...compiled.taken.flatMap((t) => {
       const asked = t.limited ? void 0 : featOptions(t.entry.aon?.id, state.choices, rules, t.slot);
       const raw = asked && state.choices[`${t.slot}/choice:${asked.flag}`];
