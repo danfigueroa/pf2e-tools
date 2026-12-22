@@ -32,15 +32,15 @@ const DAMAGE_LABEL: Record<string, string> = {
 /** "Force if your eidolon has the arcane trait, spirit if divine, or mental if occult" (Dragon Breath, Impossible Magic pg. 75). */
 const BREATH_BY_TRADITION: Record<string, string> = { arcane: 'force', divine: 'spirit', occult: 'mental' }
 /** Tipos das defesas do bloco que não são de dano. */
-const DEFENSE_LABEL: Record<string, [pt: string, en: string]> = {
-    physical: ['físico', 'physical'], critical: ['acertos críticos', 'critical hits'], precision: ['precisão', 'precision'], water: ['água', 'water'], area: ['dano em área', 'area damage'],
-    acid: ['ácido', 'acid'], cold: ['frio', 'cold'], electricity: ['eletricidade', 'electricity'], fire: ['fogo', 'fire'],
+const DEFENSE_LABEL: Record<string, string> = {
+    physical: tr('Físico', 'Physical'), critical: tr('Acertos críticos', 'Critical hits'), precision: tr('Precisão', 'Precision'),
+    water: tr('Água', 'Water'), area: tr('Dano em área', 'Area damage'),
 }
-/** Uma linha só com as resistências ou as fraquezas, no texto canônico em inglês e na tradução. */
-function defenseLine(pt: string, en: string, values: Map<string, number>): string[] {
-    if (!values.size) return []
-    const list = (side: 0 | 1) => [...values].map(([type, n]) => `${DEFENSE_LABEL[type][side]} ${n}`).join(', ')
-    return [tr(`${pt}: ${list(0)}.`, `${en}: ${list(1)}.`)]
+/** Os tipos com o valor, no texto canônico e na tradução; `null` sem nenhum. */
+function defenseList(values: Map<string, number>): { pt: string; en: string } | null {
+    if (!values.size) return null
+    const list = (side: (en: string) => string) => [...values].map(([type, n]) => `${side(DEFENSE_LABEL[type] ?? DAMAGE_LABEL[type]).toLowerCase()} ${n}`).join(', ')
+    return { pt: list(ptLabel), en: list((en) => en) }
 }
 
 const primaryProfiles: Record<string, { die: number; traits: string[] }> = {
@@ -270,7 +270,9 @@ export function compileEidolon(input: EidolonInput): { block?: CompanionBlock; o
     if (hasInitial && id === 13) weaknesses.set('area', level)
     for (const type of [energy, dualEnergy]) if (type) resist(type, has('Energy Resistance') ? level : half)
     if (has('Resilient Shell')) resist('physical', level >= 17 ? 6 : 5)
-    features.push(...defenseLine('Resistências', 'Resistances', resistances), ...defenseLine('Fraquezas', 'Weaknesses', weaknesses))
+    const resisted = defenseList(resistances), weak = defenseList(weaknesses)
+    if (resisted) features.push(tr(`Resistências: ${resisted.pt}.`, `Resistances: ${resisted.en}.`))
+    if (weak) features.push(tr(`Fraquezas: ${weak.pt}.`, `Weaknesses: ${weak.en}.`))
     if (has('Spell-Repelling Form')) features.push(tr('Salvaguardas contra magia: +1 de status.', 'Saving throws against magic: +1 status.'))
     if (has('Towering Size') || has('Hulking Size')) {
         const reach = has('Towering Size') ? 15 : 10
