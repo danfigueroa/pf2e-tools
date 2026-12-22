@@ -8,6 +8,9 @@ Depois da Fúria do Brukuthur, as dez fichas das duas mesas foram comparadas com
   Ceros, o Debilitating Strike do Eldarion, a especialização crítica do Ghan Buri, a barra de investigação da Miranda, o
   Wish for Luck do Loki e as magias estudiosas do Loki e do Nathaniel. Toda pergunta passa por `hasSpecial`.
 - **Dados que o Criador perdia ao publicar**: ver `docs/character-builder/PROGRESSO.md`.
+- Iniciativa: a releitura do encontro descartava a Fúria, e a resistência sumia do cartão. Agora ela fica, e o encontro
+  antigo se completa pela ficha publicada, sem tirar e pôr o personagem (`bcf7ea24`). O `check-combat` compara o elenco inteiro.
+- As oito fichas afetadas foram aplicadas na mesa em 2026-12-22, a pedido do usuário.
 - O `check-published-sheets` (`09008c71`) recompila as fichas das mesas e falha se um nome não existe no catálogo ou se
   uma escolha some.
 
@@ -17,7 +20,6 @@ Depois da Fúria do Brukuthur, as dez fichas das duas mesas foram comparadas com
   procurava `Giant Instinct`, o nome do Pathbuilder. Pelo mesmo motivo faltavam o Desajeitado 1 do Titan Mauler e a Raging
   Resistance (contundente e fogo 7). As duas grafias valem agora, na Ficha e no motor de combate do servidor (`411e233b`).
   Regra: Player Core 2 pg. 75. O `check-rolls` testa a ficha no formato do Criador.
-- Encontro montado antes da correção guarda a Fúria antiga: tire e ponha o Brukuthur de novo para a resistência valer.
 
 ## Ficha Virtual · Descrição de magia
 
