@@ -339,6 +339,7 @@ const DIVERSE_MYSTERY: Record<string, boolean> = { 'feat-6082': true, 'feat-1505
 const TRADITIONS: Tradition[] = ['arcane', 'divine', 'occult', 'primal']
 /** Perícia → tradição (Player Core pg. 299, "Magical Traditions"). */
 const SKILL_TRADITION: Record<string, Tradition> = { arcana: 'arcane', nature: 'primal', occultism: 'occult', religion: 'divine' }
+const TRADITION_SKILL = Object.fromEntries(Object.entries(SKILL_TRADITION).map(([skill, t]) => [t, skill])) as Record<Tradition, string>
 
 /** Classes cujo preparado sai de um grimório (o texto da classe fala em "spellbook"). Dado conferido no texto da AON. */
 const SPELLBOOK_CLASSES = new Set(['wizard', 'magus'])
@@ -1490,12 +1491,15 @@ export function compileInnate(sources: { entry: RuleEntry; level: number }[], st
             // Tradição: a do texto, a da lista, ou a escolhida pelo jogador.
             let tradition = (grant.tradition ?? grant.list?.tradition ?? (grant.patron ? ctx.patronTradition : null) ?? null) as Tradition | null
             let traditionChoice: InnateChoice['tradition']
-            const options = (grant.list?.traditions ?? []).filter((t): t is Tradition => (TRADITIONS as string[]).includes(t))
+            const options = (grant.list?.traditions ?? []).filter((t): t is Tradition => (TRADITIONS as string[]).includes(t)
+                && (!grant.traditionRank || ctx.skillRank(TRADITION_SKILL[t as Tradition]) >= grant.traditionRank))
             if (!tradition && options.length) {
                 const key = `innate-tradition:${grant.sameTradition ? `${entry.id}:0` : base}`
                 used.add(key)
                 const raw = state.choices[key]
-                const chosen = raw && 'value' in raw && (options as string[]).includes(raw.value) ? raw.value as Tradition : undefined
+                const chosen = raw && 'value' in raw && (options as string[]).includes(raw.value) ? raw.value as Tradition
+                    // Uma perícia só no rank pedido: não há o que escolher.
+                    : grant.traditionRank && options.length === 1 ? options[0] : undefined
                 tradition = chosen ?? null
                 if (!grant.sameTradition) traditionChoice = { key, options, chosen }
                 if (!chosen && !grant.sameTradition) pending.push({ key, label: tr(`${entry.name}: tradição da magia inata`, `${entry.name}: innate spell tradition`), level: at, missing: 1 })
@@ -1516,7 +1520,11 @@ export function compileInnate(sources: { entry: RuleEntry; level: number }[], st
             // As magias: fixas, N entre as citadas, ou N da lista da tradição.
             let ids: string[] = []
             const count = grant.choose ?? (grant.spells?.length ? 0 : 1)
-            if (grant.spells?.length && !grant.choose) ids = grant.spells.map((s) => `spell:${s}`)
+            if (grant.spells?.length && !grant.choose) {
+                ids = grant.spells.map((s) => `spell:${s}`)
+                // Sem magia a escolher, a tradição ainda se escolhe: a tela a lê de `choices`.
+                if (traditionChoice) caster.choices.push({ key: `innate:${base}`, label: entry.name, level: at, count: 0, options: ids, chosen: [], tradition: traditionChoice })
+            }
             else {
                 const chosen: string[] = []
                 for (let n = 0; n < count; n++) {

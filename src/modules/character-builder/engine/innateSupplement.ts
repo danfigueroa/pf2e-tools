@@ -5,7 +5,15 @@ import type { InnateGrant } from '../rules/types'
 const esoteric = ({ rank, minLevel }: { rank: number; minLevel?: number }, i: number): InnateGrant => ({ uses: 1, choose: 1, rank, attribute: 'int',
     list: { traditions: ['occult', 'divine'], rank }, ...(minLevel ? { minLevel } : {}), ...(i ? { sameTradition: true } : {}) })
 
+/** "The rank of these spells is equal to half your level, rounded up, and the tradition can be any tradition for which you are at least … in the related skill". */
+const runic = (traditionRank: 1 | 2 | 4, spells: string[], over: Partial<InnateGrant> = {}): InnateGrant => ({ uses: 1, spells, halfLevel: true, traditionRank,
+    list: { traditions: ['arcane', 'divine', 'occult', 'primal'] }, ...over })
+
 export const INNATE_SUPPLEMENT: Record<string, InnateGrant[]> = {
+    // Backup Runic Enhancement (Impossible Magic pg. 47): sigil à vontade e runic body ou runic weapon uma vez por dia.
+    'feat-9168': [runic(1, ['spell-1657', 'spell-1658'], { choose: 1 }), runic(1, ['spell-1673'], { uses: 0, cantrip: true, sameTradition: true })],
+    // Writing on the Wall (pg. 49), embed message; Maze of Runes (pg. 53), quandary.
+    'feat-9186': [runic(2, ['spell-1511'])], 'feat-9211': [runic(4, ['spell-1644'])],
     // Born of Elements (Tian Xia Character Guide pg. 84): "Choose electric arc, frostbite, ignition, needle darts, timber,
     // scatter scree, slashing gust, or spout. You can cast this spell as an innate primal cantrip at will."
     'heritage-414': [{ uses: 0, choose: 1, cantrip: true, tradition: 'primal',

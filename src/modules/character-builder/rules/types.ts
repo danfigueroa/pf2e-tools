@@ -81,6 +81,8 @@ export interface InnateGrant {
     sameTradition?: boolean
     /** Da tradição do patrono da Witch. */
     patron?: boolean
+    /** Só as tradições cuja perícia (Arcana, Nature, Occultism ou Religion) está neste rank ou acima. */
+    traditionRank?: 1 | 2 | 3 | 4
     /** Não vale para quem tem este talento (id da AON). */
     unless?: string
 }
