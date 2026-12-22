@@ -88,7 +88,7 @@ export function computeConstruct(level: number, stage: ConstructStage, choice: C
     const advanced = stage !== 'prototype'
     const incredible = stage === 'incredible' || stage === 'paragon'
     const paragon = stage === 'paragon'
-    for (const tier of ['initial', 'breakthrough', 'manifold', 'revolutionary'] as const) {
+    for (const tier of ['initial', 'manifold', 'breakthrough', 'revolutionary'] as const) {
         if (!modificationTiers.includes(tier)) continue
         const available = (mod: string) => {
             if (mod === 'marvelous') return selected.has('wonder')
@@ -189,7 +189,7 @@ export function computeConstruct(level: number, stage: ConstructStage, choice: C
         const target = pick('construct-weaponry-target', tr('Golpe a modificar', 'Strike to modify'),
             has('launcher') ? strikeTypes : strikeTypes.slice(0, 2))
         const modification = target && pick('construct-weaponry-mod', tr('Modificação de arma', 'Weapon modification'),
-            weaponMods.filter(({ value }) => target === 'launcher' ? ['blunt', 'modular'].includes(value) : value !== 'blunt'))
+            weaponMods.filter(({ value }) => target === 'launcher' ? ['blunt', 'modular', 'segmented'].includes(value) : value !== 'blunt'))
         const versatile = (value: string, primary: string | undefined) => {
             const alternate = value === primary ? pick('construct-weaponry-versatile', tr('Dano versátil', 'Versatile damage'),
                 damage.filter((option) => option.value !== primary)) : value

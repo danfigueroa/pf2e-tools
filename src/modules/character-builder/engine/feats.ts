@@ -437,7 +437,7 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
     const apply = (entry: RuleEntry, slot: string, slotLevel: number, depth: number, limited = false) => {
         const selections: Record<string, string> = {}
         const hadHuntPrey = hasHuntPrey
-        const asked = limited ? undefined : featOptions(entry.aon?.id, state.choices, rules, slot)
+        const asked = limited ? undefined : featOptions(entry.aon?.id, state.choices, rules, slot, state.inventory)
         if (asked?.options.length) {
             const key = choiceKey(slot, asked.flag)
             const raw = state.choices[key]

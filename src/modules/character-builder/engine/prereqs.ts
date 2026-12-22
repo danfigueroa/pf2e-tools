@@ -105,6 +105,31 @@ const DRUID_ORDER = /^(animal|cultivation|flame|leaf|spore|stone|storm|untamed|w
 /** Estudos híbridos do Magus (Impossible Magic pp. 13–14, Tian Xia Character Guide pg. 112, Rival Academies pg. 82): lista fechada. */
 const HYBRID_STUDY = /^(aloof firmament|inexorable iron|laughing shadow|resurgent maelstrom|sparkling targe|starlit span|twisting tree|twofold tine|unfurling brocade|volatile spark)( hybrid study)?$/
 
+/** Inovações do Inventor (Guns & Gears Remastered pp. 16–17; Battlecry! pg. 64): uma só por personagem. */
+const INNOVATIONS = ['armor', 'construct', 'weapon', 'light mortar']
+
+/** "armor innovation", "armor, construct, or weapon innovation", "construct companion" e "initial modification" (Guns & Gears Remastered pp. 24–32). */
+function inventorPart(text: string, lower: string, ctx: PrereqContext): PrereqPart | null {
+    const ok = { text, result: 'ok' as const }
+    const fail: PrereqPart = { text, result: 'fail', reason: tr(`precisa de: ${text}`, `needs: ${text}`) }
+    const own = ctx.className === 'Inventor'
+    if (/\binnovation$/.test(lower)) {
+        const wanted = lower.replace(/ innovation\b/g, '').split(/,\s*(?:or\s+)?|\s+or\s+/)
+        if (!wanted.every((n) => INNOVATIONS.includes(n))) return null
+        if (!own && !ctx.has.has('inventor dedication')) return ctx.className ? fail : null
+        const mine = INNOVATIONS.filter((n) => ctx.has.has(n))
+        // Sem inovação escolhida ainda, fica para conferir.
+        return !mine.length ? null : mine.some((n) => wanted.includes(n)) ? ok : fail
+    }
+    if (lower === 'construct companion') {
+        if (ctx.has.has('prototype companion') || ((own || ctx.has.has('inventor dedication')) && ctx.has.has('construct'))) return ok
+        return own && INNOVATIONS.some((n) => ctx.has.has(n)) ? fail : null
+    }
+    // Toda inovação da classe já traz uma modificação inicial.
+    if (lower === 'initial modification' && own) return ok
+    return null
+}
+
 const RANKS: Record<string, Rank> = { trained: 1, expert: 2, master: 3, legendary: 4 }
 const RANK_PT: Record<string, string> = {
     trained: tr('treinado', 'trained'), expert: tr('perito', 'expert'), master: tr('mestre', 'master'), legendary: tr('lendário', 'legendary'),
@@ -234,7 +259,7 @@ function evalOne(raw: string, ctx: PrereqContext): PrereqPart {
         return mine ? { ...inner, text } : { text, result: 'ok' }
     }
     const lower = text.toLowerCase().replace(/\.$/, '')
-    const special = sanctificationPart(text, lower, ctx) ?? evalCult(text, lower, ctx) ?? championPart(text, lower, ctx)
+    const special = sanctificationPart(text, lower, ctx) ?? evalCult(text, lower, ctx) ?? championPart(text, lower, ctx) ?? inventorPart(text, lower, ctx)
     if (special) return special
     // Fonte divina do clérigo: qualquer uma das duas basta (Divine Font, Player Core pg. 108).
     if (/^(harmful font or healing font|healing font or harmful font)$/.test(lower) && ctx.has.has('divine font')) return { text, result: 'ok' }

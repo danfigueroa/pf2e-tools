@@ -13,6 +13,7 @@ import { ContentBadge, Folio, Label, PendCount, Pill, ProfPill, SectionHead } fr
 import { cardSx, warmShadow } from '../components/uiTokens';
 import { attributeLabel } from '../engine/attributes';
 import { rankName } from '../engine/compile';
+import { pickFeature } from '../engine/inventor';
 import type { FeatSlot } from '../engine/slots';
 import type { Rank } from '../engine/types';
 import type { RuleEntry } from '../rules/types';
@@ -155,7 +156,7 @@ export function ClassSection({ state, update, core, mesaRules, canEdit, index, c
       {compiled.featureChoices.filter((f) => f.level === 1).map((f) => (
         <Box key={f.key} sx={{ display: 'flex', flexDirection: 'column', gap: 1, mt: 0.5 }}>
           <SectionHead note={tr('escolha de classe · nível 1', 'class choice · level 1')}>{f.label}</SectionHead>
-          <FeatureChoiceField choice={f} canEdit={canEdit} onChange={(value) => setChoice(update, f.key, value ? { value } : null)}
+          <FeatureChoiceField choice={f} canEdit={canEdit} onChange={(value) => update((s) => pickFeature(s, f.key, value))}
             onRead={(r) => { const entry = r.id ? index.get(r.id) : undefined; setReading({ title: r.name, request: entry ? descriptionRequest(entry) : featureRequest(r) }); }} />
         </Box>
       ))}

@@ -21,13 +21,14 @@ import { adoptedAncestries, versatileParent } from './ancestryAccess'
 import { DEADLY_SIMPLICITY, favoredCategory, favoredWeapons, isDeadlySimplicity, SIMPLICITY_GRANTS, simplicityApplies } from './favoredWeapon'
 import { archetypeFamily, compileFeats, featHistory, ownedPredicate, rankTarget, rulesOf, skillPathFlag, skillPathOptions, slugOf, type TakenFeat } from './feats'
 import { markStylishTricks, STYLISH_TRICKS, swashbucklerNotes, vivaciousSpeed } from './swashbuckler'
+import { ARMOR_SPEEDS, innovationGear, innovationNotes, MANIFOLD, PERSISTENT_BOOST, SUIT_KEY, SUIT_ROW, suitResistances, suitSpeed, UBIQUITOUS, UNDEAD_DEDICATION, VISUAL_FIDELITY } from './inventor'
 import { ELDRITCH_TRICKSTER, SKILL_MASTERY, SWASHBUCKLERS_SPEED, TRICKSTER_DEDICATION } from './rogue'
 import type { PrereqContext } from './prereqs'
 import { bloodlineSkills, sorcererNotes, variableGiftNote } from './bloodlineGifts'
 import { checkSpellChoices, compileArchetypeCasters, compileCasters, compileFocus, compileInnate, CLASS_FOCUS, focusGrants, focusPoolExtras, FOCUS_TRADITION_CHOICE, type FocusInfo } from './spells'
 import { grantOf, isWardenSpell, MANUAL_FOCUS, OWN_DOMAIN_LIST } from './focusChoices'
 import {
-    ADVANCED_SCHOOL_SPELL, adjustedClass, archetypeOfSubclass, AVENGER, BLOODRAGER, LIGHT_MORTAR, chosenSubclasses, DEITY_DEDICATIONS, DEITY_SUBCLASSES, subclassAdjustedClass, SUBCLASS_CLASS_DC, SUBCLASS_DEDICATIONS, SUBCLASS_GRANTS, VINDICATION, CLASS_ARCHETYPE, CLASS_ARCHETYPES, CURSED_WEAKNESS, CURSED_WEAKNESS_TYPES, DIEHARD, MANIFEST_WILL, PALATINE_DETECTIVE, SENESCHAL, WARRIOR_OF_LEGEND,
+    ADVANCED_SCHOOL_SPELL, adjustedClass, namedFeatures, archetypeOfSubclass, AVENGER, BLOODRAGER, LIGHT_MORTAR, chosenSubclasses, DEITY_DEDICATIONS, DEITY_SUBCLASSES, subclassAdjustedClass, SUBCLASS_CLASS_DC, SUBCLASS_DEDICATIONS, SUBCLASS_GRANTS, VINDICATION, CLASS_ARCHETYPE, CLASS_ARCHETYPES, CURSED_WEAKNESS, CURSED_WEAKNESS_TYPES, DIEHARD, MANIFEST_WILL, PALATINE_DETECTIVE, SENESCHAL, WARRIOR_OF_LEGEND,
     QUICK_IDENTIFICATION, RUNELORD, selectedClassArchetype, WAR_MAGE,
 } from './classArchetypes'
 import { ANIMAL_KEY, animalAttacks, INSTINCT_DETAIL, INSTINCT_KEY, rageSummary } from './barbarian'
@@ -292,7 +293,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     const spec = archetypeId ? CLASS_ARCHETYPES[archetypeId] : undefined
     const archetype = rules.get(archetypeId)
     const subclassIds = chosenSubclasses(state.choices, baseClass?.name)
-    const cls = subclassAdjustedClass(adjustedClass(baseClass, archetypeId), subclassIds)
+    const cls = subclassAdjustedClass(adjustedClass(namedFeatures(baseClass), archetypeId), subclassIds)
     if (archetypeId) {
         used.add(CLASS_ARCHETYPE)
         if (archetype) sourceWarnings(archetype, ctx, CLASS_ARCHETYPE, warnings)
@@ -506,7 +507,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     }
     // Escolhas que o texto de uma característica pede (bênção do Champion, modificações do Inventor, método do Necromancer…).
     const features20 = c?.features ?? []
-    const featureCtx = { cls, choices: state.choices, classChoices, rules }
+    const featureCtx = { cls, choices: state.choices, classChoices, rules, inventory: state.inventory }
     const featureChoices = featureChoicesOf(featureCtx)
     // Divine Access (Player Core 2 pg. 128): uma divindade com um dos domínios do mistério e até três magias dela.
     const accessFeature = cls?.name === 'Oracle' ? features20.find((f) => /^divine access$/i.test(f.name)) : undefined
@@ -890,6 +891,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     }
     // Item concedido cuja escolha saiu (outra origem, outra ikon): continua no inventário, mas não é mais da regra.
     const grantKeys = new Set(feats.children.filter((c) => c.kind === 'item' && c.grants && c.chosen).map((c) => grantInventoryKey(c.key)))
+    if (featureChoices.some((f) => f.key === SUIT_KEY && f.chosen)) grantKeys.add(SUIT_ROW)
     for (const inv of state.inventory) {
         if (!inv.key.startsWith('grant:') || grantKeys.has(inv.key)) continue
         const name = inv.customName ?? rules.get(inv.item)?.name ?? inv.item
@@ -1160,13 +1162,24 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         ...feats.taken.filter((t) => t.level <= level && BULK_LIMIT_BONUS[t.entry.name.toLowerCase()])
             .map((t) => ({ label: t.entry.name, value: BULK_LIMIT_BONUS[t.entry.name.toLowerCase()] })),
     ]
+    const innovation = innovationGear({ innovation: cls?.name === 'Inventor' ? rules.get(classChoices.find((x) => x.type === 'innovation')?.chosen)?.name : undefined, featureChoices, level, choices: state.choices,
+        manifold: feats.taken.some((t) => t.entry.id === MANIFOLD && !t.limited && t.level <= level), persistent: feats.taken.some((t) => t.entry.id === PERSISTENT_BOOST && t.level <= level) })
     // O animal da classe ou o da Instinct Ability do arquétipo, que não tem a Weapon Specialization do Barbarian.
     const animalPick = instinct ? (instinct.name === 'Animal' ? state.choices[ANIMAL_KEY] : undefined)
         : feats.taken.filter((t) => t.entry.aon?.id === 'feat-6194' && t.level <= level).map((t) => state.choices[`${t.slot}/choice:${INSTINCT_DETAIL}`])[0]
     const animals = animalAttacks(animalPick && 'value' in animalPick ? animalPick.value : undefined, !!instinct && specialization > 0)
     const equipment = compileEquipment(state, rules, { animalAttacks: animals, level, mod, attacks: proficiency.attacks, groupRanks, specialization, abp, features: strikeFeatures, weaponRanks, traitRank,
         dieStepWeapons: feats.taken.some((t) => t.level <= level && isDeadlySimplicity(t.entry.id)) ? favored : [], favoredWeapons: favored,
-        size: ancestrySize, bulkBonuses }, warnings)
+        size: ancestrySize, bulkBonuses, innovation }, warnings)
+    const suited = innovation?.kind === 'armor' && equipment.armor?.item.key === SUIT_ROW
+    if (cls?.name === 'Inventor') {
+        const row = innovation && state.inventory.find((i) => i.key === innovation.key)
+        const entry = row && rules.get(row.item)
+        const has = new Set(feats.taken.filter((t) => t.level <= level).map((t) => t.entry.name.toLowerCase()))
+        for (const n of innovationNotes({ innovation, suited, row, weapon: entry, has, crafting: skills.result.rank.crafting, choices: state.choices,
+            ubiquitous: feats.taken.filter((t) => t.entry.id === UBIQUITOUS && t.level <= level).length,
+            formulas: state.formulas.filter((id) => rules.get(id)?.traits?.includes('Gadget')).length })) warnings.push({ level: 'info', ...n })
+    }
     if (abp && equipment.armor) {
         equipment.armor.potency = abp.defense
         equipment.armor.resilient = 0
@@ -1399,6 +1412,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         ...(unarmored && feats.taken.some((t) => t.entry.id === MONK_MOVES && t.level <= level) ? [part('Monk Moves', 10)] : []),
         ...(feats.taken.some((t) => t.entry.id === SWASHBUCKLERS_SPEED && t.level <= level) ? [part("Swashbuckler's Speed", 5)] : []),
         ...(reached(/^vivacious speed$/i) ? [part('Vivacious Speed', vivaciousSpeed(level).always)] : []),
+        ...(suited && suitSpeed(innovation!.mods) ? [part(innovation!.mods.includes('hyper-boosters') ? 'Hyper Boosters' : 'Speed Boosters', suitSpeed(innovation!.mods))] : []),
     ].sort((a, b) => b.value - a.value).slice(0, 1)
     const stats: Compiled['stats'] = {
         hp: stat([...hpParts, ...(adjust.hp ? [part(tr('Ajuste', 'Adjustment'), adjust.hp)] : []), ...(feats.mods.hp ? [part(tr('Talentos', 'Feats'), feats.mods.hp)] : []),
@@ -1436,9 +1450,12 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         const save = mod.int + level + 2 * (level >= 15 ? 3 : level >= 10 ? 2 : 1)
         const dice = 2 + [5, 9, 13, 17].filter((l) => level >= l).length
         const dc = stats.classDC.total
+        // Enhanced Damage sobe o dado e o Offensive Boost vale no Launch "as if they were Strikes".
+        const boost = innovation?.boost.length ? ` + ${innovation.boost.join(' + ')}` : ''
+        const launch = `${dice}d${innovation?.mods.includes('enhanced-damage') ? 8 : 6}`
         warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: 'class', message: tr(
-            `Light mortar (Battlecry! pg. 64): CA ${dc}, PV ${hp} (limiar ${Math.floor(hp / 2)}), Dureza ${hardness}, Fortitude e Reflexos +${save}; Launch ${dice}d6 de concussão em explosão de 3 m, Reflexos básico CD ${dc}. A modificação escolhida fica por conta da ficha.`,
-            `Light mortar (Battlecry! pg. 64): AC ${dc}, HP ${hp} (BT ${Math.floor(hp / 2)}), Hardness ${hardness}, Fortitude and Reflex +${save}; Launch ${dice}d6 bludgeoning in a 10-foot burst, basic Reflex DC ${dc}. Note the chosen modification on the sheet.`) })
+            `Light mortar (Battlecry! pg. 64): CA ${dc}, PV ${hp} (limiar ${Math.floor(hp / 2)}), Dureza ${hardness}, Fortitude e Reflexos +${save}; Launch ${launch} de concussão${boost} em explosão de 3 m, Reflexos básico CD ${dc}. A Ficha não tem bloco de arma de cerco: anote-o lá.`,
+            `Light mortar (Battlecry! pg. 64): AC ${dc}, HP ${hp} (BT ${Math.floor(hp / 2)}), Hardness ${hardness}, Fortitude and Reflex +${save}; Launch ${launch} bludgeoning${boost} in a 10-foot burst, basic Reflex DC ${dc}. The Sheet has no siege weapon block: note it there.`) })
     }
 
     // Fúria e Raging Resistance (Player Core 2 pp. 70 e 74–75): só valem em Fúria, então vão no aviso e não nos números fixos.
@@ -1451,12 +1468,23 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             'Titan Mauler (Player Core 2 pg. 75): você começa com uma arma comum de até 9 po, de um tamanho maior, de graça. Adicione-a em Equipamento como recebida.',
             'Titan Mauler (Player Core 2 pg. 75): you start with one common weapon of 9 gp or less, one size larger, for free. Add it in Equipment as given.') })
     }
+    if (suited) {
+        feats.mods.resistances.push(...suitResistances(innovation!.mods, level, { sanctification: sanctified,
+            voidHealing: /^dhampir$/i.test(heritage?.name ?? '') || /^skeleton$/i.test(ancestry?.name ?? '') || feats.taken.some((t) => UNDEAD_DEDICATION.test(t.entry.name)) }))
+        // Diving Armor (pg. 26) e Soaring Armor (pg. 30): "While wearing your innovation … equal to your land Speed".
+        for (const [id, kind] of Object.entries(ARMOR_SPEEDS)) if (feats.taken.some((t) => t.entry.id === id && t.level <= level)) feats.mods.landSpeeds.push(kind)
+    }
     // "You gain a fly Speed equal to your Speed" (Celestial Form, Divine Mysteries pg. 277).
     for (const kind of feats.mods.landSpeeds) feats.mods.speeds[kind] = Math.max(feats.mods.speeds[kind] ?? 0, stats.speed.total)
 
     // Sentidos: os da ancestralidade e os `Sense` de herança, talentos e concessões.
     const senses = [...(ancestry?.ancestry?.senses ?? [])]
     for (const sense of feats.mods.senses) if (!senses.some((x) => sense.toLowerCase().startsWith(x.toLowerCase()))) senses.push(sense)
+
+    // Visual Fidelity (Guns & Gears Remastered pg. 27): "You gain darkvision and low-light vision".
+    if (feats.taken.some((t) => t.entry.id === VISUAL_FIDELITY && t.level <= level)) {
+        for (const sense of ['Low-Light Vision', 'Darkvision']) if (!senses.some((s) => s.toLowerCase().startsWith(sense.toLowerCase()))) senses.push(sense)
+    }
 
     // Superior Sight (Pathfinder #150: Broken Promises pg. 77): "you gain low-light vision. If you already have low-light vision, gain darkvision".
     if (feats.taken.some((t) => t.entry.aon?.id === 'feat-1170')) {

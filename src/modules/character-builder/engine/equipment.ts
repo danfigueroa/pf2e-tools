@@ -26,6 +26,7 @@ import { relicRuneCapacity, chosenGifts } from '../../../pathbuilder/playerRelic
 import { tr } from '../../../i18n'
 import type { BuildState, InventoryEntry } from '../types'
 import { simplicityDie } from './favoredWeapon'
+import { suitEntry, tuneWeapon, type InnovationGear } from './inventor'
 import { sneakAttackDice } from './rogue'
 import { preciseStrikeDamage } from './swashbuckler'
 import type { RuleEntry } from '../rules/types'
@@ -62,6 +63,8 @@ export interface ResolvedItem {
     runes: RuneLine[]
     runePrice: number
     inv: InventoryEntry
+    /** Runas de propriedade além da potência (Rune Capacity do Inventor). */
+    extraSlots?: number
 }
 
 export interface Strike {
@@ -97,7 +100,9 @@ export interface EquipmentResult {
     money: { start: number; spent: number; remaining: number }
     armor: { item: ResolvedItem; category: string; ac: number; dexCap: number; potency: number; resilient: number; checkPenalty: number; speedPenalty: number; strengthMet: boolean; saveLabel?: string
         /** A penalidade da tabela, mesmo com a Força exigida (o traço Noisy a mantém em Furtividade). */
-        rawCheckPenalty?: number; traits?: string[] } | null
+        rawCheckPenalty?: number; traits?: string[]
+        /** Categoria cuja proficiência também vale (Heavy Construction do Inventor: a da armadura média). */
+        rankAs?: string } | null
     shield: { item: ResolvedItem; ac: number; hardness?: number; hp?: number } | null
     strikes: Strike[]
 }
@@ -239,9 +244,9 @@ function customBase(inv: InventoryEntry): RuleEntry | null {
     }
 }
 
-export function resolveItems(state: BuildState, rules: RulesIndex, warnings: Warning[]): ResolvedItem[] {
+export function resolveItems(state: BuildState, rules: RulesIndex, warnings: Warning[], innovation?: InnovationGear): ResolvedItem[] {
     return state.inventory.map((inv) => {
-        const entry = rules.get(inv.item) ?? null
+        const entry = rules.get(inv.item) ?? suitEntry(inv.item, innovation?.mods.includes('heavy-construction'))
         const baseName = entry?.item?.baseItem ? [entry.item.baseItem].flat()[0] : undefined
         const base = entry && (entry.item?.weapon || entry.item?.armor || entry.item?.shield) ? entry : baseName ? rules.byName(baseName) ?? null
             : !entry && inv.custom ? customBase(inv) : null
@@ -268,6 +273,7 @@ export function resolveItems(state: BuildState, rules: RulesIndex, warnings: War
             key: inv.key, entry, base, name: inv.customName ?? entry?.name ?? inv.item, qty: inv.qty,
             bulk: bulkOf(entry?.item?.bulk) * inv.qty, price: (entry?.item?.price?.gp ?? 0) * inv.qty,
             runes, runePrice: runes.reduce((sum, rune) => sum + rune.price, 0) * inv.qty, inv,
+            ...(innovation?.key === inv.key && innovation.mods.includes('rune-capacity') ? { extraSlots: 1 } : {}),
         }
     })
 }
@@ -299,8 +305,11 @@ export function compileEquipment(state: BuildState, rules: RulesIndex, ctx: {
     size?: string | null
     /** Aumentos dos limites de Volume já resolvidos (nome da fonte e valor). */
     bulkBonuses?: { label: string; value: number }[]
+    /** Armadura ou arma que é a inovação do Inventor, com as modificações e o Offensive Boost. */
+    innovation?: InnovationGear
 }, warnings: Warning[]): EquipmentResult {
-    const items = resolveItems(state, rules, warnings)
+    const { innovation } = ctx
+    const items = resolveItems(state, rules, warnings, innovation)
     const str = ctx.mod.str
     const features = new Set(ctx.features ?? [])
     const stepped = new Set((ctx.dieStepWeapons ?? []).map((w) => w.toLowerCase()))
@@ -343,15 +352,18 @@ export function compileEquipment(state: BuildState, rules: RulesIndex, ctx: {
     if (wornArmor) {
         const a = wornArmor.base!.item!.armor!
         const strengthMet = (a.strength ?? 0) <= str
+        // Heavy Construction (Guns & Gears Remastered pg. 16): a proficiência é a da armadura média e, com Força +3, a penalidade
+        // de Deslocamento some em vez de cair 5 pés.
+        const plated = innovation?.kind === 'armor' && innovation.key === wornArmor.key && innovation.mods.includes('heavy-construction') && a.category === 'Heavy'
         const rawSpeed = typeof a.speedPenalty === 'number' ? a.speedPenalty : Number(String(a.speedPenalty ?? '0').replace(/[^-\d]/g, '')) || 0
         armor = {
             item: wornArmor, category: (a.category ?? 'unarmored').toLowerCase(), ac: a.ac ?? 0, dexCap: a.dexCap ?? 99,
             potency: wornArmor.inv.runes?.potency ?? 0, resilient: wornArmor.inv.runes?.resilient ?? 0,
             checkPenalty: strengthMet ? 0 : a.checkPenalty ?? 0,
-            speedPenalty: strengthMet ? Math.min(0, rawSpeed + 5) : rawSpeed, strengthMet,
+            speedPenalty: strengthMet ? (plated ? 0 : Math.min(0, rawSpeed + 5)) : rawSpeed, strengthMet, ...(plated ? { rankAs: 'medium' } : {}),
             rawCheckPenalty: a.checkPenalty ?? 0, traits: [...(wornArmor.base?.traits ?? []), ...(wornArmor.entry?.traits ?? [])],
         }
-        const slots = propertyRuneSlots(armor.potency, wornArmor.inv.material?.id, rules)
+        const slots = Math.min(4, propertyRuneSlots(armor.potency, wornArmor.inv.material?.id, rules) + (wornArmor.extraSlots ?? 0))
         if (relicRuneCapacity(wornArmor.inv.relic, ctx.level, 'armor', slots, wornArmor.inv.runes?.property ?? []).used > slots) {
             warnings.push({ code: 'RUNE_SLOTS', level: 'warn', ref: 'equipment', message: tr(`${wornArmor.name}: mais runas de propriedade que a potência permite.`, `${wornArmor.name}: more property runes than the potency allows.`) })
         }
@@ -372,13 +384,15 @@ export function compileEquipment(state: BuildState, rules: RulesIndex, ctx: {
     const strikes: Strike[] = []
     const specBonus = (rank: Rank) => (ctx.specialization === 0 || rank < 2 ? 0 : [0, 0, 2, 3, 4][rank] * ctx.specialization)
     const weaponStrike = (key: string, name: string, base: RuleEntry, inv?: InventoryEntry): Strike | null => {
-        const w = base.item?.weapon
+        const owned = innovation?.kind === 'weapon' && !!inv && innovation.key === inv.key ? innovation : undefined
+        const w = owned && base.item?.weapon ? tuneWeapon(base, owned.mods).weapon : base.item?.weapon
         if (!w) return null
         const traits = (w.traitsRaw ?? []).map((t) => t)
         const low = traits.map(TRAIT)
         const category = (w.category ?? 'simple').toLowerCase() as 'simple' | 'martial' | 'advanced' | 'unarmed'
         const group = w.group?.toLowerCase()
-        const rank = Math.max(ctx.attacks[category] ?? 0, (group ? ctx.groupRanks[group]?.[category] : 0) ?? 0,
+        // Arma avançada que é a inovação: "you treat this as a martial weapon for the purposes of proficiency" (Guns & Gears Remastered pg. 17).
+        const rank = Math.max(ctx.attacks[category] ?? 0, owned && category === 'advanced' ? ctx.attacks.martial ?? 0 : 0, (group ? ctx.groupRanks[group]?.[category] : 0) ?? 0,
             ctx.traitRank?.(base) ?? 0, ctx.weaponRanks?.[base.name.toLowerCase()] ?? 0, ctx.weaponRanks?.[name.toLowerCase()] ?? 0) as Rank
         const prof = rank > 0 ? ctx.level + 2 * rank : 0
         // Arma à distância de arremesso (Javelin, Dart, Shuriken: alcance na tabela e "Thrown" sem distância) ataca com DES e
@@ -404,7 +418,7 @@ export function compileEquipment(state: BuildState, rules: RulesIndex, ctx: {
             if (o.damage !== undefined) damageBonus = o.damage
         }
         const etched = (inv?.runes?.property ?? []).map((id) => rules.get(id)?.name ?? id)
-        const slots = propertyRuneSlots(inv?.relic ? inv.runes?.potency ?? 0 : potency, inv?.material?.id, rules)
+        const slots = Math.min(4, propertyRuneSlots(inv?.relic ? inv.runes?.potency ?? 0 : potency, inv?.material?.id, rules) + (owned?.mods.includes('rune-capacity') ? 1 : 0))
         const capacity = relicRuneCapacity(inv?.relic, ctx.level, 'weapon', slots, etched)
         const runes = capacity.activeGifts.length ? [...new Set([...capacity.activeEtched, ...capacity.activeGifts.map((g) => g.rune!)])] : capacity.activeEtched
         if (capacity.used > slots) warnings.push({ code: 'RUNE_SLOTS', level: 'warn', ref: 'equipment', message: tr(`${name}: mais runas de propriedade que a potência permite (GM Core pp. 224–225).`, `${name}: more property runes than the potency allows (GM Core pp. 224–225).`) })
@@ -423,6 +437,9 @@ export function compileEquipment(state: BuildState, rules: RulesIndex, ctx: {
         if (sneak) extraDamage.push(sneak)
         const precise = preciseStrikeDamage(features, ctx.level, { ranged, finesse, agile: low.includes('agile'), thrown: low.includes('thrown') })
         if (precise) extraDamage.push(precise)
+        // Offensive Boost (Guns & Gears Remastered pg. 15): na arma da inovação; na armadura, nos golpes desarmados corpo a corpo e numa arma.
+        const boosted = innovation?.kind === 'armor' ? (category === 'unarmed' ? !ranged : !!inv && !ranged && innovation.boostWeapon === inv.key) : !!owned
+        if (boosted) extraDamage.push(...innovation!.boost)
         for (const extra of inv?.weapon?.extraDamage ?? []) if (!extraDamage.includes(extra)) extraDamage.push(extra)
         const matEntry = inv?.material ? rules.get(inv.material.id) : undefined
         const material = matEntry ? (inv?.material?.grade ? `${matEntry.name} (${GRADE_LABEL[inv.material.grade]})` : matEntry.name) : undefined
@@ -511,7 +528,7 @@ export function compileEquipment(state: BuildState, rules: RulesIndex, ctx: {
 /** Partes da CA com a armadura (ou sem ela), para o resumo. */
 export function armorClass(eq: EquipmentResult, ctx: { dex: number; level: number; defenses: Partial<Record<string, Rank>>; label: (r: Rank) => string; unarmoredPotency?: number }): Stat {
     const cat = eq.armor?.category ?? 'unarmored'
-    const rank = (ctx.defenses[cat] ?? 0) as Rank
+    const rank = Math.max(ctx.defenses[cat] ?? 0, eq.armor?.rankAs ? ctx.defenses[eq.armor.rankAs] ?? 0 : 0) as Rank
     const prof = rank > 0 ? ctx.level + 2 * rank : 0
     const dex = eq.armor ? Math.min(ctx.dex, eq.armor.dexCap) : ctx.dex
     const parts = [{ label: tr('Base', 'Base'), value: 10 }, { label: tr('DES', 'DEX'), value: dex }, { label: ctx.label(rank), value: prof }]

@@ -133,6 +133,22 @@ export const chosenSubclasses = (choices: Record<string, Choice>, className: str
         return type && 'id' in c && CLASS_CHOICE_TYPES[type]?.className === className ? [c.id] : []
     }))
 
+/**
+ * Nome da AON para característica que o catálogo lista com o rótulo do Foundry: com "(Level 15)" a especialização maior não
+ * dobrava, e "Anvil's Hardness" não era o Juggernaut para as salvaguardas da Iniciativa (Guns & Gears Remastered pg. 15).
+ */
+const FEATURE_NAMES: Record<string, string> = {
+    'class-feature:class-feature-498': 'Resolve', 'class-feature:class-feature-499': 'Alertness', 'class-feature:class-feature-506': 'Juggernaut',
+}
+export function namedFeatures(cls: RuleEntry | undefined): RuleEntry | undefined {
+    if (!cls?.class?.features) return cls
+    const features = cls.class.features.map((f) => {
+        const name = FEATURE_NAMES[f.id ?? ''] ?? f.name.replace(/^(Greater Weapon Specialization|Light Armor Mastery) \(.+\)$/, '$1')
+        return name === f.name ? f : { ...f, name }
+    })
+    return { ...cls, class: { ...cls.class, features } }
+}
+
 /** Ajustes da subclasse no retrato da classe: atributo-chave e, nos arquétipos de classe por subclasse, perícias e características. */
 export function subclassAdjustedClass(cls: RuleEntry | undefined, subclasses: Set<string>): RuleEntry | undefined {
     if (!cls?.class) return cls

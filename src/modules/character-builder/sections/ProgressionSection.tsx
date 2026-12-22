@@ -17,6 +17,7 @@ import { FeatureChoiceField } from '../components/FeatureChoiceField';
 import { loadRuleList } from '../rules/loader';
 import type { ChildSlot } from '../engine/feats';
 import { featLevel, SPELLCASTING_DEDICATIONS } from '../engine/rogue';
+import { pickFeature } from '../engine/inventor';
 import { grantInventoryKey, itemMatches } from '../engine/itemPredicate';
 import type { Compiled } from '../engine/types';
 import type { RuleEntry } from '../rules/types';
@@ -363,7 +364,7 @@ export function ProgressionSection(props: ProgressionProps) {
         })}
         {featureChoices.map((c) => (
           <FeatureChoiceField key={c.key} choice={c} planned={planned} canEdit={canEdit} onRead={readFeature}
-            onChange={(value) => setChoice(update, c.key, value ? { value } : null)} />
+            onChange={(value) => update((s) => pickFeature(s, c.key, value))} />
         ))}
         {saveChoices.map((c) => (
           <TextField key={c.key} data-builder-slot={c.key} select size="small" label={c.label} value={c.chosen ?? ''} disabled={!canEdit} error={!c.chosen && !planned}

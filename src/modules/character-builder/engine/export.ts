@@ -128,7 +128,7 @@ export function exportBuild(state: BuildState, compiled: Compiled, ctx: ExportCo
         }),
         ...bloodlineOptionNames(state.choices, rules.get(compiled.classChoices.find((c) => c.type === 'bloodline')?.chosen)?.aon?.id),
         ...compiled.taken.flatMap((t) => {
-            const asked = t.limited ? undefined : featOptions(t.entry.aon?.id, state.choices, rules, t.slot)
+            const asked = t.limited ? undefined : featOptions(t.entry.aon?.id, state.choices, rules, t.slot, state.inventory)
             const raw = asked && state.choices[`${t.slot}/choice:${asked.flag}`]
             return raw && 'value' in raw ? asked.options.find((o) => o.value === raw.value)?.name ?? [] : []
         }),
@@ -182,7 +182,7 @@ export function exportBuild(state: BuildState, compiled: Compiled, ctx: ExportCo
     })
     const armor: (Armor & { grade: string })[] = eq.items.filter((i) => i.base?.item?.armor || i.base?.item?.shield).map((i, idx) => {
         recordRelic(i, 'armor', idx)
-        const slots = propertyRuneSlots(i.inv.runes?.potency ?? 0, i.inv.material?.id, rules)
+        const slots = propertyRuneSlots(i.inv.runes?.potency ?? 0, i.inv.material?.id, rules) + (i.extraSlots ?? 0)
         const capacity = relicRuneCapacity(i.inv.relic, state.level, i.base?.item?.armor ? 'armor' : undefined, slots, i.inv.runes?.property ?? [])
         // Blessed Shield (Player Core 2 pg. 86): vale a runa do nível; com ela já gravada, ou num sturdy do mesmo grau, Dureza +1.
         const etched = i.inv.runes?.reinforcing ?? 0

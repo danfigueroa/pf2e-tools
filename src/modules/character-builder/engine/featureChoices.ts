@@ -9,6 +9,7 @@ import type { FeatSlot } from './slots'
 import type { Rank, RulesIndex } from './types'
 import { schoolBranchOptions } from './arcaneSchool'
 import { evolutionOptions, INSTINCT_CHOICES, INSTINCT_DETAIL, instinctAbilityOptions, INSTINCT_KEY } from './barbarian'
+import { BOOST_WEAPON_KEY, INNOVATION_WEAPON_KEY, innovationWeapons, manifoldPick, modificationFits, SUIT_KEY, type InnovationHost, type Restriction } from './inventor'
 
 export interface FeatureOption {
     value: string
@@ -17,6 +18,8 @@ export interface FeatureOption {
     label: string
     /** O que a opção faz, em uma linha. */
     hint?: string
+    /** Só numa armadura ou arma assim (modificação do Inventor). */
+    only?: Restriction
 }
 
 export interface FeatureChoice {
@@ -52,14 +55,14 @@ export const BLESSINGS: FeatureOption[] = [
 
 /* ---------- Inventor ---------- */
 
-const RESTRICTION: Record<string, string> = {
+const RESTRICTION: Record<Restriction, string> = {
     power: tr('só Power Suit', 'Power Suit only'), subterfuge: tr('só Subterfuge Suit', 'Subterfuge Suit only'),
     ranged: tr('só à distância', 'ranged only'), melee: tr('só corpo a corpo', 'melee only'), simple: tr('só arma simples', 'simple weapon only'),
-    onehand: tr('só arma de uma mão', 'one-handed weapon only'), thrown: tr('só de arremesso', 'thrown only'),
+    onehand: tr('só arma de uma mão', 'one-handed weapon only'), 'light-onehand': tr('só corpo a corpo de uma mão', 'one-handed melee only'), thrown: tr('só de arremesso', 'thrown only'),
 }
-const mods = (...list: (string | [string, string])[]): FeatureOption[] => list.map((m) => {
-    const [name, only] = typeof m === 'string' ? [m, ''] : m
-    return { value: slugOf(name), name, label: only ? `${name} (${RESTRICTION[only]})` : name }
+const mods = (...list: (string | [string, Restriction])[]): FeatureOption[] => list.map((m) => {
+    const [name, only] = typeof m === 'string' ? [m, undefined] : m
+    return { value: slugOf(name), name, label: only ? `${name} (${RESTRICTION[only]})` : name, ...(only ? { only } : {}) }
 })
 type Tier = 'initial' | 'breakthrough' | 'revolutionary'
 /** Modificações por inovação (Guns & Gears Remastered pp. 16–20; Light Mortar, Battlecry! pg. 64). As do constructo ficam em `construct.ts`. */
@@ -70,7 +73,7 @@ const MODIFICATIONS: Record<string, Record<Tier, FeatureOption[]>> = {
         revolutionary: mods('Automated Impediments', 'Energy Barrier', 'Incredible Resistance', ['Multisensory Mask', 'subterfuge'], ['Perfect Fortification', 'power'], 'Physical Protections', 'Rune Capacity'),
     },
     Weapon: {
-        initial: mods(['Blunt Shot', 'ranged'], ['Complex Simplicity', 'simple'], ['Dynamic Weighting', 'onehand'], ['Entangling Form', 'melee'], ['Hampering Spikes', 'melee'], ['Hefty Composition', 'melee'],
+        initial: mods(['Blunt Shot', 'ranged'], ['Complex Simplicity', 'simple'], ['Dynamic Weighting', 'light-onehand'], ['Entangling Form', 'melee'], ['Hampering Spikes', 'melee'], ['Hefty Composition', 'melee'],
             'Modular Head', ['Pacification Tools', 'melee'], ['Razor Prongs', 'melee'], 'Segmented Frame', 'Advanced Design'),
         breakthrough: mods(['Advanced Rangefinder', 'ranged'], ['Aerodynamic Construction', 'melee'], ['Inconspicuous Appearance', 'melee'], ['Integrated Gauntlet', 'onehand'], 'Manifold Alloy', ['Rope Shot', 'ranged'], ['Tangle Line', 'thrown']),
         revolutionary: mods('Attack Refiner', 'Deadly Strike', 'Enhanced Damage', ['Extensible Weapon', 'melee'], 'Impossible Alloy', 'Momentum Enhancer', ['Omnirange Stabilizers', 'ranged'], 'Rune Capacity'),
@@ -88,7 +91,16 @@ const OFFENSIVE_BOOSTS: FeatureOption[] = ([
 ] as const).map(([name, type]) => ({ value: slugOf(name), name: `Offensive Boost: ${name}`, label: `${name} (${type})` }))
 
 const innovationOf = (choices: Choices, rules: RulesIndex) => { const raw = choices['class-choice:innovation']; return raw && 'id' in raw ? rules.get(raw.id) : undefined }
-const MODIFICATION_KEYS: [Tier, string][] = [['initial', 'class-choice:feature-modification-initial'], ['breakthrough', 'class-choice:feature-modification-breakthrough'], ['revolutionary', 'class-choice:feature-modification-revolutionary']]
+const SUITS: FeatureOption[] = [
+    { value: 'power', name: 'Power Suit', label: 'Power Suit', hint: tr('CA +5, DES máx. +1, testes −2, −5 pés, Força +3, Volume 2.', 'AC +5, Dex cap +1, check −2, −5 feet, Strength +3, Bulk 2.') },
+    { value: 'subterfuge', name: 'Subterfuge Suit', label: 'Subterfuge Suit', hint: tr('CA +2, DES máx. +4, testes −1, sem penalidade de Deslocamento, Volume 1.', 'AC +2, Dex cap +4, check −1, no Speed penalty, Bulk 1.') },
+]
+const hostOf = (choices: Choices, rules: RulesIndex, inventory: BuildState['inventory']): InnovationHost => {
+    const kind = innovationOf(choices, rules)?.name
+    const key = valueOf(choices, INNOVATION_WEAPON_KEY)
+    return { suit: kind === 'Armor' ? valueOf(choices, SUIT_KEY) : undefined, weapon: kind === 'Weapon' ? innovationWeapons(inventory, rules).find((w) => w.key === key)?.entry : undefined }
+}
+export const MODIFICATION_KEYS: [Tier, string][] = [['initial', 'class-choice:feature-modification-initial'], ['breakthrough', 'class-choice:feature-modification-breakthrough'], ['revolutionary', 'class-choice:feature-modification-revolutionary']]
 
 /* ---------- Kineticist (Rage of Elements pp. 13–14) ---------- */
 
@@ -136,9 +148,10 @@ export interface FeatureContext {
     choices: Choices
     classChoices: (ClassChoiceSlot & { chosen?: string })[]
     rules: RulesIndex
+    inventory?: BuildState['inventory']
 }
 
-export function featureChoices({ cls, choices, classChoices, rules }: FeatureContext): FeatureChoice[] {
+export function featureChoices({ cls, choices, classChoices, rules, inventory = [] }: FeatureContext): FeatureChoice[] {
     if (!cls) return []
     const out: FeatureChoice[] = []
     const feature = (re: RegExp) => (cls.class?.features ?? []).find((f) => re.test(f.name))
@@ -183,14 +196,28 @@ export function featureChoices({ cls, choices, classChoices, rules }: FeatureCon
         const own = MODIFICATIONS[innovation?.name ?? '']
         if (own) {
             const read = { name: innovation!.name, id: innovation!.id }
-            const taken = MODIFICATION_KEYS.map(([, key]) => valueOf(choices, key))
-            const [first, second] = taken
+            const manifold = manifoldPick(choices)
+            const host = hostOf(choices, rules, inventory)
             // "You can choose an initial modification … instead if you prefer" (pg. 15): o degrau de cima aceita os de baixo.
-            add(/^innovation$/i, MODIFICATION_KEYS[0][1], own.initial, { label: tr('Modificação inicial', 'Initial modification'), read })
-            add(/^breakthrough innovation$/i, MODIFICATION_KEYS[1][1], without([...own.breakthrough, ...own.initial], [first]), { label: tr('Modificação de avanço', 'Breakthrough modification'), read })
-            add(/^revolutionary innovation$/i, MODIFICATION_KEYS[2][1], without([...own.revolutionary, ...own.breakthrough, ...own.initial], [first, second]),
+            const tier = (at: number, options: FeatureOption[]) => {
+                const others = [...MODIFICATION_KEYS.filter((_, i) => i !== at).map(([, key]) => valueOf(choices, key)), manifold]
+                const owned = new Set(others.filter((v): v is string => !!v))
+                const below = [...MODIFICATION_KEYS.slice(0, at).map(([, key]) => valueOf(choices, key)), ...(at ? [manifold] : [])]
+                return without(options, below).filter((o) => modificationFits(o.value, o.only, host, owned))
+            }
+            if (innovation!.name === 'Armor') add(/^innovation$/i, SUIT_KEY, SUITS, { label: tr('Traje da inovação', 'Innovation suit'), read })
+            if (innovation!.name === 'Weapon') {
+                const weapons = innovationWeapons(inventory, rules).map((w) => ({ value: w.key, name: `Innovation: ${w.name}`, label: w.name }))
+                add(/^innovation$/i, INNOVATION_WEAPON_KEY, weapons, { label: tr('Arma que é a inovação', 'Weapon that is your innovation'), read })
+            }
+            add(/^innovation$/i, MODIFICATION_KEYS[0][1], tier(0, own.initial), { label: tr('Modificação inicial', 'Initial modification'), read })
+            add(/^breakthrough innovation$/i, MODIFICATION_KEYS[1][1], tier(1, [...own.breakthrough, ...own.initial]), { label: tr('Modificação de avanço', 'Breakthrough modification'), read })
+            add(/^revolutionary innovation$/i, MODIFICATION_KEYS[2][1], tier(2, [...own.revolutionary, ...own.breakthrough, ...own.initial]),
                 { label: tr('Modificação revolucionária', 'Revolutionary modification'), read })
-            if (innovation!.name !== 'Light Mortar') add(/^offensive boost$/i, 'class-choice:feature-offensive-boost', OFFENSIVE_BOOSTS)
+            add(/^offensive boost$/i, 'class-choice:feature-offensive-boost', OFFENSIVE_BOOSTS)
+            // "…and to your melee Strikes with one weapon you choose during daily preparations" (pg. 15).
+            if (innovation!.name === 'Armor') add(/^offensive boost$/i, BOOST_WEAPON_KEY, innovationWeapons(inventory, rules, true)
+                .map((w) => ({ value: w.key, name: `Offensive Boost: ${w.name}`, label: w.name })), { label: tr('Arma com o Offensive Boost', 'Weapon with the Offensive Boost') })
         }
     }
 
@@ -275,7 +302,7 @@ const FAVORED_PREY = listed('Favored Prey', ['Animals', tr('Animais', 'Animals')
  * catálogo traz a escolha sem saber o que já se tem nem qual é a inovação; a chave e os valores são os dele, para a escolha
  * já salva continuar valendo. O ramo ou o pecado da escola arcana segue o mesmo caminho (`arcaneSchool.ts`).
  */
-export function featOptions(aon: string | undefined, choices: Choices, rules: RulesIndex, slot = ''): { flag: string; options: FeatureOption[] } | undefined {
+export function featOptions(aon: string | undefined, choices: Choices, rules: RulesIndex, slot = '', inventory: BuildState['inventory'] = []): { flag: string; options: FeatureOption[] } | undefined {
     const native = (flag: string, options: FeatureOption[] = []) => ({ flag, options: options.map((o) => ({ ...o, value: `Compendium.pf2e.classfeatures.Item.${o.name}` })) })
     if (aon === 'feat-5907') return native('blessing', BLESSINGS.filter((b) => b.value !== valueOf(choices, 'class-choice:feature-blessing')))
     if (aon === 'feat-6202') return native('divineAlly', BLESSINGS)
@@ -300,7 +327,8 @@ export function featOptions(aon: string | undefined, choices: Choices, rules: Ru
         const used = MODIFICATION_KEYS.map(([, key]) => valueOf(choices, key))
         const own = MODIFICATIONS[innovationOf(choices, rules)?.name ?? '']
         // O constructo não está na tabela: a modificação dele se escolhe em Companheiros.
-        return native('modification', own?.initial.filter((m) => !used.includes(m.value)))
+        const host = hostOf(choices, rules, inventory)
+        return native('modification', own?.initial.filter((m) => !used.includes(m.value) && modificationFits(m.value, m.only, host, new Set())))
     }
     return undefined
 }
