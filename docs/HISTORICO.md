@@ -241,3 +241,4 @@ Cada lote ocupa dois painéis consecutivos em `public/spell-art`, começando pel
 - Lote 2 (`96b2e732`) inclui 50 retratos de magias arcanas. 100 novos retratos acumulados.
 - Lote 3 (`745e429b`) inclui 50 retratos de magias arcanas. 150 novos retratos acumulados.
 - Lote 4 (`56fc1164`) inclui 50 retratos de magias arcanas. 200 novos retratos acumulados.
+- Lote 5 (`03f7450c`) inclui 50 retratos de magias arcanas. 250 novos retratos acumulados.
