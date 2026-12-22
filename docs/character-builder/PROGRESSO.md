@@ -9,6 +9,7 @@ Roteiro, resultado e relatórios em [auditoria-classes/](auditoria-classes/READM
 
 - Wizard: ramo da Rooted Wisdom e pecado do Runelord no currículo (`75302c46`), sem tese no War Mage e no Runelord (`f4c0f37f`), Cantrip Expansion e espaço de 10º em toda classe conjuradora (`94120faa`), Spell Mastery sem repetição (`1e87ec07`), avisos (`101dfaef`, `a89cb88b`, `52aa41ec`).
 - Fighter: arremesso à distância com DES (`a5b7dbca`), runas das Handwraps prontas (`080208c1`), Advanced Weapon Training (`72f71cac`), resistência de metade do nível em cerca de 65 talentos e heranças (`8cbbe855`), pré-requisitos por classe (`6e06d934`), Combat, Improved e Ultimate Flexibility (`6e04db04`). O `check-builder` não alcança mais o banco (`6f00158a`).
+- Druid: perícia da Cultivation e da Spore, Wildsong, familiar da Leaf, Order Explorer, Advanced Elemental Spell, listas de Fey Caller e Forgotten Presence, magias inatas e pré-requisitos de ordem (`3e80cf7c`).
 
 ## Magias de foco, companheiros e escolhas de característica
 
