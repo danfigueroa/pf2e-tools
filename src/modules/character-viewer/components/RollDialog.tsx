@@ -1,3 +1,4 @@
+import { ItemPortrait } from '../../../components/item-portraits/ItemPortrait'
 import { exprText } from '../../../dice/roll'
 import type { Versus } from '../../../dice/verdict'
 import { anySave, basicDefense, physicalType } from '../../../dice/targeting'
@@ -1007,7 +1008,7 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
     return (
         <>
             <RollTitle color={who.color}>
-                {tr('Golpe — ', 'Strike — ')}{request.nickname ?? fullName}
+                {weapon && <ItemPortrait name={weapon.name} size={40} />} {tr('Golpe — ', 'Strike — ')}{request.nickname ?? fullName}
                 {request.nickname && (
                     <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 400, lineHeight: 1.3 }}>{fullName}</Typography>
                 )}
@@ -1312,7 +1313,8 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
                                         fullWidth
                                     >
                                         {po.options.map((o) => (
-                                            <MenuItem key={o.name} value={o.name} disabled={o.left === 0}>
+                                            <MenuItem key={o.name} value={o.name} disabled={o.left === 0} sx={{ gap: 1 }}>
+                                                <ItemPortrait name={o.name} size={28} />
                                                 {o.label} · {isSimplePoison(o.name) ? tr(`${o.left}/${o.of} por dia`, `${o.left}/${o.of} per day`) : `×${o.left}`}
                                             </MenuItem>
                                         ))}

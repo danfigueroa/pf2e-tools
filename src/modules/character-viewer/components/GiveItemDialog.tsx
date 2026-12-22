@@ -1,3 +1,4 @@
+import { ItemPortrait } from '../../../components/item-portraits/ItemPortrait'
 import { useEffect, useState } from 'react'
 import {
     Button, DialogActions, DialogContent, DialogTitle, List, ListItemButton, ListItemText,
@@ -40,7 +41,7 @@ export const GiveItemDialog = ({ item, roster, holders, onClose, onConfirm }: Pr
 
     return (
         <EmbedDialog open={!!item} onClose={onClose} fullWidth maxWidth="xs">
-            <DialogTitle>{tr('Passar ', 'Give ')}{item?.name}</DialogTitle>
+            <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1, overflowWrap: 'anywhere' }}>{item && <ItemPortrait name={item.name} />}{tr('Passar ', 'Give ')}{item?.name}</DialogTitle>
             <DialogContent>
                 <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
                     {tr('O item sai do seu inventário e vai para o do colega; ele pode usar ou devolver.', 'The item leaves your inventory and goes to your teammate\'s; they can use it or give it back.')}</Typography>

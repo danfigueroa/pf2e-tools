@@ -1,3 +1,4 @@
+import { ItemPortrait } from '../../../components/item-portraits/ItemPortrait'
 import { SpellPortrait } from './SpellPortrait'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { TYPE_ACCENT as PALETTE_TYPE_ACCENT } from '../../../theme/palette'
@@ -280,6 +281,7 @@ export const DescriptionContent = ({ request, onClose, onNavigate, onRoll, onSha
                         </IconButton>
                     </>}>
                         <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                            {request.type === 'item' && <ItemPortrait name={descriptionName(request.name)} size={76} />}
                             {ritual && <SpellPortrait ritual name={descriptionName(request.name)} />}
                             {request.type === 'spell' && <SpellPortrait name={request.name} />}
                             <Box component="span" sx={{ minWidth: 0 }}>

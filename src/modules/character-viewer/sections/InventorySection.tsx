@@ -1,8 +1,9 @@
+import { ItemPortrait } from '../../../components/item-portraits/ItemPortrait'
 import { useFavorites } from '../components/favoriteContext'
 import { Pin } from '../components/SheetFavorites'
 import { collectionGrid, collectionTile } from '../components/sheetStyles'
 import { CollectionTitle } from '../components/SheetCollection'
-import { useCallback, useEffect, useMemo, useRef, useState, memo } from 'react'
+import { useContext, useCallback, useEffect, useMemo, useRef, useState, memo } from 'react'
 import { Box, Button, TextField, Card, CardContent, Typography, Stack, Chip, IconButton, Snackbar, Tooltip } from '@mui/material'
 import {
     Add as AddIcon,
@@ -18,8 +19,8 @@ import type { DescriptionRequest } from '../components/DescriptionDrawer'
 import type { ConditionModifiers } from '../conditions'
 import { characterMaxHp } from '../helpers'
 import type { ItemRow } from '../inventory'
-import { artKeyFor, consumedKeyFor, hpKeyFor, legacyCharKey, moneyKeyFor } from '../charId'
-import { useItemArt } from '../components/useItemArt'
+import { consumedKeyFor, hpKeyFor, legacyCharKey, moneyKeyFor } from '../charId'
+import { ItemArtContext } from '../components/itemArtContext'
 import { ItemArt } from '../components/ItemArt'
 import { useConsumables } from '../components/useConsumables'
 import { CompanionsCard } from '../components/CompanionsCard'
@@ -96,8 +97,7 @@ const InventorySectionView = ({ query, onQuery, build, onSelect, mods, mythicPoi
 
     const consumables = useConsumables(consumedKeyFor(build))
     // A imagem de cada item (campo `art` da mesa): miniatura na linha, grande ao tocar.
-    const art = useItemArt(artKeyFor(build))
-    const anyArt = art.count > 0
+    const art = useContext(ItemArtContext)!
     // Usar/beber custa a ação que a AON diz (poção, elixir e veneno: 1 ação de Interagir).
     const actions = useActions(actionsKeyFor(build), mods)
     // Cura de poção vai no PV do próprio personagem (quem bebe). É a mesma fatia
@@ -228,18 +228,19 @@ const InventorySectionView = ({ query, onQuery, build, onSelect, mods, mythicPoi
                                         sx={{
                                             display: 'flex',
                                             alignItems: 'center',
-                                            ...collectionTile,
+                                            ...collectionTile, flexWrap: 'wrap', py: 0.5,
                                         }}
                                     >
                                         <Pin group="inventory" id={row.name} label={row.label} />
-                                        {full && <ItemArt slug={me} name={row.name} label={row.label} art={art} reserve={anyArt} />}
+                                        {full ? <ItemArt slug={me} name={row.name} label={row.label} art={art} />
+                                            : <ItemPortrait name={row.name} size={40} />}
                                         <Box
                                             role="button"
                                             tabIndex={0}
                                             onClick={open}
                                             onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') open() }}
                                             sx={{
-                                                flex: '1 1 auto',
+                                                flex: '1 1 136px',
                                                 minWidth: 0,
                                                 display: 'flex',
                                                 alignItems: 'center',
@@ -247,7 +248,7 @@ const InventorySectionView = ({ query, onQuery, build, onSelect, mods, mythicPoi
                                                 flexWrap: 'wrap',
                                                 columnGap: 1,
                                                 rowGap: 0.75,
-                                                pl: 2, pr: consumable ? 1 : 2, py: 1.25,
+                                                pl: 1.25, pr: 1, py: 1,
                                                 cursor: 'pointer',
                                                 '&:focus-visible': { backgroundColor: 'action.focus', outline: 'none' },
                                             }}
@@ -288,7 +289,7 @@ const InventorySectionView = ({ query, onQuery, build, onSelect, mods, mythicPoi
                                             </Stack>
                                         </Box>
                                         {(heal || activation) && (
-                                            <Stack direction="row" alignItems="center" spacing={0.75} sx={{ flex: '0 0 auto', mr: 2 }}>
+                                            <Stack direction="row" alignItems="center" spacing={0.75} sx={{ flexWrap: 'wrap', ml: 'auto', mr: 1, maxWidth: '100%' }}>
                                                 {heal && <HealActivityButton build={build} mods={mods} activity={heal} />}
                                                 {activation && (
                                                     <ActivityBody build={build} mods={mods} mythicPoints={mythicPoints} name={row.name} info={activation} />
@@ -296,7 +297,7 @@ const InventorySectionView = ({ query, onQuery, build, onSelect, mods, mythicPoi
                                             </Stack>
                                         )}
                                         {consumable && (
-                                            <Stack direction="row" alignItems="center" spacing={0.75} sx={{ flex: '0 0 auto', mr: 2 }}>
+                                            <Stack direction="row" alignItems="center" spacing={0.75} sx={{ flexWrap: 'wrap', ml: 'auto', mr: 1, maxWidth: '100%' }}>
                                                 {/* Devolve 1 ao inventário — para a poção bebida sem querer, fora
                                                     da janela do "Desfazer". Só até a quantidade da ficha: acima
                                                     disso o item nunca existiu. Não mexe no PV. */}

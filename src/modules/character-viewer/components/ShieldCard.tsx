@@ -1,3 +1,4 @@
+import { ItemPortrait } from '../../../components/item-portraits/ItemPortrait'
 import { useEffect, useRef, useState } from 'react'
 import {
     Box,
@@ -100,7 +101,7 @@ export const ShieldCard = ({ build, shield, mods }: Props) => {
             <Card sx={{ borderColor: SHIELD_COLOR + '60' }}>
                 <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
                     <Stack direction="row" alignItems="center" spacing={1}>
-                        <ShieldIcon sx={{ color: SHIELD_COLOR }} />
+                        <ItemPortrait name={item.name} size={40} />
                         <Typography sx={{ fontWeight: 700 }}>{item.name}</Typography>
                     </Stack>
                     <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
@@ -164,6 +165,7 @@ export const ShieldCard = ({ build, shield, mods }: Props) => {
                             animation: raised && armed && !reduced ? `${lift} 380ms ease-out` : 'none',
                         }}
                     />
+                    <ItemPortrait name={item.name} size={40} />
                     <Typography variant="h6" sx={{ fontWeight: 700 }}>{tr('Escudo', 'Shield')}</Typography>
                     <Typography variant="body2" color="text.secondary" sx={{ minWidth: 0 }} noWrap>
                         {stats.name}

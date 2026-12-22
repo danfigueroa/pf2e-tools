@@ -1,4 +1,4 @@
-import { AttackEmblem } from './AttackEmblem'
+import { ItemPortrait } from '../../../components/item-portraits/ItemPortrait'
 import { collectionTile } from './sheetStyles'
 import { AutoAwesome, Diamond, Lock, Whatshot, SwapHoriz } from '@mui/icons-material'
 import { chrome, displayFont, gold, green, greenInk } from '../../../theme'
@@ -66,6 +66,7 @@ const Gift = ({ relic, gift, index, build, mods, mythicPoints, onSelect }: Props
             '& .MuiButton-root': { minHeight: 38 }, borderStyle: unlocked ? 'solid' : 'dashed' }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                 <Glyph className="seal" sx={{ borderRadius: 2, p: .875, bgcolor: green.main, color: gold.bright, fontSize: 36 }} />
+                {gift.kind === 'rune' && <ItemPortrait name={gift.lookupName ?? gift.name} size={32} />}
                 <Typography sx={{ fontWeight: 700, color: greenInk.main }}>{gift.name}</Typography>
             </Box>
             <Stack direction="row" alignItems="center" sx={{ flexWrap: 'wrap', gap: 0.75 }}>
@@ -130,8 +131,8 @@ export const RelicsCard = (props: Props) => {
                         '& .MuiChip-root': { color: chrome.text, border: `1px solid ${gold.bright}66`, bgcolor: chrome.active, maxWidth: '100%' },
                         '& .MuiButtonBase-root': { color: chrome.textSoft, bgcolor: chrome.active, ml: 0, opacity: 1 },
                     }}>
-                            {!props.art.artOf(relic.name) && <AttackEmblem name={props.build.weapons?.find(w => relicOfWeapon(props.build, w)?.id === relic.id)?.name} />}
-                            {props.art.artOf(relic.name) && <ItemArt slug={charSlug(props.build)} name={relic.name} label={relic.name} art={props.art} reserve={false} size={88} />}
+                            <ItemArt slug={charSlug(props.build)} name={relic.name} label={relic.name} art={props.art} size={88}
+                                base={props.build.weapons?.find(w => relicOfWeapon(props.build, w)?.id === relic.id)?.name} />
                             <Box sx={{ minWidth: 0, flex: 1, '@container (max-width: 500px)': { order: 1, flexBasis: '100%' } }}>
                                 <Typography variant="overline" color={gold.bright} sx={{ fontWeight: 700, letterSpacing: '0.06em' }}>
                                     {tr('Relíquia · nível ', 'Relic · level ')}{level}
@@ -145,7 +146,6 @@ export const RelicsCard = (props: Props) => {
                                     {relic.aspects?.map((a) => <Chip key={a} label={a} size="small" />)}
                                 </Stack>
                             </Box>
-                            {!props.art.artOf(relic.name) && <ItemArt slug={charSlug(props.build)} name={relic.name} label={relic.name} art={props.art} reserve={false} size={42} />}
                     </Box>
                     <CardContent>
                         {relic.description && (

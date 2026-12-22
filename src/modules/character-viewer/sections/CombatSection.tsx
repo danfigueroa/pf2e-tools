@@ -1,3 +1,4 @@
+import { ItemPortrait } from '../../../components/item-portraits/ItemPortrait'
 import { useFavorites } from '../components/favoriteContext'
 import { Pin } from '../components/SheetFavorites'
 import { useSheetReadOnly } from '../sheetAccess'
@@ -136,7 +137,7 @@ const CombatSectionView = ({ build, mods, onRoll, onSelect, sizeEffect, attackNa
                                     <Chip label={tr(`Proficiência: ${capitalize(w.prof)}`, `Proficiency: ${capitalize(w.prof)}`)} size="small" variant="outlined" />
                                     {w.qty > 1 && <Chip label={`x${w.qty}`} size="small" variant="outlined" />}
                                     {itemRuneNames(build, w, 'weapon').map((r) => (
-                                        <Chip key={r} label={r} size="small" sx={{ textTransform: 'capitalize' }} />
+                                        <Chip key={r} icon={<ItemPortrait name={r} size={20} fallback={null} />} label={r} size="small" sx={{ textTransform: 'capitalize' }} />
                                     ))}
                                     {relicOfWeapon(build, w)?.aspects?.map((asp) => <Chip key={asp} label={asp} size="small" />)}
                                 </Stack>
@@ -254,7 +255,8 @@ const CombatSectionView = ({ build, mods, onRoll, onSelect, sizeEffect, attackNa
                                 {armor.map((a, idx) => (
                                     <Box key={`${a.name}-${idx}`}>
                                         {/* Relíquia: o nome dela é o título; o técnico do Pathbuilder fica no Inventário. */}
-                                        <Typography sx={{ fontWeight: 600 }}>
+                                        <Typography sx={{ fontWeight: 600, display: 'flex', alignItems: 'center', gap: 1 }}>
+                                            <ItemPortrait name={a.name} />
                                             {relicOfArmor(build, a)?.name ?? itemDisplayName(build, a, 'armor')}
                                         </Typography>
                                         <Stack direction="row" spacing={0.5} sx={{ flexWrap: 'wrap', gap: 0.5, mt: 0.5 }}>
@@ -271,7 +273,7 @@ const CombatSectionView = ({ build, mods, onRoll, onSelect, sizeEffect, attackNa
                                             {a.pot > 0 && <Chip label={tr(`+${a.pot} potência`, `+${a.pot} potency`)} size="small" variant="outlined" />}
                                             {a.worn && <Chip label={tr("Vestida", 'Worn')} size="small" color="primary" />}
                                             {itemRuneNames(build, a, 'armor').map((r) => (
-                                                <Chip key={r} label={r} size="small" sx={{ textTransform: 'capitalize' }} />
+                                                <Chip key={r} icon={<ItemPortrait name={r} size={20} fallback={null} />} label={r} size="small" sx={{ textTransform: 'capitalize' }} />
                                             ))}
                                         </Stack>
                                         {customRunesOf(build, a, 'armor').map((r) => (
@@ -576,7 +578,7 @@ function QuickStrike({ id, name, label, attack, damage, roll }: {
         <ButtonBase disabled={readOnly} onClick={roll} aria-label={tr(`Rolar golpe com ${label}`, `Roll Strike with ${label}`)}
             sx={{ p: .875, gap: 1.25, textAlign: 'left', flex: 1, minWidth: 0,
                 '& .attack-emblem': { width: 52, height: 52 }, '&:hover, &:focus-visible': { bgcolor: gold.main + '22' } }}>
-            <AttackEmblem name={name} />
+            <ItemPortrait name={name} size={52} fallback={<AttackEmblem name={name} />} />
             <Box component="span" sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere', fontWeight: 700 }}>
                 {label}
                 <Typography component="span" variant="body2" sx={{ display: 'block', color: greenInk.main }}>
@@ -606,7 +608,7 @@ const StrikeButton = ({ name, rollLabel, onRoll }: { name: string; rollLabel: st
             },
         }}
     >
-        <AttackEmblem name={name} />
+        <ItemPortrait name={name} size={84} fallback={<AttackEmblem name={name} />} />
         <Box component="span" className="roll-label" sx={{
             position: 'relative', mt: -1, px: 1.75, py: .5, borderRadius: 5, display: 'flex', gap: .75, alignItems: 'center',
             border: `1px solid ${gold.main}`, bgcolor: green.main, color: chrome.text, fontWeight: 700, fontSize: '.875rem',

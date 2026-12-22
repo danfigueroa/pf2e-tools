@@ -1,3 +1,5 @@
+import { ItemArtContext } from './components/itemArtContext'
+import { useItemArt } from './components/useItemArt'
 import { RequestedSaves } from './components/RequestedSaves'
 import { RequestedBlocks } from './components/RequestedBlocks'
 import { SheetFavorites } from './components/SheetFavorites'
@@ -57,7 +59,7 @@ import { PersistentDamageBar } from './components/PersistentDamageBar'
 import { MythicPointsBar } from './components/MythicPointsBar'
 import { useUses } from './components/useUses'
 import { GODSPEED_SOURCE, godspeedConditions, withGodspeed } from './mythicFeats'
-import { usesKeyFor, actionsKeyFor, afflictionsKeyFor, charSlug, conditionsKeyFor, energyKeyFor, investigatorKeyFor, legacyCharKey, magusKeyFor, mythicKeyFor, namesKeyFor, persistentKeyFor, psycheKeyFor, rageKeyFor, rangerKeyFor, sizeKeyFor } from './charId'
+import { artKeyFor, usesKeyFor, actionsKeyFor, afflictionsKeyFor, charSlug, conditionsKeyFor, energyKeyFor, investigatorKeyFor, legacyCharKey, magusKeyFor, mythicKeyFor, namesKeyFor, persistentKeyFor, psycheKeyFor, rageKeyFor, rangerKeyFor, sizeKeyFor } from './charId'
 import { useConditions } from './components/useConditions'
 import { useAfflictions } from './components/useAfflictions'
 import { usePersistentDamage } from './components/usePersistentDamage'
@@ -491,9 +493,11 @@ const SheetBody = ({ build: source, publication, onReset, onRestore, mapPanel, o
         </>
     )
 
+    const art = useItemArt(artKeyFor(build))
     const header = <CharacterHeader build={build} onReset={onReset} sizeEffect={sizeEffect.effect} compact={compact} builder={builderLink}
                 publication={published && onRestore ? <PublishedBar sheet={published} onRestore={onRestore} /> : null} />
     return (
+        <ItemArtContext.Provider value={art}>
         <Container maxWidth={compact ? false : 'lg'} disableGutters sx={{ pb: compact ? 2 : 6, containerType: 'inline-size' }}>
             {!compact && header}
             <GiftArrivalNotice build={build} />
@@ -541,5 +545,6 @@ const SheetBody = ({ build: source, publication, onReset, onRestore, mapPanel, o
                 onClose={closeRoll}
             />}
         </Container>
+        </ItemArtContext.Provider>
     )
 }
