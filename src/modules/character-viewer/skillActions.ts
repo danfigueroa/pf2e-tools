@@ -9,6 +9,7 @@
  * Earn Income…) entram com `actions: 0` e a duração em `time`, só para escolher o ✦. Não gastam ação.
  */
 import { parseFeatEntry, type BuildInfo } from '../../pathbuilder/types'
+import type { Defense } from '../../dice/verdict'
 import type { MythicContext } from './mythicUse'
 import { tr } from '../../i18n'
 
@@ -100,6 +101,14 @@ export const SKILL_ACTIONS: Readonly<Record<string, ReadonlyArray<SkillAction>>>
         { id: 'craft-art', label: tr('Craft (obra de arte)', 'Craft (work of art)'), actions: 0, time: tr('dias', 'days') },
         earnIncome],
     Survival: [{ id: 'track', label: 'Track', actions: 0, time: tr('exploração', 'exploration') }],
+}
+
+/** A defesa que a ação de perícia testa (Player Core, Perícias): o app compara com a CD do alvo e diz o grau. */
+export const SKILL_DEFENSE: Readonly<Record<string, Defense>> = {
+    grapple: 'fortitude', shove: 'fortitude', reposition: 'fortitude',
+    trip: 'reflex', disarm: 'reflex', 'tumble-through': 'reflex', tamper: 'reflex',
+    demoralize: 'will', 'bon-mot': 'will',
+    feint: 'perception', diversion: 'perception', hide: 'perception', sneak: 'perception', steal: 'perception', palm: 'perception',
 }
 
 /** As ações da perícia (e dos Saberes, que são todos Recall Knowledge); vazio = o seletor nem aparece. */

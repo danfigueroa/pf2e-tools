@@ -11,15 +11,19 @@ type Cover = 0 | 1 | 2 | 4
 interface Combat {
     combatId: string
     mapName: string | null
-    targets: Array<{ id: string; name: string }>
+    /** `foe`: monstro de pé. O que a ficha oferece primeiro a uma rolagem hostil. */
+    targets: Array<{ id: string; name: string; foe?: boolean }>
 }
+
+/** O último alvo escolhido por personagem nesta sessão: o segundo ataque do turno quase sempre vai no mesmo. */
+const lastTarget = new Map<string, string>()
 
 async function available(slug: string): Promise<Combat[]> {
     if (!isSupabaseConfigured) {
         const { loadEncounter } = await import('../../initiative-tracker/encounterStorage')
         const { combatId, combatants, activeId } = loadEncounter()
         if (!activeId || !combatId || !combatants.some(c => c.kind === 'pc' && c.slug === slug)) return []
-        return [{ combatId, mapName: null, targets: combatants.map(({ id, name }) => ({ id, name })) }]
+        return [{ combatId, mapName: null, targets: combatants.map((c) => ({ id: c.id, name: c.name, foe: c.kind === 'npc' && !c.companionOf && !c.defeated && c.current > 0 })) }]
     }
     const response = await fetch(stateApi('?combatTargets=' + encodeURIComponent(slug)))
     return response.ok ? (await response.json()).combats : []
@@ -31,7 +35,9 @@ export interface ShotMode { shots: number; repeat: boolean; missiles?: boolean; 
 /**
  * `mention`: magia sem dano nem salvaguarda básica, perícia. O app não resolve o efeito, mas a mesa vê contra quem foi.
  * Seleção transitória desta abertura. A indisponibilidade do encontro não impede a rolagem livre. */
-export function useCombatTargets(slug: string, mode: 'strike' | 'area' | 'mention' | ShotMode | null, maxTargets: number | null = null, chain = false) {
+export function useCombatTargets(slug: string, mode: 'strike' | 'area' | 'mention' | ShotMode | null, maxTargets: number | null = null, chain = false,
+    /** Ataque, dano ou teste contra a defesa de alguém: já vem com o último alvo, ou com o único inimigo de pé. */
+    hostile = false) {
     const [combats, setCombats] = useState<Combat[]>([])
     const [chosen, setChosen] = useState('')
     const [loaded, setLoaded] = useState(false)
@@ -64,11 +70,14 @@ export function useCombatTargets(slug: string, mode: 'strike' | 'area' | 'mentio
     const current = combats.find(c => c.combatId === chosen)
     const valid = (id: string) => !!current?.targets.some(t => t.id === id)
     const rays = typeof mode === 'object' && mode ? mode : null
-    const selected = (selection?.combatId === chosen ? selection.ids : []).filter(valid)
+    const foes = hostile ? current?.targets.filter(t => t.foe) ?? [] : []
+    const guess = (mode !== 'area' ? foes.find(t => t.id === lastTarget.get(slug)) : undefined)?.id ?? (foes.length === 1 ? foes[0].id : '')
+    const selected = (selection?.combatId === chosen ? selection.ids : guess ? [guess] : []).filter(valid)
+    const remember = (id: string) => { if (id) lastTarget.set(slug, id) }
     const mention = mode === 'mention'
     const area = mode === 'area' || mention
     // Raios: todos os disparos com destino válido; sem repetição se a magia não deixa. Faltando um, a rolagem sai livre.
-    const shots = rays ? Array.from({ length: rays.shots }, (_, i) => shotIds[i] ?? '').map(id => valid(id) ? id : '') : []
+    const shots = rays ? Array.from({ length: rays.shots }, (_, i) => shotIds[i] ?? (rays.repeat || i === 0 ? guess : '')).map(id => valid(id) ? id : '') : []
     const shotsOk = !!rays && shots.every(Boolean) && (rays.repeat || new Set(shots).size === shots.length)
     const attacked = mode === 'strike' ? selected.slice(0, 1) : rays && !rays.missiles && shotsOk ? shots : []
     const covers = attacked.map(id => cover[id] ?? 0)
@@ -97,7 +106,7 @@ export function useCombatTargets(slug: string, mode: 'strike' | 'area' | 'mentio
             helperText={i === shots.length - 1 ? (repeated
                 ? tr('Cada raio precisa de um alvo diferente.', 'Each ray needs a different target.')
                 : tr('Opcional. Sem todos os destinos, a rolagem vai sem alvo.', 'Optional. Without every destination, the roll goes without targets.')) : undefined}
-            onChange={e => setShotIds(Array.from({ length: rays.shots }, (_, j) => j === i ? e.target.value : shots[j]))}>
+            onChange={e => { remember(e.target.value); setShotIds(Array.from({ length: rays.shots }, (_, j) => j === i ? e.target.value : shots[j])) }}>
             <MenuItem value="">{tr('Sem alvo', 'No target')}</MenuItem>
             {current.targets.map(t => <MenuItem key={t.id} value={t.id} sx={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{t.name}</MenuItem>)}
         </TextField>)}
@@ -109,11 +118,15 @@ export function useCombatTargets(slug: string, mode: 'strike' | 'area' | 'mentio
                     `This spell reaches up to ${maxTargets} target(s). Adjust the choice or roll without targets and ask the GM for an exception.`)
                 : chain ? tr('Escolha na ordem dos saltos, cada um a até 9 m do anterior. A cadeia acaba no primeiro sucesso crítico.',
                     'Choose in jump order, each within 30 feet of the last. The chain ends at the first critical success.')
-                : mention ? tr('Opcional. A mesa vê o alvo; o mestre decide o efeito.', 'Optional. The table sees the target; the GM decides the effect.')
-                : tr('Opcional. O app confere o resultado e aplica o dano na Iniciativa.', 'Optional. The app checks the result and applies damage in Initiative.')}
+                : mention ? (hostile ? tr('Opcional. O app diz na hora quem resistiu; o mestre aplica o efeito.', 'Optional. The app says right away who resisted; the GM applies the effect.')
+                    : tr('Opcional. A mesa vê o alvo; o mestre decide o efeito.', 'Optional. The table sees the target; the GM decides the effect.'))
+                : tr('Opcional. O app diz na hora se acertou e já aplica o dano.', 'Optional. The app says right away whether it hit and applies the damage.')}
             onChange={e => {
                 const value = e.target.value
-                setSelection({ combatId: chosen, ids: Array.isArray(value) ? value : value ? value.split(',') : [] })
+                if (!Array.isArray(value)) remember(value)
+                const ids: string[] = Array.isArray(value) ? value : value ? value.split(',') : []
+                // Magia de um alvo só: escolher outro troca (somar ao que já vinha marcado passaria do limite).
+                setSelection({ combatId: chosen, ids: maxTargets === 1 ? ids.slice(-1) : ids })
             }}>
             {!area && <MenuItem value="">{tr('Sem alvo', 'No target')}</MenuItem>}
             {current.targets.map(t => <MenuItem key={t.id} value={t.id} sx={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{t.name}</MenuItem>)}
@@ -127,5 +140,7 @@ export function useCombatTargets(slug: string, mode: 'strike' | 'area' | 'mentio
             <MenuItem value={4}>{tr('Maior (+4 na CA)', 'Greater (+4 to AC)')}</MenuItem>
         </TextField>)}
     </Stack>
-    return { picker, targeting, names }
+    /** O vínculo sem dano a aplicar: quem usa junta a defesa testada (`versus`). */
+    const link = current && selected.length && !excess ? { combatId: chosen, ids: selected } : undefined
+    return { picker, targeting, names, link }
 }

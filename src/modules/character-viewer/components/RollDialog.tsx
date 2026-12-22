@@ -1,4 +1,5 @@
-import { basicDefense, physicalType } from '../../../dice/targeting'
+import type { Versus } from '../../../dice/verdict'
+import { anySave, basicDefense, physicalType } from '../../../dice/targeting'
 import { useCombatTargets } from './useCombatTargets'
 import { energyChoice, healBranches, healsOrHarms, healTargets, pickedSave } from '../../../dice/perTargetSpells'
 import { translateDamageType } from '../../transformation-statblock/i18n'
@@ -79,7 +80,7 @@ import { availableOptions, hasBattleMedicine, hasContinualRecovery, hasGodlessHe
 import { useConditions } from './useConditions'
 import { callingOptionFor, mythicOptionFor, type MythicContext, type MythicOption } from '../mythicUse'
 import { emotionSurgeFor } from '../relics'
-import { skillActionsFor } from '../skillActions'
+import { SKILL_DEFENSE, skillActionsFor } from '../skillActions'
 import { payTime } from './useSpellCast'
 import { castTimeOf, hasPrepaidStrike, NO_RESOURCE, pairCast, takePrepaidStrike, type CastResource } from '../spellCast'
 import { useSpellCast } from './useSpellCast'
@@ -311,8 +312,10 @@ function useSend(mythicPoints: MythicPointsApi, onClose: () => void, targeting?:
     /** Cura por alvo: os dois ramos saem do total rolado. */
     branches?: (total: number) => NonNullable<TableRoll['targeting']>['heal'],
     /** Alvos escolhidos: se a rolagem sair sem vínculo, a mesa ainda lê contra quem foi. */
-    names: readonly string[] = []) {
-    const free = (roll: TableRoll): TableRoll => names.length
+    names: readonly string[] = [],
+    /** Contra qual defesa, quando não há dano a aplicar: o servidor diz o grau. */
+    versus?: Versus) {
+    const free = (roll: TableRoll): TableRoll => versus && !roll.rays && !roll.initiative && !!roll.check === (versus.against !== 'save') ? { ...roll, versus } : names.length
         ? { ...roll, note: [roll.note, `${names.length > 1 ? tr('Alvos', 'Targets') : tr('Alvo', 'Target')}: ${names.join(', ')}`].filter(Boolean).join(' · ') } : roll
     /** `types`: o tipo de cada parcela, quando só se sabe ao rolar (veneno, Spellstrike). */
     return (roll: TableRoll, mythic: boolean, types?: string[]) => {
@@ -406,8 +409,10 @@ const CheckBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
     ]
     const total = sumParts(parts)
     const who = useRollerIdentity(build)
-    const targets = useCombatTargets(who.slug, skillAction && skillAction.actions > 0 && !healMode ? 'mention' : null)
-    const send = useSend(mythicPoints, onClose, undefined, undefined, targets.names)
+    const skillDefense = skillAction ? SKILL_DEFENSE[skillAction.id] : undefined
+    const targets = useCombatTargets(who.slug, skillAction && skillAction.actions > 0 && !healMode ? 'mention' : null, null, false, !!skillDefense)
+    const send = useSend(mythicPoints, onClose, undefined, undefined, targets.names,
+        skillDefense && targets.link ? { ...targets.link, against: 'dc', defense: skillDefense } : undefined)
     // Qual talento libera o ✦ desta rolagem: Ears na Percepção de iniciativa e no Sense Motive,
     // Feet/Arms no salto e na natação, Prescience na iniciativa, os chamados nas ações deles (abaixo),
     // Rewrite Fate nos demais testes.
@@ -913,7 +918,7 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
         : null
     const actionCostNow = asReaction ? 0 : spellstriking || aiming ? 2 : 1
     // O Flurry e o Ki Strike são ações próprias (não são "Golpe ou Andar"): a ação extra do Acelerado não os paga.
-    const targets = useCombatTargets(who.slug, flurrying ? FLURRY_SHOTS : 'strike')
+    const targets = useCombatTargets(who.slug, flurrying ? FLURRY_SHOTS : 'strike', null, false, true)
     // Com dano extra (runa, Ataque Furtivo), o tipo de cada parcela: a Iniciativa aplica cada fraqueza e resistência.
     const strikeTypes = plan.extras.length ? strikePartTypes(physicalType(strike.damageType), plan.extras) : undefined
     const send = useSend(mythicPoints, onClose, targets.targeting && {
@@ -1588,9 +1593,16 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
     const pureHeal = baseComponents.length > 0 && baseComponents.every((c) => c.kind === 'healing')
     const healing = healOne || pureHeal
     const heals = baseComponents.some((c) => c.kind !== 'damage')
+    // Salvaguarda não básica (Fear): sem dano a repartir, mas o app rola por quem se defende.
+    const saveKey = anySave(spell?.defense ?? undefined)
     const targets = useCombatTargets(who.slug, healing ? 'area' : heals ? 'mention' : missiles || bolt ? shotMode : hasAttack ? (rayCount === 1 ? 'strike' : shotMode) : basic ? 'area' : spell ? 'mention' : null,
         healOne ? healTargets(request.name, nActions) : pureHeal ? request.name.toLowerCase() === 'rebuke death' ? nActions : null
-            : targetRule?.family === 'list' || targetRule?.family === 'perTarget' ? targetRule.max : null, targetRule?.family === 'chain')
+            : targetRule?.family === 'list' || targetRule?.family === 'perTarget' ? targetRule.max : targetRule?.family === 'nonBasic' ? targetRule.max : null, targetRule?.family === 'chain',
+        !healing && !heals && (hasAttack || basic || !!missiles || bolt || !!saveKey))
+    const versus: Versus | undefined = !targets.link || healing || heals || basic ? undefined
+        : hasAttack ? { ...targets.link, against: 'ac' }
+            : saveKey && request.dc ? { ...targets.link, against: 'save', defense: saveKey, dc: request.dc,
+                ...(traits.includes('incapacitation') && castRank != null ? { incap: 2 * castRank } : {}) } : undefined
     const spellActions = range ? (nActions ?? range.min) : spell ? (actionCost(spell.actions) ?? 0) : 0
     const lackingSpell = actions.missing(spellActions)
     // Rolar também CONJURA: paga as ações e o recurso (slot, foco, Ponto Mítico). Marcar o slot
@@ -1678,7 +1690,7 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
         dc: basic ? request.dc : undefined,
         damageType: extraTarget?.kind === 'damage' && extraTarget.types.length === 1 ? extraTarget.types[0] : undefined,
         types: partTypes(rollComponents, extraTarget?.types.length === 1 ? extraTarget.types[0] : undefined),
-    }, undefined, targets.names)
+    }, undefined, targets.names, versus)
 
     const send = healing ? sendHeal : sendDamage
 
@@ -1929,9 +1941,9 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
                     }
                     if (castOnly) {
                         // Sem dado a rolar, a mesa ainda vê a conjuração: contra quem, qual defesa e a CD.
-                        void postRoll(powerUseRoll(who, request.name,
+                        void postRoll({ ...powerUseRoll(who, request.name,
                             targets.names.length ? `→ ${targets.names.join(', ')}`.slice(0, 120) : tr('conjurou', 'cast'),
-                            [sub, defenseText && !basic ? `${defenseText}${request.dc ? tr(` · CD ${request.dc}`, ` · DC ${request.dc}`) : ''}` : null].filter(Boolean).join(' · ') || undefined))
+                            [sub, defenseText && !basic ? `${defenseText}${request.dc ? tr(` · CD ${request.dc}`, ` · DC ${request.dc}`) : ''}` : null].filter(Boolean).join(' · ') || undefined), ...(versus?.against === 'save' ? { versus } : {}) })
                         onClose()
                         return
                     }

@@ -260,6 +260,9 @@ export function useTableRolls(): RollsSnapshot {
     return useSyncExternalStore(subscribe, () => snapshot, () => SERVER)
 }
 
+/** A rolagem daqui ainda não voltou do servidor: o resultado contra o alvo está sendo conferido. */
+export const useIsPending = (id: string): boolean => useSyncExternalStore(subscribe, () => pending.has(id), () => false)
+
 const getShares = () => snapshot.shares
 const NO_SHARES: TableShare[] = []
 

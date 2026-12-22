@@ -1,13 +1,14 @@
-import { memo, useEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { Box, Button, Chip, Divider, Drawer, IconButton, Stack, Typography } from '@mui/material'
 import { useNavigate } from 'react-router-dom'
 import { Close as CloseIcon } from '@mui/icons-material'
 import { DiceTray } from '../motion/DiceTray'
-import { gold, mapChrome, MYTHIC_COLOR, MYTHIC_ON_DARK, onFrame } from '../theme'
-import { isOwnRoll, useTableRolls } from '../services/rolls'
+import { chrome, gold, mapChrome, MYTHIC_COLOR, MYTHIC_ON_DARK, onFrame } from '../theme'
+import { isOwnRoll, useIsPending, useTableRolls } from '../services/rolls'
 import { isSupabaseConfigured } from '../services/supabase'
 import { resultsFor, useCombatResults, type ResultDegree } from '../services/combatResults'
 import { basicSaveLine, partFormula, rayCritTotal, rayTotal, rollSummaryText, type RolledPart, type RollRay, type TableRoll } from '../dice/tableRoll'
+import { favors, isMiss, verdictDamage, verdictText, type Verdict, type VerdictDegree } from '../dice/verdict'
 import { locale, tr } from '../i18n'
 
 // Rolagens da mesa (as últimas, na sidebar), para todo mundo, em qualquer página — montado UMA vez no
@@ -60,62 +61,113 @@ const raysLabel = (roll: TableRoll) => RAYS_TEXT[raysKind(roll)].one
 /** Fortuna: o d20 que ficou de fora (só para a mesa conferir; não entra em estatística nenhuma). */
 const discardedText = (d: number) => tr(`Fortuna: rolou 2d20 e ficou com o maior (o outro foi ${d})`, `Fortune: rolled 2d20 and kept the higher (the other was ${d})`)
 
-/** Vários raios na mesma rolagem: cada um com o ataque e o dano, e o total dos raios no fim. */
-const RaysBlock = ({ rays, color, kind = 'ray' }: { rays: RollRay[]; color: string; kind?: RaysKind }) => {
-    const label = RAYS_TEXT[kind].one
-    return (
+/** A manchete do cartão: "Ataque 30 acertou False Hydra", "Ataque 12 errou…", "Ogro falhou no teste de…". */
+const VerdictLines = ({ roll, verdict, only, check = roll.check }: { roll: TableRoll; verdict: Verdict; only?: number; check?: TableRoll['check'] }) => (
     <Box sx={{ mt: 0.75 }}>
-        {rays.map((ray, i) => {
-            const dmg = damageDice(ray.damage.parts)
+        {verdict.lines.map((line, i) => {
+            if (only !== undefined && only !== i) return null
+            const good = favors(verdict, line)
+            const crit = line.degree === 'critSuccess' || line.degree === 'critFail'
+            const hurt = verdictDamage(line)
             return (
-                <Box key={i} sx={{ mt: 0.75 }}>
-                    <Divider sx={{ borderColor: `${gold.main}55`, mb: 0.5 }} />
-                    <Caption color={gold.bright}>{label} {i + 1} {tr(' de ', ' of ')}{rays.length}</Caption>
-                    <DiceTray dice={[{ faces: 20, value: ray.check.d20 }]} flat={ray.check.mod} total={ray.check.total} color={color} compact />
-                    {ray.check.mythic && <Caption color={MYTHIC_ON_DARK}>{tr('✦ proficiência mítica', '✦ mythic proficiency')}</Caption>}
-                    {ray.check.discarded != null && <Caption>{discardedText(ray.check.discarded)}</Caption>}
-                    <Caption color={gold.bright}>{tr('Dano se acertar', 'Damage on a hit')}</Caption>
-                    <DiceTray dice={dmg.dice} flat={dmg.flat} total={ray.damage.total} color={color} compact />
-                    <Caption>{ray.damage.parts.filter((p) => !p.persistent).map((p) => `${p.label} ${p.total}`).join(' · ')}</Caption>
-                    {ray.damage.crit && <Caption color={gold.bright}><b>{tr('Crítico: ', 'Critical: ')}{ray.damage.crit.total}</b></Caption>}
+                <Box key={i} sx={{ mt: i && only === undefined ? 0.5 : 0, textAlign: 'center', overflowWrap: 'anywhere' }}>
+                    <Typography sx={{ fontWeight: 800, lineHeight: 1.25, fontSize: crit ? '1.15rem' : '1.02rem',
+                        color: good === null ? onFrame.page : good ? gold.bright : chrome.linkMissing }}>
+                        {verdictText(verdict, line, { ...roll, check })}
+                    </Typography>
+                    {hurt && <Typography variant="body2" sx={{ fontWeight: 700 }}>{hurt}</Typography>}
                 </Box>
             )
         })}
-        <Divider sx={{ borderColor: `${gold.main}99`, my: 0.75 }} />
-        <Typography sx={{ textAlign: 'center', fontWeight: 800, fontSize: '1.15rem' }}>
-            {tr('Total dos ', 'Total of the ')}{rays.length} {RAYS_TEXT[kind].many}: {rayTotal(rays)}
-        </Typography>
-        <Caption color={gold.bright}>
-            <b>{tr('Se todos forem críticos: ', 'If all are critical: ')}{rayCritTotal(rays)}</b>
-        </Caption>
-        <Caption>{tr('Some só ', 'Add only ')}{RAYS_TEXT[kind].hit}.</Caption>
+    </Box>
+)
+
+/** O dano que VALE para o grau: no acerto, o rolado; no crítico, o total já calculado; no erro, nada. */
+const DamageBlock = ({ damage, degree, attack, color, compact }: {
+    damage: NonNullable<TableRoll['damage']>; degree?: VerdictDegree
+    /** Rolagem de ataque: sem o grau, o dano é uma hipótese. */
+    attack: boolean; color: string; compact?: boolean
+}) => {
+    if (attack && isMiss(degree)) return null
+    const dice = damageDice(damage.parts)
+    const crit = attack && degree === 'critSuccess'
+    const total = crit ? damage.crit?.total ?? 2 * damage.total : damage.total
+    return (
+        <Box sx={{ mt: 1 }}>
+            {attack && <Divider sx={{ borderColor: `${gold.main}55`, mb: 0.75 }} />}
+            <Caption color={gold.bright}>{crit ? <b>{tr('DANO CRÍTICO', 'CRITICAL DAMAGE')}</b>
+                : attack && !degree ? tr('Dano se acertar', 'Damage on a hit') : tr('Dano', 'Damage')}</Caption>
+            {/* No crítico a bandeja já mostra o total final; a conta (dobro, dados só do crítico) vem logo abaixo. */}
+            <DiceTray dice={dice.dice} flat={dice.flat} total={total} color={color} compact={compact} />
+            <Caption>{damage.parts.filter((p) => !p.persistent).map((p) => `${p.label} ${p.total}`).join(' · ')}</Caption>
+            {crit && <Caption color={gold.bright}>{damage.crit?.note || `2 × ${damage.total}`}</Caption>}
+            {damage.parts.filter((p) => p.persistent).map((p, i) => (
+                <Caption key={i}>+ {p.label}: {p.total} {tr(' no fim de cada turno', ' at the end of each turn')}</Caption>
+            ))}
+            {attack && !degree && damage.crit && <Caption>{tr('Crítico: ', 'Critical: ')}{damage.crit.total}</Caption>}
+        </Box>
+    )
+}
+
+/** Vários raios na mesma rolagem: cada um com o ataque e o dano, e o total dos raios no fim. */
+const RaysBlock = ({ roll, rays, verdict, checking }: { roll: TableRoll; rays: RollRay[]; verdict?: Verdict; checking: boolean }) => {
+    const kind = raysKind(roll)
+    const known = !!verdict && verdict.lines.length === rays.length
+    const dealt = known && verdict.lines.every((l) => l.damage !== undefined) ? verdict.lines.reduce((n, l) => n + l.damage!, 0) : null
+    return (
+    <Box sx={{ mt: 0.75 }}>
+        {rays.map((ray, i) => (
+            <Box key={i} sx={{ mt: 0.75 }}>
+                <Divider sx={{ borderColor: `${gold.main}55`, mb: 0.5 }} />
+                <Caption color={gold.bright}>{RAYS_TEXT[kind].one} {i + 1} {tr(' de ', ' of ')}{rays.length}</Caption>
+                <DiceTray dice={[{ faces: 20, value: ray.check.d20 }]} flat={ray.check.mod} total={ray.check.total} color={roll.color} compact />
+                {ray.check.mythic && <Caption color={MYTHIC_ON_DARK}>{tr('✦ proficiência mítica', '✦ mythic proficiency')}</Caption>}
+                {ray.check.discarded != null && <Caption>{discardedText(ray.check.discarded)}</Caption>}
+                {known && <VerdictLines roll={roll} verdict={verdict} only={i} check={ray.check} />}
+                {!checking && <DamageBlock damage={ray.damage} degree={known ? verdict.lines[i].degree : undefined} attack color={roll.color} compact />}
+            </Box>
+        ))}
+        {checking ? <Caption color={gold.bright}>{CHECKING}</Caption> : (
+            <>
+                <Divider sx={{ borderColor: `${gold.main}99`, my: 0.75 }} />
+                <Typography sx={{ textAlign: 'center', fontWeight: 800, fontSize: '1.15rem' }}>
+                    {dealt !== null ? tr(`Dano recebido no total: ${dealt}`, `Total damage taken: ${dealt}`)
+                        : <>{tr('Total dos ', 'Total of the ')}{rays.length} {RAYS_TEXT[kind].many}: {rayTotal(rays)}</>}
+                </Typography>
+                {!known && <Caption>{tr('Some só ', 'Add only ')}{RAYS_TEXT[kind].hit}.</Caption>}
+            </>
+        )}
     </Box>
     )
 }
 
-/** O cartão de uma rolagem, com a bandeja animada. */
-/** Quanto o cartão espera o resultado antes de mostrar o dano assim mesmo (o mestre pode estar fora da Iniciativa). */
+const CHECKING = tr('Conferindo o resultado…', 'Checking the result…')
+
+/** Quanto o cartão espera o servidor antes de mostrar o dano assim mesmo. */
 const VERDICT_MS = 6_000
 
-const RollCard = ({ roll, onClose }: { roll: TableRoll; onClose: () => void }) => {
-    const targeted = !!roll.targeting && isSupabaseConfigured
-    const [waiting, setWaiting] = useState(targeted)
-    const [settled, setSettled] = useState(false)
-    const results = useCombatResults(targeted, settled ? 20_000 : waiting ? 1_500 : 5_000)
-    const result = targeted ? resultsFor(results, roll.id) : null
+/** O cartão de uma rolagem, com a bandeja animada. */
+const RollCard = ({ roll, linked, onClose }: { roll: TableRoll; /** Saiu daqui com alvo escolhido. */ linked: boolean; onClose: () => void }) => {
+    const { verdict } = roll
+    const targeted = (!!roll.targeting || !!roll.versus) && isSupabaseConfigured
+    const [late, setLate] = useState(false)
+    // O d20 assenta antes de o resultado aparecer: primeiro o dado, depois o "acertou".
+    const [settled, setSettled] = useState(!roll.check)
+    const onSettled = useCallback(() => setSettled(true), [])
     useEffect(() => {
-        if (!waiting) return
-        const timer = setTimeout(() => setWaiting(false), VERDICT_MS)
-        return () => clearTimeout(timer)
-    }, [waiting])
-    const known = !!result
-    useEffect(() => { if (known) { setSettled(true); setWaiting(false) } }, [known])
-    // Ataque contra um alvo: primeiro o acerto, depois o dano. Erro não mostra dano nenhum.
-    const degree = roll.check ? result?.targets[0]?.degree : undefined
-    const missed = degree === 'fail' || degree === 'critFail'
-    const checking = !!roll.check && !!roll.damage && waiting && !result
-    const dmg = roll.damage && !missed && !checking ? damageDice(roll.damage.parts) : null
-    const persistent = roll.damage?.parts.filter((p) => p.persistent) ?? []
+        const timers = [setTimeout(() => setLate(true), VERDICT_MS), setTimeout(onSettled, 2_500)]
+        return () => timers.forEach(clearTimeout)
+    }, [onSettled])
+    const sending = useIsPending(roll.id) && targeted
+    // O que o mestre conferiu depois (bloqueio, revisão, desfeito) só interessa quando o servidor não resolveu sozinho.
+    const results = useCombatResults(!!roll.targeting && isSupabaseConfigured, 10_000)
+    const result = roll.targeting ? resultsFor(results, roll.id) : null
+    const reviewed = result && (!verdict?.auto || result.phase === 'undone') ? result : null
+    const reviewedDegree = roll.check && !verdict ? reviewed?.targets[0]?.degree : undefined
+    const checking = !late && !reviewed && (!settled || (targeted && !verdict && sending))
+    const shown = checking ? undefined : verdict
+    const degree = shown?.kind === 'attack' ? shown.lines[0]?.degree : reviewedDegree
+    const dropped = linked && !sending && !targeted
     return (
         <Box
             sx={{
@@ -158,38 +210,30 @@ const RollCard = ({ roll, onClose }: { roll: TableRoll; onClose: () => void }) =
 
             {roll.check && (
                 <Box sx={{ mt: 0.75 }}>
-                    <DiceTray dice={[{ faces: 20, value: roll.check.d20 }]} flat={roll.check.mod} total={roll.check.total} color={roll.color} />
+                    <DiceTray dice={[{ faces: 20, value: roll.check.d20 }]} flat={roll.check.mod} total={roll.check.total} color={roll.color} onDone={onSettled} />
                     {roll.check.mythic && <Caption color={MYTHIC_ON_DARK}>{tr('✦ proficiência mítica', '✦ mythic proficiency')}</Caption>}
                     {roll.check.discarded != null && <Caption>{discardedText(roll.check.discarded)}</Caption>}
                     {roll.check.parts.length > 0 && <Caption>{partsLine(roll.check.parts)}</Caption>}
                 </Box>
             )}
 
-            {checking && <Caption color={gold.bright}>{tr('Conferindo o acerto…', 'Checking the hit…')}</Caption>}
-            {result && <ResultLines roll={roll} result={result} />}
+            {checking && targeted && !roll.rays && <Caption color={gold.bright}>{CHECKING}</Caption>}
+            {dropped && <Caption>{tr('O alvo não está mais no combate: a rolagem foi sem alvo.', 'The target is no longer in the encounter: the roll had no target.')}</Caption>}
+            {shown && !roll.rays && <VerdictLines roll={roll} verdict={shown} />}
+            {!roll.verdict?.auto && reviewed && <ResultLines roll={roll} result={reviewed} />}
+            {roll.verdict?.auto && reviewed && <Caption>{tr('Desfeito pelo mestre.', 'Undone by the GM.')}</Caption>}
 
-            {roll.damage && dmg && (
-                <Box sx={{ mt: 1 }}>
-                    {roll.check && <Divider sx={{ borderColor: `${gold.main}55`, mb: 0.75 }} />}
-                    <Caption color={gold.bright}>{roll.check && !degree && roll.slug ? tr('Dano se acertar', 'Damage on a hit') : tr('Dano', 'Damage')}</Caption>
-                    <DiceTray dice={dmg.dice} flat={dmg.flat} total={roll.damage.total} color={roll.color} compact={!!roll.check} />
-                    <Caption>{roll.damage.parts.filter((p) => !p.persistent).map((p) => `${p.label} ${p.total}`).join(' · ')}</Caption>
-                    {persistent.map((p, i) => (
-                        <Caption key={i}>+ {p.label}: {p.total} {tr(' no fim de cada turno', ' at the end of each turn')}</Caption>
-                    ))}
-                    {roll.damage.crit && degree !== 'success' && (
-                        <Caption color={gold.bright}>
-                            <b>{tr('Crítico: ', 'Critical: ')}{roll.damage.crit.total}</b>
-                            {roll.damage.crit.note ? ` (${roll.damage.crit.note})` : ''}
-                        </Caption>
-                    )}
-                    {roll.damage.basic && <Caption>{basicSaveLine(roll.damage.total)}</Caption>}
-                </Box>
+            {roll.damage && !(checking && roll.check) && (
+                <>
+                    <DamageBlock damage={roll.damage} degree={degree} attack={!!roll.check} color={roll.color} compact={!!roll.check} />
+                    {roll.damage.basic && !shown?.lines.every((l) => l.degree) && <Caption>{basicSaveLine(roll.damage.total)}</Caption>}
+                </>
             )}
 
-            {roll.rays && <RaysBlock rays={roll.rays} color={roll.color} kind={raysKind(roll)} />}
+            {roll.rays && <RaysBlock roll={roll} rays={roll.rays} verdict={shown} checking={checking && targeted} />}
 
-            {roll.use && (
+            {/* Com o resultado por alvo, a linha do uso só repetiria. */}
+            {roll.use && !shown && (
                 <Typography sx={{ mt: 0.75, textAlign: 'center', fontWeight: 800, fontSize: '1.15rem' }}>
                     {roll.use.text}
                 </Typography>
@@ -210,13 +254,13 @@ const RollCard = ({ roll, onClose }: { roll: TableRoll; onClose: () => void }) =
             <Box component="span" // '1px', não 1: no `sx` do MUI o número 1 em width/height é 100% — esta caixa só-para-leitor-de-tela
                 // virava uma caixa do tamanho do cartão e criava uma área rolável vazia embaixo dele.
                 sx={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)' }} role="status">
-                {rollSummaryText(roll)}
+                {checking ? '' : rollSummaryText(roll)}
             </Box>
         </Box>
     )
 }
 
-interface Shown { id: string; roll: TableRoll }
+interface Shown { id: string; /** Como chegou; o veredito do servidor vem depois, na versão do feed. */ roll: TableRoll }
 
 export const RollFeedLayer = memo(function RollFeedLayer() {
     const { rolls, ready } = useTableRolls()
@@ -264,7 +308,7 @@ export const RollFeedLayer = memo(function RollFeedLayer() {
             }}
         >
             {shown.map(({ id, roll }) => (
-                <RollCard key={id} roll={roll} onClose={() => setShown((prev) => prev.filter((s) => s.id !== id))} />
+                <RollCard key={id} roll={rolls.find((r) => r.id === id) ?? roll} linked={isOwnRoll(id) && !!(roll.targeting ?? roll.versus)} onClose={() => setShown((prev) => prev.filter((s) => s.id !== id))} />
             ))}
         </Box>
     )
@@ -293,8 +337,21 @@ const ResultLines = ({ roll, result }: { roll: TableRoll; result: NonNullable<Re
     )
 }
 
+const HistoryVerdict = ({ roll, verdict, index }: { roll: TableRoll; verdict: Verdict; index: number }) => {
+    const line = verdict.lines[index]
+    const hurt = verdictDamage(line)
+    return (
+        <Typography variant="body2" sx={{ mt: 0.25, fontWeight: 700, overflowWrap: 'anywhere', color: favors(verdict, line) === false ? 'error.main' : undefined }}>
+            {verdictText(verdict, line, roll)}{hurt ? ` · ${hurt}` : ''}
+        </Typography>
+    )
+}
+
 /** Uma linha das últimas rolagens: sem animação, com a conta inteira. Também a do histórico de rolagens. */
-export const HistoryRow = ({ roll, result }: { roll: TableRoll; result?: ReturnType<typeof resultsFor> }) => (
+export const HistoryRow = ({ roll, result }: { roll: TableRoll; result?: ReturnType<typeof resultsFor> }) => {
+    const { verdict } = roll
+    const degree = verdict?.kind === 'attack' ? verdict.lines[0]?.degree : undefined
+    return (
     <Box sx={{ py: 1.25 }}>
         <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1, flexWrap: 'wrap' }}>
             <Typography sx={{ fontWeight: 700 }}>{roll.by || tr('Alguém', 'Someone')}</Typography>
@@ -320,34 +377,45 @@ export const HistoryRow = ({ roll, result }: { roll: TableRoll; result?: ReturnT
                 )}
             </Box>
         )}
-        {roll.damage && (
+        {verdict && !roll.rays && verdict.lines.map((_, i) => <HistoryVerdict key={i} roll={roll} verdict={verdict} index={i} />)}
+        {roll.damage && !(roll.check && isMiss(degree)) && (
             <Box sx={{ mt: 0.5 }}>
                 <Typography variant="body2">
-                    <b>{tr('Dano ', 'Damage ')}{roll.damage.total}</b>
+                    <b>{roll.check && degree === 'critSuccess' ? <>{tr('Dano crítico ', 'Critical damage ')}{roll.damage.crit?.total ?? 2 * roll.damage.total}</> : <>{tr('Dano ', 'Damage ')}{roll.damage.total}</>}</b>
                     {' — '}
                     {roll.damage.parts.map((p) => `${p.label}: ${partFormula(p)} = ${p.total}${p.persistent ? tr(' (persistente)', ' (persistent)') : ''}`).join(' · ')}
+                    {degree === 'critSuccess' && roll.damage.crit?.note ? ` (${roll.damage.crit.note})` : ''}
                 </Typography>
-                {roll.damage.crit && (
+                {roll.damage.crit && !degree && (
                     <Typography variant="body2" sx={{ color: gold.deep }}>
                         {tr('Crítico ', 'Critical ')}{roll.damage.crit.total}{roll.damage.crit.note ? ` (${roll.damage.crit.note})` : ''}
                     </Typography>
                 )}
-                {roll.damage.basic && (
+                {roll.damage.basic && !verdict && (
                     <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>{basicSaveLine(roll.damage.total)}</Typography>
                 )}
             </Box>
         )}
         {roll.rays && (
             <Box sx={{ mt: 0.5 }}>
-                {roll.rays.map((ray, i) => (
-                    <Typography key={i} variant="body2">
-                        <b>{`${raysLabel(roll)} ${i + 1}`}:</b> {tr(' ataque ', ' attack ')}{ray.check.total} (d20 {ray.check.d20} {signed(ray.check.mod)}) · <b>{tr('dano ', 'damage ')}{ray.damage.total}</b>
-                        {' — '}
-                        {ray.damage.parts.map((p) => `${p.label}: ${partFormula(p)} = ${p.total}${p.persistent ? tr(' (persistente)', ' (persistent)') : ''}`).join(' · ')}
-                        {ray.damage.crit ? tr(` · crítico ${ray.damage.crit.total}${ray.damage.crit.note ? ` (${ray.damage.crit.note})` : ''}`, ` · critical ${ray.damage.crit.total}${ray.damage.crit.note ? ` (${ray.damage.crit.note})` : ''}`) : ''}
-                    </Typography>
-                ))}
-                <Typography variant="body2"><b>Total {rayTotal(roll.rays)}</b> {tr(' · todos críticos ', ' · all critical ')}{rayCritTotal(roll.rays)}</Typography>
+                {roll.rays.map((ray, i) => {
+                    const hit = verdict?.lines.length === roll.rays!.length ? verdict.lines[i].degree : undefined
+                    return (
+                    <Box key={i}>
+                        <Typography variant="body2">
+                            <b>{`${raysLabel(roll)} ${i + 1}`}:</b> {tr(' ataque ', ' attack ')}{ray.check.total} (d20 {ray.check.d20} {signed(ray.check.mod)})
+                            {!isMiss(hit) && <>
+                                {' · '}<b>{hit === 'critSuccess' ? <>{tr('dano crítico ', 'critical damage ')}{ray.damage.crit?.total ?? 2 * ray.damage.total}</> : <>{tr('dano ', 'damage ')}{ray.damage.total}</>}</b>
+                                {' — '}
+                                {ray.damage.parts.map((p) => `${p.label}: ${partFormula(p)} = ${p.total}${p.persistent ? tr(' (persistente)', ' (persistent)') : ''}`).join(' · ')}
+                                {ray.damage.crit && !hit ? tr(` · crítico ${ray.damage.crit.total}${ray.damage.crit.note ? ` (${ray.damage.crit.note})` : ''}`, ` · critical ${ray.damage.crit.total}${ray.damage.crit.note ? ` (${ray.damage.crit.note})` : ''}`) : ''}
+                            </>}
+                        </Typography>
+                        {hit && <HistoryVerdict roll={{ ...roll, check: ray.check }} verdict={verdict!} index={i} />}
+                    </Box>
+                    )
+                })}
+                {!verdict && <Typography variant="body2"><b>Total {rayTotal(roll.rays)}</b> {tr(' · todos críticos ', ' · all critical ')}{rayCritTotal(roll.rays)}</Typography>}
             </Box>
         )}
         {roll.use && <Typography variant="body2" sx={{ mt: 0.5 }}><b>{roll.use.text}</b></Typography>}
@@ -357,9 +425,10 @@ export const HistoryRow = ({ roll, result }: { roll: TableRoll; result?: ReturnT
                 <b>{roll.free.total}</b> — {partFormula(roll.free)} [{roll.free.dice.map((d) => d.value).join(', ')}]
             </Typography>
         )}
-        {result && <ResultLines roll={roll} result={result} />}
+        {result && (!verdict?.auto || result.phase === 'undone') && <ResultLines roll={roll} result={result} />}
     </Box>
-)
+    )
+}
 
 /** As últimas rolagens da mesa, para conferir depois que o cartão sumiu. */
 export const RollHistoryDrawer = ({ open, onClose }: { open: boolean; onClose: () => void }) => {
