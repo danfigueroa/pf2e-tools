@@ -245,6 +245,9 @@ export function makeAutofill({ list, pickerEditions, plan = {} }) {
             for (const k of pool) if (picked.length < s.count && !picked.includes(`skill:${k}`)) { picked.push(`skill:${k}`); bump[k] = (bump[k] ?? 0) + 1 }
             if (picked.length) choices[s.key] = { skills: picked }
         }
+        // Saber à escolha (antecedente, Additional Lore): um nome por vaga, para não repetir treino.
+        for (const s of compiled.skillSlots.filter((s) => s.level === level && s.loreOnly && s.kind === 'train' && s.chosen.length < s.count))
+            choices[s.key] = { skills: [...s.chosen, ...Array.from({ length: s.count - s.chosen.length }, (_, i) => `lore:teste-${slugOf(s.key)}-${i}`)] }
         // Vagas do mesmo tipo (Aparição 1 e 2, Tática 1–8) não repetem a opção.
         const usedOptions = new Set(compiled.classChoices.map((c) => c.chosen).filter(Boolean))
         for (const c of compiled.classChoices.filter((c) => c.level <= level && !c.chosen && !c.fixed && c.options?.length)) {
@@ -252,6 +255,11 @@ export function makeAutofill({ list, pickerEditions, plan = {} }) {
             const options = pickerEditions(c.options, null).filter((o) => !usedOptions.has(o.id))
             const pick = options.find((o) => o.name === wanted) ?? options[0]
             if (pick) { choices[c.key] = { id: pick.id }; usedOptions.add(pick.id) }
+        }
+        // Divine Access (Oracle, 11º): a divindade com o domínio do mistério e magias de clérigo para escolher.
+        for (const c of compiled.classChoices.filter((c) => c.type === 'divine-access' && c.level <= level && !c.chosen)) {
+            const pick = pickerEditions(await list('core/deities'), null).find((d) => d.deity?.clericSpells?.length > 2 && d.deity.domains?.some((x) => (c.domains ?? []).includes(x.toLowerCase())))
+            if (pick) choices[c.key] = { id: pick.id }
         }
         // Magia de foco com escolha ("your choice of X or Y").
         for (const f of compiled.focus?.choices ?? []) if (!f.chosen && !choices[f.key] && f.options.length) choices[f.key] = { id: f.options[0] }

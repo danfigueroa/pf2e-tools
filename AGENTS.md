@@ -68,6 +68,7 @@ teste; estes scripts são os testes). Rode juntos os que não dependem um do out
 | nomes de característica (`hasSpecial`), motor ou retrato do Criador, ficha publicada | `node --env-file=.env scripts/check-published-sheets.mjs` (só leitura; recompila as fichas das mesas e lista as que pedem "Aplicar na mesa") |
 | custo de talento/item/ativável, ficha nova publicada | `node scripts/check-economy.mjs` |
 | Criador de Personagem: `sanitize.ts`, `mesaRules.ts`, slug do build, motor (`engine/`) | `node scripts/build-engine.mjs` (motor) e `node scripts/check-builder.mjs` |
+| qualquer coisa do Criador que mude uma classe | `node --env-file=.env scripts/check-builder-cases.mjs` (~10 s; contrato do fluxo nas 29 classes e os casos de cada uma) |
 | troféus | `node scripts/check-trophies.mjs` |
 | `palette.ts` | `node scripts/check-contrast.mjs` |
 | SQL do histórico | `node --env-file=.env scripts/check-diary.mjs` |

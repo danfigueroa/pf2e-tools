@@ -1,16 +1,17 @@
 // Fotografa telas do app no Brave headless, sem login e sem gravar na mesa.
 //   node --env-file=.env scripts/shot.mjs <rota> [--w 320,1440] [--dark] [--lang en] [--mesa arton-1515]
-//        [--click "Texto"]... [--wait ms] [--out pasta]
+//        [--click "Texto"]... [--wait ms] [--out pasta] [--build estado.json]
+// --build troca o estado do personagem aberto em /personagens/<id> pelo do arquivo, para ver qualquer classe sem gravar.
 // Sobe um backend (AUTH_REQUIRED=0) e um Vite próprios, em portas livres. O backend lê o banco de PRODUÇÃO, então todo POST
 // em /api/state é respondido aqui e não chega a ele. Avisa barra horizontal e erro no console; sai ≠ 0 se achar.
 import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 const argv = process.argv.slice(2)
-const opt = { w: '320,1440', wait: '1500', mesa: '', lang: 'pt', out: '' }
+const opt = { w: '320,1440', wait: '1500', mesa: '', lang: 'pt', out: '', build: '' }
 const clicks = []
 let route = '/', dark = false
 for (let i = 0; i < argv.length; i += 1) {
@@ -66,6 +67,11 @@ try {
     })
     const paused = async ({ requestId, request }) => {
         const url = new URL(request.url)
+        if (opt.build && url.searchParams.has('build')) {
+            const real = await (await fetch(`http://localhost:${api}${url.pathname}${url.search}`)).json()
+            if (real.build) real.build.state = JSON.parse(readFileSync(opt.build, 'utf8'))
+            return json(requestId, JSON.stringify(real))
+        }
         if (request.method !== 'GET' && url.pathname === '/api/state') return json(requestId, '{"ok":true}')
         // O proxy do vite.config aponta para a 3001; aqui o backend é o nosso.
         const r = await fetch(`http://localhost:${api}${url.pathname}${url.search}`, {
