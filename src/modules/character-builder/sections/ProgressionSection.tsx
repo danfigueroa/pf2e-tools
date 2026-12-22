@@ -138,7 +138,8 @@ export function ProgressionSection(props: ProgressionProps) {
     if (filter) {
       const traits = (f.traits ?? []).map((t) => t.toLowerCase());
       if (filter.category === 'ancestry' && !fitsSlot(f, 'ancestry', { ancestryTraits: compiled.ancestryTraits })) return false;
-      if (filter.category === 'class' && !fitsSlot(f, 'class', { className, ancestryTraits: [] })) return false;
+      // Com a classe nos traços (Basic Maneuver: "fighter feat"), quem decide é o traço, não a classe do personagem.
+      if (filter.category === 'class' && !filter.traits.length && !fitsSlot(f, 'class', { className, ancestryTraits: [] })) return false;
       if (filter.category === 'general' && !traits.includes('general')) return false;
       if (filter.category === 'skill' && !traits.includes('skill')) return false;
       return filter.traits.every((t) => t.includes('{') || traits.includes(t));

@@ -30,6 +30,8 @@ export interface FeatListNeeds {
     mythic?: boolean
     /** Arquétipos dos talentos escolhidos (qualificador `archetype:<slug>`). */
     archetypes: string[]
+    /** Classes dos arquétipos multiclasse: Basic e Advanced Maneuver escolhem um talento de Fighter. */
+    multiclass?: string[]
     /** Tradições de magia do personagem (listas `spells/<tradição>`); o foco vem junto quando há alguma. */
     traditions?: string[]
     /** Inventário ou aba Equipamento: todas as listas de item (o inventário guarda só o id). */
@@ -46,6 +48,7 @@ export function featListPaths(needs: FeatListNeeds): string[] {
         'feats/general', 'feats/skill',
         needs.mythic ? 'feats/mythic' : null,
         needs.className ? `feats/class/${ruleListSlug(needs.className)}` : null,
+        ...(needs.multiclass ?? []).filter((c) => c !== needs.className).map((c) => `feats/class/${ruleListSlug(c)}`),
         needs.ancestryName ? `feats/ancestry/${ruleListSlug(needs.ancestryName)}` : null,
         // Os talentos de Universal Ancestry, que servem a qualquer ancestralidade, ficam na lista dos sem classe nem ancestralidade.
         needs.ancestryName ? 'feats/other' : null,
@@ -108,6 +111,7 @@ export function needsOf(state: BuildState, core: CoreLists, mesaRules: MesaRules
         className: cls?.name, ancestryName: anc?.name, versatileHeritage: her && !her.heritage?.ancestry ? her.name : undefined,
         extraAncestries: adoptedAncestries(state, (id) => core.ancestries.find((a) => a.id === id)),
         mythic: variantFlags(state, mesaRules ?? undefined).mythic, archetypes: [...archetypes].sort(),
+        multiclass: [...new Set(core.classes.map((c) => c.name))].filter((c) => [...archetypes].some((a) => ruleListSlug(a) === ruleListSlug(c))).sort(),
         items: state.inventory.length > 0 || state.formulas.length > 0 || !!extra.itemsWanted,
         companions: state.companions.length > 0 || !!extra.itemsWanted,
         traditions: [...new Set([...own, ...(extra.traditions ?? [])])].map((t) => t.toLowerCase()),

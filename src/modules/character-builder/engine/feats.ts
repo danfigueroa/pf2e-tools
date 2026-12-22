@@ -191,6 +191,9 @@ function parseFilter(filter: unknown[]): ChildSlot['filter'] {
         if (m) out.optionType ??= TAG_OPTION[m[1]] ?? (/^commander-.*-tactic$/.test(m[1]) ? 'tactic' : undefined)
     }
     for (const part of filter) {
+        // Teto de nível do Foundry: { lte: ["item:level", 2] } (Basic Maneuver, "1st- or 2nd-level").
+        const lte = part && typeof part === 'object' ? (part as { lte?: unknown }).lte : undefined
+        if (Array.isArray(lte) && lte[0] === 'item:level' && typeof lte[1] === 'number') out.maxLevel = lte[1]
         if (typeof part !== 'string') continue
         let m = /^item:level:(\d+)$/.exec(part)
         if (m) out.maxLevel = Number(m[1])
@@ -200,6 +203,20 @@ function parseFilter(filter: unknown[]): ChildSlot['filter'] {
         if (m) out.traits.push(m[1])
     }
     return out
+}
+
+/**
+ * Os "Advanced …" de arquétipo multiclasse (Advanced Maneuver, Player Core pg. 219; Animist's Power): "You gain a fighter
+ * feat. For the purpose of meeting its prerequisites, your fighter level is equal to half your character level." O catálogo
+ * vem sem a escolha (o Foundry a deixa para o jogador arrastar), e sem ela o talento escolhido sumia da ficha.
+ */
+const ADVANCED_FEAT = /^you gain (?:an?|one) ([a-z]+) feat\.?$/i
+function rulesOf(entry: RuleEntry, level: number): NonNullable<RuleEntry['rules']> {
+    const rules = entry.rules ?? []
+    const className = rules.length || !entry.feat?.archetype?.length ? undefined : ADVANCED_FEAT.exec((entry.summary ?? '').trim())?.[1]
+    if (!className) return rules
+    return [{ key: 'ChoiceSet', flag: 'advancedFeat', choices: { itemType: 'feat',
+        filter: ['item:category:class', `item:trait:${className.toLowerCase()}`, `item:level:${Math.floor(level / 2)}`] } }]
 }
 
 export interface FeatsOutcome {
@@ -258,7 +275,7 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
     const apply = (entry: RuleEntry, slot: string, slotLevel: number, depth: number, limited = false) => {
         const selections: Record<string, string> = {}
         const hadHuntPrey = hasHuntPrey
-        for (const rule of entry.rules ?? []) {
+        for (const rule of rulesOf(entry, level)) {
             if (rule.key === 'ActiveEffectLike' && rule.mode === 'upgrade' && typeof rule.path === 'string' && rule.predicate && !limited
                 && ownedPredicate(rule.predicate, new Set()) !== null) {
                 owned.push({ path: rule.path, value: rule.value, predicate: rule.predicate })
