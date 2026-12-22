@@ -6,11 +6,8 @@ import {
     saveField,
     subscribeSnapshot,
 } from '../../services/tableState'
-import { sanitizeHp, type HpStored } from '../character-viewer/components/useHpTracker'
-import {
-    sanitizeConditions,
-    type ConditionState,
-} from '../character-viewer/components/useConditions'
+import { sanitizeHp } from '../character-viewer/components/useHpTracker'
+import { sanitizeConditions } from '../character-viewer/components/useConditions'
 import {
     applySave,
     advanceStage,
@@ -19,36 +16,12 @@ import {
     type AfflictionState,
     type SaveDegree,
 } from './afflictions'
+import { EMPTY_SLICE, portrait, sliceFrom, type PartySlice } from './partySlice'
 import { syncFromAffliction, sanitizePersistent, type PersistentDamage } from './persistentDamage'
 import { sanitizeShield, type ShieldStored } from '../character-viewer/shield'
-import { NO_SIZE_EFFECT, sanitizeSizeEffect, type SizeEffectStored } from '../character-viewer/sizeEffects'
-import { NO_RAGE, sanitizeRage, type RageStored } from '../character-viewer/rage'
+import { NO_SIZE_EFFECT, sanitizeSizeEffect } from '../character-viewer/sizeEffects'
+import { NO_RAGE, sanitizeRage } from '../character-viewer/rage'
 import { newTurn, NO_ACTIONS, sanitizeActions, type ActionsStored } from '../character-viewer/actions'
-
-const portrait = (value: unknown) => {
-    const url = (value as { url?: unknown } | null)?.url
-    return typeof url === 'string' ? url : undefined
-}
-
-export interface PartySlice {
-    token?: string
-    /** `null` = ninguém mexeu ainda; resolve para PV cheio no render. */
-    hp: HpStored | null
-    conditions: ConditionState
-    /** Venenos e doenças ativos. As condições deles são DERIVADAS, não gravadas. */
-    afflictions: AfflictionState[]
-    /** Dano persistente. Também é da mesa: aparece na Ficha Virtual do jogador. */
-    persistent: PersistentDamage[]
-    /** PV e "erguido" do escudo — o mesmo campo que a Ficha Virtual escreve. */
-    actions: ActionsStored
-    shield: ShieldStored | null
-    /** Enlarge/Shrink ligado pela Ficha Virtual — só leitura aqui. */
-    size: SizeEffectStored
-    /** Fúria ligada pela Ficha Virtual — só leitura aqui. */
-    rage: RageStored
-}
-
-const EMPTY_SLICE: PartySlice = { actions: NO_ACTIONS, hp: null, conditions: {}, afflictions: [], persistent: [], shield: null, size: NO_SIZE_EFFECT, rage: NO_RAGE }
 
 /**
  * PV e condições de TODOS os personagens do encontro, no estado da mesa.
@@ -81,17 +54,7 @@ export function useEncounterParty(slugs: string[]) {
     const partyRef = useRef(party)
     partyRef.current = party
 
-    const readSlice = useCallback((slug: string): PartySlice => ({
-        token: portrait(readLocal(slug, 'token')),
-        hp: sanitizeHp(readLocal(slug, 'hp')),
-        conditions: sanitizeConditions(readLocal(slug, 'conditions') ?? {}),
-        afflictions: sanitizeAfflictions(readLocal(slug, 'afflictions') ?? []),
-        persistent: sanitizePersistent(readLocal(slug, 'persistent') ?? []),
-        actions: sanitizeActions(readLocal(slug, 'actions')),
-        shield: sanitizeShield(readLocal(slug, 'shield')),
-        size: sanitizeSizeEffect(readLocal(slug, 'size')),
-        rage: sanitizeRage(readLocal(slug, 'rage')),
-    }), [])
+    const readSlice = useCallback((slug: string): PartySlice => sliceFrom((field) => readLocal(slug, field)), [])
 
     useEffect(() => {
         if (uniqueSlugs.length === 0) return

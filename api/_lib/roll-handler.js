@@ -18,9 +18,10 @@
 // qualquer POST com `action` e engoliria esta.
 
 import { combatTargets } from './encounter-store.js'
+import { publishResolved } from './combat-auto.js'
 import { canEditSheet, forbidden, memberRole } from './access.js'
 import { isSupabaseConfigured } from './supabase.js'
-import { DAY_RE, addRoll, addShare, readDiaryDays, readDiaryRolls, readDiarySummary, readCombatStats, readRolls, sanitizeRoll, sanitizeShare } from './roll-store.js'
+import { DAY_RE, addRoll, addShare, readDiaryDays, readDiaryRolls, readDiarySummary, readCombatStats, readRolls, sanitizeRoll, sanitizeShare, sanitizeVerdict } from './roll-store.js'
 import { recordFeat, safely } from './trophy-store.js'
 
 const ok = (body) => ({ status: 200, body: { ...body, storeReady: isSupabaseConfigured() } })
@@ -62,15 +63,29 @@ export async function handleRollRequest(mesa, method, query, body, ctx = {}) {
     return forbidden('Só o dono da ficha ou o GM rola por este personagem')
   }
   if (!roll) return fail(400, 'Rolagem inválida')
-  if (roll.targeting) {
+  const link = roll.targeting ?? roll.versus
+  if (link) {
     const role = isSupabaseConfigured() ? await memberRole(mesa, ctx.userId) : 'gm'
     if (!role || !await canEditSheet({ enforce: true, role, userId: ctx.userId }, mesa, roll.slug)) {
       return forbidden('Só o dono da ficha ou o GM rola por este personagem')
     }
-    // O dano é apenas uma proposta. Conserve a rolagem livre se o encontro já mudou.
-    const { combatId, ids } = roll.targeting
+    // O vínculo é só uma proposta. Conserve a rolagem livre se o encontro já mudou.
+    const { combatId, ids } = link
     const matches = (await combatTargets(mesa, roll.slug, role === 'gm')).filter(c => c.combatId === combatId)
-    if (matches.length !== 1 || !ids.every(id => matches[0].targets.some(t => t.id === id))) delete roll.targeting
+    if (matches.length !== 1 || !ids.every(id => matches[0].targets.some(t => t.id === id))) {
+      delete roll.targeting
+      delete roll.versus
+    } else {
+      let done = null
+      // A conta falhou: a rolagem vai à mesa assim mesmo, e o mestre confere.
+      try { done = await publishResolved(mesa, roll, matches[0].map ?? '', ctx.userId ?? null) } catch (error) { console.error('combat auto', error?.message) }
+      if (done?.rev !== undefined) return ok(done)
+      if (done) roll.verdict = done.roll.verdict
+    }
+  } else if (body.roll?.verdict && !roll.slug) {
+    // Rolagem de monstro: a Iniciativa do mestre já sabe o resultado.
+    const verdict = sanitizeVerdict(body.roll.verdict)
+    if (verdict && (!isSupabaseConfigured() || await memberRole(mesa, ctx.userId) === 'gm')) roll.verdict = verdict
   }
   const rev = await addRoll(mesa, roll, ctx.userId ?? null)
   return ok({ rev, roll })

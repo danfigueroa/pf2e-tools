@@ -136,6 +136,8 @@ export interface EncounterState {
     version: 1
     /** Muda a cada início, mesmo quando o mapa e os participantes se repetem. */
     combatId?: string
+    /** O mestre desligou a aplicação automática: o servidor diz o grau, mas não mexe nos PV. */
+    manual?: true
     /** 0 = combate ainda não iniciado. */
     round: number
     /** Id, nunca índice: sobrevive a inserção, remoção e reordenação. */

@@ -1,0 +1,123 @@
+import { tr } from '../i18n'
+import type { TableRoll } from './tableRoll'
+
+// O que o SERVIDOR concluiu de uma rolagem com alvo (`api/_lib/combat-auto.js`): acertou, foi crítico, passou na
+// salvaguarda, quanto dano levou. Nunca traz CA, CD do monstro nem bônus: só o grau e o dano.
+
+export type VerdictDegree = 'critFail' | 'fail' | 'success' | 'critSuccess'
+export interface VerdictLine {
+    name: string
+    /** Ausente: o app não sabe (CA desconhecida, personagem que ainda vai rolar) e o mestre confere. */
+    degree?: VerdictDegree
+    /** Dano depois das defesas do alvo. Ausente: ainda não aplicado. */
+    damage?: number
+}
+export type Defense = 'fortitude' | 'reflex' | 'will' | 'perception'
+export interface Verdict {
+    /** `attack`: d20 contra a CA. `save`: o alvo rolou. `check`: d20 contra uma CD do alvo. */
+    kind: 'attack' | 'save' | 'check'
+    /** Um por alvo; em vários raios ou Golpes, um por disparo, na ordem. */
+    lines: VerdictLine[]
+    against?: Defense
+    /** O servidor aplicou tudo sozinho: o mestre não tem o que conferir. */
+    auto?: true
+}
+
+/** Rolagem sem dano a aplicar (perícia, magia de efeito): o servidor só diz o grau. */
+export interface Versus {
+    combatId: string
+    ids: string[]
+    against: 'ac' | 'dc' | 'save'
+    defense?: Defense
+    /** CD de quem conjura, quando `against` é 'save'. */
+    dc?: number
+    /** Traço incapacitation: quem está ACIMA deste nível fica um grau melhor. */
+    incap?: number
+}
+
+const DEGREES: readonly string[] = ['critFail', 'fail', 'success', 'critSuccess']
+const DEFENSES: readonly string[] = ['fortitude', 'reflex', 'will', 'perception']
+
+/** ESPELHO em `roll-store.js`. */
+export function sanitizeVerdict(raw: unknown): Verdict | null {
+    const v = raw as Record<string, unknown> | null
+    if (!v || typeof v !== 'object' || !['attack', 'save', 'check'].includes(v.kind as string)
+        || !Array.isArray(v.lines) || !v.lines.length || v.lines.length > 80) return null
+    const lines: VerdictLine[] = []
+    for (const l of v.lines as Array<Record<string, unknown> | null>) {
+        if (!l || typeof l.name !== 'string' || !l.name) return null
+        lines.push({
+            name: l.name.slice(0, 120),
+            ...(DEGREES.includes(l.degree as string) ? { degree: l.degree as VerdictDegree } : {}),
+            ...(Number.isInteger(l.damage) && (l.damage as number) >= 0 && (l.damage as number) <= 99999 ? { damage: l.damage as number } : {}),
+        })
+    }
+    return { kind: v.kind as Verdict['kind'], lines, ...(DEFENSES.includes(v.against as string) ? { against: v.against as Defense } : {}),
+        ...(v.auto === true ? { auto: true as const } : {}) }
+}
+
+/** ESPELHO em `roll-store.js`. `null` = recusada. */
+export function sanitizeVersus(raw: unknown, hasCheck: boolean): Versus | null {
+    const v = raw as Record<string, unknown> | null
+    const ids = Array.isArray(v?.ids) ? v.ids as unknown[] : []
+    if (!v || typeof v.combatId !== 'string' || !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(v.combatId)
+        || !ids.length || ids.length > 80 || new Set(ids).size !== ids.length
+        || ids.some(id => typeof id !== 'string' || !/^[a-z0-9-]{1,64}$/i.test(id))) return null
+    const base = { combatId: v.combatId, ids: [...ids] as string[] }
+    if (v.against === 'ac') return hasCheck ? { ...base, against: 'ac' } : null
+    if (!DEFENSES.includes(v.defense as string)) return null
+    const defense = v.defense as Defense
+    if (v.against === 'dc') return hasCheck ? { ...base, against: 'dc', defense } : null
+    if (v.against !== 'save' || hasCheck || defense === 'perception') return null
+    return Number.isInteger(v.dc) && (v.dc as number) > 0 && (v.dc as number) <= 999 
+        ? { ...base, against: 'save', defense, dc: v.dc as number, ...(Number.isInteger(v.incap) && (v.incap as number) >= 0 && (v.incap as number) <= 60 ? { incap: v.incap as number } : {}) } : null
+}
+
+export const isMiss = (degree?: VerdictDegree) => degree === 'fail' || degree === 'critFail'
+
+const DEFENSE_NAME: Record<Defense, string> = {
+    fortitude: 'Fortitude', reflex: tr('Reflexos', 'Reflex'), will: tr('Vontade', 'Will'), perception: tr('Percepção', 'Perception'),
+}
+const SAVED: Record<VerdictDegree, string> = {
+    critSuccess: tr('teve SUCESSO CRÍTICO', 'CRITICALLY SUCCEEDED'), success: tr('passou', 'succeeded'),
+    fail: tr('falhou', 'failed'), critFail: tr('teve FALHA CRÍTICA', 'CRITICALLY FAILED'),
+}
+
+type Source = Pick<TableRoll, 'title' | 'by'> & { check?: Pick<NonNullable<TableRoll['check']>, 'd20' | 'total'> }
+
+/** A frase que a mesa lê: quem acertou ou errou quem, quem passou em qual efeito. Nunca diz a CA nem a CD do alvo. */
+export function verdictText(verdict: Verdict, line: VerdictLine, roll: Source): string {
+    const { name, degree } = line
+    const { check } = roll
+    const n = check?.total ?? ''
+    if (verdict.kind === 'attack') {
+        if (!check) return tr(`${roll.title} acertou ${name}`, `${roll.title} hit ${name}`)
+        if (degree === 'critSuccess') return tr(`ACERTO CRÍTICO! Ataque ${n} em ${name}`, `CRITICAL HIT! Attack ${n} on ${name}`)
+            + (check.d20 === 20 ? tr(' (20 natural)', ' (natural 20)') : tr(' (10 ou mais acima da CA)', ' (10 or more over the AC)'))
+        if (degree === 'success') return tr(`Ataque ${n} acertou ${name}`, `Attack ${n} hit ${name}`)
+        if (degree === 'fail') return tr(`Ataque ${n} errou ${name}`, `Attack ${n} missed ${name}`)
+        if (degree === 'critFail') return tr(`Ataque ${n} errou ${name} (erro crítico)`, `Attack ${n} missed ${name} (critical miss)`)
+        return tr(`Ataque ${n} em ${name}: o mestre confere`, `Attack ${n} on ${name}: the GM checks`)
+    }
+    const defense = verdict.against ? DEFENSE_NAME[verdict.against] : tr('defesa', 'defense')
+    const effect = roll.by ? tr(`${roll.title} de ${roll.by}`, `${roll.by}'s ${roll.title}`) : roll.title
+    if (verdict.kind === 'check') {
+        if (!degree) return tr(`${n} contra ${defense} de ${name}: o mestre confere`, `${n} against ${name}'s ${defense}: the GM checks`)
+        const who = roll.by || tr('O teste', 'The check')
+        return tr(`${who} ${SAVED[degree]} contra ${name} (${defense})`, `${who} ${SAVED[degree]} against ${name} (${defense})`)
+    }
+    return degree
+        ? tr(`${name} ${SAVED[degree]} no teste de ${defense} contra ${effect}`, `${name} ${SAVED[degree]} on the ${defense} save against ${effect}`)
+        : tr(`${name}: falta o teste de ${defense} contra ${effect}`, `${name}: ${defense} save against ${effect} pending`)
+}
+
+/** "False Hydra recebeu 27 de dano", ou null se ainda não caiu nada. */
+export const verdictDamage = (line: VerdictLine): string | null =>
+    line.damage === undefined || line.damage === 0 && (isMiss(line.degree) || line.degree === 'critSuccess') ? null
+        : line.damage === 0 ? tr(`${line.name} não sofreu dano`, `${line.name} took no damage`)
+            : tr(`${line.name} recebeu ${line.damage} de dano`, `${line.name} took ${line.damage} damage`)
+
+/** Bom para quem rolou? Acerto e falha do alvo, sim. `null` = ainda não se sabe. */
+export const favors = (verdict: Verdict, line: VerdictLine): boolean | null =>
+    !line.degree ? (verdict.kind === 'attack' && line.damage !== undefined ? true : null)
+        : verdict.kind === 'save' ? isMiss(line.degree) : !isMiss(line.degree)

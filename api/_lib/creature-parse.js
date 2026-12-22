@@ -340,6 +340,13 @@ export function saveUpgradesOf(name, abilities) {
   const own = String(name).toLowerCase().split(/[\s,-]+/).filter((w) => w.length > 3)
   const out = []
   for (const ability of abilities ?? []) {
+    // Mythic Resilience: sempre um grau melhor nas salvaguardas nomeadas, sem somar com outra melhora.
+    const mythic = /^Mythic Resilience$/i.test(ability.name ?? '')
+      && /\b(?:treats?|its|her|his|their)\b([^.]*)\bsav(?:es|ing throws)\b[^.]*\bone degree(?: of success)? better\b/i.exec(String(ability.text ?? '').replace(/\s+/g, ' '))
+    if (mythic) {
+      for (const [word, save] of Object.entries(SAVE_KEYS)) if (new RegExp(`\\b${word}\\b`, 'i').test(mythic[1])) out.push({ name: ability.name, save, flags: 'b' })
+      if (out.some((u) => u.name === ability.name)) continue
+    }
     const flags = new Map()
     const add = (save, flag) => flags.set(save, (flags.get(save) ?? '') + flag)
     for (const sentence of String(ability.text ?? '').replace(/\s+/g, ' ').split(/(?<=[.;])\s+/)) {

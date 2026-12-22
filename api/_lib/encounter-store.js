@@ -152,7 +152,9 @@ export async function combatTargets(mesa, slug, gm) {
         if (sources.length !== 1) return []
         return [{
             map: map || null, mapName: names.get(map), combatId: state.combatId, updatedAt: Number(updated_at),
-            sourceId: sources[0].id, targets: list.map(c => ({ id: c.id, name: c.name.slice(0, 120) })),
+            sourceId: sources[0].id, targets: list.map(c => ({ id: c.id, name: c.name.slice(0, 120),
+                // Monstro de pé: o alvo que a ficha sugere primeiro.
+                ...(c.kind === 'npc' && !c.companionOf && !c.defeated && c.current > 0 ? { foe: true } : {}) })),
         }]
     })
 }

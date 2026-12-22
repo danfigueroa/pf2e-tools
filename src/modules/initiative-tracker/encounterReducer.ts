@@ -84,6 +84,7 @@ export type EncounterAction =
     | { type: 'removeAffliction'; id: string; afflictionId: string }
     | { type: 'saveAffliction'; id: string; afflictionId: string; degree: SaveDegree }
     | { type: 'advanceAffliction'; id: string; afflictionId: string; by: number }
+    | { type: 'setManual'; value: boolean }
     | { type: 'endEncounter' }
 
 const mapById = (
@@ -439,7 +440,12 @@ export function encounterReducer(state: EncounterState, action: EncounterAction)
             }
 
         case 'endEncounter':
-            return emptyEncounter()
+            return state.manual ? { ...emptyEncounter(), manual: true } : emptyEncounter()
+
+        case 'setManual': {
+            const { manual, ...rest } = state
+            return !!manual === action.value ? state : action.value ? { ...rest, manual: true } : rest
+        }
 
         default:
             return state

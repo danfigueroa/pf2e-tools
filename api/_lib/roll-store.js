@@ -91,6 +91,9 @@ function sanitizeDamage(d, budget) {
   if (d.crit !== undefined) {
     if (!d.crit || typeof d.crit !== 'object' || !isInt(d.crit.total)) return null
     out.crit = { total: d.crit.total, note: str(d.crit.note, 500) }
+    const share = d.crit.parts
+    if (Array.isArray(share) && share.length === parts.length && share.every((n, i) => isInt(n) && n >= 0 && (!parts[i].persistent || n === 0))
+      && share.reduce((s, n) => s + n, 0) === d.crit.total) out.crit.parts = [...share]
   }
   if (d.basic === true) out.basic = true
   return out
@@ -101,6 +104,40 @@ function sanitizeHeal(h) {
   const ok = (n) => Number.isInteger(n) && n >= 0 && n <= 99999
   if (!h || typeof h !== 'object' || !ok(h.heal) || !ok(h.damage)) return undefined
   return { heal: h.heal, damage: h.damage, ...(h.type === 'vitality' || h.type === 'void' ? { type: h.type } : {}) }
+}
+
+const DEGREES = ['critFail', 'fail', 'success', 'critSuccess']
+const DEFENSES = ['fortitude', 'reflex', 'will', 'perception']
+
+/** ESPELHO de `src/dice/verdict.ts`. Só o servidor e o GM escrevem um veredito (`roll-handler.js`). */
+export function sanitizeVerdict(v) {
+  if (!v || typeof v !== 'object' || !['attack', 'save', 'check'].includes(v.kind)
+    || !Array.isArray(v.lines) || !v.lines.length || v.lines.length > 80) return null
+  const lines = []
+  for (const l of v.lines) {
+    if (!l || typeof l.name !== 'string' || !l.name) return null
+    lines.push({
+      name: l.name.slice(0, 120),
+      ...(DEGREES.includes(l.degree) ? { degree: l.degree } : {}),
+      ...(Number.isInteger(l.damage) && l.damage >= 0 && l.damage <= 99999 ? { damage: l.damage } : {}),
+    })
+  }
+  return { kind: v.kind, lines, ...(DEFENSES.includes(v.against) ? { against: v.against } : {}), ...(v.auto === true ? { auto: true } : {}) }
+}
+
+/** ESPELHO de `src/dice/verdict.ts`. */
+function sanitizeVersus(v, hasCheck) {
+  const ids = Array.isArray(v?.ids) ? v.ids : []
+  if (!v || typeof v.combatId !== 'string' || !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(v.combatId)
+    || !ids.length || ids.length > 80 || new Set(ids).size !== ids.length
+    || ids.some(id => typeof id !== 'string' || !/^[a-z0-9-]{1,64}$/i.test(id))) return null
+  const base = { combatId: v.combatId, ids: [...ids] }
+  if (v.against === 'ac') return hasCheck ? { ...base, against: 'ac' } : null
+  if (!DEFENSES.includes(v.defense)) return null
+  if (v.against === 'dc') return hasCheck ? { ...base, against: 'dc', defense: v.defense } : null
+  if (v.against !== 'save' || hasCheck || v.defense === 'perception') return null
+  return Number.isInteger(v.dc) && v.dc > 0 && v.dc <= 999 ? { ...base, against: 'save', defense: v.defense, dc: v.dc,
+      ...(Number.isInteger(v.incap) && v.incap >= 0 && v.incap <= 60 ? { incap: v.incap } : {}) } : null
 }
 
 /** A rolagem limpa, ou `null` se algo não confere. `at` é sempre o do servidor. */
@@ -177,6 +214,12 @@ export function sanitizeRoll(r) {
       if (out.damage?.basic && t.chain === true) out.targeting.chain = true
       if (typeof t.dc === 'number' && Number.isInteger(t.dc) && t.dc > 0 && t.dc <= 999) out.targeting.dc = t.dc
     }
+  }
+
+  if (r.versus !== undefined) {
+    const versus = out.slug && !out.targeting && !out.initiative && !out.rays ? sanitizeVersus(r.versus, !!out.check) : null
+    if (!versus) return null
+    out.versus = versus
   }
 
   if (r.free !== undefined) {

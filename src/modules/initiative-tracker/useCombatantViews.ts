@@ -102,7 +102,7 @@ export function rollDamage(
     return { rolls, total }
 }
 
-function buildView(
+export function buildView(
     combatant: Combatant,
     state: EncounterState,
     party: PartyApi,

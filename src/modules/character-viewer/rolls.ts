@@ -186,18 +186,31 @@ export function scrapShotRoll(who: RollerIdentity, title: string, attackParts: C
 }
 
 /**
+ * O crítico de um Golpe com o quanto é de cada parcela: as extras dobram, e a da arma leva o resto (fatal, deadly). Efeito
+ * de crítico com dano de outro tipo não tem parcela onde entrar: aí vai só o total, e o mestre confere.
+ */
+function strikeCrit(plan: StrikePlan, parts: RolledPart[], crit: { total: number; note: string }): NonNullable<NonNullable<TableRoll['damage']>['crit']> {
+    const base = { total: crit.total, note: crit.note }
+    if (plan.critEffects.some((c) => c.damage && !c.damage.persistent && c.damage.to !== 'armor')) return base
+    const share = parts.map((p, i) => (i === 0 || p.persistent ? 0 : 2 * p.total))
+    share[0] = crit.total - share.reduce((s, n) => s + n, 0)
+    return share.every((n) => n >= 0) ? { ...base, parts: share } : base
+}
+
+/**
  * Flurry of Blows: dois Golpes numa rolagem só (um bloco por Golpe, cada um com o d20 e o dano), no
  * formato `rays`. O 2º plano já vem com o MAP um degrau acima. A mesa vê o total dos dois no fim.
  */
 export function flurryRoll(who: RollerIdentity, strike: Strike, plans: [StrikePlan, StrikePlan], sub?: string, note?: string): TableRoll {
     const rays = plans.map((plan) => {
         const dmg = rollStrikeDamage(plan, strike.damageType)
+        const parts = fitParts(dmg.parts.map((p) => toPart(p.label, p.rolled, p.persistent)))
         return {
             check: d20Check(plan.attackParts, false),
             damage: {
-                parts: fitParts(dmg.parts.map((p) => toPart(p.label, p.rolled, p.persistent))),
+                parts,
                 total: dmg.total,
-                crit: { total: dmg.crit.total, note: dmg.crit.note },
+                crit: strikeCrit(plan, parts, dmg.crit),
             },
         }
     })
@@ -241,13 +254,14 @@ export function strikeRoll(
 ): TableRoll {
     const attackParts = mythicDelta != null ? [...plan.attackParts, mythicPart(mythicDelta)] : plan.attackParts
     const dmg = rollStrikeDamage(plan, strike.damageType)
+    const parts = fitParts(dmg.parts.map((p) => toPart(p.label, p.rolled, p.persistent)))
     return {
         ...base(who, tr(`Golpe — ${strike.label ?? strike.name}`, `Strike — ${strike.label ?? strike.name}`), strikeSub(strike, sub)),
         check: d20Check(attackParts, mythicDelta != null),
         damage: {
-            parts: fitParts(dmg.parts.map((p) => toPart(p.label, p.rolled, p.persistent))),
+            parts,
             total: dmg.total,
-            crit: { total: dmg.crit.total, note: dmg.crit.note },
+            crit: strikeCrit(plan, parts, dmg.crit),
         },
     }
 }
@@ -276,14 +290,16 @@ export function withSimplePoison(roll: TableRoll, dice: { count: number; faces: 
     const rolled = rollGroups([dice])
     const label = tr(`veneno simples (${dice.count}d${dice.faces})`, `simple poison (${dice.count}d${dice.faces})`)
     const dmg = roll.damage
+    const parts = fitParts([...dmg.parts, toPart(label, rolled)])
+    const share = dmg.crit?.parts && parts.length === dmg.parts.length + 1 ? { parts: [...dmg.crit.parts, rolled.total] } : {}
     return {
         ...roll,
         damage: {
             ...dmg,
-            parts: fitParts([...dmg.parts, toPart(label, rolled)]),
+            parts,
             total: dmg.total + rolled.total,
             ...(dmg.crit
-                ? { crit: { total: dmg.crit.total + rolled.total, note: tr(`${dmg.crit.note} + veneno ${rolled.total} (não dobra)`, `${dmg.crit.note} + poison ${rolled.total} (not doubled)`) } }
+                ? { crit: { ...share, total: dmg.crit.total + rolled.total, note: tr(`${dmg.crit.note} + veneno ${rolled.total} (não dobra)`, `${dmg.crit.note} + poison ${rolled.total} (not doubled)`) } }
                 : {}),
         },
     }
@@ -320,13 +336,17 @@ export function spellstrikeRoll(
     const dmg = roll.damage!
     // O feed aceita até 8 parcelas de dano; passando disso a rolagem inteira seria
     // recusada. As da magia viram uma só (a soma de tudo que não é persistente).
-    dmg.parts = dmg.parts.length + parts.length <= 8
+    const separate = dmg.parts.length + parts.length <= 8
+    dmg.parts = separate
         ? [...dmg.parts, ...parts]
         : [...dmg.parts, { label: tr(`magia: ${spell.name}`, `spell: ${spell.name}`), dice: [], flat: spellTotal, total: spellTotal }]
     dmg.total += spellTotal
     if (dmg.crit) {
         const extra = spell.usesAttack ? 2 * spellTotal : spellTotal
+        const share = dmg.crit.parts && separate
+            ? { parts: [...dmg.crit.parts, ...parts.map((p) => (p.persistent ? 0 : (spell.usesAttack ? 2 : 1) * p.total))] } : {}
         dmg.crit = {
+            ...share,
             total: dmg.crit.total + extra,
             note: tr(`${dmg.crit.note} + magia ${spell.usesAttack ? `2 × ${spellTotal}` : spellTotal} = ${dmg.crit.total + extra}`, `${dmg.crit.note} + spell ${spell.usesAttack ? `2 × ${spellTotal}` : spellTotal} = ${dmg.crit.total + extra}`),
         }
@@ -450,7 +470,7 @@ function spellDamage(components: ScaledComponent[], withCrit: boolean, basic: bo
     const damage: NonNullable<TableRoll['damage']> = { parts, total }
     // Persistente de magia fica fora do dobro: costuma ser de um grau só
     // (o 5d4 da Ignition só existe no crítico), e a prosa decide.
-    if (withCrit) damage.crit = { total: 2 * total, note: `2 × ${total} = ${2 * total}` }
+    if (withCrit) damage.crit = { total: 2 * total, note: `2 × ${total} = ${2 * total}`, parts: parts.map((p) => (p.persistent ? 0 : 2 * p.total)) }
     if (basic) damage.basic = true
     return damage
 }

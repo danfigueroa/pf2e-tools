@@ -1,4 +1,5 @@
 import type { Targeting } from './targeting'
+import { sanitizeVerdict, sanitizeVersus, verdictText, isMiss, type Verdict, type Versus } from './verdict'
 import { tr } from '../i18n'
 // A rolagem que viaja pela mesa: a ficha rola, o feed (`services/rolls.ts`)
 // leva, e todo aparelho aberto na plataforma mostra — no Mapa, numa ficha, na
@@ -74,7 +75,8 @@ export interface TableRoll {
         parts: RolledPart[]
         /** Dano imediato (sem persistente), com o piso já aplicado. */
         total: number
-        crit?: { total: number; note: string }
+        /** `parts`: quanto do crítico é de cada parcela (persistente = 0), para cada tipo encontrar a própria defesa. */
+        crit?: { total: number; note: string; parts?: number[] }
         /** Salvaguarda básica: a mesa vê ½ e ×2 junto. */
         basic?: boolean
     }
@@ -90,6 +92,10 @@ export interface TableRoll {
     initiative?: true
     /** Escolha da ficha, sem números privados. Não autoriza escrita de PV. */
     targeting?: Targeting
+    /** Contra a defesa de quem, quando não há dano a aplicar (perícia, magia de efeito). */
+    versus?: Versus
+    /** Escrito pelo servidor. O da ficha é ignorado. */
+    verdict?: Verdict
     /** Uso de um poder sem dado (dádiva de relíquia, ativação): o cartão mostra só este texto, no mesmo quadro das rolagens. */
     use?: { text: string; /** A regra do poder (até 700 caracteres). */ desc?: string }
 }
@@ -164,6 +170,9 @@ function sanitizeDamage(raw: unknown, budget: { left: number }): TableRoll['dama
         const c = d.crit as Record<string, unknown>
         if (!c || typeof c !== 'object' || !isInt(c.total)) return null
         out.crit = { total: c.total as number, note: str(c.note, 500) }
+        const share = c.parts
+        if (Array.isArray(share) && share.length === parts.length && share.every((n, i) => isInt(n) && n >= 0 && (!parts[i].persistent || n === 0))
+            && share.reduce((s: number, n: number) => s + n, 0) === c.total) out.crit.parts = [...share] as number[]
     }
     if (d.basic === true) out.basic = true
     return out
@@ -262,6 +271,14 @@ export function sanitizeTableRoll(raw: unknown): TableRoll | null {
         }
     }
 
+    if (r.versus !== undefined) {
+        const versus = out.slug && !out.targeting && !out.initiative && !out.rays ? sanitizeVersus(r.versus, !!out.check) : null
+        if (!versus) return null
+        out.versus = versus
+    }
+    const verdict = r.verdict === undefined ? null : sanitizeVerdict(r.verdict)
+    if (verdict) out.verdict = verdict
+
     if (r.free !== undefined) {
         const part = sanitizePart(r.free, budget)
         if (!part) return null
@@ -311,11 +328,19 @@ export const basicSaveLine = (total: number): string =>
 export function rollSummaryText(r: TableRoll): string {
     const bits: string[] = []
     if (r.check) bits.push(`${r.check.total} (d20 ${r.check.d20} ${r.check.mod >= 0 ? '+' : '−'} ${Math.abs(r.check.mod)})`)
-    if (r.damage) {
+    const only = r.check ? r.verdict?.lines[0] : undefined
+    if (r.verdict && !r.rays) bits.push(...r.verdict.lines.map((l) => verdictText(r.verdict!, l, r)))
+    if (r.damage && only?.degree) {
+        if (!isMiss(only.degree)) {
+            const n = only.degree === 'critSuccess' ? r.damage.crit?.total ?? 2 * r.damage.total : r.damage.total
+            bits.push(tr(`dano ${n}`, `damage ${n}`))
+        }
+    } else if (r.damage) {
         bits.push(tr(`dano ${r.damage.total}${r.damage.crit ? `, crítico ${r.damage.crit.total}` : ''}`, `damage ${r.damage.total}${r.damage.crit ? `, critical ${r.damage.crit.total}` : ''}`))
     }
     if (r.rays) {
-        const hits = r.rays.map((ray, i) => tr(`raio ${i + 1}: ${ray.check.total} para acertar, dano ${ray.damage.total}`, `ray ${i + 1}: ${ray.check.total} to hit, damage ${ray.damage.total}`))
+        const hits = r.rays.map((ray, i) => r.verdict?.lines[i]?.degree ? verdictText(r.verdict, r.verdict.lines[i], { ...r, check: ray.check })
+            + (isMiss(r.verdict.lines[i].degree) ? '' : tr(`, dano ${r.verdict.lines[i].damage ?? ray.damage.total}`, `, damage ${r.verdict.lines[i].damage ?? ray.damage.total}`)) : tr(`raio ${i + 1}: ${ray.check.total} para acertar, dano ${ray.damage.total}`, `ray ${i + 1}: ${ray.check.total} to hit, damage ${ray.damage.total}`))
         bits.push(tr(`${r.rays.length} raios (${hits.join('; ')}); total ${rayTotal(r.rays)}`, `${r.rays.length} rays (${hits.join('; ')}); total ${rayTotal(r.rays)}`))
     }
     if (r.free) bits.push(`${partFormula(r.free)} = ${r.free.total}`)

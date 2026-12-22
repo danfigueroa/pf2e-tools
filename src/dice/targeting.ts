@@ -29,6 +29,14 @@ export function basicDefense(text: string | undefined): Targeting['save'] {
     if (/^(basic will|vontade básic[oa])$/.test(value)) return 'will'
 }
 
+/** A salvaguarda única da linha Defense, básica ou não, nas duas línguas. */
+export function anySave(text: string | undefined): Targeting['save'] {
+    const value = text?.trim().toLowerCase() ?? ''
+    if (/^(basic )?reflex$|^reflexos( básic[oa]s?)?$/.test(value)) return 'reflex'
+    if (/^(basic )?fortitude( básic[oa])?$/.test(value)) return 'fortitude'
+    if (/^(basic )?will$|^vontade( básic[oa])?$/.test(value)) return 'will'
+}
+
 export function physicalType(label: string): string | undefined {
     switch (label.toLowerCase()) {
         case 'contundente': case 'bludgeoning': return 'bludgeoning' // i18n-ok

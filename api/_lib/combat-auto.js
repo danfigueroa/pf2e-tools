@@ -1,0 +1,75 @@
+// A rolagem do jogador resolvida na hora, sem depender da tela do mestre: o servidor sabe a CA, as salvaguardas e os PV
+// (`combat-engine.gen.js`, a mesma regra da Iniciativa), escreve o veredito na rolagem e aplica o dano na MESMA
+// transação que a publica (`add_combat_roll`). A mesa recebe pelo canal a rolagem já com o resultado.
+//
+// Tudo ou nada: o que pede decisão de alguém não é aplicado e segue para "Conferir" na Iniciativa.
+
+import { randomInt } from 'node:crypto'
+import { supabase } from './supabase.js'
+import { readEncounter } from './encounter-store.js'
+import { readCharacterSlices } from './table-store.js'
+import { readSheet } from './sheet-store.js'
+import { resolveCreatures } from './creature-core.js'
+
+const engine = () => import('./combat-engine.gen.js')
+const TRIES = 4
+
+/** Salvaguardas que o encontro antigo não guardou, só dos alvos: da ficha publicada ou da criatura de mesmo nome e nível. */
+const creatures = new Map()
+async function fillsFor(mesa, targets, m) {
+  const out = {}
+  await Promise.all(targets.filter((c) => m.needsFill(c)).map(async (c) => {
+    try {
+      if (c.kind === 'pc') {
+        const sheet = await readSheet(mesa, c.slug)
+        if (sheet?.json) out[c.id] = m.pcFill(sheet.json)
+        return
+      }
+      const key = `${c.aonName}|${c.level}`
+      if (!creatures.has(key)) {
+        const { results } = await resolveCreatures(c.aonName, 6)
+        creatures.set(key, results.find((r) => r.name === c.aonName && r.level === c.level) ?? null)
+      }
+      const found = creatures.get(key)
+      if (found) out[c.id] = m.npcFill(found)
+    } catch (error) {
+      console.error('combat fill', error?.message)
+    }
+  }))
+  return out
+}
+
+/**
+ * Publica a rolagem já resolvida. Devolve `{ rev, roll }`, ou null se ela não tem o que resolver (quem chama publica do
+ * jeito de sempre). `map` = a linha do encontro ('' = sem mapa).
+ */
+export async function publishResolved(mesa, roll, map, userId) {
+  const db = supabase()
+  if (!db) return null
+  const m = await engine()
+  const link = roll.targeting ?? roll.versus
+  // O d20 de cada salvaguarda é sorteado UMA vez: repetir por conflito não rola de novo.
+  const dice = new Map()
+  const die = (id) => { if (!dice.has(id)) dice.set(id, randomInt(1, 21)); return dice.get(id) }
+  let fills
+  for (let i = 0; i < TRIES; i++) {
+    const row = await readEncounter(mesa, map)
+    const list = Array.isArray(row?.state?.combatants) ? row.state.combatants : []
+    const targets = list.filter((c) => link.ids.includes(c?.id))
+    fills ??= await fillsFor(mesa, targets, m)
+    const slugs = targets.flatMap((c) => (c.kind === 'pc' && c.slug ? [c.slug] : []))
+    const slices = await readCharacterSlices(mesa, slugs, m.PC_FIELDS)
+    const { verdict, impacts } = m.resolveRoll({ roll, encounter: row?.state, slices, fills, die })
+    if (!verdict) return null
+    const resolved = { ...roll, verdict }
+    if (!verdict.auto) return { roll: resolved }
+    const { data, error } = await db.rpc('add_combat_roll', {
+      p_mesa: mesa, p_user: userId, p_roll: resolved, p_map: map, p_impacts: impacts,
+    })
+    if (error) throw error
+    if (data?.status === 'applied') return { roll: resolved, rev: Number(data.seq) }
+    // Os PV mudaram entre a leitura e a gravação: relê e refaz a conta, com os mesmos dados.
+    if (data?.status !== 'conflict') return null
+  }
+  return null
+}

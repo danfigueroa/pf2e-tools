@@ -13,7 +13,7 @@ export function saveFeaturesOf(names: readonly string[]): string[] {
     return [...new Set(names.filter((n) => n in UPGRADES))].sort()
 }
 
-/** A mesma informação da criatura, lida da prosa dela (`api/_lib/creature-parse.js`). 'a' = muda qualquer grau sob condição. */
+/** A mesma informação da criatura, lida da prosa dela (`api/_lib/creature-parse.js`). 'a' = muda qualquer grau sob condição; 'b' = sempre um grau melhor. */
 export interface SaveUpgrade { name: string; save: SaveKey | 'all'; flags: string }
 
 /** O que muda o grau das salvaguardas deste combatente. */
@@ -22,17 +22,23 @@ export const defenderUpgrades = (c: Combatant): ReadonlyArray<string | SaveUpgra
 
 export interface SaveDegree { degree: Degree; feature?: string; review?: string }
 
+const ORDER: readonly Degree[] = ['critFail', 'fail', 'success', 'critSuccess']
+const better = (degree: Degree): Degree => ORDER[Math.min(3, ORDER.indexOf(degree) + 1)]
+
 /**
  * O grau depois das características do defensor. `features` ausente (encontro antigo, monstro) só pesa no PC: sem a
  * lista não se sabe se um sucesso viraria crítico, então o automático manda para a revisão.
+ * `incap`: o efeito tem o traço incapacitation e o defensor está acima do nível dele (um grau melhor, sem somar com
+ * outra melhora: Mythic Resilience diz isso na própria regra).
  */
-export function adjustSaveDegree(degree: Degree, save: SaveKey, features: ReadonlyArray<string | SaveUpgrade> | undefined, pc: boolean): SaveDegree {
-    if (!features) return pc ? { degree, review: 'features' } : { degree }
-    let out: SaveDegree = { degree }
+export function adjustSaveDegree(degree: Degree, save: SaveKey, features: ReadonlyArray<string | SaveUpgrade> | undefined, pc: boolean, incap = false): SaveDegree {
+    if (!features) return pc ? { degree, review: 'features' } : { degree: incap ? better(degree) : degree }
+    let out: SaveDegree = { degree: incap ? better(degree) : degree }
     for (const feature of features) {
         const name = typeof feature === 'string' ? feature : feature.name
         const [key, flags] = typeof feature === 'string' ? UPGRADES[feature] ?? [] : [feature.save, feature.flags]
         if (!flags || (key !== save && key !== 'all')) continue
+        if (flags.includes('b')) return { degree: better(degree), feature: name }
         if (flags.includes('a')) return { degree, feature: name, review: name }
         if (flags.includes('c') && (degree === 'fail' || degree === 'critFail')) return { degree, feature: name, review: name }
         if (degree === 'success' && flags.includes('q')) return { degree, feature: name, review: name }
