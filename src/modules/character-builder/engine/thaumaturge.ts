@@ -105,12 +105,12 @@ export function thaumaturgeNotes({ level, own, initiate, adept, paragon, feats, 
     if (dedication) note(dedication.slot, tr('Glimpse Vulnerability: uma ação, uma vez por rodada, com o implemento na mão; o alvo ganha fraqueza 2 contra os seus Strikes. Some em jogo (Dark Archive Remastered pg. 49).',
         'Glimpse Vulnerability: one action, once per round, while holding your implement; the target gains weakness 2 against your Strikes. Add it in play (Dark Archive Remastered pg. 49).'))
     if (initiate.includes('Tome')) {
-        const [pt, en] = paragon === 'Tome' ? ['lendário nas duas', 'legendary in both']
-            : adept.includes('Tome') ? (level >= 9 ? ['mestre nas duas', 'master in both'] : ['mestre em uma e perito na outra', 'master in one and expert in the other'])
-                : level >= 5 ? ['perito nas duas', 'expert in both'] : level >= 3 ? ['perito em uma e treinado na outra', 'expert in one and trained in the other'] : ['treinado nas duas', 'trained in both']
+        const ranks = paragon === 'Tome' ? tr('lendário nas duas', 'legendary in both')
+            : adept.includes('Tome') ? (level >= 9 ? tr('mestre nas duas', 'master in both') : tr('mestre em uma e perito na outra', 'master in one and expert in the other'))
+                : level >= 5 ? tr('perito nas duas', 'expert in both') : level >= 3 ? tr('perito em uma e treinado na outra', 'expert in one and trained in the other') : tr('treinado nas duas', 'trained in both')
         const bonus = paragon === 'Tome' ? 2 : 1
-        note('class', tr(`Tome: nos preparativos do dia, escolha duas perícias e fique ${pt} até o dia seguinte (não vale como pré-requisito); com o tomo na mão, +${bonus} de circunstância para Recall Knowledge (Dark Archive Remastered pg. 40).`,
-            `Tome: during daily preparations, choose two skills and become ${en} until the next day (it doesn't count for prerequisites); while holding the tome, +${bonus} circumstance to Recall Knowledge (Dark Archive Remastered pg. 40).`))
+        note('class', tr(`Tome: nos preparativos do dia, escolha duas perícias e fique ${ranks} até o dia seguinte (não vale como pré-requisito); com o tomo na mão, +${bonus} de circunstância para Recall Knowledge (Dark Archive Remastered pg. 40).`,
+            `Tome: during daily preparations, choose two skills and become ${ranks} until the next day (it doesn't count for prerequisites); while holding the tome, +${bonus} circumstance to Recall Knowledge (Dark Archive Remastered pg. 40).`))
     }
     if (initiate.includes('Regalia')) {
         const better = adept.includes('Regalia')
