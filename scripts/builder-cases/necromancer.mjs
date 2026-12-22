@@ -66,4 +66,17 @@ export default [
             lab.assert.equal(prereq((await necromancer(lab, 2, { feats: { 2: 'Invert Harm' } })).compiled, 'class-feat-2'), 'ok')
         },
     },
+    {
+        name: 'The Hallowed Dead e The Unholy Dead dão a santificação: um exclui o outro, Soul Thief pede unholy e Unholy Resurrection recusa holy',
+        source: 'Impossible Magic pp. 32 (The Hallowed Dead, The Unholy Dead), 39 (Unholy Resurrection) e 41 (Soul Thief)',
+        async run(lab) {
+            const { assert } = lab
+            const holy = await necromancer(lab, 20, { feats: { 2: 'The Hallowed Dead', 4: 'The Unholy Dead', 14: 'Unholy Resurrection', 20: 'Soul Thief' } })
+            assert.equal(holy.sheet.build.covil.sanctification, 'holy')
+            assert.deepEqual([2, 4, 14, 20].map((n) => prereq(holy.compiled, `class-feat-${n}`)), ['ok', 'fail', 'fail', 'fail'])
+            const unholy = await necromancer(lab, 20, { feats: { 2: 'The Unholy Dead', 14: 'Unholy Resurrection', 20: 'Soul Thief' } })
+            assert.equal(unholy.sheet.build.covil.sanctification, 'unholy')
+            assert.deepEqual([2, 14, 20].map((n) => prereq(unholy.compiled, `class-feat-${n}`)), ['ok', 'ok', 'ok'])
+        },
+    },
 ]

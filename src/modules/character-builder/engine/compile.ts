@@ -29,7 +29,7 @@ import { armorResistances, damagingReflexNote, mightyBulwark, strongest } from '
 import { ARMOR_SPEEDS, innovationGear, innovationNotes, MANIFOLD, PERSISTENT_BOOST, SUIT_KEY, SUIT_ROW, suitResistances, suitSpeed, UBIQUITOUS, UNDEAD_DEDICATION, VISUAL_FIDELITY } from './inventor'
 import { ELDRITCH_TRICKSTER, SKILL_MASTERY, SWASHBUCKLERS_SPEED, TRICKSTER_DEDICATION } from './rogue'
 import type { PrereqContext } from './prereqs'
-import { UNDEAD_LORE, undeadLoreRank } from './necromancer'
+import { deadSanctification, UNDEAD_LORE, undeadLoreRank } from './necromancer'
 import { ADEPT_KEY, dedicationImplement, ESOTERIC_LORE, esotericLoreRank, IMPLEMENT_INITIATE, investedLimit, isShieldImplement, laterAdepts, MAGICAL_KNOWLEDGE, PARAGON_KEY, thaumaturgeNotes, THAUMATURGE_SKILLS } from './thaumaturge'
 import { mixedBloodline, RANGED_COMBATANT, dedicationEidolon } from './summoner'
 import { bloodlineSkills, sorcererNotes, variableGiftNote } from './bloodlineGifts'
@@ -902,7 +902,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         const simple = favored.length ? simplicityApplies(favored, rules) : 'unknown'
         const ranks = favored.map((w) => proficiency.attacks[favoredCategory(w, rules)?.category as 'simple'] ?? 0)
         return {
-            sanctions, sanctification: forced ?? (state.origin.sanctification && sanctions?.includes(state.origin.sanctification) ? state.origin.sanctification : undefined),
+            sanctions, sanctification: forced ?? (state.origin.sanctification && sanctions?.includes(state.origin.sanctification) ? state.origin.sanctification : deadSanctification(has)),
             fonts: data?.font, font: font === 'heal' || font === 'harm' ? font : undefined,
             simpleWeapon: simple === 'unknown' ? undefined : simple === 'yes',
             weaponRank: favored.length ? Math.max(deityWeaponRank, ...ranks) as Rank : undefined,
@@ -921,6 +921,8 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             ? tr(`${cause!.name} exige a santificação ${causeNeeds}: escolha-a junto da divindade.`, `${cause!.name} requires ${causeNeeds} sanctification: choose it with your deity.`)
             : tr(`${cause!.name} exige a santificação ${causeNeeds}, que ${deity!.name} não dá.`, `${cause!.name} requires ${causeNeeds} sanctification, which ${deity!.name} doesn't grant.`) })
     }
+    // The Hallowed Dead e The Unholy Dead (Impossible Magic pg. 32) dão o traço sem divindade.
+    const holiness = () => sanctified ?? deadSanctification(has) ?? sanctified
     const prereqContext = (): PrereqContext => ({
             cult: cultContext(),
             level, className: cls?.name, ancestryName: ancestry?.name, heritageName: heritage?.name, has,
@@ -933,7 +935,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             implements: ownImplements,
             ...(cls?.name === 'Animist' ? { apparitionLores: attunedLores(state, rules.get) } : {}),
             attribute: mod, deity: state.origin.deity, instinct: instinct?.name.toLowerCase(), classHp: c?.hp,
-            ...(sanctified !== undefined ? { sanctification: sanctified } : {}),
+            ...(holiness() !== undefined ? { sanctification: holiness() } : {}),
             ...(cause ? { cause: [cause.name, ...(cause.legacyNames ?? [])].map((n) => n.toLowerCase()) } : {}),
         })
     const feats = compileFeats(state, slots, rules, { level, className: cls?.name, ancestryTraits, awarded, has, archetypes: [...subclassIds].flatMap((id) => SUBCLASS_DEDICATIONS[id]?.archetype ?? []), missing: missingRefs,
@@ -1759,7 +1761,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         taken: feats.taken,
         classFeatures: features,
         deityRequired: deityFeature,
-        sanctification: sanctified ?? null,
+        sanctification: holiness() ?? null,
         blessedShield: has.has('blessed shield') ? BLESSED_SHIELD_LEVELS.filter((at) => level >= at).length : 0,
         classChoices,
         saveChoices,

@@ -23,3 +23,7 @@ export function necromancerPrereq(lower: string, className: string | undefined, 
     if (has.has(wanted[1] ?? wanted[2])) return true
     return (wanted[1] ? METHODS : FASCINATIONS).some((n) => has.has(n)) ? false : null
 }
+
+/** "You and your thralls gain the holy trait" / "the unholy trait": The Hallowed Dead e The Unholy Dead (pg. 32). */
+export const deadSanctification = (has: ReadonlySet<string>): 'holy' | 'unholy' | undefined =>
+    (has.has('the hallowed dead') ? 'holy' : has.has('the unholy dead') ? 'unholy' : undefined)
