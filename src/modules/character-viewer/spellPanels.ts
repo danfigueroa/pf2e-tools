@@ -47,6 +47,8 @@ export const panels: string[][] = [
     ["Foraging Friends","Healing Plaster","Inkshot","Juvenile Companion","Lose the Path","Mushroom Patch","Nettleskin","Protector Tree","Shillelagh","Summon Fey","Summon Plant or Fungus","Swampcall","Tame","Turnip Lantern","Vanishing Tracks","Verdant Sprout","Verminous Lure","Albatross Curse","Animal Form","Animal Messenger","Avenging Wildwood","Breath of Drought","Draw Blood","Erase Trail","Feral Shades"],
     ["Frog Tongue","Fungal Hyphae","Fungal Infestation","Impart Empathy","Mist Sight","Murder of Crows","One with Plants","Pack Attack","Quench","Rapid Adaptation","Saturate","Shatter","Speak with Animals","Tacky Pine Sap","The Everfull Moon","Thundering Dominance","Worm's Repast","Animal Vision","Antlion Trap","Bone Moth's Kiss","Cordyceps Command","Corpse Bloom","Curse Of Malicious Animation","Cyclone Rondo","Envenom Companion"],
     ["Far Sight","Fungal Exhalation","Hedge Prison","Mad Monkeys","Moth's Supper","Painted Scout","Primal Chorus","Shadow Spy","The Four Hunters","Threefold Aspect","Tracking Mayflies","Undertow","Anchoring Air","Blood Chestnuts","Bursting Bloom","Dinosaur Form","Elemental Gift","Elephant Form","Fey Form","Hydraulic Torrent","Luring Wail","Murderous Vine","Petal Storm","Rusting Grasp","Snake Fangs"],
+    ["Spike Stones","Tomorrow's Dawn","Tortoise and the Hare","Chameleon Coat","Incarnate Faerie Revelers","Lightning Storm","Moon Frenzy","Nature's Pathway","Plant Form","Spiked Carapace","Stormburst","Summon Giant","Blanket of Stars","Hag's Fruit","Nature's Reprisal","Rose's Thorns","Tree of Seasons","Call of the Quenching","Summon Stampede","Unfettered Pack","Volcanic Eruption","Clone Companion","Migration","Punishing Winds","Summon Warden of the Wild"],
+    ["Whirlwind","Nature’s Enmity","One with the Land","Wrathful Storm","Dinosaur Fort","Element Embodied","Incarnate Kaiju","Nature Incarnate","Primal Herd","Primal Phenomenon","Biting Words","Connective Current","Ill Omen","Imprint Message","Join Pasts","Liberating Command","Object Reading","Phantom Pain","Soothe","Animus Mine","Blistering Invective","Cutting Insult","Paranoia","Sonata Span","Teeth to Terror"],
 ]
 
 export const aliases: Record<string, string> = {
@@ -174,5 +176,11 @@ export const aliases: Record<string, string> = {
     "Bind Soul": "Seize Soul",
     "Wail of the Banshee": "Wails of the Damned",
     "Pass Without Trace": "Vanishing Tracks",
-    "Tree Shape": "One with Plants"
+    "Tree Shape": "One with Plants",
+    "Tree Stride": "Nature's Pathway",
+    "Fire Seeds": "Tree of Seasons",
+    "Wind Walk": "Migration",
+    "Nature's Enmity": "Nature’s Enmity",
+    "Storm of Vengeance": "Wrathful Storm",
+    "Summon Kaiju": "Incarnate Kaiju"
 }
