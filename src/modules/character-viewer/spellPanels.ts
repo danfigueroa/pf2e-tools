@@ -69,6 +69,8 @@ export const panels: string[][] = [
     ["Shaken Confidence","Shared Nightmare","Shielding Formation","Shifting Form","Show the Path","Shroud of the Mantis","Songbird's Call","Spiral of Horrors","Stasis","Stormwind Flight","Swarm Form","Take its Course","Tempt Fate","Tenebrous Freedom","Tireless Worker","Touch of the Moon","Transcribe Moment","Traveler's Transit","Trickster's Twin","Unbounded Sphere","Unity","Unsettling Knowledge","Unsettling Perspective","Vicious Howl","Vital Luminance"],
     ["Waking Dream","Weaponize Secret","Web of Influence","Wild Winds Stance","Wind Whispers","Wood Walk","Word of Freedom","Wordsmith","Zeal for Battle","Arcane Countermeasure","Blossoming Gore","Celestial Brand","Chthonian Wrath","Cleansing Flames","Consuming Darkness","Contagious Idea","Curse of Death","Dance of Darkness","Dancing Blade","Dragon Wings","Elemental Blast","Establish Ward","Fey Glamour","Foresee the Path","Glacial Heart"],
     ["Gluttonous Growth","Grasping Grave","Hellfire Plume","Hologram Cage","House of Imaginary Walls","Hunter's Vision","Let not the Fallen Rest","Litany against Sloth","Litany of Self-Interest","Ode to Ouroboros","Over the Coals","Pack Breaker","Pulverizing Wake","Restorative Moment","Rewrite Possibility","Shadow Jump","Shall Not Falter, Shall Not Rout","Shepherd of Souls","Spectral Advance","Spellmaster's Ward","Steal the Sky","Symphony of the Unfettered Heart","Tesseract Tunnel","Theatrical Throwdown","Unblinking Flame Aura"],
+    ["Unbreaking Wave Vapor","Unfolding Wind Buffet","Untwisting Iron Roots","Unusual Anatomy","Vindicator's Judgement","Wind Jump","Wish-Twisted Form","Wronged Monk's Wrath","You're Mine","Accelerated Decomposition","Ancestral Form","Ash Form","Bridge of Graves","Champion's Sacrifice","Claim Undead","Dread Secret","Entreat the Many","Flaming Fusillade","For Love, For Lightning","Heroic Feat","Life-Giving Form","Manifold Lives","Moonlight Bridge","Primal Summons","Revel in Retribution"],
+    ["Shadow Illusion","Shambling Horror","Speaking Sky","Spellsurge","Tempest Form","Allegro","Darklight","Hasted Assault","Litany of Depravity","Litany of Righteousness","Recurring Nightmare","Shadow's Web","Skeletal Lancers","Soothing Ballad","Unblinking Flame Emblem","Unbreaking Wave Barrier","Unfolding Wind Blitz","Untwisting Iron Augmentation","Flesh Tsunami","Impaling Briars","Medusa's Wrath","Temporary Possession","Touch of Death","Arcane Explosion","Calcification"],
 ]
 
 export const aliases: Record<string, string> = {
@@ -234,5 +236,6 @@ export const aliases: Record<string, string> = {
     "Roar of the Wyrm": "Roar of the Dragon",
     "Vigilant Eye": "Rune of Observation",
     "Positive Luminance": "Vital Luminance",
-    "Abyssal Wrath": "Chthonian Wrath"
+    "Abyssal Wrath": "Chthonian Wrath",
+    "Quivering Palm": "Touch of Death"
 }
