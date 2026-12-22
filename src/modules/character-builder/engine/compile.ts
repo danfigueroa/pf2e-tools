@@ -58,7 +58,7 @@ import { DIVINE_ACCESS, DIVINE_ACCESS_SPELLS, divineAccessChoices, elementsAt, e
 import { MYSTERY_DOMAINS } from './domainSpells.gen'
 import { mysteryLore, mysterySkill } from './oracle'
 import { schoolBranchFocus, withSchoolBranch, wizardNotes } from './arcaneSchool'
-import { classChoiceSlots, SAVE_CHOICE_FEATURES, UNCOUNTED_CHOICE_TYPES } from './classChoices'
+import { classChoiceSlots, SAVE_CHOICE_FEATURES } from './classChoices'
 import { runesmithNotes, runeSlots } from './runesmith'
 import { SKILL_ATTRIBUTE, type CompileContext, type Compiled, type Pending, type Rank, type SkillKey, type Stat, type Warning } from './types'
 

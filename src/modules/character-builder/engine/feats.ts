@@ -1045,7 +1045,7 @@ const REQUIREMENT_FEATS: Record<string, string> = {
     'feat-8332': 'wandering reverie subconscious mind', 'feat-8333': 'emotional acceptance subconscious mind',
     'feat-8334': 'precise discipline subconscious mind', 'feat-8335': 'gathered lore subconscious mind',
 }
-const prerequisiteOf = (entry: RuleEntry): string | undefined => entry.prerequisites?.text ?? SUBCONSCIOUS_FEATS[entry.aon?.id ?? ''] ?? apparitionRequirement(entry.aon?.id) ?? REQUIREMENT_FEATS[entry.aon?.id ?? '']
+const prerequisiteOf = (entry: RuleEntry): string | undefined => entry.prerequisites?.text ?? apparitionRequirement(entry.aon?.id) ?? REQUIREMENT_FEATS[entry.aon?.id ?? '']
 
 /**
  * Mighty Bulwark (Battlecry! pg. 45) e Shield Salvation (Player Core 2 pg. 187) são talento de Guardian e, na mesma página da
