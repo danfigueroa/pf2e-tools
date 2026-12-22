@@ -2,7 +2,11 @@
 // rola quando só cabe um. O resto (penalidade, ações, tipo, salvaguarda) já vem preenchido e só se mexe quando muda.
 
 import { useEffect, useMemo, useState } from 'react'
-import { Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Stack, TextField, Typography } from '@mui/material'
+import { Button, Chip, Dialog, DialogActions, DialogContent, MenuItem, Stack, TextField, Typography } from '@mui/material'
+import { CombatChoice as Choice, CoverChoice, TargetGrid } from '../../../components/CombatChoices'
+import { useReducedMotion } from '../../../motion/motion'
+import { BackstageDialogTitle } from '../../../components/Backstage'
+import { gold, greenInk, parchment } from '../../../theme'
 import type { SpellDescription } from '../../../pathbuilder/types'
 import { fetchSpellDescription } from '../../../services/descriptions'
 import { spellTargetRule } from '../../../dice/spellRules'
@@ -33,18 +37,8 @@ interface Props {
     onClose: () => void
 }
 
-/** Uma escolha entre poucas opções, em chips: um toque, sem abrir menu. */
-const Choice = <T extends string | number>({ label, value, options, onChange }: { label: string; value: T; options: Array<[T, string]>; onChange: (v: T) => void }) => (
-    <Stack spacing={0.5} role="group" aria-label={label}>
-        <Typography variant="caption">{label}</Typography>
-        <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 0.75 }}>
-            {options.map(([v, text]) => <Chip key={v} label={text} aria-pressed={v === value} color={v === value ? 'primary' : 'default'}
-                variant={v === value ? 'filled' : 'outlined'} onClick={() => onChange(v)} />)}
-        </Stack>
-    </Stack>
-)
-
 export default function MonsterUseDialog({ use, level, mods, actions, last, onLast, onClose }: Props) {
+    const reduced = useReducedMotion()
     const spell = useMemo(() => use.kind === 'spell' ? monsterSpell(use.block, use.group, use.name) : null, [use])
     const [text, setText] = useState<SpellDescription | null>()
     useEffect(() => {
@@ -112,17 +106,24 @@ export default function MonsterUseDialog({ use, level, mods, actions, last, onLa
     const isPick = <T,>(list: T[]) => list.length > 1
 
     return (
-        <Dialog open onClose={onClose} fullWidth maxWidth="xs">
-            <DialogTitle sx={{ fontWeight: 700, pb: 0.5, overflowWrap: 'anywhere', '&::first-letter': { textTransform: 'uppercase' } }}>{title}</DialogTitle>
-            <DialogContent>
-                <Stack spacing={1.5}>
-                    <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>{loading ? tr('Carregando a magia…', 'Loading the spell…') : summary}</Typography>
+        <Dialog open transitionDuration={reduced ? 0 : undefined} onClose={onClose} fullWidth maxWidth="sm" PaperProps={{ sx: { containerType: 'inline-size', maxWidth: 520, m: 1.5, width: 'calc(100% - 24px)' } }}>
+            <BackstageDialogTitle art={use.kind === 'strike' ? 'creature' : use.kind === 'spell' ? 'lore' : 'hazard'}>
+                <Typography component="span" variant="overline" sx={{ display: 'block', color: gold.bright, lineHeight: 1.4 }}>
+                    {use.kind === 'strike' ? tr('Golpe', 'Strike') : use.kind === 'spell' ? tr('Magia', 'Spell') : tr('Habilidade', 'Ability')}
+                </Typography>
+                {title}
+            </BackstageDialogTitle>
+            <DialogContent sx={{ px: { xs: 1.75, sm: 2.5 }, pt: 1 }}>
+                <Stack spacing={2}>
+                    {(loading || summary) && <Typography aria-live="polite" sx={{ overflowWrap: 'anywhere', color: greenInk.main, fontWeight: 700,
+                        px: 1.5, py: 1, borderLeft: '3px solid ' + gold.main, bgcolor: parchment.page }}>
+                        {loading ? tr('Carregando a magia…', 'Loading the spell…') : summary}
+                    </Typography>}
 
                     {use.kind === 'strike' && <>
                         <Choice label={tr('Ataque', 'Attack')} value={map} onChange={setMap}
                             options={[0, 1, 2].map(n => [n, `${tr(`${n + 1}º`, ['1st', '2nd', '3rd'][n])}${n ? ` (−${-mapPenalty(use.strike, n)})` : ''}`])} />
-                        <Choice<Cover> label={tr('Cobertura do alvo', 'Target\'s cover')} value={cover} onChange={setCover}
-                            options={[[0, tr('Nenhuma', 'None')], [1, tr('Parcial +1', 'Lesser +1')], [2, tr('Padrão +2', 'Standard +2')], [4, tr('Maior +4', 'Greater +4')]]} />
+                        <CoverChoice value={cover} onChange={setCover} />
                     </>}
 
                     {isPick(abilityCasts) && <Choice label={tr('Ações gastas', 'Actions spent')} value={variant} onChange={setVariant}
@@ -153,18 +154,11 @@ export default function MonsterUseDialog({ use, level, mods, actions, last, onLa
                     </>}
 
                     <Stack spacing={0.75}>
-                        <Typography variant="caption">
-                            {single ? tr('Toque no alvo para rolar', 'Tap the target to roll')
+                        <TargetGrid targets={targets} selected={single ? [] : picked} instant={single} chain={cast?.chain}
+                            label={single ? (effect && !effect.save ? tr('Toque para anunciar', 'Tap to announce') : tr('Toque para rolar', 'Tap to roll'))
                                 : cast?.chain ? tr('Alvos, na ordem dos saltos', 'Targets, in jump order') : tr('Alvos', 'Targets')}
-                        </Typography>
-                        {targets.map(t => {
-                            const at = single ? -1 : picked.indexOf(t.id)
-                            return <Button key={t.id} fullWidth disabled={!ready || (!!effect && !!key && !dc)} variant={at >= 0 ? 'contained' : 'outlined'} aria-pressed={single ? undefined : at >= 0}
-                                sx={{ justifyContent: 'flex-start', textAlign: 'left', overflowWrap: 'anywhere', textTransform: 'none' }}
-                                onClick={() => single ? run([t.id]) : setPicked(prev => prev.includes(t.id) ? prev.filter(id => id !== t.id) : [...prev, t.id])}>
-                                {at >= 0 && cast?.chain ? `${at + 1}. ` : ''}{t.name}
-                            </Button>
-                        })}
+                            disabled={!ready || (!!effect && !!key && !dc)}
+                            onPick={id => single ? run([id]) : setPicked(prev => prev.includes(id) ? prev.filter(v => v !== id) : [...prev, id])} />
                         {!others && actions.targets.some(t => !t.foe) && <Button size="small" onClick={() => setOthers(true)}>
                             {tr('Mostrar os outros combatentes', 'Show the other combatants')}
                         </Button>}
@@ -172,11 +166,11 @@ export default function MonsterUseDialog({ use, level, mods, actions, last, onLa
                     </Stack>
                 </Stack>
             </DialogContent>
-            <DialogActions sx={{ flexWrap: 'wrap', gap: 0.5 }}>
+            <DialogActions sx={{ flexWrap: 'wrap', gap: 0.5, borderTop: '1px solid ' + gold.main + '55' }}>
                 <Button color="inherit" onClick={onClose}>{tr('Cancelar', 'Cancel')}</Button>
                 {effect && <Button onClick={() => run([])}>{tr('Só anunciar', 'Just announce')}</Button>}
                 {!single && <Button variant="contained" disabled={!ready || !picked.length || excess || (!!effect && !!key && !dc)} onClick={() => run(picked)}>
-                    {effect && !effect.save ? tr('Anunciar', 'Announce') : tr('Rolar', 'Roll')}
+                    {effect && !effect.save ? tr('Anunciar', 'Announce') : tr('Rolar', 'Roll')} · {picked.length}
                 </Button>}
             </DialogActions>
         </Dialog>
