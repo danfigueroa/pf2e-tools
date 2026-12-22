@@ -35,6 +35,7 @@ const DICE_FACES = [4, 6, 8, 10, 12, 20, 100]
 const MAX_ROLL_DICE = 120
 const MAX_RAYS = 6
 const HEX = /^#[0-9a-fA-F]{6}$/
+const PERSISTENT_FORMULA = /^(?:\d{1,2}d\d{1,3}(?:[+-]\d{1,3})?|\d{1,3}|2 × \(\d{1,2}d\d{1,3}(?:[+-]\d{1,3})?\))$/
 const ID_RE = /^[a-z0-9-]{1,64}$/
 const isInt = (v, max = 99999) => Number.isInteger(v) && Math.abs(v) <= max
 const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '')
@@ -78,6 +79,14 @@ function sanitizeCheck(c) {
   }
 }
 
+/** Dano persistente que o crítico deixa no alvo. ESPELHO de `tableRoll.ts`. */
+function sanitizeCritPersistent(raw) {
+  if (!Array.isArray(raw)) return []
+  return raw.slice(0, 6).flatMap((p) => p && typeof p === 'object' && typeof p.formula === 'string' && PERSISTENT_FORMULA.test(p.formula)
+    && typeof p.type === 'string' && /^[a-z]{3,20}$/.test(p.type)
+    ? [{ formula: p.formula, type: p.type, ...(str(p.source, 60) ? { source: str(p.source, 60) } : {}) }] : [])
+}
+
 function sanitizeDamage(d, budget) {
   if (!d || typeof d !== 'object' || !Array.isArray(d.parts) || d.parts.length > 8) return null
   const parts = []
@@ -94,6 +103,8 @@ function sanitizeDamage(d, budget) {
     const share = d.crit.parts
     if (Array.isArray(share) && share.length === parts.length && share.every((n, i) => isInt(n) && n >= 0 && (!parts[i].persistent || n === 0))
       && share.reduce((s, n) => s + n, 0) === d.crit.total) out.crit.parts = [...share]
+    const persistent = sanitizeCritPersistent(d.crit.persistent)
+    if (persistent.length) out.crit.persistent = persistent
   }
   if (d.basic === true) out.basic = true
   return out

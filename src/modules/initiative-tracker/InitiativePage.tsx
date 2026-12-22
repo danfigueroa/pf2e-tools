@@ -438,20 +438,23 @@ const GmInitiative = () => {
     const applyDamage = (entries: DamageEntry[]) => {
         const undo: ReturnType<typeof damageUndo>[] = []
         const broke: string[] = []
-        for (const { view, amount, blockFrom, destructive, heal } of entries) {
+        for (const entry of entries) {
+            const { view, amount, blockFrom, destructive, heal } = entry
+            const { persistent } = planDamage(entry, null)
             if (heal) {
                 undo.push(damageUndo(view, 0, null, heal))
                 view.applyHealing(heal)
             } else if (blockFrom !== undefined) {
                 const result = view.blockDamage(blockFrom, destructive)
-                undo.push(damageUndo(view, result?.toCreature ?? blockFrom, result))
+                undo.push(damageUndo(view, result?.toCreature ?? blockFrom, result, 0, persistent))
                 if (result?.broke || result?.destroyed) broke.push(view.combatant.name)
                 // Sem resultado o escudo não podia bloquear mais: cai o dano cheio.
                 if (!result) view.applyDamage(blockFrom)
             } else {
-                undo.push(damageUndo(view, amount))
+                undo.push(damageUndo(view, amount, null, 0, persistent))
                 view.applyDamage(amount)
             }
+            if (persistent) view.setPersistent(persistent.after)
         }
         if (undo.length) setLastDamage({ turn, entries: undo })
         if (broke.length > 0) setToast({ text: tr(`Escudo quebrou: ${broke.join(', ')}.`, `Shield broke: ${broke.join(', ')}.`) })
@@ -485,6 +488,7 @@ const GmInitiative = () => {
             hp: storedField(entry.view.combatant.slug, 'hp'),
             shield: storedField(entry.view.combatant.slug, 'shield'),
             actions: storedField(entry.view.combatant.slug, 'actions'),
+            persistent: storedField(entry.view.combatant.slug, 'persistent'),
         } : null) }))
         const changes = plans.flatMap(p => p.plan.changes)
         if (!changes.length) return 'empty'
@@ -510,7 +514,7 @@ const GmInitiative = () => {
         for (const { entry, plan } of plans) if (plan.downed) collectDowned(entry.view.combatant.id)
         setLastDamage({
             turn,
-            entries: plans.map(({ entry, plan }) => damageUndo(entry.view, plan.toCreature, plan.block, entry.heal)),
+            entries: plans.map(({ entry, plan }) => damageUndo(entry.view, plan.toCreature, plan.block, entry.heal, plan.persistent)),
             applied: { key, changes },
         })
         if (broke.length > 0) setToast({ text: tr(`Escudo quebrou: ${broke.join(', ')}.`, `Shield broke: ${broke.join(', ')}.`) })

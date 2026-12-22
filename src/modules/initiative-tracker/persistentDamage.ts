@@ -17,7 +17,10 @@
 // lado de `hp` e `afflictions`), então aparece na Ficha Virtual; a de MONSTRO
 // vive dentro do encontro. Mesma divisão das aflições.
 
-import { parseDamageEntries } from './dice'
+import type { CritPersistent } from '../../dice/tableRoll'
+import { canonicalDamageType, isImmune } from './defenses'
+import { meanFormula, parseDamageEntries, parseFormula } from './dice'
+import type { CombatantView } from './types'
 import { stageDamage, type AfflictionState } from './afflictions'
 
 /** CD do teste plano de recuperação. */
@@ -120,6 +123,29 @@ export function sanitizePersistent(raw: unknown): PersistentDamage[] {
             ...(typeof p.fromAffliction === 'string' ? { fromAffliction: p.fromAffliction } : {}),
             ...(typeof p.sourceName === 'string' ? { sourceName: p.sourceName } : {}),
         })
+    }
+    return out
+}
+
+/** O persistente do crítico que pega neste alvo: sem os tipos a que ele é imune. */
+export function critPersistentFor(list: readonly CritPersistent[] | undefined, view: Pick<CombatantView, 'defense' | 'combatant'>): CritPersistent[] {
+    const { combatant } = view
+    // "Typically nonliving creatures [...] are immune to bleed" (Player Core pg. 407).
+    const bloodless = combatant.kind === 'npc' && (combatant.traits ?? []).some((t) => /^(undead|construct)$/i.test(t))
+    return (list ?? []).flatMap((p) => {
+        const type = canonicalDamageType(p.type)
+        if (!type || !parseFormula(p.formula) || isImmune(view.defense.immunities, type) || (type === 'bleed' && bloodless)) return []
+        return [{ ...p, type }]
+    })
+}
+
+/** Um por tipo: o de maior dano substitui o menor (Player Core pg. 445). Devolve a MESMA lista se nada mudou. */
+export function mergePersistent(list: PersistentDamage[], incoming: readonly CritPersistent[]): PersistentDamage[] {
+    let out = list
+    for (const p of incoming) {
+        const same = out.filter((x) => x.type === p.type)
+        if (same.some((x) => meanFormula(x.formula) >= meanFormula(p.formula))) continue
+        out = [...out.filter((x) => x.type !== p.type), newPersistent(p.formula, p.type, p.source ? { sourceName: p.source } : {})]
     }
     return out
 }

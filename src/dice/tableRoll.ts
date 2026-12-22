@@ -76,7 +76,7 @@ export interface TableRoll {
         /** Dano imediato (sem persistente), com o piso já aplicado. */
         total: number
         /** `parts`: quanto do crítico é de cada parcela (persistente = 0), para cada tipo encontrar a própria defesa. */
-        crit?: { total: number; note: string; parts?: number[] }
+        crit?: { total: number; note: string; parts?: number[]; /** Dano persistente que o crítico deixa no alvo. */ persistent?: CritPersistent[] }
         /** Salvaguarda básica: a mesa vê ½ e ×2 junto. */
         basic?: boolean
     }
@@ -100,7 +100,11 @@ export interface TableRoll {
     use?: { text: string; /** A regra do poder (até 700 caracteres). */ desc?: string }
 }
 
+/** Fórmula que `parseFormula` lê ("2d10", "1d6+1", "2 × (1d6)") e o tipo canônico em inglês. */
+export interface CritPersistent { formula: string; type: string; source?: string }
+
 const HEX = /^#[0-9a-fA-F]{6}$/
+const PERSISTENT_FORMULA = /^(?:\d{1,2}d\d{1,3}(?:[+-]\d{1,3})?|\d{1,3}|2 × \(\d{1,2}d\d{1,3}(?:[+-]\d{1,3})?\))$/
 const isInt = (v: unknown, max = 99999): v is number => Number.isInteger(v) && Math.abs(v as number) <= max
 const str = (v: unknown, max: number): string => (typeof v === 'string' ? v.slice(0, max) : '')
 
@@ -155,6 +159,13 @@ function sanitizeCheck(raw: unknown): TableRoll['check'] | null {
     }
 }
 
+function sanitizeCritPersistent(raw: unknown): CritPersistent[] {
+    if (!Array.isArray(raw)) return []
+    return raw.slice(0, 6).flatMap((p) => p && typeof p === 'object' && typeof p.formula === 'string' && PERSISTENT_FORMULA.test(p.formula)
+        && typeof p.type === 'string' && /^[a-z]{3,20}$/.test(p.type)
+        ? [{ formula: p.formula, type: p.type, ...(str(p.source, 60) ? { source: str(p.source, 60) } : {}) }] : [])
+}
+
 function sanitizeDamage(raw: unknown, budget: { left: number }): TableRoll['damage'] | null {
     const d = raw as Record<string, unknown>
     if (!d || typeof d !== 'object' || !Array.isArray(d.parts) || d.parts.length > 8) return null
@@ -173,6 +184,8 @@ function sanitizeDamage(raw: unknown, budget: { left: number }): TableRoll['dama
         const share = c.parts
         if (Array.isArray(share) && share.length === parts.length && share.every((n, i) => isInt(n) && n >= 0 && (!parts[i].persistent || n === 0))
             && share.reduce((s: number, n: number) => s + n, 0) === c.total) out.crit.parts = [...share] as number[]
+        const persistent = sanitizeCritPersistent(c.persistent)
+        if (persistent.length) out.crit.persistent = persistent
     }
     if (d.basic === true) out.basic = true
     return out

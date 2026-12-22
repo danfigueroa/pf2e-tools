@@ -81,6 +81,10 @@
   `applyPersistent(state.activeId)` antes do `dispatch` de `nextTurn`. `checkDue` só liga depois de o dano cair.
 - Estágio de aflição com persistente cria a entrada sozinho (`syncFromAffliction`, `fromAffliction`), regerada a cada troca de
   estágio, preservando `checkDue`/CD de entrada igual.
+- **O persistente de um acerto crítico entra sozinho** (`critPersistentFor` + `planDamage`), na mesma transação do dano, no
+  automático e na revisão (onde o mestre pode desligar o chip). Não entra se o alvo é imune, se o dano foi todo anulado ou se
+  o monstro caiu. Do mesmo tipo fica só o maior (`mergePersistent`, Player Core pg. 445). O "Desfazer" tira junto.
+- `2 × (1d6)` é fórmula válida (`parseFormula`): o persistente do acerto rola e dobra o resultado, sem dobrar os dados.
 
 ## Escudo (`useShieldCatalog.ts`, `CombatantShield.tsx`, `NpcShieldDialog.tsx`)
 

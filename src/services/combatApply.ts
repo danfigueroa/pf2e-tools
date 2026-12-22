@@ -5,11 +5,11 @@ import { stateApi } from './mesa'
 // O banco confere o "antes" de cada alvo, grava tudo numa transação e recusa repetir a mesma chave.
 
 /** Campos do monstro que um resultado muda (os mesmos de `combat_npc_path`). */
-export interface NpcFields { current?: number; temp?: number; shieldHp?: number; shieldRaised?: boolean; blockSpent?: boolean }
+export interface NpcFields { current?: number; temp?: number; shieldHp?: number; shieldRaised?: boolean; blockSpent?: boolean; persistent?: unknown[] }
 
 export type CombatChange =
     | { kind: 'npc'; id: string; before: NpcFields; after: NpcFields }
-    | { kind: 'pc'; slug: string; field: 'hp' | 'shield' | 'actions'; before: unknown; after: unknown; /** O equivalente a um `before` ausente, para o desfazer. */ restore?: unknown }
+    | { kind: 'pc'; slug: string; field: 'hp' | 'shield' | 'actions' | 'persistent'; before: unknown; after: unknown; /** O equivalente a um `before` ausente, para o desfazer. */ restore?: unknown }
 
 export type ApplyResult =
     | { status: 'applied'; encounter?: number; fields?: Record<string, number> }

@@ -192,11 +192,27 @@ const critPlan = (build, weapon, group, extrasOn = {}, mods = NO_MODIFIERS, trai
         const r = strikes.rollStrikeDamage(on, 'contundente')
         const elec = r.parts[1 + on.extras.findIndex((e) => e.type === 'electricity')]
         ok(r.crit.note.includes(`Shock: ${2 * elec.rolled.total} `), 'Shock leva às outras criaturas o dano elétrico já dobrado')
+        eq(r.crit.persistent.length, 0, 'martelo, Shock e Thundering não deixam persistente')
         eq(r.crit.total, 2 * r.total, 'Shock/Thundering/martelo não somam ao alvo')
         ok(r.crit.note.includes('Thundering: Fortitude CD 24'), 'Thundering avisa a salvaguarda')
     }
     // Flaming: persistente por fora, nunca no total imediato; Greater sobe para 2d10.
     const flamingW = { ...warhammer, runes: ['Flaming'], extraDamage: [] }
+    {
+        const plan = critPlan(party.ghan, flamingW, 'Knife')
+        const sent = rolls.strikeRoll({ by: 'x', color: '#aa0000' }, strikes.weaponStrike(party.ghan, flamingW, gearOf('Warhammer', 'Knife')), plan, null)
+        const fire = [{ formula: '1d10', type: 'fire', source: 'Flaming' }]
+        eq(JSON.stringify(sent.damage.crit.persistent), JSON.stringify(fire), 'a rolagem leva o persistente do crítico em campo próprio')
+        const hitPersistent = { ...plan, critEffects: [], extras: [{ key: 'w', label: 'Wounding', expr: { groups: [{ count: 1, faces: 6 }], flat: 1 }, type: 'Bleed', persistent: true, precision: false }] }
+        const wound = strikes.rollStrikeDamage(hitPersistent, 'cortante').crit.persistent
+        eq(`${wound[0].formula} ${wound[0].type}`, '2 × (1d6+1) bleed', 'persistente do acerto vai dobrado')
+        const dirty = { ...sent, id: 'crit-persistente', at: 1, damage: { ...sent.damage, crit: { ...sent.damage.crit, persistent: [...fire, ...wound, { formula: '9999d6', type: 'fire' }, { formula: '1d6', type: '<b>' }, null] } } }
+        const [a, b] = [table.sanitizeTableRoll(dirty), server.sanitizeRoll(dirty)]
+        eq(a.damage.crit.persistent.length, 2, 'fórmula ou tipo inválido sai')
+        eq(JSON.stringify(a.damage.crit), JSON.stringify(b.damage.crit), 'persistente do crítico igual nos dois sanitizadores')
+        const poisoned = rolls.withSimplePoison(sent, { count: 1, faces: 4 })
+        eq(JSON.stringify(poisoned.damage.crit.persistent), JSON.stringify(fire), 'o veneno não apaga o persistente do crítico')
+    }
     for (let i = 0; i < 100; i++) {
         const r = strikes.rollStrikeDamage(critPlan(party.ghan, flamingW, 'Sword'), 'contundente')
         eq(r.crit.total, 2 * r.total, 'persistente do crítico não entra no total imediato')

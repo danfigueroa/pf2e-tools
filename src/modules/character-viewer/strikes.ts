@@ -40,6 +40,7 @@ import { KI_KEY, kiStrikeApplies, kiStrikeDice, kiTypeOf } from './monk'
 import { hasStrategicStrike, stratagemOn, stratagemQualifies, strategicStrikeDice } from './investigator'
 import type { UnarmedAttack } from './unarmed'
 import type { MagicWeaponRules } from './magicWeapons'
+import type { CritPersistent } from '../../dice/tableRoll'
 import { runeCritEffects, specCritEffect, specSourceFor, type CritDamage, type CritEffect, type SpecSource } from './critEffects'
 
 export interface WeaponTraits {
@@ -560,7 +561,7 @@ export interface DamageRoll {
     parts: DamagePartRoll[]
     /** Dano imediato (sem os persistentes), com piso 1. */
     total: number
-    crit: { total: number; note: string; extra: DamagePartRoll[] }
+    crit: { total: number; note: string; extra: DamagePartRoll[]; /** O que fica no alvo e rola de novo a cada fim de turno dele. */ persistent: CritPersistent[] }
 }
 
 const plusTotal = (parts: DamagePartRoll[]) => parts.reduce((s, p) => s + p.rolled.total, 0)
@@ -584,6 +585,7 @@ export function rollStrikeDamage(plan: StrikePlan, damageType: string): DamageRo
     let outside = 0
     // Persistente do crítico e efeitos fora do alvo: aparecem na nota, não no total.
     const aside: string[] = []
+    const persistent: CritPersistent[] = []
     let critBase = total
     let note = `2 × ${total}`
     if (plan.fatal) {
@@ -612,6 +614,7 @@ export function rollStrikeDamage(plan: StrikePlan, damageType: string): DamageRo
             if (d.persistent) {
                 // Os dados rolam de novo a cada fim de turno do alvo: um número sorteado aqui estaria errado.
                 aside.push(tr(`${c.label}: ${formula} ${type} persistente`, `${c.label}: ${formula} persistent ${type}`))
+                if (d.to === 'target') persistent.push({ formula, type: d.type, source: c.label })
             } else {
                 const rolled = rollGroups(d.expr.groups, d.expr.flat + (d.perDie ?? 0) * weaponDice)
                 extra.push({ label: `${c.label}: ${formula} ${type}`, rolled, persistent: false })
@@ -634,8 +637,13 @@ export function rollStrikeDamage(plan: StrikePlan, damageType: string): DamageRo
     const critTotal = 2 * critBase + outside
     note = `${note} = ${critTotal}`
     // O persistente do ACERTO dobra (Player Core pg. 406); o que só existe no crítico, não.
-    const doubled = plan.extras.filter((e) => e.persistent).map((e) => `2 × (${exprText(e.expr)}) ${translateDamageType(e.type)}`)
+    const lasting = plan.extras.filter((e) => e.persistent)
+    persistent.push(...lasting.map((e) => ({
+        formula: e.expr.groups.some((g) => g.count > 0) ? `2 × (${exprText(e.expr)})` : String(2 * e.expr.flat),
+        type: e.type.toLowerCase(), source: extraLabel(e),
+    })))
+    const doubled = lasting.map((e) => `2 × (${exprText(e.expr)}) ${translateDamageType(e.type)}`)
     if (doubled.length) aside.unshift(tr(`Persistente dobrado: ${doubled.join(' + ')}`, `Persistent doubled: ${doubled.join(' + ')}`))
     if (aside.length) note += ` · ${aside.join(' · ')}`
-    return { parts, total, crit: { total: critTotal, note, extra } }
+    return { parts, total, crit: { total: critTotal, note, extra, persistent } }
 }

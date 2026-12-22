@@ -21,6 +21,8 @@ export interface Formula {
     count: number
     faces: number
     flat: number
+    /** O resultado é multiplicado (persistente do acerto num crítico). */
+    times?: number
 }
 
 /** Uma parcela de dano lida de uma prosa: "1d6 persistent fire damage". */
@@ -36,6 +38,12 @@ export interface DamageEntry {
 const FORMULA_RE = /^\s*(?:(\d+)\s*d\s*(\d+))?\s*([+-]?\s*\d+)?\s*$/i
 
 export function parseFormula(text: string): Formula | null {
+    // Persistente do acerto num crítico: rola e dobra o resultado (Player Core pg. 406).
+    const doubled = /^\s*2\s*×\s*\(([^()]*)\)\s*$/.exec(String(text ?? ''))
+    if (doubled) {
+        const inner = parseFormula(doubled[1])
+        return inner && { ...inner, times: 2 }
+    }
     const m = FORMULA_RE.exec(String(text ?? ''))
     if (!m || (!m[1] && !m[3])) return null
     const count = m[1] ? parseInt(m[1], 10) : 0
@@ -50,6 +58,7 @@ export interface RollDetail {
     total: number
     rolls: number[]
     flat: number
+    times?: number
 }
 
 /**
@@ -60,8 +69,8 @@ export function rollFormulaDetailed(text: string): RollDetail | null {
     const f = parseFormula(text)
     if (!f) return null
     const rolls = Array.from({ length: f.count }, () => 1 + Math.floor(Math.random() * f.faces))
-    const total = Math.max(0, rolls.reduce((a, b) => a + b, f.flat))
-    return { total, rolls, flat: f.flat }
+    const total = Math.max(0, rolls.reduce((a, b) => a + b, f.flat)) * (f.times ?? 1)
+    return { total, rolls, flat: f.flat, ...(f.times ? { times: f.times } : {}) }
 }
 
 /** Rola a fórmula e devolve só o total. */
@@ -73,15 +82,18 @@ export function rollFormula(text: string): number {
 export function rollMemorial(roll: RollDetail): string {
     const dice = roll.rolls.length ? `[${roll.rolls.join(', ')}]` : ''
     const flat = roll.flat ? `${roll.flat > 0 ? '+' : '−'} ${Math.abs(roll.flat)}` : ''
-    return [dice, flat].filter(Boolean).join(' ') + ` = ${roll.total}`
+    const sum = [dice, flat].filter(Boolean).join(' ')
+    return (roll.times ? `${roll.times} × (${sum})` : sum) + ` = ${roll.total}`
+}
+
+/** Média exata, para comparar duas fórmulas. */
+export function meanFormula(text: string): number {
+    const f = parseFormula(text)
+    return f ? Math.max(0, f.count * ((f.faces + 1) / 2) + f.flat) * (f.times ?? 1) : 0
 }
 
 /** Média da fórmula, para a prévia do que vai cair. `1d6` → 3,5 → 4. */
-export function averageFormula(text: string): number {
-    const f = parseFormula(text)
-    if (!f) return 0
-    return Math.max(0, Math.round(f.count * ((f.faces + 1) / 2) + f.flat))
-}
+export const averageFormula = (text: string): number => Math.round(meanFormula(text))
 
 /**
  * Palavras de tipo aceitas. Os quatro alinhamentos e o par positivo/negativo são

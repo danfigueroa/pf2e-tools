@@ -4,6 +4,7 @@ import { BLOCKABLE_TYPES } from '../character-viewer/shield'
 import { computeDamage, scaleParts } from './damage'
 import type { DamageEntry } from './damagePlan'
 import { canonicalDamageType, DAMAGE_TYPES, type DamagePart } from './defenses'
+import { critPersistentFor } from './persistentDamage'
 import { armorClass, autoHit, degreeOfSuccess, strikeDamage, typedParts, uniformType, type Degree } from './resolution'
 import { adjustSaveDegree, defenderUpgrades } from './saveUpgrades'
 import type { CombatantView } from './types'
@@ -74,6 +75,7 @@ export function autoResolve(roll: TableRoll, views: ReadonlyMap<string, Combatan
         if (FLAT_CHECK.some((c) => (view.conditions[c] ?? 0) > 0)) return fail(tr('teste simples pendente', 'flat check pending'))
         let amount = damage.total
         let degree: Degree | undefined
+        let lasting: DamageEntry['persistent'] = []
         if (roll.check) {
             if (t.ids.length !== 1 || !(view.combatant.ac > 0)) return fail(tr('CA desconhecida', 'unknown AC'))
             degree = degreeOfSuccess(roll.check.d20, roll.check.total, armorClass(view, t.covers?.[0])) ?? undefined
@@ -85,6 +87,7 @@ export function autoResolve(roll: TableRoll, views: ReadonlyMap<string, Combatan
             // Sem a repartição por parcela (ficha antiga), o que passa do dobro não diz de que tipo é.
             if (mixed && !critical && degree === 'critSuccess' && amount !== 2 * damage.total) return fail(tr('crítico com vários tipos', 'critical with several types'))
             // Pode bloquear: a reação é do defensor (ou do mestre), nunca automática.
+            if (degree === 'critSuccess') lasting = critPersistentFor(damage.crit?.persistent, view)
             const canBlock = amount > 0 && !!view.shield?.canBlock && view.blockReaction !== 'none'
                 && (mixed ? mixed.some((p) => BLOCKABLE_TYPES.has(p.type)) : BLOCKABLE_TYPES.has(type!))
             if (canBlock) {
@@ -96,7 +99,7 @@ export function autoResolve(roll: TableRoll, views: ReadonlyMap<string, Combatan
                 if (decision === 'block' && before > 0) {
                     const final = computeDamage({ ...hit(amount, degree === 'critSuccess'), outcome: 'none', blockHardness: view.shield!.stats.hardness }, view.defense).final
                     lines.push({ id: view.combatant.id, name: view.combatant.name, degree, final })
-                    entries.push({ view, amount: final, blockFrom: before })
+                    entries.push({ view, amount: final, blockFrom: before, ...(lasting.length ? { persistent: lasting } : {}) })
                     continue
                 }
             }
@@ -105,7 +108,7 @@ export function autoResolve(roll: TableRoll, views: ReadonlyMap<string, Combatan
         }
         const final = computeDamage({ ...hit(amount, degree === 'critSuccess'), outcome: 'none' }, view.defense).final
         lines.push({ id: view.combatant.id, name: view.combatant.name, degree, final })
-        if (final > 0 && view.current > 0) entries.push({ view, amount: final })
+        if (final > 0 && view.current > 0) entries.push({ view, amount: final, ...(lasting.length ? { persistent: lasting } : {}) })
     }
     return { ok: true, entries, lines }
 }

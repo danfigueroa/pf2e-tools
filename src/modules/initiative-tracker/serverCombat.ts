@@ -11,6 +11,7 @@ import type { CombatChange } from '../../services/combatApply'
 import { attackDegree, autoResolve, autoResolveSave, basicSave, npcSaveBonus, saveDegree, type AutoResult, type SaveAnswer } from './autoApply'
 import { planDamage, type DamageEntry } from './damagePlan'
 import { sanitizeEncounter } from './encounterStorage'
+import type { PersistentDamage } from './persistentDamage'
 import { sliceFrom, type PartySlice } from './partySlice'
 import { degreeOfSuccess, expandRays, flurryNeedsReview } from './resolution'
 import type { Combatant, CombatantView, EncounterState } from './types'
@@ -47,6 +48,7 @@ function advance(state: EncounterState, slices: Slices, changes: readonly Combat
         const after = c.after as Record<string, unknown>
         state.combatants = state.combatants.map((x) => x.id !== c.id || x.kind !== 'npc' ? x : {
             ...x, ...('current' in after ? { current: after.current as number, temp: after.temp as number } : {}),
+            ...('persistent' in after ? { persistent: after.persistent as PersistentDamage[] } : {}),
         })
     }
 }
@@ -83,7 +85,7 @@ export function resolveRoll({ roll, encounter, slices: raw, fills = {}, die }: {
         const changes = resolved.entries.flatMap((entry: DamageEntry) => {
             const c = entry.view.combatant
             const slice = c.kind === 'pc' ? slices[c.slug] ?? {} : null
-            return planDamage(entry, slice && { hp: slice.hp, shield: slice.shield, actions: slice.actions }).changes
+            return planDamage(entry, slice && { hp: slice.hp, shield: slice.shield, actions: slice.actions, persistent: slice.persistent }).changes
         })
         impacts.push({ key, changes, targets: resolved.lines.map((l) => ({ id: l.id, ...(l.degree ? { degree: l.degree } : {}), damage: l.final })) })
         lines.push(...resolved.lines.map((l) => ({ name: l.name, ...(l.degree ? { degree: l.degree } : {}), damage: l.final })))

@@ -842,6 +842,29 @@ console.log('Revisão por raio e tipos por parcela OK')
     assert.equal(V.verdictText(song.verdict, song.verdict.lines[0], song), 'Ana falhou no teste de Vontade contra Inaudible Song de False Hydra')
     assert.ok(sanitizeRoll(monsterEffectRoll('False Hydra', { name: 'Figment', notes: [] }, [])))
 
+    // Persistente do crítico: entra com o dano, só no crítico, e respeita imunidade, tipo repetido e queda.
+    const D = await import('../src/modules/initiative-tracker/dice.ts')
+    const burning = (d20, persistent = [{ formula: '1d10', type: 'fire', source: 'Flaming' }]) => { const r = strike(d20, 14); return { ...r, damage: { ...r.damage, crit: { ...r.damage.crit, persistent } } } }
+    const lasting = (roll, extra = {}) => run(roll, { ...fight, combatants: [{ ...hydra, ...extra }] }).impacts[0].changes[0]
+    const lit = lasting(burning(20))
+    assert.deepEqual(lit.before.persistent, [])
+    assert.deepEqual(lit.after.persistent.map(({ id, ...p }) => [typeof id, p]), [['string', { formula: '1d10', type: 'fire', dc: 15, checkDue: false, sourceName: 'Flaming' }]])
+    assert.equal(lasting({ ...burning(14), check: { d20: 14, mod: 20, total: 34, parts: [], mythic: false } }).after.persistent, undefined, 'acerto comum não deixa')
+    assert.equal(lasting(burning(20), { immunities: ['fire'] }).after.persistent, undefined, 'imune a fogo')
+    assert.equal(lasting(burning(20, [{ formula: '1d6', type: 'bleed' }]), { traits: ['Undead'] }).after.persistent, undefined, 'morto-vivo não sangra')
+    assert.equal(lasting(burning(20), { current: 5 }).after.persistent, undefined, 'caiu: nada a queimar')
+    const old = (formula) => ({ persistent: [{ id: 'velho', formula, type: 'fire', dc: 15, checkDue: true }] })
+    assert.equal(lasting(burning(20), old('2d10')).after.persistent, undefined, 'o maior fica')
+    assert.deepEqual(lasting(burning(20), old('1d6')).after.persistent.map(p => p.formula), ['1d10'], 'o maior substitui')
+    assert.equal(run(burning(20), { ...fight, combatants: [{ ...hydra, resistances: { slashing: 50 } }] }).impacts[0].changes.length, 0, 'dano anulado anula o persistente')
+    for (let i = 0; i < 50; i++) { const n = D.rollFormulaDetailed('2 × (1d6+1)'); assert.ok(n.total === 2 * (n.rolls[0] + 1)) }
+    assert.equal(D.averageFormula('2 × (1d6+1)'), 9)
+    // Na ficha publicada: a fatia nunca gravada tem o que desfazer.
+    const { planDamage } = await import('../src/modules/initiative-tracker/damagePlan.ts')
+    const hero = { combatant: { kind: 'pc', id: 'p', slug: 'teste-ana' }, current: 5, temp: 0, maxHp: 15, shield: null, persistent: [], defense: { immunities: [] } }
+    const planned = planDamage({ view: hero, amount: 9, persistent: [{ formula: '1d6', type: 'bleed' }] }, { hp: null, shield: null, actions: null, persistent: null }).changes
+    assert.deepEqual(planned.map(c => [c.field, c.before, c.restore]), [['hp', null, { current: 5, temp: 0 }], ['persistent', null, []]], 'personagem que cai continua sangrando')
+
     // Dano do servidor enquanto o mestre editava: junta; qualquer outra mudança na nuvem não.
     const { mergeCloudDamage } = await import('../src/modules/initiative-tracker/useEncounterCloud.ts')
     const at = (state, current, extra = {}) => ({ ...state, combatants: state.combatants.map(c => ({ ...c, current, ...extra })) })
@@ -849,6 +872,9 @@ console.log('Revisão por raio e tipos por parcela OK')
     assert.deepEqual(mergeCloudDamage(fight, renamed, at(fight, 500)).combatants.map(c => [c.name, c.current]), [['Selma', 500]])
     assert.equal(mergeCloudDamage(fight, at(fight, 510), at(fight, 500)).combatants[0].current, 490)
     assert.equal(mergeCloudDamage(fight, renamed, { ...at(fight, 500), round: 9 }), null)
+    const mark = (id, type) => ({ id, formula: '1d6', type, dc: 15, checkDue: false })
+    const joined = mergeCloudDamage(at(fight, 520, { persistent: [mark('a', 'acid')] }), at(fight, 520, { name: 'Selma', persistent: [mark('b', 'bleed')] }), at(fight, 500, { persistent: [mark('a', 'acid'), mark('f', 'fire')] })).combatants[0]
+    assert.deepEqual([joined.name, joined.current, joined.persistent.map(p => p.id)], ['Selma', 500, ['b', 'f']])
     console.log('Rolagem resolvida no servidor OK')
 }
 {

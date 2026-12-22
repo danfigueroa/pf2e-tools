@@ -493,922 +493,76 @@ function computeDamage(input, target) {
   };
 }
 
-// src/modules/initiative-tracker/resolution.ts
-init_define_import_meta_env();
-var degrees = ["critFail", "fail", "success", "critSuccess"];
-function armorClass(view, cover = 0) {
-  return view.combatant.ac + view.mods.total.ac + Math.max(view.shield?.acBonus ?? 0, cover);
-}
-function degreeOfSuccess(d20, total, dc) {
-  if (![d20, total, dc].every(Number.isSafeInteger) || d20 < 1 || d20 > 20) return null;
-  const delta = total - dc;
-  const base = delta >= 10 ? 3 : delta >= 0 ? 2 : delta <= -10 ? 0 : 1;
-  const shift = d20 === 20 ? 1 : d20 === 1 ? -1 : 0;
-  return degrees[Math.max(0, Math.min(3, base + shift))];
-}
-function strikeDamage(degree, hit, critical = hit * 2) {
-  return degree === "critSuccess" ? critical : degree === "success" ? hit : 0;
-}
-function uniformType(roll) {
-  const types = roll.targeting?.types;
-  const parts = roll.damage?.parts ?? [];
-  if (!types || types.length !== parts.length || parts.some((p) => p.persistent)) return roll.targeting?.damageType;
-  return types.every((t) => t && t === types[0]) ? types[0] : void 0;
-}
-function typedParts(roll) {
-  const list = immediateParts(roll);
-  return new Set(list.map((p) => p.type)).size > 1 ? list : null;
-}
-function immediateParts(roll) {
-  const types = roll.targeting?.types;
-  const parts = roll.damage?.parts ?? [];
-  if (!types || types.length !== parts.length) return [];
-  return parts.flatMap((p, i) => p.persistent ? [] : [{ type: canonicalDamageType(types[i]) ?? "untyped", amount: p.total }]);
-}
-function expandRays(roll) {
-  const { rays, targeting } = roll;
-  if (!rays && targeting?.shots && roll.damage && !roll.check) return groupShots(roll);
-  if (!rays) return [roll];
-  if (!targeting?.shots || targeting.shots.length !== rays.length) return [];
-  return rays.map((ray, i) => {
-    const types = targeting.types && ray.damage.parts.length === targeting.types.length ? targeting.types : void 0;
-    const one = {
-      ...roll,
-      id: `${roll.id}.${i + 1}`,
-      rays: void 0,
-      check: ray.check,
-      damage: ray.damage,
-      sub: [roll.sub, `${i + 1}/${rays.length}`].filter(Boolean).join(" \xB7 "),
-      targeting: {
-        combatId: targeting.combatId,
-        ids: [targeting.shots[i]],
-        ...types ? { types } : {},
-        ...targeting.covers?.[i] ? { covers: [targeting.covers[i]] } : {}
-      }
-    };
-    const type = uniformType(one);
-    return type ? { ...one, targeting: { ...one.targeting, damageType: type } } : one;
-  });
-}
-function flurryNeedsReview(roll, views) {
-  if (!roll.rays || !roll.title.startsWith("Flurry") || roll.targeting?.ids.length !== 1) return false;
-  const c = views.get(roll.targeting.ids[0])?.combatant;
-  return !c || Object.keys(c.resistances).length + Object.keys(c.weaknesses).length > 0;
-}
-function groupShots(roll) {
-  const { targeting, damage } = roll;
-  if (!targeting?.shots || !damage || targeting.shots.length !== damage.parts.length) return [];
-  return targeting.ids.map((id, i) => {
-    const indexes = targeting.shots.flatMap((shot, j) => shot === id ? [j] : []);
-    const parts = indexes.map((j) => damage.parts[j]);
-    const types = targeting.types ? indexes.map((j) => targeting.types[j]) : void 0;
-    const total = parts.reduce((n, p) => n + p.total, 0);
-    const one = {
-      ...roll,
-      id: `${roll.id}.${i + 1}`,
-      damage: { parts, total },
-      sub: [roll.sub, `${indexes.length}\xD7`].filter(Boolean).join(" \xB7 "),
-      targeting: { combatId: targeting.combatId, ids: [id], ...types ? { types } : {} }
-    };
-    const type = uniformType(one);
-    return type ? { ...one, targeting: { ...one.targeting, damageType: type } } : one;
-  });
-}
-var autoHit = (roll) => !roll.rays && !roll.check && !!roll.damage && !roll.damage.basic;
-
-// src/modules/initiative-tracker/saveUpgrades.ts
+// src/modules/initiative-tracker/persistentDamage.ts
 init_define_import_meta_env();
 
-// src/modules/initiative-tracker/saveUpgrades.json
-var saveUpgrades_default = {
-  "Agile Mind": [
-    "will",
-    "s"
-  ],
-  "Assured Evasion": [
-    "reflex",
-    "c"
-  ],
-  "Battle Hardened": [
-    "fortitude",
-    "s"
-  ],
-  "Battlefield Intuition": [
-    "reflex",
-    "s"
-  ],
-  "Blast Dodger": [
-    "reflex",
-    "s"
-  ],
-  "Chemical Hardiness": [
-    "fortitude",
-    "s"
-  ],
-  "Commanding Will": [
-    "will",
-    "s"
-  ],
-  "Confident Evasion": [
-    "reflex",
-    "s"
-  ],
-  "Disciplined Mind": [
-    "will",
-    "s"
-  ],
-  "Divine Will": [
-    "will",
-    "s"
-  ],
-  "Dogged Will": [
-    "will",
-    "s"
-  ],
-  "Duck!": [
-    "reflex",
-    "c"
-  ],
-  "Earned Resilience": [
-    "fortitude",
-    "s"
-  ],
-  Evasion: [
-    "reflex",
-    "s"
-  ],
-  "Evasive Reflexes": [
-    "reflex",
-    "s"
-  ],
-  "Explosion Dodger": [
-    "reflex",
-    "s"
-  ],
-  "Forged Endurance": [
-    "fortitude",
-    "s"
-  ],
-  "Greater Dogged Will": [
-    "will",
-    "c"
-  ],
-  "Greater Juggernaut": [
-    "fortitude",
-    "c"
-  ],
-  "Greater Kinetic Durability": [
-    "fortitude",
-    "c"
-  ],
-  "Greater Mysterious Resolve": [
-    "will",
-    "cs"
-  ],
-  "Greater Natural Reflexes": [
-    "reflex",
-    "c"
-  ],
-  "Greater Performer's Heart": [
-    "will",
-    "c"
-  ],
-  "Greater Resolve": [
-    "will",
-    "cs"
-  ],
-  "Greater Rogue Reflexes": [
-    "reflex",
-    "c"
-  ],
-  "Greater Unassailable Soul": [
-    "will",
-    "c"
-  ],
-  "Improved Evasion": [
-    "reflex",
-    "c"
-  ],
-  "Indomitable Will": [
-    "will",
-    "s"
-  ],
-  Juggernaut: [
-    "fortitude",
-    "s"
-  ],
-  "Kinetic Durability": [
-    "fortitude",
-    "s"
-  ],
-  "Kinetic Quickness": [
-    "reflex",
-    "s"
-  ],
-  "Lead Constitution": [
-    "fortitude",
-    "s"
-  ],
-  "Majestic Will": [
-    "will",
-    "s"
-  ],
-  "Master of Mind and Spirit": [
-    "will",
-    "s"
-  ],
-  "Mortality Reforged": [
-    "fortitude",
-    "s"
-  ],
-  "Mysterious Resolve": [
-    "will",
-    "s"
-  ],
-  "Natural Reflexes": [
-    "reflex",
-    "s"
-  ],
-  "Perfected Mind": [
-    "will",
-    "c"
-  ],
-  "Performer's Heart": [
-    "will",
-    "s"
-  ],
-  "Prodigious Will": [
-    "will",
-    "s"
-  ],
-  "Reinforced Ego": [
-    "will",
-    "s"
-  ],
-  "Resolute Faith": [
-    "will",
-    "s"
-  ],
-  Resolve: [
-    "will",
-    "s"
-  ],
-  "Rogue Resilience": [
-    "fortitude",
-    "s"
-  ],
-  "Sacred Body": [
-    "fortitude",
-    "s"
-  ],
-  "Savvy Reflexes": [
-    "reflex",
-    "s"
-  ],
-  "Shared Resolve": [
-    "will",
-    "s"
-  ],
-  "Slippery Mind": [
-    "will",
-    "s"
-  ],
-  "Spell-Tempered Body": [
-    "fortitude",
-    "s"
-  ],
-  "Tempered Reflexes": [
-    "reflex",
-    "s"
-  ],
-  "Twin Juggernauts": [
-    "fortitude",
-    "s"
-  ],
-  "Twofold Will": [
-    "will",
-    "s"
-  ],
-  "Unassailable Soul": [
-    "will",
-    "s"
-  ],
-  "Undying Resilience": [
-    "fortitude",
-    "c"
-  ],
-  "Unnatural Fortitude": [
-    "fortitude",
-    "s"
-  ],
-  "Unyielding Resolve": [
-    "will",
-    "s"
-  ],
-  "Warden's Endurance": [
-    "fortitude",
-    "s"
-  ],
-  "Wild Willpower": [
-    "will",
-    "s"
-  ],
-  "Will of the Pupil": [
-    "will",
-    "s"
-  ]
-};
-
-// src/modules/initiative-tracker/saveUpgrades.ts
-var UPGRADES = saveUpgrades_default;
-function saveFeaturesOf(names) {
-  return [...new Set(names.filter((n) => n in UPGRADES))].sort();
-}
-var defenderUpgrades = (c) => c.kind === "pc" ? c.saveFeatures : c.saveUpgrades;
-var ORDER = ["critFail", "fail", "success", "critSuccess"];
-var better = (degree) => ORDER[Math.min(3, ORDER.indexOf(degree) + 1)];
-function adjustSaveDegree(degree, save, features, pc, incap = false) {
-  if (!features) return pc ? { degree, review: "features" } : { degree: incap ? better(degree) : degree };
-  let out = { degree: incap ? better(degree) : degree };
-  for (const feature of features) {
-    const name = typeof feature === "string" ? feature : feature.name;
-    const [key, flags] = typeof feature === "string" ? UPGRADES[feature] ?? [] : [feature.save, feature.flags];
-    if (!flags || key !== save && key !== "all") continue;
-    if (flags.includes("b")) return { degree: better(degree), feature: name };
-    if (flags.includes("a")) return { degree, feature: name, review: name };
-    if (flags.includes("c") && (degree === "fail" || degree === "critFail")) return { degree, feature: name, review: name };
-    if (degree === "success" && flags.includes("q")) return { degree, feature: name, review: name };
-    if (degree === "success" && flags.includes("s")) out = { degree: "critSuccess", feature: name };
-  }
-  return out;
-}
-
-// src/modules/initiative-tracker/autoApply.ts
-var FLAT_CHECK = ["concealed", "hidden", "undetected", "invisible"];
-var fail = (reason) => ({ ok: false, reason });
-function mixedParts(roll) {
-  if (roll.damage?.parts.some((p) => p.persistent)) return null;
-  const parts = typedParts(roll);
-  return parts?.every((p) => p.type !== "untyped" && DAMAGE_TYPES.includes(p.type)) ? parts : null;
-}
-function critByType(roll) {
-  const share = roll.damage?.crit?.parts;
-  const types = roll.targeting?.types;
-  if (!share || !types || share.length !== types.length) return null;
-  const parts = share.flatMap((amount, i) => roll.damage.parts[i].persistent ? [] : [{ type: canonicalDamageType(types[i]) ?? "untyped", amount }]);
-  return parts.every((p) => DAMAGE_TYPES.includes(p.type) && p.type !== "untyped") ? parts : null;
-}
-function attackDegree(roll, view) {
-  if (!roll.check || !(view.combatant.ac > 0) || FLAT_CHECK.some((c) => (view.conditions[c] ?? 0) > 0)) return void 0;
-  return degreeOfSuccess(roll.check.d20, roll.check.total, armorClass(view, roll.targeting?.covers?.[0])) ?? void 0;
-}
-function autoResolve(roll, views, combatId, decisions = /* @__PURE__ */ new Map()) {
-  const t = roll.targeting;
-  const damage = roll.damage;
-  if (!t || !damage || t.combatId !== combatId) return fail(tr("fora deste combate", "outside this combat"));
-  if (t.heal || t.review) return fail(tr("o mestre decide por alvo", "the GM decides per target"));
-  if (roll.rays) return fail(tr("raios v\xE3o por impacto", "rays go per hit"));
-  if (damage.basic || t.save) return fail(tr("salvaguarda dos alvos", "targets roll saves"));
-  const only = roll.check && t.ids.length === 1 ? views.get(t.ids[0]) : void 0;
-  const missed = only && attackDegree(roll, only);
-  if (missed === "fail" || missed === "critFail") return { ok: true, entries: [], lines: [{ id: only.combatant.id, name: only.combatant.name, degree: missed, final: 0 }] };
-  const type = t.damageType ?? uniformType(roll);
-  const mixed = !type ? mixedParts(roll) : null;
-  if (!mixed && (!type || type === "untyped" || !DAMAGE_TYPES.includes(type))) return fail(tr("tipo de dano a conferir", "damage type to check"));
-  const critical = mixed ? critByType(roll) : null;
-  const hit = (amount, crit = false) => ({ amount, type: type ?? "untyped", ...mixed ? { parts: crit && critical ? critical : scaleParts(mixed, amount) } : {} });
-  const targets = t.ids.map((id) => views.get(id));
-  if (!targets.length || targets.some((v) => !v)) return fail(tr("alvo fora do encontro", "target not in the encounter"));
-  const lines = [];
-  const entries = [];
-  for (const view of targets) {
-    if (view.current <= 0 && view.combatant.kind === "pc") return fail(tr("alvo j\xE1 ca\xEDdo", "target already down"));
-    if (FLAT_CHECK.some((c) => (view.conditions[c] ?? 0) > 0)) return fail(tr("teste simples pendente", "flat check pending"));
-    let amount = damage.total;
-    let degree;
-    if (roll.check) {
-      if (t.ids.length !== 1 || !(view.combatant.ac > 0)) return fail(tr("CA desconhecida", "unknown AC"));
-      degree = degreeOfSuccess(roll.check.d20, roll.check.total, armorClass(view, t.covers?.[0])) ?? void 0;
-      if (!degree) return fail(tr("d20 inv\xE1lido", "invalid d20"));
-      if (degree === "critSuccess" && view.combatant.immunities.some((i) => /critical hits?/i.test(i))) return fail(tr("imune a acerto cr\xEDtico", "immune to critical hits"));
-      amount = strikeDamage(degree, damage.total, damage.crit?.total);
-      if (mixed && !critical && degree === "critSuccess" && amount !== 2 * damage.total) return fail(tr("cr\xEDtico com v\xE1rios tipos", "critical with several types"));
-      const canBlock = amount > 0 && !!view.shield?.canBlock && view.blockReaction !== "none" && (mixed ? mixed.some((p) => BLOCKABLE_TYPES.has(p.type)) : BLOCKABLE_TYPES.has(type));
-      if (canBlock) {
-        if (view.combatant.kind !== "pc") return fail(tr("Bloqueio com Escudo poss\xEDvel", "Shield Block possible"));
-        const decision = decisions.get(view.combatant.id);
-        const before = computeDamage({ ...hit(amount, degree === "critSuccess"), outcome: "none" }, view.defense).final;
-        if (!decision) return { ok: false, reason: tr("aguardando Bloqueio com Escudo", "waiting for Shield Block"), block: { id: view.combatant.id, damage: before } };
-        if (decision === "block" && before > 0) {
-          const final2 = computeDamage({ ...hit(amount, degree === "critSuccess"), outcome: "none", blockHardness: view.shield.stats.hardness }, view.defense).final;
-          lines.push({ id: view.combatant.id, name: view.combatant.name, degree, final: final2 });
-          entries.push({ view, amount: final2, blockFrom: before });
-          continue;
-        }
-      }
-    } else if (!autoHit(roll)) {
-      return fail(tr("sem teste conhecido", "no known check"));
-    }
-    const final = computeDamage({ ...hit(amount, degree === "critSuccess"), outcome: "none" }, view.defense).final;
-    lines.push({ id: view.combatant.id, name: view.combatant.name, degree, final });
-    if (final > 0 && view.current > 0) entries.push({ view, amount: final });
-  }
-  return { ok: true, entries, lines };
-}
-function basicSave(roll) {
-  const t = roll.targeting;
-  if (!t?.save || !t.dc || t.review || !roll.damage?.basic || roll.check || roll.rays || t.shots) return null;
-  return { key: t.save, dc: t.dc };
-}
-function npcSaveBonus(view, key) {
-  const base = view.combatant.saves?.[key];
-  return typeof base === "number" ? base + view.mods.total[key] : null;
-}
-function saveDegree(view, key, dc, d20, incap) {
-  const bonus = npcSaveBonus(view, key);
-  const rolled = bonus === null ? null : degreeOfSuccess(d20, d20 + bonus, dc);
-  if (!rolled) return null;
-  const adjusted = adjustSaveDegree(
-    rolled,
-    key,
-    defenderUpgrades(view.combatant),
-    view.combatant.kind === "pc",
-    incap !== void 0 && view.combatant.level > incap
-  );
-  return adjusted.review ? null : adjusted.degree;
-}
-function autoResolveSave(roll, views, combatId, answers) {
-  const save = basicSave(roll);
-  const t = roll.targeting;
-  if (!save || !t || !roll.damage) return fail(tr("salvaguarda n\xE3o b\xE1sica", "not a basic save"));
-  if (t.combatId !== combatId) return fail(tr("fora deste combate", "outside this combat"));
-  const type = t.damageType ?? uniformType(roll);
-  const mixed = !type ? mixedParts(roll) : null;
-  if (!mixed && (!type || type === "untyped" || !DAMAGE_TYPES.includes(type))) return fail(tr("tipo de dano a conferir", "damage type to check"));
-  const lines = [];
-  const entries = [];
-  for (const id of t.ids) {
-    const view = views.get(id);
-    if (!view) return fail(tr("alvo fora do encontro", "target not in the encounter"));
-    if (view.current <= 0 && view.combatant.kind === "pc") return fail(tr("alvo j\xE1 ca\xEDdo", "target already down"));
-    const answer = answers.get(id);
-    if (!answer) return { ok: false, waiting: true, reason: tr("aguardando salvaguarda", "waiting for a save") };
-    const rolled = degreeOfSuccess(answer.die, answer.die + answer.bonus, save.dc);
-    if (!rolled) return fail(tr("d20 inv\xE1lido", "invalid d20"));
-    const pc = view.combatant.kind === "pc";
-    const adjusted = adjustSaveDegree(rolled, save.key, defenderUpgrades(view.combatant), pc);
-    if (adjusted.review) return fail(adjusted.review === "features" ? tr("caracter\xEDsticas de salvaguarda desconhecidas", "unknown save features") : adjusted.review);
-    const final = computeDamage({ amount: roll.damage.total, type: type ?? "untyped", parts: mixed ?? void 0, outcome: adjusted.degree }, view.defense).final;
-    lines.push({ id: view.combatant.id, name: view.combatant.name, degree: adjusted.degree, final });
-    if (final > 0 && view.current > 0) entries.push({ view, amount: final });
-    if (t.chain && adjusted.degree === "critSuccess") break;
-  }
-  return { ok: true, entries, lines };
-}
-
-// src/modules/initiative-tracker/damagePlan.ts
+// src/modules/initiative-tracker/dice.ts
 init_define_import_meta_env();
+var FORMULA_RE = /^\s*(?:(\d+)\s*d\s*(\d+))?\s*([+-]?\s*\d+)?\s*$/i;
+function parseFormula(text) {
+  const doubled = /^\s*2\s*×\s*\(([^()]*)\)\s*$/.exec(String(text ?? ""));
+  if (doubled) {
+    const inner = parseFormula(doubled[1]);
+    return inner && { ...inner, times: 2 };
+  }
+  const m = FORMULA_RE.exec(String(text ?? ""));
+  if (!m || !m[1] && !m[3]) return null;
+  const count = m[1] ? parseInt(m[1], 10) : 0;
+  const faces = m[2] ? parseInt(m[2], 10) : 0;
+  const flat = m[3] ? parseInt(m[3].replace(/\s+/g, ""), 10) : 0;
+  if (count > 100 || faces > 1e3) return null;
+  return { count, faces, flat };
+}
+function rollFormulaDetailed(text) {
+  const f = parseFormula(text);
+  if (!f) return null;
+  const rolls = Array.from({ length: f.count }, () => 1 + Math.floor(Math.random() * f.faces));
+  const total = Math.max(0, rolls.reduce((a, b) => a + b, f.flat)) * (f.times ?? 1);
+  return { total, rolls, flat: f.flat, ...f.times ? { times: f.times } : {} };
+}
+function rollFormula(text) {
+  return rollFormulaDetailed(text)?.total ?? 0;
+}
+function meanFormula(text) {
+  const f = parseFormula(text);
+  return f ? Math.max(0, f.count * ((f.faces + 1) / 2) + f.flat) * (f.times ?? 1) : 0;
+}
+var TYPE_WORDS = {
+  ...Object.fromEntries(DAMAGE_TYPES.map((t) => [t, t])),
+  positive: "vitality",
+  negative: "void",
+  good: "spirit",
+  evil: "spirit",
+  lawful: "spirit",
+  chaotic: "spirit"
+};
+var AMOUNT = String.raw`\d+\s*d\s*\d+(?:\s*[+-]\s*\d+)?|\d+`;
+var TYPE = Object.keys(TYPE_WORDS).join("|");
+var TYPED_RE = new RegExp(String.raw`(${AMOUNT})\s+(persistent\s+)?(${TYPE})\b(?:\s+damage)?`, "gi");
+var UNTYPED_RE = new RegExp(String.raw`(${AMOUNT})\s+(persistent\s+)?damage`, "gi");
+var norm = (formula) => formula.replace(/\s+/g, "");
+function parseDamageEntries(text) {
+  const prose = String(text ?? "");
+  const out = [];
+  const claimed = [];
+  for (const m of prose.matchAll(TYPED_RE)) {
+    claimed.push([m.index, m.index + m[0].length]);
+    out.push({
+      formula: norm(m[1]),
+      type: TYPE_WORDS[m[3].toLowerCase()],
+      persistent: !!m[2]
+    });
+  }
+  for (const m of prose.matchAll(UNTYPED_RE)) {
+    const start = m.index;
+    if (claimed.some(([a, b]) => start < b && start + m[0].length > a)) continue;
+    out.push({ formula: norm(m[1]), type: "untyped", persistent: !!m[2] });
+  }
+  return out.filter((e) => parseFormula(e.formula) !== null);
+}
 
-// src/modules/character-viewer/actions.ts
+// src/modules/initiative-tracker/afflictions.ts
 init_define_import_meta_env();
-var BASE_ACTIONS = 3;
-var NO_ACTIONS = { used: 0, quickUsed: false, reacted: false, shieldReacted: false, turn: 0 };
-var finite = (n) => typeof n === "number" && Number.isFinite(n);
-function sanitizeActions(raw) {
-  if (!raw || typeof raw !== "object") return NO_ACTIONS;
-  const r = raw;
-  return {
-    used: finite(r.used) ? Math.min(9, Math.max(0, Math.floor(r.used))) : 0,
-    quickUsed: !!r.quickUsed,
-    reacted: !!r.reacted,
-    shieldReacted: !!r.shieldReacted,
-    turn: finite(r.turn) && r.turn > 0 ? r.turn : 0
-  };
-}
-function actionBudget(mods) {
-  const value = (id) => mods.active.find((c) => c.id === id)?.value ?? 0;
-  const slowed = value("slowed");
-  const stunned = value("stunned");
-  const lost = Math.max(slowed, stunned);
-  return {
-    base: Math.max(0, BASE_ACTIONS - lost),
-    lost,
-    slowed,
-    stunned,
-    quick: mods.active.some((c) => c.id === "quickened")
-  };
-}
-var usesQuick = (stored, budget, cost, kind) => kind === "move-attack" && cost === 1 && budget.quick && !stored.quickUsed;
-function applySpend(stored, budget, cost, kind) {
-  if (cost <= 0) return stored;
-  if (usesQuick(stored, budget, cost, kind)) return { ...stored, quickUsed: true };
-  return { ...stored, used: Math.min(9, stored.used + cost) };
-}
-function blockReactionSource(stored, hasQuickShieldBlock2) {
-  if (hasQuickShieldBlock2 && !stored.shieldReacted) return "shield";
-  if (!stored.reacted) return "normal";
-  return "none";
-}
-function spendBlockReaction(stored, hasQuickShieldBlock2) {
-  const source = blockReactionSource(stored, hasQuickShieldBlock2);
-  if (source === "shield") return { stored: { ...stored, shieldReacted: true }, source };
-  if (source === "normal") return { stored: { ...stored, reacted: true }, source };
-  return { stored, source };
-}
-
-// src/modules/initiative-tracker/damagePlan.ts
-var nullable = (v) => v === void 0 ? null : v;
-function planDamage(entry, pc) {
-  const { view, blockFrom, destructive } = entry;
-  const { combatant, shield } = view;
-  let block = null;
-  let dmg = Math.max(0, Math.floor(entry.amount));
-  if (blockFrom !== void 0) {
-    dmg = Math.max(0, Math.floor(blockFrom));
-    if (shield?.canBlock && dmg > 0) {
-      block = shieldBlock(dmg, shield.stats, shield.hp, destructive);
-      dmg = block.toCreature;
-    }
-  }
-  const absorbed = Math.min(view.temp, dmg);
-  const current = entry.heal ? Math.max(view.current, Math.min(view.maxHp, view.current + Math.floor(entry.heal))) : Math.max(0, view.current - (dmg - absorbed));
-  const temp = view.temp - absorbed;
-  const downed = view.current > 0 && current === 0;
-  const changes = [];
-  if (combatant.kind === "npc") {
-    const before = {};
-    const after = {};
-    if (current !== combatant.current || temp !== combatant.temp) {
-      Object.assign(before, { current: combatant.current, temp: combatant.temp });
-      Object.assign(after, { current, temp });
-    }
-    if (block && combatant.shield) {
-      Object.assign(before, { shieldHp: combatant.shield.hp, shieldRaised: combatant.shield.raised, blockSpent: nullable(combatant.blockSpent) });
-      Object.assign(after, { shieldHp: block.hpAfter, shieldRaised: !isBroken(block.hpAfter, shield.stats), blockSpent: true });
-    }
-    if (Object.keys(after).length) changes.push({ kind: "npc", id: combatant.id, before, after });
-  } else if (pc) {
-    const slug = combatant.slug;
-    if (current !== view.current || temp !== view.temp) {
-      changes.push({
-        kind: "pc",
-        slug,
-        field: "hp",
-        before: nullable(pc.hp),
-        after: { current, temp },
-        ...pc.hp == null ? { restore: { current: view.current, temp: view.temp } } : {}
-      });
-    }
-    if (block) {
-      changes.push({
-        kind: "pc",
-        slug,
-        field: "shield",
-        before: nullable(pc.shield),
-        after: { hp: block.hpAfter, raised: !isBroken(block.hpAfter, shield.stats) },
-        ...pc.shield == null ? { restore: { hp: shield.hp, raised: shield.raised } } : {}
-      });
-      const spent = spendBlockReaction(sanitizeActions(pc.actions), !!combatant.quickShieldBlock);
-      if (spent.source !== "none") changes.push({
-        kind: "pc",
-        slug,
-        field: "actions",
-        before: nullable(pc.actions),
-        after: spent.stored,
-        ...pc.actions == null ? { restore: sanitizeActions(pc.actions) } : {}
-      });
-    }
-  }
-  return { changes, toCreature: dmg, block, downed, lost: view.current - current };
-}
-
-// src/modules/initiative-tracker/encounterStorage.ts
-init_define_import_meta_env();
-
-// src/modules/character-viewer/rage.ts
-init_define_import_meta_env();
-
-// src/pathbuilder/specials.ts
-init_define_import_meta_env();
-var norm = (s) => String(s ?? "").trim().toLowerCase();
-var ALIASES = {
-  "giant instinct": { className: "barbarian", specials: ["giant"] },
-  "hunter's edge: precision": { className: "ranger", specials: ["precision"] },
-  "debilitating strike": { specials: ["debilitating strikes"] },
-  // Player Core 2 pg. 100: On the Case dá Pursue a Lead e Clue In. Pg. 104: Empiricism dá Expeditious Inspection.
-  "pursue a lead": { specials: ["on the case"] },
-  "clue in": { specials: ["on the case"] },
-  "expeditious inspection": { className: "investigator", specials: ["empiricism", "empiricism methodology"] },
-  // Secrets of Magic pg. 30: vem do antecedente.
-  "wish for luck": { background: "genie-blessed" }
-};
-function hasSpecial(build, name) {
-  const wanted = norm(name);
-  const owned = (build.specials ?? []).map(norm);
-  if (owned.includes(wanted)) return true;
-  const alias = ALIASES[wanted];
-  if (!alias || alias.className && norm(build.class) !== alias.className) return false;
-  return !!alias.specials?.some((s) => owned.includes(s)) || !!alias.background && norm(build.background) === alias.background;
-}
-
-// src/modules/character-viewer/helpers.ts
-init_define_import_meta_env();
-
-// src/theme/palette.ts
-init_define_import_meta_env();
-
-// src/theme/mode.ts
-init_define_import_meta_env();
-var THEME_KEY = "pf2e:theme";
-var isPref = (v) => v === "light" || v === "dark" || v === "system";
-function readStored2() {
-  try {
-    const v = typeof localStorage === "undefined" ? null : localStorage.getItem(THEME_KEY);
-    return isPref(v) ? v : null;
-  } catch {
-    return null;
-  }
-}
-function systemDark() {
-  try {
-    return typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches;
-  } catch {
-    return false;
-  }
-}
-function detect2() {
-  if (typeof window === "undefined") {
-    const env2 = globalThis.process?.env;
-    return env2?.PF2E_THEME === "dark" ? "dark" : "light";
-  }
-  const pref = readStored2() ?? "system";
-  if (pref === "system") return systemDark() ? "dark" : "light";
-  return pref;
-}
-var themePref = readStored2() ?? "system";
-var themeMode = detect2();
-var isDark = themeMode === "dark";
-if (typeof document !== "undefined") {
-  document.documentElement.dataset.theme = themeMode;
-  document.documentElement.style.colorScheme = themeMode;
-}
-
-// src/theme/palette.ts
-var pick = (light, dark) => isDark ? dark : light;
-var lightCore = {
-  // Verde Remaster — moldura, chrome, cabeçalhos. É MOLDURA: igual nos dois temas.
-  green: { deepest: "#14281D", main: "#1B3B2A", mid: "#2A5540", light: "#3D7357" },
-  // O verde como TINTA/acento sobre o conteúdo (texto, borda, ícone). No claro é o próprio
-  // `green`; no escuro clareia, senão some sobre o pergaminho escuro.
-  greenInk: { main: "#1B3B2A", mid: "#2A5540", light: "#3D7357" },
-  // Pergaminho — superfícies de conteúdo
-  parchment: { page: "#EDE3CC", paper: "#F7F1E1", sunken: "#E3D7BC" },
-  // Ouro/latão — filetes, rótulos e destaques. `deep` é o ouro de TEXTO.
-  gold: { deep: "#7E611D", main: "#A8842C", bright: "#C8A951" },
-  // Tinta
-  ink: { primary: "#23201A", secondary: "#5A5044", disabled: "#8A8072" },
-  // Filete / divisória
-  rule: "#CDBE9E",
-  // Estados (entonados para fundo claro)
-  status: { error: "#A62A21", warning: "#B0761A", success: "#2F7D46", info: "#2B5FA8" },
-  // Sombras e véus do tema do MUI (cartão, hover de lista, item selecionado).
-  fx: {
-    shadow: "rgba(35, 32, 26, 0.06)",
-    shadowSoft: "rgba(35, 32, 26, 0.05)",
-    shadowHover: "rgba(35, 32, 26, 0.08)",
-    shadowHoverTint: "rgba(27, 59, 42, 0.10)",
-    button: "rgba(20, 40, 29, 0.28)",
-    buttonHover: "rgba(20, 40, 29, 0.32)",
-    outlinedHover: "rgba(27, 59, 42, 0.06)",
-    selected: "rgba(27, 59, 42, 0.10)",
-    selectedHover: "rgba(27, 59, 42, 0.16)",
-    hover: "rgba(35, 32, 26, 0.05)"
-  }
-};
-var darkCore = {
-  green: lightCore.green,
-  greenInk: { main: "#7DBB93", mid: "#6FAE86", light: "#95CCA8" },
-  parchment: { page: "#15130F", paper: "#1E1B15", sunken: "#29251D" },
-  gold: { deep: "#D4B565", main: "#A8842C", bright: "#C8A951" },
-  ink: { primary: "#EDE3CC", secondary: "#B8AC95", disabled: "#8F8576" },
-  rule: "#3D372C",
-  status: { error: "#F07A6E", warning: "#E8A84A", success: "#6FC587", info: "#7FAEEA" },
-  fx: {
-    shadow: "rgba(0, 0, 0, 0.30)",
-    shadowSoft: "rgba(0, 0, 0, 0.22)",
-    shadowHover: "rgba(0, 0, 0, 0.36)",
-    shadowHoverTint: "rgba(0, 0, 0, 0.28)",
-    button: "rgba(0, 0, 0, 0.40)",
-    buttonHover: "rgba(0, 0, 0, 0.50)",
-    outlinedHover: "rgba(125, 187, 147, 0.10)",
-    selected: "rgba(125, 187, 147, 0.14)",
-    selectedHover: "rgba(125, 187, 147, 0.20)",
-    hover: "rgba(237, 227, 204, 0.06)"
-  }
-};
-var core = pick(lightCore, darkCore);
-var green = core.green;
-var greenInk = core.greenInk;
-var parchment = core.parchment;
-var gold = core.gold;
-var ink = core.ink;
-var rule = core.rule;
-var status = core.status;
-var onFrame = lightCore.parchment;
-var onSolid = pick("#FFFFFF", darkCore.parchment.paper);
-var textHalo = pick("#FFFFFF", "#000000");
-var ONLINE_BADGE = pick(
-  { bg: "#E3F0E6", text: "#22603A", dot: "#2F8A52" },
-  { bg: "#1F3327", text: "#7FD69A", dot: "#6FCF8E" }
-);
-var TRADITION_COLORS = pick({
-  arcane: "#2B5FA8",
-  // azul
-  divine: "#9A6B12",
-  // âmbar
-  occult: "#6B3FA0",
-  // roxo
-  primal: "#3E7A33"
-  // verde
-}, {
-  arcane: "#7FAEEA",
-  divine: "#E0B252",
-  occult: "#B993E6",
-  primal: "#86C57A"
-});
-var MYTHIC_COLOR = pick("#B03356", "#F2A0B6");
-var HP_COLOR = pick("#B4442A", "#F08A6E");
-var HP_HOVER = pick("#8F3622", "#F4A28B");
-var WARNING_HOVER = pick("#8E5F14", "#EDBC6E");
-var RAGE_COLOR = pick("#A02A18", "#F27A62");
-var PSYCHE_COLOR = pick("#5B3A8C", "#B79BE8");
-var ROGUE_COLOR = pick("#6A3F7A", "#CB97DA");
-var RANGER_COLOR = pick("#3A6B35", "#8CC683");
-var MONK_COLOR = pick("#8A5A1E", "#DDA35E");
-var INVESTIGATOR_COLOR = pick("#1F6A73", "#6CC3CD");
-var MAGUS_COLOR = pick("#2F4F8F", "#8FAEEB");
-var SHIELD_COLOR = pick("#4A6572", "#9DB8C5");
-var TROPHY_TIERS = {
-  bronze: { medal: "#B0723F", hi: "#E3AE7C", lo: "#74431D", engrave: "#3A2210", ink: pick("#7A4A24", "#D9A577"), tint: pick("#F1E2D2", "#33261B"), label: "Bronze" },
-  prata: { medal: "#9AA3AA", hi: "#E4E9EC", lo: "#5E686F", engrave: "#2B3238", ink: pick("#4F5960", "#BFC7CD"), tint: pick("#E8EAEB", "#2A2D2F"), label: tr("Prata", "Silver") },
-  ouro: { medal: "#C8A951", hi: "#F3E09A", lo: "#8A6A1E", engrave: "#4A3810", ink: pick("#7E611D", "#D4B565"), tint: pick("#F3E8C6", "#332B17"), label: tr("Ouro", "Gold") },
-  platina: { medal: "#7FA0B8", hi: "#D6E6F1", lo: "#3F6480", engrave: "#17303F", ink: pick("#2F5470", "#9EC3DE"), tint: pick("#DDE8EF", "#1F2B33"), label: tr("Platina", "Platinum") }
-  // i18n-ok (hex)
-};
-var DRAW_COLORS = [
-  { id: "fire", label: tr("Fogo", "Fire"), hex: "#E0531F" },
-  { id: "cold", label: tr("Gelo", "Ice"), hex: "#3FA9F5" },
-  { id: "acid", label: tr("\xC1cido", "Acid"), hex: "#6BBF3A" },
-  { id: "arcane", label: tr("Arcano", "Arcane"), hex: "#9B59D0" },
-  { id: "light", label: tr("Luz", "Light"), hex: "#F2D04B" },
-  { id: "shadow", label: tr("Sombra", "Shadow"), hex: "#1C1C1C" },
-  { id: "electricity", label: tr("El\xE9trico", "Electric"), hex: "#7DF9FF" },
-  { id: "poison", label: tr("Veneno", "Poison"), hex: "#2E7D32" },
-  { id: "blood", label: tr("Sangue", "Blood"), hex: "#8E1B1B" },
-  { id: "sonic", label: tr("S\xF4nico", "Sonic"), hex: "#FF6FB5" },
-  { id: "terrain", label: tr("Terreno dif\xEDcil", "Difficult terrain"), hex: "#8B5A2B" },
-  { id: "vital", label: "Vital", hex: "#FFFFFF" }
-];
-var CONDITION_COLOR = pick("#5E4B8B", "#B4A2E3");
-var COIN_COLORS = pick(
-  { pp: "#7C8FA8", gp: "#9A6B12", sp: "#6E7175", cp: "#8A4B22" },
-  { pp: "#AEBFD4", gp: "#E0B252", sp: "#B5B8BC", cp: "#DC9767" }
-);
-var RANK_COLORS = {
-  0: ink.disabled,
-  // destreinado
-  2: greenInk.main,
-  // treinado
-  4: TRADITION_COLORS.arcane,
-  // perito (azul)
-  6: TRADITION_COLORS.occult,
-  // mestre (roxo)
-  8: TRADITION_COLORS.divine
-  // lendário (âmbar)
-};
-var RARITY_COLORS = {
-  common: ink.secondary,
-  uncommon: pick("#A84800", "#F09A5A"),
-  rare: pick("#0C1466", "#8F9DF5"),
-  unique: pick("#800080", "#E08AE0")
-};
-var TYPE_ACCENT = {
-  feat: greenInk.main,
-  special: TRADITION_COLORS.occult,
-  spell: TRADITION_COLORS.arcane,
-  item: TRADITION_COLORS.divine
-};
-
-// src/modules/character-viewer/helpers.ts
-var ABILITY_LABELS = {
-  str: tr("FOR", "STR"),
-  dex: tr("DES", "DEX"),
-  con: "CON",
-  int: "INT",
-  wis: tr("SAB", "WIS"),
-  cha: tr("CAR", "CHA")
-};
-function abilityMod(score) {
-  return Math.floor((score - 10) / 2);
-}
-var MYTHIC_PROFICIENCY_BONUS = 10;
-function mythicProficiencyDelta(level, rank) {
-  const current = rank > 0 ? level + rank : 0;
-  return level + MYTHIC_PROFICIENCY_BONUS - current;
-}
-function proficiencyLabel(rank) {
-  switch (rank) {
-    case 0:
-      return tr("Destreinado", "Untrained");
-    case 2:
-      return tr("Treinado", "Trained");
-    case 4:
-      return tr("Especialista", "Expert");
-    case 6:
-      return tr("Mestre", "Master");
-    case 8:
-      return tr("Lend\xE1rio", "Legendary");
-    default:
-      return rank > 0 ? `+${rank}` : tr("Destreinado", "Untrained");
-  }
-}
-function totalHp(opts) {
-  const conMod = abilityMod(opts.conScore);
-  return opts.ancestryHp + (opts.classHp + opts.bonusHpPerLevel + conMod) * opts.level + opts.bonusHp;
-}
-
-// src/modules/character-viewer/rage.ts
-var NO_RAGE = { active: false, titan: true };
-var finite2 = (n) => typeof n === "number" && Number.isFinite(n);
-function sanitizeRage(raw) {
-  if (!raw || typeof raw !== "object") return NO_RAGE;
-  const r = raw;
-  const active = !!r.active;
-  return {
-    active,
-    titan: r.titan !== false,
-    ...active && finite2(r.since) ? { since: r.since } : {},
-    ...finite2(r.endedAt) && r.endedAt > 0 ? { endedAt: r.endedAt } : {},
-    ...finite2(r.granted) && r.granted > 0 ? { granted: Math.floor(r.granted) } : {}
-  };
-}
-var nameStarts = (prefix) => (b) => (b.name || "").trim().toLowerCase().startsWith(prefix);
-var GIANT_BARBARIANS = [
-  // O Pathbuilder exporta "Brukuthur, The Barbarian Android".
-  { character: nameStarts("brukuthur"), weapons: ["Greataxe"], energy: "fire" }
-];
-function rageSpec(build) {
-  if (!hasSpecial(build, "Rage")) return null;
-  const con = abilityMod(build.abilities.con);
-  const giant = hasSpecial(build, "Giant Instinct") ? GIANT_BARBARIANS.find((e) => e.character(build)) ?? null : null;
-  const titanDamage = hasSpecial(build, "Greater Weapon Specialization") ? 18 : build.level >= 7 ? 10 : 6;
-  const resist = {};
-  if (giant && hasSpecial(build, "Raging Resistance")) {
-    const value = Math.max(0, 3 + con);
-    resist.bludgeoning = value;
-    resist[giant.energy] = value;
-  }
-  return {
-    tempHp: Math.max(0, build.level + con),
-    damage: 2,
-    titan: giant ? { weapons: giant.weapons, damage: titanDamage } : null,
-    resist,
-    brutality: hasSpecial(build, "Brutality"),
-    quickTempered: hasSpecial(build, "Quick-Tempered")
-  };
-}
-function sanitizeRageSpec(raw) {
-  if (!raw || typeof raw !== "object") return void 0;
-  const r = raw;
-  const int = (v) => typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0;
-  const t = r.titan && typeof r.titan === "object" ? r.titan : null;
-  const resist = r.resist && typeof r.resist === "object" ? Object.entries(r.resist).filter(([, v]) => int(v) > 0).slice(0, 10) : [];
-  return {
-    tempHp: int(r.tempHp),
-    damage: int(r.damage),
-    titan: t ? { weapons: (Array.isArray(t.weapons) ? t.weapons : []).filter((w) => typeof w === "string").slice(0, 10), damage: int(t.damage) } : null,
-    resist: Object.fromEntries(resist.map(([k, v]) => [k, int(v)])),
-    brutality: r.brutality === true,
-    quickTempered: r.quickTempered === true
-  };
-}
-function titanConditions(stored, spec) {
-  return spec?.titan && stored.titan ? { clumsy: 1 } : {};
-}
-function withRageResistance(resistances, spec, raging) {
-  if (!raging || !spec) return resistances;
-  const out = { ...resistances };
-  for (const [type, value] of Object.entries(spec.resist)) out[type] = Math.max(out[type] ?? 0, value);
-  return out;
-}
-var RESIST_LABEL = {
-  bludgeoning: tr("contundente", "bludgeoning"),
-  piercing: tr("perfurante", "piercing"),
-  slashing: tr("cortante", "slashing"),
-  fire: tr("fogo", "fire"),
-  cold: tr("frio", "cold"),
-  electricity: tr("eletricidade", "electricity")
-};
 
 // src/modules/character-viewer/conditions.ts
 init_define_import_meta_env();
@@ -1909,65 +1063,6 @@ function effectiveParts(mods, target) {
 }
 
 // src/modules/initiative-tracker/afflictions.ts
-init_define_import_meta_env();
-
-// src/modules/initiative-tracker/dice.ts
-init_define_import_meta_env();
-var FORMULA_RE = /^\s*(?:(\d+)\s*d\s*(\d+))?\s*([+-]?\s*\d+)?\s*$/i;
-function parseFormula(text) {
-  const m = FORMULA_RE.exec(String(text ?? ""));
-  if (!m || !m[1] && !m[3]) return null;
-  const count = m[1] ? parseInt(m[1], 10) : 0;
-  const faces = m[2] ? parseInt(m[2], 10) : 0;
-  const flat = m[3] ? parseInt(m[3].replace(/\s+/g, ""), 10) : 0;
-  if (count > 100 || faces > 1e3) return null;
-  return { count, faces, flat };
-}
-function rollFormulaDetailed(text) {
-  const f = parseFormula(text);
-  if (!f) return null;
-  const rolls = Array.from({ length: f.count }, () => 1 + Math.floor(Math.random() * f.faces));
-  const total = Math.max(0, rolls.reduce((a, b) => a + b, f.flat));
-  return { total, rolls, flat: f.flat };
-}
-function rollFormula(text) {
-  return rollFormulaDetailed(text)?.total ?? 0;
-}
-var TYPE_WORDS = {
-  ...Object.fromEntries(DAMAGE_TYPES.map((t) => [t, t])),
-  positive: "vitality",
-  negative: "void",
-  good: "spirit",
-  evil: "spirit",
-  lawful: "spirit",
-  chaotic: "spirit"
-};
-var AMOUNT = String.raw`\d+\s*d\s*\d+(?:\s*[+-]\s*\d+)?|\d+`;
-var TYPE = Object.keys(TYPE_WORDS).join("|");
-var TYPED_RE = new RegExp(String.raw`(${AMOUNT})\s+(persistent\s+)?(${TYPE})\b(?:\s+damage)?`, "gi");
-var UNTYPED_RE = new RegExp(String.raw`(${AMOUNT})\s+(persistent\s+)?damage`, "gi");
-var norm2 = (formula) => formula.replace(/\s+/g, "");
-function parseDamageEntries(text) {
-  const prose = String(text ?? "");
-  const out = [];
-  const claimed = [];
-  for (const m of prose.matchAll(TYPED_RE)) {
-    claimed.push([m.index, m.index + m[0].length]);
-    out.push({
-      formula: norm2(m[1]),
-      type: TYPE_WORDS[m[3].toLowerCase()],
-      persistent: !!m[2]
-    });
-  }
-  for (const m of prose.matchAll(UNTYPED_RE)) {
-    const start = m.index;
-    if (claimed.some(([a, b]) => start < b && start + m[0].length > a)) continue;
-    out.push({ formula: norm2(m[1]), type: "untyped", persistent: !!m[2] });
-  }
-  return out.filter((e) => parseFormula(e.formula) !== null);
-}
-
-// src/modules/initiative-tracker/afflictions.ts
 var SAVE_DEGREES = [
   { id: "critSuccess", label: tr("Sucesso cr\xEDtico", "Critical success"), short: "C\u2713" },
   { id: "success", label: tr("Sucesso", "Success"), short: "\u2713" },
@@ -2068,8 +1163,17 @@ function sanitizeAfflictions(raw) {
 }
 
 // src/modules/initiative-tracker/persistentDamage.ts
-init_define_import_meta_env();
 var FLAT_DC = 15;
+function newPersistent(formula, type, extra = {}) {
+  return {
+    id: crypto.randomUUID(),
+    formula,
+    type,
+    dc: FLAT_DC,
+    checkDue: false,
+    ...extra
+  };
+}
 function sanitizePersistent(raw) {
   if (!Array.isArray(raw)) return [];
   const out = [];
@@ -2090,6 +1194,959 @@ function sanitizePersistent(raw) {
   }
   return out;
 }
+function critPersistentFor(list, view) {
+  const { combatant } = view;
+  const bloodless = combatant.kind === "npc" && (combatant.traits ?? []).some((t) => /^(undead|construct)$/i.test(t));
+  return (list ?? []).flatMap((p) => {
+    const type = canonicalDamageType(p.type);
+    if (!type || !parseFormula(p.formula) || isImmune(view.defense.immunities, type) || type === "bleed" && bloodless) return [];
+    return [{ ...p, type }];
+  });
+}
+function mergePersistent(list, incoming) {
+  let out = list;
+  for (const p of incoming) {
+    const same = out.filter((x) => x.type === p.type);
+    if (same.some((x) => meanFormula(x.formula) >= meanFormula(p.formula))) continue;
+    out = [...out.filter((x) => x.type !== p.type), newPersistent(p.formula, p.type, p.source ? { sourceName: p.source } : {})];
+  }
+  return out;
+}
+
+// src/modules/initiative-tracker/resolution.ts
+init_define_import_meta_env();
+var degrees = ["critFail", "fail", "success", "critSuccess"];
+function armorClass(view, cover = 0) {
+  return view.combatant.ac + view.mods.total.ac + Math.max(view.shield?.acBonus ?? 0, cover);
+}
+function degreeOfSuccess(d20, total, dc) {
+  if (![d20, total, dc].every(Number.isSafeInteger) || d20 < 1 || d20 > 20) return null;
+  const delta = total - dc;
+  const base = delta >= 10 ? 3 : delta >= 0 ? 2 : delta <= -10 ? 0 : 1;
+  const shift = d20 === 20 ? 1 : d20 === 1 ? -1 : 0;
+  return degrees[Math.max(0, Math.min(3, base + shift))];
+}
+function strikeDamage(degree, hit, critical = hit * 2) {
+  return degree === "critSuccess" ? critical : degree === "success" ? hit : 0;
+}
+function uniformType(roll) {
+  const types = roll.targeting?.types;
+  const parts = roll.damage?.parts ?? [];
+  if (!types || types.length !== parts.length || parts.some((p) => p.persistent)) return roll.targeting?.damageType;
+  return types.every((t) => t && t === types[0]) ? types[0] : void 0;
+}
+function typedParts(roll) {
+  const list = immediateParts(roll);
+  return new Set(list.map((p) => p.type)).size > 1 ? list : null;
+}
+function immediateParts(roll) {
+  const types = roll.targeting?.types;
+  const parts = roll.damage?.parts ?? [];
+  if (!types || types.length !== parts.length) return [];
+  return parts.flatMap((p, i) => p.persistent ? [] : [{ type: canonicalDamageType(types[i]) ?? "untyped", amount: p.total }]);
+}
+function expandRays(roll) {
+  const { rays, targeting } = roll;
+  if (!rays && targeting?.shots && roll.damage && !roll.check) return groupShots(roll);
+  if (!rays) return [roll];
+  if (!targeting?.shots || targeting.shots.length !== rays.length) return [];
+  return rays.map((ray, i) => {
+    const types = targeting.types && ray.damage.parts.length === targeting.types.length ? targeting.types : void 0;
+    const one = {
+      ...roll,
+      id: `${roll.id}.${i + 1}`,
+      rays: void 0,
+      check: ray.check,
+      damage: ray.damage,
+      sub: [roll.sub, `${i + 1}/${rays.length}`].filter(Boolean).join(" \xB7 "),
+      targeting: {
+        combatId: targeting.combatId,
+        ids: [targeting.shots[i]],
+        ...types ? { types } : {},
+        ...targeting.covers?.[i] ? { covers: [targeting.covers[i]] } : {}
+      }
+    };
+    const type = uniformType(one);
+    return type ? { ...one, targeting: { ...one.targeting, damageType: type } } : one;
+  });
+}
+function flurryNeedsReview(roll, views) {
+  if (!roll.rays || !roll.title.startsWith("Flurry") || roll.targeting?.ids.length !== 1) return false;
+  const c = views.get(roll.targeting.ids[0])?.combatant;
+  return !c || Object.keys(c.resistances).length + Object.keys(c.weaknesses).length > 0;
+}
+function groupShots(roll) {
+  const { targeting, damage } = roll;
+  if (!targeting?.shots || !damage || targeting.shots.length !== damage.parts.length) return [];
+  return targeting.ids.map((id, i) => {
+    const indexes = targeting.shots.flatMap((shot, j) => shot === id ? [j] : []);
+    const parts = indexes.map((j) => damage.parts[j]);
+    const types = targeting.types ? indexes.map((j) => targeting.types[j]) : void 0;
+    const total = parts.reduce((n, p) => n + p.total, 0);
+    const one = {
+      ...roll,
+      id: `${roll.id}.${i + 1}`,
+      damage: { parts, total },
+      sub: [roll.sub, `${indexes.length}\xD7`].filter(Boolean).join(" \xB7 "),
+      targeting: { combatId: targeting.combatId, ids: [id], ...types ? { types } : {} }
+    };
+    const type = uniformType(one);
+    return type ? { ...one, targeting: { ...one.targeting, damageType: type } } : one;
+  });
+}
+var autoHit = (roll) => !roll.rays && !roll.check && !!roll.damage && !roll.damage.basic;
+
+// src/modules/initiative-tracker/saveUpgrades.ts
+init_define_import_meta_env();
+
+// src/modules/initiative-tracker/saveUpgrades.json
+var saveUpgrades_default = {
+  "Agile Mind": [
+    "will",
+    "s"
+  ],
+  "Assured Evasion": [
+    "reflex",
+    "c"
+  ],
+  "Battle Hardened": [
+    "fortitude",
+    "s"
+  ],
+  "Battlefield Intuition": [
+    "reflex",
+    "s"
+  ],
+  "Blast Dodger": [
+    "reflex",
+    "s"
+  ],
+  "Chemical Hardiness": [
+    "fortitude",
+    "s"
+  ],
+  "Commanding Will": [
+    "will",
+    "s"
+  ],
+  "Confident Evasion": [
+    "reflex",
+    "s"
+  ],
+  "Disciplined Mind": [
+    "will",
+    "s"
+  ],
+  "Divine Will": [
+    "will",
+    "s"
+  ],
+  "Dogged Will": [
+    "will",
+    "s"
+  ],
+  "Duck!": [
+    "reflex",
+    "c"
+  ],
+  "Earned Resilience": [
+    "fortitude",
+    "s"
+  ],
+  Evasion: [
+    "reflex",
+    "s"
+  ],
+  "Evasive Reflexes": [
+    "reflex",
+    "s"
+  ],
+  "Explosion Dodger": [
+    "reflex",
+    "s"
+  ],
+  "Forged Endurance": [
+    "fortitude",
+    "s"
+  ],
+  "Greater Dogged Will": [
+    "will",
+    "c"
+  ],
+  "Greater Juggernaut": [
+    "fortitude",
+    "c"
+  ],
+  "Greater Kinetic Durability": [
+    "fortitude",
+    "c"
+  ],
+  "Greater Mysterious Resolve": [
+    "will",
+    "cs"
+  ],
+  "Greater Natural Reflexes": [
+    "reflex",
+    "c"
+  ],
+  "Greater Performer's Heart": [
+    "will",
+    "c"
+  ],
+  "Greater Resolve": [
+    "will",
+    "cs"
+  ],
+  "Greater Rogue Reflexes": [
+    "reflex",
+    "c"
+  ],
+  "Greater Unassailable Soul": [
+    "will",
+    "c"
+  ],
+  "Improved Evasion": [
+    "reflex",
+    "c"
+  ],
+  "Indomitable Will": [
+    "will",
+    "s"
+  ],
+  Juggernaut: [
+    "fortitude",
+    "s"
+  ],
+  "Kinetic Durability": [
+    "fortitude",
+    "s"
+  ],
+  "Kinetic Quickness": [
+    "reflex",
+    "s"
+  ],
+  "Lead Constitution": [
+    "fortitude",
+    "s"
+  ],
+  "Majestic Will": [
+    "will",
+    "s"
+  ],
+  "Master of Mind and Spirit": [
+    "will",
+    "s"
+  ],
+  "Mortality Reforged": [
+    "fortitude",
+    "s"
+  ],
+  "Mysterious Resolve": [
+    "will",
+    "s"
+  ],
+  "Natural Reflexes": [
+    "reflex",
+    "s"
+  ],
+  "Perfected Mind": [
+    "will",
+    "c"
+  ],
+  "Performer's Heart": [
+    "will",
+    "s"
+  ],
+  "Prodigious Will": [
+    "will",
+    "s"
+  ],
+  "Reinforced Ego": [
+    "will",
+    "s"
+  ],
+  "Resolute Faith": [
+    "will",
+    "s"
+  ],
+  Resolve: [
+    "will",
+    "s"
+  ],
+  "Rogue Resilience": [
+    "fortitude",
+    "s"
+  ],
+  "Sacred Body": [
+    "fortitude",
+    "s"
+  ],
+  "Savvy Reflexes": [
+    "reflex",
+    "s"
+  ],
+  "Shared Resolve": [
+    "will",
+    "s"
+  ],
+  "Slippery Mind": [
+    "will",
+    "s"
+  ],
+  "Spell-Tempered Body": [
+    "fortitude",
+    "s"
+  ],
+  "Tempered Reflexes": [
+    "reflex",
+    "s"
+  ],
+  "Twin Juggernauts": [
+    "fortitude",
+    "s"
+  ],
+  "Twofold Will": [
+    "will",
+    "s"
+  ],
+  "Unassailable Soul": [
+    "will",
+    "s"
+  ],
+  "Undying Resilience": [
+    "fortitude",
+    "c"
+  ],
+  "Unnatural Fortitude": [
+    "fortitude",
+    "s"
+  ],
+  "Unyielding Resolve": [
+    "will",
+    "s"
+  ],
+  "Warden's Endurance": [
+    "fortitude",
+    "s"
+  ],
+  "Wild Willpower": [
+    "will",
+    "s"
+  ],
+  "Will of the Pupil": [
+    "will",
+    "s"
+  ]
+};
+
+// src/modules/initiative-tracker/saveUpgrades.ts
+var UPGRADES = saveUpgrades_default;
+function saveFeaturesOf(names) {
+  return [...new Set(names.filter((n) => n in UPGRADES))].sort();
+}
+var defenderUpgrades = (c) => c.kind === "pc" ? c.saveFeatures : c.saveUpgrades;
+var ORDER = ["critFail", "fail", "success", "critSuccess"];
+var better = (degree) => ORDER[Math.min(3, ORDER.indexOf(degree) + 1)];
+function adjustSaveDegree(degree, save, features, pc, incap = false) {
+  if (!features) return pc ? { degree, review: "features" } : { degree: incap ? better(degree) : degree };
+  let out = { degree: incap ? better(degree) : degree };
+  for (const feature of features) {
+    const name = typeof feature === "string" ? feature : feature.name;
+    const [key, flags] = typeof feature === "string" ? UPGRADES[feature] ?? [] : [feature.save, feature.flags];
+    if (!flags || key !== save && key !== "all") continue;
+    if (flags.includes("b")) return { degree: better(degree), feature: name };
+    if (flags.includes("a")) return { degree, feature: name, review: name };
+    if (flags.includes("c") && (degree === "fail" || degree === "critFail")) return { degree, feature: name, review: name };
+    if (degree === "success" && flags.includes("q")) return { degree, feature: name, review: name };
+    if (degree === "success" && flags.includes("s")) out = { degree: "critSuccess", feature: name };
+  }
+  return out;
+}
+
+// src/modules/initiative-tracker/autoApply.ts
+var FLAT_CHECK = ["concealed", "hidden", "undetected", "invisible"];
+var fail = (reason) => ({ ok: false, reason });
+function mixedParts(roll) {
+  if (roll.damage?.parts.some((p) => p.persistent)) return null;
+  const parts = typedParts(roll);
+  return parts?.every((p) => p.type !== "untyped" && DAMAGE_TYPES.includes(p.type)) ? parts : null;
+}
+function critByType(roll) {
+  const share = roll.damage?.crit?.parts;
+  const types = roll.targeting?.types;
+  if (!share || !types || share.length !== types.length) return null;
+  const parts = share.flatMap((amount, i) => roll.damage.parts[i].persistent ? [] : [{ type: canonicalDamageType(types[i]) ?? "untyped", amount }]);
+  return parts.every((p) => DAMAGE_TYPES.includes(p.type) && p.type !== "untyped") ? parts : null;
+}
+function attackDegree(roll, view) {
+  if (!roll.check || !(view.combatant.ac > 0) || FLAT_CHECK.some((c) => (view.conditions[c] ?? 0) > 0)) return void 0;
+  return degreeOfSuccess(roll.check.d20, roll.check.total, armorClass(view, roll.targeting?.covers?.[0])) ?? void 0;
+}
+function autoResolve(roll, views, combatId, decisions = /* @__PURE__ */ new Map()) {
+  const t = roll.targeting;
+  const damage = roll.damage;
+  if (!t || !damage || t.combatId !== combatId) return fail(tr("fora deste combate", "outside this combat"));
+  if (t.heal || t.review) return fail(tr("o mestre decide por alvo", "the GM decides per target"));
+  if (roll.rays) return fail(tr("raios v\xE3o por impacto", "rays go per hit"));
+  if (damage.basic || t.save) return fail(tr("salvaguarda dos alvos", "targets roll saves"));
+  const only = roll.check && t.ids.length === 1 ? views.get(t.ids[0]) : void 0;
+  const missed = only && attackDegree(roll, only);
+  if (missed === "fail" || missed === "critFail") return { ok: true, entries: [], lines: [{ id: only.combatant.id, name: only.combatant.name, degree: missed, final: 0 }] };
+  const type = t.damageType ?? uniformType(roll);
+  const mixed = !type ? mixedParts(roll) : null;
+  if (!mixed && (!type || type === "untyped" || !DAMAGE_TYPES.includes(type))) return fail(tr("tipo de dano a conferir", "damage type to check"));
+  const critical = mixed ? critByType(roll) : null;
+  const hit = (amount, crit = false) => ({ amount, type: type ?? "untyped", ...mixed ? { parts: crit && critical ? critical : scaleParts(mixed, amount) } : {} });
+  const targets = t.ids.map((id) => views.get(id));
+  if (!targets.length || targets.some((v) => !v)) return fail(tr("alvo fora do encontro", "target not in the encounter"));
+  const lines = [];
+  const entries = [];
+  for (const view of targets) {
+    if (view.current <= 0 && view.combatant.kind === "pc") return fail(tr("alvo j\xE1 ca\xEDdo", "target already down"));
+    if (FLAT_CHECK.some((c) => (view.conditions[c] ?? 0) > 0)) return fail(tr("teste simples pendente", "flat check pending"));
+    let amount = damage.total;
+    let degree;
+    let lasting = [];
+    if (roll.check) {
+      if (t.ids.length !== 1 || !(view.combatant.ac > 0)) return fail(tr("CA desconhecida", "unknown AC"));
+      degree = degreeOfSuccess(roll.check.d20, roll.check.total, armorClass(view, t.covers?.[0])) ?? void 0;
+      if (!degree) return fail(tr("d20 inv\xE1lido", "invalid d20"));
+      if (degree === "critSuccess" && view.combatant.immunities.some((i) => /critical hits?/i.test(i))) return fail(tr("imune a acerto cr\xEDtico", "immune to critical hits"));
+      amount = strikeDamage(degree, damage.total, damage.crit?.total);
+      if (mixed && !critical && degree === "critSuccess" && amount !== 2 * damage.total) return fail(tr("cr\xEDtico com v\xE1rios tipos", "critical with several types"));
+      if (degree === "critSuccess") lasting = critPersistentFor(damage.crit?.persistent, view);
+      const canBlock = amount > 0 && !!view.shield?.canBlock && view.blockReaction !== "none" && (mixed ? mixed.some((p) => BLOCKABLE_TYPES.has(p.type)) : BLOCKABLE_TYPES.has(type));
+      if (canBlock) {
+        if (view.combatant.kind !== "pc") return fail(tr("Bloqueio com Escudo poss\xEDvel", "Shield Block possible"));
+        const decision = decisions.get(view.combatant.id);
+        const before = computeDamage({ ...hit(amount, degree === "critSuccess"), outcome: "none" }, view.defense).final;
+        if (!decision) return { ok: false, reason: tr("aguardando Bloqueio com Escudo", "waiting for Shield Block"), block: { id: view.combatant.id, damage: before } };
+        if (decision === "block" && before > 0) {
+          const final2 = computeDamage({ ...hit(amount, degree === "critSuccess"), outcome: "none", blockHardness: view.shield.stats.hardness }, view.defense).final;
+          lines.push({ id: view.combatant.id, name: view.combatant.name, degree, final: final2 });
+          entries.push({ view, amount: final2, blockFrom: before, ...lasting.length ? { persistent: lasting } : {} });
+          continue;
+        }
+      }
+    } else if (!autoHit(roll)) {
+      return fail(tr("sem teste conhecido", "no known check"));
+    }
+    const final = computeDamage({ ...hit(amount, degree === "critSuccess"), outcome: "none" }, view.defense).final;
+    lines.push({ id: view.combatant.id, name: view.combatant.name, degree, final });
+    if (final > 0 && view.current > 0) entries.push({ view, amount: final, ...lasting.length ? { persistent: lasting } : {} });
+  }
+  return { ok: true, entries, lines };
+}
+function basicSave(roll) {
+  const t = roll.targeting;
+  if (!t?.save || !t.dc || t.review || !roll.damage?.basic || roll.check || roll.rays || t.shots) return null;
+  return { key: t.save, dc: t.dc };
+}
+function npcSaveBonus(view, key) {
+  const base = view.combatant.saves?.[key];
+  return typeof base === "number" ? base + view.mods.total[key] : null;
+}
+function saveDegree(view, key, dc, d20, incap) {
+  const bonus = npcSaveBonus(view, key);
+  const rolled = bonus === null ? null : degreeOfSuccess(d20, d20 + bonus, dc);
+  if (!rolled) return null;
+  const adjusted = adjustSaveDegree(
+    rolled,
+    key,
+    defenderUpgrades(view.combatant),
+    view.combatant.kind === "pc",
+    incap !== void 0 && view.combatant.level > incap
+  );
+  return adjusted.review ? null : adjusted.degree;
+}
+function autoResolveSave(roll, views, combatId, answers) {
+  const save = basicSave(roll);
+  const t = roll.targeting;
+  if (!save || !t || !roll.damage) return fail(tr("salvaguarda n\xE3o b\xE1sica", "not a basic save"));
+  if (t.combatId !== combatId) return fail(tr("fora deste combate", "outside this combat"));
+  const type = t.damageType ?? uniformType(roll);
+  const mixed = !type ? mixedParts(roll) : null;
+  if (!mixed && (!type || type === "untyped" || !DAMAGE_TYPES.includes(type))) return fail(tr("tipo de dano a conferir", "damage type to check"));
+  const lines = [];
+  const entries = [];
+  for (const id of t.ids) {
+    const view = views.get(id);
+    if (!view) return fail(tr("alvo fora do encontro", "target not in the encounter"));
+    if (view.current <= 0 && view.combatant.kind === "pc") return fail(tr("alvo j\xE1 ca\xEDdo", "target already down"));
+    const answer = answers.get(id);
+    if (!answer) return { ok: false, waiting: true, reason: tr("aguardando salvaguarda", "waiting for a save") };
+    const rolled = degreeOfSuccess(answer.die, answer.die + answer.bonus, save.dc);
+    if (!rolled) return fail(tr("d20 inv\xE1lido", "invalid d20"));
+    const pc = view.combatant.kind === "pc";
+    const adjusted = adjustSaveDegree(rolled, save.key, defenderUpgrades(view.combatant), pc);
+    if (adjusted.review) return fail(adjusted.review === "features" ? tr("caracter\xEDsticas de salvaguarda desconhecidas", "unknown save features") : adjusted.review);
+    const final = computeDamage({ amount: roll.damage.total, type: type ?? "untyped", parts: mixed ?? void 0, outcome: adjusted.degree }, view.defense).final;
+    lines.push({ id: view.combatant.id, name: view.combatant.name, degree: adjusted.degree, final });
+    if (final > 0 && view.current > 0) entries.push({ view, amount: final });
+    if (t.chain && adjusted.degree === "critSuccess") break;
+  }
+  return { ok: true, entries, lines };
+}
+
+// src/modules/initiative-tracker/damagePlan.ts
+init_define_import_meta_env();
+
+// src/modules/character-viewer/actions.ts
+init_define_import_meta_env();
+var BASE_ACTIONS = 3;
+var NO_ACTIONS = { used: 0, quickUsed: false, reacted: false, shieldReacted: false, turn: 0 };
+var finite = (n) => typeof n === "number" && Number.isFinite(n);
+function sanitizeActions(raw) {
+  if (!raw || typeof raw !== "object") return NO_ACTIONS;
+  const r = raw;
+  return {
+    used: finite(r.used) ? Math.min(9, Math.max(0, Math.floor(r.used))) : 0,
+    quickUsed: !!r.quickUsed,
+    reacted: !!r.reacted,
+    shieldReacted: !!r.shieldReacted,
+    turn: finite(r.turn) && r.turn > 0 ? r.turn : 0
+  };
+}
+function actionBudget(mods) {
+  const value = (id) => mods.active.find((c) => c.id === id)?.value ?? 0;
+  const slowed = value("slowed");
+  const stunned = value("stunned");
+  const lost = Math.max(slowed, stunned);
+  return {
+    base: Math.max(0, BASE_ACTIONS - lost),
+    lost,
+    slowed,
+    stunned,
+    quick: mods.active.some((c) => c.id === "quickened")
+  };
+}
+var usesQuick = (stored, budget, cost, kind) => kind === "move-attack" && cost === 1 && budget.quick && !stored.quickUsed;
+function applySpend(stored, budget, cost, kind) {
+  if (cost <= 0) return stored;
+  if (usesQuick(stored, budget, cost, kind)) return { ...stored, quickUsed: true };
+  return { ...stored, used: Math.min(9, stored.used + cost) };
+}
+function blockReactionSource(stored, hasQuickShieldBlock2) {
+  if (hasQuickShieldBlock2 && !stored.shieldReacted) return "shield";
+  if (!stored.reacted) return "normal";
+  return "none";
+}
+function spendBlockReaction(stored, hasQuickShieldBlock2) {
+  const source = blockReactionSource(stored, hasQuickShieldBlock2);
+  if (source === "shield") return { stored: { ...stored, shieldReacted: true }, source };
+  if (source === "normal") return { stored: { ...stored, reacted: true }, source };
+  return { stored, source };
+}
+
+// src/modules/initiative-tracker/damagePlan.ts
+var nullable = (v) => v === void 0 ? null : v;
+function planDamage(entry, pc) {
+  const { view, blockFrom, destructive } = entry;
+  const { combatant, shield } = view;
+  let block = null;
+  let dmg = Math.max(0, Math.floor(entry.amount));
+  if (blockFrom !== void 0) {
+    dmg = Math.max(0, Math.floor(blockFrom));
+    if (shield?.canBlock && dmg > 0) {
+      block = shieldBlock(dmg, shield.stats, shield.hp, destructive);
+      dmg = block.toCreature;
+    }
+  }
+  const absorbed = Math.min(view.temp, dmg);
+  const current = entry.heal ? Math.max(view.current, Math.min(view.maxHp, view.current + Math.floor(entry.heal))) : Math.max(0, view.current - (dmg - absorbed));
+  const temp = view.temp - absorbed;
+  const downed = view.current > 0 && current === 0;
+  const lasting = entry.persistent?.length && dmg > 0 && (combatant.kind === "pc" || current > 0) ? mergePersistent(view.persistent, entry.persistent) : view.persistent;
+  const persistent = lasting === view.persistent ? null : { before: view.persistent, after: lasting };
+  const changes = [];
+  if (combatant.kind === "npc") {
+    const before = {};
+    const after = {};
+    if (current !== combatant.current || temp !== combatant.temp) {
+      Object.assign(before, { current: combatant.current, temp: combatant.temp });
+      Object.assign(after, { current, temp });
+    }
+    if (block && combatant.shield) {
+      Object.assign(before, { shieldHp: combatant.shield.hp, shieldRaised: combatant.shield.raised, blockSpent: nullable(combatant.blockSpent) });
+      Object.assign(after, { shieldHp: block.hpAfter, shieldRaised: !isBroken(block.hpAfter, shield.stats), blockSpent: true });
+    }
+    if (persistent) {
+      before.persistent = persistent.before;
+      after.persistent = persistent.after;
+    }
+    if (Object.keys(after).length) changes.push({ kind: "npc", id: combatant.id, before, after });
+  } else if (pc) {
+    const slug = combatant.slug;
+    if (current !== view.current || temp !== view.temp) {
+      changes.push({
+        kind: "pc",
+        slug,
+        field: "hp",
+        before: nullable(pc.hp),
+        after: { current, temp },
+        ...pc.hp == null ? { restore: { current: view.current, temp: view.temp } } : {}
+      });
+    }
+    if (persistent) {
+      changes.push({
+        kind: "pc",
+        slug,
+        field: "persistent",
+        before: nullable(pc.persistent),
+        after: persistent.after,
+        ...pc.persistent == null ? { restore: [] } : {}
+      });
+    }
+    if (block) {
+      changes.push({
+        kind: "pc",
+        slug,
+        field: "shield",
+        before: nullable(pc.shield),
+        after: { hp: block.hpAfter, raised: !isBroken(block.hpAfter, shield.stats) },
+        ...pc.shield == null ? { restore: { hp: shield.hp, raised: shield.raised } } : {}
+      });
+      const spent = spendBlockReaction(sanitizeActions(pc.actions), !!combatant.quickShieldBlock);
+      if (spent.source !== "none") changes.push({
+        kind: "pc",
+        slug,
+        field: "actions",
+        before: nullable(pc.actions),
+        after: spent.stored,
+        ...pc.actions == null ? { restore: sanitizeActions(pc.actions) } : {}
+      });
+    }
+  }
+  return { changes, toCreature: dmg, block, downed, lost: view.current - current, persistent };
+}
+
+// src/modules/initiative-tracker/encounterStorage.ts
+init_define_import_meta_env();
+
+// src/modules/character-viewer/rage.ts
+init_define_import_meta_env();
+
+// src/pathbuilder/specials.ts
+init_define_import_meta_env();
+var norm2 = (s) => String(s ?? "").trim().toLowerCase();
+var ALIASES = {
+  "giant instinct": { className: "barbarian", specials: ["giant"] },
+  "hunter's edge: precision": { className: "ranger", specials: ["precision"] },
+  "debilitating strike": { specials: ["debilitating strikes"] },
+  // Player Core 2 pg. 100: On the Case dá Pursue a Lead e Clue In. Pg. 104: Empiricism dá Expeditious Inspection.
+  "pursue a lead": { specials: ["on the case"] },
+  "clue in": { specials: ["on the case"] },
+  "expeditious inspection": { className: "investigator", specials: ["empiricism", "empiricism methodology"] },
+  // Secrets of Magic pg. 30: vem do antecedente.
+  "wish for luck": { background: "genie-blessed" }
+};
+function hasSpecial(build, name) {
+  const wanted = norm2(name);
+  const owned = (build.specials ?? []).map(norm2);
+  if (owned.includes(wanted)) return true;
+  const alias = ALIASES[wanted];
+  if (!alias || alias.className && norm2(build.class) !== alias.className) return false;
+  return !!alias.specials?.some((s) => owned.includes(s)) || !!alias.background && norm2(build.background) === alias.background;
+}
+
+// src/modules/character-viewer/helpers.ts
+init_define_import_meta_env();
+
+// src/theme/palette.ts
+init_define_import_meta_env();
+
+// src/theme/mode.ts
+init_define_import_meta_env();
+var THEME_KEY = "pf2e:theme";
+var isPref = (v) => v === "light" || v === "dark" || v === "system";
+function readStored2() {
+  try {
+    const v = typeof localStorage === "undefined" ? null : localStorage.getItem(THEME_KEY);
+    return isPref(v) ? v : null;
+  } catch {
+    return null;
+  }
+}
+function systemDark() {
+  try {
+    return typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches;
+  } catch {
+    return false;
+  }
+}
+function detect2() {
+  if (typeof window === "undefined") {
+    const env2 = globalThis.process?.env;
+    return env2?.PF2E_THEME === "dark" ? "dark" : "light";
+  }
+  const pref = readStored2() ?? "system";
+  if (pref === "system") return systemDark() ? "dark" : "light";
+  return pref;
+}
+var themePref = readStored2() ?? "system";
+var themeMode = detect2();
+var isDark = themeMode === "dark";
+if (typeof document !== "undefined") {
+  document.documentElement.dataset.theme = themeMode;
+  document.documentElement.style.colorScheme = themeMode;
+}
+
+// src/theme/palette.ts
+var pick = (light, dark) => isDark ? dark : light;
+var lightCore = {
+  // Verde Remaster — moldura, chrome, cabeçalhos. É MOLDURA: igual nos dois temas.
+  green: { deepest: "#14281D", main: "#1B3B2A", mid: "#2A5540", light: "#3D7357" },
+  // O verde como TINTA/acento sobre o conteúdo (texto, borda, ícone). No claro é o próprio
+  // `green`; no escuro clareia, senão some sobre o pergaminho escuro.
+  greenInk: { main: "#1B3B2A", mid: "#2A5540", light: "#3D7357" },
+  // Pergaminho — superfícies de conteúdo
+  parchment: { page: "#EDE3CC", paper: "#F7F1E1", sunken: "#E3D7BC" },
+  // Ouro/latão — filetes, rótulos e destaques. `deep` é o ouro de TEXTO.
+  gold: { deep: "#7E611D", main: "#A8842C", bright: "#C8A951" },
+  // Tinta
+  ink: { primary: "#23201A", secondary: "#5A5044", disabled: "#8A8072" },
+  // Filete / divisória
+  rule: "#CDBE9E",
+  // Estados (entonados para fundo claro)
+  status: { error: "#A62A21", warning: "#B0761A", success: "#2F7D46", info: "#2B5FA8" },
+  // Sombras e véus do tema do MUI (cartão, hover de lista, item selecionado).
+  fx: {
+    shadow: "rgba(35, 32, 26, 0.06)",
+    shadowSoft: "rgba(35, 32, 26, 0.05)",
+    shadowHover: "rgba(35, 32, 26, 0.08)",
+    shadowHoverTint: "rgba(27, 59, 42, 0.10)",
+    button: "rgba(20, 40, 29, 0.28)",
+    buttonHover: "rgba(20, 40, 29, 0.32)",
+    outlinedHover: "rgba(27, 59, 42, 0.06)",
+    selected: "rgba(27, 59, 42, 0.10)",
+    selectedHover: "rgba(27, 59, 42, 0.16)",
+    hover: "rgba(35, 32, 26, 0.05)"
+  }
+};
+var darkCore = {
+  green: lightCore.green,
+  greenInk: { main: "#7DBB93", mid: "#6FAE86", light: "#95CCA8" },
+  parchment: { page: "#15130F", paper: "#1E1B15", sunken: "#29251D" },
+  gold: { deep: "#D4B565", main: "#A8842C", bright: "#C8A951" },
+  ink: { primary: "#EDE3CC", secondary: "#B8AC95", disabled: "#8F8576" },
+  rule: "#3D372C",
+  status: { error: "#F07A6E", warning: "#E8A84A", success: "#6FC587", info: "#7FAEEA" },
+  fx: {
+    shadow: "rgba(0, 0, 0, 0.30)",
+    shadowSoft: "rgba(0, 0, 0, 0.22)",
+    shadowHover: "rgba(0, 0, 0, 0.36)",
+    shadowHoverTint: "rgba(0, 0, 0, 0.28)",
+    button: "rgba(0, 0, 0, 0.40)",
+    buttonHover: "rgba(0, 0, 0, 0.50)",
+    outlinedHover: "rgba(125, 187, 147, 0.10)",
+    selected: "rgba(125, 187, 147, 0.14)",
+    selectedHover: "rgba(125, 187, 147, 0.20)",
+    hover: "rgba(237, 227, 204, 0.06)"
+  }
+};
+var core = pick(lightCore, darkCore);
+var green = core.green;
+var greenInk = core.greenInk;
+var parchment = core.parchment;
+var gold = core.gold;
+var ink = core.ink;
+var rule = core.rule;
+var status = core.status;
+var onFrame = lightCore.parchment;
+var onSolid = pick("#FFFFFF", darkCore.parchment.paper);
+var textHalo = pick("#FFFFFF", "#000000");
+var ONLINE_BADGE = pick(
+  { bg: "#E3F0E6", text: "#22603A", dot: "#2F8A52" },
+  { bg: "#1F3327", text: "#7FD69A", dot: "#6FCF8E" }
+);
+var TRADITION_COLORS = pick({
+  arcane: "#2B5FA8",
+  // azul
+  divine: "#9A6B12",
+  // âmbar
+  occult: "#6B3FA0",
+  // roxo
+  primal: "#3E7A33"
+  // verde
+}, {
+  arcane: "#7FAEEA",
+  divine: "#E0B252",
+  occult: "#B993E6",
+  primal: "#86C57A"
+});
+var MYTHIC_COLOR = pick("#B03356", "#F2A0B6");
+var HP_COLOR = pick("#B4442A", "#F08A6E");
+var HP_HOVER = pick("#8F3622", "#F4A28B");
+var WARNING_HOVER = pick("#8E5F14", "#EDBC6E");
+var RAGE_COLOR = pick("#A02A18", "#F27A62");
+var PSYCHE_COLOR = pick("#5B3A8C", "#B79BE8");
+var ROGUE_COLOR = pick("#6A3F7A", "#CB97DA");
+var RANGER_COLOR = pick("#3A6B35", "#8CC683");
+var MONK_COLOR = pick("#8A5A1E", "#DDA35E");
+var INVESTIGATOR_COLOR = pick("#1F6A73", "#6CC3CD");
+var MAGUS_COLOR = pick("#2F4F8F", "#8FAEEB");
+var SHIELD_COLOR = pick("#4A6572", "#9DB8C5");
+var TROPHY_TIERS = {
+  bronze: { medal: "#B0723F", hi: "#E3AE7C", lo: "#74431D", engrave: "#3A2210", ink: pick("#7A4A24", "#D9A577"), tint: pick("#F1E2D2", "#33261B"), label: "Bronze" },
+  prata: { medal: "#9AA3AA", hi: "#E4E9EC", lo: "#5E686F", engrave: "#2B3238", ink: pick("#4F5960", "#BFC7CD"), tint: pick("#E8EAEB", "#2A2D2F"), label: tr("Prata", "Silver") },
+  ouro: { medal: "#C8A951", hi: "#F3E09A", lo: "#8A6A1E", engrave: "#4A3810", ink: pick("#7E611D", "#D4B565"), tint: pick("#F3E8C6", "#332B17"), label: tr("Ouro", "Gold") },
+  platina: { medal: "#7FA0B8", hi: "#D6E6F1", lo: "#3F6480", engrave: "#17303F", ink: pick("#2F5470", "#9EC3DE"), tint: pick("#DDE8EF", "#1F2B33"), label: tr("Platina", "Platinum") }
+  // i18n-ok (hex)
+};
+var DRAW_COLORS = [
+  { id: "fire", label: tr("Fogo", "Fire"), hex: "#E0531F" },
+  { id: "cold", label: tr("Gelo", "Ice"), hex: "#3FA9F5" },
+  { id: "acid", label: tr("\xC1cido", "Acid"), hex: "#6BBF3A" },
+  { id: "arcane", label: tr("Arcano", "Arcane"), hex: "#9B59D0" },
+  { id: "light", label: tr("Luz", "Light"), hex: "#F2D04B" },
+  { id: "shadow", label: tr("Sombra", "Shadow"), hex: "#1C1C1C" },
+  { id: "electricity", label: tr("El\xE9trico", "Electric"), hex: "#7DF9FF" },
+  { id: "poison", label: tr("Veneno", "Poison"), hex: "#2E7D32" },
+  { id: "blood", label: tr("Sangue", "Blood"), hex: "#8E1B1B" },
+  { id: "sonic", label: tr("S\xF4nico", "Sonic"), hex: "#FF6FB5" },
+  { id: "terrain", label: tr("Terreno dif\xEDcil", "Difficult terrain"), hex: "#8B5A2B" },
+  { id: "vital", label: "Vital", hex: "#FFFFFF" }
+];
+var CONDITION_COLOR = pick("#5E4B8B", "#B4A2E3");
+var COIN_COLORS = pick(
+  { pp: "#7C8FA8", gp: "#9A6B12", sp: "#6E7175", cp: "#8A4B22" },
+  { pp: "#AEBFD4", gp: "#E0B252", sp: "#B5B8BC", cp: "#DC9767" }
+);
+var RANK_COLORS = {
+  0: ink.disabled,
+  // destreinado
+  2: greenInk.main,
+  // treinado
+  4: TRADITION_COLORS.arcane,
+  // perito (azul)
+  6: TRADITION_COLORS.occult,
+  // mestre (roxo)
+  8: TRADITION_COLORS.divine
+  // lendário (âmbar)
+};
+var RARITY_COLORS = {
+  common: ink.secondary,
+  uncommon: pick("#A84800", "#F09A5A"),
+  rare: pick("#0C1466", "#8F9DF5"),
+  unique: pick("#800080", "#E08AE0")
+};
+var TYPE_ACCENT = {
+  feat: greenInk.main,
+  special: TRADITION_COLORS.occult,
+  spell: TRADITION_COLORS.arcane,
+  item: TRADITION_COLORS.divine
+};
+
+// src/modules/character-viewer/helpers.ts
+var ABILITY_LABELS = {
+  str: tr("FOR", "STR"),
+  dex: tr("DES", "DEX"),
+  con: "CON",
+  int: "INT",
+  wis: tr("SAB", "WIS"),
+  cha: tr("CAR", "CHA")
+};
+function abilityMod(score) {
+  return Math.floor((score - 10) / 2);
+}
+var MYTHIC_PROFICIENCY_BONUS = 10;
+function mythicProficiencyDelta(level, rank) {
+  const current = rank > 0 ? level + rank : 0;
+  return level + MYTHIC_PROFICIENCY_BONUS - current;
+}
+function proficiencyLabel(rank) {
+  switch (rank) {
+    case 0:
+      return tr("Destreinado", "Untrained");
+    case 2:
+      return tr("Treinado", "Trained");
+    case 4:
+      return tr("Especialista", "Expert");
+    case 6:
+      return tr("Mestre", "Master");
+    case 8:
+      return tr("Lend\xE1rio", "Legendary");
+    default:
+      return rank > 0 ? `+${rank}` : tr("Destreinado", "Untrained");
+  }
+}
+function totalHp(opts) {
+  const conMod = abilityMod(opts.conScore);
+  return opts.ancestryHp + (opts.classHp + opts.bonusHpPerLevel + conMod) * opts.level + opts.bonusHp;
+}
+
+// src/modules/character-viewer/rage.ts
+var NO_RAGE = { active: false, titan: true };
+var finite2 = (n) => typeof n === "number" && Number.isFinite(n);
+function sanitizeRage(raw) {
+  if (!raw || typeof raw !== "object") return NO_RAGE;
+  const r = raw;
+  const active = !!r.active;
+  return {
+    active,
+    titan: r.titan !== false,
+    ...active && finite2(r.since) ? { since: r.since } : {},
+    ...finite2(r.endedAt) && r.endedAt > 0 ? { endedAt: r.endedAt } : {},
+    ...finite2(r.granted) && r.granted > 0 ? { granted: Math.floor(r.granted) } : {}
+  };
+}
+var nameStarts = (prefix) => (b) => (b.name || "").trim().toLowerCase().startsWith(prefix);
+var GIANT_BARBARIANS = [
+  // O Pathbuilder exporta "Brukuthur, The Barbarian Android".
+  { character: nameStarts("brukuthur"), weapons: ["Greataxe"], energy: "fire" }
+];
+function rageSpec(build) {
+  if (!hasSpecial(build, "Rage")) return null;
+  const con = abilityMod(build.abilities.con);
+  const giant = hasSpecial(build, "Giant Instinct") ? GIANT_BARBARIANS.find((e) => e.character(build)) ?? null : null;
+  const titanDamage = hasSpecial(build, "Greater Weapon Specialization") ? 18 : build.level >= 7 ? 10 : 6;
+  const resist = {};
+  if (giant && hasSpecial(build, "Raging Resistance")) {
+    const value = Math.max(0, 3 + con);
+    resist.bludgeoning = value;
+    resist[giant.energy] = value;
+  }
+  return {
+    tempHp: Math.max(0, build.level + con),
+    damage: 2,
+    titan: giant ? { weapons: giant.weapons, damage: titanDamage } : null,
+    resist,
+    brutality: hasSpecial(build, "Brutality"),
+    quickTempered: hasSpecial(build, "Quick-Tempered")
+  };
+}
+function sanitizeRageSpec(raw) {
+  if (!raw || typeof raw !== "object") return void 0;
+  const r = raw;
+  const int = (v) => typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0;
+  const t = r.titan && typeof r.titan === "object" ? r.titan : null;
+  const resist = r.resist && typeof r.resist === "object" ? Object.entries(r.resist).filter(([, v]) => int(v) > 0).slice(0, 10) : [];
+  return {
+    tempHp: int(r.tempHp),
+    damage: int(r.damage),
+    titan: t ? { weapons: (Array.isArray(t.weapons) ? t.weapons : []).filter((w) => typeof w === "string").slice(0, 10), damage: int(t.damage) } : null,
+    resist: Object.fromEntries(resist.map(([k, v]) => [k, int(v)])),
+    brutality: r.brutality === true,
+    quickTempered: r.quickTempered === true
+  };
+}
+function titanConditions(stored, spec) {
+  return spec?.titan && stored.titan ? { clumsy: 1 } : {};
+}
+function withRageResistance(resistances, spec, raging) {
+  if (!raging || !spec) return resistances;
+  const out = { ...resistances };
+  for (const [type, value] of Object.entries(spec.resist)) out[type] = Math.max(out[type] ?? 0, value);
+  return out;
+}
+var RESIST_LABEL = {
+  bludgeoning: tr("contundente", "bludgeoning"),
+  piercing: tr("perfurante", "piercing"),
+  slashing: tr("cortante", "slashing"),
+  fire: tr("fogo", "fire"),
+  cold: tr("frio", "cold"),
+  electricity: tr("eletricidade", "electricity")
+};
 
 // src/modules/initiative-tracker/encounterReducer.ts
 init_define_import_meta_env();
@@ -3152,7 +3209,8 @@ function advance(state, slices, changes) {
     const after = c.after;
     state.combatants = state.combatants.map((x) => x.id !== c.id || x.kind !== "npc" ? x : {
       ...x,
-      ..."current" in after ? { current: after.current, temp: after.temp } : {}
+      ..."current" in after ? { current: after.current, temp: after.temp } : {},
+      ..."persistent" in after ? { persistent: after.persistent } : {}
     });
   }
 }
@@ -3176,7 +3234,7 @@ function resolveRoll({ roll, encounter, slices: raw, fills = {}, die }) {
     const changes = resolved.entries.flatMap((entry) => {
       const c = entry.view.combatant;
       const slice = c.kind === "pc" ? slices[c.slug] ?? {} : null;
-      return planDamage(entry, slice && { hp: slice.hp, shield: slice.shield, actions: slice.actions }).changes;
+      return planDamage(entry, slice && { hp: slice.hp, shield: slice.shield, actions: slice.actions, persistent: slice.persistent }).changes;
     });
     impacts.push({ key, changes, targets: resolved.lines.map((l) => ({ id: l.id, ...l.degree ? { degree: l.degree } : {}, damage: l.final })) });
     lines.push(...resolved.lines.map((l) => ({ name: l.name, ...l.degree ? { degree: l.degree } : {}, damage: l.final })));

@@ -23,6 +23,7 @@
 // como mudança, porque a versão baixada vira a referência (`lastJson`).
 
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch } from 'react'
+import type { PersistentDamage } from './persistentDamage'
 import type { EncounterAction } from './encounterReducer'
 import type { EncounterState } from './types'
 import { loadEncounterSync, sanitizeEncounter, saveEncounter, saveEncounterSync } from './encounterStorage'
@@ -53,12 +54,23 @@ const canonical = (value: unknown): string => JSON.stringify(value, (_k, v: unkn
         ? Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
         : v)
 
+/** Junção por entrada: vale o que a nuvem mudou desde a base; no resto, o daqui. */
+function mergeById(base: PersistentDamage[] = [], local: PersistentDamage[] = [], cloud: PersistentDamage[] = []): PersistentDamage[] {
+    const find = (list: PersistentDamage[], id: string) => list.find(p => p.id === id)
+    const ids = [...new Set([...local, ...cloud].map(p => p.id))]
+    return ids.flatMap(id => {
+        const [b, l, c] = [find(base, id), find(local, id), find(cloud, id)]
+        const kept = canonical(b ?? null) === canonical(c ?? null) ? l : c
+        return kept ? [kept] : []
+    })
+}
+
 /**
  * O dano que o servidor aplicou sozinho enquanto este aparelho tinha uma edição por subir. Se a nuvem só mudou os PV de
- * monstros desde a base, junta: a edição daqui fica e cada monstro recebe a diferença. `null` = mudou outra coisa.
+ * monstros (e o persistente do crítico) desde a base, junta: a edição daqui fica e cada monstro recebe a diferença. `null` = mudou outra coisa.
  */
 export function mergeCloudDamage(base: EncounterState, local: EncounterState, cloud: EncounterState): EncounterState | null {
-    const bare = (s: EncounterState) => canonical({ ...s, combatants: s.combatants.map(c => c.kind === 'npc' ? { ...c, current: 0, temp: 0 } : c) })
+    const bare = (s: EncounterState) => canonical({ ...s, combatants: s.combatants.map(c => c.kind === 'npc' ? { ...c, current: 0, temp: 0, persistent: [] } : c) })
     if (bare(base) !== bare(cloud)) return null
     const old = new Map(base.combatants.map(c => [c.id, c]))
     const now = new Map(cloud.combatants.map(c => [c.id, c]))
@@ -68,7 +80,8 @@ export function mergeCloudDamage(base: EncounterState, local: EncounterState, cl
         if (c.kind !== 'npc' || from?.kind !== 'npc' || to?.kind !== 'npc') return c
         const current = Math.max(0, Math.min(c.maxHp, c.current + to.current - from.current))
         const temp = Math.max(0, c.temp + to.temp - from.temp)
-        return current === c.current && temp === c.temp ? c : { ...c, current, temp }
+        const persistent = canonical(from.persistent ?? []) === canonical(to.persistent ?? []) ? c.persistent : mergeById(from.persistent, c.persistent, to.persistent)
+        return current === c.current && temp === c.temp && persistent === c.persistent ? c : { ...c, current, temp, persistent }
     }) }
 }
 

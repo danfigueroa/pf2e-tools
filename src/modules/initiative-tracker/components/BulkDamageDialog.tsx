@@ -32,6 +32,8 @@ import { DAMAGE_TYPES, damageTypeLabel } from '../defenses'
 import { chainReach, immediateParts, typedParts, uniformType, type Degree } from '../resolution'
 import { computeDamage, describeDamage, scaleParts, OUTCOME_LABELS, type SaveOutcome } from '../damage'
 import type { CombatantView } from '../types'
+import type { DamageEntry } from '../damagePlan'
+import { critPersistentFor } from '../persistentDamage'
 import { tr } from '../../../i18n'
 
 interface Props {
@@ -44,7 +46,7 @@ interface Props {
      * refaz a conta do bloqueio (`view.blockDamage`) para gastar o escudo junto.
      * `destructive` é o Destructive Block.
      */
-    onApply: (entries: Array<{ view: CombatantView; amount: number; blockFrom?: number; destructive?: boolean }>,
+    onApply: (entries: DamageEntry[],
         /** Todos os alvos, inclusive os que não tomaram dano: o grau e o dano aplicado, para o resultado público. */
         summary: Array<{ id: string; degree?: Degree; damage: number }>) => void
 }
@@ -101,6 +103,8 @@ export const BulkDamageDialog = ({ open, onClose, targets: chosen, onApply, prop
         const timer = window.setInterval(read, 3000)
         return () => { cancelled = true; stop(); window.clearInterval(timer) }
     }, [open, askKey, waiting])
+    /** Persistente do crítico que o mestre tirou de um alvo (`alvo/posição`). */
+    const [cleared, setCleared] = useState<Record<string, boolean>>({})
     const [destroys, setDestroys] = useState<Record<string, boolean>>({})
 
     const parts = [{ amount, type }, ...extra].map(p => ({ type: p.type, amount: parseInt(p.amount, 10) }))
@@ -140,7 +144,9 @@ export const BulkDamageDialog = ({ open, onClose, targets: chosen, onApply, prop
         const needsDecision = checks.attack && blockable && view.shield?.canBlock
             && breakdown.afterMultiplier > 0 && breakdown.final + breakdown.blocked > 0
             && blocks[view.combatant.id] === undefined
-        return { view, outcome, breakdown, blocking, destructive, result, needsDecision, blockable }
+        const lasting = checks.attack && result?.degree === 'critSuccess' && breakdown.final > 0
+            ? critPersistentFor(proposal?.damage?.crit?.persistent, view) : []
+        return { view, outcome, breakdown, blocking, destructive, result, needsDecision, blockable, lasting }
     })
     // Depois de um sucesso crítico a cadeia acaba: os seguintes não rolam, não sofrem dano nem entram no resultado.
     const rows = jumps ? all.slice(0, chainReach(all.map(r => r.result?.degree))) : all
@@ -161,6 +167,7 @@ export const BulkDamageDialog = ({ open, onClose, targets: chosen, onApply, prop
         setBlocks({})
         setAsked({})
         setDestroys({})
+        setCleared({})
     }
 
     const handleApply = () => {
@@ -170,6 +177,7 @@ export const BulkDamageDialog = ({ open, onClose, targets: chosen, onApply, prop
             amount: r.breakdown.final,
             blockFrom: r.blocking ? r.breakdown.final + r.breakdown.blocked : undefined,
             destructive: r.destructive,
+            persistent: r.lasting.filter((_, i) => !cleared[`${r.view.combatant.id}/${i}`]),
         })), rows.map(r => ({ id: r.view.combatant.id, degree: r.result?.degree, damage: r.breakdown.final })))
         reset()
         onClose()
@@ -244,7 +252,7 @@ export const BulkDamageDialog = ({ open, onClose, targets: chosen, onApply, prop
                 <Divider sx={{ my: 1.5 }} />
 
                 <Stack spacing={1}>
-                    {rows.map(({ view, outcome, breakdown, blocking, destructive, result, needsDecision, blockable }) => (
+                    {rows.map(({ view, outcome, breakdown, blocking, destructive, result, needsDecision, blockable, lasting }) => (
                         <Box
                             key={view.combatant.id}
                             sx={{
@@ -365,6 +373,16 @@ export const BulkDamageDialog = ({ open, onClose, targets: chosen, onApply, prop
                                 </Tooltip>
                             )}
 
+                            {lasting.length > 0 && <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, my: 0.75 }}
+                                role="group" aria-label={tr('Dano persistente do crítico neste alvo', 'Persistent damage from the critical hit on this target')}>
+                                {lasting.map((p, i) => {
+                                    const key = `${view.combatant.id}/${i}`
+                                    const on = !cleared[key]
+                                    return <Chip key={key} size="small" aria-pressed={on} color={on ? 'primary' : 'default'} variant={on ? 'filled' : 'outlined'}
+                                        label={tr(`${p.formula} ${damageTypeLabel(p.type).toLowerCase()} persistente`, `${p.formula} persistent ${damageTypeLabel(p.type).toLowerCase()}`)}
+                                        sx={{ minHeight: 32 }} onClick={() => setCleared(prev => ({ ...prev, [key]: on }))} />
+                                })}
+                            </Box>}
                             {valid && (result?.ready ?? true) && (
                                 <Typography variant="caption" sx={{ color: ink.secondary, display: 'block', mt: 0.5 }}>
                                     {describeDamage(breakdown, typeLabel)}

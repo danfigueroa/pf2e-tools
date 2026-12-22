@@ -274,6 +274,20 @@ try {
         expect('ninguém é chamado a rolar de novo', (await saves('b', { combatSaves: slugs.b })).filter((x) => x.roll_id === burst.id && !x.response).length, 0)
         expect('mestre desfaz a área', (await post('gm', { action: 'combat-undo', key: burst.id })).body.result?.status, 'applied')
         expect('PV do monstro voltam', await ogreHp(), 24)
+        // Persistente do crítico: na mesma transação do dano, no monstro e na personagem, e sai no desfazer.
+        const ogrePersistent = async () => ((await row()).state.combatants.find((c) => c.id === 'ogro').persistent ?? []).map((p) => `${p.formula} ${p.type}`)
+        const biaPersistent = async () => (await must(db.from('character_state').select('data').eq('mesa', MESA).eq('slug', slugs.b).eq('field', 'persistent').maybeSingle()))?.data?.map((p) => `${p.formula} ${p.type}`)
+        const blaze = (target) => { const r = swing(20, 7); r.damage.crit.persistent = [{ formula: '1d10', type: 'fire', source: 'Flaming' }]; r.targeting.ids = [target]; return r }
+        const [onOgre, onBia] = [blaze('ogro'), blaze('pb')]
+        expect('crítico com Flaming', [(await verdictOf(onOgre)).lines[0].degree, (await verdictOf(onBia)).lines[0].degree], ['critSuccess', 'critSuccess'])
+        expect('persistente nos dois alvos', [await ogrePersistent(), await biaPersistent()], [['1d10 fire'], ['1d10 fire']])
+        for (const r of [onBia, onOgre]) expect('mestre desfaz o crítico', (await post('gm', { action: 'combat-undo', key: r.id })).body.result?.status, 'applied')
+        expect('o persistente sai com o dano', [await ogrePersistent(), await biaPersistent(), await ogreHp()], [[], [], 24])
+        const reviewed = { kind: 'npc', id: 'ogro', before: { persistent: [] }, after: { persistent: [{ id: 'x', formula: '1d6', type: 'bleed', dc: 15, checkDue: false }] } }
+        keys.push(`${onOgre.id}r`)
+        expect('persistente que não é lista é recusado', (await post('gm', { action: 'combat-apply', key: `${onOgre.id}r`, map: mapId, changes: [{ ...reviewed, after: { persistent: {} } }] })).body.result?.status, 'invalid')
+        expect('mestre aplica pela revisão', (await post('gm', { action: 'combat-apply', key: `${onOgre.id}r`, map: mapId, changes: [reviewed] })).body.result?.status, 'applied')
+        expect('e fica no monstro', await ogrePersistent(), ['1d6 bleed'])
         // Dois ao mesmo tempo: o segundo relê e soma, nenhum se perde.
         await Promise.all([swing(10, 7), swing(11, 7), swing(12, 6)].map(verdictOf))
         expect('três golpes simultâneos somam', await ogreHp(), 9)

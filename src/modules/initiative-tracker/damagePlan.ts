@@ -1,6 +1,8 @@
 import type { CombatChange } from '../../services/combatApply'
 import { sanitizeActions, spendBlockReaction } from '../character-viewer/actions'
 import { isBroken, shieldBlock, type BlockResult } from '../character-viewer/shield'
+import type { CritPersistent } from '../../dice/tableRoll'
+import { mergePersistent, type PersistentDamage } from './persistentDamage'
 import type { CombatantView } from './types'
 
 // O "antes" e o "depois" de um dano confirmado na revisão, sem gravar nada (etapa 6).
@@ -10,10 +12,12 @@ import type { CombatantView } from './types'
 
 export interface DamageEntry { view: CombatantView; amount: number; blockFrom?: number; destructive?: boolean
     /** PV devolvidos no lugar do dano (`amount` 0), já com o teto dos PV máximos. */
-    heal?: number }
+    heal?: number
+    /** Persistente do crítico, já sem o que o alvo ignora. Só pega se algum dano chegar a ele. */
+    persistent?: CritPersistent[] }
 
 /** Fatias do personagem como estão gravadas (cruas): o banco as compara com o "antes". */
-export interface PcStored { hp: unknown; shield: unknown; actions: unknown }
+export interface PcStored { hp: unknown; shield: unknown; actions: unknown; persistent?: unknown }
 
 export interface PlannedDamage {
     changes: CombatChange[]
@@ -24,6 +28,7 @@ export interface PlannedDamage {
     downed: boolean
     /** Volta local imediata (o banco já guarda o inverso para o desfazer entre aparelhos). */
     lost: number
+    persistent: { before: PersistentDamage[]; after: PersistentDamage[] } | null
 }
 
 const nullable = (v: unknown) => (v === undefined ? null : v)
@@ -45,6 +50,10 @@ export function planDamage(entry: DamageEntry, pc: PcStored | null): PlannedDama
         : Math.max(0, view.current - (dmg - absorbed))
     const temp = view.temp - absorbed
     const downed = view.current > 0 && current === 0
+    // "If an effect negates the initial damage, it also negates the persistent damage" (Player Core pg. 445). Monstro que caiu
+    // não precisa dele; personagem a 0 PV sofre, e Morrendo sobe.
+    const lasting = entry.persistent?.length && dmg > 0 && (combatant.kind === 'pc' || current > 0) ? mergePersistent(view.persistent, entry.persistent) : view.persistent
+    const persistent = lasting === view.persistent ? null : { before: view.persistent, after: lasting }
     const changes: CombatChange[] = []
 
     if (combatant.kind === 'npc') {
@@ -58,12 +67,17 @@ export function planDamage(entry: DamageEntry, pc: PcStored | null): PlannedDama
             Object.assign(before, { shieldHp: combatant.shield.hp, shieldRaised: combatant.shield.raised, blockSpent: nullable(combatant.blockSpent) })
             Object.assign(after, { shieldHp: block.hpAfter, shieldRaised: !isBroken(block.hpAfter, shield!.stats), blockSpent: true })
         }
+        if (persistent) { before.persistent = persistent.before; after.persistent = persistent.after }
         if (Object.keys(after).length) changes.push({ kind: 'npc', id: combatant.id, before, after })
     } else if (pc) {
         const slug = combatant.slug
         if (current !== view.current || temp !== view.temp) {
             changes.push({ kind: 'pc', slug, field: 'hp', before: nullable(pc.hp), after: { current, temp },
                 ...(pc.hp == null ? { restore: { current: view.current, temp: view.temp } } : {}) })
+        }
+        if (persistent) {
+            changes.push({ kind: 'pc', slug, field: 'persistent', before: nullable(pc.persistent), after: persistent.after,
+                ...(pc.persistent == null ? { restore: [] } : {}) })
         }
         if (block) {
             changes.push({ kind: 'pc', slug, field: 'shield', before: nullable(pc.shield),
@@ -74,7 +88,7 @@ export function planDamage(entry: DamageEntry, pc: PcStored | null): PlannedDama
                 ...(pc.actions == null ? { restore: sanitizeActions(pc.actions) } : {}) })
         }
     }
-    return { changes, toCreature: dmg, block, downed, lost: view.current - current }
+    return { changes, toCreature: dmg, block, downed, lost: view.current - current, persistent }
 }
 
 /** Chave da aplicação: o id da rolagem (ou do raio). Só caracteres que o banco aceita. */

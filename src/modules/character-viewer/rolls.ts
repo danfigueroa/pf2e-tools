@@ -16,7 +16,7 @@ import type { DescriptionRequest } from './components/DescriptionContent'
 import type { TableShare } from '../../services/tableShare'
 import { rollDie, rollGroups, type DiceExpr, type RolledExpr } from '../../dice/roll'
 import { addCritMath, newRollId, type RolledPart, type TableRoll } from '../../dice/tableRoll'
-import { rollStrikeDamage, type Strike, type StrikePlan } from './strikes'
+import { rollStrikeDamage, type DamageRoll, type Strike, type StrikePlan } from './strikes'
 import { componentLabel, type ScaledComponent } from './heightening'
 import { DEGREE_LABEL, GODLESS_HEALING_BONUS, treatWoundsOutcome, type Degree, type TreatVariant, type TreatWoundsOption } from './treatWounds'
 import { tr } from '../../i18n'
@@ -190,8 +190,8 @@ export function scrapShotRoll(who: RollerIdentity, title: string, attackParts: C
  * dado do grupo Pick). Efeito
  * de crítico com dano de outro tipo não tem parcela onde entrar: aí vai só o total, e o mestre confere.
  */
-function strikeCrit(plan: StrikePlan, parts: RolledPart[], crit: { total: number; note: string }): NonNullable<NonNullable<TableRoll['damage']>['crit']> {
-    const base = { total: crit.total, note: crit.note }
+function strikeCrit(plan: StrikePlan, parts: RolledPart[], crit: DamageRoll['crit']): NonNullable<NonNullable<TableRoll['damage']>['crit']> {
+    const base = { total: crit.total, note: crit.note, ...(crit.persistent.length ? { persistent: crit.persistent } : {}) }
     if (plan.critEffects.some((c) => c.source !== 'spec' && c.damage && !c.damage.persistent && c.damage.to !== 'armor')) return base
     const share = parts.map((p, i) => (i === 0 || p.persistent ? 0 : 2 * p.total))
     share[0] = crit.total - share.reduce((s, n) => s + n, 0)
@@ -293,6 +293,7 @@ export function withSimplePoison(roll: TableRoll, dice: { count: number; faces: 
     const dmg = roll.damage
     const parts = fitParts([...dmg.parts, toPart(label, rolled)])
     const share = dmg.crit?.parts && parts.length === dmg.parts.length + 1 ? { parts: [...dmg.crit.parts, rolled.total] } : {}
+    const lasting = dmg.crit?.persistent ? { persistent: dmg.crit.persistent } : {}
     return {
         ...roll,
         damage: {
@@ -300,7 +301,7 @@ export function withSimplePoison(roll: TableRoll, dice: { count: number; faces: 
             parts,
             total: dmg.total + rolled.total,
             ...(dmg.crit
-                ? { crit: { ...share, total: dmg.crit.total + rolled.total, note: addCritMath(dmg.crit.note, tr(` + veneno ${rolled.total} (não dobra) = ${dmg.crit.total + rolled.total}`, ` + poison ${rolled.total} (not doubled) = ${dmg.crit.total + rolled.total}`)) } }
+                ? { crit: { ...lasting, ...share, total: dmg.crit.total + rolled.total, note: addCritMath(dmg.crit.note, tr(` + veneno ${rolled.total} (não dobra) = ${dmg.crit.total + rolled.total}`, ` + poison ${rolled.total} (not doubled) = ${dmg.crit.total + rolled.total}`)) } }
                 : {}),
         },
     }
@@ -347,6 +348,7 @@ export function spellstrikeRoll(
         const share = dmg.crit.parts && separate
             ? { parts: [...dmg.crit.parts, ...parts.map((p) => (p.persistent ? 0 : (spell.usesAttack ? 2 : 1) * p.total))] } : {}
         dmg.crit = {
+            ...(dmg.crit.persistent ? { persistent: dmg.crit.persistent } : {}),
             ...share,
             total: dmg.crit.total + extra,
             note: addCritMath(dmg.crit.note, tr(` + magia ${spell.usesAttack ? `2 × ${spellTotal}` : spellTotal} = ${dmg.crit.total + extra}`, ` + spell ${spell.usesAttack ? `2 × ${spellTotal}` : spellTotal} = ${dmg.crit.total + extra}`)),
