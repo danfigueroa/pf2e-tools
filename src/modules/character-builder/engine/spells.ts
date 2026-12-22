@@ -361,6 +361,19 @@ const PATRON_SPELLS: Record<string, number[]> = {
     'patron-25': [1675], 'patron-26': [1470], 'patron-27': [1975], 'patron-28': [1626], 'patron-29': [1470],
 }
 
+/**
+ * Talentos que somam vaga à tabela da própria classe, pelo id da AON (legado / Remaster): `[rank, vagas]`. No espontâneo os
+ * dois truques entram no repertório; o espaço de 10º a mais não muda o repertório.
+ */
+const FEAT_SLOTS: Record<string, [number, number]> = {
+    // Cantrip Expansion (Player Core pg. 101): "You can prepare two additional cantrips each day" ou "Add two additional cantrips".
+    'feat-183': [0, 2], 'feat-4580': [0, 2],
+    // "You gain an additional 10th-rank spell slot": Perfect Encore (Player Core pg. 107), Maker of Miracles (pg. 121),
+    // Hierophant's Power (pg. 135), Patron's Truth (pg. 191), Archwizard's Might (pg. 205), Oracular Providence e Bloodline
+    // Perfection (Player Core 2 pp. 143 e 157), Mind over Matter (Dark Archive Remastered pg. 29), Mortem Ultimatum (Impossible Magic pg. 41).
+    ...Object.fromEntries([212, 4638, 309, 4706, 353, 4765, 1591, 5022, 662, 5053, 1510, 6087, 631, 6125, 3695, 8349, 9165].map((n) => [`feat-${n}`, [10, 1]])),
+}
+
 export function compileCasters(state: BuildState, cls: RuleEntry | undefined, ctx: {
     level: number
     keyAttribute: AttributeKey | null
@@ -512,6 +525,12 @@ export function compileCasters(state: BuildState, cls: RuleEntry | undefined, ct
         }
     }
     if (restricted) for (const [r, count] of restricted.perDay.entries()) perDay[r] += count
+    for (const id of new Set((ctx.taken ?? []).map((e) => e.aon?.id ?? ''))) {
+        const [rank, extra] = FEAT_SLOTS[id] ?? []
+        if (rank === undefined || !extra || !perDay[rank]) continue
+        perDay[rank] += extra
+        if (rank === 0 && known?.perRank) known.perRank[0] += extra
+    }
     const bonus = state.spellcasting?.class?.bonusSlots ?? {}
     for (const [rank, extra] of Object.entries(bonus)) perDay[Number(rank)] = (perDay[Number(rank)] ?? 0) + extra
     const prof = ctx.spellRank > 0 ? ctx.level + 2 * ctx.spellRank : 0
