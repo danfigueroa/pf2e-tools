@@ -92,6 +92,8 @@ Scripts de manutenção, à mão: `fetch-creature-tables.mjs` (confira o diff!),
 (confira o diff), `fetch-save-upgrades.mjs` (Evasion e afins, da base de regras; confira o diff), `build-spell-names-pt.mjs [--items] [--spool <pasta>]`, `warm-catalog-descriptions.mjs [--coverage] [--spool <pasta>]`, `translation-spool.mjs split|status <pasta>`, `check-i18n.mjs --ui`
 (rótulos de uma palavra, barulhento).
 
+Roteiros prontos em `.claude/skills/` (o Codex os lê por `.agents/skills`): `publicar`, `conferir-tela`, `nova-migration`.
+
 ## Regras globais
 
 1. **Texto de tela = `tr('português', 'English')`** (`src/i18n/index.ts`), os dois lados obrigatórios. O lado português é
@@ -206,8 +208,8 @@ publicam por cima, restauram e escrevem o estado do personagem; ler é de qualqu
   formulário com o foco dentro). Delta flutuante fica dentro do cartão (`Card` tem `overflow: hidden`) e é `aria-hidden`.
 - Campo de texto longo editado por digitação: **não controlado** (`defaultValue` + ref). Controlado, o textarea do MUI entra
   em laço de remedida ("Maximum update depth exceeded").
-- Conferir no navegador: o Chrome headless do macOS não desce de 500px — carregue a página num `<iframe>` da largura certa,
-  servido pelo Vite. Sem login: `VITE_SUPABASE_URL= VITE_SUPABASE_PUBLISHABLE_KEY= npx vite` (modo local), com `AUTH_REQUIRED=0 npm run dev:api`.
+- Conferir no navegador: `scripts/shot.mjs` (skill `conferir-tela`) fotografa em 320 e 1440 px, sem login e sem gravar na mesa.
+  À mão, sem login: `VITE_SUPABASE_URL= VITE_SUPABASE_PUBLISHABLE_KEY= npx vite`, com `AUTH_REQUIRED=0 npm run dev:api`.
 
 ## Marca
 
