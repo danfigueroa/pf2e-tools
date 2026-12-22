@@ -34,3 +34,12 @@ que se repete vira skill.
 - O bloqueio do `.env` pega Read, `cat` e `head`. `node --env-file=.env` e `source .env` continuam funcionando, porque os
   scripts precisam deles.
 - Cada recusa foi testada com um commit ruim de propósito. Conferir à mão: `node scripts/check-push.mjs [commit]`.
+
+### 3. Roteiros que se repetiam viraram skills (`1d19fd02`, `e8f5eaf9`)
+
+- `/publicar`: conferir, dividir em commits, registrar, push e esperar o deploy.
+- `/conferir-tela`: usa o novo `scripts/shot.mjs`, no lugar do script de navegador que cada sessão reescrevia.
+- `/nova-migration`: criar, testar com rollback, aplicar e conferir; para e pergunta se houver perda de dados.
+- O Claude também as aciona sozinho quando o pedido casa com a descrição. Moram em `.claude/skills/`; `.agents/skills` é um
+  atalho para o Codex (não testado lá).
+- Testado: ficha do Loki em 320 e 1440 px, escuro, com clique em aba e com clique inexistente (falha, como deve).
