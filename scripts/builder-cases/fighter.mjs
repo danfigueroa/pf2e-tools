@@ -87,6 +87,47 @@ export default [
         },
     },
     {
+        name: 'Combat Flexibility só aceita talento de Fighter até o 8º; Improved, até o 14º',
+        source: 'Player Core pg. 136 (Combat Flexibility, Improved Flexibility)',
+        async run(lab) {
+            const { assert, full, choose, find } = lab
+            const { state, compiled } = full.levels[15]
+            assert.deepEqual(compiled.featSlots.filter((s) => s.key.startsWith('flexibility')).map((s) => [s.level, s.maxLevel, s.trait]), [[9, 8, 'fighter'], [15, 14, 'fighter']])
+            const wrong = (await choose(state, { 'flexibility-feat-9': { id: (await find('feats/archetype/archer', 'Archer Dedication')).id } })).compiled
+            assert.ok(wrong.warnings.some((w) => w.code === 'WRONG_SLOT' && w.ref === 'flexibility-feat-9'), 'dedicação aceita como talento de Fighter')
+            const high = (await choose(state, { 'flexibility-feat-9': await feat(lab, 'Certain Strike') })).compiled
+            assert.ok(high.warnings.some((w) => w.code === 'LEVEL_TOO_LOW' && w.ref === 'flexibility-feat-9'), 'talento de 10º na vaga de 8º')
+        },
+    },
+    {
+        name: 'Combat Flexibility se escolhe a cada dia: vale o pré-requisito que o personagem tem hoje, e o primeiro talento serve ao segundo',
+        source: 'Player Core pg. 136 (Combat Flexibility, Improved Flexibility)',
+        async run(lab) {
+            const { assert, full, choose, find } = lab
+            const riposte = await find(FEATS, 'Dueling Riposte')
+            const parry = await feat(lab, 'Dueling Parry (Fighter)')
+            const later = (await choose(full.levels[12].state, { 'class-feat-10': parry, 'flexibility-feat-9': { id: riposte.id } })).compiled
+            assert.equal(failed(later, 'flexibility-feat-9'), 'ok', 'Dueling Parry do 10º não contou')
+            const open = (await choose(full.levels[12].state, { 'class-feat-10': parry })).compiled
+            assert.equal(open.featEligibility('flexibility-feat-9', 9, riposte).result, 'ok', 'o seletor reprova')
+            assert.equal(failed((await choose(full.levels[12].state, { 'flexibility-feat-9': { id: riposte.id } })).compiled, 'flexibility-feat-9'), 'fail', 'sem Dueling Parry tem de reprovar')
+            const both = (await choose(full.levels[15].state, { 'flexibility-feat-9': parry, 'flexibility-feat-15': { id: riposte.id } })).compiled
+            assert.equal(failed(both, 'flexibility-feat-15'), 'ok', 'o primeiro talento não serviu ao segundo')
+        },
+    },
+    {
+        name: 'Ultimate Flexibility abre a terceira vaga, até o 18º',
+        source: 'Player Core pg. 151 (Ultimate Flexibility)',
+        async run(lab) {
+            const { assert, full, choose } = lab
+            const state = full.levels[20].state
+            assert.ok(!(await choose(state, { 'class-feat-20': await feat(lab, 'Boundless Reprisals') })).compiled.featSlots.some((s) => s.key === 'flexibility-feat-20'), 'vaga sem o talento')
+            const r = await choose(state, { 'class-feat-20': await feat(lab, 'Ultimate Flexibility'), 'flexibility-feat-20': await feat(lab, 'Savage Critical') })
+            assert.equal(r.compiled.featSlots.find((s) => s.key === 'flexibility-feat-20')?.maxLevel, 18)
+            assert.ok(r.sheet.build.feats.some((f) => f[0] === 'Savage Critical'), 'o terceiro talento não chegou à ficha')
+        },
+    },
+    {
         name: 'Master of Many Styles cobra do Fighter só a Opening Stance',
         source: 'Player Core pg. 150 (Master of Many Styles)',
         async run(lab) {

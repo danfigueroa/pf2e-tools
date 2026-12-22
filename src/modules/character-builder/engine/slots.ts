@@ -40,12 +40,26 @@ export function fitsSlotTraits(feat: RuleEntry, slot: Pick<FeatSlot, 'trait' | '
 
 /**
  * Características que abrem slot de talento (Player Core pg. 136): Combat Flexibility, no 9º, um talento de Fighter de
- * 8º nível ou menor; Improved Flexibility, no 15º, mais um de até 14º. O Pathbuilder também os trata como slots.
+ * 8º nível ou menor; Improved Flexibility, no 15º, mais um de até 14º. "Fighter feat": talento de arquétipo não cabe.
  */
-const FEATURE_SLOTS: { name: RegExp; kind: FeatKind; maxLevel: number; key: string }[] = [
-    { name: /^combat flexibility$/i, kind: 'class', maxLevel: 8, key: 'flexibility' },
-    { name: /^improved flexibility$/i, kind: 'class', maxLevel: 14, key: 'flexibility' },
+const FEATURE_SLOTS: { name: RegExp; kind: FeatKind; maxLevel: number; key: string; trait: string }[] = [
+    { name: /^combat flexibility$/i, kind: 'class', maxLevel: 8, key: 'flexibility', trait: 'fighter' },
+    { name: /^improved flexibility$/i, kind: 'class', maxLevel: 14, key: 'flexibility', trait: 'fighter' },
 ]
+
+/**
+ * Ultimate Flexibility (Player Core pg. 151; a primeira versão, Pathfinder #150 pg. 77): "you gain three fighter feats
+ * instead of two", o terceiro de até 18º nível. A vaga só existe com o talento escolhido.
+ */
+const ULTIMATE_FLEXIBILITY = new Set(['feat:feat-4858', 'feat:feat-1732', 'feat:feat-1171'])
+export function flexibilitySlots(choices: BuildState['choices']): FeatSlot[] {
+    const pick = choices['class-feat-20']
+    return pick && 'id' in pick && ULTIMATE_FLEXIBILITY.has(pick.id)
+        ? [{ key: 'flexibility-feat-20', kind: 'class', level: 20, maxLevel: 18, trait: 'fighter', label: 'Ultimate Flexibility' }] : []
+}
+
+/** Talento trocado nas preparações diárias (Combat Flexibility): os pré-requisitos valem no nível de hoje, não no da vaga. */
+export const isDailySlot = (key: string): boolean => /^flexibility-feat-\d+$/.test(key)
 
 export interface VariantFlags {
     freeArchetype: boolean
@@ -96,14 +110,15 @@ export function featSlots(cls: RuleEntry | undefined, flags: VariantFlags, extra
     }
     for (const feature of cls?.class?.features ?? []) {
         const spec = FEATURE_SLOTS.find((f) => f.name.test(feature.name))
-        if (spec) slots.push({ key: `${spec.key}-feat-${feature.level}`, kind: spec.kind, level: feature.level, maxLevel: spec.maxLevel, label: feature.name })
+        if (spec) slots.push({ key: `${spec.key}-feat-${feature.level}`, kind: spec.kind, level: feature.level, maxLevel: spec.maxLevel, trait: spec.trait, label: feature.name })
     }
     if (flags.freeArchetype) add('archetype', EVEN)
     if (flags.mythic) add('mythic', EVEN)
     // Paragon: completa os de ancestralidade até "dois no 1º e um em cada ímpar".
     if (flags.ancestralParagon) add('paragon', [1, ...ODD.filter((l) => l > 1 && !ancestryLevels.includes(l))])
     const order: FeatKind[] = ['ancestry', 'paragon', 'class', 'archetype', 'skill', 'general', 'mythic']
-    return slots.sort((a, b) => a.level - b.level || order.indexOf(a.kind) - order.indexOf(b.kind))
+    return slots.sort((a, b) => a.level - b.level || order.indexOf(a.kind) - order.indexOf(b.kind)
+        || Number(isDailySlot(a.key)) - Number(isDailySlot(b.key)))
 }
 
 /** O talento serve para o slot? (pelos traços; o motor avisa, não trava). */

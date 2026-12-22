@@ -17,7 +17,7 @@ import type { BuildState } from '../types'
 import type { RuleEntry } from '../rules/types'
 import { evaluatePrereqs, type PrereqContext, type PrereqPart } from './prereqs'
 import { featOptions } from './featureChoices'
-import { fitsSlot, fitsSlotTraits, type FeatKind, type FeatSlot } from './slots'
+import { fitsSlot, fitsSlotTraits, isDailySlot, type FeatKind, type FeatSlot } from './slots'
 import { effectMessage, silentEffect } from './warnText'
 import { SKILL_KEYS, type Rank, type RulesIndex, type SkillKey, type Warning } from './types'
 
@@ -379,12 +379,12 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
                     if (spec.config === 'skills') {
                         child.kind = 'skill'
                         child.options = SKILL_KEYS.map((s) => ({ value: s, label: s }))
-                    } else if (Array.isArray(spec.filter)) {
-                        child.kind = 'feat'
-                        child.filter = parseFilter(spec.filter)
                     } else if (spec.config === 'weaponGroups') {
                         child.weaponGroups = true
                         child.options = WEAPON_GROUPS.map((g) => ({ value: g, label: g.charAt(0).toUpperCase() + g.slice(1) }))
+                    } else if (Array.isArray(spec.filter)) {
+                        child.kind = 'feat'
+                        child.filter = parseFilter(spec.filter)
                     } else continue
                 } else continue
                 // Ficha antiga com uma magia no lugar do talento (o seletor de Natural Ambition a oferecia): a vaga reabre.
@@ -495,7 +495,9 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
             warnings.push({ code: 'LEVEL_TOO_LOW', level: 'warn', ref: slot.key, message: tr(`${entry.name} é de nível ${entry.level}, acima do limite do slot (${cap}).`, `${entry.name} is level ${entry.level}, above the slot limit (${cap}).`) })
         }
         if (!fitsSlot(entry, slot.kind, { className: ctx.className, ancestryTraits: ctx.ancestryTraits }) || !fitsSlotTraits(entry, slot)) {
-            warnings.push({ code: 'WRONG_SLOT', level: 'warn', ref: slot.key, message: tr(`${entry.name} não é ${slot.label.toLowerCase()}.`, `${entry.name} is not a ${slot.label.toLowerCase()}.`) })
+            warnings.push({ code: 'WRONG_SLOT', level: 'warn', ref: slot.key, message: isDailySlot(slot.key)
+                ? tr(`${entry.name} não é talento de Fighter e não cabe em ${slot.label}.`, `${entry.name} is not a fighter feat and doesn't fit ${slot.label}.`)
+                : tr(`${entry.name} não é ${slot.label.toLowerCase()}.`, `${entry.name} is not a ${slot.label.toLowerCase()}.`) })
         }
         const before = seen.get(entry.id)
         if (before && !REPEATABLE_FEATS.has(entry.name.toLowerCase()) && !/\b(special|more than once|multiple times)\b/i.test(entry.summary ?? '')) {
@@ -702,6 +704,17 @@ export function featHistory(taken: TakenFeat[], children: ChildSlot[], state: Bu
         return visit({ ...previous }, new Map())
     }
 
+    const warnPrereq = (feat: TakenFeat) => {
+        for (const part of feat.prereq.parts) {
+            if (part.result === 'fail') warnings.push({
+                code: part.code ?? 'PREREQ_FAIL', level: 'warn', ref: feat.slot,
+                message: `${feat.entry.name}: ${part.reason ?? part.text}`,
+            })
+            else if (part.result === 'unknown') warnings.push({ code: part.code ?? 'PREREQ_UNKNOWN', level: 'info', ref: feat.slot, message: part.code ? `${feat.entry.name}: ${part.text}`
+                : tr(`${feat.entry.name}: confira o pré-requisito "${part.text}".`, `${feat.entry.name}: check the prerequisite "${part.text}".`) })
+        }
+    }
+    const daily: TakenFeat[] = []
     for (const [level, group] of [...byLevel].sort(([a], [b]) => a - b)) {
         earlier.set(level, accepted)
         const next = resolve(level, accepted)
@@ -709,15 +722,18 @@ export function featHistory(taken: TakenFeat[], children: ChildSlot[], state: Bu
         for (const feat of group) {
             const result = next.results.get(feat.slot)
             if (result) feat.prereq = result
-            for (const part of feat.prereq.parts) {
-                if (part.result === 'fail') warnings.push({
-                    code: part.code ?? 'PREREQ_FAIL', level: 'warn', ref: feat.slot,
-                    message: `${feat.entry.name}: ${part.reason ?? part.text}`,
-                })
-                else if (part.result === 'unknown') warnings.push({ code: part.code ?? 'PREREQ_UNKNOWN', level: 'info', ref: feat.slot, message: part.code ? `${feat.entry.name}: ${part.text}`
-                    : tr(`${feat.entry.name}: confira o pré-requisito "${part.text}".`, `${feat.entry.name}: check the prerequisite "${part.text}".`) })
-            }
+            if (isDailySlot(feat.slot) && feat.prereq.result === 'fail') { daily.push(feat); continue }
+            warnPrereq(feat)
         }
+    }
+    // Combat Flexibility escolhe de novo a cada dia: o que falhava no nível da vaga vale se o personagem de hoje cumpre.
+    for (const feat of daily) {
+        const today = acquisition(feat.entry, snapshot({ ...state, choices: accepted }), bypass.has(feat.slot), family)
+        if (today.result !== 'fail') {
+            feat.prereq = today
+            if (!invalid.has(feat.slot)) accepted = { ...accepted, [feat.slot]: state.choices[feat.slot] }
+        }
+        warnPrereq(feat)
     }
 
     const picker = new Map<number, Map<string, FeatSnapshot>>()
@@ -733,7 +749,17 @@ export function featHistory(taken: TakenFeat[], children: ChildSlot[], state: Bu
             context = resolve(level, next, slot).read()
             at.set(slot, context)
         }
-        return acquisition(entry, context, bypass.has(slot), family)
+        const result = acquisition(entry, context, bypass.has(slot), family)
+        if (result.result !== 'fail' || !isDailySlot(slot)) return result
+        const key = `${slot}@today`
+        let today = at.get(key)
+        if (!today) {
+            const others = { ...accepted }
+            delete others[slot]
+            today = snapshot({ ...state, choices: others })
+            at.set(key, today)
+        }
+        return acquisition(entry, today, bypass.has(slot), family)
     }
 }
 

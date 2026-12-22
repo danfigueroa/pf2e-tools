@@ -31,7 +31,7 @@ import { armorClass, BULK_LIMIT_BONUS, compileEquipment, GROUP_FEATURES } from '
 import { relinkCustomFeats, withCustom } from './custom'
 import { allowsBook } from '../mesaRules'
 import { abpAt, abpSkillBonus } from './abp'
-import { featSlots, variantFlags } from './slots'
+import { featSlots, flexibilitySlots, variantFlags } from './slots'
 import { effectMessage, orphanMessage, silentEffect } from './warnText'
 import { grantInventoryKey, itemMatches, itemSlug } from './itemPredicate'
 import { DIVINE_ACCESS, DIVINE_ACCESS_SPELLS, divineAccessChoices, elementSlots, FEATURE_EFFECTS, featureChoices as featureChoicesOf, featureFeatSlots } from './featureChoices'
@@ -615,7 +615,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             `${name} (${source}) está ligada, mas o Criador não a calcula: os números saem sem ela.`,
             `${name} (${source}) is on, but the Builder doesn't calculate it: numbers come out without it.`) })
     }
-    const slots = featSlots(cls, flags, featureFeatSlots(featureCtx))
+    const slots = featSlots(cls, flags, [...featureFeatSlots(featureCtx), ...(cls?.name === 'Fighter' ? flexibilitySlots(state.choices) : [])])
     const dedicationSlot = slots.find((s) => s.key === 'class-feat-2')
     if (dedicationSlot && spec) {
         dedicationSlot.requiredFeat = spec.dedication
