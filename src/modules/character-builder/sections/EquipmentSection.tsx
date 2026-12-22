@@ -174,7 +174,7 @@ export function EquipmentSection({ state, update, compiled, canEdit, mesaRules, 
         </Gauge>
         <Gauge icon={ICON_PATH.invested} label={tr('Investidos', 'Invested')} tone={investTone} value={String(eq.invested)} small={`/ ${eq.investedMax}`}
           foot={investedNames.length ? investedNames.join(', ') : tr('nenhum item investido', 'no invested item')}>
-          <InvestPips used={eq.invested} />
+          <InvestPips used={eq.invested} max={eq.investedMax} />
         </Gauge>
       </Box>
 
