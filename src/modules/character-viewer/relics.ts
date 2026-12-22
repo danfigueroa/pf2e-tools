@@ -121,6 +121,8 @@ export interface RelicEntry {
     on?: RelicBase
     aspects?: string[]
     description?: string
+    /** Runas gravadas por crafting que o export não listou (só o dano veio): sem o nome, o efeito de crítico não sai. */
+    etched?: RelicRune
     gifts: RelicGift[]
 }
 
@@ -336,6 +338,8 @@ export const RELICS: RelicEntry[] = [
         name: 'Perfurador de Corações', // i18n-ok: nome próprio da relíquia, dado pelo jogador
         on: { kind: 'weapon', weapon: 'Composite Longbow' },
         aspects: ['Air', 'Earth'],
+        // O export traz "1d6 Electricity" e nenhuma runa.
+        etched: { property: ['Shock'] },
         description: tr('O arco longo composto do Ceros. As dádivas são Shattered Earth (menor), que estilhaça o chão em terreno difícil, a runa Corrosive (menor) e Propelling Winds (maior), que o faz voar. O +2, o Greater Striking e a Shock que aparecem na aba Combate vêm da ficha (o jogador os gravou por crafting, pelas regras da mesa). O nível da relíquia é o do personagem.', 'Ceros\' composite longbow. The gifts are Shattered Earth (minor), which splits the ground into difficult terrain, the corrosive rune (minor) and Propelling Winds (major), which lets him fly. The +2, greater striking and shock shown in the Combat tab come from the sheet (the player etched them by crafting, under the table\'s rules). The relic\'s level is the character\'s level.'),
         gifts: [
             // GM Core pg. 313: 2 ações (concentrar, manipular), 1×/hora; 10 pés de raio a até 60 pés; 1d6 perfurante (Acrobatismo
@@ -593,9 +597,9 @@ const sameRune = (a: string, b: string) => a.trim().toLowerCase() === b.trim().t
 
 /**
  * O dano do ACERTO que a runa dá e que o Pathbuilder põe em `extraDamage` quando ele mesmo exporta a runa.
- * Só o que foi conferido na AON (GM Core pg. 237): Flaming (e a Greater) = 1d6 fogo; Corrosive = 1d6 ácido.
+ * Só o que foi conferido na AON (GM Core pg. 237): Flaming (e a Greater) = 1d6 fogo; Corrosive = 1d6 ácido; Shock (pg. 238) = 1d6 eletricidade.
  */
-const RUNE_HIT_DAMAGE: Record<string, string> = { flaming: '1d6 Fire', corrosive: '1d6 Acid' }
+const RUNE_HIT_DAMAGE: Record<string, string> = { flaming: '1d6 Fire', corrosive: '1d6 Acid', shock: '1d6 Electricity' }
 
 /** Põe a runa de propriedade; a versão maior troca a menor da mesma runa (Greater Flaming no lugar da Flaming). */
 function addPropertyRune(w: Weapon, rune: string): Weapon {
@@ -639,6 +643,7 @@ export function withRelicRunes(build: BuildInfo, catalog: RelicEntry[] = RELICS,
             if (relic.on?.kind !== 'weapon' || !(sameRune(relic.on.weapon, w.name) || sameRune(relic.on.weapon, w.display ?? ''))) continue
             const house = houseRelicRunes(relic, mesa)
             if (house) next = applyRune(next, house)
+            if (relic.etched) next = applyRune(next, relic.etched)
             relic.gifts.forEach((gift, idx) => {
                 if (gift.kind === 'rune' && gift.rune && giftUnlocked(gift, idx, level)) next = applyRune(next, gift.rune)
             })
