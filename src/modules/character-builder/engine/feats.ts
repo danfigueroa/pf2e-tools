@@ -25,7 +25,7 @@ import { kineticChildCap } from './kineticist'
 import { fitsSlot, fitsSlotTraits, isDailySlot, wrongElement, type FeatKind, type FeatSlot } from './slots'
 import { effectMessage, silentEffect } from './warnText'
 import { answeredElsewhere, chosenRules, naturalAttack, optionLabel, optionValue, type ChoiceScope, type NaturalAttack } from './optionChoices'
-import { EXEMPLAR_RULES, preselected } from './exemplar'
+import { EXEMPLAR_RULES, exemplarChoices, isIkonFeat, preselected } from './exemplar'
 import { SAVE_LABEL, SKILL_LABEL } from './skills'
 import { SKILL_KEYS, type Rank, type RulesIndex, type SkillKey, type Warning } from './types'
 
@@ -810,7 +810,7 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
                 : tr(`${entry.name} não é ${slot.label.toLowerCase()}.`, `${entry.name} is not a ${slot.label.toLowerCase()}.`) })
         }
         const before = seen.get(entry.id)
-        if (before && !REPEATABLE_FEATS.has(entry.name.toLowerCase()) && !/\b(special|more than once|multiple times)\b/i.test(entry.summary ?? '')) {
+        if (before && !isIkonFeat(entry) && !REPEATABLE_FEATS.has(entry.name.toLowerCase()) && !/\b(special|more than once|multiple times)\b/i.test(entry.summary ?? '')) {
             warnings.push({ code: 'DUPLICATE_FEAT', level: 'info', ref: slot.key, message: tr(`${entry.name} já foi escolhido (${before}); confira se pode repetir.`, `${entry.name} was already chosen (${before}); check that it can repeat.`) })
         }
         seen.set(entry.id, `${slot.label} ${slot.level}`)
@@ -828,6 +828,10 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
             `${feat.entry.name} só conta como talento de arquétipo com a dedicação de ${names}.`,
             `${feat.entry.name} only counts as an archetype feat with the ${names} dedication.`) })
     }
+
+    const exemplar = exemplarChoices(taken, state.choices, rules)
+    children.push(...exemplar.children)
+    warnings.push(...exemplar.warnings)
 
     for (const feat of taken) {
         const source = RESILIENCY.exec(feat.entry.name)?.[1].toLowerCase()

@@ -14,6 +14,7 @@ import { featKindLabel, type FeatSlot } from './slots'
 import { GRADE_LABEL, propertyRuneSlots, REINFORCING_NAME } from './equipment'
 import { BLESSED_HARDNESS } from './champion'
 import { featOptions } from './featureChoices'
+import { imbuedIkon } from './exemplar'
 import { isWardenSpell } from './focusChoices'
 import { IMPLEMENT_INITIATE, laterAdepts } from './thaumaturge'
 import { customLabel, withCustom } from './custom'
@@ -103,9 +104,10 @@ export function exportBuild(state: BuildState, compiled: Compiled, ctx: ExportCo
             homebrewFeats[feats.length] = { id: t.entry.id, name: t.entry.name, ...(t.kind === 'granted' ? {} : { slot: t.slot }) }
         }
         const slot = slotByKey.get(t.slot)
+        // A ikon de cada talento Ikon vai no mesmo lugar (War of Immortals pg. 28).
         // Assurance é por perícia (Player Core pg. 252): a Ficha lê a escolha daqui, venha o talento de onde vier.
         const picked = state.choices[`${t.slot}/choice:assurance`]
-        const assurance = picked && 'value' in picked ? titleCase(picked.value) : null
+        const assurance = picked && 'value' in picked ? titleCase(picked.value) : imbuedIkon(t.entry, t.slot, state.choices, rules)
         if (t.kind === 'granted') {
             if (['ancestry', 'heritage', 'class-feature'].includes(t.entry.type) || t.entry.type !== 'feat') continue
             feats.push([t.entry.name, assurance, 'Awarded Feat', t.level])

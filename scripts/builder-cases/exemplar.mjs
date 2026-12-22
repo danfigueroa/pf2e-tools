@@ -16,6 +16,9 @@ async function hero(lab, level, { ikons = [], epithets = [], feats = {}, choices
     for (const [slot, name] of Object.entries(feats)) all[slot] = await feat(lab, name)
     return lab.choose(await lab.blank('Exemplar', level, { inventory }), { ...all, ...choices })
 }
+const child = (compiled, key) => compiled.featChildren.find((c) => c.key === key)
+const names = (compiled, key) => child(compiled, key)?.options?.map((o) => o.label).sort().join()
+const codes = (compiled, ref) => compiled.warnings.filter((w) => w.ref === ref).map((w) => w.code)
 
 export default [
     {
@@ -73,6 +76,52 @@ export default [
                 lab.assert.deepEqual(asked.map((c) => c.options.map((o) => o.value).sort().join()), [types], name)
                 lab.assert.ok(compiled.taken.some((t) => t.entry.name === 'Energized Spark'), `${name} não deu o talento`)
             }
+        },
+    },
+    {
+        name: 'talento Ikon pede a ikon que serve', source: 'War of Immortals pp. 28 e 35–42',
+        async run(lab) {
+            const ikons = ['Gleaming Blade', 'Unfailing Bow', 'Scar Of The Survivor']
+            const feats = { 'class-feat-1': 'Twin Stars', 'class-feat-2': 'Leap the Falls', 'class-feat-6': 'Motionless Cutter', 'class-feat-8': 'Hurl at the Horizon', 'class-feat-14': 'Infinite Blades Celestial Arrow' }
+            const { compiled } = await hero(lab, 14, { ikons, feats })
+            lab.assert.equal(names(compiled, 'class-feat-1/choice:ikon'), 'Gleaming Blade,Unfailing Bow')
+            lab.assert.equal(names(compiled, 'class-feat-2/choice:ikon'), 'Scar Of The Survivor')
+            lab.assert.equal(names(compiled, 'class-feat-6/choice:ikon'), 'Gleaming Blade')
+            lab.assert.equal(names(compiled, 'class-feat-14/choice:ikon'), 'Unfailing Bow')
+            lab.assert.ok(compiled.pending.some((p) => p.key === 'class-feat-2/choice:ikon'), 'a escolha não ficou pendente')
+            // Pela arma concedida: um martelo de duas mãos não serve a Twin Stars nem corta.
+            const grant = 'awarded:ikon-19/choice:'
+            const maul = await hero(lab, 6, { ikons: ["Titan's Breaker"], feats: { 'class-feat-1': 'Twin Stars', 'class-feat-6': 'Motionless Cutter' },
+                choices: { [`${grant}titans-breaker`]: v('weapon'), [`${grant}titans-breaker-origin`]: v('granted'), [`${grant}grantedIkon`]: await id(lab, 'items/weapons', 'Maul') } })
+            for (const slot of ['class-feat-1', 'class-feat-6']) lab.assert.ok(codes(maul.compiled, slot).includes('IKON_USAGE'), `${slot}: a maça de duas mãos passou`)
+            const none = await hero(lab, 2, { ikons: ['Gleaming Blade'], feats: { 'class-feat-2': 'Leap the Falls' } })
+            lab.assert.ok(codes(none.compiled, 'class-feat-2').includes('IKON_USAGE'), 'sem ikon do corpo e sem aviso')
+        },
+    },
+    {
+        name: 'talento Ikon repetido em outra ikon', source: 'War of Immortals pp. 28 e 39',
+        async run(lab) {
+            const [blade, bow] = [(await ikon(lab, 'Gleaming Blade')).id, (await ikon(lab, 'Barrow\'s Edge')).id]
+            const feats = { 'class-feat-2': 'Red-Gold Mortality', 'class-feat-4': 'Red-Gold Mortality' }
+            const { compiled, sheet } = await hero(lab, 4, { ikons: ['Gleaming Blade', "Barrow's Edge"], feats, choices: { 'class-feat-2/choice:ikon': v(blade), 'class-feat-4/choice:ikon': v(bow) } })
+            lab.assert.ok(!compiled.warnings.some((w) => w.code === 'DUPLICATE_FEAT'), 'avisou a repetição que a regra permite')
+            lab.assert.equal(names(compiled, 'class-feat-4/choice:ikon'), "Barrow's Edge", 'ofereceu a ikon que já tem o talento')
+            lab.assert.deepEqual(sheet.build.feats.filter((f) => f[0] === 'Red-Gold Mortality').map((f) => f[1]).sort(), ["Barrow's Edge", 'Gleaming Blade'], 'a Ficha não sabe a ikon')
+            const pair = await hero(lab, 10, { ikons: ['Shadow Sheath', "Barrow's Edge"], feats: { 'class-feat-10': 'Mated Birds in Paired Flight' },
+                choices: { 'class-feat-10/choice:ikon': v((await ikon(lab, 'Shadow Sheath')).id), 'class-feat-10/choice:matedBirds': v('pair') } })
+            lab.assert.equal(names(pair.compiled, 'class-feat-10/choice:secondIkon'), "Barrow's Edge")
+        },
+    },
+    {
+        name: 'Additional Ikon não repete ikon; a vestida não pergunta a origem', source: 'War of Immortals pp. 37 e 43–47',
+        async run(lab) {
+            const add = async (name) => (await hero(lab, 8, { ikons: ['Victor\'s Wreath', 'Gleaming Blade'], feats: { 'class-feat-8': 'Additional Ikon' }, choices: { 'class-feat-8/choice:ikon': await ikon(lab, name) } })).compiled
+            const again = await add('Gleaming Blade')
+            lab.assert.ok(codes(again, 'class-feat-8/choice:ikon').includes('IKON_REPEATED'), 'a mesma ikon passou calada')
+            const fourth = await add('Starshot')
+            lab.assert.ok(!fourth.warnings.some((w) => w.code === 'IKON_REPEATED'))
+            lab.assert.ok(child(fourth, 'class-feat-8/choice:ikon/choice:starshot-origin'), 'a quarta ikon não pede a arma')
+            lab.assert.ok(!fourth.featChildren.some((c) => /victorsWreath/i.test(c.key)), 'pergunta sem efeito')
         },
     },
 ]

@@ -12,11 +12,13 @@ type Rule = NonNullable<RuleEntry['rules']>[number]
 type Choices = BuildState['choices']
 export interface ChoiceScope { choices: Choices; slot: string; heritage?: string }
 
-/** Escolha sem chave que não se pergunta, e quem responde por ela (`ikons`: as que o Exemplar já escolheu). */
+/** Escolha sem chave que não se pergunta, e quem responde por ela. */
 const ANSWERED: Record<string, string> = {
     'feat-5120': 'armorTraining', 'feat-6409': 'armorTraining', 'feat-7892': 'armorTraining', 'feat-6196': 'armorTraining',
     'feat-5897': 'featOptions', 'feat-5783': 'featOptions',
-    'feat-8077': 'SPEED_RULES', 'feat-8076': 'SPEED_RULES', 'feat-7175': 'ikons',
+    'feat-8077': 'SPEED_RULES', 'feat-8076': 'SPEED_RULES', 'feat-7175': 'exemplarChoices',
+    // Ikon vestida: item novo ou um que já tem (War of Immortals pp. 43–47) não muda nada na ficha.
+    ...Object.fromEntries([1, 3, 8, 12, 16, 18, 21].map((n) => [`ikon-${n}`, 'WORN'])),
 }
 /** `sanctification` é a da Origem; o segundo traço da Bloodline Mutation não muda número. */
 const NOT_ASKED = new Set(['sanctification', 'bloodline-mutation-traits'])
