@@ -77,3 +77,30 @@ export const NECROMANCER_NOTES: Record<string, string> = {
     'feat:feat-9162': tr('você está sempre sob Bind Heroic Spirit de 10º rank: +2 de status em ataques e salvaguardas; os números não incluem isso, então some-o em jogo (Impossible Magic pp. 41 e 180).',
         'you are always under a 10th-rank Bind Heroic Spirit: +2 status to attack rolls and saves; the numbers do not include it, so add it in play (Impossible Magic pp. 41 and 180).'),
 }
+
+/** Os números dos thralls (pp. 27, 29, 30, 89 e 181): a ficha não tem bloco para eles. `own`: da classe, e não do arquétipo. */
+export function thrallNote({ level, own, has, attack }: { level: number; own: boolean; has: ReadonlySet<string>; attack: number }): string {
+    const dice = 1 + upTo([5, 9, 13, 17], level)
+    const mine = (name: string) => own && has.has(name)
+    const holy = deadSanctification(has)
+    const extra = level >= 10 ? 2 : 1
+    const speed = mine('bone') ? 20 : 15
+    const hit = attack >= 0 ? `+${attack}` : `${attack}`
+    const parts = [
+        own ? tr('Create Thrall cria 2 thralls, ou 1 que já age com Command a Thrall; a quantidade não sobe com o nível',
+            'Create Thrall makes 2 thralls, or 1 that acts at once with Command a Thrall; the number does not rise with level')
+            : tr('uma ação, uma vez por turno, cria 1 thrall a até 30 pés', 'a single action, once per turn, creates 1 thrall within 30 feet'),
+        tr(`cada um dura 1 minuto, tem 1 PV e Deslocamento ${speed} pés, e o Strike dele é ${hit} para ${dice}d6${holy ? ` + ${extra} espiritual (${holy})` : ''}`,
+            `each lasts 1 minute, has 1 HP and Speed ${speed} feet, and its Strike is ${hit} for ${dice}d6${holy ? ` + ${extra} spirit (${holy})` : ''}`),
+        ...(mine('puppeteer') ? [tr('Puppeteer: uma vez por rodada, 1 thrall a mais; Consume Thrall, uma vez por dia com 0 Pontos de Foco, dá 1 ponto só para grave spells',
+            'Puppeteer: once per round, 1 more thrall; Consume Thrall, once per day at 0 Focus Points, gives 1 point only for grave spells')] : []),
+        ...(mine('reaper') ? [tr('Reaper: uma vez por rodada, depois de Create Thrall, um Strike corpo a corpo como ação livre contra uma criatura adjacente a um thrall seu',
+            'Reaper: once per round, after Create Thrall, a melee Strike as a free action against a creature adjacent to one of your thralls')] : []),
+        // Os PV do Blood sobem nos mesmos níveis que os dados do Strike.
+        ...(mine('blood') ? [tr(`Blood: você recupera ${dice} PV sempre que um thrall seu é destruído`, `Blood: you regain ${dice} HP whenever one of your thralls is destroyed`)] : []),
+        ...(mine('flesh') ? [tr('Flesh: o thrall destruído pode deixar terreno difícil no espaço dele por 10 minutos', 'Flesh: a destroyed thrall can leave difficult terrain in its space for 10 minutes')] : []),
+        ...(mine('spirit') ? [tr('Spirit: o Strike dos thralls pode causar dano espiritual ou de vazio', "Spirit: the thralls' Strikes can deal spirit or void damage")] : []),
+    ].join('; ')
+    return own ? tr(`Thralls: ${parts} (Impossible Magic pp. 27–30 e 181).`, `Thralls: ${parts} (Impossible Magic pp. 27–30 and 181).`)
+        : tr(`Thralls: ${parts} (Impossible Magic pp. 27 e 89).`, `Thralls: ${parts} (Impossible Magic pp. 27 and 89).`)
+}

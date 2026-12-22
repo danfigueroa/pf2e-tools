@@ -29,7 +29,7 @@ import { armorResistances, damagingReflexNote, mightyBulwark, strongest } from '
 import { ARMOR_SPEEDS, innovationGear, innovationNotes, MANIFOLD, PERSISTENT_BOOST, SUIT_KEY, SUIT_ROW, suitResistances, suitSpeed, UBIQUITOUS, UNDEAD_DEDICATION, VISUAL_FIDELITY } from './inventor'
 import { ELDRITCH_TRICKSTER, SKILL_MASTERY, SWASHBUCKLERS_SPEED, TRICKSTER_DEDICATION } from './rogue'
 import type { PrereqContext } from './prereqs'
-import { deadSanctification, REINFORCED_SKELETON, UNDEAD_LORE, undeadLoreRank } from './necromancer'
+import { deadSanctification, REINFORCED_SKELETON, thrallNote, UNDEAD_LORE, undeadLoreRank } from './necromancer'
 import { ADEPT_KEY, dedicationImplement, ESOTERIC_LORE, esotericLoreRank, IMPLEMENT_INITIATE, investedLimit, isShieldImplement, laterAdepts, MAGICAL_KNOWLEDGE, PARAGON_KEY, thaumaturgeNotes, THAUMATURGE_SKILLS } from './thaumaturge'
 import { mixedBloodline, RANGED_COMBATANT, dedicationEidolon } from './summoner'
 import { bloodlineSkills, sorcererNotes, variableGiftNote } from './bloodlineGifts'
@@ -1662,6 +1662,8 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: 'class', message })
         }
     }
+    const thralls = casters.find((x) => x.key === (cls?.name === 'Necromancer' ? 'class' : 'archetype:necromancer'))
+    if (thralls) warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: 'class', message: thrallNote({ level, own: thralls.key === 'class', has, attack: thralls.attack }) })
     const munitions = munitionNotes(new Map(feats.taken.filter((t) => t.level <= level).map((t) => [t.entry.id, t.slot])), level, state.formulas.filter((id) => isMunition(rules.get(id))).length)
     for (const n of munitions) warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ...n })
     if (cls?.name === 'Thaumaturge' || has.has('thaumaturge dedication')) {

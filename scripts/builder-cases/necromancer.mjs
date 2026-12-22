@@ -136,4 +136,21 @@ export default [
             lab.assert.ok(noted(compiled, 'Create Undead') && noted(compiled, 'Bind Heroic Spirit de 10º rank'))
         },
     },
+    {
+        name: 'O aviso dos thralls traz quantidade, ataque, dados e Deslocamento do nível, na classe e na dedicação',
+        source: 'Impossible Magic pp. 27 (thralls), 29 (Puppeteer), 30 (Blood, Bone), 32 (The Hallowed Dead), 89 (Necromancer Dedication) e 181 (Create Thrall)',
+        async run(lab) {
+            const { assert } = lab
+            for (const [level, dice, heal] of [[1, 1, 1], [4, 1, 1], [5, 2, 2], [9, 3, 3], [17, 5, 5]]) {
+                const { compiled } = await necromancer(lab, level, { fascination: 'blood' })
+                const hit = caster(compiled).attack
+                for (const text of ['cria 2 thralls', `é +${hit} para ${dice}d6;`, 'Deslocamento 15 pés', '1 thrall a mais', `recupera ${heal} PV`]) assert.ok(noted(compiled, text), `${level}: ${text}`)
+            }
+            for (const [level, extra] of [[9, 1], [10, 2]]) assert.ok(noted((await necromancer(lab, level, { feats: { 2: 'The Hallowed Dead' } })).compiled, `d6 + ${extra} espiritual (holy)`))
+            assert.ok(noted((await necromancer(lab, 1)).compiled, 'Deslocamento 20 pés'))
+            const { compiled } = await dedicated(lab, 'Fighter', 5)
+            assert.ok(noted(compiled, 'cria 1 thrall a até 30 pés') && noted(compiled, `é +${caster(compiled, 'archetype:necromancer').attack} para 2d6 (`))
+            assert.ok(!noted((await lab.compile(await lab.blank('Fighter', 5))).compiled, 'thrall'))
+        },
+    },
 ]
