@@ -310,3 +310,4 @@ Cada lote ocupa dois painéis consecutivos em `public/spell-art`, começando pel
 - `cc970b62` amplia o catálogo compartilhado com os retratos 1601 a 1700 (Alchemical Items).
 - `9fd6e2a0` amplia o catálogo compartilhado com os retratos 1701 a 1800 (Alchemical Items).
 - `7fa83358` amplia o catálogo compartilhado com os retratos 1801 a 1900 (Alchemical Items, Consumables).
+- `14930eb8` amplia o catálogo compartilhado com os retratos 1901 a 2000 (Consumables).
