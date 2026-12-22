@@ -103,12 +103,15 @@ export function withLaughingShadow(mods: ConditionModifiers, build: BuildInfo, o
 
 /** Magias estudiosas de cada estudo híbrido nos níveis 7, 11 e 13 (Impossible Magic pp. 12–15). */
 const STUDY_SPELLS: Record<string, [string, string, string]> = {
+    'Aloof Firmament': ['Water Walk', 'Wall of Wind', 'Variable Gravity'],
     'Inexorable Iron': ['Enlarge', 'Earthbind', 'Planar Tether'],
     'Laughing Shadow': ['Blur', 'Ghostly Weapon', 'Translocate'],
+    'Resurgent Maelstrom': ['Water Walk', 'Aqueous Orb', 'Unfettered Movement'],
     'Sparkling Targe': ['Resist Energy', 'Warding Aggression', 'Mountain Resilience'], // i18n-ok
     'Starlit Span': ['Telekinetic Maneuver', 'Wall of Wind', 'Unfettered Movement'],
     'Twisting Tree': ['Oaken Resilience', 'Slow', 'Flicker'],
     'Twofold Tine': ['Blur', 'Gravity Well', 'Unfettered Movement'],
+    'Unfurling Brocade': ['Web', 'Whirling Scarves', 'Planar Tether'],
     'Volatile Spark': ['Entangling Flora', 'Earthbind', 'Seal Fate'],
 }
 /** As de todo Magus, nos mesmos níveis (Impossible Magic pg. 9). */

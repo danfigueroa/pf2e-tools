@@ -434,6 +434,10 @@ eq(flatOf(axeStrike, raging()), axe.damageBonus + 10, 'Greataxe Grande em Fúria
     ok(!fortune.hasWishForLuck({ ...loki, background: 'Artist' }), 'Outro antecedente não dá Wish for Luck')
     ok(magus.isStudiousSpell(loki, 'Blur') && magus.isStudiousSpell(loki, 'Gecko Grip'), 'Loki: magias estudiosas do nível 7')
     ok(!magus.isStudiousSpell(loki, 'Haste') && !magus.isStudiousSpell(loki, 'Resist Energy'), 'Loki: nem as do 11 nem as de outro estudo')
+    for (const [study, ...spells] of [['Aloof Firmament', 'Water Walk', 'Wall of Wind'], ['Unfurling Brocade', 'Web', 'Whirling Scarves'], ['Resurgent Maelstrom', 'Water Walk', 'Aqueous Orb']]) {
+        const other = as(party.nathaniel, ['Studious Spells', study], { level: 11 })
+        ok(spells.every((n) => magus.isStudiousSpell(other, n)), `${study}: as magias estudiosas do 7º e do 11º`)
+    }
     const nath = as(party.nathaniel, ['Studious Spells', 'Sparkling Targe'], { level: 11 })
     ok(['Gecko Grip', 'Resist Energy', 'Haste', 'Warding Aggression'].every((n) => magus.isStudiousSpell(nath, n)), 'Nathaniel 11: as quatro magias estudiosas')
 }
