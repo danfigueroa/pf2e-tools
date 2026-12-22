@@ -191,3 +191,10 @@ Verificados no Brave a 320 px com imagens locais e uma URL inválida. Build, lin
 - 37fdadfb — A Ficha e a Iniciativa usam o recorte do tabuleiro e cartões mais largos. A consulta da Ficha pede dados sem cache HTTP.
 
 No Brave local com imagens do encontro da captura, os seis personagens e quatro monstros carregaram. A ausência simultânea dos dez retratos na captura original não foi reproduzida. Testados a troca de alvo, precisão, veneno e ajustes da Gloom Blade, inclusive em 320 px. Build, lint, check-combat e check-rolls passaram.
+
+### Magias de ação variável e raios
+
+- 1b5b8c1d — A seleção incompleta fazia o Blazing Bolt sair livre com o nome do alvo na legenda. Agora cada alvo distinto recebe um raio, na ordem marcada. Com duas ações no rank 2, um alvo recebe um ataque de 4d6 e dois alvos recebem um ataque de 4d6 cada. Sem alvos, o jogador escolhe a quantidade da rolagem livre. Fonte [Player Core p. 318](https://2e.aonprd.com/Spells.aspx?ID=1450).
+- 6caf2e89 — Cartões animados antecipam o custo e a fórmula por opção. A prévia da magia reúne ataque ou defesa, efeitos e gasto. Os ajustes manuais são compartilhados com o Golpe e ficam recolhidos.
+
+Conferido no Brave a 320 px e no desktop, temas claro e escuro e movimento reduzido. Testados os envios com zero, um, dois e três destinos. No teste com contas reais em arton-1515, conferidos o grau e os PV com um e dois alvos e a limpeza dos dados. Build, lint, check-combat, check-combat-sync, check-economy e check-rolls passaram.

@@ -368,3 +368,4 @@ O custo vem da **própria AON** (`actions`, `traits`, `trigger`, `frequency`, e 
 - "Will" na linha Defense com dano de básica no texto (Daze, Vision of Death): o nome só entra em `BASIC_CHECKED` (`castPlan.ts`) depois de lido, porque o automático tira PV sem o mestre conferir.
 - Use `TargetGrid` com `compact` apenas para alvo único. Deixe os alvos de área visíveis e mantenha um destino por disparo nos raios e projéteis.
 - Nos efeitos do golpe, mostre a origem, a condição e a ação necessária junto do ícone. Preserve os ajustes ao recolher e mostre no resumo o que continua ativo.
+- Em magias de raios opcionais, derive a quantidade de ataques dos alvos marcados e a potência das ações gastas. Use um ataque simples para um destino e `shots` na ordem para vários. Mantenha os destinos individuais dos projéteis repetíveis e dos golpes em sequência.
