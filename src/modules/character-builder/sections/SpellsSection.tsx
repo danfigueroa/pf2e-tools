@@ -697,8 +697,8 @@ export function SpellsSection({ state, update, compiled, canEdit, core, index, m
               onClick={canEdit ? () => setPicking({ caster: c.key, field: 'innate', rank: 0, choice: x.key }) : undefined} />
           ))}
           <Box sx={{ fontSize: 12, color: ink.secondary }}>
-            {tr(`Treinado em ataque e CD de magia inatos (especialista no 12º nível); ${attributeLabel(c.attribute)}${c.attribute === 'cha' ? ', salvo o texto dizer outro atributo' : ', pelo texto'}. Truques sobem à metade do nível; as outras não se elevam. Player Core pg. 298.`,
-              `Trained in innate spell attack and DC (expert at 12th level); ${attributeLabel(c.attribute)}${c.attribute === 'cha' ? ' unless the text says otherwise' : ', per the text'}. Cantrips are heightened to half your level; other spells aren't heightened. Player Core pg. 298.`)}
+            {tr(`Treinado em ataque e CD de magia inatos (especialista no 12º nível); ${attributeLabel(c.attribute)}${c.attribute === 'cha' ? ', salvo o texto dizer outro atributo' : ', pelo texto'}. Truques sobem à metade do nível; as outras só se elevam quando o texto manda. Player Core pg. 298.`,
+              `Trained in innate spell attack and DC (expert at 12th level); ${attributeLabel(c.attribute)}${c.attribute === 'cha' ? ' unless the text says otherwise' : ', per the text'}. Cantrips are heightened to half your level; other spells are heightened only when the text says so. Player Core pg. 298.`)}
           </Box>
         </Box>
       </Box>
