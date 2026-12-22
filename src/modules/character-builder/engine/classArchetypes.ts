@@ -161,10 +161,36 @@ export const SUBCLASS_DEDICATIONS: Record<string, { dedication: string; source: 
     'way:way-11': { dedication: 'feat:feat-8772', source: 'Guns & Gears pg. 140' },
 }
 
+type SubclassGrant = { id: string; level: number; source: string }
+const given = (source: string, options: Record<string, number[]>): Record<string, SubclassGrant[]> =>
+    Object.fromEntries(Object.entries(options).map(([id, feats]) => [id, feats.map((n) => ({ id: `feat:feat-${n}`, level: 1, source }))]))
+
 /** Talentos que a subclasse concede em certo nível, fora das listas da classe (carregados pelas referências do catálogo). */
-export const SUBCLASS_GRANTS: Record<string, { id: string; level: number; source: string }[]> = {
+export const SUBCLASS_GRANTS: Record<string, SubclassGrant[]> = {
     // Moderate Creed: "You gain Reactive Strike as a cleric feat" (Divine Mysteries pg. 272; Reactive Strike, Player Core pg. 144).
     [BATTLE_CREED]: [{ id: 'feat:feat-5832', level: 9, source: 'Moderate Creed' }],
+    // O texto da opção diz "You gain the X feat" e o catálogo vem sem a regra. Legado / Remaster.
+    // Methodologies: Advanced Player's Guide pp. 57–58; Player Core 2 pp. 103–104.
+    ...given('Alchemical Sciences', { 'methodology:methodology-1': [752], 'methodology:methodology-5': [5117] }),
+    ...given('Empiricism', { 'methodology:methodology-2': [1449], 'methodology:methodology-6': [5938] }),
+    ...given('Forensic Medicine', { 'methodology:methodology-3': [2128, 760], 'methodology:methodology-7': [6483, 5125] }),
+    ...given('Interrogation', { 'methodology:methodology-4': [2139], 'methodology:methodology-8': [5184] }),
+    // Musa Warrior: Advanced Player's Guide pg. 112; Player Core pg. 98. Doutrinas: Core Rulebook pp. 119–120; Player Core pg. 112.
+    ...given('Warrior', { 'muse:muse-4': [1633], 'muse:muse-8': [4576] }),
+    ...given('Cloistered Cleric', { 'doctrine:doctrine-2': [265], 'doctrine:doctrine-4': [4644] }),
+    ...given('Warpriest', { 'doctrine:doctrine-3': [839], 'doctrine:doctrine-5': [5212] }),
+    // Ordens druídicas legadas ("You also gain the X druid feat"); as do Remaster já vêm com a regra.
+    ...given('Animal', { 'druidic-order:druidic-order-1': [311] }),
+    ...given('Leaf', { 'druidic-order:druidic-order-2': [312] }),
+    ...given('Storm', { 'druidic-order:druidic-order-3': [314] }),
+    ...given('Wild', { 'druidic-order:druidic-order-4': [316] }),
+    ...given('Flame', { 'druidic-order:druidic-order-5': [2970] }),
+    ...given('Stone', { 'druidic-order:druidic-order-6': [2972] }),
+    ...given('Wave', { 'druidic-order:druidic-order-7': [2971] }),
+    // Divine Mysteries pp. 284 e 286; Secrets of Magic pg. 39.
+    ...given('Ash', { 'mystery:mystery-20': [6057] }),
+    ...given('Time', { 'mystery:mystery-22': [6056] }),
+    ...given('Sparkling Targe', { 'hybrid-study:hybrid-study-3': [839] }),
 }
 
 /** Atributo da CD de classe que a subclasse troca: Spellshot, "You use Intelligence for your class DC" (Guns & Gears pg. 140). */
