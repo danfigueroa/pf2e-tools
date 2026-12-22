@@ -1245,6 +1245,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     const equipment = compileEquipment(state, rules, { animalAttacks: animals, naturalAttacks: feats.attacks,
         alchemy: alchemy ? { splash: bombSplash(alchemy), range: bombRange(alchemy), poison: subclassIds.has(TOXICOLOGIST) } : undefined, level, mod, attacks: proficiency.attacks, groupRanks, specialization, abp, features: strikeFeatures, weaponRanks, traitRank,
         dieStepWeapons: feats.taken.some((t) => t.level <= level && isDeadlySimplicity(t.entry.id)) ? favored : [], favoredWeapons: favored,
+        shieldStep: feats.taken.some((t) => t.level <= level && t.entry.aon?.id === 'feat-7835'),
         size: ancestrySize, bulkBonuses, innovation, investedMax: investedLimit(new Set(feats.taken.filter((t) => t.level <= level).map((t) => t.entry.name.toLowerCase())), mod.cha) }, warnings)
     // Rajada elemental (Rage of Elements pg. 16), da classe ou da dedicação: um golpe por elemento, logo depois do punho.
     const ownGate = cls?.name === 'Kineticist'

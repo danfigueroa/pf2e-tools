@@ -65,5 +65,11 @@ export function simplicityDie(die: string, category: string): string {
     // Arma marcial favorecida não muda: o pré-requisito é uma arma simples ou um ataque desarmado.
     if (at < 0 || !['simple', 'unarmed'].includes(category)) return die
     if (category === 'unarmed' && DIE_STEPS[at] < 6) return 'd6'
-    return `d${DIE_STEPS[Math.min(at + 1, DIE_STEPS.length - 1)]}`
+    return nextDie(die)
+}
+
+/** O dado seguinte da arma, até o d12 (Player Core pg. 406). */
+export function nextDie(die: string): string {
+    const at = DIE_STEPS.indexOf(dieFaces(die))
+    return at < 0 ? die : `d${DIE_STEPS[Math.min(at + 1, DIE_STEPS.length - 1)]}`
 }

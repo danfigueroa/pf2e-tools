@@ -26,7 +26,7 @@ import { relicRuneCapacity, chosenGifts } from '../../../pathbuilder/playerRelic
 // - Riqueza inicial: 15 po no nível 1 (Player Core pg. 10); acima, a tabela Character Wealth do GM Core é referência (D6).
 import { tr } from '../../../i18n'
 import type { BuildState, InventoryEntry } from '../types'
-import { simplicityDie } from './favoredWeapon'
+import { nextDie, simplicityDie } from './favoredWeapon'
 import { suitEntry, tuneWeapon, type InnovationGear } from './inventor'
 import { sneakAttackDice } from './rogue'
 import { preciseStrikeDamage } from './swashbuckler'
@@ -313,6 +313,8 @@ export function compileEquipment(state: BuildState, rules: RulesIndex, ctx: {
     naturalAttacks?: NaturalAttack[]
     /** Armas favorecidas com o dado aumentado pelo Deadly Simplicity (Player Core pg. 113). */
     dieStepWeapons?: string[]
+    /** Shield Warfare (Battlecry! pg. 41): "Increase the weapon damage die of any shield bash, shield boss, or shield spikes". */
+    shieldStep?: boolean
     /** Armas favorecidas da divindade: o Sneak Attack do Avenger vale nelas. */
     favoredWeapons?: string[]
     /** Tamanho efetivo do personagem (Medium sem ancestralidade). */
@@ -450,7 +452,8 @@ export function compileEquipment(state: BuildState, rules: RulesIndex, ctx: {
         if (features.has('precision')) extraDamage.push(`${ctx.level >= 19 ? 3 : ctx.level >= 11 ? 2 : 1}d8 precision`)
         // Powerful Fist (Player Core 2 pg. 114): o punho passa de d4 para d6, também o das Handwraps, cuja base é ele.
         const own = base.name === 'Fist' && features.has('powerful fist') ? 'd6' : (w.die ?? 'd4').replace(/^1/, '')
-        const die = stepped.has(base.name.toLowerCase()) ? simplicityDie(own, category) : own
+        const die = stepped.has(base.name.toLowerCase()) ? simplicityDie(own, category)
+            : ctx.shieldStep && /^shield (bash|boss|spikes)$/i.test(base.name) ? nextDie(own) : own
         const sneak = sneakAttackDice(features, ctx.level, { ranged, finesse, agile: low.includes('agile'), category, die,
             favored: (ctx.favoredWeapons ?? []).some((f) => f.toLowerCase() === base.name.toLowerCase()) })
         if (sneak) extraDamage.push(sneak)

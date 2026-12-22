@@ -122,6 +122,7 @@ const APPLIED: Record<string, RegExp> = {
     'feat:feat-3158': /^CraftingAbility$/, 'feat:feat-3172': /^(CraftingAbility|SpecialResource)$/, // `munitionNotes`
     'feat:feat-4185': /^ActiveEffectLike:flags/, 'feat:feat-4337': /^DamageAlteration/, // tipos e dados da rajada (`kineticist.ts`)
     'feat:feat-6413': /^AdjustModifier$/, // Mighty Bulwark (`armorDefense.ts`)
+    'feat:feat-7835': /damage-dice-faces/, // Shield Warfare (`shieldStep`)
     'feat:feat-6364': /damage-dice-faces/, 'feat:feat-9044': /damage-dice-faces/, // punho em d6 (`D6_FIST`)
 }
 

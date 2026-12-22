@@ -97,6 +97,21 @@ export default [
         },
     },
     {
+        name: 'Shield Warfare sobe um dado do escudo, do shield boss e dos shield spikes, e não de outra arma',
+        source: 'Battlecry! pg. 41 (Shield Warfare); Player Core pg. 406',
+        async run(lab) {
+            const names = ['Shield Bash', 'Shield Boss', 'Shield Spikes', 'Longsword']
+            const key = (n) => n.toLowerCase().replace(' ', '-')
+            const inventory = await Promise.all(names.map(async (n) => ({ key: key(n), item: (await lab.find('items/weapons', n)).id, qty: 1, acquired: 'given' })))
+            const dice = async (choices) => {
+                const { compiled } = await lab.choose(await lab.blank('Guardian', 1, { inventory }), choices)
+                return names.map((n) => compiled.equipment.strikes.find((s) => s.key === key(n)).die.replace(/^1/, ''))
+            }
+            lab.assert.deepEqual(await dice({}), ['d4', 'd6', 'd6', 'd8'])
+            lab.assert.deepEqual(await dice({ 'class-feat-1': await id(lab, CLASS, 'Shield Warfare') }), ['d6', 'd8', 'd8', 'd8'])
+        },
+    },
+    {
         name: 'Tabela do Guardian: armadura até lendária, defesas, armas, Percepção, CD de classe por FOR e Diehard no 3º',
         source: 'Battlecry! pp. 36–37 (Guardian Advancement)',
         async run({ assert, full }) {
