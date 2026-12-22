@@ -2105,9 +2105,15 @@ function fitsSlotTraits(feat, slot) {
   return (!slot.trait || traits.includes(slot.trait)) && (!slot.elements || slot.elements.some((e) => traits.includes(e))) && !(slot.noComposite && traits.includes("composite"));
 }
 var FEATURE_SLOTS = [
-  { name: /^combat flexibility$/i, kind: "class", maxLevel: 8, key: "flexibility" },
-  { name: /^improved flexibility$/i, kind: "class", maxLevel: 14, key: "flexibility" }
+  { name: /^combat flexibility$/i, kind: "class", maxLevel: 8, key: "flexibility", trait: "fighter" },
+  { name: /^improved flexibility$/i, kind: "class", maxLevel: 14, key: "flexibility", trait: "fighter" }
 ];
+var ULTIMATE_FLEXIBILITY = /* @__PURE__ */ new Set(["feat:feat-4858", "feat:feat-1732", "feat:feat-1171"]);
+function flexibilitySlots(choices) {
+  const pick = choices["class-feat-20"];
+  return pick && "id" in pick && ULTIMATE_FLEXIBILITY.has(pick.id) ? [{ key: "flexibility-feat-20", kind: "class", level: 20, maxLevel: 18, trait: "fighter", label: "Ultimate Flexibility" }] : [];
+}
+var isDailySlot = (key) => /^flexibility-feat-\d+$/.test(key);
 function variantFlags(state, mesa) {
   const own = state.options.variants ?? {};
   const v = mesa?.variants;
@@ -2145,13 +2151,13 @@ function featSlots(cls, flags, extra = []) {
   }
   for (const feature of cls?.class?.features ?? []) {
     const spec = FEATURE_SLOTS.find((f) => f.name.test(feature.name));
-    if (spec) slots.push({ key: `${spec.key}-feat-${feature.level}`, kind: spec.kind, level: feature.level, maxLevel: spec.maxLevel, label: feature.name });
+    if (spec) slots.push({ key: `${spec.key}-feat-${feature.level}`, kind: spec.kind, level: feature.level, maxLevel: spec.maxLevel, trait: spec.trait, label: feature.name });
   }
   if (flags.freeArchetype) add("archetype", EVEN);
   if (flags.mythic) add("mythic", EVEN);
   if (flags.ancestralParagon) add("paragon", [1, ...ODD.filter((l) => l > 1 && !ancestryLevels.includes(l))]);
   const order = ["ancestry", "paragon", "class", "archetype", "skill", "general", "mythic"];
-  return slots.sort((a, b) => a.level - b.level || order.indexOf(a.kind) - order.indexOf(b.kind));
+  return slots.sort((a, b) => a.level - b.level || order.indexOf(a.kind) - order.indexOf(b.kind) || Number(isDailySlot(a.key)) - Number(isDailySlot(b.key)));
 }
 function fitsSlot(feat, kind, ctx) {
   if (feat.type !== "feat") return false;
@@ -2566,6 +2572,7 @@ var innateGrants = (entry2) => entry2.innate?.length ? entry2.innate : INNATE_SU
 
 // src/modules/character-builder/engine/prereqs.ts
 var SUBCLASS_WORDS = /^(.+?) (instinct|order|muse|mystery|patron|racket|bloodline|doctrine|style|way|methodology|school|cause|innovation|implement|research field|hunter['’]s edge|edge|conscious mind|subconscious mind|ikon|lesson|practice|hybrid study)$/;
+var RENAMED = { "attack of opportunity": "reactive strike" };
 var RANKS = { trained: 1, expert: 2, master: 3, legendary: 4 };
 var RANK_PT = {
   trained: tr("treinado", "trained"),
@@ -2665,7 +2672,7 @@ function evalOne(raw, ctx) {
   }
   if (ctx.ancestryName && lower2 === ctx.ancestryName.toLowerCase()) return { text, result: "ok" };
   if (/^(you )?(follow|worship) a deity$/.test(lower2)) return ctx.deity ? { text, result: "ok" } : { text, result: "fail", reason: tr("precisa de uma divindade", "needs a deity") };
-  if (ctx.has.has(lower2)) return { text, result: "ok" };
+  if (ctx.has.has(lower2) || RENAMED[lower2] && ctx.has.has(RENAMED[lower2])) return { text, result: "ok" };
   const sub = SUBCLASS_WORDS.exec(lower2);
   if (sub && ctx.has.has(sub[1])) return { text, result: "ok" };
   if (lower2 === "focus pool" && ctx.focusPool) return { text, result: "ok" };
@@ -2678,7 +2685,10 @@ function evalOne(raw, ctx) {
 }
 function evaluatePrereqs(text, ctx) {
   if (!text?.trim()) return { result: "ok", parts: [] };
-  const parts = splitParts(text).map((p) => evalOne(p, ctx));
+  const own = (p) => /^\[(\w+)\]\s*(.+)$/.exec(p);
+  const all = splitParts(text);
+  const mine = all.some((p) => own(p)?.[1] === ctx.className);
+  const parts = all.filter((p) => !mine || !own(p) || own(p)[1] === ctx.className).map((p) => evalOne(mine ? own(p)?.[2] ?? p : p, ctx));
   const result = parts.some((p) => p.result === "fail") ? "fail" : parts.some((p) => p.result === "unknown") ? "unknown" : "ok";
   return { result, parts };
 }
@@ -2726,10 +2736,13 @@ function orphanMessage(key, choice, rules) {
 // src/modules/character-builder/engine/feats.ts
 var BOUNTY_HUNTER_DEDICATION = "feat:feat-6281";
 var MONSTER_HUNTER = "feat:feat-4863";
+var WEAPON_GROUPS = ["axe", "bomb", "bow", "brawling", "club", "crossbow", "dart", "firearm", "flail", "hammer", "knife", "pick", "polearm", "shield", "sling", "spear", "sword"];
 var STAT_SELECTORS = /* @__PURE__ */ new Set(["perception", "fortitude", "reflex", "will"]);
 function numeric(value, level) {
   if (typeof value === "number") return value;
   if (value === "@actor.level") return level;
+  const half = typeof value === "string" ? /^(?:max\(1,floor\(@actor\.level\/2\)\)|max\(floor\(@actor\.level\/2\),1\)|floor\(@actor\.level\/2\))$/.exec(value.replace(/\s+/g, "")) : null;
+  if (half) return half[0].startsWith("max") ? Math.max(1, Math.floor(level / 2)) : Math.floor(level / 2);
   const t = typeof value === "string" ? /^ternary\(gte\(@actor\.level,(\d+)\),(-?\d+),(-?\d+)\)$/.exec(value.replace(/\s+/g, "")) : null;
   if (t) return level >= Number(t[1]) ? Number(t[2]) : Number(t[3]);
   return null;
@@ -2984,6 +2997,9 @@ function compileFeats(state, slots, rules, ctx, warnings) {
           if (spec.config === "skills") {
             child.kind = "skill";
             child.options = SKILL_KEYS.map((s) => ({ value: s, label: s }));
+          } else if (spec.config === "weaponGroups") {
+            child.weaponGroups = true;
+            child.options = WEAPON_GROUPS.map((g) => ({ value: g, label: g.charAt(0).toUpperCase() + g.slice(1) }));
           } else if (Array.isArray(spec.filter)) {
             child.kind = "feat";
             child.filter = parseFilter(spec.filter);
@@ -3063,6 +3079,7 @@ function compileFeats(state, slots, rules, ctx, warnings) {
     const prereq = { result: "ok", parts: [] };
     taken.push({ slot, level: slotLevel, entry: entry2, kind, prereq, ...limited ? { limited: true } : {} });
     has.add(entry2.name.toLowerCase());
+    if (entry2.type === "feat") for (const old of entry2.legacyNames ?? []) has.add(old.toLowerCase());
     apply(entry2, slot, slotLevel, depth, limited);
   };
   for (const award of ctx.awarded) if (award.level <= level) take(award.entry, `awarded:${award.entry.aon.id}`, award.level, "granted", 0);
@@ -3081,7 +3098,7 @@ function compileFeats(state, slots, rules, ctx, warnings) {
       warnings.push({ code: "LEVEL_TOO_LOW", level: "warn", ref: slot.key, message: tr(`${entry2.name} \xE9 de n\xEDvel ${entry2.level}, acima do limite do slot (${cap}).`, `${entry2.name} is level ${entry2.level}, above the slot limit (${cap}).`) });
     }
     if (!fitsSlot(entry2, slot.kind, { className: ctx.className, ancestryTraits: ctx.ancestryTraits }) || !fitsSlotTraits(entry2, slot)) {
-      warnings.push({ code: "WRONG_SLOT", level: "warn", ref: slot.key, message: tr(`${entry2.name} n\xE3o \xE9 ${slot.label.toLowerCase()}.`, `${entry2.name} is not a ${slot.label.toLowerCase()}.`) });
+      warnings.push({ code: "WRONG_SLOT", level: "warn", ref: slot.key, message: isDailySlot(slot.key) ? tr(`${entry2.name} n\xE3o \xE9 talento de Fighter e n\xE3o cabe em ${slot.label}.`, `${entry2.name} is not a fighter feat and doesn't fit ${slot.label}.`) : tr(`${entry2.name} n\xE3o \xE9 ${slot.label.toLowerCase()}.`, `${entry2.name} is not a ${slot.label.toLowerCase()}.`) });
     }
     const before = seen.get(entry2.id);
     if (before && !REPEATABLE_FEATS.has(entry2.name.toLowerCase()) && !/\b(special|more than once|multiple times)\b/i.test(entry2.summary ?? "")) {
@@ -3243,6 +3260,18 @@ function featHistory(taken, children, state, warnings, snapshot, family = archet
     };
     return visit({ ...previous }, /* @__PURE__ */ new Map());
   };
+  const warnPrereq = (feat) => {
+    for (const part of feat.prereq.parts) {
+      if (part.result === "fail") warnings.push({
+        code: part.code ?? "PREREQ_FAIL",
+        level: "warn",
+        ref: feat.slot,
+        message: `${feat.entry.name}: ${part.reason ?? part.text}`
+      });
+      else if (part.result === "unknown") warnings.push({ code: part.code ?? "PREREQ_UNKNOWN", level: "info", ref: feat.slot, message: part.code ? `${feat.entry.name}: ${part.text}` : tr(`${feat.entry.name}: confira o pr\xE9-requisito "${part.text}".`, `${feat.entry.name}: check the prerequisite "${part.text}".`) });
+    }
+  };
+  const daily = [];
   for (const [level, group] of [...byLevel].sort(([a], [b]) => a - b)) {
     earlier.set(level, accepted);
     const next = resolve2(level, accepted);
@@ -3250,16 +3279,20 @@ function featHistory(taken, children, state, warnings, snapshot, family = archet
     for (const feat of group) {
       const result = next.results.get(feat.slot);
       if (result) feat.prereq = result;
-      for (const part of feat.prereq.parts) {
-        if (part.result === "fail") warnings.push({
-          code: part.code ?? "PREREQ_FAIL",
-          level: "warn",
-          ref: feat.slot,
-          message: `${feat.entry.name}: ${part.reason ?? part.text}`
-        });
-        else if (part.result === "unknown") warnings.push({ code: part.code ?? "PREREQ_UNKNOWN", level: "info", ref: feat.slot, message: part.code ? `${feat.entry.name}: ${part.text}` : tr(`${feat.entry.name}: confira o pr\xE9-requisito "${part.text}".`, `${feat.entry.name}: check the prerequisite "${part.text}".`) });
+      if (isDailySlot(feat.slot) && feat.prereq.result === "fail") {
+        daily.push(feat);
+        continue;
       }
+      warnPrereq(feat);
     }
+  }
+  for (const feat of daily) {
+    const today = acquisition(feat.entry, snapshot({ ...state, choices: accepted }), bypass.has(feat.slot), family);
+    if (today.result !== "fail") {
+      feat.prereq = today;
+      if (!invalid.has(feat.slot)) accepted = { ...accepted, [feat.slot]: state.choices[feat.slot] };
+    }
+    warnPrereq(feat);
   }
   const picker = /* @__PURE__ */ new Map();
   return (slot, level, entry2) => {
@@ -3274,7 +3307,17 @@ function featHistory(taken, children, state, warnings, snapshot, family = archet
       context = resolve2(level, next, slot).read();
       at.set(slot, context);
     }
-    return acquisition(entry2, context, bypass.has(slot), family);
+    const result = acquisition(entry2, context, bypass.has(slot), family);
+    if (result.result !== "fail" || !isDailySlot(slot)) return result;
+    const key = `${slot}@today`;
+    let today = at.get(key);
+    if (!today) {
+      const others = { ...accepted };
+      delete others[slot];
+      today = snapshot({ ...state, choices: others });
+      at.set(key, today);
+    }
+    return acquisition(entry2, today, bypass.has(slot), family);
   };
 }
 var PATH_CHOICE_GRANTS = {
@@ -7278,6 +7321,10 @@ function itemRunes(inv, base2, rules) {
   }
   return out;
 }
+function builtInRunes(entry2) {
+  const m = /\(\+([1-3])(?: (greater |major )?(striking))?\)$/i.exec(entry2?.name ?? "");
+  return { potency: Number(m?.[1] ?? 0), striking: !m?.[3] ? 0 : /major/i.test(m[2] ?? "") ? 3 : /greater/i.test(m[2] ?? "") ? 2 : 1 };
+}
 var GROUP_FEATURES = [
   { name: /^fighter weapon mastery$/i, ranks: { simple: 3, martial: 3, unarmed: 3, advanced: 2 } },
   { name: /^weapon legend$/i, ranks: { simple: 4, martial: 4, unarmed: 4, advanced: 3 } }
@@ -7409,13 +7456,14 @@ function compileEquipment(state, rules, ctx, warnings) {
       ctx.weaponRanks?.[name.toLowerCase()] ?? 0
     );
     const prof = rank > 0 ? ctx.level + 2 * rank : 0;
-    const ranged = !!w.range && !low.includes("thrown");
+    const ranged = !!w.range && !traits.some((t) => /^thrown \d/i.test(t));
     const finesse = low.includes("finesse");
     const attr = inv?.weapon?.attackAttribute ?? (ranged ? "dex" : finesse && ctx.mod.dex > ctx.mod.str ? "dex" : "str");
-    const potency = ctx.abp ? ctx.abp.attack : inv?.runes?.potency ?? 0;
-    const striking = ctx.abp ? ctx.abp.dice - 1 : inv?.runes?.striking ?? 0;
+    const builtIn = builtInRunes(inv ? rules.get(inv.item) ?? null : null);
+    const potency = ctx.abp ? ctx.abp.attack : Math.max(inv?.runes?.potency ?? 0, builtIn.potency);
+    const striking = ctx.abp ? ctx.abp.dice - 1 : Math.max(inv?.runes?.striking ?? 0, builtIn.striking);
     const thiefDex = !ranged && finesse && features.has("thief") && ctx.mod.dex > str;
-    const strDamage = ranged ? low.includes("propulsive") ? str > 0 ? Math.floor(str / 2) : str : 0 : thiefDex ? ctx.mod.dex : str;
+    const strDamage = ranged && !low.includes("thrown") ? low.includes("propulsive") ? str > 0 ? Math.floor(str / 2) : str : 0 : thiefDex ? ctx.mod.dex : str;
     const spec = specBonus(rank);
     const attackParts = [{ label: tr("Profici\xEAncia", "Proficiency"), value: prof }, { label: ATTR_LABEL2[attr], value: ctx.mod[attr] }, ...potency ? [{ label: tr("Pot\xEAncia", "Potency"), value: potency }] : []];
     const damageParts = [...strDamage ? [{ label: thiefDex ? tr("DES (Thief)", "DEX (Thief)") : tr("FOR", "STR"), value: strDamage }] : [], ...spec ? [{ label: tr("Especializa\xE7\xE3o", "Specialization"), value: spec }] : []];
@@ -8138,7 +8186,7 @@ function compileSnapshot(state, baseCtx) {
       `${name} (${source}) is on, but the Builder doesn't calculate it: numbers come out without it.`
     ) });
   }
-  const slots = featSlots(cls, flags, featureFeatSlots(featureCtx));
+  const slots = featSlots(cls, flags, [...featureFeatSlots(featureCtx), ...cls?.name === "Fighter" ? flexibilitySlots(state.choices) : []]);
   const dedicationSlot = slots.find((s) => s.key === "class-feat-2");
   if (dedicationSlot && spec) {
     dedicationSlot.requiredFeat = spec.dedication;
@@ -8395,11 +8443,11 @@ function compileSnapshot(state, baseCtx) {
     if (!text.includes("{item|flags.system.rulesSelections.")) return r2;
     return JSON.parse(text.replace(/\{item\|flags\.system\.rulesSelections\.([\w-]+)\}/g, (_, flag) => {
       const raw = state.choices[`${t.slot}/choice:${flag}`];
-      const name = raw && "id" in raw ? rules.get(raw.id)?.name : void 0;
+      const name = raw && "id" in raw ? rules.get(raw.id)?.name : raw && "value" in raw ? raw.value : void 0;
       return name ? itemSlug(name) : `{${flag}}`;
     }));
   }));
-  for (const def of [...customDefs, ...martialDefs]) {
+  const applyGroupDef = (def) => {
     const parts = Array.isArray(def.definition) ? def.definition : [];
     const cats = parts.flatMap((p2) => typeof p2 === "string" ? [/^item:category:(simple|martial|advanced|unarmed)$/.exec(p2)?.[1]] : []).filter(Boolean);
     const groups = [];
@@ -8421,13 +8469,14 @@ function compileSnapshot(state, baseCtx) {
     const slug = typeof def.slug === "string" ? def.slug : "";
     const base2 = typeof def.value === "number" ? def.value : 0;
     const rank = Math.max(base2, feats.mods.ranks[`attack:${slug}`] ?? 0, extraRanks[slug] ?? 0);
-    if (!plain || !groups.length || !rank) continue;
+    const same2 = ["simple", "martial", "advanced", "unarmed"].includes(def.sameAs) ? def.sameAs : void 0;
+    if (!plain || !groups.length || !rank && !same2) return;
     for (const g of groups) {
       const cur = groupRanks[g] ?? {};
-      cur[cats[0]] = Math.max(cur[cats[0]] ?? 0, rank);
+      cur[cats[0]] = Math.max(cur[cats[0]] ?? 0, rank, same2 ? proficiency.attacks[same2] ?? 0 : 0, same2 ? cur[same2] ?? 0 : 0);
       groupRanks[g] = cur;
     }
-  }
+  };
   const groupChoices = [];
   for (const ref of c?.features ?? []) {
     const spec2 = GROUP_FEATURES.find((g) => g.name.test(ref.name));
@@ -8461,6 +8510,7 @@ function compileSnapshot(state, baseCtx) {
       groupRanks[group] = cur;
     }
   }
+  for (const def of [...customDefs, ...martialDefs]) applyGroupDef(def);
   const reached = (re) => (c?.features ?? []).some((f) => f.level <= level && re.test(f.name));
   const specialization = reached(/^greater weapon specialization$/i) ? 2 : reached(/^weapon specialization$/i) ? 1 : 0;
   const abp = flags.abp ? abpAt(level) : null;
