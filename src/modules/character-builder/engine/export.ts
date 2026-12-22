@@ -118,6 +118,8 @@ export function exportBuild(state: BuildState, compiled: Compiled, ctx: ExportCo
             const save = compiled.saveChoices.find((s) => s.label === f.name && s.chosen)
             return save ? `${f.name} (${save.chosen!.charAt(0).toUpperCase()}${save.chosen!.slice(1)})` : f.name
         }),
+        // O grupo de arma do Fighter, como a Ficha o lê para a especialização crítica ("Hammer").
+        ...new Set(compiled.groupChoices.filter((g) => g.chosen && g.level <= level).map((g) => titleCase(g.chosen!))),
         ...compiled.classChoices.filter((c) => c.chosen && c.level <= level).map((c) => name(c.chosen!)),
         ...compiled.featureChoices.filter((f) => f.chosen && f.level <= level).map((f) => {
             const option = f.options.find((o) => o.value === f.chosen)!
