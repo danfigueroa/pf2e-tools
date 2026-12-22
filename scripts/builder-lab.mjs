@@ -34,6 +34,9 @@ export const reader = { read: (p) => { if (!cache.has(p)) cache.set(p, load(p));
 /** Lista do catálogo pelo caminho: `core/classes`, `feats/class/champion`, `spells/focus`… */
 export const list = async (path) => (await reader.read(path)) ?? []
 /** A entrada vigente com esse nome; falha se não existir. */
+/** Caminhos de lista do catálogo que passam no filtro (varrer todos os talentos). */
+export const entryPaths = async (keep) => Object.keys((await reader.read('manifest')).files).map((p) => p.replace(/\.json$/, '')).filter(keep)
+
 export async function find(path, name, type) {
     const hits = pickerEditions(await list(path), null).filter((e) => e.name === name && (!type || e.type === type))
     assert.ok(hits.length, `catálogo: "${name}" não está em ${path}`)

@@ -22,6 +22,7 @@ import { featOptions } from './featureChoices'
 import { dedicationInstinct } from './barbarian'
 import { fitsSlot, fitsSlotTraits, isDailySlot, type FeatKind, type FeatSlot } from './slots'
 import { effectMessage, silentEffect } from './warnText'
+import { answeredElsewhere, chosenRules, naturalAttack, optionLabel, optionValue, type ChoiceScope, type NaturalAttack } from './optionChoices'
 import { SAVE_LABEL, SKILL_LABEL } from './skills'
 import { SKILL_KEYS, type Rank, type RulesIndex, type SkillKey, type Warning } from './types'
 
@@ -339,7 +340,11 @@ const FEAT_SUPPLEMENT: Record<string, NonNullable<RuleEntry['rules']>> = {
     // feet, whichever is greater" (Player Core pg. 332).
     'feat-8343': [{ key: 'BaseSpeed', selector: 'fly', value: '@actor.system.movement.speeds.land.value' }, { key: 'BaseSpeed', selector: 'fly', value: 20 }],
 }
-export function rulesOf(entry: RuleEntry, level: number): NonNullable<RuleEntry['rules']> {
+export function rulesOf(entry: RuleEntry, level: number, scope?: ChoiceScope): NonNullable<RuleEntry['rules']> {
+    const rules = catalogRules(entry, level)
+    return scope ? chosenRules(entry, rules, level, scope, itemOrigins(entry)) : rules
+}
+function catalogRules(entry: RuleEntry, level: number): NonNullable<RuleEntry['rules']> {
     if (entry.aon?.id === SWASHBUCKLER_DEDICATION) return withRascal(entry.rules ?? [])
     const own = ROGUE_RULES[entry.aon?.id ?? ''] ?? FEAT_SUPPLEMENT[entry.aon?.id ?? '']
     const flag = skillPathFlag(entry)
@@ -356,6 +361,8 @@ export interface FeatsOutcome {
     taken: TakenFeat[]
     children: ChildSlot[]
     mods: Modifiers
+    /** Ataques desarmados de talento, herança e característica. */
+    attacks: NaturalAttack[]
     /** Nomes (minúsculas) do que o personagem tem: talentos, concedidos e características até o nível atual. */
     has: Set<string>
 }
@@ -404,10 +411,12 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
     con: number
     /** Rank de perícia no nível atual, para o talento concedido "as soon as you meet the prerequisites". */
     skillRank: (skill: SkillKey) => Rank
+    heritageName?: string
 }, warnings: Warning[]): FeatsOutcome {
     const mods: Modifiers = { hp: 0, hpPerLevel: 0, speed: 0, stat: {}, skill: {}, ranks: {}, rankRefs: [], sources: [], senses: [], speeds: {}, landSpeeds: [], resistances: [], weaknesses: [], immunities: [] }
     const taken: TakenFeat[] = []
     const children: ChildSlot[] = []
+    const attacks: NaturalAttack[] = []
     const has = ctx.has
     let hasHuntPrey = has.has('hunt prey')
     const level = ctx.level
@@ -455,7 +464,8 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
             const name = asked.options.find((o) => o.value === chosen)?.name
             if (name) has.add(name.toLowerCase())
         }
-        for (const rule of rulesOf(entry, level)) {
+        const rulesNow = rulesOf(entry, level, { choices: state.choices, slot, heritage: ctx.heritageName && slugOf(ctx.heritageName) })
+        for (const rule of rulesNow) {
             if (asked && rule.key === 'ChoiceSet' && rule.flag === asked.flag) continue
             if (rule.key === 'ActiveEffectLike' && rule.mode === 'upgrade' && typeof rule.path === 'string' && rule.predicate && !limited
                 && ownedPredicate(rule.predicate, new Set()) !== null) {
@@ -465,6 +475,7 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
             if (rule.situational) continue
             // O exemplar da Draconic define a tradição e a segunda perícia também na Sorcerer Dedication.
             if (limited && !(rule.key === 'ChoiceSet' && rule.flag === DRAGON_FLAG) && !(rule.key === 'ActiveEffectLike' && typeof rule.path === 'string' && /^system\.skills\./.test(rule.path))) continue
+            if (rule.key === 'ChoiceSet' && typeof rule.flag !== 'string' && answeredElsewhere(entry, rule)) continue
             if (rule.key === 'ChoiceSet' && typeof rule.flag !== 'string' && typeof rule.rollOption === 'string' && itemOrigins(entry).has(rule.rollOption)) {
                 if (!siblingPredicateHolds(rule.predicate, entry, slot)) continue
                 const key = choiceKey(slot, rule.rollOption)
@@ -535,12 +546,11 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
                 } else if (Array.isArray(rule.choices)) {
                     // Valor objeto com `slug` (elemento da linhagem Elemental, Player Core 2 pg. 151: { slug, damageType }):
                     // a escolha é o slug.
-                    const valueOf = (c: { value?: unknown }) => typeof c.value === 'string' ? c.value
-                        : c.value && typeof c.value === 'object' && typeof (c.value as { slug?: unknown }).slug === 'string' ? (c.value as { slug: string }).slug : undefined
+                    const valueOf = (c: { value?: unknown }) => optionValue(c.value)
                     const fits = (c: { predicate?: unknown }) => entry.aon?.id !== SWASHBUCKLER_DEDICATION || !c.predicate || ownedPredicate(c.predicate, new Set([...has].map(slugOf))) !== false
                     child.options = (rule.choices as { value?: unknown; label?: unknown; predicate?: unknown }[])
                         .filter((c, i, all) => valueOf(c) && fits(c) && (!dragon || all.findIndex((x) => valueOf(x) === valueOf(c)) === i))
-                        .map((c) => ({ value: valueOf(c)!, label: typeof c.label === 'string' && typeof c.value === 'string' ? c.label : valueOf(c)! }))
+                        .map((c) => ({ value: valueOf(c)!, label: optionLabel(valueOf(c)!, typeof c.value === 'string' || valueOf(c)!.includes('-') ? c.label : valueOf(c)) }))
                 } else if (rule.choices && typeof rule.choices === 'object') {
                     const spec = rule.choices as { config?: string; filter?: unknown[] }
                     if (spec.config === 'skills') {
@@ -603,6 +613,12 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
                 continue
             }
             if (rule.predicate) continue
+            if (rule.key === 'Strike') {
+                // O golpe de uma postura só existe nela: fica na ação da postura.
+                const attack = entry.traits?.some((t) => /^stance$/i.test(t)) ? null : naturalAttack(rule, entry)
+                if (attack && !attacks.some((a) => a.name === attack.name)) attacks.push(attack)
+                continue
+            }
             if (rule.key === 'Sense' && typeof rule.selector === 'string') {
                 // "low-light-vision" é "Low-Light Vision", como a ancestralidade escreve: sem o hífen, o Orc Sight do Dromaar não
                 // reconhecia a visão da herança e o elfo a teria duas vezes.
@@ -655,6 +671,8 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
                 }
             }
         }
+        // Golpe que só vale em forma, efeito ou modo que a ficha não marca (Werecreature, Core Cannon).
+        if (!limited && rulesNow.some((r) => r.key === 'Strike' && r.predicate && !r.fist)) warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: slot, message: effectMessage(entry.name, 'Strike') })
         const sense = FEAT_SENSES[entry.aon?.id ?? '']
         if (sense && !mods.senses.includes(sense)) mods.senses.push(sense)
         // Peerless Form (Player Core 2 pg. 126): +2 de status em Fortitude e Vontade, sempre ligado.
@@ -779,7 +797,7 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
             if (target && value !== null && ownedPredicate(o.predicate, slugs)) upgrade(target, value)
         }
     }
-    return { taken, children, mods, has }
+    return { taken, children, mods, attacks, has }
 }
 
 const isDedication = (entry: RuleEntry) => entry.traits?.some((trait) => /^dedication$/i.test(trait)) ?? false

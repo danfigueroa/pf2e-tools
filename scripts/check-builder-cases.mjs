@@ -28,7 +28,7 @@ if (!only && !args.includes('--shard')) {
 const lab = await import('./builder-lab.mjs')
 const shard = Number(opt('--shard') ?? 0)
 const mine = lab.classes.filter((c, i) => (only ? c.name === only : i % SHARDS === shard))
-if (!mine.length) { console.error(`Classe desconhecida: ${only}`); process.exit(2) }
+if (!mine.length && only !== 'geral') { console.error(`Classe desconhecida: ${only}`); process.exit(2) }
 
 /** Vale para toda classe: o que falta aqui é decisão do jogador que a tela não pede ou escolha que se perde. */
 function contract(className, h) {
@@ -89,5 +89,12 @@ for (const cls of mine) {
         try { assert.ok(c.source, 'caso sem `source` (livro e página)'); await c.run({ ...lab, assert, full: h }) } catch (e) { fail(c.name, e.message) }
     }
     if (only) console.log(`${cls.name}: ${1 + (spec.default?.length ?? 0)} conferências.`)
+}
+// Casos que valem para toda classe (talentos gerais, de ancestralidade e de arquétipo): `--class geral`, ou no primeiro grupo.
+if (only === 'geral' || (!only && shard === 0 && !args.includes('--report'))) {
+    for (const c of (await import('./builder-cases/geral.mjs')).default) {
+        checks++
+        try { assert.ok(c.source, 'caso sem `source` (livro e página)'); await c.run({ ...lab, assert }) } catch (e) { failures++; console.log(`✗ geral · ${c.name}\n    ${String(e.message).split('\n').slice(0, 12).join('\n    ')}`) }
+    }
 }
 if (failures) { console.log(`${failures} de ${checks} falharam.`); process.exit(1) }

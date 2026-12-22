@@ -1,4 +1,5 @@
 import type { AnimalAttack } from './barbarian'
+import type { NaturalAttack } from './optionChoices'
 import { relicRuneCapacity, chosenGifts } from '../../../pathbuilder/playerRelic'
 // Equipamento (MOTOR-DE-REGRAS §6, §7 e §12). Regras conferidas na AON, Remaster:
 // - Volume: 5 + FOR sem penalidade; acima disso, sobrecarregado; nunca mais que 10 + FOR (Player Core pg. 269). Dez itens
@@ -246,6 +247,9 @@ function customBase(inv: InventoryEntry): RuleEntry | null {
     }
 }
 
+const FIST: RuleEntry = { id: 'item:weapon-356', name: 'Fist', type: 'weapon', level: 0, source: { id: 'source:source-216', page: 277 }, remaster: true, aon: { id: 'weapon-356', url: '/Weapons.aspx?ID=356' },
+    item: { weapon: { category: 'Unarmed', group: 'Brawling', die: '1d4', damageType: 'Bludgeoning', traitsRaw: ['Agile', 'Finesse', 'Nonlethal', 'Unarmed'] } } }
+
 export function resolveItems(state: BuildState, rules: RulesIndex, warnings: Warning[], innovation?: InnovationGear): ResolvedItem[] {
     return state.inventory.map((inv) => {
         const entry = rules.get(inv.item) ?? suitEntry(inv.item, innovation?.mods.includes('heavy-construction'))
@@ -301,6 +305,8 @@ export function compileEquipment(state: BuildState, rules: RulesIndex, ctx: {
     alchemy?: { splash: { of: (base: number) => number; feet: number }; range?: number; poison: boolean }
     /** Ataques desarmados do instinto Animal do Barbarian. */
     animalAttacks?: AnimalAttack[]
+    /** Ataques desarmados de talento e herança. */
+    naturalAttacks?: NaturalAttack[]
     /** Armas favorecidas com o dado aumentado pelo Deadly Simplicity (Player Core pg. 113). */
     dieStepWeapons?: string[]
     /** Armas favorecidas da divindade: o Sneak Attack do Avenger vale nelas. */
@@ -516,20 +522,26 @@ export function compileEquipment(state: BuildState, rules: RulesIndex, ctx: {
     if (splashes.length) warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: 'equipment', message: tr(
         `Respingo das bombas, que a Ficha não soma (acerta o alvo e quem está a ${String((ctx.alchemy?.splash.feet ?? 5) * 0.3).replace('.', ',')} m, também no erro por pouco): ${splashes.join('; ')}.`,
         `Bomb splash, which the Sheet does not add (hits the target and anyone within ${ctx.alchemy?.splash.feet ?? 5} feet, also on a near miss): ${splashes.join('; ')}.`) })
-    // Ataques do instinto Animal (Player Core 2 pg. 74), do grupo Brawling, só em Fúria. As runas são as das Handwraps of
-    // Mighty Blows investidas (GM Core pg. 290).
-    if (ctx.animalAttacks?.length) {
-        const wraps = items.find((i) => i.inv.invested && /handwraps of mighty blows/i.test(i.entry?.name ?? ''))
-        const runes = wraps && { ...wraps.inv, weapon: undefined, material: undefined, relic: undefined }
-        for (const a of ctx.animalAttacks) {
-            // Não é item do catálogo: a entrada só carrega os números da tabela do instinto.
-            const base: RuleEntry = { id: `animal:${a.name}`, name: a.name, type: 'weapon', source: { id: 'source:source-227', page: 74 }, remaster: true, aon: { id: '', url: '' }, item: { weapon: { category: 'unarmed', group: 'Brawling', die: a.die, damageType: a.damageType, traitsRaw: a.traits } } }
-            const strike = weaponStrike(`animal:${a.name}`, a.name, base, runes)
-            if (strike) strikes.push({ ...strike, display: `${strike.display} · ${tr('em Fúria', 'while raging')}` })
-        }
+    // Ataques desarmados que não são item: os do instinto Animal (Player Core 2 pg. 74), só em Fúria, e os de talento e herança. As
+    // runas são as das Handwraps of Mighty Blows investidas (GM Core pg. 290). A entrada só carrega os números do golpe.
+    const wraps = items.find((i) => i.inv.invested && /handwraps of mighty blows/i.test(i.entry?.name ?? ''))
+    const wrapRunes = wraps && { ...wraps.inv, weapon: undefined, material: undefined, relic: undefined }
+    const unarmedStrike = (key: string, name: string, source: Pick<RuleEntry, 'source' | 'remaster'>, weapon: NonNullable<NonNullable<RuleEntry['item']>['weapon']>) =>
+        weaponStrike(key, name, { id: key, name, type: 'weapon', source: source.source, remaster: source.remaster, aon: { id: '', url: '' }, item: { weapon: { category: 'unarmed', ...weapon } } }, wrapRunes)
+    for (const a of ctx.animalAttacks ?? []) {
+        const strike = unarmedStrike(`animal:${a.name}`, a.name, { source: { id: 'source:source-227', page: 74 }, remaster: true }, { group: 'Brawling', die: a.die, damageType: a.damageType, traitsRaw: a.traits })
+        if (strike) strikes.push({ ...strike, display: `${strike.display} · ${tr('em Fúria', 'while raging')}` })
     }
-    const fist = rules.byName('Fist', 'weapon') ?? rules.byName('Fist')
-    if (fist?.item?.weapon) {
+    const owned = new Set(state.inventory.map((i) => (i.customName ?? rules.get(i.item)?.name ?? '').toLowerCase()))
+    for (const a of ctx.naturalAttacks ?? []) {
+        // Quem já tinha anotado o golpe à mão no inventário fica com o dele.
+        if (owned.has(a.name.toLowerCase()) || owned.has(a.name.replace(/ \(.+\)$/, '').toLowerCase())) continue
+        const strike = unarmedStrike(`natural:${a.name}`, a.name, a.source, { group: a.group || undefined, die: a.die, damageType: a.damageType, traitsRaw: a.traits, ...(a.range ? { range: a.range } : {}) })
+        if (strike) strikes.push(strike)
+    }
+    // Sem arma no inventário o catálogo de armas nem é lido: o punho sai da tabela (Player Core pg. 277).
+    const fist = rules.byName('Fist', 'weapon') ?? rules.byName('Fist') ?? FIST
+    if (fist.item?.weapon) {
         const strike = weaponStrike('fist', fist.name, fist)
         if (strike) strikes.unshift(strike)
     }

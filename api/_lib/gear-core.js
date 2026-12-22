@@ -16,6 +16,7 @@
 // Não passa pela tradução, pelo mesmo motivo de `item-traits-core.js`: são
 // palavras de regra, lidas por código, não por gente.
 
+import { naturalAttackEntry } from './natural-attacks.js'
 import { searchAonRaw } from './aon.js'
 import { localHitsByNames } from './rules-local.js'
 import { cachedLookup } from './lookup-cache.js'
@@ -126,7 +127,7 @@ function armorEntry(name, base) {
 async function resolveGearUncached(names) {
   const all = [...new Set(names.map((n) => String(n || '').trim()).filter(Boolean))]
     .slice(0, MAX_GEAR_NAMES)
-  const animal = Object.fromEntries(all.flatMap((n) => { const e = animalAttackEntry(n); return e ? [[n, e]] : [] }))
+  const animal = Object.fromEntries(all.flatMap((n) => { const e = animalAttackEntry(n) ?? naturalAttackEntry(n); return e ? [[n, e]] : [] }))
   const wanted = all.filter((n) => !animal[n])
   if (wanted.length === 0) return animal
 

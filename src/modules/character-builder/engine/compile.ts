@@ -19,6 +19,7 @@ import { attributeLabel, compileAttributes } from './attributes'
 import { backgroundLoreChoice, compileSkills, featLoreGrant, subclassSkill, type FeatTraining } from './skills'
 import { adoptedAncestries, versatileParent } from './ancestryAccess'
 import { DEADLY_SIMPLICITY, favoredCategory, favoredWeapons, isDeadlySimplicity, SIMPLICITY_GRANTS, simplicityApplies } from './favoredWeapon'
+import { RED_MANTIS } from './optionChoices'
 import { archetypeFamily, compileFeats, featHistory, ownedPredicate, rankTarget, rulesOf, skillPathFlag, skillPathOptions, slugOf, type TakenFeat } from './feats'
 import { markStylishTricks, STYLISH_TRICKS, swashbucklerNotes, vivaciousSpeed } from './swashbuckler'
 import { ARMOR_SPEEDS, innovationGear, innovationNotes, MANIFOLD, PERSISTENT_BOOST, SUIT_KEY, SUIT_ROW, suitResistances, suitSpeed, UBIQUITOUS, UNDEAD_DEDICATION, VISUAL_FIDELITY } from './inventor'
@@ -764,7 +765,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         const fromDeity: FeatTraining[] = deitySkill ? [{ ref: `skill:${deitySkill}`, level: at, source: entry.name, swapKey: `${key}/choice:swap-${deitySkill}` }] : []
         const perfection = entry.id === STUDENT_OF_PERFECTION
         if (perfection) fromDeity.push({ ref: 'lore:warfare', level: at, source: entry.name, expertIfTrained: true })
-        return fromDeity.concat(rulesOf(entry, level).flatMap((r): FeatTraining[] => {
+        return fromDeity.concat(rulesOf(entry, level, { choices: state.choices, slot: key }).flatMap((r): FeatTraining[] => {
             if (r.key !== 'ActiveEffectLike' || r.mode !== 'upgrade' || r.predicate || r.situational || typeof r.path !== 'string') return []
             // "Trained in that skill, or expert if you were already trained" (Hedge Mage, Impossible Magic pg. 94): o rank vem
             // da mesma escolha ({ skill, rank }).
@@ -775,7 +776,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             }
             if (r.value !== 1) return []
             const lore = /^system\.skills\.([a-z-]+)-lore\.rank$/.exec(r.path)?.[1]
-            if (lore) return [{ ref: `lore:${lore}`, level: at, source: entry!.name }]
+            if (lore) return [{ ref: `lore:${lore}`, level: at, source: entry!.name, ...(entry!.id === RED_MANTIS ? { expertIfTrained: true } : {}) }]
             const fixed = /^system\.skills\.([a-z]+)\.rank$/.exec(r.path)?.[1]
             const flag = /^system\.skills\.\{item\|flags\.system\.rulesSelections\.([A-Za-z]+)\}\.rank$/.exec(r.path)?.[1]
             const picked = flag ? state.choices[`${key}/choice:${flag}`] : undefined
@@ -783,7 +784,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             // Dedicação: "if you were already trained in X, you instead become trained in a skill of your choice"
             // (Wizard, Druid e Fighter Dedication, Player Core pp. 219, 216 e 217; Psychic, Dark Archive Remastered).
             const dedication = (entry!.traits ?? []).some((t) => t.toLowerCase() === 'dedication') || entry!.type === 'heritage' || entry!.type === 'ancestry'
-            return skill ? [{ ref: `skill:${skill}`, level: at, source: entry!.name, ...(perfection ? { expertIfTrained: true } : dedication ? { swapKey: `${key}/choice:swap-${skill}` } : {}) }] : []
+            return skill ? [{ ref: `skill:${skill}`, level: at, source: entry!.name, ...(perfection || entry!.id === RED_MANTIS ? { expertIfTrained: true } : dedication ? { swapKey: `${key}/choice:swap-${skill}` } : {}) }] : []
         }))
     })
     const deityDedication = sources.find((x) => x.level <= level && x.entry && DEITY_DEDICATIONS.has(x.entry.id))
@@ -1190,7 +1191,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         feats: feats.taken.filter((t) => t.level <= level).map((t) => ({ id: t.entry.id, level: t.level })), classDC: alchemyDc,
         crafting: (craftingRank ? level + 2 * craftingRank : 0) + mod.int + (feats.mods.skill.crafting ?? 0),
     } : null
-    const equipment = compileEquipment(state, rules, { animalAttacks: animals,
+    const equipment = compileEquipment(state, rules, { animalAttacks: animals, naturalAttacks: feats.attacks,
         alchemy: alchemy ? { splash: bombSplash(alchemy), range: bombRange(alchemy), poison: subclassIds.has(TOXICOLOGIST) } : undefined, level, mod, attacks: proficiency.attacks, groupRanks, specialization, abp, features: strikeFeatures, weaponRanks, traitRank,
         dieStepWeapons: feats.taken.some((t) => t.level <= level && isDeadlySimplicity(t.entry.id)) ? favored : [], favoredWeapons: favored,
         size: ancestrySize, bulkBonuses, innovation }, warnings)
