@@ -30,6 +30,11 @@ Roteiro, resultado e relatórios em [auditoria-classes/](auditoria-classes/READM
 - Kineticist: rajada elemental, elementos dos impulsos, junções, pré-requisitos e dedicação (`a9028de4`).
 - Thaumaturge: Esoteric Lore, implementos, aumentos do 9º e 17º, limite de investidos e arquétipo (`4fb2390c`).
 - Ficha Virtual: Fúria pelo instinto de cada personagem (`97db3085`) e investigação ativa em +2 no 9º (`a1b10c3f`).
+- **Guardian**: a resistência do Guardian's Armor e a especialização de armadura entram nas defesas (`52b9e12c`), Mighty Bulwark (`9736a7a5`), Shield Warfare (`2c804a44`), Ironclad Fortitude (`22a4e1dc`) e Shield Block repetido (`c11218f9`).
+- **Exemplar**: Humble Strikes e Spirit Striking nos golpes (`de558999`), a ikon de cada talento Ikon (`6bd9cbde`), Sanctified Soul (`fd0f9625`), epítetos (`d93e1c8f`) e o arquétipo (`4980116d`).
+- **Animist**: magias que os talentos somam às aparições e o espaço de 10º (`24fd15e3`), reserva de foco do Liturgist e defesas do Seer (`0f1e7e70`), requisitos de Saber, prática e postura (`06009353`) e a aparição na dedicação (`5c702aaf`).
+- **Summoner**: atributos e tradição do Elemental e do Swarm (`b0499c7c`), idioma do eidolon (`dd98fabb`), defesas, sentidos e sopro no bloco dele (`59b19ca7`), talentos do Construct e do Fey (`dde48588`) e a Summoner Dedication completa (`3e31a592`).
+- **Witch**: a magia de cada lição chega ao familiar, com o tipo e a repetição conferidos (`4f652131`), golpes do Living Hair (`1c78437b`), Cauldron (`050a52a5`), Seneschal (`5dcdab46`) e a dedicação, com a CD de Witch na maldição (`0e6ab4d9`).
 
 ## Magias de foco, companheiros e escolhas de característica
 

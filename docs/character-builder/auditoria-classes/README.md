@@ -23,12 +23,15 @@ Cada classe é verificada do 1º ao 20º nível contra a AON, em todas as etapas
 | Classe | Erros achados | Casos | Relatório |
 | --- | --- | --- | --- |
 | Alchemist | 11 | [13](../../../scripts/builder-cases/alchemist.mjs) | [alchemist.md](alchemist.md) |
+| Animist | 10 | [11](../../../scripts/builder-cases/animist.mjs) | [animist.md](animist.md) |
 | Barbarian | 13 | [14](../../../scripts/builder-cases/barbarian.mjs) | [barbarian.md](barbarian.md) |
 | Bard | 12 | [10](../../../scripts/builder-cases/bard.mjs) | [bard.md](bard.md) |
 | Champion | 13 | [12](../../../scripts/builder-cases/champion.mjs) | [champion.md](champion.md) |
 | Cleric | 11 | [11](../../../scripts/builder-cases/cleric.mjs) | [cleric.md](cleric.md) |
 | Druid | 12 | [12](../../../scripts/builder-cases/druid.mjs) | [druid.md](druid.md) |
+| Exemplar | 14 | [9](../../../scripts/builder-cases/exemplar.mjs) | [exemplar.md](exemplar.md) |
 | Fighter | 9 | [13](../../../scripts/builder-cases/fighter.mjs) | [fighter.md](fighter.md) |
+| Guardian | 8 | [9](../../../scripts/builder-cases/guardian.mjs) | [guardian.md](guardian.md) |
 | Gunslinger | 12 | [10](../../../scripts/builder-cases/gunslinger.mjs) | [gunslinger.md](gunslinger.md) |
 | Inventor | 10 | [11](../../../scripts/builder-cases/inventor.mjs) | [inventor.md](inventor.md) |
 | Investigator | 11 | [11](../../../scripts/builder-cases/investigator.mjs) | [investigator.md](investigator.md) |
@@ -40,6 +43,8 @@ Cada classe é verificada do 1º ao 20º nível contra a AON, em todas as etapas
 | Ranger | 9 | [12](../../../scripts/builder-cases/ranger.mjs) | [ranger.md](ranger.md) |
 | Rogue | 13 | [12](../../../scripts/builder-cases/rogue.mjs) | [rogue.md](rogue.md) |
 | Sorcerer | 14 | [13](../../../scripts/builder-cases/sorcerer.mjs) | [sorcerer.md](sorcerer.md) |
+| Summoner | 15 | [16](../../../scripts/builder-cases/summoner.mjs) | [summoner.md](summoner.md) |
 | Swashbuckler | 7 | [9](../../../scripts/builder-cases/swashbuckler.mjs) | [swashbuckler.md](swashbuckler.md) |
 | Thaumaturge | 9 | [12](../../../scripts/builder-cases/thaumaturge.mjs) | [thaumaturge.md](thaumaturge.md) |
+| Witch | 13 | [10](../../../scripts/builder-cases/witch.mjs) | [witch.md](witch.md) |
 | Wizard | 10 | [13](../../../scripts/builder-cases/wizard.mjs) | [wizard.md](wizard.md) |
