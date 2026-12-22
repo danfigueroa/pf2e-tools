@@ -183,3 +183,11 @@ Conferência local com dados simulados no Brave a 320 e 1000 px, nos temas claro
 - e722ba93 — A Ficha e a Iniciativa exibem o token junto do nome, inclusive nas opções por disparo. Sem imagem ou em caso de erro, aparece a inicial. O recorte é central e não usa substituições exclusivas do mapa.
 
 Verificados no Brave a 320 px com imagens locais e uma URL inválida. Build, lint, check-combat e check-rolls passaram.
+
+### Efeitos do golpe e retratos do tabuleiro
+
+- bb7d33da — O alvo com flecha identifica a precisão da ficha ou da arma, o frasco identifica o veneno e a espada marca o crítico. O resumo de dano inclui o veneno simples ativo. Os ajustes manuais ficam recolhidos com os valores visíveis.
+- d8130436 — A consulta busca os enquadramentos dos mapas disponíveis ao usuário. Só o monstro usa imagem substituta do mapa. Os testes conferem que campos extras do enquadramento ficam de fora.
+- 37fdadfb — A Ficha e a Iniciativa usam o recorte do tabuleiro e cartões mais largos. A consulta da Ficha pede dados sem cache HTTP.
+
+No Brave local com imagens do encontro da captura, os seis personagens e quatro monstros carregaram. A ausência simultânea dos dez retratos na captura original não foi reproduzida. Testados a troca de alvo, precisão, veneno e ajustes da Gloom Blade, inclusive em 320 px. Build, lint, check-combat e check-rolls passaram.

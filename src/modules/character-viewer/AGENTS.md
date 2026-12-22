@@ -367,3 +367,4 @@ O custo vem da **própria AON** (`actions`, `traits`, `trigger`, `frequency`, e 
 - O que não tem dano a aplicar vai com `versus` (perícia de `SKILL_DEFENSE`: CD do alvo; magia não básica: salvaguarda; ataque sem dano: CA). O servidor devolve só o grau, em `verdict`.
 - "Will" na linha Defense com dano de básica no texto (Daze, Vision of Death): o nome só entra em `BASIC_CHECKED` (`castPlan.ts`) depois de lido, porque o automático tira PV sem o mestre conferir.
 - Use `TargetGrid` com `compact` apenas para alvo único. Deixe os alvos de área visíveis e mantenha um destino por disparo nos raios e projéteis.
+- Nos efeitos do golpe, mostre a origem, a condição e a ação necessária junto do ícone. Preserve os ajustes ao recolher e mostre no resumo o que continua ativo.
