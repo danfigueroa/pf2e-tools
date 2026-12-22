@@ -1,7 +1,20 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
-  "attribution": false,
+  "attribution": {
+    "commit": "",
+    "pr": "",
+    "sessionUrl": false
+  },
   "permissions": {
-    "deny": ["Read(./.env)", "Read(./.env.local)", "Read(./.env.production.local)"]
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.local)",
+      "Read(./.env.production.local)"
+    ]
+  },
+  "enabledPlugins": {
+    "typescript-lsp@claude-plugins-official": true,
+    "gopls-lsp@claude-plugins-official": false,
+    "swift-lsp@claude-plugins-official": false
   }
 }
