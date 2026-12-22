@@ -255,13 +255,26 @@ export function exportBuild(state: BuildState, compiled: Compiled, ctx: ExportCo
     const focusTradition = classFocus ? compiled.focus.tradition ?? null : compiled.casters[0]?.tradition ?? cls?.class?.casting?.traditions?.[0] ?? compiled.focus.tradition ?? null
     const focusAttr = compiled.focus.attribute ?? compiled.casters[0]?.attribute ?? compiled.keyAttribute ?? 'cha'
     const focusRank = classFocus ? Math.max(1, pr.spell) : compiled.casters[0]?.rank ?? pr.spell
-    const focus = focusTradition && (compiled.focus.spells.length || compiled.focus.cantrips.length)
-        ? { [focusTradition]: { [focusAttr]: { abilityBonus: mod[focusAttr], proficiency: focusRank * 2, itemBonus: 0,
-            focusCantrips: compiled.focus.cantrips.map((s) => s.name), focusSpells: compiled.focus.spells.map((s) => s.name) } } }
+    // Os psi cantrips do arquétipo são "occult psychic spells" com o atributo da dedicação (Dark Archive Remastered pg. 48):
+    // grupo próprio, senão sairiam com a CD da outra classe e sem o amp.
+    const psychic = className === 'Psychic' ? undefined : compiled.casters.find((c) => c.key === 'archetype:psychic')
+    const isPsi = (s: { traits?: string[] }) => !!psychic && !(s.traits ?? []).some((t) => t === 'Focus' || t === 'Hex')
+    const group = (attr: AttributeKey, rank: number, cantrips: string[], spells: string[]) => ({ abilityBonus: mod[attr], proficiency: rank * 2, itemBonus: 0, focusCantrips: cantrips, focusSpells: spells })
+    const ownCantrips = compiled.focus.cantrips.filter((s) => !isPsi(s)).map((s) => s.name)
+    const psiCantrips = compiled.focus.cantrips.filter(isPsi).map((s) => s.name)
+    let focus: Record<string, Record<string, ReturnType<typeof group>>> | undefined = focusTradition && (compiled.focus.spells.length || ownCantrips.length)
+        ? { [focusTradition]: { [focusAttr]: group(focusAttr, focusRank, ownCantrips, compiled.focus.spells.map((s) => s.name)) } }
         : undefined
+    if (psychic && psiCantrips.length) {
+        const attr = psychic.attribute ?? 'cha'
+        const same = focus?.occult?.[attr]
+        focus = { ...focus, occult: { ...focus?.occult, [attr]: same
+            ? { ...same, proficiency: Math.max(same.proficiency, psychic.rank * 2), focusCantrips: [...same.focusCantrips, ...psiCantrips] }
+            : group(attr, psychic.rank, psiCantrips, []) } }
+    }
     // Magias de foco de classe sem conjuração (warden spells do Ranger, Player Core pg. 152): o rank de magia da classe
     // também é o da tradição delas.
-    if (focus && focusTradition) {
+    if (focusTradition && focus?.[focusTradition]) {
         const k = `casting${focusTradition.charAt(0).toUpperCase()}${focusTradition.slice(1)}`
         // Quem não conjura fica treinado com a primeira magia de foco (Player Core 2, Monk: "you become trained in spell
         // attack modifiers and spell DCs").

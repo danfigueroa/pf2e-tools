@@ -8,6 +8,7 @@ import { APPARITIONS, APPARITION_CASTER, apparitionSpellId } from './animist'
 //   Magias de foco e truques são elevados à metade do nível, arredondada para cima.
 import { innateGrants } from './innateSupplement'
 import { BLOODLINE_VARIABLE } from './bloodlineGifts'
+import { customLabel } from './custom'
 import { BATTLE_CREED, BLOODRAGER, CLASS_ARCHETYPES, SENESCHAL } from './classArchetypes'
 import { FOCUS_GRANTS } from './focusGrants.gen'
 import { tr } from '../../../i18n'
@@ -185,7 +186,7 @@ const TIER_FEATS: Record<string, 'advanced' | 'greater'> = {
  * `missing`, que o carregador busca e recompila.
  */
 export function focusGrants(state: BuildState, sources: { aon?: string; name: string; level: number; subclass?: boolean }[], level: number,
-    rules: (id: string) => RuleEntry | undefined, pending: Pending[], used: Set<string>, missing: Set<string>) {
+    rules: (id: string) => RuleEntry | undefined, pending: Pending[], used: Set<string>, missing: Set<string>, dedicationMind?: string) {
     const granted: { id: string; from: string }[] = []
     const choices: FocusChoice[] = []
     const taken = new Set(sources.map((s) => s.aon))
@@ -200,6 +201,7 @@ export function focusGrants(state: BuildState, sources: { aon?: string; name: st
         const reached = (id: string) => (g.atLevel?.[id] ?? 0) <= level
         for (const id of g.initial ?? []) if (reached(id)) add(id, name)
         if (subclass) for (const tier of tiers) for (const id of g[tier] ?? []) add(id, name)
+        if (subclass) for (const id of PSI_STANDARD[aon!] ?? []) add(id, name)
         if (g.choice?.length) {
             const key = `focus-choice:${aon}`
             used.add(key)
@@ -248,8 +250,39 @@ export function focusGrants(state: BuildState, sources: { aon?: string; name: st
         if (chosen) add(chosen, name)
         else pending.push({ key, label: tr(`Magia de foco: ${name}`, `Focus spell: ${name}`), level: at, missing: 1 })
     }
+    // Psychic Dedication e Psi Development (Dark Archive Remastered pg. 48): um psi cantrip padrão da mente escolhida; depois,
+    // o outro padrão ou o único de superfície. O que já está na lista de foco (ficha importada) responde a escolha.
+    const surface = dedicationMind ? (FOCUS_GRANTS[dedicationMind]?.initial ?? []).filter((id) => !FOCUS_GRANTS[dedicationMind]?.atLevel?.[id]) : []
+    const standard = dedicationMind ? PSI_STANDARD[dedicationMind] ?? [] : []
+    const listed = new Set((state.spellcasting.focus?.repertoire?.['0'] ?? []).map((id) => focusName(rules(id)?.name ?? customLabel(id) ?? id)))
+    const picked = new Set<string>()
+    for (const { aon, name, level: at } of sources) {
+        const development = aon ? PSI_DEDICATION[aon] : undefined
+        if (development === undefined || !standard.length || at > level) continue
+        const options = (development ? [...standard, ...surface] : standard).filter((id) => !picked.has(id))
+        for (const id of options) if (!rules(id)) missing.add(id)
+        const key = `focus-choice:${aon}`
+        used.add(key)
+        const raw = state.choices[key]
+        const chosen = raw && 'id' in raw && options.includes(raw.id) ? raw.id : options.find((id) => listed.has(focusName(rules(id)?.name ?? '')))
+        choices.push({ key, from: name, level: at, options, chosen })
+        if (chosen) { picked.add(chosen); add(chosen, name) }
+        else pending.push({ key, label: tr(`Psi cantrip: ${name}`, `Psi cantrip: ${name}`), level: at, missing: 1 })
+    }
     return { granted, choices }
 }
+
+/** Os dois psi cantrips padrão de cada mente consciente (texto da AON; 1–6 legado, 7–12 Dark Archive Remastered pp. 18–22). */
+const PSI_STANDARD: Record<string, string[]> = Object.fromEntries(Object.entries({
+    1: [177, 334], 2: [66, 142], 3: [1539, 1565], 4: [61, 190], 5: [1528, 280], 6: [1159, 1166],
+    7: [1715, 1718], 8: [1485, 1549], 9: [1539, 1565], 10: [1482, 1598], 11: [1528, 1671], 12: [2576, 2583],
+}).map(([mind, ids]) => [`conscious-mind-${mind}`, ids.map((id) => `spell:spell-${id}`)]))
+
+/** Talentos do arquétipo Psychic que dão psi cantrip: falso = a dedicação, verdadeiro = Psi Development. */
+const PSI_DEDICATION: Record<string, boolean> = { 'feat-8391': false, 'feat-3736': false, 'feat-8395': true, 'feat-3740': true }
+
+/** O mesmo truque com a marca que o Pathbuilder põe no nome ("Shield (Archetype)", "Frostbite (Amped)"). */
+const focusName = (name: string) => name.replace(/\s*\(?\b(archetype|amped)\b\)?\s*$/i, '').trim().toLowerCase()
 
 /** Parallel Breakthrough pela id da AON: verdadeiro na edição Remaster. */
 const PARALLEL_BREAKTHROUGH: Record<string, boolean> = { 'feat-8323': true, 'feat-3669': false }
@@ -979,11 +1012,18 @@ export function explainCaster(caster: Caster, level: number, name: (id: string) 
  * começa com 2 e o Clarity of Focus soma 1 (Dark Archive Remastered pp. 8–9, "Psi Cantrips and Amps"); `minimum`, a
  * reserva de 1 que a Psi Development dá a quem não tem nenhuma (pg. 48; o legado somava 1 a quem já tinha).
  */
-export function compileFocus(granted: RuleEntry[], level: number, extra: { pool?: number; minimum?: number } = {}): FocusInfo {
+export function compileFocus(granted: RuleEntry[], level: number, extra: { pool?: number; minimum?: number; keep?: Set<string> } = {}): FocusInfo {
     // Truque de maldição: "Hex cantrips are special hexes that don't cost Focus Points … in addition to the cantrips you choose"
     // (Player Core, Witch). O Remaster não lhes dá o traço Focus; sem isto, o do patrono sumia da ficha.
     const hexCantrip = (s: RuleEntry) => (s.traits ?? []).includes('Hex') && (s.spell?.cantrip || (s.traits ?? []).includes('Cantrip'))
-    const unique = [...new Map(granted.filter((s) => s.spell?.focus || (s.traits ?? []).includes('Focus') || hexCantrip(s)).map((s) => [s.id, s])).values()]
+    // Psi cantrip não tem o traço Focus, e magia caseira não tem traço nenhum: `keep` são as concedidas e as que o jogador pôs
+    // na lista de foco, que nunca somem. O mesmo nome vindo dos dois lados entra uma vez, com a entrada concedida.
+    const byName = new Map<string, RuleEntry>()
+    for (const s of granted) {
+        const focal = s.spell?.focus || (s.traits ?? []).includes('Focus') || hexCantrip(s) || extra.keep?.has(s.id)
+        if (focal && !byName.has(focusName(s.name))) byName.set(focusName(s.name), s)
+    }
+    const unique = [...byName.values()]
     const cantrips = unique.filter((s) => s.spell?.cantrip || (s.traits ?? []).includes('Cantrip'))
     const spells = unique.filter((s) => !cantrips.includes(s))
     const points = Math.min(3, Math.max(extra.minimum ?? 0, (extra.pool ?? 0) + spells.length))

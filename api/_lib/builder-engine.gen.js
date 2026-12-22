@@ -788,9 +788,32 @@ var SUBCLASS_DEDICATIONS = {
   "way:way-5": { dedication: "feat:feat-3267", source: "Guns & Gears pg. 140" },
   "way:way-11": { dedication: "feat:feat-8772", source: "Guns & Gears pg. 140" }
 };
+var given = (source, options) => Object.fromEntries(Object.entries(options).map(([id, feats]) => [id, feats.map((n) => ({ id: `feat:feat-${n}`, level: 1, source }))]));
 var SUBCLASS_GRANTS = {
   // Moderate Creed: "You gain Reactive Strike as a cleric feat" (Divine Mysteries pg. 272; Reactive Strike, Player Core pg. 144).
-  [BATTLE_CREED]: [{ id: "feat:feat-5832", level: 9, source: "Moderate Creed" }]
+  [BATTLE_CREED]: [{ id: "feat:feat-5832", level: 9, source: "Moderate Creed" }],
+  // O texto da opção diz "You gain the X feat" e o catálogo vem sem a regra. Legado / Remaster.
+  // Methodologies: Advanced Player's Guide pp. 57–58; Player Core 2 pp. 103–104.
+  ...given("Alchemical Sciences", { "methodology:methodology-1": [752], "methodology:methodology-5": [5117] }),
+  ...given("Empiricism", { "methodology:methodology-2": [1449], "methodology:methodology-6": [5938] }),
+  ...given("Forensic Medicine", { "methodology:methodology-3": [2128, 760], "methodology:methodology-7": [6483, 5125] }),
+  ...given("Interrogation", { "methodology:methodology-4": [2139], "methodology:methodology-8": [5184] }),
+  // Musa Warrior: Advanced Player's Guide pg. 112; Player Core pg. 98. Doutrinas: Core Rulebook pp. 119–120; Player Core pg. 112.
+  ...given("Warrior", { "muse:muse-4": [1633], "muse:muse-8": [4576] }),
+  ...given("Cloistered Cleric", { "doctrine:doctrine-2": [265], "doctrine:doctrine-4": [4644] }),
+  ...given("Warpriest", { "doctrine:doctrine-3": [839], "doctrine:doctrine-5": [5212] }),
+  // Ordens druídicas legadas ("You also gain the X druid feat"); as do Remaster já vêm com a regra.
+  ...given("Animal", { "druidic-order:druidic-order-1": [311] }),
+  ...given("Leaf", { "druidic-order:druidic-order-2": [312] }),
+  ...given("Storm", { "druidic-order:druidic-order-3": [314] }),
+  ...given("Wild", { "druidic-order:druidic-order-4": [316] }),
+  ...given("Flame", { "druidic-order:druidic-order-5": [2970] }),
+  ...given("Stone", { "druidic-order:druidic-order-6": [2972] }),
+  ...given("Wave", { "druidic-order:druidic-order-7": [2971] }),
+  // Divine Mysteries pp. 284 e 286; Secrets of Magic pg. 39.
+  ...given("Ash", { "mystery:mystery-20": [6057] }),
+  ...given("Time", { "mystery:mystery-22": [6056] }),
+  ...given("Sparkling Targe", { "hybrid-study:hybrid-study-3": [839] })
 };
 var SUBCLASS_CLASS_DC = { "way:way-5": "int", "way:way-11": "int" };
 
@@ -2201,6 +2224,8 @@ function parseFilter(filter) {
     if (m) out.optionType ??= TAG_OPTION[m[1]] ?? (/^commander-.*-tactic$/.test(m[1]) ? "tactic" : void 0);
   }
   for (const part of filter) {
+    const lte = part && typeof part === "object" ? part.lte : void 0;
+    if (Array.isArray(lte) && lte[0] === "item:level" && typeof lte[1] === "number") out.maxLevel = lte[1];
     if (typeof part !== "string") continue;
     let m = /^item:level:(\d+)$/.exec(part);
     if (m) out.maxLevel = Number(m[1]);
@@ -2210,6 +2235,16 @@ function parseFilter(filter) {
     if (m) out.traits.push(m[1]);
   }
   return out;
+}
+var ADVANCED_FEAT = /^you gain (?:an?|one) ([a-z]+) feat\.?$/i;
+function rulesOf(entry2, level) {
+  const rules = entry2.rules ?? [];
+  const className = rules.length || !entry2.feat?.archetype?.length ? void 0 : ADVANCED_FEAT.exec((entry2.summary ?? "").trim())?.[1];
+  if (!className) return rules;
+  return [{ key: "ChoiceSet", flag: "advancedFeat", choices: {
+    itemType: "feat",
+    filter: ["item:category:class", `item:trait:${className.toLowerCase()}`, `item:level:${Math.floor(level / 2)}`]
+  } }];
 }
 function compileFeats(state, slots, rules, ctx, warnings) {
   const mods2 = { hp: 0, hpPerLevel: 0, speed: 0, stat: {}, skill: {}, ranks: {}, sources: [], senses: [], speeds: {}, resistances: [], weaknesses: [], immunities: [] };
@@ -2238,7 +2273,7 @@ function compileFeats(state, slots, rules, ctx, warnings) {
   const apply = (entry2, slot, slotLevel, depth, limited = false) => {
     const selections = {};
     const hadHuntPrey = hasHuntPrey;
-    for (const rule of entry2.rules ?? []) {
+    for (const rule of rulesOf(entry2, level)) {
       if (rule.key === "ActiveEffectLike" && rule.mode === "upgrade" && typeof rule.path === "string" && rule.predicate && !limited && ownedPredicate(rule.predicate, /* @__PURE__ */ new Set()) !== null) {
         owned.push({ path: rule.path, value: rule.value, predicate: rule.predicate });
         continue;
@@ -2617,6 +2652,100 @@ function featHistory(taken, children, state, warnings, snapshot, family = archet
 var PATH_CHOICE_GRANTS = {
   "canny acumen": { flag: "cannyAcumen", ranks: [[1, 2], [17, 3]] }
 };
+
+// src/modules/character-builder/engine/custom.ts
+function customLabel(id) {
+  if (!id.startsWith("custom:")) return void 0;
+  return id.slice(7).split("-").filter(Boolean).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ") || void 0;
+}
+var base = (id, name, type) => ({ id, name, type, source: { id: "mesa" }, aon: { id }, remaster: true, traits: [] });
+function slotTraits(key, ancestryTraits, className) {
+  const m = /^([a-z]+)-feat-(\d+)$/.exec(key);
+  if (!m) return { traits: [] };
+  const level = Number(m[2]);
+  const traits = {
+    ancestry: ancestryTraits.slice(0, 1),
+    paragon: ancestryTraits.slice(0, 1),
+    class: className ? [className] : [],
+    skill: ["General", "Skill"],
+    general: ["General"],
+    archetype: ["Archetype"],
+    mythic: ["Mythic"],
+    flexibility: className ? [className] : []
+  }[m[1]] ?? [];
+  return { traits, level };
+}
+var PATHBUILDER_NAMES = {
+  // O Pathbuilder corta o prefixo regional do nome (Character Guide pp. 14 e 16; Pathfinder Society Guide).
+  aeromancer: "Shory Aeromancer",
+  astrology: "Saoc Astrology",
+  flip: "Farabellus Flip",
+  "cognitive crossover": "Kreighton's Cognitive Crossover"
+};
+function relinkCustomFeats(state, rules) {
+  let choices;
+  for (const [key, choice] of Object.entries(state.choices)) {
+    if (!("id" in choice) || !choice.id.startsWith("custom:") || !choice.name || !/-feat-\d+$/.test(key)) continue;
+    const name = choice.name.toLowerCase();
+    const className = rules.get(state.class.id)?.name?.toLowerCase();
+    const hits = [...new Set([name, PATHBUILDER_NAMES[name]?.toLowerCase(), className ? `${name} (${className})` : void 0].filter(Boolean))].flatMap((n) => rules.named(n).filter((e) => e.type === "feat" && !e.superseded));
+    const ids = [...new Set(hits.map((e) => e.id))];
+    if (ids.length !== 1) continue;
+    choices ??= { ...state.choices };
+    choices[key] = { id: ids[0] };
+  }
+  return choices ? { ...state, choices } : state;
+}
+function customEntries(state, rules) {
+  const out = [];
+  const o = state.origin;
+  const c = o.custom;
+  if (c?.ancestry && o.ancestry?.startsWith("custom:")) {
+    const chosen = state.choices["boosts-ancestry"];
+    const free = chosen && "boosts" in chosen ? chosen.boosts.length : 2;
+    out.push({
+      ...base(o.ancestry, c.ancestry.name, "ancestry"),
+      traits: [c.ancestry.name],
+      ancestry: { hp: c.ancestry.hp, size: c.ancestry.size, speed: c.ancestry.speed, boosts: Array.from({ length: free }, () => "free"), flaws: [] }
+    });
+  }
+  const ancestryName = c?.ancestry?.name ?? rules.get(o.ancestry)?.name;
+  if (c?.heritage && o.heritage?.startsWith("custom:")) out.push({ ...base(o.heritage, c.heritage.name, "heritage"), heritage: { ancestry: ancestryName } });
+  if (c?.background && o.background?.startsWith("custom:")) out.push({ ...base(o.background, c.background.name, "background"), background: { boosts: [], skills: [] } });
+  const ancestryTraits = ancestryName ? [ancestryName] : [];
+  const className = rules.get(state.class.id)?.name;
+  for (const [key, choice] of Object.entries(state.choices)) {
+    if (!("id" in choice) || !choice.id.startsWith("custom:") || !choice.name) continue;
+    const { traits, level } = slotTraits(key, ancestryTraits, className);
+    out.push({ ...base(choice.id, choice.name, "feat"), level, traits, unsupported: ["efeitos do talento caseiro"] });
+  }
+  const seen = new Set(out.map((e) => e.id));
+  const spell = (id, rank) => {
+    if (!id.startsWith("custom:") || seen.has(id) || rules.get(id)) return;
+    seen.add(id);
+    const name = id.slice(7).split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+    out.push({ ...base(id, name, "spell"), level: rank, spell: { rank, cantrip: rank === 0, traditions: ["arcane", "divine", "occult", "primal"] }, unsupported: ["magia caseira"] });
+  };
+  for (const caster of Object.values(state.spellcasting)) {
+    for (const byRank of [caster.repertoire, caster.prepared]) for (const [r, ids] of Object.entries(byRank ?? {})) for (const id of ids) spell(id, Number(r) || 0);
+    for (const id of [...caster.spellbook ?? [], ...caster.signature ?? []]) spell(id, 1);
+  }
+  return out;
+}
+function withCustom(rules, state) {
+  const extra = customEntries(state, rules);
+  if (!extra.length) return rules;
+  const byId2 = new Map(extra.map((e) => [e.id, e]));
+  return {
+    get: (id) => id ? byId2.get(id) ?? rules.get(id) : void 0,
+    byName: (name, type) => rules.byName(name, type) ?? extra.find((e) => e.name.toLowerCase() === name.toLowerCase() && (!type || e.type === type)),
+    named: (name) => {
+      const a = rules.named(name);
+      return a.length ? a : extra.filter((e) => e.name.toLowerCase() === name.toLowerCase());
+    },
+    languages: rules.languages
+  };
+}
 
 // src/modules/character-builder/engine/focusGrants.gen.ts
 var FOCUS_GRANTS = {
@@ -4937,7 +5066,7 @@ var TIER_FEATS = {
   "feat-6076": "greater",
   "feat-5036": "advanced"
 };
-function focusGrants(state, sources, level, rules, pending, used, missing) {
+function focusGrants(state, sources, level, rules, pending, used, missing, dedicationMind) {
   const granted = [];
   const choices = [];
   const taken = new Set(sources.map((s) => s.aon));
@@ -4952,6 +5081,7 @@ function focusGrants(state, sources, level, rules, pending, used, missing) {
     const reached = (id) => (g.atLevel?.[id] ?? 0) <= level;
     for (const id of g.initial ?? []) if (reached(id)) add(id, name);
     if (subclass) for (const tier of tiers) for (const id of g[tier] ?? []) add(id, name);
+    if (subclass) for (const id of PSI_STANDARD[aon] ?? []) add(id, name);
     if (g.choice?.length) {
       const key = `focus-choice:${aon}`;
       used.add(key);
@@ -4993,8 +5123,43 @@ function focusGrants(state, sources, level, rules, pending, used, missing) {
     if (chosen) add(chosen, name);
     else pending.push({ key, label: tr(`Magia de foco: ${name}`, `Focus spell: ${name}`), level: at, missing: 1 });
   }
+  const surface = dedicationMind ? (FOCUS_GRANTS[dedicationMind]?.initial ?? []).filter((id) => !FOCUS_GRANTS[dedicationMind]?.atLevel?.[id]) : [];
+  const standard = dedicationMind ? PSI_STANDARD[dedicationMind] ?? [] : [];
+  const listed = new Set((state.spellcasting.focus?.repertoire?.["0"] ?? []).map((id) => focusName(rules(id)?.name ?? customLabel(id) ?? id)));
+  const picked = /* @__PURE__ */ new Set();
+  for (const { aon, name, level: at } of sources) {
+    const development = aon ? PSI_DEDICATION[aon] : void 0;
+    if (development === void 0 || !standard.length || at > level) continue;
+    const options = (development ? [...standard, ...surface] : standard).filter((id) => !picked.has(id));
+    for (const id of options) if (!rules(id)) missing.add(id);
+    const key = `focus-choice:${aon}`;
+    used.add(key);
+    const raw = state.choices[key];
+    const chosen = raw && "id" in raw && options.includes(raw.id) ? raw.id : options.find((id) => listed.has(focusName(rules(id)?.name ?? "")));
+    choices.push({ key, from: name, level: at, options, chosen });
+    if (chosen) {
+      picked.add(chosen);
+      add(chosen, name);
+    } else pending.push({ key, label: tr(`Psi cantrip: ${name}`, `Psi cantrip: ${name}`), level: at, missing: 1 });
+  }
   return { granted, choices };
 }
+var PSI_STANDARD = Object.fromEntries(Object.entries({
+  1: [177, 334],
+  2: [66, 142],
+  3: [1539, 1565],
+  4: [61, 190],
+  5: [1528, 280],
+  6: [1159, 1166],
+  7: [1715, 1718],
+  8: [1485, 1549],
+  9: [1539, 1565],
+  10: [1482, 1598],
+  11: [1528, 1671],
+  12: [2576, 2583]
+}).map(([mind, ids]) => [`conscious-mind-${mind}`, ids.map((id) => `spell:spell-${id}`)]));
+var PSI_DEDICATION = { "feat-8391": false, "feat-3736": false, "feat-8395": true, "feat-3740": true };
+var focusName = (name) => name.replace(/\s*\(?\b(archetype|amped)\b\)?\s*$/i, "").trim().toLowerCase();
 var PARALLEL_BREAKTHROUGH = { "feat-8323": true, "feat-3669": false };
 var DIVERSE_MYSTERY = { "feat-6082": true, "feat-1505": false };
 var TRADITIONS = ["arcane", "divine", "occult", "primal"];
@@ -5626,7 +5791,12 @@ function checkFieldMismatch(state, casters, warnings) {
 }
 function compileFocus(granted, level, extra = {}) {
   const hexCantrip = (s) => (s.traits ?? []).includes("Hex") && (s.spell?.cantrip || (s.traits ?? []).includes("Cantrip"));
-  const unique = [...new Map(granted.filter((s) => s.spell?.focus || (s.traits ?? []).includes("Focus") || hexCantrip(s)).map((s) => [s.id, s])).values()];
+  const byName = /* @__PURE__ */ new Map();
+  for (const s of granted) {
+    const focal = s.spell?.focus || (s.traits ?? []).includes("Focus") || hexCantrip(s) || extra.keep?.has(s.id);
+    if (focal && !byName.has(focusName(s.name))) byName.set(focusName(s.name), s);
+  }
+  const unique = [...byName.values()];
   const cantrips = unique.filter((s) => s.spell?.cantrip || (s.traits ?? []).includes("Cantrip"));
   const spells = unique.filter((s) => !cantrips.includes(s));
   const points = Math.min(3, Math.max(extra.minimum ?? 0, (extra.pool ?? 0) + spells.length));
@@ -6449,100 +6619,6 @@ function armorClass(eq, ctx) {
   if (eq.armor && eq.armor.ac + eq.armor.potency) parts.push({ label: tr("Item", "Item"), value: eq.armor.ac + eq.armor.potency });
   if (!eq.armor && ctx.unarmoredPotency) parts.push({ label: tr("Item", "Item"), value: ctx.unarmoredPotency });
   return { total: parts.reduce((s, p) => s + p.value, 0), parts };
-}
-
-// src/modules/character-builder/engine/custom.ts
-function customLabel(id) {
-  if (!id.startsWith("custom:")) return void 0;
-  return id.slice(7).split("-").filter(Boolean).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ") || void 0;
-}
-var base = (id, name, type) => ({ id, name, type, source: { id: "mesa" }, aon: { id }, remaster: true, traits: [] });
-function slotTraits(key, ancestryTraits, className) {
-  const m = /^([a-z]+)-feat-(\d+)$/.exec(key);
-  if (!m) return { traits: [] };
-  const level = Number(m[2]);
-  const traits = {
-    ancestry: ancestryTraits.slice(0, 1),
-    paragon: ancestryTraits.slice(0, 1),
-    class: className ? [className] : [],
-    skill: ["General", "Skill"],
-    general: ["General"],
-    archetype: ["Archetype"],
-    mythic: ["Mythic"],
-    flexibility: className ? [className] : []
-  }[m[1]] ?? [];
-  return { traits, level };
-}
-var PATHBUILDER_NAMES = {
-  // O Pathbuilder corta o prefixo regional do nome (Character Guide pp. 14 e 16; Pathfinder Society Guide).
-  aeromancer: "Shory Aeromancer",
-  astrology: "Saoc Astrology",
-  flip: "Farabellus Flip",
-  "cognitive crossover": "Kreighton's Cognitive Crossover"
-};
-function relinkCustomFeats(state, rules) {
-  let choices;
-  for (const [key, choice] of Object.entries(state.choices)) {
-    if (!("id" in choice) || !choice.id.startsWith("custom:") || !choice.name || !/-feat-\d+$/.test(key)) continue;
-    const name = choice.name.toLowerCase();
-    const className = rules.get(state.class.id)?.name?.toLowerCase();
-    const hits = [...new Set([name, PATHBUILDER_NAMES[name]?.toLowerCase(), className ? `${name} (${className})` : void 0].filter(Boolean))].flatMap((n) => rules.named(n).filter((e) => e.type === "feat" && !e.superseded));
-    const ids = [...new Set(hits.map((e) => e.id))];
-    if (ids.length !== 1) continue;
-    choices ??= { ...state.choices };
-    choices[key] = { id: ids[0] };
-  }
-  return choices ? { ...state, choices } : state;
-}
-function customEntries(state, rules) {
-  const out = [];
-  const o = state.origin;
-  const c = o.custom;
-  if (c?.ancestry && o.ancestry?.startsWith("custom:")) {
-    const chosen = state.choices["boosts-ancestry"];
-    const free = chosen && "boosts" in chosen ? chosen.boosts.length : 2;
-    out.push({
-      ...base(o.ancestry, c.ancestry.name, "ancestry"),
-      traits: [c.ancestry.name],
-      ancestry: { hp: c.ancestry.hp, size: c.ancestry.size, speed: c.ancestry.speed, boosts: Array.from({ length: free }, () => "free"), flaws: [] }
-    });
-  }
-  const ancestryName = c?.ancestry?.name ?? rules.get(o.ancestry)?.name;
-  if (c?.heritage && o.heritage?.startsWith("custom:")) out.push({ ...base(o.heritage, c.heritage.name, "heritage"), heritage: { ancestry: ancestryName } });
-  if (c?.background && o.background?.startsWith("custom:")) out.push({ ...base(o.background, c.background.name, "background"), background: { boosts: [], skills: [] } });
-  const ancestryTraits = ancestryName ? [ancestryName] : [];
-  const className = rules.get(state.class.id)?.name;
-  for (const [key, choice] of Object.entries(state.choices)) {
-    if (!("id" in choice) || !choice.id.startsWith("custom:") || !choice.name) continue;
-    const { traits, level } = slotTraits(key, ancestryTraits, className);
-    out.push({ ...base(choice.id, choice.name, "feat"), level, traits, unsupported: ["efeitos do talento caseiro"] });
-  }
-  const seen = new Set(out.map((e) => e.id));
-  const spell = (id, rank) => {
-    if (!id.startsWith("custom:") || seen.has(id) || rules.get(id)) return;
-    seen.add(id);
-    const name = id.slice(7).split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
-    out.push({ ...base(id, name, "spell"), level: rank, spell: { rank, cantrip: rank === 0, traditions: ["arcane", "divine", "occult", "primal"] }, unsupported: ["magia caseira"] });
-  };
-  for (const caster of Object.values(state.spellcasting)) {
-    for (const byRank of [caster.repertoire, caster.prepared]) for (const [r, ids] of Object.entries(byRank ?? {})) for (const id of ids) spell(id, Number(r) || 0);
-    for (const id of [...caster.spellbook ?? [], ...caster.signature ?? []]) spell(id, 1);
-  }
-  return out;
-}
-function withCustom(rules, state) {
-  const extra = customEntries(state, rules);
-  if (!extra.length) return rules;
-  const byId2 = new Map(extra.map((e) => [e.id, e]));
-  return {
-    get: (id) => id ? byId2.get(id) ?? rules.get(id) : void 0,
-    byName: (name, type) => rules.byName(name, type) ?? extra.find((e) => e.name.toLowerCase() === name.toLowerCase() && (!type || e.type === type)),
-    named: (name) => {
-      const a = rules.named(name);
-      return a.length ? a : extra.filter((e) => e.name.toLowerCase() === name.toLowerCase());
-    },
-    languages: rules.languages
-  };
 }
 
 // src/modules/character-builder/mesaRules.ts
@@ -7575,9 +7651,18 @@ function compileSnapshot(state, baseCtx) {
     ...(c?.features ?? []).map((f) => ({ aon: f.id?.split(":")[1], name: f.name, level: f.level })),
     // O Seneschal perde o truque de maldição do patrono (War of Immortals pg. 62); o manifest will entra abaixo.
     ...classChoices.flatMap((slot) => slot.chosen && slot.type !== "apparition" && !(archetypeId === SENESCHAL && slot.type === "patron") ? [{ aon: slot.chosen.split(":")[1], name: rules.get(slot.chosen)?.name ?? slot.chosen, level: slot.level, subclass: true }] : []),
-    ...feats.taken.filter((t) => t.entry.type !== "apparition" && !(archetypeId === SENESCHAL && t.entry.type === "patron")).map((t) => ({ aon: t.entry.aon?.id, name: t.entry.name, level: 0 }))
+    ...feats.taken.filter((t) => t.entry.type !== "apparition" && t.entry.type !== "conscious-mind" && !(archetypeId === SENESCHAL && t.entry.type === "patron")).map((t) => ({ aon: t.entry.aon?.id, name: t.entry.name, level: 0 }))
   ];
-  const grants = focusGrants(state, focusSources, level, (id) => rules.get(id), pending, used, missingRefs);
+  const grants = focusGrants(
+    state,
+    focusSources,
+    level,
+    (id) => rules.get(id),
+    pending,
+    used,
+    missingRefs,
+    feats.taken.find((t) => t.entry.type === "conscious-mind")?.entry.aon?.id
+  );
   if (archetypeId === SENESCHAL) {
     if (!rules.get(MANIFEST_WILL)) missingRefs.add(MANIFEST_WILL);
     grants.granted.push({ id: MANIFEST_WILL, from: "Seneschal" });
@@ -7591,7 +7676,7 @@ function compileSnapshot(state, baseCtx) {
   }
   const focusIds = [...grants.granted.map((g) => g.id), ...Object.values(state.spellcasting.focus?.repertoire ?? {}).flat()];
   const poolExtras = focusPoolExtras(c?.features ?? [], new Set(feats.taken.map((t) => t.entry.name.toLowerCase())), level);
-  const focus = { ...compileFocus(focusIds.map((id) => rules.get(id)).filter((e) => !!e), level, poolExtras), granted: grants.granted, choices: grants.choices };
+  const focus = { ...compileFocus(focusIds.map((id) => rules.get(id)).filter((e) => !!e), level, { ...poolExtras, keep: new Set(focusIds) }), granted: grants.granted, choices: grants.choices };
   for (const t of feats.taken) {
     if (t.level > level || !["feat-8323", "feat-3669"].includes(t.entry.aon?.id ?? "")) continue;
     warnings.push({ code: "UNSUPPORTED_EFFECT", level: "info", ref: `focus-choice:${t.entry.aon?.id}`, message: tr(
@@ -7812,6 +7897,7 @@ function featType(entry2, slot, className) {
   if (t.has("general")) return "General Feat";
   return slot ? featKindLabel(slot.kind) : "Feat";
 }
+var titleCase = (slug) => slug.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 var spellLists = (byRank, name) => Object.entries(byRank ?? {}).map(([rank, ids]) => ({ spellLevel: Number(rank), list: ids.map(name) })).sort((a, b) => a.spellLevel - b.spellLevel);
 function exportBuild(state, compiled, ctx) {
   const rules = withCustom(ctx.rules, state);
@@ -7835,19 +7921,21 @@ function exportBuild(state, compiled, ctx) {
       homebrewFeats[feats.length] = { id: t.entry.id, name: t.entry.name, ...t.kind === "granted" ? {} : { slot: t.slot } };
     }
     const slot = slotByKey.get(t.slot);
+    const picked = state.choices[`${t.slot}/choice:assurance`];
+    const assurance = picked && "value" in picked ? titleCase(picked.value) : null;
     if (t.kind === "granted") {
       if (["ancestry", "heritage", "class-feature"].includes(t.entry.type) || t.entry.type !== "feat") continue;
-      feats.push([t.entry.name, null, "Awarded Feat", t.level]);
+      feats.push([t.entry.name, assurance, "Awarded Feat", t.level]);
       continue;
     }
     if (t.kind === "child") {
       const parentKey = t.slot.split("/")[0];
       const parent = slotByKey.get(parentKey);
-      feats.push([t.entry.name, null, featType(t.entry, void 0, className), t.level, `${t.entry.name}`, "childChoice", parent ? slotLabel(parent, className, ancestryName) : null]);
+      feats.push([t.entry.name, assurance, featType(t.entry, void 0, className), t.level, `${t.entry.name}`, "childChoice", parent ? slotLabel(parent, className, ancestryName) : null]);
       continue;
     }
     const choice = state.choices[t.slot];
-    const qualifier = choice && "qualifier" in choice && choice.qualifier && !choice.qualifier.startsWith("archetype:") ? choice.qualifier.split(":")[1].replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()) : null;
+    const qualifier = choice && "qualifier" in choice && choice.qualifier && !choice.qualifier.startsWith("archetype:") ? titleCase(choice.qualifier.split(":")[1]) : assurance;
     const hasChild = compiled.taken.some((x) => x.kind === "child" && x.slot.startsWith(`${t.slot}/`));
     feats.push([t.entry.name, qualifier, featType(t.entry, slot, className), t.level, slot ? slotLabel(slot, className, ancestryName) : "", hasChild ? "parentChoice" : "standardChoice", null]);
   }
@@ -8035,14 +8123,18 @@ function exportBuild(state, compiled, ctx) {
   const focusTradition = classFocus ? compiled.focus.tradition ?? null : compiled.casters[0]?.tradition ?? cls?.class?.casting?.traditions?.[0] ?? compiled.focus.tradition ?? null;
   const focusAttr = compiled.focus.attribute ?? compiled.casters[0]?.attribute ?? compiled.keyAttribute ?? "cha";
   const focusRank = classFocus ? Math.max(1, pr.spell) : compiled.casters[0]?.rank ?? pr.spell;
-  const focus = focusTradition && (compiled.focus.spells.length || compiled.focus.cantrips.length) ? { [focusTradition]: { [focusAttr]: {
-    abilityBonus: mod[focusAttr],
-    proficiency: focusRank * 2,
-    itemBonus: 0,
-    focusCantrips: compiled.focus.cantrips.map((s) => s.name),
-    focusSpells: compiled.focus.spells.map((s) => s.name)
-  } } } : void 0;
-  if (focus && focusTradition) {
+  const psychic = className === "Psychic" ? void 0 : compiled.casters.find((c) => c.key === "archetype:psychic");
+  const isPsi = (s) => !!psychic && !(s.traits ?? []).some((t) => t === "Focus" || t === "Hex");
+  const group = (attr, rank, cantrips, spells) => ({ abilityBonus: mod[attr], proficiency: rank * 2, itemBonus: 0, focusCantrips: cantrips, focusSpells: spells });
+  const ownCantrips = compiled.focus.cantrips.filter((s) => !isPsi(s)).map((s) => s.name);
+  const psiCantrips = compiled.focus.cantrips.filter(isPsi).map((s) => s.name);
+  let focus = focusTradition && (compiled.focus.spells.length || ownCantrips.length) ? { [focusTradition]: { [focusAttr]: group(focusAttr, focusRank, ownCantrips, compiled.focus.spells.map((s) => s.name)) } } : void 0;
+  if (psychic && psiCantrips.length) {
+    const attr = psychic.attribute ?? "cha";
+    const same = focus?.occult?.[attr];
+    focus = { ...focus, occult: { ...focus?.occult, [attr]: same ? { ...same, proficiency: Math.max(same.proficiency, psychic.rank * 2), focusCantrips: [...same.focusCantrips, ...psiCantrips] } : group(attr, psychic.rank, psiCantrips, []) } };
+  }
+  if (focusTradition && focus?.[focusTradition]) {
     const k = `casting${focusTradition.charAt(0).toUpperCase()}${focusTradition.slice(1)}`;
     proficiencies[k] = Math.max(proficiencies[k] ?? 0, Math.max(compiled.focus.tradition ? 1 : 0, pr.spell) * 2);
   }
@@ -8231,6 +8323,7 @@ function featListPaths(needs) {
     "feats/skill",
     needs.mythic ? "feats/mythic" : null,
     needs.className ? `feats/class/${ruleListSlug(needs.className)}` : null,
+    ...(needs.multiclass ?? []).filter((c) => c !== needs.className).map((c) => `feats/class/${ruleListSlug(c)}`),
     needs.ancestryName ? `feats/ancestry/${ruleListSlug(needs.ancestryName)}` : null,
     // Os talentos de Universal Ancestry, que servem a qualquer ancestralidade, ficam na lista dos sem classe nem ancestralidade.
     needs.ancestryName ? "feats/other" : null,
@@ -8276,6 +8369,7 @@ function needsOf(state, core, mesaRules, extra = {}) {
     extraAncestries: adoptedAncestries(state, (id) => core.ancestries.find((a) => a.id === id)),
     mythic: variantFlags(state, mesaRules ?? void 0).mythic,
     archetypes: [...archetypes].sort(),
+    multiclass: [...new Set(core.classes.map((c) => c.name))].filter((c) => [...archetypes].some((a) => ruleListSlug(a) === ruleListSlug(c))).sort(),
     items: state.inventory.length > 0 || state.formulas.length > 0 || !!extra.itemsWanted,
     companions: state.companions.length > 0 || !!extra.itemsWanted,
     traditions: [.../* @__PURE__ */ new Set([...own, ...extra.traditions ?? []])].map((t) => t.toLowerCase())

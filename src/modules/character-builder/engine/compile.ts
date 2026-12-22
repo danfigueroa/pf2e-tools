@@ -1026,10 +1026,11 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         // O Seneschal perde o truque de maldição do patrono (War of Immortals pg. 62); o manifest will entra abaixo.
         ...classChoices.flatMap((slot) => slot.chosen && slot.type !== 'apparition' && !(archetypeId === SENESCHAL && slot.type === 'patron')
             ? [{ aon: slot.chosen.split(':')[1], name: rules.get(slot.chosen)?.name ?? slot.chosen, level: slot.level, subclass: true }] : []),
-        ...feats.taken.filter((t) => t.entry.type !== 'apparition' && !(archetypeId === SENESCHAL && t.entry.type === 'patron'))
+        ...feats.taken.filter((t) => t.entry.type !== 'apparition' && t.entry.type !== 'conscious-mind' && !(archetypeId === SENESCHAL && t.entry.type === 'patron'))
             .map((t) => ({ aon: t.entry.aon?.id, name: t.entry.name, level: 0 })),
     ]
-    const grants = focusGrants(state, focusSources, level, (id) => rules.get(id), pending, used, missingRefs)
+    const grants = focusGrants(state, focusSources, level, (id) => rules.get(id), pending, used, missingRefs,
+        feats.taken.find((t) => t.entry.type === 'conscious-mind')?.entry.aon?.id)
     if (archetypeId === SENESCHAL) {
         if (!rules.get(MANIFEST_WILL)) missingRefs.add(MANIFEST_WILL)
         grants.granted.push({ id: MANIFEST_WILL, from: 'Seneschal' })
@@ -1043,7 +1044,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     }
     const focusIds = [...grants.granted.map((g) => g.id), ...Object.values(state.spellcasting.focus?.repertoire ?? {}).flat()]
     const poolExtras = focusPoolExtras(c?.features ?? [], new Set(feats.taken.map((t) => t.entry.name.toLowerCase())), level)
-    const focus: FocusInfo = { ...compileFocus(focusIds.map((id) => rules.get(id)).filter((e): e is RuleEntry => !!e), level, poolExtras), granted: grants.granted, choices: grants.choices }
+    const focus: FocusInfo = { ...compileFocus(focusIds.map((id) => rules.get(id)).filter((e): e is RuleEntry => !!e), level, { ...poolExtras, keep: new Set(focusIds) }), granted: grants.granted, choices: grants.choices }
     // Parallel Breakthrough: a vaga oferece o truque único de superfície; a outra opção do talento fica à parte.
     for (const t of feats.taken) {
         if (t.level > level || !['feat-8323', 'feat-3669'].includes(t.entry.aon?.id ?? '')) continue

@@ -16,7 +16,7 @@ as graduações de cada nível depois do 1º, os efeitos de cada característica
 | Champion | 7 | 160 | 0 | 0 | — |
 | Cleric | 3 | 60 | 20 | 0 | inicial.fortitude, magia.porDia, graduação.classDC, graduação.attack.simple, graduação.attack.unarmed, graduação.attack.martial, graduação.will, graduação.spell, graduação.fortitude, graduação.defense.light, graduação.defense.medium, graduação.defense.unarmored |
 | Commander | 0 | 0 | 20 | 0 | — |
-| Druid | 9 | 200 | 0 | 0 | — |
+| Druid | 9 | 180 | 20 | 0 | — |
 | Exemplar | 0 | 20 | 0 | 0 | — |
 | Fighter | 0 | 20 | 0 | 0 | agenda.class |
 | Guardian | 0 | 2 | 18 | 0 | — |
@@ -38,19 +38,12 @@ as graduações de cada nível depois do 1º, os efeitos de cada característica
 | Thaumaturge | 11 | 240 | 0 | 0 | — |
 | Witch | 16 | 340 | 0 | 0 | — |
 | Wizard | 34 | 660 | 40 | 0 | — |
-| **Total** | 203 | 3522 | 1118 | 0 | |
+| **Total** | 203 | 3502 | 1138 | 0 | |
 
 ## Efeitos estáticos que o motor não calcula
 
 Cada linha mantém pendentes as células da classe a partir do nível indicado: é o trabalho de motor da P3.
 
-- **Sorcerer** (Elemental), nível 1: Elemental: o app não calcula "Cantrip: see Elemental Influences below".
-- **Sorcerer** (Elemental), nível 1: Elemental: o app não calcula "1st: see Elemental Influences below".
-- **Sorcerer** (Elemental), nível 1: Elemental: o app não calcula "3rd: see Elemental Influences below".
-- **Sorcerer** (Elemental), nível 1: Elemental: o app não calcula "6th: see Elemental Influences below".
-- **Sorcerer** (Genie), nível 1: Genie: o app não calcula "2nd: variable".
-- **Sorcerer** (Genie), nível 1: Genie: o app não calcula "5th: variable".
-- **Sorcerer** (Genie), nível 1: Genie: o app não calcula "8th: variable".
 
 ## Efeitos situacionais não conferidos
 
@@ -61,6 +54,7 @@ confirmar, uma a uma, que não mudam número fixo da ficha.
 - **Barbarian**: Bloodrager
 - **Cleric**: Battle Creed, Battle Harbinger: com arma favorecida simples ou ataque desarmado, você ganha Deadly Simplicity (Divine Mysteries pg. 272); anote-o como talento concedido., Battle font: as auras de batalha (bane e bless) usam a CD de classe, não a de magia (Divine Mysteries pg. 272)., Toughness
 - **Commander**: Commander
+- **Druid**: Fire Lung
 - **Guardian**: Diehard
 - **Gunslinger**: Way of the Spellshot
 - **Inventor**: Light mortar (Battlecry! pg. 64): CA 14, PV 13 (limiar 6), Dureza 5, Fortitude e Reflexos +4; Launch 2d6 de concussão em explosão de 3 m, Reflexos básico CD 14. A modificação escolhida fica por conta da ficha., Light mortar (Battlecry! pg. 64): CA 15, PV 16 (limiar 8), Dureza 5, Fortitude e Reflexos +5; Launch 2d6 de concussão em explosão de 3 m, Reflexos básico CD 15. A modificação escolhida fica por conta da ficha., Light mortar (Battlecry! pg. 64): CA 16, PV 19 (limiar 9), Dureza 5, Fortitude e Reflexos +6; Launch 2d6 de concussão em explosão de 3 m, Reflexos básico CD 16. A modificação escolhida fica por conta da ficha., Light mortar (Battlecry! pg. 64): CA 17, PV 22 (limiar 11), Dureza 5, Fortitude e Reflexos +7; Launch 2d6 de concussão em explosão de 3 m, Reflexos básico CD 17. A modificação escolhida fica por conta da ficha., Light mortar (Battlecry! pg. 64): CA 18, PV 25 (limiar 12), Dureza 10, Fortitude e Reflexos +8; Launch 3d6 de concussão em explosão de 3 m, Reflexos básico CD 18. A modificação escolhida fica por conta da ficha., Light mortar (Battlecry! pg. 64): CA 19, PV 28 (limiar 14), Dureza 10, Fortitude e Reflexos +9; Launch 3d6 de concussão em explosão de 3 m, Reflexos básico CD 19. A modificação escolhida fica por conta da ficha., Light mortar (Battlecry! pg. 64): CA 22, PV 31 (limiar 15), Dureza 10, Fortitude e Reflexos +10; Launch 3d6 de concussão em explosão de 3 m, Reflexos básico CD 22. A modificação escolhida fica por conta da ficha., Light mortar (Battlecry! pg. 64): CA 23, PV 34 (limiar 17), Dureza 10, Fortitude e Reflexos +11; Launch 3d6 de concussão em explosão de 3 m, Reflexos básico CD 23. A modificação escolhida fica por conta da ficha., Light mortar (Battlecry! pg. 64): CA 24, PV 37 (limiar 18), Dureza 10, Fortitude e Reflexos +12; Launch 4d6 de concussão em explosão de 3 m, Reflexos básico CD 24. A modificação escolhida fica por conta da ficha., Light mortar (Battlecry! pg. 64): CA 25, PV 40 (limiar 20), Dureza 15, Fortitude e Reflexos +15; Launch 4d6 de concussão em explosão de 3 m, Reflexos básico CD 25. A modificação escolhida fica por conta da ficha., Light mortar (Battlecry! pg. 64): CA 26, PV 43 (limiar 21), Dureza 15, Fortitude e Reflexos +16; Launch 4d6 de concussão em explosão de 3 m, Reflexos básico CD 26. A modificação escolhida fica por conta da ficha., Light mortar (Battlecry! pg. 64): CA 27, PV 46 (limiar 23), Dureza 15, Fortitude e Reflexos +17; Launch 4d6 de concussão em explosão de 3 m, Reflexos básico CD 27. A modificação escolhida fica por conta da ficha., Light mortar (Battlecry! pg. 64): CA 28, PV 49 (limiar 24), Dureza 15, Fortitude e Reflexos +18; Launch 5d6 de concussão em explosão de 3 m, Reflexos básico CD 28. A modificação escolhida fica por conta da ficha., Light mortar (Battlecry! pg. 64): CA 29, PV 52 (limiar 26), Dureza 15, Fortitude e Reflexos +19; Launch 5d6 de concussão em explosão de 3 m, Reflexos básico CD 29. A modificação escolhida fica por conta da ficha., Light mortar (Battlecry! pg. 64): CA 32, PV 55 (limiar 27), Dureza 20, Fortitude e Reflexos +22; Launch 5d6 de concussão em explosão de 3 m, Reflexos básico CD 32. A modificação escolhida fica por conta da ficha., Light mortar (Battlecry! pg. 64): CA 33, PV 58 (limiar 29), Dureza 20, Fortitude e Reflexos +23; Launch 5d6 de concussão em explosão de 3 m, Reflexos básico CD 33. A modificação escolhida fica por conta da ficha., Light mortar (Battlecry! pg. 64): CA 34, PV 61 (limiar 30), Dureza 20, Fortitude e Reflexos +24; Launch 6d6 de concussão em explosão de 3 m, Reflexos básico CD 34. A modificação escolhida fica por conta da ficha., Light mortar (Battlecry! pg. 64): CA 35, PV 64 (limiar 32), Dureza 20, Fortitude e Reflexos +25; Launch 6d6 de concussão em explosão de 3 m, Reflexos básico CD 35. A modificação escolhida fica por conta da ficha., Light mortar (Battlecry! pg. 64): CA 36, PV 67 (limiar 33), Dureza 20, Fortitude e Reflexos +26; Launch 6d6 de concussão em explosão de 3 m, Reflexos básico CD 36. A modificação escolhida fica por conta da ficha., Light mortar (Battlecry! pg. 64): CA 37, PV 70 (limiar 35), Dureza 20, Fortitude e Reflexos +27; Launch 6d6 de concussão em explosão de 3 m, Reflexos básico CD 37. A modificação escolhida fica por conta da ficha.

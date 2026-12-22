@@ -2273,5 +2273,52 @@ const synthFeat = (id, name, level, archetype, traits = ['Archetype'], extra = {
     expect('motor: o elixir sem grau no inventário avisa, o Lesser não', owned.warnings.filter((w) => w.code === 'ITEM_NO_GRADE').map((w) => w.message.split(' ')[0] + ' ' + w.message.split(' ')[1] + ' ' + w.message.split(' ')[2]), ['Elixir of Life'])
 }
 
+console.log('Nada do que o jogador escolheu some na ficha publicada')
+{
+    const { exportBuild } = await import('../src/modules/character-builder/engine/export.ts')
+    const { compileFocus, focusGrants } = await import('../src/modules/character-builder/engine/spells.ts')
+    const { compileFeats } = await import('../src/modules/character-builder/engine/feats.ts')
+    const sp = (n, name, traits = ['Cantrip']) => ({ id: `spell:spell-${n}`, name, type: 'spell', level: 1, traits, source: { id: 's' }, aon: { id: `spell-${n}` }, remaster: true, spell: { rank: 1, focus: false, cantrip: true } })
+    const list = [sp(1539, 'Frostbite'), sp(1565, 'Ignition'), sp(2553, 'Thermal Stasis'), sp(2554, 'Entropic Wheel'), sp(2555, 'Redistribute Potential'), sp(1528, 'Figment'), sp(1671, 'Shield'), sp(2559, 'Imaginary Weapon'),
+        { ...sp(0, 'Imaginary Weapon'), id: 'custom:imaginary-weapon' }, { ...sp(0, 'Shield (Archetype)'), id: 'custom:shield-archetype' }]
+    const get = (id) => list.find((e) => e.id === id)
+    const run = (sources, level, focus0, mind) => {
+        const pending = []
+        const st = base({ level, spellcasting: { focus: { repertoire: { 0: focus0 } } } })
+        const g = focusGrants(st, sources, level, get, pending, new Set(), new Set(), mind)
+        const ids = [...g.granted.map((x) => x.id), ...focus0]
+        return { pending, names: compileFocus(ids.map(get).filter(Boolean), level, { keep: new Set(ids) }).cantrips.map((x) => x.name) }
+    }
+    const wave = [{ aon: 'conscious-mind-9', name: 'The Oscillating Wave', level: 1, subclass: true }]
+    expect('Psychic 10: os cinco psi cantrips da mente (Dark Archive Remastered pg. 19)', run(wave, 10, []).names.sort(), ['Entropic Wheel', 'Frostbite', 'Ignition', 'Redistribute Potential', 'Thermal Stasis'])
+    expect('Psychic 5: sem os do 6º e do 10º', run(wave, 5, []).names.sort(), ['Frostbite', 'Ignition', 'Thermal Stasis'])
+    const ded = [{ aon: 'feat-8391', name: 'Psychic Dedication', level: 0 }, { aon: 'feat-8395', name: 'Psi Development', level: 0 }]
+    const loki = run(ded, 7, ['custom:shield-archetype', 'custom:imaginary-weapon'], 'conscious-mind-11')
+    expect('Arquétipo Psychic: a lista de foco responde as escolhas, sem repetir', [loki.names.sort(), loki.pending.length], [['Imaginary Weapon', 'Shield'], 0])
+    expect('Arquétipo Psychic sem escolha: duas pendências e nada concedido', [run(ded, 7, [], 'conscious-mind-11').names, run(ded, 7, [], 'conscious-mind-11').pending.map((p) => p.key)], [[], ['focus-choice:feat-8391', 'focus-choice:feat-8395']])
+
+    const feat = (id, name, over = {}) => ({ id: `feat:${id}`, name, type: 'feat', level: 6, traits: ['Archetype'], source: { id: 's' }, aon: { id }, remaster: true, ...over })
+    const advanced = feat('feat-5085', 'Advanced Maneuver', { summary: 'You gain a fighter feat.', feat: { archetype: ['Fighter'] } })
+    const slam = feat('feat-1', 'Slam Down', { level: 4, traits: ['Fighter'] })
+    const index = buildRulesIndex([[advanced, slam]], [])
+    const slots = [{ key: 'archetype-feat-8', kind: 'archetype', level: 8, label: 'A' }]
+    const feats = (choices) => compileFeats(base({ level: 10, choices }), slots, index, { level: 10, className: 'Barbarian', ancestryTraits: [], awarded: [], has: new Set() }, [])
+    const open = feats({ 'archetype-feat-8': { id: advanced.id } })
+    expect('Advanced Maneuver pede um talento de Fighter até metade do nível (Player Core pg. 219)', open.children.map((c) => [c.key, c.kind, c.filter]), [['archetype-feat-8/choice:advancedFeat', 'feat', { traits: ['fighter'], category: 'class', maxLevel: 5 }]])
+    expect('O talento escolhido entra na ficha', feats({ 'archetype-feat-8': { id: advanced.id }, 'archetype-feat-8/choice:advancedFeat': { id: slam.id } }).taken.map((t) => t.entry.name), ['Advanced Maneuver', 'Slam Down'])
+
+    const st = base({ level: 2, class: { id: fighter.id }, origin: { ancestry: human.id, background: artist.id }, choices: { 'skill-feat-2': { id: 'feat:feat-5121' }, 'skill-feat-2/choice:assurance': { value: 'arcana' } } })
+    const skillful = compileBuild(st, { rules: buildRulesIndex([...Object.values(fixture).filter(Array.isArray), [feat('feat-5121', 'Assurance', { level: 1, traits: ['General', 'Skill'], rules: [{ key: 'ChoiceSet', flag: 'assurance', choices: { config: 'skills' } }] })]], fixture['core/languages']) })
+    const oddRules = buildRulesIndex([...Object.values(fixture).filter(Array.isArray)], fixture['core/languages'])
+    const odd = (cls, key, option) => {
+        const s = base({ level: 1, class: { id: cls }, origin: { ancestry: human.id, background: artist.id }, choices: { [key]: { id: option } } })
+        const c = compileBuild(s, { rules: oddRules, classOptions: fixture['core/class-features'] })
+        return exportBuild(s, c, { rules: oddRules }).build.feats.map((f) => f[0].replace('’', "'"))
+    }
+    expect('Empiricism dá That\'s Odd (Player Core 2 pg. 104)', odd('class:class-59', 'class-choice:methodology', 'methodology:methodology-6').includes("That's Odd"), true)
+    expect('Cloistered Cleric dá Domain Initiate (Player Core pg. 112)', odd('class:class-33', 'class-choice:doctrine', 'doctrine:doctrine-4').includes('Domain Initiate'), true)
+    expect('Assurance leva a perícia para a Ficha', exportBuild(st, skillful, { rules }).build.feats.filter((f) => f[0] === 'Assurance').map((f) => f[1]), ['Arcana'])
+}
+
 console.log(failures === 0 ? `\n${passed} conferências ok.` : `\n${failures} falha(s), ${passed} ok.`)
 process.exit(failures === 0 ? 0 : 1)
