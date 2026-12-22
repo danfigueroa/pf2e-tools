@@ -329,3 +329,4 @@ Cada lote ocupa dois painéis consecutivos em `public/spell-art`, começando pel
 - `f13bb036` amplia o catálogo compartilhado com os retratos 3501 a 3600 (Consumables, Worn Items).
 - `b9bce1be` amplia o catálogo compartilhado com os retratos 3601 a 3700 (Worn Items, Materials, Other).
 - `65baf77a` amplia o catálogo compartilhado com os retratos 3701 a 3800 (Consumables, Worn Items, Relics, Services).
+- `6aac34fc` amplia o catálogo compartilhado com os retratos 3801 a 3900 (Worn Items).
