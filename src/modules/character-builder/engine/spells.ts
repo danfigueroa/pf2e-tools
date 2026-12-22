@@ -194,6 +194,7 @@ export function focusGrants(state: BuildState, sources: { aon?: string; name: st
         subclasses: sources.flatMap((s) => s.subclass && s.aon ? [s.aon] : []), remaster: (id) => rules(id)?.remaster !== false }
     const active = sources.filter((s) => s.aon && s.level <= level)
     const taken = new Set(active.map((s) => s.aon))
+    ctx.splinter = taken.has('feat-7596')
     const tiers = Object.entries(TIER_FEATS).filter(([id]) => taken.has(id)).map(([, t]) => t)
     const add = (id: string, from: string) => {
         if (!rules(id)) missing.add(id)

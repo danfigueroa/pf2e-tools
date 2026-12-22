@@ -33,6 +33,8 @@ import { relinkCustomFeats, withCustom } from './custom'
 import { allowsBook } from '../mesaRules'
 import { abpAt, abpSkillBonus } from './abp'
 import { featSlots, flexibilitySlots, variantFlags } from './slots'
+import { armorTraining } from './armorTraining'
+import { BLESSED_SHIELD_LEVELS, FEAT_NOTES } from './champion'
 import { effectMessage, orphanMessage, silentEffect } from './warnText'
 import { grantInventoryKey, itemMatches, itemSlug } from './itemPredicate'
 import { DIVINE_ACCESS, DIVINE_ACCESS_SPELLS, divineAccessChoices, elementSlots, FEATURE_EFFECTS, featureChoices as featureChoicesOf, featureFeatSlots } from './featureChoices'
@@ -615,6 +617,11 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     if (deity && state.origin.sanctification && !(sanctification?.options ?? []).includes(state.origin.sanctification)) {
         warnings.push({ code: 'SANCTIFICATION', level: 'warn', ref: 'class-deity', message: tr(`${deity.name} não permite essa santificação.`, `${deity.name} doesn't allow that sanctification.`) })
     }
+    // "If you 'must be' holy or unholy, you gain the trait automatically" (Player Core 2 pg. 86). Divindade só no legado, sem
+    // esse dado, ou da mesa: não se sabe (`undefined`).
+    const sanctified = !deity || (deity.remaster === false && !sanctification) ? undefined
+        : sanctification?.required && sanctification.options.length === 1 ? sanctification.options[0]
+        : state.origin.sanctification && sanctification?.options.includes(state.origin.sanctification) ? state.origin.sanctification : null
     // Talentos por nível: slots da classe e das variantes, concessões e efeitos.
     const flags = variantFlags(state, ctx.mesaRules)
     // Variantes que a mesa liga e o motor não calcula (a tela de regras da mesa promete o aviso).
@@ -730,6 +737,18 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             skill: (data?.skill ?? customDeity?.skill) as SkillKey | undefined,
         }
     }
+    // Causa da classe ou da Champion Dedication ("Choose a cause as you would if you were a champion", Player Core 2 pg. 177).
+    const causeSlot = [...classChoices.filter((x) => x.type === 'cause' && x.chosen).map((x) => ({ key: x.key, id: x.chosen! })),
+        ...Object.entries(state.choices).flatMap(([key, v]) => (/^(?:class|archetype|extra-\w+)-feat-\d+(?:-\d+)?\/choice:cause$/.test(key) && 'id' in v ? [{ key, id: v.id }] : []))][0]
+    const cause = causeSlot ? rules.get(causeSlot.id) : undefined
+    // "Some causes are limited to certain sanctifications" (Player Core 2 pg. 86): o traço Holy ou Unholy da causa.
+    const causeNeeds = (cause?.traits ?? []).map((t) => t.toLowerCase()).find((t) => t === 'holy' || t === 'unholy')
+    if (causeNeeds && sanctified !== undefined && sanctified !== causeNeeds) {
+        const allowed = !sanctification || sanctification.options.includes(causeNeeds as 'holy')
+        warnings.push({ code: 'CAUSE_SANCTIFICATION', level: 'warn', ref: causeSlot!.key, message: allowed && sanctification
+            ? tr(`${cause!.name} exige a santificação ${causeNeeds}: escolha-a junto da divindade.`, `${cause!.name} requires ${causeNeeds} sanctification: choose it with your deity.`)
+            : tr(`${cause!.name} exige a santificação ${causeNeeds}, que ${deity!.name} não dá.`, `${cause!.name} requires ${causeNeeds} sanctification, which ${deity!.name} doesn't grant.`) })
+    }
     const prereqContext = (): PrereqContext => ({
             cult: cultContext(),
             level, className: cls?.name, ancestryName: ancestry?.name, heritageName: heritage?.name, has,
@@ -738,6 +757,8 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             skillRank: (s) => skills.result.rank[s], loreRank: (l) => skills.result.lores.find((x) => x.key === `lore:${l.replace(/\s+/g, '-')}`)?.rank ?? 0,
             stat: { perception: proficiency.perception, fortitude: proficiency.fortitude, reflex: proficiency.reflex, will: proficiency.will },
             attribute: mod, deity: state.origin.deity,
+            ...(sanctified !== undefined ? { sanctification: sanctified } : {}),
+            ...(cause ? { cause: [cause.name, ...(cause.legacyNames ?? [])].map((n) => n.toLowerCase()) } : {}),
         })
     const feats = compileFeats(state, slots, rules, { level, className: cls?.name, ancestryTraits, awarded, has, missing: missingRefs }, warnings)
     if (flags.mythic) mythicDestinyWarnings(state, feats.taken, level, warnings)
@@ -833,6 +854,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             if (target && Number.isFinite(value) && ownedPredicate(o.predicate, slugs)) upgrade(target, value as Rank)
         }
     }
+    for (const [key, rank] of armorTraining(feats.taken.map((t) => ({ aon: t.entry.aon?.id, level: t.level })), proficiency.defenses, level)) upgrade(key, rank)
     // Ranks concedidos por talentos e características (o maior vence).
     for (const [target, rank] of Object.entries({ ...extraRanks, ...feats.mods.ranks })) {
         const best = Math.max(rank, extraRanks[target] ?? 0, feats.mods.ranks[target] ?? 0) as Rank
@@ -1158,6 +1180,11 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     const focusIds = [...grants.granted.map((g) => g.id), ...Object.values(state.spellcasting.focus?.repertoire ?? {}).flat()]
     const poolExtras = focusPoolExtras(c?.features ?? [], new Set(feats.taken.map((t) => t.entry.name.toLowerCase())), level)
     const focus: FocusInfo = { ...compileFocus(focusIds.map((id) => rules.get(id)).filter((e): e is RuleEntry => !!e), level, { ...poolExtras, keep: new Set(focusIds) }), granted: grants.granted, choices: grants.choices }
+    for (const t of feats.taken) {
+        if (t.level > level) continue
+        const note = FEAT_NOTES[t.entry.aon?.id ?? '']
+        if (note) warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: t.slot, message: note })
+    }
     // Parallel Breakthrough: a vaga oferece o truque único de superfície; a outra opção do talento fica à parte.
     for (const t of feats.taken) {
         if (t.level > level || !['feat-8323', 'feat-3669'].includes(t.entry.aon?.id ?? '')) continue
@@ -1259,6 +1286,8 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         classDC: cls && classDcAttribute ? stat([p(proficiency.classDC), attrPart(classDcAttribute)], 10) : null,
         speed: stat([...(ancestry?.ancestry?.speed !== undefined ? [part(tr('Ancestralidade', 'Ancestry'), ancestry.ancestry.speed)] : []),
             ...(feats.mods.speed ? [part(tr('Talentos', 'Feats'), feats.mods.speed)] : []),
+            // Bênção do Champion (Player Core 2 pg. 86): +5 de status; montado, o bônus é da montaria.
+            ...(has.has('blessed swiftness') ? [part('Blessed Swiftness', 5)] : []),
             ...(equipment.armor?.speedPenalty ? [part(tr('Armadura', 'Armor'), equipment.armor.speedPenalty)] : []),
             ...(adjust.speed ? [part(tr('Ajuste', 'Adjustment'), adjust.speed)] : [])]),
     }
@@ -1275,6 +1304,9 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             `Light mortar (Battlecry! pg. 64): CA ${dc}, PV ${hp} (limiar ${Math.floor(hp / 2)}), Dureza ${hardness}, Fortitude e Reflexos +${save}; Launch ${dice}d6 de concussão em explosão de 3 m, Reflexos básico CD ${dc}. A modificação escolhida fica por conta da ficha.`,
             `Light mortar (Battlecry! pg. 64): AC ${dc}, HP ${hp} (BT ${Math.floor(hp / 2)}), Hardness ${hardness}, Fortitude and Reflex +${save}; Launch ${dice}d6 bludgeoning in a 10-foot burst, basic Reflex DC ${dc}. Note the chosen modification on the sheet.`) })
     }
+
+    // "You gain a fly Speed equal to your Speed" (Celestial Form, Divine Mysteries pg. 277).
+    for (const kind of feats.mods.landSpeeds) feats.mods.speeds[kind] = Math.max(feats.mods.speeds[kind] ?? 0, stats.speed.total)
 
     // Sentidos: os da ancestralidade e os `Sense` de herança, talentos e concessões.
     const senses = [...(ancestry?.ancestry?.senses ?? [])]
@@ -1315,10 +1347,14 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         taken: feats.taken,
         classFeatures: features,
         deityRequired: deityFeature,
+        sanctification: sanctified ?? null,
+        blessedShield: has.has('blessed shield') ? BLESSED_SHIELD_LEVELS.filter((at) => level >= at).length : 0,
         classChoices,
         saveChoices,
         featureChoices,
-        prereq: { ...prereqContext(), focusPool: focus.points > 0, focusSpells: new Set(focus.spells.map((s) => s.name.toLowerCase())), proficiency: { ...proficiency.attacks, ...proficiency.defenses },
+        prereq: { ...prereqContext(), focusPool: focus.points > 0,
+            focusSpells: new Set(focus.spells.map((x) => x.name.toLowerCase())), focusOpen: focus.choices.some((x) => !x.chosen),
+            featTraits: new Set(feats.taken.flatMap((t) => (t.entry.traits ?? []).map((x) => x.toLowerCase()))), proficiency: { ...proficiency.attacks, ...proficiency.defenses },
             casting: { any: casters.length > 0, slots: casters.some((x) => x.perDay.slice(1).some((n) => n > 0)), classFeature: casters.some((x) => x.key === 'class') },
             senses: [...(ancestry?.ancestry?.senses ?? []), ...(heritage?.ancestry?.senses ?? []), ...feats.mods.senses] },
         ancestryTraits,

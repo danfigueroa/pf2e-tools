@@ -53,6 +53,14 @@ export interface PrereqContext {
         weaponRank?: Rank
         skill?: SkillKey
     }
+    /** Santificação em vigor; `null`: nenhuma. Ausente: não se sabe (sem divindade, ou divindade da mesa). */
+    sanctification?: 'holy' | 'unholy' | null
+    /** Causa do Champion (nome atual e os legados, minúsculas), da classe ou da dedicação. Ausente: sem causa escolhida. */
+    cause?: string[]
+    /** Ainda falta escolher uma magia de foco: não ter a pedida não reprova. */
+    focusOpen?: boolean
+    /** Traços (minúsculas) dos talentos que o personagem tem. */
+    featTraits?: Set<string>
 }
 
 /** Tipos de subclasse que o texto do pré-requisito põe depois do nome ("Giant instinct", "storm order"). */
@@ -60,6 +68,7 @@ const SUBCLASS_WORDS = /^(.+?) (instinct|order|muse|mystery|patron|racket|bloodl
 
 /** Característica que o Remaster renomeou e o talento legado cita pelo nome antigo (Impassable Wall Stance, Character Guide pg. 90). */
 const RENAMED: Record<string, string> = { 'attack of opportunity': 'reactive strike' }
+
 /**
  * "leaf order" dos pré-requisitos: a ordem do druida e as de que ela é variante. "If you have the cultivation order, you
  * count as a member of the leaf order" (Severed at the Root pg. 72, também a Spore); a Untamed é a Wild do legado.
@@ -136,6 +145,56 @@ function evalCult(text: string, lower: string, ctx: PrereqContext): PrereqPart |
     return undefined
 }
 
+const DEVOTION_SPELLS = ['lay on hands', 'shields of the spirit', 'touch of the void']
+
+/** Santificação: "holy", "holy or unholy trait", "you aren't unholy", "You do not have the holy trait". */
+function sanctificationPart(text: string, lower: string, ctx: PrereqContext): PrereqPart | null {
+    const m = /^(you aren['’]t |you are |you do not have the |you are not sanctified with the )?(holy|unholy|holy or unholy)( trait)?$/.exec(lower)
+    if (!m) return null
+    if (ctx.sanctification === undefined) return null
+    const has = ctx.sanctification !== null && m[2].split(' or ').includes(ctx.sanctification)
+    if (/\b(?:aren['’]t|not)\b/.test(m[1] ?? '')) return has ? { text, result: 'fail', reason: tr(`não vale para quem é ${ctx.sanctification}`, `not available if you're ${ctx.sanctification}`) } : { text, result: 'ok' }
+    const want = m[2].replace(' or ', tr(' ou ', ' or '))
+    return has ? { text, result: 'ok' } : { text, result: 'fail', reason: tr(`precisa ser ${want} (santificação da divindade)`, `needs to be ${want} (your deity's sanctification)`) }
+}
+
+/**
+ * Causa, aura, reação, bênção e magia de devoção do Champion (Player Core 2 pp. 86–93). A classe tem aura e reação desde a
+ * causa; a dedicação dá só a aura (pg. 177), e a reação vem do talento Champion's Reaction.
+ */
+function championPart(text: string, lower: string, ctx: PrereqContext): PrereqPart | null {
+    const own = ctx.className === 'Champion'
+    const ok = { text, result: 'ok' as const }
+    const plain = lower.replace(/’/g, "'")
+    if (plain === "champion's aura") return own || ctx.has.has('champion dedication') ? ok : null
+    const fail = (reason: string): PrereqPart => ({ text, result: 'fail', reason })
+    const mine = ctx.cause?.[0]
+    if (/^champion's reaction\b/.test(plain)) {
+        if (!own && !ctx.has.has("champion's reaction")) return null
+        const listed = /\(including the (.+?) causes\)/.exec(plain)?.[1].split(/,\s*(?:and\s+)?|\s+and\s+/)
+        if (!listed) return ok
+        if (!mine) return null
+        return listed.includes(mine) ? ok : fail(tr(`a reação da causa ${mine} não serve (${listed.join(', ')})`, `the ${mine} cause's reaction doesn't qualify (${listed.join(', ')})`))
+    }
+    const cause = /^(.+) cause$/.exec(plain)?.[1]
+    if (cause && mine) return ctx.cause!.includes(cause) ? ok : fail(tr(`precisa da causa ${cause}`, `needs the ${cause} cause`))
+    // A reação da causa Justice (Instrument of Zeal, pg. 99).
+    if (plain === 'retributive strike' && mine) return mine === 'justice' && (own || ctx.has.has("champion's reaction")) ? ok : fail(tr('precisa da causa justice', 'needs the justice cause'))
+    // Nome legado das bênçãos ("divine ally (shield)") e da montaria: só aprova.
+    const ally = /^divine ally \((blade|shield|steed)\)$/.exec(plain)?.[1]
+    if (ally) return ctx.has.has({ blade: 'blessed armament', shield: 'blessed shield', steed: 'faithful steed' }[ally]!) ? ok : null
+    if (/^blessed (armament|shield|swiftness)$/.test(plain) && !ctx.has.has(plain) && [...ctx.has].some((n) => /^blessed (armament|shield|swiftness)$/.test(n))) {
+        return fail(tr(`precisa da bênção ${text}`, `needs the ${text} blessing`))
+    }
+    const spell = /^(?:devotion spell )?\(?_([^_]+)_\)?$/.exec(plain)?.[1]
+    if (spell && ctx.focusSpells) {
+        if (ctx.focusSpells.has(spell)) return ok
+        if (DEVOTION_SPELLS.includes(spell) && !ctx.focusOpen) return fail(tr(`precisa da magia de devoção ${spell}`, `needs the ${spell} devotion spell`))
+    }
+    if (/^any feat with the oath\s+trait$/.test(plain) && ctx.featTraits) return ctx.featTraits.has('oath') ? ok : fail(tr('precisa de um talento com o traço Oath', 'needs a feat with the oath trait'))
+    return null
+}
+
 function evalOne(raw: string, ctx: PrereqContext): PrereqPart {
     const text = raw.trim()
     // "[Druid] animal order" (Animal Companion, Player Core pg. 127): só vale para quem o pega por aquela classe.
@@ -146,8 +205,8 @@ function evalOne(raw: string, ctx: PrereqContext): PrereqPart {
         return mine ? { ...inner, text } : { text, result: 'ok' }
     }
     const lower = text.toLowerCase().replace(/\.$/, '')
-    const cult = evalCult(text, lower, ctx)
-    if (cult) return cult
+    const special = sanctificationPart(text, lower, ctx) ?? evalCult(text, lower, ctx) ?? championPart(text, lower, ctx)
+    if (special) return special
     // Fonte divina do clérigo: qualquer uma das duas basta (Divine Font, Player Core pg. 108).
     if (/^(harmful font or healing font|healing font or harmful font)$/.test(lower) && ctx.has.has('divine font')) return { text, result: 'ok' }
     // Alternativas: basta uma.

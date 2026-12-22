@@ -70,6 +70,8 @@ export interface Modifiers {
     /** Sentidos (`Sense`), deslocamentos extras (`BaseSpeed`) e defesas fixas (`Resistance`/`Weakness`/`Immunity`). */
     senses: string[]
     speeds: Record<string, number>
+    /** Deslocamentos iguais ao de caminhada (voo do Celestial Form): o valor sai no fim, com o Deslocamento pronto. */
+    landSpeeds: string[]
     resistances: string[]
     weaknesses: string[]
     immunities: string[]
@@ -80,6 +82,24 @@ export interface Modifiers {
 export const WEAPON_GROUPS = ['axe', 'bomb', 'bow', 'brawling', 'club', 'crossbow', 'dart', 'firearm', 'flail', 'hammer', 'knife', 'pick', 'polearm', 'shield', 'sling', 'spear', 'sword']
 
 const STAT_SELECTORS = new Set(['perception', 'fortitude', 'reflex', 'will'])
+
+/**
+ * Os tipos de uma defesa do Foundry: um, uma lista (Blast Resistance: fogo e sônico) ou, no "custom", a definição que só
+ * nomeia tipos de dano (Sacred Defender: concussão, perfuração e corte). Definição com condição devolve vazio e vira aviso.
+ */
+function damageTypes(rule: Record<string, unknown>, selections: Record<string, string>): string[] {
+    // O tipo pode vir da escolha da própria entrada (Deep Fetchling: "cold, electricity…").
+    const list = (Array.isArray(rule.type) ? rule.type : [rule.type]).filter((t): t is string => typeof t === 'string')
+        .map((t) => t.replace(/\{item\|flags\.system\.rulesSelections\.([\w-]+)\}/g, (raw, flag: string) => selections[flag] ?? raw)).filter((t) => !t.includes('{'))
+    if (list[0] !== 'custom') return list
+    const [only, ...rest] = Array.isArray(rule.definition) ? rule.definition as unknown[] : []
+    const any = only && typeof only === 'object' ? (only as { or?: unknown }).or : undefined
+    const types = (Array.isArray(any) ? any : []).map((x) => (typeof x === 'string' ? /^damage:type:([a-z]+)$/.exec(x)?.[1] : undefined))
+    return rest.length || types.some((t) => !t) ? [] : types as string[]
+}
+
+/** Sentido que o texto dá e o catálogo não traz: Celestial e Fiendish Form, "You gain darkvision" (Divine Mysteries pg. 277). */
+const FEAT_SENSES: Record<string, string> = { 'feat-7525': 'Darkvision', 'feat-7526': 'Darkvision' }
 
 /** Valor numérico de um rule element: número ou "@actor.level". O resto não é calculado. */
 function numeric(value: unknown, level: number): number | null {
@@ -281,7 +301,7 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
     /** Ids de talentos concedidos que não estão nas listas carregadas. */
     missing?: Set<string>
 }, warnings: Warning[]): FeatsOutcome {
-    const mods: Modifiers = { hp: 0, hpPerLevel: 0, speed: 0, stat: {}, skill: {}, ranks: {}, rankRefs: [], sources: [], senses: [], speeds: {}, resistances: [], weaknesses: [], immunities: [] }
+    const mods: Modifiers = { hp: 0, hpPerLevel: 0, speed: 0, stat: {}, skill: {}, ranks: {}, rankRefs: [], sources: [], senses: [], speeds: {}, landSpeeds: [], resistances: [], weaknesses: [], immunities: [] }
     const taken: TakenFeat[] = []
     const children: ChildSlot[] = []
     const has = ctx.has
@@ -319,7 +339,7 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
     const apply = (entry: RuleEntry, slot: string, slotLevel: number, depth: number, limited = false) => {
         const selections: Record<string, string> = {}
         const hadHuntPrey = hasHuntPrey
-        const asked = limited ? undefined : featOptions(entry.aon?.id, state.choices, rules)
+        const asked = limited ? undefined : featOptions(entry.aon?.id, state.choices, rules, slot)
         if (asked?.options.length) {
             const key = choiceKey(slot, asked.flag)
             const raw = state.choices[key]
@@ -467,19 +487,18 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
                 continue
             }
             if (rule.key === 'BaseSpeed' && typeof rule.selector === 'string') {
+                if (rule.value === '@actor.system.movement.speeds.land.value' && /^[a-z]+$/.test(rule.selector)) mods.landSpeeds.push(rule.selector)
                 const value = numeric(rule.value, level)
                 if (value !== null) mods.speeds[rule.selector] = Math.max(mods.speeds[rule.selector] ?? 0, value)
                 continue
             }
-            if ((rule.key === 'Resistance' || rule.key === 'Weakness' || rule.key === 'Immunity') && typeof rule.type === 'string') {
+            if (rule.key === 'Resistance' || rule.key === 'Weakness' || rule.key === 'Immunity') {
+                const types = damageTypes(rule, selections)
+                if (!types.length) warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: slot, message: effectMessage(entry.name, rule.key) })
                 const value = rule.key === 'Immunity' ? 0 : numeric(rule.value, level)
-                // O tipo pode vir da escolha da própria entrada (Deep Fetchling: "cold, electricity…").
-                const type = rule.type.replace(/\{item\|flags\.system\.rulesSelections\.([\w-]+)\}/g, (raw, flag: string) => selections[flag] ?? raw)
-                if (value === null || type.includes('{') || (value === 0 && rule.key !== 'Immunity')) continue
-                // Tipo que só o texto diz (Battle Scars): "custom 5" não diz nada na ficha.
-                if (type === 'custom') { warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: slot, message: effectMessage(entry.name, rule.key) }); continue }
+                if (value === null || (value === 0 && rule.key !== 'Immunity')) continue
                 const list = rule.key === 'Resistance' ? mods.resistances : rule.key === 'Weakness' ? mods.weaknesses : mods.immunities
-                list.push(rule.key === 'Immunity' ? type : `${type} ${value}`)
+                for (const type of types) list.push(rule.key === 'Immunity' ? type : `${type} ${value}`)
                 continue
             }
             if (rule.key === 'FlatModifier' && typeof rule.selector === 'string') {
@@ -508,6 +527,8 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
                 }
             }
         }
+        const sense = FEAT_SENSES[entry.aon?.id ?? '']
+        if (sense && !mods.senses.includes(sense)) mods.senses.push(sense)
         // A escolha é o próprio caminho e o efeito ficou fora do catálogo ("ActiveEffectLike:{item|…}" em `unsupported`):
         // Canny Acumen (Player Core pg. 253), especialista na escolha e mestre no 17º.
         const pathChoice = PATH_CHOICE_GRANTS[entry.name.toLowerCase()]

@@ -98,6 +98,19 @@ const JUNCTIONS: [string, string, string][] = [
 ]
 const THRESHOLD = /gate's threshold$/i
 const thresholdKey = (level: number) => `class-choice:feature-threshold-${level}`
+/** Mercy (Player Core 2 pg. 95): cada tipo diz que condições a lay on hands pode neutralizar. */
+const MERCIES: FeatureOption[] = [
+    { value: 'body', name: 'Mercy of the Body', label: tr('Do corpo (blinded, dazzled, deafened, enfeebled, sickened)', 'Of the Body (blinded, dazzled, deafened, enfeebled, sickened)') },
+    { value: 'grace', name: 'Mercy of Grace', label: tr('Da graça (clumsy, grabbed, paralyzed)', 'Of Grace (clumsy, grabbed, paralyzed)') },
+    { value: 'mind', name: 'Mercy of the Mind', label: tr('Da mente (fleeing, frightened, stupefied)', 'Of the Mind (fleeing, frightened, stupefied)') },
+]
+
+/** Acclimated Mount (Battlecry! pg. 71): aquático pede natação e céu pede voo da montaria. */
+const MOUNT_TERRAINS: FeatureOption[] = ([
+    ['aquatic', tr('Aquático', 'Aquatic')], ['arctic', tr('Ártico', 'Arctic')], ['desert', tr('Deserto', 'Desert')], ['forest', tr('Floresta', 'Forest')],
+    ['mountain', tr('Montanha', 'Mountain')], ['plains', tr('Planície', 'Plains')], ['sky', tr('Céu', 'Sky')], ['swamp', tr('Pântano', 'Swamp')], ['underground', tr('Subterrâneo', 'Underground')],
+] as const).map(([value, label]) => ({ value, label, name: `Acclimated Mount: ${value.charAt(0).toUpperCase()}${value.slice(1)}` }))
+
 export const GATE_KEY = 'class-choice:feature-gate'
 
 /** Níveis em que a classe ganha um Gate's Threshold. */
@@ -241,12 +254,22 @@ export const FEATURE_EFFECTS: Record<string, { proficiencies?: { target: string;
  * catálogo traz a escolha sem saber o que já se tem nem qual é a inovação; a chave e os valores são os dele, para a escolha
  * já salva continuar valendo. O ramo ou o pecado da escola arcana segue o mesmo caminho (`arcaneSchool.ts`).
  */
-export function featOptions(aon: string | undefined, choices: Choices, rules: RulesIndex): { flag: string; options: FeatureOption[] } | undefined {
+export function featOptions(aon: string | undefined, choices: Choices, rules: RulesIndex, slot = ''): { flag: string; options: FeatureOption[] } | undefined {
     const native = (flag: string, options: FeatureOption[] = []) => ({ flag, options: options.map((o) => ({ ...o, value: `Compendium.pf2e.classfeatures.Item.${o.name}` })) })
     if (aon === 'feat-5907') return native('blessing', BLESSINGS.filter((b) => b.value !== valueOf(choices, 'class-choice:feature-blessing')))
     if (aon === 'feat-6202') return native('divineAlly', BLESSINGS)
     const branch = schoolBranchOptions(aon)
     if (branch) return branch
+    // "You can select this feat up to three times. Each time, choose a different type of mercy" (Player Core 2 pg. 95).
+    if (aon === 'feat-5897') {
+        const used = Object.entries(choices).flatMap(([key, c]) => {
+            const parent = /^(.+)\/choice:mercy$/.exec(key)?.[1]
+            const feat = parent && parent !== slot ? choices[parent] : undefined
+            return feat && 'id' in feat && feat.id === 'feat:feat-5897' && 'value' in c ? [c.value] : []
+        })
+        return { flag: 'mercy', options: MERCIES.filter((m) => !used.includes(m.value)) }
+    }
+    if (aon === 'feat-7991') return { flag: 'terrain', options: MOUNT_TERRAINS }
     if (aon === 'feat-3066') {
         const used = MODIFICATION_KEYS.map(([, key]) => valueOf(choices, key))
         const own = MODIFICATIONS[innovationOf(choices, rules)?.name ?? '']

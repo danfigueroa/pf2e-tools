@@ -109,6 +109,8 @@ export function shieldStats(item: ShieldItem, aon: AonShield | null): ShieldStat
         hp = Math.min(rune.max[1], hp + rune.hp)
         bt = Math.min(rune.max[2], bt + rune.bt)
     }
+    // Bênção do Champion num escudo que já tem o reforço do nível (Player Core 2 pg. 86; o Criador põe a marca).
+    if (item.runes.some((r) => /^blessed shield \(\+1/i.test(r))) hardness += 1
     return {
         name: item.name,
         bonus: item.bonus ?? aon.bonus,

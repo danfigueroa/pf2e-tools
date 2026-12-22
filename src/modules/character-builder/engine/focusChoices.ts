@@ -70,13 +70,15 @@ export interface FocusContext {
     /** Ordens de Order Explorer. */
     orders: string[]
     remaster: (id: string) => boolean
+    /** Splinter Faith (Divine Mysteries pg. 9): os domínios da divindade são quatro à escolha, um deles de fora das listas. */
+    splinter?: boolean
 }
 
 type Domains = (ctx: FocusContext) => string[]
 const ANY = Object.keys(DOMAIN_SPELLS)
 const lower = (list?: string[]) => (list ?? []).map((d) => d.toLowerCase())
 // Sem divindade no catálogo (ou da mesa) não há lista para filtrar: qualquer domínio.
-const deityDomains: Domains = ({ deity }) => deity?.deity?.domains?.length ? lower(deity.deity.domains) : ANY
+const deityDomains: Domains = ({ deity, splinter }) => !splinter && deity?.deity?.domains?.length ? lower(deity.deity.domains) : ANY
 const alternateDomains: Domains = ({ deity }) => deity ? lower(deity.deity?.alternateDomains) : ANY
 const mysteryDomains: Domains = ({ subclasses, dedication }) => {
     const own = [...subclasses, ...dedication].flatMap((id) => MYSTERY_DOMAINS[id] ?? [])

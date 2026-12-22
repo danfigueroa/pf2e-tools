@@ -28,7 +28,9 @@ interface Props {
 export const CharacterHeader = ({ publication, build, onReset, sizeEffect, compact = false, builder }: Props) => {
     const [open, setOpen] = useState(false)
     const readOnly = useSheetReadOnly()
-    const details = [build.background, build.deity !== 'Not set' && build.deity, build.alignment,
+    const sanctification = build.covil?.sanctification
+    const details = [build.background, build.deity !== 'Not set' && build.deity,
+        sanctification && (sanctification === 'holy' ? tr('Sagrado (holy)', 'Holy') : tr('Profano (unholy)', 'Unholy')), build.alignment,
         sizeEffect ? sizeLabel(sizeEffect.size) + ' (' + sizeEffect.spell + ')' : build.sizeName]
     return (
         <Card sx={{ mb: 1.5, borderRadius: 2.5 }}>

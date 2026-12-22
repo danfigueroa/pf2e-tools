@@ -165,6 +165,10 @@ export interface Compiled {
     classFeatures: { level: number; name: string; id?: string }[]
     /** A classe ou a subclasse pede uma divindade (característica Deity; racket Avenger). */
     deityRequired?: boolean
+    /** Santificação em vigor, a obrigatória da divindade inclusive (Player Core 2 pg. 86). */
+    sanctification?: 'holy' | 'unholy' | null
+    /** Grau da runa reinforcing que a bênção Blessed Shield dá ao escudo (0: sem a bênção). */
+    blessedShield?: number
     /** Escolhas de classe (subclasse) e de salvaguarda (Path to Perfection). */
     classChoices: (ClassChoiceSlot & { chosen?: string; fixed?: boolean })[]
     saveChoices: { key: string; level: number; label: string; rank: Rank; chosen?: string }[]

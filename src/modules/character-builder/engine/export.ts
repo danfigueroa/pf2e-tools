@@ -11,6 +11,7 @@ import { attributeScore } from './attributes'
 import { ATTRIBUTES, SKILL_KEYS, type AttributeKey, type Compiled, type RulesIndex } from './types'
 import { featKindLabel, type FeatSlot } from './slots'
 import { GRADE_LABEL, propertyRuneSlots, REINFORCING_NAME } from './equipment'
+import { BLESSED_HARDNESS } from './champion'
 import { featOptions } from './featureChoices'
 import { customLabel, withCustom } from './custom'
 
@@ -124,7 +125,7 @@ export function exportBuild(state: BuildState, compiled: Compiled, ctx: ExportCo
             return f.prefix ? `${f.prefix}: ${option.name}` : option.name
         }),
         ...compiled.taken.flatMap((t) => {
-            const asked = t.limited ? undefined : featOptions(t.entry.aon?.id, state.choices, rules)
+            const asked = t.limited ? undefined : featOptions(t.entry.aon?.id, state.choices, rules, t.slot)
             const raw = asked && state.choices[`${t.slot}/choice:${asked.flag}`]
             return raw && 'value' in raw ? asked.options.find((o) => o.value === raw.value)?.name ?? [] : []
         }),
@@ -180,12 +181,17 @@ export function exportBuild(state: BuildState, compiled: Compiled, ctx: ExportCo
         recordRelic(i, 'armor', idx)
         const slots = propertyRuneSlots(i.inv.runes?.potency ?? 0, i.inv.material?.id, rules)
         const capacity = relicRuneCapacity(i.inv.relic, state.level, i.base?.item?.armor ? 'armor' : undefined, slots, i.inv.runes?.property ?? [])
+        // Blessed Shield (Player Core 2 pg. 86): vale a runa do nível; com ela já gravada, ou num sturdy do mesmo grau, Dureza +1.
+        const etched = i.inv.runes?.reinforcing ?? 0
+        const blessed = i.base?.item?.shield ? compiled.blessedShield ?? 0 : 0
+        const already = blessed > 0 && (etched >= blessed || new RegExp(`^sturdy shield \\(${REINFORCING_NAME[blessed]}\\)$`, 'i').test(i.entry?.name ?? ''))
+        const reinforcing = already ? etched : Math.max(etched, blessed)
         return {
             name: i.entry?.name ?? i.name, qty: i.qty, prof: i.base?.item?.shield ? 'shield' : (i.base?.item?.armor?.category ?? 'unarmored').toLowerCase(),
             pot: i.inv.runes?.potency ?? 0, res: RESILIENT[i.inv.runes?.resilient ?? 0] ?? '',
             mat: i.inv.material ? (i.inv.material.grade ? `${name(i.inv.material.id)} (${GRADE_LABEL[i.inv.material.grade]})` : name(i.inv.material.id)) : null,
             display: i.inv.customName ?? '', worn: !!i.inv.worn,
-            runes: [...(i.inv.runes?.reinforcing ? [`Reinforcing (${REINFORCING_NAME[i.inv.runes.reinforcing]})`] : []), ...capacity.activeEtched.map(name), ...capacity.activeGifts.map((g) => g.name)], grade: '',
+            runes: [...(reinforcing ? [`Reinforcing (${REINFORCING_NAME[reinforcing]})`] : []), ...(already ? [BLESSED_HARDNESS] : []), ...capacity.activeEtched.map(name), ...capacity.activeGifts.map((g) => g.name)], grade: '',
         }
     })
     // A bomba que virou golpe sai só em `weapons`, como as armas.
@@ -362,6 +368,7 @@ export function exportBuild(state: BuildState, compiled: Compiled, ctx: ExportCo
             schema: 1, buildId: ctx.buildId, rulesVersion: state.rulesVersion,
             // CD de classe por outro atributo que o chave (Spellshot, Guns & Gears pg. 140).
             ...(compiled.classDcAttribute ? { classDcAttribute: compiled.classDcAttribute } : {}),
+            ...(compiled.sanctification ? { sanctification: compiled.sanctification } : {}),
             warnings: compiled.warnings.filter((w) => w.level !== 'info').slice(0, 40).map((w) => ({ code: w.code, message: w.message })),
             ...(Object.keys(homebrewFeats).length ? { homebrewFeats } : {}),
             ids: Object.fromEntries(Object.entries(state.choices).flatMap(([k, v]) => ('id' in v ? [[k, v.id]] : []))),

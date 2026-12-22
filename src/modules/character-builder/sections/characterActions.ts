@@ -1,5 +1,5 @@
 import { locale } from '../../../i18n';
-import { BOUNTY_HUNTER_DEDICATION, MONSTER_HUNTER } from '../engine/feats';
+import { BOUNTY_HUNTER_DEDICATION, MONSTER_HUNTER, ownedPredicate, slugOf } from '../engine/feats';
 import { buildRulesIndex, grantedActionName } from '../engine/rulesIndex';
 import type { RuleEntry } from '../rules/types';
 import type { SectionProps } from './types';
@@ -38,6 +38,11 @@ export function characterActions({ state, compiled, index }: Pick<SectionProps, 
     ...compiled.taken.filter((t) => !t.limited).map((t) => ({ entry: t.entry, name: t.entry.name, level: t.level })),
   ];
   const cls = index.get(state.class.id);
+  // A reação da causa do Champion vem com predicado ("class:champion" ou o talento Champion's Reaction): vale quando ele
+  // só fala de classe, talento e característica e o personagem os tem.
+  const owned = new Set([...sources.map((s) => slugOf(s.name)), `class-${slugOf(cls?.name ?? '')}`]);
+  const holds = (predicate: unknown) =>
+    ownedPredicate(JSON.parse(JSON.stringify(predicate).replace(/"class:/g, '"feature:class-')), owned) === true;
   for (const source of sources) {
     const { entry, name, level } = source;
     const sourceName = 'classFeature' in source ? cls?.name ?? name : name;
@@ -48,7 +53,7 @@ export function characterActions({ state, compiled, index }: Pick<SectionProps, 
     }
     if (entry && (entry.actions || entry.type === 'action' || entry.traits?.some((t) => activityTraits.test(t)))) add(entry, sourceName, level);
     for (const rule of entry?.rules ?? []) {
-      const granted = grantedActionName(rule);
+      const granted = grantedActionName(rule.predicate && holds(rule.predicate) ? { ...rule, predicate: undefined } : rule);
       if (granted) add(actions.byName(granted, 'action'), sourceName, level);
     }
   }

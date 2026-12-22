@@ -15,6 +15,9 @@ export const INNATE_SUPPLEMENT: Record<string, InnateGrant[]> = {
     // spell at will"; o Foundry soma ignition, o sucessor Remaster de produce flame.
     'feat-941': [{ uses: 0, choose: 1, cantrip: true, tradition: 'arcane',
         spells: ['spell-3', 'spell-1509', 'spell-236', 'spell-245', 'spell-1565'] }],
+    // Sacral Monarch (Dark Archive Remastered pg. 177): "you can cast banishment and inevitable disaster as innate divine
+    // spells, each once per day", no próprio território; as duas são de 5º rank (Player Core pg. 317, Impossible Magic pg. 148).
+    'feat-8479': [{ uses: 1, rank: 5, tradition: 'divine', spells: ['spell-1448', 'spell-2747'] }],
     // Merge with the Source (Howl of the Wild pg. 33): uma vez por dia como inata de 7º rank; divina (angel, daemon, demon,
     // devil form) para Faithspeaker, primal (elemental, plant form) para Greenspeaker. A tradição é do jogador.
     'feat-5341': [{ uses: 1, rank: 7, choose: 1, list: { traditions: ['divine', 'primal'] },
