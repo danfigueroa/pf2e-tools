@@ -8,7 +8,10 @@ register('./ts-loader.mjs', import.meta.url)
 const { portraitIndex, portraitPath } = await import('../src/components/item-portraits/lookup.ts')
 const catalog = JSON.parse(readFileSync('scripts/rules-data/item-art.json'))
 const dictionary = JSON.parse(readFileSync('src/components/item-portraits/index.json'))
+const total = 9971
 const ids = new Set()
+const percent = new Intl.NumberFormat('pt-BR', { style: 'percent', minimumFractionDigits: 2 })
+const coverage = () => [ids.size, 'de', total, 'IDs', '(' + percent.format(ids.size / total) + ')'].join(' ')
 const images = new Set()
 for (const [i, [name, , entries, aliases]] of catalog.entries()) {
   for (const [id, original] of entries) {
@@ -17,7 +20,10 @@ for (const [i, [name, , entries, aliases]] of catalog.entries()) {
     assert.equal(portraitIndex(dictionary, original, id), i, original + ' ' + id)
   }
   for (const alias of [name, ...aliases ?? []]) {
-    assert.notEqual(portraitIndex(dictionary, alias), undefined, alias)
+    assert.equal(portraitIndex(dictionary, alias), i, alias)
+  }
+  if (process.argv.includes('--batches') && ((i + 1) % 100 === 0 || i + 1 === catalog.length)) {
+    console.log('Lote', Math.ceil((i + 1) / 100), '·', coverage())
   }
   const file = readFileSync('public' + portraitPath(i))
   assert.equal(file.toString('ascii', 8, 16), 'WEBPVP8 ', name)
@@ -29,7 +35,7 @@ for (const [i, [name, , entries, aliases]] of catalog.entries()) {
 for (const index of Object.values(dictionary)) assert(catalog[index])
 assert.equal(readdirSync('public/item-art', { recursive: true }).filter(s => s.endsWith('.webp')).length, catalog.length)
 if (process.argv.includes('--complete')) {
-  assert.equal(ids.size, 9971)
+  assert.equal(ids.size, total)
   assert.equal(catalog.length, 5095)
 }
-console.log(images.size, 'retratos e', ids.size, 'IDs conferidos.')
+console.log(images.size, 'retratos conferidos ·', coverage())
