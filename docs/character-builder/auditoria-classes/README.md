@@ -24,10 +24,12 @@ Cada classe é verificada do 1º ao 20º nível contra a AON, em todas as etapas
 | --- | --- | --- | --- |
 | Alchemist | 11 | [13](../../../scripts/builder-cases/alchemist.mjs) | [alchemist.md](alchemist.md) |
 | Barbarian | 13 | [14](../../../scripts/builder-cases/barbarian.mjs) | [barbarian.md](barbarian.md) |
+| Bard | 12 | [10](../../../scripts/builder-cases/bard.mjs) | [bard.md](bard.md) |
 | Champion | 13 | [12](../../../scripts/builder-cases/champion.mjs) | [champion.md](champion.md) |
 | Cleric | 11 | [11](../../../scripts/builder-cases/cleric.mjs) | [cleric.md](cleric.md) |
 | Druid | 12 | [12](../../../scripts/builder-cases/druid.mjs) | [druid.md](druid.md) |
 | Fighter | 9 | [13](../../../scripts/builder-cases/fighter.mjs) | [fighter.md](fighter.md) |
+| Gunslinger | 12 | [10](../../../scripts/builder-cases/gunslinger.mjs) | [gunslinger.md](gunslinger.md) |
 | Inventor | 10 | [11](../../../scripts/builder-cases/inventor.mjs) | [inventor.md](inventor.md) |
 | Investigator | 11 | [11](../../../scripts/builder-cases/investigator.mjs) | [investigator.md](investigator.md) |
 | Magus | 7 | [10](../../../scripts/builder-cases/magus.mjs) | [magus.md](magus.md) |

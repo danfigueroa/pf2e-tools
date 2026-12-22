@@ -23,6 +23,9 @@ Roteiro, resultado e relatórios em [auditoria-classes/](auditoria-classes/READM
 - Inventor: traje e arma da inovação, modificações, Offensive Boost e gadgets (`6a32de4a`).
 - Alchemist: frascos versáteis, campos de pesquisa, fórmulas, respingo, alcance das bombas e dedicação (`d0755087`).
 - Investigator: metodologias, Skillful Lessons, fórmulas, dedicação e Palatine Detective (`1b6e8abe`).
+- Escolhas de talento sem chave no catálogo e ataques desarmados de talento e herança, comuns a todas as classes (`a48a4962`; ver `auditoria-classes/geral.md`).
+- Gunslinger: Slinger's Precision, armas de combinação, caminhos, munição alquímica, arquétipo e Spellshot (`0ccd3596`).
+- Bard: magia da musa no repertório, Multifarious Muse, pré-requisitos de musa e talentos de repertório (`5902d6d7`).
 
 ## Magias de foco, companheiros e escolhas de característica
 
