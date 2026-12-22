@@ -43,3 +43,15 @@ que se repete vira skill.
 - O Claude também as aciona sozinho quando o pedido casa com a descrição. Moram em `.claude/skills/`; `.agents/skills` é um
   atalho para o Codex (não testado lá).
 - Testado: ficha do Loki em 320 e 1440 px, escuro, com clique em aba e com clique inexistente (falha, como deve).
+
+### 4. Instruções menores (`1684db02`, `aefb9c49`, `e1560fdd`)
+
+- **Ficha Virtual**: de um arquivo de 40 mil caracteres para um núcleo de 8 mil e sete assuntos em
+  `src/modules/character-viewer/regras/`. Cada um tem no topo os arquivos de código a que se aplica (`paths`) e um atalho em
+  `.claude/rules/`, que é de onde o Claude Code carrega. Abrir `rage.ts` traz o núcleo e `classes.md`, nada mais (conferido).
+  As linhas foram movidas sem reescrever; uma comparação automática não achou nenhuma perdida.
+- **Criador**: o PROGRESSO caiu de 127 mil para 31 mil caracteres. As fases F0 a F10 foram, sem alteração, para
+  `PROGRESSO-FASES.md`, e a regra não manda mais ler tudo antes de qualquer correção.
+- **Raiz**: saiu o que o código já mostra (estrutura de módulos, redirecionamentos). Os scripts de manutenção foram para a skill `/manutencao`.
+- Assunto novo na Ficha = arquivo em `regras/` com `paths`, atalho em `.claude/rules/` e linha na tabela do `AGENTS.md` dela.
+- Próximos candidatos, se crescerem: `api/AGENTS.md` (29 mil caracteres) e o do Criador (33 mil).
