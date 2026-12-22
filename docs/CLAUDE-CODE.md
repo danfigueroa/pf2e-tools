@@ -55,3 +55,13 @@ que se repete vira skill.
 - **Raiz**: saiu o que o código já mostra (estrutura de módulos, redirecionamentos). Os scripts de manutenção foram para a skill `/manutencao`.
 - Assunto novo na Ficha = arquivo em `regras/` com `paths`, atalho em `.claude/rules/` e linha na tabela do `AGENTS.md` dela.
 - Próximos candidatos, se crescerem: `api/AGENTS.md` (29 mil caracteres) e o do Criador (33 mil).
+
+### 5. Instruções vencidas ou contraditórias (`f1a7e289`, `ae3cab51`)
+
+- `api/AGENTS.md` dizia num ponto que o catálogo sempre exige conta e em outro que só com `SAAS_ENABLED`. Vale o primeiro
+  (código e produção conferidos: 401 sem sessão).
+- Nomes que não existem mais no código foram trocados (`resolveEntry`, `PresenceSlot`, `stage_markdown`).
+- O resumo de login da raiz perdeu o histórico do rollout, já encerrado.
+- O README ainda oferecia a importação do Pathbuilder, removida em 2026-12-21.
+- Memória do assistente (fora do repositório): login, Supabase e subagentes reescritas com o que ainda vale; saíram as duas
+  de planos encerrados (reimport no fim, push por etapa da auditoria). Cópia em `~/.claude/backups/memoria-pf2e-2026-12-22/`.
