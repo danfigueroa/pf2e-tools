@@ -7,6 +7,8 @@ export const panels: string[][] = [
     ["Interposing Earth","Invisible Item","Invoke True Name","Item Facade","Jump","Kinetic Ram","Leaden Steps","Light","Lock","Mending","Message","Message Rune","Metal Merged","Mindlink","Mud Pit","Musical Accompaniment","Necromancer's Generosity","Negate Aroma","Noxious Vapors","Nudge the Odds","Overselling Flourish","Penumbral Shroud","Personal Rain Cloud","Pest Form","Pet Cache"],
     ["Phantasmal Minion","Phase Bolt","Pocket Library","Prestidigitation","Propelling Air Stream","Protect Companion","Puff of Poison","Pummeling Rubble","Pyroclastic Truth","Quick Sort","Rainbow's End","Read Aura","Reed Whistle","Restyle","Root Reading","Rude Awakening","Runic Body","Runic Weapon","Scatter Scree","Schadenfreude","Scorching Blast","Scouring Sand","Seashell of Stolen Sound","Share Lore","Shattering Gem"],
     ["Shell Game","Shielded Arm","Shockwave","Sigil","Signal Skyrocket","Slashing Gust","Snowball","Spider Sting","Spout","Stick On","Summon Animal","Summon Construct","Summon Instrument","Summon Undead","Synchronize","Synchronize Steps","Tailwind","Take Root","Tangle Vine","Temporary Tool","Tether","Thicket of Knives","Thoughtful Gift","Threefold Limb","Thunderstrike"],
+    ["Timber","Time Sense","Torturous Trauma","Tremor Signs","Unbroken Panoply","Ventriloquism","Wall of Shrubs","Warp Step","Weaken Earth","Weave Wood","Wooden Fists","Acid Grip","Allfood","Animated Assault","Ash Cloud","Bee-Man's Summons","Befitting Attire","Binding Muzzle","Blast of the Bellows","Blazing Armory","Blood Duplicate","Blood Runs Cold","Blood Vendetta","Bone Spray","Boneshaker"],
+    ["Brine Dragon Bile","Burrow Ward","Buzzing Servants","Carrion Mire","Cauterize Wounds","Charitable Urge","Clad in Metal","Cleanse Air","Confetti Cloud","Create Food","Dancing Shield","Darkness","Deafness","Dimensional Drop","Disintegrating Puddle","Dismantle","Disorienting Flash","Electrostatic Glider","Elemental Zone","Embed Message","Empathic Link","Empty Pack","Enlarge","Entangling Flora","Environmental Endurance"],
 ]
 
 export const aliases: Record<string, string> = {
@@ -34,6 +36,10 @@ export const aliases: Record<string, string> = {
     "Mage Hand": "Telekinetic Hand",
     "Shocking Grasp": "Thunderstrike",
     "Chill Touch": "Void Warp",
+    "Acid Arrow": "Acid Grip",
+    "Magic Mouth": "Embed Message",
+    "Entangle": "Entangling Flora",
+    "Endure Elements": "Environmental Endurance",
     "Resilient Sphere": "Containment",
     "Phantasmal Killer": "Vision of Death",
     "Cone of Cold": "Howling Blizzard",
