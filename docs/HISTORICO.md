@@ -211,5 +211,7 @@ Registro do que subiu nas áreas sem `PROGRESSO.md` próprio, com os commits.
     runas ganharam o aviso delas; talentos e outras classes que dão especialização passaram a contar (`5fb73ad9`).
   - O arco do Ceros vinha com o dano da Shock e sem a runa, então o arco elétrico do crítico não aparecia (`5f8f8ef4`).
   - O cartão mostra cada efeito numa linha, e também quando a rolagem não tem alvo (`4a3b4ccb`).
-- Fica com o mestre: pôr o persistente do crítico no alvo (o servidor só aplica o dano imediato) e ignorar a resistência nas
-  runas Greater. A Shock repete o dado sem dobrar; a AON diz "equal amount", e a mesa pode ler diferente.
+- O persistente do crítico entra sozinho no alvo, junto com o dano, e sai no "Desfazer" (`4ccd9754`, migration
+  `20261222042838`). Antes o servidor só aplicava o dano imediato.
+- O arco da Shock leva o dano elétrico já dobrado (`2cb20d9a`). A AON diz "equal amount"; o usuário decidiu pelo valor do crítico.
+- Fica com o mestre: ignorar a resistência nas runas Greater, o persistente de magia e o de um acerto que não é crítico.
