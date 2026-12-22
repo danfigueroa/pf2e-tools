@@ -25,6 +25,7 @@ import { evaluatePrereqs, orderNames, type PrereqContext, type PrereqPart } from
 import { featOptions } from './featureChoices'
 import { dedicationInstinct } from './barbarian'
 import { kineticChildCap } from './kineticist'
+import { COMMANDER_DEDICATION, COMMANDER_NOTES, DEDICATION_TACTICS, featTacticTier, type TacticTier } from './commander'
 import { fitsSlot, fitsSlotTraits, isDailySlot, wrongElement, type FeatKind, type FeatSlot } from './slots'
 import { effectMessage, silentEffect } from './warnText'
 import { answeredElsewhere, chosenRules, naturalAttack, optionLabel, optionValue, type ChoiceScope, type NaturalAttack } from './optionChoices'
@@ -51,6 +52,9 @@ export interface ChildSlot {
         without?: string[]
         /** Opção de classe (`core/class-features`) pela etiqueta do Foundry: escola, ordem, musa, linhagem… */
         optionType?: string
+        /** Tática do Commander: o maior grupo que a vaga aceita (`tacticTier`) e as que já estão no fólio. */
+        tier?: TacticTier
+        taken?: string[]
         /** Sem as opções de arquétipo de classe (`SUBCLASS_DEDICATIONS`), que pedem a própria classe. */
         ownClassOnly?: boolean
         /** Só dedicação multiclasse de conjurador, de qualquer nível (Eldritch Trickster). */
@@ -138,6 +142,7 @@ const APPLIED: Record<string, RegExp> = {
     'feat:feat-4993': /^CraftingAbility$/, 'feat:feat-5009': /crafting/, // `cauldron`
     // Familiar's Language, Witch's Charge e Siphon Power: o talento só ganha o traço da tradição (Player Core pp. 187, 188 e 191).
     'feat:feat-4998': /^ItemAlteration:traits$/, 'feat:feat-5003': /^ItemAlteration:traits$/, 'feat:feat-5018': /^ItemAlteration:traits$/,
+    'feat:feat-7829': /^Aura$/, 'feat:feat-7886': /^Aura$/, // `commander.ts`
     'feat:feat-6364': /damage-dice-faces/, 'feat:feat-9044': /damage-dice-faces/, // punho em d6 (`D6_FIST`)
 }
 
@@ -328,7 +333,6 @@ function parseFilter(filter: unknown[]): ChildSlot['filter'] {
         const m = /^item:tag:([a-z-]+)$/.exec(tag)
         // Opção de um arquétipo de classe (Spellshot, Munitions Master): só para quem é da classe.
         if (m?.[1] === 'class-archetype') out.ownClassOnly = true
-        // As táticas do Commander não dizem o grupo (mobilidade, ofensiva, expert…) no catálogo: todas valem.
         if (m?.[1] === 'spellcasting-multiclass-archetype') out.spellcastingDedication = true
         if (m) out.optionType ??= TAG_OPTION[m[1]] ?? (/^commander-.*-tactic$/.test(m[1]) ? 'tactic' : undefined)
     }
@@ -419,6 +423,7 @@ const FEAT_SUPPLEMENT: Record<string, NonNullable<RuleEntry['rules']>> = {
     'feat-4338': [{ key: 'ChoiceSet', flag: 'impulse', choices: { itemType: 'feat', filter: ['item:category:class', 'item:trait:impulse'] } }],
     // Kineticist Dedication (pg. 57): "You gain the Elemental Blast action", que o Foundry dá pela característica Impulses.
     'feat-4333': [{ key: 'GrantItem', uuid: 'Compendium.pf2e.actionspf2e.Item.Elemental Blast' }],
+    [COMMANDER_DEDICATION]: DEDICATION_TACTICS,
     // Constant Levitation (Dark Archive Remastered pg. 29): "a constant fly spell"; fly: "a fly Speed equal to its Speed or 20
     // feet, whichever is greater" (Player Core pg. 332).
     'feat-8343': [{ key: 'BaseSpeed', selector: 'fly', value: '@actor.system.movement.speeds.land.value' }, { key: 'BaseSpeed', selector: 'fly', value: 20 }],
@@ -458,7 +463,7 @@ const SPLINTER_FAITH = tr('os quatro domínios escolhidos passam a ser os da div
     'your four chosen domains become your deity’s domains; the Builder still offers the original ones, so note yours (Divine Mysteries pg. 9).')
 /** Talentos cujo efeito o motor não calcula e o catálogo não marca como `unsupported`. */
 const FEAT_NOTES: Record<string, string> = {
-    ...BARD_NOTES, ...EXEMPLAR_NOTES, ...SUMMONER_NOTES, ...WITCH_NOTES,
+    ...BARD_NOTES, ...EXEMPLAR_NOTES, ...SUMMONER_NOTES, ...WITCH_NOTES, ...COMMANDER_NOTES,
     'feat:feat-3498': tr('a resistência não vale contra força, vitalidade nem arma com a runa ghost touch, e sobe para 2, 4 ou 5 (4º, 10º e 16º) contra fonte não mágica (Book of the Dead pg. 47).',
         'the resistance does not apply to force, vitality or a weapon with the ghost touch rune, and rises to 2, 4 or 5 (4th, 10th and 16th) against a non-magical source (Book of the Dead pg. 47).'),
     'feat:feat-477': tr('você fala e entende todos os idiomas falados; a lista de idiomas não muda (Core Rulebook pg. 165).', 'you speak and understand all spoken languages; the language list does not change (Core Rulebook pg. 165).'),
@@ -679,6 +684,8 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
                         child.filter = parseFilter(spec.filter)
                         const cap = child.filter?.optionType ? undefined : kineticChildCap(entry.aon?.id, slotLevel)
                         if (cap !== undefined) child.filter!.maxLevel = cap
+                        if (child.filter?.optionType === 'tactic') child.filter.tier = featTacticTier(entry.aon?.id, slotLevel, ctx.className === 'Commander',
+                            slots.some((s) => { const c = state.choices[s.key]; return s.level < slotLevel && c && 'id' in c && c.id === entry.id }))
                     } else continue
                 } else continue
                 // Ficha antiga com uma magia no lugar do talento (o seletor de Natural Ambition a oferecia): a vaga reabre.
@@ -1033,11 +1040,11 @@ export function archetypeFamily(rules: RulesIndex | undefined): (name: string) =
  * O pré-requisito do talento. As psyche actions do Remaster escrevem o seu em "Requirements" ("precise discipline subconscious
  * mind", Dark Archive Remastered pg. 27; no legado era "Prerequisites"), e o catálogo só guarda "Prerequisites".
  */
-const SUBCONSCIOUS_FEATS: Record<string, string> = {
+const REQUIREMENT_FEATS: Record<string, string> = {
     'feat-8332': 'wandering reverie subconscious mind', 'feat-8333': 'emotional acceptance subconscious mind',
     'feat-8334': 'precise discipline subconscious mind', 'feat-8335': 'gathered lore subconscious mind',
 }
-const prerequisiteOf = (entry: RuleEntry): string | undefined => entry.prerequisites?.text ?? SUBCONSCIOUS_FEATS[entry.aon?.id ?? ''] ?? apparitionRequirement(entry.aon?.id)
+const prerequisiteOf = (entry: RuleEntry): string | undefined => entry.prerequisites?.text ?? SUBCONSCIOUS_FEATS[entry.aon?.id ?? ''] ?? apparitionRequirement(entry.aon?.id) ?? REQUIREMENT_FEATS[entry.aon?.id ?? '']
 
 /**
  * Mighty Bulwark (Battlecry! pg. 45) e Shield Salvation (Player Core 2 pg. 187) são talento de Guardian e, na mesma página da

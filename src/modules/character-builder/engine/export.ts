@@ -113,6 +113,8 @@ export function exportBuild(state: BuildState, compiled: Compiled, ctx: ExportCo
             feats.push([t.entry.name, assurance, 'Awarded Feat', t.level])
             continue
         }
+        // Tática de talento vai com as do fólio, em `specials`.
+        if (t.entry.type === 'tactic') continue
         if (t.kind === 'child') {
             const parentKey = t.slot.split('/')[0]
             const parent = slotByKey.get(parentKey)
@@ -143,6 +145,7 @@ export function exportBuild(state: BuildState, compiled: Compiled, ctx: ExportCo
             const raw = asked && state.choices[`${t.slot}/choice:${asked.flag}`]
             return raw && 'value' in raw ? asked.options.find((o) => o.value === raw.value)?.name ?? [] : []
         }),
+        ...compiled.taken.filter((t) => t.kind === 'child' && t.entry.type === 'tactic' && t.level <= level).map((t) => t.entry.name),
         ...compiled.taken.flatMap((t) => ARCHETYPE_FEATURES[t.entry.id] ?? []),
         // Os implementos: o adept do 11º e do Intense Implement; o da dedicação, com o benefício só pelo Implement Initiate.
         ...laterAdepts(state.choices, compiled.classChoices.filter((c) => c.level <= level), rules).filter((a) => a.level <= level).map((a) => `${a.source}: ${a.name}`),

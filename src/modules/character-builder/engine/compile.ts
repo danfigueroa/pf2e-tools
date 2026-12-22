@@ -47,6 +47,7 @@ import { abpAt, abpSkillBonus } from './abp'
 import { featSlots, flexibilitySlots, variantFlags } from './slots'
 import { apotheosis, blastStrikes, hasAuraStance, KINETICIST_DEDICATION, kineticChildIssues, kineticElements, kineticNotes, skillJunction, type KineticContext } from './kineticist'
 import { armorTraining } from './armorTraining'
+import { commanderNotes, tacticIssue } from './commander'
 import { MARTIAL_PERFORMANCE, MULTIFARIOUS } from './bard'
 import { cauldron, patronSkill, taughtByFeats } from './witch'
 import { BLESSED_SHIELD_LEVELS, FEAT_NOTES } from './champion'
@@ -1065,6 +1066,22 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         if (target.startsWith('defense:')) upgrade(target.slice(8), best)
         else if ((feats.mods.ranks[target] ?? 0) < best) feats.mods.ranks[target] = best
     }
+
+    // Fólio do Commander: as táticas da classe e as dos talentos são uma lista só (Battlecry! pg. 21).
+    const featAons = feats.taken.flatMap((t) => (t.level <= level && !t.limited && t.entry.aon?.id ? [t.entry.aon.id] : []))
+    const ownTactics = cls?.name === 'Commander'
+    const folio = [...classChoices.filter((x) => x.type === 'tactic' && x.level <= level), ...feats.children.filter((x) => x.filter?.optionType === 'tactic')]
+    for (const slot of folio) {
+        const others = folio.flatMap((x) => (x !== slot && x.chosen ? [x.chosen] : []))
+        const child = 'parent' in slot ? slot : undefined
+        if (child) child.filter!.taken = others
+        else if ('tier' in slot) slot.options = slot.options.filter((o) => !others.includes(o.id))
+        const limit = child ? child.filter!.tier : 'tier' in slot ? slot.tier : undefined
+        // A repetição entre duas vagas da classe já avisou.
+        const issue = slot.chosen && limit ? tacticIssue(slot, rules.get(slot.chosen)?.name ?? slot.chosen, slot.chosen, limit, !!child && others.includes(slot.chosen)) : undefined
+        if (issue) warnings.push({ code: 'TACTIC_CHOICE', level: 'warn', ref: slot.key, message: issue })
+    }
+    for (const message of commanderNotes({ own: ownTactics, level, aons: featAons, folio: folio.length, int: mod.int })) warnings.push({ code: 'UNSUPPORTED_EFFECT', level: 'info', ref: 'class', message })
 
     const ancestryLanguages = ancestry?.ancestry?.languages ?? []
     const extraLanguages: string[] = [...(origin?.languages ?? [])]

@@ -4,6 +4,7 @@
 // (`COUNTED_CHOICE_TYPES`). As lições da Witch vêm de talentos (`witch.ts`).
 import { tr } from '../../../i18n'
 import type { RuleEntry } from '../rules/types'
+import { tacticTier, type TacticTier } from './commander'
 
 interface ChoiceType { className: string; label: string; feature: RegExp }
 
@@ -42,7 +43,9 @@ export const CLASS_CHOICE_TYPES: Record<string, ChoiceType> = {
  * Escolhas contadas: cada degrau abre `count` vagas no nível da característica (ou em `level`, quando a contagem é
  * de tabela). `sameLevel`: só opções do nível do degrau (epíteto raiz 3, domínio 7, soberania 15).
  */
-interface CountStep { feature?: RegExp; level?: number; count: number; sameLevel?: boolean }
+interface CountStep { feature?: RegExp; level?: number; count: number; sameLevel?: boolean
+    /** Táticas: o maior grupo que o degrau aceita. */
+    tier?: TacticTier }
 export const COUNTED_CHOICE_TYPES: Record<string, { className: string; label: string; steps: CountStep[]; upToLevel?: boolean
     /** Vagas antes destas: a do 1º nível já está em `CLASS_CHOICE_TYPES`. */
     after?: number }> = {
@@ -55,10 +58,10 @@ export const COUNTED_CHOICE_TYPES: Record<string, { className: string; label: st
     epithet: { className: 'Exemplar', label: tr('Epíteto', 'Epithet'), steps: [
         { feature: /^root epithet$/i, count: 1, sameLevel: true }, { feature: /^dominion epithet$/i, count: 1, sameLevel: true },
         { feature: /^sovereignty epithet$/i, count: 1, sameLevel: true }] },
-    // Battlecry! pg. 21: folio com cinco táticas; Expert, Master e Legendary Tactician somam duas cada.
+    // Battlecry! pg. 21: folio com cinco táticas; Expert, Master e Legendary Tactician somam duas cada e abrem o grupo delas.
     tactic: { className: 'Commander', label: tr('Tática', 'Tactic'), steps: [
-        { feature: /^tactics$/i, count: 5 }, { feature: /^expert tactician$/i, count: 2 }, { feature: /^master tactician$/i, count: 2 },
-        { feature: /^legendary tactician$/i, count: 2 }] },
+        { feature: /^tactics$/i, count: 5, tier: 1 }, { feature: /^expert tactician$/i, count: 2, tier: 2 }, { feature: /^master tactician$/i, count: 2, tier: 3 },
+        { feature: /^legendary tactician$/i, count: 2, tier: 4 }] },
     // Impossible Magic pg. 43 (Runic Repertoire): 4 runas no 1º, 6 no 5º, 8 no 9º, 10 no 13º e 12 no 17º; runa até o nível.
     'runesmith-rune': { className: 'Runesmith', label: tr('Runa', 'Rune'), upToLevel: true, steps: [
         { level: 1, count: 4 }, { level: 5, count: 2 }, { level: 9, count: 2 }, { level: 13, count: 2 }, { level: 17, count: 2 }] },
@@ -75,6 +78,8 @@ export interface ClassChoiceSlot {
     options: RuleEntry[]
     /** Uma de várias vagas do mesmo tipo (ikons, táticas…), não a subclasse. */
     counted?: boolean
+    /** Vaga de tática: o maior grupo que ela aceita. */
+    tier?: TacticTier
     /** Divine Access: domínios do mistério; a tela busca as divindades que têm um deles (a lista não vem no núcleo). */
     domains?: string[]
 }
@@ -98,10 +103,11 @@ export function classChoiceSlots(cls: RuleEntry | undefined, options: RuleEntry[
         for (const step of spec.steps) {
             const level = step.level ?? (step.feature ? features.find((f) => step.feature!.test(f.name))?.level : undefined)
             if (level === undefined) continue
-            const opts = step.sameLevel ? list.filter((o) => o.level === level) : spec.upToLevel ? list.filter((o) => (o.level ?? 0) <= level) : list
+            const opts = step.sameLevel ? list.filter((o) => o.level === level) : spec.upToLevel ? list.filter((o) => (o.level ?? 0) <= level)
+                : step.tier ? list.filter((o) => tacticTier(o.id) <= step.tier!) : list
             for (let i = 0; i < step.count; i++) {
                 n++
-                out.push({ key: `class-choice:${type}:${n}`, type, level, label: `${spec.label} ${n}`, options: opts.length ? opts : list, counted: true })
+                out.push({ key: `class-choice:${type}:${n}`, type, level, label: `${spec.label} ${n}`, options: opts.length ? opts : list, counted: true, ...(step.tier ? { tier: step.tier } : {}) })
             }
         }
     }

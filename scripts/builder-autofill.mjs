@@ -7,6 +7,7 @@ import { sanitizeBuildState } from '../src/modules/character-builder/sanitize.ts
 import { grantInventoryKey, itemMatches } from '../src/modules/character-builder/engine/itemPredicate.ts'
 import { fitsSlotTraits } from '../src/modules/character-builder/engine/slots.ts'
 import { pickableAbility } from '../src/modules/character-builder/engine/companions.ts'
+import { fitsTactic } from '../src/modules/character-builder/engine/commander.ts'
 import { ABILITY_NEEDS } from '../src/modules/character-builder/engine/companionSources.ts'
 
 export const ATTRS = ['str', 'dex', 'con', 'int', 'wis', 'cha']
@@ -290,7 +291,7 @@ export function makeAutofill({ list, pickerEditions, plan = {} }) {
             if (child.kind === 'feat' && child.filter?.optionType) {
                 // Opção de classe pela etiqueta (linhagem do Sorcerer Dedication, causa do Champion Dedication…).
                 const wanted = plan.subclass?.[child.filter.optionType]
-                const options = pickerEditions((await list('core/class-features')).filter((e) => e.type === child.filter.optionType), null)
+                const options = pickerEditions((await list('core/class-features')).filter((e) => e.type === child.filter.optionType && fitsTactic(child.filter, e.id) && !(e.type === 'tactic' && Object.values(choices).some((c) => c?.id === e.id))), null)
                 const pick = options.find((o) => o.name === wanted) ?? options.find((o) => (o.rarity ?? 'common') === 'common')
                 if (pick) choices[child.key] = { id: pick.id }
                 continue
