@@ -4,6 +4,7 @@ import { ThemeProvider, CssBaseline } from '@mui/material';
 import { pathfinderTheme } from './theme';
 import { MainLayout } from './layouts/MainLayout';
 import { HomePage } from './pages/HomePage';
+import { publicAccounts } from './services/mesa';
 import { AuthGate } from './components/AuthGate';
 // Todo módulo é carregado sob demanda. Num bundle só, quem abria a Ficha
 // Virtual no celular baixava o html2canvas das exportações, a
@@ -33,6 +34,8 @@ const CreditsPage = lazy(() => import('./pages/CreditsPage').then((m) => ({ defa
 const MesaSettingsPage = lazy(() =>
   import('./modules/account/MesaSettingsPage').then((m) => ({ default: m.MesaSettingsPage })));
 
+const LegalPage = lazy(() => import('./pages/LegalPage').then((m) => ({ default: m.LegalPage })));
+
 const page = (element: React.ReactNode) => <Suspense fallback={null}>{element}</Suspense>;
 
 function App() {
@@ -40,7 +43,11 @@ function App() {
     <ThemeProvider theme={pathfinderTheme}>
       <CssBaseline enableColorScheme />
       <Router>
-        <AuthGate>
+        <Routes>
+          {/* Públicas: quem ainda não tem conta (e o Google, na revisão do login) precisa ler. */}
+          {publicAccounts && <Route path="/termos" element={page(<LegalPage doc="terms" />)} />}
+          {publicAccounts && <Route path="/privacidade" element={page(<LegalPage doc="privacy" />)} />}
+          <Route path="*" element={<AuthGate>
           <Routes>
             <Route path="/" element={<MainLayout />}>
               <Route index element={<HomePage />} />
@@ -66,7 +73,8 @@ function App() {
               <Route path="diario" element={<Navigate to="/historico" replace />} />
             </Route>
           </Routes>
-        </AuthGate>
+          </AuthGate>} />
+        </Routes>
       </Router>
     </ThemeProvider>
   );

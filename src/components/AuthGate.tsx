@@ -2,11 +2,14 @@ import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'rea
 import { Alert, Box, Button, CircularProgress, Snackbar } from '@mui/material';
 import { currentMesa, publicAccounts } from '../services/mesa';
 import { getAuthState, initAuth, refreshAuth, useAuth } from '../services/auth';
+import { TERMS_VERSION } from '../services/account';
 import { green, gold } from '../theme';
 import { tr } from '../i18n';
 
 // A tela de entrada só é baixada por quem precisa dela: quem já está logado não paga o chunk.
 const PublicLogin = lazy(() => import('../modules/account/PublicLogin').then(m => ({ default: m.PublicLogin })));
+const ConfirmPage = lazy(() => import('../modules/account/ConfirmPage').then((m) => ({ default: m.ConfirmPage })));
+const TermsGate = lazy(() => import('../modules/account/TermsGate').then((m) => ({ default: m.TermsGate })));
 const JoinPage = lazy(() => import('../modules/account/JoinPage').then((m) => ({ default: m.JoinPage })));
 
 const Splash = ({ children }: { children?: ReactNode }) => (
@@ -44,6 +47,9 @@ export const AuthGate = ({ children }: { children: ReactNode }) => {
     };
   }, []);
 
+  // O link do e-mail vale com ou sem sessão: vem antes de tudo.
+  if (window.location.pathname === '/confirmar') return <Suspense fallback={<Splash />}><ConfirmPage /></Suspense>;
+
   if (auth.status === 'loading') return <Splash />;
 
   if (auth.status === 'error') {
@@ -57,6 +63,10 @@ export const AuthGate = ({ children }: { children: ReactNode }) => {
 
   if (auth.status === 'out') {
     return <Suspense fallback={<Splash />}><PublicLogin /></Suspense>;
+  }
+
+  if (auth.status === 'in' && publicAccounts && auth.user.account && auth.user.account.terms !== TERMS_VERSION) {
+    return <Suspense fallback={<Splash />}><TermsGate /></Suspense>;
   }
 
   if (auth.status === 'in' && (auth.user.account?.active === false || (publicAccounts && window.location.pathname === '/conta') || !auth.mesas.some((m) => m.id === currentMesa.id))) {

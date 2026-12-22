@@ -1,6 +1,6 @@
-// Quem está usando o app: login por USUÁRIO + SENHA (sem e-mail nenhum — decisão do
-// usuário: nada de serviço externo), as mesas de que a pessoa faz parte e o papel dela.
-// A conta nasce no resgate do primeiro convite (`register`); senha esquecida, o GM gera outra.
+// Quem está usando o app, as mesas de que a pessoa faz parte e o papel dela. Há dois tipos de conta, com o mesmo
+// login: a antiga, de USUÁRIO + SENHA criada num convite (`register`), e a de e-mail (`account.ts`), do cadastro público.
+// A antiga pode ganhar um e-mail e segue entrando também pelo usuário.
 //
 // Isto só DECIDE O QUE MOSTRAR. Quem barra de verdade é o servidor (`api/_lib/access.js`):
 // esconder um botão aqui não protege nada, e um 403 do servidor volta como aviso
@@ -12,6 +12,7 @@
 import { useSyncExternalStore } from 'react'
 import { currentMesa, publicAccounts, stateApi, switchMesa } from './mesa'
 import { authHeaders, getAuthClient, isSupabaseConfigured } from './supabase'
+import { captchaToken } from './captcha'
 import { setRulesVersion } from './rulesVersion'
 import { isEn, lang, rememberLanguage, storedLanguage, type Lang, tr } from '../i18n'
 
@@ -51,6 +52,8 @@ export interface AccountAccess {
     trialUntil: string
     paidUntil: string | null
     billingTest: boolean
+    /** Versão dos termos que a conta aceitou. */
+    terms: string | null
     hasCustomer: boolean
     plan: 'monthly' | 'quarterly' | 'annual' | null
 }
@@ -60,6 +63,8 @@ export interface AuthUser {
     id: string
     email: string | null
     username: string | null
+    /** Conta sem e-mail real, num ambiente que já envia e-mail: a tela oferece adicionar um. */
+    canAddEmail?: boolean
     /** Está em `platform_admins`: vê a base de regras do Criador (o servidor confere de novo). */
     platformAdmin?: boolean
     /** Livros novos e erratas na AON ainda não importados (só para admin). */
@@ -110,6 +115,19 @@ if (typeof window !== 'undefined') {
     }
 }
 
+// Voltar do Google sem entrar (cancelou, conta recusada) traz `?error=…`: vira um aviso e sai da URL antes de o SDK a ler.
+export const signInNotice: string | null = (() => {
+    if (typeof window === 'undefined') return null
+    const { search, hash, pathname } = window.location
+    const failed = [search, hash.replace(/^#/, '?')].some((part) => {
+        const query = new URLSearchParams(part)
+        return query.has('error') && (query.has('error_code') || query.has('error_description'))
+    })
+    if (!failed) return null
+    window.history.replaceState(null, '', pathname)
+    return tr('A entrada não foi concluída. Tente de novo.', 'Sign-in was not completed. Try again.')
+})()
+
 // --- Conta -----------------------------------------------------------------------
 //
 // O Supabase Auth exige um e-mail, então cada conta tem um endereço fictício que nunca
@@ -117,6 +135,10 @@ if (typeof window !== 'undefined') {
 
 export const USER_DOMAIN = 'covil.local'
 export const USERNAME_RE = /^[a-z0-9][a-z0-9._-]{2,29}$/
+/** Par de `MIN_PASSWORD` em api/_lib/account-handler.js e do mínimo no painel do Supabase. Só vale ao DEFINIR a senha. */
+export const MIN_PASSWORD = 8
+/** O bcrypt lê 72 bytes: o resto da senha não valeria. */
+export const validPassword = (p: string) => p.length >= MIN_PASSWORD && new TextEncoder().encode(p).length <= 72
 export const cleanUsername = (raw: string) => raw.trim().toLowerCase()
 // Aceita também o e-mail real (conta antiga que trocou o `@covil.local`, ou conta nova).
 const emailOf = (username: string) => cleanUsername(username).includes('@') ? cleanUsername(username) : `${cleanUsername(username)}@${USER_DOMAIN}`
@@ -126,6 +148,7 @@ const emailOf = (username: string) => cleanUsername(username).includes('@') ? cl
 async function post(body: Record<string, unknown>): Promise<{ ok: boolean; data: Record<string, unknown> }> {
     try {
         const accountAction = ['invite-accept', 'mesa-create', 'subscription-checkout', 'subscription-portal'].includes(String(body.action))
+            || String(body.action).startsWith('account-')
         const res = await fetch(accountAction ? '/api/state' : stateApi(), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -140,6 +163,12 @@ async function post(body: Record<string, unknown>): Promise<{ ok: boolean; data:
 
 const errorOf = (data: Record<string, unknown>, fallback: string) =>
     typeof data.error === 'string' ? data.error : fallback
+
+/** Ação da conta (`account-*`), sem mesa. `error` nulo = deu certo. */
+export async function accountPost(body: Record<string, unknown>) {
+    const { ok, data } = await post(body)
+    return { ok, data, error: ok ? null : errorOf(data, tr('Não deu certo. Tente de novo.', 'That did not work. Try again.')) }
+}
 
 export async function createTable(name: string, requestId: string) {
     const { ok, data } = await post({ action: 'mesa-create', name, requestId })
@@ -215,6 +244,13 @@ async function load(): Promise<void> {
         return setState({ status: valid ? 'error' : 'out' })
     }
 
+    // Quem marcou o aceite no cadastro não vê a tela dos termos: o servidor registra agora, na primeira entrada.
+    const accepted = data.session.user.user_metadata?.terms
+    if (publicAccounts && me.user.account && typeof accepted === 'string' && me.user.account.terms !== accepted) {
+        const { ok } = await post({ action: 'account-terms', version: accepted })
+        if (ok) me.user.account.terms = accepted
+    }
+
     let notice: string | null = null
     const code = pendingInvite()
     if (code && me.user.account?.active !== false) {
@@ -239,17 +275,40 @@ interface EnterOptions {
     beforeReload?: () => Promise<void>
 }
 
-/** Entra com usuário e senha. Devolve o erro, ou recarrega a página já logado. */
+export const UNREACHABLE = tr('Não foi possível falar com o servidor de login', 'Could not reach the sign-in server')
+export const TOO_MANY = tr('Muitas tentativas seguidas — espere um minuto', 'Too many attempts in a row — wait a minute')
+export const CAPTCHA_FAILED = tr('Não foi possível confirmar que você é uma pessoa. Tente de novo.', 'Could not confirm you are human. Try again.')
+/** A tela compara com este texto para oferecer o reenvio do link. */
+export const NOT_CONFIRMED = tr('Falta confirmar o e-mail. Abra o link que enviamos.', 'Your email is not confirmed yet. Open the link we sent.')
+
+/** Entra com usuário (ou e-mail) e senha. Devolve o erro, ou recarrega a página já logado. */
 export async function signIn(
     username: string,
     password: string,
     { reload = true, beforeReload }: EnterOptions & { reload?: boolean } = {},
 ): Promise<string | null> {
     const client = await getAuthClient()
-    if (!client) return tr('Não foi possível falar com o servidor de login', 'Could not reach the sign-in server')
-    const { data, error } = await client.auth.signInWithPassword({ email: emailOf(username), password })
+    if (!client) return UNREACHABLE
+    const token = await captchaToken()
+    if (token === null) return CAPTCHA_FAILED
+    let { data, error } = await client.auth.signInWithPassword({ email: emailOf(username), password, options: { captchaToken: token } })
+    if (error?.code === 'invalid_credentials' && !username.includes('@')) {
+        // A conta antiga pode já ter e-mail real: só o servidor sabe qual é (e não o conta a ninguém).
+        const second = await captchaToken()
+        if (second === null) return CAPTCHA_FAILED
+        const { ok, data: found, error: problem } = await accountPost({ action: 'account-login', username: cleanUsername(username), password, captcha: second })
+        if (!ok) return problem
+        const opened = await client.auth.setSession(found.session as { access_token: string; refresh_token: string })
+        if (opened.error || !opened.data.session || !opened.data.user) return UNREACHABLE
+        data = { session: opened.data.session, user: opened.data.user }
+        error = null
+    }
     if (error) {
-        return error.status === 429 ? tr('Muitas tentativas seguidas — espere um minuto', 'Too many attempts in a row — wait a minute') : tr('Usuário ou senha incorretos', 'Wrong username or password')
+        if (error.status === 429) return TOO_MANY
+        if (error.code === 'captcha_failed') return CAPTCHA_FAILED
+        if (error.code === 'email_not_confirmed') return NOT_CONFIRMED
+        if (error.status === undefined || error.status === 0 || error.status >= 500) return UNREACHABLE
+        return tr('Usuário ou senha incorretos', 'Wrong username or password')
     }
     // O idioma da conta já vale na carga seguinte (o recarregamento abaixo), sem uma segunda.
     const saved = accountLanguage(data.user?.user_metadata)
@@ -284,15 +343,6 @@ export async function register(
     if (mesa !== currentMesa.id) switchMesa(mesa)
     else window.location.reload()
     return null
-}
-
-/** Troca a senha de quem está logado. Devolve o erro, ou `null`. */
-export async function changePassword(password: string): Promise<string | null> {
-    const client = await getAuthClient()
-    if (!client) return tr('Não foi possível falar com o servidor de login', 'Could not reach the sign-in server')
-    const { error } = await client.auth.updateUser({ password })
-    if (!error) return null
-    return error.code === 'same_password' ? tr('A senha nova é igual à atual', 'The new password is the same as the current one') : tr('Não foi possível trocar a senha', 'Could not change the password')
 }
 
 // --- Idioma da conta -----------------------------------------------------------------
@@ -348,9 +398,10 @@ export async function setLanguage(next: Lang): Promise<void> {
     window.location.reload()
 }
 
+/** Sai só deste aparelho (o padrão do SDK derrubaria todos). */
 export async function signOut(): Promise<void> {
     const client = await getAuthClient()
-    await client?.auth.signOut().catch(() => {})
+    await client?.auth.signOut({ scope: 'local' }).catch(() => {})
     window.location.reload()
 }
 
@@ -365,6 +416,7 @@ export interface RoleInfo {
     displayName: string | null
     isPlatformAdmin: boolean
     rulesNews: number
+    canAddEmail?: boolean
 }
 
 export function roleOf(auth: AuthState): RoleInfo {
@@ -381,6 +433,7 @@ export function roleOf(auth: AuthState): RoleInfo {
         displayName: member?.displayName ?? null,
         isPlatformAdmin: auth.user.platformAdmin === true,
         rulesNews: auth.user.rulesNews ?? 0,
+        canAddEmail: auth.user.canAddEmail === true,
     }
 }
 

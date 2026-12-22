@@ -26,6 +26,8 @@ const QuickAccess = lazy(() => live().then((m) => ({ default: m.QuickAccess })))
 const GroupSection = lazy(() => live().then((m) => ({ default: m.GroupSection })));
 const LastSessionSection = lazy(() => live().then((m) => ({ default: m.LastSessionSection })));
 
+const AddEmailNotice = lazy(() => import('../modules/account/AddEmailNotice').then((m) => ({ default: m.AddEmailNotice })));
+
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 
 const card = { borderRadius: 3, bgcolor: parchment.paper, border: `1px solid ${rule}` };
@@ -131,6 +133,7 @@ export const HomePage = () => {
   return (
     <Box sx={{ maxWidth: 1180, mx: 'auto', containerType: 'inline-size', overflowWrap: 'anywhere',
       '& a:focus-visible, & button:focus-visible': { outline: `3px solid ${gold.main}`, outlineOffset: 2 }, display: 'flex', flexDirection: 'column', gap: { xs: 2, md: 2.75 } }}>
+      {role.canAddEmail && role.userId && <Suspense fallback={null}><AddEmailNotice userId={role.userId} /></Suspense>}
       {/* Topo (desktop): no celular quem faz isso é o cabeçalho do layout. */}
       <Box component="header" sx={{ display: { xs: 'none', md: 'flex' }, alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>
         <Box>

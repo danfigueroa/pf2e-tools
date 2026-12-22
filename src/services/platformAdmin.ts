@@ -73,3 +73,6 @@ export const fetchPlatformAccounts = (q: string, kind: AccountKind | 'all', offs
 /** `reason: null` retira o vitalício. */
 export const setLifetime = (user: string, reason: string | null) =>
     call<{ ok: true }>('', { action: 'platform-lifetime', user, reason })
+/** Senha provisória para conta antiga sem e-mail (o servidor recusa as outras). */
+export const resetPlatformPassword = (user: string) =>
+    call<{ password: string }>('', { action: 'platform-reset-password', user })

@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Alert, Box, Button, List, ListItemButton, ListItemText, TextField, Typography } from '@mui/material';
 import { acceptInvite, createTable, openSubscription, signOut, type AccountAccess, type Membership } from '../../services/auth';
 import { currentMesa, publicAccounts, switchMesa } from '../../services/mesa';
 import { AuthShell } from './AuthShell';
 import { locale, tr } from '../../i18n';
+
+const AccountDialog = lazy(() => import('./AccountDialog').then((m) => ({ default: m.AccountDialog })));
 
 interface Props {
   account?: AccountAccess | null;
@@ -21,6 +23,7 @@ interface Props {
 export const JoinPage = ({ username, mesas, notice, account }: Props) => {
   const [tableName, setTableName] = useState('');
   const [requestId] = useState(() => crypto.randomUUID());
+  const [settings, setSettings] = useState(false);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(notice);
@@ -109,8 +112,10 @@ export const JoinPage = ({ username, mesas, notice, account }: Props) => {
       </>}
       <Box sx={{ mt: 3, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
         <Typography variant="caption" color="text.secondary" sx={{ minWidth: 0 }} noWrap>{username}</Typography>
+        <Button size="small" onClick={() => setSettings(true)}>{tr('Conta e segurança', 'Account and security')}</Button>
         <Button size="small" onClick={() => void signOut()}>{tr('Sair', 'Sign out')}</Button>
       </Box>
+      {settings && <Suspense fallback={null}><AccountDialog open onClose={() => setSettings(false)} /></Suspense>}
     </AuthShell>
   );
 };

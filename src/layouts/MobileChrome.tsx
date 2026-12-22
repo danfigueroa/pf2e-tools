@@ -33,7 +33,7 @@ const squareButton = {
  * Cabeçalho do celular (todo o app, menos o mapa): símbolo, a mesa (abre o seletor), o sino, a
  * busca e a conta. Fica sobre o pergaminho, como no design — a moldura verde é a barra de abas.
  */
-export const MobileHeader = ({ onOpenPassword, onOpenPhoto }: { onOpenPassword: () => void; onOpenPhoto: () => void }) => {
+export const MobileHeader = ({ onOpenAccount, onOpenPhoto }: { onOpenAccount: () => void; onOpenPhoto: () => void }) => {
   const mesa = useMesaInfo();
   const role = useRole();
   const [mesaMenu, setMesaMenu] = useState<HTMLElement | null>(null);
@@ -86,9 +86,9 @@ export const MobileHeader = ({ onOpenPassword, onOpenPhoto }: { onOpenPassword: 
           <ListItemIcon><PhotoIcon fontSize="small" /></ListItemIcon>
           <ListItemText primary={tr('Foto da conta', 'Account photo')} />
         </MenuItem>
-        <MenuItem onClick={() => { setAccount(null); onOpenPassword(); }}>
+        <MenuItem onClick={() => { setAccount(null); onOpenAccount(); }}>
           <ListItemIcon><KeyIcon fontSize="small" /></ListItemIcon>
-          <ListItemText primary={tr("Trocar senha", 'Change password')} />
+          <ListItemText primary={tr('Conta e segurança', 'Account and security')} />
         </MenuItem>
         <Box sx={{ px: 2, py: 1, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>
           <Typography variant="body2">{tr('Idioma', 'Language')}</Typography>

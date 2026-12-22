@@ -9,12 +9,13 @@ import { ThemeToggle } from '../../components/ThemeToggle';
 import { LairLogo } from '../../components/LairLogo';
 import { TryRoll } from './onboarding/TryRoll';
 import { Landscape } from '../../components/Landscape';
+import { LegalLinks } from '../../components/LegalLinks';
 import { Showcase } from './onboarding/Showcase';
 
 const container = { maxWidth: 1280, mx: 'auto', px: { xs: 2.5, sm: 5, lg: 8 } };
 const steps = [
   ...(publicAccounts ? [
-  [MailOutline, tr('Confirme seu e-mail', 'Verify your email'), tr('Digite o código que enviamos para você. Não precisa criar senha.', 'Enter the code we send you. No password needed.')],
+  [MailOutline, tr('Confirme seu e-mail', 'Verify your email'), tr('Cadastre e-mail e senha e abra o link que enviamos.', 'Sign up with email and password, then open the link we send you.')],
   [GroupsOutlined, tr('Escolha sua mesa', 'Choose your table'), tr('Crie uma campanha como mestre ou use um convite para jogar com seu grupo.', 'Start your own campaign as a GM or join your group with an invite.')],
   ] as const : [
     [MailOutline, tr('Receba um convite', 'Get an invite'), tr('Peça ao GM da mesa o link ou o código do convite.', 'Ask your GM for the invitation link or code.')],
@@ -102,6 +103,7 @@ export function PublicLanding({ open, show }: { open: boolean; show: (creating: 
       </Box>
       <Box component="footer" sx={{ py: 2.5, px: 2, textAlign: 'center', bgcolor: green.deepest, color: chrome.textMuted, fontSize: '.85rem' }}>
         {tr('Ferramenta de fã, não oficial. Pathfinder é marca registrada da Paizo Inc.', 'Unofficial fan tool. Pathfinder is a registered trademark of Paizo Inc.')}
+        {publicAccounts && <LegalLinks sx={{ mt: 1 }} />}
       </Box>
     </Box>
   );

@@ -1,4 +1,4 @@
-// Cliente do Supabase no navegador: a sessão de quem entrou (e-mail, sem senha) e o
+// Cliente do Supabase no navegador: a sessão de quem entrou e o
 // Realtime que mantém a mesa em sincronia.
 //
 // Só LÊ: quem escreve no banco são as funções da Vercel, com a chave secreta e as
@@ -50,8 +50,9 @@ export function getAuthClient(): Promise<SupabaseClient | null> {
 async function createAuthClient(): Promise<SupabaseClient | null> {
     try {
         const { createClient } = await import('@supabase/supabase-js')
+        // PKCE: a volta do Google traz um código que só este navegador troca por sessão, nunca o token na URL.
         const client = createClient(URL!, KEY!, {
-            auth: { persistSession: true, autoRefreshToken: true, storageKey: 'pf2e:supabase:auth' },
+            auth: { persistSession: true, autoRefreshToken: true, storageKey: 'pf2e:supabase:auth', flowType: 'pkce' },
         })
         client.auth.onAuthStateChange((_event, session) => {
             accessToken = session?.access_token ?? null

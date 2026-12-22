@@ -8,15 +8,16 @@ import { SharedRuleLayer } from '../components/SharedRuleLayer';
 import { TrophyToastLayer } from '../components/TrophyToastLayer';
 import { setPresencePage, startPresence } from '../services/presence';
 import { startNotifications } from '../services/notifications';
+import { OPEN_ACCOUNT } from '../modules/account/openAccount';
 import { Sidebar } from './sidebar/Sidebar';
 import { MobileHeader, MobileTabBar } from './MobileChrome';
 import { MOBILE_HEADER_HEIGHT, SIDEBAR_RAIL, SIDEBAR_WIDTH, TAB_BAR_HEIGHT } from './navigation';
 
-// Só baixado quando alguém abre "Trocar senha".
+// Só baixado quando alguém abre "Conta e segurança".
 const ProfilePhotoDialog = lazy(() =>
   import('../modules/account/ProfilePhotoDialog').then((m) => ({ default: m.ProfilePhotoDialog })));
-const ChangePasswordDialog = lazy(() =>
-  import('../modules/account/ChangePasswordDialog').then((m) => ({ default: m.ChangePasswordDialog })));
+const AccountDialog = lazy(() =>
+  import('../modules/account/AccountDialog').then((m) => ({ default: m.AccountDialog })));
 // Só baixada no primeiro ⌘K (ou toque na busca).
 const CommandPalette = lazy(() => import('../components/CommandPalette'));
 
@@ -29,10 +30,16 @@ const readCollapsed = () => {
 export const MainLayout = () => {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [passwordOpen, setPasswordOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
   const [photoOpen, setPhotoOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(readCollapsed);
+  // O aviso da Início ("adicione um e-mail") abre a mesma janela.
+  useEffect(() => {
+    const open = () => setAccountOpen(true);
+    window.addEventListener(OPEN_ACCOUNT, open);
+    return () => window.removeEventListener(OPEN_ACCOUNT, open);
+  }, []);
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const location = useLocation();
@@ -78,7 +85,7 @@ export const MainLayout = () => {
   const sidebarProps = {
     onNavigate: closeTemporary,
     onOpenHistory: () => { setHistoryOpen(true); closeTemporary(); },
-    onOpenPassword: () => { setPasswordOpen(true); closeTemporary(); },
+    onOpenAccount: () => { setAccountOpen(true); closeTemporary(); },
     onOpenPhoto: () => { setPhotoOpen(true); closeTemporary(); },
   };
 
@@ -103,7 +110,7 @@ export const MainLayout = () => {
     >
       {!isMap && isMobile && (
         <>
-          <MobileHeader onOpenPassword={() => setPasswordOpen(true)} onOpenPhoto={() => setPhotoOpen(true)} />
+          <MobileHeader onOpenAccount={() => setAccountOpen(true)} onOpenPhoto={() => setPhotoOpen(true)} />
           <MobileTabBar onMore={() => setDrawerOpen(true)} />
         </>
       )}
@@ -172,9 +179,9 @@ export const MainLayout = () => {
           <ProfilePhotoDialog open onClose={() => setPhotoOpen(false)} />
         </Suspense>
       )}
-      {passwordOpen && (
+      {accountOpen && (
         <Suspense fallback={null}>
-          <ChangePasswordDialog open onClose={() => setPasswordOpen(false)} />
+          <AccountDialog open onClose={() => setAccountOpen(false)} />
         </Suspense>
       )}
       {searchOpen && (

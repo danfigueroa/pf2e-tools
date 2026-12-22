@@ -11,14 +11,16 @@ const unfold = keyframes`
 
 type Props = {
   title: string;
-  step: 'email' | 'code' | 'legacy';
+  /** O e-mail saiu: a carta sobe do envelope. */
+  sent?: boolean;
+  /** Mostra os dois passos do cadastro. */
+  steps?: boolean;
   close: () => void;
   busy: boolean;
   animate: boolean;
 };
 
-export function AccessHeader({ title, step, close, busy, animate }: Props) {
-  const code = step === 'code';
+export function AccessHeader({ title, sent: code = false, steps = false, close, busy, animate }: Props) {
   return (
     <Box sx={{
       position: 'relative', textAlign: 'center', color: onFrame.paper, pt: 2.25, pb: 2, px: 2,
@@ -55,9 +57,9 @@ export function AccessHeader({ title, step, close, busy, animate }: Props) {
       <Typography variant="h3" component="h2" id="access-title" sx={{ textWrap: 'balance', '@media (max-height: 590px)': { px: 3 } }}>
         {title}
       </Typography>
-      {step !== 'legacy' && (
+      {steps && (
         <Box component="ol" sx={{ mt: 1.5, display: 'flex', alignItems: 'center', justifyContent: 'center', listStyle: 'none', gap: 1.25 }}>
-          {[tr('E-mail', 'Email'), tr('Código', 'Code')].map((label, i) => {
+          {[tr('Seus dados', 'Your details'), tr('Confirmação', 'Confirmation')].map((label, i) => {
             const active = i === (code ? 1 : 0);
             return (
               <Box component="li" key={label} aria-current={active ? 'step' : undefined} sx={{

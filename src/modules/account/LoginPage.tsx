@@ -1,11 +1,15 @@
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { useRef, useState } from 'react';
 import { keyframes } from '@emotion/react';
-import { Alert, Box, Button, ButtonBase, CircularProgress, IconButton, InputAdornment, TextField, Typography, type TextFieldProps } from '@mui/material';
-import { Check as CheckIcon, Visibility, VisibilityOff } from '@mui/icons-material';
-import { USERNAME_RE, cleanUsername, pendingInvite, register, signIn } from '../../services/auth';
+import { Alert, Box, Button, ButtonBase, CircularProgress, TextField, Typography } from '@mui/material';
+import { Check as CheckIcon } from '@mui/icons-material';
+import { USERNAME_RE, cleanUsername, pendingInvite, register, signIn, validPassword } from '../../services/auth';
 import { SHAKE, useReducedMotion } from '../../motion/motion';
 import { gold, ink, parchment, rule, status, greenInk } from '../../theme';
+import { accountEmail } from '../../services/account';
 import { AccessHeader } from './AccessHeader';
+import { Captcha } from './Captcha';
+import { ForgotPassword } from './ForgotPassword';
+import { PasswordField } from './PasswordField';
 import { tr } from '../../i18n';
 
 type Mode = 'login' | 'register';
@@ -17,41 +21,6 @@ const swap = keyframes`
   0% { opacity: 0; transform: translateY(8px); }
   100% { opacity: 1; transform: none; }
 `;
-
-/** Senha com o olho para mostrar e o aviso de Caps Lock — o erro mais comum na entrada. */
-const PasswordField = ({ helperText, error, inputRef, ...props }: TextFieldProps) => {
-  const [shown, setShown] = useState(false);
-  const [caps, setCaps] = useState(false);
-  const readCaps = (e: KeyboardEvent) => setCaps(e.getModifierState('CapsLock'));
-  return (
-    <TextField
-      {...props}
-      inputRef={inputRef}
-      type={shown ? 'text' : 'password'}
-      error={error}
-      onKeyDown={readCaps}
-      onKeyUp={readCaps}
-      onBlur={() => setCaps(false)}
-      helperText={caps ? tr('O Caps Lock está ligado', 'Caps Lock is on') : helperText}
-      FormHelperTextProps={caps ? { sx: { color: status.warning, fontWeight: 600 } } : undefined}
-      InputProps={{
-        endAdornment: (
-          <InputAdornment position="end">
-            <IconButton
-              edge="end"
-              size="small"
-              aria-label={shown ? tr('Esconder a senha', 'Hide the password') : tr('Mostrar a senha', 'Show the password')}
-              onClick={() => setShown((v) => !v)}
-              onMouseDown={(e) => e.preventDefault()}
-            >
-              {shown ? <VisibilityOff fontSize="small" /> : <Visibility fontSize="small" />}
-            </IconButton>
-          </InputAdornment>
-        ),
-      }}
-    />
-  );
-};
 
 /** "Entrar" / "Criar conta", com o indicador deslizando entre os dois. */
 const ModeSwitch = ({ mode, onChange }: { mode: Mode; onChange: (m: Mode) => void }) => (
@@ -113,6 +82,7 @@ export const InviteForm = ({ creating, close, busy, setBusy }: {
   const reduced = useReducedMotion();
   const invite = pendingInvite();
   const [mode, setMode] = useState<Mode>(creating ? 'register' : 'login');
+  const [forgot, setForgot] = useState(false);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -155,7 +125,7 @@ export const InviteForm = ({ creating, close, busy, setBusy }: {
   const mismatch = confirm.length > 0 && confirm !== password;
   const ready = !busy && !done && (mode === 'login'
     ? username.trim().length > 0 && password.length > 0
-    : code.trim().length >= 8 && validUser && password.length >= 6 && confirm === password);
+    : code.trim().length >= 8 && validUser && validPassword(password) && confirm === password);
 
   const submit = () => {
     if (!ready) return;
@@ -163,9 +133,11 @@ export const InviteForm = ({ creating, close, busy, setBusy }: {
     else void run(() => register({ code, username, password, name }, { beforeReload: welcome }));
   };
 
+  if (forgot) return <ForgotPassword close={close} back={() => setForgot(false)} busy={busy} setBusy={setBusy} />;
+
   return (
     <>
-      <AccessHeader step="legacy" busy={busy || done} close={close} animate={false}
+      <AccessHeader busy={busy || done} close={close} animate={false}
         title={mode === 'login' ? tr('Bem-vindo de volta', 'Welcome back') : tr('Entre no Dice Lair', 'Enter the Dice Lair')} />
       <Box
         sx={{
@@ -232,8 +204,8 @@ export const InviteForm = ({ creating, close, busy, setBusy }: {
             autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            error={mode === 'register' && password.length > 0 && password.length < 6}
-            helperText={mode === 'register' ? tr('Pelo menos 6 caracteres', 'At least 6 characters') : undefined}
+            error={mode === 'register' && password.length > 0 && !validPassword(password)}
+            helperText={mode === 'register' ? tr('Pelo menos 8 caracteres', 'At least 8 characters') : undefined}
           />
           {mode === 'register' && (
             <PasswordField
@@ -246,6 +218,7 @@ export const InviteForm = ({ creating, close, busy, setBusy }: {
             />
           )}
 
+          <Captcha />
           {error && <Alert severity="error">{error}</Alert>}
 
           <Button
@@ -272,8 +245,15 @@ export const InviteForm = ({ creating, close, busy, setBusy }: {
         </Box>
 
         <Box sx={{ mt: 3, pt: 2, borderTop: `1px solid ${rule}`, display: 'grid', gap: 0.5 }}>
+          {mode === 'login' && accountEmail && (
+            <Button type="button" disabled={busy || done} onClick={() => setForgot(true)} sx={{ justifySelf: 'start', ml: -1 }}>
+              {tr('Esqueci a senha', 'Forgot password')}
+            </Button>
+          )}
           <Typography variant="caption" sx={{ color: ink.secondary }}>
-            {mode === 'login'
+            {mode === 'login' && accountEmail
+              ? tr('Conta sem e-mail? Peça ao GM da mesa para gerar uma senha provisória.', 'No email on your account? Ask the table\'s GM to generate a temporary password.')
+              : mode === 'login'
               ? tr('Esqueceu a senha? Peça ao GM da mesa para gerar uma provisória.', 'Forgot your password? Ask the table\'s GM to generate a temporary one.')
               : tr('Sem convite? Peça um link ao GM da sua mesa.', 'No invite? Ask your table\'s GM for a link.')}
           </Typography>

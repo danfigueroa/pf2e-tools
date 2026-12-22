@@ -8,7 +8,7 @@ import {
 } from '@mui/icons-material';
 import { useRole } from '../../services/auth';
 import {
-  fetchPlatformAccounts, fetchPlatformStats, setLifetime,
+  fetchPlatformAccounts, fetchPlatformStats, resetPlatformPassword, setLifetime,
   type AccountKind, type PlatformAccount, type PlatformStats, type Plan, type Revenue,
 } from '../../services/platformAdmin';
 import { timeAgo } from '../../layouts/format';
@@ -205,7 +205,45 @@ function LifetimeDialog({ account, onClose, onDone }: { account: PlatformAccount
 
 const accountName = (a: PlatformAccount) => a.displayName ?? a.username ?? a.email ?? `#${a.id.slice(0, 8)}`;
 
-function AccountRow({ account, onLifetime }: { account: PlatformAccount; onLifetime: () => void }) {
+/** Conta antiga sem e-mail que perdeu a senha: o admin confere quem é por um canal conhecido e passa a provisória. */
+function ResetDialog({ account, onClose }: { account: PlatformAccount; onClose: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [password, setPassword] = useState<string | null>(null);
+  const run = async () => {
+    setBusy(true);
+    const result = await resetPlatformPassword(account.id);
+    setBusy(false);
+    if (result.ok) setPassword(result.value.password);
+    else setError(result.error);
+  };
+  return (
+    <Dialog open onClose={busy ? undefined : onClose} fullWidth maxWidth="xs">
+      <BackstageDialogTitle art="npc">{tr('Senha provisória', 'Temporary password')}</BackstageDialogTitle>
+      <DialogContent>
+        <Typography variant="body2" sx={{ mb: 1.5 }}>{accountName(account)}</Typography>
+        {password ? <>
+          <Typography sx={{ fontFamily: 'monospace', fontSize: '1.35rem', fontWeight: 700, userSelect: 'all' }}>{password}</Typography>
+          <Typography variant="body2" sx={{ color: ink.secondary, mt: 1 }}>
+            {tr('Ela só aparece agora. Passe à pessoa e peça para trocar em "Conta e segurança".', 'It is only shown now. Pass it on and ask them to change it under "Account and security".')}
+          </Typography>
+        </> : (
+          <Typography variant="body2" sx={{ color: ink.secondary }}>
+            {tr('Confirme antes, por um canal conhecido, que o pedido é mesmo do dono da conta. A senha atual deixa de valer e os aparelhos dele saem da conta.',
+              'First confirm through a known channel that the request really comes from the account owner. The current password stops working and their devices are signed out.')}
+          </Typography>
+        )}
+        {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose} disabled={busy}>{password ? tr('Fechar', 'Close') : tr('Cancelar', 'Cancel')}</Button>
+        {!password && <Button variant="contained" disabled={busy} onClick={() => void run()}>{tr('Gerar senha', 'Generate password')}</Button>}
+      </DialogActions>
+    </Dialog>
+  );
+}
+
+function AccountRow({ account, onLifetime, onReset }: { account: PlatformAccount; onLifetime: () => void; onReset: () => void }) {
   const name = accountName(account);
   const who = [account.username && account.displayName ? account.username : null, account.email].filter((x) => x && x !== name).join(', ');
   const state = account.kind === 'lifetime' ? tr(`Vitalícia: ${account.lifetimeReason}`, `Lifetime: ${account.lifetimeReason}`)
@@ -230,9 +268,12 @@ function AccountRow({ account, onLifetime }: { account: PlatformAccount; onLifet
           {account.tables.length > 0 && `. ${account.tables.map((t) => `${t.name}${t.role === 'gm' ? ' (GM)' : ''}`).join(', ')}`}
         </Typography>
       </Box>
-      <Button size="small" onClick={onLifetime} sx={{ gridColumn: { xs: 2, sm: 'auto' }, justifySelf: 'start', ml: { xs: -1, sm: 0 } }}>
-        {account.kind === 'lifetime' ? tr('Retirar vitalício', 'Remove lifetime') : tr('Dar vitalício', 'Grant lifetime')}
-      </Button>
+      <Box sx={{ gridColumn: { xs: 2, sm: 'auto' }, display: 'flex', flexWrap: 'wrap', justifySelf: 'start', ml: { xs: -1, sm: 0 } }}>
+        {!account.email && account.username && <Button size="small" onClick={onReset}>{tr('Senha provisória', 'Temporary password')}</Button>}
+        <Button size="small" onClick={onLifetime}>
+          {account.kind === 'lifetime' ? tr('Retirar vitalício', 'Remove lifetime') : tr('Dar vitalício', 'Grant lifetime')}
+        </Button>
+      </Box>
     </Row>
   );
 }
@@ -245,6 +286,7 @@ function AccountsSection() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<PlatformAccount | null>(null);
+  const [resetting, setResetting] = useState<PlatformAccount | null>(null);
 
   const load = useCallback(async (offset: number) => {
     setBusy(true);
@@ -289,11 +331,12 @@ function AccountsSection() {
           {query.trim() ? tr('Nenhuma conta com esse nome, e-mail ou id.', 'No account with that name, email or id.') : tr('Nenhuma conta nesta situação.', 'No accounts in this state.')}
         </Typography>
       ) : rows.length > 0 && (
-        <Panel>{rows.map((a) => <AccountRow key={a.id} account={a} onLifetime={() => setEditing(a)} />)}</Panel>
+        <Panel>{rows.map((a) => <AccountRow key={a.id} account={a} onLifetime={() => setEditing(a)} onReset={() => setResetting(a)} />)}</Panel>
       )}
       {total !== null && rows.length < total && (
         <Button sx={{ mt: 1 }} disabled={busy} onClick={() => void load(rows.length)}>{tr('Carregar mais', 'Load more')}</Button>
       )}
+      {resetting && <ResetDialog account={resetting} onClose={() => setResetting(null)} />}
       <LifetimeDialog account={editing} onClose={() => setEditing(null)} onDone={() => { setEditing(null); void load(0); }} />
     </Ledger>
   );

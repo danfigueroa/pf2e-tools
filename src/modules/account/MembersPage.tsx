@@ -8,7 +8,7 @@ import {
   MoreVert as MoreIcon,
 } from '@mui/icons-material';
 import { publicAccounts } from '../../services/mesa';
-import { useMesaInfo, useRole, type Role } from '../../services/auth';
+import { USER_DOMAIN, useMesaInfo, useRole, type Role } from '../../services/auth';
 import {
   assignSheet, createInvite, fetchMembers, inviteLink, removeMember, resetPassword, revokeInvite, setMemberName, setMemberRole,
   type InviteRow, type MemberRow, type MembersData,
@@ -135,7 +135,8 @@ function MemberLine({ m, me, onAct, onReset }: {
           <ListItemIcon><RenameIcon fontSize="small" /></ListItemIcon>
           <ListItemText primary={tr('Renomear na mesa', 'Rename at the table')} />
         </MenuItem>
-        {!publicAccounts && (
+        {/* Conta com e-mail recupera a senha sozinha; o servidor também recusa. */}
+        {!publicAccounts && (!m.email || m.email.endsWith(`@${USER_DOMAIN}`)) && (
           <MenuItem onClick={() => { setMenu(null); onReset(m); }}>
             <ListItemIcon><KeyIcon fontSize="small" /></ListItemIcon>
             <ListItemText primary={tr('Gerar senha nova', 'Generate new password')} secondary={tr('Para quem esqueceu a senha', 'For whoever forgot their password')} />

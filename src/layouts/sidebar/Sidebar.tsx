@@ -24,6 +24,8 @@ import { UserAvatar } from '../../components/UserAvatar';
 import { initialsOf, isCurrent, openSearch, SECTION_LABEL, visibleNav, type NavItem, type NavSection } from '../navigation';
 import { rollHeadline, sessionDate, sessionSince, timeAgo } from '../format';
 import { LairLogo } from '../../components/LairLogo';
+import { publicAccounts } from '../../services/mesa';
+import { LegalLinks } from '../../components/LegalLinks';
 import { tr } from '../../i18n';
 
 // A lista detalhada de quem está na mesa (com o nome do aparelho editável): só baixa ao abrir.
@@ -54,7 +56,7 @@ interface SidebarProps {
   /** Escolher um destino (fecha a gaveta temporária). */
   onNavigate: () => void;
   onOpenHistory: () => void;
-  onOpenPassword: () => void;
+  onOpenAccount: () => void;
   onOpenPhoto: () => void;
 }
 
@@ -62,7 +64,7 @@ interface SidebarProps {
  * A moldura verde: marca, cartão da mesa (sessão e quem está nela), navegação em seções, as
  * últimas rolagens e a conta. Recolhida, vira um trilho só de ícones com dica.
  */
-export const Sidebar = ({ collapsed, onToggleCollapse, onNavigate, onOpenHistory, onOpenPassword, onOpenPhoto }: SidebarProps) => {
+export const Sidebar = ({ collapsed, onToggleCollapse, onNavigate, onOpenHistory, onOpenAccount, onOpenPhoto }: SidebarProps) => {
   const role = useRole();
   const items = visibleNav(role.isGm, role.isPlatformAdmin);
   const sections = (['jogo', 'gm', 'mesa'] as NavSection[])
@@ -118,7 +120,7 @@ export const Sidebar = ({ collapsed, onToggleCollapse, onNavigate, onOpenHistory
         <RecentRolls onOpenHistory={onOpenHistory} />
       )}
 
-      <Profile collapsed={collapsed} onOpenPassword={onOpenPassword} onOpenPhoto={onOpenPhoto} />
+      <Profile collapsed={collapsed} onOpenAccount={onOpenAccount} onOpenPhoto={onOpenPhoto} />
     </Box>
   );
 };
@@ -361,7 +363,7 @@ const RecentRolls = ({ onOpenHistory }: { onOpenHistory: () => void }) => {
   );
 };
 
-const Profile = ({ collapsed, onOpenPassword, onOpenPhoto }: { collapsed: boolean; onOpenPassword: () => void; onOpenPhoto: () => void }) => {
+const Profile = ({ collapsed, onOpenAccount, onOpenPhoto }: { collapsed: boolean; onOpenAccount: () => void; onOpenPhoto: () => void }) => {
   const role = useRole();
   const name = role.displayName ?? role.username ?? tr('Sua conta', 'Your account');
   const roleText = role.isGm ? tr('Mestre da mesa', 'Game master') : tr('Jogador', 'Player');
@@ -399,7 +401,7 @@ const Profile = ({ collapsed, onOpenPassword, onOpenPhoto }: { collapsed: boolea
           <Typography noWrap sx={{ fontSize: '0.75rem', color: chrome.textMuted }}>{roleText}</Typography>
           <TrophyLine />
         </Box>
-        <IconButton size="small" aria-label={tr("Trocar senha", 'Change password')} title={tr("Trocar senha", 'Change password')} onClick={onOpenPassword} sx={{ color: chrome.textMuted }}><KeyIcon fontSize="small" /></IconButton>
+        <IconButton size="small" aria-label={tr('Conta e segurança', 'Account and security')} title={tr('Conta e segurança', 'Account and security')} onClick={onOpenAccount} sx={{ color: chrome.textMuted }}><KeyIcon fontSize="small" /></IconButton>
         <IconButton size="small" aria-label={tr("Sair da conta", 'Sign out')} title={tr("Sair da conta", 'Sign out')} onClick={() => void signOut()} sx={{ color: chrome.textMuted }}><LogoutIcon fontSize="small" /></IconButton>
       </Box>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
@@ -452,7 +454,8 @@ const TrophyLine = () => {
 };
 
 const Disclaimer = () => (
-  <Typography sx={{ px: 0.5, fontSize: '0.75rem', lineHeight: 1.5, color: chrome.label }}>
+  <Typography component="div" sx={{ px: 0.5, fontSize: '0.75rem', lineHeight: 1.5, color: chrome.label }}>
     {tr('Ferramenta de fã, não oficial. Pathfinder é marca registrada da Paizo Inc.', 'Unofficial fan tool. Pathfinder is a registered trademark of Paizo Inc.')}{' '}
-    <Box component={Link} to="/creditos" sx={{ color: 'inherit', textDecoration: 'underline' }}>{tr('Créditos e licenças', 'Credits and licenses')}</Box></Typography>
+    <Box component={Link} to="/creditos" sx={{ color: 'inherit', textDecoration: 'underline' }}>{tr('Créditos e licenças', 'Credits and licenses')}</Box>
+    {publicAccounts && <LegalLinks />}</Typography>
 );
