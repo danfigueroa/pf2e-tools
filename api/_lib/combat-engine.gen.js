@@ -1843,7 +1843,11 @@ var ALIASES = {
 };
 function hasSpecial(build, name) {
   const wanted = norm2(name);
-  const owned = (build.specials ?? []).map(norm2);
+  const isTag = (t) => /^level \d+$/.test(t) || t === norm2(build.class);
+  const owned = (build.specials ?? []).map(norm2).flatMap((s) => {
+    const m = /^(.+) \(([^)]*)\)$/.exec(s);
+    return m && isTag(m[2]) ? [s, m[1]] : [s];
+  });
   if (owned.includes(wanted)) return true;
   const alias = ALIASES[wanted];
   if (!alias || alias.className && norm2(build.class) !== alias.className) return false;
