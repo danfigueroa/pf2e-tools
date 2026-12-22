@@ -20,6 +20,7 @@ Roteiro, resultado e relatórios em [auditoria-classes/](auditoria-classes/READM
 - Barbarian: escolhas dos instintos, ataques do animal, números da Fúria e efeitos dos talentos (`f60f8dbf`).
 - Psychic: atributo-chave pela mente subconsciente, mentes legadas, Parallel Breakthrough, sentidos e espaços; Greater Weapon Specialization no 15º de cinco classes (`3c540b02`).
 - Swashbuckler: Vivacious Speed, Precise Strike, Stylish Tricks e o arquétipo (`02fffdcf`).
+- Inventor: traje e arma da inovação, modificações, Offensive Boost e gadgets (`6a32de4a`).
 
 ## Magias de foco, companheiros e escolhas de característica
 
