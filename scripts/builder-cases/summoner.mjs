@@ -11,6 +11,12 @@ const OPTIONS = { form: value('str'), primary: value('trip'), 'primary-damage': 
 const summoner = async ({ blank, choose }, level, type, choices = {}, options = {}, extra = {}) => choose(
     await blank('Summoner', level, { companions: [{ key: 'companion:eidolon', kind: 'eidolon', name: 'Eidolon', choices: { ...OPTIONS, ...options } }], ...extra }),
     { 'class-choice:eidolon': { id: `eidolon:eidolon-${EIDOLON[type]}` }, ...choices })
+const archetype = (n) => ({ ...feat(n), qualifier: 'archetype:summoner' })
+/** Fighter de Carisma +2 com a Summoner Dedication e o eidolon configurado. */
+const bonded = async ({ blank, choose }, level, type, choices = {}) => choose(
+    await blank('Fighter', level, { companions: [{ key: 'companion:eidolon', kind: 'eidolon', name: 'Eidolon', choices: OPTIONS }] }),
+    { 'boosts-ancestry': { boosts: ['cha', 'str'] }, 'boosts-1': { boosts: ['cha', 'str', 'con', 'wis'] },
+        'class-feat-2': archetype(9307), 'class-feat-2/choice:eidolon': { id: `eidolon:eidolon-${EIDOLON[type]}` }, ...choices })
 const special = (compiled) => compiled.companionRequirements.find((r) => r.kind === 'eidolon')?.special
 const names = (compiled) => compiled.taken.map((t) => t.entry.name)
 const result = (compiled, id) => compiled.taken.find((t) => t.entry.id === `feat:feat-${id}`)?.prereq.result
@@ -188,6 +194,46 @@ export default [
             for (const [level, id, name] of [[4, 9241, 'Skilled Partner'], [6, 9247, 'Master Summoner'], [20, 9281, 'Eternal Boost']]) {
                 const { compiled } = await summoner(lab, level, 'Beast', { [`class-feat-${level}`]: feat(id) })
                 lab.assert.ok(about(compiled, name).some((w) => w.code === 'UNSUPPORTED_EFFECT'), `${name}: sem aviso`)
+            }
+        },
+    },
+    {
+        name: 'Summoner Dedication dá um eidolon reduzido, as perícias dele com troca e as graduações do personagem',
+        source: 'Impossible Magic pg. 91 (Summoner Dedication, Initial Eidolon Ability, Expert Combat Eidolon e Basic Synergy)',
+        async run(lab) {
+            const open = (await bonded(lab, 2, 'Beast', { 'class-feat-2/choice:eidolon': undefined })).compiled
+            lab.assert.ok(pends(open, 'class-feat-2/choice:eidolon'), 'não pede o eidolon')
+            const { compiled } = await bonded(lab, 4, 'Beast')
+            const { block } = special(compiled)
+            lab.assert.deepEqual(Object.values(block.abilities), [3, 2, 3, -1, 1, 0])
+            lab.assert.deepEqual([block.ac, block.strikes[0].attack, block.fortitude, block.features.length], [20, 9, 4 + 4 + 3, 0])
+            lab.assert.ok(compiled.skills.rank.intimidation >= 1 && compiled.skills.rank.nature >= 1, 'sem as perícias do eidolon')
+            lab.assert.ok(compiled.languages.includes('Fey'))
+// O Farmhand já treina Athletics, perícia do Aberrant: a troca abre.
+            lab.assert.ok(pends((await bonded(lab, 2, 'Aberrant')).compiled, 'class-feat-2/choice:eidolon/choice:swap-athletics'), 'perícia repetida sem troca')
+            const more = (await bonded(lab, 12, 'Beast', { 'class-feat-4': archetype(9310), 'class-feat-12': archetype(9312) })).compiled
+            lab.assert.deepEqual(special(more).block.features, ['Beast’s Charge'], 'só a habilidade inicial')
+            lab.assert.equal(special(more).block.strikes[0].attack, 2 * 2 + 12 + 4, 'expert no ataque')
+            lab.assert.ok(names((await bonded(lab, 4, 'Fey', { 'class-feat-4': archetype(9310) })).compiled).includes('Magical Understudy'))
+            const EXPANDED = { 'class-feat-4': archetype(9309), 'class-feat-4/choice:basicSynergy': feat(9224) }
+            lab.assert.ok(special((await bonded(lab, 4, 'Beast', EXPANDED)).compiled).block.senses.includes('darkvision'))
+            const tandem = (await lab.list('feats/class/summoner')).find((e) => e.remaster && e.level <= 4 && e.traits.includes('Tandem'))
+            const { compiled: synergy } = await bonded(lab, 8, 'Beast', { ...EXPANDED, 'class-feat-8': archetype(9311), 'class-feat-8/choice:advancedFeat': { id: tandem.id } })
+            lab.assert.ok(about(synergy, tandem.name).some((w) => w.code === 'WRONG_SLOT'), `${tandem.name}: tandem sem aviso`)
+        },
+    },
+    {
+        name: 'Basic, Expert e Master Summoner Spellcasting conjuram por Carisma na tradição do eidolon, e pedem a perícia dela',
+        source: 'Impossible Magic pg. 91 (Basic, Expert e Master Summoner Spellcasting)',
+        async run(lab) {
+            lab.assert.ok(!(await bonded(lab, 2, 'Beast')).compiled.casters.length, 'a dedicação não conjura')
+            for (const [type, tradition, skill] of [['Beast', 'primal', 'nature'], ['Aberrant', 'occult', 'occultism']]) {
+                const { compiled } = await bonded(lab, 6, type, { 'class-feat-4': archetype(9308) })
+                const [caster] = compiled.casters
+                lab.assert.deepEqual([caster.tradition, caster.type, caster.attribute, caster.perDay.slice(0, 4), caster.known?.kind], [tradition, 'spontaneous', 'cha', [2, 1, 1, 0], 'repertoire'])
+                const raise = Object.fromEntries([3, 7].map((l) => [`skill-increase-${l}`, { skills: [`skill:${skill}`] }]))
+                const expert = async (choices) => result((await bonded(lab, 12, type, { 'class-feat-4': archetype(9308), 'class-feat-12': archetype(9313), ...choices })).compiled, 9313)
+                lab.assert.deepEqual([await expert({}), await expert(raise)], ['fail', 'ok'], type)
             }
         },
     },

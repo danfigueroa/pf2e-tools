@@ -172,8 +172,7 @@ export function ProgressionSection(props: ProgressionProps) {
       if (filter.category === 'class' && !filter.traits.length && !fitsSlot(f, 'class', { className, ancestryTraits: [] })) return false;
       if (filter.category === 'general' && !traits.includes('general')) return false;
       if (filter.category === 'skill' && !traits.includes('skill')) return false;
-      if (filter.without && traits.includes(filter.without)) return false;
-      return filter.traits.every((t) => t.includes('{') || traits.includes(t));
+      return filter.traits.every((t) => t.includes('{') || traits.includes(t)) && !filter.without?.some((t) => traits.includes(t));
     }
     return fitsSlot(f, kind, { className, ancestryTraits: compiled.ancestryTraits, archetypes });
   });

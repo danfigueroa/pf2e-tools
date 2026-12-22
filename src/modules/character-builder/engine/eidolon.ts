@@ -109,6 +109,8 @@ interface EidolonInput {
     feats?: string[]
     /** Resposta dada em outro lugar antes de o bloco a pedir; vale até o jogador escolher no bloco. */
     defaults?: Record<string, string | undefined>
+    /** Talentos do arquétipo Summoner que mudam os números, sem aparecer entre as habilidades. */
+    links?: string[]
     archetype?: { fortitude: number; reflex: number; will: number; perception: number; unarmored: number; weaponSpecialization: boolean }
 }
 
@@ -151,7 +153,7 @@ export function compileEidolon(input: EidolonInput): { block?: CompanionBlock; o
     const attackKeys = ['primary', 'secondary']
     const primary = selected('primary', tr('Perfil do golpe primário', 'Primary Strike profile'), Object.keys(primaryProfiles), primaryLabels)
     const chosenDamage = attackKeys.map((key, index) => selected(`${key}-damage`, strikeNames[index], physicalDamage, damageLabels))
-    const activeFeats = new Set((input.feats ?? []).map((feat) => feat.toLowerCase().replace('’', "'")))
+    const activeFeats = new Set([...(input.feats ?? []), ...(input.links ?? [])].map((feat) => feat.toLowerCase().replace('’', "'")))
     const has = (name: string) => activeFeats.has(name.toLowerCase())
     const hasInitial = !archetype || has('Initial Eidolon Ability')
     // Evoluções permanentes e escolhas que afetam o bloco (Impossible Magic pp. 78–85).

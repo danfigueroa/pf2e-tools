@@ -1,3 +1,4 @@
+import { dedicationEidolon } from './summoner'
 import type { SpecialCompanionResult, CompanionOption } from '../../../pathbuilder/companionBlock'
 // Player Core pp. 206–212 (Animal Companions, Familiars). As origens e a progressão de cada uma: `companionSources.ts`.
 // AON: Rules.aspx?ID=149 (companheiro: jovem, maduro, ágil/feroz, especializado) e ID=160 (familiar: duas habilidades por dia),
@@ -178,6 +179,9 @@ export function compileCompanions(state: BuildState, cls: RuleEntry | undefined,
             grant('construct', { name: type!.name, level: slot.level, ref: slot.key }, slot.chosen)
         }
     }
+    // Summoner Dedication (Impossible Magic pg. 91): "You gain an eidolon".
+    const bonded = dedicationEidolon(taken)
+    if (bonded && bonded.level <= state.level && !special.has('eidolon')) grant('eidolon', { name: bonded.entry.name, level: bonded.level, ref: bonded.slot }, bonded.entry.id)
     // Quem pega o Animal Companion pela Ranger Dedication cresce pelos talentos do Ranger (Player Core pp. 159–162 e 220).
     const byRanger = cls?.name !== 'Druid' && sources.some((s) => /^ranger dedication$/i.test(s.name)) && !sources.some((s) => /^druid dedication$/i.test(s.name))
     const requirements: CompanionRequirement[] = [...animalRequirements(animals, sources, byRanger ? 'Ranger' : cls?.name)]

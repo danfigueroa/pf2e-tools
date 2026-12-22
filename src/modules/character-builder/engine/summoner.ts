@@ -57,3 +57,20 @@ export const SUMMONER_NOTES: Record<string, string> = {
     'feat:feat-9282': tr('os dois espaços do Master Summoner, gastos do 9º rank, lançam Summon ou Incarnate no 10º rank; a ficha não mostra espaço de 10º (Impossible Magic pg. 85).',
         'the two Master Summoner slots from a 9th-rank slot cast summon or incarnate spells at 10th rank; the sheet shows no 10th-rank slot (Impossible Magic pg. 85).'),
 }
+
+/** Initial Eidolon Ability do arquétipo: a habilidade inicial do tipo (Impossible Magic pg. 91; Secrets of Magic pg. 77). */
+export const INITIAL_ABILITY = new Set(['feat:feat-9310', 'feat:feat-2955'])
+export const MAGICAL_UNDERSTUDY = 'feat:feat-9231'
+
+/** O eidolon da Summoner Dedication: a opção escolhida nela, sem as habilidades que a classe daria. */
+export const dedicationEidolon = <T extends { entry: RuleEntry; limited?: boolean }>(taken: T[]): T | undefined => taken.find((t) => t.limited && t.entry.type === 'eidolon')
+
+/**
+ * Basic Summoner Spellcasting (Impossible Magic pg. 91): Carisma, repertório, dois truques e "summoner spells of your eidolon's
+ * tradition". A dedicação não conjura, então a fonte é este talento.
+ */
+export const BASIC_SPELLCASTING = 'feat:feat-9308'
+export const ARCHETYPE_CASTING: NonNullable<NonNullable<RuleEntry['feat']>['casting']> = { className: 'Summoner', type: 'spontaneous', attribute: 'cha', cantrips: 2 }
+
+/** Talentos do arquétipo que mudam os números do eidolon, sem serem habilidades dele. */
+export const ARCHETYPE_LINKS = new Set(['Initial Eidolon Ability', 'Expert Combat Eidolon'])

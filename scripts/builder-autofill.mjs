@@ -314,7 +314,7 @@ export function makeAutofill({ list, pickerEditions, plan = {} }) {
                     if (pick) break
                     for (const e of await featCandidates(path, child.filter?.maxLevel ?? level, taken)) {
                         if (!(child.filter?.traits ?? []).every((t) => (e.traits ?? []).some((x) => x.toLowerCase() === t.toLowerCase()))) continue
-                        if (child.filter?.without && (e.traits ?? []).some((x) => x.toLowerCase() === child.filter.without)) continue
+                        if (child.filter?.without?.some((t) => (e.traits ?? []).some((x) => x.toLowerCase() === t))) continue
                         if (e.name.endsWith(' Dedication')) continue
                         const result = compiled.featEligibility(child.key, child.level, e)?.result
                         if (result === 'ok') { pick = e; break }

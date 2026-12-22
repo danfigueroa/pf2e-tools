@@ -12,7 +12,7 @@ import { addGiftedPower, GIFTED_POWER, MYSTERIOUS_REPERTOIRE } from './oracle'
 import { BLOODLINE_VARIABLE, bloodlineTradition, DRACONIC } from './bloodlineGifts'
 import { customLabel } from './custom'
 import { BATTLE_CREED, BLOODRAGER, CLASS_ARCHETYPES, SENESCHAL } from './classArchetypes'
-import { FEY_EIDOLONS, FEY_GIFT } from './summoner'
+import { ARCHETYPE_CASTING, BASIC_SPELLCASTING, dedicationEidolon, FEY_EIDOLONS, FEY_GIFT, INITIAL_ABILITY } from './summoner'
 import { FOCUS_GRANTS } from './focusGrants.gen'
 import { DEDICATION_INITIAL, TIER_FEATS, focusOptions, grantOf, isAdvancedDomain, typeOfAon, type FocusContext } from './focusChoices'
 import { tr } from '../../../i18n'
@@ -1241,7 +1241,7 @@ function prerequisiteAttributes(text?: string): AttributeKey[] {
  * Conjuradores de arquétipo (Player Core pg. 215): a dedicação dá os truques, a tradição e o atributo (texto da AON,
  * `feat.casting`); Basic/Expert/Master <Classe> Spellcasting dão os espaços da tabela e perito/mestre.
  */
-export function compileArchetypeCasters(state: BuildState, taken: { entry: RuleEntry; slot: string }[], ctx: {
+export function compileArchetypeCasters(state: BuildState, taken: { entry: RuleEntry; slot: string; limited?: boolean }[], ctx: {
     classArchetype?: string
     level: number
     mod: Record<AttributeKey, number>
@@ -1265,7 +1265,7 @@ export function compileArchetypeCasters(state: BuildState, taken: { entry: RuleE
         const bloodrager = ctx.classArchetype === BLOODRAGER && entry.id === CLASS_ARCHETYPES[BLOODRAGER].dedication
         const casting = bloodrager
             ? { className: 'Bloodrager', type: 'spontaneous' as const, attribute: 'cha' as const, cantrips: 2, tradition: undefined }
-            : entry.feat?.casting
+            : entry.id === BASIC_SPELLCASTING ? ARCHETYPE_CASTING : entry.feat?.casting
         if (!casting?.type || !casting.className) continue
         const cls = casting.className
         const slug = cls.toLowerCase().replace(/[^a-z0-9]+/g, '-')
@@ -1281,7 +1281,7 @@ export function compileArchetypeCasters(state: BuildState, taken: { entry: RuleE
             tradition = skill && 'value' in skill ? SKILL_TRADITION[skill.value] ?? null : null
             if (!tradition) pending.push({ key: flag ? `${slot}/choice:${flag}` : `spells:${key}`, label: tr(`Perícia da dedicação ${cls} (define a tradição)`, `${cls} dedication skill (sets the tradition)`), level: 1, missing: 1 })
         } else if (!tradition) {
-            const subclass = ctx.subclassFor?.(slot)
+            const subclass = ctx.subclassFor?.(slot) ?? (entry.id === BASIC_SPELLCASTING ? dedicationEidolon(taken)?.entry : undefined)
             if (subclass) tradition = subclassTradition(subclass, state, slot) ?? null
             const options = casting.traditions ?? ctx.classByName(cls)?.class?.casting?.traditions ?? []
             const choiceKey = `spell-tradition-${slug}`
@@ -1392,6 +1392,7 @@ export function compileArchetypeCasters(state: BuildState, taken: { entry: RuleE
             dc: 10 + prof + ctx.mod[attribute], attack: prof + ctx.mod[attribute],
             spellbook: casting.type === 'prepared' && SPELLBOOK_CLASSES.has(AS_WIZARD(cls)), source: 'Player Core pg. 215',
             ...(attributeChoice ? { attributeChoice } : {}),
+            ...(slug === 'summoner' && FEY_EIDOLONS.has(dedicationEidolon(taken)?.entry.id ?? '') && taken.some((t) => INITIAL_ABILITY.has(t.entry.id)) ? { accessTraits: FEY_GIFT } : {}),
             ...(faceless.length ? { granted: faceless } : {}),
             ...(fromDeity.length ? { accessible: fromDeity } : {}),
             ...(fromMind.length ? { accessible: fromMind, accessFrom: mind!.name } : {}),

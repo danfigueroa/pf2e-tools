@@ -29,7 +29,7 @@ import { ARMOR_SPEEDS, innovationGear, innovationNotes, MANIFOLD, PERSISTENT_BOO
 import { ELDRITCH_TRICKSTER, SKILL_MASTERY, SWASHBUCKLERS_SPEED, TRICKSTER_DEDICATION } from './rogue'
 import type { PrereqContext } from './prereqs'
 import { ADEPT_KEY, dedicationImplement, ESOTERIC_LORE, esotericLoreRank, IMPLEMENT_INITIATE, investedLimit, isShieldImplement, laterAdepts, MAGICAL_KNOWLEDGE, PARAGON_KEY, thaumaturgeNotes, THAUMATURGE_SKILLS } from './thaumaturge'
-import { mixedBloodline, RANGED_COMBATANT } from './summoner'
+import { mixedBloodline, RANGED_COMBATANT, dedicationEidolon } from './summoner'
 import { bloodlineSkills, sorcererNotes, variableGiftNote } from './bloodlineGifts'
 import { checkSpellChoices, compileArchetypeCasters, compileCasters, compileFocus, compileInnate, CLASS_FOCUS, focusGrants, focusPoolExtras, FOCUS_TRADITION_CHOICE, type FocusInfo } from './spells'
 import { grantOf, isWardenSpell, MANUAL_FOCUS, OWN_DOMAIN_LIST } from './focusChoices'
@@ -657,12 +657,13 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         const skill = raw && 'value' in raw ? options.find((o) => raw.value === `system.skills.${o}.rank`) : undefined
         return skill ? { skill, options } : undefined
     }
+    /** Perícias do eidolon; a do Dragon segue a tradição escolhida nele ou, em ficha antiga, em `traditionKey`. */
+    const eidolonSkills = (entry: RuleEntry, traditionKey: string) => eidolonGrantedSkills(entry.id,
+        { tradition: state.choices[traditionKey], ...state.companions.find((pet) => pet.kind === 'eidolon')?.choices }, entry.name)
     const subclassTrained = classChoices.filter((c) => c.level === 1 && c.chosen).flatMap((c) => {
         const entry = rules.get(c.chosen) ?? c.options.find((o) => o.id === c.chosen)
         if (c.type === 'eidolon' && entry) {
-            const companion = state.companions.find((pet) => pet.kind === 'eidolon')
-            const choices = { tradition: state.choices['spell-tradition'], ...companion?.choices }
-            return eidolonGrantedSkills(entry.id, choices, entry.name).map((skill) => ({ ref: `skill:${skill}`, source: entry.name }))
+            return eidolonSkills(entry, 'spell-tradition').map((skill) => ({ ref: `skill:${skill}`, source: entry.name }))
         }
         const blood = bloodlineSkills(entry, state.choices)
         if (blood) return blood.map((skill) => ({ ref: `skill:${skill}`, source: entry!.name }))
@@ -775,7 +776,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             const dedication = parent && 'id' in parent && rules.get(parent.id)?.traits?.some((t) => /^dedication$/i.test(t))
             // A dedicação que outro talento concede à escolha (Multitalented, Player Core pg. 65) treina como na vaga própria.
             if (e?.traits?.some((t) => /^dedication$/i.test(t))) return [{ key: k, level: at, entry: e }]
-            return e && dedication && !SUBCLASS_DEDICATIONS[e.id] && (subclassSkill(e) || mysterySkill(e) || waySkill(e, state.choices, k) || bloodlineSkills(e, state.choices, key)) ? [{ key: k, level: at, entry: e }] : []
+            return e && dedication && !SUBCLASS_DEDICATIONS[e.id] && (e.type === 'eidolon' || subclassSkill(e) || mysterySkill(e) || waySkill(e, state.choices, k) || bloodlineSkills(e, state.choices, key)) ? [{ key: k, level: at, entry: e }] : []
         })),
     ]
     const featTrained = sources.flatMap(({ key, level: at, entry }): FeatTraining[] => {
@@ -791,6 +792,9 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         // become trained in a skill of your choice" (Sorcerer Dedication, Player Core 2 pg. 181).
         const blood = bloodlineSkills(entry, state.choices, key.split('/')[0])
         if (blood) return blood.map((skill) => ({ ref: `skill:${skill}`, level: at, source: entry.name, swapKey: `${key}/choice:swap-${skill}` }))
+        // "You become trained in your eidolon's listed skills. For each … already trained in, you become trained in a different
+        // skill of your choice" (Summoner Dedication, Impossible Magic pg. 91).
+        if (entry.type === 'eidolon') return eidolonSkills(entry, 'spell-tradition-summoner').map((skill) => ({ ref: `skill:${skill}`, level: at, source: entry.name, swapKey: `${key}/choice:swap-${skill}` }))
         // Caminho na Gunslinger Dedication: "if you were already trained in this skill, you become trained in a skill of your choice".
         const order = subclassSkill(entry) ?? waySkill(entry, state.choices, key)
         if (order) return [{ ref: `skill:${order}`, level: at, source: entry.name, swapKey: `${key}/choice:swap-${order}` }]
@@ -1064,7 +1068,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     // Idioma que o talento dá, sem gastar vaga: "You learn the Wildsong language" (Druid Dedication, Player Core pg. 216).
     for (const t of feats.taken) { const l = LANGUAGE_GRANTS[t.entry.name.toLowerCase()]; if (l) extraLanguages.push(l) }
     // Idioma do eidolon: "You know this language, in addition to the other languages you know normally" (Impossible Magic pg. 69).
-    const eidolonType = rules.get(classChoices.find((x) => x.type === 'eidolon')?.chosen)
+    const eidolonType = rules.get(classChoices.find((x) => x.type === 'eidolon')?.chosen) ?? dedicationEidolon(feats.taken)?.entry
     const eidolonSpeaks = eidolonType ? eidolonLanguages(eidolonType.id, state.companions.find((pet) => pet.kind === 'eidolon')?.choices ?? {}, eidolonType.name) : []
     extraLanguages.push(...eidolonSpeaks.filter((l) => l !== MORTAL_LANGUAGE))
     // O idioma da ancestralidade (Comum) e o que um talento dá não gastam vaga, mesmo guardados entre os escolhidos.

@@ -15,7 +15,7 @@ import { BARD_NOTES, MULTIFARIOUS, PERFORMANCE_FOR } from './bard'
 import { BLOODRAGER, CLASS_ARCHETYPES, SUBCLASS_DEDICATIONS, SUBCLASS_GRANTS } from './classArchetypes'
 import { isDeadlySimplicity } from './favoredWeapon'
 import { featLevel, isSpellcastingDedication, ROGUE_RULES, SWASHBUCKLER_DEDICATION, withRascal } from './rogue'
-import { mixedBloodline, RANGED_COMBATANT, SUMMONER_NOTES } from './summoner'
+import { FEY_EIDOLONS, INITIAL_ABILITY, MAGICAL_UNDERSTUDY, mixedBloodline, RANGED_COMBATANT, SUMMONER_NOTES } from './summoner'
 import { tr } from '../../../i18n'
 import type { BuildState } from '../types'
 import type { RuleEntry } from '../rules/types'
@@ -46,14 +46,14 @@ export interface ChildSlot {
     grants?: boolean
     /** Talento: filtro lido do ChoiceSet. */
     filter?: { maxLevel?: number; category?: string; traits: string[]
+        /** Traços que o talento não pode ter: a Summoner Dedication não dá nem usa ação tandem, e o Animist's Power não dá talento wandering. */
+        without?: string[]
         /** Opção de classe (`core/class-features`) pela etiqueta do Foundry: escola, ordem, musa, linhagem… */
         optionType?: string
         /** Sem as opções de arquétipo de classe (`SUBCLASS_DEDICATIONS`), que pedem a própria classe. */
         ownClassOnly?: boolean
         /** Só dedicação multiclasse de conjurador, de qualquer nível (Eldritch Trickster). */
-        spellcastingDedication?: boolean
-        /** Traço que a vaga recusa (Animist's Power: "can’t use this feat to gain animist feats with the wandering trait"). */
-        without?: string }
+        spellcastingDedication?: boolean }
     chosen?: string
 }
 
@@ -284,7 +284,7 @@ const TAG_OPTION: Record<string, string> = {
     'witch-patron': 'patron', 'witch-lesson': 'lesson', 'oracle-mystery': 'mystery', 'swashbuckler-style': 'style',
     'inventor-innovation': 'innovation', 'gunslinger-way': 'way', 'psychic-conscious-mind': 'conscious-mind',
     'barbarian-instinct': 'instinct', 'champion-cause': 'cause', 'thaumaturge-implement': 'implement',
-    'kineticist-kinetic-gate': 'element', 'exemplar-ikon': 'ikon', 'animist-apparition': 'apparition',
+    'kineticist-kinetic-gate': 'element', 'exemplar-ikon': 'ikon', 'animist-apparition': 'apparition', 'summoner-eidolon': 'eidolon',
 }
 
 function parseFilter(filter: unknown[]): ChildSlot['filter'] {
@@ -303,13 +303,14 @@ function parseFilter(filter: unknown[]): ChildSlot['filter'] {
         // Teto de nível do Foundry: { lte: ["item:level", 2] } (Basic Maneuver, "1st- or 2nd-level").
         const lte = part && typeof part === 'object' ? (part as { lte?: unknown }).lte : undefined
         if (Array.isArray(lte) && lte[0] === 'item:level' && typeof lte[1] === 'number') out.maxLevel = lte[1]
+        const not = part && typeof part === 'object' ? (part as { not?: unknown }).not : undefined
+        const barred = typeof not === 'string' ? /^item:trait:([a-z-]+)$/.exec(not)?.[1] : undefined
+        if (barred) (out.without ??= []).push(barred)
         if (typeof part !== 'string') continue
         let m = /^item:level:(\d+)$/.exec(part)
         if (m) out.maxLevel = Number(m[1])
         m = /^item:category:([a-z]+)$/.exec(part)
         if (m) out.category = m[1]
-        m = /^item:without:([a-z-]+)$/.exec(part)
-        if (m) out.without = m[1]
         m = /^item:trait:([a-z-]+)$/.exec(part)
         if (m) out.traits.push(m[1])
     }
@@ -344,6 +345,7 @@ const ADVANCED_FEAT = /^you gain (?:an?|one) ([a-z]+) feat\.?$/i
 const ANIMISTS_POWER = 'feat:feat-7222'
 const ANY_SKILL: NonNullable<RuleEntry['rules']> = [{ key: 'ChoiceSet', flag: 'skill', choices: { config: 'skills' } },
     { key: 'ActiveEffectLike', mode: 'upgrade', path: 'system.skills.{item|flags.system.rulesSelections.skill}.rank', value: 1 }]
+const CHOOSE_EIDOLON: typeof ANY_SKILL = [{ key: 'ChoiceSet', flag: 'eidolon', choices: { filter: ['item:tag:summoner-eidolon'] } }]
 /** Dual Studies (Impossible Magic pg. 78): a perícia do invocador, treinada, e "at 7th level, you each become an expert". */
 const DUAL_STUDIES: typeof ANY_SKILL = [...ANY_SKILL, { ...ANY_SKILL[1], value: 'ternary(gte(@actor.level,7),2,1)' }]
 /** Efeito que a AON escreve só em texto, na forma da regra que o Foundry usa nos talentos irmãos. */
@@ -351,6 +353,8 @@ const FEAT_SUPPLEMENT: Record<string, NonNullable<RuleEntry['rules']>> = {
     ...EXEMPLAR_RULES,
     // Arcane Evolution e Occult Evolution (Player Core 2 pg. 153): "You become trained in one skill of your choice".
     'feat-6094': ANY_SKILL, 'feat-6096': ANY_SKILL,
+    // Summoner Dedication (Impossible Magic pg. 91): "Choose an eidolon type".
+    'feat-9307': CHOOSE_EIDOLON, 'feat-2953': CHOOSE_EIDOLON,
     'feat-9222': DUAL_STUDIES, 'feat-2887': DUAL_STUDIES,
     // Investigator Dedication (Player Core 2 pg. 178): "trained in Society and another skill of your choice"; o catálogo só traz Society.
     'feat-6203': ANY_SKILL,
@@ -392,7 +396,10 @@ function catalogRules(entry: RuleEntry, level: number): NonNullable<RuleEntry['r
     const className = rules.length || !entry.feat?.archetype?.length ? undefined : ADVANCED_FEAT.exec((entry.summary ?? '').trim())?.[1]
     if (!className) return rules
     return [{ key: 'ChoiceSet', flag: 'advancedFeat', choices: { itemType: 'feat',
-        filter: ['item:category:class', `item:trait:${className.toLowerCase()}`, `item:level:${Math.floor(level / 2)}`, ...(entry.id === ANIMISTS_POWER ? ['item:without:wandering'] : [])] } }]
+        filter: ['item:category:class', `item:trait:${className.toLowerCase()}`, `item:level:${Math.floor(level / 2)}`,
+            // "You can't gain or use tandem actions" (Summoner Dedication, Impossible Magic pg. 91).
+            ...(/^summoner$/i.test(className) ? [{ not: 'item:trait:tandem' }] : []),
+            ...(entry.id === ANIMISTS_POWER ? [{ not: 'item:trait:wandering' }] : [])] } }]
 }
 
 export interface FeatsOutcome {
@@ -642,16 +649,15 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
                     warnings.push({ code: 'WRONG_SLOT', level: 'warn', ref: key, message: tr(`${own.archetype} é um arquétipo da própria classe (${own.source}): escolha outra opção em ${entry.name}.`, `${own.archetype} is an archetype of the class itself (${own.source}): choose another option for ${entry.name}.`) })
                     chosen = child.chosen = undefined
                 }
-                const barred = child.filter?.without && chosen ? rules.get(chosen) : undefined
-                if (barred?.traits?.some((t) => t.toLowerCase() === child.filter!.without)) warnings.push({ code: 'WRONG_SLOT', level: 'warn', ref: key, message: tr(
-                    `${barred.name}: ${entry.name} não dá talento com o traço ${child.filter!.without} (War of Immortals pg. 56).`,
-                    `${barred.name}: ${entry.name} can't grant a feat with the ${child.filter!.without} trait (War of Immortals pg. 56).`) })
                 if (child.filter?.spellcastingDedication && chosen) {
                     const dedication = rules.get(chosen)
                     if (dedication && !isSpellcastingDedication(dedication)) warnings.push({ code: 'WRONG_SLOT', level: 'warn', ref: key, message: tr(
                         `${dedication.name}: ${entry.name} pede a dedicação de um arquétipo multiclasse com talentos de conjuração básico, perito e mestre (Advanced Player's Guide pg. 134).`,
                         `${dedication.name}: ${entry.name} asks for the dedication of a multiclass archetype with basic, expert and master spellcasting feats (Advanced Player's Guide pg. 134).`) })
                 }
+                const barred = child.filter?.without?.find((t) => wrong?.traits?.some((x) => x.toLowerCase() === t))
+                if (barred && wrong) warnings.push({ code: 'WRONG_SLOT', level: 'warn', ref: key, message: tr(
+                    `${wrong.name} tem o traço ${barred}: ${entry.name} não o dá.`, `${wrong.name} has the ${barred} trait: ${entry.name} can't grant it.`) })
                 children.push(child)
                 if (chosen) selections[rule.flag] = chosen
                 if (chosen && child.kind === 'feat' && depth < 2) {
@@ -846,6 +852,14 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
         }
         seen.set(entry.id, `${slot.label} ${slot.level}`)
         take(entry, slot.key, slot.level, slot.kind, 0)
+    }
+
+    // Initial Eidolon Ability com o eidolon Fey: o Fey Gift Spells dá o Magical Understudy (Impossible Magic pp. 75 e 91).
+    const initial = taken.find((t) => INITIAL_ABILITY.has(t.entry.id))
+    if (initial && !has.has('magical understudy') && taken.some((t) => t.limited && FEY_EIDOLONS.has(t.entry.id))) {
+        const feat = rules.get(MAGICAL_UNDERSTUDY)
+        if (feat) take(feat, `${initial.slot}/grant:${feat.aon.id}`, initial.level, 'granted', 1)
+        else ctx.missing?.add(MAGICAL_UNDERSTUDY)
     }
 
     // Talento de classe que um arquétipo lista ("Additional Feats": Assisting Shot no Archer) só conta como talento de
