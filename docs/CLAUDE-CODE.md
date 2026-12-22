@@ -17,3 +17,20 @@ que se repete vira skill.
 - Cada área ganhou um `CLAUDE.md` com `@AGENTS.md`, que carrega também com `cat`, `head`, `sed -n` e `grep` de um arquivo.
   Conferido com um `head` em `src/theme/palette.ts`. O Codex continua lendo o `AGENTS.md`.
 - Limite que sobra: edição por script (`sed -i`, Python) sem leitura antes não carrega a regra.
+
+### 2. Regras sem exceção viraram configuração (`69ade3e6`, `64a58547`)
+
+| Regra | Onde é garantida |
+| --- | --- |
+| IA nunca é autora nem coautora | `attribution: false` em `.claude/settings.json`, `.githooks/commit-msg` e `pre-push` |
+| Tipos, lint, i18n e `check-rolls` antes de publicar | `pre-push` |
+| No máximo 12 funções em `api/` | `pre-push` |
+| Migration publicada não se edita | `pre-push` (compara com o que já está no remoto) |
+| Não abrir o `.env` de produção | `permissions.deny` em `.claude/settings.json` |
+
+- São hooks do git, e não do Claude Code, para valerem também no Codex e no terminal.
+- O `pre-push` confere o commit numa cópia temporária, porque a pasta pode ter trabalho pela metade de outro agente.
+- Push só de documentação pula tipos e lint. O `vite build` ficou de fora: se ele falha, a Vercel mantém a versão anterior.
+- O bloqueio do `.env` pega Read, `cat` e `head`. `node --env-file=.env` e `source .env` continuam funcionando, porque os
+  scripts precisam deles.
+- Cada recusa foi testada com um commit ruim de propósito. Conferir à mão: `node scripts/check-push.mjs [commit]`.
