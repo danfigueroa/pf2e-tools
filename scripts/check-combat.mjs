@@ -810,7 +810,7 @@ console.log('Revisão por raio e tipos por parcela OK')
     // Efeito do monstro: quem passou e quem falhou, sem CD nem o texto da habilidade.
     const { monsterEffectRoll } = await import('../src/modules/initiative-tracker/monsterAttack.ts')
     const song = monsterEffectRoll('False Hydra', { name: 'Inaudible Song', notes: [], save: { key: 'will', dc: 32 } }, [{ name: 'Ana', degree: 'fail' }])
-    assert.ok(sanitizeRoll(song) && sanitizeTableRoll(song) && !JSON.stringify(song).includes('32'))
+    assert.ok(sanitizeRoll(song) && sanitizeTableRoll(song) && !JSON.stringify({ ...song, id: '', at: 0 }).includes('32'))
     assert.equal(V.verdictText(song.verdict, song.verdict.lines[0], song), 'Ana falhou no teste de Vontade contra Inaudible Song de False Hydra')
     assert.ok(sanitizeRoll(monsterEffectRoll('False Hydra', { name: 'Figment', notes: [] }, [])))
 
