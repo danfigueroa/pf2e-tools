@@ -25,3 +25,4 @@ O recorte inicial do catálogo importado dos Archives of Nethys tem 9.971 IDs. O
 - 10 · 901–1000 · `3dcbb5d2` · Adventuring Gear, Weapons.
 - 11 · 1001–1100 · `093319f6` · Weapons.
 - 12 · 1101–1200 · `3c55d6d6` · Weapons.
+- 13 · 1201–1300 · `5812db87` · Weapons, Armor.
