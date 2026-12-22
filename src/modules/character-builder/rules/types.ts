@@ -75,6 +75,8 @@ export interface InnateGrant {
     minLevel?: number
     /** Elevada ao rank mais alto dos espaços de magia, mais isto (0, ou -1 em "one lower than the highest rank"). */
     slotOffset?: number
+    /** "Heightened to … half your level rounded up", em magia que não é truque. */
+    halfLevel?: boolean
     /** Não vale para quem tem este talento (id da AON). */
     unless?: string
 }

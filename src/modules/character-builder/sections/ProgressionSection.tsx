@@ -10,6 +10,7 @@ import {
 import { displayFont, gold, greenInk, ink, status } from '../../../theme';
 import { locale, tr } from '../../../i18n';
 import { ContentPicker } from '../components/ContentPicker';
+import { SUBCLASS_DEDICATIONS } from '../engine/classArchetypes';
 import { featKindLabel, fitsSlot, fitsSlotTraits, type FeatSlot } from '../engine/slots';
 import { SKILL_LABEL } from '../engine/skills';
 import { FeatureChoiceField } from '../components/FeatureChoiceField';
@@ -119,13 +120,15 @@ export function ProgressionSection(props: ProgressionProps) {
         levels.set(slug, Math.min(at, levels.get(slug) ?? Infinity));
       }
     };
+    // A subclasse que faz o arquétipo de classe (Vindicator) vale desde o 1º nível.
+    for (const { chosen } of compiled.classChoices) if (chosen && SUBCLASS_DEDICATIONS[chosen]) levels.set(ruleListSlug(SUBCLASS_DEDICATIONS[chosen].archetype), 1);
     for (const { entry, level } of compiled.taken) add(entry, level);
     for (const { key, level } of compiled.featSlots) {
       const choice = state.choices[key];
       if (choice && 'id' in choice) add(index.get(choice.id), level);
     }
     return levels;
-  }, [compiled.featSlots, compiled.taken, index, state.choices]);
+  }, [compiled.classChoices, compiled.featSlots, compiled.taken, index, state.choices]);
   const className = index.get(state.class.id)?.name;
   const level = compiled.level;
 
@@ -153,7 +156,7 @@ export function ProgressionSection(props: ProgressionProps) {
     || [...(d.deity?.domains ?? []), ...(d.deity?.alternateDomains ?? [])].some((x) => domains.includes(x.toLowerCase())));
 
   /** Candidatos de um slot pelo tipo e teto de nível. */
-  const candidates = (kind: FeatSlot['kind'], cap: number, filter?: ChildSlot['filter']) => feats.filter((f) => {
+  const candidates = (kind: FeatSlot['kind'], cap: number, filter?: ChildSlot['filter'], archetypes?: ReadonlySet<string>) => feats.filter((f) => {
     // `feats` traz também magias e itens do personagem: a magia Lay on Hands tem o traço Champion e passava por talento.
     if (f.type !== 'feat') return false;
     if ((f.level ?? 0) > cap) return false;
@@ -166,7 +169,7 @@ export function ProgressionSection(props: ProgressionProps) {
       if (filter.category === 'skill' && !traits.includes('skill')) return false;
       return filter.traits.every((t) => t.includes('{') || traits.includes(t));
     }
-    return fitsSlot(f, kind, { className, ancestryTraits: compiled.ancestryTraits });
+    return fitsSlot(f, kind, { className, ancestryTraits: compiled.ancestryTraits, archetypes });
   });
 
   const takenNote = (slotKey: string) => (e: RuleEntry) => {
@@ -198,7 +201,9 @@ export function ProgressionSection(props: ProgressionProps) {
       const value = raw && 'id' in raw ? raw.id : undefined;
       const cap = slot.maxLevel ?? slot.level;
       const belongsToDedication = (e: RuleEntry) => e.feat?.archetype?.some((a) => (dedicationLevels.get(ruleListSlug(a)) ?? Infinity) <= slot.level);
-      const entries = candidates(slot.kind, cap).filter((e) => fitsSlotTraits(e, slot)).filter((e) => e.id === value || e.id === slot.requiredFeat || e.homebrew ||
+      // Talento de outra classe que a página do arquétipo lista: cabe na vaga de classe de quem já tem a dedicação.
+      const listed = new Set(feats.flatMap((e) => e.feat?.archetype ?? []).filter((a) => (dedicationLevels.get(ruleListSlug(a)) ?? Infinity) <= slot.level).map((a) => a.toLowerCase()));
+      const entries = candidates(slot.kind, cap, undefined, listed).filter((e) => fitsSlotTraits(e, slot)).filter((e) => e.id === value || e.id === slot.requiredFeat || e.homebrew ||
         !e.traits?.some((t) => /^archetype$/i.test(t)) || belongsToDedication(e));
       const saved = index.get(value);
       if (saved && !entries.some((e) => e.id === saved.id)) entries.push(saved);
@@ -307,7 +312,9 @@ export function ProgressionSection(props: ProgressionProps) {
             const raw = state.choices[slot.key];
             const name = taken?.entry.name ?? (raw && 'id' in raw ? index.get(raw.id)?.name ?? raw.id : undefined);
             const bad = taken && taken.prereq.result !== 'ok';
-            const archetype = taken?.entry.feat?.archetype?.[0];
+            // Talento da própria classe que algum arquétipo também lista (Crossbow Ace no Archer) não leva o nome dele.
+            const listedBy = taken?.entry.feat?.archetype ?? [];
+            const archetype = listedBy.find((a) => dedicationLevels.has(ruleListSlug(a))) ?? (taken?.entry.traits?.some((t) => /^archetype$/i.test(t)) ? listedBy[0] : undefined);
             const Icon = featIcons[slot.kind];
             const kicker = slot.maxLevel ? `${slot.label} (≤ ${slot.maxLevel})` : featKindLabel(slot.kind);
             const why = bad ? (

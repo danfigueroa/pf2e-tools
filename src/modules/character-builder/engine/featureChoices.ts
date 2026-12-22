@@ -248,6 +248,15 @@ export const FEATURE_EFFECTS: Record<string, { proficiencies?: { target: string;
     'class-choice:feature-voice-of-nature=plant': { feat: 'feat:feat-4711' },
 }
 
+/* ---------- Ranger ---------- */
+
+const listed = (prefix: string, ...list: [string, string][]): FeatureOption[] => list.map(([name, label]) => ({ value: slugOf(name), name: `${prefix}: ${name}`, label }))
+/** Favored Terrain (Player Core pg. 158). O bônus só vale no terreno: fica no texto. */
+const FAVORED_TERRAINS = listed('Favored Terrain', ['Aquatic', tr('Aquático', 'Aquatic')], ['Arctic', tr('Ártico', 'Arctic')], ['Desert', tr('Deserto', 'Desert')], ['Forest', tr('Floresta', 'Forest')],
+    ['Mountain', tr('Montanha', 'Mountain')], ['Plains', tr('Planície', 'Plains')], ['Sky', tr('Céu', 'Sky')], ['Swamp', tr('Pântano', 'Swamp')], ['Underground', tr('Subterrâneo', 'Underground')])
+/** Favored Prey (Player Core pg. 159): "choose animals, beasts, dragons, or both fungi and plants". */
+const FAVORED_PREY = listed('Favored Prey', ['Animals', tr('Animais', 'Animals')], ['Beasts', tr('Feras', 'Beasts')], ['Dragons', tr('Dragões', 'Dragons')], ['Fungi and Plants', tr('Fungos e plantas', 'Fungi and Plants')])
+
 /**
  * Talentos que repetem uma escolha de característica: Second Blessing (Player Core 2 pg. 97, "different from your first
  * one"), Devout Blessing (pg. 177) e Manifold Modifications (Guns & Gears Remastered, "another initial modification"). O
@@ -258,6 +267,8 @@ export function featOptions(aon: string | undefined, choices: Choices, rules: Ru
     const native = (flag: string, options: FeatureOption[] = []) => ({ flag, options: options.map((o) => ({ ...o, value: `Compendium.pf2e.classfeatures.Item.${o.name}` })) })
     if (aon === 'feat-5907') return native('blessing', BLESSINGS.filter((b) => b.value !== valueOf(choices, 'class-choice:feature-blessing')))
     if (aon === 'feat-6202') return native('divineAlly', BLESSINGS)
+    if (aon === 'feat-4866') return { flag: 'favoredTerrain', options: FAVORED_TERRAINS }
+    if (aon === 'feat-4874') return { flag: 'favoredPrey', options: FAVORED_PREY }
     const branch = schoolBranchOptions(aon)
     if (branch) return branch
     // "You can select this feat up to three times. Each time, choose a different type of mercy" (Player Core 2 pg. 95).

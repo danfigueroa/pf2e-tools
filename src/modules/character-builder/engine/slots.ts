@@ -122,13 +122,15 @@ export function featSlots(cls: RuleEntry | undefined, flags: VariantFlags, extra
 }
 
 /** O talento serve para o slot? (pelos traços; o motor avisa, não trava). */
-export function fitsSlot(feat: RuleEntry, kind: FeatKind, ctx: { className?: string; ancestryTraits: string[] }): boolean {
+export function fitsSlot(feat: RuleEntry, kind: FeatKind, ctx: { className?: string; ancestryTraits: string[]; archetypes?: ReadonlySet<string> }): boolean {
     // Magia e item também têm o traço da classe (Lay on Hands é "Champion") e entram no índice: só talento ocupa a vaga.
     if (feat.type !== 'feat') return false
     const traits = new Set((feat.traits ?? []).map((t) => t.toLowerCase()))
     switch (kind) {
     // Talento de arquétipo também ocupa slot de classe (Player Core pg. 215: "archetype feats … class feat").
     case 'class': return (!!ctx.className && traits.has(ctx.className.toLowerCase())) || traits.has('archetype')
+        // "Additional Feats" do arquétipo que o personagem já tem: Domain Initiate no Vindicator, Twin Parry no Avenger.
+        || (feat.feat?.archetype ?? []).some((a) => ctx.archetypes?.has(a.toLowerCase()))
     // Talento de classe que a página do arquétipo lista (Bastion: Shielded Stride, Reflexive Shield) é talento dele
     // ("Additional Feats" do arquétipo, Bastion: Player Core 2, Archetypes.aspx?ID=240).
     case 'archetype': return traits.has('archetype') || !!feat.feat?.archetype?.length

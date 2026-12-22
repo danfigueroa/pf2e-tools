@@ -307,6 +307,8 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
     /** Talentos concedidos por fora (o do background, características de classe), com nível. */
     awarded: { entry: RuleEntry; level: number; source: string }[]
     has: Set<string>
+    /** Arquétipo de classe que a subclasse já faz do personagem (Vindicator), desde o 1º nível. */
+    archetypes?: string[]
     /** Ids de talentos concedidos que não estão nas listas carregadas. */
     missing?: Set<string>
 }, warnings: Warning[]): FeatsOutcome {
@@ -581,6 +583,12 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
 
     for (const award of ctx.awarded) if (award.level <= level) take(award.entry, `awarded:${award.entry.aon.id}`, award.level, 'granted', 0)
 
+    const dedications = slots.flatMap((slot) => {
+        const raw = state.choices[slot.key]
+        const entry = raw && 'id' in raw ? rules.get(raw.id) : undefined
+        return entry && isDedication(entry) ? [{ level: slot.level, names: archetypesOf(entry) }] : []
+    })
+    const archetypesAt = (at: number) => new Set([...(ctx.archetypes ?? []), ...dedications.flatMap((d) => d.level <= at ? d.names : [])].map((n) => n.toLowerCase()))
     const seen = new Map<string, string>()
     for (const slot of slots) {
         if (slot.level > level) continue
@@ -595,7 +603,7 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
         if ((entry.level ?? 0) > cap) {
             warnings.push({ code: 'LEVEL_TOO_LOW', level: 'warn', ref: slot.key, message: tr(`${entry.name} é de nível ${entry.level}, acima do limite do slot (${cap}).`, `${entry.name} is level ${entry.level}, above the slot limit (${cap}).`) })
         }
-        if (!fitsSlot(entry, slot.kind, { className: ctx.className, ancestryTraits: ctx.ancestryTraits }) || !fitsSlotTraits(entry, slot)) {
+        if (!fitsSlot(entry, slot.kind, { className: ctx.className, ancestryTraits: ctx.ancestryTraits, archetypes: archetypesAt(slot.level) }) || !fitsSlotTraits(entry, slot)) {
             warnings.push({ code: 'WRONG_SLOT', level: 'warn', ref: slot.key, message: isDailySlot(slot.key)
                 ? tr(`${entry.name} não é talento de Fighter e não cabe em ${slot.label}.`, `${entry.name} is not a fighter feat and doesn't fit ${slot.label}.`)
                 : tr(`${entry.name} não é ${slot.label.toLowerCase()}.`, `${entry.name} is not a ${slot.label.toLowerCase()}.`) })

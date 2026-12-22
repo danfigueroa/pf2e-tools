@@ -14,6 +14,7 @@ import { featKindLabel, type FeatSlot } from './slots'
 import { GRADE_LABEL, propertyRuneSlots, REINFORCING_NAME } from './equipment'
 import { BLESSED_HARDNESS } from './champion'
 import { featOptions } from './featureChoices'
+import { isWardenSpell } from './focusChoices'
 import { customLabel, withCustom } from './custom'
 
 const ATTR_LABEL: Record<AttributeKey, string> = { str: 'Str', dex: 'Dex', con: 'Con', int: 'Int', wis: 'Wis', cha: 'Cha' }
@@ -278,10 +279,14 @@ export function exportBuild(state: BuildState, compiled: Compiled, ctx: ExportCo
     const psychic = className === 'Psychic' ? undefined : compiled.casters.find((c) => c.key === 'archetype:psychic')
     const isPsi = (s: { traits?: string[] }) => !!psychic && !(s.traits ?? []).some((t) => t === 'Focus' || t === 'Hex')
     const group = (attr: AttributeKey, rank: number, cantrips: string[], spells: string[]) => ({ abilityBonus: mod[attr], proficiency: rank * 2, itemBonus: 0, focusCantrips: cantrips, focusSpells: spells })
+    // Magia de warden pela Ranger Dedication (Player Core pg. 220): primal, Sabedoria, treinada, qualquer que seja a classe.
+    const isWarden = (s: { id: string }) => className !== 'Ranger' && isWardenSpell(s.id)
+    const wardenSpells = compiled.focus.spells.filter(isWarden).map((s) => s.name)
+    const ownSpells = compiled.focus.spells.filter((s) => !isWarden(s)).map((s) => s.name)
     const ownCantrips = compiled.focus.cantrips.filter((s) => !isPsi(s)).map((s) => s.name)
     const psiCantrips = compiled.focus.cantrips.filter(isPsi).map((s) => s.name)
-    let focus: Record<string, Record<string, ReturnType<typeof group>>> | undefined = focusTradition && (compiled.focus.spells.length || ownCantrips.length)
-        ? { [focusTradition]: { [focusAttr]: group(focusAttr, focusRank, ownCantrips, compiled.focus.spells.map((s) => s.name)) } }
+    let focus: Record<string, Record<string, ReturnType<typeof group>>> | undefined = focusTradition && (ownSpells.length || ownCantrips.length)
+        ? { [focusTradition]: { [focusAttr]: group(focusAttr, focusRank, ownCantrips, ownSpells) } }
         : undefined
     if (psychic && psiCantrips.length) {
         const attr = psychic.attribute ?? 'cha'
@@ -289,6 +294,12 @@ export function exportBuild(state: BuildState, compiled: Compiled, ctx: ExportCo
         focus = { ...focus, occult: { ...focus?.occult, [attr]: same
             ? { ...same, proficiency: Math.max(same.proficiency, psychic.rank * 2), focusCantrips: [...same.focusCantrips, ...psiCantrips] }
             : group(attr, psychic.rank, psiCantrips, []) } }
+    }
+    if (wardenSpells.length) {
+        const same = focus?.primal?.wis
+        const rank = Math.max(1, pr.spell, ...compiled.casters.map((c) => c.rank))
+        focus = { ...focus, primal: { ...focus?.primal, wis: same ? { ...same, focusSpells: [...same.focusSpells, ...wardenSpells] } : group('wis', rank, [], wardenSpells) } }
+        proficiencies.castingPrimal = Math.max(proficiencies.castingPrimal, rank * 2)
     }
     // Magias de foco de classe sem conjuração (warden spells do Ranger, Player Core pg. 152): o rank de magia da classe
     // também é o da tradição delas.

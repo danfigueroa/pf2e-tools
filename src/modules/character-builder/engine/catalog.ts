@@ -104,6 +104,8 @@ export function needsOf(state: BuildState, core: CoreLists, mesaRules: MesaRules
     for (const choice of Object.values(state.choices)) {
         if ('qualifier' in choice && choice.qualifier?.startsWith('archetype:')) archetypes.add(choice.qualifier.slice(10))
     }
+    // A subclasse que faz o arquétipo de classe traz a lista dele: a Vindicator tem Domain Initiate já no 1º nível.
+    for (const id of chosenSubclasses(state.choices, cls?.name)) if (SUBCLASS_DEDICATIONS[id]) archetypes.add(SUBCLASS_DEDICATIONS[id].archetype)
     // Tradições: a da classe (uma) ou a escolhida pela subclasse, mais as dos outros conjuradores.
     const list = cls?.class?.casting?.traditions ?? []
     const chosen = state.choices['spell-tradition']
