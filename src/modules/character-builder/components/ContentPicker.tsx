@@ -1,3 +1,4 @@
+import { SpellPortrait } from '../../character-viewer/components/SpellPortrait';
 import { ChapterIcon } from './Chapter';
 import { pressSx } from './uiTokens';
 import { lazy, Suspense, useContext, useEffect, useMemo, useRef, useState } from 'react';
@@ -278,7 +279,10 @@ export function ContentPicker({ open, title, subtitle, entries, value, onPick, o
           ...(sel && { bgcolor: tint.green, outline: `2px solid ${greenInk.mid}`, outlineOffset: '-2px' }),
           ...(note?.(e) && { opacity: 0.72 }),
         }}>
-        <Box component="span" sx={{ pt: '3px' }}>{e.actions ? <ActionGlyph actions={e.actions} /> : emblem(e)}</Box>
+        <Box component="span" sx={{ display: 'grid', justifyItems: 'center', gap: 0.5, pt: '3px' }}>
+          {spellColumns && <SpellPortrait name={e.name} size={40} />}
+          {e.actions ? <ActionGlyph actions={e.actions} /> : !spellColumns && emblem(e)}
+        </Box>
         <Box component="span" sx={{ display: 'flex', flexDirection: 'column', gap: '3px', minWidth: 0 }}>
           <Box component="span" sx={{ fontWeight: 600, fontSize: 15, color: el && el.result !== 'ok' ? ink.secondary : ink.primary, overflowWrap: 'anywhere' }}>{entryName(e)}</Box>
           {meta && <Box component="span" sx={{ fontSize: 13, color: ink.secondary }}>{meta}</Box>}
@@ -331,7 +335,7 @@ export function ContentPicker({ open, title, subtitle, entries, value, onPick, o
         <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.75 }}>
           <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 0.75 }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
-              {emblem(e)}
+              {spellColumns ? <SpellPortrait name={e.name} size={56} /> : emblem(e)}
               <Box component="h3" sx={{ m: 0, flex: 1, font: `700 24px/1.1 ${displayFont}`, fontSize: { md: 30 }, overflowWrap: 'anywhere' }}>{entryName(e)}</Box>
               {e.actions && <ActionGlyph actions={e.actions} size={16} />}
             </Box>

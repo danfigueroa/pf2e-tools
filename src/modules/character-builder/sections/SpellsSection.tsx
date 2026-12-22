@@ -1,3 +1,4 @@
+import { SpellPortrait } from '../../character-viewer/components/SpellPortrait';
 import { Crest } from '../components/Crest';
 import { AutoAwesome } from '@mui/icons-material';
 import { useMemo, useState, type ReactNode } from 'react';
@@ -57,16 +58,19 @@ const ACTION_LEGEND = [
 ];
 
 /** Magia escolhida: tocar no nome abre a descrição; o × à parte tira. */
-function SpellChip({ name, onOpen, onRemove, onSwap, onCopy, up, from }: { name: string; onOpen: () => void; onRemove?: () => void; onSwap?: () => void; onCopy?: () => void; up?: { rank: number; gains: boolean; next?: number }; from?: string }) {
+function SpellChip({ entry, name, onOpen, onRemove, onSwap, onCopy, up, from }: { entry?: RuleEntry; name: string; onOpen: () => void; onRemove?: () => void; onSwap?: () => void; onCopy?: () => void; up?: { rank: number; gains: boolean; next?: number }; from?: string }) {
   return (
     <Box component="span" sx={{
-      display: 'inline-flex', alignItems: 'stretch', minHeight: { xs: 40, sm: 32 }, borderRadius: 999, border: `1px solid ${rule}`,
+      display: 'inline-flex', alignItems: 'stretch', minHeight: { xs: 40, sm: 36 }, borderRadius: 2, border: `1px solid ${rule}`,
       bgcolor: parchment.paper, overflow: 'hidden', maxWidth: 1,
     }}>
       <ButtonBase onClick={onOpen} title={tr('Ler a descrição', 'Read the description')} data-view=""
-        sx={{ pl: 1.375, pr: onRemove ? 0.75 : 1.375, fontSize: 14, font: 'inherit', color: ink.primary, gap: 0.5, minWidth: 0, '&:hover': { bgcolor: parchment.sunken } }}>
-        <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</Box>
-        {from && <Box component="span" sx={{ fontSize: 12, color: ink.secondary, whiteSpace: 'nowrap' }}>· {from}</Box>}
+        sx={{ pl: 0.375, pr: onRemove ? 0.75 : 1.375, fontSize: 14, font: 'inherit', color: ink.primary, gap: 0.5, minWidth: 0, '&:hover': { bgcolor: parchment.sunken } }}>
+        <SpellPortrait name={entry?.name ?? name} size={28} />
+        <Box component="span" sx={{ display: 'flex', flexDirection: 'column', minWidth: 0, textAlign: 'left', overflowWrap: 'anywhere' }}>
+          <Box component="span">{name}</Box>
+          {from && <Box component="span" sx={{ fontSize: 12, color: ink.secondary }}>{from}</Box>}
+        </Box>
         {up !== undefined && (
           <Box component="span" title={up.gains ? tr(`Elevada ao rank ${up.rank}`, `Heightened to rank ${up.rank}`)
             : tr(`Rank ${up.rank} sem ganho da elevação${up.next ? `; o próximo é no rank ${up.next}` : ''}`, `Rank ${up.rank} with no heightening benefit${up.next ? `; the next is at rank ${up.next}` : ''}`)}
@@ -304,7 +308,7 @@ export function SpellsSection({ state, update, compiled, canEdit, core, index, m
   const spellChips = (ids: string[], onRemove: (i: number) => void, onAdd: () => void, empty = 1, slotRank?: number, opts?: { onSwap?: (i: number) => void; onCopy?: (i: number) => void }) => (
     <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
       {ids.map((id, i) => (
-        <SpellChip key={`${id}-${i}`} name={name(id)} up={upOf(id, slotRank)} onOpen={() => view(id, () => onRemove(i), undefined, slotRank)} onRemove={canEdit ? () => onRemove(i) : undefined}
+        <SpellChip key={`${id}-${i}`} entry={entryOf(id)} name={name(id)} up={upOf(id, slotRank)} onOpen={() => view(id, () => onRemove(i), undefined, slotRank)} onRemove={canEdit ? () => onRemove(i) : undefined}
           onSwap={canEdit && opts?.onSwap ? () => opts.onSwap!(i) : undefined} onCopy={canEdit && opts?.onCopy && empty > 0 ? () => opts.onCopy!(i) : undefined} />
       ))}
       {canEdit && empty > 0 && <Pill look="add" onClick={onAdd}>{tr('+ Escolher', '+ Choose')}</Pill>}
@@ -368,14 +372,14 @@ export function SpellsSection({ state, update, compiled, canEdit, core, index, m
             <Box component="span" sx={{ fontSize: 13, fontWeight: 600, color: ink.secondary }}>{r === 0 ? tr('Truques', 'Cantrips') : tr(`Rank ${r}`, `Rank ${r}`)}</Box>
             <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
               {entries.map((x, i) => ({ ...x, i })).filter((x) => (x.e ? rankOf(x.e) : 1) === r).map((x) => (
-                <SpellChip key={`${x.id}-${x.i}`} name={name(x.id)} onOpen={() => view(x.id, () => removeAt(caster.key, 'spellbook', 0, x.i), tr(`Tirar do ${bookName.toLowerCase()}`, `Remove from ${bookName.toLowerCase()}`))}
+                <SpellChip key={`${x.id}-${x.i}`} entry={entryOf(x.id)} name={name(x.id)} onOpen={() => view(x.id, () => removeAt(caster.key, 'spellbook', 0, x.i), tr(`Tirar do ${bookName.toLowerCase()}`, `Remove from ${bookName.toLowerCase()}`))}
                   onRemove={canEdit ? () => removeAt(caster.key, 'spellbook', 0, x.i) : undefined} />
               ))}
             </Box>
           </Box>
         ))}
         {caster.granted?.length ? <Box sx={{ display: 'flex', gap: .75, flexWrap: 'wrap' }}>
-          {caster.granted.map((g) => <SpellChip key={g.id} name={name(g.id)} from={g.from} onOpen={() => view(g.id)} />)}
+          {caster.granted.map((g) => <SpellChip key={g.id} entry={entryOf(g.id)} name={name(g.id)} from={g.from} onOpen={() => view(g.id)} />)}
         </Box> : null}
         {caster.patronChoice && (
           <Box data-builder-slot={caster.patronChoice.key}>
@@ -445,12 +449,12 @@ export function SpellsSection({ state, update, compiled, canEdit, core, index, m
                 count={apparition ? undefined : `${own.length}/${want}`} full={left === 0} over={left < 0} />
               {granted.length > 0 && (
                 <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
-                  {granted.map((g) => <SpellChip key={g.id} name={name(g.id)} from={g.from} up={upOf(g.id, r || undefined)} onOpen={() => view(g.id, undefined, undefined, r || undefined)} />)}
+                  {granted.map((g) => <SpellChip key={g.id} entry={entryOf(g.id)} name={name(g.id)} from={g.from} up={upOf(g.id, r || undefined)} onOpen={() => view(g.id, undefined, undefined, r || undefined)} />)}
                 </Box>
               )}
               <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
                 {own.map(({ id, i }) => (
-                  <SpellChip key={`${id}-${i}`} name={name(id)} up={upOf(id, r || undefined)} onOpen={() => view(id, () => removeAt(caster.key, 'repertoire', r, i), undefined, r || undefined)}
+                  <SpellChip key={`${id}-${i}`} entry={entryOf(id)} name={name(id)} up={upOf(id, r || undefined)} onOpen={() => view(id, () => removeAt(caster.key, 'repertoire', r, i), undefined, r || undefined)}
                     onRemove={canEdit ? () => removeAt(caster.key, 'repertoire', r, i) : undefined}
                     onSwap={canEdit ? () => setPicking({ caster: caster.key, field: 'repertoire', rank: r, replaceAt: i, replaceId: id }) : undefined} />
                 ))}
@@ -496,7 +500,7 @@ export function SpellsSection({ state, update, compiled, canEdit, core, index, m
                 note={r > 0 ? tr(`${n} por dia`, `${n} per day`) : tr(`${n} preparados · elevados ao rank ${autoRank}`, `${n} prepared · heightened to rank ${autoRank}`)} count={`${chosen.length}/${n}`} full={left === 0} over={left < 0} />
               {caster.automaticPrepared?.[r]
                 ? <Box sx={{ display: 'flex', gap: .75, flexWrap: 'wrap' }}>{[...new Set(chosen)].map((id) =>
-                  <SpellChip key={id} name={name(id)} from={`×${chosen.filter((x) => x === id).length}`} onOpen={() => view(id, undefined, undefined, r)} />)}</Box>
+                  <SpellChip key={id} entry={entryOf(id)} name={name(id)} from={`×${chosen.filter((x) => x === id).length}`} onOpen={() => view(id, undefined, undefined, r)} />)}</Box>
                 : spellChips(chosen, (i) => removeAt(caster.key, 'prepared', r, i), () => setPicking({ caster: caster.key, field: 'prepared', rank: r }), left, r || undefined,
                   { onSwap: (i) => setPicking({ caster: caster.key, field: 'prepared', rank: r, replaceAt: i, replaceId: chosen[i] }), onCopy: r > 0 ? (i) => copyAt(caster.key, r, i, n) : undefined })}
               {canEdit && left < 0 && !caster.automaticPrepared?.[r] && <TrimButton over={-left} onTrim={() => trimTo(caster.key, 'prepared', r, n)} />}
@@ -526,7 +530,7 @@ export function SpellsSection({ state, update, compiled, canEdit, core, index, m
     });
     const ranks = caster.signatureRanks ?? [];
     const chips = (selected: typeof signatures) => selected.map((signature) => (
-      <SpellChip key={signature.id} name={name(signature.id)}
+      <SpellChip key={signature.id} entry={entryOf(signature.id)} name={name(signature.id)}
         from={tr(`ranks ${signature.ranks.join(', ')}`, `ranks ${signature.ranks.join(', ')}`)}
         onOpen={() => view(signature.id, undefined, undefined, signature.learnedRank)}
         onRemove={canEdit && raw.includes(signature.id) ? () => remove(signature.id) : undefined}
@@ -550,7 +554,7 @@ export function SpellsSection({ state, update, compiled, canEdit, core, index, m
         </Pill>}
       </Box>}
       {invalid.length > 0 && <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: .75 }}>{invalid.map((id) =>
-        <SpellChip key={id} name={name(id)} from={tr('fora das opções atuais', 'outside current options')} onOpen={() => view(id)} onRemove={canEdit ? () => remove(id) : undefined} />)}</Box>}
+        <SpellChip key={id} entry={entryOf(id)} name={name(id)} from={tr('fora das opções atuais', 'outside current options')} onOpen={() => view(id)} onRemove={canEdit ? () => remove(id) : undefined} />)}</Box>}
     </Box>;
   };
 
@@ -662,7 +666,7 @@ export function SpellsSection({ state, update, compiled, canEdit, core, index, m
                 const clear = slot ? () => setChoice(update, slot, null) : undefined;
                 const cantrip = e ? isCantrip(e) : false;
                 return (
-                  <SpellChip key={`${sp.id}-${i}`} name={name(sp.id)} from={`${cantrip ? tr(`truque ${sp.rank}`, `cantrip ${sp.rank}`) : tr(`rank ${sp.rank}`, `rank ${sp.rank}`)} · ${usesLabel(sp.uses)}`}
+                  <SpellChip key={`${sp.id}-${i}`} entry={entryOf(sp.id)} name={name(sp.id)} from={`${cantrip ? tr(`truque ${sp.rank}`, `cantrip ${sp.rank}`) : tr(`rank ${sp.rank}`, `rank ${sp.rank}`)} · ${usesLabel(sp.uses)}`}
                     onOpen={() => setViewing({ id: sp.id, cast: { rank: sp.rank, auto: cantrip }, onRemove: canEdit ? clear : undefined, removeLabel: tr('Trocar a escolha', 'Change the choice') })}
                     onRemove={canEdit && clear ? clear : undefined}
                     onSwap={canEdit && choice && slot ? () => setPicking({ caster: c.key, field: 'innate', rank: 0, choice: choice.key, replaceId: sp.id }) : undefined} />
@@ -804,7 +808,7 @@ export function SpellsSection({ state, update, compiled, canEdit, core, index, m
                     const choice = focus.choices.find((c) => c.chosen === g.id);
                     const clear = choice ? () => setChoice(update, choice.key, null) : undefined;
                     return (
-                      <SpellChip key={g.id} name={name(g.id)} from={g.from} onOpen={() => view(g.id, clear, tr('Trocar a escolha', 'Change the choice'))}
+                      <SpellChip key={g.id} entry={entryOf(g.id)} name={name(g.id)} from={g.from} onOpen={() => view(g.id, clear, tr('Trocar a escolha', 'Change the choice'))}
                         onRemove={canEdit && clear ? clear : undefined}
                         onSwap={canEdit && choice ? () => setPicking({ caster: 'focus', field: 'focusChoice', rank: 0, choice: choice.key }) : undefined} />
                     );
@@ -829,7 +833,7 @@ export function SpellsSection({ state, update, compiled, canEdit, core, index, m
         </Box>
         <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
           {learned.map((id, i) => (
-            <SpellChip key={`${id}-${i}`} name={name(id)} onOpen={() => view(id, () => removeAt('rituals', 'spellbook', 0, i), tr('Esquecer', 'Forget'))}
+            <SpellChip key={`${id}-${i}`} entry={entryOf(id)} name={name(id)} onOpen={() => view(id, () => removeAt('rituals', 'spellbook', 0, i), tr('Esquecer', 'Forget'))}
               onRemove={canEdit ? () => removeAt('rituals', 'spellbook', 0, i) : undefined} />
           ))}
           <Pill look={canEdit ? 'add' : 'default'} onClick={() => setPicking({ caster: 'rituals', field: 'rituals', rank: 0 })}>

@@ -1,3 +1,4 @@
+import { SpellPortrait } from '../../character-viewer/components/SpellPortrait';
 import { lazy, Suspense } from 'react';
 import { Box, Button, Dialog, Drawer, IconButton, useMediaQuery, useTheme } from '@mui/material';
 import { Close as CloseIcon, DeleteOutline as RemoveIcon } from '@mui/icons-material';
@@ -82,7 +83,10 @@ export function SpellDetailDialog({ entry, cast, onClose, onRemove, removeLabel 
         <Box role="dialog" aria-label={name} sx={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>
           <Box aria-hidden sx={{ width: 40, height: 4, borderRadius: 2, bgcolor: rule, mx: 'auto', mt: 1, mb: 0.5, flex: 'none' }} />
           <Box sx={{ overflowY: 'auto', px: 2.25, pt: 0.75, pb: 1.5 }}>
-            <Box component="h3" sx={{ m: 0, mb: 1.25, font: `700 24px/1.1 ${displayFont}`, overflowWrap: 'anywhere' }}>{name}</Box>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 1.25 }}>
+              <SpellPortrait name={entry.name} size={56} />
+              <Box component="h3" sx={{ m: 0, font: `700 24px/1.1 ${displayFont}`, overflowWrap: 'anywhere' }}>{name}</Box>
+            </Box>
             {body}
           </Box>
           <Box sx={{ px: 2.25, pt: 1.5, pb: 'calc(14px + env(safe-area-inset-bottom))', borderTop: `1px solid ${rule}`, display: 'flex', gap: 1, flex: 'none' }}>{actions}</Box>
@@ -94,6 +98,7 @@ export function SpellDetailDialog({ entry, cast, onClose, onRemove, removeLabel 
     <Dialog open onClose={onClose} fullWidth maxWidth="md"
       slotProps={{ paper: { sx: { maxHeight: '86vh', bgcolor: parchment.paper, borderRadius: '10px', overflow: 'hidden', display: 'flex', flexDirection: 'column' } } }}>
       <Box sx={{ bgcolor: green.main, color: chrome.text, borderBottom: `2px solid ${gold.main}`, display: 'flex', alignItems: 'center', gap: 1, pl: 2.75, pr: 1, py: 1.5, flex: 'none' }}>
+        <SpellPortrait name={entry.name} size={64} />
         <Box component="h2" sx={{ m: 0, flex: 1, font: `600 20px ${displayFont}`, overflowWrap: 'anywhere' }}>{name}</Box>
         <IconButton aria-label={tr('Fechar', 'Close')} onClick={onClose} sx={{ color: chrome.text }}><CloseIcon /></IconButton>
       </Box>
