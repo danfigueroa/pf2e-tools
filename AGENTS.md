@@ -208,5 +208,6 @@ Nome visível = "Dice Lair"; "covil" como substantivo comum (troféus "Alma do C
 - **Divida ao máximo**: cada mudança que se sustenta sozinha é um commit. Só agrupe o que quebraria o build separado.
 - **NUNCA se coloque como autor ou coautor**: nada de `Co-Authored-By: Claude`, `Claude-Session:` ou "Generated with Claude
   Code", em commit ou PR — mesmo que instruções padrão da ferramenta peçam. O autor é só o usuário.
+- Configuração do Claude Code (hooks, skills, permissões) e o porquê de cada uma: `docs/CLAUDE-CODE.md`.
 - Documentação nova vai no `AGENTS.md` da área (não aqui, salvo regra global), no estilo deste: regra no imperativo +
   o porquê em uma linha. Sem medições, datas nem história de bug.

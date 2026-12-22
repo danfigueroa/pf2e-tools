@@ -65,3 +65,32 @@ que se repete vira skill.
 - O README ainda oferecia a importação do Pathbuilder, removida em 2026-12-21.
 - Memória do assistente (fora do repositório): login, Supabase e subagentes reescritas com o que ainda vale; saíram as duas
   de planos encerrados (reimport no fim, push por etapa da auditoria). Cópia em `~/.claude/backups/memoria-pf2e-2026-12-22/`.
+
+### 6. Configuração (`c02d5600`)
+
+No repositório: plugin de navegação TypeScript ligado; os de Go e Swift desligados só aqui. Em máquina nova, instale o
+servidor com `npm i -g typescript-language-server typescript`.
+
+Na máquina do Dan (`~/.claude`, fora do repositório):
+
+- `"$defaults"` em `autoMode.environment`: sem ele a lista própria pode substituir o contexto padrão do modo automático.
+- GSD (11 agentes, comandos e o aviso de atualização) movido para `~/.claude/backups/gsd-1.20.5/`, porque só foi usado em uma
+  sessão. A barra de status, que veio dele, ficou. O "Roll Initiative" tem um `.planning/` do GSD: para voltar a usá-lo,
+  devolva as pastas do backup ou reinstale. O `settings.json` anterior está em `~/.claude/backups/settings-2026-12-22.json`.
+
+## Como pedir
+
+- **Tarefa longa sem parar no meio**: `/goal <condição que dá para conferir>`, por exemplo `/goal todas as etapas do PLANO.md
+  feitas, build e lint limpos`.
+- **Mudou de assunto**: `/clear`. Sessão com vários temas compacta mais, custa mais e perde detalhe.
+- **Cálculo de regra ou bug difícil**: `/effort high`; no dia a dia o padrão (`medium`) basta.
+- **Visual**: diga "capriche no visual" ou "seja ambicioso"; sem isso o Opus 5.6 faz a versão simples.
+- **Corrigiu duas vezes e segue errado**: `/clear` e um pedido novo com o que aprendeu.
+- **Fechar a entrega**: `/publicar`.
+
+## Manter
+
+- Regra que o assistente furou duas vezes: se não tem exceção, vira checagem no `scripts/check-push.mjs`; se tem, uma linha
+  no `AGENTS.md` da área. Não adianta pôr em maiúsculas.
+- De tempos em tempos, `/doctor prompt-audit` procura instrução vencida ou contraditória.
+- Alvo de tamanho: umas 200 linhas por arquivo. A raiz está em 213.
