@@ -163,8 +163,12 @@ export function CompanionsSection({ state, update, canEdit, mesaRules, entries, 
                 {tr('Origem removida. As escolhas ficam guardadas até recuperar a origem.', 'Source removed. Your choices are saved until the source returns.')}
               </Typography>}
               {special && <Typography variant="body2">
-                {(active?.type ?? c.type) && <b>{name(active?.type ?? c.type)} </b>}
-                {c.kind === 'eidolon' ? tr('Compartilha PV, ações e penalidade por ataques múltiplos. Use Manifestar Eidolon, Agir Juntos e Compartilhar Sentidos.', 'Shares HP, actions, and multiple attack penalty. Use Manifest Eidolon, Act Together, and Share Senses.')
+                {/* A lista desta aba não traz as opções de classe: o tipo do eidolon é o nome da origem. */}
+                {(active?.type ?? c.type) && <b>{(c.kind === 'eidolon' && requirement?.origins[0]?.name) || name(active?.type ?? c.type)} </b>}
+                {c.kind === 'eidolon' && requirement && !requirement.origins.some((o) => o.ref.startsWith('class-choice:'))
+                  // Summoner Dedication (Impossible Magic pg. 91): sem Act Together nem ação tandem.
+                  ? tr('Compartilha PV, ações e penalidade por ataques múltiplos. Use Manifestar Eidolon; a dedicação não dá Agir Juntos nem ações em tandem.', 'Shares HP, actions, and multiple attack penalty. Use Manifest Eidolon; the dedication grants neither Act Together nor tandem actions.')
+                  : c.kind === 'eidolon' ? tr('Compartilha PV, ações e penalidade por ataques múltiplos. Use Manifestar Eidolon, Agir Juntos e Compartilhar Sentidos.', 'Shares HP, actions, and multiple attack penalty. Use Manifest Eidolon, Act Together, and Share Senses.')
                   : c.kind === 'construct' ? tr('Lacaio com PV próprios. Comande o construto para que ele aja.', 'A minion with its own HP. Command the construct to let it act.') : null}
               </Typography>}
               {active && requirement?.activeKey === c.key && requirement.special?.options.map((option) => {
