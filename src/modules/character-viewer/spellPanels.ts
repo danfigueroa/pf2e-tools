@@ -17,6 +17,8 @@ export const panels: string[][] = [
     ["Coral Scourge","Cozy Cabin","Crashing Wave","Croak Voice","Cup of Dust","Curse of Lost Time","Day's Weight","Deep Sight","Disruptive Transfer","Distracting Chatter","Dive and Breach","Dividing Trench","Eagle's Cry","Earthbind","Echo Jump","Elemental Absorption","Elemental Annihilation Wave","Enthrall","Excise Lexicon","Familiar's Call","Familiar’s Face","Far Reach","Feet to Fins","Firework Blast","Garden of Stone"],
     ["Gasping Marsh","Ghost Rush","Ghostly Weapon","Glass Sand","Gleaming Pet","Gravity Wave","Gravity Well","Heatvision","Horde of Underlings","Hypnotize","Ibex's Harvest","Inertia Lock","Insect Form","Instant Parade","Invent Code","Iron Rain","Lashing Rope","Levitate","Lightning Lasso","Locate","Lotus Walk","Magical Fetters","Magnetic Acceleration","Mind of Menace","Mind Reading"],
     ["Nothing Up My Sleeve","Noxious Metals","One with Stone","Oneiric Mire","Ooze Form","Organsight","Overload Connection","Overwhelming Memory","Paralyze","Perceive the Threads of Fate","Percussive Impact","Perseis's Precautions","Phantom Prison","Pillar of Water","Pyrotechnics","Radiant Globe","Rally Point","Rend Magic","Restraining Chains","Roaring Applause","Rouse Skeletons","Safe Passage","Sand Form","Scrying Ripples","Sea of Thought"],
+    ["Secret Page","Shadow Projectile","Shared Invisibility","Shift Blame","Shifting Sand","Shrink Item","Skyglass Prison","Sparkleskin","Speak with Magic","Spontaneous Cartography","Stinking Cloud","Tempest Cloak","Temporal Twin","Thief of Fortune","Time Jump","Time Pocket","Tiny Wings","Trade Items","Transcribe Conflict","Travel by Turtle","Tricks And Treats","Unseasonable Squall","Vampiric Feast","Veil of Privacy","Wall of Radiance"],
+    ["Wall of Shadow","Wall of Thorns","Wall of Virtue","Wall of Water","Wall of Wind","Warding Aggression","Weapon Tide","Web of Eyes","Widow's Bite","Wooden Double","Aerial Form","Airlift","Aromatic Lure","Bestial Curse","Bridge of Vines","Call the Blood","Channel Arrogance","Chromatic Armor","Chromatic Ray","Cloud Current","Clownish Curse","Compel True Name","Confusion","Coral Eruption","Countless Eyes"],
 ]
 
 export const aliases: Record<string, string> = {
@@ -67,6 +69,9 @@ export const aliases: Record<string, string> = {
     "Familiar's Face": "Familiar’s Face",
     "Hypnotic Pattern": "Hypnotize",
     "Meld into Stone": "One with Stone",
+    "Invisibility Sphere": "Shared Invisibility",
+    "Vampiric Touch": "Vampiric Feast",
+    "Nondetection": "Veil of Privacy",
     "Resilient Sphere": "Containment",
     "Phantasmal Killer": "Vision of Death",
     "Cone of Cold": "Howling Blizzard",
