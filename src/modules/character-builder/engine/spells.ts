@@ -351,6 +351,21 @@ function subclassTradition(entry: RuleEntry, state: BuildState, slot?: string): 
     return SUBCLASS_TRADITION[id]
 }
 
+/**
+ * Magias estudiosas do Magus: "Add any studious spell you gain to your spellbook if you don't know it already" (Impossible
+ * Magic pg. 9). Gecko Grip, Haste e Fly são de todos; as três seguintes são as do estudo (Impossible Magic pp. 13–14, Tian Xia
+ * Character Guide pg. 112, Rival Academies pg. 82). Os estudos do Secrets of Magic (1 a 5) seguem os do Remaster, como na conflux.
+ */
+const STUDIOUS_LEVELS = [7, 11, 13]
+const STUDIOUS_ALL = [1541, 1553, 1534]
+const STUDIOUS_SPELLS: Record<string, number[]> = {
+    'hybrid-study-7': [1756, 1753, 1026], 'hybrid-study-8': [2045, 2374, 1636], 'hybrid-study-9': [1756, 1443, 1732],
+    'hybrid-study-10': [1514, 1506, 1636], 'hybrid-study-11': [1455, 1544, 1724], 'hybrid-study-12': [1651, 2860, 1610],
+    'hybrid-study-13': [1717, 1753, 1732], 'hybrid-study-14': [1617, 1677, 1532], 'hybrid-study-15': [1455, 1997, 1732],
+    'hybrid-study-16': [1515, 1506, 2024],
+}
+for (const n of [1, 2, 3, 4, 5]) STUDIOUS_SPELLS[`hybrid-study-${n}`] = STUDIOUS_SPELLS[`hybrid-study-${n + 9}`]
+
 // AON Patron Themes: Player Core pp. 184–185, Howl of the Wild pp. 61–62,
 // Divine Mysteries, Dark Archive Remastered p. 159 e opções legadas compatíveis.
 const PATRON_SPELLS: Record<string, number[]> = {
@@ -537,6 +552,18 @@ export function compileCasters(state: BuildState, cls: RuleEntry | undefined, ct
     if (slug === 'necromancer') {
         granted.push({ id: 'spell:spell-1552', rank: 1, from: cls.name })
         if (book) book.spells = (book.spells ?? 1) - 1
+    }
+    if (slug === 'magus') {
+        // A que o jogador já escreveu no livro continua contando como escolha dele.
+        const own = new Set((state.spellcasting?.class?.spellbook ?? []).map((id) => ctx.spells?.(id)?.id ?? id))
+        const study = subclasses.find((e) => e.type === 'hybrid-study')
+        STUDIOUS_LEVELS.forEach((at, i) => {
+            if (ctx.level < at) return
+            for (const [n, from] of [[STUDIOUS_ALL[i], 'Studious Spells'], [STUDIOUS_SPELLS[study?.aon?.id ?? '']?.[i], study?.name]] as const) {
+                const id = `spell:spell-${n}`
+                if (n && from && !own.has(id)) granted.push({ id, rank: i + 2, from })
+            }
+        })
     }
     if (slug === 'cleric') {
         accessible.push(...deitySpells(ctx.deity?.deity?.clericSpells, ctx.spellByName, 'spells:class', warnings))

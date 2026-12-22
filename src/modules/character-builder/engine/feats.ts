@@ -112,7 +112,7 @@ const APPLIED: Record<string, RegExp> = {
     'feat:feat-6034': /^FlatModifier:(fortitude|will)/, // Peerless Form
     'feat:feat-6214': /^FlatModifier:land-speed/, // Monk Moves
     'feat:feat-6216': /^ActiveEffectLike:system\.saves/, // Perfection's Path
-    'feat:feat-6364': /damage-dice-faces/, 'feat:feat-9044': /damage-dice-faces/, // punho em d6 (FIST_D6)
+    'feat:feat-6364': /damage-dice-faces/, 'feat:feat-9044': /damage-dice-faces/, // punho em d6 (`D6_FIST`)
 }
 
 /** +3 PV por talento de classe do arquétipo que se tem (Fighter, Player Core pg. 219; Monk, Player Core 2 pg. 179). */
@@ -305,6 +305,8 @@ const FEAT_SUPPLEMENT: Record<string, NonNullable<RuleEntry['rules']>> = {
     'feat-6094': ANY_SKILL, 'feat-6096': ANY_SKILL,
     // Soulsight (Player Core pg. 105): "spiritsense as an imprecise sense with a range of 60 feet".
     'feat-4609': [{ key: 'Sense', selector: 'spiritsense', range: 60 }],
+    // Uncanny Awareness (Ancestry Guide pg. 93): "motion sense as an imprecise sense out to 30 feet".
+    'feat-2524': [{ key: 'Sense', selector: 'motion-sense', range: 30 }],
 }
 export function rulesOf(entry: RuleEntry, level: number): NonNullable<RuleEntry['rules']> {
     if (entry.aon?.id === SWASHBUCKLER_DEDICATION) return withRascal(entry.rules ?? [])
@@ -344,6 +346,10 @@ const FEAT_NOTES: Record<string, string> = {
         'the precise strike damage (1 precision with panache; 1d6 on a finisher) is not added to your Strikes; add it in play (Player Core 2 pg. 182).'),
     'feat:feat-4654': tr('a armadura de 2 de Volume ou mais conta como 1 a menos; o total do Equipamento não desconta (Player Core pg. 116).',
         'armor of 2 Bulk or higher counts as 1 Bulk lighter; the Equipment total does not subtract it (Player Core pg. 116).'),
+    'feat:feat-9070': tr('escolha uma magia do seu livro que sirva para o Spellstrike, até o maior rank dos seus espaços, e anote-a: o Criador não a pede (Impossible Magic pg. 22).',
+        'choose a spell in your spellbook that you could use with Spellstrike, up to your highest-rank slot, and note it: the Builder doesn\'t ask for it (Impossible Magic pg. 22).'),
+    'feat:feat-9083': tr('escolha três entre False Vitality, Fleet Step, Invisibility, Mountain Resilience, Resist Energy e See the Unseen e anote-as; o talento de novo dá as outras três (Impossible Magic pg. 24).',
+        'choose three of False Vitality, Fleet Step, Invisibility, Mountain Resilience, Resist Energy, and See the Unseen and note them; taking the feat again adds the other three (Impossible Magic pg. 24).'),
 }
 
 export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesIndex, ctx: {
@@ -534,7 +540,10 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
                 continue
             }
             if (rule.key === 'GrantItem' && typeof rule.uuid === 'string' && depth < 2) {
-                if (grantedActionName(rule)?.toLowerCase() === 'hunt prey') hasHuntPrey = true
+                const action = grantedActionName(rule)?.toLowerCase()
+                if (action === 'hunt prey') hasHuntPrey = true
+                // Spellstriker (Impossible Magic pg. 88): "You gain the magus's Spellstrike activity", que os talentos dele pedem.
+                if (action === 'spellstrike') has.add(action)
                 // O Foundry concede automaticamente a dedicação de Bloodrager pelo instinto.
                 // Na mesa ela consome o talento de classe do nível 2 (War of Immortals pg. 60).
                 if (entry.id === CLASS_ARCHETYPES[BLOODRAGER].subclass && rule.flag === 'bloodragerDedication') continue

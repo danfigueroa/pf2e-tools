@@ -15,9 +15,6 @@ export const PERFECTIONS_PATH = 'feat:feat-6216'
  * treinado), as magias de qi são ocultas, e o Qi Spells que ela concede já vem com a Inner Upheaval (Ki Strike), sem escolha.
  */
 export const STUDENT_OF_PERFECTION = 'feat:feat-900'
-/** Talentos que põem o punho em d6: Martial Artist Dedication (Player Core 2 pg. 206) e Arcane Fists (Impossible Magic pg. 16). */
-export const FIST_D6 = new Set(['feat:feat-6364', 'feat:feat-9044'])
-
 /**
  * Advanced Monastic Weaponry (pg. 121) trata as armas avançadas de monge como marciais de monge, que pelo Monastic Weaponry
  * seguem o ataque desarmado. O catálogo as compara às marciais comuns, em que o Monk é destreinado.

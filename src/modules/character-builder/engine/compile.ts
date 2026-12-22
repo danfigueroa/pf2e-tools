@@ -38,7 +38,7 @@ import { armorTraining } from './armorTraining'
 import { BLESSED_SHIELD_LEVELS, FEAT_NOTES } from './champion'
 import { effectMessage, orphanMessage, silentEffect } from './warnText'
 import { grantInventoryKey, itemMatches, itemSlug, weaponFits } from './itemPredicate'
-import { FIST_D6, incredibleMovement, MONK_MOVES, PERFECTIONS_PATH, stanceNote, STUDENT_OF_PERFECTION, weaponRules } from './monk'
+import { incredibleMovement, MONK_MOVES, PERFECTIONS_PATH, stanceNote, STUDENT_OF_PERFECTION, weaponRules } from './monk'
 import { DIVINE_ACCESS, DIVINE_ACCESS_SPELLS, divineAccessChoices, elementSlots, FEATURE_EFFECTS, featureChoices as featureChoicesOf, featureFeatSlots } from './featureChoices'
 import { MYSTERY_DOMAINS } from './domainSpells.gen'
 import { schoolBranchFocus, withSchoolBranch, wizardNotes } from './arcaneSchool'
@@ -176,6 +176,14 @@ const UNCALCULATED_VARIANTS: [VariantKey, string, string][] = [
  */
 const snareFormulas = (has: ReadonlySet<string>, crafting: Rank) => (has.has('snare crafting') ? 4 : 0) + (has.has('snare specialist') ? 3 * Math.max(0, crafting - 1) : 0)
 
+/**
+ * Quem deixa o punho em 1d6, como a característica Powerful Fist: Monk Dedication (Player Core 2 pg. 179), Arcane Fists (Impossible
+ * Magic pg. 16), Martial Artist (Player Core 2 pg. 206), Spirit Warrior (Tian Xia Character Guide pg. 92), Mummy e Hand of the Lich
+ * (Book of the Dead pp. 51–52), Ferrousoul (Rage of Elements pg. 52), Warrior Automaton (Guns & Gears pg. 36) e Warrior Jotunborn
+ * (Battlecry! pg. 12). Iron Fists e Zombie Dedication só tiram o não letal.
+ */
+const D6_FIST = new Set(['monk dedication', 'arcane fists', 'martial artist dedication', 'spirit warrior dedication', 'mummy dedication',
+    'hand of the lich', 'ferrousoul', 'warrior automaton', 'warrior jotunborn'])
 const BARDIC_LORE = new Set(['feat:feat-4573', 'feat:feat-179'])
 
 /**
@@ -1124,8 +1132,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
     const strikeFeatures = [
         ...(c?.features ?? []).filter((f) => f.level <= level).map((f) => f.name.toLowerCase()),
         ...classChoices.filter((x) => x.chosen && x.level <= level).map((x) => (rules.get(x.chosen)?.name ?? '').toLowerCase()),
-        // Monk Dedication concede a característica Powerful Fist (Player Core 2 pg. 179).
-        ...(feats.taken.some((t) => t.level <= level && (/^monk dedication$/i.test(t.entry.name) || FIST_D6.has(t.entry.id))) ? ['powerful fist'] : []),
+        ...(feats.taken.some((t) => t.level <= level && !t.limited && D6_FIST.has(t.entry.name.toLowerCase())) ? ['powerful fist'] : []),
         ...(feats.taken.some((t) => t.level <= level && t.entry.aon?.id === 'feat-5094') ? ['sneak attacker'] : []),
     ]
     if (Object.keys(weaponRanks).length) proficiency.weapons = { ...weaponRanks }

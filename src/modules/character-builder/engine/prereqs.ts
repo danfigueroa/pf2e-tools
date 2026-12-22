@@ -96,6 +96,9 @@ const ORDER_ALSO: Record<string, string[]> = { cultivation: ['leaf'], spore: ['l
 export const orderNames = (name: string): string[] => [name.toLowerCase(), ...(ORDER_ALSO[name.toLowerCase()] ?? [])].map((n) => `${n} order`)
 const DRUID_ORDER = /^(animal|cultivation|flame|leaf|spore|stone|storm|untamed|wave|wild) order$/
 
+/** Estudos híbridos do Magus (Impossible Magic pp. 13–14, Tian Xia Character Guide pg. 112, Rival Academies pg. 82): lista fechada. */
+const HYBRID_STUDY = /^(aloof firmament|inexorable iron|laughing shadow|resurgent maelstrom|sparkling targe|starlit span|twisting tree|twofold tine|unfurling brocade|volatile spark)( hybrid study)?$/
+
 const RANKS: Record<string, Rank> = { trained: 1, expert: 2, master: 3, legendary: 4 }
 const RANK_PT: Record<string, string> = {
     trained: tr('treinado', 'trained'), expert: tr('perito', 'expert'), master: tr('mestre', 'master'), legendary: tr('lendário', 'legendary'),
@@ -285,6 +288,9 @@ function evalOne(raw: string, ctx: PrereqContext): PrereqPart {
     }
     // Conjuração: só aprova, porque magia inata e outras fontes podem valer conforme o texto do talento.
     if (/^(the )?ability to cast spells$/.test(lower) && ctx.casting?.any) return { text, result: 'ok' }
+    // Spell Crash (Impossible Magic pg. 21): são condições de uso, que a AON põe no pré-requisito.
+    if (lower === 'your spellstrike is charged' && ctx.has.has('spellstrike')) return { text, result: 'ok' }
+    if (/^(and )?you have at least one spell prepared in a spell slot\.?$/.test(lower) && ctx.casting?.slots) return { text, result: 'ok' }
     if (/^(the )?ability to cast spells from spell slots$/.test(lower) && ctx.casting?.slots) return { text, result: 'ok' }
     if (/^you have a spellcasting class feature$/.test(lower) && ctx.casting?.classFeature) return { text, result: 'ok' }
     if (/^(the )?ability to cast focus spells$/.test(lower) && ctx.focusPool) return { text, result: 'ok' }
@@ -314,6 +320,9 @@ function evalOne(raw: string, ctx: PrereqContext): PrereqPart {
     // A ordem do druida é uma lista fechada: quem tem outra reprova; sem ordem nenhuma ainda, fica para conferir.
     if (DRUID_ORDER.test(lower) && [...ctx.has].some((n) => DRUID_ORDER.test(n))) return { text, result: 'fail', reason: tr(`precisa de ${text}`, `needs ${text}`) }
     const sub = SUBCLASS_WORDS.exec(lower)
+    // Estudo híbrido: um só, e só do Magus (o arquétipo não dá estudo, Impossible Magic pg. 88). Sem escolha ainda, fica para conferir.
+    if (sub?.[2] === 'hybrid study' && HYBRID_STUDY.test(lower) && !ctx.has.has(sub[1])
+        && ((ctx.className && ctx.className !== 'Magus') || [...ctx.has].some((n) => HYBRID_STUDY.test(n)))) return { text, result: 'fail', reason: tr(`precisa de ${text}`, `needs ${text}`) }
     // "animal instinct" não é a ordem Animal do druida, que tem o mesmo nome.
     if (sub && ctx.has.has(sub[1]) && !(sub[2] === 'instinct' && ctx.has.has(`${sub[1]} order`))) return { text, result: 'ok' }
     // Outro racket já escolhido, ou outra classe (a Rogue Dedication não dá racket, Player Core pg. 221): reprova.
