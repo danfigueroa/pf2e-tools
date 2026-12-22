@@ -344,11 +344,14 @@ const ADVANCED_FEAT = /^you gain (?:an?|one) ([a-z]+) feat\.?$/i
 const ANIMISTS_POWER = 'feat:feat-7222'
 const ANY_SKILL: NonNullable<RuleEntry['rules']> = [{ key: 'ChoiceSet', flag: 'skill', choices: { config: 'skills' } },
     { key: 'ActiveEffectLike', mode: 'upgrade', path: 'system.skills.{item|flags.system.rulesSelections.skill}.rank', value: 1 }]
+/** Dual Studies (Impossible Magic pg. 78): a perícia do invocador, treinada, e "at 7th level, you each become an expert". */
+const DUAL_STUDIES: typeof ANY_SKILL = [...ANY_SKILL, { ...ANY_SKILL[1], value: 'ternary(gte(@actor.level,7),2,1)' }]
 /** Efeito que a AON escreve só em texto, na forma da regra que o Foundry usa nos talentos irmãos. */
 const FEAT_SUPPLEMENT: Record<string, NonNullable<RuleEntry['rules']>> = {
     ...EXEMPLAR_RULES,
     // Arcane Evolution e Occult Evolution (Player Core 2 pg. 153): "You become trained in one skill of your choice".
     'feat-6094': ANY_SKILL, 'feat-6096': ANY_SKILL,
+    'feat-9222': DUAL_STUDIES, 'feat-2887': DUAL_STUDIES,
     // Investigator Dedication (Player Core 2 pg. 178): "trained in Society and another skill of your choice"; o catálogo só traz Society.
     'feat-6203': ANY_SKILL,
     // Animist Dedication (War of Immortals pg. 56): "Choose a single apparition from those available to the animist".

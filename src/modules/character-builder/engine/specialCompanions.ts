@@ -7,11 +7,11 @@ import { companionValues, type CompanionRequirement } from './companions'
 import { computeConstruct, constructStage, type ConstructModificationTier } from './construct'
 import { localizeCompanion } from './companionText'
 import { compileEidolon } from './eidolon'
-import { rangedCombatantKey } from './summoner'
+import { EIDOLON_FEATS, ownStudies, rangedCombatantKey } from './summoner'
 import { abpAt, abpSkillBonus } from './abp'
 import { variantFlags } from './slots'
 
-type Snapshot = Pick<Compiled, 'classFeatures' | 'taken' | 'skills' | 'equipment' | 'pending' | 'warnings' | 'proficiency'>
+type Snapshot = Pick<Compiled, 'classFeatures' | 'taken' | 'skills' | 'skillSlots' | 'automaticSkills' | 'equipment' | 'pending' | 'warnings' | 'proficiency'>
 
 function eidolonBlock(state: BuildState, choice: CompanionChoice, ctx: CompileContext, snapshot: Snapshot, feats: string[]) {
     const { equipment } = snapshot
@@ -27,7 +27,8 @@ function eidolonBlock(state: BuildState, choice: CompanionChoice, ctx: CompileCo
     const sourceName = source?.entry?.name ?? ''
     const potency = source?.inv.runes?.potency ?? Number(sourceName.match(/\+(\d)/)?.[1] ?? 0)
     const striking = source?.inv.runes?.striking ?? (/major striking/i.test(sourceName) ? 3 : /greater striking/i.test(sourceName) ? 2 : /striking/i.test(sourceName) ? 1 : 0)
-    const skills = { ...snapshot.skills.rank, ...Object.fromEntries(snapshot.skills.lores.map((lore) => [lore.name + ' Lore', lore.rank])) }
+    const skills: Record<string, number> = { ...snapshot.skills.rank, ...Object.fromEntries(snapshot.skills.lores.map((lore) => [lore.name + ' Lore', lore.rank])) }
+    for (const skill of ownStudies(snapshot, state.choices)) skills[skill] = 0
     const bonuses: Record<string, number> = abp && order && 'skills' in order ? abpSkillBonus(order.skills, abp.skillSlots) : {}
     for (const adjustment of state.manual.adjustments ?? []) {
         const { kind, target, value } = adjustment.effect
@@ -74,7 +75,7 @@ export function configureSpecialCompanions(state: BuildState, ctx: CompileContex
             }
             result = computeConstruct(state.level, constructStage(taken.map((f) => f.entry.name)), choice, tiers, !!r.type && classFeatures.includes('Offensive Boost'))
         } else {
-            const feats = taken.filter((f) => f.entry.traits?.some((trait) => trait.toLowerCase() === 'evolution')).map((f) => f.entry.name)
+            const feats = taken.filter((f) => EIDOLON_FEATS.has(f.entry.name) || f.entry.traits?.some((trait) => trait.toLowerCase() === 'evolution')).map((f) => f.entry.name)
             result = eidolonBlock(state, choice, ctx, snapshot, feats)
         }
         localizeCompanion(result)

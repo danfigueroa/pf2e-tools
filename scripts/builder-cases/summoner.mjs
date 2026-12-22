@@ -125,4 +125,22 @@ export default [
             lab.assert.ok(pends(primal, 'companion:eidolon/dragon-breath-damage'), 'espírito é só da tradição divina')
         },
     },
+    {
+        name: 'Dual Studies treina uma perícia em cada um, sobe as duas a expert no 7º e não as compartilha',
+        source: 'Impossible Magic pg. 78 (Dual Studies)',
+        async run(lab) {
+            const studies = { 'class-feat-2': feat(9222) }
+            const open = (await summoner(lab, 2, 'Beast', studies)).compiled
+            lab.assert.ok(pends(open, 'class-feat-2/choice:skill'), 'não pede a perícia do invocador')
+            lab.assert.ok(pends(open, 'companion:eidolon/dual-studies-skill'), 'não pede a perícia do eidolon')
+            for (const [level, rank] of [[6, 1], [7, 2]]) {
+                const { compiled } = await summoner(lab, level, 'Beast', { ...studies, 'class-feat-2/choice:skill': value('society') }, { 'dual-studies-skill': value('stealth') })
+                lab.assert.equal(compiled.skills.rank.society, rank)
+                lab.assert.equal(compiled.skills.rank.stealth, 0)
+                const { skills } = special(compiled).block
+                lab.assert.equal(skills.stealth, 2 + level + 2 * rank, 'perícia do eidolon')
+                lab.assert.equal(skills.society, -1, 'a perícia do invocador passou ao eidolon')
+            }
+        },
+    },
 ]
