@@ -63,6 +63,8 @@ export interface PrereqContext {
     repertoire?: Set<string>
     /** Linhagem do Sorcerer (da classe ou da dedicação): a tradição dela e se é a da classe, que dá a magia de linhagem. */
     bloodline?: { tradition: string | null; own: boolean }
+    /** Eidolon da classe ou da dedicação: a tradição dele, se é um fantasma e os traços dos ataques já escolhidos (sem o perfil, não se sabe). */
+    eidolon?: { tradition: string | null; phantom: boolean; attackTraits?: ReadonlySet<string> }
     /** O que a divindade escolhida dá; campo ausente = o motor não sabe, e o requisito fica para conferir. */
     cult?: {
         /** Fontes divinas que a divindade permite e a que o personagem tem. */
@@ -362,6 +364,11 @@ function evalOne(raw: string, ctx: PrereqContext): PrereqPart {
     if (/^(the )?ability to cast focus spells$/.test(lower) && ctx.focusPool) return { text, result: 'ok' }
     // Sorcerer (Player Core 2 pp. 153–156): magia de linhagem, tradição da linhagem e magia no repertório.
     if (lower === 'bloodline spell' && ctx.bloodline?.own) return { text, result: 'ok' }
+    // Summoner (Impossible Magic pp. 81 e 83): Phase Out e Weighty Impact olham o eidolon.
+    if (ctx.eidolon && lower === 'your eidolon is a phantom') return ctx.eidolon.phantom ? { text, result: 'ok' } : { text, result: 'fail', reason: tr('o eidolon não é um fantasma', 'the eidolon is not a phantom') }
+    if (ctx.eidolon?.attackTraits && lower === 'your eidolon has an unarmed attack with the shove or trip trait') {
+        return ['shove', 'trip'].some((t) => ctx.eidolon!.attackTraits!.has(t)) ? { text, result: 'ok' } : { text, result: 'fail', reason: tr('nenhum ataque do eidolon tem Shove ou Trip', 'no eidolon attack has shove or trip') }
+    }
     const grants = /^bloodline that grants (arcane|divine|occult|primal) spells$/.exec(lower)
     if (grants && ctx.bloodline?.tradition) return ctx.bloodline.tradition === grants[1] ? { text, result: 'ok' } : { text, result: 'fail', reason: tr(`precisa de ${text}`, `needs ${text}`) }
     const tradition = /^(arcane|divine|occult|primal) spells$/.exec(lower)
@@ -489,7 +496,9 @@ export function evaluatePrereqs(text: string | undefined, ctx: PrereqContext): {
     const skill = TRADITION_SKILL[ctx.bloodline?.tradition ?? '']
     const plain = text.replace(/((?:expert|master|legendary) in )(Arcana, Nature, Occultism, or Religion), depending on bloodline/i,
         (_, rank: string, all: string) => rank + (skill ? skill.charAt(0).toUpperCase() + skill.slice(1) : all))
-    const all = splitParts(plain)
+    // "master in the skill associated with your eidolon's tradition" (Expert Summoner Spellcasting, Impossible Magic pg. 91).
+    const bond = TRADITION_SKILL[ctx.eidolon?.tradition ?? '']
+    const all = splitParts(bond ? plain.replace(/the skill associated with your eidolon['’]s tradition/i, bond.charAt(0).toUpperCase() + bond.slice(1)) : plain)
     const mine = all.some((p) => own(p)?.[1] === ctx.className)
     const parts = all.filter((p) => !mine || !own(p) || own(p)![1] === ctx.className).map((p) => evalOne(mine ? own(p)?.[2] ?? p : p, ctx))
     const result: PrereqResult = parts.some((p) => p.result === 'fail') ? 'fail' : parts.some((p) => p.result === 'unknown') ? 'unknown' : 'ok'

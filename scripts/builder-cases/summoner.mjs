@@ -170,4 +170,25 @@ export default [
             lab.assert.deepEqual(await outside('Beast'), ['Befuddle', 'Anticipate'])
         },
     },
+    {
+        name: 'Phase Out e Weighty Impact olham o eidolon: só fantasma, e só com ataque de Shove ou Trip',
+        source: 'Impossible Magic pp. 81 (Phase Out) e 83 (Weighty Impact)',
+        async run(lab) {
+            const out = async (type) => result((await summoner(lab, 6, type, { 'class-feat-6': feat(9249) })).compiled, 9249)
+            lab.assert.deepEqual([await out('Anger Phantom'), await out('Beast')], ['ok', 'fail'])
+            const impact = async (profile, choices, options) => result((await summoner(lab, 10, 'Beast', { 'class-feat-10': feat(9264), ...choices }, { primary: value(profile), ...options })).compiled, 9264)
+            lab.assert.deepEqual([await impact('trip'), await impact('fatal')], ['ok', 'fail'])
+            lab.assert.equal(await impact('fatal', { 'evolution-feat-1': feat(9221) }, { 'advanced-weaponry-attack': value('secondary'), 'advanced-weaponry-trait': value('shove') }), 'ok', 'Advanced Weaponry')
+        },
+    },
+    {
+        name: 'Talento sem efeito calculado avisa o que anotar (Eternal Boost, Master Summoner, Skilled Partner)',
+        source: 'Impossible Magic pp. 81 e 85',
+        async run(lab) {
+            for (const [level, id, name] of [[4, 9241, 'Skilled Partner'], [6, 9247, 'Master Summoner'], [20, 9281, 'Eternal Boost']]) {
+                const { compiled } = await summoner(lab, level, 'Beast', { [`class-feat-${level}`]: feat(id) })
+                lab.assert.ok(about(compiled, name).some((w) => w.code === 'UNSUPPORTED_EFFECT'), `${name}: sem aviso`)
+            }
+        },
+    },
 ]

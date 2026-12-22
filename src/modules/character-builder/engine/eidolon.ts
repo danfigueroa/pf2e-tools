@@ -77,6 +77,13 @@ export function eidolonGrantedSkills(type: string | undefined, choices: Choices,
     return entry.id === 21 && traditions[tradition] ? [...entry.profile[3], traditions[tradition]] : entry.profile[3]
 }
 
+/** Traços dos golpes já escolhidos; sem o perfil do primário, não se sabe. */
+export function eidolonAttackTraits(choices: Choices, advanced: boolean): Set<string> | undefined {
+    const primary = primaryProfiles[valueOf(choices, 'primary') ?? '']
+    const extra = advanced ? valueOf(choices, 'advanced-weaponry-trait') : undefined
+    return primary && new Set([...primary.traits, 'agile', 'finesse', ...(extra ? [extra] : [])])
+}
+
 /** Um idioma mortal comum, à escolha: vira uma vaga a mais. */
 export const MORTAL_LANGUAGE = 'mortal'
 /** Idiomas que o eidolon ensina; vazio para a Ooze e para o Elemental sem elemento. */

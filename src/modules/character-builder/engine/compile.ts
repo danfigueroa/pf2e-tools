@@ -9,7 +9,7 @@ import { CIRCLE_OF_SPIRITS, PRIMARY_APPARITION, SECOND_PRIMARY_APPARITION, appar
 //   "Trained in <classe> class DC".
 // O que o motor ainda não calcula (características de classe acima do 1º nível, talentos, itens) vira aviso, nunca número.
 import { configureSpecialCompanions } from './specialCompanions'
-import { eidolonGrantedSkills, eidolonLanguages, MORTAL_LANGUAGE } from './eidolon'
+import { eidolonAttackTraits, eidolonGrantedSkills, eidolonLanguages, MORTAL_LANGUAGE } from './eidolon'
 import { compileCompanions } from './companions'
 import { grantedActionName, grantedFeat, PREREQ_ACTIONS } from './rulesIndex'
 import { tr } from '../../../i18n'
@@ -292,6 +292,14 @@ function bloodlineOf(casters: Compiled['casters']): PrereqContext['bloodline'] {
     const own = casters.find((c) => c.key === 'class' && c.name === 'Sorcerer')
     const caster = own ?? casters.find((c) => c.key === 'archetype:sorcerer')
     return caster && { tradition: caster.tradition, own: !!own }
+}
+
+/** O eidolon para os pré-requisitos: da classe ou da Summoner Dedication. */
+function eidolonOf(type: RuleEntry | undefined, casters: Compiled['casters'], state: BuildState, has: Set<string>): PrereqContext['eidolon'] {
+    if (!type) return undefined
+    const caster = casters.find((c) => c.key === 'class' && c.name === 'Summoner') ?? casters.find((c) => c.key === 'archetype:summoner')
+    const own = state.companions.find((pet) => pet.kind === 'eidolon')?.choices
+    return { tradition: caster?.tradition ?? null, phantom: / phantom$/i.test(type.name), attackTraits: own && eidolonAttackTraits(own, has.has('advanced weaponry')) }
 }
 
 function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compiled, 'featEligibility' | 'companions' | 'companionRequirements'> {
@@ -1707,6 +1715,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
             repertoire: new Set(casters.filter((x) => x.type === 'spontaneous').flatMap((x) => [...Object.values(state.spellcasting[x.key]?.repertoire ?? {}).flat(), ...(x.granted ?? []).map((g) => g.id)])
                 .flatMap((id) => rules.get(id)?.name.toLowerCase() ?? [])),
             bloodline: bloodlineOf(casters),
+            eidolon: eidolonOf(eidolonType, casters, state, has),
             senses: [...(ancestry?.ancestry?.senses ?? []), ...(heritage?.ancestry?.senses ?? []), ...feats.mods.senses] },
         ancestryTraits,
         casters,
