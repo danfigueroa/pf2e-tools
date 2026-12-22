@@ -1,11 +1,11 @@
 import { useFavorites } from '../components/favoriteContext'
+import { SpellPortrait } from '../components/SpellPortrait'
 import { Pin } from '../components/SheetFavorites'
 import { collectionGrid, collectionTile } from '../components/sheetStyles'
 import { CollectionTitle } from '../components/SheetCollection'
 import { useCallback, useMemo, useState, memo } from 'react'
 import { Alert, Box, Button, TextField, Card, CardContent, DialogActions, DialogContent, DialogContentText, DialogTitle, IconButton, Snackbar, Tooltip, Typography, Stack, Chip, Divider, LinearProgress } from '@mui/material'
 import {
-    ChevronRight as ChevronIcon,
     CloudDownload as DownloadIcon,
     Restore as RestoreIcon,
     Bolt as SpendIcon,
@@ -129,32 +129,14 @@ const SpellsSectionView = ({ query, onQuery, build, onSelect, onRoll, mods, myth
                 </DialogActions>
             </EmbedDialog>
 
-            {pins.mode !== 'favorites' && <SlotsOverview build={build} slots={slots} focusMax={focusMax} hasFocusSpells={focusSpells.length > 0} mythicPoints={mythicPoints} />}
-
-            {full && hasTrackable && (
-                <Card>
-                    <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
-                        <Stack direction="row" spacing={1.5} alignItems="center" justifyContent="space-between">
-                            <Typography variant="caption" color="text.secondary" sx={{ flex: 1 }}>
-                                {slots.spentCount > 0
-                                    ? tr(`Gastos hoje: ${slots.spentCount}. Toque num slot gasto para recuperá-lo.`, `Spent today: ${slots.spentCount}. Tap a spent slot to recover it.`)
-                                    : uses.count > 0
-                                        ? tr('Nenhum slot gasto, mas há usos diários marcados (1×/dia): o Novo dia os devolve.', 'No slot spent, but there are daily uses marked (1/day): New day gives them back.')
-                                        : tr('Toque num slot para gastá-lo; toque de novo para recuperá-lo.', 'Tap a slot to spend it; tap again to recover it.')}
-                            </Typography>
-                            <Button
-                                size="small"
-                                variant="outlined"
-                                startIcon={<RestoreIcon />}
-                                disabled={slots.spentCount === 0 && uses.count === 0}
-                                onClick={() => setConfirmNewDay(true)}
-                                sx={{ flexShrink: 0 }}
-                            >
-                                {tr('Novo dia', 'New day')}</Button>
-                        </Stack>
-                    </CardContent>
-                </Card>
-            )}
+            {pins.mode !== 'favorites' && <SlotsOverview build={build} slots={slots} focusMax={focusMax} hasFocusSpells={focusSpells.length > 0} mythicPoints={mythicPoints}
+                newDay={full && hasTrackable && (
+                    <Button size="small" variant="outlined" startIcon={<RestoreIcon />}
+                        disabled={slots.spentCount === 0 && uses.count === 0}
+                        onClick={() => setConfirmNewDay(true)} sx={{ flexShrink: 0 }}>
+                        {tr('Novo dia', 'New day')}
+                    </Button>
+                )} />}
 
             {full && !allCached && (
                 <Card>
@@ -225,30 +207,32 @@ const SpellsSectionView = ({ query, onQuery, build, onSelect, onRoll, mods, myth
                                 )}
                             </Stack>
                         </Box>
-                        {focusSpells.filter(s => matches(s.name)).map((s, idx) => (
-                            <SpellRow
-                                key={`${s.name}-${idx}`}
-                                name={s.name}
-                                accent={traditionColor(s.tradition)}
-                                request={{
-                                    type: 'spell',
-                                    name: s.name,
-                                    level: focusRank,
-                                    autoHeightened: true,
-                                    caster: focusCasterInfo(build, s, mods),
-                                    // Truque de foco (psi cantrip) é truque: conjurar é de graça, o ponto só sai ao Amplificar (no diálogo).
-                                    cast: focusMax > 0 && !s.cantrip ? { kind: 'focus' } : NO_RESOURCE,
-                                }}
-                                onSelect={onSelect}
-                                spend={focusMax > 0 ? {
-                                    onSpend: () => { markCast(s.name, { kind: 'focus' }) },
-                                    disabled: slots.focusUsed >= focusMax,
-                                    tooltip: tr('Gastar 1 Ponto de Foco', 'Spend 1 Focus Point'),
-                                } : undefined}
-                                dimmed={focusMax > 0 && slots.focusUsed >= focusMax}
-                                psycheOn={!!mods.psyche}
-                            />
-                        ))}
+                        <Box sx={collectionGrid}>
+                            {focusSpells.filter(s => matches(s.name)).map((s, idx) => (
+                                <SpellRow
+                                    key={`${s.name}-${idx}`}
+                                    name={s.name}
+                                    accent={traditionColor(s.tradition)}
+                                    request={{
+                                        type: 'spell',
+                                        name: s.name,
+                                        level: focusRank,
+                                        autoHeightened: true,
+                                        caster: focusCasterInfo(build, s, mods),
+                                        // Truque de foco (psi cantrip) é truque: conjurar é de graça, o ponto só sai ao Amplificar (no diálogo).
+                                        cast: focusMax > 0 && !s.cantrip ? { kind: 'focus' } : NO_RESOURCE,
+                                    }}
+                                    onSelect={onSelect}
+                                    spend={focusMax > 0 ? {
+                                        onSpend: () => { markCast(s.name, { kind: 'focus' }) },
+                                        disabled: slots.focusUsed >= focusMax,
+                                        tooltip: tr('Gastar 1 Ponto de Foco', 'Spend 1 Focus Point'),
+                                    } : undefined}
+                                    dimmed={focusMax > 0 && slots.focusUsed >= focusMax}
+                                    psycheOn={!!mods.psyche}
+                                />
+                            ))}
+                        </Box>
                         {focusMax > 0 && (
                             <Box sx={{ px: 2, py: 1, borderTop: '1px solid', borderColor: 'divider' }}>
                                 <Typography variant="caption" color="text.secondary">
@@ -353,7 +337,7 @@ const CasterCard = ({ needle, caster, casterIdx, build, slots, mythicPoints, onS
                             'Supreme Incarnation: when you cast Avatar, use the form listed in your primary apparition’s description.')}
                     </Typography>
                 )}
-                <Box sx={{ px: 2, py: 1.5, background: `linear-gradient(120deg, ${accent}15, transparent)` }}>
+                <Box sx={{ px: 2, py: 0.75, background: `linear-gradient(120deg, ${accent}15, transparent)` }}>
                     <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={1}>
                         <Box sx={{ flex: 1, minWidth: 0 }}>
                             <Stack direction="row" spacing={0.75} sx={{ flexWrap: 'wrap', gap: 0.5, mt: 0.75 }}>
@@ -456,10 +440,8 @@ const CasterCard = ({ needle, caster, casterIdx, build, slots, mythicPoints, onS
                     return (
                         <Box key={spellLevel}>
                             <Box sx={{
-                                px: 2, py: 0.75,
-                                backgroundColor: accent + '12', color: accent, borderLeft: `4px solid ${accent}`,
-                                borderBottom: '1px solid',
-                                borderColor: 'divider',
+                                px: 2, pt: 1.25, color: accent,
+                                '&::after': { content: '""', flex: 1, height: '1px', background: `linear-gradient(90deg, ${accent}70, transparent)` },
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'space-between',
@@ -587,24 +569,22 @@ const SpellRow = ({ name, count, accent, request, onSelect, pips, spend, dimmed,
 
     return (
         <Box
+            className="spell-card"
             onClick={() => onSelect(request)}
             sx={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 1,
-                px: 2,
-                py: 1.25,
-                cursor: 'pointer',
-                ...collectionTile, borderLeft: `3px solid ${accent}88`,
+                display: 'flex', alignItems: 'center',
+                gap: { xs: 1, sm: 1.5 }, p: 0.75, cursor: 'pointer',
+                ...collectionTile,
+                background: `linear-gradient(105deg, ${accent}20, ${accent}05 70%, transparent)`,
+                '&:focus-within': { outline: `2px solid ${accent}` },
             }}
         >
-            <Pin group="spells" id={name} />
+            <SpellPortrait name={name} dimmed={dimmed} />
             <Box role="button"
                 tabIndex={0}
                 onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(request) } }}
                 sx={{ flex: 1, minWidth: 0, opacity: dimmed ? 0.5 : 1 }}>
-                <Typography sx={{ fontWeight: 500, textDecoration: dimmed ? 'line-through' : 'none' }}>
+                <Typography sx={{ fontWeight: 700, lineHeight: 1.35, textDecoration: dimmed ? 'line-through' : 'none' }}>
                     {name}
                     {actions && (
                         <Typography component="span" sx={{ ml: 0.75, color: accent, fontSize: '0.85em' }}>
@@ -662,7 +642,8 @@ const SpellRow = ({ name, count, accent, request, onSelect, pips, spend, dimmed,
                     </Typography>
                 )}
             </Box>
-            <Stack direction="row" spacing={0.75} alignItems="center" sx={{ flexShrink: 0 }}>
+            <Stack alignItems="center" justifyContent="space-between" sx={{ alignSelf: 'stretch', maxWidth: 48 }}>
+                <Pin group="spells" id={name} />
                 {pips && (
                     <SlotPips
                         total={pips.total}
@@ -680,20 +661,21 @@ const SpellRow = ({ name, count, accent, request, onSelect, pips, spend, dimmed,
                                 aria-label={spend.tooltip}
                                 disabled={spend.disabled}
                                 onClick={(e) => { e.stopPropagation(); spend.onSpend() }}
-                                sx={{ color: accent }}
+                                sx={{ color: accent, bgcolor: accent + '14', width: 34, height: 34,
+                                    '@media (pointer: coarse)': { width: 40, height: 40 } }}
                             >
                                 <SpendIcon fontSize="small" />
                             </IconButton>
                         </span>
                     </Tooltip>
                 )}
-                <ChevronIcon fontSize="small" sx={{ color: 'text.secondary' }} />
             </Stack>
         </Box>
     )
 }
 
 interface OverviewProps {
+    newDay: React.ReactNode
     build: BuildInfo
     slots: SpellSlotsApi
     focusMax: number
@@ -776,7 +758,7 @@ const Cell = ({ label, total, used, color, onRecover, recoverLabel }: CellProps)
  * Gastar continua nos pips da lista (gastar é conjurar e paga ações); RECUPERAR dá para fazer daqui também — tocar
  * numa célula com gasto abre o menu. Mythic Magic não tem slot: entra como Pontos Míticos.
  */
-const SlotsOverview = ({ build, slots, focusMax, hasFocusSpells, mythicPoints }: OverviewProps) => {
+const SlotsOverview = ({ newDay, build, slots, focusMax, hasFocusSpells, mythicPoints }: OverviewProps) => {
     const readOnly = useSheetReadOnly()
     const [menu, setMenu] = useState<{ anchor: HTMLElement; title: string; options: RecoverOption[] } | null>(null)
     const rows = (build.spellCasters ?? []).flatMap((caster, idx) => {
@@ -809,7 +791,7 @@ const SlotsOverview = ({ build, slots, focusMax, hasFocusSpells, mythicPoints }:
     })
     const showFocus = hasFocusSpells && focusMax > 0
     const showMythic = (build.spellCasters ?? []).some(isMythicMagicCaster) && mythicPoints.max > 0
-    if (rows.length === 0 && !showFocus && !showMythic) return null
+    if (rows.length === 0 && !showFocus && !showMythic && !newDay) return null
 
     // Sempre pelo menu, mesmo com uma opção só: um toque perdido no quadro não devolve nada sozinho.
     const open = readOnly ? undefined : (anchor: HTMLElement, title: string, options: RecoverOption[]) => setMenu({ anchor, title, options })
@@ -818,10 +800,15 @@ const SlotsOverview = ({ build, slots, focusMax, hasFocusSpells, mythicPoints }:
     return (
         <Card>
             <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
-                <Typography variant="overline" sx={{ fontWeight: 700, color: 'primary.light', display: 'block', lineHeight: 1.6 }}>
-                    {tr('Recursos de hoje', 'Today\'s resources')}</Typography>
-                <Stack sx={{ ...collectionGrid, px: 0, pb: 0, gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,275px),1fr))',
-                    '& > div': { border: `1px solid ${gold.main}44`, borderRadius: 2, p: 1.25, bgcolor: gold.main + '09' },
+                <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ flexWrap: 'wrap', gap: 1 }}>
+                    <Typography variant="overline" sx={{ fontWeight: 700, lineHeight: 1.6 }}>
+                        {tr("Recursos de hoje", "Today's resources")}
+                        {slots.spentCount > 0 && tr(` · Gastos: ${slots.spentCount}`, ` · Spent: ${slots.spentCount}`)}
+                    </Typography>
+                    {newDay}
+                </Stack>
+                <Stack sx={{ ...collectionGrid, p: 0, pt: 1, gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,275px),1fr))',
+                    '& > div': { borderLeft: `2px solid ${gold.main}66`, pl: 1 },
                 }}>
                     {rows.map(({ caster, idx, ranks }) => (
                         <Box key={`${caster.name}-${idx}`}>
