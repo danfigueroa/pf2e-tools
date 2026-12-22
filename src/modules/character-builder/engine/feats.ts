@@ -128,7 +128,8 @@ const APPLIED: Record<string, RegExp> = {
 }
 
 /** +3 PV por talento de classe do arquétipo que se tem (Fighter, Player Core pg. 219; Monk, Player Core 2 pg. 179). */
-const RESILIENCY = /^(Barbarian|Champion|Exemplar|Fighter|Guardian|Monk|Ranger) Resiliency$/i
+// A AON escreve "Exemplar Resilency" (War of Immortals pg. 57).
+const RESILIENCY = /^(Barbarian|Champion|Exemplar|Fighter|Guardian|Monk|Ranger) Resili?ency$/i
 
 /** Valor numérico de um rule element: número ou "@actor.level". O resto não é calculado. */
 function numeric(value: unknown, level: number): number | null {
@@ -633,7 +634,7 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
                     // Swashbuckler pg. 182 do Player Core 2, e lá também Barbarian, Champion e Oracle; Gunslinger e Inventor no Guns & Gears Remastered;
                     // Psychic e Thaumaturge no Dark Archive Remastered). O Foundry concede a opção inteira.
                     const multiclass = (entry.traits ?? []).some((t) => /^multiclass$/i.test(t)) && (entry.traits ?? []).some((t) => /^dedication$/i.test(t))
-                    if (feat) take(feat, key, slotLevel, 'child', depth + 1, multiclass && feat.type !== 'feat')
+                    if (feat) take(feat, key, slotLevel, 'child', depth + 1, multiclass && feat.type !== 'feat' && feat.type !== 'ikon')
                     if (feat && ORDER_EXPLORER.has(entry.aon?.id)) exploreOrder(feat, key, slotLevel)
                     if (feat && MULTIFARIOUS.has(entry.id)) exploreMuse(feat, key, slotLevel)
                 }

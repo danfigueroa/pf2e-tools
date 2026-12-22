@@ -1,7 +1,7 @@
 // Casos de regressão do Exemplar no Criador (ver `check-builder-cases.mjs`).
 export const plan = { attrs: ['str', 'con'] }
 
-const CORE = 'core/class-features', CLASS = 'feats/class/exemplar'
+const CORE = 'core/class-features', CLASS = 'feats/class/exemplar', ARCHETYPE = 'feats/archetype/exemplar'
 const v = (value) => ({ value })
 const id = async (lab, path, name, type) => ({ id: (await lab.find(path, name, type)).id })
 const ikon = (lab, name) => id(lab, CORE, name, 'ikon')
@@ -141,6 +141,22 @@ export default [
             lab.assert.equal(await battle('Dancer in the Seasons'), 'fail', 'outro epíteto ficou em "confira"')
             const vow = await hero(lab, 12, { feats: { 'class-feat-12': 'Extract Vow of Nonviolence' } })
             lab.assert.equal(child(vow.compiled, 'class-feat-12/choice:vowMaterial')?.options.length, 4, 'não pede o material')
+        },
+    },
+    {
+        name: 'arquétipo Exemplar', source: 'War of Immortals pg. 57',
+        async run(lab) {
+            const picks = { ...STR, 'class-feat-2': await id(lab, ARCHETYPE, 'Exemplar Dedication'), 'class-feat-2/choice:attribute': v('str'), 'class-feat-2/choice:ikon': await ikon(lab, "Barrow's Edge"),
+                'class-feat-4': await id(lab, ARCHETYPE, 'Exemplar Resilency'), 'class-feat-6': await id(lab, ARCHETYPE, 'Basic Glory'), 'class-feat-6/choice:basicGlory': await feat(lab, 'Twin Stars'),
+                'class-feat-12': await id(lab, ARCHETYPE, 'Second Ikon'), 'class-feat-12/choice:ikon': await ikon(lab, "Barrow's Edge") }
+            const { compiled } = await lab.choose(await lab.blank('Cleric', 12), picks)
+            lab.assert.equal(prereq(compiled, 'class-feat-2'), 'ok')
+            lab.assert.equal(compiled.proficiency.attacks.martial, 1, 'armas marciais')
+            lab.assert.ok(child(compiled, 'class-feat-2/choice:ikon/choice:barrows-edge-origin'), 'a ikon não veio inteira')
+            // Dedication, Resilency, Basic Glory e Second Ikon: quatro talentos do arquétipo.
+            lab.assert.equal(compiled.stats.hp.parts.find((p) => /^(Talentos|Feats)$/.test(p.label))?.value, 12, 'PV do Exemplar Resilency')
+            lab.assert.equal(names(compiled, 'class-feat-6/choice:basicGlory/choice:ikon'), "Barrow's Edge", 'o talento Ikon do Basic Glory')
+            lab.assert.ok(codes(compiled, 'class-feat-12/choice:ikon').includes('IKON_REPEATED'), 'segunda ikon igual')
         },
     },
 ]

@@ -11,10 +11,13 @@ const valueOf = (choices: Choices, key: string) => { const c = choices[key]; ret
 
 /* ---------- Texto da AON na forma da regra ---------- */
 
+const IKON_CHOICE: RuleElement[] = [{ key: 'ChoiceSet', flag: 'ikon', choices: { filter: ['item:tag:exemplar-ikon'] } }]
 export const EXEMPLAR_RULES: Record<string, RuleElement[]> = {
     // Restless as the Tides (pg. 33): "You gain the Energized Spark feat for your choice of water or cold". O catálogo o traz sem regra.
     'epithet-11': [{ key: 'ChoiceSet', flag: 'energizedSpark', choices: ['cold', 'water'].map((value) => ({ value, label: value })) },
         { key: 'GrantItem', uuid: 'Compendium.pf2e.feats-srd.Item.Energized Spark', grantId: 'feat:feat-7154', preselectChoices: { energizedSpark: '{item|flags.system.rulesSelections.energizedSpark}' } }],
+    // Exemplar Dedication (pg. 57): "You become trained in martial weapons. You gain one ikon".
+    'feat-7226': [...IKON_CHOICE, { key: 'ActiveEffectLike', mode: 'upgrade', path: 'system.proficiencies.attacks.martial.rank', value: 1 }],
     // Extract Vow of Nonviolence (pg. 39): "When you gain this feat, choose cold iron, duskwood, dawnsilver, or silver".
     'feat-7177': [{ key: 'ChoiceSet', flag: 'vowMaterial', choices: [
         { value: 'cold-iron', label: tr('Ferro frio', 'Cold iron') }, { value: 'duskwood', label: tr('Madeira crepuscular (duskwood)', 'Duskwood') },
@@ -23,6 +26,8 @@ export const EXEMPLAR_RULES: Record<string, RuleElement[]> = {
 export const EXEMPLAR_NOTES: Record<string, string> = {
     'feat:feat-7159': tr('com a centelha nessa ikon você tem Powerful Leap e Quick Jump; os dois não entram na lista de talentos (War of Immortals pg. 35).',
         'while that ikon is empowered you have Powerful Leap and Quick Jump; they aren\'t added to the feat list (War of Immortals pg. 35).'),
+    'feat:feat-7230': tr('a CD de classe de Exemplar vira perito; o Criador guarda uma CD de classe só, a da sua classe (War of Immortals pg. 57).',
+        'your exemplar class DC becomes expert; the Builder keeps a single class DC, your own class\'s (War of Immortals pg. 57).'),
 }
 
 /** O valor que a entrada já escolheu e passa ao talento concedido (`preselectChoices`): o epíteto responde o Energized Spark (pg. 33). */
