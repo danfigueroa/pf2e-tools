@@ -1,3 +1,4 @@
+import { SpellPortrait } from './SpellPortrait'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { TYPE_ACCENT as PALETTE_TYPE_ACCENT } from '../../../theme/palette'
 import { DetailBanner } from './DetailBanner'
@@ -277,12 +278,17 @@ export const DescriptionContent = ({ request, onClose, onNavigate, onRoll, onSha
                             <CloseIcon />
                         </IconButton>
                     </>}>
-                        {descriptionName(request.name)}
-                        {(spell?.actions || entry?.actions) && (
-                            <Box component="span" sx={{ ml: 1, color: gold.bright, fontSize: '0.85em' }}>
-                                {actionSymbol(spell?.actions || entry?.actions)}
+                        <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                            {request.type === 'spell' && <SpellPortrait name={request.name} />}
+                            <Box component="span" sx={{ minWidth: 0 }}>
+                                {descriptionName(request.name)}
+                                {(spell?.actions || entry?.actions) && (
+                                    <Box component="span" sx={{ ml: 1, color: gold.bright, fontSize: '0.85em' }}>
+                                        {actionSymbol(spell?.actions || entry?.actions)}
+                                    </Box>
+                                )}
                             </Box>
-                        )}
+                        </Box>
                     </DetailBanner>
                 )}
                 <Box sx={embedded ? {} : { p: { xs: 2, md: 3 }, background: `linear-gradient(175deg, ${gold.main}0e, transparent 300px)` }}>
