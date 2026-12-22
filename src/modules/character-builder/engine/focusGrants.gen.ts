@@ -1338,12 +1338,6 @@ export const FOCUS_GRANTS: Record<string, { initial?: string[]; advanced?: strin
             "spell:spell-1769"
         ]
     },
-    "feat-4576": {
-        "choice": [
-            "spell:spell-1773",
-            "spell:spell-1775"
-        ]
-    },
     "feat-4584": {
         "initial": [
             "spell:spell-1770"

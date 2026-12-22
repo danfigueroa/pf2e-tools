@@ -11,6 +11,7 @@ import { DRAGON_FLAG, dragonSlug, variableGiftNote } from './bloodlineGifts'
 import { REPEATABLE_FEATS } from './repeatableFeats'
 import { INNATE_SUPPLEMENT, innateGrants } from './innateSupplement'
 import { grantedActionName, grantedFeat } from './rulesIndex'
+import { BARD_NOTES, MULTIFARIOUS, PERFORMANCE_FOR } from './bard'
 import { BLOODRAGER, CLASS_ARCHETYPES, SUBCLASS_DEDICATIONS, SUBCLASS_GRANTS } from './classArchetypes'
 import { isDeadlySimplicity } from './favoredWeapon'
 import { featLevel, isSpellcastingDedication, ROGUE_RULES, SWASHBUCKLER_DEDICATION, withRascal } from './rogue'
@@ -377,6 +378,7 @@ const SPLINTER_FAITH = tr('os quatro domínios escolhidos passam a ser os da div
     'your four chosen domains become your deity’s domains; the Builder still offers the original ones, so note yours (Divine Mysteries pg. 9).')
 /** Talentos cujo efeito o motor não calcula e o catálogo não marca como `unsupported`. */
 const FEAT_NOTES: Record<string, string> = {
+    ...BARD_NOTES,
     'feat:feat-477': tr('você fala e entende todos os idiomas falados; a lista de idiomas não muda (Core Rulebook pg. 165).', 'you speak and understand all spoken languages; the language list does not change (Core Rulebook pg. 165).'),
     'feat:feat-6048': tr('você fica acelerado (quickened) para sempre, com uma ação extra restrita; a Ficha não marca isso (Player Core 2 pg. 127).',
         'you are permanently quickened, with a restricted extra action; the sheet does not track it (Player Core 2 pg. 127).'),
@@ -475,6 +477,8 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
         const rulesNow = rulesOf(entry, level, { choices: state.choices, slot, heritage: ctx.heritageName && slugOf(ctx.heritageName) })
         for (const rule of rulesNow) {
             if (asked && rule.key === 'ChoiceSet' && rule.flag === asked.flag) continue
+            // Multifarious Muse: o talento é o da musa escolhida (`exploreMuse`), sem segunda pergunta.
+            if (MULTIFARIOUS.has(entry.id) && rule.key === 'ChoiceSet' && rule.flag === 'feat') continue
             if (rule.key === 'ActiveEffectLike' && rule.mode === 'upgrade' && typeof rule.path === 'string' && rule.predicate && !limited
                 && ownedPredicate(rule.predicate, new Set()) !== null) {
                 owned.push({ path: rule.path, value: rule.value, predicate: rule.predicate })
@@ -605,6 +609,7 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
                     const multiclass = (entry.traits ?? []).some((t) => /^multiclass$/i.test(t)) && (entry.traits ?? []).some((t) => /^dedication$/i.test(t))
                     if (feat) take(feat, key, slotLevel, 'child', depth + 1, multiclass && feat.type !== 'feat')
                     if (feat && ORDER_EXPLORER.has(entry.aon?.id)) exploreOrder(feat, key, slotLevel)
+                    if (feat && MULTIFARIOUS.has(entry.id)) exploreMuse(feat, key, slotLevel)
                 }
                 continue
             }
@@ -715,6 +720,21 @@ export function compileFeats(state: BuildState, slots: FeatSlot[], rules: RulesI
             return
         }
         for (const { id } of SUBCLASS_GRANTS[order.id] ?? []) {
+            const feat = rules.get(id)
+            if (!feat) ctx.missing?.add(id)
+            else if (!has.has(feat.name.toLowerCase())) take(feat, `${slot}/grant:${feat.aon.id}`, slotLevel, 'granted', 1)
+        }
+    }
+
+    /** Multifarious Muse (Player Core pg. 101): o talento de 1º nível da outra musa, sem a magia dela. */
+    const exploreMuse = (muse: RuleEntry, slot: string, slotLevel: number) => {
+        if (taken.some((t) => t.slot !== slot && t.entry.type === muse.type && t.entry.name === muse.name)) {
+            warnings.push({ code: 'MUSE_REPEATED', level: 'warn', ref: slot, message: tr(
+                `Multifarious Muse: ${muse.name} já é a sua musa; escolha outra (Player Core pg. 101).`, `Multifarious Muse: ${muse.name} is already your muse; choose another (Player Core pg. 101).`) })
+            return
+        }
+        const own = (muse.rules ?? []).flatMap((r) => (r.key === 'GrantItem' && typeof r.grantId === 'string' ? [r.grantId] : []))
+        for (const id of [...own, ...(SUBCLASS_GRANTS[muse.id] ?? []).map((g) => g.id)]) {
             const feat = rules.get(id)
             if (!feat) ctx.missing?.add(id)
             else if (!has.has(feat.name.toLowerCase())) take(feat, `${slot}/grant:${feat.aon.id}`, slotLevel, 'granted', 1)
@@ -893,7 +913,15 @@ const SUBCONSCIOUS_FEATS: Record<string, string> = {
 const prerequisiteOf = (entry: RuleEntry): string | undefined => entry.prerequisites?.text ?? SUBCONSCIOUS_FEATS[entry.aon?.id ?? '']
 
 function acquisition(entry: RuleEntry, { prereq, taken }: FeatSnapshot, bypassLock = false, family = archetypeFamily(undefined)): TakenFeat['prereq'] {
-    const result = evaluatePrereqs(prerequisiteOf(entry), prereq)
+    // Loremaster Dedication (Advanced Player's Guide pg. 179): "You can take feats in the loremaster's additional feats entry even
+    // if you don't meet the enigma muse prerequisite".
+    const loremaster = prereq.has.has('loremaster dedication') && entry.feat?.archetype?.includes('Loremaster')
+    const text = loremaster ? prerequisiteOf(entry)?.split(';').filter((p) => p.trim().toLowerCase() !== 'enigma muse').join(';') : prerequisiteOf(entry)
+    // Versatile Performance (Player Core pg. 101): "use your proficiency rank in Performance to meet the prerequisites of skill
+    // feats that require a particular proficiency rank in Deception, Diplomacy, or Intimidation".
+    const versatile = prereq.has.has('versatile performance') && entry.traits?.some((t) => /^skill$/i.test(t))
+    const result = evaluatePrereqs(text, versatile ? { ...prereq,
+        skillRank: (s) => Math.max(prereq.skillRank(s), PERFORMANCE_FOR.has(s) ? prereq.skillRank('performance') : 0) as Rank } : prereq)
     // Dedicação (Player Core pg. 215): os outros talentos do arquétipo precisam entrar antes da nova dedicação.
     if (isDedication(entry) && !bypassLock) for (const dedication of taken.filter((feat) => isDedication(feat.entry) && feat.entry.id !== entry.id && !mergedGrant(feat, taken))) {
         const rule = lockRule(dedication.entry)

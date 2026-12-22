@@ -198,7 +198,7 @@ export function SpellsSection({ state, update, compiled, canEdit, core, index, m
     if (p.field === 'signature') {
       update((s) => {
         const current = s.spellcasting[p.caster] ?? {};
-        const replace = p.replaceId ?? caster.signatures?.find((x) => x.learnedRank === p.rank && !x.extra)?.id;
+        const replace = p.replaceId ?? caster.signatures?.find((x) => x.learnedRank === p.rank && !x.extra && !x.fixed)?.id;
         const signature = (current.signature ?? []).filter((x) => x !== replace && x !== id);
         return { ...s, spellcasting: { ...s.spellcasting, [p.caster]: { ...current, signature: [...signature, id] } } };
       });
@@ -284,7 +284,7 @@ export function SpellsSection({ state, update, compiled, canEdit, core, index, m
       const ranks = p.rank > 0 ? [p.rank] : caster.perDay.flatMap((n, r) => n && r ? [r] : []);
       return entriesOf(ranks.flatMap((r) => [
         ...(lists(caster.key).repertoire?.[r] ?? []), ...(caster.granted ?? []).filter((g) => g.rank === r).map((g) => g.id),
-      ])).filter((e) => !(lists(caster.key).signature ?? []).includes(e.id) && (p.rank > 0 || !caster.signatureExtra || rankOf(e) <= caster.signatureExtra.maxRank));
+      ])).filter((e) => !(lists(caster.key).signature ?? []).includes(e.id) && !caster.signatures?.some((x) => x.fixed && x.id === e.id) && (p.rank > 0 || !caster.signatureExtra || rankOf(e) <= caster.signatureExtra.maxRank));
     }
     if (p.field === 'curriculumBook') return entriesOf(caster.known?.curriculum?.optionsByRank[p.rank] ?? []);
     if (p.field === 'curriculum') {
@@ -542,7 +542,7 @@ export function SpellsSection({ state, update, compiled, canEdit, core, index, m
       {ranks.map((rank) => (
         <Box key={rank} data-builder-slot={`spells:${caster.key}:signature:${rank}`} sx={{ display: 'flex', flexWrap: 'wrap', gap: .75 }}>
           {chips(signatures.filter((s) => s.learnedRank === rank && !s.extra))}
-          {canEdit && <Pill look="add" onClick={() => setPicking({ caster: caster.key, field: 'signature', rank })}>
+          {canEdit && !caster.signatureAll && <Pill look="add" onClick={() => setPicking({ caster: caster.key, field: 'signature', rank })}>
             {tr(`Escolher assinatura de rank ${rank}`, `Choose rank ${rank} signature spell`)}
           </Pill>}
         </Box>
@@ -555,7 +555,7 @@ export function SpellsSection({ state, update, compiled, canEdit, core, index, m
       </Box>}
       {caster.signatureCount !== undefined && <Box data-builder-slot={`spells:${caster.key}:signature`} sx={{ display: 'flex', flexWrap: 'wrap', gap: .75 }}>
         {chips(signatures)}
-        {canEdit && signatures.length < caster.signatureCount && <Pill look="add" onClick={() => setPicking({ caster: caster.key, field: 'signature', rank: 0 })}>
+        {canEdit && signatures.filter((s) => !s.fixed).length < caster.signatureCount && <Pill look="add" onClick={() => setPicking({ caster: caster.key, field: 'signature', rank: 0 })}>
           {tr('Escolher assinatura', 'Choose signature spell')}
         </Pill>}
       </Box>}

@@ -41,6 +41,7 @@ import { allowsBook } from '../mesaRules'
 import { abpAt, abpSkillBonus } from './abp'
 import { featSlots, flexibilitySlots, variantFlags } from './slots'
 import { armorTraining } from './armorTraining'
+import { MARTIAL_PERFORMANCE, MULTIFARIOUS } from './bard'
 import { BLESSED_SHIELD_LEVELS, FEAT_NOTES } from './champion'
 import { effectMessage, orphanMessage, silentEffect } from './warnText'
 import { grantInventoryKey, itemMatches, itemSlug, weaponFits } from './itemPredicate'
@@ -1314,6 +1315,13 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         && feats.taken.some((p) => p.entry.id === STUDENT_OF_PERFECTION && t.slot.startsWith(`${p.slot}/`))
     // A resposta que o Criador pedia antes continua no build: não é escolha sem dono.
     if (feats.taken.some(perfectionQi)) used.add('focus-choice:feat-5981')
+    if (feats.taken.some((t) => t.entry.id === MARTIAL_PERFORMANCE)) used.add(`focus-choice:${MARTIAL_PERFORMANCE.split(':')[1]}`)
+    // O mesmo no Multifarious Muse, quando a resposta é o talento que a musa já dá.
+    for (const t of feats.taken) if (MULTIFARIOUS.has(t.entry.id)) {
+        const answer = state.choices[`${t.slot}/choice:feat`]
+        const id = answer && 'id' in answer ? rules.get(answer.id)?.id : undefined
+        if (id && feats.taken.some((x) => x.entry.id === id && x.kind === 'granted')) used.add(`${t.slot}/choice:feat`)
+    }
     // Foco: o que a classe, a subclasse e os talentos concedem (texto da AON) mais o que o jogador escolheu à mão.
     const focusSources = [
         // O id do catálogo é `tipo:aon_id`: a característica vale mesmo fora das listas carregadas.
@@ -1584,7 +1592,7 @@ function compileSnapshot(state: BuildState, baseCtx: CompileContext): Omit<Compi
         saveChoices,
         featureChoices,
         prereq: { ...prereqContext(), focusPool: focus.points > 0,
-            focusSpells: new Set(focus.spells.map((x) => x.name.toLowerCase())), wardenSpells: has.has('initiate warden') || focus.spells.some((s) => isWardenSpell(s.id)), focusOpen: focus.choices.some((x) => !x.chosen),
+            focusSpells: new Set([...focus.spells, ...focus.cantrips].map((x) => x.name.toLowerCase())), wardenSpells: has.has('initiate warden') || focus.spells.some((s) => isWardenSpell(s.id)), focusOpen: focus.choices.some((x) => !x.chosen),
             stances: feats.taken.filter((t) => t.entry.traits?.some((x) => /^stance$/i.test(x))).length + focus.spells.filter((s) => s.traits?.some((x) => /^stance$/i.test(x))).length,
             featTraits: new Set(feats.taken.flatMap((t) => (t.entry.traits ?? []).map((x) => x.toLowerCase()))), proficiency: { ...proficiency.attacks, ...proficiency.defenses },
             casting: { any: casters.length > 0, slots: casters.some((x) => x.perDay.slice(1).some((n) => n > 0)), classFeature: casters.some((x) => x.key === 'class') },

@@ -48,7 +48,8 @@ const resolve = (num) => focus.has(`spell-${num}`) ? `spell-${num}` : legacyTo.g
 const SKIP = new Set(['spell', 'creature', 'npc', 'hazard', 'equipment', 'sidebar', 'action', 'archetype', 'class', 'rules',
     'creature-family', 'creature-theme-template', 'trait', 'source', 'deity', 'ritual', 'weapon', 'armor', 'shield', 'monster-family'])
 const docs = (await all({ bool: { must: [{ match_phrase: { markdown: 'Spells.aspx' } }] } }, ['id', 'name', 'category', 'markdown', 'remaster_id']))
-    .filter((d) => !d.remaster_id && !SKIP.has(d.category))
+    // Martial Performance (Player Core pg. 101) só estende "If you gain the rallying anthem or song of strength": não dá magia.
+    .filter((d) => !d.remaster_id && !SKIP.has(d.category) && d.id !== 'feat-4576')
 
 const tierOf = (label) => /greater/i.test(label) ? 'greater' : /advanced/i.test(label) ? 'advanced' : 'initial'
 const plain = (md) => md.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[_*]/g, '')

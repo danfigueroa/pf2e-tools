@@ -7,6 +7,7 @@ import { APPARITIONS, APPARITION_CASTER, apparitionSpellId } from './animist'
 // - Foco (Player Core pg. 298): pool = número de magias de foco que gastam ponto, até 3; truques de foco não contam.
 //   Magias de foco e truques são elevados à metade do nível, arredondada para cima.
 import { innateGrants } from './innateSupplement'
+import { ALL_SIGNATURE, FACELESS_SPELLS, FACELESS_TRICKSTER, MUSE_SPELLS } from './bard'
 import { BLOODLINE_VARIABLE, bloodlineTradition, DRACONIC } from './bloodlineGifts'
 import { customLabel } from './custom'
 import { BATTLE_CREED, BLOODRAGER, CLASS_ARCHETYPES, SENESCHAL } from './classArchetypes'
@@ -48,7 +49,9 @@ export interface Caster {
     signatureCount?: number
     /** Assinaturas além da de cada rank, de rank base até `maxRank` (`SIGNATURE_EXTRA`). */
     signatureExtra?: { count: number; maxRank: number }
-    signatures?: { id: string; learnedRank: number; ranks: number[]; extra?: boolean }[]
+    signatures?: { id: string; learnedRank: number; ranks: number[]; extra?: boolean; fixed?: boolean }[]
+    /** Todo o repertório é assinatura, sem escolha (Ultimate Polymath, Unlimited Signature Spells). */
+    signatureAll?: boolean
     /** Atributo de dedicação sem atributo fixo: os que o personagem pode usar (o do pré-requisito) e o escolhido. */
     attributeChoice?: { key: string; options: AttributeKey[]; chosen?: AttributeKey }
     /** Tradições que a fonte de arquétipo aceita (lista fechada do texto); vazio = qualquer uma. */
@@ -105,6 +108,7 @@ const WHOLE_LIST: Record<string, string> = { cleric: 'Player Core pg. 108', drui
 
 /** O que o repertório soma por fora da tabela (texto de "Spell Repertoire" de cada classe). */
 const REPERTOIRE_NOTE: Record<string, string> = {
+    bard: tr('A musa soma uma magia de 1º rank ao repertório, fora desta conta (Player Core pg. 94).', 'Your muse adds a 1st-rank spell to the repertoire, outside this count (Player Core pg. 94).'),
     sorcerer: tr('Em cada rank novo, a primeira magia é o dom da linhagem, que entra sozinho e ocupa uma das vagas (Player Core 2 pg. 147).', 'At each new rank, the first spell is your bloodline\'s gift, added automatically and filling one of the spaces (Player Core 2 pg. 147).'),
     psychic: tr('A mente consciente soma magias ao repertório, fora desta conta (Dark Archive Remastered pg. 9).', 'Your conscious mind adds spells to the repertoire, outside this count (Dark Archive Remastered pg. 9).'),
     oracle: tr('O mistério soma magias ao repertório, fora desta conta (Player Core 2 pg. 134).', 'Your mystery adds spells to the repertoire, outside this count (Player Core 2 pg. 134).'),
@@ -399,8 +403,8 @@ const FEAT_SLOTS: Record<string, [number, number]> = {
  */
 const CONSCIOUS_SPECIALIZATION = new Set(['feat-8340', 'feat-3685'])
 
-/** "Add one spell to your spell repertoire for each spell rank you can cast": Greater Mental Evolution (Player Core 2 pg. 157). */
-const REPERTOIRE_PER_RANK = new Set(['feat-6119'])
+/** "Add one spell to your spell repertoire for each spell rank you can cast": Greater Mental Evolution (Player Core 2 pg. 157) e Deep Lore (Player Core pg. 107). */
+const REPERTOIRE_PER_RANK = new Set(['feat-6119', 'feat-4633'])
 
 /** Signature Spell Expansion (Player Core 2 pg. 154): "two additional signature spells, each … a base rank of 3rd or lower". */
 const SIGNATURE_EXTRA: Record<string, { count: number; maxRank: number }> = { 'feat-6109': { count: 2, maxRank: 3 } }
@@ -482,6 +486,8 @@ export function compileCasters(state: BuildState, cls: RuleEntry | undefined, ct
                 if ((perDay[g.rank] ?? 0) <= 0) continue
                 granted.push({ id: `spell:${g.spell}`, rank: g.rank, from: sub.name })
             }
+            const museSpell = MUSE_SPELLS[sub.aon?.id ?? '']
+            if (museSpell && !granted.some((g) => g.id === museSpell)) granted.push({ id: museSpell, rank: 1, from: sub.name })
             const variable = BLOODLINE_VARIABLE[sub.aon?.id ?? '']
             if (!variable) continue
             const raw = state.choices[`awarded:${sub.aon!.id}/choice:${variable.flag}`]
@@ -490,6 +496,7 @@ export function compileCasters(state: BuildState, cls: RuleEntry | undefined, ct
                 if ((perDay[Number(rank)] ?? 0) > 0) granted.push({ id: `spell:${id}`, rank: Number(rank), from: sub.name })
             }
         }
+        if (slug === 'bard' && (ctx.taken ?? []).some((e) => e.id === FACELESS_TRICKSTER)) granted.push(...facelessSpells(perDay))
         const access: NonNullable<Caster['granted']> = []
         for (const name of ctx.divineAccess?.spells ?? []) {
             const spell = ctx.spellByName?.(name)
@@ -610,7 +617,9 @@ export function compileCasters(state: BuildState, cls: RuleEntry | undefined, ct
     if (caster.type === 'spontaneous' && ctx.level >= signatureLevel) {
         caster.signatureRanks = castableRanks(caster)
         caster.signatureExtra = (ctx.taken ?? []).map((e) => SIGNATURE_EXTRA[e.aon?.id ?? '']).find(Boolean)
-        resolveSignatures(caster, state, ctx.spells, warnings, /unlimited signature/i.test(signatureFeature?.name ?? ''))
+        caster.signatureAll = /unlimited signature/i.test(signatureFeature?.name ?? '') || (ctx.taken ?? []).some((e) => e.id === ALL_SIGNATURE) || undefined
+        resolveSignatures(caster, state, ctx.spells, warnings, caster.signatureAll)
+        fixSignatures(caster, ctx.spells)
     }
     const font = battle ? battleFont(caster, ctx.level, warnings)
         : slug === 'cleric' ? divineFont(caster, state, ctx.deity, ctx.level, ctx.taken ?? [], ctx.spells, pending, warnings, used) : undefined
@@ -656,6 +665,22 @@ function castableRanks(caster: Caster): number[] {
     return caster.perDay.flatMap((n, rank) => n > 0 && rank > 0 ? [rank] : [])
 }
 
+const FACELESS = 'Faceless Trickster'
+/** Pest Form e Animal Form do Faceless Trickster, nos ranks que o conjurador alcança. */
+const facelessSpells = (perDay: number[]) => FACELESS_SPELLS.filter((s) => perDay[s.rank] > 0).map((s) => ({ ...s, from: FACELESS }))
+
+/**
+ * As assinaturas que o Faceless Trickster fixa, "in addition to any signature spells you've already chosen" (Feybound pg. 37):
+ * não gastam a vaga do rank. A escolhida à mão que coincide cede a vaga a outra.
+ */
+function fixSignatures(caster: Caster, spells: ((id: string) => RuleEntry | undefined) | undefined) {
+    if (caster.signatureAll) return
+    const fixed = (caster.granted ?? []).filter((g) => g.from === FACELESS)
+    if (!fixed.length) return
+    caster.signatures = [...(caster.signatures ?? []), ...fixed.map((g) => ({ id: g.id, learnedRank: g.rank, fixed: true,
+        ranks: castableRanks(caster).filter((r) => r >= (spells?.(g.id)?.spell?.rank ?? g.rank)) }))]
+}
+
 function resolveSignatures(caster: Caster, state: BuildState, spells: ((id: string) => RuleEntry | undefined) | undefined, warnings: Warning[], unlimited = false) {
     const choices = state.spellcasting?.[caster.key]
     if (!unlimited && choices?.signature === undefined) return
@@ -663,7 +688,8 @@ function resolveSignatures(caster: Caster, state: BuildState, spells: ((id: stri
     for (const rank of caster.signatureRanks ?? castableRanks(caster)) {
         rankMap.set(rank, [...(choices?.repertoire?.[rank] ?? []), ...(caster.granted ?? []).filter((g) => g.rank === rank).map((g) => g.id)])
     }
-    const ids = unlimited ? [...rankMap.values()].flat() : choices?.signature ?? []
+    const fixed = new Set((caster.granted ?? []).filter((g) => g.from === FACELESS).map((g) => g.id))
+    const ids = unlimited ? [...rankMap.values()].flat() : (choices?.signature ?? []).filter((id) => !fixed.has(id))
     caster.signatures = []
     const used = new Set<number>()
     for (const id of new Set(ids)) {
@@ -868,10 +894,10 @@ export function checkSpellChoices(state: BuildState, casters: Caster[], spells: 
             warnings.push({ code: 'REPERTOIRE_SIZE', level: 'info', ref: `spells:${caster.key}`, message: tr(`${caster.name}: o tamanho do repertório por rank ainda não é conferido (veja a tabela da classe).`, `${caster.name}: repertoire size per rank is not checked yet (see the class table).`) })
         }
         if (caster.signatureCount !== undefined) {
-            const missing = caster.signatureCount - (caster.signatures?.length ?? 0)
+            const missing = caster.signatureCount - (caster.signatures?.filter((s) => !s.fixed).length ?? 0)
             if (missing > 0) pending.push({ key: `spells:${caster.key}:signature`, label: tr('Magias de assinatura', 'Signature spells'), level, missing })
-        } else if (caster.signatureRanks) {
-            for (const rank of caster.signatureRanks) if (!caster.signatures?.some((entry) => entry.learnedRank === rank)) pending.push({
+        } else if (caster.signatureRanks && !caster.signatureAll) {
+            for (const rank of caster.signatureRanks) if (!caster.signatures?.some((entry) => entry.learnedRank === rank && !entry.fixed)) pending.push({
                 key: `spells:${caster.key}:signature:${rank}`, label: tr(`Assinatura de rank ${rank}`, `Rank ${rank} signature spell`), level, missing: 1,
             })
             const spare = (caster.signatureExtra?.count ?? 0) - (caster.signatures?.filter((s) => s.extra).length ?? 0)
@@ -1125,6 +1151,7 @@ export function explainCaster(caster: Caster, level: number, name: (id: string) 
         `Cantrips are heightened to rank ${Math.ceil(level / 2)}. A spell in a higher slot is heightened (↑); it only gains if it has a Heightened entry at that step (Player Core pg. 297).`) })
     if (caster.signatureCount !== undefined || caster.signatureRanks?.length) notes.push({ kind: 'signature', text: caster.signatureCount !== undefined
         ? tr(`Assinatura: ${caster.signatureCount} magia(s) do repertório, que podem ser lançadas em qualquer rank acima do seu (${caster.signatures?.length ?? 0}/${caster.signatureCount}).`, `Signature: ${caster.signatureCount} repertoire spell(s) castable at any higher rank (${caster.signatures?.length ?? 0}/${caster.signatureCount}).`)
+        : caster.signatureAll ? tr('Assinatura: todas as magias do repertório.', 'Signature: every spell in the repertoire.')
         : tr(`Assinatura: uma por rank de espaço (${caster.signatureRanks?.join(', ')}), escolhida entre as do repertório.`, `Signature: one per slot rank (${caster.signatureRanks?.join(', ')}), chosen from the repertoire.`)
             + (caster.signatureExtra ? tr(` Mais ${caster.signatureExtra.count} de rank base até ${caster.signatureExtra.maxRank}.`, ` Plus ${caster.signatureExtra.count} of base rank ${caster.signatureExtra.maxRank} or lower.`) : '') })
     if (caster.restricted?.kind === 'curriculum') notes.push({ kind: 'restricted', text: tr('Vaga extra por rank só para magias do currículo da escola, que precisam estar no grimório (Player Core pg. 192).', 'One extra slot per rank only for your school curriculum spells, which must be in the spellbook (Player Core pg. 192).') })
@@ -1317,12 +1344,14 @@ export function compileArchetypeCasters(state: BuildState, taken: { entry: RuleE
         // conscious mind, or another spell you've learned".
         const mind = slug === 'psychic' ? ctx.subclassFor?.(slot) : undefined
         const fromMind = (mind?.grantedSpells ?? []).filter((g) => perDay[g.rank] > 0).map((g) => `spell:${g.spell}`)
+        const faceless = slug === 'bard' && takenIds.has(FACELESS_TRICKSTER) ? facelessSpells(perDay) : []
         const prof = ctx.level + 2 * rank
         const caster: Caster = {
             key, name: `Archetype ${cls}`, tradition, type: casting.type, attribute, rank, perDay,
             dc: 10 + prof + ctx.mod[attribute], attack: prof + ctx.mod[attribute],
             spellbook: casting.type === 'prepared' && SPELLBOOK_CLASSES.has(AS_WIZARD(cls)), source: 'Player Core pg. 215',
             ...(attributeChoice ? { attributeChoice } : {}),
+            ...(faceless.length ? { granted: faceless } : {}),
             ...(fromDeity.length ? { accessible: fromDeity } : {}),
             ...(fromMind.length ? { accessible: fromMind, accessFrom: mind!.name } : {}),
             ...(casting.traditions?.length ? { traditionOptions: casting.traditions as Tradition[] } : {}),
@@ -1333,6 +1362,7 @@ export function compileArchetypeCasters(state: BuildState, taken: { entry: RuleE
             if (count) {
                 caster.signatureCount = count
                 resolveSignatures(caster, state, ctx.spells, warnings)
+                fixSignatures(caster, ctx.spells)
             }
         }
         out.push(caster)

@@ -3,7 +3,8 @@
 import { tr } from '../../../i18n'
 import { RESEARCH_FIELDS } from './alchemist'
 import { RETYPES_RAGE } from './barbarian'
-import { animalLine, familiarSource } from './companionSources'
+import { MUSES } from './bard'
+import { animalLine, familiarSource, stageOf } from './companionSources'
 import { SAVE_LABEL, SKILL_LABEL } from './skills'
 import { preciseStrike } from './swashbuckler'
 import { DRAWING_DEED } from './gunslinger'
@@ -383,6 +384,9 @@ function evalOne(raw: string, ctx: PrereqContext): PrereqPart {
     const precise = /^precise strike(?: (\d)d6)?$/.exec(lower)
     if ((precise || lower === 'vivacious speed') && ctx.className) return precise && (preciseStrike(ctx.has, ctx.level) ?? 0) >= Number(precise[1] ?? 1)
         ? { text, result: 'ok' } : { text, result: 'fail', reason: tr(`precisa de ${text}`, `needs ${text}`) }
+    // Musa: a do Bard, a da Bard Dedication e as do Multifarious Muse (Player Core pp. 98, 101 e 216). Sem nenhuma ainda, fica para conferir.
+    if (sub?.[2] === 'muse' && MUSES.includes(sub[1]) && ctx.className
+        && ((ctx.className !== 'Bard' && !ctx.has.has('bard dedication')) || MUSES.some((m) => ctx.has.has(m)))) return { text, result: 'fail', reason: tr(`precisa de ${text}`, `needs ${text}`) }
     // Instinto é só do Barbarian: sem a classe nem a dedicação, reprova.
     if (sub?.[2] === 'instinct' && ctx.className && ctx.className !== 'Barbarian' && !ctx.has.has('barbarian dedication')) return { text, result: 'fail', reason: tr(`precisa de ${text}`, `needs ${text}`) }
     // Campo de pesquisa: um só, e o arquétipo não dá nenhum (Player Core 2 pp. 61 e 175). Sem escolha ainda, fica para conferir.
@@ -406,6 +410,11 @@ function evalOne(raw: string, ctx: PrereqContext): PrereqPart {
     if (lower === 'a familiar' && [...ctx.has].some((n) => familiarSource(n))) return { text, result: 'ok' }
     // "an animal companion" (Companion's Cry, Player Core pg. 159): qualquer talento que dá um. Sem origem, o mestre pode ter dado.
     if (/^an? animal companion$/.test(lower) && [...ctx.has].some((n) => animalLine(n, ctx.className))) return { text, result: 'ok' }
+    // Chorus Companion (Howl of the Wild pg. 65) e Beast Lord Dedication (War of Immortals pg. 118).
+    if (/^(?:a )?mature animal companion$/.test(lower) && [...ctx.has].some((n) => stageOf(n) === 'mature' || animalLine(n, ctx.className)?.starts?.includes('mature'))) return { text, result: 'ok' }
+    // "_Courageous Anthem_" (Discordant Voice, Player Core pg. 107): a magia ou truque de foco que já se tem.
+    const italic = /^_([^_]+)_$/.exec(lower)
+    if (italic && ctx.focusSpells?.has(italic[1])) return { text, result: 'ok' }
     // "warden spells" (Warden's Focus, Player Core pg. 162): sem nenhuma magia de foco, falta com certeza.
     if (lower === 'warden spells') {
         if (ctx.wardenSpells) return { text, result: 'ok' }
