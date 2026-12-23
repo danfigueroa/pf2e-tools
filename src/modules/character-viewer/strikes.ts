@@ -36,8 +36,9 @@ import { meleeBonusParts } from './rage'
 import { fearsomeBruteBonus, hasFearsomeBrute } from './fighter'
 import { FIRST_STRIKE_KEY, HUNTERS_AIM_KEY, gravityBonus, hasHuntersAim } from './ranger'
 import { relicGift, relicWeaponName } from './relics'
+import { DEADLY_AIM_KEY, DEADLY_AIM_PENALTY, FINISHER_KEY, VICIOUS_SWING_KEY, deadlyAimApplies, deadlyAimBonus, finisherDice, impressionOn, isPreciseStrike, viciousSwingApplies, viciousSwingDice } from './strikeFeats'
 import { KI_KEY, kiStrikeApplies, kiStrikeDice, kiTypeOf } from './monk'
-import { hasStrategicStrike, stratagemOn, stratagemQualifies, strategicStrikeDice } from './investigator'
+import { KNOWN_WEAKNESSES_CRIT_KEY, hasKnownWeaknesses, hasStrategicStrike, stratagemOn, stratagemQualifies, strategicStrikeDice } from './investigator'
 import type { UnarmedAttack } from './unarmed'
 import type { MagicWeaponRules } from './magicWeapons'
 import type { CritPersistent } from '../../dice/tableRoll'
@@ -374,6 +375,34 @@ function dragonStrikeExtras(on: boolean): ExtraDamage[] {
     }]
 }
 
+/** Finalizador: Nd6 de precisão no lugar do fixo do Precise Strike. */
+function finisherExtras(dice: number): ExtraDamage[] {
+    if (!dice) return []
+    return [{
+        key: FINISHER_KEY,
+        expr: { groups: [{ count: dice, faces: 6 }], flat: 0 },
+        text: `${dice}d6 precision`,
+        type: 'precision',
+        precision: true,
+        persistent: false,
+        defaultOn: true,
+    }]
+}
+
+/** Runic Impression: 1d6 do tipo da runa, como a runa gravada. */
+function impressionExtras(rune: { type: string } | null): ExtraDamage[] {
+    if (!rune) return []
+    return [{
+        key: 'runic-impression',
+        expr: { groups: [{ count: 1, faces: 6 }], flat: 0 },
+        text: `1d6 ${rune.type}`,
+        type: rune.type,
+        precision: false,
+        persistent: false,
+        defaultOn: true,
+    }]
+}
+
 /** Ki Strike: +Nd6 do tipo escolhido (força, espírito, vitalidade ou vazio), dobrado no crítico como todo dano rolado. */
 function kiStrikeExtras(ki: { dice: number; type: string } | null): ExtraDamage[] {
     if (!ki) return []
@@ -397,6 +426,8 @@ export interface StrikePlan {
     mythicDelta: number | null
     /** Dados e fixo da arma (com Enfraquecido e ajuste). */
     weapon: DiceExpr
+    /** Dados da arma sem os de habilidade (Vicious Swing): só estes contam no que é "por dado da arma" (Player Core pg. 406). */
+    baseDice: number
     damageParts: CheckPart[]
     extras: ExtraDamage[]
     /** Dados extras do crítico, rolados por fora do dobro. */
@@ -480,6 +511,13 @@ export function planStrike(build: BuildInfo, s: Strike, mods: ConditionModifiers
     if (huntersAimApplies(build, s, opts) && opts.extrasOn[HUNTERS_AIM_KEY] === true) {
         attackParts.push({ label: tr("Hunter's Aim (circunstância)", 'Hunter\'s Aim (circumstance)'), value: 2, kind: 'other' })
     }
+    // Deadly Aim: penalidade sem tipo no ataque; o dano entra abaixo.
+    const deadlyAim = deadlyAimApplies(build, s, opts) && opts.extrasOn[DEADLY_AIM_KEY] === true
+    if (deadlyAim) attackParts.push({ label: 'Deadly Aim', value: DEADLY_AIM_PENALTY, kind: 'other' })
+    // Known Weaknesses: o crítico no Recall Knowledge também vale para o ataque do próprio estratagema.
+    if (devising && hasKnownWeaknesses(build) && opts.extrasOn[KNOWN_WEAKNESSES_CRIT_KEY] === true) {
+        attackParts.push({ label: tr('Known Weaknesses (circunstância)', 'Known Weaknesses (circumstance)'), value: 1, kind: 'other' })
+    }
     // Ki Strike / Inner Upheaval: +1 de status no ataque.
     const ki = kiStrikeApplies(build, s) && opts.extrasOn[KI_KEY] === true
     if (ki) attackParts.push({ label: 'Ki Strike (estado)', value: 1, kind: 'other' })
@@ -505,11 +543,18 @@ export function planStrike(build: BuildInfo, s: Strike, mods: ConditionModifiers
     }
     // Fearsome Brute: circunstância, 2 × (3 × se mestre em Intimidação) o medo do alvo.
     const brute = hasFearsomeBrute(build) ? fearsomeBruteBonus(build, opts.frightened ?? 0) : 0
-    if (brute) damageParts.push({ label: tr(`Fearsome Brute (amedrontado ${opts.frightened})`, `Fearsome Brute (frightened ${opts.frightened})`), value: brute, kind: 'other' })
+    // Deadly Aim também é circunstância: vale só o maior dos dois.
+    const aimed = deadlyAim ? deadlyAimBonus(build.level) : 0
+    if (aimed && aimed >= brute) damageParts.push({ label: tr('Deadly Aim (circunstância)', 'Deadly Aim (circumstance)'), value: aimed, kind: 'other' })
+    if (brute > aimed) damageParts.push({ label: tr(`Fearsome Brute (amedrontado ${opts.frightened})`, `Fearsome Brute (frightened ${opts.frightened})`), value: brute, kind: 'other' })
     if (opts.damageAdjust) damageParts.push({ label: tr('Ajuste', 'Adjustment'), value: opts.damageAdjust, kind: 'other' })
     const flat = damageParts.reduce((sum, p) => sum + p.value, 0)
 
     const stratagem = stratagemInt && hasStrategicStrike(build) ? { dice: strategicStrikeDice(build.level) } : null
+
+    const swing = viciousSwingApplies(build, s, opts) && opts.extrasOn[VICIOUS_SWING_KEY] === true ? viciousSwingDice(build.level) : 0
+    const finisher = opts.extrasOn[FINISHER_KEY] === true ? finisherDice(build, s, opts) : 0
+    const impression = impressionOn(build, s, opts.extrasOn)
 
     // Deadly: 1 dado; 2 com greater striking (3 dados de arma), 3 com major (4).
     const deadly = traits.deadly
@@ -521,10 +566,13 @@ export function planStrike(build: BuildInfo, s: Strike, mods: ConditionModifiers
         attackParts,
         attackTotal,
         mythicDelta: s.profRank == null ? null : mythicProficiencyDelta(build.level, s.profRank),
-        weapon: { groups: [s.weaponDice], flat },
+        weapon: { groups: [{ ...s.weaponDice, count: s.weaponDice.count + swing }], flat },
+        baseDice: s.weaponDice.count,
         damageParts,
         extras: [
-            ...s.extras.filter((e) => extraEnabled(e, opts.extrasOn, mods)),
+            ...s.extras.filter((e) => extraEnabled(e, opts.extrasOn, mods) && !(finisher && isPreciseStrike(e))),
+            ...finisherExtras(finisher),
+            ...impressionExtras(impression),
             ...cascadeExtras(mods, traits.ranged || opts.mode === 'thrown'),
             ...strategicStrikeExtras(stratagem),
             ...dragonStrikeExtras(dragonStrikeApplies(build, s, opts) && opts.extrasOn[DRAGON_STRIKE_KEY] === true),
@@ -533,7 +581,7 @@ export function planStrike(build: BuildInfo, s: Strike, mods: ConditionModifiers
         ],
         deadly,
         fatal: traits.fatal,
-        critEffects: [...s.critEffects, ...(specActive(s, mods, opts.extrasOn) ? [s.spec!.effect] : [])],
+        critEffects: [...s.critEffects, ...(impression ? runeCritEffects([impression.name]) : []), ...(specActive(s, mods, opts.extrasOn) ? [s.spec!.effect] : [])],
         warnings,
         stratagem,
     }
@@ -605,7 +653,7 @@ export function rollStrikeDamage(plan: StrikePlan, damageType: string): DamageRo
         note += ` + deadly ${plan.deadly.count}d${plan.deadly.faces} (${d.total})`
     }
 
-    const weaponDice = plan.weapon.groups.reduce((n, g) => n + g.count, 0)
+    const weaponDice = plan.baseDice
     for (const c of plan.critEffects) {
         if (c.damage) {
             const d = c.damage
@@ -630,7 +678,7 @@ export function rollStrikeDamage(plan: StrikePlan, damageType: string): DamageRo
                 ? tr(`${c.label}: ${2 * hit.rolled.total} ${translateDamageType(c.mirrors)} em até 2 criaturas a 3 m do alvo`, `${c.label}: ${2 * hit.rolled.total} ${translateDamageType(c.mirrors)} to up to 2 creatures within 10 feet of the target`)
                 : tr(`${c.label}: mesmo dano ${translateDamageType(c.mirrors)} em até 2 criaturas a 3 m do alvo`, `${c.label}: same ${translateDamageType(c.mirrors)} damage to up to 2 creatures within 10 feet of the target`))
         }
-        const dealt = c.weaponDice ? ` (${weapon.dice.reduce((n, d) => n + d.value, 0)} ${damageType})` : ''
+        const dealt = c.weaponDice ? ` (${weapon.dice.slice(0, weaponDice).reduce((n, d) => n + d.value, 0)} ${damageType})` : ''
         if (c.note) aside.push(`${c.label}: ${c.note}${dealt}`)
     }
 

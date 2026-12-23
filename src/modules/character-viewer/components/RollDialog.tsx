@@ -74,9 +74,13 @@ import { MAX_DAMAGE_PARTS, assuranceRoll, checkRoll, powerUseRoll, partTypes, st
 import type { TableRoll } from '../../../dice/tableRoll'
 import { RollFrame, RollTitle } from './RollFrame'
 import { CASCADE_TYPES, hasLaughingShadow, hasSpellstrike, isStudiousSpell, laughingShadowDamage, withLaughingShadow } from '../magus'
+import {
+    DEADLY_AIM_KEY, FINISHER_KEY, IMPRESSION_KEYS, VICIOUS_SWING_KEY, deadlyAimApplies, deadlyAimBonus, finisherDice, hasRetreatingFinisher,
+    impressionKey, impressionOn, impressionRunes, isPreciseStrike, viciousSwingApplies, viciousSwingDice,
+} from '../strikeFeats'
 import { FIRST_STRIKE_KEY, HUNTERS_AIM_KEY, gravityBonus } from '../ranger'
 import {
-    KNOWN_WEAKNESSES_KEY, LEAD_KEY, SHARED_STRATAGEM_KEY, STRATAGEM_KEY,
+    KNOWN_WEAKNESSES_CRIT_KEY, KNOWN_WEAKNESSES_KEY, LEAD_KEY, SHARED_STRATAGEM_KEY, STRATAGEM_KEY,
     assuranceResult, hasDeviseAStratagem, hasKnownWeaknesses, hasSharedStratagem, investigationBonus, investigationEligible, investigationParts,
     keenRecollectionBonus, readinessApplies, stratagemCost, stratagemOn,
 } from '../investigator'
@@ -788,7 +792,8 @@ const extrasKey = (slug: string, strikeKey: string) => `pf2e:roll:extras:v1:${sl
 function loadExtras(key: string): Record<string, boolean> {
     try {
         const raw = JSON.parse(localStorage.getItem(key) ?? 'null')
-        return raw && typeof raw === 'object' ? raw as Record<string, boolean> : {}
+        // Aparelho antigo pode ter guardado uma escolha da situação junto das da arma.
+        return raw && typeof raw === 'object' ? withoutSituational(raw as Record<string, boolean>) : {}
     } catch {
         return {}
     }
@@ -842,7 +847,10 @@ const StratagemD20Box = ({ d20, attack, plainAttack, strategicDice, cost, lackin
 }
 
 // O estratagema do Investigador e o que vem com ele são da rodada, não da arma: nada disso fica lembrado.
-const SITUATIONAL_KEYS = [STRATAGEM_KEY, LEAD_KEY, KNOWN_WEAKNESSES_KEY, SHARED_STRATAGEM_KEY, DRAGON_STRIKE_KEY, FLURRY_KEY, KI_KEY, STUNNING_KEY, ...KI_TYPES.map(kiTypeKey)]
+// Cada um destes é a própria ação do Golpe: ligar um desliga os outros.
+const ACTIVITY_KEYS = [HUNTERS_AIM_KEY, DEADLY_AIM_KEY, VICIOUS_SWING_KEY, FINISHER_KEY, FLURRY_KEY]
+const SITUATIONAL_KEYS = [...ACTIVITY_KEYS, ...IMPRESSION_KEYS, FIRST_STRIKE_KEY, STRATAGEM_KEY, LEAD_KEY, KNOWN_WEAKNESSES_KEY, KNOWN_WEAKNESSES_CRIT_KEY, SHARED_STRATAGEM_KEY, DRAGON_STRIKE_KEY, KI_KEY, STUNNING_KEY, ...KI_TYPES.map(kiTypeKey)]
+const withoutSituational = (on: Record<string, boolean>) => Object.fromEntries(Object.entries(on).filter(([k]) => !SITUATIONAL_KEYS.includes(k)))
 
 /** Flurry of Blows: dois Golpes, no mesmo alvo ou em dois. */
 const FLURRY_SHOTS = { shots: 2, repeat: true, strikes: true }
@@ -877,11 +885,13 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
     const [diceValid, setDiceValid] = useState(true)
     const toggleExtra = (k: string, on: boolean) => {
         const extrasOn = { ...opts.extrasOn, [k]: on }
+        for (const group of [ACTIVITY_KEYS, IMPRESSION_KEYS]) if (on && group.includes(k)) group.forEach((x) => { if (x !== k) extrasOn[x] = false })
+        if (on && ACTIVITY_KEYS.includes(k)) setExacting(false)
         setOpts({ ...opts, extrasOn })
         // Primeiro Golpe da rodada e Hunter's Aim são da SITUAÇÃO, não da arma: lembrar
         // um "desligado" derrubaria o dano do primeiro Golpe da rodada seguinte em silêncio.
-        if (k === FIRST_STRIKE_KEY || k === HUNTERS_AIM_KEY || SITUATIONAL_KEYS.includes(k)) return
-        try { localStorage.setItem(storeKey, JSON.stringify(extrasOn)) } catch { /* cota cheia */ }
+        if (SITUATIONAL_KEYS.includes(k)) return
+        try { localStorage.setItem(storeKey, JSON.stringify(withoutSituational(extrasOn))) } catch { /* cota cheia */ }
     }
 
     // Laughing Shadow: alvo desprevenido e a outra mão livre sobem o dano da postura (2 → 5). É da SITUAÇÃO,
@@ -941,6 +951,11 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
     const actions = useActions(actionsKeyFor(build), mods)
     const [asReaction, setAsReaction] = useState(false)
     const aiming = huntersAimApplies(build, strike, opts) && opts.extrasOn[HUNTERS_AIM_KEY] === true
+    const deadlyAiming = deadlyAimApplies(build, strike, opts) && opts.extrasOn[DEADLY_AIM_KEY] === true
+    const swinging = viciousSwingApplies(build, strike, opts) && opts.extrasOn[VICIOUS_SWING_KEY] === true
+    const finishDice = finisherDice(build, strike, opts)
+    const finishing = finishDice > 0 && opts.extrasOn[FINISHER_KEY] === true
+    const impression = impressionOn(build, strike, opts.extrasOn)
     // Devise a Stratagem: 1 ação à parte (paga antes do Golpe), ou livre com uma investigação sobre a criatura.
     const devising = stratagemOn(build, opts.extrasOn)
     // Sure Strike / Wish for Luck: fortuna no ataque. O estratagema de ataque também é fortuna — não somam.
@@ -954,7 +969,7 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
     const plainAttack = devising
         ? planStrike(build, strike, withLaughingShadow(mods, build, laughing && laughingApplies), { ...opts, extrasOn: { ...opts.extrasOn, [STRATAGEM_KEY]: false } }).attackTotal
         : null
-    const actionCostNow = asReaction ? 0 : spellstriking || aiming ? 2 : 1
+    const actionCostNow = asReaction ? 0 : spellstriking || aiming || swinging ? 2 : 1
     // O Flurry e o Ki Strike são ações próprias (não são "Golpe ou Andar"): a ação extra do Acelerado não os paga.
     const targets = useCombatTargets(who.slug, flurrying ? FLURRY_SHOTS : 'strike', null, false, true)
     // Com dano extra (runa, Ataque Furtivo), o tipo de cada parcela: a Iniciativa aplica cada fraqueza e resistência.
@@ -963,9 +978,9 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
         ...targets.targeting, damageType: physicalType(strike.damageType),
         ...(strikeTypes?.some(Boolean) ? { types: strikeTypes } : {}),
     }, undefined, targets.names)
-    const actionKind: ActionKind = spellstriking || aiming || flurrying || kiOn ? 'any' : 'move-attack'
+    const actionKind: ActionKind = spellstriking || aiming || deadlyAiming || swinging || finishing || flurrying || kiOn ? 'any' : 'move-attack'
     // Aplicar o veneno custa 1 ação à parte (paga primeiro, de qualquer tipo); o Golpe vem depois.
-    // Uma atividade que inclui o Golpe (Sudden Charge, Vicious Swing…) já o pagou: este Golpe não cobra.
+    // Uma atividade que inclui o Golpe (Sudden Charge, Slam Down…) já o pagou: este Golpe não cobra.
     const strikePaid = !asReaction && hasPrepaidStrike()
     // O veneno é pago antes, de qualquer tipo; o Golpe vem depois. (O estratagema já foi pago ao rolar o d20 dele.)
     const prepay = applying ? 1 : 0
@@ -980,6 +995,8 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
         poisonName && poisonUsed ? (simplePoison ? tr(`veneno simples: ${simpleDice.count}d${simpleDice.faces} de veneno, sem salvaguarda`, `simple poison: ${simpleDice.count}d${simpleDice.faces} poison, no saving throw`) : poisonNote(poisonName, poisonDef)) : null,
         debil ? DEBILITATIONS.find((d) => d.id === debil)?.note : null,
         exacting ? tr('Exacting Strike: se errar, não conta para a penalidade de ataques múltiplos', 'Exacting Strike: if it misses, it doesn\'t count toward the multiple attack penalty') : null,
+        swinging ? tr('Vicious Swing: conta como dois ataques para a penalidade de ataques múltiplos', 'Vicious Swing: counts as two attacks for the multiple attack penalty') : null,
+        finishing ? tr(`Finalizador: gasta o panache${hasRetreatingFinisher(build) ? '; Retreating Finisher: se errar, um Passo como ação livre' : ''}`, `Finisher: spends your panache${hasRetreatingFinisher(build) ? '; Retreating Finisher: on a failure, Step as a free action' : ''}`) : null,
         flurrying ? tr('Flurry of Blows: se os dois Golpes acertarem a mesma criatura, o dano se combina para resistências e fraquezas', 'Flurry of Blows: if both Strikes hit the same creature, the damage is combined for resistances and weaknesses') : null,
         stunning ? stunningBlowsNote(classDc(build)) : null,
         devising ? tr(`Devise a Stratagem (fortune): o d20 é o do estratagema${plan.stratagem ? `; Strategic Strike ${plan.stratagem.dice}d6 de precisão` : ''}`, `Devise a Stratagem (fortune): the d20 is the stratagem's${plan.stratagem ? `; Strategic Strike ${plan.stratagem.dice}d6 precision` : ''}`) : null,
@@ -998,8 +1015,26 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
     const spec = strike.spec
     const specOn = specActive(strike, mods, opts.extrasOn)
 
+    // Cada talento só aparece no Golpe em que vale (à distância, corpo a corpo, arma ágil ou de acuidade).
+    const swingDice = viciousSwingDice(build.level)
+    const strikeFeats = [
+        huntersAimApplies(build, strike, opts) && { key: HUNTERS_AIM_KEY, kind: 'precision', title: tr("Hunter's Aim · +2 no ataque", "Hunter's Aim · +2 to the attack"),
+            hint: tr('2 ações, contra a presa. Ignora ocultação e cobertura leve.', '2 actions, against your prey. Ignores concealed and lesser cover.') },
+        deadlyAimApplies(build, strike, opts) && { key: DEADLY_AIM_KEY, kind: 'critical', title: tr(`Deadly Aim · −2 no ataque, +${deadlyAimBonus(build.level)} no dano`, `Deadly Aim · −2 to the attack, +${deadlyAimBonus(build.level)} damage`),
+            hint: tr('1 ação, contra a presa. Um Flourish por turno.', '1 action, against your prey. One flourish per turn.') },
+        viciousSwingApplies(build, strike, opts) && { key: VICIOUS_SWING_KEY, kind: 'critical', title: `Vicious Swing · +${swingDice}d${strike.weaponDice.faces}`,
+            hint: tr('2 ações. Conta como 2 ataques. Um Flourish por turno.', '2 actions. Counts as 2 attacks. One flourish per turn.') },
+        finishDice > 0 && { key: FINISHER_KEY, kind: 'precision', title: tr(`Finalizador · ${finishDice}d6 de precisão`, `Finisher · ${finishDice}d6 precision`),
+            hint: tr('1 ação. Exige panache e o gasta. Depois dele, nenhum outro ataque no turno.', '1 action. Requires panache and spends it. No other attacks this turn afterwards.') },
+    ].filter((f) => !!f)
+    const runes = impressionRunes(build, strike)
+
     const sub = [
         flurrying ? 'Flurry of Blows' : null,
+        deadlyAiming ? 'Deadly Aim' : null,
+        swinging ? 'Vicious Swing' : null,
+        finishing ? tr('Finalizador', 'Finisher') : null,
+        impression ? `Runic Impression (${impression.name})` : null,
         mapLabel(opts.map, traits.agile),
         profile > 0 && rules ? rules.profiles[profile - 1].when : null,
         opts.mode === 'thrown' ? 'arremesso' : null,
@@ -1098,7 +1133,7 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
                     {strike.extras.length > 0 && <Stack spacing={1}>
                         <Typography variant="body2" sx={{ fontWeight: 700 }}>{tr('Escolha o dano extra deste golpe', 'Choose extra damage for this Strike')}</Typography>
                         <Box sx={{ display: 'grid', gap: 1, gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,205px),1fr))' }}>
-                            {strike.extras.map(e => {
+                            {strike.extras.filter(e => !(finishing && isPreciseStrike(e))).map(e => {
                                 const on = extraEnabled(e, opts.extrasOn, mods)
                                 return <StrikeEffect key={e.key} kind={e.type} title={extraLabel(e)} active={on}
                                     hint={e.precision ? e.defaultOn ? tr('Da arma', 'From weapon') : tr('Da ficha', 'From sheet') : undefined}
@@ -1108,6 +1143,26 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
                         {strike.extras.some(e => e.precision) && <Typography variant="body2" color="text.secondary">
                             {tr('Use precisão apenas se a condição se cumprir. Alvos imunes ignoram esse dano.', 'Use precision only when the condition is met. Immune targets ignore this damage.')}
                         </Typography>}
+                    </Stack>}
+
+                    {strikeFeats.length > 0 && <Stack spacing={1}>
+                        <Typography variant="body2" sx={{ fontWeight: 700 }}>{tr('Talentos neste golpe', 'Feats on this Strike')}</Typography>
+                        <Box sx={{ display: 'grid', gap: 1, gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,205px),1fr))' }}>
+                            {strikeFeats.map(f => {
+                                const on = opts.extrasOn[f.key] === true
+                                return <StrikeEffect key={f.key} kind={f.kind} title={f.title} hint={f.hint} active={on} onToggle={() => toggleExtra(f.key, !on)} />
+                            })}
+                        </Box>
+                    </Stack>}
+                    {runes.length > 0 && <Stack spacing={1}>
+                        <Typography variant="body2">{tr('Runic Impression · Se a magia está ativa nesta arma, escolha a runa.', 'Runic Impression · If the spell is active on this weapon, choose the rune.')}</Typography>
+                        <Box sx={{ display: 'grid', gap: 1, gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,205px),1fr))' }}>
+                            {runes.map(r => {
+                                const key = impressionKey(r.rune)
+                                const on = opts.extrasOn[key] === true
+                                return <StrikeEffect key={key} kind={r.type} title={`${r.rune} · 1d6 ${translateDamageType(r.type)}`} active={on} onToggle={() => toggleExtra(key, !on)} />
+                            })}
+                        </Box>
                     </Stack>}
 
                     {hasFearsomeBrute(build) && (
@@ -1185,8 +1240,21 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
                                             label={tr("Known Weaknesses · Recall Knowledge antes", 'Known Weaknesses · Recall Knowledge first')}
                                             color={opts.extrasOn[KNOWN_WEAKNESSES_KEY] === true ? 'primary' : 'default'}
                                             variant={opts.extrasOn[KNOWN_WEAKNESSES_KEY] === true ? 'filled' : 'outlined'}
-                                            onClick={() => toggleExtra(KNOWN_WEAKNESSES_KEY, opts.extrasOn[KNOWN_WEAKNESSES_KEY] !== true)}
+                                            onClick={() => {
+                                                const on = opts.extrasOn[KNOWN_WEAKNESSES_KEY] !== true
+                                                setOpts({ ...opts, extrasOn: { ...opts.extrasOn, [KNOWN_WEAKNESSES_KEY]: on, ...(on ? {} : { [KNOWN_WEAKNESSES_CRIT_KEY]: false }) } })
+                                            }}
                                             aria-pressed={opts.extrasOn[KNOWN_WEAKNESSES_KEY] === true}
+                                            sx={{ minHeight: 32 }}
+                                        />
+                                    )}
+                                    {hasKnownWeaknesses(build) && opts.extrasOn[KNOWN_WEAKNESSES_KEY] === true && (
+                                        <Chip
+                                            label={tr('Recall Knowledge crítico · +1 no ataque', 'Critical Recall Knowledge · +1 to the attack')}
+                                            color={opts.extrasOn[KNOWN_WEAKNESSES_CRIT_KEY] === true ? 'primary' : 'default'}
+                                            variant={opts.extrasOn[KNOWN_WEAKNESSES_CRIT_KEY] === true ? 'filled' : 'outlined'}
+                                            onClick={() => toggleExtra(KNOWN_WEAKNESSES_CRIT_KEY, opts.extrasOn[KNOWN_WEAKNESSES_CRIT_KEY] !== true)}
+                                            aria-pressed={opts.extrasOn[KNOWN_WEAKNESSES_CRIT_KEY] === true}
                                             sx={{ minHeight: 32 }}
                                         />
                                     )}
@@ -1290,7 +1358,10 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
                                 label={tr("Exacting Strike · 1 ação (Pressionar)", 'Exacting Strike · 1 action (Press)')}
                                 color={exacting ? 'primary' : 'default'}
                                 variant={exacting ? 'filled' : 'outlined'}
-                                onClick={() => setExacting(!exacting)}
+                                onClick={() => {
+                                    if (!exacting) setOpts({ ...opts, extrasOn: { ...opts.extrasOn, ...Object.fromEntries(ACTIVITY_KEYS.map((k) => [k, false])) } })
+                                    setExacting(!exacting)
+                                }}
                                 aria-pressed={exacting}
                                 sx={{ minHeight: 32 }}
                             />
@@ -1367,21 +1438,6 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
                                 {tr('Bônus de status igual a 2 × os dados da arma, só no primeiro Golpe com arma de cada rodada. Desligue nos seguintes.', 'Status bonus equal to 2 × the weapon dice, only on the first Strike with a weapon each round. Turn it off on the following ones.')}</Typography>
                         </Box>
                     )}
-                    {huntersAimApplies(build, strike, opts) && (
-                        <Box>
-                            <Chip
-                                label={tr("Hunter's Aim · +2 contra a presa (2 ações)", 'Hunter\'s Aim · +2 against the prey (2 actions)')}
-                                color={opts.extrasOn[HUNTERS_AIM_KEY] === true ? 'primary' : 'default'}
-                                variant={opts.extrasOn[HUNTERS_AIM_KEY] === true ? 'filled' : 'outlined'}
-                                onClick={() => toggleExtra(HUNTERS_AIM_KEY, opts.extrasOn[HUNTERS_AIM_KEY] !== true)}
-                                aria-pressed={opts.extrasOn[HUNTERS_AIM_KEY] === true}
-                                sx={{ minHeight: 32 }}
-                            />
-                            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
-                                {tr('+2 de circunstância no ataque contra a presa caçada; ignora escondido e cobertura leve.', '+2 circumstance bonus to the attack against the hunted prey; ignores hidden and lesser cover.')}</Typography>
-                        </Box>
-                    )}
-
                     {spec && <StrikeEffect kind="critical" active={specOn}
                         title={tr('No crítico · ', 'On critical hit · ') + spec.effect.label}
                         hint={[spec.source.kind === 'raging' && !specOn && tr('Inativo', 'Inactive'), spec.source.reason, spec.effect.note,

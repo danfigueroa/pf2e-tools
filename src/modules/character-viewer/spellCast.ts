@@ -103,7 +103,7 @@ export function pairCast(name: string, side: Side, now = Date.now()): boolean {
 // ── O Golpe que a atividade já pagou ───────────────────────────────────────────
 
 /**
- * Sudden Charge, Vicious Swing, Quick Reversal… são atividades que INCLUEM um Golpe: o custo
+ * Sudden Charge, Slam Down, Quick Reversal… são atividades que INCLUEM um Golpe: o custo
  * delas (2 ações, p. ex.) já paga o Golpe. Quem usa a atividade e depois rola o Golpe no diálogo
  * não pode pagar a ação duas vezes, então a atividade deixa um "Golpe pago" que o PRÓXIMO Golpe
  * consome. Só nesta direção (o Golpe avulso não deixa crédito para atividade nenhuma).

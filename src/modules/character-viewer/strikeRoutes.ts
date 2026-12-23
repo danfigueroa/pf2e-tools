@@ -12,6 +12,7 @@ import type { BuildInfo, FeatDescription } from '../../pathbuilder/types'
 import { castTimeOf, type CastTime } from './spellCast'
 import { huntersAimApplies, type Strike } from './strikes'
 import { HUNTERS_AIM_KEY } from './ranger'
+import { DEADLY_AIM_KEY, FINISHER_KEY, VICIOUS_SWING_KEY, deadlyAimApplies, finisherDice, viciousSwingApplies } from './strikeFeats'
 import { FLURRY_KEY, KI_KEY, flurryCheck, kiStrikeApplies } from './monk'
 import { hasSpellstrike } from './magus'
 
@@ -24,6 +25,8 @@ export interface StrikeRoute {
     applies?: (build: BuildInfo, s: Strike) => boolean
     /** Só armas (Poison Weapon aplica o veneno numa arma). */
     weaponsOnly?: boolean
+    /** Golpe à distância: arma de arremesso corpo a corpo já abre arremessando. */
+    ranged?: boolean
 }
 
 /** Hunter's Aim: à distância, ou arremessando a arma de arremesso. */
@@ -31,7 +34,10 @@ const aimable = (build: BuildInfo, s: Strike) => huntersAimApplies(build, s, { m
 
 /** Nome em minúsculas → como o Golpe trata o talento. As chaves precisam estar em `DEDICATED`. */
 export const STRIKE_ROUTES: Readonly<Record<string, StrikeRoute>> = {
-    "hunter's aim": { fallback: 2, preset: HUNTERS_AIM_KEY, applies: aimable },
+    "hunter's aim": { fallback: 2, preset: HUNTERS_AIM_KEY, applies: aimable, ranged: true },
+    'deadly aim': { fallback: 1, preset: DEADLY_AIM_KEY, applies: (b, s) => deadlyAimApplies(b, s, { mode: s.traits.thrown ? 'thrown' : 'auto' }), ranged: true },
+    'vicious swing': { fallback: 2, preset: VICIOUS_SWING_KEY, applies: (b, s) => viciousSwingApplies(b, s, { mode: 'auto' }) },
+    'retreating finisher': { fallback: 1, preset: FINISHER_KEY, applies: (b, s) => finisherDice(b, s, { mode: 'auto' }) > 0 },
     'flurry of blows': { fallback: 1, preset: FLURRY_KEY, applies: (b, s) => flurryCheck(b, s, true).ok },
     'ki strike': { fallback: 1, preset: KI_KEY, applies: kiStrikeApplies },
     'inner upheaval': { fallback: 1, preset: KI_KEY, applies: kiStrikeApplies },

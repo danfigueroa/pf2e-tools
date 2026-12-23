@@ -724,7 +724,57 @@ eq(aimRoute?.time.n, 2, "Hunter's Aim: o botão mostra 2 ações")
 eq(aimRoute?.preset, ranger.HUNTERS_AIM_KEY, "Hunter's Aim: o Golpe abre com o chip ligado")
 ok(aimRoute.applies(cer, cerBow) && !aimRoute.applies(cer, swordCe) && !aimRoute.applies(cer, strikes.unarmedStrike(cer, ceFist)), "Hunter's Aim: só o arco entra na escolha do Golpe")
 eq(strikeRoutes.strikeRouteOf('Flurry of Blows', { actions: '' })?.time.n, 1, 'Flurry sem custo no pacote: 1 ação (conferido na AON)')
-eq(strikeRoutes.strikeRouteOf('Deadly Aim', { actions: 'Single Action' }), null, 'Deadly Aim segue no "Usar" genérico')
+// ── Talentos que mudam o Golpe: Deadly Aim, Vicious Swing, finalizador, Runic Impression ──
+{
+  const sf = await import('../src/modules/character-viewer/strikeFeats.ts')
+  const same = (got, want, msg) => eq(JSON.stringify(got), JSON.stringify(want), msg)
+  const feat = (n) => [n, null, 'Class Feat', 1]
+  const plan = (b, s, keys, o = {}) => strikes.planStrike(b, s, NO_MODIFIERS, opts({ extrasOn: Object.fromEntries(keys.map((k) => [k, true])), ...o }))
+  const lvl = (b, level, ...feats) => ({ ...b, level, feats: [...(b.feats ?? []).filter((f) => !feats.includes(f[0])), ...feats.map(feat)] })
+
+  const archer = lvl(cer, 11, 'Deadly Aim')
+  const [off, on] = [plan(archer, cerBow, []), plan(archer, cerBow, [sf.DEADLY_AIM_KEY])]
+  same([on.attackTotal - off.attackTotal, on.weapon.flat - off.weapon.flat], [-2, 6], 'Deadly Aim no 11º: −2 no ataque e +6 no dano')
+  same([8, 10, 11, 14, 15, 20].map(sf.deadlyAimBonus), [4, 4, 6, 6, 8, 8], 'Deadly Aim: +4, +6 no 11º, +8 no 15º')
+  same(plan(archer, swordCe, [sf.DEADLY_AIM_KEY]).attackTotal, plan(archer, swordCe, []).attackTotal, 'Deadly Aim não vale corpo a corpo')
+  same(plan({ ...archer, feats: [] }, cerBow, [sf.DEADLY_AIM_KEY]).attackTotal, off.attackTotal, 'Deadly Aim só com o talento')
+  const brutal = lvl(archer, 11, 'Fearsome Brute')
+  const both = (frightened) => plan(brutal, cerBow, [sf.DEADLY_AIM_KEY], { frightened }).weapon.flat - off.weapon.flat
+  same([both(1), both(4)], [6, Math.max(6, plan(brutal, cerBow, [], { frightened: 4 }).weapon.flat - off.weapon.flat)], 'Deadly Aim e Fearsome Brute são circunstância: vale o maior')
+  const aim = strikeRoutes.strikeRouteOf('Deadly Aim', { actions: 'Single Action' })
+  ok(aim?.time.n === 1 && aim.preset === sf.DEADLY_AIM_KEY && aim.applies(archer, cerBow) && !aim.applies(archer, swordCe), 'Deadly Aim: "Usar" abre o Golpe do arco com ele ligado')
+
+  const swinger = (level) => lvl(party.ghan, level, 'Vicious Swing')
+  const dice = (level, keys, o) => plan(swinger(level), ghanStrike, keys, o).weapon.groups[0].count - ghanStrike.weaponDice.count
+  same([9, 10, 17, 18].map((l) => dice(l, [sf.VICIOUS_SWING_KEY])), [1, 2, 2, 3], 'Vicious Swing: +1 dado, +2 no 10º, +3 no 18º')
+  same([dice(10, []), dice(10, [sf.VICIOUS_SWING_KEY], { mode: 'thrown' })], [0, 0], 'Vicious Swing: desligado ou arremessando não soma')
+  same(plan(swinger(10), ghanStrike, [sf.VICIOUS_SWING_KEY]).baseDice, ghanStrike.weaponDice.count, 'Dado de habilidade não conta como dado da arma (pg. 406)')
+  same(strikeRoutes.strikeRouteOf('Vicious Swing', { actions: 'Two Actions' })?.time.n, 2, 'Vicious Swing: 2 ações, cobradas no Golpe')
+
+  const sneaky = lvl({ ...cer, specials: [] }, 11, 'Finishing Precision')
+  const blade = { ...swordCe, extras: strikes.parseExtraDamage(['3d6 precision', '1 precision']) }
+  const texts = (b, s, keys) => plan(b, s, keys).extras.map((e) => e.text)
+  same(sf.finisherDice(sneaky, blade, { mode: 'auto' }), 1, 'Finalizador do arquétipo: 1d6')
+  same(texts(sneaky, blade, ['1 precision#1']), ['1 precision'], 'Golpe comum: o fixo do Precise Strike')
+  same(texts(sneaky, blade, ['1 precision#1', sf.FINISHER_KEY]), ['1d6 precision'], 'Finalizador: os dados no lugar do fixo')
+  same(texts(sneaky, blade, ['3d6 precision#0', sf.FINISHER_KEY]), ['3d6 precision', '1d6 precision'], 'Finalizador soma com o Ataque Furtivo')
+  same([sf.finisherDice(sneaky, { ...cerBow, extras: blade.extras }, { mode: 'auto' }), sf.finisherDice({ ...sneaky, feats: [] }, blade, { mode: 'auto' })], [0, 0], 'Finalizador: só corpo a corpo e só com a característica')
+
+  const runic = (level) => ({ ...nat, level, focus: { arcane: { int: { focusSpells: ['Runic Impression'], focusCantrips: [] } } } })
+  const flaming = plan(runic(11), swordStrike, [sf.impressionKey('Flaming')])
+  same([flaming.extras.some((e) => e.text === '1d6 fire'), flaming.critEffects.some((c) => c.key === 'rune:flaming')], [true, true], 'Runic Impression: 1d6 e o crítico da runa')
+  same([sf.impressionOn(runic(14), swordStrike, { [sf.impressionKey('Frost')]: true }).name, sf.impressionOn(runic(15), swordStrike, { [sf.impressionKey('Frost')]: true }).name], ['Frost', 'Greater Frost'], 'Runic Impression: Greater no 8º rank')
+  same(sf.impressionRunes({ ...runic(11), focus: {} }, swordStrike), [], 'Runic Impression só com a magia')
+
+  {
+    const mira = load('miranda7')
+    const w = mira.weapons[0]
+    const s = strikes.weaponStrike(mira, w, { kind: 'weapon', name: w.name, traits: ['Agile', 'Finesse'], weaponType: 'melee', group: 'Knife' })
+    const crit = (keys) => plan(mira, s, keys).attackTotal
+    same(crit(['stratagem', 'known-weaknesses-crit']) - crit(['stratagem']), 1, 'Known Weaknesses crítico: +1 no ataque do estratagema')
+    same(crit(['known-weaknesses-crit']), crit([]), 'Known Weaknesses: sem estratagema não soma')
+  }
+}
 eq(ranger.sanitizeRanger('lixo'), ranger.NO_RANGER, 'Estado inválido vira "sem nada"')
 ok(ranger.isRangerEmpty(ranger.NO_RANGER) && !ranger.isRangerEmpty({ prey: true, gravity: false }), 'Estado vazio só sem nada gravado')
 

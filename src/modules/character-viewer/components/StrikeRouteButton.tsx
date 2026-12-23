@@ -45,7 +45,7 @@ export const StrikeRouteButton = ({ build, route, onRoll, attackNames, fullWidth
             feat: route.feat,
             extrasOn: route.preset ? { [route.preset]: true } : undefined,
             // Hunter's Aim com arma de arremesso corpo a corpo: o Golpe já abre arremessando.
-            mode: route.preset && !s.traits.ranged && s.traits.thrown ? 'thrown' : undefined,
+            mode: route.ranged && !s.traits.ranged && s.traits.thrown ? 'thrown' : undefined,
         })
         const out: Candidate[] = []
         weapons.forEach((w: Weapon, idx) => {

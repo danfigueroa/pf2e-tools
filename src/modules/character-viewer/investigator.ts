@@ -36,6 +36,8 @@ export const STRATAGEM_KEY = 'stratagem'
 /** A criatura é parte de uma investigação ativa: o Devise a Stratagem é ação livre. */
 export const LEAD_KEY = 'stratagem-lead'
 export const KNOWN_WEAKNESSES_KEY = 'known-weaknesses'
+/** O Recall Knowledge saiu crítico: +1 de circunstância também no ataque do estratagema. */
+export const KNOWN_WEAKNESSES_CRIT_KEY = 'known-weaknesses-crit'
 export const SHARED_STRATAGEM_KEY = 'shared-stratagem'
 
 /** Dados do Strategic Strike: 1, e mais 1 nos níveis 5, 9, 13 e 17. */

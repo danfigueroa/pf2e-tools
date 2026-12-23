@@ -28,7 +28,7 @@ export function useActivity(build: BuildInfo, mods: ConditionModifiers, mythicPo
         }
         payTime(actions, info.time, undefined, spent, warnings)
         if (info.daily) uses.mark(name)
-        // Sudden Charge, Vicious Swing…: o custo já inclui o Golpe — o próximo Golpe do diálogo não cobra de novo.
+        // Sudden Charge, Slam Down…: o custo já inclui o Golpe — o próximo Golpe do diálogo não cobra de novo.
         if (info.includesStrike) {
             prepayStrike()
             spent.push(tr('o Golpe (o próximo Golpe não gasta ação)', 'the Strike (the next Strike spends no action)'))

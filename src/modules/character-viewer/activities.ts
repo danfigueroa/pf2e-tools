@@ -20,7 +20,7 @@ export interface ActivityInfo {
     mythicPoint: boolean
     /** "Uma vez por dia": fica marcado até o Novo dia. */
     daily: boolean
-    /** A atividade inclui um Golpe (Sudden Charge, Vicious Swing…): o custo dela já o paga. */
+    /** A atividade inclui um Golpe (Sudden Charge, Slam Down…): o custo dela já o paga. */
     includesStrike: boolean
     trigger?: string
 }
@@ -35,6 +35,9 @@ export const DEDICATED: Readonly<Record<string, string>> = {
     'poison weapon': 'diálogo do Golpe', // i18n-ok: dado interno
     'exacting strike': 'diálogo do Golpe', // i18n-ok: dado interno
     "hunter's aim": 'diálogo do Golpe',
+    'deadly aim': 'diálogo do Golpe', // i18n-ok: dado interno
+    'vicious swing': 'diálogo do Golpe', // i18n-ok: dado interno
+    'retreating finisher': 'diálogo do Golpe', // i18n-ok: dado interno
     'debilitating strike': 'diálogo do Golpe', // i18n-ok: dado interno
     'reactive strike': 'diálogo do Golpe (reação)', // i18n-ok: dado interno
     'battle medicine': 'diálogo de Medicina', // i18n-ok: dado interno
