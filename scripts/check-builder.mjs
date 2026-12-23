@@ -2335,6 +2335,16 @@ console.log('Nada do que o jogador escolheu some na ficha publicada')
     expect('Advanced Maneuver pede um talento de Fighter até metade do nível da vaga (Player Core pp. 219 e 440)', open.children.map((c) => [c.key, c.kind, c.filter]), [['archetype-feat-8/choice:advancedFeat', 'feat', { traits: ['fighter'], category: 'class', maxLevel: 4 }]])
     expect('O talento escolhido entra na ficha', feats({ 'archetype-feat-8': { id: advanced.id }, 'archetype-feat-8/choice:advancedFeat': { id: slam.id } }).taken.map((t) => t.entry.name), ['Advanced Maneuver', 'Slam Down'])
 
+    // A vaga de arquétipo só oferece o que a dedicação dá: Lunge é do Thlipit Contestant, não da Fighter Dedication.
+    const { offeredInSlot } = await import('../src/modules/character-builder/engine/slots.ts')
+    const { opensClassFeat } = await import('../src/modules/character-builder/engine/feats.ts')
+    const lunge = feat('feat-2', 'Lunge', { level: 2, traits: ['Fighter'], feat: { archetype: ['Thlipit Contestant'] } })
+    const has = (...names) => (a) => names.includes(a)
+    expect('Vaga de arquétipo com a Fighter Dedication: Advanced Maneuver sim, Lunge não', [advanced, lunge, slam].map((e) => offeredInSlot(e, 'archetype', has('Fighter'))), [true, false, false])
+    expect('Com a dedicação que o lista, o Lunge entra', offeredInSlot(lunge, 'archetype', has('Thlipit Contestant')), true)
+    expect('Na vaga de classe, o talento da própria classe não depende de dedicação', [lunge, advanced].map((e) => offeredInSlot(e, 'class', has())), [true, false])
+    expect('Advanced Maneuver no 10º diz que abre um talento de Fighter até o 5º', [opensClassFeat(advanced, 10), opensClassFeat(lunge, 10)], [{ trait: 'fighter', maxLevel: 5 }, null])
+
     const st = base({ level: 2, class: { id: fighter.id }, origin: { ancestry: human.id, background: artist.id }, choices: { 'skill-feat-2': { id: 'feat:feat-5121' }, 'skill-feat-2/choice:assurance': { value: 'arcana' } } })
     const skillful = compileBuild(st, { rules: buildRulesIndex([...Object.values(fixture).filter(Array.isArray), [feat('feat-5121', 'Assurance', { level: 1, traits: ['General', 'Skill'], rules: [{ key: 'ChoiceSet', flag: 'assurance', choices: { config: 'skills' } }] })]], fixture['core/languages']) })
     const oddRules = buildRulesIndex([...Object.values(fixture).filter(Array.isArray)], fixture['core/languages'])

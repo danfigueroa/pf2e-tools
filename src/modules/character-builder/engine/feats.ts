@@ -452,6 +452,17 @@ function catalogRules(entry: RuleEntry, level: number): NonNullable<RuleEntry['r
             ...(entry.id === ANIMISTS_POWER ? [{ not: 'item:trait:wandering' }] : [])] } }]
 }
 
+/** O talento que este abre para escolher (Basic e Advanced Maneuver: um de Fighter, até o nível tal), para o seletor dizer. */
+export function opensClassFeat(entry: RuleEntry, level: number): { trait: string; maxLevel: number } | null {
+    for (const rule of catalogRules(entry, level)) {
+        const choices = rule.choices as { itemType?: unknown; filter?: unknown } | undefined
+        if (rule.key !== 'ChoiceSet' || !choices || choices.itemType !== 'feat' || !Array.isArray(choices.filter)) continue
+        const filter = parseFilter(choices.filter)
+        if (filter?.category === 'class' && filter.traits.length === 1 && !filter.traits[0].includes('{')) return { trait: filter.traits[0], maxLevel: filter.maxLevel ?? level }
+    }
+    return null
+}
+
 export interface FeatsOutcome {
     taken: TakenFeat[]
     children: ChildSlot[]

@@ -146,6 +146,16 @@ export function featSlots(cls: RuleEntry | undefined, flags: VariantFlags, extra
         || Number(isDailySlot(a.key)) - Number(isDailySlot(b.key)))
 }
 
+/**
+ * O seletor oferece o talento nesta vaga? Talento de arquétipo, e tudo o que entra na vaga de arquétipo, só com a dedicação
+ * de um arquétipo que o liste (Player Core pg. 215). Sem isso, a vaga mostrava os talentos de Fighter que o Archer ou o
+ * Hellknight listam a quem só tem a Fighter Dedication. `adopted`: o personagem já tem a dedicação desse arquétipo no nível da vaga.
+ */
+export function offeredInSlot(feat: RuleEntry, kind: FeatKind, adopted: (archetype: string) => boolean): boolean {
+    if (kind !== 'archetype' && !feat.traits?.some((t) => /^archetype$/i.test(t))) return true
+    return !!feat.feat?.archetype?.some(adopted)
+}
+
 /** O talento serve para o slot? (pelos traços; o motor avisa, não trava). */
 export function fitsSlot(feat: RuleEntry, kind: FeatKind, ctx: { className?: string; ancestryTraits: string[]; archetypes?: ReadonlySet<string> }): boolean {
     // Magia e item também têm o traço da classe (Lay on Hands é "Champion") e entram no índice: só talento ocupa a vaga.

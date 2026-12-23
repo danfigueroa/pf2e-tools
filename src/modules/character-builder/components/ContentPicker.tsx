@@ -66,6 +66,8 @@ export interface ContentPickerProps {
   levelCap?: number;
   /** Escolher não fecha (grimório, rituais): marca e desmarca vários seguidos. */
   keepOpen?: boolean;
+  /** Uma linha a mais, sem apagar: o que escolher isto abre ("você escolhe um talento de Fighter"). */
+  hint?: (entry: RuleEntry) => string | undefined;
   /** Selo de "já está" sem apagar a linha (o `note` apaga): "no grimório", "aprendido". */
   picked?: (entry: RuleEntry) => string | undefined;
   /** Rótulo do botão de escolher ("Aprendi", "Esquecer"); sem ele, "Escolher". */
@@ -104,7 +106,7 @@ function whyText(el: Eligibility): { text: string; unknown: boolean } | null {
  * ("Escolher mesmo assim" vira aviso). Celular: lista em tela cheia e o detalhe numa folha que sobe. Desktop: as duas
  * colunas. ↑/↓ andam, Enter escolhe, Esc fecha. A descrição completa (pt/en) vem do pipeline de descrições, sob demanda.
  */
-export function ContentPicker({ open, title, subtitle, entries, value, onPick, onClose, mesaRules, facts, secondary, prereq, note, levelCap, keepOpen, pickLabel, picked, cast, initialFilters, browseAction, emptyText, entryName = canonicalName, groups, spellColumns }: ContentPickerProps) {
+export function ContentPicker({ open, title, subtitle, entries, value, onPick, onClose, mesaRules, facts, secondary, prereq, note, hint, levelCap, keepOpen, pickLabel, picked, cast, initialFilters, browseAction, emptyText, entryName = canonicalName, groups, spellColumns }: ContentPickerProps) {
   const theme = useTheme();
   const wide = useMediaQuery(theme.breakpoints.up('md'));
   const [q, setQ] = useState('');
@@ -288,6 +290,7 @@ export function ContentPicker({ open, title, subtitle, entries, value, onPick, o
         <Box component="span" sx={{ display: 'flex', flexDirection: 'column', gap: '3px', minWidth: 0 }}>
           <Box component="span" sx={{ fontWeight: 600, fontSize: 15, color: el && el.result !== 'ok' ? ink.secondary : ink.primary, overflowWrap: 'anywhere' }}>{entryName(e)}</Box>
           {meta && <Box component="span" sx={{ fontSize: 13, color: ink.secondary }}>{meta}</Box>}
+          {hint?.(e) && <Box component="span" sx={{ fontSize: 13, fontWeight: 600, color: greenInk.main }}>{hint(e)}</Box>}
           {badges.length > 0 && <Box component="span" sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>{badges}</Box>}
           {why && (
             <Box component="span" sx={{ fontSize: 13, color: why.unknown ? ink.secondary : status.error, display: 'flex', gap: 0.625, alignItems: 'center', fontWeight: 600 }}>

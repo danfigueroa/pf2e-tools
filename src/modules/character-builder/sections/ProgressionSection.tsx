@@ -11,11 +11,11 @@ import { displayFont, gold, greenInk, ink, status } from '../../../theme';
 import { locale, tr } from '../../../i18n';
 import { ContentPicker } from '../components/ContentPicker';
 import { SUBCLASS_DEDICATIONS } from '../engine/classArchetypes';
-import { featKindLabel, fitsSlot, fitsSlotTraits, type FeatSlot } from '../engine/slots';
+import { featKindLabel, fitsSlot, fitsSlotTraits, offeredInSlot, type FeatSlot } from '../engine/slots';
 import { SKILL_LABEL } from '../engine/skills';
 import { FeatureChoiceField } from '../components/FeatureChoiceField';
 import { loadRuleList } from '../rules/loader';
-import type { ChildSlot } from '../engine/feats';
+import { opensClassFeat, type ChildSlot } from '../engine/feats';
 import { featLevel, SPELLCASTING_DEDICATIONS } from '../engine/rogue';
 import { pickFeature } from '../engine/inventor';
 import { lessonFits } from '../engine/witch';
@@ -184,6 +184,14 @@ export function ProgressionSection(props: ProgressionProps) {
     return t && t.slot !== slotKey ? tr(`já no nível ${t.level}`, `already at level ${t.level}`) : undefined;
   };
 
+  // Os talentos da outra classe não entram direto na vaga: vêm por Basic e Advanced Maneuver (Player Core pg. 219).
+  const opensHint = (e: RuleEntry, at: number) => {
+    const opens = e.traits?.some((t) => /^archetype$/i.test(t)) ? opensClassFeat(e, at) : null;
+    if (!opens) return undefined;
+    const name = opens.trait[0].toUpperCase() + opens.trait.slice(1);
+    return tr(`Depois você escolhe um talento de ${name}, até o nível ${opens.maxLevel}`, `You then choose a ${name} feat, up to level ${opens.maxLevel}`);
+  };
+
   const pickFeat = (slotKey: string, id: string) => {
     const entry = feats.find((f) => f.id === id);
     setFeatChoice(update, slotKey, id, entry ?? index.get(id));
@@ -207,11 +215,10 @@ export function ProgressionSection(props: ProgressionProps) {
       const raw = state.choices[slot.key];
       const value = raw && 'id' in raw ? raw.id : undefined;
       const cap = slot.maxLevel ?? slot.level;
-      const belongsToDedication = (e: RuleEntry) => e.feat?.archetype?.some((a) => (dedicationLevels.get(ruleListSlug(a)) ?? Infinity) <= slot.level);
+      const adopted = (a: string) => (dedicationLevels.get(ruleListSlug(a)) ?? Infinity) <= slot.level;
       // Talento de outra classe que a página do arquétipo lista: cabe na vaga de classe de quem já tem a dedicação.
-      const listed = new Set(feats.flatMap((e) => e.feat?.archetype ?? []).filter((a) => (dedicationLevels.get(ruleListSlug(a)) ?? Infinity) <= slot.level).map((a) => a.toLowerCase()));
-      const entries = candidates(slot.kind, cap, undefined, listed).filter((e) => fitsSlotTraits(e, slot)).filter((e) => e.id === value || e.id === slot.requiredFeat || e.homebrew ||
-        !e.traits?.some((t) => /^archetype$/i.test(t)) || belongsToDedication(e));
+      const listed = new Set(feats.flatMap((e) => e.feat?.archetype ?? []).filter(adopted).map((a) => a.toLowerCase()));
+      const entries = candidates(slot.kind, cap, undefined, listed).filter((e) => fitsSlotTraits(e, slot)).filter((e) => e.id === value || e.id === slot.requiredFeat || e.homebrew || offeredInSlot(e, slot.kind, adopted));
       const saved = index.get(value);
       if (saved && !entries.some((e) => e.id === saved.id)) entries.push(saved);
       const canBrowse = !slot.requiredFeat && !slot.trait && (slot.kind === 'class' || slot.kind === 'archetype') && core.archetypes.some((a) => (a.level ?? Infinity) <= cap);
@@ -219,7 +226,7 @@ export function ProgressionSection(props: ProgressionProps) {
         <ContentPicker open title={`${slotTitle(slot)} — ${tr(`nível ${slot.level}`, `level ${slot.level}`)}`}
           subtitle={subtitle(slot.level)} entries={entries}
           value={value} onPick={(id) => pickFeat(slot.key, id)} onClose={() => setPicking(null)}
-          mesaRules={mesaRules} prereq={(e) => compiled.featEligibility(slot.key, slot.level, e)} note={takenNote(slot.key)}
+          mesaRules={mesaRules} prereq={(e) => compiled.featEligibility(slot.key, slot.level, e)} note={takenNote(slot.key)} hint={(e) => opensHint(e, slot.level)}
           browseAction={canBrowse ? { label: tr('Buscar dedicação', 'Browse dedications'), onClick: () => { setPicking(null); onChooseDedication(slot); } } : undefined}
           emptyText={canBrowse ? tr('Busque uma dedicação para começar um arquétipo nesta vaga.', 'Browse dedications to start an archetype in this slot.') : undefined} />
       );
