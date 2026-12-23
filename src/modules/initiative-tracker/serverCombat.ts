@@ -8,7 +8,7 @@
 import type { TableRoll } from '../../dice/tableRoll'
 import type { Verdict, VerdictLine } from '../../dice/verdict'
 import type { CombatChange } from '../../services/combatApply'
-import { attackDegree, autoResolve, autoResolveSave, basicSave, npcSaveBonus, saveDegree, type AutoResult, type SaveAnswer } from './autoApply'
+import { attackDegree, autoResolve, autoResolveSave, basicSave, defenseBonus, npcSaveBonus, saveDegree, type AutoResult, type SaveAnswer } from './autoApply'
 import { planDamage, type DamageEntry } from './damagePlan'
 import { sanitizeEncounter } from './encounterStorage'
 import type { PersistentDamage } from './persistentDamage'
@@ -145,9 +145,7 @@ function versusVerdict(roll: TableRoll, views: ReadonlyMap<string, CombatantView
             const degree = shielded ? undefined : attackDegree({ check: roll.check, targeting: { combatId: v.combatId, ids: [id] } }, view)
             return { name, ...(degree ? { degree } : {}) }
         }
-        const bonus = v.defense === 'perception'
-            ? typeof view.combatant.perception === 'number' ? view.combatant.perception + view.mods.total.perception : null
-            : saveBonus(view, v.defense!)
+        const bonus = defenseBonus(view, v.defense!)
         if (bonus === null) return { name }
         if (v.against === 'dc') {
             const degree = roll.check && degreeOfSuccess(roll.check.d20, roll.check.total, 10 + bonus)

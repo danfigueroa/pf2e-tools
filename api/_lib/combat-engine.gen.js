@@ -1647,6 +1647,7 @@ function npcSaveBonus(view, key) {
   const base = view.combatant.saves?.[key];
   return typeof base === "number" ? base + view.mods.total[key] : null;
 }
+var defenseBonus = (view, key) => key !== "perception" ? npcSaveBonus(view, key) : typeof view.combatant.perception === "number" ? view.combatant.perception + view.mods.total.perception : null;
 function saveDegree(view, key, dc, d20, incap) {
   const bonus = npcSaveBonus(view, key);
   const rolled2 = bonus === null ? null : degreeOfSuccess(d20, d20 + bonus, dc);
@@ -3462,7 +3463,7 @@ function npcShieldFrom(s, name = tr("Escudo", "Shield")) {
 
 // src/modules/initiative-tracker/fills.ts
 var lacksRage = (c) => /^b[aá]rbar/i.test(c.klass ?? "") && (!c.rage || !c.rage.titan && c.level >= 9 && !Object.keys(c.rage.resist).length);
-var needsFill = (c) => c.kind === "pc" ? !c.saves || !c.saveFeatures || lacksRage(c) : !!c.aonName && !c.scaleOverrides && (!c.saves || !!c.saveUpgrades?.some((u) => u.name === "Mythic Resilience" && !u.flags.includes("b")));
+var needsFill = (c) => c.kind === "pc" ? !c.saves || !c.saveFeatures || lacksRage(c) : !!c.aonName && !c.scaleOverrides && (!c.saves || c.perception === void 0 || !!c.saveUpgrades?.some((u) => u.name === "Mythic Resilience" && !u.flags.includes("b")));
 var npcFill = (creature) => {
   const { saves, saveUpgrades, perception } = npcFromCreature(creature);
   return { saves, perception, ...saveUpgrades ? { saveUpgrades } : {} };
@@ -3575,7 +3576,7 @@ function versusVerdict(roll, views, die, shielded) {
       const degree2 = shielded ? void 0 : attackDegree({ check: roll.check, targeting: { combatId: v.combatId, ids: [id] } }, view);
       return { name, ...degree2 ? { degree: degree2 } : {} };
     }
-    const bonus = v.defense === "perception" ? typeof view.combatant.perception === "number" ? view.combatant.perception + view.mods.total.perception : null : saveBonus(view, v.defense);
+    const bonus = defenseBonus(view, v.defense);
     if (bonus === null) return { name };
     if (v.against === "dc") {
       const degree2 = roll.check && degreeOfSuccess(roll.check.d20, roll.check.total, 10 + bonus);

@@ -10,7 +10,7 @@ const lacksRage = (c: PcCombatant): boolean => /^b[aá]rbar/i.test(c.klass ?? ''
 /** Encontro montado antes de o app guardar as salvaguardas (ou de ler a Mythic Resilience): os números vêm da fonte de novo. */
 export const needsFill = (c: Combatant): boolean => c.kind === 'pc'
     ? !c.saves || !c.saveFeatures || lacksRage(c)
-    : !!c.aonName && !c.scaleOverrides && (!c.saves || !!c.saveUpgrades?.some((u) => u.name === 'Mythic Resilience' && !u.flags.includes('b')))
+    : !!c.aonName && !c.scaleOverrides && (!c.saves || c.perception === undefined || !!c.saveUpgrades?.some((u) => u.name === 'Mythic Resilience' && !u.flags.includes('b')))
 
 /** Da criatura de mesmo nome e nível. */
 export const npcFill = (creature: AonCreature): Partial<Pick<NpcCombatant, 'saves' | 'saveUpgrades' | 'perception'>> => {

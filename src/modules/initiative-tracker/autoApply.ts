@@ -1,4 +1,5 @@
 import type { TableRoll } from '../../dice/tableRoll'
+import type { Defense } from '../../dice/verdict'
 import { tr } from '../../i18n'
 import { BLOCKABLE_TYPES } from '../character-viewer/shield'
 import { computeDamage, scaleParts } from './damage'
@@ -130,6 +131,10 @@ export function npcSaveBonus(view: CombatantView, key: 'fortitude' | 'reflex' | 
     const base = view.combatant.saves?.[key]
     return typeof base === 'number' ? base + view.mods.total[key] : null
 }
+
+/** O mesmo com a Percepção: a CD que uma perícia enfrenta é 10 mais isto (Player Core pg. 226). */
+export const defenseBonus = (view: CombatantView, key: Defense): number | null => key !== 'perception' ? npcSaveBonus(view, key)
+    : typeof view.combatant.perception === 'number' ? view.combatant.perception + view.mods.total.perception : null
 
 /**
  * O grau da salvaguarda de um alvo com o d20 dado, já com Evasion, Mythic Resilience e incapacitation (`incap`: o nível a
