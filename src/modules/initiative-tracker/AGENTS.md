@@ -28,7 +28,7 @@
 - **Queda a 0 PV é sugestão**: Morrendo `1 + Ferido` para PC, Derrotado para monstro (detecção no `applyDamage` da view).
 - Catálogo de condições, modificadores e `ConditionsDialog` vêm **inteiros** do `character-viewer`. Não reescreva.
 - **O app rola automaticamente só os dois danos que o RAW manda cair sozinhos** (estágio de aflição e persistente do fim do turno), sempre
-  com memorial e "Desfazer" (`AutoDamage`, aviso próprio no topo). Iniciativa é digitada (ou vem do feed); fora do diálogo de dano, salvaguardas e
+  com memorial e "Desfazer" (`AutoDamage`, aviso próprio no topo). Iniciativa é digitada, vem do feed ou, no monstro, é rolada a pedido do mestre; fora do diálogo de dano, salvaguardas e
   testes planos são informados pelo GM.
 - **Iniciativa vinda da ficha** (`useInitiativeRolls` + `initiativeRolls.ts`): rolagem com `initiative` dá `setInitiative` ao
   PC de mesmo slug, UMA vez por id (no `localStorage`), só no encontro local; até 10 min de idade.
@@ -149,7 +149,11 @@ Criaturas da AON que entram com o personagem — **não** são os `pets`/`famili
 - "Resolver sozinho" desligado é `encounter.manual` (do encontro, não do aparelho: o servidor precisa saber). Nele o servidor só diz o grau dos ataques.
 - Dano, condições e persistente de cada grau vêm de `monsterOutcomes.ts`, que lê o texto **em inglês** da AON (a tradução troca nomes de condição e de grau; magia em português busca o original com `fetchSpellEnglish`). Texto ambíguo não vira efeito: `manual` avisa o mestre. Não afrouxe a leitura sem conferir com fichas reais.
 - Magia sem dano (`rollEffect`, `resolveEffect`) rola a salvaguarda, ou o ataque quando a magia tem o traço Attack, e aplica a condição do grau. O que não é condição ("obedece à ordem") vai no cartão com o texto do grau (`degreeTexts`), que aceita Falha e Fracasso porque a tradução usa os dois. Só texto de magia vai à mesa; o da habilidade do monstro fica com o mestre.
-- Habilidade com Golpe (Wind Strike) usa `abilityStrike`: o primeiro alvo leva o Golpe e, na área, todos fazem a salvaguarda. Grab e Knockdown seguem como nota, porque no Remaster pedem um teste de Atletismo depois do Golpe.
+- Habilidade com Golpe (Wind Strike) usa `abilityStrike`: o primeiro alvo leva o Golpe e, na área, todos fazem a salvaguarda.
+- Perícia, Percepção e salvaguarda da ficha do monstro abrem o `MonsterCheckDialog`; bônus, ações e efeito de cada grau moram em `monsterChecks.ts`. Contra um alvo, o teste é um `MonsterEffect` com `check` e segue por `rollEffect`; sem alvo, por `rollCheck`. Efeito que só vale contra um atacante (Feint, Hide) fica no texto: aplicar Desprevenido valeria para a mesa toda.
+- Grab, Knockdown e Push do Golpe viram teste de Atletismo no acerto, sem penalidade de ataques múltiplos (Rage of Elements pg. 232). A versão Improved é livre e já vem marcada; a comum custa uma ação e o mestre a liga.
+- Ação com o traço Secret (Hide, Sneak, Seek, Recall Knowledge) já vem em "Só eu": o cartão aparece só na tela do mestre, sem passar pelo feed.
+- Antes de iniciar o combate a ficha só libera testes (`actions.started`), para rolar a iniciativa. "Rolar iniciativa dos monstros" pega só quem está em 0, senão apagaria o que o mestre digitou.
 - Prazo de condição aplicada por monstro é `timers` (turno de quem, no começo ou no fim), não `durations`: esta desconta no começo do turno do alvo, e "1 rodada" acabaria antes de ele agir. `passTurn` vence os prazos.
 - O cartão mostra o d20 e o bônus da salvaguarda de todo alvo, **inclusive monstro** (decisão do usuário), em `verdict.lines[].save`, também na rolagem que o servidor resolve. CA e CD seguem fora. `effects` leva as condições já escritas. Os dois passam por `sanitizeVerdict`, nos dois lados.
 - Magia elevada: o dano vem do `scaling` do servidor (`spell-scaling.js`) e as condições, de `raiseOutcomes`. O aviso "confira" só aparece quando sobra no texto algo que mexe no efeito. Use os números da magia em inglês, porque a traduzida pode ter `scaling` antigo no cache.

@@ -1,12 +1,20 @@
 # Histórico
 
+## Iniciativa · Perícias e iniciativa do monstro
+
+- `6b107d4a`: Percepção, perícias e salvaguardas da ficha do monstro rolam na mesa. Contra um alvo, o app compara com a CD dele e
+  aplica o grau (Grapple, Trip, Demoralize, Swallow Whole), com desfazer; Grab, Knockdown e Push rolam depois do acerto. A
+  iniciativa sai pelo dado do cartão, por "Rolar iniciativa dos monstros" ou por qualquer perícia. Teste secreto só o mestre vê.
+- `d7a9c23e`: monstro de encontro antigo sem Percepção a recebe da AON.
+- Limites: tamanho do alvo e mão livre não são conferidos; Shove, Disarm, Feint e Hide dizem o efeito, e o mestre aplica.
+
 ## Ficha Virtual · Caído na magia e os talentos do Thalos
 
 - `692a1a23`: Caído tira 2 de toda rolagem de ataque (Player Core pg. 445), também do ataque de magia do personagem e do monstro.
 - `ac1887eb`: Turn Back the Clock rerrola com +1 depois do resultado (perícia, salvaguarda e a salvaguarda pedida pelo mestre), paga a
   reação e o uso do dia. Guide the Timeline escolhe o alvo e viaja no feed: no aliado, o próximo ataque ou perícia abre com o
   chip ligado; no monstro, o diálogo do ataque rola a Vontade e fica com o menor. Sure Strike passa a tirar o Caído da magia.
-- Limites: perícia de monstro não é rolada no app, e o Guide the Timeline não entra no Tratar Ferimentos; nos dois o efeito é lido na mesa.
+- Limite: o Guide the Timeline não entra no Tratar Ferimentos; o efeito é lido na mesa.
 
 ## Ficha Virtual · Sure Strike e o d20 do estratagema
 
