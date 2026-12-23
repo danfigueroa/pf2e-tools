@@ -41,6 +41,7 @@ Roteiro, resultado e relatórios em [auditoria-classes/](auditoria-classes/READM
 - **Comum a todas**: os 548 antecedentes conferidos com o texto da AON (`67b132e5`); Diverse Weapon e Armor Expert, Ghostly Resistance e teto dos Advanced (`6e2c66e4`); aumento de perícia depois de talento que já dá perito (`aec77cb8`); Toughness e Canny Acumen sem aviso falso (`9cd73a43`); rodapé das inatas (`1ad7884e`). O que ficou aberto: `auditoria-classes/geral.md` (`970be3f3`).
 - Ficha Virtual: runas, táticas, epítetos, ikons e aparições no grupo da classe (`fddb7501`).
 - Exemplar com Sanctified Soul e a causa oposta da Champion Dedication derrubava o Criador (`9129677f`); as classes do zero (`check-builder-classes`) entram na conferência de toda mudança de classe.
+- Uma edição só por regra nas listas do Criador, com o material da edição antiga ainda visível na bancada (`052501e0`); nomes de itens repetidos em português (`062f6c56`).
 
 ## Magias de foco, companheiros e escolhas de característica
 
