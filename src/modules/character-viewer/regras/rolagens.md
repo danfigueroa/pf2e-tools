@@ -1,6 +1,6 @@
 ---
 paths:
-  - "src/modules/character-viewer/{checks,conditions,rolls,strikes,critEffects,critFeats,fortune,initiative,treatWounds,playerDice,strikeRoutes}.ts"
+  - "src/modules/character-viewer/{checks,conditions,rolls,strikes,critEffects,critFeats,fortune,initiative,treatWounds,playerDice,strikeRoutes,strikeFeats}.ts"
   - "src/modules/character-viewer/components/{RollDialog,RollTrigger,RollFrame,ConditionsBar,ConditionsDialog,ConditionDelta,ExtraDiceField,FortuneChips,AfflictionsBar,PersistentDamageBar,StrikeEffect}.tsx"
   - "src/modules/character-viewer/components/{useConditions,useArmorPenalty,useFortune,useAfflictions,usePersistentDamage}.ts"
   - "src/modules/character-viewer/sections/{Combat,Skills}Section.tsx"
@@ -50,8 +50,12 @@ ponto no mesmo clique). Tudo vai para o feed.
 - **Rank do ✦ da arma** (`weaponRank`): conta de volta (ataque − nível − atributo − potência); usa se fecha num rank real,
   senão a categoria; categoria desconhecida = sem ✦.
 - **Chips de dano extra** lembrados por arma no `localStorage`: energia ligada, precisão desligada, perfil situacional
-  ligado. **Chips de situação não são lembrados** (Hunter's Aim, Gravity "primeiro Golpe", estratagema, Flurry, Ki, Dragon
+  ligado. **Chips de situação não são lembrados** (`SITUATIONAL_KEYS`) (Hunter's Aim, Gravity "primeiro Golpe", estratagema, Flurry, Ki, Dragon
   Strike, Laughing Shadow): lembrar um "desligado" tiraria dano em silêncio no turno seguinte.
+- **Talento que muda o Golpe** (`strikeFeats.ts`: Deadly Aim, Vicious Swing, finalizador, Runic Impression) entra no `planStrike` e
+  no grupo "Talentos neste golpe" do diálogo, só no Golpe em que vale. O que é a própria ação do Golpe vai em `ACTIVITY_KEYS`,
+  porque um exclui o outro, em `DEDICATED` e em `STRIKE_ROUTES`. O "Usar" genérico só gasta a ação e não muda a conta.
+- **Dado extra de habilidade não é "dado da arma"**: conte com `plan.baseDice` (Player Core pg. 406).
 - **Dados extras digitados** (`ExtraDiceField.tsx` + `src/dice/extraDice.ts`): só faces de `DICE_FACES`, até 20 dados, sem
   fixo; inválido trava o rolar. No Golpe dobra no crítico; na magia, só no primeiro raio. Parcela demais junta as últimas
   (`fitParts`, teto 8) sem mudar o total.

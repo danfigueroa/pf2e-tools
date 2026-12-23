@@ -1,5 +1,13 @@
 # Histórico
 
+## Ficha Virtual · Talentos que se ligam no Golpe
+
+- O Deadly Aim do Ceros só tinha o "Usar" genérico, que gastava a ação sem mudar ataque nem dano. Agora se liga no diálogo do
+  Golpe (−2 e +6 no 11º). As dez fichas foram conferidas com os textos da AON e ganharam o mesmo: Vicious Swing (Brukuthur),
+  finalizador (Eldarion), Runic Impression (Nathaniel) e o +1 do Known Weaknesses crítico (Miranda).
+- As escolhas da situação não ficam mais guardadas junto das escolhas da arma.
+- Commits: `43072f3e` (Golpe) e `c1600390` (guias).
+
 ## Conta · Login com o armazenamento do navegador cheio
 
 - Com o `localStorage` cheio, o SDK do Supabase guardava a sessão só em memória: a senha era aceita, a página recarregava e
