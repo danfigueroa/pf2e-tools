@@ -724,7 +724,7 @@ var CONDITIONS = [
     en: "Prone",
     group: "movement",
     summary: tr("Penalidade de circunst\xE2ncia de \u22122 nas rolagens de ataque; voc\xEA fica Desprevenido.", "\u22122 circumstance penalty to attack rolls; you are off-guard."),
-    effects: [{ type: "circumstance", value: -2, targets: ["attackStr", "attackDex"] }],
+    effects: [{ type: "circumstance", value: -2, targets: ["attackStr", "attackDex", "attackSpell"] }],
     implies: [{ id: "off-guard" }],
     note: tr("S\xF3 se move rastejando; Levantar \u25C6 provoca rea\xE7\xF5es contra movimento.", "You can only move by Crawling; Stand \u25C6 triggers reactions to movement.")
   },

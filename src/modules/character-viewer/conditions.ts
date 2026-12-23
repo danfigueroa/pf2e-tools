@@ -225,7 +225,7 @@ export const CONDITIONS: ConditionDef[] = [
         en: 'Prone',
         group: 'movement',
         summary: tr('Penalidade de circunstância de −2 nas rolagens de ataque; você fica Desprevenido.', '−2 circumstance penalty to attack rolls; you are off-guard.'),
-        effects: [{ type: 'circumstance', value: -2, targets: ['attackStr', 'attackDex'] }],
+        effects: [{ type: 'circumstance', value: -2, targets: ['attackStr', 'attackDex', 'attackSpell'] }],
         implies: [{ id: 'off-guard' }],
         note: tr('Só se move rastejando; Levantar ◆ provoca reações contra movimento.', 'You can only move by Crawling; Stand ◆ triggers reactions to movement.'),
     },
