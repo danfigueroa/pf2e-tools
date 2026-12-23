@@ -1,3 +1,4 @@
+import type { ConditionTimer } from './timers'
 import { lifeImmunities } from './defenses'
 import { actionBudget, applySpend, blockReactionSource, spendBlockReaction, type BlockReaction } from '../character-viewer/actions'
 import { useMemo, useRef } from 'react'
@@ -179,6 +180,8 @@ export function buildView(
         defense,
         setDuration: (id: string, rounds: number | null) =>
             dispatch({ type: 'setDuration', id: combatant.id, conditionId: id, rounds }),
+        setTimer: (id: string, timer: ConditionTimer | null) =>
+            dispatch({ type: 'setTimer', id: combatant.id, conditionId: id, timer }),
     }
 
     // As duas origens de estado, atrás da mesma assinatura. Daqui para baixo o

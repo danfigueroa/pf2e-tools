@@ -5,14 +5,17 @@ import { anySave, basicDefense, type Targeting } from '../../dice/targeting'
 import { energyChoice } from '../../dice/perTargetSpells'
 import { spellTargetRule } from '../../dice/spellRules'
 import { tr } from '../../i18n'
+import type { CritPersistent } from '../../dice/tableRoll'
 import { actionRange, variantFor } from '../character-viewer/actionVariants'
 import { defaultParts, skipsSave } from '../character-viewer/castParts'
 import type { ConditionModifiers } from '../character-viewer/conditions'
-import { damageComponents, formatValue, scaleSpell, type ScaledComponent } from '../character-viewer/heightening'
-import type { ScaledAbility, ScaledSpellBlock, ScaledSpellGroup } from '../monster-scaler/types'
-import { canonicalDamageType, DAMAGE_TYPES, type DamageType } from './defenses'
+import { applyHeightening, damageComponents, formatValue, scaleSpell, type ScaledComponent } from '../character-viewer/heightening'
+import type { ScaledAbility, ScaledSpellBlock, ScaledSpellGroup, ScaledStrike } from '../monster-scaler/types'
+import { canonicalDamageType, DAMAGE_TYPES, damageTypeLabel, type DamageType } from './defenses'
+import type { Degree } from './resolution'
 import { parseFormula, rollFormulaDetailed, rollMemorial } from './dice'
-import type { DamageProposal, MonsterEffect } from './monsterAttack'
+import { rollableStrike, type DamageProposal, type MonsterEffect } from './monsterAttack'
+import { abilityOutcomes, abilityStrike, degreeTexts, raiseOutcomes, spellOutcomes, touchesEffect, withoutDamage, type AbilityStrike, type DamagePiece, type HeightenText, type Outcome, type Outcomes } from './monsterOutcomes'
 
 type Save = NonNullable<Targeting['save']>
 
@@ -36,6 +39,8 @@ export interface MonsterCast {
     /** null = sem limite de alvos. */
     maxTargets: number | null
     notes: string[]
+    /** Condições e persistente de cada grau (o dano é o das `formulas`). No ataque, `success` é o acerto. */
+    outcomes?: Outcomes
 }
 
 export interface MonsterSpell { name: string; rank: number; dc: number | null; attack: number | null }
@@ -50,14 +55,90 @@ export const monsterSpell = (block: ScaledSpellBlock, group: ScaledSpellGroup, n
  * A magia como efeito: a salvaguarda da linha Defense, básica ou não, ou a única que o texto cita (Hallucination). Sem
  * nenhuma, fica para o mestre escolher.
  */
-export function monsterSpellEffect(spell: MonsterSpell, text: SpellDescription | null): MonsterEffect {
+export function monsterSpellEffect(spell: MonsterSpell, text: SpellDescription | null, english?: string, actions: number | null = null, raises?: Heightened): MonsterEffect {
+    const { outcomes: read, left, base } = text ? readSpell(spell, text, english, actions, null, raises) : UNREAD
     const key = anySave(text?.defense) ?? (text ? saveInText(text.description) : undefined)
+    // "with a basic Fortitude save", sem tabela de graus (Disrupt Undead): metade, inteiro e dobro. Dano que só cai rodadas
+    // depois (Inevitable Disaster) fica com o mestre.
+    const basic = !!key && !!base?.parts.length && !read?.manual && !dealsDamage(read)
+        && (/^basic\b/i.test(text!.defense ?? '') || /\bbasic (?:Reflex|Fortitude|Will) sav/i.test(english!)) && !/\brounds? later\b/i.test(english!)
+    const outcomes = basic ? basicOutcomes(base!, read) : read
+    const texts = text ? degreeTexts(text.description) : {}
+    const attacks = !!text && !key && spell.attack !== null && (text.traits ?? []).some(t => t.toLowerCase() === 'attack')
+    const raised = text ? raisedText(spell, text, raises) : ''
     return {
-        name: spell.name, spell: true, notes: spell.rank > 0 ? [`rank ${spell.rank}`] : [],
+        name: spell.name, spell: true, notes: [...(spell.rank > 0 ? [`rank ${spell.rank}`] : []),
+            ...(left ? [CHECK_RAISED] : [])],
         ...(key && spell.dc !== null ? { save: { key, dc: spell.dc } } : {}),
         // Traço incapacitation: a magia vale para quem tem até o dobro do círculo de nível.
         ...((text?.traits ?? []).some(t => t.toLowerCase() === 'incapacitation') ? { incap: 2 * spell.rank } : {}),
+        ...(outcomes ? { outcomes } : {}),
+        ...(attacks ? { attack: spell.attack! } : {}),
+        ...(Object.keys(texts).length ? { texts } : {}), ...(raised ? { raised } : {}),
+        ...(text && spellParts(spell, text, actions).all.length && (outcomes?.manual || !dealsDamage(outcomes)) ? { manual: true as const } : {}),
     }
+}
+
+/** As entradas "Heightened" da AON, em inglês (as do texto traduzido só servem para mostrar). */
+export type Heightened = ReadonlyArray<{ level: string; text: string }>
+const UNREAD: SpellReading = { outcomes: null, left: false }
+interface SpellReading { outcomes: Outcomes | null; left: boolean; base?: { parts: DamagePiece[]; persistent: CritPersistent[] } }
+
+/** A salvaguarda básica somada às condições que o texto dá a cada grau. */
+function basicOutcomes(base: { parts: DamagePiece[] }, said: Outcomes | null): Outcomes {
+    const at = (d: Degree, times: 0.5 | 1 | 2): Outcome => ({ conditions: [], ...said?.[d], damage: { parts: base.parts, times } })
+    return { critSuccess: said?.critSuccess ?? { conditions: [] }, success: at('success', 0.5), fail: at('fail', 1), critFail: at('critFail', 2) }
+}
+const CHECK_RAISED = tr('elevada: confira o que muda no texto', 'heightened: check what changes in the text')
+
+/** As que valem no círculo conjurado, com o índice da entrada. */
+function heightenedNow(spell: MonsterSpell, text: SpellDescription, raises: Heightened = text.heightenedEntries ?? []): Array<HeightenText & { index: number; level: string }> {
+    return applyHeightening([...raises], text.level, spell.rank).flatMap((h, index) => h.applies
+        ? [{ index, level: h.level, text: h.text, times: h.times, counted: !!text.scaling?.rules[index]?.safe }] : [])
+}
+
+/** "Elevada (4º): …", na língua da tela, só do que muda o efeito: o texto do grau traz os números do círculo de base. */
+function raisedText(spell: MonsterSpell, text: SpellDescription, raises?: Heightened): string {
+    return heightenedNow(spell, text, raises).filter(h => touchesEffect(h.text)).map(h => {
+        const level = h.level.replace(/(\d)(?:st|nd|rd|th)$/, tr('$1º', '$&')) + (h.times > 1 ? ` ×${h.times}` : '')
+        return `${tr('Elevada', 'Heightened')} (${level}): ${text.heightenedEntries?.[h.index]?.text ?? h.text}`
+    }).join('\n')
+}
+
+const dealsDamage = (o: Outcomes | null) => !!o && DEGREES.some(d => o[d]?.damage || o[d]?.persistent)
+const DEGREES = ['critSuccess', 'success', 'fail', 'critFail'] as const
+const mapOutcomes = (all: Outcomes, change: (o: Outcome) => Outcome): Outcomes => {
+    const out: Outcomes = { ...all }
+    for (const d of DEGREES) if (all[d]) out[d] = change(all[d]!)
+    return out
+}
+const effectsOnly = (all: Outcomes | null): Outcomes | null => all && mapOutcomes(all, withoutDamage)
+
+/**
+ * O efeito por grau da descrição em inglês, com o dano já no círculo conjurado. Magia elevada com um número que a elevação
+ * não explica fica com o dano para o mestre. `on` = as parcelas ligadas pelo mestre (null = as de sempre).
+ */
+function readSpell(spell: MonsterSpell, text: SpellDescription, english: string | undefined, actions: number | null, on: ReadonlySet<number> | null, raises?: Heightened): SpellReading {
+    if (!english) return { outcomes: null, left: heightenedNow(spell, text, raises).length > 0 }
+    const parts = spellParts(spell, text, actions)
+    const known = parts.all.filter(c => c.kind === 'damage' && !c.uncertain && typeOf(c))
+    const piece = (c: ScaledComponent): DamagePiece => ({ formula: formatValue(c.value), type: typeOf(c)! })
+    const used = known.filter(c => (on ?? parts.on).has(c.id) || c.persistent)
+    const base = { parts: used.filter(c => !c.persistent).map(piece), persistent: used.filter(c => c.persistent).map(piece) }
+    const read = spellOutcomes(english, base)
+    const entries = heightenedNow(spell, text, raises)
+    if (!read || text.level == null || spell.rank <= text.level) return { ...(entries.length ? raiseOutcomes(read, entries) : { outcomes: read, left: false }), base }
+    let lost = false
+    const raise = (p: DamagePiece, persistent: boolean): DamagePiece => {
+        const from = known.find(c => !!c.persistent === persistent && formatValue(c) === p.formula && typeOf(c) === p.type)
+        if (!from) lost = true
+        return from ? piece(from) : p
+    }
+    const raised = mapOutcomes(read, o => ({
+        ...o,
+        ...(o.damage && o.damage.parts !== base.parts ? { damage: { ...o.damage, parts: o.damage.parts.map(p => raise(p, false)) } } : {}),
+    }))
+    return { ...raiseOutcomes(lost ? { ...mapOutcomes(read, withoutDamage), manual: true } : raised, entries), base }
 }
 
 const SAVE_NAMES: ReadonlyArray<[Save, RegExp]> = [
@@ -77,15 +158,27 @@ const ANY_SAVE = /\bDC\s*(\d+)\s+(?:basic\s+)?(Reflex|Fortitude|Will)\b/gi
  * A habilidade como efeito: a salvaguarda dita com a CD ("a DC 32 Will save"), quando há uma só. Frightful Presence vem só
  * com a CD e é Vontade. `level` = o do monstro, limite do incapacitation.
  */
-export function monsterAbilityEffect(ability: Pick<ScaledAbility, 'name' | 'text' | 'traits'>, level: number): MonsterEffect {
+export function monsterAbilityEffect(ability: Pick<ScaledAbility, 'name' | 'text' | 'traits'>, level: number, monster = '', withStrike = false): MonsterEffect {
     const saves = new Map([...ability.text.matchAll(ANY_SAVE)].map(m => [`${m[1]} ${m[2].toLowerCase()}`, { key: m[2].toLowerCase() as Save, dc: Number(m[1]) }]))
     const fright = /^frightful presence$/i.test(ability.name.trim()) ? /\bDC\s*(\d+)/i.exec(ability.text) : null
     const save = saves.size === 1 ? [...saves.values()][0] : !saves.size && fright ? { key: 'will' as const, dc: Number(fright[1]) } : undefined
+    const outcomes = save ? abilityOutcomes(ability.text, monster) ?? (!saves.size ? FRIGHTFUL : null) : null
+    const unread = outcomes?.manual || !withStrike && !dealsDamage(outcomes) && !!ability.text.replace(TIME, ' ').match(NUMBERS)
     return {
-        name: ability.name, notes: [], ...(save ? { save } : {}),
+        name: ability.name, notes: [], ...(save ? { save } : {}), ...(outcomes ? { outcomes } : {}), ...(save && unread ? { manual: true as const } : {}),
         ...(ability.traits.some(t => t.toLowerCase() === 'incapacitation') ? { incap: level } : {}),
     }
 }
+
+/** Monster Core pg. 359: a ficha traz só a CD. */
+const FRIGHTFUL: Outcomes = {
+    critSuccess: { conditions: [] }, success: { conditions: [{ id: 'frightened', value: 1 }] },
+    fail: { conditions: [{ id: 'frightened', value: 2 }] }, critFail: { conditions: [{ id: 'frightened', value: 4 }] },
+}
+
+/** O Golpe que a habilidade manda dar e o que ele acrescenta. */
+export const monsterAbilityStrike = (ability: Pick<ScaledAbility, 'text'>, monster: string, strikes: readonly ScaledStrike[]): AbilityStrike<ScaledStrike> | null =>
+    abilityStrike(ability.text, monster, strikes.filter(rollableStrike))
 
 const actionsNote = (n: number) => (n === 1 ? tr('1 ação', '1 action') : tr(`${n} ações`, `${n} actions`))
 
@@ -122,7 +215,7 @@ export function damageTypes(chosen: readonly ScaledComponent[]): DamageType[] {
 
 /** null = não dá para montar com segurança (tipo sem nome canônico, sem dano, defesa ambígua, falta a CD ou o ataque). */
 export function monsterSpellCast(spell: MonsterSpell, text: SpellDescription, actions: number | null,
-    on: ReadonlySet<number>, missiles = 1, picked?: DamageType): MonsterCast | null {
+    on: ReadonlySet<number>, missiles = 1, picked?: DamageType, english?: string, raises?: Heightened): MonsterCast | null {
     const rule = spellTargetRule(spell.name, spell.rank)
     if (!rule) return null
     const chosen = spellParts(spell, text, actions).all.filter(c => on.has(c.id) && !c.uncertain && !c.persistent)
@@ -139,6 +232,10 @@ export function monsterSpellCast(spell: MonsterSpell, text: SpellDescription, ac
         formulas: count ? Array.from({ length: Math.min(count, Math.max(1, missiles)) }, () => each).flat() : each,
         notes: [`rank ${spell.rank}`, ...(range && actions ? [actionsNote(actions)] : [])],
     }
+    const read = readSpell(spell, text, english, actions, on, raises)
+    const outcomes = effectsOnly(read.outcomes)
+    if (outcomes) cast.outcomes = outcomes
+    if (english && read.left) cast.notes.push(CHECK_RAISED)
     if (rule.family === 'missiles') return mixed ? null : cast
     const attacks = rule.textTest === 'attack' || (text.traits ?? []).some(t => t.toLowerCase() === 'attack')
     if (attacks) return spell.attack === null ? null : { ...cast, attack: spell.attack }
@@ -190,7 +287,7 @@ function onlyDamage(sentence: string): AbilityDamage | null {
  * Habilidade com um dano (de um ou dois tipos) e uma salvaguarda básica só ("deals 15d6 fire damage in a 50-foot cone (DC 36 basic Reflex
  * save)"). O dano vale se estiver na frase da CD ou na anterior; o resto do texto (condições, recarga) é do mestre.
  */
-export function monsterAbilityCast(ability: Pick<ScaledAbility, 'name' | 'text'>): MonsterCast | null {
+export function monsterAbilityCast(ability: Pick<ScaledAbility, 'name' | 'text'>, monster = ''): MonsterCast | null {
     const saves = [...ability.text.matchAll(SAVE)]
     if (!saves.length || new Set(saves.map(m => `${m[1]} ${m[2].toLowerCase()}`)).size !== 1) return null
     const sentences = ability.text.split(/(?<=[.;])\s+(?=[A-Z])/)
@@ -198,11 +295,12 @@ export function monsterAbilityCast(ability: Pick<ScaledAbility, 'name' | 'text'>
     const inSave = sentences[at].replace(TIME, ' ').match(NUMBERS)
     const damage = onlyDamage(sentences[at]) ?? (!inSave && at > 0 ? onlyDamage(sentences[at - 1]) : null)
     if (!damage) return null
+    const outcomes = effectsOnly(abilityOutcomes(ability.text, monster))
     return {
-        name: ability.name, ...damage, maxTargets: null,
+        name: ability.name, ...(outcomes ? { outcomes } : {}), ...damage, maxTargets: null,
         save: { key: saves[0][2].toLowerCase() as Save, dc: Number(saves[0][1]) },
         notes: [
-            ...(/\bpersistent\b/i.test(ability.text) ? [tr('persistente à parte', 'persistent damage separately')] : []),
+            ...(/\bpersistent\b/i.test(ability.text) && !DEGREES.some(d => outcomes?.[d]?.persistent) ? [tr('persistente à parte', 'persistent damage separately')] : []),
             ...(/\bcan(?:'|’)t [^.]*\b(?:again|for \d)/i.test(ability.text) ? [tr('tem recarga', 'has a recharge')] : []),
         ],
     }
@@ -212,9 +310,9 @@ export function monsterAbilityCast(ability: Pick<ScaledAbility, 'name' | 'text'>
  * As opções roláveis de uma habilidade. Tropa ("The damage depends on the number of actions" e uma fórmula por quantidade
  * no fim, em ordem crescente) dá uma opção por quantidade de ações.
  */
-export function monsterAbilityCasts(ability: Pick<ScaledAbility, 'name' | 'text' | 'actions'>): MonsterCast[] {
+export function monsterAbilityCasts(ability: Pick<ScaledAbility, 'name' | 'text' | 'actions'>, monster = ''): MonsterCast[] {
     const depends = /\bdamage(?: dealt)? depends on the number of actions\b[^.]*\./i.exec(ability.text)
-    if (!depends) return [monsterAbilityCast(ability)].filter(c => c !== null)
+    if (!depends) return [monsterAbilityCast(ability, monster)].filter(c => c !== null)
     const range = actionRange(ability.actions)
     if (!range) return []
     const steps = range.max - range.min + 1
@@ -227,10 +325,50 @@ export function monsterAbilityCasts(ability: Pick<ScaledAbility, 'name' | 'text'
     return casts.map((c, i) => ({ ...c!, notes: [actionsNote(range.min + i), ...c!.notes] }))
 }
 
+/** Um jeito de usar a habilidade: o sopro de ácido ou o de gás, ou o tipo de dano do sopro. */
+export interface AbilityMode { label: string; ability: ScaledAbility }
+
+const MODE = /(?:^|(?<=[.)\s]))([A-Z][\w'’-]*(?:\s+[A-Z][\w'’-]*){0,3})\s+\(([a-z]+(?:,\s*[a-z][a-z ]*)*)\);?\s+(?=[A-Z])/g
+const TYPE_SAVE = new RegExp(String.raw`\b((?:${TYPES})(?:(?:,\s*or\s+|,\s*|\s+or\s+)(?:${TYPES}))*)\s+\((Fortitude|Reflex|Will)\)`, 'gi')
+
+/** As magias que um sopro cita pelo nome, com o texto da AON (Laughing Fit, Player Core pg. 340; Grease, pg. 333). */
+const LAUGHING = /This has the effect of laughing fit \(Will DC (\d+)\) with a duration of 1 round\./i
+const LAUGHING_FIT = 'Each creature in the area must attempt a DC $1 Will save. Critical Success: The creature is unaffected. Success: The creature can\'t use reactions for 1 round. '
+    + 'Failure: The creature is slowed 1 for 1 round and can\'t use reactions. Critical Failure: As failure, and the creature falls prone and can\'t use actions or reactions for 1 round. '
+const GREASE = /\.?\s*Slippery Puddle (The dragon [^.]*\.) This creates a 15-foot burst with the area effect of grease \(DC (\d+)\)\./i
+const GREASED = ' Slippery Puddle (water); $1 Each creature in the 15-foot burst must succeed at a DC $2 Reflex save or fall prone.'
+
+/**
+ * "The dragon breathes in one of two ways. Acid (…); … Slowing Gas (…); …" e "9d6 damage (DC 26 basic save of a type
+ * indicated below) … 60-foot line of acid (Reflex)": cada opção vira uma habilidade inteira. Vazio = um modo só.
+ */
+export function abilityModes(ability: ScaledAbility, others: readonly ScaledAbility[] = []): AbilityMode[] {
+    // Restos de marcação da AON (`2297"basic"`) e o sopro do Mocking Dragon, que só cita as magias.
+    const text = ability.text.replace(/\b\d+"(basic)"/gi, '$1').replace(LAUGHING, LAUGHING_FIT).replace(GREASE, GREASED)
+    const recharge = /[^.]*\bcan(?:'|’)t use [^.]*\bagain\b[^.]*\./i.exec(text)?.[0].trim() ?? ''
+    const mode = (label: string, said: string, traits: string[] = []): AbilityMode =>
+        ({ label, ability: { ...ability, name: `${ability.name} · ${label}`, text: `${said} ${recharge}`.trim(), traits: [...ability.traits, ...traits] } })
+    if (/\bin one of (?:two|three|four|five) ways\b/i.test(text)) {
+        const found = [...text.matchAll(MODE)]
+        return found.length < 2 ? [] : found.map((m, i) => mode(m[1], text.slice(m.index + m[0].length, found[i + 1]?.index).trim(), m[2].split(/,\s*/)))
+    }
+    const dc = /\bDC\s*(\d+)\s+basic sav(?:e|ing throw)\b(?!\s*\))/i.exec(text)?.[1]
+    const formula = new RegExp(String.raw`\bdeals\s+(${DICE})\s+damage\b`, 'i').exec(text)?.[1]
+    if (!dc || !formula) return []
+    const options = new Map<string, AbilityMode>()
+    // No Dracolisk, cada cor virou uma "habilidade" ao lado ("Black: 60-foot line of acid (Reflex)").
+    const colors = others.filter(o => /^\d+-foot (?:line|cone) of [^.]*\((?:Reflex|Fortitude|Will)\)/i.test(o.text)).map(o => o.text)
+    for (const [, list, save] of [text, ...colors].join(' ').matchAll(TYPE_SAVE)) for (const raw of list.toLowerCase().split(/,\s*or\s+|,\s*|\s+or\s+/)) {
+        const type = canonicalDamageType(raw)
+        if (type) options.set(type + save, mode(damageTypeLabel(type), `It deals ${formula} ${raw} damage (DC ${dc} basic ${save} save).`))
+    }
+    return options.size > 1 ? [...options.values()] : []
+}
+
 /** As condições do monstro (Amedrontado, Estupefato) no ataque mágico e na CD. */
 export const withCastModifiers = <T extends MonsterCast | MonsterEffect>(cast: T, mods: Pick<ConditionModifiers, 'total'>): T => ({
     ...cast,
-    ...('attack' in cast && cast.attack !== undefined ? { attack: cast.attack + mods.total.attackSpell } : {}),
+    ...(cast.attack !== undefined ? { attack: cast.attack + mods.total.attackSpell } : {}),
     ...(cast.save ? { save: { ...cast.save, dc: cast.save.dc + (cast.spell ? mods.total.spellDc : mods.total.classDc) } } : {}),
 })
 
@@ -246,6 +384,8 @@ export function castProposal(combatId: string, by: string, cast: MonsterCast, id
     const d20 = 1 + Math.floor(Math.random() * 20)
     return {
         id: crypto.randomUUID(), by, title: cast.name, ...(split ? {} : { damageType: cast.type }),
+        ...(cast.outcomes ? { after: cast.attack === undefined ? { save: cast.outcomes }
+            : { hit: cast.outcomes.success, crit: cast.outcomes.critSuccess ?? cast.outcomes.success } } : {}),
         sub: [...cast.notes, tr('confira efeitos extras na ficha', 'check extra effects on the sheet')].join(' · '),
         targeting: { combatId, ids, ...(split ? { types: cast.types } : { damageType: cast.type }), ...(cast.review ? { review: true as const } : {}), ...(cast.save ? { save: cast.save.key, dc: cast.save.dc } : {}), ...(cast.chain ? { chain: true as const } : {}) },
         ...(cast.attack !== undefined ? { check: { d20, mod: cast.attack, total: d20 + cast.attack, parts: [], mythic: false } } : {}),

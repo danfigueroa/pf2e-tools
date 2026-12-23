@@ -1649,10 +1649,10 @@ function npcSaveBonus(view, key) {
 }
 function saveDegree(view, key, dc, d20, incap) {
   const bonus = npcSaveBonus(view, key);
-  const rolled = bonus === null ? null : degreeOfSuccess(d20, d20 + bonus, dc);
-  if (!rolled) return null;
+  const rolled2 = bonus === null ? null : degreeOfSuccess(d20, d20 + bonus, dc);
+  if (!rolled2) return null;
   const adjusted = adjustSaveDegree(
-    rolled,
+    rolled2,
     key,
     defenderUpgrades(view.combatant),
     view.combatant.kind === "pc",
@@ -1676,10 +1676,10 @@ function autoResolveSave(roll, views, combatId, answers) {
     if (view.current <= 0 && view.combatant.kind === "pc") return fail(tr("alvo j\xE1 ca\xEDdo", "target already down"));
     const answer = answers.get(id);
     if (!answer) return { ok: false, waiting: true, reason: tr("aguardando salvaguarda", "waiting for a save") };
-    const rolled = degreeOfSuccess(answer.die, answer.die + answer.bonus, save.dc);
-    if (!rolled) return fail(tr("d20 inv\xE1lido", "invalid d20"));
+    const rolled2 = degreeOfSuccess(answer.die, answer.die + answer.bonus, save.dc);
+    if (!rolled2) return fail(tr("d20 inv\xE1lido", "invalid d20"));
     const pc = view.combatant.kind === "pc";
-    const adjusted = adjustSaveDegree(rolled, save.key, defenderUpgrades(view.combatant), pc);
+    const adjusted = adjustSaveDegree(rolled2, save.key, defenderUpgrades(view.combatant), pc);
     if (adjusted.review) return fail(adjusted.review === "features" ? tr("caracter\xEDsticas de salvaguarda desconhecidas", "unknown save features") : adjusted.review);
     const final = computeDamage({ amount: roll.damage.total, type: type ?? "untyped", parts: mixed ?? void 0, outcome: adjusted.degree }, view.defense).final;
     lines.push({ id: view.combatant.id, name: view.combatant.name, degree: adjusted.degree, final });
@@ -2369,6 +2369,16 @@ var RESIST_LABEL = {
 
 // src/modules/initiative-tracker/encounterReducer.ts
 init_define_import_meta_env();
+
+// src/modules/initiative-tracker/timers.ts
+init_define_import_meta_env();
+function sanitizeTimers(raw) {
+  if (!raw || typeof raw !== "object") return void 0;
+  const entries = Object.entries(raw).filter(([, t]) => t && typeof t.by === "string" && (t.at === "start" || t.at === "end") && Number.isInteger(t.left) && t.left > 0).map(([id, t]) => [id, { by: t.by, at: t.at, left: t.left }]);
+  return entries.length ? Object.fromEntries(entries) : void 0;
+}
+
+// src/modules/initiative-tracker/encounterReducer.ts
 var emptyEncounter = () => ({
   version: 1,
   round: 0,
@@ -2522,6 +2532,7 @@ function sanitizeCombatant(raw) {
     delayed: c.delayed === true,
     defeated: c.defeated === true,
     durations: numberMap(c.durations),
+    timers: sanitizeTimers(c.timers),
     resistances: numberMap(c.resistances),
     weaknesses: numberMap(c.weaknesses),
     immunities: strings(c.immunities).map((i) => i.toLowerCase()),
@@ -3010,10 +3021,10 @@ function rollDamage(entries, defense) {
   const rolls = [];
   let total = 0;
   for (const entry of entries) {
-    const rolled = rollFormula(entry.formula);
-    const b = computeDamage({ amount: rolled, type: entry.type, outcome: "none" }, defense);
+    const rolled2 = rollFormula(entry.formula);
+    const b = computeDamage({ amount: rolled2, type: entry.type, outcome: "none" }, defense);
     total += b.final;
-    rolls.push({ formula: entry.formula, rolled, type: entry.type, final: b.final, immune: b.immune });
+    rolls.push({ formula: entry.formula, rolled: rolled2, type: entry.type, final: b.final, immune: b.immune });
   }
   return { rolls, total };
 }
@@ -3061,7 +3072,8 @@ function buildView(combatant, state, party, dispatch, onDowned, onAutoDamage, sh
     persistent,
     mods,
     defense,
-    setDuration: (id, rounds) => dispatch({ type: "setDuration", id: combatant.id, conditionId: id, rounds })
+    setDuration: (id, rounds) => dispatch({ type: "setDuration", id: combatant.id, conditionId: id, rounds }),
+    setTimer: (id, timer) => dispatch({ type: "setTimer", id: combatant.id, conditionId: id, timer })
   };
   const core2 = combatant.kind === "pc" ? pcCore(combatant, party, dispatch, maxHp, vitals, stored, onDowned) : npcCore(combatant, dispatch, vitals, stored, onDowned);
   let stats = null;
@@ -3491,6 +3503,7 @@ function advance(state, slices, changes) {
   }
 }
 var saveBonus = (view, key) => npcSaveBonus(view, key);
+var rolled = (answer, targets) => answer && targets <= 20 ? { save: { d20: answer.die, mod: answer.bonus } } : {};
 function resolveRoll({ roll, encounter, slices: raw, fills = {}, die }) {
   const none = { verdict: null, impacts: [] };
   const link = roll.targeting ?? roll.versus;
@@ -3506,14 +3519,14 @@ function resolveRoll({ roll, encounter, slices: raw, fills = {}, die }) {
   if (t.heal || t.review) return none;
   const impacts = [];
   const lines = [];
-  const settle = (key, resolved) => {
+  const settle = (key, resolved, answers) => {
     const changes = resolved.entries.flatMap((entry) => {
       const c = entry.view.combatant;
       const slice = c.kind === "pc" ? slices[c.slug] ?? {} : null;
       return planDamage(entry, slice && { hp: slice.hp, shield: slice.shield, actions: slice.actions, persistent: slice.persistent }).changes;
     });
     impacts.push({ key, changes, targets: resolved.lines.map((l) => ({ id: l.id, ...l.degree ? { degree: l.degree } : {}, damage: l.final })) });
-    lines.push(...resolved.lines.map((l) => ({ name: l.name, ...l.degree ? { degree: l.degree } : {}, damage: l.final })));
+    lines.push(...resolved.lines.map((l) => ({ name: l.name, ...l.degree ? { degree: l.degree } : {}, damage: l.final, ...rolled(answers?.get(l.id), t.ids.length) })));
     advance(state, slices, changes);
     views = viewsOf(state, slices);
   };
@@ -3528,7 +3541,7 @@ function resolveRoll({ roll, encounter, slices: raw, fills = {}, die }) {
     }
     const resolved = autoResolveSave(roll, views, state.combatId, answers);
     if (!resolved.ok) return none;
-    settle(roll.id, resolved);
+    settle(roll.id, resolved, answers);
     return { verdict: { kind: "save", against: save.key, lines, auto: true }, impacts };
   }
   let auto = !state.manual && !flurryNeedsReview(roll, views);
@@ -3570,7 +3583,7 @@ function versusVerdict(roll, views, die, shielded) {
     }
     if (v.defense === "perception") return { name };
     const degree = saveDegree(view, v.defense, v.dc, die(id), v.incap);
-    return { name, ...degree ? { degree } : {} };
+    return { name, ...degree ? { degree, ...rolled({ die: die(id), bonus }, v.ids.length) } : {} };
   });
   return { kind: v.against === "ac" ? "attack" : v.against === "dc" ? "check" : "save", lines, ...v.defense ? { against: v.defense } : {} };
 }

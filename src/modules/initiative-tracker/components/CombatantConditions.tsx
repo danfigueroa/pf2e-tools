@@ -3,6 +3,7 @@ import { Add as AddIcon, Close as CloseIcon, Remove as RemoveIcon } from '@mui/i
 import { CONDITION_COLOR, ink } from '../../../theme'
 import { CONDITIONS_BY_ID } from '../../character-viewer/conditions'
 import { stageConditions } from '../afflictions'
+import type { ConditionTimer } from '../timers'
 import type { CombatantView } from '../types'
 import { pop, useArmed } from '../../../motion/motion'
 import { tr } from '../../../i18n'
@@ -10,6 +11,12 @@ import { tr } from '../../../i18n'
 /** Mesmos alvos de toque da barra de condições da Ficha Virtual. */
 const TAP_PADDING = { xs: 0.6, sm: 0.25 }
 const TAP_ICON = { xs: '1.15rem', sm: '0.9rem' }
+
+const timerTitle = ({ by, at }: ConditionTimer, own: string) => {
+    const when = at === 'end' ? tr('no fim', 'at the end') : tr('no início', 'at the start')
+    return by === own ? tr(`Acaba ${when} do turno deste combatente`, `Ends ${when} of this combatant's turn`)
+        : tr(`Acaba ${when} do turno de quem causou`, `Ends ${when} of the turn of whoever caused it`)
+}
 
 /**
  * Condições ativas de um combatente, com o contador de rodadas ao lado.
@@ -25,7 +32,7 @@ const TAP_ICON = { xs: '1.15rem', sm: '0.9rem' }
  * estiver marcada à mão, ela reaparece com botões quando a aflição sai.
  */
 export const CombatantConditions = ({ view }: { view: CombatantView }) => {
-    const { mods, combatant, afflictions, sizeEffect, rageConditions, adjustCondition, toggleCondition, setDuration } = view
+    const { mods, combatant, afflictions, sizeEffect, rageConditions, adjustCondition, toggleCondition, setDuration, setTimer } = view
     const durations = combatant.durations
     const armed = useArmed()
 
@@ -59,6 +66,7 @@ export const CombatantConditions = ({ view }: { view: CombatantView }) => {
                 const viaAffliction = fromAffliction.get(entry.id)
                 const imposed = !!entry.via || viaAffliction !== undefined
                 const rounds = durations[entry.id]
+                const timer = combatant.timers?.[entry.id]
 
                 return (
                     <Tooltip
@@ -104,6 +112,16 @@ export const CombatantConditions = ({ view }: { view: CombatantView }) => {
                                         fontSize: '0.65rem',
                                         backgroundColor: CONDITION_COLOR + '33',
                                     }}
+                                />
+                            )}
+
+                            {timer && (
+                                <Chip
+                                    size="small"
+                                    label={`${timer.left}r`}
+                                    title={timerTitle(timer, combatant.id)}
+                                    onClick={() => setTimer(entry.id, { ...timer, left: timer.left - 1 })}
+                                    sx={{ height: 18, ml: 0.5, fontSize: '0.65rem', backgroundColor: CONDITION_COLOR + '33' }}
                                 />
                             )}
 

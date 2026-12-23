@@ -1,3 +1,4 @@
+import { tickTimers, type ConditionTimer } from './timers'
 import {
     advanceStage,
     applySave,
@@ -80,6 +81,9 @@ export type EncounterAction =
     | { type: 'setPersistent'; id: string; list: PersistentDamage[] }
     | { type: 'setNpcCondition'; id: string; conditionId: string; value: number }
     | { type: 'setDuration'; id: string; conditionId: string; rounds: number | null }
+    | { type: 'setTimer'; id: string; conditionId: string; timer: ConditionTimer | null }
+    /** Junto de `nextTurn`/`delay`. As condições que acabam são tiradas pela página (as de personagem moram na mesa). */
+    | { type: 'tickTimers'; leaving: string | null; upcoming: string | null }
     | { type: 'addAffliction'; id: string; affliction: AfflictionState }
     | { type: 'removeAffliction'; id: string; afflictionId: string }
     | { type: 'saveAffliction'; id: string; afflictionId: string; degree: SaveDegree }
@@ -141,6 +145,13 @@ function tickNpcAfflictions(npc: NpcCombatant): Partial<NpcCombatant> {
     return { afflictions: next, persistent }
 }
 
+function withoutTimer(timers: Combatant['timers'], conditionId: string): Combatant['timers'] {
+    if (!timers?.[conditionId]) return timers
+    const rest = { ...timers }
+    delete rest[conditionId]
+    return Object.keys(rest).length ? rest : undefined
+}
+
 /** Decrementa as rodadas restantes e descarta o que expirou ou saiu de cena. */
 function tickDurations(durations: Record<string, number>, drop: string[]): Record<string, number> {
     const out: Record<string, number> = {}
@@ -194,6 +205,7 @@ export function encounterReducer(state: EncounterState, action: EncounterAction)
                 temp: 0,
                 conditions: {},
                 durations: {},
+                timers: undefined,
                 afflictions: [],
                 persistent: [],
                 defeated: false,
@@ -356,13 +368,13 @@ export function encounterReducer(state: EncounterState, action: EncounterAction)
                     if (c.kind !== 'npc') return c
                     const conditions = { ...c.conditions }
                     const durations = { ...c.durations }
-                    if (action.value <= 0) {
-                        delete conditions[action.conditionId]
-                        delete durations[action.conditionId]
-                    } else {
+                    if (action.value > 0) {
                         conditions[action.conditionId] = action.value
+                        return { ...c, conditions, durations }
                     }
-                    return { ...c, conditions, durations }
+                    delete conditions[action.conditionId]
+                    delete durations[action.conditionId]
+                    return { ...c, conditions, durations, timers: withoutTimer(c.timers, action.conditionId) }
                 }),
             }
 
@@ -435,9 +447,23 @@ export function encounterReducer(state: EncounterState, action: EncounterAction)
                     const durations = { ...c.durations }
                     if (action.rounds === null || action.rounds <= 0) delete durations[action.conditionId]
                     else durations[action.conditionId] = Math.floor(action.rounds)
-                    return { ...c, durations }
+                    return { ...c, durations, timers: withoutTimer(c.timers, action.conditionId) }
                 }),
             }
+
+        case 'setTimer':
+            return {
+                ...state,
+                combatants: mapById(state.combatants, action.id, (c) => {
+                    const durations = { ...c.durations }
+                    delete durations[action.conditionId]
+                    const timers = withoutTimer(c.timers, action.conditionId)
+                    return { ...c, durations, timers: action.timer && action.timer.left > 0 ? { ...timers, [action.conditionId]: action.timer } : timers }
+                }),
+            }
+
+        case 'tickTimers':
+            return { ...state, combatants: tickTimers(state.combatants, action.leaving, action.upcoming).combatants }
 
         case 'endEncounter':
             return state.manual ? { ...emptyEncounter(), manual: true } : emptyEncounter()

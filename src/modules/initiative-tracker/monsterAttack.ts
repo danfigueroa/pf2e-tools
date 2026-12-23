@@ -1,4 +1,4 @@
-import type { RolledPart, TableRoll } from '../../dice/tableRoll'
+import type { CritPersistent, RolledPart, TableRoll } from '../../dice/tableRoll'
 import { tr } from '../../i18n'
 import type { ScaledAbility, ScaledStrike } from '../monster-scaler/types'
 import { parseFormula, rollFormulaDetailed, rollMemorial } from './dice'
@@ -8,10 +8,17 @@ import type { ConditionModifiers } from '../character-viewer/conditions'
 import type { MonsterCast } from './monsterCast'
 import { OUTCOME_LABELS } from './damage'
 import { HP_COLOR } from '../../theme'
-import type { Verdict } from '../../dice/verdict'
+import type { Verdict, VerdictLine } from '../../dice/verdict'
+import { doublePersistent, type AbilityStrike, type Outcome, type Outcomes } from './monsterOutcomes'
 
 export type DamageProposal = Pick<TableRoll, 'id' | 'by' | 'title' | 'sub' | 'damage' | 'check' | 'targeting'>
-    & { damageType?: DamageType }
+    & { damageType?: DamageType; /** Combatente de quem partiu: marca o prazo das condições. */ source?: string; after?: MonsterAfter }
+
+/** O que a rolagem deixa além do dano: no acerto e no crítico do ataque, ou por grau da salvaguarda. */
+export interface MonsterAfter { hit?: Outcome; crit?: Outcome; save?: Outcomes }
+
+/** O que uma habilidade acrescenta ao Golpe ("On a hit, 4d8 more and deafened for 1 minute"). */
+export interface StrikeExtra { title: string; parts: AbilityStrike<ScaledStrike>['parts']; hit: Outcome; crit: Outcome }
 
 /** Efeito sem dano que o app reparta: só a salvaguarda (ou nem isso) e o resto fica com o mestre. */
 export interface MonsterEffect {
@@ -22,29 +29,49 @@ export interface MonsterEffect {
     /** Traço incapacitation: quem está acima deste nível fica um grau melhor. */
     incap?: number
     notes: string[]
+    /** Dano e condições de cada grau, lidos do texto. */
+    outcomes?: Outcomes
+    /** Ataque mágico sem dano (Tangle Vine): o d20 contra a CA no lugar da salvaguarda. */
+    attack?: number
+    /** O texto público de cada grau de uma MAGIA, para quem foi pego saber o que acontece. */
+    texts?: Partial<Record<Degree, string>>
+    /** O que a elevação muda, para ler junto de `texts`. */
+    raised?: string
+    /** O texto tem dano que o app não leu: o mestre aplica à mão. */
+    manual?: true
 }
 type Defense3 = 'fortitude' | 'reflex' | 'will'
+
+/** A salvaguarda que vem com o Golpe. `onHit`: só se ele acertar. */
+export interface StrikeFollow { targets: string[]; effect: MonsterEffect; onHit: boolean }
 
 export interface MonsterActions {
     /** `foe`: do lado oposto ao deste monstro. */
     targets: { id: string; name: string; token?: string; fit?: import('../battle-map/tokenFit').TokenFit; foe: boolean }[]
-    attack: (target: string, strike: ScaledStrike, map: number, cover: Cover) => void
+    attack: (target: string, strike: ScaledStrike, map: number, cover: Cover, extra?: StrikeExtra, follow?: StrikeFollow) => void
     cast: (targets: string[], cast: MonsterCast) => void
     /** Sem alvos (ou sem salvaguarda), a mesa só lê que o monstro usou. */
     effect: (targets: string[], effect: MonsterEffect) => void
 }
 
-/** "plus 2d6 fire and Grab" → as parcelas com número e tipo canônico, e o resto (agarrar, persistente, mal) como nota. */
-export function strikeRiders(riders: string | null | undefined): { parts: Array<{ formula: string; type: DamageType }>; notes: string[] } {
+/**
+ * "plus 2d6 fire, 1d6 persistent bleed and Grab" → as parcelas com número e tipo canônico, o persistente, e o resto como nota.
+ * Grab e Knockdown pedem um teste de Atletismo depois do Golpe (Rage of Elements pg. 232): nunca automáticos.
+ */
+export function strikeRiders(riders: string | null | undefined): { parts: Array<{ formula: string; type: DamageType }>; persistent: CritPersistent[]; notes: string[] } {
     const parts: Array<{ formula: string; type: DamageType }> = []
+    const persistent: CritPersistent[] = []
     const notes: string[] = []
     for (const token of (riders ?? '').split(/\s*(?:,|;|\bplus\b|\band\b)\s*/i).filter(Boolean)) {
         const hit = /^(\d+d\d+(?:\s*[+-]\s*\d+)?|\d+)\s+([a-z]+)(?:\s+damage)?$/i.exec(token)
         const type = hit && canonicalDamageType(hit[2].toLowerCase())
-        if (type) parts.push({ formula: hit![1].replace(/\s+/g, ''), type })
+        const lasting = /^(\d+d\d+(?:\s*[+-]\s*\d+)?|\d+)\s+persistent\s+([a-z]+)(?:\s+damage)?$/i.exec(token)
+        const lastingType = lasting && canonicalDamageType(lasting[2].toLowerCase())
+        if (lastingType) persistent.push({ formula: lasting![1].replace(/\s+/g, ''), type: lastingType })
+        else if (type) parts.push({ formula: hit![1].replace(/\s+/g, ''), type })
         else notes.push(token)
     }
-    return { parts, notes }
+    return { parts, persistent, notes }
 }
 
 /** O dano do acerto crítico com deadly e fatal (Player Core pg. 282), ou null se é só o dobro. */
@@ -86,10 +113,14 @@ export function strikeModifiers(strike: Pick<ScaledStrike, 'category' | 'traits'
 
 /** Rola o golpe: d20, dano e crítico. Quem publica e aplica é a Iniciativa. */
 export function monsterAttack(combatId: string, by: string, target: string, strike: ScaledStrike, map = 0,
-    { mods, cover = 0 }: { mods?: Pick<ConditionModifiers, 'total'>; cover?: Cover } = {}): DamageProposal | null {
+    { mods, cover = 0, extra }: { mods?: Pick<ConditionModifiers, 'total'>; cover?: Cover; extra?: StrikeExtra } = {}): DamageProposal | null {
     if (!rollableStrike(strike)) return null
     const riders = strikeRiders(strike.damage?.riders)
-    const list = [{ formula: strike.damageFormula!, type: strike.damage!.type as DamageType }, ...riders.parts]
+    const list = [{ formula: strike.damageFormula!, type: strike.damage!.type as DamageType }, ...riders.parts,
+        ...(extra?.parts ?? []).map(p => ({ formula: p.formula, type: p.type ?? strike.damage!.type as DamageType }))]
+    // Um por tipo, na hora de aplicar, vale o maior; no crítico o persistente dobra junto (Player Core pg. 407).
+    const hit: Outcome = { conditions: extra?.hit.conditions ?? [], persistent: [...riders.persistent, ...(extra?.hit.persistent ?? [])] }
+    const crit2: Outcome = { conditions: extra?.crit.conditions ?? [], persistent: doublePersistent([...riders.persistent, ...(extra?.crit.persistent ?? [])]) }
     const change = strikeModifiers(strike, mods)
     const rolls = list.map(part => ({ ...part, roll: rollFormulaDetailed(part.formula), parsed: parseFormula(part.formula) }))
     if (rolls.some(r => !r.roll || !r.parsed)) return null
@@ -106,8 +137,10 @@ export function monsterAttack(combatId: string, by: string, target: string, stri
     const d20 = 1 + Math.floor(Math.random() * 20)
     const bonus = strike.bonus + mapPenalty(strike, map) + change.attack
     return {
-        id: crypto.randomUUID(), by, title: strike.name, ...(mixed ? {} : { damageType: list[0].type }),
+        id: crypto.randomUUID(), by, title: extra ? extra.title : strike.name, ...(mixed ? {} : { damageType: list[0].type }),
+        ...(hit.conditions.length || hit.persistent!.length || crit2.conditions.length ? { after: { hit, crit: crit2 } } : {}),
         sub: [
+            extra ? strike.name : null,
             map ? tr(`${map + 1}º ataque (${mapPenalty(strike, map)})`, `${map === 1 ? '2nd' : '3rd'} attack (${mapPenalty(strike, map)})`) : null,
             riders.notes.length ? tr('à parte: ', 'separately: ') + riders.notes.join(', ') : null,
         ].filter(Boolean).join(' · '),
@@ -128,18 +161,20 @@ export const ATTACK_DEGREE: Record<Degree, string> = {
 }
 
 /** O resultado de um alvo. Sem `damage`: ainda não se sabe (bloqueio ou salvaguarda pendente). */
-export interface MonsterLine { name: string; degree?: Degree; damage?: number }
+export interface MonsterLine { name: string; degree?: Degree; damage?: number; save?: VerdictLine['save']; effects?: string[] }
 
 const resultText = (attack: boolean, lines: readonly MonsterLine[]) => lines.map(l =>
     // Na salvaguarda o grau é o de quem se defende: "sucesso crítico", nunca "acerto crítico".
     l.name + (l.degree ? ` (${attack ? ATTACK_DEGREE[l.degree] : OUTCOME_LABELS[l.degree].toLowerCase()})` : '')
-        + (l.damage === undefined ? '' : `: −${l.damage} ${tr('PV', 'HP')}`)).join(' · ')
+        + (l.damage === undefined ? '' : `: −${l.damage} ${tr('PV', 'HP')}`) + (l.effects?.length ? ` · ${l.effects.join(', ')}` : '')).join(' · ')
 
 const isMiss = (degree?: Degree) => degree === 'fail' || degree === 'critFail'
 
 const SAVE_NAME: Record<Defense3, string> = { fortitude: 'Fortitude', reflex: tr('Reflexos', 'Reflex'), will: tr('Vontade', 'Will') }
 const verdictOf = (kind: Verdict['kind'], lines: readonly MonsterLine[], against?: Defense3): Verdict => ({
-    kind, lines: lines.map(l => ({ name: l.name.slice(0, 120), ...(l.degree ? { degree: l.degree } : {}), ...(l.damage === undefined ? {} : { damage: l.damage }) })),
+    kind, lines: lines.map(l => ({ name: l.name.slice(0, 120), ...(l.degree ? { degree: l.degree } : {}), ...(l.damage === undefined ? {} : { damage: l.damage }),
+        // Área com gente demais: o cartão tem teto de tamanho, e sem o grau ele não serve.
+        ...(lines.length > 20 ? {} : { ...(l.save ? { save: l.save } : {}), ...(l.effects?.length ? { effects: l.effects } : {}) }) })),
     ...(against ? { against } : {}),
 })
 
@@ -174,14 +209,21 @@ export function monsterFeedRoll(proposal: DamageProposal, lines: readonly Monste
     }
 }
 
-/** Magia ou habilidade sem dano: quem passou e quem falhou, ou só o anúncio do uso. O texto do efeito não vai (é do mestre). */
-export function monsterEffectRoll(by: string, effect: MonsterEffect, lines: readonly MonsterLine[]): TableRoll {
-    const { save } = effect
+/** Magia ou habilidade: quem passou, quem falhou, o dano e as condições de cada um, ou só o anúncio do uso. O texto não vai (é do mestre). */
+export function monsterEffectRoll(by: string, effect: MonsterEffect, lines: readonly MonsterLine[], damage?: Pick<NonNullable<TableRoll['damage']>, 'total' | 'parts'>,
+    check?: TableRoll['check']): TableRoll {
+    const { save, texts, raised } = effect
+    // Só dos graus que saíram; "não é afetado" não precisa de explicação.
+    const said = (['critFail', 'fail', 'success', 'critSuccess'] as const).filter(d => texts?.[d] && lines.some(l => l.degree === d)
+        && !/^[^.]{0,30}\b(?:unaffected|não (?:é|será) afetad[oa])[^.]*\.?$/i.test(texts[d]!))
+    const desc = said.map(d => `${check ? ATTACK_DEGREE[d].replace(/^./, c => c.toUpperCase()) : OUTCOME_LABELS[d]}: ${texts![d]}`).join('\n').slice(0, raised ? 450 : 700) + (said.length && raised ? `\n${raised.slice(0, 249)}` : '')
     return {
         id: crypto.randomUUID(), at: Date.now(), by: by.slice(0, 40), color: HP_COLOR, title: effect.name.slice(0, 60),
         use: { text: save && lines.length ? tr(`Salvaguarda: ${SAVE_NAME[save.key]}`, `Save: ${SAVE_NAME[save.key]}`)
-            : lines.length ? `→ ${lines.map(l => l.name).join(', ')}`.slice(0, 120) : tr('usou', 'used') },
+            : lines.length ? `→ ${lines.map(l => l.name).join(', ')}`.slice(0, 120) : tr('usou', 'used'), ...(desc ? { desc } : {}) },
+        ...(check ? { check, verdict: verdictOf('attack', lines) } : {}),
         ...(save && lines.length ? { verdict: verdictOf('save', lines, save.key) } : {}),
+        ...(damage ? { damage: { total: damage.total, parts: damage.parts.map(feedPart) } } : {}),
     }
 }
 

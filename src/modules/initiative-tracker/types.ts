@@ -1,3 +1,4 @@
+import type { ConditionTimer } from './timers'
 import type { SaveUpgrade } from './saveUpgrades'
 import type { ConditionModifiers } from '../character-viewer/conditions'
 import type { ConditionState } from '../character-viewer/components/useConditions'
@@ -28,6 +29,8 @@ interface CombatantBase {
     defeated: boolean
     /** Rodadas restantes por condição. Ausente = sem prazo. */
     durations: Record<string, number>
+    /** Prazo preso ao turno de alguém, posto pelas rolagens de monstro (`timers.ts`). Exclui o de `durations`. */
+    timers?: Record<string, ConditionTimer>
     /** Tipo de dano canônico em inglês → valor. Aceita 'all', 'physical', 'energy'. */
     resistances: Record<string, number>
     weaknesses: Record<string, number>
@@ -205,6 +208,7 @@ export interface CombatantView {
     adjustCondition: (id: string, delta: number) => void
     clearConditions: () => void
     setDuration: (id: string, rounds: number | null) => void
+    setTimer: (id: string, timer: ConditionTimer | null) => void
 }
 
 /** Tudo que o cálculo de dano precisa saber sobre um alvo. */

@@ -104,7 +104,7 @@ export function CombatantSheet({ npc, aonName, modified, mods, actions }: Props)
                 </Typography>
             )}
             {actions && using && <Suspense fallback={null}>
-                <MonsterUseDialog key={using.n} use={using.use} level={monster.level} mods={mods} actions={actions} last={last} onLast={setLast}
+                <MonsterUseDialog key={using.n} use={using.use} monster={monster} mods={mods} actions={actions} last={last} onLast={setLast}
                     onClose={() => setUsing(null)} />
             </Suspense>}
             {/* A ficha é a REFERÊNCIA publicada, não o estado vivo: ela traz a

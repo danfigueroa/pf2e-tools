@@ -1,6 +1,10 @@
 import { damageUndo } from './damageUndo'
-import { attackDegree, autoResolve, autoResolveSave, basicSave, npcSaveBonus, saveDegree, type AutoResult, type SaveAnswer } from './autoApply'
+import { attackDegree, autoResolve, autoResolveSave, basicSave, npcSaveBonus, type AutoResult, type SaveAnswer } from './autoApply'
 import type { Degree } from './resolution'
+import { effectLabels, loosePersistent, outcomeOf, planConditions, resolveEffect, settleAfter, settleOutcomes } from './monsterEffects'
+import type { Outcome } from './monsterOutcomes'
+import { critPersistentFor, mergePersistent } from './persistentDamage'
+import { tickTimers } from './timers'
 import type { TableRoll } from '../../dice/tableRoll'
 import { fetchRollSaves, onSaveActivity, requestMonsterSaves, withdrawMonsterSaves } from '../../services/combatSaves'
 import { fetchBlocksFor, requestBlock } from '../../services/combatBlocks'
@@ -103,6 +107,20 @@ const REROLLED_MS = 5_000
 /** "Ogro (sucesso) −12, Goblin (falha crítica) −50": o aviso da aplicação automática. */
 const summarize = (lines: Array<{ id: string; name: string; degree?: Degree; final: number }>) =>
     lines.map(l => `${l.name}${l.degree ? ` (${OUTCOME_LABELS[l.degree].toLowerCase()})` : ''} −${l.final}`).join(', ')
+
+/** Uma condição (ou persistente) aplicada pela rolagem de monstro, com a volta. */
+interface AppliedExtra { id: string; matches: (view: CombatantView | undefined) => boolean; restore: () => void }
+
+interface LastDamage {
+    turn: string
+    entries: ReturnType<typeof damageUndo>[]
+    /** Condições e persistente que a rolagem de monstro pôs junto. */
+    extras?: AppliedExtra[]
+    /** O anterior deste turno: um uso com Golpe e salvaguarda grava dois, e o botão volta um por vez. */
+    before?: LastDamage | null
+    /** Aplicado pelo banco (`apply_combat_changes`): o desfazer vai pelo banco e vale entre aparelhos. */
+    applied?: { key: string; changes: CombatChange[] }
+}
 
 const GmInitiative = () => {
     const [state, dispatch] = useReducer(encounterReducer, undefined, loadEncounter)
@@ -402,7 +420,15 @@ const GmInitiative = () => {
         // …e só então o próximo entra, com o tique das durações e das aflições.
         const { next: upcoming } = peekNext(state)
         const drop = dropForNext(upcoming)
+        // Os prazos presos ao turno de alguém olham quem sai e quem entra: antes de a vez mudar.
+        const leaving = state.activeId
+        const { expired } = tickTimers(state.combatants, leaving, upcoming?.id ?? null)
         action(drop)
+        dispatch({ type: 'tickTimers', leaving, upcoming: upcoming?.id ?? null })
+        for (const { id, conditionId } of expired) {
+            const view = viewsById.get(id)
+            if (view?.conditions[conditionId] !== undefined) view.setCondition(conditionId, 0)
+        }
         expireConditions(upcoming, drop)
         tickPartyAfflictions(upcoming)
         if (upcoming?.kind === 'pc') party.startTurn(upcoming.slug)
@@ -426,14 +452,11 @@ const GmInitiative = () => {
 
     // --- Ações em lote -------------------------------------------------------
 
-    const [lastDamage, setLastDamage] = useState<{
-        turn: string
-        entries: ReturnType<typeof damageUndo>[]
-        /** Aplicado pelo banco (`apply_combat_changes`): o desfazer vai pelo banco e vale entre aparelhos. */
-        applied?: { key: string; changes: CombatChange[] }
-    } | null>(null)
+    const [lastDamage, setLastDamage] = useState<LastDamage | null>(null)
     const turn = JSON.stringify([mapId, state.combatId, state.round, state.activeId])
+    const sameTurn = (last: LastDamage | null) => last?.turn === turn ? last : null
     const undoable = lastDamage?.turn === turn && lastDamage.entries.every(e => e.matches(viewsById.get(e.id)))
+        && (lastDamage.extras ?? []).every(e => e.matches(viewsById.get(e.id)))
 
     const applyDamage = (entries: DamageEntry[]) => {
         const undo: ReturnType<typeof damageUndo>[] = []
@@ -456,7 +479,7 @@ const GmInitiative = () => {
             }
             if (persistent) view.setPersistent(persistent.after)
         }
-        if (undo.length) setLastDamage({ turn, entries: undo })
+        if (undo.length) setLastDamage(prev => ({ turn, entries: undo, before: sameTurn(prev) }))
         if (broke.length > 0) setToast({ text: tr(`Escudo quebrou: ${broke.join(', ')}.`, `Shield broke: ${broke.join(', ')}.`) })
     }
 
@@ -512,11 +535,12 @@ const GmInitiative = () => {
         await cloud.reload()
         const broke = plans.filter(p => p.plan.block?.broke || p.plan.block?.destroyed).map(p => p.entry.view.combatant.name)
         for (const { entry, plan } of plans) if (plan.downed) collectDowned(entry.view.combatant.id)
-        setLastDamage({
+        setLastDamage(prev => ({
             turn,
+            before: sameTurn(prev),
             entries: plans.map(({ entry, plan }) => damageUndo(entry.view, plan.toCreature, plan.block, entry.heal, plan.persistent)),
             applied: { key, changes },
-        })
+        }))
         if (broke.length > 0) setToast({ text: tr(`Escudo quebrou: ${broke.join(', ')}.`, `Shield broke: ${broke.join(', ')}.`) })
         return 'applied'
     }
@@ -557,6 +581,8 @@ const GmInitiative = () => {
             })().catch(() => { /* segue pela revisão */ })
         }
     }, [synced, state.combatants])
+    const partyRef = useRef(party.snapshot)
+    partyRef.current = party.snapshot
     const autoCtx = useRef({ isGm, autoOn, state, viewsById })
     autoCtx.current = { isGm, autoOn, state, viewsById }
     const autoQueue = useRef(Promise.resolve())
@@ -580,19 +606,68 @@ const GmInitiative = () => {
         setProposal(p)
         setDialog('damage')
     }
+    /** O que a mesa lê de cada alvo: grau, dano, condições e o d20 da salvaguarda, também de monstro. */
+    const linesOf = (p: DamageProposal, lines: Array<{ id: string; name: string; degree?: Degree; final: number }>, answers?: ReadonlyMap<string, SaveAnswer>): MonsterLine[] => lines.map(l => {
+        const view = viewsById.get(l.id)
+        const answer = answers?.get(l.id)
+        const effects = view ? effectLabels(view, outcomeOf(p.after, !!p.check, l.degree)) : []
+        return { name: l.name, degree: l.degree, damage: l.final, ...(answer ? { save: { d20: answer.die, mod: answer.bonus } } : {}), ...(effects.length ? { effects } : {}) }
+    })
+    /** O persistente do grau vai junto do dano: some se o dano for a zero, e volta no mesmo desfazer. */
+    const withLasting = (p: DamageProposal, entries: DamageEntry[], lines: Array<{ id: string; degree?: Degree }>) => entries.map((e): DamageEntry => {
+        const outcome = outcomeOf(p.after, !!p.check, lines.find(l => l.id === e.view.combatant.id)?.degree)
+        const lasting = outcome ? critPersistentFor(outcome.persistent, e.view) : []
+        return lasting.length ? { ...e, persistent: [...(e.persistent ?? []), ...lasting] } : e
+    })
+    /** Condições (e o persistente que vem sem dano) nos alvos, com a volta guardada no mesmo botão do dano. */
+    const applyExtras = async (source: string | undefined, targets: Array<{ id: string; outcome?: Outcome }>, damaged: boolean): Promise<number> => {
+        if (!targets.some(t => t.outcome?.conditions.length || t.outcome?.persistent)) return 0
+        // Um respiro para as views refletirem o dano que acabou de cair.
+        await new Promise((r) => setTimeout(r, 0))
+        const { viewsById: byId, state: current } = autoCtx.current
+        const storedOf = (view: CombatantView | undefined): Record<string, number> =>
+            !view ? {} : view.combatant.kind === 'pc' ? partyRef.current[view.combatant.slug]?.conditions ?? {} : view.combatant.conditions
+        const extras: AppliedExtra[] = []
+        for (const { id, outcome } of targets) {
+            const view = byId.get(id)
+            if (!view || !outcome) continue
+            for (const plan of planConditions(view, storedOf(view), outcome, source ?? id, current.activeId)) {
+                view.setCondition(plan.id, plan.value)
+                view.setTimer(plan.id, plan.timer)
+                extras.push({
+                    id, matches: (next) => (storedOf(next)[plan.id] ?? 0) === plan.value,
+                    restore: () => {
+                        view.setCondition(plan.id, plan.before.value)
+                        if (plan.before.rounds !== null) view.setDuration(plan.id, plan.before.rounds)
+                        else view.setTimer(plan.id, plan.before.timer)
+                    },
+                })
+            }
+            const before = view.persistent
+            const after = mergePersistent(before, loosePersistent(view, outcome))
+            if (after !== before) {
+                view.setPersistent(after)
+                extras.push({ id, matches: (next) => next?.persistent.map(x => x.id).join() === after.map(x => x.id).join(), restore: () => view.setPersistent(before) })
+            }
+        }
+        if (extras.length) setLastDamage(prev => damaged && prev?.turn === turn ? { ...prev, extras } : { turn, entries: [], extras, before: sameTurn(prev) })
+        return extras.length
+    }
     const applyMonster = async (p: DamageProposal, resolved: Extract<AutoResult, { ok: true }>, announce: boolean) => {
-        const outcome = await applyTransactional(resolved.entries, p.id)
+        const outcome = await applyTransactional(withLasting(p, resolved.entries, resolved.lines), p.id)
         if (outcome === 'conflict') { reviewMonster(p); return }
         closeMonster(p.id)
         if (outcome === 'duplicate') return
-        if (announce) void postRoll(monsterResultRoll(p, resolved.lines.map(l => ({ name: l.name, degree: l.degree, damage: l.final }))))
+        if (announce) void postRoll(monsterResultRoll(p, linesOf(p, resolved.lines)))
+        await applyExtras(p.source, resolved.lines.map(l => ({ id: l.id, outcome: outcomeOf(p.after, !!p.check, l.degree) })), outcome !== 'empty' && resolved.entries.length > 0)
         setToast({ text: [`${p.by} · ${p.title}: ${summarize(resolved.lines)}`, p.sub].filter(Boolean).join(' · ') })
     }
     const monsterRef = useRef({ applyMonster, reviewMonster })
     monsterRef.current = { applyMonster, reviewMonster }
     /** O mesmo formato das rolagens da mesa, para as mesmas regras do automático. */
     const asRoll = (p: DamageProposal): TableRoll => ({ ...p, at: Date.now(), color: '#000000' })
-    const rollMonster = async (p: DamageProposal) => {
+    const rollMonster = async (rolled: DamageProposal): Promise<Degree | undefined> => {
+        const p = rolled.after ? { ...rolled, after: settleAfter(rolled.after) } : rolled
         const ids = p.targeting!.ids
         const nameOf = (id: string) => viewsById.get(id)?.combatant.name ?? '?'
         const view = viewsById.get(ids[0])
@@ -603,7 +678,7 @@ const GmInitiative = () => {
             // Errou por engano (bônus de circunstância esquecido): o mestre ainda pode ajustar e aplicar.
             setToast({ text: `${p.by} · ${p.title} → ${nameOf(ids[0])}: ${degree === 'fail' ? tr('errou', 'miss') : tr('erro crítico', 'critical miss')}.`,
                 label: tr('Ajustar', 'Adjust'), action: () => reviewMonster(p) })
-            return
+            return degree
         }
         const save = basicSave(asRoll(p))
         // Todos os bônus conhecidos: o app rola a salvaguarda de cada um, aplica e a mesa lê quem passou e quem falhou.
@@ -615,9 +690,9 @@ const GmInitiative = () => {
             }))
             const resolved = autoResolveSave(asRoll(p), viewsById, state.combatId ?? null, answers)
             if (resolved.ok) {
-                publish(resolved.lines.map(l => ({ name: l.name, degree: l.degree, damage: l.final })))
+                publish(linesOf(p, resolved.lines, answers))
                 await applyMonster(p, resolved, false)
-                return
+                return degree
             }
         }
         if (save) {
@@ -633,16 +708,16 @@ const GmInitiative = () => {
                 const bonus = npcSaveBonus(target, save.key)
                 if (bonus !== null) npc.set(id, { die: d20(), bonus })
             }
-            if (!autoOn || asked < pcs.length || npc.size + pcs.length < ids.length) { reviewMonster(p); return }
+            if (!autoOn || asked < pcs.length || npc.size + pcs.length < ids.length) { reviewMonster(p); return degree }
             setMonsterOpen(prev => [...prev, p])
             pendingSaves.current.set(p.id, { roll: asRoll(p), monster: p, npc, until: Date.now() + 600_000 })
             setWaitingSaves(pendingSaves.current.size + pendingBlocks.current.size)
             checkSaves()
-            return
+            return degree
         }
         const resolved = autoOn ? autoResolve(asRoll(p), viewsById, state.combatId ?? null) : null
-        publish(resolved?.ok ? resolved.lines.map(l => ({ name: l.name, degree: l.degree, damage: l.final })) : ids.map(id => ({ name: nameOf(id), degree })))
-        if (resolved?.ok) { await applyMonster(p, resolved, false); return }
+        publish(resolved?.ok ? linesOf(p, resolved.lines) : ids.map(id => ({ name: nameOf(id), degree })))
+        if (resolved?.ok) { await applyMonster(p, resolved, false); return degree }
         const blocker = resolved?.block && viewsById.get(resolved.block.id)?.combatant
         if (resolved?.block && blocker?.kind === 'pc'
             && await requestBlock(applyKey(p.id)!, resolved.block.id, resolved.block.damage, { slug: blocker.slug, title: `${p.by} · ${p.title}`.slice(0, 120) })) {
@@ -650,23 +725,44 @@ const GmInitiative = () => {
             pendingBlocks.current.set(p.id, { roll: asRoll(p), monster: p, until: Date.now() + 600_000 })
             setWaitingSaves(pendingSaves.current.size + pendingBlocks.current.size)
             setToast({ text: tr(`${blocker.name} decide na ficha se bloqueia com o escudo.`, `${blocker.name} decides on their sheet whether to Shield Block.`) })
-            return
+            return degree
         }
         reviewMonster(p)
+        return degree
     }
 
-    /** Magia ou habilidade sem dano a repartir: rola a salvaguarda de cada alvo e a mesa lê o resultado. As condições são do mestre. */
-    const rollEffect = (by: string, ids: string[], effect: MonsterEffect) => {
-        const lines = ids.flatMap((id): MonsterLine[] => {
-            const view = viewsById.get(id)
-            if (!view) return []
-            const degree = effect.save && saveDegree(view, effect.save.key, effect.save.dc, d20(), effect.incap)
-            return [{ name: view.combatant.name, ...(degree ? { degree } : {}) }]
-        })
-        void postRoll(monsterEffectRoll(by, effect, lines))
-        setToast({ text: [`${by} · ${effect.name}`, lines.map(l => effect.save
-            ? `${l.name}: ${l.degree ? OUTCOME_LABELS[l.degree].toLowerCase() : tr('role a salvaguarda à mão', 'roll the save by hand')}` : l.name).join(', ')].filter(Boolean).join(' → ') })
+    /**
+     * Magia ou habilidade com efeito por grau: rola a salvaguarda de cada alvo e o dano que os graus pedem, a mesa lê tudo
+     * e o app aplica dano e condições. Com o "Resolver sozinho" desligado, o mestre aplica pelo aviso.
+     */
+    const rollEffect = async (by: string, source: string, ids: string[], used: MonsterEffect) => {
+        const effect = used.outcomes ? { ...used, outcomes: settleOutcomes(used.outcomes) } : used
+        const { viewsById: byId, autoOn: on } = autoCtx.current
+        const views = ids.flatMap(id => byId.get(id) ?? [])
+        const { cards, entries, outcomes, check } = resolveEffect(effect, views, d20)
+        const posts = cards.map(c => monsterEffectRoll(by, effect, c.lines, c.damage, check))
+        for (const post of posts) void postRoll(post)
+        const lines = cards.flatMap(c => c.lines)
+        const apply = async (again = true) => {
+            const outcome = entries.length ? await applyTransactional(entries.map(e => ({ ...e, view: autoCtx.current.viewsById.get(e.view.combatant.id) ?? e.view })), posts[0].id) : 'empty'
+            if (outcome === 'conflict') {
+                // Os PV mudaram em outro aparelho: a página já releu, e nada foi gravado.
+                setToast({ text: tr(`${effect.name}: os PV mudaram em outro aparelho e nada foi aplicado.`, `${effect.name}: HP changed on another device and nothing was applied.`),
+                    ...(again ? { label: tr('Aplicar', 'Apply'), action: () => void applyEffectRef.current?.() } : {}) })
+                return
+            }
+            if (outcome !== 'duplicate') await applyExtras(source, outcomes, entries.length > 0 && outcome !== 'empty')
+        }
+        applyEffectRef.current = apply
+        const text = [`${by} · ${effect.name}`, lines.map(l => !effect.save && !check ? l.name : [
+            `${l.name}: ${l.degree ? (check ? ATTACK_DEGREE[l.degree] : OUTCOME_LABELS[l.degree].toLowerCase()) : check ? tr('confira a CA', 'check the AC') : tr('role a salvaguarda à mão', 'roll the save by hand')}`,
+            l.damage ? `−${l.damage}` : '', ...(l.effects ?? [])].filter(Boolean).join(' ')).join(', ')].filter(Boolean).join(' → ')
+            + (effect.manual ? tr(' · aplique o resto do dano à mão', ' · apply the remaining damage by hand') : '')
+        const pending = entries.length > 0 || outcomes.some(o => o.outcome?.conditions.length || o.outcome?.persistent)
+        setToast({ text, ...(pending && !on ? { label: tr('Aplicar', 'Apply'), action: () => void apply() } : {}) })
+        if (pending && on) await apply()
     }
+    const applyEffectRef = useRef<(() => Promise<void>) | null>(null)
 
     // Bloqueio com Escudo esperando o dono da ficha (o mestre pode assumir pela revisão).
     const pendingBlocks = useRef(new Map<string, { roll: TableRoll; monster?: DamageProposal; until: number }>())
@@ -804,16 +900,18 @@ const GmInitiative = () => {
 
     const undoLastDamage = async () => {
         const last = lastDamage
-        setLastDamage(null)
+        setLastDamage(last?.before ?? null)
         if (!last) return
         if (!last.applied) {
             for (const entry of last.entries) entry.restore()
+            for (const extra of last.extras ?? []) extra.restore()
             return
         }
         const result = await undoCombatChanges(last.applied.key)
         if (result?.status === 'applied') {
             adoptPcChanges(last.applied.changes, 'before', result.fields)
             await cloud.reload()
+            for (const extra of last.extras ?? []) extra.restore()
             return
         }
         await cloud.reload()
@@ -932,7 +1030,10 @@ const GmInitiative = () => {
 
             {isGm && undoable && lastDamage && (
                 <Button fullWidth variant="outlined" sx={{ mb: 1 }} onClick={() => { void undoLastDamage() }}>
-                    {lastDamage.entries.some(e => e.lost < 0) ? tr('Desfazer última cura', 'Undo last healing') : tr('Desfazer último dano', 'Undo last damage')} · {lastDamage.entries.reduce((n, e) => n + Math.abs(e.lost), 0)} {tr('PV', 'HP')}
+                    {!lastDamage.entries.length ? tr('Desfazer últimas condições', 'Undo last conditions') : <>
+                        {lastDamage.entries.some(e => e.lost < 0) ? tr('Desfazer última cura', 'Undo last healing') : tr('Desfazer último dano', 'Undo last damage')} · {lastDamage.entries.reduce((n, e) => n + Math.abs(e.lost), 0)} {tr('PV', 'HP')}
+                        {!!lastDamage.extras?.length && tr(' e condições', ' and conditions')}
+                    </>}
                 </Button>
             )}
 
@@ -989,23 +1090,33 @@ const GmInitiative = () => {
                                             token: c.kind === 'pc' ? party.snapshot[c.slug]?.token : fit.url ?? c.tokenImage,
                                         }
                                     }),
-                                attack: (id, strike, map, cover) => {
-                                    const attack = monsterAttack(state.combatId!, view.combatant.name, id, strike, map, { mods: view.mods, cover })
+                                attack: (id, strike, map, cover, extra, follow) => {
+                                    const attack = monsterAttack(state.combatId!, view.combatant.name, id, strike, map, { mods: view.mods, cover, extra })
                                     if (!attack) {
                                         setToast({ text: tr('Fórmula não reconhecida. Use dano manual.', 'Unknown formula. Use manual damage.') })
                                         return
                                     }
-                                    void rollMonster(attack)
+                                    void (async () => {
+                                        const degree = await rollMonster({ ...attack, source: view.combatant.id })
+                                        if (!follow) return
+                                        if (follow.onHit && degree !== 'success' && degree !== 'critSuccess') {
+                                            // Sem o grau (alvo oculto, CA desconhecida) o mestre decide se acertou.
+                                            if (!degree) setToast({ text: tr(`Se acertar, use ${follow.effect.name} para a salvaguarda.`, `On a hit, use ${follow.effect.name} for the save.`) })
+                                            return
+                                        }
+                                        const { withCastModifiers } = await import('./monsterCast')
+                                        await rollEffect(view.combatant.name, view.combatant.id, follow.targets, withCastModifiers(follow.effect, view.mods))
+                                    })()
                                 },
                                 cast: (ids, cast) => {
                                     // Só ao clicar: o leitor de magias mora no chunk do painel.
                                     void import('./monsterCast').then(({ castProposal, withCastModifiers }) => {
                                         const next = castProposal(state.combatId!, view.combatant.name, withCastModifiers(cast, view.mods), ids)
-                                        if (next) void rollMonster(next)
+                                        if (next) void rollMonster({ ...next, source: view.combatant.id })
                                     })
                                 },
                                 effect: (ids, effect) => {
-                                    void import('./monsterCast').then(({ withCastModifiers }) => rollEffect(view.combatant.name, ids, withCastModifiers(effect, view.mods)))
+                                    void import('./monsterCast').then(({ withCastModifiers }) => rollEffect(view.combatant.name, view.combatant.id, ids, withCastModifiers(effect, view.mods)))
                                 },
                             } : undefined}
                             token={view.combatant.kind === 'pc' ? party.snapshot[view.combatant.slug]?.token : view.combatant.tokenImage}
@@ -1123,13 +1234,15 @@ const GmInitiative = () => {
                         const attack = proposal
                         pendingSaves.current.delete(attack.id)
                         pendingBlocks.current.delete(attack.id)
-                        void applyTransactional(entries, attack.id).then(outcome => {
+                        // O mestre pode ter virado um erro em acerto: com dano e sem o grau, vale o acerto comum.
+                        const lines = (summary ?? []).map(l => ({ id: l.id, name: viewsById.get(l.id)?.combatant.name ?? '?', final: l.damage,
+                            degree: l.degree ?? (attack.check && l.damage > 0 ? 'success' as const : undefined) }))
+                        void applyTransactional(withLasting(attack, entries, lines), attack.id).then(outcome => {
                             if (outcome === 'conflict') return
                             closeMonster(attack.id)
                             if (outcome === 'duplicate') return
-                            void postRoll(monsterResultRoll(attack, (summary ?? []).map(l => ({
-                                name: viewsById.get(l.id)?.combatant.name ?? '?', degree: l.degree, damage: l.damage,
-                            }))))
+                            void postRoll(monsterResultRoll(attack, linesOf(attack, lines)))
+                            void applyExtras(attack.source, lines.map(l => ({ id: l.id, outcome: outcomeOf(attack.after, !!attack.check, l.degree) })), outcome !== 'empty' && entries.length > 0)
                         })
                         return
                     }

@@ -56,6 +56,10 @@ function advance(state: EncounterState, slices: Slices, changes: readonly Combat
 /** Bônus de salvaguarda de agora: o da ficha com as condições. */
 const saveBonus = (view: CombatantView, key: 'fortitude' | 'reflex' | 'will') => npcSaveBonus(view, key)
 
+/** O d20 da salvaguarda no veredito, de personagem ou de monstro. Com mais de 20 alvos o cartão só mostra o resultado. */
+const rolled = (answer: SaveAnswer | undefined, targets: number): Pick<VerdictLine, 'save'> =>
+    answer && targets <= 20 ? { save: { d20: answer.die, mod: answer.bonus } } : {}
+
 export function resolveRoll({ roll, encounter, slices: raw, fills = {}, die }: {
     roll: TableRoll
     encounter: unknown
@@ -81,14 +85,14 @@ export function resolveRoll({ roll, encounter, slices: raw, fills = {}, die }: {
 
     const impacts: Impact[] = []
     const lines: VerdictLine[] = []
-    const settle = (key: string, resolved: Extract<AutoResult, { ok: true }>) => {
+    const settle = (key: string, resolved: Extract<AutoResult, { ok: true }>, answers?: ReadonlyMap<string, SaveAnswer>) => {
         const changes = resolved.entries.flatMap((entry: DamageEntry) => {
             const c = entry.view.combatant
             const slice = c.kind === 'pc' ? slices[c.slug] ?? {} : null
             return planDamage(entry, slice && { hp: slice.hp, shield: slice.shield, actions: slice.actions, persistent: slice.persistent }).changes
         })
         impacts.push({ key, changes, targets: resolved.lines.map((l) => ({ id: l.id, ...(l.degree ? { degree: l.degree } : {}), damage: l.final })) })
-        lines.push(...resolved.lines.map((l) => ({ name: l.name, ...(l.degree ? { degree: l.degree } : {}), damage: l.final })))
+        lines.push(...resolved.lines.map((l) => ({ name: l.name, ...(l.degree ? { degree: l.degree } : {}), damage: l.final, ...rolled(answers?.get(l.id), t.ids.length) })))
         advance(state, slices, changes)
         views = viewsOf(state, slices)
     }
@@ -105,7 +109,7 @@ export function resolveRoll({ roll, encounter, slices: raw, fills = {}, die }: {
         }
         const resolved = autoResolveSave(roll, views, state.combatId!, answers)
         if (!resolved.ok) return none
-        settle(roll.id, resolved)
+        settle(roll.id, resolved, answers)
         return { verdict: { kind: 'save', against: save.key, lines, auto: true }, impacts }
     }
 
@@ -151,7 +155,7 @@ function versusVerdict(roll: TableRoll, views: ReadonlyMap<string, CombatantView
         }
         if (v.defense === 'perception') return { name }
         const degree = saveDegree(view, v.defense!, v.dc!, die(id), v.incap)
-        return { name, ...(degree ? { degree } : {}) }
+        return { name, ...(degree ? { degree, ...rolled({ die: die(id), bonus }, v.ids.length) } : {}) }
     })
     return { kind: v.against === 'ac' ? 'attack' : v.against === 'dc' ? 'check' : 'save', lines, ...(v.defense ? { against: v.defense } : {}) }
 }

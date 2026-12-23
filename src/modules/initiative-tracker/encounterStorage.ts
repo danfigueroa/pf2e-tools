@@ -18,6 +18,7 @@ import { CONDITIONS_BY_ID } from '../character-viewer/conditions'
 import { sanitizeAfflictions } from './afflictions'
 import { sanitizePersistent } from './persistentDamage'
 import { emptyEncounter } from './encounterReducer'
+import { sanitizeTimers } from './timers'
 import type { ScaleOverrides } from '../monster-scaler/types'
 import type { Combatant, EncounterState, NpcCombatant, NpcShield, PcCombatant } from './types'
 import type { ShieldItem } from '../character-viewer/shield'
@@ -145,6 +146,7 @@ function sanitizeCombatant(raw: unknown): Combatant | null {
         delayed: c.delayed === true,
         defeated: c.defeated === true,
         durations: numberMap(c.durations),
+        timers: sanitizeTimers(c.timers),
         resistances: numberMap(c.resistances),
         weaknesses: numberMap(c.weaknesses),
         immunities: strings(c.immunities).map((i) => i.toLowerCase()),

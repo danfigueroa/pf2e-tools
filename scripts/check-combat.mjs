@@ -100,9 +100,9 @@ assert.ok(preview.damage.total >= 5 && preview.damage.total <= 15)
 assert.equal(preview.targeting.ids[0], player.id)
 {
     const { strikeRiders, mapPenalty } = await import('../src/modules/initiative-tracker/monsterAttack.ts')
-    assert.deepEqual(strikeRiders('plus 2d6 fire and Grab'), { parts: [{ formula: '2d6', type: 'fire' }], notes: ['Grab'] })
-    assert.deepEqual(strikeRiders('plus 1d6 negative, 1d4 persistent bleed, and 1d6 evil'), { parts: [{ formula: '1d6', type: 'void' }], notes: ['1d4 persistent bleed', '1d6 evil'] })
-    assert.deepEqual(strikeRiders(null), { parts: [], notes: [] })
+    assert.deepEqual(strikeRiders('plus 2d6 fire and Grab'), { parts: [{ formula: '2d6', type: 'fire' }], persistent: [], notes: ['Grab'] })
+    assert.deepEqual(strikeRiders('plus 1d6 negative, 1d4 persistent bleed, and 1d6 evil'), { parts: [{ formula: '1d6', type: 'void' }], persistent: [{ formula: '1d4', type: 'bleed' }], notes: ['1d6 evil'] })
+    assert.deepEqual(strikeRiders(null), { parts: [], persistent: [], notes: [] })
     assert.deepEqual([mapPenalty({ traits: [] }, 1), mapPenalty({ traits: ['agile'] }, 2), mapPenalty({ traits: ['agile'] }, 0) + 0], [-5, -8, 0])
     const fire = monsterAttack(first.combatId, 'Teste', player.id, { ...bite, traits: ['agile', 'deadly d10'], damage: { ...bite.damage, riders: 'plus 2d6 fire and Grab' } }, 1)
     assert.equal(fire.check.mod, 11)
@@ -807,7 +807,7 @@ console.log('Revisão por raio e tipos por parcela OK')
     // Salvaguarda de efeito (Fear): Vontade 26 + 10 = 36 contra CD 40 falha, e a Mythic Resilience sobe um grau.
     const fear = (extra) => ({ ...base, id: 'r2', title: 'Fear', use: { text: 'x' }, versus: { combatId: first.combatId, ids: ['hydra'], against: 'save', defense: 'will', dc: 40, ...extra } })
     const saved = run(fear()).verdict
-    assert.deepEqual(saved, { kind: 'save', lines: [{ name: 'False Hydra', degree: 'success' }], against: 'will' })
+    assert.deepEqual(saved, { kind: 'save', lines: [{ name: 'False Hydra', degree: 'success', save: { d20: 10, mod: 26 } }], against: 'will' })
     assert.equal(V.verdictText(saved, saved.lines[0], fear()), 'False Hydra passou no teste de Vontade contra Fear de Eldarion')
     // Reflexos não tem a resiliência; incapacitation sobe um grau de quem passa do limite, e não soma com a outra.
     const reflex = (incap) => run(fear({ defense: 'reflex', dc: 35, ...(incap === undefined ? {} : { incap }) })).verdict.lines[0].degree
@@ -819,14 +819,16 @@ console.log('Revisão por raio e tipos por parcela OK')
     // Salvaguarda básica com dano: rola, reparte e aplica. Encontro antigo sem salvaguardas usa o preenchimento; sem ele, o mestre.
     const ball = { ...base, id: 'r4', title: 'Fireball', damage: { total: 20, basic: true, parts: [{ label: '6d6', total: 20, flat: 20, dice: [] }] },
         targeting: { combatId: first.combatId, ids: ['hydra'], damageType: 'fire', save: 'reflex', dc: 35 } }
-    assert.deepEqual(run(ball).verdict, { kind: 'save', lines: [{ name: 'False Hydra', degree: 'fail', damage: 20 }], against: 'reflex', auto: true })
+    assert.deepEqual(run(ball).verdict, { kind: 'save', lines: [{ name: 'False Hydra', degree: 'fail', damage: 20, save: { d20: 10, mod: 20 } }], against: 'reflex', auto: true })
     const bare = { ...fight, combatants: [{ ...hydra, saves: undefined, aonName: 'False Hydra' }] }
     assert.equal(run(ball, bare).verdict, null)
     assert.ok(S.needsFill(bare.combatants[0]))
     assert.equal(S.resolveRoll({ roll: ball, encounter: bare, slices: {}, die: () => 10, fills: { hydra: { saves: { reflex: 20 } } } }).impacts.length, 1)
 
     // Espelhos cliente × servidor.
-    for (const v of [saved, { kind: 'save', lines: [] }, { kind: 'x', lines: [{ name: 'a' }] }, { kind: 'attack', lines: [{ name: 'a', degree: 'zzz', damage: -1 }], against: 'ac', auto: 1 }, null])
+    const dice = { kind: 'save', against: 'will', lines: [{ name: 'Ana', degree: 'fail', save: { d20: 7, mod: 12 }, effects: ['Surdo (1 minuto)', 3, ''] }] }
+    assert.deepEqual(sanitizeVerdict(dice).lines[0], { name: 'Ana', degree: 'fail', save: { d20: 7, mod: 12 }, effects: ['Surdo (1 minuto)'] })
+    for (const v of [saved, dice, { ...dice, kind: 'attack' }, { ...dice, lines: [{ name: 'a', save: { d20: 21, mod: 1 }, effects: Array(12).fill('x'.repeat(200)) }] }, { kind: 'save', lines: [] }, { kind: 'x', lines: [{ name: 'a' }] }, { kind: 'attack', lines: [{ name: 'a', degree: 'zzz', damage: -1 }], against: 'ac', auto: 1 }, null])
         assert.deepEqual(sanitizeVerdict(v), V.sanitizeVerdict(v))
     for (const versus of [fear().versus, fear({ dc: 0 }).versus, fear({ incap: 14 }).versus, fear({ ids: ['a', 'a'] }).versus, fear({ defense: 'perception' }).versus, fear({ against: 'ac' }).versus]) {
         const raw = { ...fear(), versus }
@@ -899,6 +901,157 @@ console.log('Revisão por raio e tipos por parcela OK')
     for (const rage of [undefined, { ...bruk.rage, titan: null, resist: {} }]) assert.ok(needsFill({ ...bruk, klass: 'Bárbaro', rage }))
     assert.deepEqual(Object.keys(pcFill(json, bruk)), ['rage'])
     console.log('Combatente inteiro depois de reler o encontro OK')
+}
+{
+    // Efeito por grau: textos da AON (Cloud Giant, Ankylosaurus, Stinkweed Shambler, Jann Shuyookh, Revenant, Alate Ant, Bhanyada).
+    const O = await import('../src/modules/initiative-tracker/monsterOutcomes.ts')
+    const E = await import('../src/modules/initiative-tracker/monsterEffects.ts')
+    const T = await import('../src/modules/initiative-tracker/timers.ts')
+    const M = await import('../src/modules/initiative-tracker/monsterCast.ts')
+    const A = await import('../src/modules/initiative-tracker/monsterAttack.ts')
+    const { encounterReducer } = await import('../src/modules/initiative-tracker/encounterReducer.ts')
+    const { sanitizeEncounter: clean } = await import('../src/modules/initiative-tracker/encounterStorage.ts')
+    const { sanitizeRoll, sanitizeVerdict } = await import('../api/_lib/roll-store.js')
+    const { sanitizeTableRoll } = await import('../src/dice/tableRoll.ts')
+    const brief = (o) => o && Object.fromEntries(['critSuccess', 'success', 'fail', 'critFail'].filter(d => o[d]).map(d => [d, [
+        o[d].damage && `${o[d].damage.times}x${o[d].damage.parts.map(p => `${p.formula} ${p.type}`).join('+')}`, ...(o[d].persistent ?? []).map(p => `${p.formula} ${p.type}!`),
+        ...o[d].conditions.map(c => `${c.id} ${c.value}${c.lasts ? ` ${c.lasts.turns}/${c.lasts.of}/${c.lasts.at}` : ''}`)].filter(Boolean).join(', ')]))
+
+    const wind = 'The cloud giant Strikes a creature with their ranseur, surrounded in a roar of rushing air. On a hit, the target takes an additional 4d8 bludgeoning damage and is deafened for 1 minute. Whether or not the Strike hits, each non-cloud giant within a 20-foot emanation, including the target of the Strike, is buffeted by roaring winds and must attempt a DC 30 Fortitude saving throw. Critical Success: The creature is unaffected. Success: The creature takes 2d8 sonic damage. Failure: The creature takes 4d8 sonic damage and is deafened until the end of its next turn. Critical Failure: As failure, but double damage and also knocked prone.'
+    assert.deepEqual(brief(O.abilityOutcomes(wind, 'Cloud Giant')), { critSuccess: '', success: '1x2d8 sonic', fail: '1x4d8 sonic, deafened 1 1/target/end', critFail: '2x4d8 sonic, deafened 1 1/target/end, prone 1' })
+    const ranseur = { ...bite, name: '_ranseur_' }
+    const combo = O.abilityStrike(wind, 'Cloud Giant', [ranseur, { ...bite, name: 'fist' }])
+    assert.deepEqual([combo.strikes.map(x => x.name), combo.parts, combo.area, combo.saveOnHit], [['_ranseur_'], [{ formula: '4d8', type: 'bludgeoning' }], true, false])
+    assert.deepEqual(brief({ success: combo.hit }), { success: 'deafened 1 10/source/start' })
+    const prose = (text, name = '') => brief(O.abilityOutcomes(text, name))
+    assert.deepEqual(prose("A creature struck by the tail must attempt a DC 24 Fortitude save. On a failure, it's slowed 1 until the end of its next turn; on a critical failure, it's stunned until the end of its next turn."),
+        { fail: 'slowed 1 1/target/end', critFail: 'stunned 3 1/target/end' })
+    assert.deepEqual(prose('A creature entering the aura must succeed at a DC 14 Fortitude save or become flat-footed for 1 round (and slowed 1 for 1 round on a critical failure).'),
+        { fail: 'off-guard 1 1/source/start', critFail: 'off-guard 1 1/source/start, slowed 1 1/source/start' })
+    // O prazo é da imunidade, não do medo.
+    assert.deepEqual(prose('A creature that enters the aura must succeed at a DC 26 Will save or be frightened 2 (frightened 3 on a critical failure), and is then temporarily immune for 1 minute.'), { fail: 'frightened 2', critFail: 'frightened 3' })
+    assert.deepEqual(prose('Creatures in the cone must succeed at a DC 37 Will save or become confused for 1d4 rounds (1 minute on a critical failure).'), { fail: 'confused 1 1d4/source/start', critFail: 'confused 1 10/source/start' })
+    // Dano à metade e em dobro do que a introdução diz.
+    assert.deepEqual(prose('The breath deals 9d6 fire damage in a cone. Each creature in the area must attempt a DC 30 Reflex save. Critical Success: The creature is unaffected. Success: The creature takes half damage. Failure: The creature takes full damage and is blinded for 1 round. Critical Failure: The creature takes double damage and 2d6 persistent fire damage.'),
+        { critSuccess: '', success: '0.5x9d6 fire', fail: '1x9d6 fire, blinded 1 1/source/start', critFail: '2x9d6 fire, 2d6 fire!' })
+    // Não é do alvo: salvaguarda do próprio monstro, aflição, teste simples, imune.
+    for (const [text, name] of [
+        ["If the revenant sees its reflection, the revenant must attempt a DC 25 Will save. Success: The revenant is slowed 1. Failure: The revenant is immobilized.", 'Revenant'],
+        ['Saving Throw DC 20 Fortitude; Stage 1 1d6 poison damage and sickened 1 (1 round); Stage 2 stunned 1', 'Snake'],
+        ['Enemies take 3d6 fire damage (DC 19 basic Reflex save), after which it must attempt a DC 17 flat check. Failure: The device is stunned 1.', 'Yob'],
+        ['Creatures must succeed at a DC 20 Will save or lose their voice.', 'X']]) assert.equal(O.abilityOutcomes(text, name), null, text)
+    const bhanyada = O.abilityStrike('The bhanyada makes a jaws Strike. On a hit, the target takes an additional 2d10 bludgeoning damage, and the target is slowed 1 for 1 round if the Strike dealt bludgeoning damage, or takes 1d8 persistent bleed damage if the Strike dealt piercing damage.', 'Bhanyada', [{ ...bite, name: 'jaws' }])
+    assert.deepEqual(bhanyada.hit, { conditions: [] })
+    assert.equal(O.abilityStrike('Zas makes a melee Strike against all creatures within reach.', 'Zas', [bite]), null)
+
+    // Crushing Cloud: salvaguarda básica com dano; Frightful Presence só traz a CD; magia elevada dobra as parcelas certas.
+    const crush = M.monsterAbilityCasts({ name: 'Crushing Cloud', actions: 'Single Action', text: "The target takes 3d8 bludgeoning damage (DC 30 basic Fortitude save). On a critical failure, the target is also stunned 1." })[0]
+    assert.deepEqual(brief(crush.outcomes), { fail: '', critFail: 'stunned 1' })
+    assert.deepEqual(brief(M.castProposal(first.combatId, 'T', crush, ['a']).after.save).critFail, 'stunned 1')
+    assert.equal(M.monsterAbilityEffect({ name: 'Frightful Presence', text: '90 feet, DC 30', traits: [] }, 10).outcomes.critFail.conditions[0].value, 4)
+    const vision = { name: 'Vision of Death', level: 4, defense: 'Vontade', traits: [], description: '', heightenedEntries: [{ level: '+1', text: '' }],
+        scaling: { components: [{ id: 0, formula: '8d6', kind: 'damage', types: ['mental'], persistent: false, count: 8, faces: 6, flat: 0, nth: 0, occurrences: 1 }],
+            rules: [{ level: '+1', adds: [{ id: 0, mode: 'add', count: 2, faces: 6, flat: 0 }], safe: true, resolved: true }] } }
+    const death = 'It takes 8d6 mental damage with a Will save. Critical Success The target is unaffected. Success The target takes half damage and is frightened 1. Failure The target takes full damage and is frightened 2. Critical Failure The target takes double damage, is frightened 4, and is fleeing for as long as it is frightened.'
+    const visionEffect = M.monsterSpellEffect({ name: 'Vision of Death', rank: 5, dc: 30, attack: null }, vision, death)
+    assert.deepEqual([brief(visionEffect.outcomes).success, brief(visionEffect.outcomes).fail, visionEffect.manual], ['0.5x10d6 mental, frightened 1', '1x10d6 mental, frightened 2', undefined])
+
+    // Magias sem dano: a condição de cada grau, ou o texto do grau quando não há condição.
+    const spell = (t) => { const o = O.spellOutcomes(t, { parts: [], persistent: [] }); return o && brief(o) }
+    const dominate = 'Critical Success The target is unaffected. Success The target is stunned 1 as it fights off your commands. Failure You control the target. It gains the controlled condition, but it can attempt a Will save at the end of each of its turns. On a success, the spell ends. Critical Failure As a failure, but the target receives a new save only if you give it a new order that is against its nature.'
+    assert.deepEqual(spell(dominate), { critSuccess: '', success: 'stunned 1', fail: 'controlled 1', critFail: 'controlled 1' })
+    assert.equal(spell('Critical Success The target resists being banished and you are stunned 1. Success The target resists being banished. Failure The target is banished. Critical Failure The target is banished for 1 week.'), null)
+    const blind = O.spellOutcomes('Critical Success The target is unaffected. Success The target is blinded until its next turn begins. Failure The target is blinded for 1 minute. Critical Failure The target is blinded permanently.', { parts: [], persistent: [] })
+    assert.deepEqual([blind.success.conditions[0].lasts, blind.critFail.conditions[0].lasts], [{ turns: 1, of: 'target', at: 'start' }, undefined])
+    const command = 'Success The creature is unaffected. Failure The creature must spend the first action on its next turn to obey your command. Critical Failure The target must use all its actions on its next turn to obey your command.'
+    const ordered = M.monsterSpellEffect({ name: 'Command', rank: 1, dc: 20, attack: null }, { name: 'Command', description: command, defense: 'Will', traits: [] })
+    assert.equal(ordered.outcomes, undefined)
+    const obey = A.monsterEffectRoll('Arbiter', ordered, [{ id: 'ana', name: 'Ana', degree: 'fail' }])
+    assert.match(sanitizeRoll(obey).use.desc, /must spend the first action/)
+    assert.doesNotMatch(obey.use.desc, /all its actions|unaffected/)
+    // "Como uma falha, mas…" leva junto o texto da falha, nas duas línguas.
+    const texts = O.degreeTexts(dominate)
+    assert.match(texts.critFail, /^You control the target\..*As a failure, but the target receives/)
+    assert.match(O.degreeTexts('Sucesso O alvo fica Atordoado 1. Falha Você controla o alvo. Falha Crítica Como uma failure, mas o alvo recebe um novo save.').critFail, /^Você controla o alvo\. Como uma failure/)
+    assert.deepEqual(Object.keys(O.degreeTexts('Os efeitos dependem do teste. Sucesso A criatura não é afetada. Fracasso A criatura obedece. Fracasso Crítico O alvo obedece com tudo.')), ['success', 'fail', 'critFail'])
+    const tangle = 'Critical Success The target gains the immobilized condition and takes a –10-foot circumstance penalty to its Speeds for 1 round. Success The target takes a –10-foot circumstance penalty to its Speeds for 1 round. Failure The target is unaffected.'
+    const vine = M.monsterSpellEffect({ name: 'Tangle Vine', rank: 1, dc: 20, attack: 12 }, { name: 'Tangle Vine', traits: ['Attack'], defense: 'AC', description: tangle }, tangle)
+    assert.deepEqual([vine.attack, vine.save, vine.outcomes.critSuccess.conditions[0].id], [12, undefined, 'immobilized'])
+    assert.deepEqual(O.effectSummary(O.spellOutcomes(dominate, { parts: [], persistent: [] }), false).map(([label]) => label), ['Sucesso', 'Falha e falha crítica'])
+
+    // Magia elevada: a condição e o prazo do círculo conjurado, e o aviso só do que ficou sem leitura.
+    const raise = (text, base, times = 1, counted = false) => { const r = O.raiseOutcomes(O.spellOutcomes(base, { parts: [], persistent: [] }), [{ text, times, counted }]); return [r.outcomes && brief(r.outcomes), r.left] }
+    const sleep = 'Success The creature takes a –1 status penalty. Failure The creature falls unconscious. Critical Failure The creature falls unconscious.'
+    assert.deepEqual(raise("The creatures fall unconscious for 1 round on a failure or 1 minute on a critical failure. They fall prone and release what they're holding. When the duration ends, the creature is sleeping normally.", sleep),
+        [{ critSuccess: '', success: '', fail: 'unconscious 1 1/source/start, prone 1', critFail: 'unconscious 1 10/source/start, prone 1' }, false])
+    assert.equal(raise('The effects last for 1 minute.', tangle)[0].critSuccess, 'immobilized 1 10/source/start')
+    assert.deepEqual(raise('You can target up to 10 creatures.', dominate)[1], false)
+    assert.deepEqual(raise('The duration of the slowed condition doubles.', sleep)[1], true)
+    assert.deepEqual([raise('The damage increases by 2d6.', sleep, 1, true)[1], raise('The damage increases by 2d6.', sleep)[1]], [false, true])
+    const vine4 = M.monsterSpellEffect({ name: 'Tangle Vine', rank: 5, dc: 20, attack: 12 }, { name: 'Tangle Vine', level: 1, traits: ['Attack'], defense: 'AC', description: tangle,
+        heightenedEntries: [{ level: '2nd', text: 'The effects last for 2 rounds.' }, { level: '4th', text: 'The effects last for 1 minute.' }] }, tangle)
+    assert.deepEqual([vine4.outcomes.critSuccess.conditions[0].lasts.turns, vine4.raised], [10, 'Elevada (4º): The effects last for 1 minute.'])
+
+    // Sopro com modos: cada opção é uma habilidade inteira; no de tabela, uma por tipo de dano.
+    const breath = (text, others) => M.abilityModes({ name: 'Breath Weapon', traits: [], text }, others)
+    const silver = breath("The silver dragon breathes in one of two ways. The dragon can’t use Breath Weapon again for 1d4 rounds. Frost (arcane, cold, evocation); The dragon breathes a cloud of frost in a 40-foot cone that deals 15d6 cold damage (DC 35 basic Reflex save).Paralyzing Gas (arcane, enchantment, incapacitation); The dragon breathes a blast of paralyzing gas. Each creature within a 40-foot cone must succeed at a DC 35 Fortitude save or be slowed 2 for 1 round (or paralyzed for two rounds on a critical failure).")
+    assert.deepEqual(silver.map(m => m.label), ['Frost', 'Paralyzing Gas'])
+    const [frost] = M.monsterAbilityCasts(silver[0].ability, 'Adult Silver Dragon')
+    assert.deepEqual([frost.formulas, frost.type, frost.save], [['15d6'], 'cold', { key: 'reflex', dc: 35 }])
+    const gas = M.monsterAbilityEffect(silver[1].ability, 14, 'Adult Silver Dragon')
+    assert.deepEqual([gas.save, gas.incap, brief(gas.outcomes)], [{ key: 'fortitude', dc: 35 }, 14, { fail: 'slowed 2 1/source/start', critFail: 'paralyzed 1 2/source/start' }])
+    const chimera = 'The chimera breathes a cone or line that deals 9d6 damage to all creatures in the area (DC 26 basic save of a type indicated below).'
+    for (const modes of [breath(chimera + ' Black 60-foot line of acid (Reflex)Green 30-foot cone of poison (Fortitude)'),
+        breath(chimera, [{ text: '60-foot line of acid (Reflex)' }, { text: '30-foot cone of poison (Fortitude)' }])]) {
+        assert.deepEqual(modes.map(m => M.monsterAbilityCasts(m.ability)[0]).map(c => [c.formulas[0], c.type, c.save.key]), [['9d6', 'acid', 'reflex'], ['9d6', 'poison', 'fortitude']])
+    }
+    assert.deepEqual(breath('The dragon breathes a 60-foot cone that deals 10d6 fire damage (DC 30 basic Reflex save).'), [])
+
+    // Alvos: dano por grau, cartões por rolagem, d20 de cada alvo, imunidade.
+    const base = { temp: 0, maxHp: 100, current: 100, conditions: {}, persistent: [], mods: { total: { fortitude: 0, reflex: 0, will: 0 } } }
+    const fighter = { ...base, combatant: { id: 'ana', kind: 'pc', slug: 'ana', name: 'Ana', level: 10, saves: { fortitude: 15 }, saveFeatures: [], immunities: [], durations: {} }, defense: { current: 100, temp: 0, weaknesses: {}, resistances: {}, immunities: [] } }
+    const golem = { ...fighter, combatant: { ...npc, id: 'golem', name: 'Golem', level: 10, saves: { fortitude: 15 }, immunities: ['deafened'], durations: {}, conditions: {} } }
+    const effect = { name: 'Wind Strike', notes: [], save: { key: 'fortitude', dc: 30 }, outcomes: O.abilityOutcomes(wind, 'Cloud Giant') }
+    const dice = [15, 5, 2]
+    const bia = { ...fighter, combatant: { ...fighter.combatant, id: 'bia', name: 'Bia', slug: 'bia' } }
+    const got = E.resolveEffect(effect, [fighter, bia, golem], () => dice.shift())
+    assert.equal(got.cards.length, 2)
+    const [won, lost] = got.cards
+    assert.deepEqual([won.lines[0].degree, won.damage.parts[0].dice.length, won.lines[0].damage], ['success', 2, won.damage.total])
+    assert.deepEqual([lost.lines[0].degree, lost.lines[0].damage, lost.lines[0].save], ['critFail', 2 * lost.damage.total, { d20: 5, mod: 15 }])
+    assert.equal(lost.lines[0].effects.length, 2)
+    // O d20 do monstro também aparece (decisão do usuário).
+    assert.deepEqual([lost.lines[1].save, lost.lines[1].effects.length, got.entries.length], [{ d20: 2, mod: 15 }, 1, 3])
+    const card = A.monsterEffectRoll('Cloud Giant', effect, lost.lines, lost.damage)
+    for (const posted of [sanitizeRoll(card), sanitizeTableRoll(card)]) assert.equal(posted.damage.parts[0].dice.length, 4)
+    assert.equal(sanitizeVerdict(card.verdict).lines[0].save.d20, 5)
+    assert.equal(sanitizeTableRoll(card).verdict.lines[0].save.d20, 5)
+    assert.ok(!/30/.test(JSON.stringify(card.verdict).replace(/"damage":\d+/g, '')))
+
+    // Condições: não troca pior nem mais longa; prazo do turno certo.
+    const fail = O.abilityOutcomes(wind, 'Cloud Giant').fail
+    const plan = E.planConditions(fighter, {}, fail, 'giant', 'giant')
+    assert.deepEqual(plan.map(p => [p.id, p.timer]), [['deafened', { by: 'ana', at: 'end', left: 1 }]])
+    const already = { ...fighter, conditions: { deafened: 1 }, combatant: { ...fighter.combatant, timers: { deafened: { by: 'giant', at: 'start', left: 10 } } } }
+    assert.deepEqual(E.planConditions(already, { deafened: 1 }, fail, 'giant', 'giant'), [])
+    assert.deepEqual(E.planConditions({ ...golem, current: 0 }, {}, fail, 'giant', 'giant'), [])
+    assert.deepEqual(T.timerFor({ turns: 1, of: 'source', at: 'end' }, 'giant', 'ana', 'giant').left, 2)
+    const a = { ...npc, id: 'a', conditions: { deafened: 1, slowed: 1 }, durations: {} }, b = { ...npc, id: 'b' }
+    let enc = { version: 1, round: 1, activeId: 'b', combatants: [b, a] }
+    enc = encounterReducer(enc, { type: 'setTimer', id: 'a', conditionId: 'deafened', timer: { by: 'a', at: 'end', left: 1 } })
+    enc = encounterReducer(enc, { type: 'setTimer', id: 'a', conditionId: 'slowed', timer: { by: 'b', at: 'start', left: 1 } })
+    assert.equal(Object.keys(clean(enc).combatants[1].timers).length, 2)
+    // Vez de `a`: as duas ainda valem; no fim do turno dele cai a surdez, e a volta da vez de `b` tira a lentidão.
+    assert.deepEqual(T.tickTimers(enc.combatants, 'b', 'a').expired, [])
+    assert.deepEqual(T.tickTimers(enc.combatants, 'a', 'b').expired.map(x => x.conditionId), ['deafened', 'slowed'])
+    assert.deepEqual(T.tickTimers([{ ...b, defeated: true }, enc.combatants[1]], 'x', 'a').expired.map(x => x.conditionId), ['slowed'])
+    assert.equal(encounterReducer(enc, { type: 'setNpcCondition', id: 'a', conditionId: 'slowed', value: 0 }).combatants[1].timers.slowed, undefined)
+
+    // Golpe com o que a habilidade acrescenta: dano somado, crítico dobra o persistente.
+    const hit = A.monsterAttack(first.combatId, 'T', 'p', { ...bite, damage: { ...bite.damage, riders: 'plus 1d6 persistent bleed' } }, 0, { extra: { title: 'Wind Strike', parts: combo.parts, hit: combo.hit, crit: combo.crit } })
+    assert.deepEqual([hit.title, hit.targeting.types, hit.after.hit.persistent[0].formula, hit.after.crit.persistent[0].formula], ['Wind Strike', ['piercing', 'bludgeoning'], '1d6', '2 × (1d6)'])
+    assert.equal(E.outcomeOf(hit.after, true, 'fail'), undefined)
+    console.log('Efeito por grau, condições e prazos das rolagens de monstro OK')
 }
 {
     const { execFileSync } = await import('node:child_process')
