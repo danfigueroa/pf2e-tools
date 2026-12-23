@@ -1,5 +1,14 @@
 # Histórico
 
+## Ficha Virtual · Sure Strike e o d20 do estratagema
+
+- `6e10f36d`: conjurado o Sure Strike, o Golpe seguinte do turno abre com o chip ligado (menos o de reação), sem cobrar a magia
+  de novo, e recarregar a página não perde isso. As penalidades de circunstância das condições saem só daquele ataque.
+  Fúria (traço concentrar), imunidade e falta de uso avisam, sem impedir.
+- `13030a32`: o d20 do Devise a Stratagem também sobrevive a recarregar a página; antes a ação paga se perdia.
+- `792caa8e`: o guia do Brukuthur dizia que o Quick Reversal custa 2 ações; é 1, com o traço Press.
+- Falta: o −2 de Caído não entra no ataque de magia, e Turn Back the Clock e Guide the Timeline (Thalos) não mudam a rolagem.
+
 ## Ficha Virtual · Talentos que se ligam no Golpe
 
 - O Deadly Aim do Ceros só tinha o "Usar" genérico, que gastava a ação sem mudar ataque nem dano. Agora se liga no diálogo do
