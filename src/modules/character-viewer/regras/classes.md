@@ -24,7 +24,7 @@ paths:
 - **Patrulheiro** (`ranger.ts`, campo `ranger`): Hunt Prey (liga o `1d8 precision` do Precision), Gravity Weapon (gasta foco
   do mesmo contador; 2 × dados no primeiro Golpe com arma da rodada, chip ligado), Hunter's Aim (+2, só à distância).
 - **Investigador** (`investigator.ts`, campo `investigator`): Devise a Stratagem — **o d20 vem primeiro** (decisão do usuário):
-  "Rolar o d20 do estratagema" paga a ação; o d20 fica em memória (`stratagemPending.ts`) até usar, descartar, mudar o
+  "Rolar o d20 do estratagema" paga a ação; o d20 fica no aparelho (`stratagemPending.ts`) até usar, descartar, mudar o
   `turn` ou 15 min. INT no ataque só com ágil/acuidade/distância (`stratagemQualifies`; sem traços, avisa). Strategic Strike
   1d6 precisão (+1 dado em 5/9/13/17). Investigações (até duas, `dropped` até a nova preparação) e relógios de 10 min que
   **só mostram**. Assurance = 10 + proficiência, sem outro bônus, só nas perícias do talento (`check` com d20 = 10).
