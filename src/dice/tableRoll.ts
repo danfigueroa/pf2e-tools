@@ -364,7 +364,8 @@ export function rollSummaryText(r: TableRoll): string {
     const bits: string[] = []
     if (r.check) bits.push(`${r.check.total} (d20 ${r.check.d20} ${r.check.mod >= 0 ? '+' : '−'} ${Math.abs(r.check.mod)})`)
     const only = r.check ? r.verdict?.lines[0] : undefined
-    if (r.verdict && !r.rays) bits.push(...r.verdict.lines.map((l) => verdictText(r.verdict!, l, r)))
+    if (r.verdict && !r.rays) bits.push(...r.verdict.lines.map((l) => [
+        l.save ? `${l.name}: ${l.save.d20 + l.save.mod} (d20 ${l.save.d20})` : '', verdictText(r.verdict!, l, r), ...(l.effects ?? [])].filter(Boolean).join(', ')))
     if (r.damage && only?.degree) {
         if (!isMiss(only.degree)) {
             const n = only.degree === 'critSuccess' ? r.damage.crit?.total ?? 2 * r.damage.total : r.damage.total

@@ -9,7 +9,7 @@ import { isOwnRoll, useIsPending, useTableRolls } from '../services/rolls'
 import { isSupabaseConfigured } from '../services/supabase'
 import { resultsFor, useCombatResults, type ResultDegree } from '../services/combatResults'
 import { basicSaveLine, critNoteParts, partFormula, rayCritTotal, rayTotal, rollSummaryText, type RolledPart, type RollRay, type TableRoll } from '../dice/tableRoll'
-import { favors, isMiss, verdictDamage, verdictText, type Verdict, type VerdictDegree } from '../dice/verdict'
+import { defenseName, favors, isMiss, verdictDamage, verdictText, type Verdict, type VerdictDegree } from '../dice/verdict'
 import { locale, tr } from '../i18n'
 
 // Rolagens da mesa (as últimas, na sidebar), para todo mundo, em qualquer página — montado UMA vez no
@@ -87,6 +87,9 @@ const VerdictLines = ({ roll, verdict, only, check = roll.check }: { roll: Table
                         <Typography variant="body2" sx={{ fontWeight: 600 }}>
                             {verdictText(verdict, line, { ...roll, check })}
                         </Typography>
+                        {!!line.effects?.length && <Typography variant="body2" sx={{ color: gold.bright, fontWeight: 700 }}>
+                            {line.effects.join(' · ')}
+                        </Typography>}
                     </Box>
                     {line.damage !== undefined && <Box sx={{ textAlign: 'center', pl: 1, borderLeft: '1px solid ' + chrome.lineStrong }}>
                         <Typography sx={{ fontSize: '1.6rem', fontWeight: 800, lineHeight: 1, color: line.damage ? chrome.linkMissing : chrome.text }}>
@@ -101,6 +104,22 @@ const VerdictLines = ({ roll, verdict, only, check = roll.check }: { roll: Table
         })}
     </Box>
 )
+
+/** O d20 da salvaguarda de cada personagem. O do monstro não vem: mostraria o bônus dele. */
+const SaveDice = ({ verdict, color, onDone }: { verdict: Verdict; color: string; onDone: () => void }) => {
+    const saves = verdict.lines.filter((l) => l.save)
+    return (
+        <Box sx={{ mt: 0.75, display: 'grid', gap: 0.75, gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))' }}>
+            {saves.map((l, i) => (
+                <Box key={i} sx={{ minWidth: 0 }}>
+                    <Caption color={gold.bright}>{l.name} · {defenseName(verdict.against)}</Caption>
+                    <DiceTray dice={[{ faces: 20, value: l.save!.d20 }]} flat={l.save!.mod} total={l.save!.d20 + l.save!.mod} color={color}
+                        compact={saves.length > 1} onDone={i ? undefined : onDone} />
+                </Box>
+            ))}
+        </Box>
+    )
+}
 
 /** O dano que VALE para o grau: no acerto, o rolado; no crítico, o total já calculado; no erro, nada. */
 const DamageBlock = ({ damage, degree, attack, color, compact }: {
@@ -178,7 +197,8 @@ const RollCard = ({ roll, linked, onClose }: { roll: TableRoll; /** Saiu daqui c
     const targeted = (!!roll.targeting || !!roll.versus) && isSupabaseConfigured
     const [late, setLate] = useState(false)
     // O d20 assenta antes de o resultado aparecer: primeiro o dado, depois o "acertou".
-    const [settled, setSettled] = useState(!roll.check)
+    const saves = !!verdict?.lines.some((l) => l.save)
+    const [settled, setSettled] = useState(!roll.check && !saves)
     const onSettled = useCallback(() => setSettled(true), [])
     useEffect(() => {
         const timers = [setTimeout(() => setLate(true), VERDICT_MS), setTimeout(onSettled, 2_500)]
@@ -243,13 +263,15 @@ const RollCard = ({ roll, linked, onClose }: { roll: TableRoll; /** Saiu daqui c
                 </Box>
             )}
 
+            {saves && <SaveDice verdict={verdict!} color={roll.color} onDone={onSettled} />}
+
             {checking && targeted && !roll.rays && <Caption color={gold.bright}>{CHECKING}</Caption>}
             {dropped && <Caption>{tr('O alvo não está mais no combate: a rolagem foi sem alvo.', 'The target is no longer in the encounter: the roll had no target.')}</Caption>}
             {shown && !roll.rays && <VerdictLines roll={roll} verdict={shown} />}
             {!roll.verdict?.auto && reviewed && <ResultLines roll={roll} result={reviewed} />}
             {roll.verdict?.auto && reviewed && <Caption>{tr('Desfeito pelo mestre.', 'Undone by the GM.')}</Caption>}
 
-            {roll.damage && !(checking && roll.check) && (
+            {roll.damage && !(checking && (roll.check || saves)) && (
                 <>
                     <DamageBlock damage={roll.damage} degree={degree} attack={!!roll.check} color={roll.color} compact={!!roll.check || !!shown} />
                     {roll.damage.basic && !shown?.lines.every((l) => l.degree) && <Caption>{basicSaveLine(roll.damage.total)}</Caption>}
@@ -259,7 +281,7 @@ const RollCard = ({ roll, linked, onClose }: { roll: TableRoll; /** Saiu daqui c
             {roll.rays && <RaysBlock roll={roll} rays={roll.rays} verdict={shown} checking={checking && targeted} />}
 
             {/* Com o resultado por alvo, a linha do uso só repetiria. */}
-            {roll.use && !shown && (
+            {roll.use && !verdict && (
                 <Typography sx={{ mt: 0.75, textAlign: 'center', fontWeight: 800, fontSize: '1.15rem' }}>
                     {roll.use.text}
                 </Typography>
@@ -382,6 +404,8 @@ const HistoryVerdict = ({ roll, verdict, index }: { roll: TableRoll; verdict: Ve
     return (
         <Typography variant="body2" sx={{ mt: 0.25, fontWeight: 700, overflowWrap: 'anywhere', color: favors(verdict, line) === false ? 'error.main' : undefined }}>
             {verdictText(verdict, line, roll)}{hurt ? ` · ${hurt}` : ''}
+            {line.save && <Typography component="span" variant="body2" color="text.secondary"> · {line.save.d20 + line.save.mod} (d20 {line.save.d20} {signed(line.save.mod)})</Typography>}
+            {line.effects?.length ? ` · ${line.effects.join(' · ')}` : ''}
         </Typography>
     )
 }

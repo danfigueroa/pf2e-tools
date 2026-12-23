@@ -2,7 +2,8 @@ import { tr } from '../i18n'
 import type { TableRoll } from './tableRoll'
 
 // O que o SERVIDOR concluiu de uma rolagem com alvo (`api/_lib/combat-auto.js`): acertou, foi crítico, passou na
-// salvaguarda, quanto dano levou. Nunca traz CA, CD do monstro nem bônus: só o grau e o dano.
+// salvaguarda, quanto dano levou. Nunca traz CA, CD nem bônus do
+// monstro: só o grau, o dano, as condições e o d20 da salvaguarda do personagem.
 
 export type VerdictDegree = 'critFail' | 'fail' | 'success' | 'critSuccess'
 export interface VerdictLine {
@@ -11,6 +12,10 @@ export interface VerdictLine {
     degree?: VerdictDegree
     /** Dano depois das defesas do alvo. Ausente: ainda não aplicado. */
     damage?: number
+    /** O d20 da salvaguarda, só de PERSONAGEM: o bônus do monstro nunca vai para a mesa. */
+    save?: { d20: number; mod: number }
+    /** Condições e persistente que pegaram, já em texto ("Surdo (1 minuto)"). */
+    effects?: string[]
 }
 export type Defense = 'fortitude' | 'reflex' | 'will' | 'perception'
 export interface Verdict {
@@ -38,6 +43,14 @@ export interface Versus {
 const DEGREES: readonly string[] = ['critFail', 'fail', 'success', 'critSuccess']
 const DEFENSES: readonly string[] = ['fortitude', 'reflex', 'will', 'perception']
 
+function saveDie(raw: unknown): VerdictLine['save'] | null {
+    const s = raw as { d20?: unknown; mod?: unknown } | null | undefined
+    return s && Number.isInteger(s.d20) && (s.d20 as number) >= 1 && (s.d20 as number) <= 20 && Number.isInteger(s.mod) && Math.abs(s.mod as number) <= 99
+        ? { d20: s.d20 as number, mod: s.mod as number } : null
+}
+const effectList = (raw: unknown): string[] =>
+    Array.isArray(raw) ? raw.filter((e): e is string => typeof e === 'string' && !!e).slice(0, 8).map((e) => e.slice(0, 80)) : []
+
 /** ESPELHO em `roll-store.js`. */
 export function sanitizeVerdict(raw: unknown): Verdict | null {
     const v = raw as Record<string, unknown> | null
@@ -46,10 +59,13 @@ export function sanitizeVerdict(raw: unknown): Verdict | null {
     const lines: VerdictLine[] = []
     for (const l of v.lines as Array<Record<string, unknown> | null>) {
         if (!l || typeof l.name !== 'string' || !l.name) return null
+        const save = v.kind === 'save' ? saveDie(l.save) : null
+        const effects = effectList(l.effects)
         lines.push({
             name: l.name.slice(0, 120),
             ...(DEGREES.includes(l.degree as string) ? { degree: l.degree as VerdictDegree } : {}),
             ...(Number.isInteger(l.damage) && (l.damage as number) >= 0 && (l.damage as number) <= 99999 ? { damage: l.damage as number } : {}),
+            ...(save ? { save } : {}), ...(effects.length ? { effects } : {}),
         })
     }
     return { kind: v.kind as Verdict['kind'], lines, ...(DEFENSES.includes(v.against as string) ? { against: v.against as Defense } : {}),
@@ -78,6 +94,7 @@ export const isMiss = (degree?: VerdictDegree) => degree === 'fail' || degree ==
 const DEFENSE_NAME: Record<Defense, string> = {
     fortitude: 'Fortitude', reflex: tr('Reflexos', 'Reflex'), will: tr('Vontade', 'Will'), perception: tr('Percepção', 'Perception'),
 }
+export const defenseName = (d: Defense | undefined): string => (d ? DEFENSE_NAME[d] : tr('defesa', 'defense'))
 const SAVED: Record<VerdictDegree, string> = {
     critSuccess: tr('teve SUCESSO CRÍTICO', 'CRITICALLY SUCCEEDED'), success: tr('passou', 'succeeded'),
     fail: tr('falhou', 'failed'), critFail: tr('teve FALHA CRÍTICA', 'CRITICALLY FAILED'),
@@ -99,7 +116,7 @@ export function verdictText(verdict: Verdict, line: VerdictLine, roll: Source): 
         if (degree === 'critFail') return tr(`Ataque ${n} errou ${name} (erro crítico)`, `Attack ${n} missed ${name} (critical miss)`)
         return tr(`Ataque ${n} em ${name}: o mestre confere`, `Attack ${n} on ${name}: the GM checks`)
     }
-    const defense = verdict.against ? DEFENSE_NAME[verdict.against] : tr('defesa', 'defense')
+    const defense = defenseName(verdict.against)
     const effect = roll.by ? tr(`${roll.title} de ${roll.by}`, `${roll.by}'s ${roll.title}`) : roll.title
     if (verdict.kind === 'check') {
         if (!degree) return tr(`${n} contra ${defense} de ${name}: o mestre confere`, `${n} against ${name}'s ${defense}: the GM checks`)

@@ -120,6 +120,10 @@ function sanitizeHeal(h) {
 const DEGREES = ['critFail', 'fail', 'success', 'critSuccess']
 const DEFENSES = ['fortitude', 'reflex', 'will', 'perception']
 
+const saveDie = (s) => (s && Number.isInteger(s.d20) && s.d20 >= 1 && s.d20 <= 20 && Number.isInteger(s.mod) && Math.abs(s.mod) <= 99
+  ? { d20: s.d20, mod: s.mod } : null)
+const effectList = (raw) => (Array.isArray(raw) ? raw.filter((e) => typeof e === 'string' && e).slice(0, 8).map((e) => e.slice(0, 80)) : [])
+
 /** ESPELHO de `src/dice/verdict.ts`. Só o servidor e o GM escrevem um veredito (`roll-handler.js`). */
 export function sanitizeVerdict(v) {
   if (!v || typeof v !== 'object' || !['attack', 'save', 'check'].includes(v.kind)
@@ -127,10 +131,13 @@ export function sanitizeVerdict(v) {
   const lines = []
   for (const l of v.lines) {
     if (!l || typeof l.name !== 'string' || !l.name) return null
+    const save = v.kind === 'save' ? saveDie(l.save) : null
+    const effects = effectList(l.effects)
     lines.push({
       name: l.name.slice(0, 120),
       ...(DEGREES.includes(l.degree) ? { degree: l.degree } : {}),
       ...(Number.isInteger(l.damage) && l.damage >= 0 && l.damage <= 99999 ? { damage: l.damage } : {}),
+      ...(save ? { save } : {}), ...(effects.length ? { effects } : {}),
     })
   }
   return { kind: v.kind, lines, ...(DEFENSES.includes(v.against) ? { against: v.against } : {}), ...(v.auto === true ? { auto: true } : {}) }
