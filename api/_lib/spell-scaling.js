@@ -31,6 +31,10 @@ function typesIn(text) {
  * — é como o cliente acha o mesmo número no texto traduzido.
  */
 export function extractComponents(prose) {
+  return componentsOf(prose).map(({ at: _at, ...rest }) => rest)
+}
+
+function componentsOf(prose) {
   const text = String(prose || '')
   const found = []
 
@@ -96,8 +100,7 @@ export function extractComponents(prose) {
   return found.map((c, i) => {
     const nth = seen.get(c.formula) || 0
     seen.set(c.formula, nth + 1)
-    const { at: _at, ...rest } = c
-    return { id: i, ...rest, nth, occurrences: totals.get(c.formula) }
+    return { id: i, ...c, nth, occurrences: totals.get(c.formula) }
   })
 }
 
@@ -148,7 +151,7 @@ function clausesOf(text) {
   const out = []
   let leftover = ''
   for (const sentence of String(text).split(/(?<=\.)\s+(?=[A-Z])/)) {
-    const pieces = sentence.split(/;\s*|,?\s+and\s+(?=the\b|its\b|each\b|increase)|,\s+and\s+/i)
+    const pieces = sentence.split(/;\s*|,\s+(?=the \w+ damage increases\b)|,?\s+and\s+(?=the\b|its\b|each\b|increas(?:e|ing)\b|persistent damage increases)|,\s+and\s+/i)
     let pending = ''
     for (const piece of pieces) {
       const joined = pending ? `${pending} and ${piece}` : piece
@@ -176,10 +179,10 @@ const GENERIC_SUBJECT = new Set([
 ])
 
 /** Número de um componente numa frase que não virou cláusula: aí sim a conta ficaria pela metade. */
-const COMPONENT_WORD = /\b(damage|hardness|resistance|weakness|hit points|healing)\b/i
+const COMPONENT_WORD = /\b(damage|hardness|resistances?|weakness(?:es)?|hit points|healing)\b/i
 
 /** Para quem vai cada valor da cláusula, ou `null` se não fechar sem dúvida. */
-function assign(clause, components) {
+function assign(clause, components, whole = clause) {
   const amounts = amountsIn(clause)
   if (amounts.length === 0 || hasStrayNumber(clause, amounts)) return null
   const subject = clause.slice(0, clause.search(AMOUNT_RE)) || clause
@@ -207,8 +210,13 @@ function assign(clause, components) {
 
   let pool
   if (dice) {
-    if (amounts.some((a) => a.faces !== amounts[0].faces)) return null
     if (!mentionsHealing && !mentionsDamage) return null
+    // "by 2d6 (or by 2d8 if the target is a divine spellcaster)": cada dado tem um único dono possível.
+    if (amounts.some((a) => a.faces !== amounts[0].faces)) {
+      const owners = amounts.map((a) => components.filter((c) => c.kind === 'damage' && !c.persistent && c.count > 0 && c.faces === a.faces))
+      if (types.length || amounts.length !== components.length || owners.some((o) => o.length !== 1)) return null
+      return amounts.map((a, i) => ({ id: owners[i][0].id, ...a }))
+    }
     pool = components.filter((c) => c.count > 0 && c.faces === amounts[0].faces).filter((c) =>
       (mentionsHealing && (c.kind === 'healing' || c.kind === 'tempHp')) ||
       (mentionsDamage && c.kind === 'damage'))
@@ -220,7 +228,11 @@ function assign(clause, components) {
     if (kinds.length) pool = components.filter((c) => kinds.includes(c.kind))
     else if (/temporary hit points/.test(s)) pool = components.filter((c) => c.kind === 'tempHp' && c.count === 0)
     else if (mentionsHealing) pool = components.filter((c) => c.kind === 'healingExtra')
-    else if (mentionsDamage) pool = components.filter((c) => c.kind === 'damage' && c.count === 0)
+    else if (mentionsDamage) {
+      pool = components.filter((c) => c.kind === 'damage' && c.count === 0)
+      // "the persistent electricity damage increases by 1" sobre 1d4: vira 1d4+1.
+      if (!pool.length && /\bpersistent\b/.test(s) && amounts[0].mode === 'add') pool = components.filter((c) => c.kind === 'damage' && c.persistent)
+    }
     else return null
   }
 
@@ -236,6 +248,11 @@ function assign(clause, components) {
   // sujeito qualificado ("the maximum damage from the scale explosion") fala
   // de UM deles, e não há como saber qual.
   const sameKind = pool.filter((c) => c.kind === 'damage').length > 1
+  // "The initial damage … and the subsequent damage …", com só dois danos na magia: o primeiro e o segundo da prosa.
+  if (sameKind && types.length === 0 && amounts.length === 1 && pool.length === 2 && !/\bpersistent\b/.test(s) && pool.every((c) => c.kind === 'damage')) {
+    if (/\b(?:secondary|subsequent)\b/.test(s)) return [{ id: pool[1].id, ...amounts[0] }]
+    if (/\binitial\b/.test(s) && /\b(?:secondary|subsequent) damage increases\b/i.test(whole)) return [{ id: pool[0].id, ...amounts[0] }]
+  }
   if (sameKind && types.length === 0 && amounts.length === 1) {
     const words = s.replace(/[^a-z\s]/g, ' ').split(/\s+/).filter(Boolean)
     if (words.some((w) => !GENERIC_SUBJECT.has(w))) return null
@@ -247,19 +264,64 @@ function assign(clause, components) {
   return null
 }
 
+const LABEL_RE = /\b(Critical Success|Critical Failure|Success|Failure)(?::\s+|\s+(?=[A-Z]))/g
+const BY_DEGREE_RE = new RegExp(String.raw`(?:\b(by|to)\s+)?\b(\d+d\d+|\d+)\s+on an? ((?:critical )?(?:success|failure))(?:\s+(?:or|and)\s+(?:an? )?((?:critical )?(?:success|failure)))?`, 'gi')
+
+/** O grau de sucesso em cujo trecho da prosa cada componente está ("Failure The target takes 8d6"). */
+function degreesOf(prose, components) {
+  const labels = [...String(prose || '').matchAll(LABEL_RE)]
+  return new Map(components.map((c) => [c.id, labels.filter((l) => l.index < c.at).at(-1)?.[1].toLowerCase()]))
+}
+
+/**
+ * "The damage increases by 2d6 on a failure and by 3d6 on a critical failure": cada valor vai para o número escrito
+ * naquele grau. `null` quando a frase não é dessa forma ou algum grau não tem número próprio.
+ */
+function assignByDegree(sentence, components, degrees) {
+  const hits = [...sentence.matchAll(BY_DEGREE_RE)]
+  if (!hits.length || !/\bdamage\b/i.test(sentence.slice(0, hits[0].index)) || hasStrayNumber(sentence, hits)) return null
+  const persistent = /\bpersistent\b/i.test(sentence)
+  const types = typesIn(sentence)
+  const out = []
+  let mode = 'add'
+  for (const [, how, raw, one, two] of hits) {
+    if (how) mode = how.toLowerCase() === 'to' ? 'set' : 'add'
+    const amount = toAmount(mode, raw)
+    for (const degree of [one, two].filter(Boolean).map((d) => d.toLowerCase())) {
+      const pool = components.filter((c) => c.kind === 'damage' && c.persistent === persistent && degrees.get(c.id) === degree
+        && (amount.count ? c.faces === amount.faces : c.count === 0) && (!types.length || c.types.some((t) => types.includes(t))))
+      if (pool.length !== 1) return null
+      out.push({ id: pool[0].id, ...amount })
+    }
+  }
+  return new Set(out.map((a) => a.id)).size === out.length ? out : null
+}
+
 /** Regra de cada entrada de heightening, na mesma ordem das entradas. */
-export function heightenRules(entries, components) {
+export function heightenRules(entries, components, degrees = new Map()) {
   return (entries || []).map((entry) => {
-    const { clauses, leftover } = clausesOf(entry.text)
     const adds = []
+    const rest = String(entry.text).split(/(?<=\.)\s+(?=[A-Z])/).filter((sentence) => {
+      const got = assignByDegree(sentence, components, degrees)
+      if (got) adds.push(...got)
+      return !got
+    }).join(' ')
+    const read = clausesOf(rest)
+    // O respingo não é componente (a prosa o traz à parte): fica como texto, sem derrubar o resto da entrada.
+    // O mesmo vale para o valor que não é número da magia ("the level of creatures that must attempt a second save").
+    const splash = read.clauses.filter((c) => /^\W*(?:and )?the splash damage\b/i.test(c)
+      // ", and by 5 for the 3-action version" continua a conta de antes: não é texto solto.
+      || !/^\W*(?:and )?(?:by|to)\b/i.test(c) && !COMPONENT_WORD.test(c) && !/\bHP\b|\bheal/i.test(c) && typesIn(c).length === 0)
+    const clauses = read.clauses.filter((c) => !splash.includes(c))
+    const leftover = read.leftover
     // `safe`: todo número da entrada achou dono — a conta entra. `resolved`:
     // além disso, nada sobrou de texto ("…, and the attack ignores cover") — a
     // entrada some da lista. Uma frase sem valor com número de componente
     // ("You can target 3 creatures" passa; "Hardness 4" não) derruba as duas.
-    let safe = clauses.length > 0 && !(/\d/.test(leftover) && COMPONENT_WORD.test(leftover))
+    let safe = (clauses.length > 0 || adds.length > 0) && components.length > 0 && !(/\d/.test(leftover) && COMPONENT_WORD.test(leftover))
     const owner = new Map()
     clauses.forEach((clause, i) => {
-      const got = assign(clause, components)
+      const got = assign(clause, components, entry.text)
       if (!got) { safe = false; return }
       // Duas cláusulas no mesmo número ("initial damage by 2d6, and the
       // secondary damage by 1d6", com os dois do mesmo tipo) é sinal de que o
@@ -271,13 +333,14 @@ export function heightenRules(entries, components) {
     // Tudo ou nada: entrada que não fechou inteira não mexe em número nenhum e
     // aparece como texto. Meia conta certa ao lado de meia conta errada não
     // tem como ser distinguida por quem lê a ficha.
-    return { level: entry.level, adds: safe ? adds : [], safe, resolved: safe && !leftover }
+    return { level: entry.level, adds: safe ? adds : [], safe, resolved: safe && !leftover && !splash.length }
   })
 }
 
 /** `scaling` do payload da magia. `null` quando não há número nenhum. */
 export function buildScaling(proseEN, heightenedEntries) {
-  const components = extractComponents(proseEN)
+  const components = componentsOf(proseEN)
   if (components.length === 0) return null
-  return { components, rules: heightenRules(heightenedEntries, components) }
+  const rules = heightenRules(heightenedEntries, components, degreesOf(proseEN, components))
+  return { components: components.map(({ at: _at, ...rest }) => rest), rules }
 }

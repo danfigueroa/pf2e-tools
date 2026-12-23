@@ -59,6 +59,13 @@ const BOOK = [
   ['Soothing Mist', 5, ['5d8', '5d8', '5']],
   ['Electric Arc', 5, ['6d4']],
   ['Cinder Swarm', 5, ['5d6', '2d6', '5d6']],
+  // Um valor por grau de sucesso, e duas alternativas com dados diferentes.
+  ['Mercurial Stride', 6, ['8d6', '16d6']],
+  ['Whispers of the Void', 6, ['3d8', '6d8', '6d8']],
+  ['Massacre', 10, ['30', '30', '10d6', '115']],
+  ['Crisis of Faith', 5, ['10d6', '10d8']],
+  ['Divine Immolation', 7, ['8d6', '4d6']],
+  ['Divine Decree', 9, ['9d10']],
 ]
 
 async function allSpells() {

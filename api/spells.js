@@ -2,7 +2,7 @@ import { catalogAllowed } from './_lib/saas.js'
 // Batch endpoint: busca múltiplas magias em paralelo.
 // Toda a resolução (busca AON + parse estrutural + tradução) vive em
 // api/_lib/spells-core.js, compartilhado com api/spell.js e server/index.mjs.
-import { resolveSpells } from './_lib/spells-core.js'
+import { freshScaling, resolveSpells } from './_lib/spells-core.js'
 import { hasTranslationKey } from './_lib/aon.js'
 import { apiLang } from './_lib/i18n.js'
 import { withStoredDescriptions } from './_lib/description-store.js'
@@ -46,7 +46,7 @@ export default async function handler(req, res) {
       }
       return out
     })
-    return res.status(200).json(results)
+    return res.status(200).json(freshScaling(results, lang))
   } catch (error) {
     console.error('Spells batch API error:', error)
     return res.status(500).json({ error: 'Erro ao buscar magias' })

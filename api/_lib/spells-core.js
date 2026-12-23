@@ -183,3 +183,15 @@ export async function resolveSpell(name, translationEnabled, lang = 'pt') {
   const [spell] = await resolveSpells([name], translationEnabled, lang)
   return spell
 }
+
+/**
+ * Em inglês a prosa guardada é a da AON: os números (`scaling`) são relidos dela a cada pedido, e uma melhoria no
+ * `spell-scaling.js` vale sem subir a `CACHE_VERSION`. A tradução não serve para isso.
+ */
+export function freshScaling(bag, lang) {
+  if (lang !== 'en') return bag
+  return Object.fromEntries(Object.entries(bag).map(([name, spell]) => {
+    const scaling = spell?.description && spell.scaling ? buildScaling(spell.description, spell.heightenedEntries) : null
+    return [name, scaling ? { ...spell, scaling } : spell]
+  }))
+}

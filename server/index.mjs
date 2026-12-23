@@ -1,7 +1,7 @@
 import 'dotenv/config'
 import http from 'node:http'
 import { URL } from 'node:url'
-import { resolveSpell, resolveSpells } from '../api/_lib/spells-core.js'
+import { freshScaling, resolveSpell, resolveSpells } from '../api/_lib/spells-core.js'
 import { readStoredDescriptions, withStoredDescriptions, writeStoredDescriptions } from '../api/_lib/description-store.js'
 import { resolveFeat, resolveItem, resolveSpecial } from '../api/_lib/feat-core.js'
 import { resolveCompanions } from '../api/_lib/companion-core.js'
@@ -567,7 +567,7 @@ const server = http.createServer(async (req, res) => {
       }
       await writeStoredDescriptions(body?.version, lang, 'spell', Object.fromEntries(missing.map((n) => [n, results[n]]))).catch(() => {})
       res.writeHead(200, { 'Content-Type': 'application/json' })
-      res.end(JSON.stringify(results))
+      res.end(JSON.stringify(freshScaling(results, lang)))
     } catch (e) {
       res.writeHead(500, { 'Content-Type': 'application/json' })
       res.end(JSON.stringify({ error: e.message }))
