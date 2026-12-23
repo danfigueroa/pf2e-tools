@@ -190,7 +190,7 @@ const BRUKUTHUR = `## 🎯 Papel em Combate
 - 🏃 **Fechar distância — Sudden Charge (2 ações):** Stride duas vezes e Strike no final. Ótimo pra abrir o combate ou alcançar quem fugiu.
 - 🪓 **Golpe grande — Vicious Swing (2 ações, Flourish):** Strike com o Solar Bloodthirsty que conta como 2 ataques pro MAP, mas soma **dois dados extras de dano**. Bom como abertura, antes do MAP normal pesar.
 - 🤼 **Derrubar — Slam Down (2 ações):** Strike e, se acertar e causar dano, tenta Derrubar de brinde — com arma de duas mãos, os dois ataques contam pro MAP mas ele só sobe **depois** dos dois. Prone deixa o alvo off-guard pro resto da party.
-- ⚔️ **Flanqueado por dois — Quick Reversal (2 ações):** vira a mesa contra quem tentou te flanquear: Strike em um dos dois flanqueadores e um segundo Strike no outro, sem MAP extra no segundo. Situacional, mas devastador quando acontece.
+- ⚔️ **Flanqueado por dois — Quick Reversal (1 ação, Flourish, Press — só a partir do 2º ataque do turno):** vira a mesa contra quem tentou te flanquear: Strike em um dos dois flanqueadores e um segundo Strike no outro, sem MAP extra no segundo. Situacional, mas devastador quando acontece.
 - ⚡ **Reação — escolha uma por rodada:** **Reactive Strike** (inimigo no seu alcance usa manipulação/movimento/ataque à distância ou sai de uma casa — Strike nele), **No Escape** (inimigo no alcance tenta se afastar — persiga Stride até seu Speed) ou **Farabellus Flip** (+2 CA contra um ataque corpo a corpo; se ainda acertar, Step de graça). As três competem pelo mesmo slot — decida pela ameaça real da rodada.
 
 ## ⭐ Nunca Esqueça

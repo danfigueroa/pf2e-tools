@@ -152,7 +152,7 @@ export const BRUKUTHUR_EN = `## 🎯 Combat Role
 - 🏃 **Close the distance — Sudden Charge (2 actions):** Stride twice and Strike at the end. Great to open combat or reach whoever ran away.
 - 🪓 **Big blow — Vicious Swing (2 actions, flourish):** a Strike with the Solar Bloodthirsty that counts as 2 attacks for MAP but adds **two extra damage dice**. Good as an opener, before the normal MAP kicks in.
 - 🤼 **Knock down — Slam Down (2 actions):** Strike and, if it hits and deals damage, try to Trip for free — with a two-handed weapon, both attacks count for MAP but it only goes up **after** both. Prone leaves the target off-guard for the rest of the party.
-- ⚔️ **Flanked by two — Quick Reversal (2 actions):** turn the tables on whoever tried to flank you: Strike one of the two flankers and a second Strike on the other, with no extra MAP on the second. Situational, but devastating when it happens.
+- ⚔️ **Flanked by two — Quick Reversal (1 action, Flourish, Press — only from your 2nd attack of the turn on):** turn the tables on whoever tried to flank you: Strike one of the two flankers and a second Strike on the other, with no extra MAP on the second. Situational, but devastating when it happens.
 - ⚡ **Reaction — pick one per round:** **Reactive Strike** (an enemy within reach uses a manipulate/move action, makes a ranged attack or leaves a square — Strike it), **No Escape** (an enemy within reach tries to move away — follow with a Stride up to your Speed) or **Farabellus Flip** (+2 AC against a melee attack; if it still hits, a free Step). All three compete for the same slot — decide by the round's real threat.
 
 ## ⭐ Never Forget
