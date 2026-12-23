@@ -8,23 +8,32 @@
 //   - Wish for Luck (antecedente Genie-Blessed, Secrets of Magic pg. 30), ação livre, fortune, 1×/dia:
 //     "Trigger You are about to roll an attack roll, saving throw, or skill check; Effect … Roll the check twice
 //     and take the higher result."  (Percepção não é perícia: fica de fora.)
+//   - Guide the Timeline (Chronoskimmer, Dark Archive pg. 186), 1 ação de OUTRO personagem, 1×/dia: "the next time within
+//     the next round that ally makes an attack roll or skill check, they roll it twice and take the higher result". Chega
+//     pelo feed (`src/dice/twice.ts`); o inimigo, que fica com o menor, é da Iniciativa.
+//   - Turn Back the Clock (Chronoskimmer, Dark Archive pg. 186), reação, 1×/dia: "You fail a skill check or saving throw…
+//     You reroll the triggering check with a +1 circumstance bonus… You must use the new result, even if it's worse". Vem
+//     DEPOIS do resultado, como o Rewrite Fate: não é chip, é botão na tela do resultado.
 //
 // Efeitos de fortuna não se somam (só um vale numa rolagem): os chips se excluem, e o estratagema de ataque do
 // Investigador (que também é fortuna) os desliga. O d20 descartado vai em `check.discarded`, que as estatísticas
 // nunca leem.
 
 import { hasSpecial } from '../../pathbuilder/specials'
-import type { BuildInfo } from '../../pathbuilder/types'
+import { parseFeatEntry, type BuildInfo } from '../../pathbuilder/types'
 import type { TableRoll } from '../../dice/tableRoll'
 import { rollDie } from '../../dice/roll'
+import { GUIDE_TIMELINE, keepOfTwo, type PendingTwice } from '../../dice/twice'
 import { withoutPenalties, type ConditionModifiers } from './conditions'
+import { classDc } from './fighter'
+import { spellcasterStats } from './helpers'
 import { mesaKey } from '../../services/mesa'
 import { slotKey, type SpellSlotsApi } from './components/useSpellSlots'
 import type { CastResource } from './spellCast'
 import { tr } from '../../i18n'
 
 export type FortuneContext = 'attack' | 'save' | 'skill'
-export type FortuneId = 'sure-strike' | 'wish-for-luck'
+export type FortuneId = 'sure-strike' | 'wish-for-luck' | 'guide'
 
 export interface FortuneSource {
     id: FortuneId
@@ -55,8 +64,17 @@ export function sureStrikeName(build: BuildInfo): string | null {
 export const hasWishForLuck = (build: BuildInfo): boolean =>
     hasSpecial(build, WISH_FOR_LUCK)
 
+/** Também é a chave no campo `uses`: a mesma do botão "Usar" do talento, que devolve o uso. */
+export const TURN_BACK = 'Turn Back the Clock'
+export const hasTurnBack = (build: BuildInfo): boolean =>
+    (build.feats ?? []).some((f) => parseFeatEntry(f).name.trim().toLowerCase() === TURN_BACK.toLowerCase())
+
+/** "Your chronoskimmer DC": a maior entre a CD de classe e a de magia, com as condições de agora. */
+export const chronoskimmerDc = (build: BuildInfo, mods: ConditionModifiers): number =>
+    Math.max(classDc(build) + mods.total.classDc, ...(build.spellCasters ?? []).map((c) => spellcasterStats(build, c).dc + mods.total.spellDc))
+
 /** As fontes de fortuna que a ficha tem para esta rolagem. */
-export function fortuneSourcesFor(build: BuildInfo, ctx: FortuneContext, sureCast = false): FortuneSource[] {
+export function fortuneSourcesFor(build: BuildInfo, ctx: FortuneContext, sureCast = false, guide: PendingTwice | null = null): FortuneSource[] {
     const out: FortuneSource[] = []
     // Já conjurada, o chip aparece mesmo fora das listas da ficha (bastão, pergaminho).
     const sure = ctx === 'attack' ? sureStrikeName(build) ?? (sureCast ? 'Sure Strike' : null) : null
@@ -69,6 +87,14 @@ export function fortuneSourcesFor(build: BuildInfo, ctx: FortuneContext, sureCas
                 `${sure} (fortuna): o maior de 2d20; ignora penalidades de circunstância no ataque e o teste simples de alvo oculto ou escondido. Imune a ${sure} por 10 min.`,
                 `${sure} (fortune): the higher of 2d20; ignores circumstance penalties to the attack and the flat check for a concealed or hidden target. Immune to ${sure} for 10 min.`,
             ),
+        })
+    }
+    if (guide?.keep === 'high' && ctx !== 'save') {
+        out.push({
+            id: 'guide',
+            label: GUIDE_TIMELINE,
+            cost: tr(`de ${guide.by}`, `from ${guide.by}`),
+            note: tr(`${GUIDE_TIMELINE} de ${guide.by} (fortuna): o maior de 2d20.`, `${guide.by}'s ${GUIDE_TIMELINE} (fortune): the higher of 2d20.`),
         })
     }
     if (hasWishForLuck(build)) {
@@ -87,11 +113,7 @@ export function fortuneSourcesFor(build: BuildInfo, ctx: FortuneContext, sureCas
  * "the next attack roll"). O total segue `d20 + mod`, que os dois validadores conferem.
  */
 export function withFortune(roll: TableRoll, note: string, second = rollDie(20)): TableRoll {
-    const apply = (c: NonNullable<TableRoll['check']>): NonNullable<TableRoll['check']> => {
-        const hi = Math.max(c.d20, second)
-        const lo = Math.min(c.d20, second)
-        return { ...c, d20: hi, total: hi + c.mod, discarded: lo }
-    }
+    const apply = (c: NonNullable<TableRoll['check']>) => keepOfTwo(c, 'high', second)
     const noted = (roll.note ? `${roll.note} · ${note}` : note).slice(0, 300)
     if (roll.check) return { ...roll, check: apply(roll.check), note: noted }
     if (roll.rays?.length) return { ...roll, rays: roll.rays.map((r, i) => (i === 0 ? { ...r, check: apply(r.check) } : r)), note: noted }

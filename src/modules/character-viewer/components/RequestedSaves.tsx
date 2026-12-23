@@ -8,12 +8,19 @@ import type { ConditionModifiers } from '../conditions'
 import { charSlug } from '../charId'
 import { signed } from '../helpers'
 import { mythicOptionFor } from '../mythicUse'
+import { hasTurnBack, TURN_BACK } from '../fortune'
+import { actionsKeyFor, usesKeyFor } from '../charId'
+import { useActions } from './useActions'
+import { useUses } from './useUses'
 import type { MythicPointsApi } from './useMythicPoints'
 
 export function RequestedSaves({ build, mods, mythicPoints }: { build: BuildInfo; mods: ConditionModifiers; mythicPoints: MythicPointsApi }) {
     const requests = useCombatSaves(charSlug(build))
     const [busy, setBusy] = useState(false)
     const [failed, setFailed] = useState(false)
+    const uses = useUses(usesKeyFor(build))
+    const actions = useActions(actionsKeyFor(build), mods)
+    const canTurnBack = hasTurnBack(build) && uses.usedOf(TURN_BACK) === 0
     // Reflexos contra ÁREA (Player Core pg. 424): cobertura padrão +2, maior +4.
     const [cover, setCover] = useState<Record<string, number>>({})
     if (!requests?.length) return null
@@ -31,6 +38,7 @@ export function RequestedSaves({ build, mods, mythicPoints }: { build: BuildInfo
             const check = saveCheck(build, r.save_key, mods)
             const answer = r.response
             const key = r.roll_id + '/' + r.target_id
+            const turnBonus = r.save_key === 'reflex' && ((cover[key] ?? 0) > 0 || mods.reflexShield) ? 0 : 1
             const total = check.total + (r.save_key === 'reflex' ? cover[key] ?? 0 : 0)
             return <Alert severity={answer ? 'success' : 'info'} key={key}
                 sx={{ '& .MuiAlert-message': { minWidth: 0, overflowWrap: 'anywhere' } }}>
@@ -43,6 +51,11 @@ export function RequestedSaves({ build, mods, mythicPoints }: { build: BuildInfo
                         <Button size="small" variant="outlined" disabled={busy} onClick={() => void send(r, answer.bonus, true)}>
                             {tr('Rerrolar (Ponto Heroico ou fortuna)', 'Reroll (Hero Point or fortune)')}
                         </Button>
+                        {/* Só depois de falhar; sem a CD à vista, quem sabe é o jogador. O +1 é de circunstância: não soma com a cobertura nem com o escudo. */}
+                        {canTurnBack && (r.dc === null || answer.die === 1 || answer.die + answer.bonus < r.dc) && <Button size="small" variant="outlined" disabled={busy}
+                            onClick={() => void send(r, answer.bonus + turnBonus, true).then(ok => { if (ok) { uses.mark(TURN_BACK); actions.spendReaction() } })}>
+                            {TURN_BACK} {signed(answer.bonus + turnBonus)} · {tr('reação, 1×/dia', 'reaction, 1/day')}
+                        </Button>}
                         {mythic && check.mythicDelta != null && mythicPoints.available > 0 && <Button size="small" variant="outlined" disabled={busy}
                             onClick={() => void send(r, answer.bonus + check.mythicDelta!, true).then(ok => { if (ok) mythicPoints.spend() })}>
                             {mythic.label} {signed(answer.bonus + check.mythicDelta)} · {mythicPoints.available} pt

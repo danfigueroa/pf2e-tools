@@ -40,7 +40,8 @@ export function FortuneChips({ fortune, blocked }: Props) {
                 <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>{blocked}</Typography>
             ) : fortune.active && (
                 <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
-                    {fortune.active.id === 'sure-strike'
+                    {fortune.active.id === 'guide' ? tr('Vale para o próximo ataque ou teste de perícia dentro de uma rodada. Se o prazo passou, desligue. Não soma com outro efeito de fortuna.', 'Applies to the next attack roll or skill check within one round. If that time has passed, turn it off. Doesn\'t stack with another fortune effect.')
+                    : fortune.active.id === 'sure-strike'
                         ? (fortune.sureCast
                             ? tr('Rolar não cobra a magia de novo. ', 'Rolling doesn\'t charge the spell again. ')
                             : tr('Rolar conjura a magia (1 ação + o slot). ', 'Rolling casts the spell (1 action + the slot). '))

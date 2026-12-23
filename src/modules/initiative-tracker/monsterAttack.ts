@@ -3,7 +3,9 @@ import { tr } from '../../i18n'
 import type { ScaledAbility, ScaledStrike } from '../monster-scaler/types'
 import { parseFormula, rollFormulaDetailed, rollMemorial } from './dice'
 import { canonicalDamageType, DAMAGE_TYPES, damageTypeLabel, type DamageType } from './defenses'
+import { degreeOfSuccess } from './resolution'
 import type { Cover, Degree } from './resolution'
+import { GUIDE_TIMELINE, keepOfTwo, type PendingTwice } from '../../dice/twice'
 import type { ConditionModifiers } from '../character-viewer/conditions'
 import type { MonsterCast } from './monsterCast'
 import { OUTCOME_LABELS } from './damage'
@@ -11,7 +13,7 @@ import { HP_COLOR } from '../../theme'
 import type { Verdict, VerdictLine } from '../../dice/verdict'
 import { doublePersistent, type AbilityStrike, type Outcome, type Outcomes } from './monsterOutcomes'
 
-export type DamageProposal = Pick<TableRoll, 'id' | 'by' | 'title' | 'sub' | 'damage' | 'check' | 'targeting'>
+export type DamageProposal = Pick<TableRoll, 'id' | 'by' | 'title' | 'sub' | 'damage' | 'check' | 'targeting' | 'note' | 'twiceFrom'>
     & { damageType?: DamageType; /** Combatente de quem partiu: marca o prazo das condições. */ source?: string; after?: MonsterAfter }
 
 /** O que a rolagem deixa além do dano: no acerto e no crítico do ataque, ou por grau da salvaguarda. */
@@ -48,10 +50,35 @@ export interface StrikeFollow { targets: string[]; effect: MonsterEffect; onHit:
 export interface MonsterActions {
     /** `foe`: do lado oposto ao deste monstro. */
     targets: { id: string; name: string; token?: string; fit?: import('../battle-map/tokenFit').TokenFit; foe: boolean }[]
-    attack: (target: string, strike: ScaledStrike, map: number, cover: Cover, extra?: StrikeExtra, follow?: StrikeFollow) => void
-    cast: (targets: string[], cast: MonsterCast) => void
+    attack: (target: string, strike: ScaledStrike, map: number, cover: Cover, extra?: StrikeExtra, follow?: StrikeFollow, guide?: GuideMode) => void
+    cast: (targets: string[], cast: MonsterCast, guide?: GuideMode) => void
     /** Sem alvos (ou sem salvaguarda), a mesa só lê que o monstro usou. */
-    effect: (targets: string[], effect: MonsterEffect) => void
+    effect: (targets: string[], effect: MonsterEffect, guide?: GuideMode) => void
+    /** Guide the Timeline de um jogador à espera do próximo ataque deste combatente. `will`: o bônus de Vontade, se o app sabe. */
+    guide?: PendingTwice & { will: number | null }
+}
+
+/** O que o mestre decide do Guide the Timeline: o app rola a Vontade, ela já falhou, já passou, ou o prazo venceu. */
+export type GuideMode = 'roll' | 'apply' | 'resisted' | 'off'
+
+/** O efeito no d20 do ataque. A Vontade do inimigo sai aqui (Player Core pg. 401: 20 e 1 naturais mudam um grau). */
+export function guideCheck(check: NonNullable<TableRoll['check']>, guide: NonNullable<MonsterActions['guide']>, mode: GuideMode,
+    die = () => 1 + Math.floor(Math.random() * 20)): Pick<TableRoll, 'check' | 'note' | 'twiceFrom'> {
+    if (mode === 'off') return { check }
+    const label = `${GUIDE_TIMELINE} · ${guide.by}`
+    const done = { twiceFrom: guide.from }
+    if (guide.keep === 'high') return { ...done, check: keepOfTwo(check, 'high', die()), note: label }
+    let will = ''
+    let resisted = mode === 'resisted'
+    if (mode === 'roll' && guide.will !== null && guide.dc) {
+        const d20 = die()
+        const total = d20 + guide.will
+        const degree = degreeOfSuccess(d20, total, guide.dc)
+        resisted = degree === 'success' || degree === 'critSuccess'
+        will = ` ${total}`
+    }
+    return resisted ? { ...done, check, note: `${label}: ${tr(`Vontade${will}, resistiu`, `Will${will}, resisted`)}` }
+        : { ...done, check: keepOfTwo(check, 'low', die()), note: `${label}: ${tr(`Vontade${will}, falhou`, `Will${will}, failed`)}` }
 }
 
 /**
@@ -200,6 +227,7 @@ export function monsterFeedRoll(proposal: DamageProposal, lines: readonly Monste
     return {
         id: proposal.id, at: Date.now(), by: proposal.by.slice(0, 40), color: HP_COLOR, title: proposal.title.slice(0, 60),
         ...(save ? { sub: tr('salvaguarda básica: ', 'basic save: ') + SAVE_NAME[save] } : {}),
+        ...(proposal.note ? { note: proposal.note } : {}), ...(proposal.twiceFrom ? { twiceFrom: proposal.twiceFrom } : {}),
         verdict: verdictOf(save ? 'save' : 'attack', lines, save),
         ...(proposal.check ? { check: proposal.check } : {}),
         // No feed, o rótulo é a fórmula e o tipo: os dados já aparecem como dados (o memorial é da prévia do mestre).

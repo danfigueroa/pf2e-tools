@@ -76,7 +76,7 @@ assert.deepEqual((await query())[0].targets[1], { id: old.id, name: old.name, fo
     const { writeField } = await import('../api/_lib/table-store.js')
     await writeField(mesa, player.slug, 'token', { url: '/hero.webp', extra: 'private' })
     const [{ targets }] = await portraits()
-    assert.deepEqual(targets[0], { id: player.id, name: player.name, token: '/hero.webp' })
+    assert.deepEqual(targets[0], { id: player.id, name: player.name, slug: player.slug, token: '/hero.webp' })
     assert.deepEqual(targets[1], { id: old.id, name: old.name, foe: true, token: '/monster.webp' })
     const { writeMapFields } = await import('../api/_lib/map-store.js')
     const fit = { x: .4, y: .6, z: 2 }

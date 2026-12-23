@@ -858,8 +858,48 @@ ok(table.sanitizeTableRoll(crowded) !== null && server.sanitizeRoll(crowded) !==
   const unlucky = fortune.withFortune(base, 'nota', 2)
   ok(unlucky.check.d20 === 4 && unlucky.check.discarded === 2 && unlucky.check.total === 11, 'Segundo d20 menor: o primeiro continua valendo')
   ok(table.sanitizeTableRoll(lucky)?.check.discarded === 4 && server.sanitizeRoll(lucky)?.check.discarded === 4, 'Os dois sanitizadores guardam o d20 descartado')
-  const forged = { ...lucky, check: { ...lucky.check, discarded: 19 } }
-  ok(table.sanitizeTableRoll(forged)?.check.discarded === undefined && server.sanitizeRoll(forged)?.check.discarded === undefined, 'Descartado maior que o que valeu não é fortuna: some nos dois')
+  const forged = { ...lucky, check: { ...lucky.check, discarded: 21 } }
+  ok(table.sanitizeTableRoll(forged)?.check.discarded === undefined && server.sanitizeRoll(forged)?.check.discarded === undefined, 'Descartado que não é um d20: some nos dois')
+  // Guide the Timeline: o efeito viaja no feed e é gasto uma vez.
+  const twice = await import('../src/dice/twice.ts')
+  const { powerUseRoll } = await import('../src/modules/character-viewer/rolls.ts')
+  const thalosWho = { slug: 'thalos', by: 'Thalos', color: '#112233' }
+  const guideCard = { ...powerUseRoll(thalosWho, twice.GUIDE_TIMELINE, '→ Loki'), at: 1000 }
+  guideCard.use.twice = { to: 'loki', keep: 'high' }
+  const foeCard = { ...guideCard, id: 'foe-card', use: { text: 'x', twice: { to: 'm1', keep: 'low', dc: 29 } } }
+  for (const sanitize of [table.sanitizeTableRoll, server.sanitizeRoll]) {
+    eq(JSON.stringify(sanitize(guideCard)?.use.twice), '{"to":"loki","keep":"high"}', 'O alvo do Guide the Timeline passa na validação')
+    eq(sanitize(foeCard)?.use.twice.dc, 29, 'E a CD do inimigo também')
+    eq(sanitize({ ...guideCard, use: { text: 'x', twice: { to: 'loki', keep: 'both' } } })?.use.twice, undefined, 'Efeito malformado some, o cartão fica')
+    eq(sanitize({ ...lucky, twiceFrom: 'abc' })?.twiceFrom, 'abc', 'A rolagem diz qual uso gastou')
+    eq(sanitize({ ...guideCard, twiceFrom: 'abc' })?.twiceFrom, undefined, 'Sem d20, nada foi gasto')
+  }
+  eq(twice.pendingTwice([guideCard, foeCard], 'loki', 2000)?.by, 'Thalos', 'O aliado tem o efeito à espera')
+  eq(twice.pendingTwice([guideCard, foeCard], 'm1', 2000)?.keep, 'low', 'O inimigo fica com o menor')
+  eq(twice.pendingTwice([guideCard], 'ghan', 2000), null, 'Só o alvo escolhido')
+  eq(twice.pendingTwice([{ ...lucky, twiceFrom: guideCard.id }, guideCard], 'loki', 2000), null, 'Gasto uma vez')
+  eq(twice.pendingTwice([guideCard], 'loki', 1000 + 21 * 60000), null, 'Vencido o prazo, some')
+  const worse = twice.keepOfTwo({ d20: 15, mod: 5, total: 20, mythic: false, parts: [] }, 'low', 3)
+  ok(worse.d20 === 3 && worse.total === 8 && worse.discarded === 15, 'Infortúnio: vale o menor e o total acompanha')
+  const waiting = twice.pendingTwice([guideCard], 'loki', 2000)
+  ok(['attack', 'skill'].every((c) => fortune.fortuneSourcesFor(loki, c, false, waiting).some((s) => s.id === 'guide')), 'Guide the Timeline: ataque e perícia')
+  ok(!fortune.fortuneSourcesFor(loki, 'save', false, waiting).some((s) => s.id === 'guide'), 'Guide the Timeline não vale em salvaguarda')
+  const thalosLike = { ...loki, feats: [['Turn Back the Clock', null, 'Archetype Feat', 4]] }
+  ok(fortune.hasTurnBack(thalosLike) && !fortune.hasTurnBack(loki), 'Turn Back the Clock: só quem tem o talento')
+  // Ataque do monstro com o Guide the Timeline: a Vontade decide.
+  const { guideCheck } = await import('../src/modules/initiative-tracker/monsterAttack.ts')
+  const guideFoe = { ...twice.pendingTwice([foeCard], 'm1', 2000), will: 10 }
+  const swing = { d20: 15, mod: 5, total: 20, mythic: false, parts: [] }
+  const dice = (...values) => () => values.shift()
+  eq(guideCheck(swing, guideFoe, 'roll', dice(5, 3)).check.d20, 3, 'Vontade 15 contra CD 29 falha: vale o menor')
+  eq(guideCheck(swing, guideFoe, 'roll', dice(19, 3)).check.d20, 15, 'Vontade 29 passa: o ataque fica como saiu')
+  ok(guideCheck(swing, guideFoe, 'resisted').twiceFrom === 'foe-card' && !guideCheck(swing, guideFoe, 'off').twiceFrom, 'Resistir gasta o efeito; prazo vencido, não')
+  // Caído: "–2 circumstance penalty to attack rolls" vale no ataque de magia.
+  const { casterAttack } = await import('../src/modules/character-viewer/rolls.ts')
+  const caster = loki.spellCasters[0]
+  const prone = computeConditionModifiers({ prone: 1 }, 10)
+  eq(casterAttack(loki, caster, prone).total - casterAttack(loki, caster, NO_MODIFIERS).total, -2, 'Caído tira 2 do ataque de magia')
+  eq(casterAttack(loki, caster, fortune.sureStrikeMods(prone)).total, casterAttack(loki, caster, NO_MODIFIERS).total, 'Sure Strike tira o Caído do ataque de magia')
   const statsMod = await import('../src/modules/session-diary/stats.ts')
   const [day] = statsMod.summarize([{ ...lucky, at: Date.UTC(2026, 10, 2, 23), slug: 'loki' }])
   ok(day.checks === 1 && day.d20Sum === 17 && day.hist[3] === 0, 'Estatísticas: só o d20 que valeu conta (o descartado fica fora)')

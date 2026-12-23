@@ -16,7 +16,7 @@ import type { ConditionModifiers } from '../../character-viewer/conditions'
 import { componentLabel } from '../../character-viewer/heightening'
 import type { ScaledMonster } from '../../monster-scaler/types'
 import type { MonsterUse } from '../../monster-scaler/components/MonsterStatBlock'
-import { mapPenalty, strikeModifiers, strikeRiders, type MonsterActions, type MonsterEffect, type StrikeExtra } from '../monsterAttack'
+import { mapPenalty, strikeModifiers, strikeRiders, type GuideMode, type MonsterActions, type MonsterEffect, type StrikeExtra } from '../monsterAttack'
 import { effectSummary } from '../monsterOutcomes'
 import { damageTypeLabel, type DamageType } from '../defenses'
 import type { Cover } from '../resolution'
@@ -65,6 +65,7 @@ export default function MonsterUseDialog({ use, monster, mods, actions, last, on
     const [variant, setVariant] = useState(0)
     const [saveKey, setSaveKey] = useState<Save | '' | null>(null)
     const [dcText, setDcText] = useState<string | null>(null)
+    const [guideMode, setGuideMode] = useState<GuideMode>(() => actions.guide?.keep === 'low' && actions.guide.will !== null && actions.guide.dc ? 'roll' : 'apply')
     const [others, setOthers] = useState(false)
     const [picked, setPicked] = useState(() => last.filter(id => actions.targets.some(t => t.id === id && t.foe)))
 
@@ -116,17 +117,20 @@ export default function MonsterUseDialog({ use, monster, mods, actions, last, on
     const ready = use.kind === 'strike' || !!cast || !!effect
     const run = (ids: string[]) => {
         if (!ready) return
-        if (use.kind === 'strike') actions.attack(ids[0], use.strike, map, cover, undefined, rider && withRider ? { targets: ids, effect: rider, onHit: true } : undefined)
+        const mode = guide && guideMode
+        if (use.kind === 'strike') actions.attack(ids[0], use.strike, map, cover, undefined, rider && withRider ? { targets: ids, effect: rider, onHit: true } : undefined, mode)
         else if (comboStrike && combo && ids.length) {
             const extra: StrikeExtra = { title, parts: combo.parts, hit: combo.hit, crit: combo.crit }
-            actions.attack(ids[0], comboStrike, map, cover, extra, effect?.save ? { targets: ids, effect, onHit: combo.saveOnHit } : undefined)
+            actions.attack(ids[0], comboStrike, map, cover, extra, effect?.save ? { targets: ids, effect, onHit: combo.saveOnHit } : undefined, mode)
         }
-        else if (cast) actions.cast(ids, cast)
-        else actions.effect(ids, effect!)
+        else if (cast) actions.cast(ids, cast, mode)
+        else actions.effect(ids, effect!, mode)
         if (ids.length) onLast(ids)
         onClose()
     }
     const excess = max !== null && picked.length > max
+    // Guide the Timeline: só o que tem d20 de ataque o gasta.
+    const guide = strike || cast?.attack !== undefined || effect?.attack !== undefined ? actions.guide : undefined
     const targets = actions.targets.filter(t => t.foe || others || picked.includes(t.id))
 
     const title = use.kind === 'strike' ? use.strike.name : use.kind === 'spell' ? use.name : use.ability.name
@@ -204,6 +208,14 @@ export default function MonsterUseDialog({ use, monster, mods, actions, last, on
                             {tr('O app não leu todo o dano deste texto: aplique pelo dano manual.', 'The app couldn\'t read all the damage in this text: apply it with manual damage.')}
                         </Typography>}
                     </>}
+
+                    {guide && <Choice<GuideMode> vertical value={guideMode} onChange={setGuideMode}
+                        label={guide.keep === 'high' ? tr(`Guide the Timeline de ${guide.by}: 2d20, vale o maior`, `${guide.by}'s Guide the Timeline: 2d20, keep the higher`)
+                            : tr(`Guide the Timeline de ${guide.by}: 2d20, vale o menor, salvo Vontade${guide.dc ? ` CD ${guide.dc}` : ''}`, `${guide.by}'s Guide the Timeline: 2d20, keep the lower, unless Will${guide.dc ? ` DC ${guide.dc}` : ''}`)}
+                        options={guide.keep === 'high' ? [['apply', tr('Usar neste ataque', 'Use on this attack')], ['off', tr('Não usar (passou o prazo)', 'Don\'t use (time ran out)')]] : [
+                            ...(guide.will !== null && guide.dc ? [['roll', tr(`Rolar a Vontade (${signed(guide.will)})`, `Roll the Will save (${signed(guide.will)})`)] as [GuideMode, string]] : []),
+                            ['apply', tr('Falhou na Vontade', 'Failed the Will save')], ['resisted', tr('Passou na Vontade', 'Succeeded at the Will save')],
+                            ['off', tr('Não usar (passou o prazo)', 'Don\'t use (time ran out)')]]} />}
 
                     <Stack spacing={0.75}>
                         <TargetGrid targets={targets} selected={single ? [] : picked} instant={single} chain={cast?.chain || area}

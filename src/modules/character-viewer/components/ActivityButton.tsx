@@ -8,6 +8,8 @@ import { activityOf, costLabel, type ActivityInfo } from '../activities'
 import { featHeal } from '../healActivities'
 import { HealActivityButton } from './HealActivityButton'
 import { ORC_FEROCITY, OrcFerocityButton } from './OrcFerocityButton'
+import { GuideTimelineButton } from './GuideTimelineButton'
+import { GUIDE_TIMELINE } from '../../../dice/twice'
 import { useActivity } from './useActivity'
 import { StrikeRouteButton } from './StrikeRouteButton'
 import { strikeRouteOf } from '../strikeRoutes'
@@ -105,6 +107,7 @@ export const ActivityButton = ({ desc, onRoll, attackNames, onOpenRoll, ...rest 
     if (route) return onRoll ? <StrikeRouteButton build={rest.build} route={route} onRoll={onRoll} attackNames={attackNames} fullWidth={rest.fullWidth} onOpen={onOpenRoll} /> : null
     // Searing Restoration: cura com dado próprio (e o teste do Unstable), não só a cobrança da ação.
     if (rest.name.trim().toLowerCase() === ORC_FEROCITY.toLowerCase()) return <OrcFerocityButton build={rest.build} mods={rest.mods} fullWidth={rest.fullWidth} />
+    if (rest.name.trim().toLowerCase() === GUIDE_TIMELINE.toLowerCase()) return <GuideTimelineButton build={rest.build} mods={rest.mods} fullWidth={rest.fullWidth} />
     const heal = featHeal(rest.build, rest.name)
     if (heal) return <HealActivityButton build={rest.build} mods={rest.mods} activity={heal} fullWidth={rest.fullWidth} />
     const info = activityOf(rest.name, desc)

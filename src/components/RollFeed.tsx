@@ -59,8 +59,10 @@ const RAYS_TEXT: Record<RaysKind, { one: string; many: string; hit: string }> = 
 }
 const raysLabel = (roll: TableRoll) => RAYS_TEXT[raysKind(roll)].one
 
-/** Fortuna: o d20 que ficou de fora (só para a mesa conferir; não entra em estatística nenhuma). */
-const discardedText = (d: number) => tr(`Fortuna: rolou 2d20 e ficou com o maior (o outro foi ${d})`, `Fortune: rolled 2d20 and kept the higher (the other was ${d})`)
+/** O d20 que ficou de fora (só para a mesa conferir; não entra em estatística nenhuma). Maior que o que valeu = infortúnio. */
+const discardedText = (check: NonNullable<TableRoll['check']>) => check.discarded! > check.d20
+    ? tr(`Infortúnio: rolou 2d20 e ficou com o menor (o outro foi ${check.discarded})`, `Misfortune: rolled 2d20 and kept the lower (the other was ${check.discarded})`)
+    : tr(`Fortuna: rolou 2d20 e ficou com o maior (o outro foi ${check.discarded})`, `Fortune: rolled 2d20 and kept the higher (the other was ${check.discarded})`)
 
 const reveal = keyframes`
     from { opacity: 0; transform: translateY(-8px) scale(.97); }
@@ -167,7 +169,7 @@ const RaysBlock = ({ roll, rays, verdict, checking }: { roll: TableRoll; rays: R
                 <Caption color={gold.bright}>{RAYS_TEXT[kind].one} {i + 1} {tr(' de ', ' of ')}{rays.length}</Caption>
                 <DiceTray dice={[{ faces: 20, value: ray.check.d20 }]} flat={ray.check.mod} total={ray.check.total} color={roll.color} compact />
                 {ray.check.mythic && <Caption color={MYTHIC_ON_DARK}>{tr('✦ proficiência mítica', '✦ mythic proficiency')}</Caption>}
-                {ray.check.discarded != null && <Caption>{discardedText(ray.check.discarded)}</Caption>}
+                {ray.check.discarded != null && <Caption>{discardedText(ray.check)}</Caption>}
                 {known && <VerdictLines roll={roll} verdict={verdict} only={i} check={ray.check} />}
                 {!checking && <DamageBlock damage={ray.damage} degree={known ? verdict.lines[i].degree : undefined} attack color={roll.color} compact />}
             </Box>
@@ -258,7 +260,7 @@ const RollCard = ({ roll, linked, onClose }: { roll: TableRoll; /** Saiu daqui c
                 <Box sx={{ mt: 0.75 }}>
                     <DiceTray dice={[{ faces: 20, value: roll.check.d20 }]} flat={roll.check.mod} total={roll.check.total} color={roll.color} onDone={onSettled} />
                     {roll.check.mythic && <Caption color={MYTHIC_ON_DARK}>{tr('✦ proficiência mítica', '✦ mythic proficiency')}</Caption>}
-                    {roll.check.discarded != null && <Caption>{discardedText(roll.check.discarded)}</Caption>}
+                    {roll.check.discarded != null && <Caption>{discardedText(roll.check)}</Caption>}
                     {roll.check.parts.length > 0 && <Caption>{partsLine(roll.check.parts)}</Caption>}
                 </Box>
             )}
@@ -429,7 +431,7 @@ export const HistoryRow = ({ roll, result }: { roll: TableRoll; result?: ReturnT
                     <Typography sx={{ fontWeight: 800, fontSize: '1.15rem' }}>{roll.check.total}</Typography>
                     <Typography variant="body2" color="text.secondary">
                         d20 {roll.check.d20} {signed(roll.check.mod)}
-                        {roll.check.discarded != null && <> {tr(`(fortuna; o outro d20: ${roll.check.discarded})`, `(fortune; the other d20: ${roll.check.discarded})`)}</>}
+                        {roll.check.discarded != null && <> {tr(`(o outro d20: ${roll.check.discarded})`, `(the other d20: ${roll.check.discarded})`)}</>}
                     </Typography>
                     {roll.check.d20 === 20 && <Chip size="small" label="Natural 20" sx={{ height: 20, color: gold.deep, borderColor: gold.main }} variant="outlined" />}
                     {roll.check.d20 === 1 && <Chip size="small" label="Natural 1" color="error" variant="outlined" sx={{ height: 20 }} />}

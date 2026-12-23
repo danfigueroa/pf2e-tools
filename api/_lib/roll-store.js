@@ -73,10 +73,19 @@ function sanitizeCheck(c) {
     mythic: c.mythic === true,
     parts: parts.filter((p) => p && typeof p === 'object' && isInt(p.value, 999))
       .map((p) => ({ label: str(p.label, 60), value: p.value })),
-    // Fortuna (Sure Strike, Wish for Luck): o d20 que ficou de fora. Fica o MAIOR, então o descartado nunca
-    // passa do que valeu. As estatísticas só leem `d20`: o descartado não conta em lugar nenhum.
-    ...(isInt(c.discarded) && c.discarded >= 1 && c.discarded <= c.d20 ? { discarded: c.discarded } : {}),
+    // Fortuna (Sure Strike, Wish for Luck): o d20 que ficou de fora. Descartado
+    // maior que o que valeu = infortúnio (Guide the Timeline). As estatísticas só leem `d20`: o descartado não conta em lugar nenhum.
+    ...(isInt(c.discarded) && c.discarded >= 1 && c.discarded <= 20 ? { discarded: c.discarded } : {}),
   }
+}
+
+const TWICE_ID = /^[a-z0-9-]{1,64}$/i
+/** "Role duas vezes" dado a outra criatura (Guide the Timeline). ESPELHO de `tableRoll.ts`. */
+function sanitizeTwice(raw) {
+  if (!raw || typeof raw !== 'object') return null
+  const { to, keep, dc } = raw
+  if (typeof to !== 'string' || !TWICE_ID.test(to) || (keep !== 'high' && keep !== 'low')) return null
+  return { to, keep, ...(isInt(dc, 99) && dc > 0 ? { dc } : {}) }
 }
 
 /** Dano persistente que o crítico deixa no alvo. ESPELHO de `tableRoll.ts`. */
@@ -250,8 +259,10 @@ export function sanitizeRoll(r) {
     const text = r.use && typeof r.use === 'object' ? str(r.use.text, 120).trim() : ''
     if (!text) return null
     const desc = typeof r.use.desc === 'string' ? str(r.use.desc, 700).trim() : ''
-    out.use = { text, ...(desc ? { desc } : {}) }
+    const twice = sanitizeTwice(r.use.twice)
+    out.use = { text, ...(desc ? { desc } : {}), ...(twice ? { twice } : {}) }
   }
+  if (typeof r.twiceFrom === 'string' && TWICE_ID.test(r.twiceFrom) && (out.check || out.rays)) out.twiceFrom = r.twiceFrom
 
   if (!out.check && !out.damage && !out.free && !out.rays && !out.use) return null
   if (JSON.stringify(out).length > MAX_ROLL_BYTES) return null

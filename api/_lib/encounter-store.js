@@ -178,6 +178,8 @@ export async function combatTargets(mesa, slug, gm, { portraits = false } = {}) 
                 const target = { id: c.id, name: c.name.slice(0, 120) }
                 // Monstro de pé: o alvo que a ficha sugere primeiro.
                 if (c.kind === 'npc' && !c.companionOf && !c.defeated && c.current > 0) target.foe = true
+                // O Guide the Timeline dá o efeito à FICHA do aliado, não ao combatente.
+                if (portraits && c.kind === 'pc' && isValidSlug(c.slug)) target.slug = c.slug
                 if (portraits) actors.set(target, { c, map })
                 return target
             }),

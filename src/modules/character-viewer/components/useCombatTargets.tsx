@@ -15,20 +15,20 @@ interface Combat {
     combatId: string
     mapName: string | null
     /** `foe`: monstro de pé. O que a ficha oferece primeiro a uma rolagem hostil. */
-    targets: Array<{ id: string; name: string; token?: string; fit?: import('../../battle-map/tokenFit').TokenFit; foe?: boolean }>
+    targets: Array<{ id: string; name: string; token?: string; fit?: import('../../battle-map/tokenFit').TokenFit; foe?: boolean; slug?: string }>
 }
 
 /** O último alvo escolhido por personagem nesta sessão: o segundo ataque do turno quase sempre vai no mesmo. */
 const lastTarget = new Map<string, string>()
 
-async function available(slug: string): Promise<Combat[]> {
+export async function availableCombats(slug: string): Promise<Combat[]> {
     if (!isSupabaseConfigured) {
         const { loadEncounter } = await import('../../initiative-tracker/encounterStorage')
         const { combatId, combatants, activeId } = loadEncounter()
         if (!activeId || !combatId || !combatants.some(c => c.kind === 'pc' && c.slug === slug)) return []
         const { portrait } = await import('../../initiative-tracker/partySlice')
         return [{ combatId, mapName: null, targets: combatants.map(c => ({
-            id: c.id, name: c.name, token: c.kind === 'pc' ? portrait(readLocal(c.slug, 'token')) : c.tokenImage,
+            id: c.id, name: c.name, ...(c.kind === 'pc' ? { slug: c.slug } : {}), token: c.kind === 'pc' ? portrait(readLocal(c.slug, 'token')) : c.tokenImage,
             fit: c.kind === 'npc' ? c.tokenFit : undefined,
             foe: c.kind === 'npc' && !c.companionOf && !c.defeated && c.current > 0,
         })) }]
@@ -59,7 +59,7 @@ export function useCombatTargets(slug: string, mode: 'strike' | 'rays' | 'area' 
         let revision = 0
         const refresh = async () => {
             const current = ++revision
-            const data = await available(slug).catch(() => [])
+            const data = await availableCombats(slug).catch(() => [])
             if (current !== revision) return
             setCombats(data)
             setLoaded(true)

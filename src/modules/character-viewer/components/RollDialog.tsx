@@ -116,7 +116,8 @@ import { SpellstrikePanel } from './SpellstrikePanel'
 import { tr } from '../../../i18n'
 import { ExtraDiceField } from './ExtraDiceField'
 import { FortuneChips } from './FortuneChips'
-import { isSureStrike, sureStrikeMods, sureStrikeWarnings } from '../fortune'
+import { hasTurnBack, isSureStrike, sureStrikeMods, sureStrikeWarnings, TURN_BACK } from '../fortune'
+import { conditionParts } from '../checks'
 import { useFortune } from './useFortune'
 import { clearStratagem, peekStratagem, rollStratagem, useStratagemPending, withStratagemD20 } from '../stratagemPending'
 import type { DiceExpr } from '../../../dice/roll'
@@ -476,20 +477,26 @@ const CheckBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
     // com o novo, mesmo pior. Então o ✦ não vem antes do d20: o resultado espera a escolha e só um vai para a mesa.
     const rewrite = mythicOption?.feat === 'Rewrite Fate' ? mythicOption : null
     const firstOption = rewrite ? null : mythicOption
+    // Turn Back the Clock: reação DEPOIS de falhar, com o mesmo caminho. Iniciativa não tem falha.
+    const turnUses = useUses(usesKeyFor(build))
+    const canTurnBack = hasTurnBack(build) && turnUses.usedOf(TURN_BACK) === 0 && check.en !== 'Perception' && !assuranceOn && !fortune.active && !(initiative && canInitiative)
+    // Bônus de circunstância não soma com outro: com o da investigação ou o do escudo, o +1 não muda nada.
+    const turnBonus = investigating || stratagemSkill || (check.en === 'Reflex' && mods.reflexShield) ? 0 : 1
     type Rolled = { roll: TableRoll; heal?: ReturnType<typeof treatWoundsRoll> }
     const [rolled, setRolled] = useState<Rolled | null>(null)
     const committed = useRef(false)
     const sub = [skillAction?.label, initiative && canInitiative ? tr('iniciativa', 'initiative') : null].filter(Boolean).join(' · ') || undefined
-    const make = (mythic: boolean): Rolled => {
+    const make = (mythic: boolean, turnBack = false): Rolled => {
+        const used = turnBack && turnBonus ? [...parts, { label: tr('Turn Back the Clock (circunstância)', 'Turn Back the Clock (circumstance)'), value: turnBonus, kind: 'other' as const }] : parts
         if (healMode && canTreat) {
-            const heal = treatWoundsRoll(who, parts, treatOption, mythic ? check.mythicDelta : null, { mode: healMode, hour, risky: riskyOn, godless: onSelf && hasGodlessHealing(build), assurance: assuranceOn ? assur.proficiency : undefined })
+            const heal = treatWoundsRoll(who, used, treatOption, mythic ? check.mythicDelta : null, { mode: healMode, hour, risky: riskyOn, godless: onSelf && hasGodlessHealing(build), assurance: assuranceOn ? assur.proficiency : undefined })
             return { roll: heal.roll, heal }
         }
         return {
             roll: assuranceOn
                 ? assuranceRoll(who, check.label, assur.proficiency, [sub, 'Assurance'].filter(Boolean).join(' · '))
                 : fortune.apply({
-                    ...checkRoll(who, check.label, parts, mythic ? check.mythicDelta : null, sub, initiative && canInitiative),
+                    ...checkRoll(who, check.label, used, mythic ? check.mythicDelta : null, sub, initiative && canInitiative),
                     ...(mythic && mythicOption?.note ? { note: mythicOption.note } : {}),
                 }),
         }
@@ -525,6 +532,7 @@ const CheckBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
     useEffect(() => () => { if (pendingRef.current) commitRef.current(pendingRef.current, false) }, [])
     if (rolled) {
         const c = rolled.roll.check
+        const canRewrite = !!rewrite && check.mythicDelta != null && mythicPoints.available > 0
         return (
             <>
                 <RollTitle color={who.color}>{check.label}</RollTitle>
@@ -532,14 +540,31 @@ const CheckBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
                     <Stack spacing={1.25} sx={{ pt: 0.5 }}>
                         <Typography sx={{ fontSize: 28, fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{c ? c.total : '—'}</Typography>
                         {c && <Typography variant="body2" color="text.secondary">{tr(`d20 = ${c.d20}, ${signed(c.mod)}`, `d20 = ${c.d20}, ${signed(c.mod)}`)}</Typography>}
-                        <Typography variant="body2" color="text.secondary">
+                        {canTurnBack && <Typography variant="body2" color="text.secondary">
+                            {tr('Turn Back the Clock (reação, 1×/dia, fortuna): só se você falhou. Rerrole com +1 de circunstância. Vale o novo resultado, mesmo que seja pior.',
+                                'Turn Back the Clock (reaction, 1/day, fortune): only if you failed. Reroll with a +1 circumstance bonus. The new result applies, even if it is worse.')}
+                        </Typography>}
+                        {canTurnBack && actions.stored.reacted && <Alert severity="warning" sx={{ py: 0 }}>{tr('A reação desta rodada já foi usada.', 'This round\'s reaction was already used.')}</Alert>}
+                        {canRewrite && <Typography variant="body2" color="text.secondary">
                             {tr('Rewrite Fate (ação livre, fortuna): gaste 1 Ponto Mítico para rerrolar com proficiência mítica. Vale o novo resultado, mesmo que seja pior.',
                                 'Rewrite Fate (free action, fortune): spend 1 Mythic Point to reroll with mythic proficiency. The new result applies, even if it is worse.')}
-                        </Typography>
+                        </Typography>}
                     </Stack>
                 </DialogContent>
                 <DialogActions disableSpacing sx={{ flexWrap: 'wrap', gap: 1, p: 1.5, borderTop: `1px solid ${rule}`, '& button': { minHeight: 44, borderRadius: 2 } }}>
-                    <Button variant="outlined" disabled={mythicPoints.available === 0} sx={{ color: MYTHIC_COLOR, borderColor: MYTHIC_COLOR, mr: 'auto' }}
+                    {canTurnBack && <Button variant="outlined" sx={{ mr: 'auto' }}
+                        onClick={() => {
+                            setRolled(null)
+                            pendingRef.current = null
+                            const again = make(false, true)
+                            const was = c ? tr(`${TURN_BACK}: rerrolou ${c.total} (d20 ${c.d20}); vale este`, `${TURN_BACK}: rerolled ${c.total} (d20 ${c.d20}); this one applies`) : TURN_BACK
+                            actions.spendReaction()
+                            turnUses.mark(TURN_BACK)
+                            commit({ ...again, roll: { ...again.roll, note: [again.roll.note, was].filter(Boolean).join(' · ') } }, false)
+                        }}>
+                        {`Turn Back the Clock ${signed(total + turnBonus)}`}
+                    </Button>}
+                    {canRewrite && <Button variant="outlined" sx={{ color: MYTHIC_COLOR, borderColor: MYTHIC_COLOR, mr: 'auto' }}
                         onClick={() => {
                             setRolled(null)
                             pendingRef.current = null
@@ -547,9 +572,8 @@ const CheckBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
                             const was = c ? tr(`Rewrite Fate: rerrolou ${c.total} (d20 ${c.d20}); vale este`, `Rewrite Fate: rerolled ${c.total} (d20 ${c.d20}); this one applies`) : 'Rewrite Fate'
                             commit({ ...again, roll: { ...again.roll, note: [again.roll.note, was].filter(Boolean).join(' · ') } }, true)
                         }}>
-                        {mythicPoints.available === 0 ? tr('✦ Rewrite Fate · sem Pontos Míticos', '✦ Rewrite Fate · no Mythic Points')
-                            : tr(`✦ Rewrite Fate ${signed(total + (check.mythicDelta ?? 0))} · ${mythicPoints.available} pt`, `✦ Rewrite Fate ${signed(total + (check.mythicDelta ?? 0))} · ${mythicPoints.available} pt`)}
-                    </Button>
+                        {tr(`✦ Rewrite Fate ${signed(total + (check.mythicDelta ?? 0))} · ${mythicPoints.available} pt`, `✦ Rewrite Fate ${signed(total + (check.mythicDelta ?? 0))} · ${mythicPoints.available} pt`)}
+                    </Button>}
                     <Button variant="contained" onClick={() => { const r = rolled; setRolled(null); pendingRef.current = null; commit(r, false) }}>
                         {tr('Manter e enviar à mesa', 'Keep and send to the table')}
                     </Button>
@@ -777,8 +801,8 @@ const CheckBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
                 label={assuranceOn ? tr(`Usar Assurance · ${assur.total}`, `Use Assurance · ${assur.total}`) : undefined}
                 onRoll={(mythic) => {
                     const r = make(mythic)
-                    // Com o Rewrite Fate à mão e ponto para gastar, o resultado espera a escolha antes de ir à mesa.
-                    if (!mythic && rewrite && check.mythicDelta != null && mythicPoints.available > 0 && r.roll.check) setRolled(r)
+                    // Com o Turn Back the Clock, ou o Rewrite Fate e ponto para gastar, o resultado espera a escolha antes de ir à mesa.
+                    if (!mythic && r.roll.check && (canTurnBack || (rewrite && check.mythicDelta != null && mythicPoints.available > 0))) setRolled(r)
                     else commit(r, mythic)
                 }}
             />
@@ -1672,8 +1696,12 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
     const [map, setMap] = useState<0 | 1 | 2>(0)
     const [adjust, setAdjust] = useState(0)
 
+    const fortune = useFortune(build, mods, mythicPoints, hasAttack ? 'attack' : null)
+    // Sure Strike vale para qualquer ataque: as penalidades de circunstância (Caído) saem também do ataque de magia.
+    const baseAttack = attack && fortune.active?.id === 'sure-strike'
+        ? [...attack.parts.filter((p) => p.kind !== 'condition'), ...conditionParts(sureStrikeMods(mods), 'attackSpell')] : attack?.parts ?? []
     const attackParts: CheckPart[] | null = hasAttack ? [
-        ...attack!.parts,
+        ...baseAttack,
         ...(map ? [{ label: tr(`${map + 1}º ataque`, `${['1st', '2nd', '3rd'][map] ?? `${map + 1}th`} attack`), value: -5 * map, kind: 'map' as const }] : []),
         ...(adjust ? [{ label: tr('Ajuste', 'Adjustment'), value: adjust, kind: 'other' as const }] : []),
     ] : null
@@ -1692,7 +1720,6 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
         : chosen
     // O que o jogador soma ao dano/cura (ajuste fixo e dados extras), como parcelas a mais da mesma natureza da
     // primeira parcela imediata. Ataque de magia: dobram no crítico junto com o resto.
-    const fortune = useFortune(build, mods, mythicPoints, hasAttack ? 'attack' : null)
     const [damageAdjust, setDamageAdjust] = useState(0)
     const [extraDice, setExtraDice] = useState<DiceExpr | null>(null)
     const [diceValid, setDiceValid] = useState(true)

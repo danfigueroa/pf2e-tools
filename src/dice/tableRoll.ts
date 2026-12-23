@@ -1,3 +1,4 @@
+import type { Twice } from './twice'
 import type { Targeting } from './targeting'
 import { sanitizeVerdict, sanitizeVersus, verdictText, isMiss, type Verdict, type Versus } from './verdict'
 import { tr } from '../i18n'
@@ -67,6 +68,7 @@ export interface TableRoll {
         parts: { label: string; value: number }[]
         /**
          * Efeito de fortuna (Sure Strike, Wish for Luck): rolou dois d20 e ficou com o maior — este é o que saiu.
+         * Maior que o `d20` = infortúnio (Guide the Timeline num inimigo): ficou com o menor.
          * Só apresentação: as estatísticas (diário, troféus) leem `d20` e nunca este.
          */
         discarded?: number
@@ -97,7 +99,9 @@ export interface TableRoll {
     /** Escrito pelo servidor. O da ficha é ignorado. */
     verdict?: Verdict
     /** Uso de um poder sem dado (dádiva de relíquia, ativação): o cartão mostra só este texto, no mesmo quadro das rolagens. */
-    use?: { text: string; /** A regra do poder (até 700 caracteres). */ desc?: string }
+    use?: { text: string; /** A regra do poder (até 700 caracteres). */ desc?: string; /** Outra criatura rola duas vezes (`twice.ts`). */ twice?: Twice }
+    /** Esta rolagem gastou o "role duas vezes" que veio da rolagem com este id. */
+    twiceFrom?: string
 }
 
 /** Fórmula que `parseFormula` lê ("2d10", "1d6+1", "2 × (1d6)") e o tipo canônico em inglês. */
@@ -154,9 +158,18 @@ function sanitizeCheck(raw: unknown): TableRoll['check'] | null {
         parts: parts
             .filter((p): p is Record<string, unknown> => !!p && typeof p === 'object' && isInt((p as Record<string, unknown>).value, 999))
             .map((p) => ({ label: str(p.label, 60), value: p.value as number })),
-        // Fortuna: o d20 descartado, nunca maior que o que valeu (o mesmo do `roll-store.js`).
-        ...(isInt(c.discarded) && (c.discarded as number) >= 1 && (c.discarded as number) <= (c.d20 as number) ? { discarded: c.discarded as number } : {}),
+        // Fortuna ou infortúnio: o d20 descartado (o mesmo do `roll-store.js`).
+        ...(isInt(c.discarded) && (c.discarded as number) >= 1 && (c.discarded as number) <= 20 ? { discarded: c.discarded as number } : {}),
     }
+}
+
+const TWICE_ID = /^[a-z0-9-]{1,64}$/i
+/** ESPELHO de `roll-store.js`. */
+function sanitizeTwice(raw: unknown): Twice | null {
+    if (!raw || typeof raw !== 'object') return null
+    const { to, keep, dc } = raw as Record<string, unknown>
+    if (typeof to !== 'string' || !TWICE_ID.test(to) || (keep !== 'high' && keep !== 'low')) return null
+    return { to, keep, ...(isInt(dc, 99) && dc > 0 ? { dc } : {}) }
 }
 
 function sanitizeCritPersistent(raw: unknown): CritPersistent[] {
@@ -303,8 +316,10 @@ export function sanitizeTableRoll(raw: unknown): TableRoll | null {
         const text = u && typeof u === 'object' ? str(u.text, 120).trim() : ''
         if (!text) return null
         const desc = typeof (r.use as Record<string, unknown>).desc === 'string' ? str((r.use as Record<string, unknown>).desc, 700).trim() : ''
-        out.use = { text, ...(desc ? { desc } : {}) }
+        const twice = sanitizeTwice(u.twice)
+        out.use = { text, ...(desc ? { desc } : {}), ...(twice ? { twice } : {}) }
     }
+    if (typeof r.twiceFrom === 'string' && TWICE_ID.test(r.twiceFrom) && (out.check || out.rays)) out.twiceFrom = r.twiceFrom
 
     if (!out.check && !out.damage && !out.free && !out.rays && !out.use) return null
     return out

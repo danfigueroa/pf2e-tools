@@ -63,6 +63,11 @@ ponto no mesmo clique). Tudo vai para o feed.
   `noteSureStrikeCast`: por personagem, no aparelho, preso ao `actions.turn`; com crédito o chip abre ligado, menos no Golpe
   de reação; `sureStrikeMods` tira as penalidades de circunstância só daquele ataque; Fúria e imunidade só avisam) e Wish for Luck (1×/dia em `uses`; ataque, salvaguarda, perícia). Com fortuna o ✦ do Rewrite Fate
   some. O d20 descartado vai em `check.discarded`; **as estatísticas só leem `check.d20`**.
+- **Guide the Timeline** (`src/dice/twice.ts`, 1×/dia): o efeito cai na rolagem de OUTRA criatura, em outro aparelho, então viaja
+  no feed (`use.twice`: slug do aliado ou id do combatente) e quem rola o gasta com `twiceFrom`. No aliado o chip abre ligado
+  (ataque e perícia, nunca salvaguarda); no monstro o mestre decide no diálogo do ataque. Vence em 20 min de relógio.
+- **Turn Back the Clock** (reação, 1×/dia): botão na tela do resultado, com o Rewrite Fate, e na salvaguarda pedida pelo mestre.
+  O app não sabe se falhou quando não vê a CD: quem decide é o jogador. O +1 é de circunstância e não soma com outro.
 - Arma sem traços na AON: rola como corpo a corpo sem ágil, com aviso e seletor FOR/DES. Título do cartão = nome base.
 - **Magia**: dano de `scaleSpell` no rank conjurado (o mesmo da linha e do drawer), um chip por componente (alternativas: só
   o primeiro ligado). `uncertain` não rola. **Persistente começa desligado e não dobra.** Salvaguarda básica mostra os quatro

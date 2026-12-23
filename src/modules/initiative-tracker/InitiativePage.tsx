@@ -15,9 +15,10 @@ import { applyKey, planDamage, type DamageEntry } from './damagePlan'
 import { isSupabaseConfigured } from '../../services/supabase'
 import { applyCombatChanges, undoCombatChanges, type CombatChange } from '../../services/combatApply'
 import { forgetReview, rememberReview, reviewedRolls } from './reviewedRolls'
+import { pendingTwice } from '../../dice/twice'
 import { onFeedActivity, onRollArrival, postRoll, useTableRolls } from '../../services/rolls'
 import { useRole } from '../../services/auth'
-import { monsterAttack, monsterEffectRoll, monsterFeedRoll, monsterResultRoll, ATTACK_DEGREE, type DamageProposal, type MonsterEffect, type MonsterLine } from './monsterAttack'
+import { guideCheck, monsterAttack, monsterEffectRoll, monsterFeedRoll, monsterResultRoll, ATTACK_DEGREE, type DamageProposal, type GuideMode, type MonsterActions, type MonsterEffect, type MonsterLine } from './monsterAttack'
 import { expandRays, flurryNeedsReview, reviewable } from './resolution'
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import {
@@ -735,12 +736,15 @@ const GmInitiative = () => {
      * Magia ou habilidade com efeito por grau: rola a salvaguarda de cada alvo e o dano que os graus pedem, a mesa lê tudo
      * e o app aplica dano e condições. Com o "Resolver sozinho" desligado, o mestre aplica pelo aviso.
      */
-    const rollEffect = async (by: string, source: string, ids: string[], used: MonsterEffect) => {
+    const rollEffect = async (by: string, source: string, ids: string[], used: MonsterEffect, guide?: MonsterActions['guide'], mode?: GuideMode) => {
         const effect = used.outcomes ? { ...used, outcomes: settleOutcomes(used.outcomes) } : used
         const { viewsById: byId, autoOn: on } = autoCtx.current
         const views = ids.flatMap(id => byId.get(id) ?? [])
-        const { cards, entries, outcomes, check } = resolveEffect(effect, views, d20)
-        const posts = cards.map(c => monsterEffectRoll(by, effect, c.lines, c.damage, check))
+        // O d20 do ataque sai antes, para o Guide the Timeline trocá-lo; `resolveEffect` usa o mesmo para o único alvo.
+        const guided = guide && mode && effect.attack !== undefined ? guideCheck({ d20: d20(), mod: effect.attack, total: 0, parts: [], mythic: false }, guide, mode) : null
+        const { cards, entries, outcomes, check: rolled } = resolveEffect(effect, views, guided ? () => guided.check!.d20 : d20)
+        const check = rolled && guided?.check?.discarded ? { ...rolled, discarded: guided.check.discarded } : rolled
+        const posts = cards.map(c => ({ ...monsterEffectRoll(by, effect, c.lines, c.damage, check), ...(check && guided ? { note: guided.note, twiceFrom: guided.twiceFrom } : {}) }))
         for (const post of posts) void postRoll(post)
         const lines = cards.flatMap(c => c.lines)
         const apply = async (again = true) => {
@@ -1077,8 +1081,10 @@ const GmInitiative = () => {
                     {/* Coluna única de propósito: a ordem de turnos É a lista, e
                         em várias colunas o olho perde quem age depois de quem.
                         Rolar vira o gesto de ver os próximos turnos. */}
-                    {views.map((view) => (
-                        <CombatantCard
+                    {views.map((view) => {
+                        const pending = view.combatant.kind === 'npc' ? pendingTwice(rolls, view.combatant.id) : null
+                        const guide = pending ? { ...pending, will: npcSaveBonus(view, 'will') } : undefined
+                        return <CombatantCard
                             key={view.combatant.id}
                             view={view}
                             monsterActions={isGm && state.combatId && state.activeId && view.combatant.kind === 'npc' ? {
@@ -1090,14 +1096,15 @@ const GmInitiative = () => {
                                             token: c.kind === 'pc' ? party.snapshot[c.slug]?.token : fit.url ?? c.tokenImage,
                                         }
                                     }),
-                                attack: (id, strike, map, cover, extra, follow) => {
+                                guide,
+                                attack: (id, strike, map, cover, extra, follow, mode) => {
                                     const attack = monsterAttack(state.combatId!, view.combatant.name, id, strike, map, { mods: view.mods, cover, extra })
                                     if (!attack) {
                                         setToast({ text: tr('Fórmula não reconhecida. Use dano manual.', 'Unknown formula. Use manual damage.') })
                                         return
                                     }
                                     void (async () => {
-                                        const degree = await rollMonster({ ...attack, source: view.combatant.id })
+                                        const degree = await rollMonster({ ...attack, ...(guide && mode ? guideCheck(attack.check!, guide, mode) : {}), source: view.combatant.id })
                                         if (!follow) return
                                         if (follow.onHit && degree !== 'success' && degree !== 'critSuccess') {
                                             // Sem o grau (alvo oculto, CA desconhecida) o mestre decide se acertou.
@@ -1108,15 +1115,15 @@ const GmInitiative = () => {
                                         await rollEffect(view.combatant.name, view.combatant.id, follow.targets, withCastModifiers(follow.effect, view.mods))
                                     })()
                                 },
-                                cast: (ids, cast) => {
+                                cast: (ids, cast, mode) => {
                                     // Só ao clicar: o leitor de magias mora no chunk do painel.
                                     void import('./monsterCast').then(({ castProposal, withCastModifiers }) => {
                                         const next = castProposal(state.combatId!, view.combatant.name, withCastModifiers(cast, view.mods), ids)
-                                        if (next) void rollMonster({ ...next, source: view.combatant.id })
+                                        if (next) void rollMonster({ ...next, ...(next.check && guide && mode ? guideCheck(next.check, guide, mode) : {}), source: view.combatant.id })
                                     })
                                 },
-                                effect: (ids, effect) => {
-                                    void import('./monsterCast').then(({ withCastModifiers }) => rollEffect(view.combatant.name, view.combatant.id, ids, withCastModifiers(effect, view.mods)))
+                                effect: (ids, effect, mode) => {
+                                    void import('./monsterCast').then(({ withCastModifiers }) => rollEffect(view.combatant.name, view.combatant.id, ids, withCastModifiers(effect, view.mods), guide, mode))
                                 },
                             } : undefined}
                             token={view.combatant.kind === 'pc' ? party.snapshot[view.combatant.slug]?.token : view.combatant.tokenImage}
@@ -1158,7 +1165,7 @@ const GmInitiative = () => {
                             onOpenAfflictions={() => setAfflictionsFor(view.combatant.id)}
                             onOpenPersistent={() => setPersistentFor(view.combatant.id)}
                         />
-                    ))}
+                    })}
                 </Box>
             )}
 
