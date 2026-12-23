@@ -2280,6 +2280,22 @@ const synthFeat = (id, name, level, archetype, traits = ['Archetype'], extra = {
     const bands = it('item:equipment-3058-2984', 'Bands of Force', { price: { gp: 500 }, parent: bandsGroup.id })
     const extra = [group, twin, lesser, bandsGroup, bands]
     expect('catálogo: só os graus com preço, sem as duas páginas do grupo', catalogItems(extra).map((e) => e.name), ['Elixir of Life (Lesser)', 'Bands of Force'])
+    // Uma entrada por item: a AON tem um documento por livro, e a edição que fica é a Remaster (ou a de livro liberado).
+    const { preciousMaterials, materialChoice } = await import('../src/modules/character-builder/components/equipmentModel.ts')
+    const { oneEdition } = await import('../src/modules/character-builder/remaster.ts')
+    const mat = (n, name, extra = {}) => ({ ...it('item:equipment-' + n, name), traits: ['Precious'], item: { category: 'Materials' }, ...extra })
+    const leg = { remaster: false, source: { id: 'source:source-1', page: 1 } }
+    const mats = [mat(272, 'Cold Iron', { ...leg, superseded: true }), mat(2916, 'Cold Iron'), mat(1541, 'Peachwood', leg), mat(3470, 'Peachwood'), mat(275, 'Mithral', { ...leg, superseded: true }), mat(1419, 'Noqual', leg)]
+    const shownMats = preciousMaterials(mats)
+    expect('materiais: um por nome, na edição Remaster; legado sem sucessor fica', shownMats.map((e) => e.aon.id), ['equipment-2916', 'equipment-1419', 'equipment-3470'])
+    expect('material salvo na edição antiga: aparece como o atual; o que mudou de nome entra na lista', [materialChoice(shownMats, mats[0]).value, materialChoice(shownMats, mats[4]).options.length, materialChoice(shownMats).value], ['item:equipment-2916', 4, ''])
+    const pearl = [it('item:equipment-1', 'Dragon Pearl', { category: 'Worn Items' }), { ...it('item:equipment-2', 'Dragon Pearl'), source: { id: 'source:source-230' } }]
+    const cane = [it('item:equipment-1346', 'Probing Cane', { category: 'Assistive Items', price: { gp: 0.5 } }), it('item:weapon-229', 'Probing  Cane', { category: 'Weapons', weapon: { die: '1d4' } })]
+    expect('homônimos de livros e categorias diferentes ficam; as duas páginas do mesmo livro viram a que tem golpe', catalogItems([...pearl, ...cane]).map((e) => e.id), ['item:equipment-1', 'item:equipment-2', 'item:weapon-229'])
+    expect('livro da edição nova vetado: fica a liberada', preciousMaterials(mats.slice(2, 4), { ...noBooks, sources: { allow: [], deny: ['source:source-227'] } }).map((e) => e.aon.id), ['equipment-1541'])
+    const feat = (n, traits, extra = {}) => ({ id: 'feat:feat-' + n, name: 'Igual', type: 'feat', level: 6, traits, remaster: true, aon: { id: 'feat-' + n }, source: { id: 'source:source-227' }, ...extra })
+    expect('talento: a reimpressão some e fica a que o motor calcula; o homônimo de outro dono fica', oneEdition([feat(1, ['Monk', 'Stance'], { rules: [{ key: 'X' }] }), feat(2, ['Monk', 'Stance']), feat(3, ['Fighter', 'Stance']), feat(4, ['Archetype'], { feat: { archetype: ['Marshal'] } })], null).map((e) => e.aon.id), ['feat-1', 'feat-3', 'feat-4'])
+    expect('habilidade de familiar homônima é de outro familiar: ficam as duas', oneEdition([feat(1, []), feat(2, [])].map((e) => ({ ...e, type: 'familiar-ability', remaster: false })), null).length, 2)
     const itemRules = buildRulesIndex([...Object.values(fixture).filter(Array.isArray), extra], fixture['core/languages'])
     const owned = compileBuild(base({ inventory: [{ key: 'i1', item: twin.id, qty: 2, acquired: 'bought' }, { key: 'i2', item: lesser.id, qty: 1, acquired: 'bought' }] }), { ...ctxSpells, rules: itemRules })
     expect('motor: o elixir sem grau no inventário avisa, o Lesser não', owned.warnings.filter((w) => w.code === 'ITEM_NO_GRADE').map((w) => w.message.split(' ')[0] + ' ' + w.message.split(' ')[1] + ' ' + w.message.split(' ')[2]), ['Elixir of Life'])

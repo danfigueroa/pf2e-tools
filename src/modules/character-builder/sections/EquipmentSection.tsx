@@ -11,7 +11,7 @@ import { ActionGlyph, ContentBadge, Label, Notice, Pill, SectionHead } from '../
 import { cardSx, goldButtonSx, signed, tint, warmShadow } from '../components/uiTokens';
 import { GroupBar, Gauge, InvestPips, ItemGlyph, Meter, Segmented, Sockets, Stepper, StrokeIcon, WherePill, type SocketLook } from '../components/equipUi';
 import {
-  catalogItems, customItemId, formatBulk, formatGp, groupByKind, groupByPlace, ICON_PATH, inUse, isContainer, isRunic, itemDisplayName, itemLevel,
+  catalogItems, preciousMaterials, customItemId, formatBulk, formatGp, groupByKind, groupByPlace, ICON_PATH, inUse, isContainer, isRunic, itemDisplayName, itemLevel,
   addBagLines, itemTraits, itemKind, newInventoryKey, stacks, whereLabel, type ItemKind,
 } from '../components/equipmentModel';
 import { useItemNames } from '../components/itemText';
@@ -79,15 +79,15 @@ export function EquipmentSection({ state, update, compiled, canEdit, mesaRules, 
 
   const items = useMemo(() => entries.filter((e) => e.item), [entries]);
   const itemById = useMemo(() => new Map(items.map((e) => [e.id, e])), [items]);
-  // Armas favoritas da divindade (opção dos kits de Cleric e Champion), uma por nome, na versão Remaster quando houver
-  // homônima legada. Desarmadas (Fist, garras) não se compram e ficam de fora.
+  const catalogList = useMemo(() => catalogItems(items, mesaRules), [items, mesaRules]);
+  // Armas favoritas da divindade (opção dos kits de Cleric e Champion), uma por nome, na edição que o catálogo
+  // mostra. Desarmadas (Fist, garras) não se compram e ficam de fora.
   const deityWeapons = useMemo(() => (index.get(state.origin.deity)?.deity?.favoredWeapon ?? []).flatMap((name) => {
-    const hits = items.filter((e) => e.item?.weapon && e.item.weapon.category !== 'Unarmed' && e.item.price && e.name.toLowerCase() === name.toLowerCase());
+    const hits = catalogList.filter((e) => e.item?.weapon && e.item.weapon.category !== 'Unarmed' && e.item.price && e.name.toLowerCase() === name.toLowerCase());
     const hit = hits.find((e) => e.remaster) ?? hits[0];
     return hit ? [hit] : [];
-  }), [index, items, state.origin.deity]);
-  const catalogList = useMemo(() => catalogItems(items), [items]);
-  const materials = useMemo(() => items.filter((e) => /^materials?/i.test(e.item?.category ?? '') && !e.item?.parent).sort((a, b) => a.name.localeCompare(b.name)), [items]);
+  }), [index, catalogList, state.origin.deity]);
+  const materials = useMemo(() => preciousMaterials(items, mesaRules), [items, mesaRules]);
   const kinds = useMemo(() => new Map(eq.items.map((it) => [it.key, itemKind(it.entry, it.base, it.inv)])), [eq.items]);
   const kindOf = (it: ResolvedItem) => kinds.get(it.key) ?? 'gear';
   const containers = useMemo(() => eq.items.filter((it) => isContainer(it.entry)), [eq.items]);

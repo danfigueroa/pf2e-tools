@@ -1,7 +1,8 @@
 import { isEn, locale, tr } from '../../../i18n'
 import { itemName } from './itemText'
 import type { RuleEntry } from '../rules/types'
-import type { InventoryEntry } from '../types'
+import type { InventoryEntry, MesaRules } from '../types'
+import { oneEdition } from '../remaster'
 import type { ResolvedItem } from '../engine/equipment'
 
 // Pacotes já publicados trazem só o nome genérico nestes itens. Use o trait_raw da mesma entrada da AON.
@@ -215,15 +216,31 @@ const armorWord = (c: string) => ({ light: tr('leve', 'light'), medium: tr('méd
 
 /**
  * O que o catálogo lista: itens com preço ou variantes. Some o grupo sem preço que tem variantes ("Healing Potion" sem
- * grau, ao lado de Minor, Lesser…), porque comprar o grupo não diz quanto custa.
+ * grau, ao lado de Minor, Lesser…), porque comprar o grupo não diz quanto custa, e a reimpressão do mesmo item (`oneEdition`).
  */
-export function catalogItems(entries: RuleEntry[]): RuleEntry[] {
+export function catalogItems(entries: RuleEntry[], rules: MesaRules | null = null): RuleEntry[] {
     const items = entries.filter((e) => e.item && !e.superseded)
     const parents = new Set(items.map((e) => e.item?.parent).filter(Boolean))
     // A AON tem uma segunda página do grupo, sem preço e sem filhos (GM Core: "Elixir of Life" ao lado do de Player Core 2):
     // some também, senão o jogador compra o elixir sem grau, de graça e sem a cura.
     const groupNames = new Set(items.filter((e) => parents.has(e.id)).map((e) => e.name.toLowerCase()))
-    return items.filter((e) => !parents.has(e.id) && !(!e.item?.price && groupNames.has(e.name.toLowerCase())))
+    return oneEdition(items.filter((e) => !parents.has(e.id) && !(!e.item?.price && groupNames.has(e.name.toLowerCase()))), rules)
+}
+
+/** Os materiais preciosos da bancada (os grupos, sem as barras e lingotes), um por nome. */
+export function preciousMaterials(entries: RuleEntry[], rules: MesaRules | null = null): RuleEntry[] {
+    return oneEdition(entries.filter((e) => /^materials?/i.test(e.item?.category ?? '') && !e.item?.parent && !e.superseded), rules)
+        .sort((a, b) => a.name.localeCompare(b.name))
+}
+
+/**
+ * O que o seletor de material mostra para o material salvo: a edição antiga aparece como a atual de mesmo nome; a que mudou
+ * de nome (Mithral → Dawnsilver) entra na lista, senão o campo ficaria em branco.
+ */
+export function materialChoice(materials: RuleEntry[], saved?: RuleEntry): { options: RuleEntry[]; value: string } {
+    if (!saved) return { options: materials, value: '' }
+    const current = materials.find((m) => m.id === saved.id) ?? materials.find((m) => m.name === saved.name)
+    return current ? { options: materials, value: current.id } : { options: [...materials, saved], value: saved.id }
 }
 
 /** Itens que se empilham na mesma linha (quantidade), em vez de virarem linhas novas. */

@@ -1,7 +1,7 @@
 /* i18n-ignore-file */
 import type { BuildState, Choice, MesaRules } from './types'
 import type { RuleEntry } from './rules/types'
-import { allowsLegacyBook } from './mesaRules'
+import { allowsBook, allowsLegacyBook } from './mesaRules'
 
 export interface RemasterTarget {
     id: string
@@ -42,40 +42,73 @@ export function legacyLinks(entries: RuleEntry[]): RemasterLink[] {
 
 const GENERIC_TYPES = new Set(['feat', 'class-feature', 'feature', 'action', 'spell', 'item', 'equipment'])
 
-/** O seletor: Remaster, conteúdo da mesa e o legado sem sucessor Remaster de livro não vetado (o legado vale enquanto o Remaster não o substituir). */
+// Traços que duas regras diferentes de mesmo nome podem ter em comum: não provam que são a mesma.
+const SHARED_TRAITS = new Set(['common', 'uncommon', 'rare', 'unique', 'archetype', 'general', 'skill', 'concentrate', 'manipulate',
+    'attack', 'move', 'press', 'flourish', 'stance', 'open', 'fortune', 'misfortune', 'mental', 'emotion', 'fear', 'auditory', 'visual',
+    'linguistic', 'magical', 'spellshape', 'metamagic', 'fire', 'cold', 'air', 'water', 'earth', 'wood', 'metal', 'electricity', 'sonic', 'force'])
+
+/** Minúsculas, espaços simples e "2nd-Level Spell" = "2nd-Rank Spell" (o Remaster chama o nível da magia de rank). */
+const nameKey = (e: RuleEntry) => e.name.toLowerCase().replace(/\s+/g, ' ').replace(/-level spell/g, '-rank spell').trim()
+
+/** Duas entradas de mesmo nome são a mesma regra? O nome sozinho não basta em talento nem em item. */
+function sameRule(a: RuleEntry, b: RuleEntry): boolean {
+    // Dragon Pearl é item vestido num livro e comida alquímica em outro; no mesmo livro, as duas páginas são o mesmo objeto
+    // (Probing Cane como arma e como item assistivo).
+    if (a.item && b.item) return a.item.category === b.item.category || a.source.id === b.source.id
+    if (a.type !== b.type) return false
+    if (a.type === 'spell') return true
+    // Tusks do Orc e Riptide do Azarketi não são os de outra ancestralidade ou arquétipo: precisam ter o mesmo dono.
+    if (a.type === 'feat') {
+        const archetypes = (e: RuleEntry) => e.feat?.archetype ?? []
+        if (archetypes(a).some((n) => archetypes(b).includes(n))) return true
+        const onlyArchetype = (e: RuleEntry) => (e.traits ?? []).includes('Archetype')
+        return !onlyArchetype(a) && !onlyArchetype(b) &&
+            (a.traits ?? []).some((t) => !SHARED_TRAITS.has(t.toLowerCase()) && b.traits?.includes(t))
+    }
+    // Cada familiar específico tem a sua Constructed e a sua Breath Weapon, com textos diferentes.
+    return a.type !== 'familiar-ability' && !GENERIC_TYPES.has(a.type)
+}
+
+const aonNumber = (e: RuleEntry) => Number(/-(\d+)$/.exec(e.aon.id ?? '')?.[1] ?? 0)
+/** Qual das duas fica: a de livro liberado, a Remaster, a que tem dados (golpe, CA, preço), a que o motor calcula, a mais nova. */
+function betterEdition(a: RuleEntry, b: RuleEntry, rules: MesaRules | null): RuleEntry {
+    const rank = (e: RuleEntry) => [
+        !rules || allowsBook(e, rules) ? 1 : 0, e.remaster ? 1 : 0,
+        e.item?.weapon || e.item?.armor || e.item?.shield ? 1 : 0, e.item?.price ? 1 : 0,
+        e.rules?.length ? 1 : 0, aonNumber(e),
+    ]
+    const [x, y] = [rank(a), rank(b)]
+    const i = x.findIndex((n, k) => n !== y[k])
+    return i >= 0 && y[i] > x[i] ? b : a
+}
+
+/**
+ * Uma entrada por regra: a AON tem um documento por livro e nem sempre liga as edições, e a mesma opção duas vezes na lista
+ * confunde e pode dar números diferentes. Conteúdo da mesa nunca some.
+ */
+export function oneEdition(entries: RuleEntry[], rules: MesaRules | null): RuleEntry[] {
+    const byName = new Map<string, RuleEntry[]>()
+    const dropped = new Set<RuleEntry>()
+    for (const e of entries) {
+        if (e.source.id === 'mesa') continue
+        const key = nameKey(e)
+        const kept = byName.get(key)
+        if (!kept) { byName.set(key, [e]); continue }
+        const at = kept.findIndex((k) => sameRule(k, e))
+        if (at < 0) { kept.push(e); continue }
+        const best = betterEdition(kept[at], e, rules)
+        dropped.add(best === e ? kept[at] : e)
+        kept[at] = best
+    }
+    return dropped.size ? entries.filter((e) => !dropped.has(e)) : entries
+}
+
+/** O seletor: Remaster, conteúdo da mesa e o legado sem sucessor Remaster de livro não vetado, uma entrada por regra. */
 export function pickerEditions(entries: RuleEntry[], rules: MesaRules | null, exceptions?: ReadonlySet<string>): RuleEntry[] {
     const replaced = new Set(legacyLinks(entries).map((row) => row.id))
-    // A AON não liga o legado ao sucessor em todo tipo (ways e inovações do Guns & Gears Remastered, eidolons e estudos
-    // híbridos do Impossible Magic, kits do Player Core): o Remaster homônimo do mesmo tipo também substitui.
-    // Só nas opções de classe com tipo próprio: "Weapon Expertise" de duas classes é a mesma palavra, não a mesma regra.
-    const byName = (e: RuleEntry) => (e.type && !GENERIC_TYPES.has(e.type) ? `${e.type}|${e.name.toLowerCase()}` : undefined)
-    const remastered = new Set(entries.filter((e) => e.remaster && e.source.id !== 'mesa').map(byName).filter(Boolean))
-    for (const e of entries) if (!e.remaster && remastered.has(byName(e))) replaced.add(e.id)
-    // Talento reimpresso que a AON não liga ao sucessor (Spell Mastery, Broken Promises pg. 76 e Player Core pg. 205): mesmo nome,
-    // mesmo nível e um traço de regra em comum (a classe). Talento de arquétipo fica: o homônimo dele é outra regra.
-    const shared = (e: RuleEntry) => (e.traits ?? []).filter((t) => !/^(common|uncommon|rare|unique|general|skill)$/i.test(t))
-    const feats = new Map(entries.filter((e) => e.type === 'feat' && e.remaster && e.source.id !== 'mesa').map((e) => [`${e.name.toLowerCase()}|${e.level}`, e]))
-    for (const e of entries) {
-        if (e.type !== 'feat' || e.remaster || e.source.id === 'mesa' || e.traits?.includes('Archetype')) continue
-        const next = feats.get(`${e.name.toLowerCase()}|${e.level}`)
-        if (next && shared(e).some((t) => shared(next).includes(t))) replaced.add(e.id)
-    }
-    // A mesma regra reimpressa em dois livros Remaster vira dois documentos na AON (Time e The Unseen Broker: Divine
-    // Mysteries e Dark Archive Remastered): fica o mais recente, de id maior.
-    const aonNumber = (e: RuleEntry) => Number(/-(\d+)$/.exec(e.aon.id ?? '')?.[1] ?? 0)
-    const newest = new Map<string, RuleEntry>()
-    const reprinted = new Set<string>()
-    for (const e of entries) {
-        const key = byName(e)
-        if (!e.remaster || e.source.id === 'mesa' || !key) continue
-        const kept = newest.get(key)
-        if (!kept) { newest.set(key, e); continue }
-        const [older, newer] = aonNumber(e) > aonNumber(kept) ? [kept, e] : [e, kept]
-        reprinted.add(older.id)
-        newest.set(key, newer)
-    }
-    return entries.filter((e) => !reprinted.has(e.id) && (e.remaster || e.source.id === 'mesa' ||
-        (!e.superseded && !replaced.has(e.id) && (exceptions?.has(e.id) || !rules || allowsLegacyBook(rules, e.source.id)))))
+    const offered = entries.filter((e) => e.remaster || e.source.id === 'mesa' ||
+        (!e.superseded && !replaced.has(e.id) && (exceptions?.has(e.id) || !rules || allowsLegacyBook(rules, e.source.id))))
+    return oneEdition(offered, rules)
 }
 
 /** Percorra só campos de referência. Chaves de instância, qualificadores, texto livre e histórico são do jogador. */

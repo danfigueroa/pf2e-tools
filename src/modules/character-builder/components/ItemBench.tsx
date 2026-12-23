@@ -18,7 +18,7 @@ import { signed, tint } from './uiTokens';
 import { Breakdown } from './Breakdown';
 import { Gem, ItemGlyph, Segmented, Stepper, StrokeIcon, TierPicker, type TierOption } from './equipUi';
 import {
-  canUse, formatBulk, handsText, itemDisplayName, itemLevel, itemTraits, formatGp, ICON_PATH, inUse, isInvestable, isRunic, itemKind, USE_LABEL, patchForUse, type ItemKind,
+  canUse, formatBulk, handsText, itemDisplayName, itemLevel, itemTraits, formatGp, materialChoice, ICON_PATH, inUse, isInvestable, isRunic, itemKind, USE_LABEL, patchForUse, type ItemKind,
 } from './equipmentModel';
 import { itemName, useItemNames } from './itemText';
 import { TraitBadge } from './TraitBadge';
@@ -92,6 +92,8 @@ export function ItemBench({ item, compiled, index, materials, mesaRules, contain
   const potencyKind: FundamentalKind = kind === 'armor' ? 'armorPotency' : 'potency';
   const potency = runes.potency ?? 0;
   const property = runes.property ?? [];
+  const savedMaterial = inv.material ? index.get(inv.material.id) : undefined;
+  const material = materialChoice(materials, savedMaterial);
   const slots = kind === 'shield' ? 0 : propertyRuneSlots(potency, inv.material?.id, index);
   const { gifts, activeEtched, activeGifts, used: usedSlots } = relicRuneCapacity(inv.relic, level, kind === 'weapon' || kind === 'armor' ? kind : undefined, slots, property);
   const propertyLines = item.runes.filter((r) => r.kind === 'property');
@@ -143,8 +145,8 @@ export function ItemBench({ item, compiled, index, materials, mesaRules, contain
         {entry && !entry.homebrew && (
           <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
             <Button size="small" variant="outlined" onClick={() => setReading(entry)}>{tr('Ler a descrição do item', 'Read the item description')}</Button>
-            {inv.material && materials.find((m) => m.id === inv.material!.id) && (
-              <Button size="small" variant="outlined" onClick={() => setReading(materials.find((m) => m.id === inv.material!.id)!)}>{tr('Ler o material', 'Read the material')}</Button>
+            {savedMaterial && (
+              <Button size="small" variant="outlined" onClick={() => setReading(material.options.find((m) => m.id === material.value)!)}>{tr('Ler o material', 'Read the material')}</Button>
             )}
           </Box>
         )}
@@ -244,11 +246,11 @@ export function ItemBench({ item, compiled, index, materials, mesaRules, contain
 
         {(kind === 'weapon' || kind === 'armor' || kind === 'shield') && (
           <Box sx={{ display: 'grid', gridTemplateColumns: kind === 'weapon' ? 'repeat(auto-fit, minmax(150px, 1fr))' : '1fr', gap: 1 }}>
-            <TextField select size="small" label={tr('Material', 'Material')} value={inv.material?.id ?? ''} disabled={!canEdit}
+            <TextField select size="small" label={tr('Material', 'Material')} value={material.value} disabled={!canEdit}
               onChange={(e) => patch({ material: e.target.value ? { id: e.target.value, grade: inv.material?.grade ?? 'standard' } : undefined })}
               helperText={inv.material ? tr('custo do material não somado', 'material cost not added') : undefined}>
               <MenuItem value="">{tr('Nenhum', 'None')}</MenuItem>
-              {materials.map((m) => <MenuItem key={m.id} value={m.id} sx={{ gap: 1 }}><ItemPortrait name={m.name} id={m.aon?.id} size={24} />{itemName(m.name, m.homebrew)}</MenuItem>)}
+              {material.options.map((m) => <MenuItem key={m.id} value={m.id} sx={{ gap: 1 }}><ItemPortrait name={m.name} id={m.aon?.id} size={24} />{itemName(m.name, m.homebrew)}</MenuItem>)}
             </TextField>
             {inv.material && (
               <TextField select size="small" label={tr('Grau', 'Grade')} value={inv.material.grade ?? 'standard'} disabled={!canEdit}

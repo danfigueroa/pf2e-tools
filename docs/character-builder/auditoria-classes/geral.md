@@ -42,4 +42,3 @@ Visto na auditoria e fora do Criador; o Criador exporta o dado certo, mas a Fich
 
 - Não calculados: Quick Study, Divine Font no 19º e 20º, Weapon Supremacy, runa da Blessed Armament, limite de magias conhecidas dos arquétipos de Witch e Wizard, armaduras de impulso na CA.
 - Old-Blood Vishkanya mostra opções com o endereço cru do Foundry.
-- Talento legado e o do Remaster, e arma reimpressa em outro livro, podem aparecer os dois no seletor.
