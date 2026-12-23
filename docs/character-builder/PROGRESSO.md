@@ -2,6 +2,13 @@
 
 O que está aberto: [O que falta](#o-que-falta-consolidado). As fases F0 a F10 estão em [PROGRESSO-FASES.md](PROGRESSO-FASES.md).
 
+## Vaga de arquétipo
+
+- `7625c5f7`: a vaga oferecia, sem a dedicação, todo talento de classe que algum arquétipo lista (Lunge, do Thlipit Contestant),
+  e parecia uma lista incompleta de talentos de Fighter. Agora pede a dedicação (Player Core pg. 215), e Basic e Advanced
+  Maneuver, e os das outras classes, dizem que talento abrem e até que nível. Veio do jogador do Brukuthur; as listas de
+  dentro foram comparadas com a AON e estão completas.
+
 ## Auditoria classe a classe
 
 Cada classe verificada do 1º ao 20º contra a AON, em todas as etapas; o que falha vira caso no `check-builder-cases` (`9cb96f3e`).
