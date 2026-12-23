@@ -648,6 +648,19 @@ export function effectiveParts(mods: ConditionModifiers, target: ModTarget): App
     return Array.from(worst.values())
 }
 
+/** Os mesmos modificadores sem as penalidades de um tipo nestes alvos. Sem nada a tirar, devolve o mesmo objeto. */
+export function withoutPenalties(mods: ConditionModifiers, type: ModType, targets: ModTarget[]): ConditionModifiers {
+    const dropped = (p: AppliedMod) => p.type === type && p.value < 0
+    const hit = targets.filter((t) => mods.parts[t].some(dropped))
+    if (hit.length === 0) return mods
+    const next = { ...mods, parts: { ...mods.parts }, total: { ...mods.total } }
+    for (const t of hit) {
+        next.parts[t] = mods.parts[t].filter((p) => !dropped(p))
+        next.total[t] = effectiveParts(next, t).reduce((sum, p) => sum + p.value, 0)
+    }
+    return next
+}
+
 /**
  * Modificador que vale para **todos** os alvos da lista — a interseção das
  * fontes. Usado nas armas, onde a ficha do Pathbuilder não diz se o ataque é

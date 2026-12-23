@@ -1,9 +1,9 @@
 import { useCallback, useMemo } from 'react'
 import type { BuildInfo } from '../../../pathbuilder/types'
 import type { ConditionModifiers } from '../conditions'
-import { actionsKeyFor, magusKeyFor } from '../charId'
+import { actionsKeyFor, charSlug, magusKeyFor } from '../charId'
 import { castTimeOf, isConfluxSpell, pairCast, prepayStrike, spellIncludesStrike, type CastResource, type CastTime } from '../spellCast'
-import { noteSureStrikeCast } from '../fortune'
+import { isSureStrike, noteSureStrikeCast, sureStrikeWarnings } from '../fortune'
 import { hasSpellstrike } from '../magus'
 import { useActions, type ActionsApi } from './useActions'
 import { useMagus } from './useMagus'
@@ -79,10 +79,12 @@ export function useSpellCast(build: BuildInfo, mods: ConditionModifiers, mythicP
 
     const cast = useCallback((input: CastInput): CastReport => {
         if (pairCast(input.name, input.via)) return { paired: true, spent: [], warnings: [] }
-        // Sure Strike conjurado agora vale para o próximo ataque com o chip de fortuna, sem cobrar de novo.
-        noteSureStrikeCast(input.name)
+        // Sure Strike conjurado agora vale para o próximo ataque do turno, com o chip já ligado e sem cobrar de novo.
+        const slug = charSlug(build)
         const spent: string[] = []
-        const warnings: string[] = []
+        // Antes de anotar: a conjuração de agora não é motivo de imunidade para ela mesma.
+        const warnings: string[] = isSureStrike(input.name) ? sureStrikeWarnings(slug, mods) : []
+        noteSureStrikeCast(slug, actions.stored.turn, input.name)
 
         const { resource } = input
         if (resource.kind === 'slot' || resource.kind === 'spontaneous') {
@@ -107,7 +109,7 @@ export function useSpellCast(build: BuildInfo, mods: ConditionModifiers, mythicP
             spent.push(tr('o Golpe da magia (role-o na aba de Combate, sem gastar ação)', 'the spell\'s Strike (roll it in the Combat tab, without spending an action)'))
         }
         return { paired: false, spent, warnings }
-    }, [actions, slots, mythicPoints, magus, build])
+    }, [actions, slots, mythicPoints, magus, build, mods])
 
     return useMemo(() => ({ cast }), [cast])
 }

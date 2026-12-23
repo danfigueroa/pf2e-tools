@@ -1,4 +1,4 @@
-import { Box, Chip, Typography } from '@mui/material'
+import { Alert, Box, Chip, Typography } from '@mui/material'
 import type { FortuneApi } from './useFortune'
 import { tr } from '../../../i18n'
 
@@ -44,10 +44,13 @@ export function FortuneChips({ fortune, blocked }: Props) {
                         ? (fortune.sureCast
                             ? tr('Rolar não cobra a magia de novo. ', 'Rolling doesn\'t charge the spell again. ')
                             : tr('Rolar conjura a magia (1 ação + o slot). ', 'Rolling casts the spell (1 action + the slot). '))
-                            + tr('Ignora penalidades de circunstância no ataque e o teste simples de alvo oculto ou escondido — tire-as do ajuste.', 'It ignores circumstance penalties to the attack and the flat check for a concealed or hidden target — take them out of the adjustment.')
+                            + tr('As penalidades de circunstância das condições já saíram do ataque (as do ajuste, tire à mão). Sem teste simples contra alvo oculto ou escondido.', 'Circumstance penalties from conditions are already out of the attack (take out any in the adjustment by hand). No flat check against a concealed or hidden target.')
                         : tr('Gasta o uso do dia ao rolar. Não soma com outro efeito de fortuna.', 'Spends the daily use when rolling. Doesn\'t stack with another fortune effect.')}
                 </Typography>
             )}
+            {!blocked && fortune.warnings.map((w) => (
+                <Alert key={w} severity="warning" sx={{ py: 0, mt: 0.5 }}>{w[0].toUpperCase() + w.slice(1)}.</Alert>
+            ))}
         </Box>
     )
 }

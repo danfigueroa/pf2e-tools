@@ -91,6 +91,7 @@ import { useRanger } from './components/useRanger'
 import { hasRangerFeatures, withRanger } from './ranger'
 import { hasQuickShieldBlock, reflexShieldBonus, withReflexShield } from './fighter'
 import { useCharacterShield } from './components/useShield'
+import { clearSureStrike } from './fortune'
 import { TITAN_SOURCE, withRage } from './rage'
 import { characterMaxHp, isMythicCharacter, MYTHIC_POINTS_MAX } from './helpers'
 import type { ConditionModifiers } from './conditions'
@@ -472,7 +473,7 @@ const SheetBody = ({ build: source, publication, onReset, onRestore, mapPanel, o
             <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 408px), 1fr))',
                 '& > .MuiCard-root': { mb: 1.5, borderRadius: 3 }, '&:has(> .MuiCard-root + .MuiCard-root)': { rowGap: 0 } }}>
                 {rage.spec && <RageBar build={build} rage={rage} conditions={conditions} />}
-                {isMythicCharacter(build) && <MythicPointsBar points={mythicPoints} onNewDay={uses.resetAll} dailyUsed={uses.count > 0} />}
+                {isMythicCharacter(build) && <MythicPointsBar points={mythicPoints} onNewDay={() => { uses.resetAll(); clearSureStrike(charSlug(build)) }} dailyUsed={uses.count > 0} />}
             </Box>
             {psyche.has && <PsycheBar psyche={psyche} />}
             {hasRangerFeatures(build) && <RangerBar build={build} ranger={ranger} mods={mods} />}

@@ -116,6 +116,7 @@ import { SpellstrikePanel } from './SpellstrikePanel'
 import { tr } from '../../../i18n'
 import { ExtraDiceField } from './ExtraDiceField'
 import { FortuneChips } from './FortuneChips'
+import { isSureStrike, sureStrikeMods, sureStrikeWarnings } from '../fortune'
 import { useFortune } from './useFortune'
 import { clearStratagem, peekStratagem, rollStratagem, useStratagemPending, withStratagemD20 } from '../stratagemPending'
 import type { DiceExpr } from '../../../dice/roll'
@@ -898,7 +899,16 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
     // como o Hunter's Aim: não fica lembrado de um Golpe para o outro.
     const [laughing, setLaughing] = useState(false)
     const laughingApplies = hasLaughingShadow(build) && !!mods.cascade && !strike.traits.ranged && opts.mode !== 'thrown'
-    const plan = planStrike(build, strike, withLaughingShadow(mods, build, laughing && laughingApplies), opts)
+    // Reação (Reactive Strike) não gasta ação — gasta a reação da rodada, e é fora do turno.
+    const [asReaction, setAsReaction] = useState(false)
+    // Devise a Stratagem: 1 ação à parte (paga antes do Golpe), ou livre com uma investigação sobre a criatura.
+    const devising = stratagemOn(build, opts.extrasOn)
+    // Sure Strike / Wish for Luck: fortuna no ataque. O estratagema de ataque também é fortuna — não somam.
+    const fortune = useFortune(build, mods, mythicPoints, 'attack', asReaction)
+    const fortuneBlocked = devising ? tr('O Golpe do estratagema já é fortuna: outro efeito de fortuna não soma.', 'The stratagem Strike is already fortune: another fortune effect doesn\'t stack.') : null
+    const strikeMods = withLaughingShadow(mods, build, laughing && laughingApplies)
+    // Só este Golpe ignora as penalidades de circunstância; o 2º do Flurry, não.
+    const plan = planStrike(build, strike, fortune.active?.id === 'sure-strike' && !fortuneBlocked ? sureStrikeMods(strikeMods) : strikeMods, opts)
     const { traits } = strike
 
     // Monge: Flurry of Blows, Ki Strike / Inner Upheaval, Stunning Blows, Perfect Strike e a postura do arqueiro.
@@ -913,7 +923,7 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
     const stunning = flurrying && hasStunningBlows(build) && opts.extrasOn[STUNNING_KEY] === true
     // O 2º Golpe do Flurry leva a penalidade de ataques múltiplos um degrau acima do 1º.
     const secondPlan = flurrying
-        ? planStrike(build, strike, withLaughingShadow(mods, build, laughing && laughingApplies), { ...opts, map: Math.min(2, opts.map + 1) as 0 | 1 | 2 })
+        ? planStrike(build, strike, strikeMods, { ...opts, map: Math.min(2, opts.map + 1) as 0 | 1 | 2 })
         : null
 
     // Spellstrike: só em Golpe corpo a corpo. A magia escolhida entra no mesmo
@@ -949,25 +959,19 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
     // Ações do turno: um Golpe custa 1 (2 com Hunter's Aim ou Spellstrike). Reação (Reactive
     // Strike) não gasta ação — gasta a reação da rodada.
     const actions = useActions(actionsKeyFor(build), mods)
-    const [asReaction, setAsReaction] = useState(false)
     const aiming = huntersAimApplies(build, strike, opts) && opts.extrasOn[HUNTERS_AIM_KEY] === true
     const deadlyAiming = deadlyAimApplies(build, strike, opts) && opts.extrasOn[DEADLY_AIM_KEY] === true
     const swinging = viciousSwingApplies(build, strike, opts) && opts.extrasOn[VICIOUS_SWING_KEY] === true
     const finishDice = finisherDice(build, strike, opts)
     const finishing = finishDice > 0 && opts.extrasOn[FINISHER_KEY] === true
     const impression = impressionOn(build, strike, opts.extrasOn)
-    // Devise a Stratagem: 1 ação à parte (paga antes do Golpe), ou livre com uma investigação sobre a criatura.
-    const devising = stratagemOn(build, opts.extrasOn)
-    // Sure Strike / Wish for Luck: fortuna no ataque. O estratagema de ataque também é fortuna — não somam.
-    const fortune = useFortune(build, mods, mythicPoints, 'attack')
-    const fortuneBlocked = devising ? tr('O Golpe do estratagema já é fortuna: outro efeito de fortuna não soma.', 'The stratagem Strike is already fortune: another fortune effect doesn\'t stack.') : null
     const deviseCost = devising ? stratagemCost(opts.extrasOn) : 0
     // O d20 do estratagema é rolado ANTES (e pago ali): o Golpe só o usa. Sem ele, o botão de rolar fica travado.
     const pendingStrat = useStratagemPending(who.slug, actions.stored.turn)
     const stratD20 = devising ? pendingStrat?.d20 ?? null : null
     // Para comparar: o ataque sem o estratagema (FOR/DES, sem Strategic Strike) — que rolaria um d20 novo.
     const plainAttack = devising
-        ? planStrike(build, strike, withLaughingShadow(mods, build, laughing && laughingApplies), { ...opts, extrasOn: { ...opts.extrasOn, [STRATAGEM_KEY]: false } }).attackTotal
+        ? planStrike(build, strike, strikeMods, { ...opts, extrasOn: { ...opts.extrasOn, [STRATAGEM_KEY]: false } }).attackTotal
         : null
     const actionCostNow = asReaction ? 0 : spellstriking || aiming || swinging ? 2 : 1
     // O Flurry e o Ki Strike são ações próprias (não são "Golpe ou Andar"): a ação extra do Acelerado não os paga.
@@ -1904,6 +1908,9 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
                     )}
                     {attackParts && <SituationalNotes mods={mods} />}
                     {attackParts && <FortuneChips fortune={fortune} />}
+                    {spell && isSureStrike(request.name) && sureStrikeWarnings(who.slug, mods).map((w) => (
+                        <Alert key={w} severity="warning" sx={{ py: 0 }}>{w[0].toUpperCase() + w.slice(1)}.</Alert>
+                    ))}
                     {(attackParts || extraTarget) && <RollAdjustments attack={adjust} damage={damageAdjust} valid={diceValid} dice={extraDice}
                         healing={extraTarget?.kind === 'healing'} onAttack={attackParts ? setAdjust : undefined} onDamage={extraTarget ? setDamageAdjust : undefined}
                         onDice={(expr, valid) => { setExtraDice(expr); setDiceValid(valid) }} />}

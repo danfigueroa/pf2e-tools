@@ -17,6 +17,8 @@ import { hasSpecial } from '../../pathbuilder/specials'
 import type { BuildInfo } from '../../pathbuilder/types'
 import type { TableRoll } from '../../dice/tableRoll'
 import { rollDie } from '../../dice/roll'
+import { withoutPenalties, type ConditionModifiers } from './conditions'
+import { mesaKey } from '../../services/mesa'
 import { slotKey, type SpellSlotsApi } from './components/useSpellSlots'
 import type { CastResource } from './spellCast'
 import { tr } from '../../i18n'
@@ -54,9 +56,10 @@ export const hasWishForLuck = (build: BuildInfo): boolean =>
     hasSpecial(build, WISH_FOR_LUCK)
 
 /** As fontes de fortuna que a ficha tem para esta rolagem. */
-export function fortuneSourcesFor(build: BuildInfo, ctx: FortuneContext): FortuneSource[] {
+export function fortuneSourcesFor(build: BuildInfo, ctx: FortuneContext, sureCast = false): FortuneSource[] {
     const out: FortuneSource[] = []
-    const sure = ctx === 'attack' ? sureStrikeName(build) : null
+    // Já conjurada, o chip aparece mesmo fora das listas da ficha (bastão, pergaminho).
+    const sure = ctx === 'attack' ? sureStrikeName(build) ?? (sureCast ? 'Sure Strike' : null) : null
     if (sure) {
         out.push({
             id: 'sure-strike',
@@ -123,22 +126,76 @@ export function sureStrikeResource(build: BuildInfo, slots: Pick<SpellSlotsApi, 
 
 // ── A conjuração recente do Sure Strike ────────────────────────────────────────
 //
-// Quem conjura pelo "Conjurar" (ou marca o slot na lista) e DEPOIS rola o Golpe com o chip não pode pagar duas
-// vezes. A conjuração deixa um crédito que o próximo ataque com o chip consome — como o "Golpe pago" das
-// atividades (`prepayStrike`). A magia vale até o fim do turno; o crédito, por 5 minutos (o app não conta o turno).
+// Quem conjura (pelo "Conjurar", pela lista ou pelo próprio chip) deixa um crédito: o próximo Golpe abre com o chip
+// ligado e não paga a magia de novo. Vale no turno em que foi conjurada (`actions.turn`, que a Iniciativa e o "Novo
+// turno" trocam) e, sem turno contado, por 10 minutos de relógio. Fica no aparelho, por personagem, para sobreviver a
+// recarregar a página. Usado o crédito, o registro continua: é dele que sai o aviso da imunidade.
 
-const CAST_TTL_MS = 5 * 60 * 1000
-const recentCasts: number[] = []
+const CAST_TTL_MS = 10 * 60 * 1000
+/** A imunidade são 10 minutos NO JOGO (100 rodadas): um combate inteiro, que na mesa leva horas. */
+const IMMUNE_NOTICE_MS = 4 * 60 * 60 * 1000
+
+interface SureStrikeCast {
+    at: number
+    turn: number
+    used: boolean
+}
+
+const castMemory = new Map<string, SureStrikeCast>()
+const castKey = (slug: string) => mesaKey(`pf2e:sure-strike:${slug}`)
+
+function readCast(slug: string): SureStrikeCast | null {
+    try {
+        const raw = JSON.parse(localStorage.getItem(castKey(slug)) ?? 'null') as Partial<SureStrikeCast> | null
+        if (raw && Number.isFinite(raw.at) && Number.isFinite(raw.turn)) return { at: raw.at!, turn: raw.turn!, used: !!raw.used }
+    } catch { /* sem storage: vale a memória */ }
+    return castMemory.get(slug) ?? null
+}
+
+function writeCast(slug: string, cast: SureStrikeCast): void {
+    castMemory.set(slug, cast)
+    try { localStorage.setItem(castKey(slug), JSON.stringify(cast)) } catch { /* cota cheia: vale a memória */ }
+}
+
+export const isSureStrike = (name: string): boolean => SURE_STRIKE_NAMES.includes(name.trim().toLowerCase())
 
 /** `useSpellCast` chama ao registrar uma conjuração nova de Sure Strike. */
-export function noteSureStrikeCast(name: string, now = Date.now()): void {
-    if (SURE_STRIKE_NAMES.includes(name.trim().toLowerCase())) recentCasts.push(now)
+export function noteSureStrikeCast(slug: string, turn: number, name: string, now = Date.now()): void {
+    if (isSureStrike(name)) writeCast(slug, { at: now, turn, used: false })
 }
 
-/** Consome a conjuração recente, se houver. `true` = já paga. */
-export function takeSureStrikeCast(now = Date.now()): boolean {
-    while (recentCasts.length && now - recentCasts[0] > CAST_TTL_MS) recentCasts.shift()
-    return recentCasts.shift() != null
+/** Conjurada neste turno e ainda não usada num ataque. */
+export function hasSureStrikeCast(slug: string, turn: number, now = Date.now()): boolean {
+    const c = readCast(slug)
+    return !!c && !c.used && c.turn === turn && now - c.at <= CAST_TTL_MS
 }
 
-export const hasSureStrikeCast = (now = Date.now()): boolean => recentCasts.some((t) => now - t <= CAST_TTL_MS)
+/** Gasta a conjuração no ataque, se houver. `true` = já paga. */
+export function takeSureStrikeCast(slug: string, turn: number, now = Date.now()): boolean {
+    if (!hasSureStrikeCast(slug, turn, now)) return false
+    writeCast(slug, { ...readCast(slug)!, used: true })
+    return true
+}
+
+/** Novo dia: a imunidade já passou. */
+export function clearSureStrike(slug: string): void {
+    castMemory.delete(slug)
+    try { localStorage.removeItem(castKey(slug)) } catch { /* sem storage */ }
+}
+
+/** Por que talvez não dê para conjurar Sure Strike agora. Só avisa: o app não sabe quanto tempo passou no jogo. */
+export function sureStrikeWarnings(slug: string, mods: Pick<ConditionModifiers, 'rage'>, now = Date.now()): string[] {
+    const out: string[] = []
+    if (mods.rage) out.push(tr('em Fúria não dá para conjurar Sure Strike (traço concentrar), salvo com algo que libere, como o Moment of Clarity', 'you can\'t cast Sure Strike while raging (concentrate trait), unless something allows it, like Moment of Clarity'))
+    const c = readCast(slug)
+    if (c && now - c.at <= IMMUNE_NOTICE_MS) {
+        const minutes = Math.max(1, Math.round((now - c.at) / 60000))
+        out.push(tr(`Sure Strike já conjurada há ${minutes} min de relógio: a imunidade dura 10 minutos no jogo, em geral o combate todo`, `Sure Strike was already cast ${minutes} min ago (real time): the immunity lasts 10 in-game minutes, usually the whole fight`))
+    }
+    return out
+}
+
+/** "The attack ignores circumstance penalties to the attack roll": as condições sem elas, só no ataque. */
+export function sureStrikeMods(mods: ConditionModifiers): ConditionModifiers {
+    return withoutPenalties(mods, 'circumstance', ['attackStr', 'attackDex', 'attackSpell'])
+}

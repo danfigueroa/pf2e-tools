@@ -60,7 +60,8 @@ ponto no mesmo clique). Tudo vai para o feed.
   fixo; inválido trava o rolar. No Golpe dobra no crítico; na magia, só no primeiro raio. Parcela demais junta as últimas
   (`fitParts`, teto 8) sem mudar o total.
 - **Fortuna** (`fortune.ts`, 2d20 fica o maior): Sure Strike (só ataque; rolar com ele CONJURA, salvo crédito de
-  `noteSureStrikeCast`) e Wish for Luck (1×/dia em `uses`; ataque, salvaguarda, perícia). Com fortuna o ✦ do Rewrite Fate
+  `noteSureStrikeCast`: por personagem, no aparelho, preso ao `actions.turn`; com crédito o chip abre ligado, menos no Golpe
+  de reação; `sureStrikeMods` tira as penalidades de circunstância só daquele ataque; Fúria e imunidade só avisam) e Wish for Luck (1×/dia em `uses`; ataque, salvaguarda, perícia). Com fortuna o ✦ do Rewrite Fate
   some. O d20 descartado vai em `check.discarded`; **as estatísticas só leem `check.d20`**.
 - Arma sem traços na AON: rola como corpo a corpo sem ágil, com aviso e seletor FOR/DES. Título do cartão = nome base.
 - **Magia**: dano de `scaleSpell` no rank conjurado (o mesmo da linha e do drawer), um chip por componente (alternativas: só

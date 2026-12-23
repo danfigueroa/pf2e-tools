@@ -17,7 +17,8 @@ import { actionSymbol, isMythicMagicCaster, MYTHIC_COLOR, signed, spellcasterSta
 import { castRankForSlot, damageAtRank } from '../heightening'
 import { fixedInnateRank } from '../innateSpells'
 import { getCachedSpell, prefetchSpellDescriptions, useDescriptionCacheVersion } from '../../../services/descriptions'
-import { legacyCharKey, slotsKeyFor, usesKeyFor } from '../charId'
+import { charSlug, legacyCharKey, slotsKeyFor, usesKeyFor } from '../charId'
+import { clearSureStrike } from '../fortune'
 import { useUses } from '../components/useUses'
 import { slotKey, useSpellSlots, type SpellSlotsApi } from '../components/useSpellSlots'
 import { SlotPips, SlotCount } from '../components/SlotPips'
@@ -125,7 +126,7 @@ const SpellsSectionView = ({ query, onQuery, build, onSelect, onRoll, mods, myth
                     <Button color="inherit" onClick={() => setConfirmNewDay(false)}>{tr('Cancelar', 'Cancel')}</Button>
                     <Button
                         variant="contained"
-                        onClick={() => { slots.resetAll(); uses.resetAll(); setConfirmNewDay(false) }}
+                        onClick={() => { slots.resetAll(); uses.resetAll(); clearSureStrike(charSlug(build)); setConfirmNewDay(false) }}
                     >
                         {tr('Novo dia', 'New day')}</Button>
                 </DialogActions>

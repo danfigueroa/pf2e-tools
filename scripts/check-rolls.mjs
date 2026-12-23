@@ -871,10 +871,26 @@ ok(table.sanitizeTableRoll(crowded) !== null && server.sanitizeRoll(crowded) !==
   const res = fortune.sureStrikeResource(loki, { usedOf: () => 0 }, sure)
   ok(res && res.kind === 'slot' && res.total === 1 && res.key.includes('Sure Strike'), 'Conjurar pelo chip gasta a cópia preparada do Sure Strike')
   eq(fortune.sureStrikeResource(loki, { usedOf: () => 1 }, sure), null, 'Sem cópia livre: nada a descontar (o app avisa)')
-  fortune.noteSureStrikeCast('Fireball')
-  ok(!fortune.takeSureStrikeCast(), 'Outra magia não deixa crédito de Sure Strike')
-  fortune.noteSureStrikeCast('Sure Strike')
-  ok(fortune.takeSureStrikeCast() && !fortune.takeSureStrikeCast(), 'A conjuração do Sure Strike paga UM ataque com o chip')
+  const t0 = 1_000_000, min = 60_000
+  fortune.noteSureStrikeCast('loki', 1, 'Fireball', t0)
+  ok(!fortune.takeSureStrikeCast('loki', 1, t0), 'Outra magia não deixa crédito de Sure Strike')
+  eq(fortune.sureStrikeWarnings('loki', {}, t0).length, 0, 'Sem conjuração nem Fúria: nenhum aviso de Sure Strike')
+  fortune.noteSureStrikeCast('loki', 1, 'Sure Strike', t0)
+  ok(!fortune.hasSureStrikeCast('ghan', 1, t0), 'A conjuração é de quem conjurou')
+  ok(!fortune.hasSureStrikeCast('loki', 2, t0), 'Turno novo: o Sure Strike não usado se perde')
+  ok(!fortune.hasSureStrikeCast('loki', 1, t0 + 11 * min), 'Sem turno contado, o Sure Strike vence pelo relógio')
+  ok(fortune.takeSureStrikeCast('loki', 1, t0) && !fortune.takeSureStrikeCast('loki', 1, t0), 'A conjuração do Sure Strike paga UM ataque com o chip')
+  eq(fortune.sureStrikeWarnings('loki', {}, t0 + 30 * min).length, 1, 'Conjurada no combate: avisa da imunidade')
+  eq(fortune.sureStrikeWarnings('loki', { rage: {} }, t0 + 30 * min).length, 2, 'Em Fúria, avisa também do traço concentrar')
+  fortune.clearSureStrike('loki')
+  eq(fortune.sureStrikeWarnings('loki', {}, t0 + 30 * min).length, 0, 'Novo dia: sem imunidade')
+  eq(fortune.fortuneSourcesFor(nat, 'attack', true).length, 1, 'Conjurada de bastão ou pergaminho: o chip aparece')
+  // Caído (circunstância −2) + Amedrontado 1 (estado −1): só o de circunstância sai do ataque.
+  const cleared = fortune.sureStrikeMods(proneFrightened)
+  eq(strikes.planStrike(party.ghan, ghanStrike, cleared, opts()).attackTotal, 22, 'Sure Strike ignora o Caído e mantém o Amedrontado')
+  eq(cleared.total.ac, proneFrightened.total.ac, 'A CA não muda com o Sure Strike')
+  eq(strikes.planStrike(party.ghan, ghanStrike, proneFrightened, opts()).attackTotal, 20, 'Os modificadores da ficha seguem intactos')
+  eq(fortune.sureStrikeMods(NO_MODIFIERS), NO_MODIFIERS, 'Sem penalidade de circunstância, nada muda')
 }
 
 // ── Devise a Stratagem: o d20 primeiro, a escolha depois ─────────────────────
