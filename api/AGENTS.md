@@ -216,7 +216,8 @@ histórico (`?diary=`) → `src/modules/session-diary/AGENTS.md`; rolagens e est
   depois de 30 s e devolve `remaining` (o cliente chama de novo, até 12 rodadas). Nome que a AON não resolve vai para
   `description_misses` por 24 h (falha de tradução/429 NÃO é miss).
 - **Mudou o payload (parse, `scaling`, heightening, bastão)? Suba a `CACHE_VERSION` (`src/services/descriptions.ts`) E
-  regere os estáticos.**
+  regere os estáticos.** Melhoria só no `spell-scaling.js` (mesmo formato) não pede versão nova: rode
+  `scripts/refresh-spell-scaling.mjs` (banco e pacotes, sem traduzir) e suba a `SCALING_REVISION` do cliente.
 
 ## Descrições do catálogo no banco (`description-store.js`)
 
@@ -281,5 +282,5 @@ histórico (`?diary=`) → `src/modules/session-diary/AGENTS.md`; rolagens e est
 - Número de monstro só sai para o mestre: encontro por `publicEncounter` (lista do que SAI, então campo novo nasce privado) e mapa por `publicMap` (PV em doze avos, `maskHp`). Encontro com combatente `hidden` é recusado na gravação: seria a cópia de um jogador apagando os números.
 - Rerrolagem usa a mesma rota com `reroll: true` (`reroll_combat_save`): uma por salvaguarda, recusada depois de aplicada, e o d20 também é do banco.
 - `roll-add` com alvo passa por `publishResolved` (`combat-auto.js`): o servidor confere CA, rola salvaguardas com `randomInt`, e `add_combat_roll` publica a rolagem com `verdict` e aplica o dano na MESMA transação. Conflito relê e refaz a conta com os mesmos d20. Tudo ou nada: o que pede decisão fica em "Conferir".
-- `verdict` vindo de fora é ignorado, salvo o do GM em rolagem sem `slug` (monstro). Ele nunca leva CA, CD nem bônus.
+- `verdict` vindo de fora é ignorado, salvo o do GM em rolagem sem `slug` (monstro). Ele nunca leva CA nem CD; `save` traz o d20 e o bônus da salvaguarda de cada alvo, inclusive monstro (decisão do usuário).
 - `combat-engine.gen.js` é gerado (`scripts/build-engine.mjs`): não edite à mão.

@@ -198,3 +198,24 @@ No Brave local com imagens do encontro da captura, os seis personagens e quatro 
 - 6caf2e89 — Cartões animados antecipam o custo e a fórmula por opção. A prévia da magia reúne ataque ou defesa, efeitos e gasto. Os ajustes manuais são compartilhados com o Golpe e ficam recolhidos.
 
 Conferido no Brave a 320 px e no desktop, temas claro e escuro e movimento reduzido. Testados os envios com zero, um, dois e três destinos. No teste com contas reais em arton-1515, conferidos o grau e os PV com um e dois alvos e a limpeza dos dados. Build, lint, check-combat, check-combat-sync, check-economy e check-rolls passaram.
+
+### Magias e habilidades de monstro pela Iniciativa
+
+- O cartão mostra o d20 da salvaguarda de cada personagem e os dados de dano. Antes só o resultado aparecia.
+- O texto de cada grau de sucesso define dano, condições, persistente e prazo. O Wind Strike rola o Golpe com 4d8 a mais e depois a salvaguarda da área. Antes o app só lia salvaguarda básica.
+- Condições entram sozinhas, vencem no turno certo e voltam no desfazer.
+- Magia sem dano aplica a condição (Dominate, Paralyze) ou mostra o que o alvo deve fazer (Command). Tangle Vine rola ataque contra a CA.
+
+Leitura conferida com as fichas da AON: 724 de 854 tabelas de grau e 1.508 de 3.557 habilidades em prosa. O resto são aflições, efeitos sem condição ou texto ambíguo, que ficam com o mestre.
+
+Conferido no Brave com Cloud Giant, Jah-Tohl, Bone Prophet, Arbiter, Goblin Pyro e Skeletal Mage.
+
+- O d20 e o bônus da salvaguarda do monstro aparecem no cartão, também quando o jogador conjura nele.
+- Magia elevada usa o efeito do círculo da ficha: Sleep de 4º derruba e dura 1 rodada ou 1 minuto, Tangle Vine de 4º dura 1 minuto. Phantasmal Killer, Massacre, Enervation, Divine Immolation, Divine Decree, Crisis of Faith e outras não somavam o dano da elevação; o conserto no `spell-scaling.js` vale também para a Ficha.
+- O sopro de dragão pergunta o modo (ácido ou gás, tipo de dano) e resolve cada um.
+- Volcanic Eruption somava ao dano os 50 pontos que quebram a rocha.
+- As magias já guardadas em português foram relidas com `refresh-spell-scaling.mjs`, sem nova tradução. Cada aparelho descarta uma vez as que tinham elevação não lida e as busca de novo.
+
+Commits: `98f6cdef` (dano elevado), `6ad57570` (Volcanic Eruption e Crisis of Faith), `e19bf50e` (renovação das magias guardadas), `6309fee0` (d20 e condições no cartão), `1ad07bcf` (Iniciativa).
+
+Pendente: a Force Rain de 3 ações continua com a elevação só em texto, e o Shield (Archetype) em português diverge do inglês e não foi renovado.
