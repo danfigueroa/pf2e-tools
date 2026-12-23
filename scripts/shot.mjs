@@ -69,7 +69,11 @@ try {
         const url = new URL(request.url)
         if (opt.build && url.searchParams.has('build')) {
             const real = await (await fetch(`http://localhost:${api}${url.pathname}${url.search}`)).json()
-            if (real.build) real.build.state = JSON.parse(readFileSync(opt.build, 'utf8'))
+            // Editável, para fotografar os botões: a gravação não sai daqui.
+            if (real.build) {
+                real.build.state = JSON.parse(readFileSync(opt.build, 'utf8'))
+                real.canEdit = true
+            }
             return json(requestId, JSON.stringify(real))
         }
         if (request.method !== 'GET' && url.pathname === '/api/state') return json(requestId, '{"ok":true}')
