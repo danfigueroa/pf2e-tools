@@ -18,6 +18,7 @@ import {
     useTheme,
 } from '@mui/material'
 import {
+    Casino,
     ExpandMore,
     ArrowDownward as DownIcon,
     ArrowUpward as UpIcon,
@@ -53,6 +54,8 @@ import { tr } from '../../../i18n'
 
 interface Props {
     monsterActions?: MonsterActions
+    /** Só monstro com Percepção conhecida: rola e já grava. */
+    onRollInitiative?: () => void
     view: CombatantView
     token?: string
     compact: boolean
@@ -85,7 +88,7 @@ interface Props {
 }
 
 export const CombatantCard = ({
-    monsterActions, view, token, compact, expanded, onExpand,
+    monsterActions, onRollInitiative, view, token, compact, expanded, onExpand,
     selected,
     onToggleSelect,
     onSetInitiative,
@@ -231,6 +234,7 @@ export const CombatantCard = ({
                             inputProps={{ 'aria-label': tr(`Selecionar ${combatant.name}`, `Select ${combatant.name}`) }}
                         />
 
+                        <Box sx={{ display: 'flex', alignItems: 'center' }}>
                         <TextField
                             title={tr('Editar iniciativa', 'Edit initiative')}
                             size="small"
@@ -247,6 +251,12 @@ export const CombatantCard = ({
                                 '& .MuiInputBase-input': { py: 0.4, textAlign: 'center', fontWeight: 700 },
                             }}
                         />
+                        {onRollInitiative && !folded && <IconButton size="small" onClick={onRollInitiative} sx={{ color: greenInk.main, p: 0.5 }}
+                            title={tr('Rolar iniciativa (Percepção)', 'Roll initiative (Perception)')}
+                            aria-label={tr(`Rolar iniciativa de ${combatant.name}`, `Roll initiative for ${combatant.name}`)}>
+                            <Casino sx={{ fontSize: 20 }} />
+                        </IconButton>}
+                        </Box>
 
                         <Box sx={{ gridArea: { xs: '1 / 3', sm: 'auto' }, ml: .5 }}>
                             <EncounterPortrait combatant={combatant} token={token} size={isPhone || folded ? 40 : 54} />

@@ -194,7 +194,7 @@ const CHECKING = tr('Conferindo o resultado…', 'Checking the result…')
 const VERDICT_MS = 6_000
 
 /** O cartão de uma rolagem, com a bandeja animada. */
-const RollCard = ({ roll, linked, onClose }: { roll: TableRoll; /** Saiu daqui com alvo escolhido. */ linked: boolean; onClose: () => void }) => {
+export const RollCard = ({ roll, linked, onClose }: { roll: TableRoll; /** Saiu daqui com alvo escolhido. */ linked: boolean; onClose: () => void }) => {
     const { verdict } = roll
     const targeted = (!!roll.targeting || !!roll.versus) && isSupabaseConfigured
     const [late, setLate] = useState(false)
@@ -275,7 +275,7 @@ const RollCard = ({ roll, linked, onClose }: { roll: TableRoll; /** Saiu daqui c
 
             {roll.damage && !(checking && (roll.check || saves)) && (
                 <>
-                    <DamageBlock damage={roll.damage} degree={degree} attack={!!roll.check} color={roll.color} compact={!!roll.check || !!shown} />
+                    <DamageBlock damage={roll.damage} degree={degree} attack={!!roll.check && verdict?.kind !== 'check'} color={roll.color} compact={!!roll.check || !!shown} />
                     {roll.damage.basic && !shown?.lines.every((l) => l.degree) && <Caption>{basicSaveLine(roll.damage.total)}</Caption>}
                 </>
             )}

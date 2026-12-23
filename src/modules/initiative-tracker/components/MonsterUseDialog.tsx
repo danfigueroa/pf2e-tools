@@ -16,7 +16,9 @@ import type { ConditionModifiers } from '../../character-viewer/conditions'
 import { componentLabel } from '../../character-viewer/heightening'
 import type { ScaledMonster } from '../../monster-scaler/types'
 import type { MonsterUse } from '../../monster-scaler/components/MonsterStatBlock'
-import { mapPenalty, strikeModifiers, strikeRiders, type GuideMode, type MonsterActions, type MonsterEffect, type StrikeExtra } from '../monsterAttack'
+import { guideDefault, mapPenalty, strikeModifiers, strikeRiders, type GuideMode, type MonsterActions, type MonsterEffect, type StrikeExtra } from '../monsterAttack'
+import { actionResult, buildCheck, checkStats, maneuverOf } from '../monsterChecks'
+import { GuideChoice } from './GuideChoice'
 import { effectSummary } from '../monsterOutcomes'
 import { damageTypeLabel, type DamageType } from '../defenses'
 import type { Cover } from '../resolution'
@@ -29,7 +31,7 @@ const SAVES: Array<[Save | '', string]> = [
 const signed = (n: number) => (n >= 0 ? `+${n}` : `−${-n}`)
 
 interface Props {
-    use: MonsterUse
+    use: Exclude<MonsterUse, { kind: 'check' }>
     monster: ScaledMonster
     mods?: Pick<ConditionModifiers, 'total'>
     actions: MonsterActions
@@ -65,7 +67,7 @@ export default function MonsterUseDialog({ use, monster, mods, actions, last, on
     const [variant, setVariant] = useState(0)
     const [saveKey, setSaveKey] = useState<Save | '' | null>(null)
     const [dcText, setDcText] = useState<string | null>(null)
-    const [guideMode, setGuideMode] = useState<GuideMode>(() => actions.guide?.keep === 'low' && actions.guide.will !== null && actions.guide.dc ? 'roll' : 'apply')
+    const [guideMode, setGuideMode] = useState<GuideMode>(() => guideDefault(actions.guide))
     const [others, setOthers] = useState(false)
     const [picked, setPicked] = useState(() => last.filter(id => actions.targets.some(t => t.id === id && t.foe)))
 
@@ -101,6 +103,19 @@ export default function MonsterUseDialog({ use, monster, mods, actions, last, on
         return effect?.save && effect.outcomes ? effect : null
     }, [use, monster])
 
+    // Grab, Knockdown e Push: o teste de Atletismo depois do acerto. A Improved é livre e já vem marcada; a outra custa uma ação.
+    const maneuvers = useMemo(() => use.kind !== 'strike' ? [] : strikeRiders(use.strike.damage?.riders).notes
+        .flatMap(n => n.replace(/^((?:improved )?push) or pull\b/i, '$1').split(/\s+or\s+/i)).flatMap(n => maneuverOf(n) ?? []), [use])
+    const [maneuverAt, setManeuverAt] = useState(() => maneuvers.findIndex(m => m.free))
+    const maneuver = useMemo((): MonsterEffect | null => {
+        const m = maneuvers[maneuverAt]
+        if (!m) return null
+        const athletics = checkStats(monster).find(s => s.id === 'athletics')!
+        const { outcomes, self, texts } = actionResult(m.action, monster, m.feet)
+        return { name: m.name, notes: [], outcomes, texts,
+            check: { stat: athletics.label, ...buildCheck(athletics, null, mods?.total[athletics.target] ?? 0), defense: m.action === 'trip' ? 'reflex' : 'fortitude', self } }
+    }, [maneuvers, maneuverAt, monster, mods])
+
     // Sem dano básico: a salvaguarda (sugerida pelo texto, o mestre troca) com o efeito de cada grau, ou só o anúncio.
     const suggested: MonsterEffect | null = use.kind === 'strike' || cast ? null
         : chosen ? monsterAbilityEffect(chosen, monster.level, monster.source.name, !!combo) : spell && !loading ? monsterSpellEffect(spell, text ?? null, english?.description, used, english?.heightenedEntries) : null
@@ -118,10 +133,11 @@ export default function MonsterUseDialog({ use, monster, mods, actions, last, on
     const run = (ids: string[]) => {
         if (!ready) return
         const mode = guide && guideMode
-        if (use.kind === 'strike') actions.attack(ids[0], use.strike, map, cover, undefined, rider && withRider ? { targets: ids, effect: rider, onHit: true } : undefined, mode)
+        if (use.kind === 'strike') actions.attack(ids[0], use.strike, map, cover, undefined,
+            [...(rider && withRider ? [rider] : []), ...(maneuver ? [maneuver] : [])].map(effect => ({ targets: ids, effect, onHit: true })), mode)
         else if (comboStrike && combo && ids.length) {
             const extra: StrikeExtra = { title, parts: combo.parts, hit: combo.hit, crit: combo.crit }
-            actions.attack(ids[0], comboStrike, map, cover, extra, effect?.save ? { targets: ids, effect, onHit: combo.saveOnHit } : undefined, mode)
+            actions.attack(ids[0], comboStrike, map, cover, extra, effect?.save ? [{ targets: ids, effect, onHit: combo.saveOnHit }] : [], mode)
         }
         else if (cast) actions.cast(ids, cast, mode)
         else actions.effect(ids, effect!, mode)
@@ -176,6 +192,8 @@ export default function MonsterUseDialog({ use, monster, mods, actions, last, on
                         options={[...combo.strikes.map((s, i): [number, string] => [i, s.name]), [combo.strikes.length, tr('Sem o Golpe', 'No Strike')]]} />}
                     {rider && <Choice label={tr(`Se acertar, ${rider.name}`, `On a hit, ${rider.name}`)} value={withRider ? 1 : 0} onChange={n => setWithRider(!!n)}
                         options={[[1, tr('Rolar junto', 'Roll with it')], [0, tr('Não rolar', 'Don\'t roll')]]} />}
+                    {maneuvers.length > 0 && <Choice label={tr('Se acertar, teste de Atletismo', 'On a hit, Athletics check')} value={maneuverAt} onChange={setManeuverAt}
+                        options={[...maneuvers.map((m, i): [number, string] => [i, `${m.name} (${m.free ? tr('livre', 'free') : tr('1 ação', '1 action')})`]), [-1, tr('Não rolar', 'Don\'t roll')]]} />}
                     {strike && <>
                         <Choice label={tr('Ataque', 'Attack')} value={map} onChange={setMap}
                             options={[0, 1, 2].map(n => [n, `${tr(`${n + 1}º`, ['1st', '2nd', '3rd'][n])}${n ? ` (−${-mapPenalty(strike, n)})` : ''}`])} />
@@ -209,13 +227,7 @@ export default function MonsterUseDialog({ use, monster, mods, actions, last, on
                         </Typography>}
                     </>}
 
-                    {guide && <Choice<GuideMode> vertical value={guideMode} onChange={setGuideMode}
-                        label={guide.keep === 'high' ? tr(`Guide the Timeline de ${guide.by}: 2d20, vale o maior`, `${guide.by}'s Guide the Timeline: 2d20, keep the higher`)
-                            : tr(`Guide the Timeline de ${guide.by}: 2d20, vale o menor, salvo Vontade${guide.dc ? ` CD ${guide.dc}` : ''}`, `${guide.by}'s Guide the Timeline: 2d20, keep the lower, unless Will${guide.dc ? ` DC ${guide.dc}` : ''}`)}
-                        options={guide.keep === 'high' ? [['apply', tr('Usar neste ataque', 'Use on this attack')], ['off', tr('Não usar (passou o prazo)', 'Don\'t use (time ran out)')]] : [
-                            ...(guide.will !== null && guide.dc ? [['roll', tr(`Rolar a Vontade (${signed(guide.will)})`, `Roll the Will save (${signed(guide.will)})`)] as [GuideMode, string]] : []),
-                            ['apply', tr('Falhou na Vontade', 'Failed the Will save')], ['resisted', tr('Passou na Vontade', 'Succeeded at the Will save')],
-                            ['off', tr('Não usar (passou o prazo)', 'Don\'t use (time ran out)')]]} />}
+                    {guide && <GuideChoice guide={guide} value={guideMode} onChange={setGuideMode} />}
 
                     <Stack spacing={0.75}>
                         <TargetGrid targets={targets} selected={single ? [] : picked} instant={single} chain={cast?.chain || area}

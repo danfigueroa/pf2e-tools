@@ -1,5 +1,5 @@
 import { damageUndo } from './damageUndo'
-import { attackDegree, autoResolve, autoResolveSave, basicSave, npcSaveBonus, type AutoResult, type SaveAnswer } from './autoApply'
+import { attackDegree, autoResolve, autoResolveSave, basicSave, npcSaveBonus, saveDegree, type AutoResult, type SaveAnswer } from './autoApply'
 import type { Degree } from './resolution'
 import { effectLabels, loosePersistent, outcomeOf, planConditions, resolveEffect, settleAfter, settleOutcomes } from './monsterEffects'
 import type { Outcome } from './monsterOutcomes'
@@ -18,7 +18,7 @@ import { forgetReview, rememberReview, reviewedRolls } from './reviewedRolls'
 import { pendingTwice } from '../../dice/twice'
 import { onFeedActivity, onRollArrival, postRoll, useTableRolls } from '../../services/rolls'
 import { useRole } from '../../services/auth'
-import { guideCheck, monsterAttack, monsterEffectRoll, monsterFeedRoll, monsterResultRoll, ATTACK_DEGREE, type DamageProposal, type GuideMode, type MonsterActions, type MonsterEffect, type MonsterLine } from './monsterAttack'
+import { guideCheck, monsterAttack, monsterCheckRoll, monsterEffectRoll, monsterFeedRoll, monsterResultRoll, ATTACK_DEGREE, type DamageProposal, type GuideMode, type MonsterActions, type MonsterEffect, type MonsterLine, type PlainCheck } from './monsterAttack'
 import { expandRays, flurryNeedsReview, reviewable } from './resolution'
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import {
@@ -35,6 +35,7 @@ import {
     Switch,
     Typography,
 } from '@mui/material'
+import { RollCard } from '../../components/RollFeed'
 import { EncounterSkin } from './components/EncounterArt'
 import { PlayerInitiative } from './components/PlayerInitiative'
 import { displayFont, gold, ink } from '../../theme'
@@ -741,12 +742,16 @@ const GmInitiative = () => {
         const { viewsById: byId, autoOn: on } = autoCtx.current
         const views = ids.flatMap(id => byId.get(id) ?? [])
         // O d20 do ataque sai antes, para o Guide the Timeline trocá-lo; `resolveEffect` usa o mesmo para o único alvo.
-        const guided = guide && mode && effect.attack !== undefined ? guideCheck({ d20: d20(), mod: effect.attack, total: 0, parts: [], mythic: false }, guide, mode) : null
+        const guided = guide && mode && (effect.check || effect.attack !== undefined) ? guideCheck({ d20: d20(), mod: effect.check?.mod ?? effect.attack!, total: 0, parts: [], mythic: false }, guide, mode) : null
         const { cards, entries, outcomes, check: rolled } = resolveEffect(effect, views, guided ? () => guided.check!.d20 : d20)
         const check = rolled && guided?.check?.discarded ? { ...rolled, discarded: guided.check.discarded } : rolled
         const posts = cards.map(c => ({ ...monsterEffectRoll(by, effect, c.lines, c.damage, check), ...(check && guided ? { note: guided.note, twiceFrom: guided.twiceFrom } : {}) }))
-        for (const post of posts) void postRoll(post)
+        if (effect.check?.secret) setSecretRoll(posts[0])
+        else for (const post of posts) void postRoll(post)
         const lines = cards.flatMap(c => c.lines)
+        // Falha crítica em Trip ou Shove: quem tentou cai.
+        const own = effect.check?.self?.[lines[0]?.degree ?? 'fail']
+        if (own) outcomes.push({ id: source, degree: lines[0].degree, outcome: own })
         const apply = async (again = true) => {
             const outcome = entries.length ? await applyTransactional(entries.map(e => ({ ...e, view: autoCtx.current.viewsById.get(e.view.combatant.id) ?? e.view })), posts[0].id) : 'empty'
             if (outcome === 'conflict') {
@@ -759,13 +764,43 @@ const GmInitiative = () => {
         }
         applyEffectRef.current = apply
         const text = [`${by} · ${effect.name}`, lines.map(l => !effect.save && !check ? l.name : [
-            `${l.name}: ${l.degree ? (check ? ATTACK_DEGREE[l.degree] : OUTCOME_LABELS[l.degree].toLowerCase()) : check ? tr('confira a CA', 'check the AC') : tr('role a salvaguarda à mão', 'roll the save by hand')}`,
+            `${l.name}: ${l.degree ? (check && !effect.check ? ATTACK_DEGREE[l.degree] : OUTCOME_LABELS[l.degree].toLowerCase()) : effect.check ? tr('confira a CD', 'check the DC') : check ? tr('confira a CA', 'check the AC') : tr('role a salvaguarda à mão', 'roll the save by hand')}`,
             l.damage ? `−${l.damage}` : '', ...(l.effects ?? [])].filter(Boolean).join(' ')).join(', ')].filter(Boolean).join(' → ')
             + (effect.manual ? tr(' · aplique o resto do dano à mão', ' · apply the remaining damage by hand') : '')
         const pending = entries.length > 0 || outcomes.some(o => o.outcome?.conditions.length || o.outcome?.persistent)
         setToast({ text, ...(pending && !on ? { label: tr('Aplicar', 'Apply'), action: () => void apply() } : {}) })
         if (pending && on) await apply()
     }
+    /** Teste sem alvo: a mesa vê o d20 (ou só o mestre, se for secreto) e a iniciativa já entra na ordem. */
+    const rollCheck = (view: CombatantView, plain: PlainCheck, guide?: MonsterActions['guide'], mode?: GuideMode) => {
+        const { id, name, initiative } = view.combatant
+        const die = d20()
+        const first = { d20: die, mod: plain.mod, total: die + plain.mod, parts: plain.parts, mythic: false }
+        const guided: Pick<TableRoll, 'check' | 'note' | 'twiceFrom'> = guide && mode ? guideCheck(first, guide, mode) : { check: first }
+        const check = guided.check!
+        const bonus = plain.save ? npcSaveBonus(view, plain.save) : null
+        // O grau conta com as características da criatura (sucesso vira crítico); o ajuste do mestre entra pela CD.
+        const { roll, degree } = monsterCheckRoll(name, plain, check, plain.save && bonus !== null
+            ? n => saveDegree(view, plain.save!, plain.dc! - (plain.mod - bonus), n) : undefined)
+        const post = { ...roll, ...guided, ...(guided.note && roll.note ? { note: `${roll.note} · ${guided.note}` } : {}) }
+        if (plain.secret) setSecretRoll(post)
+        else void postRoll(post)
+        if (plain.initiative) dispatch({ type: 'setInitiative', id, value: check.total })
+        setToast({ text: `${name} · ${plain.title}: ${check.total}${degree ? ` · ${OUTCOME_LABELS[degree].toLowerCase()}` : ''}`,
+            ...(plain.initiative ? { label: tr('Desfazer', 'Undo'), action: () => dispatch({ type: 'setInitiative', id, value: initiative }) } : {}) })
+    }
+    const [secretRoll, setSecretRoll] = useState<TableRoll | null>(null)
+    const perceptionOf = (view: CombatantView): PlainCheck | null => {
+        const base = view.combatant.kind === 'npc' ? view.combatant.perception : undefined
+        if (base === undefined) return null
+        const change = view.mods.total.perception
+        const stat = tr('Percepção', 'Perception')
+        return { stat, title: tr('Iniciativa', 'Initiative'), initiative: true, mod: base + change,
+            parts: [{ label: stat, value: base }, ...(change ? [{ label: tr('Condições', 'Conditions'), value: change }] : [])] }
+    }
+    // Quem está em 0 ainda não rolou; companheiro de personagem age com o dono, e o mestre digitou o resto.
+    const unrolled = isGm ? views.filter(v => v.combatant.kind === 'npc' && !v.combatant.companionOf && !v.combatant.defeated
+        && v.combatant.initiative === 0 && perceptionOf(v)) : []
     const applyEffectRef = useRef<(() => Promise<void>) | null>(null)
 
     // Bloqueio com Escudo esperando o dono da ficha (o mestre pode assumir pela revisão).
@@ -1025,6 +1060,8 @@ const GmInitiative = () => {
                     const first = activeOrder(state)[0]
                     if (first?.kind === 'pc') party.startTurn(first.slug)
                 }}
+                unrolled={unrolled.length}
+                onRollInitiative={() => { for (const view of unrolled) rollCheck(view, perceptionOf(view)!) }}
                 onNext={handleNext}
                 onPrev={() => dispatch({ type: 'prevTurn' })}
                 onSort={() => dispatch({ type: 'sortByInitiative' })}
@@ -1087,7 +1124,10 @@ const GmInitiative = () => {
                         return <CombatantCard
                             key={view.combatant.id}
                             view={view}
-                            monsterActions={isGm && state.combatId && state.activeId && view.combatant.kind === 'npc' ? {
+                            onRollInitiative={isGm && perceptionOf(view) ? () => rollCheck(view, perceptionOf(view)!) : undefined}
+                            monsterActions={isGm && view.combatant.kind === 'npc' ? {
+                                started: !!state.combatId && !!state.activeId,
+                                check: (check, mode) => rollCheck(view, check, guide, mode),
                                 targets: views.filter(v => v.combatant.id !== view.combatant.id && !v.combatant.defeated && (v.current > 0 || v.combatant.kind === 'pc'))
                                     .map(({ combatant: c }) => {
                                         const fit = sanitizeFit(tokenFits?.[c.id] ?? (c.kind === 'npc' ? c.tokenFit : null))
@@ -1097,7 +1137,7 @@ const GmInitiative = () => {
                                         }
                                     }),
                                 guide,
-                                attack: (id, strike, map, cover, extra, follow, mode) => {
+                                attack: (id, strike, map, cover, extra, follows, mode) => {
                                     const attack = monsterAttack(state.combatId!, view.combatant.name, id, strike, map, { mods: view.mods, cover, extra })
                                     if (!attack) {
                                         setToast({ text: tr('Fórmula não reconhecida. Use dano manual.', 'Unknown formula. Use manual damage.') })
@@ -1105,14 +1145,16 @@ const GmInitiative = () => {
                                     }
                                     void (async () => {
                                         const degree = await rollMonster({ ...attack, ...(guide && mode ? guideCheck(attack.check!, guide, mode) : {}), source: view.combatant.id })
-                                        if (!follow) return
+                                        for (const follow of follows ?? []) {
                                         if (follow.onHit && degree !== 'success' && degree !== 'critSuccess') {
                                             // Sem o grau (alvo oculto, CA desconhecida) o mestre decide se acertou.
-                                            if (!degree) setToast({ text: tr(`Se acertar, use ${follow.effect.name} para a salvaguarda.`, `On a hit, use ${follow.effect.name} for the save.`) })
-                                            return
+                                            if (!degree) setToast({ text: follow.effect.check ? tr(`Se acertar, role ${follow.effect.name} pela perícia Atletismo da ficha.`, `On a hit, roll ${follow.effect.name} with the Athletics skill on the sheet.`)
+                                                : tr(`Se acertar, use ${follow.effect.name} para a salvaguarda.`, `On a hit, use ${follow.effect.name} for the save.`) })
+                                            continue
                                         }
                                         const { withCastModifiers } = await import('./monsterCast')
                                         await rollEffect(view.combatant.name, view.combatant.id, follow.targets, withCastModifiers(follow.effect, view.mods))
+                                        }
                                     })()
                                 },
                                 cast: (ids, cast, mode) => {
@@ -1182,6 +1224,12 @@ const GmInitiative = () => {
                     onClear={() => setSelected(new Set())}
                 />
             )}
+
+            {secretRoll && <Dialog open onClose={() => setSecretRoll(null)} aria-label={tr('Rolagem secreta', 'Secret roll')}
+                slotProps={{ paper: { sx: { m: 1.5, bgcolor: 'transparent', backgroundImage: 'none', boxShadow: 'none' } } }}>
+                <RollCard key={secretRoll.id} roll={{ ...secretRoll, sub: [tr('Só você vê', 'Only you see this'), secretRoll.sub].filter(Boolean).join(' · ') }}
+                    linked={false} onClose={() => setSecretRoll(null)} />
+            </Dialog>}
 
             <AfflictionDialog
                 open={afflictionsView !== null && afflictionsView !== undefined}

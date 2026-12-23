@@ -10,7 +10,7 @@ import type { ConditionModifiers } from '../character-viewer/conditions'
 import type { MonsterCast } from './monsterCast'
 import { OUTCOME_LABELS } from './damage'
 import { HP_COLOR } from '../../theme'
-import type { Verdict, VerdictLine } from '../../dice/verdict'
+import { defenseName, type Defense, type Verdict, type VerdictLine } from '../../dice/verdict'
 import { doublePersistent, type AbilityStrike, type Outcome, type Outcomes } from './monsterOutcomes'
 
 export type DamageProposal = Pick<TableRoll, 'id' | 'by' | 'title' | 'sub' | 'damage' | 'check' | 'targeting' | 'note' | 'twiceFrom'>
@@ -35,13 +35,20 @@ export interface MonsterEffect {
     outcomes?: Outcomes
     /** Ataque mágico sem dano (Tangle Vine): o d20 contra a CA no lugar da salvaguarda. */
     attack?: number
-    /** O texto público de cada grau de uma MAGIA, para quem foi pego saber o que acontece. */
+    /** Teste de perícia contra a CD do alvo (Grapple, Demoralize), no lugar da salvaguarda. */
+    check?: MonsterCheck & { defense: Defense; /** O que o grau faz em quem rolou. */ self?: Partial<Record<Degree, Outcome>> }
+    /** O texto público de cada grau de uma MAGIA ou ação de perícia, para quem foi pego saber o que acontece. */
     texts?: Partial<Record<Degree, string>>
     /** O que a elevação muda, para ler junto de `texts`. */
     raised?: string
     /** O texto tem dano que o app não leu: o mestre aplica à mão. */
     manual?: true
 }
+/** Um d20 da ficha com a conta aberta. `sub`: "2º ataque". */
+export interface MonsterCheck { stat: string; mod: number; parts: { label: string; value: number }[]; sub?: string; /** Só o mestre vê. */ secret?: true }
+/** Teste sem alvo: iniciativa, Recall Knowledge, salvaguarda pedida pela mesa. `dc`: só o mestre vê; a mesa lê o grau. */
+export interface PlainCheck extends MonsterCheck { title: string; initiative?: true; dc?: number; save?: Defense3 }
+
 type Defense3 = 'fortitude' | 'reflex' | 'will'
 
 /** A salvaguarda que vem com o Golpe. `onHit`: só se ele acertar. */
@@ -50,18 +57,24 @@ export interface StrikeFollow { targets: string[]; effect: MonsterEffect; onHit:
 export interface MonsterActions {
     /** `foe`: do lado oposto ao deste monstro. */
     targets: { id: string; name: string; token?: string; fit?: import('../battle-map/tokenFit').TokenFit; foe: boolean }[]
-    attack: (target: string, strike: ScaledStrike, map: number, cover: Cover, extra?: StrikeExtra, follow?: StrikeFollow, guide?: GuideMode) => void
+    attack: (target: string, strike: ScaledStrike, map: number, cover: Cover, extra?: StrikeExtra, follow?: StrikeFollow[], guide?: GuideMode) => void
     cast: (targets: string[], cast: MonsterCast, guide?: GuideMode) => void
     /** Sem alvos (ou sem salvaguarda), a mesa só lê que o monstro usou. */
     effect: (targets: string[], effect: MonsterEffect, guide?: GuideMode) => void
-    /** Guide the Timeline de um jogador à espera do próximo ataque deste combatente. `will`: o bônus de Vontade, se o app sabe. */
+    check: (check: PlainCheck, guide?: GuideMode) => void
+    /** O combate já começou: antes disso só há testes e iniciativa. */
+    started: boolean
+    /** Guide the Timeline de um jogador à espera do próximo ataque ou perícia deste combatente. `will`: o bônus de Vontade, se o app sabe. */
     guide?: PendingTwice & { will: number | null }
 }
 
 /** O que o mestre decide do Guide the Timeline: o app rola a Vontade, ela já falhou, já passou, ou o prazo venceu. */
 export type GuideMode = 'roll' | 'apply' | 'resisted' | 'off'
 
-/** O efeito no d20 do ataque. A Vontade do inimigo sai aqui (Player Core pg. 401: 20 e 1 naturais mudam um grau). */
+/** O que já vem marcado: rolar a Vontade, quando o app sabe o bônus e a CD. */
+export const guideDefault = (guide: MonsterActions['guide']): GuideMode => guide?.keep === 'low' && guide.will !== null && guide.dc ? 'roll' : 'apply'
+
+/** O efeito no d20 do ataque ou da perícia. A Vontade do inimigo sai aqui (Player Core pg. 401: 20 e 1 naturais mudam um grau). */
 export function guideCheck(check: NonNullable<TableRoll['check']>, guide: NonNullable<MonsterActions['guide']>, mode: GuideMode,
     die = () => 1 + Math.floor(Math.random() * 20)): Pick<TableRoll, 'check' | 'note' | 'twiceFrom'> {
     if (mode === 'off') return { check }
@@ -198,7 +211,7 @@ const resultText = (attack: boolean, lines: readonly MonsterLine[]) => lines.map
 const isMiss = (degree?: Degree) => degree === 'fail' || degree === 'critFail'
 
 const SAVE_NAME: Record<Defense3, string> = { fortitude: 'Fortitude', reflex: tr('Reflexos', 'Reflex'), will: tr('Vontade', 'Will') }
-const verdictOf = (kind: Verdict['kind'], lines: readonly MonsterLine[], against?: Defense3): Verdict => ({
+const verdictOf = (kind: Verdict['kind'], lines: readonly MonsterLine[], against?: Defense): Verdict => ({
     kind, lines: lines.map(l => ({ name: l.name.slice(0, 120), ...(l.degree ? { degree: l.degree } : {}), ...(l.damage === undefined ? {} : { damage: l.damage }),
         // Área com gente demais: o cartão tem teto de tamanho, e sem o grau ele não serve.
         ...(lines.length > 20 ? {} : { ...(l.save ? { save: l.save } : {}), ...(l.effects?.length ? { effects: l.effects } : {}) }) })),
@@ -240,19 +253,32 @@ export function monsterFeedRoll(proposal: DamageProposal, lines: readonly Monste
 /** Magia ou habilidade: quem passou, quem falhou, o dano e as condições de cada um, ou só o anúncio do uso. O texto não vai (é do mestre). */
 export function monsterEffectRoll(by: string, effect: MonsterEffect, lines: readonly MonsterLine[], damage?: Pick<NonNullable<TableRoll['damage']>, 'total' | 'parts'>,
     check?: TableRoll['check']): TableRoll {
-    const { save, texts, raised } = effect
+    const { save, texts, raised, check: skill } = effect
     // Só dos graus que saíram; "não é afetado" não precisa de explicação.
     const said = (['critFail', 'fail', 'success', 'critSuccess'] as const).filter(d => texts?.[d] && lines.some(l => l.degree === d)
         && !/^[^.]{0,30}\b(?:unaffected|não (?:é|será) afetad[oa])[^.]*\.?$/i.test(texts[d]!))
-    const desc = said.map(d => `${check ? ATTACK_DEGREE[d].replace(/^./, c => c.toUpperCase()) : OUTCOME_LABELS[d]}: ${texts![d]}`).join('\n').slice(0, raised ? 450 : 700) + (said.length && raised ? `\n${raised.slice(0, 249)}` : '')
+    const desc = said.map(d => `${check && !skill ? ATTACK_DEGREE[d].replace(/^./, c => c.toUpperCase()) : OUTCOME_LABELS[d]}: ${texts![d]}`).join('\n').slice(0, raised ? 450 : 700) + (said.length && raised ? `\n${raised.slice(0, 249)}` : '')
     return {
         id: crypto.randomUUID(), at: Date.now(), by: by.slice(0, 40), color: HP_COLOR, title: effect.name.slice(0, 60),
         use: { text: save && lines.length ? tr(`Salvaguarda: ${SAVE_NAME[save.key]}`, `Save: ${SAVE_NAME[save.key]}`)
             : lines.length ? `→ ${lines.map(l => l.name).join(', ')}`.slice(0, 120) : tr('usou', 'used'), ...(desc ? { desc } : {}) },
-        ...(check ? { check, verdict: verdictOf('attack', lines) } : {}),
+        ...(skill ? { sub: [skill.stat, defenseName(skill.defense), skill.sub].filter(Boolean).join(' · ').slice(0, 120) } : {}),
+        ...(check ? { check, verdict: skill ? verdictOf('check', lines, skill.defense) : verdictOf('attack', lines) } : {}),
         ...(save && lines.length ? { verdict: verdictOf('save', lines, save.key) } : {}),
         ...(damage ? { damage: { total: damage.total, parts: damage.parts.map(feedPart) } } : {}),
     }
+}
+
+/** Teste sem alvo: o dado, a conta e, com CD, o grau. */
+export function monsterCheckRoll(by: string, { title, stat, sub, dc, save }: PlainCheck, check: NonNullable<TableRoll['check']>,
+    gradeSave?: (d20: number) => Degree | null): { roll: TableRoll; degree: Degree | null } {
+    const degree = dc === undefined ? null : save && gradeSave ? gradeSave(check.d20) : degreeOfSuccess(check.d20, check.total, dc)
+    const roll: TableRoll = {
+        id: crypto.randomUUID(), at: Date.now(), by: by.slice(0, 40), color: HP_COLOR, title: title.slice(0, 60), check,
+        ...(title === stat && !sub ? {} : { sub: [title === stat ? '' : stat, sub].filter(Boolean).join(' · ').slice(0, 120) }),
+        ...(degree ? { note: OUTCOME_LABELS[degree] } : {}),
+    }
+    return { roll, degree }
 }
 
 /** O desfecho que só se soube depois (salvaguardas, bloqueio, revisão do mestre): um cartão curto, sem dados. */

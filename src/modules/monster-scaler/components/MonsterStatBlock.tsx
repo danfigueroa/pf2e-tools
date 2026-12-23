@@ -18,6 +18,7 @@ import { formatSpellEntry, groupLabel } from '../spellcasting'
 import { splitConditions, traitTerm } from '../ruleTerms'
 import { RuleTip } from './RuleTip'
 import type { ScaledAbility, ScaledMonster, ScaledSpellBlock, ScaledSpellGroup, ScaledStrike } from '../types'
+import { Fragment } from 'react'
 import { tr } from '../../../i18n'
 import { LightTheme } from '../../../components/LightTheme'
 
@@ -72,6 +73,8 @@ export type MonsterUse =
     | { kind: 'strike'; strike: ScaledStrike }
     | { kind: 'spell'; block: ScaledSpellBlock; group: ScaledSpellGroup; name: string }
     | { kind: 'ability'; ability: ScaledAbility }
+    /** `name`: 'perception', 'fortitude'… ou a perícia em minúsculas; vazio = uma que a ficha não lista. */
+    | { kind: 'check'; name: string; action?: string }
 
 /** `can` decide o que vira botão; sem `use` (Escalar Monstro, exportação) a ficha é só leitura. */
 export interface MonsterUses { can: (use: MonsterUse) => boolean; run: (use: MonsterUse) => void }
@@ -166,7 +169,7 @@ export function MonsterStatBlock({ monster, use }: Props) {
                 )}
 
                 <Typography variant="body2">
-                    <Label>{LABELS.perception}</Label> {mod(monster.perception)}
+                    <Usable use={use} item={{ kind: 'check', name: 'perception' }}><Label>{LABELS.perception}</Label> {mod(monster.perception)}</Usable>
                     {statblock?.sensesRaw ? `; ${statblock.sensesRaw}` : ''}
                 </Typography>
 
@@ -176,10 +179,16 @@ export function MonsterStatBlock({ monster, use }: Props) {
                     </Typography>
                 )}
 
-                {skills.length > 0 && (
+                {(skills.length > 0 || use) && (
                     <Typography variant="body2">
                         <Label>{LABELS.skills}</Label>{' '}
-                        {skills.map(([name, value]) => `${capitalize(name)} ${mod(value)}`).join(', ')}
+                        {skills.map(([name, value], i) => (
+                            <Fragment key={name}>
+                                {i > 0 && ', '}
+                                <Usable use={use} item={{ kind: 'check', name: name.toLowerCase() }}>{capitalize(name)} {mod(value)}</Usable>
+                            </Fragment>
+                        ))}
+                        {use && <>{skills.length > 0 && ', '}<Usable use={use} item={{ kind: 'check', name: '' }}>{tr('Outra…', 'Other…')}</Usable></>}
                     </Typography>
                 )}
 
@@ -200,8 +209,9 @@ export function MonsterStatBlock({ monster, use }: Props) {
                 <Rule />
 
                 <Typography variant="body2">
-                    <Label>{LABELS.ac}</Label> {monster.ac}; <Label>{LABELS.fort}</Label> {mod(monster.saves.fort)},{' '}
-                    <Label>{LABELS.ref}</Label> {mod(monster.saves.ref)}, <Label>{LABELS.will}</Label> {mod(monster.saves.will)}
+                    <Label>{LABELS.ac}</Label> {monster.ac}; <Usable use={use} item={{ kind: 'check', name: 'fortitude' }}><Label>{LABELS.fort}</Label> {mod(monster.saves.fort)}</Usable>,{' '}
+                    <Usable use={use} item={{ kind: 'check', name: 'reflex' }}><Label>{LABELS.ref}</Label> {mod(monster.saves.ref)}</Usable>,{' '}
+                    <Usable use={use} item={{ kind: 'check', name: 'will' }}><Label>{LABELS.will}</Label> {mod(monster.saves.will)}</Usable>
                 </Typography>
                 <Typography variant="body2">
                     <Label>{LABELS.hp}</Label> {monster.hp}

@@ -14,6 +14,7 @@
 // AON, pela mesma razão que `pcFromBuild` não guarda o `BuildInfo` inteiro. O
 // componente só existe enquanto aberto, e reabrir bate no cache — instantâneo.
 
+import { abilityCheckAction } from '../monsterChecks'
 import { rollableStrike, usableAbility, type MonsterActions } from '../monsterAttack'
 import type { ConditionModifiers } from '../../character-viewer/conditions'
 import { lazy, Suspense, useEffect, useState } from 'react'
@@ -28,6 +29,7 @@ import type { NpcCombatant } from '../types'
 import { tr } from '../../../i18n'
 
 // O leitor de magias (elevação, ações variáveis) só desce quando o mestre clica em algo da ficha.
+const MonsterCheckDialog = lazy(() => import('./MonsterCheckDialog'))
 const MonsterUseDialog = lazy(() => import('./MonsterUseDialog'))
 
 interface Props {
@@ -91,21 +93,30 @@ export function CombatantSheet({ npc, aonName, modified, mods, actions }: Props)
     }
 
     const uses: MonsterUses | undefined = actions && {
-        can: (u) => u.kind === 'strike' ? rollableStrike(u.strike)
+        // Antes de iniciar o combate não há alvo: só os testes, que servem à iniciativa.
+        can: (u) => u.kind === 'check' ? true : !actions?.started ? false : u.kind === 'strike' ? rollableStrike(u.strike)
             : u.kind === 'spell' ? u.block.kind !== 'ritual' && u.group.kind !== 'constant'
                 : usableAbility(u.ability),
-        run: (use) => setUsing((prev) => ({ use, n: (prev?.n ?? 0) + 1 })),
+        run: (picked) => {
+            const action = picked.kind === 'ability' ? abilityCheckAction(picked.ability.name) : null
+            const use: MonsterUse = action ? { kind: 'check', name: 'athletics', action } : picked
+            setUsing((prev) => ({ use, n: (prev?.n ?? 0) + 1 }))
+        },
     }
     return (
         <Box sx={{ mt: 1 }}>
             {uses && (
                 <Typography variant="body2" sx={{ py: 1, color: ink.secondary }}>
-                    {tr('Clique num golpe, magia ou habilidade da ficha para usar em alguém.', 'Click a strike, spell or ability on the sheet to use it on someone.')}
+                    {actions?.started ? tr('Clique num golpe, magia, habilidade, perícia ou salvaguarda da ficha para rolar.', 'Click a strike, spell, ability, skill or save on the sheet to roll it.')
+                        : tr('Clique na Percepção ou numa perícia para rolar a iniciativa. Golpes e magias, depois de iniciar o combate.', 'Click Perception or a skill to roll initiative. Strikes and spells work once combat starts.')}
                 </Typography>
             )}
             {actions && using && <Suspense fallback={null}>
-                <MonsterUseDialog key={using.n} use={using.use} monster={monster} mods={mods} actions={actions} last={last} onLast={setLast}
-                    onClose={() => setUsing(null)} />
+                {using.use.kind === 'check'
+                    ? <MonsterCheckDialog key={using.n} name={using.use.name} action={using.use.action} monster={monster} mods={mods} actions={actions}
+                        last={last} onLast={setLast} onClose={() => setUsing(null)} />
+                    : <MonsterUseDialog key={using.n} use={using.use} monster={monster} mods={mods} actions={actions} last={last} onLast={setLast}
+                        onClose={() => setUsing(null)} />}
             </Suspense>}
             {/* A ficha é a REFERÊNCIA publicada, não o estado vivo: ela traz a
                 CA impressa, enquanto o cartão acima mostra a CA já com as

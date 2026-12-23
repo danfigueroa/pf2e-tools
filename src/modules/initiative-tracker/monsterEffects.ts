@@ -1,7 +1,7 @@
 // O que uma rolagem de monstro deixa em cada alvo além do dano básico: dano por grau, persistente e condições com prazo.
 // Só conta; quem grava e publica é a Iniciativa.
 import type { RolledPart, TableRoll } from '../../dice/tableRoll'
-import { attackDegree, npcSaveBonus, saveDegree } from './autoApply'
+import { attackDegree, defenseBonus, npcSaveBonus, saveDegree } from './autoApply'
 import { computeDamage } from './damage'
 import type { DamageEntry } from './damagePlan'
 import { damageTypeLabel, isImmune, type DamagePart } from './defenses'
@@ -9,7 +9,7 @@ import { parseFormula, rollFormulaDetailed } from './dice'
 import type { MonsterAfter, MonsterEffect, MonsterLine } from './monsterAttack'
 import { conditionLabel, type DamagePiece, type Outcome, type Outcomes } from './monsterOutcomes'
 import { critPersistentFor } from './persistentDamage'
-import type { Degree } from './resolution'
+import { degreeOfSuccess, type Degree } from './resolution'
 import { timerFor, type ConditionTimer } from './timers'
 import type { CombatantView } from './types'
 import { tr } from '../../i18n'
@@ -116,7 +116,7 @@ export interface ResolvedEffect {
 
 /** Rola a salvaguarda de cada alvo e o dano que os graus pedem. `die` é injetado (testes). */
 export function resolveEffect(effect: MonsterEffect, views: readonly CombatantView[], die: () => number): ResolvedEffect {
-    const { save } = effect
+    const { save, check: skill } = effect
     let check: TableRoll['check']
     const rolled = new Map<string, RolledPieces | null>()
     const cards = new Map<string, { lines: MonsterLine[]; damage?: RolledPieces }>()
@@ -127,7 +127,10 @@ export function resolveEffect(effect: MonsterEffect, views: readonly CombatantVi
         const { combatant } = view
         const d20 = die()
         if (effect.attack !== undefined) check ??= { d20, mod: effect.attack, total: d20 + effect.attack, parts: [], mythic: false }
-        const degree = check ? attackDegree({ check }, view) : save ? saveDegree(view, save.key, save.dc, d20, effect.incap) ?? undefined : undefined
+        else if (skill) check ??= { d20, mod: skill.mod, total: d20 + skill.mod, parts: skill.parts, mythic: false }
+        const foe = skill ? defenseBonus(view, skill.defense) : null
+        const degree = skill ? foe === null ? undefined : degreeOfSuccess(check!.d20, check!.total, 10 + foe) ?? undefined
+            : check ? attackDegree({ check }, view) : save ? saveDegree(view, save.key, save.dc, d20, effect.incap) ?? undefined : undefined
         const bonus = save && !check ? npcSaveBonus(view, save.key) : null
         const outcome = degree && effect.outcomes?.[degree]
         const line: MonsterLine = {

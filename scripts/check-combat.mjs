@@ -1052,6 +1052,61 @@ console.log('Revisão por raio e tipos por parcela OK')
     assert.deepEqual([hit.title, hit.targeting.types, hit.after.hit.persistent[0].formula, hit.after.crit.persistent[0].formula], ['Wind Strike', ['piercing', 'bludgeoning'], '1d6', '2 × (1d6)'])
     assert.equal(E.outcomeOf(hit.after, true, 'fail'), undefined)
     console.log('Efeito por grau, condições e prazos das rolagens de monstro OK')
+
+    // Perícias do monstro (Player Core pg. 233–245): bônus da ficha, ação, grau contra a CD do alvo e o que ele faz.
+    const C = await import('../src/modules/initiative-tracker/monsterChecks.ts')
+    const giant = { perception: 20, saves: { fort: 25, ref: 18, will: 21 }, skills: { athletics: 26, 'warfare lore': 15 },
+        attributes: { strength: 8, dexterity: 1, constitution: 6, intelligence: 2, wisdom: 3, charisma: 4 },
+        abilities: [{ name: 'Swallow Whole', text: 'Medium, 1d8+1 bludgeoning plus 1d6 acid, Rupture 5' }] }
+    const stats = Object.fromEntries(C.checkStats(giant).map(s => [s.id, s]))
+    assert.deepEqual([stats.perception.bonus, stats.reflex.bonus, stats.athletics.bonus, stats['warfare lore'].label, stats['warfare lore'].target], [20, 18, 26, 'Warfare Lore', 'skillInt'])
+    assert.deepEqual([stats.stealth.bonus, stats.stealth.untrained, stats.stealth.target], [1, true, 'skillDex'])
+    const acts = Object.fromEntries(C.checkActions(stats.athletics, giant).map(a => [a.id, a]))
+    assert.deepEqual([acts.grapple.defense, acts.grapple.attack, acts.trip.defense, acts.swallow.defense, acts.climb.attack, acts.escape.defense], ['fortitude', true, 'reflex', 'reflex', undefined, undefined])
+    assert.equal(C.checkActions(stats.athletics, { abilities: [] }).some(a => a.id === 'swallow'), false)
+    const sneak = C.checkActions(stats.stealth, giant).find(a => a.id === 'sneak')
+    assert.deepEqual([sneak.secret, sneak.many, sneak.defense], [true, true, 'perception'])
+    assert.deepEqual(C.checkActions(stats.will, giant), [])
+    assert.deepEqual([C.buildCheck(stats.athletics, acts.trip, -2, 2, 1).mod, C.buildCheck(stats.athletics, acts.climb, 0, 2).mod], [15, 26])
+    assert.deepEqual(['Grab', 'Improved Knockdown', 'Push 10 feet', 'tongue grab', 'Grab Item'].map(n => C.maneuverOf(n)), [
+        { action: 'grapple', name: 'Grab', free: false }, { action: 'trip', name: 'Improved Knockdown', free: true }, { action: 'shove', name: 'Push', free: false, feet: 10 }, null, null])
+    const hold = (action, stat, n) => {
+        const { outcomes, self, texts } = C.actionResult(action.id, giant)
+        const effect = { name: action.label, notes: [], outcomes, texts, check: { stat: stat.label, ...C.buildCheck(stat, action, 0), defense: action.defense, self } }
+        return { effect, got: E.resolveEffect(effect, [{ ...fighter, combatant: { ...fighter.combatant, saves: { fortitude: 15, reflex: 12 } } }], () => n) }
+    }
+    // O grau é o de quem rola, contra 10 + a defesa do alvo com as condições.
+    const { defenseBonus } = await import('../src/modules/initiative-tracker/autoApply.ts')
+    const fort = defenseBonus(fighter, 'fortitude')
+    const at = (n, total = 26) => { const d = n + total - (10 + fort); const base = d >= 10 ? 3 : d >= 0 ? 2 : d <= -10 ? 0 : 1; return ['critFail', 'fail', 'success', 'critSuccess'][Math.max(0, Math.min(3, base + (n === 20 ? 1 : n === 1 ? -1 : 0)))] }
+    for (const n of [1, 5, 12, 20]) {
+        const { got } = hold(acts.grapple, stats.athletics, n)
+        assert.deepEqual([got.check.total, got.outcomes[0].degree], [26 + n, at(n)], `Grapple com ${n}`)
+        assert.equal(got.outcomes[0].outcome?.conditions[0].id, { critSuccess: 'restrained', success: 'grabbed' }[at(n)])
+    }
+    const topple = hold(acts.trip, stats.athletics, 20)
+    assert.equal(topple.got.outcomes[0].degree, 'critSuccess')
+    assert.equal(topple.got.outcomes[0].outcome.conditions[0].id, 'prone')
+    assert.ok(topple.got.entries[0].amount >= 1 && topple.got.entries[0].amount <= 6)
+    assert.equal(topple.effect.check.self.critFail.conditions[0].id, 'prone')
+    const toppled = A.monsterEffectRoll('Cloud Giant', topple.effect, topple.got.cards[0].lines, topple.got.cards[0].damage, topple.got.check)
+    assert.deepEqual([toppled.verdict.kind, toppled.verdict.against, toppled.targeting, toppled.slug], ['check', 'reflex', undefined, undefined])
+    assert.ok(!/\b(CD|DC)\b/.test(JSON.stringify(toppled)), 'a CD do alvo não vai à mesa')
+    assert.ok(sanitizeRoll(toppled))
+    assert.deepEqual((await import('../api/_lib/roll-store.js')).sanitizeVerdict(toppled.verdict), toppled.verdict)
+    assert.deepEqual(C.actionResult('swallow', giant).outcomes.success.damage.parts, [{ formula: '1d8+1', type: 'bludgeoning' }, { formula: '1d6', type: 'acid' }])
+    // Percepção desconhecida: sem grau, o mestre confere.
+    const unseen = { ...fighter, combatant: { ...fighter.combatant, perception: undefined } }
+    assert.equal(E.resolveEffect({ name: 'Feint', notes: [], check: { stat: 'x', mod: 5, parts: [], defense: 'perception' } }, [unseen], () => 10).outcomes[0].degree, undefined)
+    // Sem alvo: iniciativa sem grau; com CD, só o grau vai à mesa.
+    const plain = { stat: 'Percepção', title: 'Iniciativa', mod: 20, parts: [{ label: 'Percepção', value: 20 }], initiative: true }
+    const d = { d20: 11, mod: 20, total: 31, parts: plain.parts, mythic: false }
+    const init = A.monsterCheckRoll('Cloud Giant', plain, d)
+    assert.deepEqual([init.degree, init.roll.check.total, init.roll.sub, init.roll.slug], [null, 31, 'Percepção', undefined])
+    assert.ok(sanitizeRoll(init.roll))
+    const recall = A.monsterCheckRoll('Cloud Giant', { ...plain, title: 'Seek', initiative: undefined, dc: 41 }, d)
+    assert.deepEqual([recall.degree, /41/.test(JSON.stringify({ ...recall.roll, id: '', at: 0 }))], ['critFail', false])
+    console.log('Perícias, Percepção e iniciativa de monstro OK')
 }
 {
     const { execFileSync } = await import('node:child_process')

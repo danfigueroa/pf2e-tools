@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Box, Button, ButtonBase, IconButton, Typography } from '@mui/material'
 import {
-    ViewCompact, PendingActions, Groups, ManageSearch, NavigateBefore, NavigateNext, PersonAdd, PlayArrow, Refresh, Sort, Stop, Whatshot,
+    Casino, ViewCompact, PendingActions, Groups, ManageSearch, NavigateBefore, NavigateNext, PersonAdd, PlayArrow, Refresh, Sort, Stop, Whatshot,
 } from '@mui/icons-material'
 import { chrome, displayFont, gold, green, greenInk, ink, parchment, rule } from '../../../theme'
 import { Landscape } from '../../../components/Landscape'
@@ -24,6 +24,9 @@ interface Props {
     tokenOf: (c: Combatant) => string | undefined
     onAdd: (tab: number) => void
     onStart: () => void
+    /** Monstros ainda sem iniciativa, com Percepção conhecida. */
+    unrolled: number
+    onRollInitiative: () => void
     onNext: () => void
     onPrev: () => void
     onSort: () => void
@@ -43,7 +46,7 @@ const primary = {
     '&.Mui-disabled': { bgcolor: chrome.active, color: chrome.textMuted },
 }
 
-export function EncounterToolbar({ round, active, next, wraps, order, total, compact, onCompact, pending, onReveal, tokenOf, onAdd, onStart, onNext, onPrev, onSort, onRefresh, onEnd }: Props) {
+export function EncounterToolbar({ round, active, next, wraps, order, total, compact, onCompact, pending, onReveal, tokenOf, onAdd, onStart, unrolled, onRollInitiative, onNext, onPrev, onSort, onRefresh, onEnd }: Props) {
     const started = round > 0 && active !== null
     const armed = useArmed()
     const reduced = useReducedMotion()
@@ -106,9 +109,15 @@ export function EncounterToolbar({ round, active, next, wraps, order, total, com
                     </Box>
                 </Box>
                 {total > 0 && <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center' }}>
-                    {started ? controls : <Button variant="contained" disabled={!order.length} onClick={onStart} startIcon={<PlayArrow />} sx={primary}>
-                        {tr('Iniciar combate', 'Start combat')}
-                    </Button>}
+                    {started ? controls : <>
+                        {unrolled > 0 && <Button variant="outlined" onClick={onRollInitiative} startIcon={<Casino />}
+                            sx={{ color: chrome.text, borderColor: chrome.lineStrong, minHeight: 44, borderRadius: 3, bgcolor: green.deepest }}>
+                            {tr(`Rolar iniciativa dos monstros (${unrolled})`, `Roll monster initiative (${unrolled})`)}
+                        </Button>}
+                        <Button variant="contained" disabled={!order.length} onClick={onStart} startIcon={<PlayArrow />} sx={primary}>
+                            {tr('Iniciar combate', 'Start combat')}
+                        </Button>
+                    </>}
                 </Box>}
             </Box>
             {started && <Box aria-hidden sx={{ height: 3, bgcolor: chrome.line }}>
