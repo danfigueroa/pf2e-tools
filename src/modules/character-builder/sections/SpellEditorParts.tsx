@@ -9,12 +9,12 @@ import type { Warning } from '../engine/types';
 import { Label } from '../components/ui';
 
 /** Saldo por rank de uma fonte: vagas, escolhidas e o que falta ou sobra. Grade com `minmax`, sem largura fixa (320px). */
-export function BalanceTable({ rows }: { rows: BalanceRow[] }) {
+export function BalanceTable({ rows, title: heading = tr('Saldo por rank', 'Balance by rank') }: { rows: BalanceRow[]; title?: string }) {
   if (!rows.length) return null;
   const tone = (left: number, unavailable: boolean) => (left < 0 || unavailable ? status.warning : left === 0 ? status.success : gold.deep);
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }} data-spell-balance="">
-      <Label>{tr('Saldo por rank', 'Balance by rank')}</Label>
+      <Label>{heading}</Label>
       <Box component="ul" sx={{ m: 0, p: 0, listStyle: 'none', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%,118px), 1fr))', gap: 0.75 }}>
         {rows.map((row) => {
           const title = row.rank === 0 ? tr('Truques', 'Cantrips') : tr(`Rank ${row.rank}`, `Rank ${row.rank}`);
@@ -39,7 +39,7 @@ export function BalanceTable({ rows }: { rows: BalanceRow[] }) {
               {row.granted > 0 && <Box sx={{ color: ink.secondary }}>{tr(`+${row.granted} concedida(s)`, `+${row.granted} granted`)}</Box>}
               {row.restricted && (
                 <Box sx={{ color: row.restricted.left < 0 ? status.warning : ink.secondary }}>
-                  {tr('Restrita', 'Restricted')} {row.restricted.chosen}/{row.restricted.slots}
+                  {tr('Da escola', 'School')} {row.restricted.chosen}/{row.restricted.slots}
                 </Box>
               )}
             </Box>

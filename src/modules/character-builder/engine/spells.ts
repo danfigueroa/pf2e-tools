@@ -867,7 +867,7 @@ export function checkSpellChoices(state: BuildState, casters: Caster[], spells: 
             const restrictedChoices = curriculum[rank] ?? []
             const restrictedRef = `spells:${curriculumKey}:${rank}`
             if (restrictedChoices.length < restrictedCount) pending.push({
-                key: restrictedRef, label: tr(`Currículo: rank ${rank}`, `Curriculum: rank ${rank}`), level, missing: restrictedCount - restrictedChoices.length,
+                key: restrictedRef, label: rank ? tr(`Preparar magia da escola, rank ${rank}`, `Prepare school spell, rank ${rank}`) : tr('Preparar truque da escola', 'Prepare school cantrip'), level, missing: restrictedCount - restrictedChoices.length,
             })
             if (restrictedChoices.length > restrictedCount || restrictedChoices.some((id) => !restricted?.optionsByRank[rank]?.includes(spells(id)?.id ?? id))) {
                 warnings.push({ code: 'SPELL_CURRICULUM', level: 'warn', ref: restrictedRef, message: tr(
@@ -950,14 +950,15 @@ export function checkSpellChoices(state: BuildState, casters: Caster[], spells: 
                     message: tr(`O catálogo ainda não lista o currículo de rank ${c.rank}.`, `The catalog does not list the rank ${c.rank} curriculum yet.`),
                 })
                 else if (c.have < c.want) pending.push({ key: `spells:${caster.key}:book:curriculum:${c.rank}`,
-                    label: tr(`Aprender currículo do rank ${c.rank}`, `Learn rank ${c.rank} curriculum spells`), level, missing: c.want - c.have })
+                    label: tr(`${known.name}: magias da escola, rank ${c.rank}`, `${known.name}: school spells, rank ${c.rank}`), level, missing: c.want - c.have })
             }
             for (const [key, have, want] of [
                 ['cantrips', counts.cantrips, known.cantrips ?? 0], ['spells', counts.credited, known.spells ?? 0],
             ] as const) if (have < want) pending.push({ key: `spells:${caster.key}:book:${key}`,
                 label: key === 'spells' && counts.neededRank ? tr(
                     `${known.name}: aprender magias de rank ${counts.neededRank} ou menor`,
-                    `${known.name}: learn spells of rank ${counts.neededRank} or lower`) : known.name, level, missing: want - have })
+                    `${known.name}: learn spells of rank ${counts.neededRank} or lower`)
+                    : key === 'cantrips' ? tr(`${known.name}: truques`, `${known.name}: cantrips`) : tr(`${known.name}: magias`, `${known.name}: spells`), level, missing: want - have })
             if (counts.cantrips > (known.cantrips ?? 0) || counts.leveled > (known.spells ?? 0)) {
                 warnings.push({ code: 'SPELLBOOK_SIZE', level: 'info', ref: `spells:${caster.key}`, message: tr(
                     `${known.name}: ${counts.cantrips} truques e ${counts.leveled} magias; a regra dá ${known.cantrips} e ${known.spells}. O resto precisa vir de Aprender Magia, talento ou subclasse.`,
@@ -976,17 +977,20 @@ export function bookCounts(caster: Caster, choices: CasterChoices, spells: (id: 
     const book = [...new Set((choices.spellbook ?? []).map((id) => spells(id)?.id ?? id))].filter((id) => !caster.granted?.some((g) => g.id === id))
     const cantrips = book.filter((id) => spells(id)?.spell?.cantrip).length
     const fromCurriculum = new Set<string>()
-    const curriculum: { rank: number; have: number; want: number; options: number }[] = []
+    const curriculum: { rank: number; have: number; want: number; options: number; ids: string[] }[] = []
     for (const [rank, want] of Object.entries(known.curriculum?.learnByRank ?? {})) {
         const options = known.curriculum?.optionsByRank[Number(rank)] ?? []
         const matching = book.filter((id) => options.includes(id) && !fromCurriculum.has(id))
         const have = matching.length
-        for (const id of matching.slice(0, want)) fromCurriculum.add(id)
-        curriculum.push({ rank: Number(rank), have, want, options: options.length })
+        const ids = matching.slice(0, want)
+        for (const id of ids) fromCurriculum.add(id)
+        curriculum.push({ rank: Number(rank), have, want, options: options.length, ids })
     }
     const leveled = book.length - cantrips - fromCurriculum.size
     let credited = leveled
     let neededRank = 0
+    /** Vagas de escolha livre por rank máximo, com quantas já estão preenchidas. */
+    const learned: { rank: number; have: number; want: number }[] = []
     if (known.learnSlots) {
         const byRank = Array<number>(11).fill(0)
         for (const id of book) {
@@ -998,13 +1002,14 @@ export function bookCounts(caster: Caster, choices: CasterChoices, spells: (id: 
         credited = 0
         for (const [rank, slots] of known.learnSlots.entries()) {
             available += byRank[rank]
-            const learned = Math.min(available, slots)
-            credited += learned
-            available -= learned
-            if (!neededRank && learned < slots) neededRank = rank
+            const have = Math.min(available, slots)
+            credited += have
+            available -= have
+            if (slots) learned.push({ rank, have, want: slots })
+            if (!neededRank && have < slots) neededRank = rank
         }
     }
-    return { total: book.length, cantrips, leveled, curriculum, credited, neededRank }
+    return { total: book.length, cantrips, leveled, curriculum, credited, neededRank, learned }
 }
 
 export interface BalanceRow {

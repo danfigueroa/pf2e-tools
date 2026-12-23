@@ -10442,7 +10442,7 @@ function checkSpellChoices(state, casters, spells, pending, warnings, level = 1)
       const restrictedRef = `spells:${curriculumKey}:${rank}`;
       if (restrictedChoices.length < restrictedCount) pending.push({
         key: restrictedRef,
-        label: tr(`Curr\xEDculo: rank ${rank}`, `Curriculum: rank ${rank}`),
+        label: rank ? tr(`Preparar magia da escola, rank ${rank}`, `Prepare school spell, rank ${rank}`) : tr("Preparar truque da escola", "Prepare school cantrip"),
         level,
         missing: restrictedCount - restrictedChoices.length
       });
@@ -10543,7 +10543,7 @@ function checkSpellChoices(state, casters, spells, pending, warnings, level = 1)
         });
         else if (c.have < c.want) pending.push({
           key: `spells:${caster.key}:book:curriculum:${c.rank}`,
-          label: tr(`Aprender curr\xEDculo do rank ${c.rank}`, `Learn rank ${c.rank} curriculum spells`),
+          label: tr(`${known.name}: magias da escola, rank ${c.rank}`, `${known.name}: school spells, rank ${c.rank}`),
           level,
           missing: c.want - c.have
         });
@@ -10556,7 +10556,7 @@ function checkSpellChoices(state, casters, spells, pending, warnings, level = 1)
         label: key === "spells" && counts.neededRank ? tr(
           `${known.name}: aprender magias de rank ${counts.neededRank} ou menor`,
           `${known.name}: learn spells of rank ${counts.neededRank} or lower`
-        ) : known.name,
+        ) : key === "cantrips" ? tr(`${known.name}: truques`, `${known.name}: cantrips`) : tr(`${known.name}: magias`, `${known.name}: spells`),
         level,
         missing: want - have
       });
@@ -10582,12 +10582,14 @@ function bookCounts(caster, choices, spells) {
     const options = known.curriculum?.optionsByRank[Number(rank)] ?? [];
     const matching = book.filter((id) => options.includes(id) && !fromCurriculum.has(id));
     const have = matching.length;
-    for (const id of matching.slice(0, want)) fromCurriculum.add(id);
-    curriculum.push({ rank: Number(rank), have, want, options: options.length });
+    const ids = matching.slice(0, want);
+    for (const id of ids) fromCurriculum.add(id);
+    curriculum.push({ rank: Number(rank), have, want, options: options.length, ids });
   }
   const leveled = book.length - cantrips - fromCurriculum.size;
   let credited = leveled;
   let neededRank = 0;
+  const learned = [];
   if (known.learnSlots) {
     const byRank = Array(11).fill(0);
     for (const id of book) {
@@ -10599,13 +10601,14 @@ function bookCounts(caster, choices, spells) {
     credited = 0;
     for (const [rank, slots] of known.learnSlots.entries()) {
       available += byRank[rank];
-      const learned = Math.min(available, slots);
-      credited += learned;
-      available -= learned;
-      if (!neededRank && learned < slots) neededRank = rank;
+      const have = Math.min(available, slots);
+      credited += have;
+      available -= have;
+      if (slots) learned.push({ rank, have, want: slots });
+      if (!neededRank && have < slots) neededRank = rank;
     }
   }
-  return { total: book.length, cantrips, leveled, curriculum, credited, neededRank };
+  return { total: book.length, cantrips, leveled, curriculum, credited, neededRank, learned };
 }
 function orphanSpellChoices(state, casters, spells, warnings) {
   const live = new Set(casters.map((c) => c.key));
