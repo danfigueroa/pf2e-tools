@@ -19,6 +19,10 @@ export const CAST_PARTS: Record<string, number[] | Record<number, number[]>> = {
     'briny bolt': [1], 'hydraulic push': [1],
     // O extra é só contra quem tem o traço.
     'chilling darkness': [0], 'holy cascade': [0], 'holy light': [0], 'moonlight ray': [0], 'silver spear': [0],
+    // Maior só contra quem conjura magia divina.
+    'crisis of faith': [0],
+    // O 50 é o dano que quebra a rocha; o 3d6 do calor não depende da salvaguarda.
+    'volcanic eruption': [0],
     // Sorteio ou escolha: o jogador troca o chip.
     'chromatic ray': [0], 'comet charge': [0], 'elemental breath': [0], 'telekinetic rend': [0],
     // Duas parcelas simultâneas com a mesma fórmula.
