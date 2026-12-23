@@ -150,7 +150,7 @@ export const BRUKUTHUR_EN = `## 🎯 Combat Role
 ## 🔁 Turn Routine
 - 😡 **Rage:** you usually enter Rage for free — **Quick-Tempered** makes you Rage automatically when you roll initiative, and the first Strike on turn 1 still adds the extra Rage damage. Use the **Rage** button in the bar at the top of the sheet: it turns on the **+14 temporary HP**, the **+10 damage with the greataxe** (*Titan Mauler* Large weapon; +2 with others, +1 with an agile weapon) and **resistance 7 to bludgeoning and fire**. *Titan Mauler* also leaves you **clumsy 1** the whole time you wield the Large weapon — it's already in your AC and Reflex.
 - 🏃 **Close the distance — Sudden Charge (2 actions):** Stride twice and Strike at the end. Great to open combat or reach whoever ran away.
-- 🪓 **Big blow — Vicious Swing (2 actions, flourish):** a Strike with the Solar Bloodthirsty that counts as 2 attacks for MAP but adds **an extra damage die**. Good as an opener, before the normal MAP kicks in.
+- 🪓 **Big blow — Vicious Swing (2 actions, flourish):** a Strike with the Solar Bloodthirsty that counts as 2 attacks for MAP but adds **two extra damage dice**. Good as an opener, before the normal MAP kicks in.
 - 🤼 **Knock down — Slam Down (2 actions):** Strike and, if it hits and deals damage, try to Trip for free — with a two-handed weapon, both attacks count for MAP but it only goes up **after** both. Prone leaves the target off-guard for the rest of the party.
 - ⚔️ **Flanked by two — Quick Reversal (2 actions):** turn the tables on whoever tried to flank you: Strike one of the two flankers and a second Strike on the other, with no extra MAP on the second. Situational, but devastating when it happens.
 - ⚡ **Reaction — pick one per round:** **Reactive Strike** (an enemy within reach uses a manipulate/move action, makes a ranged attack or leaves a square — Strike it), **No Escape** (an enemy within reach tries to move away — follow with a Stride up to your Speed) or **Farabellus Flip** (+2 AC against a melee attack; if it still hits, a free Step). All three compete for the same slot — decide by the round's real threat.
@@ -206,7 +206,7 @@ export const CEROSQUALHANTHALLAS_EN = `## 🎯 Combat Role
 - 🎯 **1 action — Hunt Prey:** mark the target. Almost everything you have only works against the **prey**: the precision, Hunter's Aim and Deadly Aim.
 - 🏹 **Strike with the bow (+21):** 3d8+4 piercing, **+1d8 precision** on the **first hit of the round** against the prey (*Hunter's Edge: Precision*).
 - 🔭 **Hunter's Aim (2 actions):** a Strike against the prey with a **+2 circumstance bonus**, ignoring **concealment** and **lesser cover**. It's the shot for the target hidden in fog or behind an ally.
-- 💥 **Deadly Aim (1 action):** a Strike against the prey at **−2** to the attack and **+4 damage**. Pays off against low AC or an off-guard target — the −2 hurts less when the target is already *off-guard*.
+- 💥 **Deadly Aim (1 action):** a Strike against the prey at **−2** to the attack and **+6 damage** (+4 before 11th level). Pays off against low AC or an off-guard target — the −2 hurts less when the target is already *off-guard*.
 - 🌀 **Gravity Weapon (1 action, focus):** 1 minute of **+6 damage** (2 × the weapon's 3 dice) on the **first Strike each round**. Turn it on on turn 1 of a fight that will last.
 
 ## ⭐ Never Forget

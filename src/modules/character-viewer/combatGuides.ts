@@ -188,7 +188,7 @@ const BRUKUTHUR = `## 🎯 Papel em Combate
 ## 🔁 Rotina de Turno
 - 😡 **Raiva:** normalmente você já entra em Raiva de graça — **Quick-Tempered** te faz Ragir automaticamente ao rolar iniciativa, e o primeiro Strike do 1º turno ainda soma o dano de Raiva extra. Use o botão **Entrar em Fúria** da faixa no topo da ficha: ele liga os **+14 PV temporários**, o **+10 de dano com o Greataxe** (arma Grande do *Titan Mauler*; +2 nas demais, +1 em arma ágil) e a **resistência 7 a contundente e fogo**. O *Titan Mauler* também te deixa **desajeitado 1** o tempo todo enquanto você empunha a arma Grande — já está na sua CA e nos Reflexos.
 - 🏃 **Fechar distância — Sudden Charge (2 ações):** Stride duas vezes e Strike no final. Ótimo pra abrir o combate ou alcançar quem fugiu.
-- 🪓 **Golpe grande — Vicious Swing (2 ações, Flourish):** Strike com o Solar Bloodthirsty que conta como 2 ataques pro MAP, mas soma **um dado extra de dano**. Bom como abertura, antes do MAP normal pesar.
+- 🪓 **Golpe grande — Vicious Swing (2 ações, Flourish):** Strike com o Solar Bloodthirsty que conta como 2 ataques pro MAP, mas soma **dois dados extras de dano**. Bom como abertura, antes do MAP normal pesar.
 - 🤼 **Derrubar — Slam Down (2 ações):** Strike e, se acertar e causar dano, tenta Derrubar de brinde — com arma de duas mãos, os dois ataques contam pro MAP mas ele só sobe **depois** dos dois. Prone deixa o alvo off-guard pro resto da party.
 - ⚔️ **Flanqueado por dois — Quick Reversal (2 ações):** vira a mesa contra quem tentou te flanquear: Strike em um dos dois flanqueadores e um segundo Strike no outro, sem MAP extra no segundo. Situacional, mas devastador quando acontece.
 - ⚡ **Reação — escolha uma por rodada:** **Reactive Strike** (inimigo no seu alcance usa manipulação/movimento/ataque à distância ou sai de uma casa — Strike nele), **No Escape** (inimigo no alcance tenta se afastar — persiga Stride até seu Speed) ou **Farabellus Flip** (+2 CA contra um ataque corpo a corpo; se ainda acertar, Step de graça). As três competem pelo mesmo slot — decida pela ameaça real da rodada.
@@ -247,7 +247,7 @@ const CEROSQUALHANTHALLAS = `## 🎯 Papel em Combate
 - 🎯 **1 ação — Hunt Prey:** marque o alvo. Quase tudo que você tem só vale contra a **presa**: a precisão, o Hunter's Aim e o Deadly Aim.
 - 🏹 **Strike com o arco (+21):** 3d8+4 perfurante, **+1d8 de precisão** no **primeiro acerto da rodada** contra a presa (*Hunter's Edge: Precision*).
 - 🔭 **Hunter's Aim (2 ações):** Strike contra a presa com **+2 de circunstância**, ignorando **ocultação** e **cobertura menor**. É o tiro para o alvo escondido na névoa ou atrás de um aliado.
-- 💥 **Deadly Aim (1 ação):** Strike contra a presa com **−2** no ataque e **+4 de dano**. Rende contra CA baixa ou alvo desprevenido — o −2 dói menos quando o alvo já está *off-guard*.
+- 💥 **Deadly Aim (1 ação):** Strike contra a presa com **−2** no ataque e **+6 de dano** (+4 antes do 11º nível). Rende contra CA baixa ou alvo desprevenido — o −2 dói menos quando o alvo já está *off-guard*.
 - 🌀 **Gravity Weapon (1 ação, foco):** 1 minuto de **+6 de dano** (2 × os 3 dados da arma) no **primeiro Strike de cada rodada**. Ligue no 1º turno de uma luta que vai durar.
 
 ## ⭐ Nunca Esqueça
