@@ -2,6 +2,13 @@
 
 O que está aberto: [O que falta](#o-que-falta-consolidado). As fases F0 a F10 estão em [PROGRESSO-FASES.md](PROGRESSO-FASES.md).
 
+## Grimório em dois passos
+
+- `38d46622`: o usuário achou confuso ter "Aprender currículo" por rank e, embaixo, "Anotar truques" e "Anotar magias".
+  Agora o livro é o passo 1, com truques, magias à escolha e magias da escola em fileiras iguais, e as preparadas são o
+  passo 2, com a vaga da escola dentro do rank dela. Vale para Wizard, Magus, Witch e Necromancer. As pendências usam os mesmos nomes.
+- `79cf9eff`: o `shot.mjs` com `--build` abre o personagem editável, para fotografar os botões.
+
 ## Vaga de arquétipo
 
 - `7625c5f7`: a vaga oferecia, sem a dedicação, todo talento de classe que algum arquétipo lista (Lunge, do Thlipit Contestant),
