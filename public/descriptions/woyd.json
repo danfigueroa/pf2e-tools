@@ -92,20 +92,86 @@
      "rules": [
       {
        "level": "4th",
-       "adds": [],
-       "safe": false,
+       "adds": [
+        {
+         "id": 0,
+         "mode": "add",
+         "count": 1,
+         "faces": 6,
+         "flat": 0
+        },
+        {
+         "id": 1,
+         "mode": "add",
+         "count": 1,
+         "faces": 6,
+         "flat": 0
+        },
+        {
+         "id": 2,
+         "mode": "add",
+         "count": 1,
+         "faces": 6,
+         "flat": 0
+        }
+       ],
+       "safe": true,
        "resolved": false
       },
       {
        "level": "6th",
-       "adds": [],
-       "safe": false,
+       "adds": [
+        {
+         "id": 0,
+         "mode": "add",
+         "count": 2,
+         "faces": 6,
+         "flat": 0
+        },
+        {
+         "id": 1,
+         "mode": "add",
+         "count": 2,
+         "faces": 6,
+         "flat": 0
+        },
+        {
+         "id": 2,
+         "mode": "add",
+         "count": 2,
+         "faces": 6,
+         "flat": 0
+        }
+       ],
+       "safe": true,
        "resolved": false
       },
       {
        "level": "8th",
-       "adds": [],
-       "safe": false,
+       "adds": [
+        {
+         "id": 0,
+         "mode": "add",
+         "count": 3,
+         "faces": 6,
+         "flat": 0
+        },
+        {
+         "id": 1,
+         "mode": "add",
+         "count": 3,
+         "faces": 6,
+         "flat": 0
+        },
+        {
+         "id": 2,
+         "mode": "add",
+         "count": 3,
+         "faces": 6,
+         "flat": 0
+        }
+       ],
+       "safe": true,
        "resolved": false
       }
      ]

@@ -11,6 +11,7 @@ Todos rodam com `node --env-file=.env scripts/<nome>` e os que gravam escrevem e
 | Fila de tradução em disco | `translation-spool.mjs split\|status <pasta>` |
 | Nomes de magia e item em português | `build-spell-names-pt.mjs [--items] [--spool <pasta>]` |
 | Pacote estático de descrições | `build-description-bundle.mjs [--published <url>] [--all] [--lang en]` |
+| Números das magias elevadas, sem traduzir | `refresh-spell-scaling.mjs [--apply <backup>]` (sem `--apply`, só mostra) |
 | Preparar fichas publicadas | `prepare-sheets.mjs [mesa] [slug] [--lang en] [--guides-pt\|--guides-en]` |
 | Publicar presets | `seed-presets.mjs` |
 | Promover a mestre | `grant-gm.mjs <mesa> [--user <usuário>]` |

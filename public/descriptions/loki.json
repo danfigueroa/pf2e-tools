@@ -592,9 +592,24 @@
      "rules": [
       {
        "level": "+1",
-       "adds": [],
-       "safe": false,
-       "resolved": false
+       "adds": [
+        {
+         "id": 0,
+         "mode": "add",
+         "count": 1,
+         "faces": 4,
+         "flat": 0
+        },
+        {
+         "id": 1,
+         "mode": "add",
+         "count": 0,
+         "faces": 0,
+         "flat": 1
+        }
+       ],
+       "safe": true,
+       "resolved": true
       }
      ]
     }

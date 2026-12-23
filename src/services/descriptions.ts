@@ -53,6 +53,23 @@ async function probeApi(): Promise<boolean> {
 // português é a de sempre, para o cache de cada aparelho continuar valendo.
 const LANG_SEGMENT = lang === 'en' ? 'en:' : ''
 
+/**
+ * Uma vez por aparelho: tira do cache só as magias com entrada de elevação que o servidor não sabia ler, para virem de
+ * novo do banco com os números relidos (`scripts/refresh-spell-scaling.mjs`). Suba o número a cada melhoria no
+ * `spell-scaling.js`; a `CACHE_VERSION` jogaria fora tudo.
+ */
+const SCALING_REVISION = '2'
+export function dropUnreadScaling(storage: Pick<Storage, 'length' | 'key' | 'getItem' | 'setItem' | 'removeItem'>): number {
+    const mark = 'pf2e:scaling-revision'
+    if (storage.getItem(mark) === SCALING_REVISION) return 0
+    const stale = Array.from({ length: storage.length }, (_, i) => storage.key(i))
+        .filter((k): k is string => !!k && new RegExp(`^pf2e:${CACHE_VERSION}:(?:en:)?spell:`).test(k) && !!storage.getItem(k)?.includes('"safe":false'))
+    for (const k of stale) storage.removeItem(k)
+    storage.setItem(mark, SCALING_REVISION)
+    return stale.length
+}
+try { dropUnreadScaling(localStorage) } catch { /* sem storage: nada guardado */ }
+
 function key(kind: Kind, name: string) {
     return `pf2e:${CACHE_VERSION}:${LANG_SEGMENT}${kind}:${name}`
 }
@@ -259,6 +276,21 @@ export async function fetchSpellDescription(name: string): Promise<SpellDescript
     // exibe mas não cacheia, para retraduzir na próxima consulta.
     if (result && !result.translationPending) writeCache('spell', name, result)
     return fixed('spell', name, result)
+}
+
+const englishSpells = new Map<string, Promise<SpellDescription | null>>()
+
+/** A magia em inglês, a que a leitura de regra entende (graus, condições, elevação). Sem cache no aparelho: é só do mestre. */
+export function fetchSpellEnglish(name: string): Promise<SpellDescription | null> {
+    const known = englishSpells.get(name)
+    if (known) return known
+    const reading = fetchOne<SpellDescription>('/api/spells?lang=en', name, (data) => (data[name] as SpellDescription | undefined) ?? null)
+        .then((spell) => {
+            if (!spell || !isValidString(spell.description)) { englishSpells.delete(name); return null }
+            return spell
+        })
+    englishSpells.set(name, reading)
+    return reading
 }
 
 // Pré-carrega todas as magias do personagem em chunks pequenos e sequenciais:
