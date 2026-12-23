@@ -1,5 +1,13 @@
 # Histórico
 
+## Ficha Virtual · Caído na magia e os talentos do Thalos
+
+- `692a1a23`: Caído tira 2 de toda rolagem de ataque (Player Core pg. 445), também do ataque de magia do personagem e do monstro.
+- `ac1887eb`: Turn Back the Clock rerrola com +1 depois do resultado (perícia, salvaguarda e a salvaguarda pedida pelo mestre), paga a
+  reação e o uso do dia. Guide the Timeline escolhe o alvo e viaja no feed: no aliado, o próximo ataque ou perícia abre com o
+  chip ligado; no monstro, o diálogo do ataque rola a Vontade e fica com o menor. Sure Strike passa a tirar o Caído da magia.
+- Limites: perícia de monstro não é rolada no app, e o Guide the Timeline não entra no Tratar Ferimentos; nos dois o efeito é lido na mesa.
+
 ## Ficha Virtual · Sure Strike e o d20 do estratagema
 
 - `6e10f36d`: conjurado o Sure Strike, o Golpe seguinte do turno abre com o chip ligado (menos o de reação), sem cobrar a magia
@@ -7,7 +15,6 @@
   Fúria (traço concentrar), imunidade e falta de uso avisam, sem impedir.
 - `13030a32`: o d20 do Devise a Stratagem também sobrevive a recarregar a página; antes a ação paga se perdia.
 - `792caa8e`: o guia do Brukuthur dizia que o Quick Reversal custa 2 ações; é 1, com o traço Press.
-- Falta: o −2 de Caído não entra no ataque de magia, e Turn Back the Clock e Guide the Timeline (Thalos) não mudam a rolagem.
 
 ## Ficha Virtual · Talentos que se ligam no Golpe
 
