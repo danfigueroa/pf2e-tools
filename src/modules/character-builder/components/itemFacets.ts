@@ -139,6 +139,12 @@ const HELD_USE: Record<string, string> = {
     '1': tr('1 mão', '1 hand'), '2': tr('2 mãos', '2 hands'), affixed: tr('Afixado', 'Affixed'), worn: tr('Vestido', 'Worn'),
 }
 
+const DIE: Record<string, string> = Object.fromEntries(['d4', 'd6', 'd8', 'd10', 'd12'].map((d) => [d, d]))
+/** Como o veneno expõe o alvo (GM Core pg. 248): contato e ferimento vão na arma. */
+const EXPOSURE: Record<string, string> = {
+    contact: tr('Contato', 'Contact'), injury: tr('Ferimento', 'Injury'), ingested: tr('Ingestão', 'Ingested'), inhaled: tr('Inalação', 'Inhaled'),
+}
+
 const kindLabel = tr('Tipo', 'Type')
 
 export const FACETS: Record<TabKey, FacetDef[]> = {
@@ -149,6 +155,7 @@ export const FACETS: Record<TabKey, FacetDef[]> = {
         { key: 'reach', label: tr('Alcance', 'Reach'), order: Object.keys(REACH), valueLabel: fromMap(REACH) },
         { key: 'hands', label: tr('Mãos', 'Hands'), order: Object.keys(HANDS), valueLabel: fromMap(HANDS) },
         { key: 'damage', label: tr('Dano', 'Damage'), order: Object.keys(DAMAGE), valueLabel: fromMap(DAMAGE) },
+        { key: 'die', label: tr('Dado', 'Die'), order: Object.keys(DIE), valueLabel: fromMap(DIE) },
         { key: 'group', label: tr('Grupo', 'Group'), valueLabel: (v) => WEAPON_GROUPS[v] ?? v },
     ],
     armor: [
@@ -160,7 +167,10 @@ export const FACETS: Record<TabKey, FacetDef[]> = {
         { key: 'for', label: tr('Para', 'For'), order: Object.keys(RUNE_FOR), valueLabel: fromMap(RUNE_FOR) },
         { key: 'kind', label: kindLabel, order: Object.keys(RUNE_KIND), valueLabel: fromMap(RUNE_KIND) },
     ],
-    consumables: [{ key: 'kind', label: kindLabel, valueLabel: aonLabel }],
+    consumables: [
+        { key: 'kind', label: kindLabel, valueLabel: aonLabel },
+        { key: 'exposure', label: tr('Veneno', 'Poison'), order: Object.keys(EXPOSURE), valueLabel: fromMap(EXPOSURE) },
+    ],
     worn: [
         { key: 'kind', label: kindLabel, valueLabel: aonLabel },
         { key: 'slot', label: tr('Espaço', 'Slot'), order: Object.keys(WORN_SLOT), valueLabel: fromMap(WORN_SLOT) },
@@ -200,6 +210,7 @@ function weaponFacets(e: RuleEntry, bases: RuleEntry[]): Record<string, string[]
         })),
         hands: uniq(hands.flatMap((h) => (h === '1 or 2' ? ['1', '2'] : ['1', '2', '1+'].includes(h) ? [h] : []))),
         damage: uniq(w.flatMap((x) => Object.keys(DAMAGE).filter((d) => (x.damageType ?? '').toLowerCase().startsWith(d)))),
+        die: uniq(w.map((x) => /d\d+/.exec(x.die ?? '')?.[0] ?? '')),
         group: uniq(w.map((x) => (x.group ?? '').toLowerCase())),
     }
 }
@@ -244,7 +255,10 @@ export function itemProfile(e: RuleEntry, index: BaseIndex): ItemProfile {
                 /accessory/.test(l) ? 'accessory' : '', /filigree/.test(l) ? 'clan-dagger' : '']),
             kind: uniq([/^fundamental|^shield runes$/.test(l) ? 'fundamental' : '', /property/.test(l) ? 'property' : '']),
         }
-    } else if (tab === 'consumables') facets = { kind: [s || cat(e)] }
+    } else if (tab === 'consumables') facets = {
+        kind: [s || cat(e)],
+        exposure: hasTrait(e, /^poison$/i) ? Object.keys(EXPOSURE).filter((x) => hasTrait(e, new RegExp(`^${x}$`, 'i'))) : [],
+    }
     else if (tab === 'worn') facets = { kind: [/^(companion|eidolon) items$/i.test(s) ? s : cat(e)], slot: wornSlots(e.item?.usage ?? '') }
     else if (tab === 'held') facets = { kind: [cat(e)], use: heldUses(e.item?.usage ?? '') }
     else if (tab === 'staves') facets = { kind: [s || cat(e)] }
@@ -252,14 +266,15 @@ export function itemProfile(e: RuleEntry, index: BaseIndex): ItemProfile {
     return { tab, nature, facets }
 }
 
-export type FacetSelection = Record<string, string>
+/** Vários valores na mesma faceta somam (Leve OU Média); facetas diferentes se cruzam. */
+export type FacetSelection = Record<string, string[]>
 
 /** Passa na natureza e em todas as facetas marcadas (exceto `skip`, para a contagem facetada). */
 export function passesFacets(p: ItemProfile, nature: Nature | '', sel: FacetSelection, skip?: string): boolean {
     if (nature && skip !== 'nature' && p.nature !== nature) return false
-    for (const [key, value] of Object.entries(sel)) {
-        if (!value || key === skip) continue
-        if (!(p.facets[key] ?? []).includes(value)) return false
+    for (const [key, values] of Object.entries(sel)) {
+        if (!values.length || key === skip) continue
+        if (!(p.facets[key] ?? []).some((v) => values.includes(v))) return false
     }
     return true
 }
@@ -279,13 +294,13 @@ export function facetOptions(tab: TabKey, profiles: ItemProfile[], nature: Natur
             if (!passesFacets(p, nature, sel, def.key)) continue
             for (const v of p.facets[def.key] ?? []) counts.set(v, (counts.get(v) ?? 0) + 1)
         }
-        if (sel[def.key] && !counts.has(sel[def.key])) counts.set(sel[def.key], 0)
+        for (const v of sel[def.key] ?? []) if (!counts.has(v)) counts.set(v, 0)
         const order = def.order ?? []
         const rank = (v: string) => (order.includes(v) ? order.indexOf(v) : order.length)
         const options = [...counts].map(([value, count]) => ({ value, label: def.valueLabel(value), count }))
             .sort((a, b) => rank(a.value) - rank(b.value) || a.label.localeCompare(b.label, locale))
         return { def, options }
-    }).filter((f) => f.options.length > 1 || (f.options.length === 1 && !!sel[f.def.key]))
+    }).filter((f) => f.options.length > 1 || (f.options.length === 1 && !!sel[f.def.key]?.length))
 }
 
 /** Quantos itens de cada natureza, já com as facetas marcadas. */

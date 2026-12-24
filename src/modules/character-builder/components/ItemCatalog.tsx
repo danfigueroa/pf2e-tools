@@ -1,6 +1,6 @@
 import { ItemPortrait } from '../../../components/item-portraits/ItemPortrait';
-import { lazy, Suspense, useMemo, useRef, useState } from 'react';
-import { Box, Button, ButtonBase, Dialog, Drawer, IconButton, InputBase, MenuItem, TextField, useMediaQuery, useTheme } from '@mui/material';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { Box, Button, ButtonBase, Dialog, Drawer, IconButton, MenuItem, TextField, useMediaQuery, useTheme } from '@mui/material';
 import { chrome, displayFont, gold, green, greenInk, ink, parchment, rule, status } from '../../../theme';
 import { locale, tr } from '../../../i18n';
 import type { RuleEntry } from '../rules/types';
@@ -14,9 +14,12 @@ import { ItemGlyph, PlusButton, Segmented, Stepper, StrokeIcon } from './equipUi
 import { formatBulk, formatGp, ICON_PATH, itemFacts, itemTraits, itemKind } from './equipmentModel';
 import {
   baseIndex, CATALOG_TABS, facetOptions, itemProfile, NATURE_LABEL, natureCounts, NATURES, passesFacets,
-  type FacetSelection, type Nature, type TabKey,
+  type FacetOption, type FacetSelection, type Nature, type TabKey,
 } from './itemFacets';
-import { activeCount, EMPTY_FILTERS, facetsOf, passes, type PickerFilterState } from './filterModel';
+import { SearchField } from '../../../components/SearchField';
+import { sources } from '../rules';
+import { activeCount, activeFilters, compareBy, EMPTY_FILTERS, facetsOf, matchesSearch, passes, type PickerFilterState, type SortKey } from './filterModel';
+import { SortControl } from './SortControl';
 import { PickerFilters } from './PickerFilters';
 import { descriptionRequest } from './descriptionRequest';
 import { itemCategoryLabel, itemName, useItemNames } from './itemText';
@@ -26,8 +29,9 @@ const DescriptionContent = lazy(() =>
   import('../../character-viewer/components/DescriptionContent').then((m) => ({ default: m.DescriptionContent })));
 
 const PAGE = 120;
-/** Faceta com mais valores que isto vira lista suspensa, para não ocupar a tela com pílulas. */
+/** Faceta com mais valores que isto mostra os maiores e um "+ N". */
 const MAX_PILLS = 8;
+const SORT_KEYS: readonly SortKey[] = ['level', 'name', 'price', 'bulk', 'rarity'];
 
 export interface BagLine {
   id: string;
@@ -36,13 +40,12 @@ export interface BagLine {
   container?: string;
 }
 
-type Sort = 'level' | 'name' | 'price';
-const SORT_LABEL: Record<Sort, string> = { level: tr('nível', 'level'), name: tr('nome', 'name'), price: tr('preço', 'price') };
-const NEXT_SORT: Record<Sort, Sort> = { level: 'name', name: 'price', price: 'level' };
+/** O catálogo abre no nível do personagem, do menor para o maior nível. */
+const startFilters = (level: number): PickerFilterState => ({ ...EMPTY_FILTERS, maxLevel: level, sort: { key: 'level', dir: 'asc' } });
 
 /**
- * Catálogo com sacola: categorias, filtros por tipo, busca, "até o nível", "permitido na mesa" e
- * ordem; o "+" põe na sacola e vira contador; a ficha do item tem quantidade, Comprar/Ganhei e onde guardar. A sacola
+ * Catálogo com sacola: categorias, filtros por tipo, busca, "até o nível", "permitido na mesa",
+ * "cabe no dinheiro" e ordem nos dois sentidos; o "+" põe na sacola e vira contador; a ficha do item tem quantidade, Comprar/Ganhei e onde guardar. A sacola
  * mostra o total e quanto sobra, e adiciona tudo de uma vez. Ficar sem dinheiro avisa, não trava.
  */
 export function ItemCatalog({ open, entries, level, remaining, mesaRules, containers, loading, startTab = 'catalog', onAdd, onAddCustom, onClose }: {
@@ -70,11 +73,12 @@ export function ItemCatalog({ open, entries, level, remaining, mesaRules, contai
   const [category, setCategory] = useState<TabKey>('all');
   const [nature, setNature] = useState<Nature | ''>('');
   const [facetSel, setFacetSel] = useState<FacetSelection>({});
-  const [filters, setFilters] = useState<PickerFilterState>(EMPTY_FILTERS);
+  const [filters, setFilters] = useState<PickerFilterState>(() => startFilters(level));
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [capLevel, setCapLevel] = useState(true);
+  const [affordable, setAffordable] = useState(false);
+  const [openFacets, setOpenFacets] = useState<string[]>([]);
+  const [books, setBooks] = useState<Map<string, string>>(() => new Map());
   const [tableOnly, setTableOnly] = useState(true);
-  const [sort, setSort] = useState<Sort>('level');
   const [limit, setLimit] = useState(PAGE);
   const resultList = useRef<HTMLDivElement>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -91,14 +95,22 @@ export function ItemCatalog({ open, entries, level, remaining, mesaRules, contai
     const index = baseIndex(entries);
     return new Map(entries.map((e) => [e.id, itemProfile(e, index)]));
   }, [entries]);
-  const term = q.trim().toLowerCase();
-  const matched = useMemo(() => entries.filter((e) => (
-    (!capLevel || (e.level ?? 0) <= level) && (!tableOnly || allowedAtTable(e, mesaRules) !== false) &&
-    (!term || [itemName(e.name, e.homebrew), e.name, ...(e.previousNames ?? [])].some((n) => n.toLowerCase().includes(term))) &&
-    passes(e, filters)
+  useEffect(() => {
+    let alive = true;
+    void sources().then((list) => { if (alive) setBooks(new Map(list.map((b) => [b.id, b.name]))); }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
+  const sourceName = (id: string) => books.get(id) ?? (id === 'mesa' ? tr('Conteúdo da mesa', 'Table content') : id);
+  const inBag = useMemo(() => new Set(bag.map((l) => l.id)), [bag]);
+  // Antes dos filtros do painel: é daqui que ele tira o que oferecer, para um filtro ligado não apagar os outros.
+  const found = useMemo(() => entries.filter((e) => (
+    (!tableOnly || allowedAtTable(e, mesaRules) !== false) &&
+    (!affordable || inBag.has(e.id) || (e.item?.price !== undefined && e.item.price.gp <= remaining)) &&
+    matchesSearch([itemName(e.name, e.homebrew), e.name, ...(e.previousNames ?? [])], q)
   // `ptNames`: a busca e a ordem usam o nome em português, que chega depois (`itemName` lê a lista carregada).
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  )), [entries, capLevel, level, tableOnly, mesaRules, term, ptNames, filters]);
+  )), [entries, tableOnly, mesaRules, affordable, inBag, remaining, q, ptNames]);
+  const matched = useMemo(() => found.filter((e) => passes(e, filters)), [found, filters]);
   const inTab = useMemo(() => (category === 'all' ? matched : matched.filter((e) => profiles.get(e.id)?.tab === category)), [matched, category, profiles]);
   const tabProfiles = useMemo(() => inTab.map((e) => profiles.get(e.id)!), [inTab, profiles]);
   // As abas contam com a natureza escolhida: "Mágicos" mostra quantas armaduras mágicas há.
@@ -114,21 +126,19 @@ export function ItemCatalog({ open, entries, level, remaining, mesaRules, contai
   }, [matched, profiles, nature]);
   const natures = useMemo(() => natureCounts(tabProfiles, facetSel), [tabProfiles, facetSel]);
   const facetRows = useMemo(() => facetOptions(category, tabProfiles, nature, facetSel), [category, tabProfiles, nature, facetSel]);
-  const moreFacets = useMemo(() => ({ ...facetsOf(inTab), categories: [] }), [inTab]);
-  const nMore = activeCount(filters);
-  const traitText = useTraitLabels(useMemo(() => (filtersOpen ? moreFacets.traits.map((t) => t.name) : []), [filtersOpen, moreFacets]));
+  const moreFacets = useMemo(() => {
+    if (phone && !filtersOpen) return null;
+    const list = found.filter((e) => { const p = profiles.get(e.id)!; return (category === 'all' || p.tab === category) && passesFacets(p, nature, facetSel); });
+    return { ...facetsOf(list, filters), categories: [] };
+  }, [phone, filtersOpen, found, profiles, category, nature, facetSel, filters]);
+  const capped = filters.minLevel === null && filters.maxLevel === level;
+  const nMore = activeCount(capped ? { ...filters, maxLevel: null } : filters);
+  const traitText = useTraitLabels(useMemo(() => [...(moreFacets?.traits.map((t) => t.name) ?? []), ...filters.traits, ...filters.noTraits], [moreFacets, filters.traits, filters.noTraits]));
   const results = useMemo(() => {
-    const list = inTab.filter((e) => passesFacets(profiles.get(e.id)!, nature, facetSel));
-    const shown = (e: RuleEntry) => itemName(e.name, e.homebrew);
-    const starts = (e: RuleEntry) => (term && [shown(e), e.name].some((n) => n.toLowerCase().startsWith(term)) ? 0 : 1);
-    const byName = (a: RuleEntry, b: RuleEntry) => shown(a).localeCompare(shown(b), locale);
-    const cmp = sort === 'name' ? byName
-      : sort === 'price' ? (a: RuleEntry, b: RuleEntry) => (a.item?.price?.gp ?? 0) - (b.item?.price?.gp ?? 0) || byName(a, b)
-        : (a: RuleEntry, b: RuleEntry) => (a.level ?? 0) - (b.level ?? 0) || byName(a, b);
-    return list.sort((a, b) => starts(a) - starts(b) || cmp(a, b));
+    return inTab.filter((e) => passesFacets(profiles.get(e.id)!, nature, facetSel)).sort(compareBy(filters.sort, (e) => itemName(e.name, e.homebrew)));
   // `ptNames`: a busca e a ordem usam o nome em português, que chega depois (`itemName` lê a lista carregada).
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [inTab, profiles, nature, facetSel, sort, term, ptNames]);
+  }, [inTab, profiles, nature, facetSel, filters.sort, ptNames]);
 
   const resetResults = () => {
     setLimit(PAGE);
@@ -142,43 +152,46 @@ export function ItemCatalog({ open, entries, level, remaining, mesaRules, contai
     resetResults();
   };
   const pickNature = (next: Nature | '') => { setNature(next); resetResults(); };
-  const pickFacet = (key: string, value: string) => { setFacetSel((prev) => ({ ...prev, [key]: prev[key] === value ? '' : value })); resetResults(); };
+  const pickFacet = (key: string, value: string) => { setFacetSel((prev) => { const on = prev[key] ?? []; return { ...prev, [key]: on.includes(value) ? on.filter((v) => v !== value) : [...on, value] }; }); resetResults(); };
   const changeFilters = (next: PickerFilterState) => { setFilters(next); resetResults(); };
-  const anyFilter = !!nature || Object.values(facetSel).some(Boolean) || nMore > 0;
-  const clearFilters = () => { setNature(''); setFacetSel({}); setFilters(EMPTY_FILTERS); resetResults(); };
+  const nFacets = Object.values(facetSel).reduce((n, v) => n + v.length, 0);
+  const anyFilter = !!nature || nFacets > 0 || nMore > 0 || affordable;
+  const clearFilters = () => { setNature(''); setFacetSel({}); setAffordable(false); setFilters({ ...startFilters(level), sort: filters.sort }); resetResults(); };
+  // Tudo o que está ligado, numa fileira só: cada etiqueta tira o próprio filtro.
+  const chips = [
+    ...facetRows.flatMap(({ def }) => (facetSel[def.key] ?? []).map((v) => ({ key: `${def.key}:${v}`, label: def.valueLabel(v), off: () => pickFacet(def.key, v) }))),
+    ...activeFilters(filters, { trait: traitText, source: sourceName }).filter((f) => !(capped && f.key === 'level')).map((f) => ({ key: f.key, label: f.label, off: () => changeFilters({ ...filters, ...f.patch }) })),
+  ];
   const tabLabel = CATALOG_TABS.find((t) => t.key === category)?.label ?? '';
-  const scope = [tabLabel, nature ? NATURE_LABEL[nature] : '',
-    ...facetRows.map((f) => (facetSel[f.def.key] ? f.def.valueLabel(facetSel[f.def.key]) : ''))].filter(Boolean).join(' · ');
+  const scope = [tabLabel, nature ? NATURE_LABEL[nature] : ''].filter(Boolean).join(' · ');
   const natureOptions = NATURES.filter((n) => natures[n] > 0 || n === nature);
-  const nFacets = Object.values(facetSel).filter(Boolean).length;
+  /** As maiores (e as marcadas) à vista, na ordem da faceta; o resto atrás do "+ N". */
+  const visibleOptions = (key: string, options: FacetOption[]) => {
+    if (openFacets.includes(key)) return options;
+    // O que não daria resultado nenhum também fica recolhido.
+    const top = new Set(options.filter((o) => o.count > 0).sort((a, b) => b.count - a.count).slice(0, MAX_PILLS).map((o) => o.value));
+    return options.filter((o) => top.has(o.value) || facetSel[key]?.includes(o.value));
+  };
   // As facetas da aba: no desktop, acima da lista; no celular, na gaveta de filtros, para a lista não sumir da tela.
   const facetPanel = facetRows.length > 0 && (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-      {facetRows.filter((f) => f.options.length <= MAX_PILLS).map(({ def, options }) => (
-        <Box key={def.key} role="group" aria-label={def.label} sx={{ display: 'flex', flexDirection: phone ? 'column' : 'row', alignItems: phone ? 'flex-start' : 'center', gap: 0.75, minWidth: 0 }}>
-          <Label sx={{ flex: 'none', minWidth: phone ? 0 : 92 }}>{def.label}</Label>
-          <Box sx={{ display: 'flex', gap: 0.75, minWidth: 0, flexWrap: 'wrap', py: '2px' }}>
-            {options.map((o) => (
-              <Pill key={o.value} look={facetSel[def.key] === o.value ? 'sel' : 'default'} onClick={() => pickFacet(def.key, o.value)}
-                sx={{ flex: 'none', opacity: o.count || facetSel[def.key] === o.value ? 1 : 0.5 }}>
+      {facetRows.map(({ def, options }) => (
+        <Box key={def.key} role="group" aria-label={def.label} sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 0.75, minWidth: 0 }}>
+          <Label sx={{ flex: 'none' }}>{def.label}</Label>
+          <Box sx={{ display: 'flex', gap: 0.75, minWidth: 0, maxWidth: 1, flexWrap: 'wrap', py: '2px' }}>
+            {visibleOptions(def.key, options).map((o) => (
+              <Pill key={o.value} look={facetSel[def.key]?.includes(o.value) ? 'sel' : 'default'} onClick={() => pickFacet(def.key, o.value)}
+                sx={{ flex: 'none', opacity: o.count || facetSel[def.key]?.includes(o.value) ? 1 : 0.5 }}>
                 {o.label}<Box component="span" sx={{ fontSize: 11, opacity: 0.7 }}>{o.count.toLocaleString(locale)}</Box>
               </Pill>
             ))}
+            {(openFacets.includes(def.key) || visibleOptions(def.key, options).length < options.length) && (
+              <Pill look="add" onClick={() => setOpenFacets((prev) => (prev.includes(def.key) ? prev.filter((k) => k !== def.key) : [...prev, def.key]))} sx={{ flex: 'none' }}>
+                {openFacets.includes(def.key) ? tr('Mostrar menos', 'Show less') : `+ ${options.length - visibleOptions(def.key, options).length}`}</Pill>
+            )}
           </Box>
         </Box>
       ))}
-      {facetRows.some((f) => f.options.length > MAX_PILLS) && (
-        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 1, pt: 0.75 }}>
-          {facetRows.filter((f) => f.options.length > MAX_PILLS).map(({ def, options }) => (
-            <TextField key={def.key} select size="small" label={def.label} value={facetSel[def.key] ?? ''}
-              onChange={(e) => { setFacetSel((prev) => ({ ...prev, [def.key]: e.target.value })); resetResults(); }}
-              slotProps={{ select: { native: true }, inputLabel: { shrink: true } }}>
-              <option value="">{tr('Qualquer', 'Any')}</option>
-              {options.map((o) => <option key={o.value} value={o.value}>{`${o.label} (${o.count.toLocaleString(locale)})`}</option>)}
-            </TextField>
-          ))}
-        </Box>
-      )}
     </Box>
   );
 
@@ -263,30 +276,17 @@ export function ItemCatalog({ open, entries, level, remaining, mesaRules, contai
       ) : (
         <>
           <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', px: { xs: 1.5, sm: 2.5 }, pb: 1.25, borderBottom: `1px solid ${rule}`, flexWrap: 'wrap' }}>
-            <Box sx={{ flex: '1 1 220px', display: 'flex', alignItems: 'center', gap: 1, height: 42, px: 1.25, border: `1px solid ${rule}`, borderRadius: '6px', bgcolor: parchment.paper, '&:focus-within': { borderColor: greenInk.mid, boxShadow: `0 0 0 2px ${tint.green}` } }}>
-              <StrokeIcon d={ICON_PATH.search} size={16} sx={{ color: ink.secondary }} />
-              <InputBase autoFocus={!phone} fullWidth value={q} onChange={(e) => { setQ(e.target.value); resetResults(); }} placeholder={tr('Buscar item (healing, longsword…)', 'Search items (healing, longsword…)')}
-                inputProps={{ 'aria-label': tr('Buscar item', 'Search items') }} />
-            </Box>
+            <SearchField autoFocus={!phone} value={q} onChange={(v) => { setQ(v); resetResults(); }} label={tr('Buscar item', 'Search items')}
+              placeholder={tr('Buscar item (healing, longsword…)', 'Search items (healing, longsword…)')} sx={{ flex: '1 1 260px' }} />
+            <SortControl value={filters.sort} keys={SORT_KEYS} onChange={(sort) => changeFilters({ ...filters, sort })} />
             <Box sx={{ display: 'flex', gap: 0.75, flexWrap: { xs: 'nowrap', sm: 'wrap' }, overflowX: { xs: 'auto', sm: 'visible' }, maxWidth: 1, '& > *': { flex: 'none' } }}>
-              <Pill look={capLevel ? 'sel' : 'default'} onClick={() => { setCapLevel((v) => !v); resetResults(); }}>{tr(`Até o nível ${level}`, `Up to level ${level}`)}</Pill>
+              <Pill look={capped ? 'sel' : 'default'} onClick={() => changeFilters({ ...filters, minLevel: null, maxLevel: capped ? null : level })}>{tr(`Até o nível ${level}`, `Up to level ${level}`)}</Pill>
               <Pill look={tableOnly ? 'sel' : 'default'} onClick={() => { setTableOnly((v) => !v); resetResults(); }}>{tr('Permitido na mesa', 'Allowed at the table')}</Pill>
-              <Pill onClick={() => { setSort(NEXT_SORT[sort]); resetResults(); }}>{tr(`Ordem: ${SORT_LABEL[sort]}`, `Sort: ${SORT_LABEL[sort]}`)}</Pill>
-              {phone ? (
-                <Pill look={nMore + nFacets > 0 ? 'sel' : 'default'} onClick={() => setFiltersOpen(true)}>
-                  {nMore + nFacets ? tr(`Filtros · ${nMore + nFacets}`, `Filters · ${nMore + nFacets}`) : tr('Filtros', 'Filters')}</Pill>
-              ) : (
-                <Pill look={nMore > 0 || filtersOpen ? 'sel' : 'default'} onClick={() => setFiltersOpen((v) => !v)}>
-                  {nMore ? tr(`Mais filtros · ${nMore}`, `More filters · ${nMore}`) : tr('Mais filtros', 'More filters')}</Pill>
-              )}
+              <Pill look={affordable ? 'sel' : 'default'} onClick={() => { setAffordable((v) => !v); resetResults(); }}>{tr('Cabe no dinheiro', 'Affordable')}</Pill>
+              {phone && <Pill look={nMore + nFacets > 0 ? 'sel' : 'default'} onClick={() => setFiltersOpen(true)} sx={{ order: -1 }}>
+                {nMore + nFacets ? tr(`Filtros · ${nMore + nFacets}`, `Filters · ${nMore + nFacets}`) : tr('Filtros', 'Filters')}</Pill>}
             </Box>
           </Box>
-
-          {!phone && filtersOpen && (
-            <Box sx={{ flex: 'none', maxHeight: '42vh', overflowY: 'auto', px: 2.5, py: 2, bgcolor: parchment.page, borderBottom: `1px solid ${rule}` }}>
-              <PickerFilters facets={moreFacets} value={filters} onChange={changeFilters} traitText={traitText} hasPrereq={false} shownCount={results.length} hideSort />
-            </Box>
-          )}
 
           {phone && (
             <Box sx={{ display: 'flex', gap: 0.75, overflowX: 'auto', px: 1.5, py: 1, borderBottom: `1px solid ${rule}`, flex: 'none' }}>
@@ -297,7 +297,7 @@ export function ItemCatalog({ open, entries, level, remaining, mesaRules, contai
             </Box>
           )}
 
-          <Box sx={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: '210px minmax(0, 1fr) 360px' } }}>
+          <Box sx={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: '236px minmax(0, 1fr) 300px', lg: '270px minmax(0, 1fr) 350px' } }}>
             {!phone && (
               <Box component="nav" aria-label={tr('Categorias', 'Categories')} sx={{ borderRight: `1px solid ${rule}`, p: 1, display: 'flex', flexDirection: 'column', gap: '2px', bgcolor: parchment.page, overflowY: 'auto' }}>
                 {CATALOG_TABS.map((c) => {
@@ -305,7 +305,7 @@ export function ItemCatalog({ open, entries, level, remaining, mesaRules, contai
                   const n = counts.get(c.key) ?? 0;
                   return (
                     <ButtonBase key={c.key} onClick={() => changeCategory(c.key)} aria-current={on ? 'true' : undefined} data-view="" sx={{
-                      display: 'flex', alignItems: 'center', gap: 1, minHeight: 40, px: 1.25, borderRadius: '6px', justifyContent: 'flex-start',
+                      display: 'flex', alignItems: 'center', gap: 1, minHeight: 34, flex: 'none', px: 1.25, borderRadius: '6px', justifyContent: 'flex-start',
                       bgcolor: on ? greenInk.main : 'transparent', color: on ? parchment.paper : n ? ink.primary : ink.disabled, fontWeight: on ? 700 : 500, fontSize: 14,
                     }}>
                       <Box component="span" sx={{ flex: 1, textAlign: 'left' }}>{c.label}</Box>
@@ -313,6 +313,12 @@ export function ItemCatalog({ open, entries, level, remaining, mesaRules, contai
                     </ButtonBase>
                   );
                 })}
+                {/* Ao lado da lista, e não acima dela: cada filtro mostra o efeito na hora. */}
+                <Box role="group" aria-label={tr('Filtros', 'Filters')} sx={{ display: 'flex', flexDirection: 'column', gap: 2, borderTop: `1px solid ${rule}`, mt: 1, pt: 2, px: 0.5, pb: 1 }}>
+                  {facetPanel}
+                  {moreFacets && <PickerFilters stacked facets={moreFacets} value={filters} onChange={changeFilters} traitText={traitText} hasPrereq={false} shownCount={results.length} hideSort
+                    cleared={startFilters(level)} sourceName={sourceName} />}
+                </Box>
               </Box>
             )}
 
@@ -325,16 +331,12 @@ export function ItemCatalog({ open, entries, level, remaining, mesaRules, contai
                       label: <>{NATURE_LABEL[n]}<Box component="span" sx={{ display: { xs: 'none', sm: 'inline' }, fontSize: 12, opacity: 0.7, ml: 0.5 }}>{natures[n].toLocaleString(locale)}</Box></>,
                     }))]} />
                 </Box>
-                {phone && facetRows.some((f) => facetSel[f.def.key]) && (
-                  <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
-                    {facetRows.filter((f) => facetSel[f.def.key]).map(({ def }) => (
-                      <Pill key={def.key} look="sel" title={tr('Tirar o filtro', 'Remove the filter')} onClick={() => pickFacet(def.key, facetSel[def.key])}>
-                        {def.valueLabel(facetSel[def.key])} ×</Pill>
-                    ))}
-                  </Box>
-                )}
-                {!phone && facetPanel}
               </Box>
+              {chips.length > 0 && (
+                <Box role="group" aria-label={tr('Filtros ligados', 'Active filters')} sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap', px: 1.5, pt: 1.25 }}>
+                  {chips.map((c) => <Pill key={c.key} look="sel" title={tr('Tirar o filtro', 'Remove the filter')} onClick={c.off}>{c.label} ×</Pill>)}
+                </Box>
+              )}
               <Box sx={{ fontSize: 13, color: ink.secondary, px: 2, pt: 1.25, pb: 0.75 }}>
                 {loading && !entries.length ? tr('Carregando o catálogo de itens…', 'Loading the item catalog…')
                   : <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
@@ -428,8 +430,8 @@ export function ItemCatalog({ open, entries, level, remaining, mesaRules, contai
           </Box>
           <Box sx={{ overflowY: 'auto', px: 2.25, pb: 'calc(16px + env(safe-area-inset-bottom))', display: 'flex', flexDirection: 'column', gap: 2 }}>
             {facetPanel && <Box sx={{ pb: 2, borderBottom: `1px solid ${rule}` }}><Label>{tabLabel}</Label><Box sx={{ mt: 1 }}>{facetPanel}</Box></Box>}
-            <PickerFilters facets={moreFacets} value={filters} onChange={changeFilters} traitText={traitText} hasPrereq={false}
-              shownCount={results.length} hideSort onDone={() => setFiltersOpen(false)} />
+            {moreFacets && <PickerFilters facets={moreFacets} value={filters} onChange={changeFilters} traitText={traitText} hasPrereq={false} cleared={startFilters(level)} sourceName={sourceName}
+              shownCount={results.length} hideSort onDone={() => setFiltersOpen(false)} />}
           </Box>
         </Drawer>
       )}

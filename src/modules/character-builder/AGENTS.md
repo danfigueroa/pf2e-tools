@@ -83,7 +83,10 @@
 - Leia as facetas de arma e armadura específicas pela base (`basesOf`, via `baseItem`), porque a AON não repete nelas categoria, grupo, mãos e alcance. A faceta que os dados não dizem fica vazia (material precioso não entra em Leve), porque supor é regra inventada.
 - Mantenha a natureza (Mundanos, Alquímicos, Mágicos) ao trocar de aba e zere só as facetas, porque "mágicos" é o recorte que a pessoa leva de uma categoria para outra.
 - Conte cada valor de faceta sem a própria faceta (`facetOptions`), porque o número do chip precisa ser o que aparece ao clicar nele.
-- Mostre as facetas acima da lista no desktop e na gaveta de filtros no celular, porque no celular as fileiras de Armas cobririam a lista inteira. Valor novo sem rótulo em `itemFacets.ts` ou `itemCategoryLabel` aparece em inglês.
+- Mostre facetas e filtros na coluna ao lado da lista no desktop e na gaveta no celular, porque acima da lista eles a empurram para fora da tela.
+- Tire o que o painel oferece da lista ANTES dos filtros avançados (`facetsOf(lista, filtros)`), porque da lista filtrada um valor marcado apaga os outros do grupo.
+- Ordene só por `compareBy` com `SortControl` (critério e sentido): o que não tem o valor vai para o fim nos dois sentidos. Busque por `matchesSearch`.
+- Item `custom:` só com nome idêntico a um do catálogo vira o oficial na compilação (`relinkCustomItems`); com números próprios ou relíquia, segue da mesa. Valor novo sem rótulo em `itemFacets.ts` ou `itemCategoryLabel` aparece em inglês.
 - Mostre a descrição completa dentro do detalhe do seletor (`DescriptionContent` com `embedded`), porque abrir outra tela para ler o talento é navegação à toa.
 - Use `descriptionRequest` para consultar talentos, características, mistérios, patronos, antecedentes e divindades com o ID da AON na chave, porque nomes iguais podem ter regras e fontes diferentes e o nome sozinho casa a versão legada.
 - Calcule o "muda sozinho" do próximo nível compilando o estado com `level + 1` (`levelDiff.ts`), porque número previsto à mão seria regra inventada.

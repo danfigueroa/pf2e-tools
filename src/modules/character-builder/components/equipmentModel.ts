@@ -1,3 +1,4 @@
+import { compareValues, type SortBy } from './filterModel'
 import { isEn, locale, tr } from '../../../i18n'
 import { itemName } from './itemText'
 import type { RuleEntry } from '../rules/types'
@@ -334,4 +335,15 @@ export function addBagLines(inv: InventoryEntry[], lines: { id: string; qty: num
     next.push(row);
   }
   return next;
+}
+
+export type PackSort = 'added' | 'name' | 'level' | 'price' | 'bulk'
+
+/** A mochila na ordem pedida (dentro de cada grupo). "Ordem de entrada" é a do inventário. */
+export function sortPack(items: ResolvedItem[], { key, dir }: SortBy<PackSort>): ResolvedItem[] {
+    if (key === 'added') return dir === 'asc' ? items : [...items].reverse()
+    const byName = (a: ResolvedItem, b: ResolvedItem) => itemName(a.name).localeCompare(itemName(b.name), locale)
+    if (key === 'name') return [...items].sort((a, b) => (dir === 'asc' ? byName(a, b) : byName(b, a)))
+    const value = (it: ResolvedItem) => (key === 'level' ? itemLevel(it) : key === 'bulk' ? it.bulk : it.price + it.runePrice || undefined)
+    return [...items].sort((a, b) => compareValues(value(a), value(b), dir) || byName(a, b))
 }

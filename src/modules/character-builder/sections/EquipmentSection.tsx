@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Box, Button, ButtonBase, Chip, Collapse, Drawer, InputBase, Stack, TextField, Typography } from '@mui/material';
+import { Box, Button, ButtonBase, Chip, Collapse, Drawer, Stack, TextField, Typography } from '@mui/material';
 import { displayFont, gold, green, greenInk, ink, parchment, rule } from '../../../theme';
 import { locale, tr } from '../../../i18n';
 import { ContentPicker } from '../components/ContentPicker';
@@ -12,8 +12,11 @@ import { cardSx, goldButtonSx, signed, tint, warmShadow } from '../components/ui
 import { GroupBar, Gauge, InvestPips, ItemGlyph, Meter, Segmented, Sockets, Stepper, StrokeIcon, WherePill, type SocketLook } from '../components/equipUi';
 import {
   catalogItems, preciousMaterials, customItemId, formatBulk, formatGp, groupByKind, groupByPlace, ICON_PATH, inUse, isContainer, isRunic, itemDisplayName, itemLevel,
-  addBagLines, itemTraits, itemKind, newInventoryKey, stacks, whereLabel, type ItemKind,
+  addBagLines, sortPack, type PackSort, itemTraits, itemKind, newInventoryKey, stacks, whereLabel, type ItemKind,
 } from '../components/equipmentModel';
+import { SearchField } from '../../../components/SearchField';
+import { SortControl } from '../components/SortControl';
+import { matchesSearch, type SortBy } from '../components/filterModel';
 import { useItemNames } from '../components/itemText';
 import { ItemBench } from '../components/ItemBench';
 import { ItemCatalog, type BagLine } from '../components/ItemCatalog';
@@ -66,6 +69,7 @@ export function EquipmentSection({ state, update, compiled, canEdit, mesaRules, 
   useItemNames();
   const [view, setView] = useState<'kind' | 'place'>('kind');
   const [query, setQuery] = useState('');
+  const [sort, setSort] = useState<SortBy<PackSort>>({ key: 'added', dir: 'asc' });
   const [benchKey, setBenchKey] = useState<string | null>(null);
   const [catalog, setCatalog] = useState<'catalog' | 'custom' | null>(null);
   const [etchFor, setEtchFor] = useState<string | null>(null);
@@ -116,8 +120,7 @@ export function EquipmentSection({ state, update, compiled, canEdit, mesaRules, 
     setInventory((inv) => [...inv, { key: newInventoryKey(), item: customItemId(name), qty, acquired, customName: name }]);
 
   const levelWealth = wealth?.levels[String(level)];
-  const term = query.trim().toLowerCase();
-  const shown = term ? eq.items.filter((it) => it.name.toLowerCase().includes(term) || itemDisplayName(it).toLowerCase().includes(term)) : eq.items;
+  const shown = sortPack(eq.items.filter((it) => matchesSearch([it.name, itemDisplayName(it), relics.byItem.get(it.key)?.relic.name], query)), sort);
   const groups = view === 'kind' ? groupByKind(shown) : groupByPlace(shown);
   const using = eq.items.filter((it) => inUse(kindOf(it), it.inv) && kindOf(it) !== 'worn');
   const investedNames = eq.items.filter((it) => it.inv.invested).map((it) => it.name);
@@ -146,10 +149,8 @@ export function EquipmentSection({ state, update, compiled, canEdit, mesaRules, 
         {kitOpen && canEdit && <ClassKitDialog lookup={(id) => index.get(id) ?? itemById.get(id)} className={index.get(state.class.id)?.name} deityWeapons={deityWeapons}
           rules={mesaRules} remaining={eq.money.remaining} onAdd={addLines} onClose={() => setKitOpen(false)} />}
         {eq.items.length > 0 && (
-          <Box sx={{ display: { xs: 'none', sm: 'flex' }, alignItems: 'center', gap: 1, height: 40, width: 220, px: 1.25, border: `1px solid ${rule}`, borderRadius: '12px', bgcolor: parchment.paper, '&:focus-within': { borderColor: greenInk.mid } }}>
-            <StrokeIcon d={ICON_PATH.search} size={16} sx={{ color: ink.secondary }} />
-            <InputBase fullWidth value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr('Buscar na mochila', 'Search the pack')} inputProps={{ 'aria-label': tr('Buscar na mochila', 'Search the pack') }} sx={{ fontSize: 14 }} />
-          </Box>
+          <SearchField height={40} fontSize={14} value={query} onChange={setQuery} label={tr('Buscar na mochila', 'Search the pack')} placeholder={tr('Buscar na mochila', 'Search the pack')}
+            sx={{ display: { xs: 'none', sm: 'flex' }, width: 240 }} />
         )}
         {canEdit && (
           <Button onClick={() => openCatalog()} startIcon={<StrokeIcon d={ICON_PATH.plus} size={16} />} sx={[goldButtonSx, { display: { xs: 'none', md: 'inline-flex' } }]}>
@@ -285,14 +286,13 @@ export function EquipmentSection({ state, update, compiled, canEdit, mesaRules, 
                 {tr('Mochila', 'Pack')} <Box component="span" sx={{ font: '500 13px "Source Sans 3", sans-serif', color: ink.secondary }}>
                   · {tr(`${eq.items.length} ite${eq.items.length === 1 ? 'm' : 'ns'}`, `${eq.items.length} item${eq.items.length === 1 ? '' : 's'}`)}</Box>
               </Box>
+              <Box sx={{ order: { xs: 1, sm: 0 } }}><SortControl value={sort} keys={['added', 'name', 'level', 'price', 'bulk']} onChange={setSort} /></Box>
               <Box sx={{ width: { xs: 1, sm: 240 }, order: { xs: 2, sm: 0 } }}>
                 <Segmented label={tr('Agrupar', 'Group')} height={32} value={view} onChange={setView}
                   options={[{ value: 'kind', label: tr('Por tipo', 'By type') }, { value: 'place', label: tr('Onde está', 'Where it is') }]} />
               </Box>
-              <Box sx={{ display: { xs: 'flex', sm: 'none' }, alignItems: 'center', gap: 1, height: 40, width: 1, order: 3, px: 1.25, border: `1px solid ${rule}`, borderRadius: '12px' }}>
-                <StrokeIcon d={ICON_PATH.search} size={16} sx={{ color: ink.secondary }} />
-                <InputBase fullWidth value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr('Buscar na mochila', 'Search the pack')} inputProps={{ 'aria-label': tr('Buscar na mochila', 'Search the pack') }} sx={{ fontSize: 14 }} />
-              </Box>
+              <SearchField height={40} fontSize={14} value={query} onChange={setQuery} label={tr('Buscar na mochila', 'Search the pack')} placeholder={tr('Buscar na mochila', 'Search the pack')}
+                sx={{ display: { xs: 'flex', sm: 'none' }, width: 1, order: 3 }} />
             </Box>
             {groups.map((g) => (
               <Box key={g.key}>

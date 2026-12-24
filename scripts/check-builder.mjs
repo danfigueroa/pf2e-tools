@@ -1550,6 +1550,15 @@ console.log('Relíquias do GM Core e traços de equipamento')
 }
 
 {
+    console.log('Item importado pelo nome vira o do catálogo')
+    const { relinkCustomItems } = await import('../src/modules/character-builder/engine/custom.ts')
+    const named = { fearweed: [{ id: 'item:equipment-828', item: {} }], twin: [{ id: 'a', item: {} }, { id: 'b', item: {} }], old: [{ id: 'c', item: {}, superseded: true }], 'shadow weaver': [{ id: 'd', item: {} }] }
+    const bag = (...list) => relinkCustomItems({ inventory: list.map(([customName, more], i) => ({ key: `k${i}`, item: 'custom:x', qty: 10, customName, ...more })) }, { named: (n) => named[n.toLowerCase()] ?? [] }).inventory.map((x) => [x.item, x.customName, x.qty])
+    expect('nome igual e único liga; o resto fica caseiro', bag(['Fearweed'], ['Twin'], ['Old'], ['Invented'], ['Shadow Weaver', { custom: { armor: { ac: 1 } } }]),
+        [['item:equipment-828', undefined, 10], ['custom:x', 'Twin', 10], ['custom:x', 'Old', 10], ['custom:x', 'Invented', 10], ['custom:x', 'Shadow Weaver', 10]])
+}
+
+{
     console.log('Catálogo da mochila: abas, natureza e facetas')
     const f = await import('../src/modules/character-builder/components/itemFacets.ts')
     const it = (id, name, item, traits = []) => ({ id, name, type: 'equipment', traits, item })
@@ -1571,12 +1580,32 @@ console.log('Relíquias do GM Core e traços de equipamento')
     expect('arma específica herda da base', [fl.kind, fl.proficiency, fl.reach, fl.hands, fl.damage, fl.group], [['specific'], ['martial'], ['melee'], ['1'], ['slashing'], ['sword']])
     expect('arma de arremesso é corpo a corpo e arremesso', P(dagger).facets.reach, ['melee', 'thrown'])
     expect('armadura com duas bases fica nas duas categorias', P(twoBases).facets.category, ['light', 'heavy'])
-    expect('material precioso sem categoria não entra em Leve', f.passesFacets(P(adamantine), '', { category: 'light' }), false)
+    expect('material precioso sem categoria não entra em Leve', f.passesFacets(P(adamantine), '', { category: ['light'] }), false)
     const armor = all.filter((e) => f.tabOf(e) === 'armor').map(P)
-    expect('armaduras leves mundanas', armor.filter((p) => f.passesFacets(p, 'mundane', { category: 'light' })).length, 1)
-    const cat = f.facetOptions('armor', armor, 'magical', { category: 'light' }).find((x) => x.def.key === 'category').options
+    expect('armaduras leves mundanas', armor.filter((p) => f.passesFacets(p, 'mundane', { category: ['light'] })).length, 1)
+    const cat = f.facetOptions('armor', armor, 'magical', { category: ['light'] }).find((x) => x.def.key === 'category').options
     expect('contagem facetada ignora a própria faceta', cat.map((o) => [o.value, o.count]), [['light', 1], ['heavy', 1]])
-    expect('contagem por natureza com faceta', f.natureCounts(armor, { category: 'heavy' }), { mundane: 1, alchemical: 0, magical: 1 })
+    expect('contagem por natureza com faceta', f.natureCounts(armor, { category: ['heavy'] }), { mundane: 1, alchemical: 0, magical: 1 })
+    expect('dois valores da mesma faceta somam', armor.filter((p) => f.passesFacets(p, '', { category: ['light', 'heavy'] })).length, 3)
+    expect('veneno diz como expõe', P(it('p1', 'Fearweed', { category: 'Alchemical Items', subcategory: 'Alchemical Poisons' }, ['Contact', 'Poison'])).facets.exposure, ['contact'])
+
+    console.log('Filtros e ordem do catálogo')
+    const m = await import('../src/modules/character-builder/components/filterModel.ts')
+    const g = (name, level, gp, bulk, rarity, traits = [], book = 'b1') => ({ id: name, name, type: 'equipment', level, rarity, traits, source: { id: book }, remaster: true, item: { ...(gp === null ? {} : { price: { gp } }), bulk } })
+    const shop = [g('Beta', 3, 50, 'L', 'common', ['Poison', 'Contact']), g('Alfa', 3, 5, 1, 'rare', ['Magical'], 'b2'), g('Gama', 1, null, 3, 'uncommon', ['Poison']), g('Delta', 10, 900, undefined, 'common')]
+    const order = (key, dir) => [...shop].sort(m.compareBy({ key, dir })).map((e) => e.name).join(' ')
+    expect('nível nos dois sentidos, empate pelo nome', [order('level', 'asc'), order('level', 'desc')], ['Gama Alfa Beta Delta', 'Delta Alfa Beta Gama'])
+    expect('preço nos dois sentidos, sem preço no fim', [order('price', 'asc'), order('price', 'desc')], ['Alfa Beta Delta Gama', 'Delta Beta Alfa Gama'])
+    expect('nome, Volume e raridade', [order('name', 'desc'), order('bulk', 'asc'), order('rarity', 'desc')], ['Gama Delta Beta Alfa', 'Delta Beta Alfa Gama', 'Alfa Gama Beta Delta'])
+    const pass = (patch) => shop.filter((e) => m.passes(e, { ...m.EMPTY_FILTERS, ...patch })).map((e) => e.name)
+    expect('faixa de preço deixa de fora o que não tem preço', [pass({ minPrice: 10 }), pass({ maxPrice: 60 })], [['Beta', 'Delta'], ['Beta', 'Alfa']])
+    expect('Volume, livro e traço', [pass({ bulks: ['L', '3+'] }), pass({ source: 'b2' }), pass({ traits: ['Poison', 'Magical'] }), pass({ traits: ['Poison', 'Magical'], traitMode: 'any' }), pass({ noTraits: ['Contact'], traits: ['Poison'] })],
+        [['Beta', 'Gama'], ['Alfa'], [], ['Beta', 'Alfa', 'Gama'], ['Gama']])
+    const rare = m.facetsOf(shop, { ...m.EMPTY_FILTERS, rarities: ['rare'] })
+    expect('marcar "Raro" não apaga as outras raridades nem os números delas', [rare.rarities, rare.counts.rarities.get('common'), rare.traits.map((t) => t.name)], [['common', 'uncommon', 'rare'], 2, ['Magical']])
+    expect('busca por palavras, sem ordem nem acento', [m.matchesSearch(['Healing Potion'], 'potion heal'), m.matchesSearch(['Poção de Cura'], 'pocao'), m.matchesSearch(['Healing Potion'], 'x')], [true, true, false])
+    const label = m.activeFilters({ ...m.EMPTY_FILTERS, minPrice: 5, noTraits: ['Poison'], rarities: ['rare', 'common'] }, { trait: (t) => t, source: (x) => x })
+    expect('cada etiqueta tira só o próprio filtro', [label.length, label.find((x) => x.key === 'rarities:rare').patch], [4, { rarities: ['common'] }])
 }
 
 // Execute cada suíte com seu loader isolado para não encadear registros ESM.

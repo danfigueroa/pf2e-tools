@@ -4,10 +4,10 @@ import { ChapterIcon } from './Chapter';
 import { pressSx } from './uiTokens';
 import { lazy, Suspense, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Box, Button, ButtonBase, Dialog, Drawer, IconButton, InputBase, useMediaQuery, useTheme,
+  Box, Button, ButtonBase, Dialog, Drawer, IconButton, useMediaQuery, useTheme,
 } from '@mui/material';
 import {
-  Close as CloseIcon, ExpandMore as MoreIcon, HelpOutlineRounded as UnknownIcon, InfoOutlined as InfoIcon, Search as SearchIcon,
+  Close as CloseIcon, ExpandMore as MoreIcon, HelpOutlineRounded as UnknownIcon, InfoOutlined as InfoIcon,
   CheckCircleOutline as OkIcon, CloseRounded as FailIcon, TuneRounded as TuneIcon,
 } from '@mui/icons-material';
 import { chrome, displayFont, gold, green, greenInk, ink, parchment, rule, status } from '../../../theme';
@@ -19,7 +19,8 @@ import { allowedAtTable } from '../mesaRules';
 import { itemTraits } from './equipmentModel';
 import { useTraitLabels } from '../../character-viewer/components/useTraitLabels';
 import { PickerFilters } from './PickerFilters';
-import { activeCount, compareBy, EMPTY_FILTERS, facetsOf, passes, SORT_LABEL, type PickerFilterState } from './filterModel';
+import { activeCount, compareBy, directionText, EMPTY_FILTERS, facetsOf, matchesSearch, passes, SORT_LABEL, type PickerFilterState, type SortKey } from './filterModel';
+import { SearchField } from '../../../components/SearchField';
 import { pickerEditions } from '../remaster';
 import { prefetchStoredDescriptions } from '../../../services/descriptions';
 import { descriptionRequest, type SpellCast } from './descriptionRequest';
@@ -86,7 +87,6 @@ export interface ContentPickerProps {
 
 const traitsOf = (e: RuleEntry) => e.item ? itemTraits(e) : (e.traits ?? []).filter((t) => !['common', 'uncommon', 'rare', 'unique'].includes(t.toLowerCase()));
 const canonicalName = (e: RuleEntry) => e.name;
-const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
 
 /** "Requer: Perito em Atletismo" — o motivo de inelegibilidade, escrito na própria linha. */
 function whyText(el: Eligibility): { text: string; unknown: boolean } | null {
@@ -99,6 +99,8 @@ function whyText(el: Eligibility): { text: string; unknown: boolean } | null {
   const unknown = el.parts.filter((p) => p.result === 'unknown').length;
   return { text: unknown > 1 ? tr(`${unknown} requisitos o GM confere`, `${unknown} prerequisites for the GM to check`) : tr('1 requisito o GM confere', '1 prerequisite for the GM to check'), unknown: true };
 }
+
+const ITEM_SORT: readonly SortKey[] = ['name', 'level', 'price', 'bulk', 'rarity'];
 
 /**
  * Seletor do Criador (redesign): cabeçalho verde, busca e filtros, a lista com ações, nome, selos, o motivo de
@@ -143,16 +145,14 @@ export function ContentPicker({ open, title, subtitle, entries, value, onPick, o
   }, [prereq, editions, open]);
   const blocked = (e: RuleEntry) => !exceptions.has(e.id) && allowedAtTable(e, mesaRules) === false;
   const shown = useMemo(() => {
-    const term = fold(q.trim());
     const rank = (e: RuleEntry) => ({ ok: 0, unknown: 1, fail: 2 }[eligibility.get(e.id)?.result ?? 'ok']);
-    const byName = (a: RuleEntry, b: RuleEntry) => entryName(a).localeCompare(entryName(b), locale);
-    const compare = filters.sort === 'name' ? byName : compareBy(filters.sort);
+    const compare = compareBy(filters.sort, entryName);
     return visibleGroup
-      .filter((e) => !term || [entryName(e), e.name, ...(e.legacyNames ?? []), ...(e.previousNames ?? [])].some((n) => fold(n).includes(term)))
+      .filter((e) => matchesSearch([entryName(e), e.name, ...(e.legacyNames ?? []), ...(e.previousNames ?? [])], q))
       .filter((e) => !onlyAllowed || exceptions.has(e.id) || allowedAtTable(e, mesaRules) !== false)
       .filter((e) => !capOn || levelCap === undefined || (e.level ?? 0) <= levelCap)
       .filter((e) => passes(e, filters, eligibility.get(e.id)?.result))
-      .sort((a, b) => (prereq ? rank(a) - rank(b) : 0) || compare(a, b) || byName(a, b));
+      .sort((a, b) => (prereq ? rank(a) - rank(b) : 0) || compare(a, b));
   }, [visibleGroup, exceptions, q, onlyAllowed, mesaRules, eligibility, prereq, capOn, levelCap, filters, entryName]);
   const facets = useMemo(() => facetsOf(editions), [editions]);
   // As descrições da lista que aparece, do banco e de uma vez: o clique em qualquer item abre na hora.
@@ -218,23 +218,14 @@ export function ContentPicker({ open, title, subtitle, entries, value, onPick, o
 
   const filterBar = (
     <Box sx={{ px: { xs: 2, md: 2.75 }, py: { xs: 1.5, md: 1.75 }, bgcolor: parchment.paper, borderBottom: `1px solid ${rule}`, display: 'flex', flexDirection: { xs: 'column', md: 'row' }, gap: 1.25, alignItems: { md: 'center' }, flex: 'none', flexWrap: 'wrap' }}>
-      <Box component="label" sx={{
-        display: 'flex', alignItems: 'center', gap: 1, height: 46, px: '11px', border: `1px solid ${rule}`, borderRadius: '6px', bgcolor: parchment.paper,
-        color: ink.secondary, flex: { md: 1 }, minWidth: { md: 280 }, cursor: 'text', transition: 'border-color 120ms, box-shadow 120ms',
-        '&:hover': { borderColor: ink.secondary },
-        // Focado: borda verde de 2px e halo, para a pessoa ver que já pode digitar.
-        '&:focus-within': { borderColor: greenInk.mid, boxShadow: `0 0 0 1px ${greenInk.mid}, 0 0 0 4px ${tint.green}`, color: greenInk.mid },
-      }}>
-        <SearchIcon aria-hidden />
-        <InputBase autoFocus fullWidth value={q} onChange={(e) => setQ(e.target.value)}
-          placeholder={tr(`Buscar entre ${visibleGroup.length.toLocaleString(locale)}`, `Search ${visibleGroup.length.toLocaleString(locale)}`)}
-          inputProps={{ 'aria-label': tr('Buscar', 'Search') }} sx={{ color: ink.primary }}
-          onKeyDown={(e) => {
-            if (e.key === 'ArrowDown') { e.preventDefault(); move(1); }
-            if (e.key === 'ArrowUp') { e.preventDefault(); move(-1); }
-            if (e.key === 'Enter' && focused) { e.preventDefault(); choose(focused); }
-          }} />
-      </Box>
+      <SearchField autoFocus height={46} fontSize={16} value={q} onChange={setQ} label={tr('Buscar', 'Search')}
+        placeholder={tr(`Buscar entre ${visibleGroup.length.toLocaleString(locale)}`, `Search ${visibleGroup.length.toLocaleString(locale)}`)}
+        sx={{ flex: { md: 1 }, minWidth: { md: 280 } }}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown') { e.preventDefault(); move(1); }
+          if (e.key === 'ArrowUp') { e.preventDefault(); move(-1); }
+          if (e.key === 'Enter' && focused) { e.preventDefault(); choose(focused); }
+        }} />
       <Box sx={{ display: 'flex', gap: 0.75, flexWrap: browseAction ? { xs: 'wrap', md: 'nowrap' } : 'nowrap', overflowX: 'auto',
         mx: { xs: -2, md: 0 }, px: { xs: 2, md: 0 }, pb: { xs: 0.25, md: 0 } }}>
         {browseAction && chip(false, browseAction.label, browseAction.onClick)}
@@ -242,7 +233,7 @@ export function ContentPicker({ open, title, subtitle, entries, value, onPick, o
         {mesaRules && chip(onlyAllowed, tr('Só o liberado', 'Only allowed'), () => setOnlyAllowed(!onlyAllowed), onlyAllowed)}
         {chip(nFilters > 0 || filtersOpen, <><TuneIcon sx={{ fontSize: 16 }} />{nFilters ? tr(`Filtros · ${nFilters}`, `Filters · ${nFilters}`) : tr('Filtros', 'Filters')}
           <MoreIcon sx={{ fontSize: 16, transform: filtersOpen && wide ? 'rotate(180deg)' : 'none' }} /></>, () => setFiltersOpen(!filtersOpen), filtersOpen)}
-        {nFilters > 0 && chip(false, tr('Limpar', 'Clear'), () => setFilters(EMPTY_FILTERS))}
+        {nFilters > 0 && chip(false, tr('Limpar', 'Clear'), () => setFilters({ ...EMPTY_FILTERS, sort: filters.sort }))}
       </Box>
     </Box>
   );
@@ -256,7 +247,7 @@ export function ContentPicker({ open, title, subtitle, entries, value, onPick, o
     </Box>
   );
   const filterPanel = (onDone?: () => void) => (
-    <PickerFilters facets={facets} value={filters} onChange={setFilters} traitText={traitText} hasPrereq={!!prereq} shownCount={shown.length} onDone={onDone} />
+    <PickerFilters facets={facets} value={filters} onChange={setFilters} traitText={traitText} hasPrereq={!!prereq} shownCount={shown.length} onDone={onDone} sortKeys={facets.prices ? ITEM_SORT : undefined} />
   );
 
   const row = (e: RuleEntry) => {
@@ -307,7 +298,7 @@ export function ContentPicker({ open, title, subtitle, entries, value, onPick, o
     <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: 0, flex: 1 }}>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', px: { xs: 2, md: 1.75 }, py: 1, fontSize: 13, color: ink.secondary, borderBottom: `1px solid ${rule}`, flex: 'none' }}>
         <span>{countLabel}</span>
-        <span>{[prereq ? tr('elegíveis primeiro', 'eligible first') : null, filters.sort !== 'name' ? SORT_LABEL[filters.sort] : null].filter(Boolean).join(' · ')}</span>
+        <span>{[prereq ? tr('elegíveis primeiro', 'eligible first') : null, `${SORT_LABEL[filters.sort.key]} · ${directionText(filters.sort)}`].filter(Boolean).join(' · ')}</span>
       </Box>
       {spellColumns && (
         <Box aria-hidden sx={{ display: 'grid', gridTemplateColumns: columns, gap: 1.25, px: 1.75, py: 0.5,

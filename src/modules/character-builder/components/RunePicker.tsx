@@ -1,6 +1,6 @@
 import { ItemPortrait } from '../../../components/item-portraits/ItemPortrait';
 import { lazy, Suspense, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Box, Button, ButtonBase, Dialog, IconButton, InputBase, useMediaQuery, useTheme } from '@mui/material';
+import { Box, Button, ButtonBase, Dialog, IconButton, useMediaQuery, useTheme } from '@mui/material';
 import { displayFont, greenInk, ink, parchment, rule, status } from '../../../theme';
 import { tr } from '../../../i18n';
 import type { RuleEntry } from '../rules/types';
@@ -12,6 +12,9 @@ import { tint } from './uiTokens';
 import { Gem, StrokeIcon } from './equipUi';
 import { formatGp, ICON_PATH, itemDisplayName, runeFits, type Fit } from './equipmentModel';
 import { itemName, useItemNames } from './itemText';
+import { SearchField } from '../../../components/SearchField';
+import { SortControl } from './SortControl';
+import { compareBy, matchesSearch, type SortBy } from './filterModel';
 import { descriptionRequest } from './descriptionRequest';
 
 const DescriptionContent = lazy(() =>
@@ -43,6 +46,7 @@ export function RunePicker({ open, item, runes, level, mesaRules, onPick, onClos
   const [q, setQ] = useState('');
   const [fitsOnly, setFitsOnly] = useState(true);
   const [capLevel, setCapLevel] = useState(false);
+  const [sort, setSort] = useState<SortBy>({ key: 'level', dir: 'asc' });
   const [selected, setSelected] = useState<string | null>(null);
   const returnFocus = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -50,13 +54,13 @@ export function RunePicker({ open, item, runes, level, mesaRules, onPick, onClos
   const etched = useMemo(() => new Set(item?.inv.runes?.property ?? []), [item]);
   const rows = useMemo(() => {
     if (!item) return [];
-    const term = q.trim().toLowerCase();
+    const compare = compareBy(sort, (e) => itemName(e.name, e.homebrew));
     return runes
       .map((e) => ({ e, fit: runeFits(e, item.base) }))
-      .filter(({ e, fit }) => (!term || e.name.toLowerCase().includes(term) || itemName(e.name, e.homebrew).toLowerCase().includes(term) || (e.summary ?? '').toLowerCase().includes(term))
+      .filter(({ e, fit }) => matchesSearch([e.name, itemName(e.name, e.homebrew), e.summary], q)
         && (!fitsOnly || fit.ok !== false) && (!capLevel || (e.level ?? 0) <= level))
-      .sort((a, b) => (a.e.level ?? 0) - (b.e.level ?? 0) || a.e.name.localeCompare(b.e.name));
-  }, [runes, item, q, fitsOnly, capLevel, level]);
+      .sort((a, b) => compare(a.e, b.e));
+  }, [runes, item, q, fitsOnly, capLevel, level, sort]);
 
   const pick = rows.find((r) => r.e.id === selected) ?? null;
   const reading = !wide && !!pick;
@@ -94,14 +98,12 @@ export function RunePicker({ open, item, runes, level, mesaRules, onPick, onClos
       <Box sx={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateRows: 'minmax(0, 1fr)', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 340px) minmax(0, 1fr)' } }}>
         <Box sx={{ display: reading ? 'none' : 'flex', flexDirection: 'column', minHeight: 0, borderRight: { md: `1px solid ${rule}` } }}>
           <Box sx={{ px: 2, py: 1.25, display: 'grid', gap: 1, borderBottom: `1px solid ${rule}` }}>
-            <Box component="label" sx={{ display: 'flex', alignItems: 'center', gap: 1, height: 42, px: 1.25, border: `1px solid ${rule}`, borderRadius: '6px', '&:focus-within': { borderColor: greenInk.mid } }}>
-              <StrokeIcon d={ICON_PATH.search} size={16} sx={{ color: ink.secondary }} />
-              <InputBase autoFocus={!phone} fullWidth value={q} onChange={(e) => setQ(e.target.value)} placeholder={item.base?.item?.weapon ? tr('Buscar runa de arma', 'Search weapon runes') : tr('Buscar runa de armadura', 'Search armor runes')}
-                inputProps={{ 'aria-label': tr('Buscar runa', 'Search runes') }} />
-            </Box>
+            <SearchField autoFocus={!phone} value={q} onChange={setQ} label={tr('Buscar runa', 'Search runes')}
+              placeholder={item.base?.item?.weapon ? tr('Buscar runa de arma', 'Search weapon runes') : tr('Buscar runa de armadura', 'Search armor runes')} />
             <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
               <Pill look={fitsOnly ? 'sel' : 'default'} onClick={() => setFitsOnly((v) => !v)}>{tr('Cabe neste item', 'Fits this item')}</Pill>
               <Pill look={capLevel ? 'sel' : 'default'} onClick={() => setCapLevel((v) => !v)}>{tr(`Até o nível ${level}`, `Up to level ${level}`)}</Pill>
+              <SortControl value={sort} keys={['level', 'name', 'price', 'rarity']} onChange={setSort} />
             </Box>
           </Box>
 
