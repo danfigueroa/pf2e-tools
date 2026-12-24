@@ -84,7 +84,8 @@ Marque aqui o que for concluído. O passo a passo de cada item está na seção 
 **Antes de abrir**
 
 - [x] E-mails com a marca, iguais no Supabase e no Resend (`scripts/build-mail-templates.mjs`).
-- [ ] Resend: conta, domínio de envio verificado e chave. O DNS do domínio fica na Hostinger. Confira com `check-mail.mjs`.
+- [x] Resend: conta e domínio de envio `mail.danielfigueroa.dev` verificado (DNS na Hostinger, com DMARC em observação).
+- [ ] Chave do Resend só de envio, na Vercel e no `.env`. Confira com `check-mail.mjs`.
 - [ ] Ligar "Adicionar e-mail" (`RESEND_API_KEY`, `MAIL_FROM`, `APP_ORIGIN`) e testar a entrega real.
 - [ ] Pedir às contas antigas que adicionem um e-mail: 10 das 11 não têm como recuperar a senha sozinhas.
 - [ ] Ligar "Esqueci a senha": SMTP, modelos, Site URL e senha mínima 8 no Supabase; depois `VITE_ACCOUNT_EMAIL=1`. Testar a entrega real.
