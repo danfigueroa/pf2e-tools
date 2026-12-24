@@ -1,5 +1,15 @@
 # Histórico
 
+## Ficha Virtual · Magias de itens mágicos
+
+- `4f066b9b`: o servidor lê no texto da AON as magias que o item conjura (`item-casts.js`), sem catálogo por nome. O botão fica no
+  Inventário e na aba Magias, que diz o item de origem; conjurar gasta as ações e o uso do item, não slot.
+- Heroism, Invisibility, Blur, Haste e False Vitality se aplicam em quem conjura. O Heroism soma nas rolagens e nas salvaguardas da
+  Iniciativa, e sai pela pílula nas Condições.
+- Poção usada antes de os dados carregarem era gasta sem curar; agora os dados são buscados antes de consumir.
+- Visto na tela com Ghan Buri (Hero's Plate), Loki e Thalos, sem gravar na mesa.
+- Limites: a duração não é contada; as outras magias só são conjuradas e anunciadas; item com texto fora do padrão pode não ganhar botão.
+
 ## Ficha Virtual · Recursos no visual das Salvaguardas
 
 - `c1a24ef1`: `ResourceCard` e `FeatureGrid`, com emblemas novos no `SheetEmblem` e o esmalte deles em `EMBLEM_ENAMEL`.

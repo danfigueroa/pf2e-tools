@@ -229,3 +229,16 @@ Pendente: a Force Rain de 3 ações continua com a elevação só em texto, e o 
 Conferido no Brave com o Lich usando Frostbite no Loki a 0 PV, sem gravar na mesa; `check-combat`, `check-combat-live` e `check-rolls` passaram.
 
 Pendente: contra CA e Reflexos, personagem a 0 PV sem Morrendo nem Inconsciente marcado segue para a conferência (faltaria o −4). A fraqueza a contusão da falha crítica do Frostbite é aplicada à mão.
+
+## Menos conferência: resolver, mostrar e aplicar
+
+Pedido do usuário: a plataforma deve controlar menos e agilizar o jogo.
+
+- `669516f5`: `combat_apply_core` aceita `conditions`, para a cura tirar o Morrendo e subir o Ferido na mesma transação. Migration já aplicada em produção.
+- `53cd65ed`: o Heal se resolve sozinho (cura os vivos, fere o morto-vivo com Fortitude, ignora construto). Tipo de dano desconhecido entra como `untyped`, que era o que parava a Miranda. Ocultado e escondido rolam o teste simples. Os dois Golpes do Flurry somam antes da resistência. Crítico contra imune vira acerto, e monstro com escudo não para a rolagem.
+
+Conferido com `check-combat`, `check-rolls` e `check-combat-live` (contas reais, com desfazer da cura).
+
+Seguem na conferência: personagem com CA ou bônus desconhecido, jogador que derruba outro personagem a 0 PV, Spellstrike com magia de salvaguarda que acerta e Falling Stars. Bloqueio com Escudo segue decisão do jogador.
+
+Pendente: magia de jogador sem dano (Fear, Enfeeble) só mostra o grau; o Blind-Fight não conta no teste simples.
