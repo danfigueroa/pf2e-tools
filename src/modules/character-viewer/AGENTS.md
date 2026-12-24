@@ -8,6 +8,13 @@ Visualizador interativo da ficha do Pathbuilder: abas no desktop, seletor abaixo
 é corrigido no `normalizeBuild` ou num **catálogo por nome** (de personagem, arma, item, talento), para sobreviver a todo
 export novo. Regra se confere na AON; o que não fecha vira aviso.
 
+## Controles de rolagem
+
+- Use `StrikeEffect` em todas as classes para opções de golpe, teste e magia. Passe `kind`, `title`, `active` e `onToggle` para que o selo, a marca de seleção e o estado acessível acompanhem a mesma escolha.
+- Use `onAction` para o toque que já executa uma ação, como rolar o d20 do estratagema, porque exibir um sinal de mais ali sugere que o gasto ainda pode ser desfeito.
+- Use `StrikeSelect` para listas longas, `CombatChoice` para valores curtos mutuamente exclusivos e mantenha os controles específicos de conjuração e alvos, porque precisam mostrar as alternativas juntas.
+- Confira os cartões com texto longo a 320 px, com teclado e movimento reduzido, porque o diálogo é estreito e o estado precisa ficar claro sem animação.
+
 ## Regras por assunto
 
 Leia o arquivo do assunto **antes** de editar. O Claude Code os carrega ao abrir um arquivo da área; nas outras ferramentas,

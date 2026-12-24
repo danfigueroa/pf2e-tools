@@ -2,6 +2,14 @@
 
 O que está aberto: [O que falta](#o-que-falta-consolidado). As fases F0 a F10 estão em [PROGRESSO-FASES.md](PROGRESSO-FASES.md).
 
+## Cartões de escolha nas onze abas
+
+- `0bac33fe` compartilha o visual do cartão de Elemento entre os seletores de catálogo e de menu, com uma versão compacta para escolhas menores.
+- `e7e59422` aplica o padrão a divindade, arquétipos, escolhas de classe e talentos. Kinetic Gate mostra o efeito do portão no cartão nas duas abas.
+- `849a0728` leva os cartões a magias e companheiros, inclusive às escolhas múltiplas.
+- `3dc43d45` usa a versão compacta na bancada de equipamento e inclui o kit de classe no mesmo padrão.
+- `c41c62cb` percorre as onze abas no teste de celular, confere a largura e abre a dedicação de Arquétipo Livre durante a evolução.
+
 ## Grimório em dois passos
 
 - `38d46622`: o usuário achou confuso ter "Aprender currículo" por rank e, embaixo, "Anotar truques" e "Anotar magias".

@@ -1,5 +1,12 @@
 # Histórico
 
+## Ficha Virtual · Cartões nos diálogos de rolagem
+
+- `9dc5032d` estende o cartão de dano extra a efeitos, ações imediatas e listas longas. O sinal de mais e a marca de seleção mostram o que pode ser ligado e desligado. A seta indica uma ação imediata.
+- `c68a228e` aplica o padrão aos ataques, testes, cura e magias. O d20 do estratagema fica separado das opções de investigação, e as escolhas curtas usam o controle de combate.
+- `364715ee` permite ler o nome e o custo da magia de Spellstrike em várias linhas no celular e mostra os efeitos da magia em cartões.
+- `273ebc66` distingue a escolha de fortuna da ação de devolver o uso diário de Wish for Luck.
+
 ## Iniciativa · Perícias e iniciativa do monstro
 
 - `6b107d4a`: Percepção, perícias e salvaguardas da ficha do monstro rolam na mesa. Contra um alvo, o app compara com a CD dele e
