@@ -1,6 +1,6 @@
-import { followUpText, OFF_GUARD_NOTE } from '../../dice/verdict'
+import { followUps, followUpText, OFF_GUARD_NOTE } from '../../dice/verdict'
 import { damageUndo } from './damageUndo'
-import { attackDegree, flatDc, autoResolve, autoResolveSave, basicSave, npcSaveBonus, saveDegree, type AutoLine, type AutoResult, type SaveAnswer } from './autoApply'
+import { attackDegree, flatDc, autoResolve, autoResolveHeal, autoResolveSave, basicSave, npcSaveBonus, saveDegree, type AutoLine, type AutoResult, type SaveAnswer } from './autoApply'
 import type { Degree } from './resolution'
 import { drainedLoss, dyingFrom, effectLabels, feedOn, loosePersistent, outcomeOf, planConditions, resolveEffect, settleAfter, settleOutcomes } from './monsterEffects'
 import type { Outcome } from './monsterOutcomes'
@@ -66,6 +66,7 @@ import { EncounterToolbar } from './components/EncounterToolbar'
 import { CombatantCard } from './components/CombatantCard'
 import { BulkActionBar } from './components/BulkActionBar'
 import { HealTargetsDialog } from './components/HealTargetsDialog'
+import { healDefault } from './healTargets'
 import { BulkDamageDialog } from './components/BulkDamageDialog'
 import { BulkHealDialog } from './components/BulkHealDialog'
 import { BulkConditionDialog } from './components/BulkConditionDialog'
@@ -109,8 +110,8 @@ const REROLL_MS = 12_000
 const REROLLED_MS = 5_000
 
 /** "Ogro (sucesso) −12, Goblin (falha crítica) −50": o aviso da aplicação automática. */
-const summarize = (lines: Array<{ id: string; name: string; degree?: Degree; final: number }>) =>
-    lines.map(l => `${l.name}${l.degree ? ` (${OUTCOME_LABELS[l.degree].toLowerCase()})` : ''} −${l.final}`).join(', ')
+const summarize = (lines: Array<{ id: string; name: string; degree?: Degree; final: number; healed?: number }>) =>
+    lines.map(l => `${l.name}${l.degree ? ` (${OUTCOME_LABELS[l.degree].toLowerCase()})` : ''} ${l.healed !== undefined ? `+${l.healed}` : `−${l.final}`}`).join(', ')
 
 /** Uma condição (ou persistente) aplicada pela rolagem de monstro, com a volta. */
 interface AppliedExtra { id: string; matches: (view: CombatantView | undefined) => boolean; restore: () => void }
@@ -633,7 +634,7 @@ const GmInitiative = () => {
         const view = viewsById.get(l.id)
         const answer = answers?.get(l.id)
         const effects = [...(view ? effectLabels(view, outcomeOf(p.after, !!p.check, l.degree)) : []), ...(l.note ? [l.note] : [])]
-        return { name: l.name, degree: l.degree, damage: l.final, ...(answer ? { save: { d20: answer.die, mod: answer.bonus } } : {}), ...(l.flat ? { flat: l.flat } : {}), ...(effects.length ? { effects } : {}) }
+        return { name: l.name, degree: l.degree, ...(l.healed !== undefined ? { healed: l.healed } : { damage: l.final }), ...(answer && l.degree ? { save: { d20: answer.die, mod: answer.bonus } } : {}), ...(l.flat ? { flat: l.flat } : {}), ...(effects.length ? { effects } : {}) }
     })
     /** O persistente do grau vai junto do dano: some se o dano for a zero, e volta no mesmo desfazer. */
     const withLasting = (p: DamageProposal, entries: DamageEntry[], lines: Array<{ id: string; degree?: Degree }>) => entries.map((e): DamageEntry => {
@@ -723,6 +724,18 @@ const GmInitiative = () => {
         const p = rolled.after ? { ...rolled, after: settleAfter(rolled.after) } : rolled
         const ids = p.targeting!.ids
         const nameOf = (id: string) => viewsById.get(id)?.combatant.name ?? '?'
+        if (p.targeting!.heal) {
+            const answers = new Map(ids.flatMap((id): Array<[string, SaveAnswer]> => {
+                const target = viewsById.get(id)
+                const bonus = target ? npcSaveBonus(target, 'fortitude') : null
+                return bonus === null ? [] : [[id, { die: d20(), bonus }]]
+            }))
+            const resolved = autoOn ? autoResolveHeal(asRoll(p), viewsById, state.combatId ?? null, answers) : null
+            void postRoll(monsterFeedRoll(p, resolved?.ok ? linesOf(p, resolved.lines, answers) : ids.map(id => ({ name: nameOf(id) }))))
+            if (resolved?.ok) await applyMonster(p, resolved, false)
+            else reviewMonster(p, resolved && !resolved.ok ? resolved.reason : undefined)
+            return
+        }
         const view = viewsById.get(ids[0])
         // Alvo ocultado ou escondido: o teste simples sai junto, um por uso.
         const flatDie = d20()
@@ -988,9 +1001,9 @@ const GmInitiative = () => {
         void reread().then(() => setTimeout(() => {
             for (const [id, hp] of before) if (hp > 0 && autoCtx.current.viewsById.get(id)?.current === 0) collectDowned(id)
         }, 0))
-        const hurt = lines.some(l => l.damage || l.healed || l.after?.stage || l.after?.state === 'onset' || l.effects?.length)
+        const hurt = lines.some(l => l.damage || l.healed || l.after?.stage || l.after?.state === 'onset' || l.effects?.length || l.crits?.some(f => f.effects?.length))
         setToast({
-            text: `${roll.by} · ${roll.title}: ${lines.map(l => `${l.name}${l.degree ? ` (${(kind === 'attack' ? ATTACK_DEGREE : OUTCOME_LABELS)[l.degree].toLowerCase()})` : ''}${l.damage ? ` −${l.damage}` : l.healed ? ` +${l.healed}` : ''}${l.after ? ` · ${followUpText(l.name, l.after)}${l.after.damage ? ` −${l.after.damage}` : ''}` : ''}${roll.versus && l.effects ? ` · ${l.effects.join(', ')}` : ''}`).join(', ')}.`,
+            text: `${roll.by} · ${roll.title}: ${lines.map(l => `${l.name}${l.degree ? ` (${(kind === 'attack' ? ATTACK_DEGREE : OUTCOME_LABELS)[l.degree].toLowerCase()})` : ''}${l.damage ? ` −${l.damage}` : l.healed ? ` +${l.healed}` : ''}${followUps(l).map(f => ` · ${followUpText(l.name, f)}${f.effects?.length ? `: ${f.effects.join(', ')}` : ''}${f.damage ? ` −${f.damage}` : ''}`).join('')}${roll.versus && l.effects ? ` · ${l.effects.join(', ')}` : ''}`).join(', ')}.`,
             ...(hurt ? { label: tr('Desfazer', 'Undo'), action: () => void (async () => {
                 for (const key of roll.targeting ? expandRays(roll).map(r => r.id).reverse() : [roll.id]) {
                     const result = await undoCombatChanges(key)
@@ -1230,7 +1243,9 @@ const GmInitiative = () => {
                                 cast: (ids, cast, mode) => {
                                     // Só ao clicar: o leitor de magias mora no chunk do painel.
                                     void import('./monsterCast').then(async ({ castProposal, splitByChoice, withCastModifiers }) => {
-                                        const next = castProposal(state.combatId!, view.combatant.name, withCastModifiers(cast, view.mods), ids)
+                                        // Harm só passa pela cura se há morto-vivo entre os alvos: sem ele, é a salvaguarda básica de sempre.
+                                        const cures = cast.heal && (!/^harm$/i.test(cast.name) || ids.some(id => { const c = viewsById.get(id)?.combatant; return c && healDefault(c, { heal: 1, damage: 1, type: 'void' }) === 'heal' }))
+                                        const next = castProposal(state.combatId!, view.combatant.name, withCastModifiers(cures ? cast : { ...cast, heal: undefined }, view.mods), ids)
                                         if (!next) return
                                         const bonusOf = (id: string, key: 'fortitude' | 'reflex' | 'will') => { const at = viewsById.get(id); return at ? npcSaveBonus(at, key) : null }
                                         for (const p of splitByChoice(next, cast.save?.or, bonusOf)) await rollMonster({ ...p, ...(p.check && guide && mode ? guideCheck(p.check, guide, mode) : {}), source: view.combatant.id })
@@ -1324,7 +1339,7 @@ const GmInitiative = () => {
                 existingSlugs={slugs}
             />
 
-            {proposal?.targeting?.heal && 'at' in proposal && <HealTargetsDialog
+            {proposal?.targeting?.heal && <HealTargetsDialog
                 key={proposal.id}
                 proposal={proposal}
                 open={dialog === 'damage' && proposal.targeting.combatId === state.combatId}
@@ -1332,6 +1347,16 @@ const GmInitiative = () => {
                 targets={targets}
                 portraitOf={portraitOf}
                 onApply={(entries, summary) => {
+                    if (!('at' in proposal)) {
+                        const cure = proposal
+                        const lines = summary.map(l => ({ id: l.id, name: viewsById.get(l.id)?.combatant.name ?? '?', final: l.damage, degree: l.degree, healed: l.healed }))
+                        void applyTransactional(entries, cure.id).then(outcome => {
+                            if (outcome === 'conflict') return
+                            closeMonster(cure.id)
+                            if (outcome !== 'duplicate') void postRoll(monsterResultRoll(cure, linesOf(cure, lines)))
+                        })
+                        return
+                    }
                     setReviewed(rememberReview(proposal.id, reviewedRolls()))
                     void applyReviewed(entries, proposal.id, summary)
                 }}

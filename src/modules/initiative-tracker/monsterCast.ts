@@ -2,8 +2,8 @@
 // (dano por grau, tipo sem nome canônico, salvaguarda não básica) fica fora da lista e segue pelo dano manual.
 import type { SpellDescription } from '../../pathbuilder/types'
 import { anySave, basicDefense, targetChoiceSaves, type Targeting } from '../../dice/targeting'
-import { energyChoice } from '../../dice/perTargetSpells'
-import { spellTargetRule } from '../../dice/spellRules'
+import { energyChoice, healBranches, healTargets } from '../../dice/perTargetSpells'
+import { spellTargetRule, type SpellTargetRule } from '../../dice/spellRules'
 import { tr } from '../../i18n'
 import type { CritPersistent } from '../../dice/tableRoll'
 import { actionRange, variantFor } from '../character-viewer/actionVariants'
@@ -42,6 +42,8 @@ export interface MonsterCast {
     /** `or`: a outra salvaguarda, quando o alvo escolhe (Shadow Blast). */
     save?: { key: Save; dc: number; or?: Save }
     chain?: true
+    /** Heal, Harm e Soothe: cada alvo é curado ou ferido pelos traços dele (`healDefault`). */
+    heal?: { rank: number; actions: number | null }
     /** null = sem limite de alvos. */
     maxTargets: number | null
     notes: string[]
@@ -52,6 +54,11 @@ export interface MonsterCast {
 export interface MonsterSpell { name: string; rank: number; dc: number | null; attack: number | null }
 
 const isHarm = (name: string) => name.trim().toLowerCase() === 'harm'
+/** Só as que curam na hora em que são conjuradas, lidas na AON uma a uma. O tipo é o do ramo que fere. */
+const CURES: Record<string, DamageType> = { heal: 'vitality', soothe: 'vitality' }
+/** Ataque dito só no texto, com o dado e o tipo lidos na AON: fora do catálogo de alvos ou sem o teste nele. */
+const TEXT_ATTACKS = new Set(['spiritual weapon', 'spiritual armament'])
+const TEXT_ATTACK: SpellTargetRule = { family: 'single', support: 'assisted', max: 1, repeat: false, textTest: 'attack' }
 
 /** Uma magia da ficha pronta para conjurar. `null` = constante (já está valendo) ou ritual. */
 export const monsterSpell = (block: ScaledSpellBlock, group: ScaledSpellGroup, name: string): MonsterSpell | null =>
@@ -268,7 +275,18 @@ export function damageTypes(chosen: readonly ScaledComponent[]): DamageType[] {
 /** null = não dá para montar com segurança (tipo sem nome canônico, sem dano, defesa ambígua, falta a CD ou o ataque). */
 export function monsterSpellCast(spell: MonsterSpell, text: SpellDescription, actions: number | null,
     on: ReadonlySet<number>, missiles = 1, picked?: DamageType, english?: string, raises?: Heightened): MonsterCast | null {
-    const rule = spellTargetRule(spell.name, spell.rank)
+    const cure = CURES[spell.name.trim().toLowerCase()]
+    if (cure) {
+        const healing = spellParts(spell, text, actions).all.filter(c => on.has(c.id) && !c.uncertain && c.kind === 'healing')
+        if (!healing.length) return null
+        return {
+            name: spell.name, spell: true, type: cure, heal: { rank: spell.rank, actions }, maxTargets: healTargets(spell.name, actions),
+            formulas: healing.map(c => formatValue(c.value)), notes: [`rank ${spell.rank}`, ...(actions ? [actionsNote(actions)] : [])],
+            // Sem CD na ficha ainda cura; só o morto-vivo ferido vai à revisão.
+            ...(spell.dc !== null ? { save: { key: 'fortitude' as const, dc: spell.dc } } : {}),
+        }
+    }
+    const rule = TEXT_ATTACKS.has(spell.name.trim().toLowerCase()) ? TEXT_ATTACK : spellTargetRule(spell.name, spell.rank)
     if (!rule) return null
     const chosen = spellParts(spell, text, actions).all.filter(c => on.has(c.id) && !c.uncertain && !c.persistent)
     if (!chosen.length || chosen.some(c => c.kind !== 'damage')) return null
@@ -300,6 +318,7 @@ export function monsterSpellCast(spell: MonsterSpell, text: SpellDescription, ac
     return {
         ...cast, save: { key: save, dc: spell.dc, ...(choice ? { or: choice[1] } : {}) },
         maxTargets: isHarm(spell.name) ? (actions === 3 ? null : 1) : rule.family === 'area' || rule.family === 'chain' || rule.family === 'overlap' ? null : rule.max,
+        ...(isHarm(spell.name) ? { heal: { rank: spell.rank, actions } } : {}),
         ...(rule.family === 'overlap' ? { review: true as const } : {}),
         ...(rule.family === 'chain' ? { chain: true as const } : {}),
     }
@@ -440,11 +459,11 @@ export function castProposal(combatId: string, by: string, cast: MonsterCast, id
         ...(cast.outcomes ? { after: cast.attack === undefined ? { save: cast.outcomes }
             : { hit: cast.outcomes.success, crit: cast.outcomes.critSuccess ?? cast.outcomes.success } } : {}),
         sub: [...cast.notes, tr('confira efeitos extras na ficha', 'check extra effects on the sheet')].join(' · '),
-        targeting: { combatId, ids, ...(split ? { types: cast.types } : { damageType: cast.type }), ...(cast.review ? { review: true as const } : {}), ...(cast.save ? { save: cast.save.key, dc: cast.save.dc } : {}), ...(cast.chain ? { chain: true as const } : {}),
+        targeting: { combatId, ids, ...(split ? { types: cast.types } : { damageType: cast.type }), ...(cast.review ? { review: true as const } : {}), ...(cast.save ? { save: cast.save.key, dc: cast.save.dc } : {}), ...(cast.heal ? { heal: healBranches(cast.name, cast.heal.rank, cast.heal.actions, total) } : {}), ...(cast.chain ? { chain: true as const } : {}),
             ...(cast.attack !== undefined && cast.offGuard ? { offGuard: [true] } : {}) },
         ...(cast.attack !== undefined ? { check: { d20, mod: cast.attack, total: d20 + cast.attack, parts: [], mythic: false } } : {}),
         damage: {
-            total, ...(cast.save ? { basic: true } : {}),
+            total, ...(cast.save && !cast.heal ? { basic: true } : {}),
             parts: split ? rolls.map((r, i) => ({ label: `${cast.formulas[i]} · ${rollMemorial(r.roll!)}`, total: r.roll!.total, flat: r.roll!.flat,
                 dice: r.roll!.rolls.map(value => ({ faces: r.faces, value })) }))
                 : [{ label: cast.formulas.join(' + ') + ' · ' + rollMemorial({ total, rolls: dice.map(d => d.value), flat }), total, flat, dice }],
@@ -465,4 +484,22 @@ export function splitByChoice(proposal: DamageProposal, or: Save | undefined, bo
         ...(first.length ? [{ ...proposal, targeting: { ...t, ids: first } }] : []),
         ...(other.length ? [{ ...proposal, ...(first.length ? { id: crypto.randomUUID() } : {}), targeting: { ...t, ids: other, save: or } }] : []),
     ]
+}
+
+/** O dano que já vem escrito para o mestre rolar: o único dado de dano do texto, quando o app não sabe quando ele cai. */
+export function handDamage(spell: MonsterSpell, text: SpellDescription, actions: number | null): Array<{ formula: string; type: DamageType }> {
+    return spellParts(spell, text, actions).all.filter(c => c.kind === 'damage' && !c.persistent && !c.uncertain)
+        .map(c => ({ formula: formatValue(c.value), type: typeOf(c) ?? 'untyped' }))
+}
+
+/**
+ * A saída de toda magia que o app não resolve inteira (Wall of Fire, Black Tentacles, Chill Touch): o mestre confirma a fórmula, o tipo e,
+ * se houver, a salvaguarda, que vale como básica. `null` = fórmula ilegível.
+ */
+export function handCast(spell: MonsterSpell, formula: string, type: DamageType, save?: { key: Save; dc: number }, outcomes?: Outcomes): MonsterCast | null {
+    const read = parseFormula(formula)
+    if (!read || read.times || (!read.count || !read.faces) && read.flat <= 0) return null
+    const effects = save ? effectsOnly(outcomes ?? null) : null
+    return { name: spell.name, spell: true, formulas: [formula.replace(/\s+/g, '')], type, maxTargets: null, notes: [`rank ${spell.rank}`],
+        ...(save ? { save } : {}), ...(effects ? { outcomes: effects } : {}) }
 }

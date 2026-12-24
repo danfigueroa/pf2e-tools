@@ -215,18 +215,18 @@ export const ATTACK_DEGREE: Record<Degree, string> = {
 }
 
 /** O resultado de um alvo. Sem `damage`: ainda não se sabe (bloqueio ou salvaguarda pendente). */
-export interface MonsterLine { name: string; degree?: Degree; damage?: number; save?: VerdictLine['save']; flat?: VerdictLine['flat']; effects?: string[] }
+export interface MonsterLine { name: string; degree?: Degree; damage?: number; /** PV devolvidos por Heal e afins. */ healed?: number; save?: VerdictLine['save']; flat?: VerdictLine['flat']; effects?: string[] }
 
 const resultText = (attack: boolean, lines: readonly MonsterLine[]) => lines.map(l =>
     // Na salvaguarda o grau é o de quem se defende: "sucesso crítico", nunca "acerto crítico".
     l.name + (l.degree ? ` (${attack ? ATTACK_DEGREE[l.degree] : OUTCOME_LABELS[l.degree].toLowerCase()})` : '')
-        + (l.damage === undefined ? '' : `: −${l.damage} ${tr('PV', 'HP')}`) + (l.effects?.length ? ` · ${l.effects.join(', ')}` : '')).join(' · ')
+        + (l.healed !== undefined ? `: +${l.healed} ${tr('PV', 'HP')}` : l.damage === undefined ? '' : `: −${l.damage} ${tr('PV', 'HP')}`) + (l.effects?.length ? ` · ${l.effects.join(', ')}` : '')).join(' · ')
 
 const isMiss = (degree?: Degree) => degree === 'fail' || degree === 'critFail'
 
 const SAVE_NAME: Record<Defense3, string> = { fortitude: 'Fortitude', reflex: tr('Reflexos', 'Reflex'), will: tr('Vontade', 'Will') }
 const verdictOf = (kind: Verdict['kind'], lines: readonly MonsterLine[], against?: Defense, dc?: number): Verdict => ({
-    kind, lines: lines.map(l => ({ name: l.name.slice(0, 120), ...(l.degree ? { degree: l.degree } : {}), ...(l.damage === undefined ? {} : { damage: l.damage }),
+    kind, lines: lines.map(l => ({ name: l.name.slice(0, 120), ...(l.degree ? { degree: l.degree } : {}), ...(l.healed !== undefined ? { healed: l.healed } : l.damage === undefined ? {} : { damage: l.damage }),
         // Área com gente demais: o cartão tem teto de tamanho, e sem o grau ele não serve.
         ...(lines.length > 20 ? {} : { ...(l.save ? { save: l.save } : {}), ...(l.effects?.length ? { effects: l.effects } : {}) }) })),
     ...(against ? { against } : {}), ...(dc ? { dc } : {}),
@@ -245,7 +245,8 @@ const feedPart = (p: RolledPart): RolledPart => {
  */
 export function monsterFeedRoll(proposal: DamageProposal, lines: readonly MonsterLine[]): TableRoll {
     const degree = proposal.check ? lines[0]?.degree : undefined
-    const save = proposal.targeting?.save
+    const cure = proposal.targeting?.heal
+    const save = cure ? undefined : proposal.targeting?.save
     const { crit, ...hit } = proposal.damage ?? { parts: [], total: 0 }
     // O crítico que o app dobrou não traz `crit`: a mesa precisa do número que vale.
     const damage = !proposal.damage || isMiss(degree) ? undefined
@@ -255,11 +256,11 @@ export function monsterFeedRoll(proposal: DamageProposal, lines: readonly Monste
         id: proposal.id, at: Date.now(), by: proposal.by.slice(0, 40), color: HP_COLOR, title: proposal.title.slice(0, 60),
         ...(save ? { sub: tr('salvaguarda básica: ', 'basic save: ') + SAVE_NAME[save] } : {}),
         ...(proposal.note || proposal.targeting?.offGuard ? { note: [proposal.note, proposal.targeting?.offGuard && OFF_GUARD_NOTE].filter(Boolean).join(' · ') } : {}), ...(proposal.twiceFrom ? { twiceFrom: proposal.twiceFrom } : {}),
-        verdict: verdictOf(save ? 'save' : 'attack', lines, save, save && proposal.targeting?.dc),
+        verdict: cure ? verdictOf('heal', lines, 'fortitude') : verdictOf(save ? 'save' : 'attack', lines, save, save && proposal.targeting?.dc),
         ...(proposal.check ? { check: proposal.check } : {}),
         // No feed, o rótulo é a fórmula e o tipo: os dados já aparecem como dados (o memorial é da prévia do mestre).
         ...(damage ? { damage: { ...damage, parts: damage.parts.map((p, i) => ({
-            ...feedPart(p), label: [p.label.split(' · ')[0], typeLabel(proposal.damageType ?? proposal.targeting?.types?.[i])].filter(Boolean).join(' '),
+            ...feedPart(p), label: [p.label.split(' · ')[0], cure && lines.every(l => !l.degree) ? tr('de cura', 'healing') : typeLabel(proposal.damageType ?? proposal.targeting?.types?.[i])].filter(Boolean).join(' '),
         })) } } : {}),
     }
 }
@@ -301,11 +302,11 @@ export function monsterCheckRoll(by: string, { title, stat, sub, dc, save }: Pla
 export function monsterResultRoll(proposal: DamageProposal, lines: readonly MonsterLine[]): TableRoll {
     const text = resultText(!!proposal.check, lines)
     const total = lines.reduce((n, l) => n + (l.damage ?? 0), 0)
-    const { save, dc } = proposal.targeting ?? {}
+    const { save, dc, heal } = proposal.targeting ?? {}
     return {
         id: crypto.randomUUID(), at: Date.now(), by: proposal.by.slice(0, 40), color: HP_COLOR,
         title: tr(`${proposal.title.slice(0, 45)} · resultado`, `${proposal.title.slice(0, 45)} · result`),
-        ...(save && dc ? { sub: `${SAVE_NAME[save]} · ${tr('CD', 'DC')} ${dc}` } : {}),
+        ...(save && dc && (!heal || lines.some(l => l.degree)) ? { sub: `${SAVE_NAME[save]} · ${tr('CD', 'DC')} ${dc}` } : {}),
         use: text.length <= 120 ? { text } : { text: tr(`${lines.length} alvos · −${total} PV`, `${lines.length} targets · −${total} HP`), desc: text.slice(0, 700) },
     }
 }

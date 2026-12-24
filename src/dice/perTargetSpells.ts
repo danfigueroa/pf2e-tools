@@ -58,5 +58,8 @@ const ENERGY: Record<string, { part: number; types: string[] }> = {
     'falling stars': { part: 1, types: ['cold', 'electricity', 'fire', 'sonic'] },
     // Player Core pg. 356: "Choose acid, bludgeoning, … or spirit damage".
     'shadow blast': { part: 0, types: ['acid', 'bludgeoning', 'cold', 'electricity', 'fire', 'force', 'piercing', 'slashing', 'sonic', 'spirit'] },
+    // Core Rulebook pg. 373: força, ou o tipo da arma. Player Core pg. 359: o da arma, ou espírito se for pior para o alvo.
+    'spiritual weapon': { part: 0, types: ['force', 'bludgeoning', 'piercing', 'slashing'] },
+    'spiritual armament': { part: 0, types: ['slashing', 'piercing', 'bludgeoning', 'spirit'] },
 }
 export const energyChoice = (name: string) => ENERGY[key(name)]

@@ -22,9 +22,9 @@ import { OffGuardToggle } from '../../character-viewer/components/StrikeEffect'
 import { GuideChoice } from './GuideChoice'
 import { defenseName } from '../../../dice/verdict'
 import { effectSummary } from '../monsterOutcomes'
-import { damageTypeLabel, type DamageType } from '../defenses'
+import { DAMAGE_TYPES, damageTypeLabel, type DamageType } from '../defenses'
 import type { Cover } from '../resolution'
-import { abilityModes, abilitySpell, damageTypes, missileCount, monsterAbilityCasts, monsterAbilityEffect, monsterAbilityStrike, monsterSpell, monsterSpellCast, monsterSpellEffect, spellParts, type MonsterCast } from '../monsterCast'
+import { abilityModes, abilitySpell, damageTypes, handCast, handDamage, missileCount, monsterAbilityCasts, monsterAbilityEffect, monsterAbilityStrike, monsterSpell, monsterSpellCast, monsterSpellEffect, spellParts, type MonsterCast } from '../monsterCast'
 
 type Save = NonNullable<MonsterEffect['save']>['key']
 const SAVES: Array<[Save | '', string]> = [
@@ -73,6 +73,7 @@ export default function MonsterUseDialog({ use, monster, mods, actions, last, on
     const [dcText, setDcText] = useState<string | null>(null)
     const [guideMode, setGuideMode] = useState<GuideMode>(() => guideDefault(actions.guide))
     const [others, setOthers] = useState(false)
+    const [typed, setTyped] = useState<{ formula: string; type: DamageType } | null>(null)
     const [marked, setPicked] = useState(() => last.filter(id => actions.targets.some(t => t.id === id && t.foe)))
 
     const range = text ? actionRange(text.actions) : null
@@ -88,8 +89,10 @@ export default function MonsterUseDialog({ use, monster, mods, actions, last, on
     const abilityCasts = useMemo(() => chosen ? monsterAbilityCasts(chosen, monster.source.name) : [], [chosen, monster])
     const ability = abilityCasts[variant]
     const types = list ? damageTypes(list.all.filter(c => on.has(c.id))) : ability?.choices ?? []
-    const cast: MonsterCast | null = ability ? { ...ability, type: types.find(t => t === type) ?? ability.type }
+    const baseCast: MonsterCast | null = ability ? { ...ability, type: types.find(t => t === type) ?? ability.type }
         : spell && text ? monsterSpellCast(spell, text, used, on, shots, type, english?.description, english?.heightenedEntries) : null
+    // Ataque de magia também sofre a penalidade de ataques múltiplos (Player Core pg. 402).
+    const known = baseCast?.attack !== undefined && map ? { ...baseCast, attack: baseCast.attack - 5 * map, notes: [...baseCast.notes, tr(`${map + 1}º ataque`, `${['', '2nd', '3rd'][map]} attack`)] } : baseCast
 
     // "Strikes a creature with their ranseur… each creature within 20 feet must attempt…": o Golpe e a salvaguarda num uso só.
     const combo = useMemo(() => chosen && !abilityCasts.length ? monsterAbilityStrike(chosen, monster.source.name, monster.strikes) : null, [chosen, abilityCasts, monster])
@@ -120,7 +123,7 @@ export default function MonsterUseDialog({ use, monster, mods, actions, last, on
     }, [maneuvers, maneuverAt, monster, mods])
 
     // Sem dano básico: a salvaguarda (sugerida pelo texto, o mestre troca) com o efeito de cada grau, ou só o anúncio.
-    const suggested: MonsterEffect | null = use.kind === 'strike' || cast ? null
+    const suggested: MonsterEffect | null = use.kind === 'strike' || known ? null
         : chosen ? monsterAbilityEffect(chosen, monster.level, monster.source.name, !!combo) : spell && !loading ? monsterSpellEffect(spell, text ?? null, english?.description, used, english?.heightenedEntries) : null
     const key = saveKey ?? suggested?.save?.key ?? ''
     const dcNow = dcText ?? String(suggested?.save?.dc ?? suggested?.affliction?.dc ?? spell?.dc ?? '')
@@ -135,16 +138,27 @@ export default function MonsterUseDialog({ use, monster, mods, actions, last, on
     const effect: MonsterEffect | null = suggested && { ...suggested, ...(use.kind === 'ability' ? { name: chosen?.name ?? use.ability.name } : {}), save: key && dc > 0 ? { key, dc } : undefined, ...(key ? { attack: undefined } : {}),
         ...(check ? { check, ...(feed ? { feed } : {}) } : {}) }
 
+    // O dano que o app não sabe repartir: o mestre rola daqui, com a fórmula do texto ou a que digitar.
+    const found = spell && text && effect && !effect.sure && effect.attack === undefined ? handDamage(spell, text, used) : null
+    const read = found && (found.length || effect!.manual || /\b(?:takes?|deals?) [^.]*\bdamage\b/i.test((english ?? text)?.description ?? '')) ? found : null
+    const dice = read?.filter(d => d.formula.includes('d')) ?? []
+    const hand = typed ?? (effect?.manual && dice.length === 1 ? dice[0] : { formula: '', type: 'untyped' as DamageType })
+    const byHand = read && hand.formula.trim() ? handCast(spell!, hand.formula, hand.type, effect!.save, effect!.outcomes) : null
+    const cast = known ?? byHand
+
     // Magia benéfica (Haste): os aliados vêm primeiro, e o último inimigo atacado não fica marcado.
     const helps = !!effect?.sure
-    const picked = helps ? marked.filter(id => actions.targets.some(t => t.id === id && !t.foe)) : marked
+    // Heal e Soothe: aliados e o próprio monstro primeiro; Harm, os inimigos. O outro lado fica a um toque.
+    const heals = !!cast?.heal
+    const cures = heals && !/^harm$/i.test(cast!.name)
+    const picked = helps || cures && !others ? marked.filter(id => actions.targets.some(t => t.id === id && !t.foe)) : marked
 
     // Golpe com salvaguarda em área: o primeiro alvo leva o Golpe e todos se salvam.
     const rolls = !!effect && (!!effect.save || effect.attack !== undefined || !!check)
     const area = !!comboStrike && !!combo?.area && !!effect?.save
     const max = use.kind === 'strike' || comboStrike && !area || effect?.attack !== undefined || check && feed ? 1 : cast ? cast.maxTargets : effect?.maxTargets ? effect.maxTargets : spell ? spellTargetRule(spell.name, spell.rank)?.max ?? null : null
     const single = max === 1
-    const ready = use.kind === 'strike' || !!cast || !!effect
+    const ready = use.kind === 'strike' || !!cast || !!effect && !(read && hand.formula.trim())
     const run = (ids: string[]) => {
         if (!ready) return
         const mode = guide && guideMode
@@ -165,11 +179,12 @@ export default function MonsterUseDialog({ use, monster, mods, actions, last, on
     const excess = max !== null && picked.length > max
     // Guide the Timeline: só o que tem d20 de ataque o gasta.
     const guide = strike || cast?.attack !== undefined || effect?.attack !== undefined || check && own?.stat.id !== 'perception' ? actions.guide : undefined
-    const targets = actions.targets.filter(t => helps ? !t.foe : !t.self && (t.foe || others || picked.includes(t.id)))
+    const targets = actions.targets.filter(t => helps ? !t.foe : heals ? others || picked.includes(t.id) || t.foe !== cures : !t.self && (t.foe || others || picked.includes(t.id)))
 
     const title = use.kind === 'strike' ? use.strike.name : use.kind === 'spell' ? use.name : use.ability.name
     const summary = strike
         ? `${comboStrike ? comboStrike.name + ' ' : ''}${signed(strike.bonus + mapPenalty(strike, map) + strikeModifiers(strike, mods).attack)} · ${[strike.damageFormula, ...strikeRiders(strike.damage?.riders).parts.map(p => p.formula), ...(comboStrike ? combo!.parts.map(p => p.formula) : [])].join(' + ')}`
+        : cures ? [`${tr('Cura', 'Heals')} ${cast!.formulas.join(' + ')}`, /^heal$/i.test(cast!.name) && cast!.save && tr(`morto-vivo sofre dano (CD ${cast!.save.dc} Fortitude)`, `undead take damage (DC ${cast!.save.dc} Fortitude)`), ...cast!.notes].filter(Boolean).join(' · ')
         : cast ? [
             cast.types ? cast.formulas.map((f, i) => `${f} ${damageTypeLabel(cast.types![i]).toLowerCase()}`).join(' + ') : `${cast.formulas.join(' + ')} ${damageTypeLabel(cast.type).toLowerCase()}`,
             cast.save && `${tr('CD', 'DC')} ${cast.save.dc} ${[cast.save.key, cast.save.or].flatMap(s => SAVES.find(([k]) => k === s)?.[1] ?? []).join(tr(' ou ', ' or '))}${cast.save.or ? tr(' (a melhor de cada alvo)', ' (each target\'s best)') : ''}`,
@@ -223,6 +238,8 @@ export default function MonsterUseDialog({ use, monster, mods, actions, last, on
                             options={[0, 1, 2].map(n => [n, `${tr(`${n + 1}º`, ['1st', '2nd', '3rd'][n])}${n ? ` (−${-mapPenalty(strike, n)})` : ''}`])} />
                         <CoverChoice value={cover} onChange={setCover} />
                     </>}
+                    {!strike && cast?.attack !== undefined && <Choice label={tr('Ataque', 'Attack')} value={map} onChange={setMap}
+                        options={[0, 1, 2].map(n => [n, `${tr(`${n + 1}º`, ['1st', '2nd', '3rd'][n])}${n ? ` (−${n * 5})` : ''}`])} />}
                     {(strike || (cast ?? effect)?.attack !== undefined) && <OffGuardToggle active={offGuard} onToggle={() => setOffGuard(!offGuard)} />}
 
                     {isPick(abilityCasts) && <Choice label={tr('Ações gastas', 'Actions spent')} value={variant} onChange={setVariant}
@@ -235,12 +252,12 @@ export default function MonsterUseDialog({ use, monster, mods, actions, last, on
                         onChange={e => setMissiles(Number(e.target.value))}>
                         {Array.from({ length: count }, (_, i) => i + 1).map(n => <MenuItem key={n} value={n}>{n}</MenuItem>)}
                     </TextField>}
-                    {cast && list && isPick(list.all) && <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 0.75 }}>
+                    {known && list && isPick(list.all) && <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 0.75 }}>
                         {list.all.map(c => <Chip key={c.id} label={componentLabel(c)} disabled={c.uncertain || c.persistent}
                             color={on.has(c.id) ? 'primary' : 'default'} variant={on.has(c.id) ? 'filled' : 'outlined'} aria-pressed={on.has(c.id)}
                             onClick={() => { const next = new Set(on); if (!next.delete(c.id)) next.add(c.id); setParts(next) }} />)}
                     </Stack>}
-                    {cast && isPick(types) && <Choice label={tr('Tipo de dano', 'Damage type')} value={types.find(t => t === type) ?? types[0]}
+                    {known && isPick(types) && <Choice label={tr('Tipo de dano', 'Damage type')} value={types.find(t => t === type) ?? types[0]}
                         onChange={setType} options={types.map(t => [t, damageTypeLabel(t)])} />}
 
                     {check && attackTrait && <Choice label={tr('Ataque', 'Attack')} value={map} onChange={setMap}
@@ -260,7 +277,24 @@ export default function MonsterUseDialog({ use, monster, mods, actions, last, on
                         <Choice label={tr('Salvaguarda', 'Save')} value={key} options={SAVES} onChange={setSaveKey} />
                         {key && <TextField size="small" label={tr('CD', 'DC')} value={dcNow} error={!dc} inputMode="numeric" sx={{ width: 96 }}
                             onChange={e => setDcText(e.target.value.trim())} />}
-                        {effect.manual && <Typography variant="caption">
+                        {read ? <Stack spacing={0.75}>
+                            {read.length > 1 && <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 0.75 }}>
+                                {read.map((d, i) => <Chip key={i} label={`${d.formula} ${damageTypeLabel(d.type).toLowerCase()}`} onClick={() => setTyped(d)}
+                                    color={d.formula === hand.formula && d.type === hand.type ? 'primary' : 'default'} />)}
+                            </Stack>}
+                            <Stack direction="row" spacing={1}>
+                                <TextField size="small" label={tr('Dano a rolar', 'Damage to roll')} placeholder="4d6" value={hand.formula} sx={{ flex: 1, minWidth: 0 }}
+                                    error={!!hand.formula.trim() && !byHand} inputProps={{ maxLength: 12 }} onChange={e => setTyped({ ...hand, formula: e.target.value })} />
+                                <TextField select size="small" label={tr('Tipo', 'Type')} value={hand.type} sx={{ flex: 1, minWidth: 0 }}
+                                    onChange={e => setTyped({ ...hand, type: e.target.value as DamageType })}>
+                                    {DAMAGE_TYPES.map(t => <MenuItem key={t} value={t}>{damageTypeLabel(t)}</MenuItem>)}
+                                </TextField>
+                            </Stack>
+                            <Typography variant="caption">
+                                {tr('Confira o texto da magia. Com salvaguarda: metade no sucesso, dobro na falha crítica. Vazio: só o efeito.',
+                                    'Check the spell text. With a save: half on a success, double on a critical failure. Empty: effect only.')}
+                            </Typography>
+                        </Stack> : effect.manual && <Typography variant="caption">
                             {tr('O app não leu todo o dano deste texto: aplique pelo dano manual.', 'The app couldn\'t read all the damage in this text: apply it with manual damage.')}
                         </Typography>}
                     </>}
@@ -269,12 +303,12 @@ export default function MonsterUseDialog({ use, monster, mods, actions, last, on
 
                     <Stack spacing={0.75}>
                         <TargetGrid targets={targets} selected={single ? [] : picked} instant={single} chain={cast?.chain || area}
-                            label={single ? (helps ? tr('Toque para conjurar em', 'Tap to cast on') : effect && !rolls && !comboStrike ? tr('Toque para anunciar', 'Tap to announce') : tr('Toque para rolar', 'Tap to roll'))
+                            label={single ? (helps ? tr('Toque para conjurar em', 'Tap to cast on') : effect && !cast && !rolls && !comboStrike ? tr('Toque para anunciar', 'Tap to announce') : tr('Toque para rolar', 'Tap to roll'))
                                 : area ? tr('Alvos: o primeiro leva o Golpe, todos fazem a salvaguarda', 'Targets: the first takes the Strike, all of them save')
                                     : cast?.chain ? tr('Alvos, na ordem dos saltos', 'Targets, in jump order') : tr('Alvos', 'Targets')}
                             disabled={!ready || (!!effect && !!key && !dc)}
                             onPick={id => single ? run([id]) : setPicked(prev => prev.includes(id) ? prev.filter(v => v !== id) : [...prev, id])} />
-                        {!helps && !others && actions.targets.some(t => !t.foe && !t.self) && <Button size="small" onClick={() => setOthers(true)}>
+                        {!helps && !others && actions.targets.some(t => heals ? t.foe === cures : !t.foe && !t.self) && <Button size="small" onClick={() => setOthers(true)}>
                             {tr('Mostrar os outros combatentes', 'Show the other combatants')}
                         </Button>}
                         {excess && <Typography variant="caption" color="error">{tr(`Até ${max} alvo(s) por rolagem.`, `Up to ${max} target(s) per roll.`)}</Typography>}
@@ -283,9 +317,9 @@ export default function MonsterUseDialog({ use, monster, mods, actions, last, on
             </DialogContent>
             <DialogActions sx={{ flexWrap: 'wrap', gap: 0.5, borderTop: '1px solid ' + gold.main + '55' }}>
                 <Button color="inherit" onClick={onClose}>{tr('Cancelar', 'Cancel')}</Button>
-                {effect && <Button onClick={() => run([])}>{tr('Só anunciar', 'Just announce')}</Button>}
+                {effect && <Button onClick={() => { actions.effect([], effect); onClose() }}>{tr('Só anunciar', 'Just announce')}</Button>}
                 {!single && <Button variant="contained" disabled={!ready || !picked.length || excess || (!!effect && !!key && !dc)} onClick={() => run(picked)}>
-                    {helps ? tr('Conjurar', 'Cast') : effect && !rolls && !comboStrike ? tr('Anunciar', 'Announce') : tr('Rolar', 'Roll')} · {picked.length}
+                    {helps ? tr('Conjurar', 'Cast') : effect && !cast && !rolls && !comboStrike ? tr('Anunciar', 'Announce') : tr('Rolar', 'Roll')} · {picked.length}
                 </Button>}
             </DialogActions>
         </Dialog>
