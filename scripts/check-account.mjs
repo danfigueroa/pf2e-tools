@@ -85,7 +85,8 @@ function snapshot() {
 
 const before = snapshot()
 try {
-    await Promise.all([
+    // Espera todos, mesmo com erro: a limpeza não pode correr enquanto outro ainda cria conta.
+    const done = await Promise.allSettled([
         (async () => { // Cadastro e senha esquecida, como o navegador faz (fluxo PKCE + token_hash).
             const email = mail('nova')
             const made = await link({ type: 'signup', email, password: 'senha-nova-1' })
@@ -176,6 +177,8 @@ try {
             expect('o mesmo e-mail cria conta nova', !!(await account(mail('gm'), 'outra-senha')).id, true)
         })(),
     ])
+    const broken = done.find((r) => r.status === 'rejected')
+    if (broken) throw broken.reason
 } catch (error) {
     failures += 1
     console.error('Erro inesperado:', error)
