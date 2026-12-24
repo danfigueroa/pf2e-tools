@@ -1,4 +1,6 @@
-import { Alert, Box, Chip, FormControl, InputLabel, MenuItem, Select, Stack, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material'
+import { CombatChoice } from '../../../components/CombatChoices'
+import { StrikeEffect, StrikeSelect } from './StrikeEffect'
+import { Alert, Box, FormControl, InputLabel, MenuItem, Stack, Typography } from '@mui/material'
 import { MAGUS_COLOR } from '../../../theme'
 import { componentLabel } from '../heightening'
 import type { MagusApi } from './useMagus'
@@ -29,8 +31,8 @@ export const SpellstrikePanel = ({ ss, magus }: Props) => {
                 )}
 
                 <FormControl size="small" fullWidth>
-                    <InputLabel id="spellstrike-spell">{tr('Magia no Golpe', 'Spell in the Strike')}</InputLabel>
-                    <Select
+                    <InputLabel shrink id="spellstrike-spell">{tr('Magia no Golpe', 'Spell in the Strike')}</InputLabel>
+                    <StrikeSelect kind="force" displayEmpty
                         labelId="spellstrike-spell"
                         label={tr("Magia no Golpe", 'Spell in the Strike')}
                         value={ss.choice ?? ''}
@@ -38,7 +40,7 @@ export const SpellstrikePanel = ({ ss, magus }: Props) => {
                     >
                         <MenuItem value=""><em>{tr('Só o Golpe (sem magia)', 'Just the Strike (no spell)')}</em></MenuItem>
                         {[...ss.options].sort((a, b) => a.caster.localeCompare(b.caster) || b.rank - a.rank || a.name.localeCompare(b.name)).map((o) => (
-                            <MenuItem key={o.id} value={o.id} disabled={o.left === 0}>
+                            <MenuItem key={o.id} value={o.id} disabled={o.left === 0} sx={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>
                                 {o.name} · {o.kind === 'cantrip'
                                     ? tr(`truque (rank ${o.rank})`, `cantrip (rank ${o.rank})`)
                                     : o.kind === 'mythic'
@@ -47,7 +49,7 @@ export const SpellstrikePanel = ({ ss, magus }: Props) => {
                                 {ss.options.some((x) => x.caster !== o.caster) ? ` — ${o.caster}` : ''}
                             </MenuItem>
                         ))}
-                    </Select>
+                    </StrikeSelect>
                 </FormControl>
 
                 {option && ss.loading && (
@@ -59,12 +61,12 @@ export const SpellstrikePanel = ({ ss, magus }: Props) => {
                     <>
                         {ss.actionLimit && ss.nActions != null && (
                             <Box>
-                                <Typography variant="caption" color="text.secondary">{tr('Ações da magia dentro do Spellstrike', 'Spell actions inside Spellstrike')}</Typography>
-                                <ToggleButtonGroup exclusive size="small" fullWidth value={ss.nActions} onChange={(_, v: number | null) => { if (v != null) ss.setNActions(v) }}>
-                                    {Array.from({ length: ss.actionLimit.max - ss.actionLimit.min + 1 }, (_, i) => ss.actionLimit!.min + i).map((n) => (
-                                        <ToggleButton key={n} value={n}>{n} {n === 1 ? tr('ação', 'action') : tr('ações', 'actions')}</ToggleButton>
-                                    ))}
-                                </ToggleButtonGroup>
+                                <CombatChoice<number> label={tr('Ações da magia dentro do Spellstrike', 'Spell actions inside Spellstrike')}
+                                    value={ss.nActions} onChange={ss.setNActions}
+                                    options={Array.from({ length: ss.actionLimit.max - ss.actionLimit.min + 1 }, (_, i) => {
+                                        const n = ss.actionLimit!.min + i
+                                        return [n, `${n} ${n === 1 ? tr('ação', 'action') : tr('ações', 'actions')}`]
+                                    })} />
                                 {ss.variant && (
                                     <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
                                         {ss.variant.rays > 1
@@ -76,14 +78,11 @@ export const SpellstrikePanel = ({ ss, magus }: Props) => {
                         )}
                         {ss.amp && (
                             <Box>
-                                <Chip
-                                    label={tr(`Amplificar · 1 Ponto de Foco (${ss.focusLeft} disponível${ss.focusLeft === 1 ? '' : 'is'})`, `Amp · 1 Focus Point (${ss.focusLeft} available)`)}
-                                    color={ss.ampOn ? 'primary' : 'default'}
-                                    variant={ss.ampOn ? 'filled' : 'outlined'}
+                                <StrikeEffect kind="amp"
+                                    title={tr(`Amplificar · 1 Ponto de Foco (${ss.focusLeft} disponível${ss.focusLeft === 1 ? '' : 'is'})`, `Amp · 1 Focus Point (${ss.focusLeft} available)`)}
                                     disabled={!ss.ampOn && ss.focusLeft === 0}
-                                    aria-pressed={ss.ampOn}
-                                    onClick={() => ss.setAmpOn(!ss.ampOn)}
-                                    sx={{ minHeight: 32 }}
+                                    active={ss.ampOn}
+                                    onToggle={() => ss.setAmpOn(!ss.ampOn)}
                                 />
                                 {ss.ampOn && (
                                     <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
@@ -99,15 +98,12 @@ export const SpellstrikePanel = ({ ss, magus }: Props) => {
                                     {ss.components.map((c) => {
                                         const on = ss.selected.has(c.id) && !c.uncertain
                                         return (
-                                            <Chip
+                                            <StrikeEffect kind={c.kind === 'damage' ? c.types[0] : c.kind}
                                                 key={c.id}
-                                                label={componentLabel(c)}
-                                                color={on ? 'primary' : 'default'}
-                                                variant={on ? 'filled' : 'outlined'}
+                                                title={componentLabel(c)}
                                                 disabled={!!c.uncertain}
-                                                aria-pressed={on}
-                                                onClick={() => ss.toggle(c.id)}
-                                                sx={{ minHeight: 32 }}
+                                                active={on}
+                                                onToggle={() => ss.toggle(c.id)}
                                             />
                                         )
                                     })}
@@ -127,13 +123,10 @@ export const SpellstrikePanel = ({ ss, magus }: Props) => {
                             {' '}{tr('Conta como dois ataques para a penalidade (aplicada depois).', 'Counts as two attacks for the penalty (applied afterwards).')}</Typography>
 
                         {magus.canCascade && !magus.stored.cascade && (
-                            <Chip
-                                label={tr("Entrar na Arcane Cascade depois", 'Enter Arcane Cascade afterwards')}
-                                color={ss.enterCascade ? 'primary' : 'default'}
-                                variant={ss.enterCascade ? 'filled' : 'outlined'}
-                                aria-pressed={ss.enterCascade}
-                                onClick={() => ss.setEnterCascade(!ss.enterCascade)}
-                                sx={{ minHeight: 32, alignSelf: 'flex-start' }}
+                            <StrikeEffect kind="force"
+                                title={tr("Entrar na Arcane Cascade depois", 'Enter Arcane Cascade afterwards')}
+                                active={ss.enterCascade}
+                                onToggle={() => ss.setEnterCascade(!ss.enterCascade)}
                             />
                         )}
                     </>
