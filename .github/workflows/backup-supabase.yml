@@ -1,13 +1,14 @@
-# Backup semanal do banco do Supabase.
+# Backup diário do banco do Supabase e das imagens enviadas pelas mesas.
 #
 # O plano gratuito não tem backup que se possa baixar, e a ficha publicada é a
 # fonte da verdade de cada personagem. O dump fica como artefato do workflow por
-# 90 dias (Actions → Backup do Supabase → o run → Artifacts).
+# 30 dias (Actions → Backup do Supabase → o run → Artifacts).
 #
 # O REPOSITÓRIO É PÚBLICO, e artefato de repositório público pode ser baixado por
 # qualquer pessoa logada no GitHub: o dump sai CRIPTOGRAFADO (AES-256, gpg
 # simétrico). Para abrir:
 #   gpg --decrypt supabase-backup.tar.gz.gpg | tar xz
+# Para conferir a cópia mais recente: node --env-file=.env scripts/check-backup.mjs
 #
 # Segredos do repositório (Settings → Secrets and variables → Actions):
 # - SUPABASE_DB_URL: a string de conexão do POOLER em modo sessão
@@ -23,27 +24,35 @@ name: Backup do Supabase
 
 on:
   schedule:
-    - cron: '41 6 * * 1'
+    - cron: '41 6 * * *'
   workflow_dispatch:
 
 jobs:
   dump:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
+      - uses: actions/checkout@v4
+
       - uses: supabase/setup-cli@v1
         with:
           version: 2.121.0
 
-      - name: Dump do esquema, dos papéis e dos dados, criptografado
+      - name: Dump do esquema, dos papéis, dos dados e das imagens, criptografado
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          SUPABASE_URL: https://htgrzvdzxepbbgbaqkir.supabase.co
           BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
         run: |
+          set -o pipefail
           test -n "$BACKUP_PASSPHRASE" || { echo "Falta o segredo BACKUP_PASSPHRASE"; exit 1; }
           mkdir dump
           supabase db dump --db-url "$SUPABASE_DB_URL" --role-only -f dump/roles.sql
           supabase db dump --db-url "$SUPABASE_DB_URL" -f dump/schema.sql
           supabase db dump --db-url "$SUPABASE_DB_URL" --data-only --use-copy -f dump/data.sql
+          psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -c "copy (select bucket_id, name from storage.objects) to stdout" \
+            | node scripts/backup-images.mjs dump
           mkdir out
           tar czf - dump | gpg --batch --yes --pinentry-mode loopback --symmetric --cipher-algo AES256 \
             --passphrase-fd 3 -o out/supabase-backup.tar.gz.gpg 3<<<"$BACKUP_PASSPHRASE"
@@ -54,4 +63,4 @@ jobs:
         with:
           name: supabase-${{ github.run_number }}
           path: out/
-          retention-days: 90
+          retention-days: 30
