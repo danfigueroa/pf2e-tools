@@ -38,6 +38,11 @@ console.log('Supabase Auth')
 const auth = await (await fetch(`${env.SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: env.VITE_SUPABASE_PUBLISHABLE_KEY } })).json()
 line(auth.mailer_autoconfirm === false, 'confirmação de e-mail exigida')
 console.log(`  --    cadastro direto no Supabase: ${auth.disable_signup ? 'fechado' : 'ABERTO (feche até o corte)'}`)
+const bot = await (await fetch(`${env.SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+    method: 'POST', headers: { apikey: env.VITE_SUPABASE_PUBLISHABLE_KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'teste-inexistente@covil.local', password: 'sem-captcha' }),
+})).json()
+console.log(`  --    proteção contra robôs: ${bot.error_code === 'captcha_failed' ? 'ligada' : 'DESLIGADA (Attack Protection)'}`)
 console.log(`  --    Google: ${auth.external?.google ? 'ligado' : 'desligado'}`)
 console.log('  --    SMTP, Site URL e modelos só aparecem no painel: confira lá')
 
