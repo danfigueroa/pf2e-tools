@@ -86,7 +86,7 @@ import { initiativeBonus } from '../initiative'
 import { availableOptions, hasBattleMedicine, hasContinualRecovery, hasGodlessHealing, hasRiskySurgery, healActionCost, wardMedicTargets, type HealMode } from '../treatWounds'
 import { useConditions } from './useConditions'
 import { callingOptionFor, mythicOptionFor, type MythicContext, type MythicOption } from '../mythicUse'
-import { emotionSurgeFor } from '../relics'
+import { emotionSurgeFor, relicNameOfWeapon } from '../relics'
 import { SKILL_DEFENSE, skillActionsFor } from '../skillActions'
 import { payTime } from './useSpellCast'
 import { spellEffectOf } from '../spellEffects'
@@ -1022,7 +1022,7 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
     return (
         <>
             <RollTitle color={who.color}>
-                {weapon && <ItemPortrait name={weapon.name} size={40} />} {tr('Golpe — ', 'Strike — ')}{request.nickname ?? fullName}
+                {weapon && <ItemPortrait name={relicNameOfWeapon(build, weapon) ?? weapon.name} base={weapon.name} size={40} />} {tr('Golpe — ', 'Strike — ')}{request.nickname ?? fullName}
                 {request.nickname && (
                     <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 400, lineHeight: 1.3 }}>{fullName}</Typography>
                 )}

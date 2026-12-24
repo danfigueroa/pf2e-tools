@@ -100,3 +100,4 @@ Rodam no `parseCharacterJson` **e** no restore da sessão.
 ## Retratos do equipamento
 
 Use `ItemPortrait` com o nome canônico e a base do item renomeado. Compartilhe o `ItemArtContext` da ficha para a imagem enviada pelo jogador prevalecer em todos os painéis sem duplicar assinaturas.
+Arma ou armadura de relíquia: `name` é o nome da relíquia (`relicNameOfWeapon`, `relicOfArmor`, `ItemRow.art`) e `base`, o item comum. Só com o nome técnico a imagem é a da arma comum. Ordem: a enviada para a relíquia, a enviada para o item, a arte da relíquia, a do item.

@@ -32,7 +32,9 @@ interface Props {
  * `art` da mesa guarda a URL — todo mundo que abre a ficha vê a mesma.
  */
 export function ItemArt({ slug, name, label, art, base, size = SIZE }: Props) {
-    const url = art.artOf(name)
+    // A enviada pelo jogador vence a padrão. A da relíquia pode ter sido posta antes na arma (`base`).
+    const key = !art.artOf(name) && base && art.artOf(base) ? base : name
+    const url = art.artOf(key)
     const src = useImageUrl(url)
     const readOnly = useSheetReadOnly()
     const input = useRef<HTMLInputElement>(null)
@@ -43,7 +45,7 @@ export function ItemArt({ slug, name, label, art, base, size = SIZE }: Props) {
     const upload = async (file: File) => {
         if (readOnly) return
         // Cheio: subir a imagem deixaria um arquivo órfão no bucket (o campo a recusaria).
-        if (!url && art.count >= MAX_ITEM_ART) {
+        if (!art.artOf(name) && art.count >= MAX_ITEM_ART) {
             setError(tr(`No máximo ${MAX_ITEM_ART} itens com imagem por ficha. Remova a de outro item.`, `At most ${MAX_ITEM_ART} items with an image per sheet. Remove another item's image.`))
             if (input.current) input.current.value = ''
             return
@@ -54,7 +56,8 @@ export function ItemArt({ slug, name, label, art, base, size = SIZE }: Props) {
             const { blob } = await shrinkImage(file, ITEM_ART_MAX_SIDE)
             const next = await uploadImage(blob, 'items', `${slug}-${name}`)
             art.setArt(name, next)
-            if (url && url !== next) void deleteImage(url)
+            // A da arma comum fica: outra arma igual pode usá-la.
+            if (url && key === name && url !== next) void deleteImage(url)
         } catch (e) {
             setError(imageErrorText(e))
         } finally {
@@ -63,7 +66,7 @@ export function ItemArt({ slug, name, label, art, base, size = SIZE }: Props) {
         }
     }
     const remove = () => {
-        art.setArt(name, null)
+        art.setArt(key, null)
         if (url) void deleteImage(url)
         setOpen(false)
     }

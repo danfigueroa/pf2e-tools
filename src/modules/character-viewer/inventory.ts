@@ -13,6 +13,8 @@ export interface ItemRow {
     label: string
     /** Nome canônico, o que se busca na AON. */
     name: string
+    /** Relíquia: a imagem é a dela; o item comum (`name`) fica de reserva. */
+    art?: string
     /** Quantidade que a pessoa tem AGORA: a da ficha mais o que recebeu menos o que passou (`gifts.ts`). */
     qty: number
     /** A quantidade da ficha, que é a chave do contador de uso (`consumed.of`). */
@@ -39,6 +41,7 @@ export function inventoryRows(build: BuildInfo): ItemRow[] {
         // Relíquia: o nome próprio, com o nome técnico (runas e tudo) ao lado — é aqui que ele mora.
         label: relicLabel(build, w),
         name: w.name,
+        art: relicNameOfWeapon(build, w) ?? undefined,
         qty: w.qty,
         sheetQty: w.qty,
         tags: [tr('Arma', 'Weapon'), ...(relicOfWeapon(build, w)?.aspects ?? [])],
@@ -52,6 +55,7 @@ export function inventoryRows(build: BuildInfo): ItemRow[] {
         return {
             label: relic && relic.name !== technical ? `${relic.name} — ${technical}` : technical,
             name: a.name,
+            art: relic?.name,
             qty: a.qty,
             sheetQty: a.qty,
             tags: [

@@ -73,7 +73,7 @@ const AttackTitle = ({ nickname, original, titleVariant, onEdit }: { nickname?: 
 
 const CombatSectionView = ({ build, mods, onRoll, onSelect, sizeEffect, attackNames }: Props) => {
     // Qual arma/ataque está tendo o nome editado: a chave, o nome original e o apelido de agora.
-    const [renaming, setRenaming] = useState<{ key: string; original: string } | null>(null)
+    const [renaming, setRenaming] = useState<{ key: string; original: string; art: string; base?: string } | null>(null)
     const weapons = useMemo(() => build.weapons ?? [], [build.weapons])
     // Traços das armas (AON): dizem o atributo do ataque, o MAP e o crítico.
     // Arma caseira (o braço da relíquia): os traços vêm do catálogo, não da AON.
@@ -114,7 +114,7 @@ const CombatSectionView = ({ build, mods, onRoll, onSelect, sizeEffect, attackNa
                 const technical = itemDisplayName(build, w, 'weapon')
                 const relicName = relicNameOfWeapon(build, w)
                 const nickname = attackNames.names[weaponNameKey(build, w)] ?? (relicName && relicName !== technical ? relicName : undefined)
-                if (quick) return <QuickStrike key={key} id={key} name={w.name} label={nickname ?? technical} attack={shown}
+                if (quick) return <QuickStrike key={key} id={key} name={relicName ?? w.name} base={w.name} label={nickname ?? technical} attack={shown}
                     damage={weaponDamageFormula(w)} roll={() => onRoll({ kind: 'weapon', weapon: w, nickname })} />
                 return (
                 <Card className="strike-entry" key={`${w.name}-${idx}`} sx={{ borderRadius: 3, background: `linear-gradient(115deg, ${gold.main}16, transparent 60%)` }}>
@@ -122,7 +122,7 @@ const CombatSectionView = ({ build, mods, onRoll, onSelect, sizeEffect, attackNa
                         {/* Quebra de linha em vez de espremer: no painel do mapa a janela é larga (breakpoint `sm`), mas a coluna tem ~420px. */}
                         <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="center" alignItems="center" spacing={1} useFlexGap sx={{ flexWrap: { sm: 'wrap' } }}>
                             <Pin group="combat" id={key} label={nickname ?? technical} />
-                            <StrikeButton name={w.name}
+                            <StrikeButton name={relicName ?? w.name} base={w.name}
                                 rollLabel={nickname ?? (w.display || w.name)}
                                 onRoll={() => onRoll({ kind: 'weapon', weapon: w, nickname })}
                             />
@@ -131,7 +131,7 @@ const CombatSectionView = ({ build, mods, onRoll, onSelect, sizeEffect, attackNa
                                     titleVariant="h6"
                                     nickname={nickname}
                                     original={technical}
-                                    onEdit={() => setRenaming({ key: weaponNameKey(build, w), original: itemDisplayName(build, w, 'weapon') })}
+                                    onEdit={() => setRenaming({ key: weaponNameKey(build, w), original: itemDisplayName(build, w, 'weapon'), art: relicName ?? w.name, base: w.name })}
                                 />
                                 <Stack direction="row" spacing={0.75} sx={{ flexWrap: 'wrap', gap: 0.5, mt: 0.75, justifyContent: 'center' }}>
                                     <Chip label={tr(`Proficiência: ${capitalize(w.prof)}`, `Proficiency: ${capitalize(w.prof)}`)} size="small" variant="outlined" />
@@ -201,7 +201,7 @@ const CombatSectionView = ({ build, mods, onRoll, onSelect, sizeEffect, attackNa
                                             titleVariant="body1"
                                             nickname={attackNames.names[unarmedNameKey(u.id)]}
                                             original={u.en && u.en !== u.name ? `${u.name} (${u.en})` : u.name}
-                                            onEdit={() => setRenaming({ key: unarmedNameKey(u.id), original: u.name })}
+                                            onEdit={() => setRenaming({ key: unarmedNameKey(u.id), original: u.name, art: u.en || u.name })}
                                         />
                                         <Stack direction="row" spacing={0.5} sx={{ flexWrap: 'wrap', gap: 0.5, mt: 0.75, justifyContent: 'center' }}>
                                             <Chip
@@ -256,7 +256,7 @@ const CombatSectionView = ({ build, mods, onRoll, onSelect, sizeEffect, attackNa
                                     <Box key={`${a.name}-${idx}`}>
                                         {/* Relíquia: o nome dela é o título; o técnico do Pathbuilder fica no Inventário. */}
                                         <Typography sx={{ fontWeight: 600, display: 'flex', alignItems: 'center', gap: 1 }}>
-                                            <ItemPortrait name={a.name} />
+                                            <ItemPortrait name={relicOfArmor(build, a)?.name ?? a.name} base={a.name} />
                                             {relicOfArmor(build, a)?.name ?? itemDisplayName(build, a, 'armor')}
                                         </Typography>
                                         <Stack direction="row" spacing={0.5} sx={{ flexWrap: 'wrap', gap: 0.5, mt: 0.5 }}>
@@ -322,6 +322,8 @@ const CombatSectionView = ({ build, mods, onRoll, onSelect, sizeEffect, attackNa
                 key={renaming?.key ?? 'none'}
                 open={!!renaming}
                 original={renaming?.original ?? ''}
+                art={renaming?.art ?? ''}
+                base={renaming?.base}
                 current={renaming ? (attackNames.names[renaming.key] ?? '') : ''}
                 onSave={(name) => { if (renaming) attackNames.setName(renaming.key, name) }}
                 onClose={() => setRenaming(null)}
@@ -570,15 +572,15 @@ function profileRows(weapon: Weapon, rules: MagicWeaponRules, conditionDelta: nu
     ]
 }
 
-function QuickStrike({ id, name, label, attack, damage, roll }: {
-    id: string; name: string; label: string; attack: number; damage: string; roll: () => void
+function QuickStrike({ id, name, base, label, attack, damage, roll }: {
+    id: string; /** De quem é a imagem: a relíquia ou, sem ela, a arma (`base`). */ name: string; base?: string; label: string; attack: number; damage: string; roll: () => void
 }) {
     const readOnly = useSheetReadOnly()
     return <Card className="strike-entry" sx={{ display: 'flex', alignItems: 'center', borderRadius: 3, pr: .5 }}>
         <ButtonBase disabled={readOnly} onClick={roll} aria-label={tr(`Rolar golpe com ${label}`, `Roll Strike with ${label}`)}
             sx={{ p: .875, gap: 1.25, textAlign: 'left', flex: 1, minWidth: 0,
                 '& .attack-emblem': { width: 52, height: 52 }, '&:hover, &:focus-visible': { bgcolor: gold.main + '22' } }}>
-            <ItemPortrait name={name} size={52} fallback={<AttackEmblem name={name} />} />
+            <ItemPortrait name={name} base={base} size={52} fallback={<AttackEmblem name={base ?? name} />} />
             <Box component="span" sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere', fontWeight: 700 }}>
                 {label}
                 <Typography component="span" variant="body2" sx={{ display: 'block', color: greenInk.main }}>
@@ -591,7 +593,7 @@ function QuickStrike({ id, name, label, attack, damage, roll }: {
     </Card>
 }
 
-const StrikeButton = ({ name, rollLabel, onRoll }: { name: string; rollLabel: string; onRoll: () => void }) => (
+const StrikeButton = ({ name, base, rollLabel, onRoll }: { name: string; base?: string; rollLabel: string; onRoll: () => void }) => (
     <ButtonBase
         disabled={useSheetReadOnly()}
         onClick={onRoll}
@@ -608,7 +610,7 @@ const StrikeButton = ({ name, rollLabel, onRoll }: { name: string; rollLabel: st
             },
         }}
     >
-        <ItemPortrait name={name} size={84} fallback={<AttackEmblem name={name} />} />
+        <ItemPortrait name={name} base={base} size={84} fallback={<AttackEmblem name={base ?? name} />} />
         <Box component="span" className="roll-label" sx={{
             position: 'relative', mt: -1, px: 1.75, py: .5, borderRadius: 5, display: 'flex', gap: .75, alignItems: 'center',
             border: `1px solid ${gold.main}`, bgcolor: green.main, color: chrome.text, fontWeight: 700, fontSize: '.875rem',

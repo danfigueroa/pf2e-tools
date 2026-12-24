@@ -282,8 +282,8 @@ const InventorySectionView = ({ query, onQuery, build, onSelect, mods, mythicPoi
                                         }}
                                     >
                                         <Pin group="inventory" id={row.name} label={row.label} />
-                                        {full ? <ItemArt slug={me} name={row.name} label={row.label} art={art} />
-                                            : <ItemPortrait name={row.name} size={40} />}
+                                        {full ? <ItemArt slug={me} name={row.art ?? row.name} base={row.name} label={row.label} art={art} />
+                                            : <ItemPortrait name={row.art ?? row.name} base={row.name} size={40} />}
                                         <Box
                                             role="button"
                                             tabIndex={0}

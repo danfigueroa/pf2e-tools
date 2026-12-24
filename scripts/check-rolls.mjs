@@ -1276,6 +1276,7 @@ eq(plain.combatants.length, 3, 'Monstro comum (sem dono) pode repetir à vontade
     ok(!relics.relicNameOfWeapon(ceros, { ...was, name: 'Shortsword', display: '' }), 'Arma que não é relíquia não ganha nome de relíquia')
     ok(inv.inventoryRows(ceros).some((r) => r.name === 'Composite Longbow' && r.label.startsWith('Perfurador de Corações — ') && /Greater/.test(r.label)), 'Inventário do Ceros: nome da relíquia + nome técnico com as runas')
     eq(relics.relicNameOfWeapon(nat, sword0), 'Zarroc Sheilvean', 'Nathaniel: a espada se chama Zarroc Sheilvean')
+    eq([ceros, nat].map((b) => inv.inventoryRows(b).filter((r) => r.art).map((r) => `${r.name} > ${r.art}`).join()).join(' | '), 'Composite Longbow > Perfurador de Corações | Longsword > Zarroc Sheilvean', 'A imagem do item é a da relíquia; os outros itens ficam com a deles')
     ok(inv.inventoryRows(nat).some((r) => r.label === 'Zarroc Sheilvean'), 'Inventário do Nathaniel: sem duplicar o nome (o export já o traz)')
 
     // Shadow Weaver (Eldarion): armadura-roupa, aspectos Shadow e Luck, runas + Obscure + Dark Roads.

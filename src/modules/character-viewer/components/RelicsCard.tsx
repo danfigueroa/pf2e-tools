@@ -7,7 +7,7 @@ import type { BuildInfo } from '../../../pathbuilder/types'
 import type { ConditionModifiers } from '../conditions'
 import { costLabel } from '../activities'
 import {
-    giftActivity, giftMinLevel, giftUnlocked, giftUseKey, houseRelicRunes, relicHealActivity, relicLevel, relicOfWeapon, relicsOf,
+    giftActivity, giftMinLevel, giftUnlocked, giftUseKey, houseRelicRunes, relicHealActivity, relicLevel, relicOfArmor, relicOfWeapon, relicsOf,
     type RelicEntry, type RelicRune, type RelicGift, type RelicTier,
 } from '../relics'
 import { ActivityBody } from './ActivityButton'
@@ -132,7 +132,8 @@ export const RelicsCard = (props: Props) => {
                         '& .MuiButtonBase-root': { color: chrome.textSoft, bgcolor: chrome.active, ml: 0, opacity: 1 },
                     }}>
                             <ItemArt slug={charSlug(props.build)} name={relic.name} label={relic.name} art={props.art} size={88}
-                                base={props.build.weapons?.find(w => relicOfWeapon(props.build, w)?.id === relic.id)?.name} />
+                                base={props.build.weapons?.find(w => relicOfWeapon(props.build, w)?.id === relic.id)?.name
+                                    ?? props.build.armor?.find(a => relicOfArmor(props.build, a)?.id === relic.id)?.name} />
                             <Box sx={{ minWidth: 0, flex: 1, '@container (max-width: 500px)': { order: 1, flexBasis: '100%' } }}>
                                 <Typography variant="overline" color={gold.bright} sx={{ fontWeight: 700, letterSpacing: '0.06em' }}>
                                     {tr('Relíquia · nível ', 'Relic · level ')}{level}
