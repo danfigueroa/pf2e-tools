@@ -95,6 +95,7 @@ Marque aqui o que for concluído. O passo a passo de cada item está na seção 
 - [ ] Google: cliente OAuth, provedor no Supabase, `VITE_GOOGLE_LOGIN=1`. Testar a ida e volta.
 - [x] CAPTCHA: widget `Dice Lair` do Turnstile (*Managed*), Site Key na Vercel e proteção ligada no Supabase. Login real conferido.
 - [x] Roteiros `check-*` entram com o CAPTCHA ligado, por `scripts/test-login.mjs` (`f0152108`).
+- [ ] No dia da abertura: segredo `SUPABASE_SECRET_KEY` no GitHub, para a cópia incluir o `table-images` (vazio até lá).
 - [ ] `VITE_SUPPORT_EMAIL` e revisão jurídica de `src/pages/LegalPage.tsx`, que é um rascunho.
 - [ ] Plano de e-mail compatível com a divulgação: o Resend gratuito manda 100 por dia, o que serve para o piloto.
 - [ ] Corte: reabrir o cadastro no Supabase, `SAAS_ENABLED=1` e `VITE_SAAS_ENABLED=1`, seguindo `IMPLANTACAO.md`.
