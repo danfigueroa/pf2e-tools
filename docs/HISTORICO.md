@@ -1,5 +1,18 @@
 # Histórico
 
+## Iniciativa · Dominate, Drink Blood e testes do monstro contra a CD do alvo
+
+- `ce730130`: a habilidade em que o monstro testa contra a CD do alvo (Drink Blood, Disfigure, Riptide) só era anunciada. Agora o
+  app rola e diz o grau. O Drink Blood também aplica Drenado e cura quem bebeu; em vítima indefesa ou voluntária é automático.
+- `173437aa`: a habilidade que só cita a magia ("can cast dominate at will…") busca o texto dela e pede a salvaguarda, com a CD da ficha.
+- `29dc64c9`: Drenado vindo de rolagem de monstro tira também nível × valor dos PV atuais (Player Core pg. 443).
+- Limites: fora do Drink Blood, o mestre aplica o efeito do texto; Drenado marcado à mão ainda só corta o máximo.
+
+## Ficha Virtual · Devise a Stratagem sem travar o Golpe
+
+- `8c50911f`: com o estratagema ligado, o botão de rolar ficava apagado até o d20 ser rolado em outro ponto do diálogo. Agora o
+  próprio botão rola o estratagema, mostra o resultado e segue para o Golpe. Dá para atacar outra criatura ou trocar pelo +1 em perícia.
+
 ## Ficha Virtual · Cartões nos diálogos de rolagem
 
 - `9dc5032d` estende o cartão de dano extra a efeitos, ações imediatas e listas longas. O sinal de mais e a marca de seleção mostram o que pode ser ligado e desligado. A seta indica uma ação imediata.
