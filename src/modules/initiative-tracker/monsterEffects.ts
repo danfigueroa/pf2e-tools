@@ -1,7 +1,7 @@
 // O que uma rolagem de monstro deixa em cada alvo além do dano básico: dano por grau, persistente e condições com prazo.
 // Só conta; quem grava e publica é a Iniciativa.
 import type { RolledPart, TableRoll } from '../../dice/tableRoll'
-import { attackDegree, defenseBonus, downReason, npcSaveBonus, saveDegree } from './autoApply'
+import { attackDegree, defenseBonus, downReason, npcSaveBonus, saveResult } from './autoApply'
 import { computeDamage } from './damage'
 import type { DamageEntry } from './damagePlan'
 import { damageTypeLabel, isImmune, type DamagePart } from './defenses'
@@ -157,8 +157,9 @@ export function resolveEffect(effect: MonsterEffect, views: readonly CombatantVi
         if (effect.attack !== undefined) check ??= { d20, mod: effect.attack, total: d20 + effect.attack, parts: [], mythic: false }
         else if (skill) check ??= { d20, mod: skill.mod, total: d20 + skill.mod, parts: skill.parts, mythic: false }
         const foe = skill ? defenseBonus(view, skill.defense) : null
+        const saved = save && !check ? saveResult(view, save.key, save.dc, d20, effect.incap) : null
         const degree = effect.sure ? 'success' : skill ? foe === null ? undefined : degreeOfSuccess(check!.d20, check!.total, 10 + foe) ?? undefined
-            : check ? attackDegree({ check }, view) : save ? saveDegree(view, save.key, save.dc, d20, effect.incap) ?? undefined : undefined
+            : check ? attackDegree({ check }, view) : saved?.degree
         const bonus = save && !check ? npcSaveBonus(view, save.key) : null
         const outcome = degree && effect.outcomes?.[degree]
         const line: MonsterLine = {
@@ -173,7 +174,7 @@ export function resolveEffect(effect: MonsterEffect, views: readonly CombatantVi
         if (hurt && !rolled.has(key)) rolled.set(key, rollPieces(hurt.parts))
         const damage = hurt && rolled.get(key)
         if (!damage || downReason(view, save && !check ? save.key : effect.attack !== undefined ? 'ac' : 'fortitude', true)) { plain.push(line); continue }
-        const final = computeDamage({ amount: damage.total, type: damage.types[0], parts: damage.amounts, outcome: TIMES[hurt.times] }, view.defense).final
+        const final = computeDamage({ amount: damage.total, type: damage.types[0], parts: damage.amounts, outcome: TIMES[saved?.half && hurt.times === 1 ? 0.5 : hurt.times] }, view.defense).final
         line.damage = final
         const lasting = critPersistentFor(outcome.persistent, view)
         if (final > 0 && (view.current > 0 || combatant.kind === 'pc')) entries.push({ view, amount: final, ...(lasting.length ? { persistent: lasting } : {}) })

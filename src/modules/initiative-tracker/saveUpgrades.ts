@@ -4,7 +4,8 @@ import TABLE from './saveUpgrades.json' with { type: 'json' }
 
 // Evasion, Juggernaut, Resolve e equivalentes do Remaster (gerado por scripts/fetch-save-upgrades.mjs a partir da AON).
 // 's': sucesso vira sucesso crítico. 'c': mexe na falha crítica ou no dano da falha. 'q': o sucesso só melhora sob
-// condição. 'c' e 'q' a Iniciativa não calcula: a conta vai para a revisão do mestre.
+// condição. No personagem, 'c' é sempre a mesma regra, lida uma a uma na AON (Greater Juggernaut, Improved Evasion…): a falha
+// crítica vira falha, e a falha contra dano toma metade (`half`). 'q' e as da criatura seguem com aviso para o mestre.
 type SaveKey = 'fortitude' | 'reflex' | 'will'
 const UPGRADES = TABLE as unknown as Record<string, [SaveKey, string]>
 
@@ -20,7 +21,11 @@ export interface SaveUpgrade { name: string; save: SaveKey | 'all'; flags: strin
 export const defenderUpgrades = (c: Combatant): ReadonlyArray<string | SaveUpgrade> | undefined =>
     c.kind === 'pc' ? c.saveFeatures : c.saveUpgrades
 
-export interface SaveDegree { degree: Degree; feature?: string; review?: string }
+export interface SaveDegree { degree: Degree; feature?: string; /** O app não sabe se vale aqui: o grau é o sem ela, com aviso. */ review?: string
+    /** Falhou, mas toma metade do dano. */ half?: true }
+
+/** Só vale contra área de criatura Enorme ou maior: o app não sabe quem causou. */
+const SITUATIONAL = new Set(['Duck!'])
 
 const ORDER: readonly Degree[] = ['critFail', 'fail', 'success', 'critSuccess']
 const better = (degree: Degree): Degree => ORDER[Math.min(3, ORDER.indexOf(degree) + 1)]
@@ -40,7 +45,10 @@ export function adjustSaveDegree(degree: Degree, save: SaveKey, features: Readon
         if (!flags || (key !== save && key !== 'all')) continue
         if (flags.includes('b')) return { degree: better(degree), feature: name }
         if (flags.includes('a')) return { degree, feature: name, review: name }
-        if (flags.includes('c') && (degree === 'fail' || degree === 'critFail')) return { degree, feature: name, review: name }
+        if (flags.includes('c') && (degree === 'fail' || degree === 'critFail')) {
+            if (typeof feature !== 'string' || SITUATIONAL.has(name)) return { degree, feature: name, review: name }
+            return { degree: 'fail', feature: name, half: true }
+        }
         if (degree === 'success' && flags.includes('q')) return { degree, feature: name, review: name }
         if (degree === 'success' && flags.includes('s')) out = { degree: 'critSuccess', feature: name }
     }

@@ -8,12 +8,13 @@
 import type { TableRoll } from '../../dice/tableRoll'
 import type { Verdict, VerdictLine } from '../../dice/verdict'
 import type { CombatChange } from '../../services/combatApply'
-import { attackDegree, autoResolve, autoResolveSave, basicSave, defenseBonus, npcSaveBonus, saveDegree, type AutoResult, type SaveAnswer } from './autoApply'
+import { attackDegree, autoResolve, autoResolveHeal, autoResolveSave, basicSave, defenseBonus, flatDc, npcSaveBonus, saveDegree, type AutoLine, type AutoResult, type SaveAnswer } from './autoApply'
 import { planDamage, type DamageEntry } from './damagePlan'
+import type { DamagePart } from './defenses'
 import { sanitizeEncounter } from './encounterStorage'
 import type { PersistentDamage } from './persistentDamage'
 import { sliceFrom, type PartySlice } from './partySlice'
-import { degreeOfSuccess, expandRays, flurryNeedsReview } from './resolution'
+import { degreeOfSuccess, expandRays, flurryMerges } from './resolution'
 import type { Combatant, CombatantView, EncounterState } from './types'
 import { buildView } from './useCombatantViews'
 import type { PartyApi } from './useEncounterParty'
@@ -21,7 +22,7 @@ import type { PartyApi } from './useEncounterParty'
 export { needsFill, npcFill, pcFill } from './fills'
 
 export type Slices = Record<string, Record<string, unknown>>
-export interface Impact { key: string; changes: CombatChange[]; targets: Array<{ id: string; degree?: VerdictLine['degree']; damage: number }> }
+export interface Impact { key: string; changes: CombatChange[]; targets: Array<{ id: string; degree?: VerdictLine['degree']; damage: number; healed?: number }> }
 export interface Resolution { verdict: Verdict | null; impacts: Impact[] }
 
 /** Campos do personagem que a conta lê, na mesa. */
@@ -66,8 +67,8 @@ export function resolveRoll({ roll, encounter, slices: raw, fills = {}, die }: {
     slices: Slices
     /** O que falta a cada combatente de encontro antigo (salvaguardas). */
     fills?: Record<string, Partial<Combatant>>
-    /** O d20 da salvaguarda de cada alvo: o mesmo a cada nova tentativa. */
-    die: (id: string) => number
+    /** O d20 da salvaguarda (chave = alvo) ou do teste simples (chave = impacto e alvo): o mesmo a cada nova tentativa. */
+    die: (key: string) => number
 }): Resolution {
     const none: Resolution = { verdict: null, impacts: [] }
     const link = roll.targeting ?? roll.versus
@@ -81,7 +82,8 @@ export function resolveRoll({ roll, encounter, slices: raw, fills = {}, die }: {
 
     if (roll.versus) return { verdict: versusVerdict(roll, views, die, hasRaisedShield(roll, views, slices)), impacts: [] }
     const t = roll.targeting!
-    if (t.heal || t.review) return none
+    // Dano por alvo que só o mestre sabe repartir (Falling Stars). O ataque com `review` ainda mostra o grau.
+    if (t.review && !roll.check) return none
 
     const impacts: Impact[] = []
     const lines: VerdictLine[] = []
@@ -89,46 +91,70 @@ export function resolveRoll({ roll, encounter, slices: raw, fills = {}, die }: {
         const changes = resolved.entries.flatMap((entry: DamageEntry) => {
             const c = entry.view.combatant
             const slice = c.kind === 'pc' ? slices[c.slug] ?? {} : null
-            return planDamage(entry, slice && { hp: slice.hp, shield: slice.shield, actions: slice.actions, persistent: slice.persistent }).changes
+            return planDamage(entry, slice && { hp: slice.hp, shield: slice.shield, actions: slice.actions, persistent: slice.persistent, conditions: slice.conditions }).changes
         })
-        impacts.push({ key, changes, targets: resolved.lines.map((l) => ({ id: l.id, ...(l.degree ? { degree: l.degree } : {}), damage: l.final })) })
-        lines.push(...resolved.lines.map((l) => ({ name: l.name, ...(l.degree ? { degree: l.degree } : {}), damage: l.final, ...rolled(answers?.get(l.id), t.ids.length) })))
+        impacts.push({ key, changes, targets: resolved.lines.map((l) => ({ id: l.id, ...(l.degree ? { degree: l.degree } : {}), damage: l.final, ...(l.healed === undefined ? {} : { healed: l.healed }) })) })
+        lines.push(...resolved.lines.map((l) => ({ ...lineOf(l), ...(l.degree ? rolled(answers?.get(l.id), t.ids.length) : {}) })))
         advance(state, slices, changes)
         views = viewsOf(state, slices)
+    }
+
+    const answersFor = (key: 'fortitude' | 'reflex' | 'will') => new Map(t.ids.flatMap((id): Array<[string, SaveAnswer]> => {
+        const bonus = saveBonus(views.get(id)!, key)
+        return bonus === null ? [] : [[id, { die: die(id), bonus }]]
+    }))
+    if (t.heal) {
+        if (state.manual) return none
+        const answers = answersFor('fortitude')
+        const resolved = autoResolveHeal(roll, views, state.combatId!, answers)
+        if (!resolved.ok) return none
+        settle(roll.id, resolved, answers)
+        return { verdict: { kind: 'heal', against: 'fortitude', lines, auto: true }, impacts }
     }
 
     const save = basicSave(roll)
     if (roll.damage?.basic) {
         // A salvaguarda só é rolada aqui se o resultado vale na hora: rolar e deixar ao mestre daria dois d20 para o mesmo teste.
         if (!save || state.manual) return none
-        const answers = new Map<string, SaveAnswer>()
-        for (const id of t.ids) {
-            const bonus = saveBonus(views.get(id)!, save.key)
-            if (bonus === null) return none
-            answers.set(id, { die: die(id), bonus })
-        }
+        const answers = answersFor(save.key)
+        if (answers.size < t.ids.length) return none
         const resolved = autoResolveSave(roll, views, state.combatId!, answers)
         if (!resolved.ok) return none
         settle(roll.id, resolved, answers)
         return { verdict: { kind: 'save', against: save.key, lines, auto: true }, impacts }
     }
 
-    let auto = !state.manual && !flurryNeedsReview(roll, views)
+    let auto = !state.manual
+    let prior: DamagePart[] = []
     const hits = expandRays(roll)
     if (!hits.length) return none
     for (const hit of hits) {
         const view = views.get(hit.targeting!.ids[0])!
-        const resolved = auto && !hasRaisedShield(hit, views, slices) ? autoResolve(hit, views, state.combatId!) : null
-        if (resolved?.ok) { settle(hit.id, resolved); continue }
+        const flat = (id: string) => die(`${hit.id}:${id}`)
+        const shielded = hasRaisedShield(hit, views, slices)
+        const resolved = auto && !shielded ? autoResolve(hit, views, state.combatId!, undefined, false, { flat, prior }) : null
+        if (resolved?.ok) {
+            if (flurryMerges(roll)) prior = [...prior, ...resolved.lines.flatMap((l) => l.parts ?? [])]
+            settle(hit.id, resolved)
+            continue
+        }
         auto = false
-        const immune = view.combatant.immunities.some((i) => /critical hits?/i.test(i))
-        const degree = hasRaisedShield(hit, views, slices) ? undefined : attackDegree(hit, view)
-        lines.push(...hit.targeting!.ids.map((id) => ({ name: nameOf(id), ...(degree && !(immune && degree === 'critSuccess') ? { degree } : {}) })))
+        const degree = shielded ? undefined : attackDegree(hit, view, flat(view.combatant.id))
+        lines.push(...hit.targeting!.ids.map((id) => ({ name: nameOf(id), ...(degree ? { degree } : {}), ...(degree ? flatOf(view, flat(id)) : {}) })))
     }
     if (auto) return { verdict: { kind: 'attack', lines, auto: true }, impacts }
     // Nem tudo se resolve: a mesa vê os graus; os PV ficam com o mestre.
-    return lines.some((l) => l.degree) ? { verdict: { kind: 'attack', lines: lines.map(({ name, degree }) => ({ name, ...(degree ? { degree } : {}) })) }, impacts: [] } : none
+    return lines.some((l) => l.degree) ? { verdict: { kind: 'attack', lines: lines.map(({ name, degree, flat }) => ({ name, ...(degree ? { degree } : {}), ...(flat ? { flat } : {}) })) }, impacts: [] } : none
 }
+
+const flatOf = (view: CombatantView, d20: number): Pick<VerdictLine, 'flat'> => {
+    const dc = flatDc(view)
+    return dc ? { flat: { d20, dc } } : {}
+}
+const lineOf = (l: AutoLine): VerdictLine => ({ name: l.name, ...(l.degree ? { degree: l.degree } : {}),
+    // Curado ou imune não "recebeu 0 de dano".
+    ...(l.healed !== undefined ? { healed: l.healed } : l.degree || l.parts ? { damage: l.final } : {}),
+    ...(l.flat ? { flat: l.flat } : {}), ...(l.note ? { effects: [l.note] } : {}) })
 
 /** Escudo erguido de personagem: o bônus vem do catálogo de itens, que o servidor não carrega aqui. */
 const hasRaisedShield = (roll: TableRoll, views: ReadonlyMap<string, CombatantView>, slices: Slices) => !!roll.check && (roll.targeting ?? roll.versus)!.ids.some((id) => {
@@ -142,8 +168,9 @@ function versusVerdict(roll: TableRoll, views: ReadonlyMap<string, CombatantView
         const view = views.get(id)!
         const { name } = view.combatant
         if (v.against === 'ac') {
-            const degree = shielded ? undefined : attackDegree({ check: roll.check, targeting: { combatId: v.combatId, ids: [id] } }, view)
-            return { name, ...(degree ? { degree } : {}) }
+            const flat = die(`${roll.id}:${id}`)
+            const degree = shielded ? undefined : attackDegree({ check: roll.check, targeting: { combatId: v.combatId, ids: [id] } }, view, flat)
+            return { name, ...(degree ? { degree, ...flatOf(view, flat) } : {}) }
         }
         const bonus = defenseBonus(view, v.defense!)
         if (bonus === null) return { name }

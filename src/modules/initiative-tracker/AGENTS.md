@@ -125,14 +125,16 @@ Criaturas da AON que entram com o personagem — **não** são os `pets`/`famili
 - Role ataques e salvaguardas só a pedido no diálogo de dano. Aplique apenas na confirmação e ignore dano zero para não gastar bloqueio em erro. Confira com `node scripts/check-combat.mjs`.
 - Use a reação exclusiva de Quick Shield Block antes da normal. Registre a ação de erguer e a reação de bloquear no campo actions do PC. NPC guarda blockSpent no encontro. Consulte a decisão por alvo após as defesas, antes de consumir temporários.
 - Expanda rolagens com `targeting.shots` por `expandRays`: um raio vira uma revisão própria (`<id>.<n>`), projéteis viram uma revisão por alvo com as parcelas somadas antes da mitigação. Não aplique o total dos raios a um alvo só.
-- Dano de vários tipos passa por `mixedDefense` com as parcelas (`DamagePart`): cada tipo encontra a própria defesa. Tipo sem termo canônico fica como nota e vai para a conferência.
+- Dano de vários tipos passa por `mixedDefense` com as parcelas (`DamagePart`): cada tipo encontra a própria defesa. Tipo sem termo canônico entra como `untyped` e não segura a rolagem.
 - Metade de 1 é 1 (Player Core pg. 407): use `computeDamage`/`scaleParts`, nunca `Math.floor` à parte.
-- Cura (`targeting.heal`) nunca é automática: o mestre escolhe curar, ferir ou nada por alvo (`HealTargetsDialog`), porque o app não sabe quem está disposto. `targeting.review` também vai sempre para a conferência.
+- **Resolva, mostre e aplique; a conferência é exceção** (decisão do usuário). Só pare quando falta um dado que muda o resultado ou quando a escolha é de alguém (Bloqueio com Escudo do personagem).
+- Cura (`targeting.heal`) se resolve sozinha por `autoResolveHeal`: cura os vivos, fere o morto-vivo com Fortitude básica e não afeta construto. Quem estava a 0 PV acorda com Ferido +1 (campo `conditions` na mesma transação). `HealTargetsDialog` fica para o modo manual e as sobras.
+- `targeting.review` só trava depois de saber que acertou: erro se resolve sozinho.
 - Cobertura entra por `armorClass(view, cover)` e `coverSave`: é bônus de circunstância e não soma com o do escudo.
 - O automático espera `REROLL_MS` depois da última salvaguarda de jogador e `REROLLED_MS` depois de uma rerrolagem: aplicada, a salvaguarda não se rerrola mais e o cartão sai da ficha.
 - Ao planejar mudança num PC cuja fatia nunca foi gravada, mande `restore` com o valor equivalente: sem ele o desfazer não tem para onde voltar.
 - Confirme dano com rolagem por `applyReviewed` (chave = id da proposta): ele planeja com `planDamage` e grava pelo banco (`applyCombatChanges`). A chave impede aplicar duas vezes entre aparelhos; o cache `reviewedRolls` só organiza a lista.
-- Aplique sozinho só o que `autoResolve` aceita (ataque com d20 contra CA conhecida, projéteis; sem escudo que possa bloquear, teste simples, salvaguarda ou tipo desconhecido) e só para rolagens de `onRollArrival`: o feed que já estava aberto nunca é aplicado.
+- Aplique sozinho o que `autoResolve` aceita (CA conhecida; tipo de dano desconhecido entra como `untyped`; ocultado e escondido rolam o teste simples CD 5 ou 11, que sai no cartão) e só para rolagens de `onRollArrival`: o feed que já estava aberto nunca é aplicado.
 - Desfaça aplicação feita pelo banco com `undoCombatChanges`: ele só reverte se todos os alvos seguem no "depois", então uma cura posterior nunca é apagada.
 - Ajuste todo grau de salvaguarda por `adjustSaveDegree` (Evasion e afins, gerados por `scripts/fetch-save-upgrades.mjs`; os da criatura vêm de `saveUpgrades`, lidos da prosa da AON): a revisão e o automático precisam dar o mesmo grau.
 - Depois de aplicar com rolagem, publique `noteCombatResult` (id, grau, dano aplicado): o nome sai do encontro no banco, e o jogador nunca recebe CA nem PV.
@@ -141,7 +143,7 @@ Criaturas da AON que entram com o personagem — **não** são os `pets`/`famili
 - Personagem a 0 PV se resolve sozinho só na rolagem de monstro (`down` em `autoResolve`/`autoResolveSave`), porque só ela oferece o Morrendo (`dyingFrom`). No servidor segue para a revisão. Contra CA e Reflexos, sem Morrendo nem Inconsciente marcado, também vai à revisão (`downReason`): faltaria o −4.
 - O Morrendo sugerido vai no MESMO aviso do resultado (`dyingToast`): um aviso à parte é trocado pelo seguinte antes de ser lido.
 - Mande o motivo ao abrir a revisão (`reviewMonster(p, why)`): sem ele o mestre não sabe por que o app parou. No `BulkDamageDialog`, dano e resolução ficam recolhidos em "Ajustar" quando já há rolagem.
-- Bloqueio com Escudo de personagem no automático é decisão do dono da ficha (`requestBlock`/`fetchBlocksFor`); nunca decida pelo jogador. Monstro com escudo fica com o mestre na revisão.
+- Bloqueio com Escudo de personagem no automático é decisão do dono da ficha (`requestBlock`/`fetchBlocksFor`); nunca decida pelo jogador. Monstro com escudo não bloqueia sozinho: o dano entra inteiro e o mestre desfaz se quiser bloquear.
 - Magia e habilidade de monstro passam por `monsterCast.ts`: devolva `null` ou lista vazia quando o texto não disser com clareza quais parcelas saem juntas e de que tipo. Não afrouxe a leitura sem conferir com fichas reais da AON.
 - Peça a salvaguarda contra monstro por `requestMonsterSaves` antes de abrir o diálogo e retire com `withdrawMonsterSaves` ao fechar: sem isso o mestre rolaria pelo jogador, ou o pedido ficaria preso na ficha.
 - Guide the Timeline de um jogador à espera do monstro (`pendingTwice`) aparece no diálogo do ataque; `guideCheck` troca o d20 ANTES do
@@ -163,6 +165,7 @@ Criaturas da AON que entram com o personagem — **não** são os `pets`/`famili
 - O cartão mostra o d20 e o bônus da salvaguarda de todo alvo, **inclusive monstro** (decisão do usuário), em `verdict.lines[].save`, também na rolagem que o servidor resolve. A CA e a CD de defesa do alvo seguem fora. `effects` leva as condições já escritas. Os dois passam por `sanitizeVerdict`, nos dois lados.
 - Magia elevada: o dano vem do `scaling` do servidor (`spell-scaling.js`) e as condições, de `raiseOutcomes`. O aviso "confira" só aparece quando sobra no texto algo que mexe no efeito. Use os números da magia em inglês, porque a traduzida pode ter `scaling` antigo no cache.
 - Sopro com modos ("in one of two ways", ou tabela de cor e tipo) passa por `abilityModes`: cada modo é uma habilidade inteira e o resto do código não sabe que há modos.
+- Os dois Golpes do Flurry no mesmo alvo somam antes da resistência e da fraqueza (`flurryMerges`, `prior`).
 - O desfazer devolve PV e condições de uma rolagem por vez; Golpe com salvaguarda são dois passos.
 - Uso pela ficha: `MonsterStatBlock` recebe `use` e o clique abre `MonsterUseDialog`. Toda magia (menos constante e ritual) e toda habilidade com ação ou salvaguarda é clicável; sem dano legível, cai no efeito, com salvaguarda e CD editáveis.
 - Dano que o servidor aplicou enquanto o mestre editava entra por `mergeCloudDamage`: só PV de monstro mudou, então a edição local fica e recebe a diferença.

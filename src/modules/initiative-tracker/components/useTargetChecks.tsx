@@ -180,7 +180,8 @@ export function useTargetChecks(targets: CombatantView[], setAmount: (v: string)
             ready: remote !== undefined && !!degree && (!attack || targets.length === 1),
             fields,
             amount: !degree ? 0 : attack ? strikeDamage(degree, amount, crit ? Number(crit) : undefined) : amount,
-            outcome: !attack && degree ? degree : 'none' as const,
+            // Greater Juggernaut e afins: falhou, mas toma metade.
+            outcome: !attack && degree ? degree === 'fail' && adjusted?.half ? 'success' : degree : 'none' as const,
             degree: degree || undefined,
         }
     }

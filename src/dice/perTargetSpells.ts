@@ -46,7 +46,7 @@ export function healBranches(name: string, rank: number, actions: number | null,
         : { heal: rule.fixed?.(rank) ?? total + bonus, damage: total, type: rule.type }
 }
 
-/** Só ferem alguns alvos da área, com a salvaguarda básica dita só no texto: o mestre desliga quem não sofre. */
+/** Só ferem alguns alvos da área, com a salvaguarda básica dita só no texto: quem conjura escolhe só quem sofre. */
 export const PICKED_SAVES: Record<string, NonNullable<Targeting['save']>> = {
     'call the ten': 'fortitude', 'hallowed ground': 'fortitude', quench: 'fortitude', 'remember the lost': 'will',
 }

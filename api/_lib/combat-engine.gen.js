@@ -494,6 +494,16 @@ function computeDamage(input, target) {
   };
 }
 
+// src/modules/initiative-tracker/healTargets.ts
+init_define_import_meta_env();
+function healDefault(c, heal) {
+  if (!heal.type) return "heal";
+  const traits = c.kind === "npc" ? (c.traits ?? []).map((t) => t.toLowerCase()) : [];
+  if (traits.includes("construct") && !traits.includes("undead")) return "none";
+  const cured = traits.includes("undead") === (heal.type === "void");
+  return cured ? "heal" : heal.damage > 0 ? "damage" : "none";
+}
+
 // src/modules/initiative-tracker/persistentDamage.ts
 init_define_import_meta_env();
 
@@ -501,10 +511,10 @@ init_define_import_meta_env();
 init_define_import_meta_env();
 var FORMULA_RE = /^\s*(?:(\d+)\s*d\s*(\d+))?\s*([+-]?\s*\d+)?\s*$/i;
 function parseFormula(text) {
-  const doubled = /^\s*2\s*×\s*\(([^()]*)\)\s*$/.exec(String(text ?? ""));
-  if (doubled) {
-    const inner = parseFormula(doubled[1]);
-    return inner && { ...inner, times: 2 };
+  const scaled = /^\s*(2|½)\s*×\s*\(([^()]*)\)\s*$/.exec(String(text ?? ""));
+  if (scaled) {
+    const inner = parseFormula(scaled[2]);
+    return inner && { ...inner, times: scaled[1] === "2" ? 2 : 0.5 };
   }
   const m = FORMULA_RE.exec(String(text ?? ""));
   if (!m || !m[1] && !m[3]) return null;
@@ -518,7 +528,8 @@ function rollFormulaDetailed(text) {
   const f = parseFormula(text);
   if (!f) return null;
   const rolls = Array.from({ length: f.count }, () => 1 + Math.floor(Math.random() * f.faces));
-  const total = Math.max(0, rolls.reduce((a, b) => a + b, f.flat)) * (f.times ?? 1);
+  const sum2 = Math.max(0, rolls.reduce((a, b) => a + b, f.flat));
+  const total = f.times === 0.5 && sum2 === 1 ? 1 : Math.floor(sum2 * (f.times ?? 1));
   return { total, rolls, flat: f.flat, ...f.times ? { times: f.times } : {} };
 }
 function rollFormula(text) {
@@ -1236,10 +1247,6 @@ function uniformType(roll) {
   if (!types || types.length !== parts.length || parts.some((p) => p.persistent)) return roll.targeting?.damageType;
   return types.every((t) => t && t === types[0]) ? types[0] : void 0;
 }
-function typedParts(roll) {
-  const list = immediateParts(roll);
-  return new Set(list.map((p) => p.type)).size > 1 ? list : null;
-}
 function immediateParts(roll) {
   const types = roll.targeting?.types;
   const parts = roll.damage?.parts ?? [];
@@ -1271,11 +1278,7 @@ function expandRays(roll) {
     return type ? { ...one, targeting: { ...one.targeting, damageType: type } } : one;
   });
 }
-function flurryNeedsReview(roll, views) {
-  if (!roll.rays || !roll.title.startsWith("Flurry") || roll.targeting?.ids.length !== 1) return false;
-  const c = views.get(roll.targeting.ids[0])?.combatant;
-  return !c || Object.keys(c.resistances).length + Object.keys(c.weaknesses).length > 0;
-}
+var flurryMerges = (roll) => !!roll.rays && roll.title.startsWith("Flurry") && roll.targeting?.ids.length === 1;
 function groupShots(roll) {
   const { targeting, damage } = roll;
   if (!targeting?.shots || !damage || targeting.shots.length !== damage.parts.length) return [];
@@ -1546,6 +1549,7 @@ function saveFeaturesOf(names) {
   return [...new Set(names.filter((n) => n in UPGRADES))].sort();
 }
 var defenderUpgrades = (c) => c.kind === "pc" ? c.saveFeatures : c.saveUpgrades;
+var SITUATIONAL = /* @__PURE__ */ new Set(["Duck!"]);
 var ORDER = ["critFail", "fail", "success", "critSuccess"];
 var better = (degree) => ORDER[Math.min(3, ORDER.indexOf(degree) + 1)];
 function adjustSaveDegree(degree, save, features, pc, incap = false) {
@@ -1557,7 +1561,10 @@ function adjustSaveDegree(degree, save, features, pc, incap = false) {
     if (!flags || key !== save && key !== "all") continue;
     if (flags.includes("b")) return { degree: better(degree), feature: name };
     if (flags.includes("a")) return { degree, feature: name, review: name };
-    if (flags.includes("c") && (degree === "fail" || degree === "critFail")) return { degree, feature: name, review: name };
+    if (flags.includes("c") && (degree === "fail" || degree === "critFail")) {
+      if (typeof feature !== "string" || SITUATIONAL.has(name)) return { degree, feature: name, review: name };
+      return { degree: "fail", feature: name, half: true };
+    }
     if (degree === "success" && flags.includes("q")) return { degree, feature: name, review: name };
     if (degree === "success" && flags.includes("s")) out = { degree: "critSuccess", feature: name };
   }
@@ -1565,19 +1572,41 @@ function adjustSaveDegree(degree, save, features, pc, incap = false) {
 }
 
 // src/modules/initiative-tracker/autoApply.ts
-var FLAT_CHECK = ["concealed", "hidden", "undetected", "invisible"];
+function flatDc(view) {
+  const has = (id) => (view.conditions[id] ?? 0) > 0;
+  return has("hidden") || has("undetected") || has("invisible") ? 11 : has("concealed") ? 5 : null;
+}
 var fail = (reason) => ({ ok: false, reason });
-function mixedParts(roll) {
-  if (roll.damage?.parts.some((p) => p.persistent)) return null;
-  const parts = typedParts(roll);
-  return parts?.every((p) => p.type !== "untyped" && DAMAGE_TYPES.includes(p.type)) ? parts : null;
+var canonical = (type) => canonicalDamageType(type ?? "") ?? "untyped";
+function damageParts(roll) {
+  const total = roll.damage.total;
+  const parts = immediateParts(roll);
+  return new Set(parts.map((p) => p.type)).size > 1 ? parts : [{ type: canonical(parts[0]?.type ?? roll.targeting?.damageType), amount: total }];
 }
 function critByType(roll) {
   const share = roll.damage?.crit?.parts;
   const types = roll.targeting?.types;
   if (!share || !types || share.length !== types.length) return null;
-  const parts = share.flatMap((amount, i) => roll.damage.parts[i].persistent ? [] : [{ type: canonicalDamageType(types[i]) ?? "untyped", amount }]);
-  return parts.every((p) => DAMAGE_TYPES.includes(p.type) && p.type !== "untyped") ? parts : null;
+  return share.flatMap((amount, i) => roll.damage.parts[i].persistent ? [] : [{ type: canonical(types[i]), amount }]);
+}
+function rolledPersistent(roll, scale) {
+  return roll.damage.parts.flatMap((p, i) => {
+    const type = roll.targeting?.types?.[i];
+    if (!p.persistent || !type || new Set(p.dice.map((d) => d.faces)).size > 1) return [];
+    const dice = p.dice.length ? `${p.dice.length}d${p.dice[0].faces}` : "";
+    const formula = `${dice}${p.flat ? (dice && p.flat > 0 ? "+" : "") + p.flat : ""}`;
+    return formula ? [{ formula: scale === 1 ? formula : `${scale === 2 ? "2" : "\xBD"} \xD7 (${formula})`, type, source: roll.title.slice(0, 60) }] : [];
+  });
+}
+function finalDamage(parts, view, prior = [], blockHardness) {
+  const of = (list, hardness) => computeDamage({
+    amount: list.reduce((n, p) => n + p.amount, 0),
+    type: list[0]?.type ?? "untyped",
+    parts: list,
+    outcome: "none",
+    ...hardness === void 0 ? {} : { blockHardness: hardness }
+  }, view.defense).final;
+  return prior.length ? Math.max(0, of([...prior, ...parts], blockHardness) - of(prior)) : of(parts, blockHardness);
 }
 function downReason(view, against, down) {
   if (view.current > 0 || view.combatant.kind !== "pc") return null;
@@ -1590,63 +1619,61 @@ function downReason(view, against, down) {
   }
   return null;
 }
-function attackDegree(roll, view) {
-  if (!roll.check || !(view.combatant.ac > 0) || FLAT_CHECK.some((c) => (view.conditions[c] ?? 0) > 0)) return void 0;
-  return degreeOfSuccess(roll.check.d20, roll.check.total, armorClass(view, roll.targeting?.covers?.[0])) ?? void 0;
+function attackDegree(roll, view, flat) {
+  const dc = flatDc(view);
+  if (!roll.check || !(view.combatant.ac > 0) || dc && flat === void 0) return void 0;
+  if (dc && flat < dc) return "fail";
+  const degree = degreeOfSuccess(roll.check.d20, roll.check.total, armorClass(view, roll.targeting?.covers?.[0])) ?? void 0;
+  return degree === "critSuccess" && view.combatant.immunities?.some((i) => /critical hits?/i.test(i)) ? "success" : degree;
 }
-function autoResolve(roll, views, combatId, decisions = /* @__PURE__ */ new Map(), down = false) {
+function autoResolve(roll, views, combatId, decisions = /* @__PURE__ */ new Map(), down = false, { flat, prior } = {}) {
   const t = roll.targeting;
   const damage = roll.damage;
   if (!t || !damage || t.combatId !== combatId) return fail(tr("fora deste combate", "outside this combat"));
-  if (t.heal || t.review) return fail(tr("o mestre decide por alvo", "the GM decides per target"));
+  if (t.heal) return fail(tr("cura vai por alvo", "healing goes per target"));
   if (roll.rays) return fail(tr("raios v\xE3o por impacto", "rays go per hit"));
   if (damage.basic || t.save) return fail(tr("salvaguarda dos alvos", "targets roll saves"));
-  const only = roll.check && t.ids.length === 1 ? views.get(t.ids[0]) : void 0;
-  const missed = only && attackDegree(roll, only);
-  if (missed === "fail" || missed === "critFail") return { ok: true, entries: [], lines: [{ id: only.combatant.id, name: only.combatant.name, degree: missed, final: 0 }] };
-  const type = t.damageType ?? uniformType(roll);
-  const mixed = !type ? mixedParts(roll) : null;
-  if (!mixed && (!type || type === "untyped" || !DAMAGE_TYPES.includes(type))) return fail(tr("tipo de dano a conferir", "damage type to check"));
-  const critical = mixed ? critByType(roll) : null;
-  const hit = (amount, crit = false) => ({ amount, type: type ?? "untyped", ...mixed ? { parts: crit && critical ? critical : scaleParts(mixed, amount) } : {} });
   const targets = t.ids.map((id) => views.get(id));
   if (!targets.length || targets.some((v) => !v)) return fail(tr("alvo fora do encontro", "target not in the encounter"));
+  if (roll.check ? t.ids.length !== 1 : !autoHit(roll)) return fail(tr("sem teste conhecido", "no known check"));
+  const hit = damageParts(roll);
   const lines = [];
   const entries = [];
   for (const view of targets) {
+    const { id, name, kind } = view.combatant;
+    const dc = flatDc(view);
+    const die = dc ? flat?.(id) : void 0;
+    if (dc && die === void 0) return fail(tr("teste simples pendente", "flat check pending"));
+    const line = { id, name, final: 0, ...dc ? { flat: { d20: die, dc } } : {} };
+    if (roll.check) {
+      if (!(view.combatant.ac > 0)) return fail(tr("CA desconhecida", "unknown AC"));
+      line.degree = attackDegree(roll, view, die);
+      if (!line.degree) return fail(tr("d20 inv\xE1lido", "invalid d20"));
+    } else if (dc && die < dc) line.degree = "fail";
+    if (line.degree === "fail" || line.degree === "critFail") {
+      lines.push(line);
+      continue;
+    }
+    if (t.review) return fail(tr("o mestre decide por alvo", "the GM decides per target"));
     const fallen = downReason(view, roll.check ? "ac" : "fortitude", down);
     if (fallen) return fail(fallen);
-    if (FLAT_CHECK.some((c) => (view.conditions[c] ?? 0) > 0)) return fail(tr("teste simples pendente", "flat check pending"));
-    let amount = damage.total;
-    let degree;
-    let lasting = [];
-    if (roll.check) {
-      if (t.ids.length !== 1 || !(view.combatant.ac > 0)) return fail(tr("CA desconhecida", "unknown AC"));
-      degree = degreeOfSuccess(roll.check.d20, roll.check.total, armorClass(view, t.covers?.[0])) ?? void 0;
-      if (!degree) return fail(tr("d20 inv\xE1lido", "invalid d20"));
-      if (degree === "critSuccess" && view.combatant.immunities.some((i) => /critical hits?/i.test(i))) return fail(tr("imune a acerto cr\xEDtico", "immune to critical hits"));
-      amount = strikeDamage(degree, damage.total, damage.crit?.total);
-      if (mixed && !critical && degree === "critSuccess" && amount !== 2 * damage.total) return fail(tr("cr\xEDtico com v\xE1rios tipos", "critical with several types"));
-      if (degree === "critSuccess") lasting = critPersistentFor(damage.crit?.persistent, view);
-      const canBlock = amount > 0 && view.current > 0 && !!view.shield?.canBlock && view.blockReaction !== "none" && (mixed ? mixed.some((p) => BLOCKABLE_TYPES.has(p.type)) : BLOCKABLE_TYPES.has(type));
-      if (canBlock) {
-        if (view.combatant.kind !== "pc") return fail(tr("Bloqueio com Escudo poss\xEDvel", "Shield Block possible"));
-        const decision = decisions.get(view.combatant.id);
-        const before = computeDamage({ ...hit(amount, degree === "critSuccess"), outcome: "none" }, view.defense).final;
-        if (!decision) return { ok: false, reason: tr("aguardando Bloqueio com Escudo", "waiting for Shield Block"), block: { id: view.combatant.id, damage: before } };
-        if (decision === "block" && before > 0) {
-          const final2 = computeDamage({ ...hit(amount, degree === "critSuccess"), outcome: "none", blockHardness: view.shield.stats.hardness }, view.defense).final;
-          lines.push({ id: view.combatant.id, name: view.combatant.name, degree, final: final2 });
-          entries.push({ view, amount: final2, blockFrom: before, ...lasting.length ? { persistent: lasting } : {} });
-          continue;
-        }
+    const crit = line.degree === "critSuccess";
+    const amount = crit ? strikeDamage("critSuccess", damage.total, damage.crit?.total) : damage.total;
+    const parts = crit && hit.length > 1 && critByType(roll) || (hit.length > 1 ? scaleParts(hit, amount) : [{ ...hit[0], amount }]);
+    const lasting = critPersistentFor(crit ? damage.crit?.persistent ?? rolledPersistent(roll, 2) : rolledPersistent(roll, 1), view);
+    const full = finalDamage(parts, view, prior);
+    if (roll.check && kind === "pc" && full > 0 && view.current > 0 && view.shield?.canBlock && view.blockReaction !== "none" && parts.some((p) => BLOCKABLE_TYPES.has(p.type))) {
+      const decision = decisions.get(id);
+      if (!decision) return { ok: false, reason: tr("aguardando Bloqueio com Escudo", "waiting for Shield Block"), block: { id, damage: full } };
+      if (decision === "block") {
+        const final = finalDamage(parts, view, prior, view.shield.stats.hardness);
+        lines.push({ ...line, final, parts });
+        entries.push({ view, amount: final, blockFrom: full, ...lasting.length ? { persistent: lasting } : {} });
+        continue;
       }
-    } else if (!autoHit(roll)) {
-      return fail(tr("sem teste conhecido", "no known check"));
     }
-    const final = computeDamage({ ...hit(amount, degree === "critSuccess"), outcome: "none" }, view.defense).final;
-    lines.push({ id: view.combatant.id, name: view.combatant.name, degree, final });
-    if (final > 0 && (view.current > 0 || view.combatant.kind === "pc")) entries.push({ view, amount: final, ...lasting.length ? { persistent: lasting } : {} });
+    lines.push({ ...line, final: full, parts });
+    if (full > 0 && (view.current > 0 || kind === "pc")) entries.push({ view, amount: full, ...lasting.length ? { persistent: lasting } : {} });
   }
   return { ok: true, entries, lines };
 }
@@ -1660,27 +1687,25 @@ function npcSaveBonus(view, key) {
   return typeof base === "number" ? base + view.mods.total[key] : null;
 }
 var defenseBonus = (view, key) => key !== "perception" ? npcSaveBonus(view, key) : typeof view.combatant.perception === "number" ? view.combatant.perception + view.mods.total.perception : null;
-function saveDegree(view, key, dc, d20, incap) {
+var saveDegree = (...args) => saveResult(...args)?.degree ?? null;
+function saveResult(view, key, dc, d20, incap) {
   const bonus = npcSaveBonus(view, key);
   const rolled2 = bonus === null ? null : degreeOfSuccess(d20, d20 + bonus, dc);
   if (!rolled2) return null;
-  const adjusted = adjustSaveDegree(
+  return adjustSaveDegree(
     rolled2,
     key,
     defenderUpgrades(view.combatant),
     view.combatant.kind === "pc",
     incap !== void 0 && view.combatant.level > incap
   );
-  return adjusted.review ? null : adjusted.degree;
 }
 function autoResolveSave(roll, views, combatId, answers, down = false) {
   const save = basicSave(roll);
   const t = roll.targeting;
   if (!save || !t || !roll.damage) return fail(tr("salvaguarda n\xE3o b\xE1sica", "not a basic save"));
   if (t.combatId !== combatId) return fail(tr("fora deste combate", "outside this combat"));
-  const type = t.damageType ?? uniformType(roll);
-  const mixed = !type ? mixedParts(roll) : null;
-  if (!mixed && (!type || type === "untyped" || !DAMAGE_TYPES.includes(type))) return fail(tr("tipo de dano a conferir", "damage type to check"));
+  const parts = damageParts(roll);
   const lines = [];
   const entries = [];
   for (const id of t.ids) {
@@ -1692,13 +1717,46 @@ function autoResolveSave(roll, views, combatId, answers, down = false) {
     if (!answer) return { ok: false, waiting: true, reason: tr("aguardando salvaguarda", "waiting for a save") };
     const rolled2 = degreeOfSuccess(answer.die, answer.die + answer.bonus, save.dc);
     if (!rolled2) return fail(tr("d20 inv\xE1lido", "invalid d20"));
-    const pc = view.combatant.kind === "pc";
-    const adjusted = adjustSaveDegree(rolled2, save.key, defenderUpgrades(view.combatant), pc);
-    if (adjusted.review) return fail(adjusted.review === "features" ? tr("caracter\xEDsticas de salvaguarda desconhecidas", "unknown save features") : adjusted.review);
-    const final = computeDamage({ amount: roll.damage.total, type: type ?? "untyped", parts: mixed ?? void 0, outcome: adjusted.degree }, view.defense).final;
-    lines.push({ id: view.combatant.id, name: view.combatant.name, degree: adjusted.degree, final });
-    if (final > 0 && (view.current > 0 || view.combatant.kind === "pc")) entries.push({ view, amount: final });
+    const adjusted = adjustSaveDegree(rolled2, save.key, defenderUpgrades(view.combatant), view.combatant.kind === "pc");
+    const outcome = adjusted.half ? "success" : adjusted.degree;
+    const final = computeDamage({ amount: roll.damage.total, type: parts[0].type, parts, outcome }, view.defense).final;
+    const lasting = outcome === "critSuccess" ? [] : critPersistentFor(rolledPersistent(roll, outcome === "critFail" ? 2 : outcome === "fail" ? 1 : 0.5), view);
+    lines.push({ id: view.combatant.id, name: view.combatant.name, degree: adjusted.degree, final, ...reviewNote(adjusted) });
+    if (final > 0 && (view.current > 0 || view.combatant.kind === "pc")) entries.push({ view, amount: final, ...lasting.length ? { persistent: lasting } : {} });
     if (t.chain && adjusted.degree === "critSuccess") break;
+  }
+  return { ok: true, entries, lines };
+}
+var reviewNote = ({ half, feature, review }) => half ? { note: tr(`${feature}: metade do dano`, `${feature}: half damage`) } : review && review !== "features" ? { note: tr(`confira ${review}`, `check ${review}`) } : {};
+function autoResolveHeal(roll, views, combatId, answers) {
+  const t = roll.targeting;
+  if (!t?.heal || t.combatId !== combatId) return fail(tr("fora deste combate", "outside this combat"));
+  const lines = [];
+  const entries = [];
+  for (const id of t.ids) {
+    const view = views.get(id);
+    if (!view) return fail(tr("alvo fora do encontro", "target not in the encounter"));
+    const { name } = view.combatant;
+    const action = healDefault(view.combatant, t.heal);
+    if (action === "none") {
+      lines.push({ id, name, final: 0 });
+      continue;
+    }
+    if (action === "heal") {
+      const healed = Math.max(0, Math.min(t.heal.heal, view.maxHp - view.current));
+      lines.push({ id, name, final: 0, healed });
+      if (healed) entries.push({ view, amount: 0, heal: healed });
+      continue;
+    }
+    const fallen = downReason(view, "fortitude", false);
+    if (fallen) return fail(fallen);
+    const answer = answers.get(id);
+    const rolled2 = answer && t.dc ? degreeOfSuccess(answer.die, answer.die + answer.bonus, t.dc) : null;
+    if (!rolled2) return fail(tr("salvaguarda desconhecida", "unknown save"));
+    const adjusted = adjustSaveDegree(rolled2, "fortitude", defenderUpgrades(view.combatant), view.combatant.kind === "pc");
+    const final = computeDamage({ amount: t.heal.damage, type: t.heal.type ?? "untyped", outcome: adjusted.half ? "success" : adjusted.degree }, view.defense).final;
+    lines.push({ id, name, degree: adjusted.degree, final, ...reviewNote(adjusted) });
+    if (final > 0 && (view.current > 0 || view.combatant.kind === "pc")) entries.push({ view, amount: final });
   }
   return { ok: true, entries, lines };
 }
@@ -1751,6 +1809,358 @@ function spendBlockReaction(stored, hasQuickShieldBlock2) {
   if (source === "shield") return { stored: { ...stored, shieldReacted: true }, source };
   if (source === "normal") return { stored: { ...stored, reacted: true }, source };
   return { stored, source };
+}
+
+// src/modules/character-viewer/components/useConditions.ts
+init_define_import_meta_env();
+
+// src/modules/character-viewer/components/useSharedState.ts
+init_define_import_meta_env();
+
+// src/services/tableState.ts
+init_define_import_meta_env();
+
+// src/services/mesa.ts
+init_define_import_meta_env();
+var MESAS = [
+  { id: "casa-do-gordo", nome: "Casa do Gordo Online", legacy: true },
+  { id: "arton-1515", nome: "Arton 1515" }
+];
+var LEGACY = MESAS.find((m) => m.legacy);
+var STORAGE_KEY = "pf2e:mesa";
+var publicAccounts = (define_import_meta_env_default ?? {}).VITE_SAAS_ENABLED === "1";
+var isUserMesa = (id) => /^m-[0-9a-f]{32}$/.test(id);
+var byId = (id) => MESAS.find((m) => m.id === id) ?? (id && isUserMesa(id) ? { id, nome: tr("Mesa", "Table") } : null);
+function readStored2() {
+  try {
+    return localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+function store(id) {
+  try {
+    localStorage.setItem(STORAGE_KEY, id);
+    return localStorage.getItem(STORAGE_KEY) === id;
+  } catch {
+    return false;
+  }
+}
+var asked = false;
+function resolve() {
+  if (typeof window === "undefined") return LEGACY;
+  const url = new URL(window.location.href);
+  const fromLink = url.searchParams.get("mesa");
+  if (fromLink !== null) {
+    url.searchParams.delete("mesa");
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+    const mesa = byId(fromLink);
+    if (mesa) {
+      store(mesa.id);
+      asked = true;
+      return mesa;
+    }
+  }
+  return byId(readStored2()) ?? LEGACY;
+}
+var currentMesa = resolve();
+function stateApi(query = "", mesa = currentMesa.id) {
+  if (mesa === LEGACY.id) return `/api/state${query}`;
+  return `/api/state${query ? `${query}&` : "?"}mesa=${encodeURIComponent(mesa)}`;
+}
+function mesaKey(key) {
+  if (currentMesa.legacy) return key;
+  return key.replace(/^pf2e:/, `pf2e:m:${currentMesa.id}:`);
+}
+
+// src/services/supabase.ts
+init_define_import_meta_env();
+
+// src/services/deviceStorage.ts
+init_define_import_meta_env();
+var CACHE_RE = /^pf2e:(v\d+|gear|item|shield|rule):/;
+var RESERVE = "x".repeat(64 * 1024);
+var RESERVE_KEY = "pf2e:reserve";
+function dropCaches() {
+  try {
+    const keys = Object.keys(localStorage).filter((k) => CACHE_RE.test(k));
+    for (const k of keys) localStorage.removeItem(k);
+    return keys.length;
+  } catch {
+    return 0;
+  }
+}
+function tryWrite(key, value) {
+  try {
+    localStorage.setItem(key, value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+var writeOrMakeRoom = (key, value) => tryWrite(key, value) || dropCaches() > 0 && tryWrite(key, value);
+function ensureRoom() {
+  writeOrMakeRoom(RESERVE_KEY, RESERVE);
+  try {
+    localStorage.removeItem(RESERVE_KEY);
+  } catch {
+  }
+}
+var memory = /* @__PURE__ */ new Map();
+var sessionStore = {
+  getItem(key) {
+    if (memory.has(key)) return memory.get(key);
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  },
+  setItem(key, value) {
+    if (writeOrMakeRoom(key, value)) memory.delete(key);
+    else memory.set(key, value);
+  },
+  removeItem(key) {
+    memory.delete(key);
+    try {
+      localStorage.removeItem(key);
+    } catch {
+    }
+  }
+};
+
+// src/services/supabase.ts
+var env = define_import_meta_env_default ?? {};
+var URL2 = env.VITE_SUPABASE_URL;
+var KEY = env.VITE_SUPABASE_PUBLISHABLE_KEY;
+var SESSION_KEY = "pf2e:supabase:auth";
+var isSupabaseConfigured = Boolean(URL2 && KEY);
+var authClientPromise = null;
+var readyPromise = null;
+var userId = null;
+var accessToken = null;
+var currentUserId = () => userId;
+function getAuthClient() {
+  if (!isSupabaseConfigured) return Promise.resolve(null);
+  if (!authClientPromise) {
+    authClientPromise = createAuthClient().then((client) => {
+      if (!client) authClientPromise = null;
+      return client;
+    });
+  }
+  return authClientPromise;
+}
+async function createAuthClient() {
+  try {
+    const { createClient } = await Promise.resolve().then(() => __toESM(require_supabase_js(), 1));
+    ensureRoom();
+    const client = createClient(URL2, KEY, {
+      auth: { persistSession: true, autoRefreshToken: true, storage: sessionStore, storageKey: SESSION_KEY, flowType: "pkce" }
+    });
+    client.auth.onAuthStateChange((_event, session) => {
+      accessToken = session?.access_token ?? null;
+      userId = session?.user.id ?? null;
+    });
+    return client;
+  } catch (error) {
+    console.warn("[supabase] N\xE3o carregou o SDK:", error);
+    return null;
+  }
+}
+function getSupabase() {
+  if (!isSupabaseConfigured) return Promise.resolve(null);
+  if (!readyPromise) {
+    readyPromise = openSession().then((client) => {
+      if (!client) readyPromise = null;
+      return client;
+    });
+  }
+  return readyPromise;
+}
+async function openSession() {
+  const client = await getAuthClient();
+  if (!client) return null;
+  try {
+    const { data } = await client.auth.getSession();
+    const session = data.session;
+    if (!session || session.user.is_anonymous) return null;
+    userId = session.user.id;
+    accessToken = session.access_token;
+    await client.realtime.setAuth(accessToken);
+    return client;
+  } catch (error) {
+    console.warn("[supabase] Sem sess\xE3o neste aparelho:", error);
+    return null;
+  }
+}
+async function listenMesaChannel(name, handlers, onLive) {
+  const client = await getSupabase();
+  if (!client) return null;
+  const channel = client.channel(`mesa:${currentMesa.id}:${name}`, { config: { private: true } });
+  for (const [event, handler] of Object.entries(handlers)) {
+    channel.on("broadcast", { event }, ({ payload }) => handler(payload));
+  }
+  channel.subscribe((state) => onLive(state === "SUBSCRIBED"));
+  return () => {
+    void client.removeChannel(channel);
+  };
+}
+
+// src/services/tableState.ts
+var CACHE_PREFIX = mesaKey("pf2e:table:v1:");
+var cacheKey = (slug, field) => `${CACHE_PREFIX}${slug}:${field}`;
+function readLocal(slug, field) {
+  try {
+    const raw = localStorage.getItem(cacheKey(slug, field));
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+function writeLocal(slug, field, data) {
+  try {
+    localStorage.setItem(cacheKey(slug, field), JSON.stringify(data));
+  } catch {
+  }
+}
+var status = { phase: "idle", lastSyncedAt: null, storeReady: true, live: false };
+var statusListeners = /* @__PURE__ */ new Set();
+function setStatus(patch) {
+  status = { ...status, ...patch };
+  statusListeners.forEach((l) => l(status));
+}
+var snapshots = /* @__PURE__ */ new Map();
+var snapshotListeners = /* @__PURE__ */ new Map();
+function storedField(slug, field) {
+  const snapshot = snapshots.get(slug);
+  return snapshot ? snapshot[field] ?? null : readLocal(slug, field);
+}
+function publishSnapshot(slug, snapshot) {
+  snapshots.set(slug, snapshot);
+  snapshotListeners.get(slug)?.forEach((l) => l(snapshot));
+}
+var changeListeners = /* @__PURE__ */ new Set();
+var noteChange = (slug, field, data) => changeListeners.forEach((l) => l(slug, field, data));
+var inflight = /* @__PURE__ */ new Map();
+function loadCharacter(slug, force = false) {
+  if (!force) {
+    const cached = snapshots.get(slug);
+    if (cached) return Promise.resolve(cached);
+    const pending2 = inflight.get(slug);
+    if (pending2) return pending2;
+  }
+  setStatus({ phase: "loading" });
+  startRealtime();
+  const promise = (async () => {
+    try {
+      const r = await fetch(stateApi(`?char=${encodeURIComponent(slug)}`));
+      if (!r.ok) throw new Error(String(r.status));
+      const body = await r.json();
+      const snapshot = {};
+      Object.entries(body.fields ?? {}).forEach(([field, entry]) => {
+        snapshot[field] = entry?.data;
+        noteSeen(`${slug}/${field}`, entry?.updatedAt);
+      });
+      for (const entry of pending.values()) {
+        if (entry.slug === slug) snapshot[entry.field] = entry.data;
+      }
+      publishSnapshot(slug, snapshot);
+      loadedSlugs.add(slug);
+      setStatus({
+        phase: "idle",
+        lastSyncedAt: Date.now(),
+        storeReady: body.storeReady !== false
+      });
+      return snapshot;
+    } catch {
+      setStatus({ phase: "offline" });
+      return snapshots.get(slug) ?? {};
+    } finally {
+      inflight.delete(slug);
+    }
+  })();
+  inflight.set(slug, promise);
+  return promise;
+}
+var pending = /* @__PURE__ */ new Map();
+var loadedSlugs = /* @__PURE__ */ new Set();
+var lastSeen = /* @__PURE__ */ new Map();
+function noteSeen(id, updatedAt) {
+  if (typeof updatedAt === "number" && updatedAt > (lastSeen.get(id) ?? 0)) lastSeen.set(id, updatedAt);
+}
+function applyRemote(msg) {
+  const { slug, field, data, updatedAt, by } = msg;
+  if (typeof slug !== "string" || typeof field !== "string" || typeof updatedAt !== "number") return;
+  if (data === void 0 || data === null) return;
+  if (typeof by === "string" && by === currentUserId()) return;
+  const id = `${slug}/${field}`;
+  if (pending.has(id)) return;
+  if (updatedAt <= (lastSeen.get(id) ?? 0)) return;
+  lastSeen.set(id, updatedAt);
+  noteChange(slug, field, data);
+  if (JSON.stringify(storedField(slug, field)) === JSON.stringify(data)) return;
+  writeLocal(slug, field, data);
+  const snapshot = snapshots.get(slug);
+  if (snapshot) snapshot[field] = data;
+  snapshotListeners.get(slug)?.forEach((l) => l({ [field]: data }));
+}
+function resync() {
+  for (const slug of snapshots.keys()) void loadCharacter(slug, true);
+}
+var realtimeStarted = false;
+var hiddenSince = null;
+function startRealtime() {
+  if (realtimeStarted || typeof window === "undefined") return;
+  realtimeStarted = true;
+  void listenMesaChannel(
+    "state",
+    { state: (payload) => applyRemote(payload) },
+    (live) => {
+      if (live !== status.live) setStatus({ live });
+      if (live) resync();
+    }
+  ).then((stop) => {
+    if (!stop) realtimeStarted = false;
+  });
+}
+if (typeof document !== "undefined") {
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") {
+      hiddenSince = Date.now();
+      return;
+    }
+    if (status.live && hiddenSince !== null && Date.now() - hiddenSince > 1e4) resync();
+    hiddenSince = null;
+  });
+}
+
+// src/modules/character-viewer/sheetAccess.ts
+init_define_import_meta_env();
+var import_react = __toESM(require_react(), 1);
+var SheetReadOnlyContext = (0, import_react.createContext)(false);
+var SheetReadOnlyProvider = SheetReadOnlyContext.Provider;
+
+// src/modules/character-viewer/charId.ts
+init_define_import_meta_env();
+var slugify = (value) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64);
+var SLUG_ALIASES = {
+  "thalos-alba": "thalos"
+};
+var charSlugFromName = (name) => {
+  const slug = slugify(name || "") || "sem-nome";
+  return SLUG_ALIASES[slug] ?? slug;
+};
+
+// src/modules/character-viewer/components/useConditions.ts
+function sanitizeConditions(raw) {
+  if (!raw || typeof raw !== "object") return {};
+  const state = {};
+  Object.entries(raw).forEach(([id, v]) => {
+    if (!CONDITIONS_BY_ID[id]) return;
+    const n = Math.max(1, Math.floor(Number(v) || 1));
+    state[id] = CONDITIONS_BY_ID[id].valued ? n : 1;
+  });
+  return state;
 }
 
 // src/modules/initiative-tracker/damagePlan.ts
@@ -1810,6 +2220,16 @@ function planDamage(entry, pc) {
         before: nullable(pc.persistent),
         after: persistent.after,
         ...pc.persistent == null ? { restore: [] } : {}
+      });
+    }
+    if (view.current === 0 && current > 0) {
+      const { dying, unconscious, ...rest } = sanitizeConditions(pc.conditions);
+      if (dying || unconscious) changes.push({
+        kind: "pc",
+        slug,
+        field: "conditions",
+        before: pc.conditions,
+        after: dying ? { ...rest, wounded: (rest.wounded ?? 0) + 1 } : rest
       });
     }
     if (block) {
@@ -2049,7 +2469,7 @@ init_define_import_meta_env();
 init_define_import_meta_env();
 var THEME_KEY = "pf2e:theme";
 var isPref = (v) => v === "light" || v === "dark" || v === "system";
-function readStored2() {
+function readStored3() {
   try {
     const v = typeof localStorage === "undefined" ? null : localStorage.getItem(THEME_KEY);
     return isPref(v) ? v : null;
@@ -2069,11 +2489,11 @@ function detect2() {
     const env2 = globalThis.process?.env;
     return env2?.PF2E_THEME === "dark" ? "dark" : "light";
   }
-  const pref = readStored2() ?? "system";
+  const pref = readStored3() ?? "system";
   if (pref === "system") return systemDark() ? "dark" : "light";
   return pref;
 }
-var themePref = readStored2() ?? "system";
+var themePref = readStored3() ?? "system";
 var themeMode = detect2();
 var isDark = themeMode === "dark";
 if (typeof document !== "undefined") {
@@ -2141,7 +2561,7 @@ var parchment = core.parchment;
 var gold = core.gold;
 var ink = core.ink;
 var rule = core.rule;
-var status = core.status;
+var status2 = core.status;
 var onFrame = lightCore.parchment;
 var onSolid = pick("#FFFFFF", darkCore.parchment.paper);
 var textHalo = pick("#FFFFFF", "#000000");
@@ -2413,59 +2833,6 @@ function sanitizeFit(raw) {
   return { x: num(r.x, 0, 1, 0.5), y: num(r.y, 0, 1, 0.5), z: num(r.z, MIN_ZOOM, MAX_ZOOM, 1), ...url ? { url } : {} };
 }
 
-// src/services/mesa.ts
-init_define_import_meta_env();
-var MESAS = [
-  { id: "casa-do-gordo", nome: "Casa do Gordo Online", legacy: true },
-  { id: "arton-1515", nome: "Arton 1515" }
-];
-var LEGACY = MESAS.find((m) => m.legacy);
-var STORAGE_KEY = "pf2e:mesa";
-var publicAccounts = (define_import_meta_env_default ?? {}).VITE_SAAS_ENABLED === "1";
-var isUserMesa = (id) => /^m-[0-9a-f]{32}$/.test(id);
-var byId = (id) => MESAS.find((m) => m.id === id) ?? (id && isUserMesa(id) ? { id, nome: tr("Mesa", "Table") } : null);
-function readStored3() {
-  try {
-    return localStorage.getItem(STORAGE_KEY);
-  } catch {
-    return null;
-  }
-}
-function store(id) {
-  try {
-    localStorage.setItem(STORAGE_KEY, id);
-    return localStorage.getItem(STORAGE_KEY) === id;
-  } catch {
-    return false;
-  }
-}
-var asked = false;
-function resolve() {
-  if (typeof window === "undefined") return LEGACY;
-  const url = new URL(window.location.href);
-  const fromLink = url.searchParams.get("mesa");
-  if (fromLink !== null) {
-    url.searchParams.delete("mesa");
-    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
-    const mesa = byId(fromLink);
-    if (mesa) {
-      store(mesa.id);
-      asked = true;
-      return mesa;
-    }
-  }
-  return byId(readStored3()) ?? LEGACY;
-}
-var currentMesa = resolve();
-function stateApi(query = "", mesa = currentMesa.id) {
-  if (mesa === LEGACY.id) return `/api/state${query}`;
-  return `/api/state${query ? `${query}&` : "?"}mesa=${encodeURIComponent(mesa)}`;
-}
-function mesaKey(key) {
-  if (currentMesa.legacy) return key;
-  return key.replace(/^pf2e:/, `pf2e:m:${currentMesa.id}:`);
-}
-
 // src/modules/initiative-tracker/encounterStorage.ts
 var STORAGE_KEY2 = mesaKey("pf2e:initiative:v1");
 var MAP_KEY_PREFIX = mesaKey("pf2e:initiative:v1:map:");
@@ -2621,292 +2988,6 @@ init_define_import_meta_env();
 
 // src/modules/character-viewer/components/useHpTracker.ts
 init_define_import_meta_env();
-
-// src/modules/character-viewer/components/useSharedState.ts
-init_define_import_meta_env();
-
-// src/services/tableState.ts
-init_define_import_meta_env();
-
-// src/services/supabase.ts
-init_define_import_meta_env();
-
-// src/services/deviceStorage.ts
-init_define_import_meta_env();
-var CACHE_RE = /^pf2e:(v\d+|gear|item|shield|rule):/;
-var RESERVE = "x".repeat(64 * 1024);
-var RESERVE_KEY = "pf2e:reserve";
-function dropCaches() {
-  try {
-    const keys = Object.keys(localStorage).filter((k) => CACHE_RE.test(k));
-    for (const k of keys) localStorage.removeItem(k);
-    return keys.length;
-  } catch {
-    return 0;
-  }
-}
-function tryWrite(key, value) {
-  try {
-    localStorage.setItem(key, value);
-    return true;
-  } catch {
-    return false;
-  }
-}
-var writeOrMakeRoom = (key, value) => tryWrite(key, value) || dropCaches() > 0 && tryWrite(key, value);
-function ensureRoom() {
-  writeOrMakeRoom(RESERVE_KEY, RESERVE);
-  try {
-    localStorage.removeItem(RESERVE_KEY);
-  } catch {
-  }
-}
-var memory = /* @__PURE__ */ new Map();
-var sessionStore = {
-  getItem(key) {
-    if (memory.has(key)) return memory.get(key);
-    try {
-      return localStorage.getItem(key);
-    } catch {
-      return null;
-    }
-  },
-  setItem(key, value) {
-    if (writeOrMakeRoom(key, value)) memory.delete(key);
-    else memory.set(key, value);
-  },
-  removeItem(key) {
-    memory.delete(key);
-    try {
-      localStorage.removeItem(key);
-    } catch {
-    }
-  }
-};
-
-// src/services/supabase.ts
-var env = define_import_meta_env_default ?? {};
-var URL2 = env.VITE_SUPABASE_URL;
-var KEY = env.VITE_SUPABASE_PUBLISHABLE_KEY;
-var SESSION_KEY = "pf2e:supabase:auth";
-var isSupabaseConfigured = Boolean(URL2 && KEY);
-var authClientPromise = null;
-var readyPromise = null;
-var userId = null;
-var accessToken = null;
-var currentUserId = () => userId;
-function getAuthClient() {
-  if (!isSupabaseConfigured) return Promise.resolve(null);
-  if (!authClientPromise) {
-    authClientPromise = createAuthClient().then((client) => {
-      if (!client) authClientPromise = null;
-      return client;
-    });
-  }
-  return authClientPromise;
-}
-async function createAuthClient() {
-  try {
-    const { createClient } = await Promise.resolve().then(() => __toESM(require_supabase_js(), 1));
-    ensureRoom();
-    const client = createClient(URL2, KEY, {
-      auth: { persistSession: true, autoRefreshToken: true, storage: sessionStore, storageKey: SESSION_KEY, flowType: "pkce" }
-    });
-    client.auth.onAuthStateChange((_event, session) => {
-      accessToken = session?.access_token ?? null;
-      userId = session?.user.id ?? null;
-    });
-    return client;
-  } catch (error) {
-    console.warn("[supabase] N\xE3o carregou o SDK:", error);
-    return null;
-  }
-}
-function getSupabase() {
-  if (!isSupabaseConfigured) return Promise.resolve(null);
-  if (!readyPromise) {
-    readyPromise = openSession().then((client) => {
-      if (!client) readyPromise = null;
-      return client;
-    });
-  }
-  return readyPromise;
-}
-async function openSession() {
-  const client = await getAuthClient();
-  if (!client) return null;
-  try {
-    const { data } = await client.auth.getSession();
-    const session = data.session;
-    if (!session || session.user.is_anonymous) return null;
-    userId = session.user.id;
-    accessToken = session.access_token;
-    await client.realtime.setAuth(accessToken);
-    return client;
-  } catch (error) {
-    console.warn("[supabase] Sem sess\xE3o neste aparelho:", error);
-    return null;
-  }
-}
-async function listenMesaChannel(name, handlers, onLive) {
-  const client = await getSupabase();
-  if (!client) return null;
-  const channel = client.channel(`mesa:${currentMesa.id}:${name}`, { config: { private: true } });
-  for (const [event, handler] of Object.entries(handlers)) {
-    channel.on("broadcast", { event }, ({ payload }) => handler(payload));
-  }
-  channel.subscribe((state) => onLive(state === "SUBSCRIBED"));
-  return () => {
-    void client.removeChannel(channel);
-  };
-}
-
-// src/services/tableState.ts
-var CACHE_PREFIX = mesaKey("pf2e:table:v1:");
-var cacheKey = (slug, field) => `${CACHE_PREFIX}${slug}:${field}`;
-function readLocal(slug, field) {
-  try {
-    const raw = localStorage.getItem(cacheKey(slug, field));
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
-  }
-}
-function writeLocal(slug, field, data) {
-  try {
-    localStorage.setItem(cacheKey(slug, field), JSON.stringify(data));
-  } catch {
-  }
-}
-var status2 = { phase: "idle", lastSyncedAt: null, storeReady: true, live: false };
-var statusListeners = /* @__PURE__ */ new Set();
-function setStatus(patch) {
-  status2 = { ...status2, ...patch };
-  statusListeners.forEach((l) => l(status2));
-}
-var snapshots = /* @__PURE__ */ new Map();
-var snapshotListeners = /* @__PURE__ */ new Map();
-function storedField(slug, field) {
-  const snapshot = snapshots.get(slug);
-  return snapshot ? snapshot[field] ?? null : readLocal(slug, field);
-}
-function publishSnapshot(slug, snapshot) {
-  snapshots.set(slug, snapshot);
-  snapshotListeners.get(slug)?.forEach((l) => l(snapshot));
-}
-var changeListeners = /* @__PURE__ */ new Set();
-var noteChange = (slug, field, data) => changeListeners.forEach((l) => l(slug, field, data));
-var inflight = /* @__PURE__ */ new Map();
-function loadCharacter(slug, force = false) {
-  if (!force) {
-    const cached = snapshots.get(slug);
-    if (cached) return Promise.resolve(cached);
-    const pending2 = inflight.get(slug);
-    if (pending2) return pending2;
-  }
-  setStatus({ phase: "loading" });
-  startRealtime();
-  const promise = (async () => {
-    try {
-      const r = await fetch(stateApi(`?char=${encodeURIComponent(slug)}`));
-      if (!r.ok) throw new Error(String(r.status));
-      const body = await r.json();
-      const snapshot = {};
-      Object.entries(body.fields ?? {}).forEach(([field, entry]) => {
-        snapshot[field] = entry?.data;
-        noteSeen(`${slug}/${field}`, entry?.updatedAt);
-      });
-      for (const entry of pending.values()) {
-        if (entry.slug === slug) snapshot[entry.field] = entry.data;
-      }
-      publishSnapshot(slug, snapshot);
-      loadedSlugs.add(slug);
-      setStatus({
-        phase: "idle",
-        lastSyncedAt: Date.now(),
-        storeReady: body.storeReady !== false
-      });
-      return snapshot;
-    } catch {
-      setStatus({ phase: "offline" });
-      return snapshots.get(slug) ?? {};
-    } finally {
-      inflight.delete(slug);
-    }
-  })();
-  inflight.set(slug, promise);
-  return promise;
-}
-var pending = /* @__PURE__ */ new Map();
-var loadedSlugs = /* @__PURE__ */ new Set();
-var lastSeen = /* @__PURE__ */ new Map();
-function noteSeen(id, updatedAt) {
-  if (typeof updatedAt === "number" && updatedAt > (lastSeen.get(id) ?? 0)) lastSeen.set(id, updatedAt);
-}
-function applyRemote(msg) {
-  const { slug, field, data, updatedAt, by } = msg;
-  if (typeof slug !== "string" || typeof field !== "string" || typeof updatedAt !== "number") return;
-  if (data === void 0 || data === null) return;
-  if (typeof by === "string" && by === currentUserId()) return;
-  const id = `${slug}/${field}`;
-  if (pending.has(id)) return;
-  if (updatedAt <= (lastSeen.get(id) ?? 0)) return;
-  lastSeen.set(id, updatedAt);
-  noteChange(slug, field, data);
-  if (JSON.stringify(storedField(slug, field)) === JSON.stringify(data)) return;
-  writeLocal(slug, field, data);
-  const snapshot = snapshots.get(slug);
-  if (snapshot) snapshot[field] = data;
-  snapshotListeners.get(slug)?.forEach((l) => l({ [field]: data }));
-}
-function resync() {
-  for (const slug of snapshots.keys()) void loadCharacter(slug, true);
-}
-var realtimeStarted = false;
-var hiddenSince = null;
-function startRealtime() {
-  if (realtimeStarted || typeof window === "undefined") return;
-  realtimeStarted = true;
-  void listenMesaChannel(
-    "state",
-    { state: (payload) => applyRemote(payload) },
-    (live) => {
-      if (live !== status2.live) setStatus({ live });
-      if (live) resync();
-    }
-  ).then((stop) => {
-    if (!stop) realtimeStarted = false;
-  });
-}
-if (typeof document !== "undefined") {
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden") {
-      hiddenSince = Date.now();
-      return;
-    }
-    if (status2.live && hiddenSince !== null && Date.now() - hiddenSince > 1e4) resync();
-    hiddenSince = null;
-  });
-}
-
-// src/modules/character-viewer/sheetAccess.ts
-init_define_import_meta_env();
-var import_react = __toESM(require_react(), 1);
-var SheetReadOnlyContext = (0, import_react.createContext)(false);
-var SheetReadOnlyProvider = SheetReadOnlyContext.Provider;
-
-// src/modules/character-viewer/charId.ts
-init_define_import_meta_env();
-var slugify = (value) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64);
-var SLUG_ALIASES = {
-  "thalos-alba": "thalos"
-};
-var charSlugFromName = (name) => {
-  const slug = slugify(name || "") || "sem-nome";
-  return SLUG_ALIASES[slug] ?? slug;
-};
-
-// src/modules/character-viewer/components/useHpTracker.ts
 function sanitizeHp(raw) {
   if (!raw || typeof raw !== "object") return null;
   const saved = raw;
@@ -2915,19 +2996,6 @@ function sanitizeHp(raw) {
     current: Math.max(0, Math.floor(saved.current)),
     temp: Math.max(0, Math.floor(Number(saved.temp) || 0))
   };
-}
-
-// src/modules/character-viewer/components/useConditions.ts
-init_define_import_meta_env();
-function sanitizeConditions(raw) {
-  if (!raw || typeof raw !== "object") return {};
-  const state = {};
-  Object.entries(raw).forEach(([id, v]) => {
-    if (!CONDITIONS_BY_ID[id]) return;
-    const n = Math.max(1, Math.floor(Number(v) || 1));
-    state[id] = CONDITIONS_BY_ID[id].valued ? n : 1;
-  });
-  return state;
 }
 
 // src/modules/character-viewer/sizeEffects.ts
@@ -3535,52 +3603,75 @@ function resolveRoll({ roll, encounter, slices: raw, fills = {}, die }) {
   const nameOf = (id) => views.get(id).combatant.name;
   if (roll.versus) return { verdict: versusVerdict(roll, views, die, hasRaisedShield(roll, views, slices)), impacts: [] };
   const t = roll.targeting;
-  if (t.heal || t.review) return none;
+  if (t.review && !roll.check) return none;
   const impacts = [];
   const lines = [];
   const settle = (key, resolved, answers) => {
     const changes = resolved.entries.flatMap((entry) => {
       const c = entry.view.combatant;
       const slice = c.kind === "pc" ? slices[c.slug] ?? {} : null;
-      return planDamage(entry, slice && { hp: slice.hp, shield: slice.shield, actions: slice.actions, persistent: slice.persistent }).changes;
+      return planDamage(entry, slice && { hp: slice.hp, shield: slice.shield, actions: slice.actions, persistent: slice.persistent, conditions: slice.conditions }).changes;
     });
-    impacts.push({ key, changes, targets: resolved.lines.map((l) => ({ id: l.id, ...l.degree ? { degree: l.degree } : {}, damage: l.final })) });
-    lines.push(...resolved.lines.map((l) => ({ name: l.name, ...l.degree ? { degree: l.degree } : {}, damage: l.final, ...rolled(answers?.get(l.id), t.ids.length) })));
+    impacts.push({ key, changes, targets: resolved.lines.map((l) => ({ id: l.id, ...l.degree ? { degree: l.degree } : {}, damage: l.final, ...l.healed === void 0 ? {} : { healed: l.healed } })) });
+    lines.push(...resolved.lines.map((l) => ({ ...lineOf(l), ...l.degree ? rolled(answers?.get(l.id), t.ids.length) : {} })));
     advance(state, slices, changes);
     views = viewsOf(state, slices);
   };
+  const answersFor = (key) => new Map(t.ids.flatMap((id) => {
+    const bonus = saveBonus(views.get(id), key);
+    return bonus === null ? [] : [[id, { die: die(id), bonus }]];
+  }));
+  if (t.heal) {
+    if (state.manual) return none;
+    const answers = answersFor("fortitude");
+    const resolved = autoResolveHeal(roll, views, state.combatId, answers);
+    if (!resolved.ok) return none;
+    settle(roll.id, resolved, answers);
+    return { verdict: { kind: "heal", against: "fortitude", lines, auto: true }, impacts };
+  }
   const save = basicSave(roll);
   if (roll.damage?.basic) {
     if (!save || state.manual) return none;
-    const answers = /* @__PURE__ */ new Map();
-    for (const id of t.ids) {
-      const bonus = saveBonus(views.get(id), save.key);
-      if (bonus === null) return none;
-      answers.set(id, { die: die(id), bonus });
-    }
+    const answers = answersFor(save.key);
+    if (answers.size < t.ids.length) return none;
     const resolved = autoResolveSave(roll, views, state.combatId, answers);
     if (!resolved.ok) return none;
     settle(roll.id, resolved, answers);
     return { verdict: { kind: "save", against: save.key, lines, auto: true }, impacts };
   }
-  let auto = !state.manual && !flurryNeedsReview(roll, views);
+  let auto = !state.manual;
+  let prior = [];
   const hits = expandRays(roll);
   if (!hits.length) return none;
   for (const hit of hits) {
     const view = views.get(hit.targeting.ids[0]);
-    const resolved = auto && !hasRaisedShield(hit, views, slices) ? autoResolve(hit, views, state.combatId) : null;
+    const flat = (id) => die(`${hit.id}:${id}`);
+    const shielded = hasRaisedShield(hit, views, slices);
+    const resolved = auto && !shielded ? autoResolve(hit, views, state.combatId, void 0, false, { flat, prior }) : null;
     if (resolved?.ok) {
+      if (flurryMerges(roll)) prior = [...prior, ...resolved.lines.flatMap((l) => l.parts ?? [])];
       settle(hit.id, resolved);
       continue;
     }
     auto = false;
-    const immune = view.combatant.immunities.some((i) => /critical hits?/i.test(i));
-    const degree = hasRaisedShield(hit, views, slices) ? void 0 : attackDegree(hit, view);
-    lines.push(...hit.targeting.ids.map((id) => ({ name: nameOf(id), ...degree && !(immune && degree === "critSuccess") ? { degree } : {} })));
+    const degree = shielded ? void 0 : attackDegree(hit, view, flat(view.combatant.id));
+    lines.push(...hit.targeting.ids.map((id) => ({ name: nameOf(id), ...degree ? { degree } : {}, ...degree ? flatOf(view, flat(id)) : {} })));
   }
   if (auto) return { verdict: { kind: "attack", lines, auto: true }, impacts };
-  return lines.some((l) => l.degree) ? { verdict: { kind: "attack", lines: lines.map(({ name, degree }) => ({ name, ...degree ? { degree } : {} })) }, impacts: [] } : none;
+  return lines.some((l) => l.degree) ? { verdict: { kind: "attack", lines: lines.map(({ name, degree, flat }) => ({ name, ...degree ? { degree } : {}, ...flat ? { flat } : {} })) }, impacts: [] } : none;
 }
+var flatOf = (view, d20) => {
+  const dc = flatDc(view);
+  return dc ? { flat: { d20, dc } } : {};
+};
+var lineOf = (l) => ({
+  name: l.name,
+  ...l.degree ? { degree: l.degree } : {},
+  // Curado ou imune não "recebeu 0 de dano".
+  ...l.healed !== void 0 ? { healed: l.healed } : l.degree || l.parts ? { damage: l.final } : {},
+  ...l.flat ? { flat: l.flat } : {},
+  ...l.note ? { effects: [l.note] } : {}
+});
 var hasRaisedShield = (roll, views, slices) => !!roll.check && (roll.targeting ?? roll.versus).ids.some((id) => {
   const c = views.get(id).combatant;
   return c.kind === "pc" && !!c.shieldItem && sliceFrom((field) => slices[c.slug]?.[field] ?? null).shield?.raised === true;
@@ -3591,8 +3682,9 @@ function versusVerdict(roll, views, die, shielded) {
     const view = views.get(id);
     const { name } = view.combatant;
     if (v.against === "ac") {
-      const degree2 = shielded ? void 0 : attackDegree({ check: roll.check, targeting: { combatId: v.combatId, ids: [id] } }, view);
-      return { name, ...degree2 ? { degree: degree2 } : {} };
+      const flat = die(`${roll.id}:${id}`);
+      const degree2 = shielded ? void 0 : attackDegree({ check: roll.check, targeting: { combatId: v.combatId, ids: [id] } }, view, flat);
+      return { name, ...degree2 ? { degree: degree2, ...flatOf(view, flat) } : {} };
     }
     const bonus = defenseBonus(view, v.defense);
     if (bonus === null) return { name };

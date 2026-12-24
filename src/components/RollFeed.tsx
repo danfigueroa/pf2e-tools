@@ -94,6 +94,10 @@ const VerdictLines = ({ roll, verdict, only, check = roll.check }: { roll: Table
                             {line.effects.join(' · ')}
                         </Typography>}
                     </Box>
+                    {!!line.healed && <Box sx={{ textAlign: 'center', pl: 1, borderLeft: '1px solid ' + chrome.lineStrong }}>
+                        <Typography sx={{ fontSize: '1.6rem', fontWeight: 800, lineHeight: 1, color: chrome.text }}>+{line.healed}</Typography>
+                        <Typography variant="caption" sx={{ display: 'block', maxWidth: 66, lineHeight: 1.1 }}>{tr('PV curados', 'HP healed')}</Typography>
+                    </Box>}
                     {line.damage !== undefined && <Box sx={{ textAlign: 'center', pl: 1, borderLeft: '1px solid ' + chrome.lineStrong }}>
                         <Typography sx={{ fontSize: '1.6rem', fontWeight: 800, lineHeight: 1, color: line.damage ? chrome.linkMissing : chrome.text }}>
                             {line.damage}

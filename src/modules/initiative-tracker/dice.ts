@@ -21,7 +21,7 @@ export interface Formula {
     count: number
     faces: number
     flat: number
-    /** O resultado é multiplicado (persistente do acerto num crítico). */
+    /** O resultado é multiplicado: 2 no crítico, ½ no sucesso da salvaguarda básica (persistente). */
     times?: number
 }
 
@@ -38,11 +38,11 @@ export interface DamageEntry {
 const FORMULA_RE = /^\s*(?:(\d+)\s*d\s*(\d+))?\s*([+-]?\s*\d+)?\s*$/i
 
 export function parseFormula(text: string): Formula | null {
-    // Persistente do acerto num crítico: rola e dobra o resultado (Player Core pg. 406).
-    const doubled = /^\s*2\s*×\s*\(([^()]*)\)\s*$/.exec(String(text ?? ''))
-    if (doubled) {
-        const inner = parseFormula(doubled[1])
-        return inner && { ...inner, times: 2 }
+    // Persistente do acerto num crítico: rola e dobra o resultado (Player Core pg. 406). ½: salvaguarda básica passada.
+    const scaled = /^\s*(2|½)\s*×\s*\(([^()]*)\)\s*$/.exec(String(text ?? ''))
+    if (scaled) {
+        const inner = parseFormula(scaled[2])
+        return inner && { ...inner, times: scaled[1] === '2' ? 2 : 0.5 }
     }
     const m = FORMULA_RE.exec(String(text ?? ''))
     if (!m || (!m[1] && !m[3])) return null
@@ -69,7 +69,9 @@ export function rollFormulaDetailed(text: string): RollDetail | null {
     const f = parseFormula(text)
     if (!f) return null
     const rolls = Array.from({ length: f.count }, () => 1 + Math.floor(Math.random() * f.faces))
-    const total = Math.max(0, rolls.reduce((a, b) => a + b, f.flat)) * (f.times ?? 1)
+    const sum = Math.max(0, rolls.reduce((a, b) => a + b, f.flat))
+    // Metade de 1 é 1 (Player Core pg. 407).
+    const total = f.times === 0.5 && sum === 1 ? 1 : Math.floor(sum * (f.times ?? 1))
     return { total, rolls, flat: f.flat, ...(f.times ? { times: f.times } : {}) }
 }
 
@@ -83,7 +85,7 @@ export function rollMemorial(roll: RollDetail): string {
     const dice = roll.rolls.length ? `[${roll.rolls.join(', ')}]` : ''
     const flat = roll.flat ? `${roll.flat > 0 ? '+' : '−'} ${Math.abs(roll.flat)}` : ''
     const sum = [dice, flat].filter(Boolean).join(' ')
-    return (roll.times ? `${roll.times} × (${sum})` : sum) + ` = ${roll.total}`
+    return (roll.times ? `${roll.times === 0.5 ? '½' : roll.times} × (${sum})` : sum) + ` = ${roll.total}`
 }
 
 /** Média exata, para comparar duas fórmulas. */

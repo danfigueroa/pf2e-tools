@@ -208,7 +208,7 @@ export const ATTACK_DEGREE: Record<Degree, string> = {
 }
 
 /** O resultado de um alvo. Sem `damage`: ainda não se sabe (bloqueio ou salvaguarda pendente). */
-export interface MonsterLine { name: string; degree?: Degree; damage?: number; save?: VerdictLine['save']; effects?: string[] }
+export interface MonsterLine { name: string; degree?: Degree; damage?: number; save?: VerdictLine['save']; flat?: VerdictLine['flat']; effects?: string[] }
 
 const resultText = (attack: boolean, lines: readonly MonsterLine[]) => lines.map(l =>
     // Na salvaguarda o grau é o de quem se defende: "sucesso crítico", nunca "acerto crítico".

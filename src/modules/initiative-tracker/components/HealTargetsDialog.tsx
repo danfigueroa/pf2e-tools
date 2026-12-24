@@ -48,7 +48,7 @@ export function HealTargetsDialog({ proposal, open, onClose, targets, portraitOf
         const rolled = action === 'damage' ? degreeOfSuccess(die, die + integer(bonus), integer(dc)) : null
         const adjusted = rolled && adjustSaveDegree(rolled, 'fortitude', defenderUpgrades(view.combatant), view.combatant.kind === 'pc')
         const degree = check.override ?? (adjusted ? adjusted.degree : undefined)
-        const breakdown = computeDamage({ amount: branch.damage, type, outcome: degree ?? 'none' }, view.defense)
+        const breakdown = computeDamage({ amount: branch.damage, type, outcome: degree === 'fail' && adjusted?.half ? 'success' : degree ?? 'none' }, view.defense)
         const healed = action === 'heal' ? Math.max(0, Math.min(branch.heal, view.maxHp - view.current)) : 0
         return { view, id, action, bonus, die: check.die ?? '', check, adjusted, degree, breakdown, healed,
             damage: action === 'damage' && degree ? breakdown.final : 0, ready: action !== 'damage' || !!degree }

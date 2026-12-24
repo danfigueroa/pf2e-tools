@@ -14,13 +14,17 @@ export interface VerdictLine {
     damage?: number
     /** O d20 da salvaguarda, só de PERSONAGEM: o bônus do monstro nunca vai para a mesa. */
     save?: { d20: number; mod: number }
+    /** PV devolvidos por Heal e afins. */
+    healed?: number
+    /** Teste simples para atingir quem está ocultado ou escondido: abaixo da CD, errou. */
+    flat?: { d20: number; dc: number }
     /** Condições e persistente que pegaram, já em texto ("Surdo (1 minuto)"). */
     effects?: string[]
 }
 export type Defense = 'fortitude' | 'reflex' | 'will' | 'perception'
 export interface Verdict {
-    /** `attack`: d20 contra a CA. `save`: o alvo rolou. `check`: d20 contra uma CD do alvo. */
-    kind: 'attack' | 'save' | 'check'
+    /** `attack`: d20 contra a CA. `save`: o alvo rolou. `check`: d20 contra uma CD do alvo. `heal`: curou, feriu (Fortitude) ou nada. */
+    kind: 'attack' | 'save' | 'check' | 'heal'
     /** Um por alvo; em vários raios ou Golpes, um por disparo, na ordem. */
     lines: VerdictLine[]
     against?: Defense
@@ -50,24 +54,31 @@ function saveDie(raw: unknown): VerdictLine['save'] | null {
     return s && Number.isInteger(s.d20) && (s.d20 as number) >= 1 && (s.d20 as number) <= 20 && Number.isInteger(s.mod) && Math.abs(s.mod as number) <= 99
         ? { d20: s.d20 as number, mod: s.mod as number } : null
 }
+function flatDie(raw: unknown): VerdictLine['flat'] | null {
+    const f = raw as { d20?: unknown; dc?: unknown } | null | undefined
+    return f && Number.isInteger(f.d20) && (f.d20 as number) >= 1 && (f.d20 as number) <= 20 && Number.isInteger(f.dc) && (f.dc as number) >= 1 && (f.dc as number) <= 20
+        ? { d20: f.d20 as number, dc: f.dc as number } : null
+}
 const effectList = (raw: unknown): string[] =>
     Array.isArray(raw) ? raw.filter((e): e is string => typeof e === 'string' && !!e).slice(0, 8).map((e) => e.slice(0, 80)) : []
 
 /** ESPELHO em `roll-store.js`. */
 export function sanitizeVerdict(raw: unknown): Verdict | null {
     const v = raw as Record<string, unknown> | null
-    if (!v || typeof v !== 'object' || !['attack', 'save', 'check'].includes(v.kind as string)
+    if (!v || typeof v !== 'object' || !['attack', 'save', 'check', 'heal'].includes(v.kind as string)
         || !Array.isArray(v.lines) || !v.lines.length || v.lines.length > 80) return null
     const lines: VerdictLine[] = []
     for (const l of v.lines as Array<Record<string, unknown> | null>) {
         if (!l || typeof l.name !== 'string' || !l.name) return null
-        const save = v.kind === 'save' ? saveDie(l.save) : null
+        const save = v.kind === 'save' || v.kind === 'heal' ? saveDie(l.save) : null
+        const flat = flatDie(l.flat)
         const effects = effectList(l.effects)
         lines.push({
             name: l.name.slice(0, 120),
             ...(DEGREES.includes(l.degree as string) ? { degree: l.degree as VerdictDegree } : {}),
             ...(Number.isInteger(l.damage) && (l.damage as number) >= 0 && (l.damage as number) <= 99999 ? { damage: l.damage as number } : {}),
-            ...(save ? { save } : {}), ...(effects.length ? { effects } : {}),
+            ...(Number.isInteger(l.healed) && (l.healed as number) >= 0 && (l.healed as number) <= 99999 ? { healed: l.healed as number } : {}),
+            ...(save ? { save } : {}), ...(flat ? { flat } : {}), ...(effects.length ? { effects } : {}),
         })
     }
     return { kind: v.kind as Verdict['kind'], lines, ...(DEFENSES.includes(v.against as string) ? { against: v.against as Defense } : {}),
@@ -110,6 +121,8 @@ export function verdictText(verdict: Verdict, line: VerdictLine, roll: Source): 
     const { name, degree } = line
     const { check } = roll
     const n = check?.total ?? ''
+    const { flat } = line
+    if (flat && flat.d20 < flat.dc) return tr(`${roll.title} não atingiu ${name}: teste simples ${flat.d20} contra CD ${flat.dc}`, `${roll.title} missed ${name}: flat check ${flat.d20} vs DC ${flat.dc}`)
     if (verdict.kind === 'attack') {
         if (!check) return tr(`${roll.title} acertou ${name}`, `${roll.title} hit ${name}`)
         if (degree === 'critSuccess') return tr(`ACERTO CRÍTICO! Ataque ${n} em ${name}`, `CRITICAL HIT! Attack ${n} on ${name}`)
@@ -121,6 +134,8 @@ export function verdictText(verdict: Verdict, line: VerdictLine, roll: Source): 
     }
     const defense = defenseName(verdict.against)
     const effect = roll.by ? tr(`${roll.title} de ${roll.by}`, `${roll.by}'s ${roll.title}`) : roll.title
+    if (verdict.kind === 'heal' && !degree) return line.healed ? tr(`${effect} curou ${line.healed} PV de ${name}`, `${effect} healed ${name} for ${line.healed} HP`)
+        : line.healed === 0 ? tr(`${name} já estava com os PV cheios`, `${name} was already at full HP`) : tr(`${effect} não afeta ${name}`, `${effect} doesn't affect ${name}`)
     if (verdict.kind === 'check') {
         if (!degree) return tr(`${n} contra ${defense} de ${name}: o mestre confere`, `${n} against ${name}'s ${defense}: the GM checks`)
         const who = roll.by || tr('O teste', 'The check')
@@ -147,5 +162,5 @@ export const verdictDamage = (line: VerdictLine): string | null =>
 
 /** Bom para quem rolou? Acerto e falha do alvo, sim. `null` = ainda não se sabe. */
 export const favors = (verdict: Verdict, line: VerdictLine): boolean | null =>
-    !line.degree ? (verdict.kind === 'attack' && line.damage !== undefined ? true : null)
-        : verdict.kind === 'save' ? isMiss(line.degree) : !isMiss(line.degree)
+    line.healed ? true : !line.degree ? (verdict.kind === 'attack' && line.damage !== undefined ? true : null)
+        : verdict.kind === 'save' || verdict.kind === 'heal' ? isMiss(line.degree) : !isMiss(line.degree)

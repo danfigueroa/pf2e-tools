@@ -131,22 +131,26 @@ const DEFENSES = ['fortitude', 'reflex', 'will', 'perception']
 
 const saveDie = (s) => (s && Number.isInteger(s.d20) && s.d20 >= 1 && s.d20 <= 20 && Number.isInteger(s.mod) && Math.abs(s.mod) <= 99
   ? { d20: s.d20, mod: s.mod } : null)
+const flatDie = (f) => (f && Number.isInteger(f.d20) && f.d20 >= 1 && f.d20 <= 20 && Number.isInteger(f.dc) && f.dc >= 1 && f.dc <= 20
+  ? { d20: f.d20, dc: f.dc } : null)
 const effectList = (raw) => (Array.isArray(raw) ? raw.filter((e) => typeof e === 'string' && e).slice(0, 8).map((e) => e.slice(0, 80)) : [])
 
 /** ESPELHO de `src/dice/verdict.ts`. Só o servidor e o GM escrevem um veredito (`roll-handler.js`). */
 export function sanitizeVerdict(v) {
-  if (!v || typeof v !== 'object' || !['attack', 'save', 'check'].includes(v.kind)
+  if (!v || typeof v !== 'object' || !['attack', 'save', 'check', 'heal'].includes(v.kind)
     || !Array.isArray(v.lines) || !v.lines.length || v.lines.length > 80) return null
   const lines = []
   for (const l of v.lines) {
     if (!l || typeof l.name !== 'string' || !l.name) return null
-    const save = v.kind === 'save' ? saveDie(l.save) : null
+    const save = v.kind === 'save' || v.kind === 'heal' ? saveDie(l.save) : null
+    const flat = flatDie(l.flat)
     const effects = effectList(l.effects)
     lines.push({
       name: l.name.slice(0, 120),
       ...(DEGREES.includes(l.degree) ? { degree: l.degree } : {}),
       ...(Number.isInteger(l.damage) && l.damage >= 0 && l.damage <= 99999 ? { damage: l.damage } : {}),
-      ...(save ? { save } : {}), ...(effects.length ? { effects } : {}),
+      ...(Number.isInteger(l.healed) && l.healed >= 0 && l.healed <= 99999 ? { healed: l.healed } : {}),
+      ...(save ? { save } : {}), ...(flat ? { flat } : {}), ...(effects.length ? { effects } : {}),
     })
   }
   return { kind: v.kind, lines, ...(DEFENSES.includes(v.against) ? { against: v.against } : {}),
@@ -236,6 +240,7 @@ export function sanitizeRoll(r) {
     const covers = Array.isArray(t.covers) ? t.covers : []
     if ((rays || out.check) && covers.length === (shots ?? ids).length && covers.some(c => c !== 0)
         && covers.every(c => c === 0 || c === 1 || c === 2 || c === 4)) out.targeting.covers = [...covers]
+    if (out.check && t.review === true) out.targeting.review = true
     if ((out.damage?.basic || out.targeting.heal) && (t.save === 'reflex' || t.save === 'fortitude' || t.save === 'will')) {
       out.targeting.save = t.save
       if (out.damage?.basic && t.review === true) out.targeting.review = true

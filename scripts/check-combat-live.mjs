@@ -289,6 +289,15 @@ try {
         expect('persistente que não é lista é recusado', (await post('gm', { action: 'combat-apply', key: `${onOgre.id}r`, map: mapId, changes: [{ ...reviewed, after: { persistent: {} } }] })).body.result?.status, 'invalid')
         expect('mestre aplica pela revisão', (await post('gm', { action: 'combat-apply', key: `${onOgre.id}r`, map: mapId, changes: [reviewed] })).body.result?.status, 'applied')
         expect('e fica no monstro', await ogrePersistent(), ['1d6 bleed'])
+        // Heal em quem está Morrendo: PV e condições na mesma transação, e o desfazer devolve os dois.
+        const slice = async (field) => (await must(db.from('character_state').select('data').eq('mesa', MESA).eq('slug', slugs.b).eq('field', field).maybeSingle()))?.data
+        await must(db.from('character_state').upsert([{ mesa: MESA, slug: slugs.b, field: 'hp', data: { current: 0, temp: 0 }, updated_at: Date.now() }, { mesa: MESA, slug: slugs.b, field: 'conditions', data: { dying: 1 }, updated_at: Date.now() }]))
+        const mend = roll({ damage: { total: 9, parts: [part(9)] } }, { ids: ['pb'], save: 'fortitude', dc: 20, heal: { heal: 9, damage: 9, type: 'vitality' } })
+        const mended = await verdictOf(mend)
+        expect('Heal se aplica sozinho', [mended?.kind, mended?.auto, mended?.lines[0].healed], ['heal', true, 9])
+        expect('acorda com Ferido 1', [(await slice('hp')).current, await slice('conditions')], [9, { wounded: 1 }])
+        expect('mestre desfaz a cura', (await post('gm', { action: 'combat-undo', key: mend.id })).body.result?.status, 'applied')
+        expect('volta a Morrendo', [(await slice('hp')).current, await slice('conditions')], [0, { dying: 1 }])
         // Dois ao mesmo tempo: o segundo relê e soma, nenhum se perde.
         await Promise.all([swing(10, 7), swing(11, 7), swing(12, 6)].map(verdictOf))
         expect('três golpes simultâneos somam', await ogreHp(), 9)

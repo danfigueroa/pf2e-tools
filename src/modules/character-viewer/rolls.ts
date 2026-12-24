@@ -6,6 +6,7 @@
 // todas: o memorial (`check.parts`) soma EXATAMENTE o modificador rolado — a
 // mesa confere a conta parcela por parcela.
 
+import { translateDamageType } from '../transformation-statblock/i18n'
 import type { BuildInfo, SpellCaster } from '../../pathbuilder/types'
 import { CAMPAIGN_PRESETS } from './campaignPresets'
 import { charSlug } from './charId'
@@ -98,7 +99,8 @@ export function fitParts(parts: RolledPart[], max = MAX_DAMAGE_PARTS): RolledPar
     return out
 }
 
-const CANONICAL_TYPE = /^(bludgeoning|piercing|slashing|acid|cold|electricity|fire|sonic|force|vitality|void|spirit|mental|poison|bleed|precision|untyped)$/
+const CANONICAL_TYPES = ['bludgeoning', 'piercing', 'slashing', 'acid', 'cold', 'electricity', 'fire', 'sonic', 'force', 'vitality', 'void', 'spirit', 'mental', 'poison', 'bleed', 'precision', 'untyped']
+const CANONICAL_TYPE = new RegExp(`^(${CANONICAL_TYPES.join('|')})$`)
 
 /**
  * O tipo canônico de cada parcela que `spellDamage` vai rolar, na mesma ordem e com as mesmas junções de `fitParts`.
@@ -114,6 +116,12 @@ export function partTypes(components: ScaledComponent[], extraType?: string): st
         const set = new Set(p.label.split(' + '))
         return set.size === 1 ? [...set][0] : ''
     })
+}
+
+/** O tipo canônico do dano de um Golpe pelo rótulo da ficha, nas duas línguas ("sônico" → sonic). Tipo à escolha não tem um só. */
+export const strikeType = (label: string): string | undefined => {
+    const text = label.trim().toLowerCase()
+    return CANONICAL_TYPES.find((t) => t === text || translateDamageType(t).toLowerCase() === text)
 }
 
 /**

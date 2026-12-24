@@ -87,14 +87,11 @@ export function expandRays(roll: Roll): Roll[] {
 }
 
 /**
- * Flurry of Blows com os dois Golpes no mesmo alvo soma o dano antes de resistências e fraquezas (Player Core). Aplicar um
- * por vez cobraria a resistência duas vezes: se o alvo tem alguma defesa, o mestre confere.
+ * Flurry of Blows com os dois Golpes no mesmo alvo soma o dano antes de resistências e fraquezas (Player Core): o segundo
+ * Golpe é resolvido com o dano do primeiro (`prior` em `autoResolve`).
  */
-export function flurryNeedsReview(roll: Roll, views: ReadonlyMap<string, CombatantView>): boolean {
-    if (!roll.rays || !roll.title.startsWith('Flurry') || roll.targeting?.ids.length !== 1) return false
-    const c = views.get(roll.targeting.ids[0])?.combatant
-    return !c || Object.keys(c.resistances).length + Object.keys(c.weaknesses).length > 0
-}
+export const flurryMerges = (roll: Pick<Roll, 'rays' | 'title' | 'targeting'>): boolean =>
+    !!roll.rays && roll.title.startsWith('Flurry') && roll.targeting?.ids.length === 1
 
 /**
  * Projéteis automáticos (Force Barrage): uma revisão por alvo com a soma das parcelas dele, antes de qualquer

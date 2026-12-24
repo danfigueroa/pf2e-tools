@@ -1,5 +1,5 @@
 import { damageUndo } from './damageUndo'
-import { attackDegree, autoResolve, autoResolveSave, basicSave, npcSaveBonus, saveDegree, type AutoResult, type SaveAnswer } from './autoApply'
+import { attackDegree, flatDc, autoResolve, autoResolveSave, basicSave, npcSaveBonus, saveDegree, type AutoLine, type AutoResult, type SaveAnswer } from './autoApply'
 import type { Degree } from './resolution'
 import { drainedLoss, dyingFrom, effectLabels, feedOn, loosePersistent, outcomeOf, planConditions, resolveEffect, settleAfter, settleOutcomes } from './monsterEffects'
 import type { Outcome } from './monsterOutcomes'
@@ -19,7 +19,7 @@ import { pendingTwice } from '../../dice/twice'
 import { onFeedActivity, onRollArrival, postRoll, useTableRolls } from '../../services/rolls'
 import { useRole } from '../../services/auth'
 import { guideCheck, monsterAttack, monsterCheckRoll, monsterEffectRoll, monsterFeedRoll, monsterResultRoll, ATTACK_DEGREE, type DamageProposal, type GuideMode, type MonsterActions, type MonsterEffect, type MonsterLine, type PlainCheck } from './monsterAttack'
-import { expandRays, flurryNeedsReview, reviewable } from './resolution'
+import { expandRays, flurryMerges, reviewable } from './resolution'
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import {
     Box,
@@ -59,7 +59,7 @@ import { useCombatantViews, rollDamage, type AutoDamage } from './useCombatantVi
 import { useShieldCatalog } from './useShieldCatalog'
 import type { BlockResult } from '../character-viewer/shield'
 import type { ShieldBefore } from './components/CombatantVitals'
-import { damageTypeLabel } from './defenses'
+import { damageTypeLabel, type DamagePart } from './defenses'
 import { EncounterToolbar } from './components/EncounterToolbar'
 import { CombatantCard } from './components/CombatantCard'
 import { BulkActionBar } from './components/BulkActionBar'
@@ -514,6 +514,7 @@ const GmInitiative = () => {
             shield: storedField(entry.view.combatant.slug, 'shield'),
             actions: storedField(entry.view.combatant.slug, 'actions'),
             persistent: storedField(entry.view.combatant.slug, 'persistent'),
+            conditions: storedField(entry.view.combatant.slug, 'conditions'),
         } : null) }))
         const changes = plans.flatMap(p => p.plan.changes)
         if (!changes.length) return 'empty'
@@ -614,11 +615,11 @@ const GmInitiative = () => {
         setDialog('damage')
     }
     /** O que a mesa lê de cada alvo: grau, dano, condições e o d20 da salvaguarda, também de monstro. */
-    const linesOf = (p: DamageProposal, lines: Array<{ id: string; name: string; degree?: Degree; final: number }>, answers?: ReadonlyMap<string, SaveAnswer>): MonsterLine[] => lines.map(l => {
+    const linesOf = (p: DamageProposal, lines: AutoLine[], answers?: ReadonlyMap<string, SaveAnswer>): MonsterLine[] => lines.map(l => {
         const view = viewsById.get(l.id)
         const answer = answers?.get(l.id)
-        const effects = view ? effectLabels(view, outcomeOf(p.after, !!p.check, l.degree)) : []
-        return { name: l.name, degree: l.degree, damage: l.final, ...(answer ? { save: { d20: answer.die, mod: answer.bonus } } : {}), ...(effects.length ? { effects } : {}) }
+        const effects = [...(view ? effectLabels(view, outcomeOf(p.after, !!p.check, l.degree)) : []), ...(l.note ? [l.note] : [])]
+        return { name: l.name, degree: l.degree, damage: l.final, ...(answer ? { save: { d20: answer.die, mod: answer.bonus } } : {}), ...(l.flat ? { flat: l.flat } : {}), ...(effects.length ? { effects } : {}) }
     })
     /** O persistente do grau vai junto do dano: some se o dano for a zero, e volta no mesmo desfazer. */
     const withLasting = (p: DamageProposal, entries: DamageEntry[], lines: Array<{ id: string; degree?: Degree }>) => entries.map((e): DamageEntry => {
@@ -709,10 +710,13 @@ const GmInitiative = () => {
         const ids = p.targeting!.ids
         const nameOf = (id: string) => viewsById.get(id)?.combatant.name ?? '?'
         const view = viewsById.get(ids[0])
-        const degree = view && attackDegree(asRoll(p), view)
+        // Alvo ocultado ou escondido: o teste simples sai junto, um por uso.
+        const flatDie = d20()
+        const degree = view && attackDegree(asRoll(p), view, flatDie)
+        const flatLine = p.check && view && flatDc(view) ? { flat: { d20: flatDie, dc: flatDc(view)! } } : {}
         const publish = (lines: MonsterLine[]) => void postRoll(monsterFeedRoll(p, lines))
         if (degree === 'fail' || degree === 'critFail') {
-            publish([{ name: nameOf(ids[0]), degree }])
+            publish([{ name: nameOf(ids[0]), degree, ...flatLine }])
             // Errou por engano (bônus de circunstância esquecido): o mestre ainda pode ajustar e aplicar.
             setToast({ text: `${p.by} · ${p.title} → ${nameOf(ids[0])}: ${degree === 'fail' ? tr('errou', 'miss') : tr('erro crítico', 'critical miss')}.`,
                 label: tr('Ajustar', 'Adjust'), action: () => reviewMonster(p) })
@@ -755,8 +759,8 @@ const GmInitiative = () => {
             checkSaves()
             return degree
         }
-        const resolved = autoOn ? autoResolve(asRoll(p), viewsById, state.combatId ?? null, undefined, true) : null
-        publish(resolved?.ok ? linesOf(p, resolved.lines) : ids.map(id => ({ name: nameOf(id), degree })))
+        const resolved = autoOn ? autoResolve(asRoll(p), viewsById, state.combatId ?? null, undefined, true, { flat: () => flatDie }) : null
+        publish(resolved?.ok ? linesOf(p, resolved.lines) : ids.map(id => ({ name: nameOf(id), degree, ...flatLine })))
         if (resolved?.ok) { await applyMonster(p, resolved, false); return degree }
         const blocker = resolved?.block && viewsById.get(resolved.block.id)?.combatant
         if (resolved?.block && blocker?.kind === 'pc'
@@ -893,7 +897,7 @@ const GmInitiative = () => {
                 const decisions = new Map((answers ?? []).filter(b => b.answer).map(b => [b.target_id, b.answer!]))
                 if (!decisions.size) continue
                 await new Promise((r) => setTimeout(r, 0))
-                const resolved = autoResolve(pending.roll, autoCtx.current.viewsById, current.combatId ?? null, decisions, !!pending.monster)
+                const resolved = autoResolve(pending.roll, autoCtx.current.viewsById, current.combatId ?? null, decisions, !!pending.monster, { flat: () => 20 })
                 if (!resolved.ok && resolved.block) continue
                 pendingBlocks.current.delete(id)
                 if (pending.monster) {
@@ -936,14 +940,17 @@ const GmInitiative = () => {
             return
         }
         autoQueue.current = autoQueue.current.then(async () => {
-            if (flurryNeedsReview(roll, autoCtx.current.viewsById)) return
-            for (const proposal of expandRays(roll)) {
+            let prior: DamagePart[] = []
+            for (const [i, proposal] of expandRays(roll).entries()) {
                 // Um respiro para a tela (e as views) refletirem o impacto anterior.
                 await new Promise((r) => setTimeout(r, 0))
                 const { isGm: gm, autoOn: on, state: current, viewsById: byId } = autoCtx.current
                 if (!gm || !on || !current.activeId || reviewedRolls().includes(proposal.id)) continue
                 if (!current.combatants.some(c => c.kind === 'pc' && c.slug === roll.slug)) continue
-                const resolved = autoResolve(proposal, byId, current.combatId ?? null)
+                // O teste simples que o servidor já mostrou à mesa vale aqui também.
+                const flat = roll.verdict?.lines[i]?.flat?.d20 ?? d20()
+                const resolved = autoResolve(proposal, byId, current.combatId ?? null, undefined, false, { flat: () => flat, prior })
+                if (resolved.ok && flurryMerges(roll)) prior = [...prior, ...resolved.lines.flatMap(l => l.parts ?? [])]
                 if (resolved.ok) await autoApplyResolved(proposal, resolved)
                 else if (resolved.block && applyKey(proposal.id) && await requestBlock(applyKey(proposal.id)!, resolved.block.id, resolved.block.damage)) {
                     pendingBlocks.current.set(proposal.id, { roll: proposal, until: Date.now() + 600_000 })
@@ -965,9 +972,9 @@ const GmInitiative = () => {
         void reread().then(() => setTimeout(() => {
             for (const [id, hp] of before) if (hp > 0 && autoCtx.current.viewsById.get(id)?.current === 0) collectDowned(id)
         }, 0))
-        const hurt = lines.some(l => l.damage)
+        const hurt = lines.some(l => l.damage || l.healed)
         setToast({
-            text: `${roll.by} · ${roll.title}: ${lines.map(l => `${l.name}${l.degree ? ` (${(kind === 'attack' ? ATTACK_DEGREE : OUTCOME_LABELS)[l.degree].toLowerCase()})` : ''}${l.damage ? ` −${l.damage}` : ''}`).join(', ')}.`,
+            text: `${roll.by} · ${roll.title}: ${lines.map(l => `${l.name}${l.degree ? ` (${(kind === 'attack' ? ATTACK_DEGREE : OUTCOME_LABELS)[l.degree].toLowerCase()})` : ''}${l.damage ? ` −${l.damage}` : l.healed ? ` +${l.healed}` : ''}`).join(', ')}.`,
             ...(hurt ? { label: tr('Desfazer', 'Undo'), action: () => void (async () => {
                 for (const key of expandRays(roll).map(r => r.id).reverse()) {
                     const result = await undoCombatChanges(key)

@@ -209,12 +209,14 @@ console.log('Golpe da criatura OK')
     assert.equal((await handleEncounterRequest('arton-1515', 'POST', {}, ask)).body.requested, 0)
     console.log('Magias e habilidades de criatura OK')
 }
-const { basicDefense, physicalType } = await import('../src/dice/targeting.ts')
+const { strikeType, strikePartTypes: partsOfStrike } = await import('../src/modules/character-viewer/rolls.ts')
+const { basicDefense } = await import('../src/dice/targeting.ts')
 assert.equal(basicDefense('Reflexos básicos'), 'reflex')
 assert.equal(basicDefense('basic Will'), 'will')
 assert.equal(basicDefense('Fortitude ou Reflexos básicos'), undefined)
-assert.equal(physicalType('perfurante'), 'piercing')
-assert.equal(physicalType('slashing or piercing'), undefined)
+assert.deepEqual(['perfurante', 'Slashing', 'sônico', 'sonic', 'slashing or piercing'].map(strikeType), ['piercing', 'slashing', 'sonic', 'sonic', undefined])
+// Miranda's Arm: arma sônica com Shock e precisão, que herda o tipo da arma.
+assert.deepEqual(partsOfStrike(strikeType('sônico'), [{ type: 'electricity' }, { type: 'precision', precision: true }]), ['sonic', 'electricity', 'sonic'])
 const { shieldBlock, raisedBonus, canBlockNow } = await import('../src/modules/character-viewer/shield.ts')
 const { NO_ACTIONS, spendBlockReaction } = await import('../src/modules/character-viewer/actions.ts')
 const shield = { canBlock: true, bonus: 2, hardness: 5, maxHp: 20, bt: 10 }
@@ -482,20 +484,26 @@ console.log('Revisão por raio e tipos por parcela OK')
     // Resistência a fogo 5.
     r = autoResolve(strike(['a'], 12, 25, 'fire'), views, 'c1')
     assert.ok(r.ok && r.entries[0].amount === 10)
-    // Escudo que pode bloquear dano físico: revisão. Dano de fogo não é bloqueável: automático.
-    assert.ok(!autoResolve(strike(['b'], 12, 30), views, 'c1').ok)
+    // Monstro não bloqueia sozinho; personagem que pode bloquear decide na ficha. Fogo não é bloqueável.
+    assert.ok(autoResolve(strike(['b'], 12, 30), views, 'c1').ok)
+    const guard = view('b', { shield: { canBlock: true, acBonus: 2, stats: { hardness: 5 } }, combatant: { id: 'b', kind: 'pc', name: 'B', ac: 20, immunities: [] } })
+    assert.deepEqual(autoResolve(strike(['b'], 12, 30), new Map([['b', guard]]), 'c1').block, { id: 'b', damage: 15 })
     assert.ok(autoResolve(strike(['b'], 12, 30, 'fire'), views, 'c1').ok)
-    // Crítico contra imune a crítico: revisão; acerto comum segue automático.
+    // Crítico contra imune a crítico vira acerto comum.
     const golem = view('g', { combatant: { id: 'g', kind: 'npc', name: 'G', ac: 20, immunities: ['critical hits'] } })
     const withGolem = new Map([...views, ['g', golem]])
-    assert.ok(!autoResolve(strike(['g'], 20, 21), withGolem, 'c1').ok)
+    r = autoResolve(strike(['g'], 20, 21), withGolem, 'c1')
+    assert.ok(r.ok && r.entries[0].amount === 15 && r.lines[0].degree === 'success')
     assert.ok(autoResolve(strike(['g'], 12, 25), withGolem, 'c1').ok)
-    // Ocultação, alvo caído, outro combate, tipo desconhecido, salvaguarda básica: revisão.
+    // Ocultado (Player Core pg. 434): teste simples CD 5 antes do ataque; escondido, CD 11. Sem o d20, fica com o mestre.
     assert.ok(!autoResolve(strike(['c'], 12, 25), views, 'c1').ok)
+    const veiled = (d20, list = views) => { const got = autoResolve(strike(['c'], 12, 25), list, 'c1', undefined, false, { flat: () => d20 }); return [got.lines[0].degree, got.lines[0].final, got.lines[0].flat.dc] }
+    assert.deepEqual([veiled(4), veiled(5), veiled(10, new Map([['c', view('c', { conditions: { hidden: 1 } })]]))], [['fail', 0, 5], ['success', 15, 5], ['fail', 0, 11]])
+    // Outro combate ou personagem caído: revisão. Tipo desconhecido entra sem tipo.
     assert.deepEqual(autoResolve(strike(['d'], 12, 25), views, 'c1').entries, [], 'monstro caído: a rolagem vale, sem PV a tirar')
     assert.ok(!autoResolve(strike(['d'], 12, 25), new Map([['d', view('d', { current: 0, combatant: { id: 'd', kind: 'pc', name: 'D', ac: 20, immunities: [] } })]]), 'c1').ok)
     assert.ok(!autoResolve(strike(['a'], 12, 25), views, 'c2').ok)
-    assert.ok(!autoResolve(strike(['a'], 12, 25, 'untyped'), views, 'c1').ok)
+    assert.equal(autoResolve(strike(['a'], 12, 25, 'untyped'), views, 'c1').entries[0].amount, 15)
     assert.ok(!autoResolve({ id: 'f', targeting: { combatId: 'c1', ids: ['a'], save: 'reflex', dc: 20, damageType: 'fire' },
         damage: { total: 20, basic: true, parts: [{ label: '', total: 20 }] } }, views, 'c1').ok)
     // Projéteis já agrupados por alvo (Force Barrage): direto, sem teste.
@@ -512,8 +520,9 @@ console.log('Revisão por raio e tipos por parcela OK')
     assert.equal(adjustSaveDegree('success', 'will', ['Evasion'], true).degree, 'success')
     assert.equal(adjustSaveDegree('fail', 'reflex', ['Evasion'], true).degree, 'fail')
     assert.equal(adjustSaveDegree('success', 'fortitude', ['Juggernaut'], true).degree, 'critSuccess')
-    // Improved Evasion mexe na falha (meio dano): revisão. No sucesso, o Evasion básico vale.
-    assert.ok(adjustSaveDegree('fail', 'reflex', ['Evasion', 'Improved Evasion'], true).review)
+    // Improved Evasion (AON): falha crítica vira falha, e a falha toma metade. No sucesso, o Evasion básico vale.
+    for (const d of ['fail', 'critFail']) assert.deepEqual(adjustSaveDegree(d, 'reflex', ['Evasion', 'Improved Evasion'], true), { degree: 'fail', feature: 'Improved Evasion', half: true })
+    assert.ok(adjustSaveDegree('fail', 'reflex', ['Duck!'], true).review, 'só vale contra criatura Enorme')
     assert.equal(adjustSaveDegree('success', 'reflex', ['Evasion', 'Improved Evasion'], true).degree, 'critSuccess')
     // Personagem sem a lista (encontro antigo): revisão. Monstro sem lista: grau rolado.
     assert.equal(adjustSaveDegree('success', 'reflex', undefined, true).review, 'features')
@@ -536,9 +545,17 @@ console.log('Revisão por raio e tipos por parcela OK')
     assert.equal(r.entries.length, 1)
     r = autoResolveSave(fireball(['g']), views, 'c1', new Map([['g', { die: 1, bonus: 10 }]]))
     assert.ok(r.ok && r.lines[0].degree === 'critFail' && r.lines[0].final === 50)
-    // PC adicionado antes da lista de características: revisão, não espera para sempre.
+    // PC adicionado antes da lista de características: vale o grau rolado.
     r = autoResolveSave(fireball(['o']), views, 'c1', new Map([['o', { die: 11, bonus: 10 }]]))
-    assert.ok(!r.ok && !r.waiting)
+    assert.deepEqual(r.ok && r.lines.map(l => [l.degree, l.final]), [['success', 12]])
+    const nimble = new Map([['r', v('r', 'pc', { combatant: { ...v('r', 'pc').combatant, saveFeatures: ['Evasion', 'Improved Evasion'] } })]])
+    r = autoResolveSave(fireball(['r']), nimble, 'c1', new Map([['r', { die: 1, bonus: 5 }]]))
+    assert.deepEqual([r.lines[0].degree, r.lines[0].final], ['fail', 12])
+    // Persistente da salvaguarda básica: inteiro na falha, metade no sucesso, dobro na falha crítica (Player Core pg. 406).
+    const acid = { ...fireball(['g']), title: 'Acid', targeting: { ...fireball(['g']).targeting, damageType: undefined, types: ['acid', 'acid'] },
+        damage: { total: 10, basic: true, parts: [{ label: '', total: 10, flat: 10, dice: [] }, { label: '', persistent: true, total: 4, flat: 0, dice: [{ faces: 6, value: 1 }, { faces: 6, value: 3 }] }] } }
+    assert.deepEqual([12, 5, 1, 20].map(die => autoResolveSave(acid, views, 'c1', new Map([['g', { die, bonus: 10 }]])).entries.map(e => [e.amount, e.persistent?.[0].formula])),
+        [[[5, '½ × (2d6)']], [[10, '2d6']], [[20, '2 × (2d6)']], []])
     // Cadeia A → B → C (Player Core pg. 319): sucesso crítico em B encerra; C não espera resposta, não sofre dano nem aparece.
     const chain = (ids) => ({ ...fireball(ids), targeting: { ...fireball(ids).targeting, chain: true } })
     const three = new Map([...views, ['c', v('c', 'npc')], ['b', v('b', 'npc')]])
@@ -606,9 +623,8 @@ console.log('Revisão por raio e tipos por parcela OK')
         damage: { total: 13, parts: [{ label: '', total: 9 }, { label: '', total: 4 }], crit: { total: 30 } } })
     const r = autoResolve(strike(10, 22), views, 'c1')
     assert.ok(r.ok && r.entries[0].amount === 9)
-    // Crítico com vários tipos e escudo erguido diante de parte física: revisão.
-    assert.ok(!autoResolve(strike(20, 22), views, 'c1').ok)
-    assert.ok(!autoResolve(strike(10, 22), new Map([['o', { ...ogre, shield: { canBlock: true } }]]), 'c1').ok)
+    // Crítico de ficha antiga, sem a repartição: dobra cada parcela e o que sobra é da arma (30 = 22 cortante + 8 fogo).
+    assert.equal(autoResolve(strike(20, 22), views, 'c1').entries[0].amount, 22)
     console.log('Dano misto OK')
 }
 {
@@ -684,11 +700,6 @@ console.log('Revisão por raio e tipos por parcela OK')
     assert.ok(weak.every(m => m.check.mod === 25 && m.damage.total >= 17 && m.damage.total <= 44 && m.targeting.covers[0] === 2))
     const result = monsterResultRoll({ ...attack, check: undefined }, Array.from({ length: 6 }, (_, i) => ({ name: `Personagem de nome comprido ${i}`, degree: 'fail', damage: 10 })))
     assert.ok(sanitizeRoll(result)?.use.desc.includes('comprido 5') && sanitizeTableRoll(result)?.use.text.includes('60'))
-    // Flurry no mesmo alvo: com resistência ou fraqueza, o mestre junta o dano dos dois Golpes.
-    const { flurryNeedsReview } = await import('../src/modules/initiative-tracker/resolution.ts')
-    const view = (resistances) => new Map([['p', { combatant: { resistances, weaknesses: {} } }]])
-    const flurry = { title: 'Flurry of Blows — Punho', rays: [{}, {}], targeting: { ids: ['p'], shots: ['p', 'p'] } }
-    assert.deepEqual([flurryNeedsReview(flurry, view({})), flurryNeedsReview(flurry, view({ physical: 5 })), flurryNeedsReview({ ...flurry, title: 'Blazing Bolt' }, view({ fire: 5 }))], [false, true, false])
     console.log('Ataque de monstro no feed OK')
 }
 
@@ -847,10 +858,43 @@ console.log('Revisão por raio e tipos por parcela OK')
     assert.ok(S.needsFill(bare.combatants[0]))
     assert.equal(S.resolveRoll({ roll: ball, encounter: bare, slices: {}, die: () => 10, fills: { hydra: { saves: { reflex: 20 } } } }).impacts.length, 1)
 
+    // Heal do Woyd em quem está Morrendo: cura, acorda e soma Ferido; no morto-vivo, Fortitude básica com o dano sem o +8.
+    const ana = { ...first.combatants.find(c => c.kind === 'pc'), id: 'ana', slug: 'teste-ana', name: 'Ana', baseMaxHp: 50 }
+    const ghoul = { ...hydra, id: 'ghoul', name: 'Ghoul', traits: ['Undead'], saves: { fortitude: 10, reflex: 5, will: 5 }, saveUpgrades: [], current: 60, maxHp: 60 }
+    const golem = { ...ghoul, id: 'golem', name: 'Golem', traits: ['Construct'] }
+    const heal = { ...base, id: 'r5', title: 'Heal', damage: { total: 36, parts: [{ label: '3d8+24', total: 36, flat: 36, dice: [] }] },
+        targeting: { combatId: first.combatId, ids: ['ana', 'ghoul', 'golem'], save: 'fortitude', dc: 25, heal: { heal: 36, damage: 12, type: 'vitality' } } }
+    const cured = S.resolveRoll({ roll: sanitizeRoll(heal), encounter: { ...fight, activeId: 'ana', combatants: [ana, ghoul, golem] }, die: () => 10,
+        slices: { 'teste-ana': { hp: { current: 0, temp: 0 }, conditions: { dying: 2, wounded: 1, frightened: 1 } } } })
+    assert.deepEqual(cured.verdict, { kind: 'heal', against: 'fortitude', auto: true, lines: [{ name: 'Ana', healed: 36 },
+        { name: 'Ghoul', degree: 'fail', damage: 12, save: { d20: 10, mod: 10 } }, { name: 'Golem' }] })
+    assert.deepEqual(cured.impacts[0].changes.map(c => c.after), [{ current: 36, temp: 0 }, { wounded: 2, frightened: 1 }, { current: 48, temp: 0 }])
+    assert.deepEqual(cured.verdict.lines.map(l => V.verdictText(cured.verdict, l, heal)), ['Heal de Eldarion curou 36 PV de Ana', 'Ghoul falhou no teste de Fortitude contra Heal de Eldarion', 'Heal de Eldarion não afeta Golem'])
+    assert.equal(S.resolveRoll({ roll: heal, encounter: { ...fight, manual: true, activeId: 'ana', combatants: [ana, ghoul, golem] }, slices: {}, die: () => 10 }).verdict, null, 'desligado: o mestre decide')
+    // Golpe da Miranda como o feed gravou: parcela sem tipo não segura a rolagem.
+    const miranda = { ...strike(14, 20), damage: { total: 30, parts: [10, 5, 5, 10].map(total => ({ label: 'x', total, flat: total, dice: [] })), crit: { total: 60, note: '' } },
+        targeting: { combatId: first.combatId, ids: ['hydra'], types: ['', 'electricity', '', 'slashing'] } }
+    assert.deepEqual(run(miranda, { ...fight, combatants: [{ ...hydra, resistances: { electricity: 3 } }] }).verdict.lines, [{ name: 'False Hydra', degree: 'success', damage: 27 }])
+    // Flurry no mesmo alvo: resistência 5 desconta uma vez do total dos dois Golpes, e fraqueza 5 soma uma vez.
+    const fist = { check: strike(14, 20).check, damage: { total: 10, parts: [{ label: 'x', total: 10, flat: 10, dice: [] }], crit: { total: 20, note: '' } } }
+    const flurry = { ...base, id: 'r6', title: 'Flurry of Blows — Punho', rays: [fist, fist], targeting: { combatId: first.combatId, ids: ['hydra'], shots: ['hydra', 'hydra'], types: ['bludgeoning'] } }
+    const both = (extra) => run(flurry, { ...fight, combatants: [{ ...hydra, ...extra }] }).verdict.lines.map(l => l.damage)
+    assert.deepEqual([both({}), both({ resistances: { bludgeoning: 5 } }), both({ weaknesses: { bludgeoning: 5 } })], [[10, 10], [5, 10], [15, 10]])
+    // Alvo ocultado: o teste simples vai à mesa, também em magia sem dano.
+    const mist = { ...fight, combatants: [{ ...hydra, conditions: { concealed: 1 } }] }
+    const blind = run(strike(14, 20), mist, () => 4).verdict
+    assert.deepEqual(blind.lines, [{ name: 'False Hydra', degree: 'fail', damage: 0, flat: { d20: 4, dc: 5 } }])
+    assert.equal(V.verdictText(blind, blind.lines[0], strike(14, 20)), 'Longsword não atingiu False Hydra: teste simples 4 contra CD 5')
+    // Spellstrike com magia de salvaguarda: `review` sobrevive ao servidor, o grau sai, e só o acerto espera o mestre.
+    const both2 = (d20) => sanitizeRoll({ ...strike(d20, 20), targeting: { ...strike(d20, 20).targeting, review: true } })
+    assert.deepEqual(sanitizeTableRoll(both2(14)).targeting, both2(14).targeting)
+    assert.deepEqual([run(both2(14)).impacts.length, run(both2(14)).verdict.lines[0].degree, run(both2(5)).verdict.auto], [0, 'success', true])
+
+
     // Espelhos cliente × servidor.
     const dice = { kind: 'save', against: 'will', lines: [{ name: 'Ana', degree: 'fail', save: { d20: 7, mod: 12 }, effects: ['Surdo (1 minuto)', 3, ''] }] }
     assert.deepEqual(sanitizeVerdict(dice).lines[0], { name: 'Ana', degree: 'fail', save: { d20: 7, mod: 12 }, effects: ['Surdo (1 minuto)'] })
-    for (const v of [saved, dice, { ...dice, kind: 'attack', dc: 20 }, { ...dice, dc: 36 }, { ...dice, dc: 0 }, { ...dice, dc: '36' }, { ...dice, lines: [{ name: 'a', save: { d20: 21, mod: 1 }, effects: Array(12).fill('x'.repeat(200)) }] }, { kind: 'save', lines: [] }, { kind: 'x', lines: [{ name: 'a' }] }, { kind: 'attack', lines: [{ name: 'a', degree: 'zzz', damage: -1 }], against: 'ac', auto: 1 }, null])
+    for (const v of [saved, dice, cured.verdict, blind, { kind: 'heal', lines: [{ name: 'a', healed: -1, flat: { d20: 30, dc: 5 } }] }, { ...dice, kind: 'attack', dc: 20 }, { ...dice, dc: 36 }, { ...dice, dc: 0 }, { ...dice, dc: '36' }, { ...dice, lines: [{ name: 'a', save: { d20: 21, mod: 1 }, effects: Array(12).fill('x'.repeat(200)) }] }, { kind: 'save', lines: [] }, { kind: 'x', lines: [{ name: 'a' }] }, { kind: 'attack', lines: [{ name: 'a', degree: 'zzz', damage: -1 }], against: 'ac', auto: 1 }, null])
         assert.deepEqual(sanitizeVerdict(v), V.sanitizeVerdict(v))
     for (const versus of [fear().versus, fear({ dc: 0 }).versus, fear({ incap: 14 }).versus, fear({ ids: ['a', 'a'] }).versus, fear({ defense: 'perception' }).versus, fear({ against: 'ac' }).versus]) {
         const raw = { ...fear(), versus }

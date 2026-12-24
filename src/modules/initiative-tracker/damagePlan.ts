@@ -1,5 +1,6 @@
 import type { CombatChange } from '../../services/combatApply'
 import { sanitizeActions, spendBlockReaction } from '../character-viewer/actions'
+import { sanitizeConditions } from '../character-viewer/components/useConditions'
 import { isBroken, shieldBlock, type BlockResult } from '../character-viewer/shield'
 import type { CritPersistent } from '../../dice/tableRoll'
 import { mergePersistent, type PersistentDamage } from './persistentDamage'
@@ -17,7 +18,7 @@ export interface DamageEntry { view: CombatantView; amount: number; blockFrom?: 
     persistent?: CritPersistent[] }
 
 /** Fatias do personagem como estão gravadas (cruas): o banco as compara com o "antes". */
-export interface PcStored { hp: unknown; shield: unknown; actions: unknown; persistent?: unknown }
+export interface PcStored { hp: unknown; shield: unknown; actions: unknown; persistent?: unknown; conditions?: unknown }
 
 export interface PlannedDamage {
     changes: CombatChange[]
@@ -78,6 +79,12 @@ export function planDamage(entry: DamageEntry, pc: PcStored | null): PlannedDama
         if (persistent) {
             changes.push({ kind: 'pc', slug, field: 'persistent', before: nullable(pc.persistent), after: persistent.after,
                 ...(pc.persistent == null ? { restore: [] } : {}) })
+        }
+        // Curado a 1 PV ou mais, acorda e deixa de estar Morrendo; perder Morrendo soma 1 em Ferido (Player Core pg. 411).
+        if (view.current === 0 && current > 0) {
+            const { dying, unconscious, ...rest } = sanitizeConditions(pc.conditions)
+            if (dying || unconscious) changes.push({ kind: 'pc', slug, field: 'conditions', before: pc.conditions,
+                after: dying ? { ...rest, wounded: (rest.wounded ?? 0) + 1 } : rest })
         }
         if (block) {
             changes.push({ kind: 'pc', slug, field: 'shield', before: nullable(pc.shield),

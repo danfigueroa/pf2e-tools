@@ -289,6 +289,7 @@ export function sanitizeTableRoll(raw: unknown): TableRoll | null {
         const covers = Array.isArray(t.covers) ? t.covers as unknown[] : []
         if ((rays || out.check) && covers.length === (shots ?? ids).length && covers.some(c => c !== 0)
             && covers.every(c => c === 0 || c === 1 || c === 2 || c === 4)) out.targeting.covers = [...covers] as Array<0 | 1 | 2 | 4>
+        if (out.check && t.review === true) out.targeting.review = true
         if ((out.damage?.basic || out.targeting.heal) && (t.save === 'reflex' || t.save === 'fortitude' || t.save === 'will')) {
             out.targeting.save = t.save
             if (out.damage?.basic && t.review === true) out.targeting.review = true

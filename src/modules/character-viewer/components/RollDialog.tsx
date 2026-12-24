@@ -1,7 +1,7 @@
 import { ItemPortrait } from '../../../components/item-portraits/ItemPortrait'
 import { exprText } from '../../../dice/roll'
 import type { Versus } from '../../../dice/verdict'
-import { anySave, basicDefense, physicalType } from '../../../dice/targeting'
+import { anySave, basicDefense } from '../../../dice/targeting'
 import { useCombatTargets } from './useCombatTargets'
 import { energyChoice, healBranches, healsOrHarms, healTargets, pickedSave } from '../../../dice/perTargetSpells'
 import { translateDamageType } from '../../transformation-statblock/i18n'
@@ -64,7 +64,7 @@ import {
 } from '../strikes'
 import { damageComponents, formatValue, componentLabel, scaleSpell, type ScaledComponent } from '../heightening'
 import { itemDisplayName } from '../customRunes'
-import { MAX_DAMAGE_PARTS, assuranceRoll, checkRoll, powerUseRoll, partTypes, strikePartTypes, extraSpellComponents, flurryRoll, isMythicAttackSpell, mapLabel, mythicSpellAttack, raysRoll, treatWoundsRoll, spellRoll, spellstrikeRoll, strikeRoll, withSimplePoison, type SpellAttackInfo } from '../rolls'
+import { MAX_DAMAGE_PARTS, assuranceRoll, checkRoll, powerUseRoll, partTypes, strikePartTypes, strikeType, extraSpellComponents, flurryRoll, isMythicAttackSpell, mapLabel, mythicSpellAttack, raysRoll, treatWoundsRoll, spellRoll, spellstrikeRoll, strikeRoll, withSimplePoison, type SpellAttackInfo } from '../rolls'
 import type { TableRoll } from '../../../dice/tableRoll'
 import { RollFrame, RollTitle } from './RollFrame'
 import { CASCADE_TYPES, hasLaughingShadow, hasSpellstrike, isStudiousSpell, laughingShadowDamage, withLaughingShadow } from '../magus'
@@ -940,10 +940,12 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
     // O Flurry e o Ki Strike são ações próprias (não são "Golpe ou Andar"): a ação extra do Acelerado não os paga.
     const targets = useCombatTargets(who.slug, flurrying ? FLURRY_SHOTS : 'strike', null, false, true)
     // Com dano extra (runa, Ataque Furtivo), o tipo de cada parcela: a Iniciativa aplica cada fraqueza e resistência.
-    const strikeTypes = plan.extras.length ? strikePartTypes(physicalType(strike.damageType), plan.extras) : undefined
+    const strikeTypes = plan.extras.length ? strikePartTypes(strikeType(strike.damageType), plan.extras) : undefined
     const send = useSend(mythicPoints, onClose, targets.targeting && {
-        ...targets.targeting, damageType: physicalType(strike.damageType),
+        ...targets.targeting, damageType: strikeType(strike.damageType),
         ...(strikeTypes?.some(Boolean) ? { types: strikeTypes } : {}),
+        // Spellstrike com magia de salvaguarda: o Golpe acerta, mas a parte da magia espera o teste do alvo.
+        ...(spellstriking && !ss.usesAttack && ss.chosen.length ? { review: true as const } : {}),
     }, undefined, targets.names)
     const actionKind: ActionKind = spellstriking || aiming || deadlyAiming || swinging || finishing || flurrying || kiOn ? 'any' : 'move-attack'
     // Aplicar o veneno custa 1 ação à parte (paga primeiro, de qualquer tipo); o Golpe vem depois.
@@ -1404,7 +1406,7 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
                     }
                     if (kiOn) monkSlots.spendFocus()
                     // Uma por parcela da rolagem, na mesma ordem.
-                    const partList = strikePartTypes(physicalType(strike.damageType), plan.extras)
+                    const partList = strikePartTypes(strikeType(strike.damageType), plan.extras)
                     if (flurrying && secondPlan) {
                         send(noted(flurryRoll(who, strike, [plan, secondPlan], sub)), false)
                         return
@@ -1438,7 +1440,7 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
                         usesAttack: ss.usesAttack,
                     })), mythic, [
                         ...partList,
-                        // Magia de salvaguarda: sem tipo, o automático não aplica e o mestre confere a salvaguarda.
+                        // Magia de salvaguarda: a rolagem vai com `review`, e o mestre confere o teste do alvo.
                         ...(ss.usesAttack ? partTypes(ss.chosen) : ss.chosen.map(() => '')),
                         ...(simplePoison && poisonUsed ? ['poison'] : []),
                     ])
@@ -1602,7 +1604,8 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
     const rollComponents = shards ?? [...rolled, ...userExtra]
     // Cura e dano ligados juntos somariam os dois ramos num total só: aí a rolagem vai sem alvo.
     const oneBranch = new Set(rollComponents.filter((c) => !c.persistent).map((c) => c.kind)).size === 1
-    const picksTargets = targetRule?.family === 'overlap' || !!pickedSave(request.name)
+    // Quench, Hallowed Ground: quem conjura já escolheu só quem sofre. Falling Stars muda o dano pela posição: é do mestre.
+    const picksTargets = targetRule?.family === 'overlap'
     const sendHeal = useSend(mythicPoints, onClose, oneBranch && targets.targeting ? { ...targets.targeting, save: 'fortitude', dc: request.dc } : undefined,
         (total) => healBranches(request.name, castRank ?? spell?.level ?? 1, nActions, total), targets.names)
     const sendDamage = useSend(mythicPoints, onClose, targets.targeting && {
