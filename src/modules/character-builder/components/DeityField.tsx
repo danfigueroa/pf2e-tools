@@ -15,7 +15,7 @@ import { ContentPicker } from './ContentPicker';
 import { RuleDialog, type Reading } from './RuleDialog';
 import { descriptionRequest } from './descriptionRequest';
 import { itemName } from './itemText';
-import { Folio, Label, Pill } from './ui';
+import { FolioSelect, Folio, Label, Pill } from './ui';
 import { cardSx } from './uiTokens';
 
 const SKILL_LABEL = Object.fromEntries(SKILLS.map((s) => [s.key, s.label])) as Record<string, string>;
@@ -123,11 +123,11 @@ export function DeityField({ state, update, index, mesaRules, canEdit, required,
         <Box sx={[cardSx, { px: 1.75, py: 1.5, display: 'grid', gap: 1.25, gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }]}>
           <TextField size="small" label={tr('Nome', 'Name')} defaultValue={custom.name} disabled={!canEdit}
             onBlur={(e) => { if (e.target.value.trim() !== custom.name) setCustom({ name: e.target.value }); }} slotProps={{ htmlInput: { maxLength: 80 } }} />
-          <TextField select size="small" label={tr('Perícia divina', 'Divine skill')} value={custom.skill ?? ''} disabled={!canEdit}
+          <FolioSelect icon={<DeityIcon />} compact label={tr('Perícia divina', 'Divine skill')} value={custom.skill ?? ''} disabled={!canEdit}
             onChange={(e) => setCustom({ skill: e.target.value || undefined })}>
             <MenuItem value="">{tr('Nenhuma', 'None')}</MenuItem>
             {SKILLS.map((sk) => <MenuItem key={sk.key} value={sk.key}>{sk.label}</MenuItem>)}
-          </TextField>
+          </FolioSelect>
           <TextField size="small" label={tr('Arma favorita', 'Favored weapon')} defaultValue={custom.weapon ?? ''} disabled={!canEdit}
             onBlur={(e) => { if (e.target.value.trim() !== (custom.weapon ?? '')) setCustom({ weapon: e.target.value.trim() || undefined }); }} slotProps={{ htmlInput: { maxLength: 40 } }} />
           {canEdit && (

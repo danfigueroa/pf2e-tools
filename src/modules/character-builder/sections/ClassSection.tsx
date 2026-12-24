@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Box, Button, ButtonBase, Stack } from '@mui/material';
-import { CheckRounded as DoneIcon, ChevronRight as OpenIcon, ShieldOutlined as ClassIcon, AutoAwesomeOutlined as SubclassIcon } from '@mui/icons-material';
+import { MilitaryTech, CheckRounded as DoneIcon, ChevronRight as OpenIcon, ShieldOutlined as ClassIcon, AutoAwesomeOutlined as SubclassIcon } from '@mui/icons-material';
 import { greenInk, ink, parchment } from '../../../theme';
 import { tr } from '../../../i18n';
 import { ContentPicker } from '../components/ContentPicker';
@@ -173,10 +173,15 @@ export function ClassSection({ state, update, core, mesaRules, canEdit, index, c
       )}
 
       {available.length > 0 && (
-        <Folio slotKey={CLASS_ARCHETYPE} label={tr('Arquétipo de classe · opcional', 'Class archetype · optional')} name={archetype?.name ?? tr('Nenhum', 'None')} disabled={!canEdit}
-          onClick={() => setPicker('archetype')}
-          meta={tr('A dedicação ocupa o talento de classe do nível 2.', 'Its dedication uses the 2nd-level class feat slot.')}
-          trailing={canEdit && archetype ? <Button size="small" onClick={(e) => { e.stopPropagation(); setChoice(update, CLASS_ARCHETYPE, null); }}>{tr('Remover', 'Remove')}</Button> : chevron} />
+        <Box sx={{ display: 'grid', gap: 0.5 }}>
+          <Folio icon={<MilitaryTech />} slotKey={CLASS_ARCHETYPE} label={tr('Arquétipo de classe · opcional', 'Class archetype · optional')} name={archetype?.name ?? tr('Nenhum', 'None')} disabled={!canEdit}
+            onClick={() => setPicker('archetype')}
+            meta={tr('A dedicação ocupa o talento de classe do nível 2.', 'Its dedication uses the 2nd-level class feat slot.')}
+            trailing={canEdit ? chevron : undefined} />
+          {canEdit && archetype && <Button size="small" sx={{ justifySelf: 'end' }} onClick={() => setChoice(update, CLASS_ARCHETYPE, null)}>
+            {tr('Remover arquétipo de classe', 'Remove class archetype')}
+          </Button>}
+        </Box>
       )}
 
       {archetypeId === WARRIOR_OF_LEGEND && (
@@ -189,7 +194,7 @@ export function ClassSection({ state, update, core, mesaRules, canEdit, index, c
       )}
 
       {freeArchetype && (
-        <Folio slotKey={freeArchetype.key} label={tr(`Arquétipo livre · nível ${freeArchetype.level}`, `Free archetype · level ${freeArchetype.level}`)}
+        <Folio icon={<MilitaryTech />} slotKey={freeArchetype.key} label={tr(`Arquétipo livre · nível ${freeArchetype.level}`, `Free archetype · level ${freeArchetype.level}`)}
           name={freeName ?? tr('Escolher dedicação', 'Choose a dedication')} todo={!freeChoice && canEdit}
           onClick={canEdit ? () => onChooseDedication(freeArchetype) : undefined} trailing={canEdit ? chevron : undefined}
           meta={tr('Escolha a dedicação para a primeira vaga de Arquétipo Livre. Os próximos talentos ficam na aba Talentos.',

@@ -1,4 +1,6 @@
-import { Box, Button, MenuItem, TextField } from '@mui/material';
+import { FolioSelect } from './ui';
+import { AutoAwesome, AutoStories } from '@mui/icons-material';
+import { Box, Button, MenuItem } from '@mui/material';
 import { tr } from '../../../i18n';
 import { ink } from '../../../theme';
 import type { FeatureChoice } from '../engine/featureChoices';
@@ -12,11 +14,11 @@ export function FeatureChoiceField({ choice, planned = false, canEdit, onChange,
   onChange: (value: string | null) => void;
   onRead: (f: { name: string; id?: string }) => void;
 }) {
-  const hint = choice.options.find((o) => o.value === choice.chosen)?.hint;
+  const selected = choice.options.find((o) => o.value === choice.chosen);
   return (
     <Box data-builder-slot={choice.key} sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, minWidth: 0, mt: 0.75 }}>
-      <TextField select size="small" fullWidth label={choice.label} value={choice.chosen ?? ''} disabled={!canEdit} error={!choice.chosen && !planned}
-        slotProps={{ select: { renderValue: (v) => choice.options.find((o) => o.value === v)?.label ?? '' } }}
+      <FolioSelect icon={<AutoAwesome />} label={choice.label} value={choice.chosen ?? ''} disabled={!canEdit} error={!choice.chosen && !planned}
+        selectedName={selected?.label} meta={selected?.hint}
         onChange={(e) => onChange(e.target.value || null)}>
         <MenuItem value="">{tr('Escolher…', 'Choose…')}</MenuItem>
         {choice.options.map((o) => (
@@ -27,9 +29,8 @@ export function FeatureChoiceField({ choice, planned = false, canEdit, onChange,
             </Box>
           </MenuItem>
         ))}
-      </TextField>
-      {hint && <Box sx={{ fontSize: 13, color: ink.secondary }}>{hint}</Box>}
-      <Button size="small" sx={{ alignSelf: 'flex-start' }} onClick={() => onRead(choice.read)}>
+      </FolioSelect>
+      <Button size="small" startIcon={<AutoStories />} sx={{ alignSelf: 'flex-start', textAlign: 'left', overflowWrap: 'anywhere' }} onClick={() => onRead(choice.read)}>
         {tr(`O que cada opção faz: ler ${choice.read.name}`, `What each option does: read ${choice.read.name}`)}
       </Button>
     </Box>

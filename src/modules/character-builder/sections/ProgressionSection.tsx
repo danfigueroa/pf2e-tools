@@ -2,7 +2,7 @@ import { Crest } from '../components/Crest';
 import { useEffect, useMemo, useState } from 'react';
 import { TermStrip } from '../components/TermStrip';
 import { GLOSSARY } from '../components/ruleTerms';
-import { Box, Button, MenuItem, TextField } from '@mui/material';
+import { Box, Button, MenuItem } from '@mui/material';
 import {
   Explore, Shield, Stars, Psychology, Castle, AutoAwesome, MilitaryTech, AutoStories,
   ArrowUpwardRounded as UpIcon, CheckRounded as DoneIcon, ChevronRight as OpenIcon, WarningAmberRounded as WarnIcon,
@@ -26,7 +26,7 @@ import type { RuleEntry } from '../rules/types';
 import { ruleListSlug } from '../engine/catalog';
 import { pickerEditions } from '../remaster';
 import { WEAPON_GROUPS } from '../components/itemFacets';
-import { ChildRow, ContentBadge, LevelDisc, PendCount, Pill, RibbonCell, SlotCard, type RibbonLook } from '../components/ui';
+import { Folio, FolioSelect, ChildRow, ContentBadge, LevelDisc, PendCount, Pill, RibbonCell, SlotCard, type RibbonLook } from '../components/ui';
 import { RuleDialog, type Reading } from '../components/RuleDialog';
 import { descriptionRequest, featureRequest } from '../components/descriptionRequest';
 import { cardSx, goldButtonSx, tint } from '../components/uiTokens';
@@ -275,7 +275,7 @@ export function ProgressionSection(props: ProgressionProps) {
       const chosen = child.chosen ? index.get(child.chosen)?.name ?? child.chosen : undefined;
       return (
         <ChildRow key={child.key} slotKey={child.key}>
-          <SlotCard kicker={child.label} name={chosen ?? tr('Escolher', 'Choose')} look={chosen ? 'filled' : 'todo'}
+          <Folio compact icon={child.kind === 'item' ? <Shield /> : <Stars />} label={child.label} name={chosen ?? tr('Escolher', 'Choose')} todo={!chosen}
             trailing={chosen ? chevron : <PendCount n={1} />} onClick={canEdit ? () => setPicking({ kind: 'child', child }) : undefined} />
         </ChildRow>
       );
@@ -285,13 +285,13 @@ export function ProgressionSection(props: ProgressionProps) {
     return (
       <ChildRow key={child.key} slotKey={child.key}>
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-          <TextField select size="small" fullWidth label={child.label} value={child.chosen ?? ''} disabled={!canEdit}
+          <FolioSelect icon={<Stars />} compact label={child.label} value={child.chosen ?? ''} disabled={!canEdit}
             error={!child.chosen} onChange={(e) => setChoice(update, child.key, e.target.value ? { value: e.target.value } : null)}>
             <MenuItem value="">{tr('Escolher…', 'Choose…')}</MenuItem>
             {(child.options ?? []).map((o) => <MenuItem key={o.value} value={o.value}>{child.weaponGroups ? WEAPON_GROUPS[o.value] ?? o.label : optionLabel(o)}</MenuItem>)}
-          </TextField>
+          </FolioSelect>
           {parent && (
-            <Button size="small" sx={{ alignSelf: 'flex-start' }} onClick={() => setReading({ title: parent.name, request: descriptionRequest(parent) })}>
+            <Button size="small" startIcon={<AutoStories />} sx={{ alignSelf: 'flex-start', textAlign: 'left', overflowWrap: 'anywhere' }} onClick={() => setReading({ title: parent.name, request: descriptionRequest(parent) })}>
               {tr(`O que cada opção faz: ler ${parent.name}`, `What each option does: read ${parent.name}`)}
             </Button>
           )}
@@ -378,22 +378,22 @@ export function ProgressionSection(props: ProgressionProps) {
             onChange={(value) => update((s) => pickFeature(s, c.key, value))} />
         ))}
         {saveChoices.map((c) => (
-          <TextField key={c.key} data-builder-slot={c.key} select size="small" label={c.label} value={c.chosen ?? ''} disabled={!canEdit} error={!c.chosen && !planned}
+          <FolioSelect icon={<Shield />} compact key={c.key} data-builder-slot={c.key} label={c.label} value={c.chosen ?? ''} disabled={!canEdit} error={!c.chosen && !planned}
             onChange={(e) => setChoice(update, c.key, e.target.value ? { value: e.target.value } : null)}>
             <MenuItem value="">{tr('Escolher…', 'Choose…')}</MenuItem>
             {SAVES.map((s) => <MenuItem key={s.value} value={s.value}>{s.label}</MenuItem>)}
-          </TextField>
+          </FolioSelect>
         ))}
         {groupChoices.map((c) => (
           // Os grupos de arma da AON (Player Core p. 280); um valor antigo fora da lista continua aparecendo.
-          <TextField key={c.key} data-builder-slot={c.key} select size="small" label={`${c.label}: ${tr('grupo de arma', 'weapon group')}`} value={c.chosen ?? ''}
+          <FolioSelect icon={<MilitaryTech />} compact key={c.key} data-builder-slot={c.key} label={`${c.label}: ${tr('grupo de arma', 'weapon group')}`} value={c.chosen ?? ''}
             disabled={!canEdit} error={!c.chosen && !planned}
             onChange={(e) => setChoice(update, c.key, e.target.value ? { value: e.target.value } : null)}>
             <MenuItem value="">{tr('Escolher…', 'Choose…')}</MenuItem>
             {[...new Set([...Object.keys(WEAPON_GROUPS), ...(c.chosen ? [c.chosen] : [])])]
               .map((g) => ({ g, label: WEAPON_GROUPS[g] ?? g })).sort((x, y) => x.label.localeCompare(y.label, locale))
               .map(({ g, label }) => <MenuItem key={g} value={g}>{label}</MenuItem>)}
-          </TextField>
+          </FolioSelect>
         ))}
         {children.map(childRow)}
       </Box>
