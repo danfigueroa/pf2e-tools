@@ -495,7 +495,8 @@ export function planStrike(build: BuildInfo, s: Strike, mods: ConditionModifiers
             value: abilityMod(build.abilities.int) - modOf(s.baseAbility),
             kind: 'ability',
         })
-        attackParts.push(...conditionParts(mods, 'skillInt'))
+        // Ataque com INT sofre o que pesa em todo ataque (Caído) e em teste de INT (Estupefato): os mesmos do ataque mágico.
+        attackParts.push(...conditionParts(mods, 'attackSpell'))
     } else {
         if (ability !== s.baseAbility) {
             attackParts.push({

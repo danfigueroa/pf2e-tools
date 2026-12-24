@@ -2020,6 +2020,9 @@ ok(spellstrike.spellstrikeIssue({ name: 'X', actions: 'Two Actions to Three Acti
     ok(heavy.stratagem === null && heavy.warnings.some((w) => /Devise a Stratagem/.test(w)), 'Arma pesada: sem INT, sem Strategic Strike e com aviso')
     // À distância qualquer arma serve; sem traços conhecidos não dá para afirmar.
     ok(investigator.stratagemQualifies({ known: true, ranged: true, agile: false, finesse: false }), 'Arma à distância soma INT')
+    ok(!investigator.stratagemQualifies({ known: true, ranged: true, thrown: true, agile: false, finesse: false }), 'Azagaia (arremesso, sem ágil nem acuidade) não soma INT')
+    const devised = (state) => strikes.planStrike(miranda, caneStrike, computeConditionModifiers(state, 7), opts({ extrasOn: stratagem })).attackTotal - onPlan.attackTotal
+    eq([devised({ prone: 1 }), devised({ stupefied: 1 }), devised({ clumsy: 1 }), devised({ frightened: 2 })].join(), '-2,-1,0,-2', 'Ataque com INT: Caído, Estupefato e Amedrontado pesam; Desajeitado não')
     ok(!investigator.stratagemQualifies({ known: false, ranged: false, agile: false, finesse: false }), 'Sem traços da AON, não afirma')
     // Quem não é Investigador não ganha nada, mesmo com a chave ligada.
     const ghanPlan = strikes.planStrike(party.ghan, ghanStrike, NO_MODIFIERS, opts({ extrasOn: stratagem }))

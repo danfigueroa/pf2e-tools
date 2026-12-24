@@ -48,8 +48,8 @@ export const strategicStrikeDice = (level: number): number =>
  * A arma pode somar INT pelo Devise a Stratagem: à distância sempre; corpo a corpo, desarmado
  * e arremesso só com ágil ou acuidade. Sem os traços da arma (caseira) não dá para afirmar.
  */
-export const stratagemQualifies = (traits: Pick<WeaponTraits, 'known' | 'ranged' | 'agile' | 'finesse'>): boolean =>
-    traits.known && (traits.ranged || traits.agile || traits.finesse)
+export const stratagemQualifies = (traits: Pick<WeaponTraits, 'known' | 'ranged' | 'thrown' | 'agile' | 'finesse'>): boolean =>
+    traits.known && ((traits.ranged && !traits.thrown) || traits.agile || traits.finesse)
 
 /** O estratagema de ataque está ligado neste Golpe. */
 export const stratagemOn = (build: BuildInfo, on: Record<string, boolean>): boolean =>
