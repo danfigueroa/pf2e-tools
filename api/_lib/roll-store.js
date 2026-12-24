@@ -200,13 +200,18 @@ function sanitizeEffects(raw) {
 }
 
 /** ESPELHO de `src/dice/verdict.ts`. */
+const sanitizeOffGuard = (raw, size) => (Array.isArray(raw) && raw.length === size && raw.every((v) => typeof v === 'boolean') && raw.includes(true)
+  ? [...raw] : null)
+
+/** ESPELHO de `src/dice/verdict.ts`. */
 function sanitizeVersus(v, hasCheck) {
   const ids = Array.isArray(v?.ids) ? v.ids : []
   if (!v || typeof v.combatId !== 'string' || !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(v.combatId)
     || !ids.length || ids.length > 80 || new Set(ids).size !== ids.length
     || ids.some(id => typeof id !== 'string' || !/^[a-z0-9-]{1,64}$/i.test(id))) return null
   const base = { combatId: v.combatId, ids: [...ids] }
-  if (v.against === 'ac') return hasCheck ? { ...base, against: 'ac' } : null
+  const offGuard = sanitizeOffGuard(v.offGuard, ids.length)
+  if (v.against === 'ac') return hasCheck ? { ...base, against: 'ac', ...(offGuard ? { offGuard } : {}) } : null
   if (v.against === 'grant') {
     const g = v.grant
     return !hasCheck && g && typeof g.spell === 'string' && g.spell && typeof g.label === 'string' && Number.isInteger(g.rank) && g.rank >= 0 && g.rank <= 10
@@ -288,6 +293,8 @@ export function sanitizeRoll(r) {
     const covers = Array.isArray(t.covers) ? t.covers : []
     if ((rays || out.check) && covers.length === (shots ?? ids).length && covers.some(c => c !== 0)
         && covers.every(c => c === 0 || c === 1 || c === 2 || c === 4)) out.targeting.covers = [...covers]
+    const offGuard = rays || out.check ? sanitizeOffGuard(t.offGuard, (shots ?? ids).length) : null
+    if (offGuard) out.targeting.offGuard = offGuard
     if (out.check && t.review === true) out.targeting.review = true
     const poison = out.check ? sanitizePoison(t.poison) : null
     if (poison) out.targeting.poison = poison

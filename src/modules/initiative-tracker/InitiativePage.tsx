@@ -1,4 +1,4 @@
-import { followUpText } from '../../dice/verdict'
+import { followUpText, OFF_GUARD_NOTE } from '../../dice/verdict'
 import { damageUndo } from './damageUndo'
 import { attackDegree, flatDc, autoResolve, autoResolveSave, basicSave, npcSaveBonus, saveDegree, type AutoLine, type AutoResult, type SaveAnswer } from './autoApply'
 import type { Degree } from './resolution'
@@ -799,7 +799,7 @@ const GmInitiative = () => {
         const { cards, entries, outcomes, check: rolled, later } = effect.affliction ? resolveAffliction(effect, views, faces => 1 + Math.floor(Math.random() * faces))
             : resolveEffect(effect, views, guided ? () => guided.check!.d20 : d20)
         const check = rolled && guided?.check?.discarded ? { ...rolled, discarded: guided.check.discarded } : rolled
-        const posts = cards.map(c => ({ ...monsterEffectRoll(by, effect, c.lines, c.damage, check), ...(check && guided ? { note: guided.note, twiceFrom: guided.twiceFrom } : {}) }))
+        const posts = cards.map(c => ({ ...monsterEffectRoll(by, effect, c.lines, c.damage, check), ...(check && guided ? { note: [guided.note, effect.offGuard && !effect.check && OFF_GUARD_NOTE].filter(Boolean).join(' · ') || undefined, twiceFrom: guided.twiceFrom } : {}) }))
         if (effect.check?.secret) setSecretRoll(posts[0])
         else for (const post of posts) void postRoll(post)
         const lines = cards.flatMap(c => c.lines)
@@ -1203,8 +1203,8 @@ const GmInitiative = () => {
                                         }
                                     }),
                                 guide,
-                                attack: (id, strike, map, cover, extra, follows, mode) => {
-                                    const attack = monsterAttack(state.combatId!, view.combatant.name, id, strike, map, { mods: view.mods, cover, extra })
+                                attack: (id, strike, map, foe, extra, follows, mode) => {
+                                    const attack = monsterAttack(state.combatId!, view.combatant.name, id, strike, map, { mods: view.mods, ...foe, extra })
                                     if (!attack) {
                                         setToast({ text: tr('Fórmula não reconhecida. Use dano manual.', 'Unknown formula. Use manual damage.') })
                                         return

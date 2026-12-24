@@ -56,6 +56,8 @@ export interface Versus {
     ids: string[]
     against: 'ac' | 'dc' | 'save' | 'grant'
     defense?: Defense
+    /** `ac`: quais alvos estão desprevenidos contra este ataque, na ordem de `ids`. */
+    offGuard?: boolean[]
     /** CD de quem conjura, quando `against` é 'save'. */
     dc?: number
     /** Traço incapacitation: quem está ACIMA deste nível fica um grau melhor. */
@@ -144,6 +146,13 @@ function sanitizeEffects(raw: unknown): Versus['effects'] {
     return Object.keys(out).length ? out : undefined
 }
 
+/** ESPELHO em `roll-store.js`. Um sim ou não por ataque; todos "não" é o mesmo que nada. */
+export const sanitizeOffGuard = (raw: unknown, size: number): boolean[] | null =>
+    Array.isArray(raw) && raw.length === size && raw.every(v => typeof v === 'boolean') && raw.includes(true) ? [...raw] as boolean[] : null
+
+/** A mesa lê que o −2 entrou; a CA não aparece. */
+export const OFF_GUARD_NOTE = tr('Alvo desprevenido: −2 na CA', 'Off-guard target: −2 AC')
+
 /** ESPELHO em `roll-store.js`. `null` = recusada. */
 export function sanitizeVersus(raw: unknown, hasCheck: boolean): Versus | null {
     const v = raw as Record<string, unknown> | null
@@ -152,7 +161,8 @@ export function sanitizeVersus(raw: unknown, hasCheck: boolean): Versus | null {
         || !ids.length || ids.length > 80 || new Set(ids).size !== ids.length
         || ids.some(id => typeof id !== 'string' || !/^[a-z0-9-]{1,64}$/i.test(id))) return null
     const base = { combatId: v.combatId, ids: [...ids] as string[] }
-    if (v.against === 'ac') return hasCheck ? { ...base, against: 'ac' } : null
+    const offGuard = sanitizeOffGuard(v.offGuard, ids.length)
+    if (v.against === 'ac') return hasCheck ? { ...base, against: 'ac', ...(offGuard ? { offGuard } : {}) } : null
     if (v.against === 'grant') {
         const g = v.grant as Record<string, unknown> | null | undefined
         return !hasCheck && g && typeof g.spell === 'string' && !!g.spell && typeof g.label === 'string' && Number.isInteger(g.rank) && (g.rank as number) >= 0 && (g.rank as number) <= 10

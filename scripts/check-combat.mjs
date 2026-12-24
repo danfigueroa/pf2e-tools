@@ -748,7 +748,27 @@ console.log('Revisão por raio e tipos por parcela OK')
     const one = { check: { d20: 10, mod: 9, total: 19 }, damage: { total: 9, parts: [{ total: 9 }] } }
     const rays = expandRays({ id: 'r', rays: [one, one], targeting: { combatId: 'c1', ids: ['a', 'b'], shots: ['a', 'b'], covers: [0, 4] } })
     assert.deepEqual(rays.map(r => r.targeting.covers), [undefined, [4]])
-    console.log('Cobertura OK')
+    // Desprevenido contra este ataque (AON Condition 58): −2 de circunstância, sem somar com a condição já marcada; soma com a de status.
+    const { attackDegree } = await import('../src/modules/initiative-tracker/autoApply.ts')
+    const { computeConditionModifiers: mods } = await import('../src/modules/character-viewer/conditions.ts')
+    const under = (state) => ({ ...view, conditions: state, mods: mods(state, 5) })
+    assert.deepEqual([ca(under({}), 0, true), ca(under({ 'off-guard': 1 }), 0, true), ca(under({ prone: 1 }), 0, true), ca(under({ frightened: 1 }), 0, true), ca(under({}), 2, true)],
+        [16, 16, 16, 15, 18])
+    const swing = (total, offGuard) => attackDegree({ check: { d20: 10, total }, targeting: { combatId: 'c1', ids: ['o'], ...(offGuard ? { offGuard: [true] } : {}) } }, under({}))
+    assert.deepEqual([swing(16), swing(16, true), swing(26), swing(26, true)], ['fail', 'success', 'success', 'critSuccess'])
+    assert.deepEqual(expandRays({ id: 'r', rays: [one, one], targeting: { combatId: 'c1', ids: ['a', 'b'], shots: ['a', 'b'], offGuard: [false, true] } }).map(r => r.targeting.offGuard), [undefined, [true]])
+    const { monsterAttack, monsterFeedRoll } = await import('../src/modules/initiative-tracker/monsterAttack.ts')
+    const { castProposal } = await import('../src/modules/initiative-tracker/monsterCast.ts')
+    const { resolveEffect } = await import('../src/modules/initiative-tracker/monsterEffects.ts')
+    const jab = (offGuard) => monsterAttack('c1', 'M', 'o', { name: 'Jaws', bonus: 8, damageFormula: '1d6', damage: { type: 'piercing' }, traits: [] }, 0, { offGuard })
+    assert.deepEqual([jab(true).targeting.offGuard, jab(false).targeting.offGuard], [[true], undefined])
+    assert.match(monsterFeedRoll(jab(true), [{ name: 'O', degree: 'success' }]).note, /−2/)
+    const ray = { name: 'Ray', formulas: ['1d6'], type: 'fire', attack: 8, maxTargets: 1, notes: [], offGuard: true }
+    assert.deepEqual(castProposal('c1', 'M', ray, ['o']).targeting.offGuard, [true])
+    assert.equal(castProposal('c1', 'M', { ...ray, attack: undefined, save: { key: 'reflex', dc: 20 } }, ['o']).targeting.offGuard, undefined)
+    const vine = (offGuard) => resolveEffect({ name: 'Tangle Vine', notes: [], attack: 6, offGuard }, [under({})], () => 10).outcomes[0].degree
+    assert.deepEqual([vine(false), vine(true)], ['fail', 'success'])
+    console.log('Cobertura e Desprevenido OK')
 }
 {
     // Cura por alvo: os dois ramos (AON Heal 1554, Harm 1552, Lay on Hands 2047) e o padrão por traço.
@@ -835,6 +855,13 @@ console.log('Revisão por raio e tipos por parcela OK')
     assert.deepEqual(sanitizeTableRoll(pair).targeting, sanitizeRoll(pair).targeting)
     const two = run(sanitizeRoll(pair), { ...fight, combatants: [hydra, { ...hydra, id: 'copy', name: 'B', ac: 30 }] })
     assert.deepEqual(two.verdict.lines, [{ name: 'B', degree: 'fail', damage: 0 }, { name: hydra.name, degree: 'success', damage: 15 }])
+    // CA 34: 33 erra e acerta com o alvo desprevenido; 42 vira crítico. Também na magia de ataque sem dano (`versus`).
+    const flanked = (total, offGuard) => ({ ...strike(12, total - 12), targeting: { ...strike(12, 0).targeting, ...(offGuard ? { offGuard } : {}) } })
+    const degreeOf = (roll) => run(sanitizeRoll(roll)).verdict.lines[0].degree
+    assert.deepEqual([degreeOf(flanked(33)), degreeOf(flanked(33, [true])), degreeOf(flanked(42)), degreeOf(flanked(42, [true]))], ['fail', 'success', 'success', 'critSuccess'])
+    const vine = (offGuard) => ({ ...base, id: 'vine', title: 'Tangle Vine', check: strike(12, 21).check, versus: { combatId: first.combatId, ids: ['hydra'], against: 'ac', ...(offGuard ? { offGuard } : {}) } })
+    assert.deepEqual([degreeOf(vine()), degreeOf(vine([true]))], ['fail', 'success'])
+    assert.deepEqual(sanitizeTableRoll(vine([true])).versus, sanitizeRoll(vine([true])).versus)
     for (const ids of [[], ['a', 'a'], ['a', 'b', 'c']]) assert.equal(rayTargets(first.combatId, ids, 2), undefined)
     // Aplicação desligada: só o grau, sem mexer em PV. Outro combate ou alvo que saiu: nada.
     assert.deepEqual(run(strike(14, 20), { ...fight, manual: true }), { verdict: { kind: 'attack', lines: [{ name: 'False Hydra', degree: 'success' }] }, impacts: [] })

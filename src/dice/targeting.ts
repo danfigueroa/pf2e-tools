@@ -12,6 +12,8 @@ export interface Targeting {
     dc?: number
     /** Cobertura de cada alvo de ataque, na ordem de `shots` (raios) ou de `ids`: 0, 1, 2 ou 4. */
     covers?: Array<0 | 1 | 2 | 4>
+    /** Desprevenido CONTRA ESTE atacante (flanco, Finta), na ordem de `covers`. A condição marcada no alvo não precisa vir aqui. */
+    offGuard?: boolean[]
     /** O mestre decide por alvo (Falling Stars: quem está no centro; Quench: só criatura de fogo). Nunca automático. */
     review?: true
     /** Cura por alvo: quanto cura, quanto fere (0 = só cura) e a energia. Vitalidade cura vivo e fere morto-vivo; vazio, o contrário. */
@@ -40,7 +42,7 @@ export function anySave(text: string | undefined): Targeting['save'] {
 }
 
 /** Raios opcionais em alvos distintos. Com um só destino a magia usa check + damage, sem shots. */
-export function rayTargets(combatId: string, ids: string[], max: number, covers: Targeting['covers']): Targeting | undefined {
+export function rayTargets(combatId: string, ids: string[], max: number, covers: Targeting['covers'], offGuard?: boolean[]): Targeting | undefined {
     if (!ids.length || ids.length > max || new Set(ids).size !== ids.length) return undefined
-    return { combatId, ids, ...(ids.length > 1 ? { shots: ids } : {}), ...(covers?.some(Boolean) ? { covers } : {}) }
+    return { combatId, ids, ...(ids.length > 1 ? { shots: ids } : {}), ...(covers?.some(Boolean) ? { covers } : {}), ...(offGuard?.some(Boolean) ? { offGuard } : {}) }
 }

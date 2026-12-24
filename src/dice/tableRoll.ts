@@ -1,6 +1,6 @@
 import type { Twice } from './twice'
 import type { Targeting } from './targeting'
-import { effectList, followUpText, sanitizeVerdict, sanitizeVersus, verdictText, isMiss, type Verdict, type Versus } from './verdict'
+import { effectList, followUpText, sanitizeOffGuard, sanitizeVerdict, sanitizeVersus, verdictText, isMiss, type Verdict, type Versus } from './verdict'
 import { tr } from '../i18n'
 // A rolagem que viaja pela mesa: a ficha rola, o feed (`services/rolls.ts`)
 // leva, e todo aparelho aberto na plataforma mostra — no Mapa, numa ficha, na
@@ -297,6 +297,8 @@ export function sanitizeTableRoll(raw: unknown): TableRoll | null {
         const covers = Array.isArray(t.covers) ? t.covers as unknown[] : []
         if ((rays || out.check) && covers.length === (shots ?? ids).length && covers.some(c => c !== 0)
             && covers.every(c => c === 0 || c === 1 || c === 2 || c === 4)) out.targeting.covers = [...covers] as Array<0 | 1 | 2 | 4>
+        const offGuard = rays || out.check ? sanitizeOffGuard(t.offGuard, (shots ?? ids).length) : null
+        if (offGuard) out.targeting.offGuard = offGuard
         if (out.check && t.review === true) out.targeting.review = true
         const poison = out.check ? sanitizePoison(t.poison) : null
         if (poison) out.targeting.poison = poison

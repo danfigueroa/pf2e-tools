@@ -162,7 +162,7 @@ export function resolveEffect(effect: MonsterEffect, views: readonly CombatantVi
         const foe = skill ? defenseBonus(view, skill.defense) : null
         const saved = save && !check ? saveResult(view, save.key, save.dc, d20, effect.incap) : null
         const degree = effect.sure ? 'success' : skill ? foe === null ? undefined : degreeOfSuccess(check!.d20, check!.total, 10 + foe) ?? undefined
-            : check ? attackDegree({ check }, view) : saved?.degree
+            : check ? attackDegree({ check, targeting: { combatId: '', ids: [combatant.id], ...(effect.offGuard ? { offGuard: [true] } : {}) } }, view) : saved?.degree
         const bonus = save && !check ? npcSaveBonus(view, save.key) : null
         const outcome = degree && effect.outcomes?.[degree]
         const line: MonsterLine = {

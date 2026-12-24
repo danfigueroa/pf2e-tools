@@ -222,12 +222,12 @@ function versusVerdict(roll: TableRoll, views: ReadonlyMap<string, CombatantView
     const v = roll.versus!
     if (v.against === 'grant') return null
     const { against } = v
-    const lines = v.ids.map((id): VerdictLine => {
+    const lines = v.ids.map((id, i): VerdictLine => {
         const view = views.get(id)!
         const { name } = view.combatant
         if (v.against === 'ac') {
             const flat = die(`${roll.id}:${id}`)
-            const degree = shielded ? undefined : attackDegree({ check: roll.check, targeting: { combatId: v.combatId, ids: [id] } }, view, flat)
+            const degree = shielded ? undefined : attackDegree({ check: roll.check, targeting: { combatId: v.combatId, ids: [id], ...(v.offGuard?.[i] ? { offGuard: [true] } : {}) } }, view, flat)
             return { name, ...(degree ? { degree, ...flatOf(view, flat) } : {}) }
         }
         const bonus = defenseBonus(view, v.defense!)

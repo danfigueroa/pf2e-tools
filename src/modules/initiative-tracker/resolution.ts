@@ -11,8 +11,17 @@ const degrees: Degree[] = ['critFail', 'fail', 'success', 'critSuccess']
  */
 export type Cover = 0 | 1 | 2 | 4
 
-export function armorClass(view: CombatantView, cover: Cover = 0) {
-    return view.combatant.ac + view.mods.total.ac + Math.max(view.shield?.acBonus ?? 0, cover)
+/**
+ * O que o Desprevenido contra ESTE ataque tira da CA (Player Core pg. 445): −2 de circunstância. Penalidades do mesmo tipo não
+ * somam: se a condição já está marcada no alvo, o −2 já está em `mods` e aqui não sai mais nada.
+ */
+function offGuardPenalty(view: CombatantView) {
+    const worst = Math.min(0, ...(view.mods.parts?.ac ?? []).filter(p => p.type === 'circumstance').map(p => p.value))
+    return Math.min(0, -2 - worst)
+}
+
+export function armorClass(view: CombatantView, cover: Cover = 0, offGuard = false) {
+    return view.combatant.ac + view.mods.total.ac + (offGuard ? offGuardPenalty(view) : 0) + Math.max(view.shield?.acBonus ?? 0, cover)
 }
 
 /** Reflexos contra ÁREA: padrão +2, maior +4; a parcial só vale para a CA. */
@@ -80,7 +89,7 @@ export function expandRays(roll: Roll): Roll[] {
         const one = { ...roll, id: `${roll.id}.${i + 1}`, rays: undefined, check: ray.check, damage: ray.damage,
             sub: [roll.sub, `${i + 1}/${rays.length}`].filter(Boolean).join(' · '),
             targeting: { combatId: targeting.combatId, ids: [targeting.shots![i]], ...(types ? { types } : {}),
-                ...(targeting.covers?.[i] ? { covers: [targeting.covers[i]] } : {}) } }
+                ...(targeting.covers?.[i] ? { covers: [targeting.covers[i]] } : {}), ...(targeting.offGuard?.[i] ? { offGuard: [true] } : {}) } }
         const type = uniformType(one)
         return type ? { ...one, targeting: { ...one.targeting, damageType: type } } : one
     })

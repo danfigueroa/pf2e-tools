@@ -1,5 +1,6 @@
 import { rayTargets } from '../../../dice/targeting'
 import { readLocal } from '../../../services/tableState'
+import { OffGuardToggle } from './StrikeEffect'
 import { CoverChoice, TargetGrid, TargetPortrait } from '../../../components/CombatChoices'
 import { useEffect, useState } from 'react'
 import { MenuItem, Stack, TextField, Typography } from '@mui/material'
@@ -55,6 +56,8 @@ export function useCombatTargets(slug: string, mode: 'strike' | 'rays' | 'area' 
     const [shotIds, setShotIds] = useState<string[]>([])
     /** Cobertura por alvo (Player Core pg. 424), só no ataque contra a CA. */
     const [cover, setCover] = useState<Record<string, Cover>>({})
+    /** Desprevenido contra este personagem, por alvo. */
+    const [exposed, setExposed] = useState<Record<string, boolean>>({})
     const active = !!mode
     useEffect(() => {
         if (!active || !slug) return
@@ -94,10 +97,11 @@ export function useCombatTargets(slug: string, mode: 'strike' | 'rays' | 'area' 
     const shotsOk = !!rays && shots.every(Boolean) && (rays.repeat || new Set(shots).size === shots.length)
     const attacked = distinct ? selected : mode === 'strike' ? selected.slice(0, 1) : rays && !rays.missiles && shotsOk ? shots : []
     const covers = attacked.map(id => cover[id] ?? 0)
-    const covered = covers.some(c => c !== 0) ? { covers } : {}
+    const offGuard = attacked.map(id => !!exposed[id])
+    const covered = { ...(covers.some(c => c !== 0) ? { covers } : {}), ...(offGuard.includes(true) ? { offGuard } : {}) }
     const targeting: TableRoll['targeting'] = !current ? undefined
         : mention ? undefined
-        : distinct ? rayTargets(chosen, selected, maxTargets ?? 1, covers)
+        : distinct ? rayTargets(chosen, selected, maxTargets ?? 1, covers, offGuard)
         : rays ? (shotsOk ? { combatId: chosen, ids: [...new Set(shots)], shots, ...covered } : undefined)
             : mode && selected.length && (area ? maxTargets == null || selected.length <= maxTargets : selected.length === 1)
                 ? { combatId: chosen, ids: selected, ...(area && chain ? { chain: true as const } : {}), ...covered } : undefined
@@ -149,9 +153,12 @@ export function useCombatTargets(slug: string, mode: 'strike' | 'rays' | 'area' 
                 : tr('Opcional. O app diz na hora se acertou e já aplica o dano.', 'Optional. The app says right away whether it hit and applies the damage.')}
             </Typography>
         </>}
-        {[...new Set(attacked)].map(id => <CoverChoice key={id} value={cover[id] ?? 0}
+        {[...new Set(attacked)].map(id => <Stack key={id} spacing={1}><CoverChoice value={cover[id] ?? 0}
             label={attacked.length > 1 ? tr(`Cobertura · ${current?.targets.find(t => t.id === id)?.name}`, `Cover · ${current?.targets.find(t => t.id === id)?.name}`) : undefined}
-            onChange={value => setCover(prev => ({ ...prev, [id]: value }))} />)}
+            onChange={value => setCover(prev => ({ ...prev, [id]: value }))} />
+            <OffGuardToggle active={!!exposed[id]} onToggle={() => setExposed(prev => ({ ...prev, [id]: !prev[id] }))}
+                name={attacked.length > 1 ? current?.targets.find(t => t.id === id)?.name : undefined} />
+        </Stack>)}
     </Stack>
     /** O vínculo sem dano a aplicar: quem usa junta a defesa testada (`versus`). */
     const link = current && selected.length && !excess ? { combatId: chosen, ids: selected } : undefined
@@ -160,5 +167,5 @@ export function useCombatTargets(slug: string, mode: 'strike' | 'rays' | 'area' 
     const limitRays = (limit: number) => {
         if (distinct && selected.length > limit) setSelection({ combatId: chosen, ids: selected.slice(0, limit) })
     }
-    return { picker, targeting, names, link, ownId, limitRays }
+    return { picker, targeting, offGuard: covered.offGuard, names, link, ownId, limitRays }
 }

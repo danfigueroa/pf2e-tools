@@ -18,6 +18,7 @@ import type { ScaledMonster } from '../../monster-scaler/types'
 import type { MonsterUse } from '../../monster-scaler/components/MonsterStatBlock'
 import { guideDefault, mapPenalty, strikeModifiers, strikeRiders, type GuideMode, type MonsterActions, type MonsterEffect, type StrikeExtra } from '../monsterAttack'
 import { abilityCheck, actionResult, buildCheck, checkStats, drinkBlood, maneuverOf } from '../monsterChecks'
+import { OffGuardToggle } from '../../character-viewer/components/StrikeEffect'
 import { GuideChoice } from './GuideChoice'
 import { defenseName } from '../../../dice/verdict'
 import { effectSummary } from '../monsterOutcomes'
@@ -62,6 +63,7 @@ export default function MonsterUseDialog({ use, monster, mods, actions, last, on
 
     const [map, setMap] = useState(0)
     const [cover, setCover] = useState<Cover>(0)
+    const [offGuard, setOffGuard] = useState(false)
     const [nActions, setActions] = useState<number | null>(null)
     const [parts, setParts] = useState<Set<number> | null>(null)
     const [missiles, setMissiles] = useState<number | null>(null)
@@ -146,16 +148,16 @@ export default function MonsterUseDialog({ use, monster, mods, actions, last, on
     const run = (ids: string[]) => {
         if (!ready) return
         const mode = guide && guideMode
-        if (use.kind === 'strike') actions.attack(ids[0], use.strike, map, cover, undefined,
+        if (use.kind === 'strike') actions.attack(ids[0], use.strike, map, { cover, offGuard }, undefined,
             [...riders.filter(r => r.save && !skipped.has(r.name)), ...(maneuver ? [maneuver] : [])].map(effect => ({ targets: ids, effect, onHit: true })), mode)
         else if (comboStrike && combo && ids.length) {
             const extra: StrikeExtra = { title, parts: combo.parts, hit: combo.hit, crit: combo.crit }
-            actions.attack(ids[0], comboStrike, map, cover, extra, effect?.save ? [{ targets: ids, effect, onHit: combo.saveOnHit }] : [], mode)
+            actions.attack(ids[0], comboStrike, map, { cover, offGuard }, extra, effect?.save ? [{ targets: ids, effect, onHit: combo.saveOnHit }] : [], mode)
         }
-        else if (cast) actions.cast(ids, cast, mode)
+        else if (cast) actions.cast(ids, { ...cast, offGuard }, mode)
         else {
             const sure = check && feed && (willing || actions.targets.find(t => t.id === ids[0])?.helpless)
-            actions.effect(ids, sure ? { ...effect!, check: undefined, sure: true } : effect!, sure ? undefined : mode)
+            actions.effect(ids, sure ? { ...effect!, check: undefined, sure: true } : { ...effect!, offGuard }, sure ? undefined : mode)
         }
         if (ids.length) onLast(ids)
         onClose()
@@ -221,6 +223,7 @@ export default function MonsterUseDialog({ use, monster, mods, actions, last, on
                             options={[0, 1, 2].map(n => [n, `${tr(`${n + 1}º`, ['1st', '2nd', '3rd'][n])}${n ? ` (−${-mapPenalty(strike, n)})` : ''}`])} />
                         <CoverChoice value={cover} onChange={setCover} />
                     </>}
+                    {(strike || (cast ?? effect)?.attack !== undefined) && <OffGuardToggle active={offGuard} onToggle={() => setOffGuard(!offGuard)} />}
 
                     {isPick(abilityCasts) && <Choice label={tr('Ações gastas', 'Actions spent')} value={variant} onChange={setVariant}
                         options={abilityCasts.map((c, i) => [i, c.notes[0]])} />}

@@ -1559,7 +1559,7 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
     const versus: Versus | undefined = grant ? targets.link && others.length ? { ...targets.link, ids: others, against: 'grant',
         grant: { spell: request.name, rank: castRank ?? spell?.level ?? 1, label: grant.summary } } : undefined
         : !targets.link || healing || heals || basic ? undefined
-        : hasAttack ? { ...targets.link, against: 'ac' }
+        : hasAttack ? { ...targets.link, against: 'ac', ...(targets.offGuard ? { offGuard: targets.offGuard } : {}) }
             : saveKey && request.dc ? { ...targets.link, against: 'save', defense: saveKey, dc: request.dc,
                 ...(traits.includes('incapacitation') && castRank != null ? { incap: 2 * castRank } : {}) } : undefined
     const itemActions = request.cast?.kind === 'item' ? request.cast.actions : null

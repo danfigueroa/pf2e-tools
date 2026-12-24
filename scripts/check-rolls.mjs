@@ -562,6 +562,10 @@ for (let i = 0; i < 200; i++) {
         const covered = c => sanitize({ ...strike, targeting: { combatId, ids: ['a'], covers: c } })?.targeting?.covers
         eq(covered([2])?.[0], 2, 'cobertura do alvo')
         ok(!covered([3]) && !covered([0]) && !covered([2, 2]) && !covered('2'), 'cobertura inválida ou nula cai')
+        const exposed = g => sanitize({ ...strike, targeting: { combatId, ids: ['a'], offGuard: g } })?.targeting?.offGuard
+        eq(exposed([true])?.[0], true, 'alvo desprevenido contra este ataque')
+        ok(!exposed([false]) && !exposed([1]) && !exposed([true, true]) && !exposed(true), 'desprevenido inválido ou nulo cai')
+        ok(!sanitize({ ...area, targeting: { combatId, ids: ['a', 'b'], save: 'reflex', dc: 20, offGuard: [true, true] } })?.targeting?.offGuard, 'desprevenido só vale em ataque')
         const typed = sanitize({ ...strike, targeting: { combatId, ids: ['a'], types: strike.damage.parts.map((_, i) => i ? '' : 'slashing') } })
         eq(typed.targeting.types[0], 'slashing', 'tipo por parcela')
         ok(!sanitize({ ...strike, targeting: { combatId, ids: ['a'], types: ['Cortante'] } })?.targeting?.types, 'tipo traduzido não vale')

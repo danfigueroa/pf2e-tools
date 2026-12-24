@@ -2,7 +2,7 @@ import { Box, ButtonBase, Select, type SelectProps, Typography } from '@mui/mate
 import {
     TrendingUp, Build, Casino, ChevronRight, Search, MenuBook, Groups, Visibility, SportsMartialArts, Reply, Extension,
     Speed, Timer, Verified, AutoFixHigh, Whatshot, FlashOn, Undo, LocalHospital, Stars, Add, Check, Bolt, Favorite, Shield,
-    Psychology, WbSunny, Nightlight, AutoAwesome, GraphicEq, Science, LocalFireDepartment, AcUnit, WaterDrop, ArrowDownward, DirectionsRun,
+    Psychology, WbSunny, Nightlight, AutoAwesome, GraphicEq, Science, LocalFireDepartment, AcUnit, WaterDrop, ArrowDownward, DirectionsRun, RemoveModerator,
 } from '@mui/icons-material'
 import { tr } from '../../../i18n'
 import { chrome, gold, green, greenInk, ink, parchment, rule, TROPHY_TIERS } from '../../../theme'
@@ -14,7 +14,7 @@ const icons: Record<string, typeof Bolt> = {
     reaction: Reply, dice: Casino, discard: Undo, flurry: SportsMartialArts, stun: FlashOn, dragon: Whatshot,
     gravity: TrendingUp, skill: Build, initiative: Speed, medicine: LocalHospital, time: Timer, assurance: Verified, fortune: Stars, amp: AutoFixHigh,
     healing: Favorite, tempHp: Shield, mental: Psychology, vitality: WbSunny, void: Nightlight,
-    force: AutoAwesome, spirit: AutoAwesome, sonic: GraphicEq, acid: Science, fire: LocalFireDepartment, cold: AcUnit, bleed: WaterDrop, weaken: ArrowDownward, slow: DirectionsRun,
+    force: AutoAwesome, spirit: AutoAwesome, sonic: GraphicEq, acid: Science, fire: LocalFireDepartment, cold: AcUnit, bleed: WaterDrop, weaken: ArrowDownward, slow: DirectionsRun, offGuard: RemoveModerator,
 }
 
 export function StrikeSeal({ kind }: { kind: string }) {
@@ -115,3 +115,9 @@ export function StrikeEffect({ kind, title, hint, tooltip, active, onToggle, onA
         {content}
     </ButtonBase> : <Box sx={sx}>{content}</Box>
 }
+
+/** O alvo pode estar desprevenido só para quem ataca (flanco, Finta): cada um liga no próprio ataque. */
+export const OffGuardToggle = ({ active, onToggle, name }: { active: boolean; onToggle: () => void; /** Com mais de um alvo. */ name?: string }) =>
+    <StrikeEffect kind="offGuard" active={active} onToggle={onToggle}
+        title={(name ? `${name} · ` : '') + tr('Alvo desprevenido', 'Off-guard target')}
+        hint={tr('−2 na CA deste ataque. Não soma se ele já tem a condição.', '−2 AC against this attack. Doesn\'t stack if it already has the condition.')} />

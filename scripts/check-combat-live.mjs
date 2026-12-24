@@ -251,9 +251,10 @@ try {
         await post('gm', { action: 'combat-result', key: heal.id, targets: [{ id: 'pb', damage: 0, healed: 14 }, { id: 'zumbi', degree: 'fail', damage: 14 }] })
         expect('a mesa vê quem foi curado', (await seen(heal.id))?.public[heal.id][0], { name: 'Teste Bia', damage: 0, healed: 14 })
         expect('aplicada sai das pendências', (await pending()).some((r) => r.id === heal.id), false)
-        const shot = roll({ check: { d20: 10, mod: 7, total: 17, parts: [] }, damage: { total: 5, parts: [part(5)], crit: { total: 10, note: '' } } }, { ids: ['ogro'], covers: [2], types: ['piercing'] })
+        const shot = roll({ check: { d20: 10, mod: 7, total: 17, parts: [] }, damage: { total: 5, parts: [part(5)], crit: { total: 10, note: '' } } }, { ids: ['ogro'], covers: [2], offGuard: [true], types: ['piercing'] })
         await post('a', { action: 'roll-add', roll: shot })
         expect('cobertura chega ao mestre', (await pending()).find((r) => r.id === shot.id)?.targeting.covers, [2])
+        expect('desprevenido contra o ataque chega ao mestre', (await pending()).find((r) => r.id === shot.id)?.targeting.offGuard, [true])
 
         console.log('Resolvida no servidor, sem a tela do mestre')
         const row = () => must(db.from('encounters').select('state').eq('mesa', MESA).eq('map_key', mapId).single())

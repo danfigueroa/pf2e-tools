@@ -35,6 +35,8 @@ export interface MonsterCast {
     /** Áreas sobrepostas (Falling Stars): o mestre desliga, por alvo, as parcelas que não o atingem. */
     review?: true
     attack?: number
+    /** Marcado pelo mestre: o alvo está desprevenido contra este ataque. */
+    offGuard?: boolean
     /** Magia (e não habilidade): a CD é a de conjuração. */
     spell?: true
     save?: { key: Save; dc: number }
@@ -436,7 +438,8 @@ export function castProposal(combatId: string, by: string, cast: MonsterCast, id
         ...(cast.outcomes ? { after: cast.attack === undefined ? { save: cast.outcomes }
             : { hit: cast.outcomes.success, crit: cast.outcomes.critSuccess ?? cast.outcomes.success } } : {}),
         sub: [...cast.notes, tr('confira efeitos extras na ficha', 'check extra effects on the sheet')].join(' · '),
-        targeting: { combatId, ids, ...(split ? { types: cast.types } : { damageType: cast.type }), ...(cast.review ? { review: true as const } : {}), ...(cast.save ? { save: cast.save.key, dc: cast.save.dc } : {}), ...(cast.chain ? { chain: true as const } : {}) },
+        targeting: { combatId, ids, ...(split ? { types: cast.types } : { damageType: cast.type }), ...(cast.review ? { review: true as const } : {}), ...(cast.save ? { save: cast.save.key, dc: cast.save.dc } : {}), ...(cast.chain ? { chain: true as const } : {}),
+            ...(cast.attack !== undefined && cast.offGuard ? { offGuard: [true] } : {}) },
         ...(cast.attack !== undefined ? { check: { d20, mod: cast.attack, total: d20 + cast.attack, parts: [], mythic: false } } : {}),
         damage: {
             total, ...(cast.save ? { basic: true } : {}),

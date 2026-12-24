@@ -1262,8 +1262,12 @@ function mergePersistent(list, incoming) {
 // src/modules/initiative-tracker/resolution.ts
 init_define_import_meta_env();
 var degrees = ["critFail", "fail", "success", "critSuccess"];
-function armorClass(view, cover = 0) {
-  return view.combatant.ac + view.mods.total.ac + Math.max(view.shield?.acBonus ?? 0, cover);
+function offGuardPenalty(view) {
+  const worst = Math.min(0, ...(view.mods.parts?.ac ?? []).filter((p) => p.type === "circumstance").map((p) => p.value));
+  return Math.min(0, -2 - worst);
+}
+function armorClass(view, cover = 0, offGuard = false) {
+  return view.combatant.ac + view.mods.total.ac + (offGuard ? offGuardPenalty(view) : 0) + Math.max(view.shield?.acBonus ?? 0, cover);
 }
 function degreeOfSuccess(d20, total, dc) {
   if (![d20, total, dc].every(Number.isSafeInteger) || d20 < 1 || d20 > 20) return null;
@@ -1305,7 +1309,8 @@ function expandRays(roll) {
         combatId: targeting.combatId,
         ids: [targeting.shots[i]],
         ...types ? { types } : {},
-        ...targeting.covers?.[i] ? { covers: [targeting.covers[i]] } : {}
+        ...targeting.covers?.[i] ? { covers: [targeting.covers[i]] } : {},
+        ...targeting.offGuard?.[i] ? { offGuard: [true] } : {}
       }
     };
     const type = uniformType(one);
@@ -1657,7 +1662,7 @@ function attackDegree(roll, view, flat) {
   const dc = flatDc(view);
   if (!roll.check || !(view.combatant.ac > 0) || dc && flat === void 0) return void 0;
   if (dc && flat < dc) return "fail";
-  const degree = degreeOfSuccess(roll.check.d20, roll.check.total, armorClass(view, roll.targeting?.covers?.[0])) ?? void 0;
+  const degree = degreeOfSuccess(roll.check.d20, roll.check.total, armorClass(view, roll.targeting?.covers?.[0], roll.targeting?.offGuard?.[0])) ?? void 0;
   return degree === "critSuccess" && view.combatant.immunities?.some((i) => /critical hits?/i.test(i)) ? "success" : degree;
 }
 function autoResolve(roll, views, combatId, decisions = /* @__PURE__ */ new Map(), down = false, { flat, prior } = {}) {
@@ -4084,12 +4089,12 @@ function versusVerdict(roll, views, die, shielded) {
   const v = roll.versus;
   if (v.against === "grant") return null;
   const { against } = v;
-  const lines = v.ids.map((id) => {
+  const lines = v.ids.map((id, i) => {
     const view = views.get(id);
     const { name } = view.combatant;
     if (v.against === "ac") {
       const flat = die(`${roll.id}:${id}`);
-      const degree2 = shielded ? void 0 : attackDegree({ check: roll.check, targeting: { combatId: v.combatId, ids: [id] } }, view, flat);
+      const degree2 = shielded ? void 0 : attackDegree({ check: roll.check, targeting: { combatId: v.combatId, ids: [id], ...v.offGuard?.[i] ? { offGuard: [true] } : {} } }, view, flat);
       return { name, ...degree2 ? { degree: degree2, ...flatOf(view, flat) } : {} };
     }
     const bonus = defenseBonus(view, v.defense);

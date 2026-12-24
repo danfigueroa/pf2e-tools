@@ -4,6 +4,7 @@ import { Button, MenuItem, Stack, TextField, Typography } from '@mui/material'
 import { useState } from 'react'
 import GavelMark from '@mui/icons-material/Gavel'
 import { CombatChoice, CoverChoice } from '../../../components/CombatChoices'
+import { OffGuardToggle } from '../../character-viewer/components/StrikeEffect'
 import { FolioSelect } from '../../character-builder/components/ui'
 import { useTableRolls } from '../../../services/rolls'
 import { locale, tr } from '../../../i18n'
@@ -14,7 +15,7 @@ import { armorClass, coverSave, recentDamage, degreeOfSuccess, strikeDamage, typ
 import type { CombatantView } from '../types'
 
 type Mode = 'choose' | 'direct' | 'strike' | SaveKey
-type Check = { die?: string; bonus?: string; override?: Degree; cover?: Cover }
+type Check = { die?: string; bonus?: string; override?: Degree; cover?: Cover; offGuard?: boolean }
 const integer = (value: string) => /^[+-]?\d+$/.test(value) ? Number(value) : NaN
 
 function field(label: string, value: string, change: (v: string) => void, signed = false) {
@@ -31,7 +32,7 @@ export function useTargetChecks(targets: CombatantView[], setAmount: (v: string)
     const [checks, setChecks] = useState<Record<string, Check>>(() =>
         proposal?.check && targets.length === 1 ? {
             [targets[0].combatant.id]: { die: String(proposal.check.d20), bonus: String(proposal.check.mod),
-                cover: proposal.targeting?.covers?.[0] },
+                cover: proposal.targeting?.covers?.[0], offGuard: proposal.targeting?.offGuard?.[0] },
         } : {})
     const [dc, setDc] = useState(proposal?.targeting?.dc ? String(proposal.targeting.dc) : '')
     const [crit, setCrit] = useState(proposal?.damage?.crit ? String(proposal.damage.crit.total) : '')
@@ -58,6 +59,7 @@ export function useTargetChecks(targets: CombatantView[], setAmount: (v: string)
             !remote?.some(r => r.target_id === t.combatant.id)).map(({ combatant }) => [combatant.id, {
             bonus: checks[combatant.id]?.bonus,
             cover: checks[combatant.id]?.cover,
+            offGuard: checks[combatant.id]?.offGuard,
             die: String(1 + Math.floor(Math.random() * 20)),
         }])))
     }
@@ -131,7 +133,7 @@ export function useTargetChecks(targets: CombatantView[], setAmount: (v: string)
         const cover = request?.response ? 0 : check.cover ?? 0
         const shelter = attack ? 0 : coverSave(cover, mode)
         const total = die + integer(bonus) + shelter
-        const difficulty = attack ? armorClass(view, cover) : integer(dc)
+        const difficulty = attack ? armorClass(view, cover, check.offGuard) : integer(dc)
         const rolled = degreeOfSuccess(die, total, difficulty)
         // Evasion, Juggernaut, Resolve…: o grau depois das características do defensor (o mesmo do automático).
         const adjusted = rolled && !attack ? adjustSaveDegree(rolled, mode as SaveKey,
@@ -149,6 +151,7 @@ export function useTargetChecks(targets: CombatantView[], setAmount: (v: string)
                 ? <CoverChoice value={cover} onChange={cover => update({ cover })} />
                 : <CombatChoice<Cover> shield label={tr('Cobertura do alvo', 'Target\'s cover')} value={cover} onChange={cover => update({ cover })}
                     options={[[0, tr('Nenhuma', 'None')], [2, tr('Padrão +2', 'Standard +2')], [4, tr('Maior +4', 'Greater +4')]]} />)}
+            {attack && <OffGuardToggle active={!!check.offGuard} onToggle={() => update({ offGuard: !check.offGuard })} />}
             {request && !request.response && <Button variant="outlined"
                 disabled={taking || !Number.isFinite(integer(bonus)) || Math.abs(integer(bonus)) > 999}
                 onClick={async () => {

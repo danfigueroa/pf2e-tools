@@ -9,7 +9,7 @@ import { isOwnRoll, useIsPending, useTableRolls } from '../services/rolls'
 import { isSupabaseConfigured } from '../services/supabase'
 import { resultsFor, useCombatResults, type ResultDegree } from '../services/combatResults'
 import { basicSaveLine, critNoteParts, partFormula, rayCritTotal, rayTotal, rollSummaryText, type RolledPart, type RollRay, type TableRoll } from '../dice/tableRoll'
-import { adjustedSave, defenseName, favors, followUpText, isMiss, type FollowUp, verdictDamage, verdictText, type Verdict, type VerdictDegree } from '../dice/verdict'
+import { adjustedSave, defenseName, favors, followUpText, isMiss, type FollowUp, verdictDamage, verdictText, OFF_GUARD_NOTE, type Verdict, type VerdictDegree } from '../dice/verdict'
 import { locale, tr } from '../i18n'
 
 // Rolagens da mesa (as últimas, na sidebar), para todo mundo, em qualquer página — montado UMA vez no
@@ -113,6 +113,7 @@ const VerdictLines = ({ roll, verdict, only, check = roll.check }: { roll: Table
                         <Typography variant="body2" sx={{ fontWeight: 600 }}>
                             {verdictText(verdict, line, { ...roll, check })}
                         </Typography>
+                        {(roll.targeting?.offGuard ?? roll.versus?.offGuard)?.[i] && <Typography variant="caption" sx={{ display: 'block' }}>{OFF_GUARD_NOTE}</Typography>}
                         {adjustedSave(verdict, line) && <Typography variant="caption" sx={{ display: 'block' }}>{ADJUSTED}</Typography>}
                         {!!line.effects?.length && <Typography variant="body2" sx={{ color: gold.bright, fontWeight: 700 }}>
                             {line.effects.join(' · ')}

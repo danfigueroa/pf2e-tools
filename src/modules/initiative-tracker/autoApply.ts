@@ -107,7 +107,7 @@ export function attackDegree(roll: Pick<TableRoll, 'check' | 'targeting'>, view:
     const dc = flatDc(view)
     if (!roll.check || !(view.combatant.ac > 0) || (dc && flat === undefined)) return undefined
     if (dc && flat! < dc) return 'fail'
-    const degree = degreeOfSuccess(roll.check.d20, roll.check.total, armorClass(view, roll.targeting?.covers?.[0])) ?? undefined
+    const degree = degreeOfSuccess(roll.check.d20, roll.check.total, armorClass(view, roll.targeting?.covers?.[0], roll.targeting?.offGuard?.[0])) ?? undefined
     return degree === 'critSuccess' && view.combatant.immunities?.some((i) => /critical hits?/i.test(i)) ? 'success' : degree
 }
 

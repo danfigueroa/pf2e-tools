@@ -131,6 +131,8 @@ Criaturas da AON que entram com o personagem — **não** são os `pets`/`famili
 - Cura (`targeting.heal`) se resolve sozinha por `autoResolveHeal`: cura os vivos, fere o morto-vivo com Fortitude básica e não afeta construto. Quem estava a 0 PV acorda com Ferido +1 (campo `conditions` na mesma transação). `HealTargetsDialog` fica para o modo manual e as sobras.
 - `targeting.review` só trava depois de saber que acertou: erro se resolve sozinho.
 - Cobertura entra por `armorClass(view, cover)` e `coverSave`: é bônus de circunstância e não soma com o do escudo.
+- "Alvo desprevenido" (`targeting.offGuard`, `versus.offGuard`) vale só para aquele ataque: quem ataca marca, no `OffGuardToggle` da ficha ou da
+  ficha do monstro. Não grave a condição no alvo a partir dele, porque valeria para a mesa toda. O −2 não soma com a condição já marcada (`armorClass`).
 - O automático espera `REROLL_MS` depois da última salvaguarda de jogador e `REROLLED_MS` depois de uma rerrolagem: aplicada, a salvaguarda não se rerrola mais e o cartão sai da ficha.
 - Ao planejar mudança num PC cuja fatia nunca foi gravada, mande `restore` com o valor equivalente: sem ele o desfazer não tem para onde voltar.
 - Confirme dano com rolagem por `applyReviewed` (chave = id da proposta): ele planeja com `planDamage` e grava pelo banco (`applyCombatChanges`). A chave impede aplicar duas vezes entre aparelhos; o cache `reviewedRolls` só organiza a lista.

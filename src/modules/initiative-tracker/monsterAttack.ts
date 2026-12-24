@@ -11,7 +11,7 @@ import type { MonsterCast } from './monsterCast'
 import type { PoisonDef } from './poisonPlan'
 import { OUTCOME_LABELS } from './damage'
 import { HP_COLOR } from '../../theme'
-import { defenseName, type Defense, type Verdict, type VerdictLine } from '../../dice/verdict'
+import { defenseName, OFF_GUARD_NOTE, type Defense, type Verdict, type VerdictLine } from '../../dice/verdict'
 import { doublePersistent, type AbilityStrike, type Outcome, type Outcomes } from './monsterOutcomes'
 
 /** `why`: por que a rolagem parou na revisão do mestre. */
@@ -37,6 +37,8 @@ export interface MonsterEffect {
     outcomes?: Outcomes
     /** Ataque mágico sem dano (Tangle Vine): o d20 contra a CA no lugar da salvaguarda. */
     attack?: number
+    /** Marcado pelo mestre: o alvo está desprevenido contra este ataque. */
+    offGuard?: boolean
     /** Teste de perícia contra a CD do alvo (Grapple, Demoralize), no lugar da salvaguarda. */
     check?: MonsterCheck & { defense: Defense; /** O que o grau faz em quem rolou. */ self?: Partial<Record<Degree, Outcome>> }
     /** Sem rolagem: já é sucesso (Drink Blood em vítima indefesa ou voluntária). */
@@ -69,7 +71,7 @@ export interface MonsterActions {
     /** `foe`: do lado oposto ao deste monstro. */
     targets: { id: string; name: string; token?: string; fit?: import('../battle-map/tokenFit').TokenFit; foe: boolean; /** O próprio monstro: só para magia benéfica. */ self?: true;
         /** Contido, paralisado ou inconsciente: Drink Blood nem rola. */ helpless?: boolean }[]
-    attack: (target: string, strike: ScaledStrike, map: number, cover: Cover, extra?: StrikeExtra, follow?: StrikeFollow[], guide?: GuideMode) => void
+    attack: (target: string, strike: ScaledStrike, map: number, foe: { cover: Cover; offGuard: boolean }, extra?: StrikeExtra, follow?: StrikeFollow[], guide?: GuideMode) => void
     cast: (targets: string[], cast: MonsterCast, guide?: GuideMode) => void
     /** Sem alvos (ou sem salvaguarda), a mesa só lê que o monstro usou. */
     effect: (targets: string[], effect: MonsterEffect, guide?: GuideMode) => void
@@ -165,7 +167,7 @@ export function strikeModifiers(strike: Pick<ScaledStrike, 'category' | 'traits'
 
 /** Rola o golpe: d20, dano e crítico. Quem publica e aplica é a Iniciativa. */
 export function monsterAttack(combatId: string, by: string, target: string, strike: ScaledStrike, map = 0,
-    { mods, cover = 0, extra }: { mods?: Pick<ConditionModifiers, 'total'>; cover?: Cover; extra?: StrikeExtra } = {}): DamageProposal | null {
+    { mods, cover = 0, offGuard, extra }: { mods?: Pick<ConditionModifiers, 'total'>; cover?: Cover; offGuard?: boolean; extra?: StrikeExtra } = {}): DamageProposal | null {
     if (!rollableStrike(strike)) return null
     const riders = strikeRiders(strike.damage?.riders)
     const list = [{ formula: strike.damageFormula!, type: strike.damage!.type as DamageType }, ...riders.parts,
@@ -196,7 +198,7 @@ export function monsterAttack(combatId: string, by: string, target: string, stri
             map ? tr(`${map + 1}º ataque (${mapPenalty(strike, map)})`, `${map === 1 ? '2nd' : '3rd'} attack (${mapPenalty(strike, map)})`) : null,
             riders.notes.length ? tr('à parte: ', 'separately: ') + riders.notes.join(', ') : null,
         ].filter(Boolean).join(' · '),
-        targeting: { combatId, ids: [target], ...(cover ? { covers: [cover] } : {}), ...(mixed ? { types: list.map(p => p.type) } : { damageType: list[0].type }) },
+        targeting: { combatId, ids: [target], ...(cover ? { covers: [cover] } : {}), ...(offGuard ? { offGuard: [true] } : {}), ...(mixed ? { types: list.map(p => p.type) } : { damageType: list[0].type }) },
         check: { d20, mod: bonus, total: d20 + bonus, parts: [], mythic: false },
         damage: {
             total, ...(crit !== null ? { crit: { total: crit, note: '' } } : {}),
@@ -252,7 +254,7 @@ export function monsterFeedRoll(proposal: DamageProposal, lines: readonly Monste
     return {
         id: proposal.id, at: Date.now(), by: proposal.by.slice(0, 40), color: HP_COLOR, title: proposal.title.slice(0, 60),
         ...(save ? { sub: tr('salvaguarda básica: ', 'basic save: ') + SAVE_NAME[save] } : {}),
-        ...(proposal.note ? { note: proposal.note } : {}), ...(proposal.twiceFrom ? { twiceFrom: proposal.twiceFrom } : {}),
+        ...(proposal.note || proposal.targeting?.offGuard ? { note: [proposal.note, proposal.targeting?.offGuard && OFF_GUARD_NOTE].filter(Boolean).join(' · ') } : {}), ...(proposal.twiceFrom ? { twiceFrom: proposal.twiceFrom } : {}),
         verdict: verdictOf(save ? 'save' : 'attack', lines, save, save && proposal.targeting?.dc),
         ...(proposal.check ? { check: proposal.check } : {}),
         // No feed, o rótulo é a fórmula e o tipo: os dados já aparecem como dados (o memorial é da prévia do mestre).
@@ -275,6 +277,7 @@ export function monsterEffectRoll(by: string, effect: MonsterEffect, lines: read
         use: { text: save && lines.length ? tr(`Salvaguarda: ${SAVE_NAME[save.key]}`, `Save: ${SAVE_NAME[save.key]}`)
             : lines.length ? `→ ${lines.map(l => l.name).join(', ')}`.slice(0, 120) : tr('usou', 'used'), ...(desc ? { desc } : {}) },
         ...(skill ? { sub: [skill.stat, defenseName(skill.defense), skill.sub].filter(Boolean).join(' · ').slice(0, 120) } : {}),
+        ...(check && effect.offGuard && !skill ? { note: OFF_GUARD_NOTE } : {}),
         ...(check ? { check, verdict: skill ? verdictOf('check', lines, skill.defense) : verdictOf('attack', lines) } : {}),
         ...(save && lines.length ? { verdict: verdictOf('save', lines, save.key, save.dc) } : {}),
         ...(effect.sure && !effect.feed && lines.length ? { verdict: verdictOf('effect', lines.map(({ name, effects }) => ({ name, effects }))) } : {}),
