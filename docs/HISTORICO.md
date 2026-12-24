@@ -1,5 +1,12 @@
 # Histórico
 
+## Contas · Proteção contra robôs no login
+
+- Sem mudança de código: o Turnstile está ligado em produção (Site Key na Vercel, proteção no Supabase). Entrar, criar conta por convite
+  e pedir senha nova exigem a verificação, quase sempre invisível.
+- Se o login falhar para todos, desligue *Enable Captcha protection* no Supabase: volta na hora.
+- Limite: os roteiros que fazem login direto no Supabase passam a ser recusados até ganharem outro caminho.
+
 ## Banco · Cópia de segurança diária
 
 - `a2ada833`: a cópia passa de semanal a diária, guardada por 30 dias, e inclui as imagens enviadas pelas mesas.

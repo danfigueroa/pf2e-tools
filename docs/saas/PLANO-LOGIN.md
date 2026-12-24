@@ -86,14 +86,16 @@ Marque aqui o que for concluído. O passo a passo de cada item está na seção 
 - [x] E-mails com a marca, iguais no Supabase e no Resend (`scripts/build-mail-templates.mjs`).
 - [x] Resend: conta e domínio de envio `mail.danielfigueroa.dev` verificado (DNS na Hostinger, com DMARC em observação).
 - [x] Chave do Resend só de envio, na Vercel e no `.env`. Confira com `check-mail.mjs`.
-- [x] Ligar "Adicionar e-mail" (`RESEND_API_KEY`, `MAIL_FROM`, `APP_ORIGIN`). Falta testar com uma conta de verdade, do aviso ao link.
+- [x] Ligar "Adicionar e-mail" (`RESEND_API_KEY`, `MAIL_FROM`, `APP_ORIGIN`). Falta testar o aviso da Início com uma conta sem e-mail.
 - [ ] Pedir às contas antigas que adicionem um e-mail: 10 das 11 não têm como recuperar a senha sozinhas.
-- [x] Ligar "Esqueci a senha": SMTP, modelos, Site URL e senha mínima 8 no Supabase; depois `VITE_ACCOUNT_EMAIL=1`. A entrega foi testada pelo Supabase.
+- [x] Ligar "Esqueci a senha": SMTP, modelos, Site URL e senha mínima 8 no Supabase; depois `VITE_ACCOUNT_EMAIL=1`. Testado de ponta a ponta com uma conta real.
 
 **Para abrir ao público**
 
 - [ ] Google: cliente OAuth, provedor no Supabase, `VITE_GOOGLE_LOGIN=1`. Testar a ida e volta.
-- [ ] CAPTCHA: `VITE_TURNSTILE_SITE_KEY` publicada **antes** de ligar a opção no Supabase; invertido, ninguém entra.
+- [x] CAPTCHA: widget `Dice Lair` do Turnstile (*Managed*), Site Key na Vercel e proteção ligada no Supabase. Login real conferido.
+- [ ] Dar outro caminho de login aos roteiros `check-auth`, `check-account`, `check-account-ui` e `check-combat-live`: com o CAPTCHA, o Supabase
+  recusa o login direto deles. Não desligue a proteção em produção para rodá-los sem avisar o usuário.
 - [ ] `VITE_SUPPORT_EMAIL` e revisão jurídica de `src/pages/LegalPage.tsx`, que é um rascunho.
 - [ ] Plano de e-mail compatível com a divulgação: o Resend gratuito manda 100 por dia, o que serve para o piloto.
 - [ ] Corte: reabrir o cadastro no Supabase, `SAAS_ENABLED=1` e `VITE_SAAS_ENABLED=1`, seguindo `IMPLANTACAO.md`.
