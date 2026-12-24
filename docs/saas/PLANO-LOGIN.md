@@ -66,9 +66,10 @@ São contas de usuário e senha com um e-mail fictício (`<usuário>@covil.local
 | --- | --- |
 | `node --env-file=.env scripts/check-account.mjs` | API contra o Auth real: cadastro, links, senhas, e-mail da conta antiga, limite, termos, exclusão. Compara um retrato das contas existentes antes e depois |
 | `node --env-file=.env scripts/check-account-ui.mjs` | As telas a 320 px no Brave, nos dois modos, com a chave de teste do Turnstile |
+| `node --env-file=.env scripts/check-mail.mjs --domain <remetente>` | O que falta configurar: DNS, Resend, Supabase Auth e modelos. Só leitura; com `--send`, manda um e-mail à caixa de teste do Resend |
 | `node --env-file=.env scripts/check-migrations.mjs --saas` | Funções e grants em `ROLLBACK` |
 
-Os três usam contas de teste e as apagam. Nenhum manda e-mail. O Supabase aceita 30 logins por 5 minutos por IP: rodar
+O de API e o de telas usam contas de teste e as apagam. Sem `--send`, nenhum manda e-mail. O Supabase aceita 30 logins por 5 minutos por IP: rodar
 estes roteiros junto com o `check-auth` pode estourar o limite e reprovar logins que estão certos.
 
 ## Pendências
@@ -82,7 +83,8 @@ Marque aqui o que for concluído. O passo a passo de cada item está na seção 
 
 **Antes de abrir**
 
-- [ ] Resend: conta, domínio de envio verificado e chave.
+- [x] E-mails com a marca, iguais no Supabase e no Resend (`scripts/build-mail-templates.mjs`).
+- [ ] Resend: conta, domínio de envio verificado e chave. O DNS do domínio fica na Hostinger. Confira com `check-mail.mjs`.
 - [ ] Ligar "Adicionar e-mail" (`RESEND_API_KEY`, `MAIL_FROM`, `APP_ORIGIN`) e testar a entrega real.
 - [ ] Pedir às contas antigas que adicionem um e-mail: 10 das 11 não têm como recuperar a senha sozinhas.
 - [ ] Ligar "Esqueci a senha": SMTP, modelos, Site URL e senha mínima 8 no Supabase; depois `VITE_ACCOUNT_EMAIL=1`. Testar a entrega real.
