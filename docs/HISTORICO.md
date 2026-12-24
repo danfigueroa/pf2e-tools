@@ -1,5 +1,16 @@
 # Histórico
 
+## Criador e Ficha · Venenos, filtros de itens e busca
+
+- `0af365ad`: item gravado só pelo nome na importação (Fearweed, Toxic Effluence) aparecia como caseiro, sem nível, preço nem contador. Com nome
+  idêntico e único no catálogo, vira o oficial na compilação; o rascunho não muda e as fichas publicadas seguem iguais.
+- `dde6b62a`: veneno sem dose ou de outra exposição sumia do golpe. Agora aparece desligado, com o motivo.
+- `a835176a`: `SearchField` único para as buscas do Criador e das Estatísticas; a barra inteira foca ao clicar, com borda, halo e cursor visíveis.
+  Wiki e busca de páginas ganharam a mesma indicação.
+- `fd547da4`: catálogo de itens com ordem nos dois sentidos (nível, nome, preço, Volume, raridade), vários valores por filtro, faixa de preço, livro,
+  Volume, traço a excluir, "Cabe no dinheiro", dado da arma e exposição do veneno. Os filtros ficam ao lado da lista. Marcar um valor não apaga
+  mais os outros do grupo. Mochila e runas também se ordenam.
+
 ## Combate · Veneno com tempo de início
 
 - `dae94801`: quem falhava contra um veneno com início (Fearweed, 1 minuto) não ficava com nada anotado. Agora a aflição entra no alvo sem
