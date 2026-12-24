@@ -1,5 +1,14 @@
 # Histórico
 
+## Contas · E-mails com a marca, pelo Resend
+
+- `9d324b3f`: confirmação, recuperação e troca de e-mail saem com a marca do Dice Lair, nos dois idiomas. Os modelos do Supabase
+  são gerados por `scripts/build-mail-templates.mjs`, com a mesma moldura do servidor.
+- `cda72981`: `scripts/check-mail.mjs` diz o que falta configurar (variáveis, DNS, cadastro no Supabase) e testa o envio.
+- `448ec58a`: o domínio `mail.danielfigueroa.dev` está verificado no Resend, com o DNS na Hostinger. O cadastro direto no
+  Supabase está fechado até a abertura pública.
+- Pendente: "Esqueci a senha" depende do SMTP e dos modelos no painel do Supabase (`docs/saas/IMPLANTACAO.md`).
+
 ## Mesas · Qualquer conta cria a sua
 
 - `8c0dd64c`, `ec8733ad`, `17f75593`, `89fee5dd`: quem joga numa mesa pode criar outra, ser o GM dela e convidar qualquer pessoa, inclusive o GM da
@@ -12,7 +21,7 @@
 
 - `83e6a3d3`, `d2b57b96`, `d558ea6c`: a ficha publicada por engano sai da lista da mesa e o personagem volta a rascunho no Criador. Pode retirar
   o dono ou o GM. A versão retirada fica no histórico, e PV e recursos voltam se a ficha for publicada de novo.
-- Precisa da migration `20261224021800` no banco antes do deploy.
+- A migration `20261224021800` já está no banco.
 - Limite: ficha sem personagem no Criador não pode ser retirada, porque não haveria rascunho para onde voltar.
 
 ## Mesa · CD da salvaguarda pedida pelo monstro
