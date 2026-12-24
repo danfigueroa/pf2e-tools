@@ -1,6 +1,6 @@
-import { Box, Button, Card, CardContent, Chip, Stack, Tooltip, Typography } from '@mui/material'
-import { Psychology as PsycheIcon } from '@mui/icons-material'
-import { PSYCHE_COLOR, onSolid } from '../../../theme'
+import { Button, Chip, Stack, Tooltip, Typography } from '@mui/material'
+import { ResourceCard } from './ResourceCard'
+import { EMBLEM_ENAMEL, PSYCHE_COLOR, onSolid } from '../../../theme'
 import type { PsycheApi } from './usePsyche'
 import { tr } from '../../../i18n'
 
@@ -22,21 +22,12 @@ export const PsycheBar = ({ psyche }: Props) => {
     const phase = stored.phase
 
     return (
-        <Card sx={{ mb: 3, borderColor: phase === 'unleashed' ? PSYCHE_COLOR + '99' : undefined, borderWidth: phase === 'unleashed' ? 2 : undefined }}>
-            <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
-                <Stack direction="row" alignItems="center" spacing={1} sx={{ flexWrap: 'wrap', gap: 1 }}>
-                    <PsycheIcon sx={{ color: PSYCHE_COLOR }} />
-                    <Typography variant="h6" sx={{ fontWeight: 700, fontSize: '1rem' }}>
-                        Unleash Psyche
-                    </Typography>
-                    {phase === 'unleashed' && (
-                        <Chip label={tr('Psique liberada', 'Psyche unleashed')} size="small" sx={{ ...chipSx, bgcolor: PSYCHE_COLOR, color: onSolid }} />
-                    )}
-                    {phase === 'strain' && (
-                        <Chip label={tr("Esgotada · Estupefato 1", 'Exhausted · Stupefied 1')} size="small" variant="outlined" sx={chipSx} />
-                    )}
-
-                    <Box sx={{ ml: 'auto' }}>
+        <ResourceCard mark="mind" enamel={EMBLEM_ENAMEL.psyche} title="Unleash Psyche"
+            accent={phase === 'unleashed' ? PSYCHE_COLOR + '99' : undefined}
+            status={phase === 'unleashed'
+                ? <Chip label={tr('Psique liberada', 'Psyche unleashed')} size="small" sx={{ ...chipSx, bgcolor: PSYCHE_COLOR, color: onSolid }} />
+                : phase === 'strain' && <Chip label={tr("Esgotada · Estupefato 1", 'Exhausted · Stupefied 1')} size="small" variant="outlined" sx={chipSx} />}
+            aside={<>
                         {phase === 'idle' && (
                             <Button
                                 size="small"
@@ -59,11 +50,10 @@ export const PsycheBar = ({ psyche }: Props) => {
                                     {tr('Recuperada', 'Recovered')}</Button>
                             </Tooltip>
                         )}
-                    </Box>
-                </Stack>
-
+            </>}
+        >
                 {phase === 'unleashed' && (
-                    <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 0.75, mt: 1 }}>
+                    <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 0.75, mb: 0.75 }}>
                         <Tooltip title={tr("Bônus de status no dano de magia da conjuração de Psíquico (truques inclusos, pelo rank em que são elevados). Só magia sem duração; entra no dano inicial, não no persistente.", 'Status bonus to spell damage from Psychic spellcasting (cantrips included, at the rank they\'re heightened to). Only spells without a duration; it goes into the initial damage, not the persistent damage.')}>
                             <Chip
                                 label={tr("+2 × rank no dano das magias", '+2 × rank to spell damage')}
@@ -75,12 +65,11 @@ export const PsycheBar = ({ psyche }: Props) => {
                     </Stack>
                 )}
 
-                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.75 }}>
+                <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
                     {phase === 'idle' && tr('Dura 2 rodadas e não se desliga. Depois vem a ressaca: Estupefato 1 por 2 rodadas, sem liberar de novo.', 'Lasts 2 rounds and can\'t be turned off. Then comes the aftermath: stupefied 1 for 2 rounds, no unleashing again.')}
                     {phase === 'unleashed' && tr('Ao acabar (2 rodadas ou inconsciente), você fica Estupefato 1 por 2 rodadas e não pode liberar de novo.', 'When it ends (2 rounds or unconscious), you are stupefied 1 for 2 rounds and can\'t unleash again.')}
                     {phase === 'strain' && tr('Não é possível liberar a psique de novo até se recuperar.', 'You can\'t unleash your psyche again until you recover.')}
                 </Typography>
-            </CardContent>
-        </Card>
+        </ResourceCard>
     )
 }

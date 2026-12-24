@@ -1,6 +1,6 @@
-import { Button, Card, CardContent, Chip, Stack, Typography } from '@mui/material'
-import { SelfImprovement as MonkIcon } from '@mui/icons-material'
-import { MONK_COLOR, onSolid } from '../../../theme'
+import { Button, Chip, Stack, Typography } from '@mui/material'
+import { ResourceCard } from './ResourceCard'
+import { EMBLEM_ENAMEL, MONK_COLOR, onSolid } from '../../../theme'
 import type { BuildInfo } from '../../../pathbuilder/types'
 import { actionsKeyFor, legacyCharKey, slotsKeyFor, usesKeyFor } from '../charId'
 import type { ConditionModifiers } from '../conditions'
@@ -34,16 +34,13 @@ export const MonkBar = ({ build, mods }: Props) => {
     const armored = (build.armor ?? []).some((a) => a.worn && a.prof !== 'shield')
 
     return (
-        <Card sx={{ mb: 3, borderColor: stanceOn ? MONK_COLOR + '99' : undefined, borderWidth: stanceOn ? 2 : undefined }}>
-            <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
+        <ResourceCard mark="will" enamel={EMBLEM_ENAMEL.monk} title={tr('Monge', 'Monk')}
+            accent={stanceOn ? MONK_COLOR + '99' : undefined}
+            status={<Chip label={tr(`Foco ${focusLeft}/${slots.focusMax}`, `Focus ${focusLeft}/${slots.focusMax}`)} size="small" variant="outlined" sx={chipSx} />}
+        >
                 <Stack spacing={1.25}>
-                    <Stack direction="row" alignItems="center" spacing={1}>
-                        <MonkIcon sx={{ color: MONK_COLOR }} />
-                        <Typography variant="h6" sx={{ fontWeight: 700, fontSize: '1rem' }}>{tr('Monge', 'Monk')}</Typography>
-                        <Chip label={tr(`Foco ${focusLeft}/${slots.focusMax}`, `Focus ${focusLeft}/${slots.focusMax}`)} size="small" variant="outlined" sx={chipSx} />
-                    </Stack>
 
-                    <FeatureRow title="Monastic Archer Stance">
+                    <FeatureRow title="Monastic Archer Stance" accent={stanceOn ? MONK_COLOR + '99' : undefined}>
                         {stanceOn ? (
                             <>
                                 <Chip label={tr("Em postura · só Golpes de arco", 'In stance · bow Strikes only')} size="small" sx={{ ...chipSx, bgcolor: MONK_COLOR, color: onSolid }} />
@@ -71,7 +68,6 @@ export const MonkBar = ({ build, mods }: Props) => {
                         ].filter(Boolean).join(' · ')}
                         {' '}{tr('ficam no diálogo do Golpe, na aba Combate.', 'live in the Strike dialog, on the Combat tab.')}</Typography>
                 </Stack>
-            </CardContent>
-        </Card>
+        </ResourceCard>
     )
 }

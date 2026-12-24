@@ -1,14 +1,11 @@
 import {
     Button,
-    Card,
-    CardContent,
     Chip,
-    Stack,
     Tooltip,
     Typography,
 } from '@mui/material'
-import { Adjust as RangerIcon } from '@mui/icons-material'
-import { RANGER_COLOR, onSolid } from '../../../theme'
+import { FeatureGrid, ResourceCard } from './ResourceCard'
+import { EMBLEM_ENAMEL, RANGER_COLOR, onSolid } from '../../../theme'
 import type { BuildInfo } from '../../../pathbuilder/types'
 import { actionsKeyFor, legacyCharKey, slotsKeyFor } from '../charId'
 import type { ConditionModifiers } from '../conditions'
@@ -46,16 +43,12 @@ export const RangerBar = ({ build, ranger, mods }: Props) => {
     }
 
     return (
-        <Card sx={{ mb: 3, borderColor: stored.prey || stored.gravity ? RANGER_COLOR + '99' : undefined, borderWidth: stored.prey || stored.gravity ? 2 : undefined }}>
-            <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
-                <Stack spacing={1.25}>
-                    <Stack direction="row" alignItems="center" spacing={1}>
-                        <RangerIcon sx={{ color: RANGER_COLOR }} />
-                        <Typography variant="h6" sx={{ fontWeight: 700, fontSize: '1rem' }}>{tr('Patrulheiro', 'Ranger')}</Typography>
-                    </Stack>
+        <ResourceCard mark="mark" enamel={EMBLEM_ENAMEL.ranger} title={tr('Patrulheiro', 'Ranger')}
+            accent={stored.prey || stored.gravity ? RANGER_COLOR + '99' : undefined}>
+                <FeatureGrid>
 
                     {hasHuntPrey(build) && (
-                        <FeatureRow title="Hunt Prey">
+                        <FeatureRow title="Hunt Prey" accent={stored.prey ? RANGER_COLOR + '99' : undefined}>
                             {stored.prey ? (
                                 <>
                                     <Chip label={tr('Presa marcada', 'Prey marked')} size="small" sx={{ ...chipSx, bgcolor: RANGER_COLOR, color: onSolid }} />
@@ -80,7 +73,7 @@ export const RangerBar = ({ build, ranger, mods }: Props) => {
                     )}
 
                     {hasGravityWeapon(build) && (
-                        <FeatureRow title="Gravity Weapon">
+                        <FeatureRow title="Gravity Weapon" accent={stored.gravity ? RANGER_COLOR + '99' : undefined}>
                             {stored.gravity ? (
                                 <>
                                     <Chip label={tr("Ativa · 1 minuto", 'Active · 1 minute')} size="small" sx={{ ...chipSx, bgcolor: RANGER_COLOR, color: onSolid }} />
@@ -107,8 +100,7 @@ export const RangerBar = ({ build, ranger, mods }: Props) => {
                             )}
                         </FeatureRow>
                     )}
-                </Stack>
-            </CardContent>
-        </Card>
+                </FeatureGrid>
+        </ResourceCard>
     )
 }

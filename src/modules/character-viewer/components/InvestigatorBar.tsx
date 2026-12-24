@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Button, Card, CardContent, Chip, MenuItem, Select, Stack, TextField, Typography } from '@mui/material'
-import { Search as InvestigatorIcon } from '@mui/icons-material'
-import { INVESTIGATOR_COLOR, onSolid } from '../../../theme'
+import { Button, Chip, MenuItem, Select, Stack, TextField, Typography } from '@mui/material'
+import { ResourceCard } from './ResourceCard'
+import { EMBLEM_ENAMEL, INVESTIGATOR_COLOR, onSolid } from '../../../theme'
 import type { BuildInfo } from '../../../pathbuilder/types'
 import { actionsKeyFor, charSlug } from '../charId'
 import { clearStratagem, useStratagemPending } from '../stratagemPending'
@@ -9,6 +9,7 @@ import type { ConditionModifiers } from '../conditions'
 import {
     MAX_LEADS, clock, cooldownLeft, hasClueIn, hasDetectivesReadiness, hasExpeditiousInspection, hasPursueALead, investigationBonus, isDropped,
 } from '../investigator'
+import type { EmblemMark } from './SheetEmblem'
 import { FeatureRow } from './FeatureRow'
 import type { InvestigatorApi } from './useInvestigator'
 import { useActions } from './useActions'
@@ -34,6 +35,8 @@ function useNow(running: boolean): number {
     }, [running])
     return now
 }
+
+const LEAD_MARK: [EmblemMark, string] = ['lens', EMBLEM_ENAMEL.investigator]
 
 /**
  * As investigações do Investigador. Fora das abas, porque o +1 vale em qualquer teste e o Clue In
@@ -87,18 +90,13 @@ export const InvestigatorBar = ({ build, investigator, mods }: Props) => {
     }
 
     return (
-        <Card sx={{ mb: 3, borderColor: stored.leads.length ? INVESTIGATOR_COLOR + '99' : undefined, borderWidth: stored.leads.length ? 2 : undefined }}>
-            <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
+        <ResourceCard mark="lens" enamel={EMBLEM_ENAMEL.investigator} title={tr('Investigações', 'Investigations')}
+            note={<>{stored.leads.length}/{MAX_LEADS} {tr('· +1 de circunstância nos testes que levam à resposta', '· +1 circumstance bonus to checks that lead to the answer')}</>}
+            accent={stored.leads.length ? INVESTIGATOR_COLOR + '99' : undefined}>
                 <Stack spacing={1.25}>
-                    <Stack direction="row" alignItems="center" spacing={1}>
-                        <InvestigatorIcon sx={{ color: INVESTIGATOR_COLOR }} />
-                        <Typography variant="h6" sx={{ fontWeight: 700, fontSize: '1rem' }}>{tr('Investigações', 'Investigations')}</Typography>
-                        <Typography variant="caption" color="text.secondary">
-                            {stored.leads.length}/{MAX_LEADS} {tr('· +1 de circunstância nos testes que levam à resposta', '· +1 circumstance bonus to checks that lead to the answer')}</Typography>
-                    </Stack>
 
                     {stratagem && (
-                        <FeatureRow title={tr(`Estratagema: d20 ${stratagem.d20}`, `Stratagem: d20 ${stratagem.d20}`)}>
+                        <FeatureRow title={tr(`Estratagema: d20 ${stratagem.d20}`, `Stratagem: d20 ${stratagem.d20}`)} mark={LEAD_MARK}>
                             <Typography variant="caption" color="text.secondary">
                                 {tr('Vale no primeiro Golpe na criatura, até o seu próximo turno (abra o Golpe).', 'Applies to the first Strike against the creature, until your next turn (open the Strike).')}</Typography>
                             <Button size="small" color="inherit" onClick={() => clearStratagem(slug)} sx={{ ml: 'auto' }}>{tr('Descartar', 'Discard')}</Button>
@@ -112,7 +110,7 @@ export const InvestigatorBar = ({ build, investigator, mods }: Props) => {
                                     {tr('Nenhuma investigação aberta. O Pursue a Lead leva 1 minuto; se o mestre confirmar um mistério maior, abra uma aqui.', 'No open investigation. Pursue a Lead takes 1 minute; if the GM confirms a bigger mystery, open one here.')}</Typography>
                             )}
                             {stored.leads.map((l) => (
-                                <FeatureRow key={l.id} title={l.name}>
+                                <FeatureRow key={l.id} title={l.name} mark={LEAD_MARK} accent={INVESTIGATOR_COLOR + '99'}>
                                     <Chip label={tr(`ativa · +${investigationBonus(build)}`, `active · +${investigationBonus(build)}`)} size="small" sx={{ ...chipSx, bgcolor: INVESTIGATOR_COLOR, color: onSolid }} />
                                     <Button size="small" variant="outlined" onClick={() => investigator.close(l.id)} sx={{ ml: 'auto' }}>{tr('Resolvida', 'Resolved')}</Button>
                                     <Button size="small" color="inherit" onClick={() => investigator.abandon(l.id)} title={tr("Sai da lista e não volta até a próxima preparação diária", 'It leaves the list and doesn\'t come back until the next daily preparations')}>
@@ -190,7 +188,6 @@ export const InvestigatorBar = ({ build, investigator, mods }: Props) => {
                         </Stack>
                     )}
                 </Stack>
-            </CardContent>
-        </Card>
+        </ResourceCard>
     )
 }

@@ -3,20 +3,16 @@ import { useState } from 'react'
 import {
     Box,
     Button,
-    Card,
-    CardContent,
     Chip,
     DialogActions,
     DialogContent,
     DialogContentText,
     MenuItem,
-    Select,
-    Stack,
     Tooltip,
     Typography,
 } from '@mui/material'
-import { AutoFixHigh as MagusIcon } from '@mui/icons-material'
-import { MAGUS_COLOR, onSolid } from '../../../theme'
+import { AutoAwesome as DamageIcon } from '@mui/icons-material'
+import { EMBLEM_ENAMEL, MAGUS_COLOR, onSolid } from '../../../theme'
 import type { BuildInfo } from '../../../pathbuilder/types'
 import type { RollRequest } from './RollDialog'
 import { characterMaxHp } from '../helpers'
@@ -30,6 +26,9 @@ import { translateDamageType } from '../../transformation-statblock/i18n'
 import { useHpTracker } from './useHpTracker'
 import { RollFrame, RollTitle } from './RollFrame'
 import { FeatureRow } from './FeatureRow'
+import { FeatureGrid, ResourceCard } from './ResourceCard'
+import { FolioSelect } from '../../character-builder/components/ui'
+import { useSheetReadOnly } from '../sheetAccess'
 import { MythicFeatsRows } from './MythicFeatsRows'
 import type { ConditionsApi } from './useConditions'
 import type { MagusApi } from './useMagus'
@@ -58,6 +57,7 @@ const chipSx = { height: 24, fontSize: '0.75rem', fontWeight: 600 }
  */
 export const MagusBar = ({ build, magus, mythicPoints, conditions, onRoll }: Props) => {
     const who = useRollerIdentity(build)
+    const readOnly = useSheetReadOnly()
     const { stored, effect } = magus
     const hp = useHpTracker(hpKeyFor(build), characterMaxHp(build, conditions.mods.hpMaxDelta), legacyCharKey(build))
     const actions = useActions(actionsKeyFor(build), conditions.mods)
@@ -93,63 +93,58 @@ export const MagusBar = ({ build, magus, mythicPoints, conditions, onRoll }: Pro
         magus.markSummoned()
     }
 
-    return (
-        <Card sx={{ mb: 1.5, borderRadius: 3, borderColor: effect ? MAGUS_COLOR + '99' : undefined, borderWidth: effect ? 2 : undefined }}>
-            <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
-                <Stack useFlexGap sx={{ display: 'grid', gap: 1.25, gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%, 360px),1fr))',
-                    '& > :first-child, & > :nth-child(2):last-child': { gridColumn: '1 / -1' } }}>
-                    <Stack direction="row" alignItems="center" spacing={1}>
-                        <MagusIcon sx={{ color: MAGUS_COLOR }} />
-                        <Typography variant="h6" sx={{ fontWeight: 700, fontSize: '1rem' }}>
-                            {magus.canCascade || hasSpellstrike(build) ? 'Magus' : tr('Poder mítico', 'Mythic power')}
-                        </Typography>
-                    </Stack>
+    const isMagus = magus.canCascade || hasSpellstrike(build)
 
+    return (
+        <>
+            <ResourceCard mark={isMagus ? 'spellstrike' : 'mythic'} enamel={isMagus ? EMBLEM_ENAMEL.magus : EMBLEM_ENAMEL.mythic}
+                title={isMagus ? 'Magus' : tr('Poder mítico', 'Mythic power')}
+                accent={effect ? MAGUS_COLOR + '99' : undefined}>
+                <FeatureGrid>
                     {magus.canCascade && (
-                        <Box>
-                            <FeatureRow title="Arcane Cascade">
-                                {effect ? (
-                                    <>
-                                        <Chip
-                                            label={tr(`Na postura · +${effect.damage} ${translateDamageType(effect.type)}`, `In the stance · +${effect.damage} ${translateDamageType(effect.type)}`)}
-                                            size="small"
-                                            sx={{ ...chipSx, bgcolor: MAGUS_COLOR, color: onSolid }}
-                                        />
-                                        <Select
-                                            size="small"
+                        <FeatureRow title="Arcane Cascade" wide={!!effect} accent={effect ? MAGUS_COLOR + '99' : undefined}>
+                            {effect ? (
+                                <>
+                                    <Chip
+                                        label={tr(`Na postura · +${effect.damage} ${translateDamageType(effect.type)}`, `In the stance · +${effect.damage} ${translateDamageType(effect.type)}`)}
+                                        size="small"
+                                        sx={{ ...chipSx, bgcolor: MAGUS_COLOR, color: onSolid }}
+                                    />
+                                    <Button size="small" variant="outlined" onClick={() => magus.setCascade(false)}>
+                                        {tr('Sair da postura', 'Leave the stance')}</Button>
+                                    <Box sx={{ flex: '1 1 180px', minWidth: 0 }}>
+                                        <FolioSelect
+                                            compact
+                                            icon={<DamageIcon />}
+                                            label={tr('Tipo do dano', 'Damage type')}
                                             value={stored.cascadeType}
+                                            disabled={readOnly}
                                             onChange={(e) => magus.setCascadeType(e.target.value)}
-                                            inputProps={{ 'aria-label': tr('Tipo do dano da postura', 'Stance damage type') }}
-                                            sx={{ height: 32, fontSize: '0.85rem' }}
                                         >
                                             {CASCADE_TYPES.map((t) => (
                                                 <MenuItem key={t} value={t}>{translateDamageType(t)}</MenuItem>
                                             ))}
-                                        </Select>
-                                        <Button size="small" variant="outlined" onClick={() => magus.setCascade(false)} sx={{ ml: 'auto' }}>
-                                            {tr('Sair da postura', 'Leave the stance')}</Button>
-                                    </>
-                                ) : (
-                                    <>
-                                        <Typography variant="body2" color="text.secondary" sx={{ flex: 1, minWidth: 160 }}>
-                                            +{cascadeDamage(build)} {tr('de dano nos Golpes corpo a corpo.', 'damage on melee Strikes.')}</Typography>
-                                        <Tooltip title={tr("Para entrar, sua última ação no turno precisa ter sido conjurar uma magia ou fazer um Spellstrike.", 'To enter it, your last action on the turn must have been casting a spell or making a Spellstrike.')}>
-                                            <Button
-                                                size="small"
-                                                variant="contained"
-                                                onClick={() => { actions.spend(1); magus.setCascade(true) }}
-                                                sx={{ bgcolor: MAGUS_COLOR, '&:hover': { bgcolor: MAGUS_COLOR, filter: 'brightness(0.9)' } }}
-                                            >
-                                                {tr('Entrar na postura', 'Enter the stance')}</Button>
-                                        </Tooltip>
-                                    </>
-                                )}
-                            </FeatureRow>
-                            {effect && (
-                                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
-                                    {tr('Escolha o tipo da última magia que conjurou (força se ela não causava dano). Os Golpes ganham o traço arcane.', 'Choose the type of the last spell you cast (force if it dealt no damage). The Strikes gain the arcane trait.')}</Typography>
+                                        </FolioSelect>
+                                    </Box>
+                                    <Typography variant="caption" color="text.secondary">
+                                        {tr('Escolha o tipo da última magia que conjurou (força se ela não causava dano). Os Golpes ganham o traço arcane.', 'Choose the type of the last spell you cast (force if it dealt no damage). The Strikes gain the arcane trait.')}</Typography>
+                                </>
+                            ) : (
+                                <>
+                                    <Typography variant="body2" color="text.secondary" sx={{ flex: 1, minWidth: 160 }}>
+                                        +{cascadeDamage(build)} {tr('de dano nos Golpes corpo a corpo.', 'damage on melee Strikes.')}</Typography>
+                                    <Tooltip title={tr("Para entrar, sua última ação no turno precisa ter sido conjurar uma magia ou fazer um Spellstrike.", 'To enter it, your last action on the turn must have been casting a spell or making a Spellstrike.')}>
+                                        <Button
+                                            size="small"
+                                            variant="contained"
+                                            onClick={() => { actions.spend(1); magus.setCascade(true) }}
+                                            sx={{ bgcolor: MAGUS_COLOR, '&:hover': { bgcolor: MAGUS_COLOR, filter: 'brightness(0.9)' } }}
+                                        >
+                                            {tr('Entrar na postura', 'Enter the stance')}</Button>
+                                    </Tooltip>
+                                </>
                             )}
-                        </Box>
+                        </FeatureRow>
                     )}
 
                     {hasSpellstrike(build) && (
@@ -228,8 +223,8 @@ export const MagusBar = ({ build, magus, mythicPoints, conditions, onRoll }: Pro
                             </Button>
                         </FeatureRow>
                     )}
-                </Stack>
-            </CardContent>
+                </FeatureGrid>
+            </ResourceCard>
 
             <RollFrame open={confirmRebirth} onClose={() => setConfirmRebirth(false)}>
                 <RollTitle color={who.color}>Fiery Rebirth</RollTitle>
@@ -254,6 +249,6 @@ export const MagusBar = ({ build, magus, mythicPoints, conditions, onRoll }: Pro
                     <Button variant="contained" color="error" onClick={divert}>{tr('Usar Divert Destiny', 'Use Divert Destiny')}</Button>
                 </DialogActions>
             </RollFrame>
-        </Card>
+        </>
     )
 }

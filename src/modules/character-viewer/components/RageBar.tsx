@@ -1,8 +1,5 @@
 import {
-    Box,
     Button,
-    Card,
-    CardContent,
     Chip,
     FormControlLabel,
     Stack,
@@ -10,8 +7,8 @@ import {
     Tooltip,
     Typography,
 } from '@mui/material'
-import { Whatshot as RageIcon } from '@mui/icons-material'
-import { RAGE_COLOR, onSolid } from '../../../theme'
+import { ResourceCard } from './ResourceCard'
+import { EMBLEM_ENAMEL, RAGE_COLOR, onSolid } from '../../../theme'
 import type { BuildInfo } from '../../../pathbuilder/types'
 import { characterMaxHp } from '../helpers'
 import { actionsKeyFor, hpKeyFor, legacyCharKey } from '../charId'
@@ -75,22 +72,11 @@ export const RageBar = ({ build, rage, conditions }: Props) => {
     const coolingDown = !active && !rageGivesTempHp(stored, Date.now())
 
     return (
-        <Card sx={{ mb: 3, background: `linear-gradient(108deg, ${RAGE_COLOR}12, transparent 70%)`, borderColor: active ? RAGE_COLOR + '99' : undefined, borderWidth: active ? 2 : undefined }}>
-            <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
-                <Stack direction="row" alignItems="center" useFlexGap sx={{ flexWrap: 'wrap', gap: 1 }}>
-                    <RageIcon sx={{ color: RAGE_COLOR, fontSize: 32, p: .5, borderRadius: 2, bgcolor: RAGE_COLOR + '1c' }} />
-                    <Typography variant="h6" sx={{ fontWeight: 700, fontSize: '1rem' }}>
-                        {tr('Fúria', 'Rage')}</Typography>
-                    {active && (
-                        <Chip
-                            label={tr("Em fúria", 'Raging')}
-                            size="small"
-                            sx={{ ...chipSx, bgcolor: RAGE_COLOR, color: onSolid }}
-                        />
-                    )}
-
-                    <Box sx={{ ml: 'auto' }}>
-                        {active ? (
+        <ResourceCard mark="flame" enamel={EMBLEM_ENAMEL.rage} title={tr('Fúria', 'Rage')}
+            accent={active ? RAGE_COLOR + '99' : undefined}
+            status={active && <Chip label={tr("Em fúria", 'Raging')} size="small" sx={{ ...chipSx, bgcolor: RAGE_COLOR, color: onSolid }} />}
+            aside={
+                        active ? (
                             <Tooltip title={tr("Pela regra, a Fúria não se encerra por vontade: acaba em 1 minuto, ao fim do encontro ou ao cair inconsciente.", 'By the rules, Rage can\'t be ended at will: it ends after 1 minute, at the end of the encounter or when you fall unconscious.')}>
                                 <Button size="small" variant="outlined" onClick={end}>
                                     {tr('Encerrar Fúria', 'End Rage')}</Button>
@@ -108,12 +94,11 @@ export const RageBar = ({ build, rage, conditions }: Props) => {
                                         {tr('Entrar em Fúria', 'Rage')}</Button>
                                 </span>
                             </Tooltip>
-                        )}
-                    </Box>
-                </Stack>
-
+                        )
+            }
+        >
                 {active && effect && (
-                    <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 0.75, mt: 1 }}>
+                    <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 0.75, mb: 0.75 }}>
                         <DamageChip spec={spec} titan={effect.titan} />
                         {Object.keys(effect.resist).length > 0 && (
                             <Chip label={tr(`Resiste: ${resistText(effect.resist)}`, `Resists: ${resistText(effect.resist)}`)} size="small" variant="outlined" sx={chipSx} />
@@ -132,7 +117,7 @@ export const RageBar = ({ build, rage, conditions }: Props) => {
                 {spec.titan && (
                     <Tooltip title={tr("Titan Mauler (Giant Instinct): com uma arma Grande em mãos, o dano da Fúria sobe, mas você fica Desajeitado 1 — com Fúria ou sem — e não há como remover isso enquanto a empunha.", 'Titan Mauler (Giant Instinct): with a Large weapon in hand, Rage damage goes up, but you are clumsy 1 — raging or not — and there\'s no way to remove it while you wield it.')}>
                         <FormControlLabel
-                            sx={{ display: 'flex', mt: 0.5, mr: 0 }}
+                            sx={{ display: 'flex', mt: 0.5, mx: 0 }}
                             control={
                                 <Switch size="small" checked={stored.titan} onChange={(_, on) => rage.setTitan(on)} />
                             }
@@ -144,14 +129,13 @@ export const RageBar = ({ build, rage, conditions }: Props) => {
                     </Tooltip>
                 )}
 
-                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.75 }}>
+                <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
                     {active
                         ? tr('Sem ações com o traço concentrar, exceto as de Fúria (Procurar vale). Dura 1 minuto, até o fim do encontro ou a queda à inconsciência.', 'No actions with the concentrate trait, except Rage ones (Seek works). Lasts 1 minute, until the end of the encounter or falling unconscious.')
                         : tr(`Entrar dá ${spec.tempHp} PV temporários (nível + CON).${spec.quickTempered ? ' Quick-Tempered: ao rolar iniciativa, ação livre.' : ''}`, `Entering gives ${spec.tempHp} temporary HP (level + CON).${spec.quickTempered ? ' Quick-Tempered: when rolling initiative, free action.' : ''}`)}
                     {coolingDown && tr(' A Fúria acabou há menos de 1 minuto: entrar de novo agora não dá PV temporários.', ' Rage ended less than 1 minute ago: entering again now gives no temporary HP.')}
                 </Typography>
-            </CardContent>
-        </Card>
+        </ResourceCard>
     )
 }
 
