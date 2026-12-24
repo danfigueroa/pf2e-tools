@@ -143,7 +143,7 @@ async function requestEmail(db, user, body, lang) {
         paragraphs: en
             ? [`The account "${username}" asked to use this address to sign in and recover its password.`, 'The link works for one hour. If this was not you, ignore this message.']
             : [`A conta "${username}" pediu para usar este endereço para entrar e recuperar a senha.`, 'O link vale por uma hora. Se não foi você, ignore esta mensagem.'],
-        button: { label: en ? 'Confirm email' : 'Confirmar e-mail', url: `${cfg.origin}/confirmar?type=account_email&token=${token}` },
+        button: { label: en ? 'Confirm email' : 'Confirmar e-mail', fallback: en ? 'If the button does not work, open this address:' : 'Se o botão não funcionar, abra este endereço:', url: `${cfg.origin}/confirmar?type=account_email&token=${token}` },
     })
     return ok()
 }

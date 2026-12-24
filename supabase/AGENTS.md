@@ -71,4 +71,5 @@ O Redis e o Vercel Blob saíram; os stores do servidor mantiveram as mesmas fun�
   deixa a pessoa entrar pelo usuário depois de adicionar um e-mail.
 - Excluir conta é só por `delete_account` (trava as mesas, barra a última GM, apaga em cascata). FK nova para `auth.users`
   precisa de `on delete cascade` ou `set null`, senão a exclusão para de funcionar.
-- `supabase/templates/` são os modelos de e-mail. O projeto hospedado não os lê do repositório: mudou, cole no painel.
+- `supabase/templates/` são os modelos de e-mail, gerados por `scripts/build-mail-templates.mjs` com a moldura do `api/_lib/mail.js`:
+  não os edite à mão, para os e-mails do Supabase e os nossos não ficarem diferentes. O projeto hospedado não os lê do repositório: mudou, cole no painel.
