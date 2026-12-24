@@ -8,6 +8,7 @@ import type { Cover, Degree } from './resolution'
 import { GUIDE_TIMELINE, keepOfTwo, type PendingTwice } from '../../dice/twice'
 import type { ConditionModifiers } from '../character-viewer/conditions'
 import type { MonsterCast } from './monsterCast'
+import type { PoisonDef } from './poisonPlan'
 import { OUTCOME_LABELS } from './damage'
 import { HP_COLOR } from '../../theme'
 import { defenseName, type Defense, type Verdict, type VerdictLine } from '../../dice/verdict'
@@ -46,6 +47,8 @@ export interface MonsterEffect {
     feed?: Feed
     /** O texto público de cada grau de uma MAGIA ou ação de perícia, para quem foi pego saber o que acontece. */
     texts?: Partial<Record<Degree, string>>
+    /** Veneno, doença ou maldição com estágios: a salvaguarda põe o alvo no estágio (`resolveAffliction`). */
+    affliction?: PoisonDef
     /** O que a elevação muda, para ler junto de `texts`. */
     raised?: string
     /** O texto tem dano que o app não leu: o mestre aplica à mão. */

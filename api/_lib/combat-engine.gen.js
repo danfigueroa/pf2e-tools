@@ -2338,6 +2338,79 @@ function grantChanges(view, raw, slice, effect, source, activeId) {
   return heroismOf(slice.uses) >= effect.bonus ? [] : [pcChange(view.combatant.slug, "uses", slice.uses, { ...slice.uses, [HEROISM_KEY]: effect.bonus }, {})];
 }
 
+// src/modules/initiative-tracker/stageParse.ts
+init_define_import_meta_env();
+var stripTemplates = (text) => String(text || "").replace(/<%[A-Z]+%\d*%*>([^<]*)<%END>/g, "$1");
+var stripLinks = (text) => String(text || "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1");
+var cleanAon = (text) => stripLinks(stripTemplates(text)).replace(/<[^>]*>/g, "").replace(/[*_]/g, "").replace(/\s+/g, " ").trim();
+var CONDITION_WORDS = [
+  ["clumsy", "clumsy"],
+  ["enfeebled", "enfeebled"],
+  ["stupefied", "stupefied"],
+  ["drained", "drained"],
+  ["frightened", "frightened"],
+  ["sickened", "sickened"],
+  ["fatigued", "fatigued"],
+  ["off-guard", "off-guard"],
+  ["flat-footed", "off-guard"],
+  ["prone", "prone"],
+  ["fascinated", "fascinated"],
+  ["encumbered", "encumbered"],
+  ["blinded", "blinded"],
+  ["deafened", "deafened"],
+  ["dazzled", "dazzled"],
+  ["concealed", "concealed"],
+  ["immobilized", "immobilized"],
+  ["grabbed", "grabbed"],
+  ["restrained", "restrained"],
+  ["paralyzed", "paralyzed"],
+  ["petrified", "petrified"],
+  ["confused", "confused"],
+  ["controlled", "controlled"],
+  ["fleeing", "fleeing"],
+  ["slowed", "slowed"],
+  ["stunned", "stunned"],
+  ["quickened", "quickened"],
+  ["dying", "dying"],
+  ["wounded", "wounded"],
+  ["doomed", "doomed"],
+  ["unconscious", "unconscious"],
+  ["invisible", "invisible"]
+];
+var UNIT_ROUNDS = { round: 1 };
+function parseStage(raw) {
+  const text = cleanAon(raw).replace(/\)\s+Stage \d+\s.*$/, ")");
+  const durationMatch = /\((\d+)\s*(round|minute|hour|day|week|month|year)s?\)/i.exec(text);
+  const effect = durationMatch ? text.slice(0, durationMatch.index) : text;
+  const unit = durationMatch ? durationMatch[2].toLowerCase() : null;
+  const amount = durationMatch ? parseInt(durationMatch[1], 10) : null;
+  const conditions = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const [word, id] of CONDITION_WORDS) {
+    const re = new RegExp(`\\b${word}(?![a-z])\\s*(\\d+)?`, "i");
+    const m = re.exec(effect);
+    if (!m || seen.has(id)) continue;
+    seen.add(id);
+    conditions.push(m[1] ? { id, value: parseInt(m[1], 10) } : { id });
+  }
+  return {
+    text,
+    conditions,
+    durationRounds: unit && UNIT_ROUNDS[unit] ? amount * UNIT_ROUNDS[unit] : null,
+    durationRaw: durationMatch ? `${amount} ${unit}${amount > 1 ? "s" : ""}` : null
+  };
+}
+function repeatStage(done, stage) {
+  const m = /^as stage (\d+)\b\s*(.*)$/i.exec(stage.text);
+  const from = m && done[parseInt(m[1], 10) - 1];
+  if (!from) return [...done, stage];
+  const rest = m[2].replace(/^\([^)]*\)/, "").replace(/^\.$/, "");
+  if (!rest) return [...done, stage.durationRaw ? { ...stage, text: from.text, conditions: from.conditions } : from];
+  const own = stage.conditions.map((c) => c.id);
+  return [...done, { ...stage, conditions: [...from.conditions.filter((c) => !own.includes(c.id)), ...stage.conditions] }];
+}
+var parseStages = (list) => list.map(parseStage).reduce(repeatStage, []);
+
 // src/modules/initiative-tracker/poisonPlan.ts
 init_define_import_meta_env();
 var DEGREE = { critFail: "critFailure", fail: "failure", success: "success", critSuccess: "critSuccess" };
@@ -2347,7 +2420,7 @@ function expose(link, def, view, hit, die) {
   const line = { name: link.name };
   if (!def) return { line: { ...line, state: "check" }, damage: 0 };
   if (has(def, "injury") && (hit.damage <= 0 || !hit.types.some((t) => t === "piercing" || t === "slashing" || t === "untyped"))) return null;
-  if (isImmune(view.defense.immunities, "poison") || isImmune(view.defense.immunities, "poisons")) return { line: { ...line, state: "immune" }, damage: 0 };
+  if (["poison", "disease", "curse"].some((t) => has(def, t) && (isImmune(view.defense.immunities, t) || isImmune(view.defense.immunities, t + "s")))) return { line: { ...line, state: "immune" }, damage: 0 };
   const bonus = def.save ? npcSaveBonus(view, def.save) : null;
   if (!def.save || !def.dc || bonus === null) return { line: { ...line, state: "check" }, damage: 0 };
   const d20 = die("save", 20);
@@ -3525,6 +3598,10 @@ function buildView(combatant, state, party, dispatch, onDowned, onAutoDamage, sh
       core2.addAffliction(affliction);
       enterStage({ ...affliction, stage: 0 }, affliction);
     },
+    enterAffliction: (affliction) => {
+      core2.removeAffliction(affliction.id);
+      core2.addAffliction(affliction);
+    },
     removeAffliction: (afflictionId) => core2.removeAffliction(afflictionId),
     // O estado muda primeiro e o dano vem depois: as duas escritas caem no
     // mesmo handler, e nessa ordem o "Desfazer" do dano não desfaz o estágio.
@@ -4029,8 +4106,10 @@ function versusVerdict(roll, views, die, shielded) {
 }
 export {
   PC_FIELDS,
+  cleanAon,
   needsFill,
   npcFill,
+  parseStages,
   pcFill,
   resolveRoll
 };

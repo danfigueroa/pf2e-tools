@@ -352,6 +352,15 @@ try {
         expect('veneno: dano e aflição no monstro', [sick.hp, sick.stages], [300 - 5 - hurt.after.damage, [['Toxic Effluence', hurt.after.stage, 6]]])
         expect('mestre desfaz o Golpe e o veneno', [(await post('gm', { action: 'combat-undo', key: dose.id })).body.result?.status, await giantRow()], ['applied', { hp: 300, stages: [] }])
 
+        // Veneno de monstro na ficha: PV e aflição numa mudança só, pelo mestre, com desfazer.
+        const bitten = `teste-live-${stamp}-veneno`
+        keys.push(bitten)
+        const [hpWas, illWas] = [await slice('hp'), (await slice('afflictions')) ?? null]
+        const ill = [{ id: 'v1', stage: 1, roundsLeft: 1, maxRoundsLeft: 6, successStreak: 0, def: { name: 'Viper Venom', dc: 16, save: 'fortitude', virulent: false, onsetRaw: null, maxDurationRaw: '6 rounds', stages: [{ text: '1d8 poison damage (1 round)', conditions: [], durationRounds: 1, durationRaw: '1 round' }] } }]
+        const bite = [{ kind: 'pc', slug: slugs.b, field: 'hp', before: hpWas, after: { current: 3, temp: 0 } }, { kind: 'pc', slug: slugs.b, field: 'afflictions', before: illWas, after: ill, restore: [] }]
+        expect('veneno de monstro na ficha', [(await post('gm', { action: 'combat-apply', key: bitten, map: mapId, changes: bite })).body.result?.status, (await slice('hp')).current, (await slice('afflictions'))?.[0].def.name], ['applied', 3, 'Viper Venom'])
+        expect('mestre desfaz o veneno do monstro', [(await post('gm', { action: 'combat-undo', key: bitten })).body.result?.status, await slice('hp'), await slice('afflictions')], ['applied', hpWas, []])
+
         const monster = { id: `teste-live-${stamp}-v`, color: '#993333', by: 'Teste Ogro', title: 'Sopro', use: { text: 'x' }, verdict: { kind: 'save', against: 'will', lines: [{ name: 'Teste Ana', degree: 'fail' }] } }
         keys.push(monster.id, `${monster.id}2`)
         expect('veredito de monstro: só do mestre', [(await post('gm', { action: 'roll-add', roll: monster })).body.roll.verdict?.lines[0].degree, (await post('a', { action: 'roll-add', roll: { ...monster, id: `${monster.id}2` } })).body.roll.verdict], ['fail', undefined])

@@ -16,6 +16,8 @@ import type { Degree } from './resolution'
 import { parseFormula, rollFormulaDetailed, rollMemorial } from './dice'
 import { rollableStrike, type DamageProposal, type MonsterEffect } from './monsterAttack'
 import { spellEffectOf } from '../character-viewer/spellEffects'
+import { parseStages } from './stageParse'
+import type { PoisonDef } from './poisonPlan'
 import { abilityOutcomes, abilityStrike, degreeTexts, raiseOutcomes, spellOutcomes, touchesEffect, withoutDamage, type AbilityStrike, type DamagePiece, type HeightenText, type Outcome, type Outcomes } from './monsterOutcomes'
 
 type Save = NonNullable<Targeting['save']>
@@ -172,10 +174,40 @@ function saveInText(text: string): Save | undefined {
 const ANY_SAVE = /\bDC\s*(\d+)\s+(?:basic\s+)?(Reflex|Fortitude|Will)\b/gi
 
 /**
+ * O veneno, a doença ou a maldição com estágios do texto da habilidade: "Saving Throw DC 28 Fortitude; Maximum Duration 6 rounds;
+ * Stage 1 …". A CD também vem invertida ("Fortitude DC 26"). `null` = não tem estágios.
+ */
+export function monsterAffliction({ name, text, traits }: Pick<ScaledAbility, 'name' | 'text' | 'traits'>, level: number): PoisonDef | null {
+    const starts: number[] = []
+    for (const m of text.matchAll(/\bStage (\d+)/g)) if (Number(m[1]) === starts.length + 1) starts.push(m.index)
+    if (!starts.length) return null
+    const head = text.slice(0, starts[0])
+    // Com maiúscula: "succeeds at a saving throw against this curse" é prosa. Sem o rótulo, o mestre preenche no diálogo.
+    const saving = /Saving Throws?[\s:;]*([^;]*)/.exec(head)?.[1] ?? /^DC[^;]*/.exec(head)?.[0] ?? ''
+    const dc = /DC\s*(\d+)/i.exec(saving)
+    const save = /fortitude|reflex|will(?=\b|DC)/i.exec(saving)
+    const field = (re: RegExp) => re.exec(head)?.[1].trim() || null
+    const has = (trait: string) => traits.some(t => t.toLowerCase() === trait)
+    return {
+        name, level, traits: [...traits], virulent: has('virulent'),
+        dc: dc ? Number(dc[1]) : null, save: save ? save[0].toLowerCase() as Save : null,
+        onsetRaw: field(/\bOnset\s+([^;]+)/), maxDurationRaw: field(/\bMaximum Duration\s+([^;]+)/i),
+        stages: parseStages(starts.map((from, i) => {
+            const stage = text.slice(from, starts[i + 1]).replace(/^Stage \d+\s*:?\s*/, '').replace(/[;\s]+$/, '')
+            // Depois da duração (ou, sem ela, da primeira frase) é regra à parte, não efeito do estágio.
+            const end = /\([^()]*\b(?:round|minute|hour|day|week|month|year)s?\)/i.exec(stage)
+            return end ? stage.slice(0, end.index + end[0].length) : stage.split(/\.\s+(?=[A-Z])/)[0]
+        })),
+    }
+}
+
+/**
  * A habilidade como efeito: a salvaguarda dita com a CD ("a DC 32 Will save"), quando há uma só. Frightful Presence vem só
  * com a CD e é Vontade. `level` = o do monstro, limite do incapacitation.
  */
 export function monsterAbilityEffect(ability: Pick<ScaledAbility, 'name' | 'text' | 'traits'>, level: number, monster = '', withStrike = false): MonsterEffect {
+    const affliction = monsterAffliction(ability, level)
+    if (affliction) return { name: ability.name, notes: [], affliction, ...(affliction.save && affliction.dc ? { save: { key: affliction.save, dc: affliction.dc } } : {}) }
     const saves = new Map([...ability.text.matchAll(ANY_SAVE)].map(m => [`${m[1]} ${m[2].toLowerCase()}`, { key: m[2].toLowerCase() as Save, dc: Number(m[1]) }]))
     const fright = /^frightful presence$/i.test(ability.name.trim()) ? /\bDC\s*(\d+)/i.exec(ability.text) : null
     const save = saves.size === 1 ? [...saves.values()][0] : !saves.size && fright ? { key: 'will' as const, dc: Number(fright[1]) } : undefined

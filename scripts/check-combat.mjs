@@ -249,6 +249,9 @@ assert.equal(undo.lost, 7)
 assert.equal(undo.absorbed, 3)
 assert.ok(undo.matches(after))
 assert.ok(!undo.matches({ ...after, current: 24 }))
+// O Drenado que veio junto baixa o PV máximo: segue podendo desfazer.
+assert.ok(undo.matches({ ...after, maxHp: 27, maxHpDelta: -3 }))
+assert.ok(!undo.matches({ ...after, maxHp: 27 }))
 assert.ok(!undo.matches({ ...after, shield: { ...after.shield, hp: 11 } }))
 undo.restore()
 assert.deepEqual(restoredFields, [{hp:20,raised:true},{hp:30,temp:3}])
@@ -954,7 +957,8 @@ console.log('Revisão por raio e tipos por parcela OK')
     assert.deepEqual([both3?.name, both3?.conditions, both3?.timers?.slowed.left], ['Selma', { prone: 1, slowed: 1 }, 10])
 
     // Veneno na arma (GM Core pg. 248): o acerto expõe o alvo à salvaguarda, e a falha entra no estágio, tudo na mesma mudança.
-    const { parseStage, normalizeAffliction } = await import('../api/_lib/affliction-parse.js')
+    const { normalizeAffliction } = await import('../api/_lib/affliction-parse.js')
+    const { parseStage } = await import('../src/modules/initiative-tracker/stageParse.ts')
     const toxin = (over, ...stage) => normalizeAffliction({ _source: { name: 'Toxic Effluence', category: 'equipment', level: 10, trait: ['Contact', 'Poison'], saving_throw: 'DC 29 Fortitude', duration_raw: '6 rounds', stage, ...over } })
     const effluence = toxin({}, '3d6 poison damage, 3d6 fire damage, clumsy 1, and enfeebled 1 (1 round)', '4d6 poison damage, 4d6 fire damage, clumsy 2, and enfeebled 2 (1 round)', '5d6 poison damage, 5d6 fire damage, clumsy 3, and enfeebled 3 (1 round)')
     const giant = { ...ghoul, id: 'giant', name: 'Cloud Giant', traits: ['Giant'], ac: 30, maxHp: 220, current: 220, temp: 0, saves: { fortitude: 19, reflex: 10, will: 10 }, immunities: [], resistances: {}, weaknesses: {} }
@@ -1200,6 +1204,15 @@ console.log('Revisão por raio e tipos por parcela OK')
         heightenedEntries: [{ level: '2nd', text: 'The effects last for 2 rounds.' }, { level: '4th', text: 'The effects last for 1 minute.' }] }, tangle)
     assert.deepEqual([vine4.outcomes.critSuccess.conditions[0].lasts.turns, vine4.raised], [10, 'Elevada (4º): The effects last for 1 minute.'])
 
+    // Veneno, doença e maldição de monstro: a salvaguarda, os tempos e os estágios saem do texto da habilidade.
+    const toxic = (text, traits = ['Poison'], name = 'Viper Venom') => M.monsterAbilityEffect({ name, text, traits }, 4)
+    const wyvern = toxic('Saving Throw Fortitude DC 26; Maximum Duration 6 rounds; Stage 1 5d6 poison damage (1 round); Stage 2 6d6 poison damage and clumsy 1 (1 round); Stage 3 as stage 2 (1 round). If it dies, it takes 9d6 damage and is stunned.')
+    assert.deepEqual([wyvern.save, wyvern.manual, wyvern.affliction.maxDurationRaw, wyvern.affliction.onsetRaw, wyvern.affliction.stages.map(s => [s.text.length < 50, s.conditions, s.durationRounds])],
+        [{ key: 'fortitude', dc: 26 }, undefined, '6 rounds', null, [[true, [], 1], [true, [{ id: 'clumsy', value: 1 }], 1], [true, [{ id: 'clumsy', value: 1 }], 1]]])
+    assert.deepEqual(toxic('While in sunlight, a success at a saving throw against this curse ends it; Saving Throw; DC 24 Will; Onset 1 day; Stage 1 doomed 1 (1 day); Stage 2sickened 1 (1 day)', ['Curse']).affliction.stages.length, 2)
+    assert.equal(toxic('Saving Throw DC 34; Stage 1 slowed 1 (1 round)').save, undefined, 'a ficha não diz qual: não adivinhe')
+    assert.equal(toxic('DC 30 Fortitude; Stage 1 4d6 cold damage (1 minute)').save.dc, 30)
+
     // Sopro com modos: cada opção é uma habilidade inteira; no de tabela, uma por tipo de dano.
     const breath = (text, others) => M.abilityModes({ name: 'Breath Weapon', traits: [], text }, others)
     const silver = breath("The silver dragon breathes in one of two ways. The dragon can’t use Breath Weapon again for 1d4 rounds. Frost (arcane, cold, evocation); The dragon breathes a cloud of frost in a 40-foot cone that deals 15d6 cold damage (DC 35 basic Reflex save).Paralyzing Gas (arcane, enchantment, incapacitation); The dragon breathes a blast of paralyzing gas. Each creature within a 40-foot cone must succeed at a DC 35 Fortitude save or be slowed 2 for 1 round (or paralyzed for two rounds on a critical failure).")
@@ -1223,6 +1236,32 @@ console.log('Revisão por raio e tipos por parcela OK')
     const dice = [15, 5, 2]
     const bia = { ...fighter, combatant: { ...fighter.combatant, id: 'bia', name: 'Bia', slug: 'bia' } }
     const got = E.resolveEffect(effect, [fighter, bia, golem], () => dice.shift())
+    {
+    // Aflição: cada alvo rola, entra no estágio e leva o dano; tudo numa mudança só, no monstro e na ficha.
+    const { resolveAffliction, withAffliction } = await import('../src/modules/initiative-tracker/poisonPlan.ts')
+    const { planDamage: planned } = await import('../src/modules/initiative-tracker/damagePlan.ts')
+    const poisonable = [fighter, bia, golem].map(v => ({ ...v, afflictions: [] }))
+    const sting = (d20s, targets = poisonable, use = wyvern) => resolveAffliction(use, targets, faces => faces === 20 ? d20s.shift() : 3)
+    const bitten = sting([15, 8, 1])
+    assert.deepEqual(bitten.cards[0].lines, [
+        { name: 'Ana', degree: 'success', save: { d20: 15, mod: 15 } },
+        { name: 'Bia', degree: 'fail', save: { d20: 8, mod: 15 }, damage: 15, effects: ['Estágio 1'] },
+        { name: 'Golem', degree: 'critFail', save: { d20: 1, mod: 15 }, damage: 18, effects: ['Estágio 2', 'Desajeitado 1'] }])
+    assert.deepEqual(bitten.entries.map(e => [e.view.combatant.id, e.amount, e.affliction.stage, e.affliction.maxRoundsLeft]), [['bia', 15, 1, 6], ['golem', 18, 2, 6]])
+    const onBia = withAffliction(planned(bitten.entries[0], { hp: null }).changes, poisonable[1], { afflictions: null, persistent: null }, bitten.entries[0].affliction)
+    assert.deepEqual(onBia.map(c => [c.field, c.before, c.after.current ?? c.after.length]), [['hp', null, 85], ['afflictions', null, 1]])
+    // Já com o mesmo veneno, sobe o estágio; imune por traço (doença não é veneno); início fica para o mestre.
+    const again = sting([8], [{ ...poisonable[1], afflictions: [bitten.entries[0].affliction] }])
+    assert.deepEqual([again.entries[0].affliction.stage, again.entries[0].affliction.id], [2, bitten.entries[0].affliction.id])
+    const hardy = [{ ...poisonable[0], defense: { ...fighter.defense, immunities: ['poison'] } }]
+    assert.deepEqual([sting([1], hardy).cards[0].lines, sting([1], hardy).entries], [[{ name: 'Ana', effects: ['Imune'] }], []])
+    assert.equal(sting([8], hardy, { ...wyvern, affliction: { ...wyvern.affliction, traits: ['Disease'] } }).entries.length, 1)
+    const slowly = sting([8], [poisonable[0]], { ...wyvern, affliction: { ...wyvern.affliction, onsetRaw: '1 day' } })
+    assert.deepEqual([slowly.entries.length, slowly.later.map(l => [l.id, l.affliction.stage]), slowly.cards[0].lines[0].effects], [0, [['ana', 1]], ['começa em 1 day']])
+    // A CD que o mestre trocou no diálogo vale; o cartão passa pelo servidor inteiro.
+    assert.equal(sting([8], [poisonable[0]], { ...wyvern, save: { key: 'fortitude', dc: 20 } }).cards[0].lines[0].degree, 'success')
+    assert.deepEqual(sanitizeVerdict(A.monsterEffectRoll('Wyvern', wyvern, bitten.cards[0].lines).verdict).lines, bitten.cards[0].lines)
+    }
     assert.equal(got.cards.length, 2)
     const [won, lost] = got.cards
     assert.deepEqual([won.lines[0].degree, won.damage.parts[0].dice.length, won.lines[0].damage], ['success', 2, won.damage.total])

@@ -5,6 +5,7 @@ import { isBroken, shieldBlock, type BlockResult } from '../character-viewer/shi
 import type { CritPersistent } from '../../dice/tableRoll'
 import { mergePersistent, type PersistentDamage } from './persistentDamage'
 import type { CombatantView } from './types'
+import type { AfflictionState } from './afflictions'
 
 // O "antes" e o "depois" de um dano confirmado na revisão, sem gravar nada (etapa 6).
 // A mesma conta de `applyDamage`/`blockDamage` das views: temporários primeiro, PV com piso 0, bloqueio com Dureza,
@@ -15,7 +16,9 @@ export interface DamageEntry { view: CombatantView; amount: number; blockFrom?: 
     /** PV devolvidos no lugar do dano (`amount` 0), já com o teto dos PV máximos. */
     heal?: number
     /** Persistente do crítico, já sem o que o alvo ignora. Só pega se algum dano chegar a ele. */
-    persistent?: CritPersistent[] }
+    persistent?: CritPersistent[]
+    /** Veneno ou doença de monstro: o estágio em que o alvo entrou; o dano dele já está em `amount`. */
+    affliction?: AfflictionState }
 
 /** Fatias do personagem como estão gravadas (cruas): o banco as compara com o "antes". */
 export interface PcStored { hp: unknown; shield: unknown; actions: unknown; persistent?: unknown; conditions?: unknown }

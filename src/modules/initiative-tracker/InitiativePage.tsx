@@ -12,6 +12,7 @@ import { fetchBlocksFor, requestBlock } from '../../services/combatBlocks'
 import { fetchCombatPending, noteCombatResult } from '../../services/combatResults'
 import { sanitizeTableRoll } from '../../dice/tableRoll'
 import { OUTCOME_LABELS } from './damage'
+import { resolveAffliction, withAffliction } from './poisonPlan'
 import { applyKey, planDamage, type DamageEntry } from './damagePlan'
 import { isSupabaseConfigured } from '../../services/supabase'
 import { applyCombatChanges, undoCombatChanges, type CombatChange } from '../../services/combatApply'
@@ -464,6 +465,7 @@ const GmInitiative = () => {
     const applyDamage = (entries: DamageEntry[]) => {
         const undo: ReturnType<typeof damageUndo>[] = []
         const broke: string[] = []
+        const extras: AppliedExtra[] = []
         for (const entry of entries) {
             const { view, amount, blockFrom, destructive, heal } = entry
             const { persistent } = planDamage(entry, null)
@@ -481,8 +483,15 @@ const GmInitiative = () => {
                 view.applyDamage(amount)
             }
             if (persistent) view.setPersistent(persistent.after)
+            const { affliction } = entry
+            if (affliction) {
+                const old = view.afflictions.find(a => a.id === affliction.id)
+                view.enterAffliction(affliction)
+                extras.push({ id: view.combatant.id, matches: next => !!next?.afflictions.some(a => a.id === affliction.id && a.stage === affliction.stage),
+                    restore: () => old ? view.enterAffliction(old) : view.removeAffliction(affliction.id) })
+            }
         }
-        if (undo.length) setLastDamage(prev => ({ turn, entries: undo, before: sameTurn(prev) }))
+        if (undo.length) setLastDamage(prev => ({ turn, entries: undo, ...(extras.length ? { extras } : {}), before: sameTurn(prev) }))
         if (broke.length > 0) setToast({ text: tr(`Escudo quebrou: ${broke.join(', ')}.`, `Shield broke: ${broke.join(', ')}.`) })
     }
 
@@ -517,7 +526,8 @@ const GmInitiative = () => {
             persistent: storedField(entry.view.combatant.slug, 'persistent'),
             conditions: storedField(entry.view.combatant.slug, 'conditions'),
         } : null) }))
-        const changes = plans.flatMap(p => p.plan.changes)
+        const changes = plans.flatMap(({ entry: { view, affliction }, plan }) => !affliction ? plan.changes : withAffliction(plan.changes, view,
+            view.combatant.kind === 'pc' ? { afflictions: storedField(view.combatant.slug, 'afflictions'), persistent: storedField(view.combatant.slug, 'persistent') } : { ...view.combatant }, affliction))
         if (!changes.length) return 'empty'
         // Sem resposta, repete com a MESMA chave: se a primeira chegou, a segunda volta "duplicate".
         const result = await applyCombatChanges(key, mapId, changes) ?? await applyCombatChanges(key, mapId, changes)
@@ -786,7 +796,8 @@ const GmInitiative = () => {
         const views = ids.flatMap(id => byId.get(id) ?? [])
         // O d20 do ataque sai antes, para o Guide the Timeline trocá-lo; `resolveEffect` usa o mesmo para o único alvo.
         const guided = guide && mode && (effect.check || effect.attack !== undefined) ? guideCheck({ d20: d20(), mod: effect.check?.mod ?? effect.attack!, total: 0, parts: [], mythic: false }, guide, mode) : null
-        const { cards, entries, outcomes, check: rolled } = resolveEffect(effect, views, guided ? () => guided.check!.d20 : d20)
+        const { cards, entries, outcomes, check: rolled, later } = effect.affliction ? resolveAffliction(effect, views, faces => 1 + Math.floor(Math.random() * faces))
+            : resolveEffect(effect, views, guided ? () => guided.check!.d20 : d20)
         const check = rolled && guided?.check?.discarded ? { ...rolled, discarded: guided.check.discarded } : rolled
         const posts = cards.map(c => ({ ...monsterEffectRoll(by, effect, c.lines, c.damage, check), ...(check && guided ? { note: guided.note, twiceFrom: guided.twiceFrom } : {}) }))
         if (effect.check?.secret) setSecretRoll(posts[0])
@@ -818,7 +829,8 @@ const GmInitiative = () => {
             + (fed ? tr(` · recupera ${fed} PV`, ` · regains ${fed} HP`) : '')
             + (effect.manual ? tr(' · aplique o resto do dano à mão', ' · apply the remaining damage by hand') : '')
         const pending = entries.length > 0 || outcomes.some(o => o.outcome?.conditions.length || o.outcome?.persistent)
-        setToast({ text, ...(pending && !on ? { label: tr('Aplicar', 'Apply'), action: () => void apply() } : {}) })
+        setToast({ text, ...(pending && !on ? { label: tr('Aplicar', 'Apply'), action: () => void apply() }
+            : later && !pending ? { label: tr('Aplicar já', 'Apply now'), action: () => { for (const l of later) autoCtx.current.viewsById.get(l.id)?.addAffliction(l.affliction) } } : {}) })
         if (pending && on) await apply()
     }
     /** Teste sem alvo: a mesa vê o d20 (ou só o mestre, se for secreto) e a iniciativa já entra na ordem. */
@@ -1207,6 +1219,8 @@ const GmInitiative = () => {
                                             continue
                                         }
                                         const { withCastModifiers } = await import('./monsterCast')
+                                        // Um respiro para as views refletirem o dano do Golpe: os PV do veneno partem dele.
+                                        await new Promise((r) => setTimeout(r, 0))
                                         await rollEffect(view.combatant.name, view.combatant.id, follow.targets, withCastModifiers(follow.effect, view.mods))
                                         }
                                     })()

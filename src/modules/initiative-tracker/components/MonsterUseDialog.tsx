@@ -95,14 +95,13 @@ export default function MonsterUseDialog({ use, monster, mods, actions, last, on
     // A última opção é "Sem o Golpe": o mestre já o rolou à parte e só falta a salvaguarda.
     const comboStrike = combo?.strikes[strikeAt]
     const strike = use.kind === 'strike' ? use.strike : comboStrike
-    // "plus paralysis": a habilidade de mesmo nome pede a salvaguarda depois do acerto.
-    const [withRider, setWithRider] = useState(true)
-    const rider = useMemo(() => {
-        if (use.kind !== 'strike') return null
+    // "plus ghoul fever and paralysis": cada habilidade de mesmo nome pede a salvaguarda dela depois do acerto.
+    const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set())
+    const riders = useMemo(() => {
+        if (use.kind !== 'strike') return []
         const names = strikeRiders(use.strike.damage?.riders).notes.map(n => n.toLowerCase())
-        const found = monster.abilities.find(a => names.includes(a.name.trim().toLowerCase()))
-        const effect = found && monsterAbilityEffect(found, monster.level, monster.source.name)
-        return effect?.save && effect.outcomes ? effect : null
+        return monster.abilities.filter(a => names.includes(a.name.trim().toLowerCase()))
+            .map(a => monsterAbilityEffect(a, monster.level, monster.source.name)).filter(e => e.affliction || e.save && e.outcomes)
     }, [use, monster])
 
     // Grab, Knockdown e Push: o teste de Atletismo depois do acerto. A Improved é livre e já vem marcada; a outra custa uma ação.
@@ -122,7 +121,7 @@ export default function MonsterUseDialog({ use, monster, mods, actions, last, on
     const suggested: MonsterEffect | null = use.kind === 'strike' || cast ? null
         : chosen ? monsterAbilityEffect(chosen, monster.level, monster.source.name, !!combo) : spell && !loading ? monsterSpellEffect(spell, text ?? null, english?.description, used, english?.heightenedEntries) : null
     const key = saveKey ?? suggested?.save?.key ?? ''
-    const dcNow = dcText ?? String(suggested?.save?.dc ?? spell?.dc ?? '')
+    const dcNow = dcText ?? String(suggested?.save?.dc ?? suggested?.affliction?.dc ?? spell?.dc ?? '')
     const dc = /^\d{1,3}$/.test(dcNow) ? Number(dcNow) : 0
     // "Athletics check against the target's Fortitude DC": quem rola é o monstro. Escolher uma salvaguarda à mão desliga o teste.
     const own = useMemo(() => chosen ? abilityCheck(chosen, monster) : null, [chosen, monster])
@@ -148,7 +147,7 @@ export default function MonsterUseDialog({ use, monster, mods, actions, last, on
         if (!ready) return
         const mode = guide && guideMode
         if (use.kind === 'strike') actions.attack(ids[0], use.strike, map, cover, undefined,
-            [...(rider && withRider ? [rider] : []), ...(maneuver ? [maneuver] : [])].map(effect => ({ targets: ids, effect, onHit: true })), mode)
+            [...riders.filter(r => r.save && !skipped.has(r.name)), ...(maneuver ? [maneuver] : [])].map(effect => ({ targets: ids, effect, onHit: true })), mode)
         else if (comboStrike && combo && ids.length) {
             const extra: StrikeExtra = { title, parts: combo.parts, hit: combo.hit, crit: combo.crit }
             actions.attack(ids[0], comboStrike, map, cover, extra, effect?.save ? [{ targets: ids, effect, onHit: combo.saveOnHit }] : [], mode)
@@ -176,7 +175,9 @@ export default function MonsterUseDialog({ use, monster, mods, actions, last, on
         ].filter(Boolean).join(' · ') : [check && tr(`${check.stat} ${signed(check.mod)} contra a CD de ${defenseName(check.defense)}`, `${check.stat} ${signed(check.mod)} against ${defenseName(check.defense)} DC`), effect?.attack !== undefined && `${tr('ataque', 'attack')} ${signed(effect.attack)}`, ...(suggested?.notes ?? [])].filter(Boolean).join(' · ')
     const effects = [
         ...(comboStrike && combo ? effectSummary({ success: combo.hit, critSuccess: combo.crit }, true) : []),
-        ...effectSummary((use.kind === 'strike' ? withRider && rider?.outcomes : cast ? cast.outcomes : key || helps || effect?.attack !== undefined ? effect?.outcomes : null) || null, (cast ?? effect)?.attack !== undefined),
+        ...(use.kind === 'strike' ? riders.filter(r => !skipped.has(r.name)) : key && effect ? [effect] : []).flatMap(r => (r.affliction?.stages ?? [])
+            .map((s, i): [string, string] => [(use.kind === 'strike' ? r.name + ' · ' : '') + tr(`Estágio ${i + 1}`, `Stage ${i + 1}`), s.text])),
+        ...effectSummary((use.kind === 'strike' ? riders.find(r => r.outcomes && !skipped.has(r.name))?.outcomes : cast ? cast.outcomes : key || helps || effect?.attack !== undefined ? effect?.outcomes : null) || null, (cast ?? effect)?.attack !== undefined),
     ]
     const pickMode = (n: number) => { setMode(n); setVariant(0); setType(undefined); setSaveKey(null); setDcText(null) }
     const isPick = <T,>(list: T[]) => list.length > 1
@@ -207,8 +208,12 @@ export default function MonsterUseDialog({ use, monster, mods, actions, last, on
 
                     {combo && <Choice label={tr('Golpe', 'Strike')} value={strikeAt} onChange={setStrikeAt}
                         options={[...combo.strikes.map((s, i): [number, string] => [i, s.name]), [combo.strikes.length, tr('Sem o Golpe', 'No Strike')]]} />}
-                    {rider && <Choice label={tr(`Se acertar, ${rider.name}`, `On a hit, ${rider.name}`)} value={withRider ? 1 : 0} onChange={n => setWithRider(!!n)}
-                        options={[[1, tr('Rolar junto', 'Roll with it')], [0, tr('Não rolar', 'Don\'t roll')]]} />}
+                    {riders.filter(r => !r.save).map(r => <Typography key={r.name} variant="body2">
+                        {tr(`A ficha não diz a salvaguarda de ${r.name}. Se acertar, abra a habilidade e escolha.`, `The stat block doesn't name the save for ${r.name}. On a hit, open the ability and pick one.`)}
+                    </Typography>)}
+                    {riders.filter(r => r.save).map(r => <Choice key={r.name} label={tr(`Se acertar, ${r.name}`, `On a hit, ${r.name}`)} value={skipped.has(r.name) ? 0 : 1}
+                        onChange={n => { const next = new Set(skipped); if (n) next.delete(r.name); else next.add(r.name); setSkipped(next) }}
+                        options={[[1, tr('Rolar junto', 'Roll with it')], [0, tr('Não rolar', 'Don\'t roll')]]} />)}
                     {maneuvers.length > 0 && <Choice label={tr('Se acertar, teste de Atletismo', 'On a hit, Athletics check')} value={maneuverAt} onChange={setManeuverAt}
                         options={[...maneuvers.map((m, i): [number, string] => [i, `${m.name} (${m.free ? tr('livre', 'free') : tr('1 ação', '1 action')})`]), [-1, tr('Não rolar', 'Don\'t roll')]]} />}
                     {strike && <>

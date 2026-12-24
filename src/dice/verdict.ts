@@ -206,6 +206,8 @@ export function verdictText(verdict: Verdict, line: VerdictLine, roll: Source): 
         const who = roll.by || tr('O teste', 'The check')
         return tr(`${who} ${SAVED[degree]} contra ${name} (${defense})`, `${who} ${SAVED[degree]} against ${name} (${defense})`)
     }
+    // Sem grau e com efeito escrito ("Imune"): não houve salvaguarda a fazer.
+    if (!degree && line.effects?.length) return tr(`${effect} não afeta ${name}`, `${effect} doesn't affect ${name}`)
     return degree
         ? tr(`${name} ${SAVED[degree]} no teste de ${defense} contra ${effect}`, `${name} ${SAVED[degree]} on the ${defense} save against ${effect}`)
         : tr(`${name}: falta o teste de ${defense} contra ${effect}`, `${name}: ${defense} save against ${effect} pending`)

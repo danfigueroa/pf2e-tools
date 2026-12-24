@@ -186,6 +186,8 @@ export interface CombatantView {
     setCondition: (id: string, value: number) => void
     toggleCondition: (id: string) => void
     addAffliction: (affliction: AfflictionState) => void
+    /** Põe a aflição (ou troca a de mesmo id) sem rolar o dano do estágio: quem chama já o aplicou. */
+    enterAffliction: (affliction: AfflictionState) => void
     removeAffliction: (afflictionId: string) => void
     saveAffliction: (afflictionId: string, degree: SaveDegree) => void
     advanceAffliction: (afflictionId: string, by: number) => void

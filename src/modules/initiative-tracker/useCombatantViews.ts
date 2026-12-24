@@ -299,6 +299,10 @@ export function buildView(
             // estágio cai agora, junto com as condições.
             enterStage({ ...affliction, stage: 0 }, affliction)
         },
+        enterAffliction: (affliction) => {
+            core.removeAffliction(affliction.id)
+            core.addAffliction(affliction)
+        },
         removeAffliction: (afflictionId) => core.removeAffliction(afflictionId),
         // O estado muda primeiro e o dano vem depois: as duas escritas caem no
         // mesmo handler, e nessa ordem o "Desfazer" do dano não desfaz o estágio.

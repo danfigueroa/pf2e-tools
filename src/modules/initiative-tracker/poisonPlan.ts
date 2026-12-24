@@ -6,12 +6,15 @@
 import type { CombatChange } from '../../services/combatApply'
 import type { Targeting } from '../../dice/targeting'
 import type { FollowUp } from '../../dice/verdict'
+import { tr } from '../../i18n'
 import { advanceStage, initialStage, newAffliction, stageConditions, stageDamage, type AfflictionDef, type AfflictionState } from './afflictions'
 import { npcSaveBonus, saveDegree } from './autoApply'
 import { computeDamage } from './damage'
-import { isImmune } from './defenses'
+import { damageTypeLabel, isImmune } from './defenses'
 import { parseFormula } from './dice'
-import { drainedLoss } from './monsterEffects'
+import type { MonsterEffect, MonsterLine } from './monsterAttack'
+import { drainedLoss, type ResolvedEffect } from './monsterEffects'
+import { conditionLabel } from './monsterOutcomes'
 import { syncFromAffliction, type PersistentDamage } from './persistentDamage'
 import type { CombatantView } from './types'
 
@@ -40,7 +43,7 @@ export function expose(link: PoisonLink, def: PoisonDef | null, view: CombatantV
     const line: FollowUp = { name: link.name }
     if (!def) return { line: { ...line, state: 'check' }, damage: 0 }
     if (has(def, 'injury') && (hit.damage <= 0 || !hit.types.some((t) => t === 'piercing' || t === 'slashing' || t === 'untyped'))) return null
-    if (isImmune(view.defense.immunities, 'poison') || isImmune(view.defense.immunities, 'poisons')) return { line: { ...line, state: 'immune' }, damage: 0 }
+    if (['poison', 'disease', 'curse'].some((t) => has(def, t) && (isImmune(view.defense.immunities, t) || isImmune(view.defense.immunities, t + 's')))) return { line: { ...line, state: 'immune' }, damage: 0 }
     const bonus = def.save ? npcSaveBonus(view, def.save) : null
     if (!def.save || !def.dc || bonus === null) return { line: { ...line, state: 'check' }, damage: 0 }
 
@@ -70,6 +73,36 @@ export function expose(link: PoisonLink, def: PoisonDef | null, view: CombatantV
     if (damage) line.damage = damage
     const drained = stageConditions(affliction).drained
     return { line, affliction, damage: damage + (drained ? drainedLoss(view, { conditions: [{ id: 'drained', value: drained }] }) : 0) }
+}
+
+/**
+ * Veneno, doença ou maldição de monstro (`MonsterEffect.affliction`): cada alvo faz a salvaguarda e entra no estágio. `die`: um dado
+ * de N faces. O que não é condição nem dano fica no texto do estágio, no cartão do alvo.
+ */
+export function resolveAffliction(effect: MonsterEffect, views: readonly CombatantView[], die: (faces: number) => number): ResolvedEffect {
+    // O mestre pode ter trocado a salvaguarda ou a CD no diálogo. Sem Golpe no meio, "injury" não tem o que conferir.
+    const def: PoisonDef = { ...effect.affliction!, save: effect.save?.key ?? null, dc: effect.save?.dc ?? null, traits: effect.affliction!.traits?.filter((t) => !/^injury$/i.test(t)) }
+    const lines: MonsterLine[] = []
+    const entries: ResolvedEffect['entries'] = []
+    const outcomes: ResolvedEffect['outcomes'] = []
+    const later: NonNullable<ResolvedEffect['later']> = []
+    for (const view of views) {
+        const { id, name } = view.combatant
+        const hit = expose({ name: def.name, stages: def.stages.map((s) => s.conditions.map((c) => conditionLabel({ id: c.id, value: c.value ?? 1 }))) },
+            def, view, { damage: 0, types: [] }, (_, faces) => die(faces))
+        if (!hit) continue
+        const { state, degree, save, stage, onset } = hit.line
+        const effects = [
+            ...(state === 'immune' ? [tr('Imune', 'Immune')] : state === 'onset' ? [tr(`começa em ${onset}`, `starts after ${onset}`)] : []),
+            ...(stage ? [tr(`Estágio ${stage}`, `Stage ${stage}`)] : []), ...(hit.line.effects ?? []),
+            ...(hit.affliction ? stageDamage(hit.affliction).filter((e) => e.persistent).map((e) => tr(`${e.formula} ${damageTypeLabel(e.type).toLowerCase()} persistente`, `${e.formula} persistent ${damageTypeLabel(e.type).toLowerCase()}`)) : []),
+        ]
+        lines.push({ name, ...(degree ? { degree } : {}), ...(save ? { save } : {}), ...(hit.line.damage ? { damage: hit.line.damage } : {}), ...(effects.length ? { effects } : {}) })
+        outcomes.push({ id, ...(degree ? { degree } : {}) })
+        if (hit.affliction) entries.push({ view, amount: hit.damage, affliction: hit.affliction })
+        if (state === 'onset' && degree) later.push({ id, affliction: newAffliction(def, Math.min(initialStage(DEGREE[degree])!, def.stages.length)) })
+    }
+    return { cards: [{ lines }], entries, outcomes, ...(later.length ? { later } : {}) }
 }
 
 /** Junta a aflição às mudanças do Golpe. O "antes" sai do que está gravado (cru): o banco compara byte a byte. */
