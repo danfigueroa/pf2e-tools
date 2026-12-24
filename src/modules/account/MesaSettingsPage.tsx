@@ -1,4 +1,5 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Alert, Box, Button, Stack, TextField, Typography } from '@mui/material';
 import { Event as EventIcon, PlayArrow as StartIcon, Stop as StopIcon } from '@mui/icons-material';
 import { useMesaInfo, useRole } from '../../services/auth';
@@ -45,6 +46,12 @@ export const MesaSettingsPage = () => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
+
+  // `/mesa#criacao` (a Início de uma mesa nova) leva direto às regras de criação.
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (isGm && hash === '#criacao') document.getElementById('criacao')?.scrollIntoView();
+  }, [hash, isGm]);
 
   if (!isGm) return <Alert severity="info">{tr('Só o GM da mesa vê esta página.', 'Only the table\'s GM sees this page.')}</Alert>;
 
@@ -143,7 +150,7 @@ export const MesaSettingsPage = () => {
       </Ledger>
 
       <Ledger art="lore" title={tr('Criador de Personagem', 'Character Builder')} hint={tr('Que livros e regras valem na criação de personagens desta mesa, e as criações da casa.', 'Which books and rules apply when creating characters at this table, and the house creations.')}>
-        <Box sx={{ color: ink.primary }}>
+        <Box id="criacao" sx={{ color: ink.primary, scrollMarginTop: 140 }}>
           <Suspense fallback={null}><MesaRulesSection /></Suspense>
           <Suspense fallback={null}><HomebrewSection /></Suspense>
         </Box>

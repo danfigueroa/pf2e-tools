@@ -62,16 +62,17 @@ const GmHero = () => {
           {next && !liveAt && <Typography sx={{ color: chrome.text, fontSize: '1.25rem', fontWeight: 600 }}>{sessionTime(next)}</Typography>}
         </Box>
         {newTable ? (
-          <FirstSteps>{tr('Convide o grupo e marque a primeira sessão. A data aparece na Início de todos os jogadores.', 'Invite your group and schedule the first session. Everyone will see the date on their home page.')}</FirstSteps>
+          <FirstSteps>{tr('Convide o grupo, confira as regras de criação de personagem e marque a primeira sessão. A data aparece na Início de todos.', 'Invite your group, check the character creation rules and schedule the first session. Everyone will see the date on their home page.')}</FirstSteps>
         ) : (
           <Box><Suspense fallback={<Skeleton sx={{ bgcolor: chrome.raised }} />}><PartyLine /></Suspense></Box>
         )}
         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-          {!liveAt && !next && <ButtonBase component={Link} to="/mesa" sx={panelAction}><EventIcon fontSize="small" />{schedule}</ButtonBase>}
-          {newTable && <ButtonBase component={Link} to="/membros" sx={panelSecondary}>{tr('Convidar jogadores', 'Invite players')}</ButtonBase>}
-          <ButtonBase component={Link} to="/iniciativa" sx={liveAt || next ? panelAction : panelSecondary}>
+          {newTable && <ButtonBase component={Link} to="/membros" sx={panelAction}>{tr('Convidar jogadores', 'Invite players')}<ArrowIcon fontSize="small" /></ButtonBase>}
+          {newTable && <ButtonBase component={Link} to="/mesa#criacao" sx={panelSecondary}>{tr('Regras de criação', 'Creation rules')}</ButtonBase>}
+          {!liveAt && !next && <ButtonBase component={Link} to="/mesa" sx={newTable ? panelSecondary : panelAction}><EventIcon fontSize="small" />{schedule}</ButtonBase>}
+          {!newTable && <ButtonBase component={Link} to="/iniciativa" sx={liveAt || next ? panelAction : panelSecondary}>
             {tr('Começar combate', 'Start combat')}<ArrowIcon fontSize="small" />
-          </ButtonBase>
+          </ButtonBase>}
           {(liveAt || next) && <ButtonBase component={Link} to="/mesa" sx={panelSecondary}>{schedule}</ButtonBase>}
         </Box>
       </SessionPanel>

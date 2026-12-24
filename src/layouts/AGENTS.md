@@ -44,7 +44,8 @@ CONTAS (`mesa_account_counts`). A mudança chega pelo `settings` do canal de eve
 
 ## Seletor de mesa (`components/MesaSwitcher.tsx`)
 
-`MesaMenu`, aberto pelo cartão da mesa e pelo botão da mesa no celular, com "Copiar link da mesa". O nome vem do servidor
+`MesaMenu`, aberto pelo cartão da mesa e pelo botão da mesa no celular: as mesas da pessoa, convidar (GM), criar uma mesa,
+"Minhas mesas" e "Copiar link da mesa". O nome vem do servidor
 (`mesas.name`); o de `MESAS` é só a reserva antes do `?me`. `?mesa=<id>` no link vira a escolha do aparelho e sai da URL.
 
 ## Bundle

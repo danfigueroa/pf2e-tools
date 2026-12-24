@@ -146,13 +146,15 @@ pintura). Em inglês a plataforma inteira fica em inglês e as descrições vêm
 
 ## Mesas
 
-Várias mesas no mesmo site, cada uma vendo só o que é dela. Hoje: **Casa do Gordo Online** (`casa-do-gordo`, a legada e
+Várias mesas no mesmo site, cada uma vendo só o que é dela. As originais: **Casa do Gordo Online** (`casa-do-gordo`, a legada e
 padrão) e **Arton 1515** (`arton-1515`).
 - No banco é a coluna `mesa` (FK para `mesas`); no Realtime, `mesa:<mesa>:…`; na API, `?mesa=` (também no POST), resolvida
   uma vez e repassada. Id desconhecido = 400.
 - **A legada não tem prefixo**: pedido sem `?mesa=` e chaves `pf2e:<resto>` de sempre; as outras são `pf2e:m:<mesa>:<resto>`.
   Não "normalize" a legada — o cache de todo aparelho dela se perderia.
-- Mesa nova = `MESA_IDS` + `MESAS` + migration com a linha em `mesas` + `PRESETS_BY_MESA[<id>]` (pode ser vazio).
+- **Qualquer conta cria a sua mesa** (`/mesas`): id `m-<32 hex>`, só no banco, sem entrada em `MESAS`. O GM dela não manda na
+  conta dos outros (`isUserMesa`, `api/AGENTS.md`). O que vale para "todas as mesas" não pode iterar só `MESAS`/`MESA_IDS`.
+- Mesa ORIGINAL nova = `MESA_IDS` + `MESAS` + migration com a linha em `mesas` + `PRESETS_BY_MESA[<id>]` (pode ser vazio).
 - Ficam globais de propósito: traduções, descrições, correções, caches da AON, pacotes `public/descriptions/`, pastas do bucket.
 
 ## Login e papéis (resumo)

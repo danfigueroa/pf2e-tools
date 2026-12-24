@@ -15,6 +15,7 @@ import {
   PersonAddAlt1 as BuilderIcon,
   LibraryBooks as RulesIcon,
   Insights as PlatformIcon,
+  TableRestaurant as TablesIcon,
 } from '@mui/icons-material';
 import { tr } from '../i18n';
 
@@ -44,6 +45,8 @@ export interface NavItem {
   keywords: string[];
   /** Só o GM vê (o servidor também confere). Sem isso, um item de BASTIDORES vai para JOGO no jogador. */
   gmOnly?: boolean;
+  /** De todos, mesmo na seção MESA (as outras de lá são do GM). */
+  everyone?: boolean;
   /** Só a administração da plataforma (`platform_admins`), em qualquer mesa e com qualquer papel nela. */
   adminOnly?: boolean;
 }
@@ -102,6 +105,10 @@ export const NAV_ITEMS: NavItem[] = [
     keywords: ['configuracoes', 'mesa', tr('nome', 'name'), tr('sessao', 'session'), tr('proxima sessao', 'next session')],
   },
   {
+    text: tr('Minhas mesas', 'My tables'), icon: <TablesIcon />, path: '/mesas', section: 'mesa', everyone: true,
+    keywords: ['mesas', tr('criar mesa', 'create table'), tr('nova mesa', 'new table'), tr('campanha', 'campaign'), tr('mestrar', 'run a game'), tr('trocar de mesa', 'switch table'), tr('sair da mesa', 'leave table'), tr('convite', 'invite')],
+  },
+  {
     text: tr('Painel da plataforma', 'Platform dashboard'), icon: <PlatformIcon />, path: '/plataforma/admin', section: 'mesa', adminOnly: true,
     keywords: ['admin', 'plataforma', tr('contas', 'accounts'), tr('assinaturas', 'subscriptions'), tr('receita', 'revenue'), tr('estatisticas', 'statistics'), tr('vitalicio', 'lifetime')],
   },
@@ -118,7 +125,7 @@ export const NAV_ITEMS: NavItem[] = [
 export function visibleNav(isGm: boolean, isAdmin = false): NavItem[] {
   const items = NAV_ITEMS.filter((i) => !i.adminOnly || isAdmin);
   if (isGm) return items;
-  return items.filter((i) => (i.section !== 'mesa' || i.adminOnly) && !i.gmOnly).map((i) => (i.section === 'gm' ? { ...i, section: 'jogo' } : i));
+  return items.filter((i) => (i.section !== 'mesa' || i.adminOnly || i.everyone) && !i.gmOnly).map((i) => (i.section === 'gm' ? { ...i, section: 'jogo' } : i));
 }
 
 export const SECTION_LABEL: Record<NavSection, string> = {

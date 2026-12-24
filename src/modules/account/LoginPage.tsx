@@ -159,7 +159,7 @@ export const InviteForm = ({ creating, close, busy, setBusy }: {
           <Alert severity="info" sx={{ mb: 2, borderLeft: `3px solid ${gold.main}` }}>
             {mode === 'login'
               ? tr('Você tem um convite. Entre na sua conta e ele vale sozinho — ou crie uma conta nova.', 'You have an invite. Sign in to your account and it applies by itself — or create a new account.')
-              : tr('Convite da mesa já preenchido. Falta só escolher seu usuário e senha.', 'Table invite already filled in. All that\'s left is choosing your username and password.')}
+              : tr('Convite da mesa já preenchido. Falta só escolher seu usuário e senha. Já tem conta? Toque em Entrar.', 'Table invite already filled in. All that\'s left is choosing your username and password. Already have an account? Tap Sign in.')}
           </Alert>
         )}
 

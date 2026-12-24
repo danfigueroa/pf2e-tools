@@ -34,3 +34,8 @@
 - Preserve o convite de `/convite/<código>` até o login. No modo público, abra o cadastro e aplique o convite após
   a confirmação. No privado, abra "Criar conta" com o código preenchido. Quem já tem conta pode entrar nos dois modos.
   O código fica em `localStorage` (`pf2e:invite`). Troca de senha pelo servidor (`account-password`), que confere a atual.
+- **Minhas mesas (`/mesas`, `TablesPage`)** é de qualquer papel: abrir, sair, excluir a que criou e entrar com código.
+  `?nova=1` abre o `CreateTableDialog`, o único lugar que cria mesa (o `JoinPage` usa o mesmo).
+- Na criação, peça só o nome e as regras que mais mudam a campanha, todas com padrão; o resto fica em `/mesa`. O convite dos
+  jogadores já sai pronto no fim, e esse passo não fecha tocando fora, para o link não se perder.
+- Nunca mostre o id `m-…`: sem o nome do servidor, diga "Mesa".

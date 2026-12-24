@@ -29,6 +29,8 @@ const PlatformAdminPage = lazy(() => import('./modules/platform-admin/PlatformAd
 
 const MembersPage = lazy(() =>
   import('./modules/account/MembersPage').then((m) => ({ default: m.MembersPage })));
+const TablesPage = lazy(() =>
+  import('./modules/account/TablesPage').then((m) => ({ default: m.TablesPage })));
 const TrophiesPage = lazy(() => import('./modules/trophies/TrophiesPage'));
 const CreditsPage = lazy(() => import('./pages/CreditsPage').then((m) => ({ default: m.CreditsPage })));
 const MesaSettingsPage = lazy(() =>
@@ -64,6 +66,7 @@ function App() {
               <Route path="diario-campanha/:id?" element={page(<CampaignJournalPage />)} />
               <Route path="wiki/:id?" element={page(<WikiPage />)} />
               <Route path="membros" element={page(<MembersPage />)} />
+              <Route path="mesas" element={page(<TablesPage />)} />
               <Route path="mesa" element={page(<MesaSettingsPage />)} />
               <Route path="trofeus/:user?" element={page(<TrophiesPage />)} />
               <Route path="creditos" element={page(<CreditsPage />)} />
