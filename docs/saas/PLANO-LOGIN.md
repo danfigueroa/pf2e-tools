@@ -13,7 +13,7 @@ O que existe, por que é assim e o que falta para abrir ao público. O passo a p
 | "Esqueci a senha" | Pronto, escondido | SMTP e modelos no Supabase, `VITE_ACCOUNT_EMAIL=1` |
 | Cadastro público por e-mail e senha, termos, excluir conta | Pronto, desligado | `SAAS_ENABLED=1` e `VITE_SAAS_ENABLED=1` |
 | Google | Pronto, desligado | Provedor no Supabase, `VITE_GOOGLE_LOGIN=1` |
-| CAPTCHA (Turnstile) | Pronto, desligado | `VITE_TURNSTILE_SITE_KEY`, **depois** a opção no Supabase |
+| CAPTCHA (Turnstile) | Ligado em produção | `VITE_TURNSTILE_SITE_KEY`, **depois** a opção no Supabase |
 
 **Ainda não testado, porque depende das contas externas:** entrega real de e-mail (SMTP e Resend), ida e volta do Google e
 o CAPTCHA exigido pelo Supabase. O resto passou nos roteiros da seção "Testes".
@@ -94,8 +94,7 @@ Marque aqui o que for concluído. O passo a passo de cada item está na seção 
 
 - [ ] Google: cliente OAuth, provedor no Supabase, `VITE_GOOGLE_LOGIN=1`. Testar a ida e volta.
 - [x] CAPTCHA: widget `Dice Lair` do Turnstile (*Managed*), Site Key na Vercel e proteção ligada no Supabase. Login real conferido.
-- [ ] Dar outro caminho de login aos roteiros `check-auth`, `check-account`, `check-account-ui` e `check-combat-live`: com o CAPTCHA, o Supabase
-  recusa o login direto deles. Não desligue a proteção em produção para rodá-los sem avisar o usuário.
+- [x] Roteiros `check-*` entram com o CAPTCHA ligado, por `scripts/test-login.mjs` (`f0152108`).
 - [ ] `VITE_SUPPORT_EMAIL` e revisão jurídica de `src/pages/LegalPage.tsx`, que é um rascunho.
 - [ ] Plano de e-mail compatível com a divulgação: o Resend gratuito manda 100 por dia, o que serve para o piloto.
 - [ ] Corte: reabrir o cadastro no Supabase, `SAAS_ENABLED=1` e `VITE_SAAS_ENABLED=1`, seguindo `IMPLANTACAO.md`.

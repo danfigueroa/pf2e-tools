@@ -5,7 +5,9 @@
 - Sem mudança de código: o Turnstile está ligado em produção (Site Key na Vercel, proteção no Supabase). Entrar, criar conta por convite
   e pedir senha nova exigem a verificação, quase sempre invisível.
 - Se o login falhar para todos, desligue *Enable Captcha protection* no Supabase: volta na hora.
-- Limite: os roteiros que fazem login direto no Supabase passam a ser recusados até ganharem outro caminho.
+- `f0152108`: os roteiros `check-*` entram por `scripts/test-login.mjs`, que usa a chave secreta só no login e só no processo do teste.
+  Conta antiga de teste nasce com a senha de 6 letras já cifrada, porque o Auth não aceita mais criá-la; a existente segue entrando.
+- `c03747c8`: `check-mail` diz se a proteção está ligada.
 
 ## Banco · Cópia de segurança diária
 
