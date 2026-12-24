@@ -7,7 +7,7 @@
 - `cda72981`: `scripts/check-mail.mjs` diz o que falta configurar (variáveis, DNS, cadastro no Supabase) e testa o envio.
 - `448ec58a`: o domínio `mail.danielfigueroa.dev` está verificado no Resend, com o DNS na Hostinger. O cadastro direto no
   Supabase está fechado até a abertura pública.
-- Pendente: "Esqueci a senha" depende do SMTP e dos modelos no painel do Supabase (`docs/saas/IMPLANTACAO.md`).
+- "Esqueci a senha" está ligado: o Supabase envia pelo SMTP do Resend com os nossos modelos, e a senha mínima é 8.
 
 ## Mesas · Qualquer conta cria a sua
 
