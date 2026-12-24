@@ -1,18 +1,25 @@
-import { Box, ButtonBase, Typography } from '@mui/material'
-import { Add, Check, Bolt, Favorite, Shield, Psychology, WbSunny, Nightlight, AutoAwesome, GraphicEq, Science, LocalFireDepartment, AcUnit, WaterDrop, ArrowDownward, DirectionsRun } from '@mui/icons-material'
+import { Box, ButtonBase, Select, type SelectProps, Typography } from '@mui/material'
+import {
+    TrendingUp, Build, Casino, ChevronRight, Search, MenuBook, Groups, Visibility, SportsMartialArts, Reply, Extension,
+    Speed, Timer, Verified, AutoFixHigh, Whatshot, FlashOn, Undo, LocalHospital, Stars, Add, Check, Bolt, Favorite, Shield,
+    Psychology, WbSunny, Nightlight, AutoAwesome, GraphicEq, Science, LocalFireDepartment, AcUnit, WaterDrop, ArrowDownward, DirectionsRun,
+} from '@mui/icons-material'
 import { tr } from '../../../i18n'
 import { chrome, gold, green, greenInk, ink, parchment, rule, TROPHY_TIERS } from '../../../theme'
 
 const metal = TROPHY_TIERS.ouro
 const silver = TROPHY_TIERS.prata
 const icons: Record<string, typeof Bolt> = {
+    stratagem: Extension, investigation: Search, knowledge: MenuBook, shared: Groups, shadow: Visibility,
+    reaction: Reply, dice: Casino, discard: Undo, flurry: SportsMartialArts, stun: FlashOn, dragon: Whatshot,
+    gravity: TrendingUp, skill: Build, initiative: Speed, medicine: LocalHospital, time: Timer, assurance: Verified, fortune: Stars, amp: AutoFixHigh,
     healing: Favorite, tempHp: Shield, mental: Psychology, vitality: WbSunny, void: Nightlight,
     force: AutoAwesome, spirit: AutoAwesome, sonic: GraphicEq, acid: Science, fire: LocalFireDepartment, cold: AcUnit, bleed: WaterDrop, weaken: ArrowDownward, slow: DirectionsRun,
 }
 
 export function StrikeSeal({ kind }: { kind: string }) {
     const Icon = icons[kind] ?? Bolt
-    return <Box aria-hidden sx={{ flexShrink: 0, width: 46, height: 46, borderRadius: '50%', display: 'grid', placeItems: 'center',
+    return <Box component="span" aria-hidden sx={{ flexShrink: 0, width: 46, height: 46, borderRadius: '50%', display: 'grid', placeItems: 'center',
         background: `radial-gradient(circle at 35% 25%, ${green.mid}, ${green.deepest} 76%)`,
         border: '2px solid ' + gold.main, boxShadow: 'inset 0 0 0 2px ' + green.deepest, color: kind === 'fire' ? chrome.linkMissing : kind === 'healing' ? chrome.online : metal.hi }}>
         {kind === 'precision' || kind === 'poison' || kind === 'critical' ?
@@ -43,16 +50,47 @@ export function StrikeSeal({ kind }: { kind: string }) {
     </Box>
 }
 
-export function StrikeEffect({ kind, title, hint, active, onToggle, disabled }: {
-    kind: string; title: string; hint?: string; active: boolean; onToggle?: () => void; disabled?: boolean
-}) {
+/** Listas longas de magia ou veneno. O selo faz parte do alvo de toque do Select. */
+export function StrikeSelect({ kind, ...props }: SelectProps<string> & { kind: string }) {
+    return <Select<string> {...props} fullWidth size="small"
+        startAdornment={<Box component="span" sx={{ position: 'absolute', left: 8, pointerEvents: 'none' }}>
+            <StrikeSeal kind={kind} />
+        </Box>}
+        sx={{
+            minHeight: 64, borderRadius: 2, pl: 0, color: greenInk.main, fontWeight: 700,
+            background: props.value ? `linear-gradient(110deg, ${gold.bright}26, ${greenInk.main}0B)` : parchment.paper,
+            '&& .MuiSelect-select.MuiInputBase-input': {
+                pl: '62px', whiteSpace: 'normal', overflowWrap: 'anywhere', lineHeight: 1.25, height: 'auto',
+            },
+            '& fieldset': { borderColor: props.value ? gold.main : rule },
+            '&:hover fieldset': { borderColor: gold.main },
+            '@media (prefers-reduced-motion: no-preference)': {
+                '& > span': { transition: 'transform 180ms ease-out' },
+                '&:hover > span': { transform: 'rotate(-8deg) scale(1.07)' },
+            },
+        }} />
+}
+
+type EffectProps = {
+    kind: string
+    title: string
+    hint?: string
+    tooltip?: string
+    disabled?: boolean
+} & (
+    | { active: boolean; onToggle?: () => void; onAction?: never }
+    | { onAction: () => void; active?: never; onToggle?: never }
+)
+
+export function StrikeEffect({ kind, title, hint, tooltip, active, onToggle, onAction, disabled }: EffectProps) {
     const content = <>
         <StrikeSeal kind={kind} />
         <Box component="span" sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
             <Typography component="span" sx={{ display: 'block', color: greenInk.main, fontWeight: 700, lineHeight: 1.25 }}>{title}</Typography>
             {hint && <Typography component="span" variant="body2" sx={{ display: 'block', mt: .25, color: ink.secondary, lineHeight: 1.3 }}>{hint}</Typography>}
         </Box>
-        {onToggle && <Box aria-hidden sx={{ display: 'grid', placeItems: 'center', flexShrink: 0, borderRadius: '50%', width: 26, height: 26,
+        {onAction && <ChevronRight aria-hidden sx={{ color: greenInk.main }} />}
+        {onToggle && <Box component="span" aria-hidden sx={{ display: 'grid', placeItems: 'center', flexShrink: 0, borderRadius: '50%', width: 26, height: 26,
             bgcolor: active ? green.main : parchment.paper, border: '1px solid ' + (active ? gold.main : rule), color: active ? chrome.text : greenInk.main }}>
             {active ? <Check fontSize="small" /> : <Add fontSize="small" />}
         </Box>}
@@ -61,8 +99,8 @@ export function StrikeEffect({ kind, title, hint, active, onToggle, disabled }: 
         display: 'flex', gap: 1, p: 1, alignItems: 'center', width: '100%', borderRadius: 2, textAlign: 'left',
         '&.Mui-disabled': { opacity: .75 },
         '&:hover': { borderColor: gold.main },
-        border: '1px solid ' + (active ? gold.main : rule),
-        background: active ? `linear-gradient(110deg, ${gold.bright}26, ${greenInk.main}0B)` : parchment.paper,
+        border: '1px solid ' + (active || onAction ? gold.main : rule),
+        background: active || onAction ? `linear-gradient(110deg, ${gold.bright}26, ${greenInk.main}0B)` : parchment.paper,
         '&.Mui-focusVisible': { outline: '2px solid ' + greenInk.main },
         '@media (prefers-reduced-motion: no-preference)': {
             '& > :first-child, & > :last-child': { transition: 'transform 180ms ease-out' },
@@ -70,7 +108,10 @@ export function StrikeEffect({ kind, title, hint, active, onToggle, disabled }: 
             '&:active > :last-child': { transform: 'scale(.8)' },
         },
     } as const
-    return onToggle ? <ButtonBase disabled={disabled} sx={sx} onClick={onToggle} aria-pressed={active} title={active ? tr('Desativar', 'Turn off') : tr('Ativar', 'Turn on')}>
+    const click = onAction ?? onToggle
+    const instruction = active ? tr('Desativar', 'Turn off') : tr('Ativar', 'Turn on')
+    return click ? <ButtonBase disabled={disabled} sx={sx} onClick={click} aria-pressed={active}
+        title={tooltip ?? (onToggle ? instruction : undefined)}>
         {content}
     </ButtonBase> : <Box sx={sx}>{content}</Box>
 }
