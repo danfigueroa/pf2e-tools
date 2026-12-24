@@ -1303,6 +1303,7 @@ const GmInitiative = () => {
                 open={dialog === 'damage' && proposal.targeting.combatId === state.combatId}
                 onClose={() => { setProposal(undefined); setDialog(null) }}
                 targets={targets}
+                portraitOf={portraitOf}
                 onApply={(entries, summary) => {
                     setReviewed(rememberReview(proposal.id, reviewedRolls()))
                     void applyReviewed(entries, proposal.id, summary)
