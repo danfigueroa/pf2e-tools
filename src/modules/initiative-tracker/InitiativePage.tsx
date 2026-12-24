@@ -601,6 +601,10 @@ const GmInitiative = () => {
     // --- Rolagem de monstro ---------------------------------------------------
     // O mestre rola e a mesa vê na hora: o d20, o grau contra a CA e, só no acerto, o dano. O dano sem decisão pendente cai
     // sozinho, como o dos jogadores; o resto espera a resposta do jogador ou abre a revisão.
+    const portraitOf = ({ combatant: c }: CombatantView) => {
+        const fit = sanitizeFit(tokenFits?.[c.id] ?? (c.kind === 'npc' ? c.tokenFit : null))
+        return { fit, token: c.kind === 'pc' ? party.snapshot[c.slug]?.token : fit.url ?? c.tokenImage }
+    }
     const closeMonster = useCallback((id: string) => setMonsterOpen(prev => prev.filter(p => p.id !== id)), [])
     const reviewMonster = (rolled: DamageProposal, why = rolled.why) => {
         const p = why ? { ...rolled, why } : rolled
@@ -1170,12 +1174,11 @@ const GmInitiative = () => {
                                 started: !!state.combatId && !!state.activeId,
                                 check: (check, mode) => rollCheck(view, check, guide, mode),
                                 targets: views.filter(v => v.combatant.id !== view.combatant.id && !v.combatant.defeated && (v.current > 0 || v.combatant.kind === 'pc'))
-                                    .map(({ combatant: c, conditions }) => {
-                                        const fit = sanitizeFit(tokenFits?.[c.id] ?? (c.kind === 'npc' ? c.tokenFit : null))
+                                    .map((target) => {
+                                        const { combatant: c, conditions } = target
                                         return {
-                                            id: c.id, name: c.name, fit, foe: onPartySide(c) !== onPartySide(view.combatant),
+                                            id: c.id, name: c.name, foe: onPartySide(c) !== onPartySide(view.combatant), ...portraitOf(target),
                                             helpless: ['restrained', 'paralyzed', 'unconscious'].some(id => (conditions[id] ?? 0) > 0),
-                                            token: c.kind === 'pc' ? party.snapshot[c.slug]?.token : fit.url ?? c.tokenImage,
                                         }
                                     }),
                                 guide,
@@ -1315,6 +1318,7 @@ const GmInitiative = () => {
                     setDialog(null)
                 }}
                 targets={targets}
+                portraitOf={portraitOf}
                 onApply={(entries, summary) => {
                     if (proposal && 'at' in proposal) {
                         if (reviewedRolls().includes(proposal.id)) {

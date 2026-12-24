@@ -1,4 +1,9 @@
 import type { DamageProposal } from '../monsterAttack'
+import { BackstageDialogTitle } from '../../../components/Backstage'
+import { CombatChoice, TargetPortrait } from '../../../components/CombatChoices'
+import { useReducedMotion } from '../../../motion/motion'
+import { FolioSelect, Notice } from '../../character-builder/components/ui'
+import ErrorOutlineMark from '@mui/icons-material/ErrorOutline'
 import LocalFireDepartmentMark from '@mui/icons-material/LocalFireDepartment'
 import { useTargetChecks } from './useTargetChecks'
 import { useEffect, useState } from 'react'
@@ -13,20 +18,16 @@ import {
     Dialog,
     DialogActions,
     DialogContent,
-    DialogTitle,
-    Divider,
     FormControlLabel,
     MenuItem,
     Stack,
     TextField,
-    ToggleButton,
-    ToggleButtonGroup,
     Tooltip,
     Typography,
     useMediaQuery,
     useTheme,
 } from '@mui/material'
-import { gold, HP_COLOR, rule, ink, parchment, SHIELD_COLOR, HP_HOVER } from '../../../theme'
+import { displayFont, gold, greenInk, HP_COLOR, rule, ink, parchment, SHIELD_COLOR, HP_HOVER } from '../../../theme'
 import { BLOCKABLE_TYPES, isBroken } from '../../character-viewer/shield'
 import { DAMAGE_TYPES, damageTypeLabel } from '../defenses'
 import { chainReach, immediateParts, typedParts, uniformType, type Degree } from '../resolution'
@@ -35,12 +36,15 @@ import type { CombatantView } from '../types'
 import type { DamageEntry } from '../damagePlan'
 import { critPersistentFor } from '../persistentDamage'
 import { tr } from '../../../i18n'
+import type { TokenFit } from '../../battle-map/tokenFit'
 
 interface Props {
     proposal?: DamageProposal
     open: boolean
     onClose: () => void
     targets: CombatantView[]
+    /** O retrato do alvo, no enquadramento do tabuleiro. */
+    portraitOf: (view: CombatantView) => { token?: string; fit?: TokenFit }
     /**
      * `blockFrom` é o dano ANTES do escudo, quando o alvo bloqueou — quem aplica
      * refaz a conta do bloqueio (`view.blockDamage`) para gastar o escudo junto.
@@ -51,16 +55,8 @@ interface Props {
         summary: Array<{ id: string; degree?: Degree; damage: number }>) => void
 }
 
-/** Botões curtos: no celular "Sucesso crítico" não cabe em quatro colunas. */
-const OUTCOME_SHORT: Record<SaveOutcome, string> = {
-    critFail: tr('Falha cr.', 'Crit fail'),
-    fail: tr('Falha', 'Failure'),
-    success: tr('Sucesso', 'Success'),
-    critSuccess: tr('Suc. cr.', 'Crit success'),
-    none: tr('Direto', 'Direct'),
-}
-
-const OUTCOME_ORDER: SaveOutcome[] = ['critFail', 'fail', 'success', 'critSuccess']
+const OUTCOME_OPTIONS = (['none', 'critFail', 'fail', 'success', 'critSuccess'] as const).map((o): [SaveOutcome, string] =>
+    [o, o === 'none' ? tr('Direto', 'Direct') : OUTCOME_LABELS[o]])
 
 /**
  * Dano em área do PF2e: um valor de dano só, e cada alvo com o seu resultado de
@@ -68,7 +64,7 @@ const OUTCOME_ORDER: SaveOutcome[] = ['critFail', 'fail', 'success', 'critSucces
  * resistência, fraqueza e absorção por PV temporários — porque errar a conta
  * de um fireball em quatro alvos é caro de desfazer sem log.
  */
-export const BulkDamageDialog = ({ open, onClose, targets: chosen, onApply, proposal }: Props) => {
+export const BulkDamageDialog = ({ open, onClose, targets: chosen, portraitOf, onApply, proposal }: Props) => {
     // Cadeia: os cartões seguem a ordem dos saltos, não a da iniciativa.
     const jumps = proposal?.targeting?.chain ? proposal.targeting.ids : null
     const targets = jumps ? [...chosen].sort((a, b) => jumps.indexOf(a.combatant.id) - jumps.indexOf(b.combatant.id)) : chosen
@@ -154,6 +150,10 @@ export const BulkDamageDialog = ({ open, onClose, targets: chosen, onApply, prop
         && targets.every(t => proposal.targeting?.ids.includes(t.combatant.id)))
     const ready = matches && valid && rows.length > 0 && rows.every(r => !r.needsDecision && (r.result?.ready ?? true))
 
+    // Com rolagem, dano e resolução já vêm prontos: ficam recolhidos até o mestre querer mudar.
+    const [editing, setEditing] = useState(!proposal || checks.unset || !valid)
+    const reduced = useReducedMotion()
+
     const total = rows.reduce((sum, r) => sum + r.breakdown.final, 0)
 
     const reset = () => {
@@ -184,90 +184,81 @@ export const BulkDamageDialog = ({ open, onClose, targets: chosen, onApply, prop
     }
 
     return (
-        <Dialog open={open} onClose={() => { reset(); onClose() }} fullScreen={fullScreen} maxWidth="sm" fullWidth>
-            <DialogTitle sx={{ fontWeight: 700 }}><LocalFireDepartmentMark sx={{ verticalAlign: 'middle', mr: 1 }} />{tr('Aplicar dano', 'Apply damage')}</DialogTitle>
+        <Dialog open={open} onClose={() => { reset(); onClose() }} fullScreen={fullScreen} maxWidth="sm" fullWidth transitionDuration={reduced ? 0 : undefined}>
+            <BackstageDialogTitle art="hazard">
+                <Typography component="span" variant="overline" sx={{ display: 'block', color: gold.bright, lineHeight: 1.4 }}>
+                    {proposal ? proposal.by : tr('Dano', 'Damage')}
+                </Typography>
+                {proposal?.title || tr('Aplicar dano', 'Apply damage')}
+            </BackstageDialogTitle>
 
-            <DialogContent dividers sx={{ px: { xs: 1.5, sm: 3 } }}>
-                {[{ amount, type }, ...extra].map((part, i) => <Stack key={i} direction="row" spacing={1.5} sx={{ mb: i === extra.length ? 1 : 1.5 }}>
-                    <TextField
-                        autoFocus={!fullScreen && i === 0}
-                        label={tr("Dano", 'Damage')}
-                        value={part.amount}
-                        onChange={(e) => setPart(i, { amount: e.target.value.replace(/\D/g, '') })}
-                        inputProps={{ inputMode: 'numeric', maxLength: 6 }}
-                        sx={{ width: 110 }}
-                    />
-                    <TextField
-                        select
-                        label={tr("Tipo", 'Type')}
-                        value={part.type}
-                        onChange={(e) => setPart(i, { type: e.target.value })}
-                        sx={{ flex: 1, minWidth: 0 }}
-                    >
-                        {DAMAGE_TYPES.map((t) => (
-                            <MenuItem key={t} value={t}>{damageTypeLabel(t)}</MenuItem>
-                        ))}
-                    </TextField>
-                    {i > 0 && <Button aria-label={tr('Remover parcela', 'Remove part')} sx={{ minWidth: 40, px: 0 }}
-                        onClick={() => { setExtra(prev => prev.filter((_, j) => j !== i - 1)); setSpared({}) }}>×</Button>}
-                </Stack>)}
-                {extra.length < 7 && <Button size="small" sx={{ mb: 1.5 }} onClick={() => setExtra(prev => [...prev, { amount: '', type: 'untyped' }])}>
-                    {tr('Somar outro tipo de dano', 'Add another damage type')}
-                </Button>}
-
-                {proposal && <Typography sx={{ mb: 2, overflowWrap: 'anywhere' }}>
-                    {proposal.by} · {proposal.title} · {proposal.damage?.parts.map(p => p.label).join(' + ')} · {proposal.sub}
-                    {!matches && tr(' Alvos alterados. Reabra a ação.', ' Targets changed. Reopen the action.')}
-                </Typography>}
-                {jumps && <Typography variant="body2" sx={{ mb: 2, overflowWrap: 'anywhere' }}>
+            <DialogContent sx={{ px: { xs: 1.75, sm: 2.5 }, pt: 1 }}>
+                <Stack spacing={2}>
+                {proposal?.why && <Notice tone="warn" icon={<ErrorOutlineMark />}>
+                    <span>{tr('O app não resolveu sozinho: ', 'The app didn\'t resolve this on its own: ')}{proposal.why}.</span>
+                </Notice>}
+                {proposal && <Box sx={{ px: 1.5, py: 1, borderLeft: '3px solid ' + gold.main, bgcolor: parchment.page, display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                    <Box sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
+                        <Typography sx={{ color: greenInk.main, fontWeight: 700 }}>
+                            {valid ? value : '—'} · {typeLabel}
+                        </Typography>
+                        <Typography variant="body2" sx={{ color: ink.secondary }}>
+                            {[proposal.damage?.parts.map(p => p.label).join(' + '), proposal.sub].filter(Boolean).join(' · ')}
+                        </Typography>
+                        {!matches && <Typography variant="body2" color="error">{tr('Alvos alterados. Reabra a ação.', 'Targets changed. Reopen the action.')}</Typography>}
+                    </Box>
+                    {!editing && <Button size="small" onClick={() => setEditing(true)}>{tr('Ajustar', 'Adjust')}</Button>}
+                </Box>}
+                {editing && <Stack spacing={1.25}>
+                    {[{ amount, type }, ...extra].map((part, i) => <Stack key={i} direction="row" spacing={1} alignItems="stretch">
+                        <TextField
+                            autoFocus={!fullScreen && !proposal && i === 0}
+                            label={tr("Dano", 'Damage')}
+                            value={part.amount}
+                            onChange={(e) => setPart(i, { amount: e.target.value.replace(/\D/g, '') })}
+                            inputProps={{ inputMode: 'numeric', maxLength: 6 }}
+                            sx={{ width: 96, flex: 'none' }}
+                        />
+                        <FolioSelect compact icon={<LocalFireDepartmentMark />} label={tr("Tipo", 'Type')} value={part.type}
+                            onChange={(e) => setPart(i, { type: e.target.value })}>
+                            {DAMAGE_TYPES.map((t) => (
+                                <MenuItem key={t} value={t}>{damageTypeLabel(t)}</MenuItem>
+                            ))}
+                        </FolioSelect>
+                        {i > 0 && <Button aria-label={tr('Remover parcela', 'Remove part')} sx={{ minWidth: 40, px: 0 }}
+                            onClick={() => { setExtra(prev => prev.filter((_, j) => j !== i - 1)); setSpared({}) }}>×</Button>}
+                    </Stack>)}
+                    {extra.length < 7 && <Button size="small" sx={{ alignSelf: 'flex-start' }} onClick={() => setExtra(prev => [...prev, { amount: '', type: 'untyped' }])}>
+                        {tr('Somar outro tipo de dano', 'Add another damage type')}
+                    </Button>}
+                    {checks.setup}
+                </Stack>}
+                {jumps && <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
                     {tr('Cadeia: ', 'Chain: ')}{targets.map(t => t.combatant.name).join(' → ')}
                     {rows.length < all.length && tr(`. Encerrada em ${rows[rows.length - 1].view.combatant.name}, que teve sucesso crítico.`,
                         `. Ended at ${rows[rows.length - 1].view.combatant.name}, who critically succeeded.`)}
                 </Typography>}
                 {checks.controls}
-                {checks.manual && <>
-                <Typography variant="overline" sx={{ color: ink.secondary }}>
-                    {tr('Resultado para todos', 'Result for everyone')}</Typography>
-                <ToggleButtonGroup
-                    exclusive
-                    fullWidth
-                    size="small"
-                    value={defaultOutcome}
-                    onChange={(_, v: SaveOutcome | null) => {
-                        if (!v) return
-                        setDefaultOutcome(v)
-                        setOutcomes({})
-                    }}
-                    sx={{ mb: 1 }}
-                >
-                    <ToggleButton value="none" aria-label={OUTCOME_LABELS.none}>{tr('Direto', 'Direct')}</ToggleButton>
-                    {OUTCOME_ORDER.map((o) => (
-                        <ToggleButton key={o} value={o} aria-label={OUTCOME_LABELS[o]}>
-                            {OUTCOME_SHORT[o]}
-                        </ToggleButton>
-                    ))}
-                </ToggleButtonGroup>
-
-                </>}
-                <Divider sx={{ my: 1.5 }} />
+                {checks.manual && targets.length > 1 && <CombatChoice label={tr('Resultado para todos', 'Result for everyone')} value={defaultOutcome}
+                    onChange={v => { setDefaultOutcome(v); setOutcomes({}) }} options={OUTCOME_OPTIONS} />}
 
                 <Stack spacing={1}>
                     {rows.map(({ view, outcome, breakdown, blocking, destructive, result, needsDecision, blockable, lasting }) => (
                         <Box
                             key={view.combatant.id}
                             sx={{
-                                p: 1.25, borderRadius: 3, border: `1px solid ${rule}`,
-                                borderLeft: `4px solid ${breakdown.final > 0 ? HP_COLOR : gold.main}`,
-                                backgroundColor: parchment.sunken,
+                                p: 1.5, borderRadius: 3, border: `1px solid ${breakdown.final > 0 ? HP_COLOR : rule}`,
+                                backgroundColor: parchment.page,
                             }}
                         >
-                            <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 0.5 }}>
-                                <Typography sx={{ fontWeight: 700, flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
+                            <Stack direction="row" alignItems="center" spacing={1.25} sx={{ mb: 1.25 }}>
+                                <TargetPortrait name={view.combatant.name} {...portraitOf(view)} />
+                                <Typography sx={{ fontFamily: displayFont, fontWeight: 700, flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
                                     {view.combatant.name}
                                 </Typography>
                                 <Tooltip title={describeDamage(breakdown, typeLabel)}>
                                     <Typography
-                                        sx={{ fontWeight: 700, color: breakdown.final > 0 ? HP_COLOR : ink.disabled }}
+                                        sx={{ fontWeight: 700, color: view.current > breakdown.currentAfter ? HP_COLOR : ink.disabled }}
                                     >
                                         −{view.current - breakdown.currentAfter} {tr('PV', 'HP')}</Typography>
                                 </Tooltip>
@@ -288,28 +279,8 @@ export const BulkDamageDialog = ({ open, onClose, targets: chosen, onApply, prop
                                         })} />
                                 })}
                             </Box>}
-                            {result ? result.fields : <ToggleButtonGroup
-                                exclusive
-                                fullWidth
-                                size="small"
-                                value={outcome}
-                                onChange={(_, v: SaveOutcome | null) =>
-                                    v && setOutcomes((prev) => ({ ...prev, [view.combatant.id]: v }))
-                                }
-                            >
-                                <ToggleButton value="none" aria-label={OUTCOME_LABELS.none} sx={{ fontSize: '0.7rem', py: 0.25 }}>
-                                    {tr('Direto', 'Direct')}</ToggleButton>
-                                {OUTCOME_ORDER.map((o) => (
-                                    <ToggleButton
-                                        key={o}
-                                        value={o}
-                                        aria-label={OUTCOME_LABELS[o]}
-                                        sx={{ fontSize: '0.7rem', py: 0.25 }}
-                                    >
-                                        {OUTCOME_SHORT[o]}
-                                    </ToggleButton>
-                                ))}
-                            </ToggleButtonGroup>}
+                            {result ? result.fields : <CombatChoice label={tr('Resultado', 'Result')} value={outcome} options={OUTCOME_OPTIONS}
+                                onChange={v => setOutcomes((prev) => ({ ...prev, [view.combatant.id]: v }))} />}
 
                             {breakdown.final + breakdown.blocked > 0 && view.shield?.canBlock && blockable && (
                                 <Stack>
@@ -391,9 +362,10 @@ export const BulkDamageDialog = ({ open, onClose, targets: chosen, onApply, prop
                         </Box>
                     ))}
                 </Stack>
+                </Stack>
             </DialogContent>
 
-            <DialogActions sx={{ px: { xs: 1.5, sm: 3 }, py: 1.5 }}>
+            <DialogActions sx={{ px: { xs: 1.75, sm: 2.5 }, py: 1.5, borderTop: '1px solid ' + gold.main + '55' }}>
                 <Typography variant="body2" sx={{ flex: 1, color: ink.secondary }}>
                     Total: <strong style={{ color: gold.deep }}>{total}</strong>
                 </Typography>

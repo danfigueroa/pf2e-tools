@@ -2,6 +2,9 @@ import { answerCombatSave, useCombatSaves } from '../../../services/combatSaves'
 import type { DamageProposal } from '../monsterAttack'
 import { Button, MenuItem, Stack, TextField, Typography } from '@mui/material'
 import { useState } from 'react'
+import GavelMark from '@mui/icons-material/Gavel'
+import { CombatChoice, CoverChoice } from '../../../components/CombatChoices'
+import { FolioSelect } from '../../character-builder/components/ui'
 import { useTableRolls } from '../../../services/rolls'
 import { locale, tr } from '../../../i18n'
 import { SAVES, type SaveKey } from '../../character-viewer/checks'
@@ -9,13 +12,6 @@ import { OUTCOME_LABELS } from '../damage'
 import { adjustSaveDegree, defenderUpgrades } from '../saveUpgrades'
 import { armorClass, coverSave, recentDamage, degreeOfSuccess, strikeDamage, type Cover, type Degree } from '../resolution'
 import type { CombatantView } from '../types'
-
-const COVERS: Array<{ value: Cover; label: string }> = [
-    { value: 0, label: tr('Sem cobertura', 'No cover') },
-    { value: 1, label: tr('Parcial (+1 na CA)', 'Lesser (+1 to AC)') },
-    { value: 2, label: tr('Padrão (+2)', 'Standard (+2)') },
-    { value: 4, label: tr('Maior (+4)', 'Greater (+4)') },
-]
 
 type Mode = 'choose' | 'direct' | 'strike' | SaveKey
 type Check = { die?: string; bonus?: string; override?: Degree; cover?: Cover }
@@ -67,8 +63,9 @@ export function useTargetChecks(targets: CombatantView[], setAmount: (v: string)
     }
 
     const candidates = manual || proposal ? [] : recentDamage(rolls.filter(r => !r.targeting), attack, Date.now())
-    const controls = <Stack spacing={1.5} mb={2}>
-        <TextField select disabled={!!remote?.length} size="small" label={tr('Resolução', 'Resolution')} value={mode}
+    /** Como o dano se resolve: com rolagem, já vem preenchido e fica recolhido em "Ajustar". */
+    const setup = <Stack spacing={1.5}>
+        <FolioSelect compact icon={<GavelMark />} disabled={!!remote?.length} label={tr('Resolução', 'Resolution')} value={mode}
             onChange={e => select(e.target.value as Mode)}>
             {mode === 'choose' && <MenuItem disabled value="choose">{tr('Escolha a salvaguarda', 'Choose a save')}</MenuItem>}
             <MenuItem value="direct">{tr('Dano manual', 'Manual damage')}</MenuItem>
@@ -76,7 +73,7 @@ export function useTargetChecks(targets: CombatantView[], setAmount: (v: string)
             {SAVES.map(({ key, label }) => <MenuItem key={key} value={key}>
                 {tr(`Salvaguarda básica · ${label}`, `Basic save · ${label}`)}
             </MenuItem>)}
-        </TextField>
+        </FolioSelect>
         {!manual && mode !== 'choose' && <>
             {candidates.length > 0 && <TextField select size="small" value=""
                 label={tr('Copiar rolagem recente', 'Copy recent roll')}
@@ -98,24 +95,26 @@ export function useTargetChecks(targets: CombatantView[], setAmount: (v: string)
             {source && <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
                 {source} · {tr('Confira o tipo de dano acima.', 'Check the damage type above.')}
             </Typography>}
-            <Typography variant="caption">
-                {tr('Confira bônus situacionais, reações e efeitos especiais antes de aplicar.',
-                    'Check situational bonuses, reactions and special effects before applying.')}
-            </Typography>
             {attack ? field(tr('Dano crítico (padrão ×2)', 'Critical damage (default ×2)'), crit, setCrit)
                 : field(tr('CD da salvaguarda', 'Save DC'), dc, v => { setDc(v); setChecks(prev =>
                     Object.fromEntries(Object.entries(prev).map(([id, c]) => [id, { ...c, override: undefined }]))) })}
+        </>}
+    </Stack>
+    const controls = !manual && mode !== 'choose' && <Stack spacing={1}>
             {remote === undefined && <Typography>{tr('Consultando salvaguardas…', 'Checking saves…')}</Typography>}
             {(failed || remote === null) && <Typography color="error">
                 {tr('Não foi possível confirmar a salvaguarda. Confira com o jogador.', 'Could not confirm the save. Check with the player.')}
             </Typography>}
             {/* A rolagem da ficha já traz o d20: sortear outro por cima trocaria o resultado do jogador. */}
             {!(attack && proposal?.check) && targets.some(t => !remote?.some(r => r.target_id === t.combatant.id)) &&
-                <Button variant="outlined" onClick={roll} disabled={remote === undefined}>
+                <Button variant="contained" fullWidth onClick={roll} disabled={remote === undefined}>
                     {attack ? tr('Rolar ataque', 'Roll attack') : remote?.length
                         ? tr('Rolar pelos monstros', 'Roll for monsters') : tr('Rolar salvaguardas', 'Roll saves')}
                 </Button>}
-        </>}
+            <Typography variant="caption">
+                {tr('Confira bônus situacionais, reações e efeitos especiais antes de aplicar.',
+                    'Check situational bonuses, reactions and special effects before applying.')}
+            </Typography>
     </Stack>
 
     function resolve(view: CombatantView, amount: number) {
@@ -141,15 +140,15 @@ export function useTargetChecks(targets: CombatantView[], setAmount: (v: string)
         const degree = calculated && (check.override ?? calculated)
         const update = (patch: Check) => setChecks(prev => ({ ...prev, [id]: { ...prev[id], override: undefined, ...patch } }))
         const defense = attack ? tr('CA', 'AC') : tr('CD', 'DC')
-        const fields = <Stack spacing={1.25} mt={1.5}>
+        const fields = <Stack spacing={1.25}>
             {!request?.response && <Stack direction="row" spacing={1}>
                 {!request && field('d20', check.die ?? '', die => update({ die }))}
                 {field(tr('Bônus total', 'Total modifier'), bonus, bonus => update({ bonus }), true)}
             </Stack>}
-            {(attack || mode === 'reflex') && !request?.response && <TextField select size="small" label={tr('Cobertura do alvo', 'Target\'s cover')} value={cover}
-                onChange={e => update({ cover: Number(e.target.value) as Cover })}>
-                {COVERS.filter(c => attack || c.value !== 1).map(c => <MenuItem key={c.value} value={c.value}>{c.label}</MenuItem>)}
-            </TextField>}
+            {(attack || mode === 'reflex') && !request?.response && (attack
+                ? <CoverChoice value={cover} onChange={cover => update({ cover })} />
+                : <CombatChoice<Cover> shield label={tr('Cobertura do alvo', 'Target\'s cover')} value={cover} onChange={cover => update({ cover })}
+                    options={[[0, tr('Nenhuma', 'None')], [2, tr('Padrão +2', 'Standard +2')], [4, tr('Maior +4', 'Greater +4')]]} />)}
             {request && !request.response && <Button variant="outlined"
                 disabled={taking || !Number.isFinite(integer(bonus)) || Math.abs(integer(bonus)) > 999}
                 onClick={async () => {
@@ -169,13 +168,9 @@ export function useTargetChecks(targets: CombatantView[], setAmount: (v: string)
                         ? tr('Personagem adicionado antes da leitura de Evasão e afins: confira o grau ou readicione.', 'Character added before Evasion and similar features were read: check the degree or add them again.')
                         : tr(`${adjusted.review} muda esta salvaguarda: confira o grau e o dano.`, `${adjusted.review} changes this save: check the degree and damage.`)}
                 </Typography>}
-                <TextField select size="small" label={tr('Ajustar grau', 'Adjust degree')} value={check.override ?? ''}
-                    SelectProps={{ displayEmpty: true }} InputLabelProps={{ shrink: true }}
-                    onChange={e => update({ override: (e.target.value || undefined) as Degree | undefined })}>
-                    <MenuItem value="">{tr('Usar cálculo', 'Use calculated result')}</MenuItem>
-                    {(['critFail', 'fail', 'success', 'critSuccess'] as const).map(d =>
-                        <MenuItem key={d} value={d}>{OUTCOME_LABELS[d]}</MenuItem>)}
-                </TextField>
+                <CombatChoice label={tr('Grau', 'Degree')} value={degree!} columns={2}
+                    onChange={d => update({ override: d === calculated ? undefined : d })}
+                    options={(['critFail', 'fail', 'success', 'critSuccess'] as const).map(d => [d, OUTCOME_LABELS[d]])} />
             </> : <Typography variant="caption">
                 {tr('Informe o d20 (1–20), o bônus e a defesa.', 'Enter the d20 (1–20), modifier and defense.')} {defense} {Number.isFinite(difficulty) ? difficulty : '—'}
             </Typography>}
@@ -189,5 +184,5 @@ export function useTargetChecks(targets: CombatantView[], setAmount: (v: string)
             degree: degree || undefined,
         }
     }
-    return { manual, attack, controls, resolve, reset: () => select('direct') }
+    return { manual, attack, setup, controls, unset: mode === 'choose', resolve, reset: () => select('direct') }
 }

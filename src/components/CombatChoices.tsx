@@ -22,11 +22,11 @@ const option = {
 } as const
 
 type Cover = 0 | 1 | 2 | 4
-export function CombatChoice<T extends string | number>({ label, value, options, onChange, shield, vertical }: {
-    label: string; value: T; options: Array<[T, string]>; onChange: (v: T) => void; shield?: boolean; vertical?: boolean
+export function CombatChoice<T extends string | number>({ label, value, options, onChange, shield, vertical, columns: fixed }: {
+    label: string; value: T; options: Array<[T, string]>; onChange: (v: T) => void; shield?: boolean; vertical?: boolean; columns?: number
 }) {
     const Icon = shield ? Shield : Tune
-    const columns = vertical ? '1fr' : options.length === 3 ? 'repeat(3,minmax(0,1fr))' : 'repeat(auto-fit,minmax(min(100%,96px),1fr))'
+    const columns = fixed ? `repeat(${fixed},minmax(0,1fr))` : vertical ? '1fr' : options.length === 3 ? 'repeat(3,minmax(0,1fr))' : 'repeat(auto-fit,minmax(min(100%,96px),1fr))'
     return <Box role="group" aria-label={label}>
         <Typography variant="body2" sx={{ display: 'flex', alignItems: 'center', gap: .75, mb: .75, fontWeight: 700 }}>
             <Icon sx={{ color: gold.deep, fontSize: 17 }} />{label}
