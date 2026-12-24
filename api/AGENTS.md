@@ -161,10 +161,15 @@ histórico (`?diary=`) → `src/modules/session-diary/AGENTS.md`; rolagens e est
   (`access-expired`) quando `account_status` não está ativo. Desligada, nada muda: é o modo das duas mesas de hoje.
   Ligada, os caches de papel/dono ficam desligados (revogar tem que valer na hora), o `register` por convite fecha, o GM
   não troca senha de ninguém e papel/remoção passam pela `change_table_member` (transacional, nunca tira o último GM).
-- Mesa criada por usuário tem id `m-<uuid sem hífens>` e só existe no banco: `mesaFrom` é **assíncrona** e consulta
-  `mesas` para esse formato. `mesa-create` usa `create_owned_table` (cria a mesa e o GM juntos, 5 por dia, repetir o
+- **Qualquer conta cria mesa, nos dois modos.** Mesa criada por usuário tem id `m-<uuid sem hífens>` e só existe no banco:
+  `mesaFrom` é **assíncrona** e consulta `mesas` para esse formato (guarda o id confirmado por 1 min). `mesa-create` usa `create_owned_table` (cria a mesa e o GM juntos, 5 por dia, repetir o
   mesmo `requestId` devolve a mesma mesa). Ações da conta (`me`, `invite-accept`, `mesa-create`, `subscription-*`) vão
   para `/api/state` sem `?mesa=`.
+- **O GM de uma mesa `m-…` pode ser qualquer pessoa** (`isUserMesa`): nela não valem os poderes que o GM das originais tem
+  sobre a CONTA dos outros. Não troca senha (tomaria a conta de quem só aceitou o convite), não vê e-mail nem quem está fora da
+  mesa, e correção de tradução, que é global, só da administração. Poder novo do GM que saia da mesa dele segue essa regra.
+- `member-leave` é de qualquer membro (o único GM não sai). `mesa-delete` é de quem criou, pede o nome e só aceita `m-…`; as
+  tabelas saem em cascata e as imagens de `table-images` são apagadas depois.
 - Com `SAAS_ENABLED`, o `catalogAllowed` confere também se a conta está ativa, além da sessão que sempre exige, e as
   correções viram só de admin (o `clear-cache` já é). `/api/health` exige `Bearer CRON_SECRET` nesse modo (o cron da Vercel manda sozinho).
 - **Stripe só em sandbox** (`stripe-test.js`): recusa `VERCEL_ENV=production` e chave que não seja `sk_test_`. O preço

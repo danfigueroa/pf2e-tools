@@ -18,6 +18,9 @@
 //   POST { action: 'invite-accept', code }                   → { mesa, role }          (logado)
 //   POST { action: 'member-set-role', user, role }           → { ok }                  (GM)
 //   POST { action: 'member-remove', user }                   → { ok }                  (GM)
+//   POST { action: 'member-leave' }                          → { ok }   (sai da mesa; o único GM não sai)
+//   POST { action: 'mesa-create', name, requestId }          → { mesa } (qualquer conta; quem cria é o GM)
+//   POST { action: 'mesa-delete', name }                     → { ok }   (quem criou; `name` confirma)
 //   POST { action: 'member-set-name', name, user? }          → { ok }   (a própria / GM)
 //   POST { action: 'member-reset-password', user }           → { password }            (GM)
 //   GET  ?avatars=1                               → { avatars: { <userId>: url } }  (membro)
@@ -34,12 +37,13 @@ import { supabase, isSupabaseConfigured } from './supabase.js'
 import { forbidden, forgetMember, forgetOwner, isPlatformAdmin, memberRole } from './access.js'
 import { ruleNewsCount } from './rules-platform.js'
 import { isValidSlug, readCharacterSlices } from './table-store.js'
-import { deleteImages, imagePath } from './images.js'
+import { deleteImages, deleteTableImages, imagePath } from './images.js'
 import { endSession, safely, startSession } from './trophy-store.js'
 import { currentRulesVersion } from './rules-core.js'
 
 import { mailConfig } from './mail.js'
 import { publicAccounts, expired } from './saas.js'
+import { forgetMesa, isUserMesa } from './mesas.js'
 import { handleAccountRequest, isAccountRequest, isLegacyEmail, validPassword } from './account-handler.js'
 
 const ok = (body = {}) => ({ status: 200, body: { ok: true, ...body, storeReady: isSupabaseConfigured() } })
@@ -53,6 +57,8 @@ const ACTIONS = new Set([
     'invite-accept',
     'member-set-role',
     'member-remove',
+    'member-leave',
+    'mesa-delete',
     'member-set-name',
     'member-set-avatar',
     'sheet-assign',
@@ -144,10 +150,12 @@ async function register(db, body) {
 
 /** Conta de e-mail não tem usuário: entra na mesa com o nome do cadastro (ou o primeiro nome do Google), nunca com o e-mail. */
 async function nameInTable(db, mesa, userId) {
-    if (!publicAccounts()) return
     const { data } = await db.auth.admin.getUserById(userId)
     const meta = data?.user?.user_metadata ?? {}
-    const name = [meta.display_name, meta.given_name, String(meta.full_name ?? '').split(' ')[0]]
+    // Conta de usuário e senha não guarda nome: leva o que a pessoa usa na última mesa em que entrou.
+    const { data: before } = await db.from('mesa_members').select('display_name').eq('user_id', userId).neq('mesa', mesa)
+        .not('display_name', 'is', null).order('last_seen', { ascending: false }).limit(1)
+    const name = [meta.display_name, before?.[0]?.display_name, meta.given_name, String(meta.full_name ?? '').split(' ')[0]]
         .find((n) => typeof n === 'string' && n.trim())?.trim().slice(0, 40)
     if (!name) return
     const { error } = await db.from('mesa_members').update({ display_name: name })
@@ -160,17 +168,6 @@ function check(result) {
     return result.data
 }
 
-/** Quantos GMs a mesa tem — para nunca ficar sem nenhum. */
-async function gmCount(db, mesa) {
-    const { count, error } = await db
-        .from('mesa_members')
-        .select('user_id', { count: 'exact', head: true })
-        .eq('mesa', mesa)
-        .eq('role', 'gm')
-    if (error) throw new Error(error.message)
-    return count ?? 0
-}
-
 /**
  * "Visto por último" na mesa aberta (membros e painel da plataforma). Era o upsert do cliente, que o login cortou;
  * agora o servidor marca ao abrir o app, no máximo a cada 10 min. Falha só vai para o log.
@@ -181,11 +178,14 @@ async function markSeen(db, mesa, userId) {
     if (error) console.error('[auth] last_seen:', error.message)
 }
 
+/** Só mesa criada por usuário, e só por quem a criou. Se a conta de quem criou sumiu, por qualquer GM dela. */
+const canDelete = (mesa, role, creator, userId) => isUserMesa(mesa) && role === 'gm' && (!creator || creator === userId)
+
 async function readMe(db, access) {
     const rows = check(
         await db
             .from('mesa_members')
-            .select('mesa, role, display_name, mesas(name, session_started_at, next_session_at)')
+            .select('mesa, role, display_name, mesas(name, created_by, session_started_at, next_session_at)')
             .eq('user_id', access.userId),
     )
     const counts = new Map(
@@ -205,6 +205,8 @@ async function readMe(db, access) {
             id: r.mesa,
             name: r.mesas?.name ?? r.mesa,
             role: r.role,
+            // Quem criou a mesa pode excluí-la (`mesa-delete`).
+            deletable: canDelete(r.mesa, r.role, r.mesas?.created_by, access.userId),
             displayName: r.display_name ?? null,
             sessionStartedAt: r.mesas?.session_started_at ?? null,
             nextSessionAt: r.mesas?.next_session_at ?? null,
@@ -230,7 +232,10 @@ async function readAvatars(db, mesa) {
     await Promise.all(members.map(async ({ user_id: id }) => {
         const { data } = await db.auth.admin.getUserById(id)
         const own = data?.user?.user_metadata?.avatar
-        const url = (typeof own === 'string' && own) || tokenOf.get(id)
+        // Foto guardada na pasta de OUTRA mesa: quem está nesta não consegue baixá-la.
+        const [, folder, file] = (imagePath(own) ?? '').split('/')
+        const visible = typeof own === 'string' && (!file || folder === mesa)
+        const url = (visible && own) || tokenOf.get(id)
         if (url) out[id] = url
     }))
     return out
@@ -247,7 +252,8 @@ async function readMembers(db, mesa) {
     // O e-mail mora no Auth, não em `mesa_members`. Paginado: as sessões anônimas de antes do
     // login são centenas, e a primeira página deixava de fora justamente as contas novas.
     const users = new Map()
-    if (publicAccounts()) {
+    // Mesa criada por usuário: o GM vê só quem está nela, e nunca o e-mail.
+    if (publicAccounts() || isUserMesa(mesa)) {
         const identities = check(await db.rpc('table_identities', { p_mesa: mesa }))
         for (const u of identities) users.set(u.id, { username: u.username, is_anonymous: u.anonymous })
     } else for (let page = 1; page <= 20; page += 1) {
@@ -311,7 +317,6 @@ export async function handleAuthRequest(mesa, method, query, body, access, { req
     }
     if (publicAccounts() && !access.account?.active) return expired()
     if (method === 'POST' && body.action === 'mesa-create') {
-        if (!publicAccounts()) return forbidden()
         const name = typeof body.name === 'string' ? body.name.trim() : ''
         if (name.length < 2 || name.length > 40) return fail(400, 'O nome da mesa precisa ter de 2 a 40 caracteres')
         if (!UUID.test(String(body.requestId))) return fail(400, 'Conta inválida')
@@ -376,6 +381,20 @@ export async function handleAuthRequest(mesa, method, query, body, access, { req
         return ok()
     }
 
+    if (action === 'member-leave') {
+        const role = await memberRole(mesa, access.userId)
+        if (!role) return fail(404, 'Essa pessoa não está na mesa')
+        if (gm) {
+            const result = check(await db.rpc('change_table_member', { p_mesa: mesa, p_actor: access.userId, p_target: access.userId, p_role: null }))
+            if (result === 'last') return fail(409, 'Você é o único GM desta mesa — promova outra pessoa antes de sair')
+            if (result !== 'ok') return forbidden()
+        } else {
+            check(await db.from('mesa_members').delete().eq('mesa', mesa).eq('user_id', access.userId).eq('role', 'player'))
+        }
+        forgetMember(mesa, access.userId)
+        return ok()
+    }
+
     // Daqui em diante é tudo do GM.
     if (!gm) return forbidden()
 
@@ -408,35 +427,19 @@ export async function handleAuthRequest(mesa, method, query, body, access, { req
     if (action === 'member-set-role' || action === 'member-remove') {
         const user = String(body.user ?? '')
         if (!UUID.test(user)) return fail(400, 'Campo "user" inválido')
-        if (publicAccounts()) {
-            if (action === 'member-set-role' && !ROLES.has(body.role)) return fail(400, 'Campo "role" inválido')
-            const result = check(await db.rpc('change_table_member', { p_mesa: mesa, p_actor: access.userId, p_target: user, p_role: action === 'member-remove' ? null : body.role }))
-            if (result === 'last') return fail(409, 'A mesa precisa de pelo menos um GM — promova outra pessoa antes')
-            if (result === 'missing') return fail(404, 'Essa pessoa não está na mesa')
-            if (result !== 'ok') return forbidden()
-            forgetMember(mesa, user)
-            return ok()
-        }
-        const current = await memberRole(mesa, user)
-        if (!current) return fail(404, 'Essa pessoa não está na mesa')
-
-        const losesGm = current === 'gm' && (action === 'member-remove' || body.role !== 'gm')
-        if (losesGm && (await gmCount(db, mesa)) <= 1) {
-            return fail(409, 'A mesa precisa de pelo menos um GM — promova outra pessoa antes')
-        }
-
-        if (action === 'member-set-role') {
-            if (!ROLES.has(body.role)) return fail(400, 'Campo "role" inválido')
-            check(await db.from('mesa_members').update({ role: body.role }).eq('mesa', mesa).eq('user_id', user))
-        } else {
-            check(await db.from('mesa_members').delete().eq('mesa', mesa).eq('user_id', user))
-        }
+        if (action === 'member-set-role' && !ROLES.has(body.role)) return fail(400, 'Campo "role" inválido')
+        // No banco, com a mesa travada: duas pessoas ao mesmo tempo não deixam a mesa sem GM.
+        const result = check(await db.rpc('change_table_member', { p_mesa: mesa, p_actor: access.userId, p_target: user, p_role: action === 'member-remove' ? null : body.role }))
+        if (result === 'last') return fail(409, 'A mesa precisa de pelo menos um GM — promova outra pessoa antes')
+        if (result === 'missing') return fail(404, 'Essa pessoa não está na mesa')
+        if (result !== 'ok') return forbidden()
         forgetMember(mesa, user)
         return ok()
     }
 
     if (action === 'member-reset-password') {
-        if (publicAccounts()) return forbidden()
+        // Qualquer conta cria mesa e convida: o GM de uma dessas tomaria a conta de quem só aceitou o convite.
+        if (publicAccounts() || isUserMesa(mesa)) return forbidden('Nesta mesa o GM não troca senhas — quem esqueceu a sua fala com a administração do Dice Lair')
         const user = String(body.user ?? '')
         if (!UUID.test(user)) return fail(400, 'Campo "user" inválido')
         if (!(await memberRole(mesa, user))) return fail(404, 'Essa pessoa não está na mesa')
@@ -447,6 +450,17 @@ export async function handleAuthRequest(mesa, method, query, body, access, { req
         const { error } = await db.auth.admin.updateUserById(user, { password })
         if (error) throw new Error(error.message)
         return ok({ password })
+    }
+
+    if (action === 'mesa-delete') {
+        const row = check(await db.from('mesas').select('name, created_by').eq('id', mesa).maybeSingle())
+        if (!row || !canDelete(mesa, 'gm', row.created_by, access.userId)) return forbidden('Só quem criou a mesa pode excluí-la')
+        if (String(body.name ?? '').trim() !== row.name) return fail(400, 'Digite o nome da mesa para confirmar')
+        // Tudo da mesa sai junto (chaves estrangeiras em cascata); as imagens moram no Storage e saem depois.
+        check(await db.from('mesas').delete().eq('id', mesa))
+        forgetMesa(mesa)
+        await deleteTableImages(mesa)
+        return ok()
     }
 
     if (action === 'mesa-settings') {

@@ -96,6 +96,8 @@ async function cleanup() {
         if (mesaRulesBefore) await db.from('mesa_rules').upsert({ mesa: MESA, ...mesaRulesBefore })
         else await db.from('mesa_rules').delete().eq('mesa', MESA)
     }
+    // As mesas que os usuários de teste criaram (só `m-…`, nunca as originais) saem com tudo dentro.
+    if (creators.length) await db.from('mesas').delete().in('created_by', creators).like('id', 'm-%')
     for (const u of Object.values(users)) {
         await db.from('mesa_invites').delete().eq('created_by', u.id)
         await db.auth.admin.deleteUser(u.id) // cascata: mesa_members
@@ -164,6 +166,45 @@ try {
     expect('B resgata outro → 200', (await call({ token: users.b.token, method: 'POST', body: { action: 'invite-accept', code: inv4.body.invite.code } })).status, 200)
     const me = await call({ token: users.a.token, query: { me: '1' } })
     expect('me lista a mesa com papel player', me.body.mesas?.find((m) => m.id === MESA)?.role, 'player')
+
+    console.log('Mesa criada por jogador')
+    {
+        const own = (who, body, mesa) => call({ token: users[who]?.token, method: 'POST', query: { mesa }, body })
+        const requestId = crypto.randomUUID()
+        const title = `teste-mesa-${stamp}`
+        expect('sem conta não cria mesa → 401', (await own('ninguem', { action: 'mesa-create', name: title, requestId })).status, 401)
+        expect('nome curto → 400', (await own('a', { action: 'mesa-create', name: 'x', requestId })).status, 400)
+        const made = await own('a', { action: 'mesa-create', name: title, requestId })
+        const mine = made.body.mesa
+        expect('jogador de outra mesa cria a sua → 200', made.status, 200)
+        expect('repetir o pedido devolve a mesma mesa', (await own('a', { action: 'mesa-create', name: title, requestId })).body.mesa, mine)
+        const row = (await call({ token: users.a.token, query: { me: '1' } })).body.mesas?.find((m) => m.id === mine)
+        expect('quem cria é o GM, e pode excluir', `${row?.role} ${row?.deletable} ${row?.name}`, `gm true ${title}`)
+        expect('quem está de fora não lê a mesa → 403', (await call({ token: users.gm.token, query: { mesa: mine, char: slugs[0] } })).status, 403)
+        expect('GM novo muda as regras de criação → 200', (await own('a', { action: 'mesa-rules-save', rules: { startingLevel: 3 } }, mine)).status, 200)
+        const pass1 = await own('a', { action: 'invite-create', maxUses: 5 }, mine)
+        expect('GM novo cria convite → 200', pass1.status, 200)
+        // O GM da mesa A entra como JOGADOR na mesa do jogador dele.
+        const joined = await own('gm', { action: 'invite-accept', code: pass1.body.invite?.code })
+        expect('o GM da outra mesa entra → 200', `${joined.status} ${joined.body.mesa}`, `200 ${mine}`)
+        const roles = (await call({ token: users.gm.token, query: { me: '1' } })).body.mesas ?? []
+        expect('GM numa, jogador na outra', `${roles.find((m) => m.id === MESA)?.role} ${roles.find((m) => m.id === mine)?.role}`, 'gm player')
+        expect('como jogador, não convida lá → 403', (await own('gm', { action: 'invite-create' }, mine)).status, 403)
+        const people = await call({ token: users.a.token, query: { mesa: mine, members: '1' } })
+        expect('a lista tem só quem está na mesa', people.body.members?.length, 2)
+        expect('a lista não mostra e-mail', JSON.stringify(people.body).includes('@example.test'), false)
+        expect('GM novo não troca a senha de quem convidou → 403', (await own('a', { action: 'member-reset-password', user: users.gm.id }, mine)).status, 403)
+        expect('correção de tradução (global) só da administração → 403', (await own('a', { action: 'fix-save', kind: 'teste', name: 'teste', fields: {} }, mine)).status, 403)
+        expect('o único GM não sai → 409', (await own('a', { action: 'member-leave' }, mine)).status, 409)
+        expect('GM que não criou não exclui → 403', [(await own('a', { action: 'member-set-role', user: users.gm.id, role: 'gm' }, mine)).status,
+            (await own('gm', { action: 'mesa-delete', name: title }, mine)).status].join(' '), '200 403')
+        expect('quem quer sai → 200', (await own('gm', { action: 'member-leave' }, mine)).status, 200)
+        expect('quem saiu não lê mais → 403', (await call({ token: users.gm.token, query: { mesa: mine, char: slugs[0] } })).status, 403)
+        expect('mesa original nunca é excluída → 403', (await own('gm', { action: 'mesa-delete', name: 'x' }, MESA)).status, 403)
+        expect('excluir pede o nome certo → 400', (await own('a', { action: 'mesa-delete', name: 'outra' }, mine)).status, 400)
+        expect('quem criou exclui → 200', (await own('a', { action: 'mesa-delete', name: title }, mine)).status, 200)
+        expect('a mesa excluída não existe mais → 400', (await call({ token: users.a.token, query: { mesa: mine, char: slugs[0] } })).status, 400)
+    }
 
     console.log('Conta por convite (usuário + senha, sem e-mail)')
     const pub2 = createClient(url, publishable, { auth: { persistSession: false, autoRefreshToken: false } })

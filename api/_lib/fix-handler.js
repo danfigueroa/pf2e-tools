@@ -9,6 +9,7 @@
 // dois servidores: a rota da ficha aceita qualquer POST com `action`.
 
 import { publicAccounts } from './saas.js'
+import { isUserMesa } from './mesas.js'
 import { forbidden, isPlatformAdmin } from './access.js'
 import { isSupabaseConfigured } from './supabase.js'
 import { isValidFixKey, listFixes, sanitizeFixFields, saveFix } from './fix-store.js'
@@ -27,7 +28,8 @@ export function isFixRequest(method, query, body) {
 /** `ctx.userId`: a sessão anônima de quem corrigiu, gravada em `updated_by`. */
 export async function handleFixRequest(method, query, body, ctx = {}) {
     if (method === 'GET') return ok({ fixes: await listFixes() })
-    if (publicAccounts() && !await isPlatformAdmin(ctx.userId)) return forbidden('Sem permissão')
+    // A correção vale para TODAS as mesas: numa criada por usuário, só a administração corrige.
+    if ((publicAccounts() || isUserMesa(ctx.mesa)) && !await isPlatformAdmin(ctx.userId)) return forbidden('Sem permissão')
     const { kind, name } = body ?? {}
     if (!isValidFixKey(kind, name)) return fail(400, 'Tipo ou nome inválido')
     const fields = sanitizeFixFields(kind, body.fields)

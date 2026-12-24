@@ -9,6 +9,7 @@
 // ainda aponta para um arquivo daqui: `imagePath` aceita as duas.
 
 import { publicAccounts } from './saas.js'
+import { isUserMesa } from './mesas.js'
 import { supabase } from './supabase.js'
 
 export const IMAGE_BUCKET = 'images'
@@ -62,5 +63,22 @@ export async function deleteImages(urls, actor) {
         if (!paths.length) continue
         const { error } = await db.storage.from(bucket).remove(paths)
         if (error) console.error('[images] Falha ao apagar:', error.message)
+    }
+}
+
+const TABLE_FOLDERS = ['tokens', 'maps', 'monsters', 'journal', 'items', 'wiki']
+
+/** Apaga a pasta de uma mesa EXCLUÍDA (`<tipo>/<mesa>/…` do bucket privado). Falha só vai para o log. */
+export async function deleteTableImages(mesa) {
+    const db = supabase()
+    if (!db || !isUserMesa(mesa)) return
+    const bucket = db.storage.from('table-images')
+    for (const folder of TABLE_FOLDERS) {
+        for (let round = 0; round < 20; round += 1) {
+            const { data, error } = await bucket.list(`${folder}/${mesa}`, { limit: 100 })
+            if (error || !data?.length) break
+            const removed = await bucket.remove(data.map((f) => `${folder}/${mesa}/${f.name}`))
+            if (removed.error) { console.error('[images] Falha ao apagar a pasta da mesa:', removed.error.message); break }
+        }
     }
 }
