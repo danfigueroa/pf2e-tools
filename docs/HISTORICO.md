@@ -8,6 +8,7 @@
 - `f0152108`: os roteiros `check-*` entram por `scripts/test-login.mjs`, que usa a chave secreta só no login e só no processo do teste.
   Conta antiga de teste nasce com a senha de 6 letras já cifrada, porque o Auth não aceita mais criá-la; a existente segue entrando.
 - `c03747c8`: `check-mail` diz se a proteção está ligada.
+- `02c9e913`: `check-account` espera todas as partes antes de limpar; um erro no meio deixava contas de teste para trás.
 
 ## Banco · Cópia de segurança diária
 
