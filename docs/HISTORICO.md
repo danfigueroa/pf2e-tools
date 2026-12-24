@@ -1,5 +1,14 @@
 # Histórico
 
+## Combate · Veneno com tempo de início
+
+- `dae94801`: quem falhava contra um veneno com início (Fearweed, 1 minuto) não ficava com nada anotado. Agora a aflição entra no alvo sem
+  efeito, conta as rodadas e, no fim do prazo, aplica sozinha o dano e as condições do estágio, com desfazer. "Começar agora" antecipa.
+  Vale para veneno na arma e para veneno, doença e maldição de monstro; início em horas ou dias espera o mestre.
+- Regra conferida na AON (Player Core pg. 430): nova dose no tempo de início sobe o estágio sem mudar o prazo. Quando a duração máxima começa a
+  contar a regra não diz; o app conta do fim do início.
+- Motivado pelos ataques do Eldarion no Cloud Giant: os outros estavam certos (errou, resistiu ou caiu com o Golpe).
+
 ## Combate · Alvo desprevenido por ataque
 
 - `8c7ede43`: ao rolar um ataque, o jogador (Golpe ou magia de ataque) e o mestre (Golpe, magia ou habilidade do monstro) marcam se o alvo está
