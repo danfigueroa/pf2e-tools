@@ -1,4 +1,4 @@
-import { fetchPublished, type PublishedSheet } from '../../services/sheets'
+import { lookupPublished, type PublishedSheet } from '../../services/sheets'
 import { charSlugFromName } from './charId'
 import { currentMesa } from '../../services/mesa'
 import { tr } from '../../i18n'
@@ -56,9 +56,10 @@ export const CAMPAIGN_PRESETS: CharacterPreset[] = PRESETS_BY_MESA[currentMesa.i
  * ficar mostrando o personagem do nível anterior.
  */
 export async function loadPresetJson(preset: CharacterPreset): Promise<{ json: unknown; published: PublishedSheet | null }> {
-    const published = await fetchPublished(preset.slug ?? charSlugFromName(preset.sheetName))
+    const { sheet: published, absent } = await lookupPublished(preset.slug ?? charSlugFromName(preset.sheetName))
     if (published) return { json: published.json, published }
-    if (!preset.filename) throw new Error(tr(`Ficha de ${preset.name} não publicada`, `${preset.name}'s sheet isn't published`))
+    // O banco disse que não está na mesa (foi retirada): o arquivo fixo não a traz de volta.
+    if (absent || !preset.filename) throw new Error(tr(`Ficha de ${preset.name} não publicada`, `${preset.name}'s sheet isn't published`))
     const res = await fetch(`/characters/${preset.filename}`)
     if (!res.ok) throw new Error(tr(`Falha ao carregar ${preset.filename}`, `Failed to load ${preset.filename}`))
     return { json: await res.json(), published: null }

@@ -2,13 +2,13 @@ import { ChapterBody, ChapterIcon, Grimoire } from './components/Chapter';
 import { useCallback, useEffect, useRef, useMemo, useState } from 'react';
 import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  Alert, Box, Button, ButtonBase, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, IconButton, ListItemIcon,
+  Alert, Box, Button, ButtonBase, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, FormControlLabel, Checkbox, IconButton, ListItemIcon,
   ListItemText, Menu, MenuItem, Skeleton, Stack, TextField,
 } from '@mui/material';
 import {
   ArrowBack as BackIcon, ArrowForward as NextIcon, ArrowUpwardRounded as UpIcon, CheckRounded as DoneIcon, ChevronLeft as ChevronIcon,
   Close as CloseIcon, CloudOffOutlined as OfflineIcon, DownloadOutlined as DownloadIcon, HistoryRounded as VersionsIcon,
-  LockOutlined as LockIcon, MoreVert as MoreIcon, TaskAltRounded as ApplyIcon, SyncProblemOutlined as ConflictIcon,
+  LockOutlined as LockIcon, MoreVert as MoreIcon, TaskAltRounded as ApplyIcon, SyncProblemOutlined as ConflictIcon, Undo as WithdrawIcon,
 } from '@mui/icons-material';
 import { trashBuild } from '../../services/builds';
 import { chrome, displayFont, gold, greenInk, ink, parchment, rule, status } from '../../theme';
@@ -22,7 +22,8 @@ import type { FeatSlot } from './engine/slots';
 import { ArchetypeDedicationPicker } from './components/ArchetypeDedicationPicker';
 import { CharacterHero, SaveIndicator } from './components/CharacterHero';
 import { heroSubtitle } from './components/heroText';
-import { fetchPublished } from '../../services/sheets';
+import { fetchPublished, withdrawSheet } from '../../services/sheets';
+import { WithdrawSheetDialog } from '../character-viewer/components/WithdrawSheetDialog';
 import { parseCharacterJson } from '../../pathbuilder/types';
 import { diffSheets } from '../character-viewer/sheetDiff';
 import { PublishedChanges } from './components/PublishedChanges';
@@ -125,6 +126,9 @@ export function BuilderMode({ buildId }: { buildId: string }) {
   const entryClasses = useMemo(() => (rules.core ? pickerEditions(rules.core.classes, rules.mesaRules, exceptions) : []), [rules.core, rules.mesaRules, exceptions]);
   const [classSwitch, setClassSwitch] = useState<{ to: string; change: ClassSwitch } | null>(null);
   const [applyOpen, setApplyOpen] = useState(false);
+  const [withdrawing, setWithdrawing] = useState(false);
+  // Lixeira de um personagem que está na mesa: por padrão a ficha sai junto.
+  const [alsoWithdraw, setAlsoWithdraw] = useState(true);
   const [versions, setVersions] = useState<BuildVersion[] | null>(null);
   // GM: membros da mesa para escolher o dono (F8.2).
   const { isGm, username, displayName } = useRole();
@@ -280,6 +284,17 @@ export function BuilderMode({ buildId }: { buildId: string }) {
   });
 
   const remove = async () => {
+    if (build.publishedRev !== null && alsoWithdraw) {
+      try {
+        await withdrawSheet(build.slug);
+      } catch (e) {
+        // 404: já não estava na mesa.
+        if ((e as { status?: number }).status !== 404) {
+          setDeleteError(e instanceof Error ? e.message : tr('Não deu certo', 'That didn\'t work'));
+          return;
+        }
+      }
+    }
     const out = await trashBuild(build.id, true);
     if (!out.ok) {
       setDeleteError(out.error);
@@ -384,6 +399,11 @@ export function BuilderMode({ buildId }: { buildId: string }) {
             <ListItemIcon><DownloadIcon fontSize="small" /></ListItemIcon><ListItemText>{tr('Baixar JSON', 'Download JSON')}</ListItemText>
           </MenuItem>
         )}
+        {canEdit && build.publishedRev !== null && (
+          <MenuItem onClick={() => { setMenu(null); setWithdrawing(true); }}>
+            <ListItemIcon><WithdrawIcon fontSize="small" /></ListItemIcon><ListItemText>{tr('Retirar da mesa', 'Take off the table')}</ListItemText>
+          </MenuItem>
+        )}
         {!guided && canEdit && <MenuItem onClick={() => {
           setMenu(null);
           setGuide(steps.find(s => s !== 'start' && s !== 'review' && tabPending(s) > 0) ?? 'review');
@@ -432,6 +452,7 @@ export function BuilderMode({ buildId }: { buildId: string }) {
         if (out.value) setCopied({ mesa: m.id, id: out.value.id });
       })(),
     })),
+    ...(canEdit && build.publishedRev !== null ? [{ key: 'withdraw', icon: <WithdrawIcon fontSize="small" />, label: tr('Retirar da mesa', 'Take off the table'), onClick: () => setWithdrawing(true) }] : []),
     ...(canEdit ? [{ key: 'trash', label: tr('Mandar para a lixeira', 'Move to trash'), danger: true, onClick: () => setConfirmDelete(true) }] : []),
   ];
   const detailNotice = (
@@ -794,6 +815,9 @@ export function BuilderMode({ buildId }: { buildId: string }) {
           onConfirm={() => { update((s) => ({ ...s, class: classSwitch.change.state.class })); setClassSwitch(null); goStep('class'); }} />
       )}
 
+      <WithdrawSheetDialog open={withdrawing} slug={build.slug} name={state.name} onClose={() => setWithdrawing(false)}
+        onDone={() => { setWithdrawing(false); reload(); }} />
+
       <Dialog open={confirmDelete} onClose={() => setConfirmDelete(false)}>
         <DialogTitle>{tr('Mandar para a lixeira?', 'Move to trash?')}</DialogTitle>
         <DialogContent>
@@ -801,6 +825,10 @@ export function BuilderMode({ buildId }: { buildId: string }) {
           <DialogContentText>
             {tr('Dá para restaurar pela lista de personagens por 30 dias.', 'You can restore it from the character list for 30 days.')}
           </DialogContentText>
+          {build.publishedRev !== null && (
+            <FormControlLabel sx={{ mt: 1 }} control={<Checkbox checked={alsoWithdraw} onChange={(e) => setAlsoWithdraw(e.target.checked)} />}
+              label={tr('Retirar também a ficha da mesa', 'Also take the sheet off the table')} />
+          )}
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setConfirmDelete(false)}>{tr('Cancelar', 'Cancel')}</Button>

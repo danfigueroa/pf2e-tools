@@ -5,7 +5,7 @@ import {
 } from '@mui/material';
 import {
   Add as AddIcon, ContentCopy as CopyIcon, Delete as DeleteIcon, DriveFileRenameOutline as RenameIcon, Key as KeyIcon,
-  MoreVert as MoreIcon,
+  MoreVert as MoreIcon, Undo as WithdrawIcon,
 } from '@mui/icons-material';
 import { publicAccounts } from '../../services/mesa';
 import { USER_DOMAIN, useMesaInfo, useRole, type Role } from '../../services/auth';
@@ -13,6 +13,7 @@ import {
   assignSheet, createInvite, fetchMembers, inviteLink, removeMember, resetPassword, revokeInvite, setMemberName, setMemberRole,
   type InviteRow, type MemberRow, type MembersData,
 } from '../../services/members';
+import { WithdrawSheetDialog } from '../character-viewer/components/WithdrawSheetDialog';
 import { timeAgo } from '../../layouts/format';
 import { ArtChoice, BackstageDialogTitle, BackstageHeader, Hero, HeroButton, HeroTitle, Initials, Ledger, Panel, Row } from '../../components/Backstage';
 import { chrome, displayFont, gold, ink, parchment, status } from '../../theme';
@@ -165,6 +166,7 @@ export const MembersPage = () => {
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const [inviting, setInviting] = useState(false);
+  const [withdrawing, setWithdrawing] = useState<{ slug: string; name: string } | null>(null);
   // A senha provisória gerada agora: aparece uma vez, para o GM passar à pessoa.
   const [newPassword, setNewPassword] = useState<{ who: string; password: string } | null>(null);
 
@@ -258,17 +260,17 @@ export const MembersPage = () => {
 
       <Ledger
         art="lore"
-        title={tr('Dono de cada ficha', 'Owner of each sheet')}
+        title={tr('Fichas da mesa', 'Table sheets')}
         hint={unowned
-          ? tr(`Só o dono e o GM alteram uma ficha. ${unowned} sem dono: só você mexe nelas até atribuir.`, `Only the owner and the GM change a sheet. ${unowned} without an owner: only you can change them until you assign one.`)
-          : tr('Só o dono e o GM alteram uma ficha.', 'Only the owner and the GM change a sheet.')}
+          ? tr(`Só o dono e o GM alteram uma ficha ou a retiram da mesa. ${unowned} sem dono: só você mexe nelas até atribuir.`, `Only the owner and the GM change a sheet or take it off the table. ${unowned} without an owner: only you can change them until you assign one.`)
+          : tr('Só o dono e o GM alteram uma ficha ou a retiram da mesa.', 'Only the owner and the GM change a sheet or take it off the table.')}
       >
         {!data ? null : data.sheets.length === 0 ? (
           <Typography variant="body2" sx={{ color: ink.secondary }}>{tr('Nenhuma ficha publicada.', 'No published sheet.')}</Typography>
         ) : (
           <Panel>
             {data.sheets.map((sheet) => (
-              <Row key={sheet.slug} accent={sheet.ownerId ? undefined : gold.main} sx={{ display: 'grid', gridTemplateColumns: { xs: '40px minmax(0, 1fr)', sm: '40px minmax(0, 1fr) 260px' }, alignItems: 'center', columnGap: 1.5, rowGap: 1 }}>
+              <Row key={sheet.slug} accent={sheet.ownerId ? undefined : gold.main} sx={{ display: 'grid', gridTemplateColumns: { xs: '40px minmax(0, 1fr) 40px', sm: '40px minmax(0, 1fr) 260px 40px' }, alignItems: 'center', columnGap: 1.5, rowGap: 1 }}>
                 <Initials name={sheet.name} />
                 <Typography sx={{ fontWeight: 600, minWidth: 0 }} noWrap>{sheet.name}</Typography>
                 <Select
@@ -276,7 +278,7 @@ export const MembersPage = () => {
                   aria-label={tr(`Dono de ${sheet.name}`, `Owner of ${sheet.name}`)}
                   value={sheet.ownerId ?? ''}
                   onChange={(e) => void act(() => assignSheet(sheet.slug, e.target.value || null))}
-                  sx={{ gridColumn: { xs: '1 / -1', sm: 'auto' }, bgcolor: parchment.paper, ...(!sheet.ownerId ? { color: gold.deep } : {}) }}
+                  sx={{ gridColumn: { xs: '1 / -1', sm: 'auto' }, gridRow: { xs: 2, sm: 'auto' }, bgcolor: parchment.paper, ...(!sheet.ownerId ? { color: gold.deep } : {}) }}
                 >
                   <MenuItem value=""><em>{tr('Sem dono (só o GM)', 'No owner (GM only)')}</em></MenuItem>
                   {accounts.map((m) => (
@@ -288,11 +290,17 @@ export const MembersPage = () => {
                     </MenuItem>
                   ))}
                 </Select>
+                <IconButton title={tr('Retirar da mesa', 'Take off the table')} aria-label={tr(`Retirar ${sheet.name} da mesa`, `Take ${sheet.name} off the table`)}
+                  onClick={() => setWithdrawing(sheet)}>
+                  <WithdrawIcon />
+                </IconButton>
               </Row>
             ))}
           </Panel>
         )}
       </Ledger>
+      <WithdrawSheetDialog open={!!withdrawing} slug={withdrawing?.slug ?? ''} name={withdrawing?.name ?? ''}
+        onClose={() => setWithdrawing(null)} onDone={() => { setWithdrawing(null); void load(); }} />
     </Box>
   );
 };

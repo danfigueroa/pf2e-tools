@@ -9,6 +9,7 @@ import { EmbedContext } from '../../character-viewer/embedContext'
 import { usePublication } from '../../character-viewer/components/usePublication'
 import { useRoster } from '../../character-viewer/useRoster'
 import { fetchPublished } from '../../../services/sheets'
+import { onSheetNotice } from '../../../services/sheetNotices'
 import { writeSheetChoice } from '../sheetChoice'
 import { TokenBadge } from './TokenBadge'
 import { tr } from '../../../i18n'
@@ -96,11 +97,10 @@ export const SheetPanel = ({ slug, onSlugChange, onCollapse, active, mine }: Pro
         ;(async () => {
             try {
                 const preset = CAMPAIGN_PRESETS.find((p) => charSlugFromName(p.sheetName) === slug)
-                // A versão da mesa vence; o preset fixo é o plano B (e o único sem publicação).
-                const sheet = await fetchPublished(slug)
-                const res = sheet
-                    ? { json: sheet.json, published: sheet }
-                    : preset ? await loadPresetJson(preset) : null
+                // A versão da mesa vence; o preset fixo é o plano B de quando não dá para saber (`loadPresetJson`).
+                const sheet = preset ? null : await fetchPublished(slug)
+                const res = preset ? await loadPresetJson(preset)
+                    : sheet ? { json: sheet.json, published: sheet } : null
                 if (cancelled) return
                 if (!res) { setFailed(true); setBuild(null); attach(null); return }
                 setBuild(parseCharacterJson(res.json))
@@ -113,6 +113,11 @@ export const SheetPanel = ({ slug, onSlugChange, onCollapse, active, mine }: Pro
         })()
         return () => { cancelled = true }
     }, [slug, attach])
+
+    // A ficha saiu da mesa: o painel volta à escolha de personagem.
+    useEffect(() => onSheetNotice((notice) => {
+        if (notice.kind === 'withdrawn' && notice.slug === slug) onSlugChange(null)
+    }), [slug, onSlugChange])
 
     const choose = useCallback((next: string) => {
         const value = next || null

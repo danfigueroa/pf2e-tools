@@ -12,7 +12,7 @@ import {
 } from '@mui/material'
 import { PersonAddAlt1 as BuilderIcon } from '@mui/icons-material'
 import { Link } from 'react-router-dom'
-import { CAMPAIGN_PRESETS, loadPresetJson, type CharacterPreset } from '../campaignPresets'
+import { loadPresetJson, type CharacterPreset } from '../campaignPresets'
 import { usePublishedSheets } from '../usePublishedSheets'
 import { fetchPublished, type PublishedSheet, type SheetDraft } from '../../../services/sheets'
 import { usePreparation } from '../../../services/sheetPreparation'
@@ -87,7 +87,7 @@ const DraftRow = ({ draft, canDrive, onResume }: { draft: SheetDraft; canDrive: 
 export const UploadCard = ({ onJson, error, onResume }: Props) => {
     const [loadingPreset, setLoadingPreset] = useState<string | null>(null)
 
-    const { ready, levelOf, find, extras, drafts, draftOf, ownerOf } = usePublishedSheets()
+    const { ready, levelOf, find, presets, extras, drafts, draftOf, ownerOf } = usePublishedSheets()
     const role = useRole()
     // O mesmo portão do servidor (`draft-step`): quem enviou, o dono da ficha que já existe, o GM.
     const canDrive = (d: SheetDraft) =>
@@ -119,7 +119,7 @@ export const UploadCard = ({ onJson, error, onResume }: Props) => {
     const [query, setQuery] = useState('')
     const mesa = useMesaInfo()
     const characters = [
-        ...CAMPAIGN_PRESETS.map(preset => ({
+        ...presets.map(preset => ({
             slug: charSlugFromName(preset.sheetName), name: preset.name, className: preset.class,
             level: levelOf(preset), key: preset.filename, open: () => handlePreset(preset), published: !!find(preset),
         })),

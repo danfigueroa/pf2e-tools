@@ -103,24 +103,30 @@ export async function listPublished(): Promise<PublishedSummary[]> {
 }
 
 /** As fichas publicadas e os rascunhos em preparo (uma consulta só). */
-export async function listSheetsAndDrafts(): Promise<{ sheets: PublishedSummary[]; drafts: SheetDraft[] }> {
+export async function listSheetsAndDrafts(): Promise<{ sheets: PublishedSummary[]; drafts: SheetDraft[]; fromBank: boolean }> {
     try {
-        const { sheets, drafts } = await call<{ sheets?: PublishedSummary[]; drafts?: SheetDraft[] }>(null, '?sheets=1')
-        return { sheets: sheets ?? [], drafts: drafts ?? [] }
+        const { sheets, drafts, storeReady } = await call<{ sheets?: PublishedSummary[]; drafts?: SheetDraft[]; storeReady?: boolean }>(null, '?sheets=1')
+        return { sheets: sheets ?? [], drafts: drafts ?? [], fromBank: storeReady === true }
     } catch {
-        return { sheets: [], drafts: [] }
+        return { sheets: [], drafts: [], fromBank: false }
+    }
+}
+
+/**
+ * A ficha publicada, distinguindo "não está na mesa" (`absent`: o banco respondeu que não há) de "não deu para saber"
+ * (rede fora, servidor sem banco). Só o primeiro autoriza fechar a ficha aberta ou esconder o personagem.
+ */
+export async function lookupPublished(slug: string): Promise<{ sheet: PublishedSheet | null; absent: boolean }> {
+    try {
+        const { sheet, storeReady } = await call<{ sheet: PublishedSheet | null; storeReady?: boolean }>(null, `?sheet=${encodeURIComponent(slug)}`)
+        return { sheet, absent: !sheet && storeReady === true }
+    } catch {
+        return { sheet: null, absent: false }
     }
 }
 
 /** A ficha publicada deste personagem, ou `null` (nunca publicada, ou rede fora). */
-export async function fetchPublished(slug: string): Promise<PublishedSheet | null> {
-    try {
-        const { sheet } = await call<{ sheet: PublishedSheet | null }>(null, `?sheet=${encodeURIComponent(slug)}`)
-        return sheet
-    } catch {
-        return null
-    }
-}
+export const fetchPublished = async (slug: string): Promise<PublishedSheet | null> => (await lookupPublished(slug)).sheet
 
 export async function publishSheet(json: unknown): Promise<PublishedSheet> {
     const { sheet } = await post<{ sheet: PublishedSheet }>({ action: 'publish', sheet: json })
@@ -153,6 +159,17 @@ export async function restoreSheet(slug: string): Promise<PublishedSheet> {
     const { sheet } = await post<{ sheet: PublishedSheet }>({ action: 'restore', char: slug })
     return sheet
 }
+
+/** Tira a ficha da mesa: o personagem volta a ser só o rascunho no Criador. Lança `SheetApiError` com o motivo. */
+export async function withdrawSheet(slug: string): Promise<void> {
+    await post({ action: 'sheet-withdraw', char: slug })
+    announceWithdrawn(slug)
+}
+
+// Sem Realtime (modo local, canal fechado) esta aba também precisa saber: `sheetNotices.ts` ouve daqui.
+const withdrawnListeners = new Set<(slug: string) => void>()
+const announceWithdrawn = (slug: string) => withdrawnListeners.forEach((l) => l(slug))
+export const onLocalWithdraw = (listener: (slug: string) => void) => { withdrawnListeners.add(listener) }
 
 // --- Publicação preparada (ver `api/_lib/sheet-draft.js`) -----------------------------
 //

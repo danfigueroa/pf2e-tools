@@ -1,6 +1,5 @@
 import { useMemo } from 'react'
 import { charSlugFromName } from './charId'
-import { CAMPAIGN_PRESETS } from './campaignPresets'
 import { usePublishedSheets } from './usePublishedSheets'
 import { tr } from '../../i18n'
 
@@ -17,13 +16,13 @@ export interface RosterEntry {
  * item, e a que o painel do mapa usa para escolher a ficha.
  */
 export function useRoster(): RosterEntry[] {
-    const { levelOf, extras } = usePublishedSheets()
+    const { levelOf, presets, extras } = usePublishedSheets()
     return useMemo(() => [
-        ...CAMPAIGN_PRESETS.map((p) => ({
+        ...presets.map((p) => ({
             slug: charSlugFromName(p.sheetName),
             label: p.name,
             meta: tr(`${p.class} · nível ${levelOf(p)}`, `${p.class} · level ${levelOf(p)}`),
         })),
         ...extras.map((s) => ({ slug: s.slug, label: s.name, meta: s.level ? tr(`Nível ${s.level}`, `Level ${s.level}`) : '' })),
-    ], [levelOf, extras])
+    ], [levelOf, presets, extras])
 }

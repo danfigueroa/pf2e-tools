@@ -21,8 +21,11 @@ paths:
 
 - `usePublication.ts`, `PreparingDialog.tsx`,
   `PublishedBar.tsx`, `services/sheets.ts`, `services/sheetPreparation.ts`.
-- **Toda ficha vai para o banco** (decisão do usuário). Preset aberto não publicado é publicado sozinho (`publishPreset`,
-  em segundo plano); o resto chega pelo "Aplicar na mesa" do Criador. A Ficha não aceita arquivo enviado.
+- **Toda ficha vai para o banco** (decisão do usuário), pelo "Aplicar na mesa" do Criador. A Ficha não aceita arquivo enviado,
+  e abrir um preset não o publica: a ficha retirada da mesa voltaria sozinha.
+- **"Retirar da mesa"** (`WithdrawSheetDialog`; dono ou GM) desfaz a publicação: o personagem volta a rascunho no Criador, a
+  versão vai para o histórico e o estado (PV, condições) fica. O aviso `withdrawn` fecha a ficha aberta. Só feche ou esconda
+  um personagem com `absent` do `lookupPublished` (o banco respondeu que não há); rede fora não é ausência.
 - A publicação cria um **rascunho** e abre o preparo; a ficha só abre quando completa. **Quem conduz é o navegador de quem
   publicou**: `sheetPreparation.ts` tem um laço por ficha na aba, independente do diálogo (fechar não para). Aba fechada: o
   `UploadCard` mostra "Em preparo" com "Continuar" para quem enviou, o dono e o GM. Em `waiting`, espera `retryIn` e tenta
@@ -39,6 +42,7 @@ paths:
   `PRESETS_BY_MESA` (`campaignPresets.ts`) com `sheetName` = `build.name`, guia curado opcional em `combatGuides.ts`,
   `build-description-bundle`, e `seed-presets.mjs`.
 - **Os presets alimentam três módulos** (Ficha, Iniciativa, Transformação), todos por `loadPresetJson` (publicada > arquivo).
+  Com o banco respondendo, só aparece o preset que está publicado (`usePublishedSheets().presets`, nunca `CAMPAIGN_PRESETS`).
   O nível vem de `usePublishedSheets().levelOf`, nunca do `level` do preset.
 - Liste personagens na Iniciativa e na Transformação por `usePublishedSheets().characters` (presets + toda ficha publicada,
   com `slug`) e identifique por `presetKey`, porque o personagem feito no Criador não tem arquivo em `public/characters/`.

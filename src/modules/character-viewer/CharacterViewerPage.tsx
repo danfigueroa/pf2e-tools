@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Snackbar } from '@mui/material'
 import { useSearchParams } from 'react-router-dom'
 
@@ -6,12 +6,11 @@ import { normalizeBuild, parseCharacterJson, type BuildInfo } from '../../pathbu
 import { UploadCard, type JsonOrigin } from './components/UploadCard'
 import { PreparingDialog } from './components/PreparingDialog'
 import { usePublication } from './components/usePublication'
-import { createDraft, fetchPublished, type PublishedSheet, type SheetDraft } from '../../services/sheets'
-import { startPreparation } from '../../services/sheetPreparation'
+import { lookupPublished, type PublishedSheet, type SheetDraft } from '../../services/sheets'
+import { onSheetNotice } from '../../services/sheetNotices'
 import { CharacterSheetView } from './CharacterSheetView'
-import { curatedBase } from './combatGuides'
-import { characterDescriptionNames, companionAnimalNames } from './descriptionNames'
-import { CACHE_VERSION, loadSheetDescriptionsBoth } from '../../services/descriptions'
+import { characterDescriptionNames } from './descriptionNames'
+import { loadSheetDescriptionsBoth } from '../../services/descriptions'
 import { mesaKey } from '../../services/mesa'
 import { tr } from '../../i18n'
 
@@ -37,6 +36,21 @@ export const CharacterViewerPage = () => {
     const [params, setParams] = useSearchParams()
     const linked = params.get('ficha') // i18n-ok: chave
 
+    /** A ficha aberta (ou a do link) saiu da mesa: volta à lista, dizendo por quê. */
+    const closeWithdrawn = useCallback(() => {
+        setBuild(null)
+        attach(null)
+        try {
+            sessionStorage.removeItem(SESSION_KEY)
+            sessionStorage.removeItem(SESSION_PUBLISHED_KEY)
+        } catch { /* noop */ }
+        setPublishedNotice(tr('Esta ficha não está mais na mesa.', 'This sheet is no longer at the table.'))
+    }, [attach])
+    const openSlug = publication.published?.slug
+    useEffect(() => onSheetNotice((notice) => {
+        if (notice.kind === 'withdrawn' && notice.slug === openSlug) closeWithdrawn()
+    }), [openSlug, closeWithdrawn])
+
     // Restaurar ficha da sessão ao recarregar. Se era a ficha da mesa, relê a
     // versão publicada — alguém pode ter publicado outra enquanto isso.
     useEffect(() => {
@@ -47,7 +61,8 @@ export const CharacterViewerPage = () => {
             if (raw) setBuild(normalizeBuild(JSON.parse(raw) as BuildInfo))
             const slug = sessionStorage.getItem(SESSION_PUBLISHED_KEY)
             if (slug) {
-                fetchPublished(slug).then((sheet) => {
+                lookupPublished(slug).then(({ sheet, absent }) => {
+                    if (absent) closeWithdrawn()
                     if (!sheet) return
                     try { setBuild(parseCharacterJson(sheet.json)) } catch { return }
                     attach(sheet)
@@ -56,7 +71,7 @@ export const CharacterViewerPage = () => {
         } catch { /* noop */ }
         // Só na montagem: o `linked` que some da URL depois não deve reabrir a da sessão.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [attach])
+    }, [attach, closeWithdrawn])
 
     /** Abre a ficha. `published` = é a versão da mesa (tem guia gerado). */
     const show = (b: BuildInfo, published: PublishedSheet | null) => {
@@ -74,10 +89,10 @@ export const CharacterViewerPage = () => {
     useEffect(() => {
         if (!linked) return
         // Sem cancelar na limpeza: tirar o `?ficha=` da URL muda o `linked` e cancelaria a leitura.
-        void fetchPublished(linked).then((sheet) => {
+        void lookupPublished(linked).then(({ sheet, absent }) => {
             if (sheet) {
                 try { show(parseCharacterJson(sheet.json), sheet) } catch { /* JSON da mesa inválido: fica onde está */ }
-            }
+            } else if (absent) closeWithdrawn()
             setParams((p) => { p.delete('ficha'); return p }, { replace: true }) // i18n-ok: chave
         })
         // `show` muda a cada render; o pedido é pelo slug do link.
@@ -93,31 +108,6 @@ export const CharacterViewerPage = () => {
             return
         }
         show(b, origin.published)
-        // Toda ficha fica no banco: o preset que ainda só existe como arquivo é publicado ao ser aberto
-        // (guia e descrições seguem em segundo plano, como numa publicação normal).
-        if (!origin.published) void publishPreset(json, b)
-    }
-
-    /**
-     * O JSON vira um rascunho no servidor, que prepara tudo (descrições nas duas línguas, guia nas duas,
-     * consultas da AON) antes de a ficha valer para a mesa. O guia que o app mostrava para ESTE
-     * personagem (o curado) vai como base da primeira geração.
-     */
-    const draftOf = (json: unknown, b: BuildInfo) => createDraft({
-        json,
-        names: characterDescriptionNames(b),
-        version: CACHE_VERSION,
-        companions: companionAnimalNames(b),
-        base: curatedBase(b),
-    })
-
-    // O preset que ainda só existe como arquivo é publicado ao ser aberto, em segundo plano: ele já
-    // abre do arquivo (com o pacote estático), e o preparo, rápido, coloca-o na mesa.
-    const publishPreset = async (json: unknown, b: BuildInfo) => {
-        try {
-            const draft = await draftOf(json, b)
-            startPreparation(draft.slug, draft)
-        } catch { /* sem rede: a ficha segue aberta e tenta de novo na próxima abertura */ }
     }
 
     /** O preparo terminou: a ficha está na mesa, completa — agora abre. */

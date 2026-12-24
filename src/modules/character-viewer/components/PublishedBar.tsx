@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { Box, Button, CircularProgress, DialogActions, DialogContent, DialogTitle, Typography } from '@mui/material'
-import { CheckCircle as ReadyIcon, CloudDone as PublishedIcon, History as RestoreIcon } from '@mui/icons-material'
+import { CheckCircle as ReadyIcon, CloudDone as PublishedIcon, History as RestoreIcon, Undo as WithdrawIcon } from '@mui/icons-material'
 import type { PublishedSheet } from '../../../services/sheets'
 import { useSheetDescriptionsStatus, type SheetDescriptionsStatus } from '../../../services/descriptions'
 import { canEditSheet, useRole } from '../../../services/auth'
 import { EmbedDialog } from './EmbedDialog'
+import { WithdrawSheetDialog } from './WithdrawSheetDialog'
 import { locale, tr } from '../../../i18n'
 
 const when = (ts: number) => new Date(ts).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' })
@@ -16,6 +17,7 @@ const when = (ts: number) => new Date(ts).toLocaleString(locale, { dateStyle: 's
  */
 export const PublishedBar = ({ sheet, onRestore }: { sheet: PublishedSheet; onRestore: () => void }) => {
     const [confirming, setConfirming] = useState(false)
+    const [withdrawing, setWithdrawing] = useState(false)
     const prev = sheet.previous
     const descriptions = useSheetDescriptionsStatus(sheet.slug)
     // Restaurar altera a ficha: só o dono e o GM (o aviso de somente leitura fica no CharacterSheetView).
@@ -43,6 +45,13 @@ export const PublishedBar = ({ sheet, onRestore }: { sheet: PublishedSheet; onRe
                 <Button size="small" startIcon={<RestoreIcon />} onClick={() => setConfirming(true)}>
                     {tr('Versão anterior', 'Previous version')}</Button>
             )}
+            {editable && (
+                <Button size="small" startIcon={<WithdrawIcon />} onClick={() => setWithdrawing(true)}>
+                    {tr('Retirar da mesa', 'Take off the table')}</Button>
+            )}
+            {/* Quem hospeda a ficha ouve o aviso `withdrawn` e fecha: aqui basta sair do diálogo. */}
+            <WithdrawSheetDialog open={withdrawing} slug={sheet.slug} name={sheet.name}
+                onClose={() => setWithdrawing(false)} onDone={() => setWithdrawing(false)} />
 
             <EmbedDialog open={confirming} onClose={() => setConfirming(false)}>
                 <DialogTitle>{tr('Voltar à versão anterior?', 'Go back to the previous version?')}</DialogTitle>

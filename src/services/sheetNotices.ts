@@ -3,13 +3,15 @@
 // restaurar) e quando o guia dela fica pronto. Só a referência viaja; a ficha é
 // relida pela API (`fetchPublished`). Também conta o andamento de uma publicação em
 // preparo (migration `publicacao_preparada`): `preparing` a cada passo do rascunho e
-// `prepared` quando ele sai (promovido ou descartado).
+// `prepared` quando ele sai (promovido ou descartado). `withdrawn` (migration `retirar_ficha_da_mesa`): a ficha saiu
+// da mesa; chega também desta aba (`onLocalWithdraw`), e quem ouve só relê, então vir duas vezes não faz mal.
 //
 // Um canal só, aberto na primeira assinatura e mantido (mesmo motivo de
 // `services/encounters.ts`: sair e entrar no mesmo tópico em seguida perdia o canal).
 
 import { useSyncExternalStore } from 'react'
 import { listenMesaChannel } from './supabase'
+import { onLocalWithdraw } from './sheets'
 
 export interface SheetPublishedNotice {
     slug: string
@@ -25,11 +27,18 @@ export type SheetNotice =
     | { kind: 'guide'; slug: string; publishedAt: number }
     | { kind: 'preparing'; slug: string }
     | { kind: 'prepared'; slug: string }
+    | { kind: 'withdrawn'; slug: string }
 
 const latest = new Map<string, SheetPublishedNotice>()
 const listeners = new Set<(notice: SheetNotice) => void>()
 const storeListeners = new Set<() => void>()
 let started = false
+
+function withdrawn(slug: string) {
+    if (latest.delete(slug)) storeListeners.forEach((l) => l())
+    listeners.forEach((l) => l({ kind: 'withdrawn', slug }))
+}
+onLocalWithdraw(withdrawn)
 
 function start() {
     if (started) return
@@ -70,6 +79,10 @@ function start() {
             if (!p || typeof p.slug !== 'string') return
             const notice: SheetNotice = { kind: 'prepared', slug: p.slug }
             listeners.forEach((l) => l(notice))
+        },
+        withdrawn: (payload) => {
+            const p = payload as { slug?: unknown } | null
+            if (p && typeof p.slug === 'string') withdrawn(p.slug)
         },
     }, () => {}).then((stop) => {
         // Sem Supabase: a próxima assinatura tenta de novo.
