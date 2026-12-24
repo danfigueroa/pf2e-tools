@@ -18,6 +18,8 @@ export interface Targeting {
     heal?: { heal: number; damage: number; type?: 'vitality' | 'void' }
     /** Cadeia (Chain Lightning): `ids` na ordem dos saltos; um sucesso crítico encerra e os seguintes não são atingidos. */
     chain?: true
+    /** O veneno na arma, num ataque só: no acerto, o servidor busca a CD e os estágios pelo nome. `stages`: rótulos das condições. */
+    poison?: { name: string; stages?: string[][] }
 }
 
 /** Só as formas inequívocas. Um texto com duas defesas fica para o mestre. */

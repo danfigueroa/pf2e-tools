@@ -178,3 +178,5 @@ Criaturas da AON que entram com o personagem — **não** são os `pets`/`famili
 - Jogador vê `PlayerInitiative` (só leitura, por `combatStatus`): o encontro dele vem sem números e não pode passar por `localStorage` nem por `useEncounterCloud`.
 - Combate em andamento sem `combatId` ganha um por `identify` ao abrir a Iniciativa do mestre: sem ele a ficha não oferece alvos.
 - Reutilize `TargetGrid`, `CombatChoice` e `CoverChoice` de `components/CombatChoices` na Ficha e na Iniciativa. Reserve `instant` para o toque que já executa a ação do monstro.
+- Veneno na arma se resolve no SERVIDOR (`poisonPlan.ts`), na mesma transação do Golpe: a rolagem leva só o nome (`targeting.poison`) e `combat-auto.js` busca CD e estágios na AON, porque a ficha não é confiável. O resultado vai em `verdict.lines[].after`; o dano dele fica fora de `damage`, mas entra no total do alvo.
+- Veneno com tempo de início (`onset`), não achado ou sem bônus de salvaguarda não é aplicado: `after.state` avisa, e o mestre usa a tela de Aflição. Ataque que fica em "Conferir" também não aplica o veneno.

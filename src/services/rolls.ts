@@ -191,8 +191,8 @@ function startRealtime() {
     }).then((stop) => { if (!stop) realtimeStarted = false })
 }
 
-/** Manda uma rolagem à mesa. Otimista: aparece aqui na hora. */
-export async function postRoll(roll: TableRoll): Promise<void> {
+/** Manda uma rolagem à mesa. Otimista: aparece aqui na hora. Devolve a gravada, com o veredito, ou null. */
+export async function postRoll(roll: TableRoll): Promise<TableRoll | null> {
     own.add(roll.id)
     pending.set(roll.id, roll)
     publish(null)
@@ -204,7 +204,7 @@ export async function postRoll(roll: TableRoll): Promise<void> {
             headers: { 'Content-Type': 'application/json', ...authHeaderNow() },
             body: JSON.stringify({ action: 'roll-add', roll }),
         })
-        if (!r.ok) return
+        if (!r.ok) return null
         const body = await r.json() as { rev?: number; roll?: unknown }
         const saved = sanitizeTableRoll(body.roll)
         // A revisão só andou por causa desta rolagem: não há o que baixar.
@@ -213,8 +213,10 @@ export async function postRoll(roll: TableRoll): Promise<void> {
             pending.delete(roll.id)
             publish([saved, ...snapshot.rolls.filter((x) => x.id !== saved.id && !pending.has(x.id))])
         }
+        return saved
     } catch {
         /* sem rede: a rolagem fica só neste aparelho */
+        return null
     }
 }
 

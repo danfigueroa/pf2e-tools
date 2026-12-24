@@ -953,6 +953,62 @@ console.log('Revisão por raio e tipos por parcela OK')
     const both3 = mergeSpell(table, edited, cloudy)?.combatants.find(c => c.id === 'ghoul')
     assert.deepEqual([both3?.name, both3?.conditions, both3?.timers?.slowed.left], ['Selma', { prone: 1, slowed: 1 }, 10])
 
+    // Veneno na arma (GM Core pg. 248): o acerto expõe o alvo à salvaguarda, e a falha entra no estágio, tudo na mesma mudança.
+    const { parseStage, normalizeAffliction } = await import('../api/_lib/affliction-parse.js')
+    const toxin = (over, ...stage) => normalizeAffliction({ _source: { name: 'Toxic Effluence', category: 'equipment', level: 10, trait: ['Contact', 'Poison'], saving_throw: 'DC 29 Fortitude', duration_raw: '6 rounds', stage, ...over } })
+    const effluence = toxin({}, '3d6 poison damage, 3d6 fire damage, clumsy 1, and enfeebled 1 (1 round)', '4d6 poison damage, 4d6 fire damage, clumsy 2, and enfeebled 2 (1 round)', '5d6 poison damage, 5d6 fire damage, clumsy 3, and enfeebled 3 (1 round)')
+    const giant = { ...ghoul, id: 'giant', name: 'Cloud Giant', traits: ['Giant'], ac: 30, maxHp: 220, current: 220, temp: 0, saves: { fortitude: 19, reflex: 10, will: 10 }, immunities: [], resistances: {}, weaknesses: {} }
+    const stab = (d20, extra) => sanitizeRoll({ ...base, id: 'r9', slug: 'teste-ana', title: 'Golpe', check: { d20, mod: 22, total: d20 + 22, mythic: false, parts: [] },
+        damage: { parts: [{ label: 'x', dice: [], flat: 30, total: 30 }], total: 30, crit: { total: 60, note: '' } },
+        targeting: { combatId: first.combatId, ids: ['giant'], damageType: 'piercing', poison: { name: 'Toxic Effluence', stages: [['Desajeitado 1', 'Enfraquecido 1'], ['Desajeitado 2', 'Enfraquecido 2']] }, ...extra } })
+    const envenom = (save, { d20 = 12, def = effluence, target = {}, slices = {}, ids } = {}) => S.resolveRoll({ roll: stab(d20, ids ? { ids } : {}), slices, poison: def,
+        encounter: { ...table, activeId: 'ana', combatants: [{ ...ana, ac: 20, saves: { fortitude: 5, reflex: 5, will: 5 } }, { ...eldarion, ac: 20, saves: { fortitude: 5, reflex: 5, will: 5 } }, { ...giant, ...target }] }, die: (key, faces = 20) => faces === 20 ? save : 3 })
+    const failedSave = envenom(5)
+    assert.deepEqual(failedSave.verdict.lines, [{ name: 'Cloud Giant', degree: 'success', damage: 30, after: { name: 'Toxic Effluence', against: 'fortitude', dc: 29, degree: 'fail', save: { d20: 5, mod: 19 }, stage: 1, effects: ['Desajeitado 1', 'Enfraquecido 1'], damage: 18 } }])
+    const [poisoned] = failedSave.impacts[0].changes
+    assert.deepEqual([failedSave.impacts[0].changes.length, poisoned.after.current, poisoned.before.afflictions, poisoned.after.afflictions.map(a => [a.def.name, a.stage, a.roundsLeft, a.maxRoundsLeft]), failedSave.impacts[0].targets[0].damage],
+        [1, 172, [], [['Toxic Effluence', 1, 1, 6]], 48])
+    assert.deepEqual([envenom(1).verdict.lines[0].after.stage, envenom(1).verdict.lines[0].after.damage], [2, 24], 'falha crítica: estágio 2')
+    assert.deepEqual([envenom(10).verdict.lines[0].after.degree, envenom(10).impacts[0].changes[0].after], ['success', { current: 190, temp: 0 }], 'passou: só o Golpe')
+    assert.deepEqual([envenom(5, { d20: 5 }).verdict.lines[0].after, envenom(5, { d20: 5 }).impacts[0].changes], [undefined, []], 'errou: sem veneno')
+    // Crítico do Golpe não dobra o veneno; resistência e imunidade valem por tipo; quem caiu com o Golpe não rola.
+    assert.deepEqual([envenom(5, { d20: 20 }).verdict.lines[0].damage, envenom(5, { d20: 20 }).verdict.lines[0].after.damage], [60, 18])
+    assert.equal(envenom(5, { target: { resistances: { fire: 5 } } }).verdict.lines[0].after.damage, 13)
+    assert.deepEqual([envenom(5, { target: { immunities: ['poison'] } }).verdict.lines[0].after, envenom(5, { target: { immunities: ['poison'] } }).impacts[0].changes[0].after], [{ name: 'Toxic Effluence', state: 'immune' }, { current: 190, temp: 0 }])
+    assert.equal(envenom(5, { target: { current: 30 } }).verdict.lines[0].after, undefined)
+    // Nova dose do mesmo veneno: sobe do estágio 1 para o 2, na mesma aflição, sem renovar a duração máxima.
+    const sick = poisoned.after.afflictions.map(a => ({ ...a, maxRoundsLeft: 4 }))
+    const [again] = envenom(5, { target: { afflictions: sick } }).impacts[0].changes
+    assert.deepEqual([again.before.afflictions, again.after.afflictions.map(a => [a.id === sick[0].id, a.stage, a.maxRoundsLeft])], [sick, [[true, 2, 4]]])
+    const worst = envenom(5, { target: { afflictions: sick.map(a => ({ ...a, stage: 3 })) } }).verdict.lines[0].after
+    assert.deepEqual([worst.stage, worst.damage], [3, undefined], 'já no último estágio: o dano não se repete')
+    // Início, veneno não achado e bônus desconhecido: nada inventado.
+    assert.deepEqual([envenom(5, { def: { ...effluence, onsetRaw: '1 minute' } }), envenom(5, { def: null })].map(r => [r.verdict.auto, r.verdict.lines[0].after.state, r.impacts[0].changes[0].after]),
+        [[true, 'onset', { current: 190, temp: 0 }], [true, 'check', { current: 190, temp: 0 }]])
+    // Injeção pede dano perfurante ou cortante; o persistente do estágio entra na lista.
+    const mist2 = toxin({ name: 'Scarlet Mist', trait: ['Injury', 'Poison'] }, '3d6 poison damage, 1d4 persistent bleed damage (1 round)')
+    assert.equal(envenom(5, { def: mist2, target: { resistances: { piercing: 50 } } }).verdict.lines[0].after, undefined)
+    assert.deepEqual(envenom(5, { def: mist2 }).impacts[0].changes[0].after.persistent.map(p => [p.formula, p.type, p.sourceName]), [['1d4', 'bleed', 'Scarlet Mist']])
+    // Personagem: a aflição vai para a ficha dele. O Drenado do estágio também tira PV (nível × valor).
+    const onPc = envenom(5, { ids: ['eld'], slices: { 'teste-eldarion': { hp: { current: 90, temp: 0 } } } }).impacts[0].changes
+    assert.deepEqual(onPc.map(c => [c.field, c.before]), [['hp', { current: 90, temp: 0 }], ['afflictions', null]])
+    assert.deepEqual(onPc[1].restore, [])
+    const fadeAt = envenom(5, { def: toxin({ name: 'Pale Fade' }, '10d6 poison damage and drained 1 (1 round)') })
+    assert.equal(fadeAt.impacts[0].changes[0].after.current, 220 - 30 - 30 - giant.level)
+    for (const raw of [stab(12), failedSave.verdict && { ...stab(12), verdict: failedSave.verdict }]) assert.deepEqual(sanitizeTableRoll(raw).targeting, sanitizeRoll(raw).targeting)
+    const { sanitizeVerdict: serverVerdict } = await import('../api/_lib/roll-store.js')
+    for (const v of [failedSave.verdict, envenom(5, { target: { immunities: ['poison'] } }).verdict, { kind: 'attack', lines: [{ name: 'x', after: { name: 'y', state: 'z', dc: -1, stage: 99, damage: 'a', save: 3 } }] }]) assert.deepEqual(serverVerdict(v), V.sanitizeVerdict(v))
+    assert.deepEqual(V.sanitizeVerdict(failedSave.verdict), failedSave.verdict)
+    assert.equal(V.followUpText('Cloud Giant', failedSave.verdict.lines[0].after), 'Cloud Giant falhou no teste de Fortitude contra Toxic Effluence · estágio 1')
+    const dosed = { ...table, combatants: table.combatants.map(c => c.id === 'ghoul' ? { ...c, afflictions: sick } : c) }
+    assert.equal(mergeSpell(table, edited, dosed)?.combatants.find(c => c.id === 'ghoul').afflictions.length, 1)
+    // Estágio colado no seguinte (Achaekek's Kiss), regra depois da duração (Curare) e "As stage 1" (Black Smear).
+    assert.equal(parseStage("9d12 poison damage and doomed 2 (1 round) Stage 3 11d12 poison damage and doomed 3 (1 round)").text, '9d12 poison damage and doomed 2 (1 round)')
+    assert.deepEqual(parseStage('4d6 poison damage and slowed 1 (1 round). If the victim fails, it is paralyzed for 2d6 minutes.').conditions, [{ id: 'slowed', value: 1 }])
+    const smear = toxin({}, '1d6 poison and enfeebled 1 (1 round)', 'As stage 1', '1d6 poison, and enfeebled 2 (1 round)').stages
+    assert.deepEqual([smear[1], smear[2].conditions[0].value], [smear[0], 2])
+    assert.deepEqual(toxin({}, 'falls prone (1 round)', 'as stage 1 but the DC is 10 (1 round)').stages[1].conditions, [{ id: 'prone' }])
+
     // Magias que o item conjura, lidas do texto da AON (`item-casts.js`).
     const { parseItemCasts } = await import('../api/_lib/item-casts.js')
     const page = `<title level="1" right="Item 10+">[Hero's Plate](/Equipment.aspx?ID=3720)</title>\n---\nYou gain resistance 5.\n\n**Activate—Personal Legend** <actions string="Single Action" /> ([concentrate](/Traits.aspx?ID=561)) **Frequency** once per day; **Effect** The scenes shift. You cast [_heroism_](/Spells.aspx?ID=1555) on yourself.\n\n<title level="2" right="Item 10">Hero’s Plate</title>\n**Price** 1,000 gp\n<title level="2" right="Item 18">Greater Hero’s Plate</title>\n---\nThe resistance increases to 10, and _heroism_ is heightened to 6th-rank.`

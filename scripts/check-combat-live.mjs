@@ -104,6 +104,7 @@ const combatants = [
     { ...base, id: 'pb', kind: 'pc', slug: slugs.b, name: 'Teste Bia', baseMaxHp: 15, saveFeatures: [] },
     { ...base, id: 'ogro', kind: 'npc', name: 'Teste Ogro', aonName: 'Fire Giant', maxHp: 60, current: 40, temp: 0, conditions: {}, traits: ['Giant'], saveUpgrades: [{ name: 'Evasion', save: 'reflex', flags: 's' }] },
     { ...base, id: 'zumbi', kind: 'npc', name: 'Teste Zumbi', maxHp: 50, current: 50, temp: 0, conditions: {}, traits: ['Undead'] },
+    { ...base, id: 'gigante', kind: 'npc', name: 'Teste Gigante', maxHp: 300, current: 300, temp: 0, conditions: {}, traits: ['Giant'], saves: { fortitude: -50, reflex: 5, will: 5 } },
 ]
 let n = 0
 const roll = (extra, targeting) => {
@@ -339,6 +340,17 @@ try {
         const hero = spell('Heroism', { ids: ['pb'], against: 'grant', grant: { spell: 'Heroism', rank: 3, label: '+1' } })
         await verdictOf(hero)
         expect('Heroism ligado na ficha dela', (await slice('uses'))?.['on:heroism'], 1)
+
+        // Veneno na arma: a CD e os estágios vêm da AON pelo nome, e a aflição entra na mesma transação do Golpe.
+        const venom = (ids) => roll({ title: 'Golpe', check: { d20: 10, mod: 7, total: 17, parts: [] }, damage: { total: 5, parts: [part(5)], crit: { total: 10, note: '' } } },
+            { ids, damageType: 'piercing', poison: { name: 'Toxic Effluence', stages: [['Desajeitado 1'], ['Desajeitado 2']] } })
+        const giantRow = async () => { const c = (await row()).state.combatants.find((x) => x.id === 'gigante'); return { hp: c.current, stages: (c.afflictions ?? []).map((x) => [x.def.name, x.stage, x.maxRoundsLeft]) } }
+        const dose = venom(['gigante'])
+        const [hurt] = (await verdictOf(dose)).lines
+        const sick = await giantRow()
+        expect('veneno: salvaguarda contra a CD da AON', [hurt.degree, hurt.after?.dc, hurt.after?.stage], ['success', 29, hurt.after?.save?.d20 === 20 ? 1 : 2])
+        expect('veneno: dano e aflição no monstro', [sick.hp, sick.stages], [300 - 5 - hurt.after.damage, [['Toxic Effluence', hurt.after.stage, 6]]])
+        expect('mestre desfaz o Golpe e o veneno', [(await post('gm', { action: 'combat-undo', key: dose.id })).body.result?.status, await giantRow()], ['applied', { hp: 300, stages: [] }])
 
         const monster = { id: `teste-live-${stamp}-v`, color: '#993333', by: 'Teste Ogro', title: 'Sopro', use: { text: 'x' }, verdict: { kind: 'save', against: 'will', lines: [{ name: 'Teste Ana', degree: 'fail' }] } }
         keys.push(monster.id, `${monster.id}2`)

@@ -1,3 +1,4 @@
+import { followUpText } from '../../dice/verdict'
 import { damageUndo } from './damageUndo'
 import { attackDegree, flatDc, autoResolve, autoResolveSave, basicSave, npcSaveBonus, saveDegree, type AutoLine, type AutoResult, type SaveAnswer } from './autoApply'
 import type { Degree } from './resolution'
@@ -973,9 +974,9 @@ const GmInitiative = () => {
         void reread().then(() => setTimeout(() => {
             for (const [id, hp] of before) if (hp > 0 && autoCtx.current.viewsById.get(id)?.current === 0) collectDowned(id)
         }, 0))
-        const hurt = lines.some(l => l.damage || l.healed || l.effects?.length)
+        const hurt = lines.some(l => l.damage || l.healed || l.after?.stage || l.effects?.length)
         setToast({
-            text: `${roll.by} · ${roll.title}: ${lines.map(l => `${l.name}${l.degree ? ` (${(kind === 'attack' ? ATTACK_DEGREE : OUTCOME_LABELS)[l.degree].toLowerCase()})` : ''}${l.damage ? ` −${l.damage}` : l.healed ? ` +${l.healed}` : ''}${roll.versus && l.effects ? ` · ${l.effects.join(', ')}` : ''}`).join(', ')}.`,
+            text: `${roll.by} · ${roll.title}: ${lines.map(l => `${l.name}${l.degree ? ` (${(kind === 'attack' ? ATTACK_DEGREE : OUTCOME_LABELS)[l.degree].toLowerCase()})` : ''}${l.damage ? ` −${l.damage}` : l.healed ? ` +${l.healed}` : ''}${l.after ? ` · ${followUpText(l.name, l.after)}${l.after.damage ? ` −${l.after.damage}` : ''}` : ''}${roll.versus && l.effects ? ` · ${l.effects.join(', ')}` : ''}`).join(', ')}.`,
             ...(hurt ? { label: tr('Desfazer', 'Undo'), action: () => void (async () => {
                 for (const key of roll.targeting ? expandRays(roll).map(r => r.id).reverse() : [roll.id]) {
                     const result = await undoCombatChanges(key)

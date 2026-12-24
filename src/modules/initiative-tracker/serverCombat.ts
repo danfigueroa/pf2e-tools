@@ -10,6 +10,7 @@ import type { Verdict, VerdictLine } from '../../dice/verdict'
 import type { CombatChange } from '../../services/combatApply'
 import { attackDegree, autoResolve, autoResolveHeal, autoResolveSave, basicSave, defenseBonus, flatDc, npcSaveBonus, saveDegree, type AutoLine, type AutoResult, type SaveAnswer } from './autoApply'
 import { conditionChanges, grantChanges } from './conditionPlan'
+import { expose, withAffliction, type Exposure, type PoisonDef } from './poisonPlan'
 import { planDamage, type DamageEntry } from './damagePlan'
 import type { DamagePart } from './defenses'
 import { sanitizeEncounter } from './encounterStorage'
@@ -65,14 +66,16 @@ const saveBonus = (view: CombatantView, key: 'fortitude' | 'reflex' | 'will') =>
 const rolled = (answer: SaveAnswer | undefined, targets: number): Pick<VerdictLine, 'save'> =>
     answer && targets <= 20 ? { save: { d20: answer.die, mod: answer.bonus } } : {}
 
-export function resolveRoll({ roll, encounter, slices: raw, fills = {}, die }: {
+export function resolveRoll({ roll, encounter, slices: raw, fills = {}, die, poison = null }: {
     roll: TableRoll
     encounter: unknown
     slices: Slices
     /** O que falta a cada combatente de encontro antigo (salvaguardas). */
     fills?: Record<string, Partial<Combatant>>
     /** O d20 da salvaguarda (chave = alvo) ou do teste simples (chave = impacto e alvo): o mesmo a cada nova tentativa. */
-    die: (key: string) => number
+    die: (key: string, faces?: number) => number
+    /** O veneno de `targeting.poison`, como está na AON. `null` = não achado: o mestre confere. */
+    poison?: PoisonDef | null
 }): Resolution {
     const none: Resolution = { verdict: null, impacts: [] }
     const link = roll.targeting ?? roll.versus
@@ -82,6 +85,7 @@ export function resolveRoll({ roll, encounter, slices: raw, fills = {}, die }: {
     const slices = { ...raw }
     let views = viewsOf(state, slices)
     if (link.ids.some((id) => !views.has(id))) return none
+    const rawOf = (id: string) => (encounter as { combatants: Array<Record<string, unknown>> }).combatants.find((x) => x?.id === id)!
     const nameOf = (id: string) => views.get(id)!.combatant.name
 
     if (roll.versus) {
@@ -95,14 +99,18 @@ export function resolveRoll({ roll, encounter, slices: raw, fills = {}, die }: {
 
     const impacts: Impact[] = []
     const lines: VerdictLine[] = []
-    const settle = (key: string, resolved: Extract<AutoResult, { ok: true }>, answers?: ReadonlyMap<string, SaveAnswer>) => {
-        const changes = resolved.entries.flatMap((entry: DamageEntry) => {
+    const settle = (key: string, resolved: Extract<AutoResult, { ok: true }>, answers?: ReadonlyMap<string, SaveAnswer>, after: Exposure | null = null) => {
+        const extra = after?.damage ?? 0
+        const entries = after?.affliction && !resolved.entries.length ? [{ view: views.get(t.ids[0])!, amount: 0 }] : resolved.entries
+        const changes = entries.flatMap((hit: DamageEntry) => {
+            const entry = extra ? { ...hit, amount: hit.amount + extra } : hit
             const c = entry.view.combatant
             const slice = c.kind === 'pc' ? slices[c.slug] ?? {} : null
-            return planDamage(entry, slice && { hp: slice.hp, shield: slice.shield, actions: slice.actions, persistent: slice.persistent, conditions: slice.conditions }).changes
+            const planned = planDamage(entry, slice && { hp: slice.hp, shield: slice.shield, actions: slice.actions, persistent: slice.persistent, conditions: slice.conditions }).changes
+            return after?.affliction ? withAffliction(planned, entry.view, slice ?? rawOf(c.id), after.affliction) : planned
         })
-        impacts.push({ key, changes, targets: resolved.lines.map((l) => ({ id: l.id, ...(l.degree ? { degree: l.degree } : {}), damage: l.final, ...(l.healed === undefined ? {} : { healed: l.healed }) })) })
-        lines.push(...resolved.lines.map((l) => ({ ...lineOf(l), ...(l.degree ? rolled(answers?.get(l.id), t.ids.length) : {}) })))
+        impacts.push({ key, changes, targets: resolved.lines.map((l) => ({ id: l.id, ...(l.degree ? { degree: l.degree } : {}), damage: l.final + extra, ...(l.healed === undefined ? {} : { healed: l.healed }) })) })
+        lines.push(...resolved.lines.map((l) => ({ ...lineOf(l), ...(l.degree ? rolled(answers?.get(l.id), t.ids.length) : {}), ...(after ? { after: after.line } : {}) })))
         advance(state, slices, changes)
         views = viewsOf(state, slices)
     }
@@ -143,7 +151,10 @@ export function resolveRoll({ roll, encounter, slices: raw, fills = {}, die }: {
         const resolved = auto && !shielded ? autoResolve(hit, views, state.combatId!, undefined, false, { flat, prior }) : null
         if (resolved?.ok) {
             if (flurryMerges(roll)) prior = [...prior, ...resolved.lines.flatMap((l) => l.parts ?? [])]
-            settle(hit.id, resolved)
+            const [line] = resolved.lines
+            const struck = t.poison && (line.degree === 'success' || line.degree === 'critSuccess')
+            settle(hit.id, resolved, undefined, struck ? expose(t.poison!, poison, view, { damage: line.final, types: (line.parts ?? []).map((p) => p.type) },
+                (key, faces) => die(`${hit.id}:poison:${key}`, faces)) : null)
             continue
         }
         auto = false

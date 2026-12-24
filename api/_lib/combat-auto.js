@@ -10,6 +10,7 @@ import { readEncounter } from './encounter-store.js'
 import { readCharacterSlices } from './table-store.js'
 import { readSheet } from './sheet-store.js'
 import { resolveCreatures } from './creature-core.js'
+import { resolveAfflictions } from './affliction-core.js'
 
 const engine = () => import('./combat-engine.gen.js')
 const TRIES = 4
@@ -39,6 +40,25 @@ async function fillsFor(mesa, targets, m) {
   return out
 }
 
+/** A CD e os estágios do veneno na arma, pelo nome: o que a ficha diz deles não é confiável. Sem ele, o Golpe vale e o mestre confere. */
+const poisons = new Map()
+async function poisonFor(link) {
+  const name = link.poison?.name.toLowerCase()
+  if (!name) return null
+  if (!poisons.has(name)) {
+    try {
+      const { results } = await resolveAfflictions(link.poison.name, 10)
+      const found = results.find((r) => r.name.toLowerCase() === name)
+      if (!found) return null
+      poisons.set(name, found)
+    } catch (error) {
+      console.error('combat poison', error?.message)
+      return null
+    }
+  }
+  return poisons.get(name)
+}
+
 /**
  * Publica a rolagem já resolvida. Devolve `{ rev, roll }`, ou null se ela não tem o que resolver (quem chama publica do
  * jeito de sempre). `map` = a linha do encontro ('' = sem mapa).
@@ -48,9 +68,10 @@ export async function publishResolved(mesa, roll, map, userId) {
   if (!db) return null
   const m = await engine()
   const link = roll.targeting ?? roll.versus
-  // O d20 de cada salvaguarda é sorteado UMA vez: repetir por conflito não rola de novo.
+  // Cada dado (salvaguarda, dano do veneno) é sorteado UMA vez: repetir por conflito não rola de novo.
   const dice = new Map()
-  const die = (id) => { if (!dice.has(id)) dice.set(id, randomInt(1, 21)); return dice.get(id) }
+  const die = (id, faces = 20) => { if (!dice.has(id)) dice.set(id, randomInt(1, faces + 1)); return dice.get(id) }
+  const poison = await poisonFor(link)
   let fills
   for (let i = 0; i < TRIES; i++) {
     const row = await readEncounter(mesa, map)
@@ -59,7 +80,7 @@ export async function publishResolved(mesa, roll, map, userId) {
     fills ??= await fillsFor(mesa, targets, m)
     const slugs = targets.flatMap((c) => (c.kind === 'pc' && c.slug ? [c.slug] : []))
     const slices = await readCharacterSlices(mesa, slugs, m.PC_FIELDS)
-    const { verdict, impacts } = m.resolveRoll({ roll, encounter: row?.state, slices, fills, die })
+    const { verdict, impacts } = m.resolveRoll({ roll, encounter: row?.state, slices, fills, die, poison })
     if (!verdict) return null
     const resolved = { ...roll, verdict }
     if (!verdict.auto) return { roll: resolved }

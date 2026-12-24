@@ -135,6 +135,28 @@ const flatDie = (f) => (f && Number.isInteger(f.d20) && f.d20 >= 1 && f.d20 <= 2
   ? { d20: f.d20, dc: f.dc } : null)
 const effectList = (raw) => (Array.isArray(raw) ? raw.filter((e) => typeof e === 'string' && e).slice(0, 8).map((e) => e.slice(0, 80)) : [])
 
+/** ESPELHO de `src/dice/verdict.ts`: o veneno da arma depois do acerto. */
+function followUp(f) {
+  if (!f || typeof f !== 'object' || typeof f.name !== 'string' || !f.name) return null
+  const save = saveDie(f.save)
+  const effects = effectList(f.effects)
+  const int = (v, max) => Number.isInteger(v) && v > 0 && v <= max
+  return { name: f.name.slice(0, 120),
+    ...(['immune', 'onset', 'check'].includes(f.state) ? { state: f.state } : {}),
+    ...(typeof f.onset === 'string' && f.onset ? { onset: f.onset.slice(0, 40) } : {}),
+    ...(DEFENSES.includes(f.against) ? { against: f.against } : {}), ...(int(f.dc, 999) ? { dc: f.dc } : {}),
+    ...(DEGREES.includes(f.degree) ? { degree: f.degree } : {}), ...(save ? { save } : {}),
+    ...(int(f.stage, 12) ? { stage: f.stage } : {}), ...(int(f.damage, 99999) ? { damage: f.damage } : {}),
+    ...(effects.length ? { effects } : {}) }
+}
+
+/** ESPELHO de `src/dice/tableRoll.ts`: o veneno na arma. Só o nome decide; os textos são rótulos. */
+function sanitizePoison(raw) {
+  if (!raw || typeof raw !== 'object' || typeof raw.name !== 'string' || !raw.name.trim()) return null
+  const stages = Array.isArray(raw.stages) ? raw.stages.slice(0, 8).map((list) => effectList(list)) : []
+  return { name: raw.name.trim().slice(0, 120), ...(stages.some((l) => l.length) ? { stages } : {}) }
+}
+
 /** ESPELHO de `src/dice/verdict.ts`. Só o servidor e o GM escrevem um veredito (`roll-handler.js`). */
 export function sanitizeVerdict(v) {
   if (!v || typeof v !== 'object' || !['attack', 'save', 'check', 'heal', 'effect'].includes(v.kind)
@@ -145,12 +167,13 @@ export function sanitizeVerdict(v) {
     const save = v.kind === 'save' || v.kind === 'heal' ? saveDie(l.save) : null
     const flat = flatDie(l.flat)
     const effects = effectList(l.effects)
+    const after = v.kind === 'attack' ? followUp(l.after) : null
     lines.push({
       name: l.name.slice(0, 120),
       ...(DEGREES.includes(l.degree) ? { degree: l.degree } : {}),
       ...(Number.isInteger(l.damage) && l.damage >= 0 && l.damage <= 99999 ? { damage: l.damage } : {}),
       ...(Number.isInteger(l.healed) && l.healed >= 0 && l.healed <= 99999 ? { healed: l.healed } : {}),
-      ...(save ? { save } : {}), ...(flat ? { flat } : {}), ...(effects.length ? { effects } : {}),
+      ...(save ? { save } : {}), ...(flat ? { flat } : {}), ...(effects.length ? { effects } : {}), ...(after ? { after } : {}),
     })
   }
   return { kind: v.kind, lines, ...(DEFENSES.includes(v.against) ? { against: v.against } : {}),
@@ -266,6 +289,8 @@ export function sanitizeRoll(r) {
     if ((rays || out.check) && covers.length === (shots ?? ids).length && covers.some(c => c !== 0)
         && covers.every(c => c === 0 || c === 1 || c === 2 || c === 4)) out.targeting.covers = [...covers]
     if (out.check && t.review === true) out.targeting.review = true
+    const poison = out.check ? sanitizePoison(t.poison) : null
+    if (poison) out.targeting.poison = poison
     if ((out.damage?.basic || out.targeting.heal) && (t.save === 'reflex' || t.save === 'fortitude' || t.save === 'will')) {
       out.targeting.save = t.save
       if (out.damage?.basic && t.review === true) out.targeting.review = true

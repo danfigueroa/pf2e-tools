@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useRef, useState } from 'react'
+import { Fragment, memo, useCallback, useEffect, useRef, useState } from 'react'
 import { Box, Button, Chip, Divider, Drawer, IconButton, Stack, Typography } from '@mui/material'
 import { useNavigate } from 'react-router-dom'
 import { Close as CloseIcon } from '@mui/icons-material'
@@ -9,7 +9,7 @@ import { isOwnRoll, useIsPending, useTableRolls } from '../services/rolls'
 import { isSupabaseConfigured } from '../services/supabase'
 import { resultsFor, useCombatResults, type ResultDegree } from '../services/combatResults'
 import { basicSaveLine, critNoteParts, partFormula, rayCritTotal, rayTotal, rollSummaryText, type RolledPart, type RollRay, type TableRoll } from '../dice/tableRoll'
-import { adjustedSave, defenseName, favors, isMiss, verdictDamage, verdictText, type Verdict, type VerdictDegree } from '../dice/verdict'
+import { adjustedSave, defenseName, favors, followUpText, isMiss, type FollowUp, verdictDamage, verdictText, type Verdict, type VerdictDegree } from '../dice/verdict'
 import { locale, tr } from '../i18n'
 
 // Rolagens da mesa (as últimas, na sidebar), para todo mundo, em qualquer página — montado UMA vez no
@@ -70,6 +70,30 @@ const reveal = keyframes`
 `
 const entrance = { '@media (prefers-reduced-motion: no-preference)': { animation: `${reveal} 240ms ease-out` } }
 
+/** O veneno da arma, logo abaixo do acerto: a salvaguarda do alvo, o estágio e o dano dele. */
+const FollowUpLine = ({ who, after }: { who: string; after: FollowUp }) => {
+    const tone = !after.degree ? onFrame.page : isMiss(after.degree) ? gold.bright : chrome.linkMissing
+    return (
+        <Box sx={{ ...entrance, mt: .75, bgcolor: chrome.hero, border: '1px solid ' + tone + '66', borderRadius: 2, px: 1.25, py: 1, display: 'flex', gap: 1, alignItems: 'center' }}>
+            <Box sx={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
+                <Typography sx={{ color: tone, fontFamily: displayFont, fontWeight: 700, lineHeight: 1.25 }}>
+                    {after.name}{after.degree ? ` · ${SAVE_DEGREE[after.degree]}` : ''}
+                </Typography>
+                <Typography variant="body2" sx={{ fontWeight: 600 }}>{followUpText(who, after)}</Typography>
+                {after.save && <Typography variant="body2">
+                    {after.save.d20 + after.save.mod} (d20 {after.save.d20} {signed(after.save.mod)}){after.dc ? tr(` contra CD ${after.dc}`, ` vs DC ${after.dc}`) : ''}
+                </Typography>}
+                {adjustedSave(after, after) && <Typography variant="caption" sx={{ display: 'block' }}>{ADJUSTED}</Typography>}
+                {!!after.effects?.length && <Typography variant="body2" sx={{ color: gold.bright, fontWeight: 700 }}>{after.effects.join(' · ')}</Typography>}
+            </Box>
+            {!!after.damage && <Box sx={{ textAlign: 'center', pl: 1, borderLeft: '1px solid ' + chrome.lineStrong }}>
+                <Typography sx={{ fontSize: '1.6rem', fontWeight: 800, lineHeight: 1, color: chrome.linkMissing }}>{after.damage}</Typography>
+                <Typography variant="caption" sx={{ display: 'block', maxWidth: 66, lineHeight: 1.1 }}>{tr('Dano do veneno', 'Poison damage')}</Typography>
+            </Box>}
+        </Box>
+    )
+}
+
 /** A manchete do cartão: "Ataque 30 acertou False Hydra", "Ataque 12 errou…", "Ogro falhou no teste de…". */
 const VerdictLines = ({ roll, verdict, only, check = roll.check }: { roll: TableRoll; verdict: Verdict; only?: number; check?: TableRoll['check'] }) => (
     <Box sx={{ mt: 0.75 }}>
@@ -79,7 +103,7 @@ const VerdictLines = ({ roll, verdict, only, check = roll.check }: { roll: Table
             const tone = !line.degree ? onFrame.page : isMiss(line.degree) ? chrome.linkMissing : gold.bright
             const label = line.degree && (verdict.kind === 'attack' ? ATTACK_DEGREE : SAVE_DEGREE)[line.degree]
             return (
-                <Box key={i} sx={{ ...entrance, mt: i && only === undefined ? .75 : 0, overflowWrap: 'anywhere',
+                <Fragment key={i}><Box sx={{ ...entrance, mt: i && only === undefined ? .75 : 0, overflowWrap: 'anywhere',
                     bgcolor: chrome.hero, border: '1px solid ' + tone + '66', borderRadius: 2, px: 1.25, py: 1,
                     display: 'flex', gap: 1, alignItems: 'center' }}>
                     <Box sx={{ flex: 1, textAlign: 'left' }}>
@@ -107,6 +131,7 @@ const VerdictLines = ({ roll, verdict, only, check = roll.check }: { roll: Table
                         </Typography>
                     </Box>}
                 </Box>
+                {line.after && <FollowUpLine who={line.name} after={line.after} />}</Fragment>
             )
         })}
     </Box>
@@ -419,6 +444,7 @@ const HistoryVerdict = ({ roll, verdict, index }: { roll: TableRoll; verdict: Ve
             {line.save && <Typography component="span" variant="body2" color="text.secondary"> · {line.save.d20 + line.save.mod} (d20 {line.save.d20} {signed(line.save.mod)}){verdict.dc ? tr(` contra CD ${verdict.dc}`, ` vs DC ${verdict.dc}`) : ''}{adjustedSave(verdict, line) ? ` · ${ADJUSTED}` : ''}</Typography>}
             {!line.save && !!verdict.dc && <Typography component="span" variant="body2" color="text.secondary"> · {tr('CD', 'DC')} {verdict.dc}</Typography>}
             {line.effects?.length ? ` · ${line.effects.join(' · ')}` : ''}
+            {line.after && ` · ${[followUpText(line.name, line.after), line.after.damage ? tr(`${line.after.damage} de dano`, `${line.after.damage} damage`) : '', ...(line.after.effects ?? [])].filter(Boolean).join(' · ')}`}
         </Typography>
     )
 }

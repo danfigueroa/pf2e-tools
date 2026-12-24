@@ -426,8 +426,8 @@ function mixedDefense(parts, target) {
 }
 function lifeImmunities(traits, weaknesses) {
   if (!traits?.length) return [];
-  const has = (t) => traits.some((x) => x.toLowerCase() === t);
-  const out = has("undead") ? ["void"] : has("construct") ? ["void", "vitality"] : ["vitality"];
+  const has2 = (t) => traits.some((x) => x.toLowerCase() === t);
+  const out = has2("undead") ? ["void"] : has2("construct") ? ["void", "vitality"] : ["vitality"];
   return out.filter((t) => !weaknesses[t]);
 }
 
@@ -1083,6 +1083,10 @@ var SAVE_DEGREES = [
   { id: "critFailure", label: tr("Falha cr\xEDtica", "Critical failure"), short: "C\u2717" }
 ];
 var lastStage = (def) => def.stages.length;
+function initialStage(degree) {
+  if (degree === "critSuccess" || degree === "success") return null;
+  return degree === "critFailure" ? 2 : 1;
+}
 function stageDelta(degree, virulent, streak) {
   switch (degree) {
     case "critSuccess":
@@ -1130,6 +1134,16 @@ function stageConditions(state) {
     out[c.id] = Math.max(1, c.value ?? 1);
   }
   return out;
+}
+function newAffliction(def, stage) {
+  return {
+    id: crypto.randomUUID(),
+    def,
+    stage,
+    roundsLeft: roundsFor(def, stage),
+    maxRoundsLeft: maxDurationRounds(def),
+    successStreak: 0
+  };
 }
 function mergeAfflictionConditions(base, afflictions) {
   if (afflictions.length === 0) return base;
@@ -1186,6 +1200,25 @@ function newPersistent(formula, type, extra = {}) {
     checkDue: false,
     ...extra
   };
+}
+function persistentFromAffliction(affliction) {
+  return stageDamage(affliction).filter((entry) => entry.persistent).map(
+    (entry) => newPersistent(entry.formula, entry.type, {
+      fromAffliction: affliction.id,
+      sourceName: affliction.def.name
+    })
+  );
+}
+function syncFromAffliction(list, afflictionId, affliction) {
+  const mine = list.filter((p) => p.fromAffliction === afflictionId);
+  const others = list.filter((p) => p.fromAffliction !== afflictionId);
+  if (!affliction) return others;
+  const wanted = persistentFromAffliction(affliction);
+  const kept = wanted.map((w) => {
+    const existing = mine.find((p) => p.formula === w.formula && p.type === w.type);
+    return existing ?? w;
+  });
+  return [...others, ...kept];
 }
 function sanitizePersistent(raw) {
   if (!Array.isArray(raw)) return [];
@@ -1574,8 +1607,8 @@ function adjustSaveDegree(degree, save, features, pc, incap = false) {
 
 // src/modules/initiative-tracker/autoApply.ts
 function flatDc(view) {
-  const has = (id) => (view.conditions[id] ?? 0) > 0;
-  return has("hidden") || has("undetected") || has("invisible") ? 11 : has("concealed") ? 5 : null;
+  const has2 = (id) => (view.conditions[id] ?? 0) > 0;
+  return has2("hidden") || has2("undetected") || has2("invisible") ? 11 : has2("concealed") ? 5 : null;
 }
 var fail = (reason) => ({ ok: false, reason });
 var canonical = (type) => canonicalDamageType(type ?? "") ?? "untyped";
@@ -1661,7 +1694,7 @@ function autoResolve(roll, views, combatId, decisions = /* @__PURE__ */ new Map(
     const crit = line.degree === "critSuccess";
     const amount = crit ? strikeDamage("critSuccess", damage.total, damage.crit?.total) : damage.total;
     const parts = crit && hit.length > 1 && critByType(roll) || (hit.length > 1 ? scaleParts(hit, amount) : [{ ...hit[0], amount }]);
-    const lasting = critPersistentFor(crit ? damage.crit?.persistent ?? rolledPersistent(roll, 2) : rolledPersistent(roll, 1), view);
+    const lasting2 = critPersistentFor(crit ? damage.crit?.persistent ?? rolledPersistent(roll, 2) : rolledPersistent(roll, 1), view);
     const full = finalDamage(parts, view, prior);
     if (roll.check && kind === "pc" && full > 0 && view.current > 0 && view.shield?.canBlock && view.blockReaction !== "none" && parts.some((p) => BLOCKABLE_TYPES.has(p.type))) {
       const decision = decisions.get(id);
@@ -1669,12 +1702,12 @@ function autoResolve(roll, views, combatId, decisions = /* @__PURE__ */ new Map(
       if (decision === "block") {
         const final = finalDamage(parts, view, prior, view.shield.stats.hardness);
         lines.push({ ...line, final, parts });
-        entries.push({ view, amount: final, blockFrom: full, ...lasting.length ? { persistent: lasting } : {} });
+        entries.push({ view, amount: final, blockFrom: full, ...lasting2.length ? { persistent: lasting2 } : {} });
         continue;
       }
     }
     lines.push({ ...line, final: full, parts });
-    if (full > 0 && (view.current > 0 || kind === "pc")) entries.push({ view, amount: full, ...lasting.length ? { persistent: lasting } : {} });
+    if (full > 0 && (view.current > 0 || kind === "pc")) entries.push({ view, amount: full, ...lasting2.length ? { persistent: lasting2 } : {} });
   }
   return { ok: true, entries, lines };
 }
@@ -1721,9 +1754,9 @@ function autoResolveSave(roll, views, combatId, answers, down = false) {
     const adjusted = adjustSaveDegree(rolled2, save.key, defenderUpgrades(view.combatant), view.combatant.kind === "pc");
     const outcome = adjusted.half ? "success" : adjusted.degree;
     const final = computeDamage({ amount: roll.damage.total, type: parts[0].type, parts, outcome }, view.defense).final;
-    const lasting = outcome === "critSuccess" ? [] : critPersistentFor(rolledPersistent(roll, outcome === "critFail" ? 2 : outcome === "fail" ? 1 : 0.5), view);
+    const lasting2 = outcome === "critSuccess" ? [] : critPersistentFor(rolledPersistent(roll, outcome === "critFail" ? 2 : outcome === "fail" ? 1 : 0.5), view);
     lines.push({ id: view.combatant.id, name: view.combatant.name, degree: adjusted.degree, final, ...reviewNote(adjusted) });
-    if (final > 0 && (view.current > 0 || view.combatant.kind === "pc")) entries.push({ view, amount: final, ...lasting.length ? { persistent: lasting } : {} });
+    if (final > 0 && (view.current > 0 || view.combatant.kind === "pc")) entries.push({ view, amount: final, ...lasting2.length ? { persistent: lasting2 } : {} });
     if (t.chain && adjusted.degree === "critSuccess") break;
   }
   return { ok: true, entries, lines };
@@ -2305,6 +2338,67 @@ function grantChanges(view, raw, slice, effect, source, activeId) {
   return heroismOf(slice.uses) >= effect.bonus ? [] : [pcChange(view.combatant.slug, "uses", slice.uses, { ...slice.uses, [HEROISM_KEY]: effect.bonus }, {})];
 }
 
+// src/modules/initiative-tracker/poisonPlan.ts
+init_define_import_meta_env();
+var DEGREE = { critFail: "critFailure", fail: "failure", success: "success", critSuccess: "critSuccess" };
+var has = (def, trait) => !!def.traits?.some((t) => t.toLowerCase() === trait);
+function expose(link, def, view, hit, die) {
+  if (view.combatant.kind === "npc" && view.current + view.temp <= hit.damage) return null;
+  const line = { name: link.name };
+  if (!def) return { line: { ...line, state: "check" }, damage: 0 };
+  if (has(def, "injury") && (hit.damage <= 0 || !hit.types.some((t) => t === "piercing" || t === "slashing" || t === "untyped"))) return null;
+  if (isImmune(view.defense.immunities, "poison") || isImmune(view.defense.immunities, "poisons")) return { line: { ...line, state: "immune" }, damage: 0 };
+  const bonus = def.save ? npcSaveBonus(view, def.save) : null;
+  if (!def.save || !def.dc || bonus === null) return { line: { ...line, state: "check" }, damage: 0 };
+  const d20 = die("save", 20);
+  const degree = saveDegree(view, def.save, def.dc, d20, has(def, "incapacitation") && def.level != null ? def.level : void 0);
+  Object.assign(line, { against: def.save, dc: def.dc, degree, save: { d20, mod: bonus } });
+  const entered = initialStage(DEGREE[degree]);
+  if (entered === null) return { line, damage: 0 };
+  const current = view.afflictions.find((a) => a.def.name.toLowerCase() === def.name.toLowerCase());
+  if (def.onsetRaw && !current) return { line: { ...line, state: "onset", onset: def.onsetRaw }, damage: 0 };
+  const affliction = current ? advanceStage(current, entered) : newAffliction(def, Math.min(entered, def.stages.length));
+  line.stage = affliction.stage;
+  const labels = link.stages?.[affliction.stage - 1];
+  if (labels?.length) line.effects = labels;
+  if (current?.stage === affliction.stage) return { line, damage: 0, affliction };
+  let damage = 0;
+  for (const [i, entry] of stageDamage(affliction).entries()) {
+    const f = entry.persistent ? null : parseFormula(entry.formula);
+    if (!f) continue;
+    const rolled2 = Array.from({ length: f.count }, (_, n) => die(`${i}.${n}`, f.faces)).reduce((a, b) => a + b, f.flat);
+    damage += computeDamage({ amount: Math.max(0, rolled2), type: entry.type, outcome: "none" }, view.defense).final;
+  }
+  if (damage) line.damage = damage;
+  const drained = stageConditions(affliction).drained;
+  return { line, affliction, damage: damage + (drained ? drainedLoss(view, { conditions: [{ id: "drained", value: drained }] }) : 0) };
+}
+function withAffliction(changes, view, raw, affliction) {
+  const { combatant } = view;
+  const list = view.afflictions.some((a) => a.id === affliction.id) ? view.afflictions.map((a) => a.id === affliction.id ? affliction : a) : [...view.afflictions, affliction];
+  if (combatant.kind === "npc") {
+    const mine2 = changes.find((c) => c.kind === "npc" && c.id === combatant.id);
+    const persistent2 = lasting(mine2?.after.persistent, view, affliction);
+    const next = {
+      kind: "npc",
+      id: combatant.id,
+      before: { ...mine2?.before, afflictions: raw.afflictions ?? [], ...persistent2 ? { persistent: mine2?.before.persistent ?? raw.persistent ?? [] } : {} },
+      after: { ...mine2?.after, afflictions: list, ...persistent2 ? { persistent: persistent2 } : {} }
+    };
+    return [...changes.filter((c) => c !== mine2), next];
+  }
+  const { slug } = combatant;
+  const mine = changes.find((c) => c.kind === "pc" && c.field === "persistent");
+  const persistent = lasting(mine?.after, view, affliction);
+  const field = (name, after) => ({ kind: "pc", slug, field: name, before: raw[name] ?? null, after, ...raw[name] == null ? { restore: [] } : {} });
+  return [...changes.filter((c) => c !== mine || !persistent), field("afflictions", list), ...persistent ? [field("persistent", persistent)] : []];
+}
+function lasting(fromStrike, view, affliction) {
+  const base = fromStrike ?? view.persistent;
+  const next = syncFromAffliction(base, affliction.id, affliction);
+  return next.length === base.length && next.every((p) => base.includes(p)) ? null : next;
+}
+
 // src/modules/initiative-tracker/damagePlan.ts
 init_define_import_meta_env();
 
@@ -2373,8 +2467,8 @@ function planDamage(entry, pc) {
   const current = entry.heal ? Math.max(view.current, Math.min(view.maxHp, view.current + Math.floor(entry.heal))) : Math.max(0, view.current - (dmg - absorbed));
   const temp = view.temp - absorbed;
   const downed = view.current > 0 && current === 0;
-  const lasting = entry.persistent?.length && dmg > 0 && (combatant.kind === "pc" || current > 0) ? mergePersistent(view.persistent, entry.persistent) : view.persistent;
-  const persistent = lasting === view.persistent ? null : { before: view.persistent, after: lasting };
+  const lasting2 = entry.persistent?.length && dmg > 0 && (combatant.kind === "pc" || current > 0) ? mergePersistent(view.persistent, entry.persistent) : view.persistent;
+  const persistent = lasting2 === view.persistent ? null : { before: view.persistent, after: lasting2 };
   const changes = [];
   if (combatant.kind === "npc") {
     const before = {};
@@ -3560,8 +3654,8 @@ function conditionParts(mods, target) {
 }
 var sum = (parts) => parts.reduce((s, p) => s + p.value, 0);
 function untrainedImprovisation(build) {
-  const has = (name) => (build.feats ?? []).some((f) => parseFeatEntry(f).name.trim().toLowerCase() === name);
-  if (!has("untrained improvisation") && !has("clever improviser")) return null;
+  const has2 = (name) => (build.feats ?? []).some((f) => parseFeatEntry(f).name.trim().toLowerCase() === name);
+  if (!has2("untrained improvisation") && !has2("clever improviser")) return null;
   const level = build.level ?? 1;
   return level >= 7 ? level : level >= 5 ? level - 1 : Math.max(0, level - 2);
 }
@@ -3774,7 +3868,7 @@ function advance(state, slices, changes) {
 }
 var saveBonus = (view, key) => npcSaveBonus(view, key);
 var rolled = (answer, targets) => answer && targets <= 20 ? { save: { d20: answer.die, mod: answer.bonus } } : {};
-function resolveRoll({ roll, encounter, slices: raw, fills = {}, die }) {
+function resolveRoll({ roll, encounter, slices: raw, fills = {}, die, poison = null }) {
   const none = { verdict: null, impacts: [] };
   const link = roll.targeting ?? roll.versus;
   const state = sanitizeEncounter(encounter);
@@ -3783,6 +3877,7 @@ function resolveRoll({ roll, encounter, slices: raw, fills = {}, die }) {
   const slices = { ...raw };
   let views = viewsOf(state, slices);
   if (link.ids.some((id) => !views.has(id))) return none;
+  const rawOf = (id) => encounter.combatants.find((x) => x?.id === id);
   const nameOf = (id) => views.get(id).combatant.name;
   if (roll.versus) {
     const applied = state.manual ? null : applyVersus(roll, encounter, state, slices, views, die);
@@ -3793,14 +3888,18 @@ function resolveRoll({ roll, encounter, slices: raw, fills = {}, die }) {
   if (t.review && !roll.check) return none;
   const impacts = [];
   const lines = [];
-  const settle = (key, resolved, answers) => {
-    const changes = resolved.entries.flatMap((entry) => {
+  const settle = (key, resolved, answers, after = null) => {
+    const extra = after?.damage ?? 0;
+    const entries = after?.affliction && !resolved.entries.length ? [{ view: views.get(t.ids[0]), amount: 0 }] : resolved.entries;
+    const changes = entries.flatMap((hit) => {
+      const entry = extra ? { ...hit, amount: hit.amount + extra } : hit;
       const c = entry.view.combatant;
       const slice = c.kind === "pc" ? slices[c.slug] ?? {} : null;
-      return planDamage(entry, slice && { hp: slice.hp, shield: slice.shield, actions: slice.actions, persistent: slice.persistent, conditions: slice.conditions }).changes;
+      const planned = planDamage(entry, slice && { hp: slice.hp, shield: slice.shield, actions: slice.actions, persistent: slice.persistent, conditions: slice.conditions }).changes;
+      return after?.affliction ? withAffliction(planned, entry.view, slice ?? rawOf(c.id), after.affliction) : planned;
     });
-    impacts.push({ key, changes, targets: resolved.lines.map((l) => ({ id: l.id, ...l.degree ? { degree: l.degree } : {}, damage: l.final, ...l.healed === void 0 ? {} : { healed: l.healed } })) });
-    lines.push(...resolved.lines.map((l) => ({ ...lineOf(l), ...l.degree ? rolled(answers?.get(l.id), t.ids.length) : {} })));
+    impacts.push({ key, changes, targets: resolved.lines.map((l) => ({ id: l.id, ...l.degree ? { degree: l.degree } : {}, damage: l.final + extra, ...l.healed === void 0 ? {} : { healed: l.healed } })) });
+    lines.push(...resolved.lines.map((l) => ({ ...lineOf(l), ...l.degree ? rolled(answers?.get(l.id), t.ids.length) : {}, ...after ? { after: after.line } : {} })));
     advance(state, slices, changes);
     views = viewsOf(state, slices);
   };
@@ -3837,7 +3936,15 @@ function resolveRoll({ roll, encounter, slices: raw, fills = {}, die }) {
     const resolved = auto && !shielded ? autoResolve(hit, views, state.combatId, void 0, false, { flat, prior }) : null;
     if (resolved?.ok) {
       if (flurryMerges(roll)) prior = [...prior, ...resolved.lines.flatMap((l) => l.parts ?? [])];
-      settle(hit.id, resolved);
+      const [line] = resolved.lines;
+      const struck = t.poison && (line.degree === "success" || line.degree === "critSuccess");
+      settle(hit.id, resolved, void 0, struck ? expose(
+        t.poison,
+        poison,
+        view,
+        { damage: line.final, types: (line.parts ?? []).map((p) => p.type) },
+        (key, faces) => die(`${hit.id}:poison:${key}`, faces)
+      ) : null);
       continue;
     }
     auto = false;

@@ -11,8 +11,8 @@
  *   ou Enfraquecido 1 até o fim do próximo turno. O app não sabe se acertou,
  *   então é uma anotação da rolagem.
  *
- * O dano e o efeito do veneno são do GM (aflição na Iniciativa): o app mostra a
- * CD e a salvaguarda e deixa a rolagem dizer qual veneno entrou. Quem tem cada
+ * Com alvo marcado, o servidor rola a salvaguarda do veneno no acerto e aplica o estágio
+ * (`initiative-tracker/poisonPlan.ts`); sem alvo, a rolagem só diz o veneno e a CD. Quem tem cada
  * coisa vem da ficha. Estado da MESA (campo `rogue`).
  */
 import { hasSpecial } from '../../pathbuilder/specials'

@@ -1,6 +1,6 @@
 import type { Twice } from './twice'
 import type { Targeting } from './targeting'
-import { sanitizeVerdict, sanitizeVersus, verdictText, isMiss, type Verdict, type Versus } from './verdict'
+import { effectList, followUpText, sanitizeVerdict, sanitizeVersus, verdictText, isMiss, type Verdict, type Versus } from './verdict'
 import { tr } from '../i18n'
 // A rolagem que viaja pela mesa: a ficha rola, o feed (`services/rolls.ts`)
 // leva, e todo aparelho aberto na plataforma mostra — no Mapa, numa ficha, na
@@ -108,6 +108,14 @@ export interface TableRoll {
 export interface CritPersistent { formula: string; type: string; source?: string }
 
 const HEX = /^#[0-9a-fA-F]{6}$/
+
+/** ESPELHO em `roll-store.js`: o veneno na arma. Só o nome decide; os textos são rótulos. */
+function sanitizePoison(raw: unknown): Targeting['poison'] | null {
+    const p = raw as { name?: unknown; stages?: unknown } | null | undefined
+    if (!p || typeof p !== 'object' || typeof p.name !== 'string' || !p.name.trim()) return null
+    const stages = Array.isArray(p.stages) ? p.stages.slice(0, 8).map((list) => effectList(list)) : []
+    return { name: p.name.trim().slice(0, 120), ...(stages.some((l) => l.length) ? { stages } : {}) }
+}
 const PERSISTENT_FORMULA = /^(?:\d{1,2}d\d{1,3}(?:[+-]\d{1,3})?|\d{1,3}|2 × \(\d{1,2}d\d{1,3}(?:[+-]\d{1,3})?\))$/
 const isInt = (v: unknown, max = 99999): v is number => Number.isInteger(v) && Math.abs(v as number) <= max
 const str = (v: unknown, max: number): string => (typeof v === 'string' ? v.slice(0, max) : '')
@@ -290,6 +298,8 @@ export function sanitizeTableRoll(raw: unknown): TableRoll | null {
         if ((rays || out.check) && covers.length === (shots ?? ids).length && covers.some(c => c !== 0)
             && covers.every(c => c === 0 || c === 1 || c === 2 || c === 4)) out.targeting.covers = [...covers] as Array<0 | 1 | 2 | 4>
         if (out.check && t.review === true) out.targeting.review = true
+        const poison = out.check ? sanitizePoison(t.poison) : null
+        if (poison) out.targeting.poison = poison
         if ((out.damage?.basic || out.targeting.heal) && (t.save === 'reflex' || t.save === 'fortitude' || t.save === 'will')) {
             out.targeting.save = t.save
             if (out.damage?.basic && t.review === true) out.targeting.review = true
@@ -381,7 +391,8 @@ export function rollSummaryText(r: TableRoll): string {
     if (r.check) bits.push(`${r.check.total} (d20 ${r.check.d20} ${r.check.mod >= 0 ? '+' : '−'} ${Math.abs(r.check.mod)})`)
     const only = r.check ? r.verdict?.lines[0] : undefined
     if (r.verdict && !r.rays) bits.push(...r.verdict.lines.map((l) => [
-        l.save ? `${l.name}: ${l.save.d20 + l.save.mod} (d20 ${l.save.d20})` : '', verdictText(r.verdict!, l, r), ...(l.effects ?? [])].filter(Boolean).join(', ')))
+        l.save ? `${l.name}: ${l.save.d20 + l.save.mod} (d20 ${l.save.d20})` : '', verdictText(r.verdict!, l, r), ...(l.effects ?? []),
+        ...(l.after ? [followUpText(l.name, l.after), ...(l.after.effects ?? [])] : [])].filter(Boolean).join(', ')))
     if (r.damage && only?.degree) {
         if (!isMiss(only.degree)) {
             const n = only.degree === 'critSuccess' ? r.damage.crit?.total ?? 2 * r.damage.total : r.damage.total

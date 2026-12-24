@@ -1,6 +1,7 @@
 import { ItemPortrait } from '../../../components/item-portraits/ItemPortrait'
 import { exprText } from '../../../dice/roll'
 import type { Versus } from '../../../dice/verdict'
+import { conditionLabel } from '../../initiative-tracker/monsterOutcomes'
 import { anySave, basicDefense } from '../../../dice/targeting'
 import { useCombatTargets } from './useCombatTargets'
 import { energyChoice, healBranches, healsOrHarms, healTargets, pickedSave } from '../../../dice/perTargetSpells'
@@ -81,7 +82,7 @@ import {
     keenRecollectionBonus, readinessApplies, stratagemCost, stratagemOn,
 } from '../investigator'
 import { useInvestigator } from './useInvestigator'
-import { DEBILITATIONS, hasDebilitatingStrike, hasPoisonWeapon, isSimplePoison, poisonNote, simplePoisonDice, type Debilitation } from '../rogue'
+import { DEBILITATIONS, hasDebilitatingStrike, hasImprovedPoisonWeapon, hasPoisonWeapon, isSimplePoison, poisonNote, simplePoisonDice, type Debilitation } from '../rogue'
 import { initiativeBonus } from '../initiative'
 import { availableOptions, hasBattleMedicine, hasContinualRecovery, hasGodlessHealing, hasRiskySurgery, healActionCost, wardMedicTargets, type HealMode } from '../treatWounds'
 import { useConditions } from './useConditions'
@@ -366,7 +367,8 @@ function useSend(mythicPoints: MythicPointsApi, onClose: () => void, targeting?:
     const free = (roll: TableRoll): TableRoll => versus && !roll.rays && !roll.initiative && !!roll.check === (versus.against === 'ac' || versus.against === 'dc') ? { ...roll, versus } : names.length
         ? { ...roll, note: [roll.note, `${names.length > 1 ? tr('Alvos', 'Targets') : tr('Alvo', 'Target')}: ${names.join(', ')}`].filter(Boolean).join(' · ') } : roll
     /** `types`: o tipo de cada parcela, quando só se sabe ao rolar (veneno, Spellstrike). */
-    return (roll: TableRoll, mythic: boolean, types?: string[]) => {
+    /** `then`: recebe a rolagem gravada, com o veredito do servidor (se houver). */
+    return (roll: TableRoll, mythic: boolean, types?: string[], then?: (saved: TableRoll) => void) => {
         if (mythic) mythicPoints.spend()
         if (targeting && branches) {
             const heal = roll.damage && !roll.check && !roll.rays && roll.damage.total > 0 ? branches(roll.damage.total) : undefined
@@ -378,7 +380,7 @@ function useSend(mythicPoints: MythicPointsApi, onClose: () => void, targeting?:
         const targeted = targeting && (roll.rays ? targeting.shots?.length === roll.rays.length
             : targeting.shots ? roll.damage && !roll.check && !roll.damage.basic && roll.damage.parts.length === targeting.shots.length
                 : roll.damage && (roll.check || roll.damage.basic))
-        void (async () => postRoll(targeted ? { ...roll, targeting: { ...targeting, ...(types ? { types } : {}) } } : await withEffects(free(roll), effects)))()
+        void (async () => { const saved = await postRoll(targeted ? { ...roll, targeting: { ...targeting, ...(types ? { types } : {}) } } : await withEffects(free(roll), effects)); if (saved) then?.(saved) })()
         onClose()
     }
 }
@@ -956,6 +958,9 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
         ...(strikeTypes?.some(Boolean) ? { types: strikeTypes } : {}),
         // Spellstrike com magia de salvaguarda: o Golpe acerta, mas a parte da magia espera o teste do alvo.
         ...(spellstriking && !ss.usesAttack && ss.chosen.length ? { review: true as const } : {}),
+        // Veneno com salvaguarda: o servidor busca a CD, rola pelo alvo e aplica o estágio. O simples é só mais uma parcela de dano.
+        ...(poisonName && poisonUsed && !simplePoison && !flurrying ? { poison: { name: poisonName,
+            stages: poisonDef?.stages.map((s) => s.conditions.map((c) => conditionLabel({ id: c.id, value: c.value ?? 1 }))) } } : {}),
     }, undefined, targets.names)
     const actionKind: ActionKind = spellstriking || aiming || deadlyAiming || swinging || finishing || flurrying || kiOn ? 'any' : 'move-attack'
     // Aplicar o veneno custa 1 ação à parte (paga primeiro, de qualquer tipo); o Golpe vem depois.
@@ -1310,7 +1315,7 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
                         <StrikeEffect kind="poison" active={poisonOn} onToggle={() => setPoisonOn(!poisonOn)}
                             title={simplePoison ? tr(`Veneno simples · ${simpleDice.count}d${simpleDice.faces}`, `Simple poison · ${simpleDice.count}d${simpleDice.faces}`) : poisonNote(rogue.stored.poison, poisonDef)}
                             hint={poisonOn ? simplePoison ? tr('No acerto, sem salvaguarda. Não dobra no crítico.', 'On hit, no save. Not doubled on a critical hit.')
-                                : tr('No acerto, confira o efeito do veneno.', 'On hit, check the poison effect.')
+                                : tr('No acerto, o alvo faz a salvaguarda e sofre o efeito.', 'On hit, the target rolls the save and suffers the effect.')
                                 : tr('Na arma, fora desta rolagem.', 'On the weapon, excluded from this roll.')} />
                         <Stack direction="row" sx={{ justifyContent: 'flex-end', alignItems: 'center', flexWrap: 'wrap', gap: 1, mt: .5 }}>
                             <Typography variant="body2">{tr('Após acertar com veneno', 'After a poisoned hit')}</Typography>
@@ -1414,6 +1419,12 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
                         }
                         return fortune.apply(withNote)
                     }
+                    // O veneno sai da lâmina no acerto e no erro crítico; no erro comum, fica (GM Core pg. 248). O Improved Poison
+                    // Weapon não o perde no erro crítico (Player Core pg. 173).
+                    const spendPoison = poisonUsed ? (saved: TableRoll) => {
+                        const degree = saved.verdict?.lines[0]?.degree
+                        if (degree === 'success' || degree === 'critSuccess' || (degree === 'critFail' && !hasImprovedPoisonWeapon(build))) rogue.clearPoison()
+                    } : undefined
                     if (kiOn) monkSlots.spendFocus()
                     // Uma por parcela da rolagem, na mesma ordem.
                     const partList = strikePartTypes(strikeType(strike.damageType), plan.extras)
@@ -1423,7 +1434,7 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
                     }
                     if (!spellstriking || !ss.option || !ss.spell) {
                         send(noted(strikeRoll(who, strike, plan, mythicDelta, sub)), mythic,
-                            simplePoison && poisonUsed ? [...partList, 'poison'] : undefined)
+                            simplePoison && poisonUsed ? [...partList, 'poison'] : undefined, spendPoison)
                         return
                     }
                     ss.spend()
@@ -1453,7 +1464,7 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
                         // Magia de salvaguarda: a rolagem vai com `review`, e o mestre confere o teste do alvo.
                         ...(ss.usesAttack ? partTypes(ss.chosen) : ss.chosen.map(() => '')),
                         ...(simplePoison && poisonUsed ? ['poison'] : []),
-                    ])
+                    ], spendPoison)
                 }}
             />
         </>

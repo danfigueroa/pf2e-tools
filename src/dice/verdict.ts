@@ -20,6 +20,21 @@ export interface VerdictLine {
     flat?: { d20: number; dc: number }
     /** Condições e persistente que pegaram, já em texto ("Surdo (1 minuto)"). */
     effects?: string[]
+    /** O veneno que estava na arma: a salvaguarda e o estágio de quem foi acertado. */
+    after?: FollowUp
+}
+/** `state`: imune; ainda no tempo de início (`onset`); `check` = faltou um número e o mestre confere. */
+export interface FollowUp {
+    name: string
+    state?: 'immune' | 'onset' | 'check'
+    onset?: string
+    against?: Defense
+    dc?: number
+    degree?: VerdictDegree
+    save?: { d20: number; mod: number }
+    stage?: number
+    damage?: number
+    effects?: string[]
 }
 export type Defense = 'fortitude' | 'reflex' | 'will' | 'perception'
 export interface Verdict {
@@ -66,8 +81,24 @@ function flatDie(raw: unknown): VerdictLine['flat'] | null {
     return f && Number.isInteger(f.d20) && (f.d20 as number) >= 1 && (f.d20 as number) <= 20 && Number.isInteger(f.dc) && (f.dc as number) >= 1 && (f.dc as number) <= 20
         ? { d20: f.d20 as number, dc: f.dc as number } : null
 }
-const effectList = (raw: unknown): string[] =>
+export const effectList = (raw: unknown): string[] =>
     Array.isArray(raw) ? raw.filter((e): e is string => typeof e === 'string' && !!e).slice(0, 8).map((e) => e.slice(0, 80)) : []
+
+/** ESPELHO em `roll-store.js`. */
+function followUp(raw: unknown): FollowUp | null {
+    const f = raw as Record<string, unknown> | null | undefined
+    if (!f || typeof f !== 'object' || typeof f.name !== 'string' || !f.name) return null
+    const save = saveDie(f.save)
+    const effects = effectList(f.effects)
+    const int = (v: unknown, max: number) => Number.isInteger(v) && (v as number) > 0 && (v as number) <= max
+    return { name: f.name.slice(0, 120),
+        ...(f.state === 'immune' || f.state === 'onset' || f.state === 'check' ? { state: f.state } : {}),
+        ...(typeof f.onset === 'string' && f.onset ? { onset: f.onset.slice(0, 40) } : {}),
+        ...(DEFENSES.includes(f.against as string) ? { against: f.against as Defense } : {}), ...(int(f.dc, 999) ? { dc: f.dc as number } : {}),
+        ...(DEGREES.includes(f.degree as string) ? { degree: f.degree as VerdictDegree } : {}), ...(save ? { save } : {}),
+        ...(int(f.stage, 12) ? { stage: f.stage as number } : {}), ...(int(f.damage, 99999) ? { damage: f.damage as number } : {}),
+        ...(effects.length ? { effects } : {}) }
+}
 
 /** ESPELHO em `roll-store.js`. */
 export function sanitizeVerdict(raw: unknown): Verdict | null {
@@ -80,12 +111,13 @@ export function sanitizeVerdict(raw: unknown): Verdict | null {
         const save = v.kind === 'save' || v.kind === 'heal' ? saveDie(l.save) : null
         const flat = flatDie(l.flat)
         const effects = effectList(l.effects)
+        const after = v.kind === 'attack' ? followUp(l.after) : null
         lines.push({
             name: l.name.slice(0, 120),
             ...(DEGREES.includes(l.degree as string) ? { degree: l.degree as VerdictDegree } : {}),
             ...(Number.isInteger(l.damage) && (l.damage as number) >= 0 && (l.damage as number) <= 99999 ? { damage: l.damage as number } : {}),
             ...(Number.isInteger(l.healed) && (l.healed as number) >= 0 && (l.healed as number) <= 99999 ? { healed: l.healed as number } : {}),
-            ...(save ? { save } : {}), ...(flat ? { flat } : {}), ...(effects.length ? { effects } : {}),
+            ...(save ? { save } : {}), ...(flat ? { flat } : {}), ...(effects.length ? { effects } : {}), ...(after ? { after } : {}),
         })
     }
     return { kind: v.kind as Verdict['kind'], lines, ...(DEFENSES.includes(v.against as string) ? { against: v.against as Defense } : {}),
@@ -179,8 +211,17 @@ export function verdictText(verdict: Verdict, line: VerdictLine, roll: Source): 
         : tr(`${name}: falta o teste de ${defense} contra ${effect}`, `${name}: ${defense} save against ${effect} pending`)
 }
 
+/** "Cloud Giant falhou no teste de Fortitude contra Toxic Effluence · estágio 1". */
+export function followUpText(who: string, f: FollowUp): string {
+    if (f.state === 'immune') return tr(`${who} é imune a ${f.name}`, `${who} is immune to ${f.name}`)
+    if (!f.degree) return tr(`${f.name} em ${who}: o mestre confere a salvaguarda`, `${f.name} on ${who}: the GM checks the save`)
+    const save = tr(`${who} ${SAVED[f.degree]} no teste de ${defenseName(f.against)} contra ${f.name}`, `${who} ${SAVED[f.degree]} on the ${defenseName(f.against)} save against ${f.name}`)
+    return save + (f.state === 'onset' ? tr(`: o efeito começa em ${f.onset}, e o mestre aplica a aflição depois`, `: the effect starts after ${f.onset}, and the GM applies the affliction then`)
+        : f.stage ? tr(` · estágio ${f.stage}`, ` · stage ${f.stage}`) : '')
+}
+
 /** O grau não é o que d20, total e CD dão sozinhos: a mesa precisa saber que algo o mudou (incapacitação, Evasion). */
-export function adjustedSave({ dc }: Verdict, { degree, save }: VerdictLine): boolean {
+export function adjustedSave({ dc }: Pick<Verdict, 'dc'>, { degree, save }: Pick<VerdictLine, 'degree' | 'save'>): boolean {
     if (!dc || !degree || !save) return false
     const over = save.d20 + save.mod - dc
     const base = (over >= 10 ? 3 : over >= 0 ? 2 : over > -10 ? 1 : 0) + (save.d20 === 20 ? 1 : save.d20 === 1 ? -1 : 0)
