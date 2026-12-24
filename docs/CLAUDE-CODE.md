@@ -40,6 +40,7 @@ que se repete vira skill.
 - `/publicar`: conferir, dividir em commits, registrar, push e esperar o deploy.
 - `/conferir-tela`: usa o novo `scripts/shot.mjs`, no lugar do script de navegador que cada sessão reescrevia.
 - `/nova-migration`: criar, testar com rollback, aplicar e conferir; para e pergunta se houver perda de dados.
+- `/conferir-magias-de-monstro`: varre as magias de todos os monstros da AON, ou só dos da próxima sessão, pelo mesmo caminho da mesa.
 - O Claude também as aciona sozinho quando o pedido casa com a descrição. Moram em `.claude/skills/`; `.agents/skills` é um
   atalho para o Codex (não testado lá).
 - Testado: ficha do Loki em 320 e 1440 px, escuro, com clique em aba e com clique inexistente (falha, como deve).

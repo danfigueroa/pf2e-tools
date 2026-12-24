@@ -75,11 +75,12 @@ teste; estes scripts são os testes). Rode juntos os que não dependem um do out
 | acesso, papéis, convites, donos, rascunho de publicação | `node --env-file=.env scripts/check-auth.mjs` (cria e apaga usuários de teste) |
 | conta: cadastro, links, senha, e-mail, termos, exclusão | `node --env-file=.env scripts/check-account.mjs` (API) e `node --env-file=.env scripts/check-account-ui.mjs` (telas a 320 px no Brave); não rode junto com o `check-auth` (limite de logins do Supabase) |
 | combate com alvos: regra (`check-combat`), banco e permissões (`check-combat-live`) | `node scripts/build-engine.mjs` (o servidor usa o pacote), `node scripts/check-combat.mjs` e `node --env-file=.env scripts/check-combat-live.mjs` (mestre e dois jogadores reais; cria e apaga) |
+| leitor de ficha ou de magia de monstro (`creature-parse.js`, `spellcasting.ts`, `monsterCast.ts`) | `node --env-file=.env scripts/check-monster-spells.mjs` (~15 s; todas as magias de todos os monstros da AON, só leitura) |
 | migration nova | `node --env-file=.env scripts/check-migrations.mjs` (roda as pendentes em `BEGIN…ROLLBACK`) |
 | importação da base de regras (`rules-normalize.js`) ou parsers de descrição (`aon-parse.js`) | `node --env-file=.env scripts/check-local-aon.mjs` (o banco devolve o mesmo documento da AON) |
 
 Roteiros prontos em `.claude/skills/` (o Codex os lê por `.agents/skills`): `publicar`, `conferir-tela`,
-`nova-migration` e `manutencao` (cargas de tradução e descrições, presets, tabelas geradas, promover GM).
+`nova-migration`, `conferir-magias-de-monstro` e `manutencao` (cargas de tradução e descrições, presets, tabelas geradas, promover GM).
 
 ## Regras globais
 
@@ -104,7 +105,7 @@ Roteiros prontos em `.claude/skills/` (o Codex os lê por `.agents/skills`): `pu
    só esconde botões.
 7. **Validação duplicada cliente × servidor** (o servidor é JS puro e não importa TS). Mudou um, mude o par:
    - `sanitizeTableRoll`/`sanitizeTableShare` (`src/dice/tableRoll.ts`, `services/tableShare.ts`) ↔ `sanitizeRoll`/`sanitizeShare` (`roll-store.js`)
-   - `sanitizeVerdict`/`sanitizeVersus` (`src/dice/verdict.ts` ↔ `roll-store.js`)
+   - `sanitizeVerdict`/`sanitizeVersus` (`src/dice/verdict.ts` ↔ `roll-store.js`); `sanitizeCrits` (`tableRoll.ts` ↔ `roll-store.js`)
    - `FIELD_RE` (`table-store.js`) ↔ CHECK de `character_state` (migration nova)
    - `MESA_IDS` (`mesas.js`) ↔ `MESAS` (`mesa.ts`) ↔ tabela `mesas` (migration)
    - `SLUG_ALIASES` (`charId.ts` ↔ `sheet-store.js`: o Thalos virou `Thalos Alba` e segue `thalos`)
