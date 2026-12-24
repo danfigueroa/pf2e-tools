@@ -167,5 +167,7 @@ export function useCombatTargets(slug: string, mode: 'strike' | 'rays' | 'area' 
     const limitRays = (limit: number) => {
         if (distinct && selected.length > limit) setSelection({ combatId: chosen, ids: selected.slice(0, limit) })
     }
-    return { picker, targeting, offGuard: covered.offGuard, names, link, ownId, limitRays }
+    /** Quem mais está no combate, para o que salta do alvo (Shock, grupo Axe). */
+    const others = current?.targets.filter(t => !selected.includes(t.id) && !shots.includes(t.id) && t.id !== ownId) ?? []
+    return { picker, targeting, others, offGuard: covered.offGuard, names, link, ownId, limitRays }
 }

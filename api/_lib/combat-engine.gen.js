@@ -322,6 +322,27 @@ var ABILITY_ABBR = {
   wisdom: tr("Sab", "Wis"),
   charisma: tr("Car", "Cha")
 };
+var DAMAGE_TYPES = {
+  bludgeoning: "contundente",
+  piercing: "perfurante",
+  slashing: "cortante",
+  acid: "\xE1cido",
+  cold: "frio",
+  electricity: "eletricidade",
+  fire: "fogo",
+  sonic: "s\xF4nico",
+  force: "for\xE7a",
+  mental: "mental",
+  poison: "veneno",
+  vitality: "vitalidade",
+  void: "trevas",
+  spirit: "esp\xEDrito",
+  bleed: "sangramento",
+  holy: "sagrado",
+  unholy: "profano",
+  precision: "precis\xE3o",
+  physical: "f\xEDsico"
+};
 var SENSES = {
   lowLightVision: tr("vis\xE3o na penumbra", "low-light vision"),
   darkvision: tr("vis\xE3o no escuro", "darkvision"),
@@ -337,9 +358,13 @@ var SPEED_TYPES = {
   fly: tr("voar", "fly"),
   burrow: tr("escavar", "burrow")
 };
+function translateDamageType(type) {
+  if (isEn) return type;
+  return DAMAGE_TYPES[type.toLowerCase()] ?? type;
+}
 
 // src/modules/initiative-tracker/defenses.ts
-var DAMAGE_TYPES = [
+var DAMAGE_TYPES2 = [
   "bludgeoning",
   "piercing",
   "slashing",
@@ -394,6 +419,10 @@ function parseResistanceStrings(entries) {
   }
   return { values, notes };
 }
+function damageTypeLabel(type) {
+  const label = type === "untyped" ? tr("sem tipo", "untyped") : translateDamageType(type);
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
 function bestKey(map, type) {
   let best = null;
   for (const key of keysFor(type)) {
@@ -403,7 +432,7 @@ function bestKey(map, type) {
   return best;
 }
 var RENAMED = { positive: "vitality", negative: "void" };
-var canonicalDamageType = (t) => RENAMED[t] ?? DAMAGE_TYPES.find((d) => d === t);
+var canonicalDamageType = (t) => RENAMED[t] ?? DAMAGE_TYPES2.find((d) => d === t);
 function mixedDefense(parts, target) {
   const byType = /* @__PURE__ */ new Map();
   for (const { type, amount } of parts) {
@@ -540,7 +569,7 @@ function meanFormula(text) {
   return f ? Math.max(0, f.count * ((f.faces + 1) / 2) + f.flat) * (f.times ?? 1) : 0;
 }
 var TYPE_WORDS = {
-  ...Object.fromEntries(DAMAGE_TYPES.map((t) => [t, t])),
+  ...Object.fromEntries(DAMAGE_TYPES2.map((t) => [t, t])),
   positive: "vitality",
   negative: "void",
   good: "spirit",
@@ -1317,7 +1346,8 @@ function expandRays(roll) {
         ids: [targeting.shots[i]],
         ...types ? { types } : {},
         ...targeting.covers?.[i] ? { covers: [targeting.covers[i]] } : {},
-        ...targeting.offGuard?.[i] ? { offGuard: [true] } : {}
+        ...targeting.offGuard?.[i] ? { offGuard: [true] } : {},
+        ...targeting.crits ? { crits: targeting.crits } : {}
       }
     };
     const type = uniformType(one);
@@ -1654,10 +1684,10 @@ function finalDamage(parts, view, prior = [], blockHardness) {
   }, view.defense).final;
   return prior.length ? Math.max(0, of([...prior, ...parts], blockHardness) - of(prior)) : of(parts, blockHardness);
 }
-function downReason(view, against, down) {
+function downReason(view, against2, down) {
   if (view.current > 0 || view.combatant.kind !== "pc") return null;
   if (!down) return tr("alvo j\xE1 ca\xEDdo", "target already down");
-  if ((against === "ac" || against === "reflex") && !view.conditions.dying && !view.conditions.unconscious) {
+  if ((against2 === "ac" || against2 === "reflex") && !view.conditions.dying && !view.conditions.unconscious) {
     return tr(
       `${view.combatant.name} est\xE1 a 0 PV sem Morrendo nem Inconsciente marcado (\u22124 na CA e em Reflexos)`,
       `${view.combatant.name} is at 0 HP without Dying or Unconscious marked (\u22124 to AC and Reflex)`
@@ -2221,7 +2251,7 @@ init_define_import_meta_env();
 
 // src/modules/initiative-tracker/monsterOutcomes.ts
 init_define_import_meta_env();
-var TYPES = [...DAMAGE_TYPES.filter((t) => t !== "untyped" && t !== "precision"), "positive", "negative", "good", "evil", "lawful", "chaotic"].join("|");
+var TYPES = [...DAMAGE_TYPES2.filter((t) => t !== "untyped" && t !== "precision"), "positive", "negative", "good", "evil", "lawful", "chaotic"].join("|");
 var AMOUNT2 = String.raw`\d+\s*d\s*\d+(?:\s*[+-]\s*\d+)?|\d+`;
 var PERSISTENT = new RegExp(String.raw`(?<![+\d-])(${AMOUNT2})\s+persistent\s+(${TYPES})(?:\s+damage)?`, "gi");
 var PIECE = new RegExp(String.raw`(?<![+\d-])(${AMOUNT2})\s+(${TYPES})\b(?!\s+(?:or|resistance|weakness))(?:\s+damage)?`, "gi");
@@ -2267,6 +2297,15 @@ var LEAD = new RegExp([
 ].join("|"), "gi");
 var TOUCHES = new RegExp(String.raw`\b(?:damage|effects? lasts?|${Object.keys(IMPOSED).join("|")})\b`, "i");
 var MENTION_ANY = new RegExp(MENTION.source, "i");
+var lastsLabel = ({ turns, of, at }) => {
+  if (of === "source" && at === "start") return turns === 1 ? tr("1 rodada", "1 round") : turns === 10 ? tr("1 minuto", "1 minute") : Number(turns) % 10 === 0 ? tr(`${Number(turns) / 10} minutos`, `${Number(turns) / 10} minutes`) : tr(`${turns} rodadas`, `${turns} rounds`);
+  const when = at === "end" ? tr("fim", "end") : tr("in\xEDcio", "start");
+  return of === "target" ? tr(`at\xE9 o ${when} do pr\xF3ximo turno`, `until the ${when} of its next turn`) : tr(`at\xE9 o ${when} do pr\xF3ximo turno do monstro`, `until the ${when} of the monster's next turn`);
+};
+var conditionLabel = ({ id, value, lasts }) => {
+  const def = CONDITIONS_BY_ID[id];
+  return `${def.name}${def.valued ? ` ${value}` : ""}${lasts ? ` (${lastsLabel(lasts)})` : ""}`;
+};
 
 // src/modules/initiative-tracker/timers.ts
 init_define_import_meta_env();
@@ -2300,6 +2339,13 @@ function planConditions(view, stored, outcome, source, activeId) {
     }
     return [{ id: c.id, value: c.value, timer, before }];
   });
+}
+function effectLabels(view, outcome) {
+  if (!outcome || view.combatant.kind === "npc" && view.current <= 0) return [];
+  return [
+    ...critPersistentFor(outcome.persistent, view).map((p) => tr(`${p.formula} ${damageTypeLabel(p.type).toLowerCase()} persistente`, `${p.formula} persistent ${damageTypeLabel(p.type).toLowerCase()}`)),
+    ...outcome.conditions.filter((c) => !resists(view, c.id)).map(conditionLabel)
+  ];
 }
 function drainedLoss(view, outcome) {
   const next = outcome.conditions.find((c) => c.id === "drained")?.value ?? 0;
@@ -2348,6 +2394,161 @@ function grantChanges(view, raw, slice, effect, source, activeId) {
   }
   if (effect.kind !== "heroism" || !slice || view.combatant.kind !== "pc") return null;
   return heroismOf(slice.uses) >= effect.bonus ? [] : [pcChange(view.combatant.slug, "uses", slice.uses, { ...slice.uses, [HEROISM_KEY]: effect.bonus }, {})];
+}
+function mergeChanges(first, then) {
+  const out = [...first];
+  for (const b of then) {
+    const i = out.findIndex((a2) => a2.kind === "npc" ? b.kind === "npc" && a2.id === b.id : b.kind === "pc" && a2.slug === b.slug && a2.field === b.field);
+    const a = out[i];
+    if (!a) out.push(b);
+    else if (a.kind === "npc" && b.kind === "npc") out[i] = { ...a, before: { ...b.before, ...a.before }, after: { ...a.after, ...b.after } };
+    else out[i] = { ...a, after: b.after };
+  }
+  return out;
+}
+
+// src/modules/initiative-tracker/critRiders.ts
+init_define_import_meta_env();
+var ROUND = { turns: 1, of: "source", at: "start" };
+var NEXT_TURN = { turns: 1, of: "source", at: "end" };
+var MINUTE = { turns: 10, of: "source", at: "start" };
+var on = (id, value = 1, lasts) => ({ id, value, ...lasts ? { lasts } : {} });
+var failed = (effect, worse = effect) => ({ fail: effect, critFail: worse });
+var is = (view, trait) => view.combatant.kind === "npc" && (view.combatant.traits ?? []).some((t) => t.toLowerCase() === trait);
+var feet = (n) => tr(`${String(n * 0.3).replace(".", ",")} m`, `${n} feet`);
+var RIDERS = {
+  frost: (_, greater) => ({ name: "Frost", save: { key: "fortitude", dc: greater ? 34 : 24 }, by: failed({ conditions: [on("slowed", 1, NEXT_TURN)] }) }),
+  // "Deafened for 1 minute (or 1 hour on a critical failure)"; na Greater, permanente. Sem prazo = fica até o mestre tirar.
+  thundering: (_, greater) => ({
+    name: "Thundering",
+    save: { key: "fortitude", dc: greater ? 34 : 24 },
+    by: failed({ conditions: [on("deafened", 1, greater ? void 0 : MINUTE)] }, { conditions: [on("deafened")] })
+  }),
+  brilliant: (_, greater) => ({ name: "Brilliant", save: { key: "fortitude", dc: greater ? 41 : 29 }, by: failed({ conditions: [on("blinded", 1, ROUND)] }) }),
+  fearsome: (_, greater) => ({ name: "Fearsome", traits: ["emotion", "fear", "mental"], sure: { conditions: [on("frightened", greater ? 2 : 1)] } }),
+  vitalizing: (view, greater) => !is(view, "undead") ? null : {
+    name: "Vitalizing",
+    sure: { conditions: greater ? [on("enfeebled"), on("stupefied")] : [on("enfeebled", 1, NEXT_TURN)] }
+  },
+  impactful: (_, greater) => ({
+    name: "Impactful",
+    save: { key: "fortitude", dc: greater ? 37 : 27 },
+    by: failed({ text: tr(`Voc\xEA pode empurr\xE1-lo ${feet(greater ? 10 : 5)}`, `You can push it ${feet(greater ? 10 : 5)}`) })
+  }),
+  rooting: () => ({ name: "Rooting", sure: { conditions: [on("immobilized", 1, ROUND), on("clumsy", 1, ROUND)] } }),
+  disrupting: (view, greater) => !is(view, "undead") ? null : !greater ? { name: "Disrupting", sure: { conditions: [on("enfeebled", 1, NEXT_TURN)] } } : { name: "Disrupting", save: { key: "fortitude", dc: 34, incap: 14 }, by: {
+    critSuccess: { conditions: [on("enfeebled", 1, NEXT_TURN)] },
+    success: { conditions: [on("enfeebled", 2, NEXT_TURN)] },
+    fail: { conditions: [on("enfeebled", 3, NEXT_TURN)] },
+    critFail: { text: tr("Destru\xEDdo (o mestre marca)", "Destroyed (the GM marks it)") }
+  } },
+  crushing: (_, greater) => ({ name: "Crushing", sure: { conditions: [on("clumsy", greater ? 2 : 1, NEXT_TURN), on("enfeebled", greater ? 2 : 1, NEXT_TURN)] } }),
+  bloodthirsty: (view) => view.persistent.some((p) => p.type === "bleed") ? { name: "Bloodthirsty", sure: { conditions: [on("drained")] } } : null,
+  flickering: () => ({ name: "Flickering", traits: ["visual"], sure: { conditions: [on("dazzled", 1, ROUND)] } }),
+  nightmare: (view) => ({ name: "Nightmare", traits: ["emotion", "fear", "mental"], sure: { conditions: [on("stupefied"), ...view.conditions.stupefied ? [on("frightened", 2)] : []] } }),
+  "giant-killing": (view, greater) => !is(view, "giant") ? null : !greater ? { name: "Giant-Killing", sure: { conditions: [on("enfeebled", 1, NEXT_TURN)] } } : { name: "Giant-Killing", save: { key: "fortitude", dc: 34 }, by: {
+    critSuccess: { conditions: [on("enfeebled", 1, NEXT_TURN)] },
+    success: { conditions: [on("enfeebled", 2, NEXT_TURN)], dice: { formula: "1d10", type: "mental" } },
+    fail: { conditions: [on("enfeebled", 2, MINUTE)], dice: { formula: "2d10", type: "mental" } },
+    critFail: { conditions: [on("enfeebled", 4, MINUTE)], dice: { formula: "4d10", type: "mental" } }
+  } },
+  // "Whichever type of damage would harm the creature": nada fere assim um constructo.
+  deathdrinking: (view) => is(view, "construct") ? null : { name: "Deathdrinking", sure: { dice: { formula: "1d6", type: is(view, "undead") ? "vitality" : "void" } } },
+  demolishing: (view) => !is(view, "construct") ? null : { name: "Demolishing", sure: { persistent: [{ formula: "1d12", type: "force", source: "Demolishing" }] } },
+  anchoring: (_, greater) => ({ name: "Anchoring", save: { key: "will", dc: greater ? 38 : 27 }, by: {
+    ...greater ? { critSuccess: { text: tr("Preso a este plano por 1 rodada", "Anchored to this plane for 1 round") } } : {},
+    success: { text: tr("Preso a este plano por 1 minuto", "Anchored to this plane for 1 minute") },
+    fail: { text: tr("Preso a este plano por 10 minutos", "Anchored to this plane for 10 minutes") },
+    critFail: { text: tr("Preso a este plano por 1 hora", "Anchored to this plane for 1 hour") }
+  } }),
+  // Especialização crítica. A salvaguarda é contra a CD de classe de quem atacou.
+  "spec sword": (_, grievous) => ({ name: spec("Sword"), sure: { conditions: [on("off-guard", 1, grievous ? NEXT_TURN : ROUND)] } }),
+  "spec spear": (_, grievous) => ({ name: spec("Spear"), sure: { conditions: [on("clumsy", 1, { ...ROUND, turns: grievous ? 2 : 1 })] } }),
+  "spec brawling": (_, _g, link) => against("Brawling", "fortitude", link, on("slowed", 1, NEXT_TURN)),
+  "spec firearm": (_, _g, link) => against("Firearm", "fortitude", link, on("stunned")),
+  "spec sling": (_, _g, link) => against("Sling", "fortitude", link, on("stunned")),
+  "spec flail": (_, _g, link) => against("Flail", "reflex", link, on("prone")),
+  "spec hammer": (_, _g, link) => against("Hammer", "fortitude", link, on("prone"))
+};
+var spec = (group) => tr(`Especializa\xE7\xE3o \xB7 ${group}`, `Specialization \xB7 ${group}`);
+var against = (group, key, link, condition) => link.dc ? { name: spec(group), save: { key, dc: link.dc }, by: failed({ conditions: [condition] }) } : null;
+var parse = (id) => id.startsWith("greater ") ? [id.slice(8), true] : [id, false];
+var IGNORES = { flaming: "fire", frost: "cold", shock: "electricity", corrosive: "acid", thundering: "sonic", astral: "spirit", decaying: "void", "giant-killing": "mental" };
+function piercing(view, links) {
+  const types = (links ?? []).flatMap(({ id }) => {
+    const [base, greater] = parse(id);
+    return greater && IGNORES[base] ? [IGNORES[base]] : [];
+  });
+  if (!types.length) return view;
+  const resistances = Object.fromEntries(Object.entries(view.defense.resistances).filter(([type]) => !types.includes(type)));
+  const immunities = types.includes("void") ? view.defense.immunities.filter((i) => i.toLowerCase() !== "void") : view.defense.immunities;
+  return { ...view, defense: { ...view.defense, resistances, immunities } };
+}
+function critRiders(links, view, views, strike, die) {
+  const out = { lines: [], conditions: [], persistent: [], damage: 0, splash: [] };
+  for (const link of links) {
+    const [base, greater] = parse(link.id);
+    if (base === "shock" || base === "spec axe") {
+      const axe = base === "spec axe";
+      const [amount, type] = axe ? [strike.weapon, strike.weaponType] : [strike.arc, "electricity"];
+      const effects = [...new Set(link.ids ?? [])].slice(0, axe && !link.grievous ? 1 : 2).flatMap((id) => {
+        const other = views.get(id);
+        if (!other || id === view.combatant.id || amount <= 0 || other.combatant.kind === "npc" && other.current <= 0) return [];
+        if (axe && !(other.combatant.ac > 0 && strike.ac(other) < strike.attack)) return [tr(`${other.combatant.name}: n\xE3o atingido`, `${other.combatant.name}: not hit`)];
+        const hurt = computeDamage({ amount, type, outcome: "none" }, piercing(other, axe ? [] : [link]).defense).final;
+        if (hurt) out.splash.push({ view: other, amount: hurt });
+        return [`${other.combatant.name} \u2212${hurt} ${damageTypeLabel(type).toLowerCase()}`];
+      });
+      if (effects.length) out.lines.push({ name: axe ? spec("Axe") : "Shock", state: "applied", effects });
+      continue;
+    }
+    const rider = strike.down ? null : RIDERS[base]?.(view, base.startsWith("spec ") ? !!link.grievous : greater, link);
+    if (!rider) continue;
+    const line = { name: rider.name };
+    out.lines.push(line);
+    if (rider.traits?.some((t) => isImmune(view.defense.immunities, t))) {
+      line.state = "immune";
+      continue;
+    }
+    let effect = rider.sure;
+    if (rider.save) {
+      const { key, dc, incap } = rider.save;
+      const bonus = npcSaveBonus(view, key);
+      if (bonus === null) {
+        line.state = "check";
+        continue;
+      }
+      const mod = bonus - (link.grievous && (base === "spec brawling" || base === "spec firearm") ? 4 : 0);
+      const d20 = die(`${link.id}:save`, 20);
+      const degree = saveDegree(view, key, dc + bonus - mod, d20, incap);
+      Object.assign(line, { against: key, dc, degree, save: { d20, mod } });
+      effect = rider.by?.[degree];
+    } else line.state = "applied";
+    if (!effect) continue;
+    const outcome = { conditions: effect.conditions ?? [], ...effect.persistent ? { persistent: effect.persistent } : {} };
+    const labels = [...effectLabels(view, outcome), ...effect.text ? [effect.text] : []];
+    if (labels.length) line.effects = labels;
+    else if (!effect.dice) {
+      line.effects = [tr("Imune", "Immune")];
+    }
+    out.conditions.push(...outcome.conditions.filter((c) => !resists(view, c.id)));
+    out.persistent.push(...critPersistentFor(effect.persistent, view));
+    const f = effect.dice && parseFormula(effect.dice.formula);
+    if (f) {
+      const rolled2 = Array.from({ length: f.count }, (_, n) => die(`${link.id}:${n}`, f.faces)).reduce((a, b) => a + b, f.flat);
+      const hurt = computeDamage({ amount: rolled2, type: effect.dice.type, outcome: "none" }, piercing(view, [link]).defense).final;
+      if (hurt) line.damage = hurt;
+      out.damage += hurt;
+    }
+  }
+  const worst = /* @__PURE__ */ new Map();
+  const span = (c) => c.lasts ? Number(c.lasts.turns) + (c.lasts.at === "end" ? 0.5 : 0) : Infinity;
+  for (const c of out.conditions) {
+    const seen = worst.get(c.id);
+    if (!seen || c.value > seen.value || c.value === seen.value && span(c) > span(seen)) worst.set(c.id, c);
+  }
+  out.conditions = [...worst.values()];
+  return out;
 }
 
 // src/modules/initiative-tracker/stageParse.ts
@@ -3147,13 +3348,13 @@ function sanitizeRageSpec(raw) {
     quickTempered: r.quickTempered === true
   };
 }
-function titanConditions(stored, spec) {
-  return spec?.titan && stored.titan ? { clumsy: 1 } : {};
+function titanConditions(stored, spec2) {
+  return spec2?.titan && stored.titan ? { clumsy: 1 } : {};
 }
-function withRageResistance(resistances, spec, raging) {
-  if (!raging || !spec) return resistances;
+function withRageResistance(resistances, spec2, raging) {
+  if (!raging || !spec2) return resistances;
   const out = { ...resistances };
-  for (const [type, value] of Object.entries(spec.resist)) out[type] = Math.max(out[type] ?? 0, value);
+  for (const [type, value] of Object.entries(spec2.resist)) out[type] = Math.max(out[type] ?? 0, value);
   return out;
 }
 var RESIST_LABEL = {
@@ -3941,15 +4142,21 @@ function viewsOf(state, slices) {
   return new Map(state.combatants.map((c) => [c.id, buildView(c, state, party, () => {
   }, none, none, {})]));
 }
-function advance(state, slices, changes) {
+function advance(state, slices, raw, changes) {
   for (const c of changes) {
     if (c.kind === "pc") {
       slices[c.slug] = { ...slices[c.slug], [c.field]: c.after };
       continue;
     }
     const after = c.after;
-    state.combatants = state.combatants.map((x) => x.id !== c.id || x.kind !== "npc" ? x : {
+    const plain = Object.fromEntries(Object.entries(after).filter(([field]) => !["shieldHp", "shieldRaised", "blockSpent"].includes(field)));
+    raw.set(c.id, { ...raw.get(c.id), ...plain });
+    const timed = { ..."timers" in after ? { timers: sanitizeTimers(after.timers) } : {}, ..."durations" in after ? { durations: after.durations ?? {} } : {} };
+    state.combatants = state.combatants.map((x) => x.id !== c.id ? x : x.kind !== "npc" ? { ...x, ...timed } : {
       ...x,
+      ...timed,
+      ..."conditions" in after ? { conditions: after.conditions ?? {} } : {},
+      ..."afflictions" in after ? { afflictions: after.afflictions } : {},
       ..."current" in after ? { current: after.current, temp: after.temp } : {},
       ..."persistent" in after ? { persistent: after.persistent } : {}
     });
@@ -3966,7 +4173,8 @@ function resolveRoll({ roll, encounter, slices: raw, fills = {}, die, poison = n
   const slices = { ...raw };
   let views = viewsOf(state, slices);
   if (link.ids.some((id) => !views.has(id))) return none;
-  const rawOf = (id) => encounter.combatants.find((x) => x?.id === id);
+  const raws = new Map(encounter.combatants.map((x) => [x?.id, x]));
+  const rawOf = (id) => raws.get(id);
   const nameOf = (id) => views.get(id).combatant.name;
   if (roll.versus) {
     const applied = state.manual ? null : applyVersus(roll, encounter, state, slices, views, die);
@@ -3977,20 +4185,39 @@ function resolveRoll({ roll, encounter, slices: raw, fills = {}, die, poison = n
   if (t.review && !roll.check) return none;
   const impacts = [];
   const lines = [];
-  const settle = (key, resolved, answers, after = null) => {
-    const extra = after?.damage ?? 0;
-    const entries = after?.affliction && !resolved.entries.length ? [{ view: views.get(t.ids[0]), amount: 0 }] : resolved.entries;
-    const changes = entries.flatMap((hit) => {
-      const entry = extra ? { ...hit, amount: hit.amount + extra } : hit;
+  const settle = (key, resolved, answers, after = null, target = t.ids[0], crits = null) => {
+    const extra = (after?.damage ?? 0) + (crits?.damage ?? 0);
+    const entries = (after?.affliction || extra) && !resolved.entries.length ? [{ view: views.get(target), amount: 0 }] : resolved.entries;
+    const plan = (hit) => {
+      const entry = { ...hit, amount: hit.amount + extra, ...crits?.persistent.length ? { persistent: [...hit.persistent ?? [], ...crits.persistent] } : {} };
       const c = entry.view.combatant;
       const slice = c.kind === "pc" ? slices[c.slug] ?? {} : null;
       const planned = planDamage(entry, slice && { hp: slice.hp, shield: slice.shield, actions: slice.actions, persistent: slice.persistent, conditions: slice.conditions }).changes;
       return after?.affliction ? withAffliction(planned, entry.view, slice ?? rawOf(c.id), after.affliction) : planned;
-    });
+    };
+    let changes = entries.flatMap(plan);
+    const step = (more) => {
+      advance(state, slices, raws, more);
+      views = viewsOf(state, slices);
+    };
+    step(changes);
+    if (crits) {
+      const source = state.combatants.find((c) => c.kind === "pc" && c.slug === roll.slug)?.id ?? state.activeId;
+      const struck = views.get(target);
+      const raw2 = rawOf(target);
+      const more = conditionChanges(struck, raw2, struck.combatant.kind === "pc" ? slices[struck.combatant.slug] ?? {} : null, { conditions: crits.conditions }, source, state.activeId);
+      changes = mergeChanges(changes, more);
+      step(more);
+      for (const { view, amount } of crits.splash) {
+        const now = views.get(view.combatant.id);
+        const slice = now.combatant.kind === "pc" ? slices[now.combatant.slug] ?? {} : null;
+        const hurt = planDamage({ view: now, amount }, slice && { hp: slice.hp, shield: slice.shield, actions: slice.actions, persistent: slice.persistent, conditions: slice.conditions }).changes;
+        changes = mergeChanges(changes, hurt);
+        step(hurt);
+      }
+    }
     impacts.push({ key, changes, targets: resolved.lines.map((l) => ({ id: l.id, ...l.degree ? { degree: l.degree } : {}, damage: l.final + extra, ...l.healed === void 0 ? {} : { healed: l.healed } })) });
-    lines.push(...resolved.lines.map((l) => ({ ...lineOf(l), ...l.degree ? rolled(answers?.get(l.id), t.ids.length) : {}, ...after ? { after: after.line } : {} })));
-    advance(state, slices, changes);
-    views = viewsOf(state, slices);
+    lines.push(...resolved.lines.map((l) => ({ ...lineOf(l), ...l.degree ? rolled(answers?.get(l.id), t.ids.length) : {}, ...after ? { after: after.line } : {}, ...crits?.lines.length ? { crits: crits.lines } : {} })));
   };
   const answersFor = (key) => new Map(t.ids.flatMap((id) => {
     const bonus = saveBonus(views.get(id), key);
@@ -4022,18 +4249,20 @@ function resolveRoll({ roll, encounter, slices: raw, fills = {}, die, poison = n
     const view = views.get(hit.targeting.ids[0]);
     const flat = (id) => die(`${hit.id}:${id}`);
     const shielded = hasRaisedShield(hit, views, slices);
-    const resolved = auto && !shielded ? autoResolve(hit, views, state.combatId, void 0, false, { flat, prior }) : null;
+    const seen = piercing(view, t.crits);
+    const resolved = auto && !shielded ? autoResolve(hit, seen === view ? views : new Map(views).set(view.combatant.id, seen), state.combatId, void 0, false, { flat, prior }) : null;
     if (resolved?.ok) {
       if (flurryMerges(roll)) prior = [...prior, ...resolved.lines.flatMap((l) => l.parts ?? [])];
       const [line] = resolved.lines;
       const struck = t.poison && (line.degree === "success" || line.degree === "critSuccess");
+      const crits = t.crits && line.degree === "critSuccess" ? critRiders(t.crits, view, views, strikeOf(hit, view, line.final), (key, faces) => die(`${hit.id}:crit:${key}`, faces)) : null;
       settle(hit.id, resolved, void 0, struck ? expose(
         t.poison,
         poison,
         view,
         { damage: line.final, types: (line.parts ?? []).map((p) => p.type) },
         (key, faces) => die(`${hit.id}:poison:${key}`, faces)
-      ) : null);
+      ) : null, view.combatant.id, crits);
       continue;
     }
     auto = false;
@@ -4042,6 +4271,20 @@ function resolveRoll({ roll, encounter, slices: raw, fills = {}, die, poison = n
   }
   if (auto) return { verdict: { kind: "attack", lines, auto: true }, impacts };
   return lines.some((l) => l.degree) ? { verdict: { kind: "attack", lines: lines.map(({ name, degree, flat }) => ({ name, ...degree ? { degree } : {}, ...flat ? { flat } : {} })) }, impacts: [] } : none;
+}
+function strikeOf(hit, view, final) {
+  const { types, damageType, crits } = hit.targeting;
+  const parts = hit.damage.parts;
+  const at = types?.findIndex((type, i) => type === "electricity" && i > 0) ?? -1;
+  const dice = parts[0]?.dice ?? [];
+  return {
+    down: view.combatant.kind === "npc" && view.current + view.temp <= final,
+    attack: hit.check.total,
+    ac: armorClass,
+    arc: at > 0 ? 2 * parts[at].total : 0,
+    weapon: dice.slice(0, crits?.find((c) => c.id === "spec axe")?.dice ?? dice.length).reduce((n, d) => n + d.value, 0),
+    weaponType: types?.[0] || damageType || "untyped"
+  };
 }
 var flatOf = (view, d20) => {
   const dc = flatDc(view);
@@ -4095,7 +4338,7 @@ var hasRaisedShield = (roll, views, slices) => !!roll.check && (roll.targeting ?
 function versusVerdict(roll, views, die, shielded) {
   const v = roll.versus;
   if (v.against === "grant") return null;
-  const { against } = v;
+  const { against: against2 } = v;
   const lines = v.ids.map((id, i) => {
     const view = views.get(id);
     const { name } = view.combatant;
@@ -4114,7 +4357,7 @@ function versusVerdict(roll, views, die, shielded) {
     const degree = saveDegree(view, v.defense, v.dc, die(id), v.incap);
     return { name, ...degree ? { degree, ...rolled({ die: die(id), bonus }, v.ids.length) } : {} };
   });
-  return { kind: against === "ac" ? "attack" : against === "dc" ? "check" : "save", lines, ...v.defense ? { against: v.defense } : {} };
+  return { kind: against2 === "ac" ? "attack" : against2 === "dc" ? "check" : "save", lines, ...v.defense ? { against: v.defense } : {} };
 }
 export {
   PC_FIELDS,

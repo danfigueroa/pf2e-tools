@@ -55,3 +55,16 @@ export function grantChanges(view: CombatantView, raw: Raw, slice: Raw | null, e
     if (effect.kind !== 'heroism' || !slice || view.combatant.kind !== 'pc') return null
     return heroismOf(slice.uses) >= effect.bonus ? [] : [pcChange(view.combatant.slug, 'uses', slice.uses, { ...(slice.uses as Raw | null), [HEROISM_KEY]: effect.bonus }, {})]
 }
+
+/** Duas levas de mudanças numa só gravação: o banco aceita cada alvo e campo uma vez. O "antes" é o da primeira; o "depois", o da última. */
+export function mergeChanges(first: readonly CombatChange[], then: readonly CombatChange[]): CombatChange[] {
+    const out = [...first]
+    for (const b of then) {
+        const i = out.findIndex((a) => a.kind === 'npc' ? b.kind === 'npc' && a.id === b.id : b.kind === 'pc' && a.slug === b.slug && a.field === b.field)
+        const a = out[i]
+        if (!a) out.push(b)
+        else if (a.kind === 'npc' && b.kind === 'npc') out[i] = { ...a, before: { ...b.before, ...a.before }, after: { ...a.after, ...b.after } }
+        else out[i] = { ...a, after: b.after } as CombatChange
+    }
+    return out
+}

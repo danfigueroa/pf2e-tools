@@ -353,6 +353,21 @@ try {
         expect('veneno: dano e aflição no monstro', [sick.hp, sick.stages], [300 - 5 - hurt.after.damage, [['Toxic Effluence', hurt.after.stage, 6]]])
         expect('mestre desfaz o Golpe e o veneno', [(await post('gm', { action: 'combat-undo', key: dose.id })).body.result?.status, await giantRow()], ['applied', { hp: 300, stages: [] }])
 
+        // Runas no crítico: condição no alvo, eletricidade em outra criatura e a salvaguarda da Frost, numa aplicação só.
+        const ogreDoc = async () => (await row()).state.combatants.find((x) => x.id === 'ogro')
+        const giantNow = async () => { const c = (await row()).state.combatants.find((x) => x.id === 'gigante'); return [c.current, c.conditions ?? {}, c.timers ?? null] }
+        const [ogreWas, giantWas] = [(await ogreDoc()).current, await giantNow()]
+        const runes = roll({ title: 'Golpe', check: { d20: 20, mod: 30, total: 50, parts: [] }, damage: { total: 7, parts: [part(5), part(2)], crit: { total: 14, note: '' } } },
+            { ids: ['gigante'], types: ['piercing', 'electricity'], crits: [{ id: 'crushing' }, { id: 'frost' }, { id: 'shock', ids: ['ogro'] }] })
+        const [struck] = (await verdictOf(runes)).lines
+        const frost = struck.crits?.find((c) => c.name === 'Frost')
+        const frozen = frost?.degree === 'fail' || frost?.degree === 'critFail'
+        const [, now] = await giantNow()
+        expect('runas: o que saiu no cartão', [struck.degree, struck.crits?.map((c) => c.name), frost?.dc], ['critSuccess', ['Crushing', 'Frost', 'Shock'], 24])
+        expect('runas: condições no monstro', Object.entries(now).sort(), Object.entries({ ...giantWas[1], clumsy: 1, enfeebled: 1, ...(frozen ? { slowed: 1 } : {}) }).sort())
+        expect('runas: a Shock tira PV do outro', (await ogreDoc()).current, ogreWas - 4)
+        expect('mestre desfaz o crítico inteiro', [(await post('gm', { action: 'combat-undo', key: runes.id })).body.result?.status, (await ogreDoc()).current, (await giantNow()).slice(0, 2)], ['applied', ogreWas, giantWas.slice(0, 2)])
+
         // Tempo de início (Fearweed, 1 minuto): a aflição fica gravada esperando, sem dano nem condição.
         const drowsy = venom(['gigante'])
         drowsy.targeting.poison = { name: 'Fearweed' }

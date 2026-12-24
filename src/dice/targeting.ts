@@ -1,3 +1,9 @@
+/**
+ * Um efeito da arma que o SERVIDOR resolve (`critRiders.ts`): "frost", "greater shock", "spec sword". `dc`: a CD de classe, só da especialização.
+ * `ids`: as outras criaturas (Shock, grupo Axe). `dice`: quantos dados são da arma (grupo Axe). `grievous`: a runa Grievous.
+ */
+export interface CritLink { id: string; dc?: number; ids?: string[]; dice?: number; grievous?: true }
+
 export interface Targeting {
     combatId: string
     /** Conjunto de alvos, sem repetição. */
@@ -22,6 +28,8 @@ export interface Targeting {
     chain?: true
     /** O veneno na arma, num ataque só: no acerto, o servidor busca a CD e os estágios pelo nome. `stages`: rótulos das condições. */
     poison?: { name: string; stages?: string[][] }
+    /** Runas e especialização da arma, num ataque: valem no crítico. */
+    crits?: CritLink[]
 }
 
 /** Só as formas inequívocas. Um texto com duas defesas fica para o mestre. */

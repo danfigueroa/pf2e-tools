@@ -9,7 +9,7 @@ import { isOwnRoll, useIsPending, useTableRolls } from '../services/rolls'
 import { isSupabaseConfigured } from '../services/supabase'
 import { resultsFor, useCombatResults, type ResultDegree } from '../services/combatResults'
 import { basicSaveLine, critNoteParts, partFormula, rayCritTotal, rayTotal, rollSummaryText, type RolledPart, type RollRay, type TableRoll } from '../dice/tableRoll'
-import { adjustedSave, defenseName, favors, followUpText, isMiss, type FollowUp, verdictDamage, verdictText, OFF_GUARD_NOTE, type Verdict, type VerdictDegree } from '../dice/verdict'
+import { adjustedSave, defenseName, favors, followUps, followUpText, isMiss, type FollowUp, verdictDamage, verdictText, OFF_GUARD_NOTE, type Verdict, type VerdictDegree } from '../dice/verdict'
 import { locale, tr } from '../i18n'
 
 // Rolagens da mesa (as últimas, na sidebar), para todo mundo, em qualquer página — montado UMA vez no
@@ -70,9 +70,9 @@ const reveal = keyframes`
 `
 const entrance = { '@media (prefers-reduced-motion: no-preference)': { animation: `${reveal} 240ms ease-out` } }
 
-/** O veneno da arma, logo abaixo do acerto: a salvaguarda do alvo, o estágio e o dano dele. */
-const FollowUpLine = ({ who, after }: { who: string; after: FollowUp }) => {
-    const tone = !after.degree ? onFrame.page : isMiss(after.degree) ? gold.bright : chrome.linkMissing
+/** Runa, especialização ou veneno da arma, logo abaixo do acerto: a salvaguarda do alvo e o que ele sofreu. */
+const FollowUpLine = ({ who, after, poison }: { who: string; after: FollowUp; poison: boolean }) => {
+    const tone = after.state === 'applied' ? gold.bright : !after.degree ? onFrame.page : isMiss(after.degree) ? gold.bright : chrome.linkMissing
     return (
         <Box sx={{ ...entrance, mt: .75, bgcolor: chrome.hero, border: '1px solid ' + tone + '66', borderRadius: 2, px: 1.25, py: 1, display: 'flex', gap: 1, alignItems: 'center' }}>
             <Box sx={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
@@ -88,7 +88,7 @@ const FollowUpLine = ({ who, after }: { who: string; after: FollowUp }) => {
             </Box>
             {!!after.damage && <Box sx={{ textAlign: 'center', pl: 1, borderLeft: '1px solid ' + chrome.lineStrong }}>
                 <Typography sx={{ fontSize: '1.6rem', fontWeight: 800, lineHeight: 1, color: chrome.linkMissing }}>{after.damage}</Typography>
-                <Typography variant="caption" sx={{ display: 'block', maxWidth: 66, lineHeight: 1.1 }}>{tr('Dano do veneno', 'Poison damage')}</Typography>
+                <Typography variant="caption" sx={{ display: 'block', maxWidth: 66, lineHeight: 1.1 }}>{poison ? tr('Dano do veneno', 'Poison damage') : tr('Dano extra', 'Extra damage')}</Typography>
             </Box>}
         </Box>
     )
@@ -132,7 +132,7 @@ const VerdictLines = ({ roll, verdict, only, check = roll.check }: { roll: Table
                         </Typography>
                     </Box>}
                 </Box>
-                {line.after && <FollowUpLine who={line.name} after={line.after} />}</Fragment>
+                {followUps(line).map((f, n) => <FollowUpLine key={n} who={line.name} after={f} poison={f === line.after} />)}</Fragment>
             )
         })}
     </Box>
@@ -445,7 +445,7 @@ const HistoryVerdict = ({ roll, verdict, index }: { roll: TableRoll; verdict: Ve
             {line.save && <Typography component="span" variant="body2" color="text.secondary"> · {line.save.d20 + line.save.mod} (d20 {line.save.d20} {signed(line.save.mod)}){verdict.dc ? tr(` contra CD ${verdict.dc}`, ` vs DC ${verdict.dc}`) : ''}{adjustedSave(verdict, line) ? ` · ${ADJUSTED}` : ''}</Typography>}
             {!line.save && !!verdict.dc && <Typography component="span" variant="body2" color="text.secondary"> · {tr('CD', 'DC')} {verdict.dc}</Typography>}
             {line.effects?.length ? ` · ${line.effects.join(' · ')}` : ''}
-            {line.after && ` · ${[followUpText(line.name, line.after), line.after.damage ? tr(`${line.after.damage} de dano`, `${line.after.damage} damage`) : '', ...(line.after.effects ?? [])].filter(Boolean).join(' · ')}`}
+            {followUps(line).map((f) => ` · ${[followUpText(line.name, f), f.damage ? tr(`${f.damage} de dano`, `${f.damage} damage`) : '', ...(f.effects ?? [])].filter(Boolean).join(' · ')}`).join('')}
         </Typography>
     )
 }

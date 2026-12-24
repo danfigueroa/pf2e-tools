@@ -217,7 +217,7 @@ export function weaponStrike(
     const striking = profile?.striking ?? w.str
     const die = (w.increasedDice ? stepUpDie(w.die) : w.die).toLowerCase().replace(/^d?/, '')
     const baseAbility = pathbuilderAbility(build, traits)
-    const effect = specCritEffect(gear?.group, w.pot || 0)
+    const effect = specCritEffect(gear?.group, w.pot || 0, (w.runes ?? []).some((r) => /^grievous\b/i.test(r)))
     const source = effect ? specSourceFor(build, {
         group: gear?.group, ...traits, rank: weaponRank(build, w, baseAbility), name: w.name, traitNames: gear?.traits,
         unarmed: (w.prof || '').toLowerCase() === 'unarmed',

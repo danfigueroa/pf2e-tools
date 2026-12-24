@@ -9,7 +9,8 @@ import type { TableRoll } from '../../dice/tableRoll'
 import type { Verdict, VerdictLine } from '../../dice/verdict'
 import type { CombatChange } from '../../services/combatApply'
 import { attackDegree, autoResolve, autoResolveHeal, autoResolveSave, basicSave, defenseBonus, flatDc, npcSaveBonus, saveDegree, type AutoLine, type AutoResult, type SaveAnswer } from './autoApply'
-import { conditionChanges, grantChanges } from './conditionPlan'
+import { conditionChanges, grantChanges, mergeChanges } from './conditionPlan'
+import { critRiders, piercing, type RiderResult } from './critRiders'
 export { cleanAon, parseStages } from './stageParse'
 import { expose, withAffliction, type Exposure, type PoisonDef } from './poisonPlan'
 import { planDamage, type DamageEntry } from './damagePlan'
@@ -19,8 +20,10 @@ import type { PersistentDamage } from './persistentDamage'
 import { spellEffectOf } from '../character-viewer/spellEffects'
 import { resists } from './monsterEffects'
 import { isImposed } from './monsterOutcomes'
+import type { AfflictionState } from './afflictions'
+import { sanitizeTimers } from './timers'
 import { sliceFrom, type PartySlice } from './partySlice'
-import { degreeOfSuccess, expandRays, flurryMerges } from './resolution'
+import { armorClass, degreeOfSuccess, expandRays, flurryMerges } from './resolution'
 import type { Combatant, CombatantView, EncounterState } from './types'
 import { buildView } from './useCombatantViews'
 import type { PartyApi } from './useEncounterParty'
@@ -49,12 +52,18 @@ function viewsOf(state: EncounterState, slices: Slices): Map<string, CombatantVi
 }
 
 /** O estado depois de uma lista de mudanças, para o impacto seguinte (raio 2) partir dos PV que o anterior deixou. */
-function advance(state: EncounterState, slices: Slices, changes: readonly CombatChange[]): void {
+function advance(state: EncounterState, slices: Slices, raw: Map<string, Record<string, unknown>>, changes: readonly CombatChange[]): void {
     for (const c of changes) {
         if (c.kind === 'pc') { slices[c.slug] = { ...slices[c.slug], [c.field]: c.after }; continue }
         const after = c.after as Record<string, unknown>
-        state.combatants = state.combatants.map((x) => x.id !== c.id || x.kind !== 'npc' ? x : {
-            ...x, ...('current' in after ? { current: after.current as number, temp: after.temp as number } : {}),
+        // O escudo mora dentro de `shield`: não é campo do documento.
+        const plain = Object.fromEntries(Object.entries(after).filter(([field]) => !['shieldHp', 'shieldRaised', 'blockSpent'].includes(field)))
+        raw.set(c.id, { ...raw.get(c.id), ...plain })
+        const timed = { ...('timers' in after ? { timers: sanitizeTimers(after.timers) } : {}), ...('durations' in after ? { durations: (after.durations ?? {}) as Record<string, number> } : {}) }
+        state.combatants = state.combatants.map((x) => x.id !== c.id ? x : x.kind !== 'npc' ? { ...x, ...timed } : {
+            ...x, ...timed, ...('conditions' in after ? { conditions: (after.conditions ?? {}) as Record<string, number> } : {}),
+            ...('afflictions' in after ? { afflictions: after.afflictions as AfflictionState[] } : {}),
+            ...('current' in after ? { current: after.current as number, temp: after.temp as number } : {}),
             ...('persistent' in after ? { persistent: after.persistent as PersistentDamage[] } : {}),
         })
     }
@@ -86,7 +95,9 @@ export function resolveRoll({ roll, encounter, slices: raw, fills = {}, die, poi
     const slices = { ...raw }
     let views = viewsOf(state, slices)
     if (link.ids.some((id) => !views.has(id))) return none
-    const rawOf = (id: string) => (encounter as { combatants: Array<Record<string, unknown>> }).combatants.find((x) => x?.id === id)!
+    /** O documento cru de cada combatente, já com o que os impactos anteriores mudaram: o banco compara o "antes" byte a byte. */
+    const raws = new Map((encounter as { combatants: Array<Record<string, unknown>> }).combatants.map((x) => [x?.id as string, x]))
+    const rawOf = (id: string) => raws.get(id)!
     const nameOf = (id: string) => views.get(id)!.combatant.name
 
     if (roll.versus) {
@@ -100,20 +111,37 @@ export function resolveRoll({ roll, encounter, slices: raw, fills = {}, die, poi
 
     const impacts: Impact[] = []
     const lines: VerdictLine[] = []
-    const settle = (key: string, resolved: Extract<AutoResult, { ok: true }>, answers?: ReadonlyMap<string, SaveAnswer>, after: Exposure | null = null) => {
-        const extra = after?.damage ?? 0
-        const entries = after?.affliction && !resolved.entries.length ? [{ view: views.get(t.ids[0])!, amount: 0 }] : resolved.entries
-        const changes = entries.flatMap((hit: DamageEntry) => {
-            const entry = extra ? { ...hit, amount: hit.amount + extra } : hit
+    const settle = (key: string, resolved: Extract<AutoResult, { ok: true }>, answers?: ReadonlyMap<string, SaveAnswer>, after: Exposure | null = null, target = t.ids[0], crits: RiderResult | null = null) => {
+        const extra = (after?.damage ?? 0) + (crits?.damage ?? 0)
+        const entries = (after?.affliction || extra) && !resolved.entries.length ? [{ view: views.get(target)!, amount: 0 }] : resolved.entries
+        const plan = (hit: DamageEntry) => {
+            const entry = { ...hit, amount: hit.amount + extra, ...(crits?.persistent.length ? { persistent: [...(hit.persistent ?? []), ...crits.persistent] } : {}) }
             const c = entry.view.combatant
             const slice = c.kind === 'pc' ? slices[c.slug] ?? {} : null
             const planned = planDamage(entry, slice && { hp: slice.hp, shield: slice.shield, actions: slice.actions, persistent: slice.persistent, conditions: slice.conditions }).changes
             return after?.affliction ? withAffliction(planned, entry.view, slice ?? rawOf(c.id), after.affliction) : planned
-        })
+        }
+        let changes = entries.flatMap(plan)
+        const step = (more: CombatChange[]) => { advance(state, slices, raws, more); views = viewsOf(state, slices) }
+        step(changes)
+        // As condições e o dano nas outras criaturas partem do que o Golpe deixou, mas entram na MESMA gravação: um só desfazer.
+        if (crits) {
+            const source = state.combatants.find((c) => c.kind === 'pc' && c.slug === roll.slug)?.id ?? state.activeId!
+            const struck = views.get(target)!
+            const raw = rawOf(target)
+            const more = conditionChanges(struck, raw, struck.combatant.kind === 'pc' ? slices[struck.combatant.slug] ?? {} : null, { conditions: crits.conditions }, source, state.activeId)
+            changes = mergeChanges(changes, more)
+            step(more)
+            for (const { view, amount } of crits.splash) {
+                const now = views.get(view.combatant.id)!
+                const slice = now.combatant.kind === 'pc' ? slices[now.combatant.slug] ?? {} : null
+                const hurt = planDamage({ view: now, amount }, slice && { hp: slice.hp, shield: slice.shield, actions: slice.actions, persistent: slice.persistent, conditions: slice.conditions }).changes
+                changes = mergeChanges(changes, hurt)
+                step(hurt)
+            }
+        }
         impacts.push({ key, changes, targets: resolved.lines.map((l) => ({ id: l.id, ...(l.degree ? { degree: l.degree } : {}), damage: l.final + extra, ...(l.healed === undefined ? {} : { healed: l.healed }) })) })
-        lines.push(...resolved.lines.map((l) => ({ ...lineOf(l), ...(l.degree ? rolled(answers?.get(l.id), t.ids.length) : {}), ...(after ? { after: after.line } : {}) })))
-        advance(state, slices, changes)
-        views = viewsOf(state, slices)
+        lines.push(...resolved.lines.map((l) => ({ ...lineOf(l), ...(l.degree ? rolled(answers?.get(l.id), t.ids.length) : {}), ...(after ? { after: after.line } : {}), ...(crits?.lines.length ? { crits: crits.lines } : {}) })))
     }
 
     const answersFor = (key: 'fortitude' | 'reflex' | 'will') => new Map(t.ids.flatMap((id): Array<[string, SaveAnswer]> => {
@@ -149,13 +177,16 @@ export function resolveRoll({ roll, encounter, slices: raw, fills = {}, die, poi
         const view = views.get(hit.targeting!.ids[0])!
         const flat = (id: string) => die(`${hit.id}:${id}`)
         const shielded = hasRaisedShield(hit, views, slices)
-        const resolved = auto && !shielded ? autoResolve(hit, views, state.combatId!, undefined, false, { flat, prior }) : null
+        // A runa maior de energia ignora a resistência do alvo, também no acerto comum.
+        const seen = piercing(view, t.crits)
+        const resolved = auto && !shielded ? autoResolve(hit, seen === view ? views : new Map(views).set(view.combatant.id, seen), state.combatId!, undefined, false, { flat, prior }) : null
         if (resolved?.ok) {
             if (flurryMerges(roll)) prior = [...prior, ...resolved.lines.flatMap((l) => l.parts ?? [])]
             const [line] = resolved.lines
             const struck = t.poison && (line.degree === 'success' || line.degree === 'critSuccess')
+            const crits = t.crits && line.degree === 'critSuccess' ? critRiders(t.crits, view, views, strikeOf(hit, view, line.final), (key, faces) => die(`${hit.id}:crit:${key}`, faces)) : null
             settle(hit.id, resolved, undefined, struck ? expose(t.poison!, poison, view, { damage: line.final, types: (line.parts ?? []).map((p) => p.type) },
-                (key, faces) => die(`${hit.id}:poison:${key}`, faces)) : null)
+                (key, faces) => die(`${hit.id}:poison:${key}`, faces)) : null, view.combatant.id, crits)
             continue
         }
         auto = false
@@ -165,6 +196,17 @@ export function resolveRoll({ roll, encounter, slices: raw, fills = {}, die, poi
     if (auto) return { verdict: { kind: 'attack', lines, auto: true }, impacts }
     // Nem tudo se resolve: a mesa vê os graus; os PV ficam com o mestre.
     return lines.some((l) => l.degree) ? { verdict: { kind: 'attack', lines: lines.map(({ name, degree, flat }) => ({ name, ...(degree ? { degree } : {}), ...(flat ? { flat } : {}) })) }, impacts: [] } : none
+}
+
+/** O que o crítico leva a outras criaturas: a eletricidade, já dobrada (decisão da mesa), e o resultado dos dados da arma. */
+function strikeOf(hit: TableRoll, view: CombatantView, final: number): Parameters<typeof critRiders>[3] {
+    const { types, damageType, crits } = hit.targeting!
+    const parts = hit.damage!.parts
+    const at = types?.findIndex((type, i) => type === 'electricity' && i > 0) ?? -1
+    const dice = parts[0]?.dice ?? []
+    return { down: view.combatant.kind === 'npc' && view.current + view.temp <= final, attack: hit.check!.total, ac: armorClass,
+        arc: at > 0 ? 2 * parts[at].total : 0, weapon: dice.slice(0, crits?.find((c) => c.id === 'spec axe')?.dice ?? dice.length).reduce((n, d) => n + d.value, 0),
+        weaponType: types?.[0] || damageType || 'untyped' }
 }
 
 const flatOf = (view: CombatantView, d20: number): Pick<VerdictLine, 'flat'> => {

@@ -4,6 +4,8 @@ import type { Versus } from '../../../dice/verdict'
 import { conditionLabel } from '../../initiative-tracker/monsterOutcomes'
 import { anySave, basicDefense } from '../../../dice/targeting'
 import { useCombatTargets } from './useCombatTargets'
+import { TargetGrid } from '../../../components/CombatChoices'
+import type { CritLink } from '../../../dice/targeting'
 import { energyChoice, healBranches, healsOrHarms, healTargets, pickedSave } from '../../../dice/perTargetSpells'
 import { translateDamageType } from '../../transformation-statblock/i18n'
 import { spellTargetRule } from '../../../dice/spellRules'
@@ -953,10 +955,16 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
     const actionCostNow = asReaction ? 0 : spellstriking || aiming || swinging ? 2 : 1
     // O Flurry e o Ki Strike são ações próprias (não são "Golpe ou Andar"): a ação extra do Acelerado não os paga.
     const targets = useCombatTargets(who.slug, flurrying ? FLURRY_SHOTS : 'strike', null, false, true)
+    const [splash, setSplash] = useState<Record<string, string[]>>({})
     // Com dano extra (runa, Ataque Furtivo), o tipo de cada parcela: a Iniciativa aplica cada fraqueza e resistência.
     const strikeTypes = plan.extras.length ? strikePartTypes(strikeType(strike.damageType), plan.extras) : undefined
+    // Runas e especialização: o servidor rola as salvaguardas e aplica o que o crítico faz. A ficha só diz quais a arma tem.
+    const splashers = plan.critEffects.filter(c => c.rider && (c.mirrors || c.weaponDice))
+    const crits = plan.critEffects.flatMap((c): CritLink[] => !c.rider ? [] : [{ id: c.rider, ...(c.source === 'spec' ? { dc: classDc(build) } : {}),
+        ...(c.grievous ? { grievous: true as const } : {}), ...(c.weaponDice ? { dice: plan.baseDice } : {}),
+        ...(c.mirrors || c.weaponDice ? { ids: (splash[c.key] ?? []).filter(id => targets.others.some(t => t.id === id)) } : {}) }])
     const send = useSend(mythicPoints, onClose, targets.targeting && {
-        ...targets.targeting, damageType: strikeType(strike.damageType),
+        ...targets.targeting, damageType: strikeType(strike.damageType), ...(crits.length ? { crits } : {}),
         ...(strikeTypes?.some(Boolean) ? { types: strikeTypes } : {}),
         // Spellstrike com magia de salvaguarda: o Golpe acerta, mas a parte da magia espera o teste do alvo.
         ...(spellstriking && !ss.usesAttack && ss.chosen.length ? { review: true as const } : {}),
@@ -1040,6 +1048,16 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
             <DialogContent>
                 <Stack spacing={1.5} sx={{ pt: 0.5 }}>
                     {targets.picker}
+                    {targets.targeting && targets.others.length > 0 && splashers.map(c => {
+                        const max = c.mirrors || c.grievous ? 2 : 1
+                        const picked = splash[c.key] ?? []
+                        return <Box key={c.key}>
+                            <TargetGrid targets={targets.others} selected={picked}
+                                label={c.mirrors ? tr(`Se for crítico, ${c.label} salta para (até 2, a 3 m do alvo)`, `On a critical hit, ${c.label} arcs to (up to 2, within 10 feet of the target)`)
+                                    : tr(`Se for crítico, o machado também atinge (até ${max}, adjacente ao alvo)`, `On a critical hit, the axe also hits (up to ${max}, adjacent to the target)`)}
+                                onPick={id => setSplash({ ...splash, [c.key]: picked.includes(id) ? picked.filter(v => v !== id) : [...picked, id].slice(-max) })} />
+                        </Box>
+                    })}
                     {rules && rules.profiles.length > 0 && (
                         <CombatChoice vertical label={tr('Condição do golpe', 'Strike condition')} value={profile} onChange={setProfile}
                             options={[[0, rules.baseLabel], ...rules.profiles.map((p, i): [number, string] => [i + 1, p.when])]} />
@@ -1345,7 +1363,8 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
                     {spec && <StrikeEffect kind="critical" active={specOn}
                         title={tr('No crítico · ', 'On critical hit · ') + spec.effect.label}
                         hint={[spec.source.kind === 'raging' && !specOn && tr('Inativo', 'Inactive'), spec.source.reason, spec.effect.note,
-                            !spec.effect.damage && tr('Aplique o efeito à mão.', 'Apply the effect manually.')].filter(Boolean).join(' · ')}
+                            !spec.effect.damage && (spec.effect.rider && targets.targeting
+                                ? tr('O app resolve no alvo marcado.', 'The app resolves it on the chosen target.') : tr('Aplique o efeito à mão.', 'Apply the effect manually.'))].filter(Boolean).join(' · ')}
                         onToggle={spec.source.kind === 'prey' || spec.source.kind === 'situational' ? () => toggleExtra(SPEC_KEY, !specOn) : undefined} />}
 
                     {plan.warnings.map((w) => <Alert key={w} severity="warning" sx={{ py: 0 }}>{w}</Alert>)}

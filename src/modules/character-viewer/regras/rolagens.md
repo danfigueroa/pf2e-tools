@@ -34,7 +34,8 @@ ponto no mesmo clique). Tudo vai para o feed.
 - **Crítico**: dobra o rolado (dados, fixo, extras, precisão); deadly soma 1/2/3 dados por fora; fatal troca o dado e soma
   +1 por fora. O cartão mostra acerto e crítico juntos (o app não sabe a CA — decisão do usuário).
 - **Efeitos de crítico** (`critEffects.ts`, GM Core pg. 236-239): a runa vale sempre; a que pede salvaguarda, condição ou
-  depende do alvo sai como aviso. Runa nova: leia o texto e a CD de cada versão na AON.
+  depende do alvo leva `rider`, e com alvo marcado o servidor a resolve (`critRiders.ts` da Iniciativa). Sem `rider`, ou sem alvo, é só aviso. Runa
+  nova: leia o texto e a CD de cada versão na AON. Shock e grupo Axe pedem, no diálogo, quem leva o dano que salta.
 - **Persistente do crítico é fórmula na nota ("2d10 fogo persistente"), nunca número sorteado**: os dados rolam de novo no fim
   de cada turno (Player Core pg. 445). O persistente do acerto (Wounding) dobra; o que só existe no crítico, não.
 - **O persistente do crítico também vai em `damage.crit.persistent`** (`{formula, type, source}`, tipo canônico): é dali que o

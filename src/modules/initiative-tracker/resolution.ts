@@ -89,7 +89,8 @@ export function expandRays(roll: Roll): Roll[] {
         const one = { ...roll, id: `${roll.id}.${i + 1}`, rays: undefined, check: ray.check, damage: ray.damage,
             sub: [roll.sub, `${i + 1}/${rays.length}`].filter(Boolean).join(' · '),
             targeting: { combatId: targeting.combatId, ids: [targeting.shots![i]], ...(types ? { types } : {}),
-                ...(targeting.covers?.[i] ? { covers: [targeting.covers[i]] } : {}), ...(targeting.offGuard?.[i] ? { offGuard: [true] } : {}) } }
+                ...(targeting.covers?.[i] ? { covers: [targeting.covers[i]] } : {}), ...(targeting.offGuard?.[i] ? { offGuard: [true] } : {}),
+                ...(targeting.crits ? { crits: targeting.crits } : {}) } }
         const type = uniformType(one)
         return type ? { ...one, targeting: { ...one.targeting, damageType: type } } : one
     })

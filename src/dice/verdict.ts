@@ -22,11 +22,13 @@ export interface VerdictLine {
     effects?: string[]
     /** O veneno que estava na arma: a salvaguarda e o estágio de quem foi acertado. */
     after?: FollowUp
+    /** O que as runas e a especialização fizeram no crítico. */
+    crits?: FollowUp[]
 }
-/** `state`: imune; ainda no tempo de início (`onset`); `check` = faltou um número e o mestre confere. */
+/** `state`: `applied` = sem salvaguarda, já pegou; imune; ainda no tempo de início (`onset`); `check` = faltou um número e o mestre confere. */
 export interface FollowUp {
     name: string
-    state?: 'immune' | 'onset' | 'check'
+    state?: 'immune' | 'onset' | 'check' | 'applied'
     onset?: string
     against?: Defense
     dc?: number
@@ -94,7 +96,7 @@ function followUp(raw: unknown): FollowUp | null {
     const effects = effectList(f.effects)
     const int = (v: unknown, max: number) => Number.isInteger(v) && (v as number) > 0 && (v as number) <= max
     return { name: f.name.slice(0, 120),
-        ...(f.state === 'immune' || f.state === 'onset' || f.state === 'check' ? { state: f.state } : {}),
+        ...(f.state === 'immune' || f.state === 'onset' || f.state === 'check' || f.state === 'applied' ? { state: f.state } : {}),
         ...(typeof f.onset === 'string' && f.onset ? { onset: f.onset.slice(0, 40) } : {}),
         ...(DEFENSES.includes(f.against as string) ? { against: f.against as Defense } : {}), ...(int(f.dc, 999) ? { dc: f.dc as number } : {}),
         ...(DEGREES.includes(f.degree as string) ? { degree: f.degree as VerdictDegree } : {}), ...(save ? { save } : {}),
@@ -114,12 +116,13 @@ export function sanitizeVerdict(raw: unknown): Verdict | null {
         const flat = flatDie(l.flat)
         const effects = effectList(l.effects)
         const after = v.kind === 'attack' ? followUp(l.after) : null
+        const crits = v.kind === 'attack' && Array.isArray(l.crits) ? l.crits.slice(0, 8).flatMap((c) => followUp(c) ?? []) : []
         lines.push({
             name: l.name.slice(0, 120),
             ...(DEGREES.includes(l.degree as string) ? { degree: l.degree as VerdictDegree } : {}),
             ...(Number.isInteger(l.damage) && (l.damage as number) >= 0 && (l.damage as number) <= 99999 ? { damage: l.damage as number } : {}),
             ...(Number.isInteger(l.healed) && (l.healed as number) >= 0 && (l.healed as number) <= 99999 ? { healed: l.healed as number } : {}),
-            ...(save ? { save } : {}), ...(flat ? { flat } : {}), ...(effects.length ? { effects } : {}), ...(after ? { after } : {}),
+            ...(save ? { save } : {}), ...(flat ? { flat } : {}), ...(effects.length ? { effects } : {}), ...(after ? { after } : {}), ...(crits.length ? { crits } : {}),
         })
     }
     return { kind: v.kind as Verdict['kind'], lines, ...(DEFENSES.includes(v.against as string) ? { against: v.against as Defense } : {}),
@@ -223,9 +226,13 @@ export function verdictText(verdict: Verdict, line: VerdictLine, roll: Source): 
         : tr(`${name}: falta o teste de ${defense} contra ${effect}`, `${name}: ${defense} save against ${effect} pending`)
 }
 
+/** Tudo que veio depois do acerto, na ordem de leitura: as runas, depois o veneno. */
+export const followUps = (line: VerdictLine): FollowUp[] => [...(line.crits ?? []), ...(line.after ? [line.after] : [])]
+
 /** "Cloud Giant falhou no teste de Fortitude contra Toxic Effluence · estágio 1". */
 export function followUpText(who: string, f: FollowUp): string {
     if (f.state === 'immune') return tr(`${who} é imune a ${f.name}`, `${who} is immune to ${f.name}`)
+    if (f.state === 'applied') return tr(`${f.name} em ${who}`, `${f.name} on ${who}`)
     if (!f.degree) return tr(`${f.name} em ${who}: o mestre confere a salvaguarda`, `${f.name} on ${who}: the GM checks the save`)
     const save = tr(`${who} ${SAVED[f.degree]} no teste de ${defenseName(f.against)} contra ${f.name}`, `${who} ${SAVED[f.degree]} on the ${defenseName(f.against)} save against ${f.name}`)
     return save + (f.state === 'onset' ? tr(`: o efeito começa em ${f.onset}`, `: the effect starts after ${f.onset}`)

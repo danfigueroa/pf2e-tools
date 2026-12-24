@@ -76,7 +76,9 @@ export async function publishResolved(mesa, roll, map, userId) {
   for (let i = 0; i < TRIES; i++) {
     const row = await readEncounter(mesa, map)
     const list = Array.isArray(row?.state?.combatants) ? row.state.combatants : []
-    const targets = list.filter((c) => link.ids.includes(c?.id))
+    // As outras criaturas de um crítico (Shock, grupo Axe) também perdem PV.
+    const involved = [...link.ids, ...(link.crits ?? []).flatMap((c) => c.ids ?? [])]
+    const targets = list.filter((c) => involved.includes(c?.id))
     fills ??= await fillsFor(mesa, targets, m)
     const slugs = targets.flatMap((c) => (c.kind === 'pc' && c.slug ? [c.slug] : []))
     const slices = await readCharacterSlices(mesa, slugs, m.PC_FIELDS)

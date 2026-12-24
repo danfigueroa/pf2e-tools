@@ -42,6 +42,10 @@ export interface CritEffect {
     mirrors?: string
     /** Outra criatura sofre o resultado dos dados da arma, sem dobrar nem somar nada (grupo Axe). */
     weaponDice?: true
+    /** O efeito que o servidor resolve no alvo (`critRiders.ts`), com ou sem "greater ". Ausente = só o texto. */
+    rider?: string
+    /** A arma tem a runa Grievous, que melhora a especialização (GM Core pg. 238). */
+    grievous?: true
     /** O que não vira número: salvaguarda, condição, movimento. */
     note?: string
 }
@@ -83,13 +87,17 @@ function runeCritNote(base: string, greater: boolean, raw: string): string | nul
         // Legado: Grand Bazaar pg. 42, 80 e 84; Kingmaker Companion Guide pg. 24 e 96; Seven Dooms for Sandpoint pg. 182 e 185;
         // Ancestry Guide pg. 139; Pathfinder Special: Fumbus.
         case 'bloodthirsty': return tr('Se o alvo tem sangramento persistente, fica drenado 1', 'If the target has persistent bleed damage, it is drained 1')
+        // Core Rulebook pg. 584 (a Vitalizing a substituiu).
+        case 'disrupting': return greater
+            ? tr('Morto-vivo: Fortitude CD 34 contra enfraquecido 1 a 3; na falha crítica, destruído', 'Undead: Fortitude DC 34 against enfeebled 1 to 3; destroyed on a critical failure')
+            : tr(`Morto-vivo fica enfraquecido 1 ${until}`, `Undead is enfeebled 1 ${until}`)
         case 'crushing': return tr(`Alvo fica desajeitado ${greater ? 2 : 1} e enfraquecido ${greater ? 2 : 1} ${until}`, `Target is clumsy ${greater ? 2 : 1} and enfeebled ${greater ? 2 : 1} ${until}`)
         case 'anchoring': return tr(`Dimensional Anchor no alvo (CD ${greater ? 38 : 27})`, `Dimensional anchor on the target (DC ${greater ? 38 : 27})`)
         case 'hopeful': return tr(`Aliados a até 9 m que compartilham seus valores têm +1 de estado no ataque ${until}`, `Allies within 30 feet who share your values get +1 status to attack rolls ${until}`)
         case 'giant-killing': return greater
             ? tr('Gigante: Fortitude CD 34 contra enfraquecido e dano mental extra', 'Giant: Fortitude DC 34 against enfeebled and extra mental damage')
             : tr(`Gigante fica enfraquecido 1 ${until}`, `A giant is enfeebled 1 ${until}`)
-        case 'deathdrinking': return tr('+1d6 de vitalidade ou vazio, o que ferir a criatura (some à mão)', '+1d6 vitality or void, whichever harms the creature (add it manually)')
+        case 'deathdrinking': return tr('+1d6 de vitalidade ou vazio, o que ferir a criatura', '+1d6 vitality or void, whichever harms the creature')
         case 'flickering': return tr('Alvo fica ofuscado por 1 rodada', 'Target is dazzled for 1 round')
         case 'nightmare': return tr('Alvo fica estupefato 1; se já estava, também amedrontado 2', 'Target is stupefied 1; if it already was, also frightened 2')
         case 'conducting': return tr('1d8 persistente do tipo canalizado, se você usou Conduct Energy', '1d8 persistent of the channeled type, if you used Conduct Energy')
@@ -100,12 +108,17 @@ function runeCritNote(base: string, greater: boolean, raw: string): string | nul
     return null
 }
 
+/** As que o servidor sabe resolver. As de energia sem condição entram pela versão maior, que ignora a resistência. */
+const RIDER_RUNES = new Set(['frost', 'thundering', 'brilliant', 'fearsome', 'vitalizing', 'impactful', 'rooting', 'disrupting', 'crushing', 'bloodthirsty',
+    'flickering', 'nightmare', 'giant-killing', 'deathdrinking', 'demolishing', 'anchoring', 'shock', 'flaming', 'corrosive', 'astral', 'decaying'])
+
 export function runeCritEffects(runes: string[] | undefined): CritEffect[] {
     const out: CritEffect[] = []
     for (const raw of runes ?? []) {
         const { base, greater } = runeParts(raw)
         const dc = greater ? 34 : 24
         const key = `rune:${base}`
+        const from = out.length
         switch (base) {
             case 'flaming':
                 out.push({
@@ -143,12 +156,30 @@ export function runeCritEffects(runes: string[] | undefined): CritEffect[] {
                 if (note) out.push({ key, source: 'rune', label: raw.replace(/\s*\((greater|major|true)\)|\b(greater|major|true)\b\s*/gi, '').trim(), note })
             }
         }
+        if (out.length > from && RIDER_RUNES.has(base)) out[from].rider = greater ? `greater ${base}` : base
     }
     return out
 }
 
 /** Especialização crítica por grupo de arma (Player Core). `bonus` = bônus de item de ataque. */
-export function specCritEffect(group: string | null | undefined, bonus: number): CritEffect | null {
+export function specCritEffect(group: string | null | undefined, bonus: number, grievous = false): CritEffect | null {
+    const effect = baseSpecEffect(group, bonus, grievous)
+    const g = (group || '').toLowerCase().trim()
+    const more = grievous && GRIEVOUS_NOTE[g]
+    return effect && { ...effect, ...(SPEC_RIDERS.has(g) ? { rider: `spec ${g}` } : {}), ...(grievous ? { grievous: true as const } : {}),
+        ...(more ? { note: [effect.note, `Grievous: ${more}`].filter(Boolean).join('; ') } : {}) }
+}
+const SPEC_RIDERS = new Set(['sword', 'spear', 'brawling', 'firearm', 'sling', 'flail', 'hammer', 'axe'])
+/** Grievous (GM Core pg. 238) no que não é número nem condição do app. */
+const GRIEVOUS_NOTE: Record<string, string> = {
+    axe: tr('pode atingir uma terceira criatura', 'can damage a third creature'), bow: tr('Atletismo CD 20 para soltar', 'the Athletics check is DC 20'),
+    brawling: tr('−4 na salvaguarda', '−4 to the save'), firearm: tr('−4 na salvaguarda', '−4 to the save'), club: tr('empurra até 4,5 m', 'up to 15 feet'),
+    crossbow: tr('preso à superfície adjacente, como o arco', 'stuck to an adjacent surface, as the bow'), flail: tr('move o alvo 1,5 m, sem afastar', 'moves the target 5 feet, not away'),
+    hammer: tr('empurra 1,5 m', 'knocks it 5 feet away'), knife: tr('−1,5 m de Velocidade enquanto sangrar', '−5-foot Speed while bleeding'), polearm: tr('move até 3 m', 'up to 10 feet'),
+    shield: tr('empurra até 3 m', 'up to 10 feet'), sling: tr('−3 m de Velocidade por 1 rodada se falhar', '−10-foot Speed for 1 round on a failure'),
+    spear: tr('dura 2 rodadas', 'lasts 2 rounds'), sword: tr('até o fim do seu próximo turno', 'until the end of your next turn'),
+}
+function baseSpecEffect(group: string | null | undefined, bonus: number, grievous: boolean): CritEffect | null {
     const g = (group || '').toLowerCase().trim()
     if (!g) return null
     const label = tr(`Especialização · ${group}`, `Specialization · ${group}`)
@@ -160,10 +191,11 @@ export function specCritEffect(group: string | null | undefined, bonus: number):
     })
     const note = (text: string): CritEffect => ({ key, source: 'spec', label, note: text })
     switch (g) {
-        case 'knife': case 'dart': return bleed('1d6')
+        case 'knife': return bleed('1d6')
+        case 'dart': return bleed(grievous ? '2d6' : '1d6')
         case 'crossbow': return bleed('1d8')
         case 'pick':
-            return { key, source: 'spec', label, damage: { expr: dice('0'), perDie: PICK_PER_DIE, type: 'piercing', persistent: false, to: 'target' } }
+            return { key, source: 'spec', label, damage: { expr: dice('0'), perDie: PICK_PER_DIE * (grievous ? 2 : 1), type: 'piercing', persistent: false, to: 'target' } }
         // Player Core pg. 283: o RESULTADO dos dados da arma (com os do striking), sem dobrar nem somar nada.
         case 'axe': return { ...note(tr('Outra criatura adjacente ao alvo e ao alcance, com CA menor que o ataque, sofre o resultado dos dados da arma, sem dobrar', 'Another creature adjacent to the target and within reach, with AC lower than the attack, takes the result of the weapon damage dice, not doubled')), weaponDice: true }
         case 'bomb': return note(tr('Raio do respingo vai a 3 m', 'The splash radius increases to 10 feet'))

@@ -142,7 +142,7 @@ function followUp(f) {
   const effects = effectList(f.effects)
   const int = (v, max) => Number.isInteger(v) && v > 0 && v <= max
   return { name: f.name.slice(0, 120),
-    ...(['immune', 'onset', 'check'].includes(f.state) ? { state: f.state } : {}),
+    ...(['immune', 'onset', 'check', 'applied'].includes(f.state) ? { state: f.state } : {}),
     ...(typeof f.onset === 'string' && f.onset ? { onset: f.onset.slice(0, 40) } : {}),
     ...(DEFENSES.includes(f.against) ? { against: f.against } : {}), ...(int(f.dc, 999) ? { dc: f.dc } : {}),
     ...(DEGREES.includes(f.degree) ? { degree: f.degree } : {}), ...(save ? { save } : {}),
@@ -157,6 +157,17 @@ function sanitizePoison(raw) {
   return { name: raw.name.trim().slice(0, 120), ...(stages.some((l) => l.length) ? { stages } : {}) }
 }
 
+/** ESPELHO de `src/dice/tableRoll.ts`: runas e especialização da arma. O que não se lê sai da lista. */
+function sanitizeCrits(raw) {
+  if (!Array.isArray(raw)) return []
+  return raw.slice(0, 8).flatMap((c) => {
+    if (!c || typeof c.id !== 'string' || !/^[a-z][a-z -]{1,39}$/.test(c.id)) return []
+    const ids = Array.isArray(c.ids) ? [...new Set(c.ids)].filter((id) => typeof id === 'string' && /^[a-z0-9-]{1,64}$/i.test(id)).slice(0, 2) : []
+    return [{ id: c.id, ...(isInt(c.dc, 99) && c.dc > 0 ? { dc: c.dc } : {}), ...(ids.length ? { ids } : {}),
+      ...(isInt(c.dice, 12) && c.dice > 0 ? { dice: c.dice } : {}), ...(c.grievous === true ? { grievous: true } : {}) }]
+  })
+}
+
 /** ESPELHO de `src/dice/verdict.ts`. Só o servidor e o GM escrevem um veredito (`roll-handler.js`). */
 export function sanitizeVerdict(v) {
   if (!v || typeof v !== 'object' || !['attack', 'save', 'check', 'heal', 'effect'].includes(v.kind)
@@ -168,12 +179,13 @@ export function sanitizeVerdict(v) {
     const flat = flatDie(l.flat)
     const effects = effectList(l.effects)
     const after = v.kind === 'attack' ? followUp(l.after) : null
+    const crits = v.kind === 'attack' && Array.isArray(l.crits) ? l.crits.slice(0, 8).map(followUp).filter(Boolean) : []
     lines.push({
       name: l.name.slice(0, 120),
       ...(DEGREES.includes(l.degree) ? { degree: l.degree } : {}),
       ...(Number.isInteger(l.damage) && l.damage >= 0 && l.damage <= 99999 ? { damage: l.damage } : {}),
       ...(Number.isInteger(l.healed) && l.healed >= 0 && l.healed <= 99999 ? { healed: l.healed } : {}),
-      ...(save ? { save } : {}), ...(flat ? { flat } : {}), ...(effects.length ? { effects } : {}), ...(after ? { after } : {}),
+      ...(save ? { save } : {}), ...(flat ? { flat } : {}), ...(effects.length ? { effects } : {}), ...(after ? { after } : {}), ...(crits.length ? { crits } : {}),
     })
   }
   return { kind: v.kind, lines, ...(DEFENSES.includes(v.against) ? { against: v.against } : {}),
@@ -298,6 +310,8 @@ export function sanitizeRoll(r) {
     if (out.check && t.review === true) out.targeting.review = true
     const poison = out.check ? sanitizePoison(t.poison) : null
     if (poison) out.targeting.poison = poison
+    const crits = rays || out.check ? sanitizeCrits(t.crits) : []
+    if (crits.length) out.targeting.crits = crits
     if ((out.damage?.basic || out.targeting.heal) && (t.save === 'reflex' || t.save === 'fortitude' || t.save === 'will')) {
       out.targeting.save = t.save
       if (out.damage?.basic && t.review === true) out.targeting.review = true

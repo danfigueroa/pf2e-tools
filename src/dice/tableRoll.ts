@@ -1,6 +1,6 @@
 import type { Twice } from './twice'
-import type { Targeting } from './targeting'
-import { effectList, followUpText, sanitizeOffGuard, sanitizeVerdict, sanitizeVersus, verdictText, isMiss, type Verdict, type Versus } from './verdict'
+import type { CritLink, Targeting } from './targeting'
+import { effectList, followUps, followUpText, sanitizeOffGuard, sanitizeVerdict, sanitizeVersus, verdictText, isMiss, type Verdict, type Versus } from './verdict'
 import { tr } from '../i18n'
 // A rolagem que viaja pela mesa: a ficha rola, o feed (`services/rolls.ts`)
 // leva, e todo aparelho aberto na plataforma mostra — no Mapa, numa ficha, na
@@ -119,6 +119,16 @@ function sanitizePoison(raw: unknown): Targeting['poison'] | null {
 const PERSISTENT_FORMULA = /^(?:\d{1,2}d\d{1,3}(?:[+-]\d{1,3})?|\d{1,3}|2 × \(\d{1,2}d\d{1,3}(?:[+-]\d{1,3})?\))$/
 const isInt = (v: unknown, max = 99999): v is number => Number.isInteger(v) && Math.abs(v as number) <= max
 const str = (v: unknown, max: number): string => (typeof v === 'string' ? v.slice(0, max) : '')
+/** ESPELHO em `roll-store.js`: runas e especialização da arma. O que não se lê sai da lista. */
+function sanitizeCrits(raw: unknown): CritLink[] {
+    if (!Array.isArray(raw)) return []
+    return raw.slice(0, 8).flatMap((c: Record<string, unknown> | null): CritLink[] => {
+        if (!c || typeof c.id !== 'string' || !/^[a-z][a-z -]{1,39}$/.test(c.id)) return []
+        const ids = Array.isArray(c.ids) ? [...new Set(c.ids)].filter((id): id is string => typeof id === 'string' && /^[a-z0-9-]{1,64}$/i.test(id)).slice(0, 2) : []
+        return [{ id: c.id, ...(isInt(c.dc, 99) && c.dc > 0 ? { dc: c.dc } : {}), ...(ids.length ? { ids } : {}),
+            ...(isInt(c.dice, 12) && c.dice > 0 ? { dice: c.dice } : {}), ...(c.grievous === true ? { grievous: true as const } : {}) }]
+    })
+}
 
 function sanitizeDice(raw: unknown, budget: { left: number }): RollDie[] | null {
     if (!Array.isArray(raw)) return null
@@ -302,6 +312,8 @@ export function sanitizeTableRoll(raw: unknown): TableRoll | null {
         if (out.check && t.review === true) out.targeting.review = true
         const poison = out.check ? sanitizePoison(t.poison) : null
         if (poison) out.targeting.poison = poison
+        const crits = rays || out.check ? sanitizeCrits(t.crits) : []
+        if (crits.length) out.targeting.crits = crits
         if ((out.damage?.basic || out.targeting.heal) && (t.save === 'reflex' || t.save === 'fortitude' || t.save === 'will')) {
             out.targeting.save = t.save
             if (out.damage?.basic && t.review === true) out.targeting.review = true
@@ -394,7 +406,7 @@ export function rollSummaryText(r: TableRoll): string {
     const only = r.check ? r.verdict?.lines[0] : undefined
     if (r.verdict && !r.rays) bits.push(...r.verdict.lines.map((l) => [
         l.save ? `${l.name}: ${l.save.d20 + l.save.mod} (d20 ${l.save.d20})` : '', verdictText(r.verdict!, l, r), ...(l.effects ?? []),
-        ...(l.after ? [followUpText(l.name, l.after), ...(l.after.effects ?? [])] : [])].filter(Boolean).join(', ')))
+        ...followUps(l).flatMap((f) => [followUpText(l.name, f), ...(f.effects ?? [])])].filter(Boolean).join(', ')))
     if (r.damage && only?.degree) {
         if (!isMiss(only.degree)) {
             const n = only.degree === 'critSuccess' ? r.damage.crit?.total ?? 2 * r.damage.total : r.damage.total
