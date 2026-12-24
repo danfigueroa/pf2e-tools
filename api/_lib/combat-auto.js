@@ -87,6 +87,8 @@ export async function publishResolved(mesa, roll, map, userId) {
     const { data, error } = await db.rpc('add_combat_roll', {
       p_mesa: mesa, p_user: userId, p_roll: resolved, p_map: map, p_impacts: impacts,
     })
+    // Deadlock entre rolagens simultâneas: o banco desfez esta por inteiro, e repetir com os mesmos dados é seguro.
+    if (error?.code === '40P01') continue
     if (error) throw error
     if (data?.status === 'applied') return { roll: resolved, rev: Number(data.seq) }
     // Os PV mudaram entre a leitura e a gravação: relê e refaz a conta, com os mesmos dados.
