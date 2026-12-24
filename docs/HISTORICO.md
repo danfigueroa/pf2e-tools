@@ -1,5 +1,13 @@
 # Histórico
 
+## Combate · Alvo desprevenido por ataque
+
+- `8c7ede43`: ao rolar um ataque, o jogador (Golpe ou magia de ataque) e o mestre (Golpe, magia ou habilidade do monstro) marcam se o alvo está
+  desprevenido contra aquele ataque: −2 na CA, sem somar com a condição já marcada nele. Com vários ataques, a marca é por alvo. O mestre
+  também muda a marca na revisão do dano, e o cartão da mesa avisa que o −2 entrou.
+- Regra conferida na AON (Off-Guard, Player Core pg. 445). No navegador, a mesma rolagem 22 contra CA 23 errou sem a marca e acertou com ela.
+- Limites: a marca não liga o dano que depende dela (Sneak Attack), que segue com o próprio botão, e não fica guardada para o ataque seguinte.
+
 ## Combate · Venenos e doenças de monstro
 
 - `c1cf35cb`: o Golpe com "plus <veneno>" rola a salvaguarda do alvo no acerto e aplica dano, condições e aflição do estágio, com
