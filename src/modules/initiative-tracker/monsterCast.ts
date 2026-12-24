@@ -52,6 +52,16 @@ export const monsterSpell = (block: ScaledSpellBlock, group: ScaledSpellGroup, n
     block.kind === 'ritual' || group.kind === 'constant' ? null : { name, rank: group.rank, dc: block.dc, attack: block.attack }
 
 /**
+ * "The vampire can cast dominate at will as a divine innate spell (DC 26)": a habilidade É a magia, e a salvaguarda só está no
+ * texto dela. `rank` 0 = a ficha não diz o círculo; vale o da própria magia, que quem carrega o texto completa.
+ */
+export function abilitySpell(ability: Pick<ScaledAbility, 'text'>): MonsterSpell | null {
+    const hit = /\bcan cast ([a-z][a-z'’ ]*?)\s*(?:\(DC \d+\)\s*)?at will as an? (?:arcane|divine|occult|primal) innate spell\b/.exec(ability.text)
+    const dcs = new Set([...ability.text.matchAll(/\bDC\s*(\d+)/g)].map(m => Number(m[1])))
+    return hit && dcs.size === 1 ? { name: hit[1].replace(/^./, c => c.toUpperCase()), rank: 0, dc: [...dcs][0], attack: null } : null
+}
+
+/**
  * A magia como efeito: a salvaguarda da linha Defense, básica ou não, ou a única que o texto cita (Hallucination). Sem
  * nenhuma, fica para o mestre escolher.
  */

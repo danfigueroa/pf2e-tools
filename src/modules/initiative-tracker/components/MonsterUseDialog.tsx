@@ -23,7 +23,7 @@ import { defenseName } from '../../../dice/verdict'
 import { effectSummary } from '../monsterOutcomes'
 import { damageTypeLabel, type DamageType } from '../defenses'
 import type { Cover } from '../resolution'
-import { abilityModes, damageTypes, missileCount, monsterAbilityCasts, monsterAbilityEffect, monsterAbilityStrike, monsterSpell, monsterSpellCast, monsterSpellEffect, spellParts, type MonsterCast } from '../monsterCast'
+import { abilityModes, abilitySpell, damageTypes, missileCount, monsterAbilityCasts, monsterAbilityEffect, monsterAbilityStrike, monsterSpell, monsterSpellCast, monsterSpellEffect, spellParts, type MonsterCast } from '../monsterCast'
 
 type Save = NonNullable<MonsterEffect['save']>['key']
 const SAVES: Array<[Save | '', string]> = [
@@ -43,20 +43,21 @@ interface Props {
 
 export default function MonsterUseDialog({ use, monster, mods, actions, last, onLast, onClose }: Props) {
     const reduced = useReducedMotion()
-    const spell = useMemo(() => use.kind === 'spell' ? monsterSpell(use.block, use.group, use.name) : null, [use])
+    const listed = useMemo(() => use.kind === 'spell' ? monsterSpell(use.block, use.group, use.name) : use.kind === 'ability' ? abilitySpell(use.ability) : null, [use])
     const [text, setText] = useState<SpellDescription | null>()
     useEffect(() => {
-        if (!spell) return
+        if (!listed) return
         let cancelled = false
-        void Promise.all([fetchSpellDescription(spell.name).catch(() => null), fetchSpellEnglish(spell.name)]).then(([found, original]) => {
+        void Promise.all([fetchSpellDescription(listed.name).catch(() => null), fetchSpellEnglish(listed.name)]).then(([found, original]) => {
             if (cancelled) return
             setEnglish(original ?? undefined)
             // Os números saem do inglês, que o servidor relê a cada pedido; o texto da tela é o traduzido.
             setText(found && original ? { ...found, level: original.level, scaling: original.scaling } : found)
         })
         return () => { cancelled = true }
-    }, [spell])
+    }, [listed])
     const [english, setEnglish] = useState<SpellDescription>()
+    const spell = useMemo(() => listed && !listed.rank ? { ...listed, rank: (english ?? text)?.level ?? 0 } : listed, [listed, english, text])
     const loading = !!spell && text === undefined
 
     const [map, setMap] = useState(0)
@@ -81,7 +82,7 @@ export default function MonsterUseDialog({ use, monster, mods, actions, last, on
     // Sopro de ácido ou de gás, ou o tipo de dano do sopro: cada modo é uma habilidade inteira.
     const modes = useMemo(() => use.kind === 'ability' ? abilityModes(use.ability, monster.abilities) : [], [use, monster])
     const [mode, setMode] = useState(0)
-    const chosen = use.kind === 'ability' ? modes[mode]?.ability ?? use.ability : null
+    const chosen = use.kind === 'ability' && !spell ? modes[mode]?.ability ?? use.ability : null
     const abilityCasts = useMemo(() => chosen ? monsterAbilityCasts(chosen, monster.source.name) : [], [chosen, monster])
     const ability = abilityCasts[variant]
     const types = list ? damageTypes(list.all.filter(c => on.has(c.id))) : ability?.choices ?? []
@@ -130,7 +131,7 @@ export default function MonsterUseDialog({ use, monster, mods, actions, last, on
     const check = own && !combo && suggested && !suggested.save && !key
         ? { stat: own.stat.label, defense: own.defense, ...buildCheck(own.stat, attackTrait ? { id: '', label: '', actions: 1, attack: true } : null, mods?.total[own.stat.target] ?? 0, map) } : undefined
     const [willing, setWilling] = useState(false)
-    const effect: MonsterEffect | null = suggested && { ...suggested, save: key && dc > 0 ? { key, dc } : undefined, ...(key ? { attack: undefined } : {}),
+    const effect: MonsterEffect | null = suggested && { ...suggested, ...(use.kind === 'ability' ? { name: chosen?.name ?? use.ability.name } : {}), save: key && dc > 0 ? { key, dc } : undefined, ...(key ? { attack: undefined } : {}),
         ...(check ? { check, ...(feed ? { feed } : {}) } : {}) }
 
     // Golpe com salvaguarda em área: o primeiro alvo leva o Golpe e todos se salvam.
