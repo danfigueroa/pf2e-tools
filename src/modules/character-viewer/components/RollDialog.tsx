@@ -12,19 +12,13 @@ import {
     Alert,
     Box,
     Button,
-    Chip,
     IconButton,
     InputAdornment,
     DialogActions,
     DialogContent,
-    FormControlLabel,
     MenuItem,
-    Select,
     Stack,
-    Switch,
     TextField,
-    ToggleButton,
-    ToggleButtonGroup,
     Typography,
 } from '@mui/material'
 import { useArmed, pop } from '../../../motion/motion'
@@ -33,7 +27,7 @@ import type { BuildInfo, SpellDescription, Weapon } from '../../../pathbuilder/t
 import { CombatChoice } from '../../../components/CombatChoices'
 import { ExpandMore } from '@mui/icons-material'
 import { SpellActions } from './SpellActions'
-import { StrikeEffect, StrikeSeal } from './StrikeEffect'
+import { StrikeEffect, StrikeSeal, StrikeSelect } from './StrikeEffect'
 import { chrome, displayFont, gold, green, greenInk, ink, rule, CONDITION_COLOR, MYTHIC_COLOR, PSYCHE_COLOR } from '../../../theme'
 import { characterMaxHp, signed, spellcasterStats } from '../helpers'
 import { defaultParts, partsByActions, skipsSave } from '../castParts'
@@ -99,7 +93,7 @@ import { useHpTracker } from './useHpTracker'
 import { actionCost, applySpend, shortfall, type ActionKind } from '../actions'
 import { actionRange, variantFor } from '../actionVariants'
 import { variantOptionsFor } from '../cleric'
-import { usePoisonOptions } from './usePoisonOptions'
+import { usePoisonOptions, type PoisonOption } from './usePoisonOptions'
 import { useActions } from './useActions'
 import { classDc, fearsomeBruteBonus, hasExactingStrike, hasFearsomeBrute } from '../fighter'
 import {
@@ -594,66 +588,43 @@ const CheckBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
                     {canTreat && (
                         <Box>
                             <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-                                <Chip
-                                    label={tr("Tratar Ferimentos · 10 min", 'Treat Wounds · 10 min')}
-                                    color={healMode === 'treat' ? 'primary' : 'default'}
-                                    variant={healMode === 'treat' ? 'filled' : 'outlined'}
-                                    onClick={() => setHealMode(healMode === 'treat' ? null : 'treat')}
-                                    aria-pressed={healMode === 'treat'}
-                                    sx={{ minHeight: 32 }}
+                                <StrikeEffect kind="healing"
+                                    title={tr("Tratar Ferimentos · 10 min", 'Treat Wounds · 10 min')}
+                                    onToggle={() => setHealMode(healMode === 'treat' ? null : 'treat')}
+                                    active={healMode === 'treat'}
                                 />
                                 {canBattle && (
-                                    <Chip
-                                        label={tr("Battle Medicine · 1 ação", 'Battle Medicine · 1 action')}
-                                        color={healMode === 'battle' ? 'primary' : 'default'}
-                                        variant={healMode === 'battle' ? 'filled' : 'outlined'}
-                                        onClick={() => setHealMode(healMode === 'battle' ? null : 'battle')}
-                                        aria-pressed={healMode === 'battle'}
-                                        sx={{ minHeight: 32 }}
+                                    <StrikeEffect kind="medicine"
+                                        title={tr("Battle Medicine · 1 ação", 'Battle Medicine · 1 action')}
+                                        onToggle={() => setHealMode(healMode === 'battle' ? null : 'battle')}
+                                        active={healMode === 'battle'}
                                     />
                                 )}
                             </Box>
                             {healMode ? (
                                 <Stack spacing={1} sx={{ mt: 1 }}>
-                                    <ToggleButtonGroup
-                                        size="small"
-                                        exclusive
-                                        fullWidth
-                                        value={treatOption.dc}
-                                        onChange={(_, v: number | null) => { if (v) setTreatDc(v) }}
-                                    >
-                                        {treatOptions.map((o) => (
-                                            <ToggleButton key={o.dc} value={o.dc} sx={{ flexDirection: 'column', textTransform: 'none', lineHeight: 1.2, py: 0.75 }}>
-                                                <b>{tr('CD ', 'DC ')}{o.dc}</b>
-                                                <span style={{ fontSize: '0.7rem' }}>2d8{o.bonus ? `+${o.bonus}` : ''}</span>
-                                            </ToggleButton>
-                                        ))}
-                                    </ToggleButtonGroup>
+                                    <CombatChoice<number> label={tr('CD e cura', 'DC and healing')} value={treatOption.dc}
+                                        onChange={setTreatDc} options={treatOptions.map(o => [
+                                            o.dc, `${tr('CD', 'DC')} ${o.dc} · 2d8${o.bonus ? `+${o.bonus}` : ''}`,
+                                        ])} />
                                     {healMode === 'treat' && (
                                         <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-                                            <Chip
-                                                size="small"
-                                                label={tr("Tratar por 1 hora · cura em dobro", 'Treat for 1 hour · double healing')}
-                                                color={hour ? 'primary' : 'default'}
-                                                variant={hour ? 'filled' : 'outlined'}
-                                                onClick={() => setHour(!hour)}
-                                                aria-pressed={hour}
+                                            <StrikeEffect kind="time"
+                                                title={tr("Tratar por 1 hora · cura em dobro", 'Treat for 1 hour · double healing')}
+                                                onToggle={() => setHour(!hour)}
+                                                active={hour}
                                             />
                                             {canRisky && (
-                                                <Chip
-                                                    size="small"
-                                                    label="Risky Surgery"
-                                                    color={risky ? 'primary' : 'default'}
-                                                    variant={risky ? 'filled' : 'outlined'}
-                                                    onClick={() => setRisky(!risky)}
-                                                    aria-pressed={risky}
+                                                <StrikeEffect kind="bleed"
+                                                    title="Risky Surgery"
+                                                    onToggle={() => setRisky(!risky)}
+                                                    active={risky}
                                                 />
                                             )}
                                         </Box>
                                     )}
-                                    <FormControlLabel
-                                        control={<Switch size="small" checked={onSelf} onChange={(e) => setOnSelf(e.target.checked)} />}
-                                        label={tr("Em mim mesmo (soma ao meu PV)", 'On myself (adds to my HP)')}
+                                    <StrikeEffect kind="healing" active={onSelf} onToggle={() => setOnSelf(!onSelf)}
+                                        title={tr("Em mim mesmo (soma ao meu PV)", 'On myself (adds to my HP)')}
                                     />
                                     {healLacking > 0 && (
                                         <Alert severity="warning" sx={{ py: 0 }}>
@@ -678,15 +649,11 @@ const CheckBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
                         <Box>
                             <Typography variant="caption" color="text.secondary">{tr('Relíquia', 'Relic')}</Typography>
                             <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap', mt: 0.5 }}>
-                                <Chip
-                                    size="small"
-                                    label={tr(`Emotion Surge ativa (${surge.emotion}) · +1`, `Emotion Surge active (${surge.emotion}) · +1`)}
-                                    color={surgeOn ? 'primary' : 'default'}
-                                    variant={surgeOn ? 'filled' : 'outlined'}
-                                    onClick={() => setSurgeOn(!surgeOn)}
-                                    aria-pressed={surgeOn}
-                                    sx={{ minHeight: 28 }}
-                                    title={tr("Ligue no minuto depois de ativar a dádiva no cartão da Relíquia (Inventário)", 'Turn it on during the minute after activating the gift on the Relic card (Inventory)')}
+                                <StrikeEffect kind="spirit"
+                                    title={tr(`Emotion Surge ativa (${surge.emotion}) · +1`, `Emotion Surge active (${surge.emotion}) · +1`)}
+                                    onToggle={() => setSurgeOn(!surgeOn)}
+                                    active={surgeOn}
+                                    tooltip={tr("Ligue no minuto depois de ativar a dádiva no cartão da Relíquia (Inventário)", 'Turn it on during the minute after activating the gift on the Relic card (Inventory)')}
                                 />
                             </Box>
                         </Box>
@@ -696,48 +663,32 @@ const CheckBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
                             <Typography variant="caption" color="text.secondary">{tr('Investigador', 'Investigator')}</Typography>
                             <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap', mt: 0.5 }}>
                                 {canInvestigate && (
-                                    <Chip
-                                        size="small"
-                                        label={isSave ? tr(`Detective's Readiness · +${investigationBonus(build)} (contra o alvo da investigação)`, `Detective's Readiness · +${investigationBonus(build)} (against the investigation's target)`) : tr(`Investigação ativa · +${investigationBonus(build)}`, `Active investigation · +${investigationBonus(build)}`)}
-                                        color={investigating ? 'primary' : 'default'}
-                                        variant={investigating ? 'filled' : 'outlined'}
-                                        onClick={() => setInvestigate(!investigate)}
-                                        aria-pressed={investigating}
-                                        sx={{ minHeight: 28 }}
-                                        title={tr(`Aberta: ${investigator.stored.leads.map((l) => l.name).join(' · ')}`, `Open: ${investigator.stored.leads.map((l) => l.name).join(' · ')}`)}
+                                    <StrikeEffect kind="investigation"
+                                        title={isSave ? tr(`Detective's Readiness · +${investigationBonus(build)} (contra o alvo da investigação)`, `Detective's Readiness · +${investigationBonus(build)} (against the investigation's target)`) : tr(`Investigação ativa · +${investigationBonus(build)}`, `Active investigation · +${investigationBonus(build)}`)}
+                                        onToggle={() => setInvestigate(!investigate)}
+                                        active={investigating}
+                                        tooltip={tr(`Aberta: ${investigator.stored.leads.map((l) => l.name).join(' · ')}`, `Open: ${investigator.stored.leads.map((l) => l.name).join(' · ')}`)}
                                     />
                                 )}
                                 {canSkillStrat && (
-                                    <Chip
-                                        size="small"
-                                        label={tr(`Estratagema de perícia · ${stratagemSkill && stratFree ? 'ação livre' : '+1 ação'} · +1`, `Skill stratagem · ${stratagemSkill && stratFree ? 'free action' : '+1 action'} · +1`)}
-                                        color={stratagemSkill ? 'primary' : 'default'}
-                                        variant={stratagemSkill ? 'filled' : 'outlined'}
-                                        onClick={() => setSkillStrat(!skillStrat)}
-                                        aria-pressed={stratagemSkill}
-                                        sx={{ minHeight: 28 }}
+                                    <StrikeEffect kind="stratagem"
+                                        title={tr(`Estratagema de perícia · ${stratagemSkill && stratFree ? 'ação livre' : '+1 ação'} · +1`, `Skill stratagem · ${stratagemSkill && stratFree ? 'free action' : '+1 action'} · +1`)}
+                                        onToggle={() => setSkillStrat(!skillStrat)}
+                                        active={stratagemSkill}
                                     />
                                 )}
                                 {stratagemSkill && (
-                                    <Chip
-                                        size="small"
-                                        label={tr("Criatura da investigação · ação livre", 'Investigation\'s creature · free action')}
-                                        color={stratFree ? 'primary' : 'default'}
-                                        variant={stratFree ? 'filled' : 'outlined'}
-                                        onClick={() => setStratFree(!stratFree)}
-                                        aria-pressed={stratFree}
-                                        sx={{ minHeight: 28 }}
+                                    <StrikeEffect kind="investigation"
+                                        title={tr("Criatura da investigação · ação livre", 'Investigation\'s creature · free action')}
+                                        onToggle={() => setStratFree(!stratFree)}
+                                        active={stratFree}
                                     />
                                 )}
                                 {assur && (
-                                    <Chip
-                                        size="small"
-                                        label={tr(`Assurance · resultado fixo ${assur.total} (sem rolar)`, `Assurance · fixed result ${assur.total} (no roll)`)}
-                                        color={assuranceOn ? 'primary' : 'default'}
-                                        variant={assuranceOn ? 'filled' : 'outlined'}
-                                        onClick={() => setAssurance(!assurance)}
-                                        aria-pressed={assuranceOn}
-                                        sx={{ minHeight: 28 }}
+                                    <StrikeEffect kind="assurance"
+                                        title={tr(`Assurance · resultado fixo ${assur.total} (sem rolar)`, `Assurance · fixed result ${assur.total} (no roll)`)}
+                                        onToggle={() => setAssurance(!assurance)}
+                                        active={assuranceOn}
                                     />
                                 )}
                             </Box>
@@ -754,17 +705,13 @@ const CheckBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
                     {skillActionList.length > 0 && !healMode && (
                         <Box>
                             <Typography variant="caption" color="text.secondary">{tr('Esta rolagem é uma ação de perícia?', 'Is this roll a skill action?')}</Typography>
-                            <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap', mt: 0.5 }}>
+                            <Box sx={{ display: 'grid', gap: 1, mt: .5, gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,205px),1fr))' }}>
                                 {skillActionList.map((a) => (
-                                    <Chip
+                                    <StrikeEffect kind="skill"
                                         key={a.id}
-                                        size="small"
-                                        label={`${a.label} · ${a.time ?? `${a.actions} ${a.actions === 1 ? tr('ação', 'action') : tr('ações', 'actions')}`}`}
-                                        color={skillActionId === a.id ? 'primary' : 'default'}
-                                        variant={skillActionId === a.id ? 'filled' : 'outlined'}
-                                        onClick={() => setSkillActionId(skillActionId === a.id ? null : a.id)}
-                                        aria-pressed={skillActionId === a.id}
-                                        sx={{ minHeight: 28 }}
+                                        title={`${a.label} · ${a.time ?? `${a.actions} ${a.actions === 1 ? tr('ação', 'action') : tr('ações', 'actions')}`}`}
+                                        onToggle={() => setSkillActionId(skillActionId === a.id ? null : a.id)}
+                                        active={skillActionId === a.id}
                                     />
                                 ))}
                             </Box>
@@ -776,13 +723,10 @@ const CheckBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
                     )}
                     {canInitiative && (
                         <Box>
-                            <Chip
-                                label={tr("Usar como iniciativa", 'Use as initiative')}
-                                color={initiative ? 'primary' : 'default'}
-                                variant={initiative ? 'filled' : 'outlined'}
-                                onClick={() => setInitiative(!initiative)}
-                                aria-pressed={initiative}
-                                sx={{ minHeight: 32 }}
+                            <StrikeEffect kind="initiative"
+                                title={tr("Usar como iniciativa", 'Use as initiative')}
+                                onToggle={() => setInitiative(!initiative)}
+                                active={initiative}
                             />
                             <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
                                 {tr('O total vira a sua iniciativa no encontro do mestre.', 'The total becomes your initiative in the GM\'s encounter.')}{initiativeBonus(build, check.en)?.value ? tr(' Seus bônus de iniciativa entram na conta ao ligar.', ' Your initiative bonuses are added when you turn it on.') : ''}
@@ -824,6 +768,11 @@ function loadExtras(key: string): Record<string, boolean> {
     }
 }
 
+const poisonLabel = (o: PoisonOption) => {
+    const quantity = isSimplePoison(o.name) ? tr(`${o.left}/${o.of} por dia`, `${o.left}/${o.of} per day`) : `×${o.left}`
+    return `${o.label} · ${quantity}`
+}
+
 /**
  * O d20 do Devise a Stratagem, rolado antes do Golpe. Sem ele, o botão para rolar; com ele, o resultado e a
  * escolha: "Usar no Golpe" é o botão de rolar de baixo (que usa este d20), "Não usar" o descarta — e um d20
@@ -842,8 +791,8 @@ const StratagemD20Box = ({ d20, attack, plainAttack, strategicDice, cost, lackin
     if (d20 == null) {
         return (
             <Box sx={{ mt: 1 }}>
-                <Button variant="outlined" size="small" startIcon={<DiceIcon />} onClick={onRoll}>
-                    {tr(`Rolar o d20 do estratagema · ${cost ? '1 ação' : 'ação livre'}`, `Roll the stratagem d20 · ${cost ? '1 action' : 'free action'}`)}</Button>
+                <StrikeEffect kind="dice" onAction={onRoll}
+                    title={tr(`Rolar o d20 do estratagema · ${cost ? '1 ação' : 'ação livre'}`, `Roll the stratagem d20 · ${cost ? '1 action' : 'free action'}`)} />
                 {lacking > 0 && (
                     <Typography variant="caption" color="warning.main" sx={{ display: 'block', mt: 0.5 }}>
                         {tr('Sem ações neste turno para o estratagema. Dá para rolar mesmo assim.', 'No actions left this turn for the stratagem. You can roll anyway.')}</Typography>
@@ -862,8 +811,8 @@ const StratagemD20Box = ({ d20, attack, plainAttack, strategicDice, cost, lackin
                 {plainAttack != null && plainAttack !== attack ? tr(` Sem o estratagema o ataque seria ${signed(plainAttack)}, com um d20 novo.`, ` Without the stratagem the attack would be ${signed(plainAttack)}, with a new d20.`) : ''}
             </Typography>
             <Stack direction="row" spacing={1} sx={{ mt: 1, flexWrap: 'wrap', gap: 1 }}>
-                <Button size="small" color="inherit" variant="outlined" onClick={onDiscard}>
-                    {tr('Não usar (estratagema de perícia)', 'Don\'t use it (skill stratagem)')}</Button>
+                <StrikeEffect kind="discard" onAction={onDiscard}
+                    title={tr('Não usar (estratagema de perícia)', 'Don\'t use it (skill stratagem)')} />
             </Stack>
             <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
                 {tr('Para usar, role o Golpe abaixo: ele sai com este d20. Sem usar, o d20 não vai à mesa nem às estatísticas; o +1 do estratagema de perícia fica no diálogo do teste.', 'To use it, roll the Strike below: it goes out with this d20. If unused, the d20 doesn\'t go to the table or the stats; the skill stratagem +1 is in the check dialog.')}</Typography>
@@ -1093,39 +1042,21 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
 
                     {/* Arremesso muda o atributo do ataque; sem traços, quem rola diz qual vale. */}
                     {(traits.thrown && !traits.ranged) && (
-                        <ToggleButtonGroup
-                            exclusive
-                            size="small"
-                            value={opts.mode === 'thrown' ? 'thrown' : 'auto'}
-                            onChange={(_, v: AttackMode | null) => { if (v) setOpts({ ...opts, mode: v }) }}
-                            fullWidth
-                        >
-                            <ToggleButton value="auto">{tr('Corpo a corpo', 'Melee')}</ToggleButton>
-                            <ToggleButton value="thrown">{tr('Arremesso', 'Thrown')}</ToggleButton>
-                        </ToggleButtonGroup>
+                        <CombatChoice<AttackMode> label={tr('Modo de ataque', 'Attack mode')}
+                            value={opts.mode === 'thrown' ? 'thrown' : 'auto'} options={[['auto', tr('Corpo a corpo', 'Melee')], ['thrown', tr('Arremesso', 'Thrown')]]}
+                            onChange={mode => setOpts({ ...opts, mode })} />
                     )}
                     {!traits.known && !loading && (
-                        <ToggleButtonGroup
-                            exclusive
-                            size="small"
-                            value={opts.mode === 'auto' ? strike.baseAbility : opts.mode}
-                            onChange={(_, v: AttackMode | null) => { if (v) setOpts({ ...opts, mode: v }) }}
-                            fullWidth
-                        >
-                            <ToggleButton value="str">{tr('Ataque de FOR', 'STR attack')}</ToggleButton>
-                            <ToggleButton value="dex">{tr('Ataque de DES', 'DEX attack')}</ToggleButton>
-                        </ToggleButtonGroup>
+                        <CombatChoice<AttackMode> label={tr('Atributo de ataque', 'Attack attribute')}
+                            value={opts.mode === 'auto' ? strike.baseAbility : opts.mode} options={[['str', tr('Ataque de FOR', 'STR attack')], ['dex', tr('Ataque de DES', 'DEX attack')]]}
+                            onChange={mode => setOpts({ ...opts, mode })} />
                     )}
 
                     <Box>
-                        <Chip
-                            label={tr("É uma reação (Reactive Strike, Stand Still…)", 'It\'s a reaction (Reactive Strike, Stand Still…)')}
-                            color={asReaction ? 'primary' : 'default'}
-                            variant={asReaction ? 'filled' : 'outlined'}
-                            onClick={() => setAsReaction(!asReaction)}
-                            aria-pressed={asReaction}
-                            size="small"
-                            sx={{ minHeight: 28 }}
+                        <StrikeEffect kind="reaction"
+                            title={tr("É uma reação (Reactive Strike, Stand Still…)", 'It\'s a reaction (Reactive Strike, Stand Still…)')}
+                            onToggle={() => setAsReaction(!asReaction)}
+                            active={asReaction}
                         />
                     </Box>
                     {lacking > 0 && (
@@ -1194,33 +1125,16 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
                     </Stack>}
 
                     {hasFearsomeBrute(build) && (
-                        <Box>
-                            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.5 }}>
-                                {tr('Fearsome Brute — alvo amedrontado', 'Fearsome Brute — frightened target')}</Typography>
-                            <ToggleButtonGroup
-                                exclusive
-                                size="small"
-                                value={opts.frightened ?? 0}
-                                onChange={(_, v) => { if (v !== null) setOpts({ ...opts, frightened: v }) }}
-                                fullWidth
-                            >
-                                {[0, 1, 2, 3, 4].map((n) => (
-                                    <ToggleButton key={n} value={n}>
-                                        {n === 0 ? tr('Não', 'No') : `${n} (+${fearsomeBruteBonus(build, n)})`}
-                                    </ToggleButton>
-                                ))}
-                            </ToggleButtonGroup>
-                        </Box>
+                        <CombatChoice<number> label={tr('Fearsome Brute — alvo amedrontado', 'Fearsome Brute — frightened target')}
+                            value={opts.frightened ?? 0} onChange={frightened => setOpts({ ...opts, frightened })}
+                            options={[0, 1, 2, 3, 4].map(n => [n, n === 0 ? tr('Não', 'No') : `${n} (+${fearsomeBruteBonus(build, n)})`])} />
                     )}
                     {laughingApplies && (
                         <Box>
-                            <Chip
-                                label={tr(`Laughing Shadow · alvo desprevenido, outra mão livre (${laughingShadowDamage(build)} de dano da postura)`, `Laughing Shadow · off-guard target, other hand free (${laughingShadowDamage(build)} stance damage)`)}
-                                color={laughing ? 'primary' : 'default'}
-                                variant={laughing ? 'filled' : 'outlined'}
-                                onClick={() => setLaughing(!laughing)}
-                                aria-pressed={laughing}
-                                sx={{ minHeight: 32, height: 'auto', '& .MuiChip-label': { whiteSpace: 'normal' } }}
+                            <StrikeEffect kind="shadow"
+                                title={tr(`Laughing Shadow · alvo desprevenido, outra mão livre (${laughingShadowDamage(build)} de dano da postura)`, `Laughing Shadow · off-guard target, other hand free (${laughingShadowDamage(build)} stance damage)`)}
+                                onToggle={() => setLaughing(!laughing)}
+                                active={laughing}
                             />
                             <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
                                 {tr('Só com a outra mão completamente vazia (nada de arma de mão livre ou item nela) e contra alvo desprevenido — Finta, flanco, invisibilidade.', 'Only with your other hand completely empty (no free-hand weapon or item in it) and against an off-guard target — Feint, flanking, invisibility.')}</Typography>
@@ -1228,13 +1142,10 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
                     )}
                     {hasDeviseAStratagem(build) && (
                         <Box>
-                            <Chip
-                                label={tr(`Devise a Stratagem · ${stratagemCost(opts.extrasOn) === 0 && devising ? 'ação livre' : '+1 ação'} · 1× por rodada`, `Devise a Stratagem · ${stratagemCost(opts.extrasOn) === 0 && devising ? 'free action' : '+1 action'} · 1× per round`)}
-                                color={devising ? 'primary' : 'default'}
-                                variant={devising ? 'filled' : 'outlined'}
-                                onClick={() => toggleExtra(STRATAGEM_KEY, !devising)}
-                                aria-pressed={devising}
-                                sx={{ minHeight: 32 }}
+                            <StrikeEffect kind="stratagem"
+                                title={tr(`Devise a Stratagem · ${stratagemCost(opts.extrasOn) === 0 && devising ? 'ação livre' : '+1 ação'} · 1× por rodada`, `Devise a Stratagem · ${stratagemCost(opts.extrasOn) === 0 && devising ? 'free action' : '+1 action'} · 1× per round`)}
+                                onToggle={() => toggleExtra(STRATAGEM_KEY, !devising)}
+                                active={devising}
                             />
                             <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
                                 {tr('Primeiro o d20, depois a escolha: usar no Golpe (fortune; com arma ágil, de acuidade ou à distância soma INT e leva o Strategic Strike — só o primeiro Golpe na criatura, até o seu próximo turno) ou não usar e ficar com o estratagema de perícia.', 'First the d20, then the choice: use it on the Strike (fortune; with an agile, finesse or ranged weapon it adds INT and gets Strategic Strike — only the first Strike against the creature, until your next turn) or don\'t use it and keep the skill stratagem.')}</Typography>
@@ -1255,45 +1166,33 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
                             )}
                             {devising && (
                                 <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 0.75, mt: 0.75 }}>
-                                    <Chip
-                                        label={tr("Investigação ativa sobre o alvo · ação livre", 'Active investigation on the target · free action')}
-                                        color={opts.extrasOn[LEAD_KEY] === true ? 'primary' : 'default'}
-                                        variant={opts.extrasOn[LEAD_KEY] === true ? 'filled' : 'outlined'}
-                                        onClick={() => toggleExtra(LEAD_KEY, opts.extrasOn[LEAD_KEY] !== true)}
-                                        aria-pressed={opts.extrasOn[LEAD_KEY] === true}
-                                        sx={{ minHeight: 32 }}
+                                    <StrikeEffect kind="investigation"
+                                        title={tr("Investigação ativa sobre o alvo · ação livre", 'Active investigation on the target · free action')}
+                                        onToggle={() => toggleExtra(LEAD_KEY, opts.extrasOn[LEAD_KEY] !== true)}
+                                        active={opts.extrasOn[LEAD_KEY] === true}
                                     />
                                     {hasKnownWeaknesses(build) && (
-                                        <Chip
-                                            label={tr("Known Weaknesses · Recall Knowledge antes", 'Known Weaknesses · Recall Knowledge first')}
-                                            color={opts.extrasOn[KNOWN_WEAKNESSES_KEY] === true ? 'primary' : 'default'}
-                                            variant={opts.extrasOn[KNOWN_WEAKNESSES_KEY] === true ? 'filled' : 'outlined'}
-                                            onClick={() => {
+                                        <StrikeEffect kind="knowledge"
+                                            title={tr("Known Weaknesses · Recall Knowledge antes", 'Known Weaknesses · Recall Knowledge first')}
+                                            onToggle={() => {
                                                 const on = opts.extrasOn[KNOWN_WEAKNESSES_KEY] !== true
                                                 setOpts({ ...opts, extrasOn: { ...opts.extrasOn, [KNOWN_WEAKNESSES_KEY]: on, ...(on ? {} : { [KNOWN_WEAKNESSES_CRIT_KEY]: false }) } })
                                             }}
-                                            aria-pressed={opts.extrasOn[KNOWN_WEAKNESSES_KEY] === true}
-                                            sx={{ minHeight: 32 }}
+                                            active={opts.extrasOn[KNOWN_WEAKNESSES_KEY] === true}
                                         />
                                     )}
                                     {hasKnownWeaknesses(build) && opts.extrasOn[KNOWN_WEAKNESSES_KEY] === true && (
-                                        <Chip
-                                            label={tr('Recall Knowledge crítico · +1 no ataque', 'Critical Recall Knowledge · +1 to the attack')}
-                                            color={opts.extrasOn[KNOWN_WEAKNESSES_CRIT_KEY] === true ? 'primary' : 'default'}
-                                            variant={opts.extrasOn[KNOWN_WEAKNESSES_CRIT_KEY] === true ? 'filled' : 'outlined'}
-                                            onClick={() => toggleExtra(KNOWN_WEAKNESSES_CRIT_KEY, opts.extrasOn[KNOWN_WEAKNESSES_CRIT_KEY] !== true)}
-                                            aria-pressed={opts.extrasOn[KNOWN_WEAKNESSES_CRIT_KEY] === true}
-                                            sx={{ minHeight: 32 }}
+                                        <StrikeEffect kind="precision"
+                                            title={tr('Recall Knowledge crítico · +1 no ataque', 'Critical Recall Knowledge · +1 to the attack')}
+                                            onToggle={() => toggleExtra(KNOWN_WEAKNESSES_CRIT_KEY, opts.extrasOn[KNOWN_WEAKNESSES_CRIT_KEY] !== true)}
+                                            active={opts.extrasOn[KNOWN_WEAKNESSES_CRIT_KEY] === true}
                                         />
                                     )}
                                     {hasSharedStratagem(build) && (
-                                        <Chip
-                                            label={tr("Shared Stratagem · aliado aproveita", 'Shared Stratagem · an ally benefits')}
-                                            color={opts.extrasOn[SHARED_STRATAGEM_KEY] === true ? 'primary' : 'default'}
-                                            variant={opts.extrasOn[SHARED_STRATAGEM_KEY] === true ? 'filled' : 'outlined'}
-                                            onClick={() => toggleExtra(SHARED_STRATAGEM_KEY, opts.extrasOn[SHARED_STRATAGEM_KEY] !== true)}
-                                            aria-pressed={opts.extrasOn[SHARED_STRATAGEM_KEY] === true}
-                                            sx={{ minHeight: 32 }}
+                                        <StrikeEffect kind="shared"
+                                            title={tr("Shared Stratagem · aliado aproveita", 'Shared Stratagem · an ally benefits')}
+                                            onToggle={() => toggleExtra(SHARED_STRATAGEM_KEY, opts.extrasOn[SHARED_STRATAGEM_KEY] !== true)}
+                                            active={opts.extrasOn[SHARED_STRATAGEM_KEY] === true}
                                         />
                                     )}
                                 </Stack>
@@ -1302,13 +1201,10 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
                     )}
                     {dragonStrikeApplies(build, strike, opts) && (
                         <Box>
-                            <Chip
-                                label={tr("Dragon Strike ativa · +1d6 cortante", 'Dragon Strike active · +1d6 slashing')}
-                                color={opts.extrasOn[DRAGON_STRIKE_KEY] === true ? 'primary' : 'default'}
-                                variant={opts.extrasOn[DRAGON_STRIKE_KEY] === true ? 'filled' : 'outlined'}
-                                onClick={() => toggleExtra(DRAGON_STRIKE_KEY, opts.extrasOn[DRAGON_STRIKE_KEY] !== true)}
-                                aria-pressed={opts.extrasOn[DRAGON_STRIKE_KEY] === true}
-                                sx={{ minHeight: 32 }}
+                            <StrikeEffect kind="dragon"
+                                title={tr("Dragon Strike ativa · +1d6 cortante", 'Dragon Strike active · +1d6 slashing')}
+                                onToggle={() => toggleExtra(DRAGON_STRIKE_KEY, opts.extrasOn[DRAGON_STRIKE_KEY] !== true)}
+                                active={opts.extrasOn[DRAGON_STRIKE_KEY] === true}
                             />
                             <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
                                 {tr('Miranda\'s Arm: por 1 minuto depois de ativar na aba Inventário, Golpe corpo a corpo desarmado acertado soma 1d6 cortante. O app não conta o minuto; se o braço conta como desarmado, o mestre decide.', 'Miranda\'s Arm: for 1 minute after activating it in the Inventory tab, a melee unarmed Strike that hits adds 1d6 slashing. The app doesn\'t count the minute; whether the arm counts as unarmed is up to the GM.')}</Typography>
@@ -1316,62 +1212,46 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
                     )}
                     {(flurryOk.ok || flurryOk.reason) && (
                         <Box>
-                            <Chip
-                                label={tr("Flurry of Blows · 1 ação · 2 Golpes", 'Flurry of Blows · 1 action · 2 Strikes')}
-                                color={flurrying ? 'primary' : 'default'}
-                                variant={flurrying ? 'filled' : 'outlined'}
+                            <StrikeEffect kind="flurry"
+                                title={tr("Flurry of Blows · 1 ação · 2 Golpes", 'Flurry of Blows · 1 action · 2 Strikes')}
                                 disabled={!flurryOk.ok}
-                                onClick={() => toggleExtra(FLURRY_KEY, !flurrying)}
-                                aria-pressed={flurrying}
-                                sx={{ minHeight: 32 }}
+                                onToggle={() => toggleExtra(FLURRY_KEY, !flurrying)}
+                                active={flurrying}
                             />
                             {flurryOk.reason && (
                                 <Typography variant="caption" color="warning.main" sx={{ display: 'block', mt: 0.5 }}>{flurryOk.reason}</Typography>
                             )}
                             {flurrying && (
-                                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
+                                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', my: 0.75 }}>
                                     {tr('Os dois Golpes saem juntos; o 2º já leva a penalidade de ataques múltiplos de um degrau acima. É flourish: uma vez por turno.', 'Both Strikes go out together; the 2nd already takes the multiple attack penalty one step higher. It\'s a flourish: once per turn.')}{stanceOn && !strike.unarmed ? tr(' Com arco, vale dentro de metade do incremento de distância.', ' With a bow, it applies within half the range increment.') : ''}
                                 </Typography>
                             )}
                             {flurrying && hasStunningBlows(build) && (
-                                <Chip
-                                    label={tr(`Stunning Blows · mesma criatura (CD ${classDc(build)})`, `Stunning Blows · same creature (DC ${classDc(build)})`)}
-                                    color={stunning ? 'primary' : 'default'}
-                                    variant={stunning ? 'filled' : 'outlined'}
-                                    onClick={() => toggleExtra(STUNNING_KEY, !stunning)}
-                                    aria-pressed={stunning}
-                                    size="small"
-                                    sx={{ mt: 0.75, minHeight: 28 }}
+                                <StrikeEffect kind="stun"
+                                    title={tr(`Stunning Blows · mesma criatura (CD ${classDc(build)})`, `Stunning Blows · same creature (DC ${classDc(build)})`)}
+                                    onToggle={() => toggleExtra(STUNNING_KEY, !stunning)}
+                                    active={stunning}
                                 />
                             )}
                         </Box>
                     )}
                     {kiAvailable && (
                         <Box>
-                            <Chip
-                                label={tr(`Ki Strike / Inner Upheaval · 1 ponto de foco · +1 ataque · +${kiStrikeDice(build.level)}d6`, `Ki Strike / Inner Upheaval · 1 focus point · +1 attack · +${kiStrikeDice(build.level)}d6`)}
-                                color={kiOn ? 'primary' : 'default'}
-                                variant={kiOn ? 'filled' : 'outlined'}
-                                onClick={() => toggleExtra(KI_KEY, !kiOn)}
-                                aria-pressed={kiOn}
-                                sx={{ minHeight: 32, height: 'auto', '& .MuiChip-label': { whiteSpace: 'normal' } }}
+                            <StrikeEffect kind="force"
+                                title={tr(`Ki Strike / Inner Upheaval · 1 ponto de foco · +1 ataque · +${kiStrikeDice(build.level)}d6`, `Ki Strike / Inner Upheaval · 1 focus point · +1 attack · +${kiStrikeDice(build.level)}d6`)}
+                                onToggle={() => toggleExtra(KI_KEY, !kiOn)}
+                                active={kiOn}
                             />
                             {kiOn && (
-                                <ToggleButtonGroup
-                                    exclusive
-                                    size="small"
-                                    fullWidth
-                                    value={kiTypeOf(opts.extrasOn)}
-                                    onChange={(_, v) => {
-                                        if (!v) return
-                                        const extrasOn = { ...opts.extrasOn }
-                                        KI_TYPES.forEach((t) => { extrasOn[kiTypeKey(t)] = t === v })
-                                        setOpts({ ...opts, extrasOn })
-                                    }}
-                                    sx={{ mt: 0.75 }}
-                                >
-                                    {KI_TYPES.map((t) => <ToggleButton key={t} value={t}>{KI_TYPE_LABEL[t]}</ToggleButton>)}
-                                </ToggleButtonGroup>
+                                <Box sx={{ mt: 1 }}>
+                                    <CombatChoice label={tr('Tipo de dano', 'Damage type')} value={kiTypeOf(opts.extrasOn)}
+                                        options={KI_TYPES.map(t => [t, KI_TYPE_LABEL[t]])}
+                                        onChange={v => {
+                                            const extrasOn = { ...opts.extrasOn }
+                                            KI_TYPES.forEach(t => { extrasOn[kiTypeKey(t)] = t === v })
+                                            setOpts({ ...opts, extrasOn })
+                                        }} />
+                                </Box>
                             )}
                             <Typography variant="caption" color={kiOn && focusLeft === 0 ? 'warning.main' : 'text.secondary'} sx={{ display: 'block', mt: 0.5 }}>
                                 {kiOn && focusLeft === 0
@@ -1382,16 +1262,13 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
                     )}
                     {hasExactingStrike(build) && (
                         <Box>
-                            <Chip
-                                label={tr("Exacting Strike · 1 ação (Pressionar)", 'Exacting Strike · 1 action (Press)')}
-                                color={exacting ? 'primary' : 'default'}
-                                variant={exacting ? 'filled' : 'outlined'}
-                                onClick={() => {
+                            <StrikeEffect kind="precision"
+                                title={tr("Exacting Strike · 1 ação (Pressionar)", 'Exacting Strike · 1 action (Press)')}
+                                onToggle={() => {
                                     if (!exacting) setOpts({ ...opts, extrasOn: { ...opts.extrasOn, ...Object.fromEntries(ACTIVITY_KEYS.map((k) => [k, false])) } })
                                     setExacting(!exacting)
                                 }}
-                                aria-pressed={exacting}
-                                sx={{ minHeight: 32 }}
+                                active={exacting}
                             />
                             <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
                                 {tr('Se este Golpe errar, ele não conta para a penalidade de ataques múltiplos — marque o próximo ataque de acordo.', 'If this Strike misses, it doesn\'t count toward the multiple attack penalty — mark the next attack accordingly.')}</Typography>
@@ -1403,21 +1280,20 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
                                 hint={tr('Antes do golpe · +1 ação', 'Before the Strike · +1 action')} onToggle={() => setApplyNow(!applyNow)} />
                             {applyNow && (
                                 <Stack spacing={0.5} sx={{ mt: 0.75 }}>
-                                    <Select
-                                        size="small"
+                                    <StrikeSelect kind="poison"
                                         value={po.selected?.name ?? ''}
                                         onChange={(e) => po.setChoice(e.target.value)}
                                         inputProps={{ 'aria-label': tr('Veneno a aplicar', 'Poison to apply') }}
                                         displayEmpty
-                                        fullWidth
+                                        renderValue={() => po.selected ? poisonLabel(po.selected) : tr('Sem veneno para aplicar.', 'No poison to apply.')}
                                     >
                                         {po.options.map((o) => (
-                                            <MenuItem key={o.name} value={o.name} disabled={o.left === 0} sx={{ gap: 1 }}>
+                                            <MenuItem key={o.name} value={o.name} disabled={o.left === 0} sx={{ gap: 1, whiteSpace: 'normal', overflowWrap: 'anywhere' }}>
                                                 <ItemPortrait name={o.name} size={28} />
-                                                {o.label} · {isSimplePoison(o.name) ? tr(`${o.left}/${o.of} por dia`, `${o.left}/${o.of} per day`) : `×${o.left}`}
+                                                {poisonLabel(o)}
                                             </MenuItem>
                                         ))}
-                                    </Select>
+                                    </StrikeSelect>
                                     <Typography variant="caption" color="text.secondary">
                                         {po.selected
                                             ? tr('Ao rolar: aplica (Interagir, 1 ação), gasta a dose e o Golpe já leva o veneno.', 'On rolling: applies it (Interact, 1 action), spends the dose and the Strike already carries the poison.')
@@ -1442,7 +1318,7 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
                                 : tr('Na arma, fora desta rolagem.', 'On the weapon, excluded from this roll.')} />
                         <Stack direction="row" sx={{ justifyContent: 'flex-end', alignItems: 'center', flexWrap: 'wrap', gap: 1, mt: .5 }}>
                             <Typography variant="body2">{tr('Após acertar com veneno', 'After a poisoned hit')}</Typography>
-                            <Button size="small" variant="outlined" onClick={rogue.clearPoison}>{tr('Marcar veneno usado', 'Mark poison used')}</Button>
+                            <StrikeEffect kind="poison" onAction={rogue.clearPoison} title={tr('Marcar veneno usado', 'Mark poison used')} />
                         </Stack>
                     </Box>}
                     {canDebilitate && <Stack spacing={1}>
@@ -1454,13 +1330,10 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
                     </Stack>}
                     {gravityApplies(strike, mods) && (
                         <Box>
-                            <Chip
-                                label={tr(`Primeiro Golpe da rodada · Gravity Weapon +${gravityBonus(strike.weaponDice.count)}`, `First Strike of the round · Gravity Weapon +${gravityBonus(strike.weaponDice.count)}`)}
-                                color={opts.extrasOn[FIRST_STRIKE_KEY] !== false ? 'primary' : 'default'}
-                                variant={opts.extrasOn[FIRST_STRIKE_KEY] !== false ? 'filled' : 'outlined'}
-                                onClick={() => toggleExtra(FIRST_STRIKE_KEY, opts.extrasOn[FIRST_STRIKE_KEY] === false)}
-                                aria-pressed={opts.extrasOn[FIRST_STRIKE_KEY] !== false}
-                                sx={{ minHeight: 32 }}
+                            <StrikeEffect kind="gravity"
+                                title={tr(`Primeiro Golpe da rodada · Gravity Weapon +${gravityBonus(strike.weaponDice.count)}`, `First Strike of the round · Gravity Weapon +${gravityBonus(strike.weaponDice.count)}`)}
+                                onToggle={() => toggleExtra(FIRST_STRIKE_KEY, opts.extrasOn[FIRST_STRIKE_KEY] === false)}
+                                active={opts.extrasOn[FIRST_STRIKE_KEY] !== false}
                             />
                             <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
                                 {tr('Bônus de status igual a 2 × os dados da arma, só no primeiro Golpe com arma de cada rodada. Desligue nos seguintes.', 'Status bonus equal to 2 × the weapon dice, only on the first Strike with a weapon each round. Turn it off on the following ones.')}</Typography>
@@ -1803,9 +1676,8 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
                         label={tr('Raios na rolagem livre', 'Rays for untargeted roll')} value={rayCount} onChange={setRayChoice}
                         options={Array.from({ length: maxRays }, (_, i) => [i + 1, i ? tr(`${i + 1} raios`, `${i + 1} rays`) : tr('1 raio', '1 ray')])} />}
                     {energyPick && (
-                        <TextField select size="small" label={tr('Energia escolhida', 'Chosen energy')} value={energyType} onChange={(e) => setEnergyType(e.target.value)}>
-                            {energyPick.types.map((t) => <MenuItem key={t} value={t}>{translateDamageType(t)}</MenuItem>)}
-                        </TextField>
+                        <CombatChoice<string> label={tr('Energia escolhida', 'Chosen energy')} value={energyType ?? ''}
+                            options={energyPick.types.map(t => [t, translateDamageType(t)])} onChange={setEnergyType} />
                     )}
                     {attackParts && (
                         <>
@@ -1827,30 +1699,23 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
 
                     {ampDef && castRank != null && (
                         <Box>
-                            <Chip
-                                label={tr(`Amplificar · 1 Ponto de Foco (${focusLeft} restante${focusLeft === 1 ? '' : 's'})`, `Amp · 1 Focus Point (${focusLeft} left)`)}
-                                color={ampOn ? 'primary' : 'default'}
-                                variant={ampOn ? 'filled' : 'outlined'}
+                            <StrikeEffect kind="amp"
+                                title={tr(`Amplificar · 1 Ponto de Foco (${focusLeft} restante${focusLeft === 1 ? '' : 's'})`, `Amp · 1 Focus Point (${focusLeft} left)`)}
                                 disabled={!ampOn && focusLeft === 0}
-                                aria-pressed={ampOn}
-                                onClick={() => {
+                                active={ampOn}
+                                onToggle={() => {
                                     const next = !ampOn
                                     setAmpOn(next)
                                     setSelected(defaultParts(request.name, buildComponents(next), nActions))
                                 }}
-                                sx={{ minHeight: 32 }}
                             />
-                            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
+                            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', my: 0.75 }}>
                                 {ampDef.summary} {tr(' O ponto é gasto ao rolar.', ' The point is spent when rolling.')}</Typography>
                             {ampOn && ampDef.meleeOption && (
-                                <Chip
-                                    size="small"
-                                    label={tr("Ataque corpo a corpo (d12)", 'Melee attack (d12)')}
-                                    color={melee ? 'primary' : 'default'}
-                                    variant={melee ? 'filled' : 'outlined'}
-                                    aria-pressed={melee}
-                                    onClick={() => setMelee(!melee)}
-                                    sx={{ mt: 0.5 }}
+                                <StrikeEffect kind="flurry"
+                                    title={tr("Ataque corpo a corpo (d12)", 'Melee attack (d12)')}
+                                    active={melee}
+                                    onToggle={() => setMelee(!melee)}
                                 />
                             )}
                             {ampOn && ampDef.notes(castRank, melee).map((n) => (
@@ -1862,10 +1727,12 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
                     {conserve && (
                         <Box>
                             <Typography variant="caption" color="text.secondary">Conservation of Energy</Typography>
-                            <ToggleButtonGroup exclusive size="small" value={mode} fullWidth onChange={(_, v: EnergyMode | null) => { if (v) setPicked(v) }}>
-                                <ToggleButton value="add" disabled={!energy.allowed.includes('add')} sx={{ textTransform: 'none' }}>{tr('Adicionar (fogo)', 'Add (fire)')}</ToggleButton>
-                                <ToggleButton value="remove" disabled={!energy.allowed.includes('remove')} sx={{ textTransform: 'none' }}>{tr('Remover (frio)', 'Remove (cold)')}</ToggleButton>
-                            </ToggleButtonGroup>
+                            <Box sx={{ display: 'grid', gap: 1, mt: .5, gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,205px),1fr))' }}>
+                                <StrikeEffect kind="fire" title={tr('Adicionar (fogo)', 'Add (fire)')} active={mode === 'add'}
+                                    disabled={!energy.allowed.includes('add')} onToggle={() => setPicked('add')} />
+                                <StrikeEffect kind="cold" title={tr('Remover (frio)', 'Remove (cold)')} active={mode === 'remove'}
+                                    disabled={!energy.allowed.includes('remove')} onToggle={() => setPicked('remove')} />
+                            </Box>
                             <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
                                 {energy.stored.last ? tr('A última foi a oposta: esta tem de ser a outra.', 'The last one was the opposite: this one has to be the other.') : tr('Neutro: a primeira escolha é livre.', 'Neutral: the first choice is free.')} {tr(' Rolar registra a escolha.', ' Rolling records the choice.')}</Typography>
                         </Box>
@@ -1924,13 +1791,10 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
                             {tr('Você não tem ações suficientes neste turno (faltam ', 'You don\'t have enough actions this turn (missing ')}{lackingSpell}{tr('). Dá para rolar mesmo assim.', '). You can roll anyway.')}</Alert>
                     )}
                     {studious && (
-                        <Chip
-                            label={tr("Magia estudiosa: entrar na Arcane Cascade como ação livre", 'Studious spell: enter Arcane Cascade as a free action')}
-                            color={studiousCascade ? 'primary' : 'default'}
-                            variant={studiousCascade ? 'filled' : 'outlined'}
-                            aria-pressed={studiousCascade}
-                            onClick={() => setStudiousCascade(!studiousCascade)}
-                            sx={{ minHeight: 32, height: 'auto', alignSelf: 'flex-start', '& .MuiChip-label': { whiteSpace: 'normal' } }}
+                        <StrikeEffect kind="force"
+                            title={tr("Magia estudiosa: entrar na Arcane Cascade como ação livre", 'Studious spell: enter Arcane Cascade as a free action')}
+                            active={studiousCascade}
+                            onToggle={() => setStudiousCascade(!studiousCascade)}
                         />
                     )}
                     {attackParts && <SituationalNotes mods={mods} />}
