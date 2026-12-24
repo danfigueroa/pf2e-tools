@@ -549,6 +549,23 @@ console.log('Revisão por raio e tipos por parcela OK')
     assert.deepEqual(r.ok && r.lines.map(l => l.id), ['r'])
     r = autoResolveSave(fireball(['r', 'c']), three, 'c1', new Map([['r', { die: 11, bonus: 10 }]]))
     assert.ok(!r.ok && r.waiting)
+    // Personagem a 0 PV: só na rolagem do monstro (`down`) a salvaguarda sai sozinha; sem PV a tirar, o dano mexe em Morrendo.
+    const fallen = (extra = {}) => new Map([['r', v('r', 'pc', { current: 0, defense: { ...defense, current: 0 }, ...extra })]])
+    const frost = { ...fireball(['r']), targeting: { ...fireball(['r']).targeting, save: 'fortitude' } }
+    const con = { combatant: { ...v('r', 'pc').combatant, saves: { fortitude: 10 } } }
+    const low = new Map([['r', { die: 5, bonus: 10 }]])
+    assert.ok(!autoResolveSave(frost, fallen(con), 'c1', low).ok)
+    r = autoResolveSave(frost, fallen(con), 'c1', low, true)
+    assert.deepEqual(r.ok && r.lines.map(l => [l.degree, l.final]), [['fail', 25]])
+    // Reflexos leva −4 de Inconsciente: sem a condição marcada, o grau sairia errado.
+    assert.ok(!autoResolveSave(fireball(['r']), fallen(), 'c1', low, true).ok)
+    assert.ok(autoResolveSave(fireball(['r']), fallen({ conditions: { dying: 1 } }), 'c1', low, true).ok)
+    // Morrendo (Player Core pg. 411): +1, ou +2 no crítico; quem cai agora soma Ferido; quem segue de pé, nada.
+    const { dyingFrom } = await import('../src/modules/initiative-tracker/monsterEffects.ts')
+    const at = (current, conditions = {}, temp = 0) => v('r', 'pc', { current, temp, conditions })
+    assert.deepEqual([dyingFrom(at(0, { dying: 1, wounded: 1 }), 5, false), dyingFrom(at(0, { dying: 1 }), 5, true), dyingFrom(at(0, { dying: 3 }), 5, true)], [2, 3, 4])
+    assert.deepEqual([dyingFrom(at(10, { wounded: 1 }), 10, false), dyingFrom(at(10), 10, true), dyingFrom(at(0), 5, false)], [2, 2, 1])
+    assert.deepEqual([dyingFrom(at(10), 9, true), dyingFrom(at(0, { dying: 1 }), 0, true), dyingFrom(at(0, { dying: 1 }, 8), 5, true), dyingFrom(v('g', 'npc', { current: 0 }), 5, true)], [null, null, null, null])
     const { chainReach } = await import('../src/modules/initiative-tracker/resolution.ts')
     assert.deepEqual([chainReach(['fail', 'critSuccess', 'fail']), chainReach(['fail', undefined, 'critFail']), chainReach([])], [2, 3, 0])
     console.log('Salvaguardas automáticas OK')
@@ -1034,6 +1051,10 @@ console.log('Revisão por raio e tipos por parcela OK')
     assert.equal(sanitizeVerdict(card.verdict).lines[0].save.d20, 5)
     assert.equal(sanitizeTableRoll(card).verdict.lines[0].save.d20, 5)
     assert.equal(sanitizeVerdict(card.verdict).dc, effect.save.dc, 'a CD da salvaguarda vai à mesa')
+
+    // Personagem a 0 PV: a mesa lê o dano, que sobe Morrendo.
+    const down = E.resolveEffect(effect, [{ ...bia, current: 0, defense: { ...bia.defense, current: 0 } }], () => 5)
+    assert.equal(down.cards[0].lines[0].damage, 2 * down.cards[0].damage.total)
 
     // Condições: não troca pior nem mais longa; prazo do turno certo.
     const fail = O.abilityOutcomes(wind, 'Cloud Giant').fail

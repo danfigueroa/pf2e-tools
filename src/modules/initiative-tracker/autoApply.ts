@@ -42,6 +42,21 @@ function critByType(roll: TableRoll): DamagePart[] | null {
     return parts.every((p) => (DAMAGE_TYPES as readonly string[]).includes(p.type) && p.type !== 'untyped') ? parts : null
 }
 
+/**
+ * Por que um personagem a 0 PV não se resolve sozinho, ou null. O dano nele mexe em Morrendo, que é do mestre: só quem oferece
+ * esse passo (`down`, a rolagem de monstro na Iniciativa) segue. CA e Reflexos levam −4 de Inconsciente (Player Core pg. 446):
+ * sem a condição marcada, o grau sairia errado.
+ */
+export function downReason(view: CombatantView, against: 'ac' | 'fortitude' | 'reflex' | 'will', down: boolean): string | null {
+    if (view.current > 0 || view.combatant.kind !== 'pc') return null
+    if (!down) return tr('alvo já caído', 'target already down')
+    if ((against === 'ac' || against === 'reflex') && !view.conditions.dying && !view.conditions.unconscious) {
+        return tr(`${view.combatant.name} está a 0 PV sem Morrendo nem Inconsciente marcado (−4 na CA e em Reflexos)`,
+            `${view.combatant.name} is at 0 HP without Dying or Unconscious marked (−4 to AC and Reflex)`)
+    }
+    return null
+}
+
 /** O grau do ataque contra a CA de agora, ou undefined se falta a CA ou um teste simples (ocultação) decide antes. */
 export function attackDegree(roll: Pick<TableRoll, 'check' | 'targeting'>, view: CombatantView): Degree | undefined {
     if (!roll.check || !(view.combatant.ac > 0) || FLAT_CHECK.some((c) => (view.conditions[c] ?? 0) > 0)) return undefined
@@ -49,7 +64,7 @@ export function attackDegree(roll: Pick<TableRoll, 'check' | 'targeting'>, view:
 }
 
 export function autoResolve(roll: TableRoll, views: ReadonlyMap<string, CombatantView>, combatId: string | null,
-    decisions: BlockDecisions = new Map()): AutoResult {
+    decisions: BlockDecisions = new Map(), down = false): AutoResult {
     const t = roll.targeting
     const damage = roll.damage
     if (!t || !damage || t.combatId !== combatId) return fail(tr('fora deste combate', 'outside this combat'))
@@ -71,8 +86,9 @@ export function autoResolve(roll: TableRoll, views: ReadonlyMap<string, Combatan
     const lines: Array<{ id: string; name: string; degree?: Degree; final: number }> = []
     const entries: DamageEntry[] = []
     for (const view of targets as CombatantView[]) {
-        // Personagem a 0 PV: o dano mexe em Morrendo, que é do mestre. Monstro caído: a rolagem vale, e não há PV a tirar.
-        if (view.current <= 0 && view.combatant.kind === 'pc') return fail(tr('alvo já caído', 'target already down'))
+        // Monstro caído: a rolagem vale, e não há PV a tirar.
+        const fallen = downReason(view, roll.check ? 'ac' : 'fortitude', down)
+        if (fallen) return fail(fallen)
         if (FLAT_CHECK.some((c) => (view.conditions[c] ?? 0) > 0)) return fail(tr('teste simples pendente', 'flat check pending'))
         let amount = damage.total
         let degree: Degree | undefined
@@ -89,7 +105,7 @@ export function autoResolve(roll: TableRoll, views: ReadonlyMap<string, Combatan
             if (mixed && !critical && degree === 'critSuccess' && amount !== 2 * damage.total) return fail(tr('crítico com vários tipos', 'critical with several types'))
             // Pode bloquear: a reação é do defensor (ou do mestre), nunca automática.
             if (degree === 'critSuccess') lasting = critPersistentFor(damage.crit?.persistent, view)
-            const canBlock = amount > 0 && !!view.shield?.canBlock && view.blockReaction !== 'none'
+            const canBlock = amount > 0 && view.current > 0 && !!view.shield?.canBlock && view.blockReaction !== 'none'
                 && (mixed ? mixed.some((p) => BLOCKABLE_TYPES.has(p.type)) : BLOCKABLE_TYPES.has(type!))
             if (canBlock) {
                 // Monstro: o mestre decide na revisão. Personagem: o dono da ficha decide (ou o mestre assume).
@@ -109,7 +125,7 @@ export function autoResolve(roll: TableRoll, views: ReadonlyMap<string, Combatan
         }
         const final = computeDamage({ ...hit(amount, degree === 'critSuccess'), outcome: 'none' }, view.defense).final
         lines.push({ id: view.combatant.id, name: view.combatant.name, degree, final })
-        if (final > 0 && view.current > 0) entries.push({ view, amount: final, ...(lasting.length ? { persistent: lasting } : {}) })
+        if (final > 0 && (view.current > 0 || view.combatant.kind === 'pc')) entries.push({ view, amount: final, ...(lasting.length ? { persistent: lasting } : {}) })
     }
     return { ok: true, entries, lines }
 }
@@ -155,7 +171,7 @@ export function saveDegree(view: CombatantView, key: 'fortitude' | 'reflex' | 'w
  * saltos, para no primeiro sucesso crítico, sem esperar nem ferir quem viria depois.
  */
 export function autoResolveSave(roll: TableRoll, views: ReadonlyMap<string, CombatantView>, combatId: string | null,
-    answers: ReadonlyMap<string, SaveAnswer>): SaveResult {
+    answers: ReadonlyMap<string, SaveAnswer>, down = false): SaveResult {
     const save = basicSave(roll)
     const t = roll.targeting
     if (!save || !t || !roll.damage) return fail(tr('salvaguarda não básica', 'not a basic save'))
@@ -168,7 +184,8 @@ export function autoResolveSave(roll: TableRoll, views: ReadonlyMap<string, Comb
     for (const id of t.ids) {
         const view = views.get(id)
         if (!view) return fail(tr('alvo fora do encontro', 'target not in the encounter'))
-        if (view.current <= 0 && view.combatant.kind === 'pc') return fail(tr('alvo já caído', 'target already down'))
+        const fallen = downReason(view, save.key, down)
+        if (fallen) return fail(fallen)
         const answer = answers.get(id)
         if (!answer) return { ok: false, waiting: true, reason: tr('aguardando salvaguarda', 'waiting for a save') }
         const rolled = degreeOfSuccess(answer.die, answer.die + answer.bonus, save.dc)
@@ -178,7 +195,7 @@ export function autoResolveSave(roll: TableRoll, views: ReadonlyMap<string, Comb
         if (adjusted.review) return fail(adjusted.review === 'features' ? tr('características de salvaguarda desconhecidas', 'unknown save features') : adjusted.review)
         const final = computeDamage({ amount: roll.damage.total, type: type ?? 'untyped', parts: mixed ?? undefined, outcome: adjusted.degree }, view.defense).final
         lines.push({ id: view.combatant.id, name: view.combatant.name, degree: adjusted.degree, final })
-        if (final > 0 && view.current > 0) entries.push({ view, amount: final })
+        if (final > 0 && (view.current > 0 || view.combatant.kind === 'pc')) entries.push({ view, amount: final })
         if (t.chain && adjusted.degree === 'critSuccess') break
     }
     return { ok: true, entries, lines }

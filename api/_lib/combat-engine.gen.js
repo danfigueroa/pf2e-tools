@@ -1579,11 +1579,22 @@ function critByType(roll) {
   const parts = share.flatMap((amount, i) => roll.damage.parts[i].persistent ? [] : [{ type: canonicalDamageType(types[i]) ?? "untyped", amount }]);
   return parts.every((p) => DAMAGE_TYPES.includes(p.type) && p.type !== "untyped") ? parts : null;
 }
+function downReason(view, against, down) {
+  if (view.current > 0 || view.combatant.kind !== "pc") return null;
+  if (!down) return tr("alvo j\xE1 ca\xEDdo", "target already down");
+  if ((against === "ac" || against === "reflex") && !view.conditions.dying && !view.conditions.unconscious) {
+    return tr(
+      `${view.combatant.name} est\xE1 a 0 PV sem Morrendo nem Inconsciente marcado (\u22124 na CA e em Reflexos)`,
+      `${view.combatant.name} is at 0 HP without Dying or Unconscious marked (\u22124 to AC and Reflex)`
+    );
+  }
+  return null;
+}
 function attackDegree(roll, view) {
   if (!roll.check || !(view.combatant.ac > 0) || FLAT_CHECK.some((c) => (view.conditions[c] ?? 0) > 0)) return void 0;
   return degreeOfSuccess(roll.check.d20, roll.check.total, armorClass(view, roll.targeting?.covers?.[0])) ?? void 0;
 }
-function autoResolve(roll, views, combatId, decisions = /* @__PURE__ */ new Map()) {
+function autoResolve(roll, views, combatId, decisions = /* @__PURE__ */ new Map(), down = false) {
   const t = roll.targeting;
   const damage = roll.damage;
   if (!t || !damage || t.combatId !== combatId) return fail(tr("fora deste combate", "outside this combat"));
@@ -1603,7 +1614,8 @@ function autoResolve(roll, views, combatId, decisions = /* @__PURE__ */ new Map(
   const lines = [];
   const entries = [];
   for (const view of targets) {
-    if (view.current <= 0 && view.combatant.kind === "pc") return fail(tr("alvo j\xE1 ca\xEDdo", "target already down"));
+    const fallen = downReason(view, roll.check ? "ac" : "fortitude", down);
+    if (fallen) return fail(fallen);
     if (FLAT_CHECK.some((c) => (view.conditions[c] ?? 0) > 0)) return fail(tr("teste simples pendente", "flat check pending"));
     let amount = damage.total;
     let degree;
@@ -1616,7 +1628,7 @@ function autoResolve(roll, views, combatId, decisions = /* @__PURE__ */ new Map(
       amount = strikeDamage(degree, damage.total, damage.crit?.total);
       if (mixed && !critical && degree === "critSuccess" && amount !== 2 * damage.total) return fail(tr("cr\xEDtico com v\xE1rios tipos", "critical with several types"));
       if (degree === "critSuccess") lasting = critPersistentFor(damage.crit?.persistent, view);
-      const canBlock = amount > 0 && !!view.shield?.canBlock && view.blockReaction !== "none" && (mixed ? mixed.some((p) => BLOCKABLE_TYPES.has(p.type)) : BLOCKABLE_TYPES.has(type));
+      const canBlock = amount > 0 && view.current > 0 && !!view.shield?.canBlock && view.blockReaction !== "none" && (mixed ? mixed.some((p) => BLOCKABLE_TYPES.has(p.type)) : BLOCKABLE_TYPES.has(type));
       if (canBlock) {
         if (view.combatant.kind !== "pc") return fail(tr("Bloqueio com Escudo poss\xEDvel", "Shield Block possible"));
         const decision = decisions.get(view.combatant.id);
@@ -1634,7 +1646,7 @@ function autoResolve(roll, views, combatId, decisions = /* @__PURE__ */ new Map(
     }
     const final = computeDamage({ ...hit(amount, degree === "critSuccess"), outcome: "none" }, view.defense).final;
     lines.push({ id: view.combatant.id, name: view.combatant.name, degree, final });
-    if (final > 0 && view.current > 0) entries.push({ view, amount: final, ...lasting.length ? { persistent: lasting } : {} });
+    if (final > 0 && (view.current > 0 || view.combatant.kind === "pc")) entries.push({ view, amount: final, ...lasting.length ? { persistent: lasting } : {} });
   }
   return { ok: true, entries, lines };
 }
@@ -1661,7 +1673,7 @@ function saveDegree(view, key, dc, d20, incap) {
   );
   return adjusted.review ? null : adjusted.degree;
 }
-function autoResolveSave(roll, views, combatId, answers) {
+function autoResolveSave(roll, views, combatId, answers, down = false) {
   const save = basicSave(roll);
   const t = roll.targeting;
   if (!save || !t || !roll.damage) return fail(tr("salvaguarda n\xE3o b\xE1sica", "not a basic save"));
@@ -1674,7 +1686,8 @@ function autoResolveSave(roll, views, combatId, answers) {
   for (const id of t.ids) {
     const view = views.get(id);
     if (!view) return fail(tr("alvo fora do encontro", "target not in the encounter"));
-    if (view.current <= 0 && view.combatant.kind === "pc") return fail(tr("alvo j\xE1 ca\xEDdo", "target already down"));
+    const fallen = downReason(view, save.key, down);
+    if (fallen) return fail(fallen);
     const answer = answers.get(id);
     if (!answer) return { ok: false, waiting: true, reason: tr("aguardando salvaguarda", "waiting for a save") };
     const rolled2 = degreeOfSuccess(answer.die, answer.die + answer.bonus, save.dc);
@@ -1684,7 +1697,7 @@ function autoResolveSave(roll, views, combatId, answers) {
     if (adjusted.review) return fail(adjusted.review === "features" ? tr("caracter\xEDsticas de salvaguarda desconhecidas", "unknown save features") : adjusted.review);
     const final = computeDamage({ amount: roll.damage.total, type: type ?? "untyped", parts: mixed ?? void 0, outcome: adjusted.degree }, view.defense).final;
     lines.push({ id: view.combatant.id, name: view.combatant.name, degree: adjusted.degree, final });
-    if (final > 0 && view.current > 0) entries.push({ view, amount: final });
+    if (final > 0 && (view.current > 0 || view.combatant.kind === "pc")) entries.push({ view, amount: final });
     if (t.chain && adjusted.degree === "critSuccess") break;
   }
   return { ok: true, entries, lines };

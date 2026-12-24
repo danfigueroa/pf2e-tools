@@ -1,7 +1,7 @@
 // O que uma rolagem de monstro deixa em cada alvo além do dano básico: dano por grau, persistente e condições com prazo.
 // Só conta; quem grava e publica é a Iniciativa.
 import type { RolledPart, TableRoll } from '../../dice/tableRoll'
-import { attackDegree, defenseBonus, npcSaveBonus, saveDegree } from './autoApply'
+import { attackDegree, defenseBonus, downReason, npcSaveBonus, saveDegree } from './autoApply'
 import { computeDamage } from './damage'
 import type { DamageEntry } from './damagePlan'
 import { damageTypeLabel, isImmune, type DamagePart } from './defenses'
@@ -121,6 +121,17 @@ export function drainedLoss(view: CombatantView, outcome: Outcome): number {
     return Math.min(view.current, Math.max(1, view.combatant.level) * Math.max(0, next - (view.conditions.drained ?? 0)))
 }
 
+/**
+ * Morrendo do personagem que este dano derruba ou atinge já caído, ou null (Player Core pg. 410–411): quem cai fica com 1, ou 2 no
+ * crítico do atacante ou na própria falha crítica, mais Ferido; quem já está Morrendo sobe 1 ou 2, sem Ferido. É sugestão: quem
+ * marca é o mestre (dano não letal não dá Morrendo).
+ */
+export function dyingFrom(view: CombatantView, damage: number, critical: boolean): number | null {
+    if (view.combatant.kind !== 'pc' || damage <= 0 || view.current + view.temp > damage) return null
+    const { dying = 0, wounded = 0 } = view.conditions
+    return Math.min(4, (critical ? 2 : 1) + (dying || wounded))
+}
+
 /** Drink Blood neste alvo: já Drenado, sobe 1 e não cura quem bebeu. Os PV do monstro nunca vão no texto, que é público. */
 export function feedOn(effect: MonsterEffect, view: CombatantView | undefined): MonsterEffect {
     if (!effect.feed || !view) return effect
@@ -161,12 +172,11 @@ export function resolveEffect(effect: MonsterEffect, views: readonly CombatantVi
         const key = hurt ? hurt.parts.map(p => `${p.formula} ${p.type}`).join('+') : ''
         if (hurt && !rolled.has(key)) rolled.set(key, rollPieces(hurt.parts))
         const damage = hurt && rolled.get(key)
-        // Personagem a 0 PV: o dano mexe em Morrendo, que é do mestre.
-        if (!damage || view.current <= 0 && combatant.kind === 'pc') { plain.push(line); continue }
+        if (!damage || downReason(view, save && !check ? save.key : effect.attack !== undefined ? 'ac' : 'fortitude', true)) { plain.push(line); continue }
         const final = computeDamage({ amount: damage.total, type: damage.types[0], parts: damage.amounts, outcome: TIMES[hurt.times] }, view.defense).final
         line.damage = final
         const lasting = critPersistentFor(outcome.persistent, view)
-        if (final > 0 && view.current > 0) entries.push({ view, amount: final, ...(lasting.length ? { persistent: lasting } : {}) })
+        if (final > 0 && (view.current > 0 || combatant.kind === 'pc')) entries.push({ view, amount: final, ...(lasting.length ? { persistent: lasting } : {}) })
         const card = cards.get(key) ?? { lines: [], damage }
         card.lines.push(line)
         cards.set(key, card)

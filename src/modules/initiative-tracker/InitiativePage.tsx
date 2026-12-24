@@ -1,7 +1,7 @@
 import { damageUndo } from './damageUndo'
 import { attackDegree, autoResolve, autoResolveSave, basicSave, npcSaveBonus, saveDegree, type AutoResult, type SaveAnswer } from './autoApply'
 import type { Degree } from './resolution'
-import { drainedLoss, effectLabels, feedOn, loosePersistent, outcomeOf, planConditions, resolveEffect, settleAfter, settleOutcomes } from './monsterEffects'
+import { drainedLoss, dyingFrom, effectLabels, feedOn, loosePersistent, outcomeOf, planConditions, resolveEffect, settleAfter, settleOutcomes } from './monsterEffects'
 import type { Outcome } from './monsterOutcomes'
 import { critPersistentFor, mergePersistent } from './persistentDamage'
 import { tickTimers } from './timers'
@@ -602,8 +602,9 @@ const GmInitiative = () => {
     // O mestre rola e a mesa vê na hora: o d20, o grau contra a CA e, só no acerto, o dano. O dano sem decisão pendente cai
     // sozinho, como o dos jogadores; o resto espera a resposta do jogador ou abre a revisão.
     const closeMonster = useCallback((id: string) => setMonsterOpen(prev => prev.filter(p => p.id !== id)), [])
-    const reviewMonster = (p: DamageProposal) => {
-        setMonsterOpen(prev => prev.some(o => o.id === p.id) ? prev : [...prev, p])
+    const reviewMonster = (rolled: DamageProposal, why = rolled.why) => {
+        const p = why ? { ...rolled, why } : rolled
+        setMonsterOpen(prev => prev.some(o => o.id === p.id) ? prev.map(o => o.id === p.id ? p : o) : [...prev, p])
         setSelected(new Set(p.targeting!.ids))
         setProposal(p)
         setDialog('damage')
@@ -670,14 +671,30 @@ const GmInitiative = () => {
         if (extras.length) setLastDamage(prev => damaged && prev?.turn === turn ? { ...prev, extras } : { turn, entries: [], extras, before: sameTurn(prev) })
         return extras.length
     }
+    /**
+     * O Morrendo que o dano pede, calculado ANTES de ele cair. Vai no mesmo aviso do resultado: um aviso à parte seria
+     * trocado por este antes de ser lido.
+     */
+    const dyingFor = (attack: boolean, lines: ReadonlyArray<{ id: string; degree?: Degree; final: number }>) => lines.flatMap(l => {
+        const view = autoCtx.current.viewsById.get(l.id)
+        const value = view ? dyingFrom(view, l.final, l.degree === (attack ? 'critSuccess' : 'critFail')) : null
+        return view && value ? [{ id: l.id, name: view.combatant.name, value }] : []
+    })
+    const dyingToast = (text: string, list: ReturnType<typeof dyingFor>) => !list.length ? { text } : {
+        text: `${text} · ${list.map(d => tr(`${d.name} a 0 PV`, `${d.name} at 0 HP`)).join(', ')}`,
+        label: list.length === 1 ? tr(`Aplicar Morrendo ${list[0].value}`, `Apply Dying ${list[0].value}`)
+            : tr(`Aplicar Morrendo (${list.map(d => `${d.name} ${d.value}`).join(', ')})`, `Apply Dying (${list.map(d => `${d.name} ${d.value}`).join(', ')})`),
+        action: () => { for (const d of list) autoCtx.current.viewsById.get(d.id)?.setCondition('dying', d.value) },
+    }
     const applyMonster = async (p: DamageProposal, resolved: Extract<AutoResult, { ok: true }>, announce: boolean) => {
+        const dying = dyingFor(!!p.check, resolved.lines)
         const outcome = await applyTransactional(withLasting(p, resolved.entries, resolved.lines), p.id)
         if (outcome === 'conflict') { reviewMonster(p); return }
         closeMonster(p.id)
         if (outcome === 'duplicate') return
         if (announce) void postRoll(monsterResultRoll(p, linesOf(p, resolved.lines)))
         await applyExtras(p.source, resolved.lines.map(l => ({ id: l.id, outcome: outcomeOf(p.after, !!p.check, l.degree) })), outcome !== 'empty' && resolved.entries.length > 0)
-        setToast({ text: [`${p.by} · ${p.title}: ${summarize(resolved.lines)}`, p.sub].filter(Boolean).join(' · ') })
+        setToast(dyingToast([`${p.by} · ${p.title}: ${summarize(resolved.lines)}`, p.sub].filter(Boolean).join(' · '), dying))
     }
     const monsterRef = useRef({ applyMonster, reviewMonster })
     monsterRef.current = { applyMonster, reviewMonster }
@@ -698,6 +715,7 @@ const GmInitiative = () => {
             return degree
         }
         const save = basicSave(asRoll(p))
+        let why = autoOn ? undefined : tr('"Resolver sozinho" está desligado', '"Resolve automatically" is off')
         // Todos os bônus conhecidos: o app rola a salvaguarda de cada um, aplica e a mesa lê quem passou e quem falhou.
         if (save && autoOn) {
             const answers = new Map(ids.flatMap((id): Array<[string, SaveAnswer]> => {
@@ -705,7 +723,8 @@ const GmInitiative = () => {
                 const bonus = target ? npcSaveBonus(target, save.key) : null
                 return bonus === null ? [] : [[id, { die: d20(), bonus }]]
             }))
-            const resolved = autoResolveSave(asRoll(p), viewsById, state.combatId ?? null, answers)
+            const resolved = autoResolveSave(asRoll(p), viewsById, state.combatId ?? null, answers, true)
+            if (!resolved.ok && !('waiting' in resolved)) why = resolved.reason
             if (resolved.ok) {
                 publish(linesOf(p, resolved.lines, answers))
                 await applyMonster(p, resolved, false)
@@ -725,14 +744,14 @@ const GmInitiative = () => {
                 const bonus = npcSaveBonus(target, save.key)
                 if (bonus !== null) npc.set(id, { die: d20(), bonus })
             }
-            if (!autoOn || asked < pcs.length || npc.size + pcs.length < ids.length) { reviewMonster(p); return degree }
+            if (!autoOn || asked < pcs.length || npc.size + pcs.length < ids.length) { reviewMonster(p, why); return degree }
             setMonsterOpen(prev => [...prev, p])
             pendingSaves.current.set(p.id, { roll: asRoll(p), monster: p, npc, until: Date.now() + 600_000 })
             setWaitingSaves(pendingSaves.current.size + pendingBlocks.current.size)
             checkSaves()
             return degree
         }
-        const resolved = autoOn ? autoResolve(asRoll(p), viewsById, state.combatId ?? null) : null
+        const resolved = autoOn ? autoResolve(asRoll(p), viewsById, state.combatId ?? null, undefined, true) : null
         publish(resolved?.ok ? linesOf(p, resolved.lines) : ids.map(id => ({ name: nameOf(id), degree })))
         if (resolved?.ok) { await applyMonster(p, resolved, false); return degree }
         const blocker = resolved?.block && viewsById.get(resolved.block.id)?.combatant
@@ -744,7 +763,7 @@ const GmInitiative = () => {
             setToast({ text: tr(`${blocker.name} decide na ficha se bloqueia com o escudo.`, `${blocker.name} decides on their sheet whether to Shield Block.`) })
             return degree
         }
-        reviewMonster(p)
+        reviewMonster(p, resolved && !resolved.ok ? resolved.reason : why)
         return degree
     }
 
@@ -770,6 +789,8 @@ const GmInitiative = () => {
         const fed = effect.feed?.heal && (lines[0]?.degree === 'success' || lines[0]?.degree === 'critSuccess') ? effect.feed.heal : 0
         if (fed) outcomes.push({ id: source, outcome: { heal: fed, conditions: [] } })
         const apply = async (again = true) => {
+            const dying = dyingFor(effect.attack !== undefined, entries.map(e => ({ id: e.view.combatant.id, final: e.amount,
+                degree: outcomes.find(o => o.id === e.view.combatant.id)?.degree })))
             const outcome = entries.length ? await applyTransactional(entries.map(e => ({ ...e, view: autoCtx.current.viewsById.get(e.view.combatant.id) ?? e.view })), posts[0].id) : 'empty'
             if (outcome === 'conflict') {
                 // Os PV mudaram em outro aparelho: a página já releu, e nada foi gravado.
@@ -777,7 +798,9 @@ const GmInitiative = () => {
                     ...(again ? { label: tr('Aplicar', 'Apply'), action: () => void applyEffectRef.current?.() } : {}) })
                 return
             }
-            if (outcome !== 'duplicate') await applyExtras(source, outcomes, entries.length > 0 && outcome !== 'empty')
+            if (outcome === 'duplicate') return
+            await applyExtras(source, outcomes, entries.length > 0 && outcome !== 'empty')
+            if (dying.length) setToast(dyingToast(text, dying))
         }
         applyEffectRef.current = apply
         const text = [`${by} · ${effect.name}`, lines.map(l => !effect.save && !check ? [l.name, ...(l.effects ?? [])].join(' ') : [
@@ -845,7 +868,7 @@ const GmInitiative = () => {
                 }
                 if (rerolls > (pending.rerolls ?? 0)) { pending.rerolls = rerolls; pending.rerolledAt = Date.now() }
                 await new Promise((r) => setTimeout(r, 0))
-                const resolved = autoResolveSave(pending.roll, autoCtx.current.viewsById, current.combatId ?? null, answers)
+                const resolved = autoResolveSave(pending.roll, autoCtx.current.viewsById, current.combatId ?? null, answers, !!pending.monster)
                 if (!resolved.ok && 'waiting' in resolved) continue
                 // Quem respondeu ainda pode rerrolar (fortuna): o dano espera um pouco depois da última resposta.
                 if (rerollable) {
@@ -856,7 +879,7 @@ const GmInitiative = () => {
                 pendingSaves.current.delete(id)
                 if (pending.monster) {
                     if (resolved.ok) await monsterRef.current.applyMonster(pending.monster, resolved, true)
-                    else monsterRef.current.reviewMonster(pending.monster)
+                    else monsterRef.current.reviewMonster(pending.monster, resolved.reason)
                 } else if (resolved.ok) await autoApplyResolved(pending.roll, resolved)
             }
             for (const [id, pending] of [...pendingBlocks.current]) {
@@ -866,12 +889,12 @@ const GmInitiative = () => {
                 const decisions = new Map((answers ?? []).filter(b => b.answer).map(b => [b.target_id, b.answer!]))
                 if (!decisions.size) continue
                 await new Promise((r) => setTimeout(r, 0))
-                const resolved = autoResolve(pending.roll, autoCtx.current.viewsById, current.combatId ?? null, decisions)
+                const resolved = autoResolve(pending.roll, autoCtx.current.viewsById, current.combatId ?? null, decisions, !!pending.monster)
                 if (!resolved.ok && resolved.block) continue
                 pendingBlocks.current.delete(id)
                 if (pending.monster) {
                     if (resolved.ok) await monsterRef.current.applyMonster(pending.monster, resolved, true)
-                    else monsterRef.current.reviewMonster(pending.monster)
+                    else monsterRef.current.reviewMonster(pending.monster, resolved.reason)
                 } else if (resolved.ok) await autoApplyResolved(pending.roll, resolved)
             }
             setWaitingSaves(pendingSaves.current.size + pendingBlocks.current.size)
@@ -1311,12 +1334,14 @@ const GmInitiative = () => {
                         // O mestre pode ter virado um erro em acerto: com dano e sem o grau, vale o acerto comum.
                         const lines = (summary ?? []).map(l => ({ id: l.id, name: viewsById.get(l.id)?.combatant.name ?? '?', final: l.damage,
                             degree: l.degree ?? (attack.check && l.damage > 0 ? 'success' as const : undefined) }))
-                        void applyTransactional(withLasting(attack, entries, lines), attack.id).then(outcome => {
+                        const dying = dyingFor(!!attack.check, lines)
+                        void applyTransactional(withLasting(attack, entries, lines), attack.id).then(async outcome => {
                             if (outcome === 'conflict') return
                             closeMonster(attack.id)
                             if (outcome === 'duplicate') return
                             void postRoll(monsterResultRoll(attack, linesOf(attack, lines)))
-                            void applyExtras(attack.source, lines.map(l => ({ id: l.id, outcome: outcomeOf(attack.after, !!attack.check, l.degree) })), outcome !== 'empty' && entries.length > 0)
+                            await applyExtras(attack.source, lines.map(l => ({ id: l.id, outcome: outcomeOf(attack.after, !!attack.check, l.degree) })), outcome !== 'empty' && entries.length > 0)
+                            if (dying.length) setToast(dyingToast(`${attack.by} · ${attack.title}`, dying))
                         })
                         return
                     }

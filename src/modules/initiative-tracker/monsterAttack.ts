@@ -13,7 +13,8 @@ import { HP_COLOR } from '../../theme'
 import { defenseName, type Defense, type Verdict, type VerdictLine } from '../../dice/verdict'
 import { doublePersistent, type AbilityStrike, type Outcome, type Outcomes } from './monsterOutcomes'
 
-export type DamageProposal = Pick<TableRoll, 'id' | 'by' | 'title' | 'sub' | 'damage' | 'check' | 'targeting' | 'note' | 'twiceFrom'>
+/** `why`: por que a rolagem parou na revisão do mestre. */
+export type DamageProposal = { why?: string } & Pick<TableRoll, 'id' | 'by' | 'title' | 'sub' | 'damage' | 'check' | 'targeting' | 'note' | 'twiceFrom'>
     & { damageType?: DamageType; /** Combatente de quem partiu: marca o prazo das condições. */ source?: string; after?: MonsterAfter }
 
 /** O que a rolagem deixa além do dano: no acerto e no crítico do ataque, ou por grau da salvaguarda. */
