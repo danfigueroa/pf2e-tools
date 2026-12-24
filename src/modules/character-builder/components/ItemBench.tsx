@@ -1,3 +1,4 @@
+import { Backpack, Diamond, FitnessCenter, MilitaryTech, Tune } from '@mui/icons-material';
 import { ItemPortrait } from '../../../components/item-portraits/ItemPortrait';
 import { useState, type ReactNode } from 'react';
 import { Box, Button, ButtonBase, Collapse, IconButton, Menu, MenuItem, TextField } from '@mui/material';
@@ -11,7 +12,7 @@ import { relicRuneCapacity } from '../../../pathbuilder/playerRelic';
 import { RELICS } from '../../character-viewer/relics';
 import { PlayerRelicEditor } from './PlayerRelicEditor';
 import { useTraitLabels } from '../../character-viewer/components/useTraitLabels';
-import { ActionGlyph, BandHead, ContentBadge, Label } from './ui';
+import { Folio, FolioSelect, ActionGlyph, BandHead, ContentBadge, Label } from './ui';
 import { RelicPanel } from './RelicPanel';
 import { relicRuneLabel, type RelicView } from './relicView';
 import { signed, tint } from './uiTokens';
@@ -93,6 +94,7 @@ export function ItemBench({ item, compiled, index, materials, mesaRules, contain
   const potency = runes.potency ?? 0;
   const property = runes.property ?? [];
   const savedMaterial = inv.material ? index.get(inv.material.id) : undefined;
+  const container = containers.find(c => c.key === inv.container);
   const material = materialChoice(materials, savedMaterial);
   const slots = kind === 'shield' ? 0 : propertyRuneSlots(potency, inv.material?.id, index);
   const { gifts, activeEtched, activeGifts, used: usedSlots } = relicRuneCapacity(inv.relic, level, kind === 'weapon' || kind === 'armor' ? kind : undefined, slots, property);
@@ -245,39 +247,37 @@ export function ItemBench({ item, compiled, index, materials, mesaRules, contain
         )}
 
         {(kind === 'weapon' || kind === 'armor' || kind === 'shield') && (
-          <Box sx={{ display: 'grid', gridTemplateColumns: kind === 'weapon' ? 'repeat(auto-fit, minmax(150px, 1fr))' : '1fr', gap: 1 }}>
-            <TextField select size="small" label={tr('Material', 'Material')} value={material.value} disabled={!canEdit}
+          <Box sx={{ display: 'grid', gridTemplateColumns: kind === 'weapon' ? 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))' : '1fr', gap: 1 }}>
+            <FolioSelect icon={<Diamond />} compact label={tr('Material', 'Material')} value={material.value}
+              selectedName={savedMaterial && itemName(savedMaterial.name, savedMaterial.homebrew)} disabled={!canEdit}
               onChange={(e) => patch({ material: e.target.value ? { id: e.target.value, grade: inv.material?.grade ?? 'standard' } : undefined })}
               helperText={inv.material ? tr('custo do material não somado', 'material cost not added') : undefined}>
               <MenuItem value="">{tr('Nenhum', 'None')}</MenuItem>
               {material.options.map((m) => <MenuItem key={m.id} value={m.id} sx={{ gap: 1 }}><ItemPortrait name={m.name} id={m.aon?.id} size={24} />{itemName(m.name, m.homebrew)}</MenuItem>)}
-            </TextField>
+            </FolioSelect>
             {inv.material && (
-              <TextField select size="small" label={tr('Grau', 'Grade')} value={inv.material.grade ?? 'standard'} disabled={!canEdit}
+              <FolioSelect icon={<MilitaryTech />} compact label={tr('Grau', 'Grade')} value={inv.material.grade ?? 'standard'} disabled={!canEdit}
                 onChange={(e) => patch({ material: { id: inv.material!.id, grade: e.target.value as 'low' | 'standard' | 'high' } })}>
                 <MenuItem value="low">{tr('Baixo', 'Low')}</MenuItem>
                 <MenuItem value="standard">{tr('Padrão', 'Standard')}</MenuItem>
                 <MenuItem value="high">{tr('Alto', 'High')}</MenuItem>
-              </TextField>
+              </FolioSelect>
             )}
             {kind === 'weapon' && (
-              <ButtonBase onClick={() => setTune((v) => !v)} aria-expanded={tune} data-view="" sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1.5, minHeight: 40, border: `1px solid ${rule}`, borderRadius: '6px', justifyContent: 'flex-start', textAlign: 'left' }}>
-                <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-                  <Label>{tr('Ajustes do golpe', 'Strike tweaks')}</Label>
-                  <Box component="span" sx={{ fontSize: 14 }}>{inv.weapon?.attackAttribute || inv.weapon?.overrides ? tr('Personalizado', 'Custom') : tr('Padrão', 'Default')}</Box>
-                </Box>
-                <StrokeIcon d={ICON_PATH.chevron} size={16} sx={{ transform: tune ? 'rotate(90deg)' : 'none', color: ink.secondary }} />
-              </ButtonBase>
+              <Folio compact icon={<Tune />} onClick={() => setTune((v) => !v)} expanded={tune}
+                label={tr('Ajustes do golpe', 'Strike tweaks')}
+                name={inv.weapon?.attackAttribute || inv.weapon?.overrides ? tr('Personalizado', 'Custom') : tr('Padrão', 'Default')}
+                trailing={<StrokeIcon d={ICON_PATH.chevron} size={16} sx={{ transform: tune ? 'rotate(90deg)' : 'none', color: ink.secondary }} />} />
             )}
           </Box>
         )}
         {kind === 'weapon' && (
           <Collapse in={tune} unmountOnExit>
-            <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 1 }}>
-              <TextField select size="small" label={tr('Atributo do ataque', 'Attack attribute')} value={inv.weapon?.attackAttribute ?? ''} disabled={!canEdit}
+            <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 210px), 1fr))', gap: 1 }}>
+              <FolioSelect icon={<FitnessCenter />} compact label={tr('Atributo do ataque', 'Attack attribute')} value={inv.weapon?.attackAttribute ?? ''} disabled={!canEdit}
                 onChange={(e) => patch({ weapon: { ...inv.weapon, attackAttribute: (e.target.value || undefined) as AttributeKey | undefined } })}>
                 {ATTR.map((o) => <MenuItem key={o.value} value={o.value}>{o.label}</MenuItem>)}
-              </TextField>
+              </FolioSelect>
               <OverrideField label={tr('Ataque à mão', 'Attack by hand')} value={inv.weapon?.overrides?.attack} disabled={!canEdit}
                 onChange={(v) => patch({ weapon: { ...inv.weapon, overrides: { ...inv.weapon?.overrides, attack: v } } })} />
               <OverrideField label={tr('Bônus de dano à mão', 'Damage bonus by hand')} value={inv.weapon?.overrides?.damage} disabled={!canEdit}
@@ -324,17 +324,18 @@ export function ItemBench({ item, compiled, index, materials, mesaRules, contain
           </Box>
         )}
 
-        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 1, alignItems: 'center' }}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 210px), 1fr))', gap: 1, alignItems: 'center' }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <Label sx={{ flex: 1 }}>{tr('Quantidade', 'Quantity')}</Label>
             <Stepper label={tr('Quantidade', 'Quantity')} value={inv.qty} min={0} disabled={!canEdit} onChange={(n) => patch({ qty: n })} />
           </Box>
           {containers.length > 0 && !inUse(kind, inv) && (
-            <TextField select size="small" label={tr('Guardar em', 'Store in')} value={inv.container ?? ''} disabled={!canEdit}
+            <FolioSelect icon={<Backpack />} compact label={tr('Guardar em', 'Store in')} value={inv.container ?? ''}
+              selectedName={container && itemDisplayName(container)} disabled={!canEdit}
               onChange={(e) => patch({ container: e.target.value || undefined })}>
               <MenuItem value="">{tr('Carregado (solto)', 'Carried (loose)')}</MenuItem>
               {containers.filter((c) => c.key !== item.key).map((c) => <MenuItem key={c.key} value={c.key} sx={{ gap: 1 }}><ItemPortrait name={c.entry?.name ?? c.name} size={24} />{itemDisplayName(c)}</MenuItem>)}
-            </TextField>
+            </FolioSelect>
           )}
         </Box>
 

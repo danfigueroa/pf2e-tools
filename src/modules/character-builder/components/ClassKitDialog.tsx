@@ -1,6 +1,8 @@
+import { FolioSelect } from './ui';
+import { Backpack } from '@mui/icons-material';
 import { ItemPortrait } from '../../../components/item-portraits/ItemPortrait';
 import { useState } from 'react';
-import { Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, Link, MenuItem, Radio, Stack, TextField } from '@mui/material';
+import { Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, Link, MenuItem, Radio, Stack } from '@mui/material';
 import { tr } from '../../../i18n';
 import type { RuleEntry } from '../rules/types';
 import type { MesaRules } from '../types';
@@ -46,10 +48,10 @@ export function ClassKitDialog({ lookup, className, deityWeapons = [], rules, re
       <DialogTitle id="kit-title">{tr('Kits de classe', 'Class kits')}</DialogTitle>
       <DialogContent dividers>
         {kit ? <Stack spacing={1.5}>
-          <TextField select size="small" label={tr('Kit publicado', 'Published kit')} value={selected}
+          <FolioSelect icon={<Backpack />} label={tr('Kit publicado', 'Published kit')} value={selected}
             onChange={(e) => { setSelected(e.target.value); setQuantities({}); setPicked([]); }}>
             {kits.map((k) => <MenuItem key={k.id} value={k.id}>{lookup(k.id)?.name}</MenuItem>)}
-          </TextField>
+          </FolioSelect>
           <Box><Link href={'https://2e.aonprd.com' + lookup(kit.id)?.aon?.url} target="_blank" rel="noopener noreferrer">
             {lookup(kit.id)?.source?.id === 'source:source-216' ? 'Player Core' : 'Player Core 2'} · {page}
           </Link> · {tr('Preço publicado', 'Published price')} {formatGp(kit.price)}</Box>
