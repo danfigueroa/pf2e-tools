@@ -55,9 +55,12 @@ const UNIT_ROUNDS = { round: 1 }
  * que dizer que não cabem — o GM avança esses à mão.
  */
 export function parseStage(raw) {
-  const text = clean(raw)
+  // O índice às vezes cola o estágio seguinte no fim deste (Achaekek's Kiss): somaria o dano dos dois.
+  const text = clean(raw).replace(/\)\s+Stage \d+\s.*$/, ')')
 
-  const durationMatch = /\((\d+)\s*(round|minute|hour|day|week|month|year)s?\)\s*$/i.exec(text)
+  // Depois da duração só vem regra à parte ("If the victim fails … paralyzed", no Curare): não é condição do estágio.
+  const durationMatch = /\((\d+)\s*(round|minute|hour|day|week|month|year)s?\)/i.exec(text)
+  const effect = durationMatch ? text.slice(0, durationMatch.index) : text
   const unit = durationMatch ? durationMatch[2].toLowerCase() : null
   const amount = durationMatch ? parseInt(durationMatch[1], 10) : null
 
@@ -67,7 +70,7 @@ export function parseStage(raw) {
     // `\b` não fecha em "off-guard"/"flat-footed" por causa do hífen, então a
     // borda direita é "não-letra".
     const re = new RegExp(`\\b${word}(?![a-z])\\s*(\\d+)?`, 'i')
-    const m = re.exec(text)
+    const m = re.exec(effect)
     if (!m || seen.has(id)) continue
     seen.add(id)
     conditions.push(m[1] ? { id, value: parseInt(m[1], 10) } : { id })
@@ -101,6 +104,17 @@ export function parseSavingThrow(raw) {
   }
 }
 
+/** "As stage 1" (Black Smear) repete o estágio citado; com ressalva ("as stage 1 but the DC is 10"), só as condições dele. */
+function repeatStage(done, stage) {
+  const m = /^as stage (\d+)\b\s*(.*)$/i.exec(stage.text)
+  const from = m && done[parseInt(m[1], 10) - 1]
+  if (!from) return [...done, stage]
+  const rest = m[2].replace(/^\([^)]*\)/, '').replace(/^\.$/, '')
+  if (!rest) return [...done, stage.durationRaw ? { ...stage, text: from.text, conditions: from.conditions } : from]
+  const own = stage.conditions.map((c) => c.id)
+  return [...done, { ...stage, conditions: [...from.conditions.filter((c) => !own.includes(c.id)), ...stage.conditions] }]
+}
+
 /** Entradas pré-Remaster apontam para a versão nova por `remaster_id`. */
 const isLegacy = (s) =>
   (Array.isArray(s?.remaster_id) && s.remaster_id.length > 0)
@@ -129,7 +143,7 @@ export function normalizeAffliction(hit) {
     traits,
     onsetRaw: s.onset_raw ? clean(s.onset_raw) : null,
     maxDurationRaw: s.duration_raw ? clean(s.duration_raw) : null,
-    stages: s.stage.map(parseStage),
+    stages: s.stage.map(parseStage).reduce(repeatStage, []),
     source: s.primary_source || null,
     url: url.startsWith('http') ? url : AON_BASE + url,
   }
