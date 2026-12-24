@@ -1,5 +1,15 @@
 # Histórico
 
+## Combate · Veneno na arma com salvaguarda
+
+- `b9b8e8b5`: o Golpe envenenado que acerta rola a salvaguarda do alvo contra a CD do veneno e aplica dano, condições e aflição do estágio
+  na mesma transação, com um só desfazer. Antes o veneno era só texto na rolagem. A lâmina se limpa no acerto e no erro crítico.
+- `5f519bf8`: migration já aplicada; a aplicação transacional aceita `afflictions` no monstro e no personagem.
+- `32399b26`: leitura dos estágios corrigida (Achaekek's Kiss, Lethargy Poison, Curare, Black Smear).
+- `25458ae2`: duas rolagens simultâneas podiam se travar no banco (deadlock), e o dano de uma ficava sem aplicar. O servidor agora repete.
+- Conferido com contas reais, com desfazer; o cartão foi visto em 320 px com rolagem simulada.
+- Limites: veneno com tempo de início e ataque em "Conferir" seguem com o mestre; veneno de Golpe de monstro não mudou.
+
 ## Ficha Virtual · Imagem da relíquia nos ataques
 
 - `4020aa79`: Combate, diálogo de rolagem e Inventário buscavam a imagem pelo nome técnico, e a Solar Bloodthirsty aparecia como um
