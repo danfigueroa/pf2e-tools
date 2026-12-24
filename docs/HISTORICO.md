@@ -1,5 +1,14 @@
 # Histórico
 
+## Combate · Venenos e doenças de monstro
+
+- `c1cf35cb`: o Golpe com "plus <veneno>" rola a salvaguarda do alvo no acerto e aplica dano, condições e aflição do estágio, com
+  desfazer; a habilidade sozinha (enxame, nuvem) faz o mesmo pelo diálogo, em vários alvos. Vale também para doenças e maldições com estágios.
+- `a9b119a2`: o botão de desfazer sumia quando o alvo ficava Drenado, porque o PV máximo mudava.
+- Leitura conferida em 400 fichas da AON (387 habilidades com estágios). Fluxo visto no navegador com a Giant Viper, sem gravar na mesa; a
+  gravação na ficha e o desfazer, com contas reais.
+- Limites: ficha que não diz a salvaguarda pede a escolha do mestre; tempo de início tem "Aplicar já" no aviso, sem lembrete depois.
+
 ## Combate · Veneno na arma com salvaguarda
 
 - `b9b8e8b5`: o Golpe envenenado que acerta rola a salvaguarda do alvo contra a CD do veneno e aplica dano, condições e aflição do estágio
