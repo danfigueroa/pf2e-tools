@@ -52,6 +52,7 @@ Backend: `creature?name=` (`monster-core.js` + `creature-parse.js`). **Depois de
 - **Só abre o rank que o nível abriu** (não complete a escada de 1 ao topo: reescreveria fichas publicadas).
 - **Contagem de slots preserva o desvio** da ficha. Espontânea: o número vem escrito na última magia do rank e é do grupo;
   preparada: o número de magias preparadas é o de slots (`×2` vale dois).
+- Separe a lista de magias só na vírgula fora dos parênteses (`splitSpells`): "Shadow Blast (x2, from heartstone)" é uma magia só.
 - Ritual intocado (sem linha no ajuste fino). Repetição (`Fear (2)`, `Charm (×3; …)`, `x3` no fim) é token da anotação e só
   faz sentido em preparada e inata.
 - Espontânea não tem slot vazio enquanto souber alguma magia do rank. **Slot que abre fica VAZIO**, marcado e com aviso; lista

@@ -124,7 +124,8 @@ export function parseSpellEntry(raw: string): SpellEntry {
     const text = String(raw || '').trim()
     const m = /^(.*?)\s*\(([^)]*)\)\s*$/.exec(text)
     if (!m || !m[1]) return { name: text, note: null }
-    return { name: m[1].trim(), note: m[2].trim() || null }
+    // "x2, from heartstone": a contagem é um token à parte, como em "×3; undead targets only".
+    return { name: m[1].trim(), note: m[2].trim().replace(/^([×x]\s*\d+),\s*/i, '$1; ') || null }
 }
 
 export const formatSpellEntry = (entry: SpellEntry): string =>

@@ -216,8 +216,20 @@ function parseSpellcasting(offense) {
   return blocks
 }
 
-const splitSpells = (raw) =>
-  stripMarkup(raw).split(',').map((s) => s.trim()).filter(Boolean)
+/** Só a vírgula FORA dos parênteses separa magias: "Shadow Blast (x2, from heartstone)" é uma só. */
+function splitSpells(raw) {
+  const out = ['']
+  let depth = 0
+  // O `<sup>E</sup>` de rodapé colaria no nome ("fearE").
+  for (const ch of stripMarkup(raw.replace(/<sup>(.*?)<\/sup>/gi, ' ($1)'))) {
+    if (ch === ',' && depth === 0) { out.push(''); continue }
+    if (ch === '(') depth += 1
+    else if (ch === ')') depth = Math.max(0, depth - 1)
+    out[out.length - 1] += ch
+  }
+  // Parêntese vazio ou duplo da AON: "Weird () (4 slots)", "Visions of Danger (biting ants only) (2 slots)".
+  return out.map((s) => s.replace(/\(\s*\)/g, '').replace(/\)\s*\(/g, '; ').replace(/\s+/g, ' ').trim()).filter(Boolean)
+}
 
 /** Rótulos de ficha — tudo que NÃO está aqui e tem prosa depois é habilidade. */
 const KNOWN_LABELS = new Set([
