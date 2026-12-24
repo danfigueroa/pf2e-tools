@@ -34,6 +34,7 @@ const { currentRulesVersion } = await import('../api/_lib/rules-core.js')
 const { readPublishedRuleFile } = await import('../api/_lib/rules-store.js')
 const { readMesaRules } = await import('../api/_lib/build-store.js')
 const { compileFromCatalog } = await import('../src/modules/character-builder/engine/catalog.ts')
+const { TABS, TAB_LABEL } = await import('../src/modules/character-builder/tabs.ts')
 const { pickerEditions } = await import('../src/modules/character-builder/remaster.ts')
 const serverSanitize = await import('../api/_lib/build-sanitize.js')
 const { makeAutofill } = await import('./builder-autofill.mjs')
@@ -132,8 +133,9 @@ const evaluate = async (expression) => {
     if (out.exceptionDetails) throw new Error(out.exceptionDetails.exception?.description ?? out.exceptionDetails.text)
     return out.result.value
 }
-const shot = async (name) => {
-    const { data } = await send('Page.captureScreenshot', { format: 'png' })
+const shot = async (name, full = false) => {
+    const clip = full ? { x: 0, y: 0, width: WIDTH, height: await evaluate('Math.min(document.documentElement.scrollHeight, 5000)'), scale: 0.5 } : undefined
+    const { data } = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: full, clip })
     writeFileSync(join(shotsDir, `${name}.png`), Buffer.from(data, 'base64'))
 }
 /** A página não rola para o lado (Interface: "Barra horizontal = filho largo"). */
@@ -226,8 +228,10 @@ try {
     await send('Page.navigate', { url: `${base}/personagens/${buildId}` })
 
     // 1. Abre no 1º.
-    check('Criador abre no celular', await waitText('Subir de nível', 40000))
+    const ready = await waitText('Subir de nível', 90000)
+    check('Criador abre no celular', ready)
     await shot('1-aberto')
+    if (!ready) throw new Error('O editor não ficou pronto para o teste de evolução.')
     await noSideScroll('aberto')
 
     const saved = async () => (await db.from('character_builds').select('state').eq('id', buildId).single()).data.state
@@ -264,6 +268,18 @@ try {
         if (!(await pickerOpen())) {
             if (!(await click('Escolher talento', { contains: true })) && !(await click('Escolher'))) break
             await sleep(1000)
+            // A primeira vaga livre começa sem arquétipo adotado. Abra a lista de dedicações.
+            if (!(await pickerOpen()) && await click('Buscar dedicação')) {
+                await waitText('Archer')
+                check('abrir arquétipo', await evaluate(`(() => {
+                    const archer = [...document.querySelectorAll('[role=option] span')].find(e => e.textContent === 'Archer')
+                    archer?.closest('[role=option]').click()
+                    return !!archer
+                })()`))
+                await waitText('Ver dedicação')
+                check('ver dedicação', await click('Ver dedicação'))
+                await waitText('Archer Dedication')
+            }
             if (!(await pickerOpen())) { await shot(`4-sem-seletor-${rounds}`); break }
         }
         await shot(`4-seletor-${rounds}`)
@@ -299,7 +315,7 @@ try {
     // 5. Troca um talento antigo: o talento de classe do 1º pelo atalho da Ficha (`?trocar=`).
     const before = (await saved()).choices['class-feat-1']?.id
     await send('Page.navigate', { url: `${base}/personagens/${buildId}?trocar=class-feat-1` })
-    await waitText('Escolher', 30000)
+    for (let n = 0; n < 120 && !(await pickerOpen()); n++) await sleep(250)
     await sleep(800)
     await shot('7-trocar')
     await noSideScroll('trocar talento')
@@ -390,6 +406,18 @@ try {
     const exAfter = (await compileFromCatalog(exSaved, ctx)).compiled
     check('Exemplar sem pendência, com o golpe da espada', !exAfter.pending.length && exAfter.equipment.strikes.some((st) => st.key === grant?.key), exAfter.pending.map((p) => p.label).join(', '))
     await shot('12-ikon-escolhida')
+
+    // Percorre as abas pelo trilho do celular, inclusive as que não têm pendências.
+    for (const tab of TABS) {
+        const label = TAB_LABEL[tab]
+        const button = `[...document.querySelectorAll('nav[aria-label="Seções do personagem"] button')]
+            .find(e => e.offsetParent !== null && e.textContent.trim() === ${JSON.stringify(label)})`
+        await evaluate(`(${button})?.click()`)
+        await sleep(550)
+        check(`aba ${label}`, await evaluate(`(${button})?.getAttribute('aria-current') === 'page'`))
+        await noSideScroll(label)
+        await shot(`13-${tab}`, true)
+    }
     if (args.includes('--keep-open')) await sleep(600000)
 } catch (error) {
     failed = true
