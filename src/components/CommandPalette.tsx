@@ -4,7 +4,7 @@ import { KeyboardReturn as EnterIcon, Search as SearchIcon } from '@mui/icons-ma
 import { useNavigate } from 'react-router-dom';
 import { useRole } from '../services/auth';
 import { SECTION_LABEL, visibleNav, type NavItem } from '../layouts/navigation';
-import { gold, ink, rule } from '../theme';
+import { gold, greenInk, ink, rule } from '../theme';
 import { tr } from '../i18n';
 
 // A busca (⌘K / Ctrl+K, o campo do topo da Início e a lupa do celular): ir para uma página ou
@@ -54,8 +54,9 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
       sx={{ '& .MuiDialog-container': { alignItems: 'flex-start' } }}
       slotProps={{ paper: { sx: { mt: { xs: 2, sm: '12vh' }, mx: 1, width: 'calc(100% - 16px)' } } }}
     >
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 2, height: 56, borderBottom: `1px solid ${rule}` }}>
-        <SearchIcon sx={{ color: ink.secondary }} />
+      <Box component="label" sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 2, height: 56, cursor: 'text', color: ink.secondary, borderBottom: `1px solid ${rule}`,
+        '&:focus-within': { color: greenInk.main, boxShadow: `inset 0 -3px 0 ${greenInk.main}` } }}>
+        <SearchIcon />
         <InputBase
           autoFocus
           fullWidth
@@ -68,7 +69,7 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
             else if (e.key === 'ArrowUp') { e.preventDefault(); setIndex((current - 1 + results.length) % Math.max(1, results.length)); }
             else if (e.key === 'Enter') { e.preventDefault(); go(results[current]); }
           }}
-          sx={{ fontSize: '1rem' }}
+          sx={{ fontSize: '1rem', color: ink.primary, '& input': { caretColor: greenInk.main } }}
         />
       </Box>
       <Box id="busca-resultados" role="listbox" component="ul" sx={{ listStyle: 'none', m: 0, p: 1, maxHeight: '60vh', overflowY: 'auto' }}>

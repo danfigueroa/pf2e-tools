@@ -1,3 +1,4 @@
+import { SearchField } from '../../components/SearchField'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
     Alert,
@@ -22,7 +23,7 @@ import { diaryDayOf, fetchDiaryDays, fetchDiaryRolls, fetchDiarySummary, fetchCo
 import { onFeedActivity } from '../../services/rolls'
 import type { TableRoll } from '../../dice/tableRoll'
 import { gold, chrome, green, greenInk, parchment, rule, displayFont } from '../../theme'
-import { AutoAwesome, BarChart, CalendarMonth, Casino, EmojiEvents, Groups, History, Search } from '@mui/icons-material'
+import { AutoAwesome, BarChart, CalendarMonth, Casino, EmojiEvents, Groups, History } from '@mui/icons-material'
 import { useReducedMotion } from '../../motion/motion'
 import { useMesaInfo, useRole } from '../../services/auth'
 import { sessionSince } from '../../layouts/format'
@@ -302,14 +303,9 @@ export const SessionDiaryPage = () => {
                         <D20Histogram people={people} tableHist={sessionSum.hist} />
                     </Section>}
                     {panel === 'history' && <Section title={tr("Rolagens", 'Rolls')}>
-                        <Box component="label" sx={{ display: 'flex', alignItems: 'center', gap: 1, bgcolor: parchment.paper,
-                            borderRadius: 2, border: `1px solid ${rule}`, px: 1.25, mb: 1.5, '&:focus-within': { borderColor: greenInk.main } }}>
-                            <Search sx={{ color: greenInk.main }} />
-                            <Box component="input" type="search" value={query} onChange={e => { setQuery(e.target.value); setVisible(PAGE) }}
-                                placeholder={tr('Buscar pelo nome da rolagem', 'Search by roll name')} aria-label={tr('Buscar rolagens', 'Search rolls')}
-                                sx={{ flex: 1, minWidth: 0, py: 1.5, border: 0, outline: 0, font: 'inherit', color: 'inherit', bgcolor: 'transparent' }} />
-                            <Typography role="status" sx={{ fontWeight: 700 }}>{filtered.length}</Typography>
-                        </Box>
+                        <SearchField value={query} onChange={v => { setQuery(v); setVisible(PAGE) }} sx={{ mb: 1.5 }}
+                            placeholder={tr('Buscar pelo nome da rolagem', 'Search by roll name')} label={tr('Buscar rolagens', 'Search rolls')}
+                            end={<Typography role="status" sx={{ fontWeight: 700, color: 'text.primary' }}>{filtered.length}</Typography>} />
                         {!filtered.length && <Typography sx={{ mb: 1 }}>{tr('Nenhuma rolagem encontrada.', 'No matching rolls.')}</Typography>}
                         <Stack direction="row"  sx={{ flexWrap: 'wrap', gap: 0.75, mb: 1 }}>
                             <Chip label={tr(`Todos · ${rolls.length}`, `All · ${rolls.length}`)} onClick={() => { setWho(null); setVisible(PAGE) }} color={who === null ? 'primary' : 'default'} variant={who === null ? 'filled' : 'outlined'} />

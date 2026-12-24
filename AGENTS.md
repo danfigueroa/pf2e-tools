@@ -189,6 +189,7 @@ Siga a skill `nova-migration` e o `supabase/AGENTS.md`. **Nunca edite migration 
   formulário com o foco dentro). Delta flutuante fica dentro do cartão (`Card` tem `overflow: hidden`) e é `aria-hidden`.
 - Campo de texto longo editado por digitação: **não controlado** (`defaultValue` + ref). Controlado, o textarea do MUI entra
   em laço de remedida ("Maximum update depth exceeded").
+- Campo de busca é o `SearchField` (`src/components/`): a barra toda foca ao clicar e o foco fica evidente. Não monte outro com `InputBase`.
 - Conferir no navegador: `scripts/shot.mjs` (skill `conferir-tela`) fotografa em 320 e 1440 px, sem login e sem gravar na mesa.
   À mão, sem login: `VITE_SUPABASE_URL= VITE_SUPABASE_PUBLISHABLE_KEY= npx vite`, com `AUTH_REQUIRED=0 npm run dev:api`.
 

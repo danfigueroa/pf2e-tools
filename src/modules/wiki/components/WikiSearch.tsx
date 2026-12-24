@@ -269,7 +269,7 @@ export function WikiSearch({ pages, missing, onClose, onOpen, onCreate }: Props)
                 paper: { sx: { '&:not(.MuiDialog-paperFullScreen)': { mt: 11, mx: 2, mb: 2, width: 700, maxWidth: 'calc(100vw - 32px)', maxHeight: 'calc(100vh - 120px)' }, borderRadius: 2.75, bgcolor: parchment.paper, backgroundImage: 'none', overflow: 'hidden', display: 'flex', flexDirection: 'column', boxShadow: `0 30px 80px ${core.fx.shadowHover}, 0 0 0 1px ${gold.bright}59` } },
             }}
         >
-            <Box component="label" sx={{ display: 'flex', alignItems: 'center', gap: 1.75, height: 70, px: 2.5, borderBottom: `1px solid ${rule}`, flex: 'none' }}>
+            <Box component="label" sx={{ display: 'flex', alignItems: 'center', gap: 1.75, height: 70, px: 2.5, borderBottom: `1px solid ${rule}`, flex: 'none', cursor: 'text', '&:focus-within': { boxShadow: `inset 0 -3px 0 ${greenInk.main}` } }}>
                 <SearchIcon sx={{ fontSize: 22, color: gold.deep }} />
                 <Box component="input" ref={inputRef} type="search" autoFocus value={query} onKeyDown={onKey}
                     onChange={(e: React.ChangeEvent<HTMLInputElement>) => setQuery(e.target.value)}
