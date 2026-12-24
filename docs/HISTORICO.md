@@ -1,5 +1,19 @@
 # Histórico
 
+## Combate · Condições de magia no alvo, poções e abas da mesma conta
+
+- `ff6f2c31`: a cura feita na ficha não chegava à Iniciativa aberta em outra aba da mesma conta, porque o cliente descartava toda
+  mudança do próprio autor. A fila e a versão da fatia já barram o eco.
+- `b562372a`: consumíveis com "you regain", valor fixo, PV cheio ou PV temporários agora curam (Panacea Fruit, Wine of the Blood,
+  Lover's Knot, Golden Breath Fulu, Invigorating Soap, Elixir of Rejuvenation, Guardian Rose, Bonebloom Rose).
+- `95fd81dd`: duas migrations, já aplicadas. Condições, prazos e `uses` na aplicação transacional; o gatilho de captura aceita `versus`
+  resolvido.
+- `5a3208d0`: Slow, Fear e outras magias de salvaguarda sem dano põem a condição do grau; Haste, Heroism, Blur e Invisibility vão a quem foi
+  marcado; o monstro também conjura Haste em si e nos aliados. Conferido com contas reais, com desfazer.
+- `4413cab2`: item que diz "on yourself" não oferece alvos.
+- Limites: condição de magia com dano ou de ataque lançada por jogador segue com o mestre; efeitos extras das poções (tirar veneno, bônus)
+  ficam à mão; a tela de magia benéfica do monstro não foi vista no navegador.
+
 ## Ficha Virtual · Magias de itens mágicos
 
 - `4f066b9b`: o servidor lê no texto da AON as magias que o item conjura (`item-casts.js`), sem catálogo por nome. O botão fica no
