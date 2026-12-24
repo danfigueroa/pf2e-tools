@@ -1,5 +1,11 @@
 # Histórico
 
+## Ficha Virtual · Imagem da relíquia nos ataques
+
+- `4020aa79`: Combate, diálogo de rolagem e Inventário buscavam a imagem pelo nome técnico, e a Solar Bloodthirsty aparecia como um
+  Greataxe comum. Agora vale a da relíquia; a enviada pelo jogador vence, seja na relíquia ou no item.
+- Visto na tela com Brukuthur, Ceros e Nathaniel, sem gravar na mesa. Trocar e remover imagem não foram testados no navegador.
+
 ## Combate · Condições de magia no alvo, poções e abas da mesma conta
 
 - `ff6f2c31`: a cura feita na ficha não chegava à Iniciativa aberta em outra aba da mesma conta, porque o cliente descartava toda
