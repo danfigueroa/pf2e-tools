@@ -34,6 +34,7 @@ paths:
   (nota). Monastic Archer Stance em `uses['stance:monastic-archer']`.
 - **Ladino** (`rogue.ts`, campo `rogue`, sem faixa): tudo no diálogo do Golpe. Veneno simples é o padrão (`'@simple'`, doses =
   nível, 1d4/2d4 sem salvaguarda, **não dobra**, `simpleUsed`); venenos do inventário com `Poison` + `Contact`/`Injury`.
+  Veneno esgotado ou de outra exposição aparece desligado, com o motivo (`blocked`): sumir da lista parecia defeito.
   Aplicar = chip "+1 ação" pago **antes** do Golpe; a lâmina fica envenenada até o Golpe com alvo acertar ou errar criticamente (o Improved Poison Weapon não perde no erro crítico), ou até "Veneno usado". Veneno com salvaguarda vai em `targeting.poison`, só com o nome. Debilitating Strike = nota.
 - **Guerreiro** (`fighter.ts`): Fearsome Brute (2×/3× medo, **guardado pelo talento**), Exacting Strike (nota), Reflexive
   Shield (via `buildCheck`), Fiery Rebirth (não toca em Ferido).

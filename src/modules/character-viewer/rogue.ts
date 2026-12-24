@@ -60,6 +60,8 @@ const norm = (s: string) => s.trim().toLowerCase()
 export const hasPoisonWeapon = (b: BuildInfo) => (b.feats ?? []).some((f) => norm(parseFeatEntry(f).name) === 'poison weapon')
 export const hasDebilitatingStrike = (b: BuildInfo) => hasSpecial(b, 'Debilitating Strike')
 
+export const isPoison = (traits: ItemTraits | null | undefined): boolean => !!traits?.traits.some((t) => norm(t) === 'poison')
+
 /** Serve para Poison Weapon: veneno de contato ou de injeção. */
 export function isApplicablePoison(traits: ItemTraits | null | undefined): boolean {
     if (!traits) return false

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { BuildInfo } from '../../../pathbuilder/types'
 import { fetchItemTraits, type ItemTraits } from '../../../services/itemTraits'
 import { consumedKeyFor } from '../charId'
-import { SIMPLE_POISON, isApplicablePoison, isSimplePoison, simpleDoses, simplePoisonDice } from '../rogue'
+import { SIMPLE_POISON, isApplicablePoison, isPoison, isSimplePoison, simpleDoses, simplePoisonDice } from '../rogue'
 import { useConsumables } from './useConsumables'
 import { useGifts } from './useGifts'
 import type { RogueApi } from './useRogue'
@@ -13,6 +13,8 @@ export interface PoisonOption {
     label: string
     left: number
     of: number
+    /** Por que não dá para aplicar agora: a dose acabou ou o veneno não é de lâmina. Aparece na lista, desligado. */
+    blocked?: 'spent' | 'exposure'
 }
 
 /**
@@ -38,22 +40,23 @@ export function usePoisonOptions(build: BuildInfo, rogue: RogueApi, enabled = tr
     }, [enabled, names])
 
     const inventory = equipment
-        .filter((r) => isApplicablePoison(traits[r.name]))
+        .filter((r) => isPoison(traits[r.name]))
         .map((r) => ({
+            usable: isApplicablePoison(traits[r.name]),
             name: r.name,
             sheetQty: r.sheetQty,
             extra: r.qty - r.sheetQty,
             qty: r.qty,
             left: consumables.remaining(r.name, r.sheetQty, r.qty - r.sheetQty),
         }))
-        .filter((o) => o.left > 0)
 
     const dose = simpleDoses(build)
     const simpleLeft = Math.max(0, dose - rogue.stored.simpleUsed)
     const dice = simplePoisonDice(build)
     const options: PoisonOption[] = [
         { name: SIMPLE_POISON, label: tr(`Veneno simples · ${dice.count}d${dice.faces} de veneno`, `Simple poison · ${dice.count}d${dice.faces} poison`), left: simpleLeft, of: dose },
-        ...inventory.map((o) => ({ name: o.name, label: o.name, left: o.left, of: o.qty })),
+        ...inventory.map((o) => ({ name: o.name, label: o.name, left: o.usable ? o.left : 0, of: o.qty,
+            ...(!o.usable ? { blocked: 'exposure' as const } : o.left === 0 ? { blocked: 'spent' as const } : {}) })),
     ]
 
     // Padrão: o simples enquanto há dose; sem dose, o primeiro do inventário.
@@ -67,7 +70,7 @@ export function usePoisonOptions(build: BuildInfo, rogue: RogueApi, enabled = tr
             rogue.applySimple()
             return selected.name
         }
-        const item = inventory.find((o) => o.name === selected.name)
+        const item = inventory.find((o) => o.name === selected.name && o.usable)
         if (!item) return null
         consumables.consume(item.name, item.sheetQty, item.extra)
         rogue.setPoison(item.name)

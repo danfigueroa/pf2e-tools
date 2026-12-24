@@ -782,6 +782,8 @@ function loadExtras(key: string): Record<string, boolean> {
 
 const poisonLabel = (o: PoisonOption) => {
     const quantity = isSimplePoison(o.name) ? tr(`${o.left}/${o.of} por dia`, `${o.left}/${o.of} per day`) : `×${o.left}`
+    if (o.blocked === 'exposure') return tr(`${o.label} · não vai na arma (só contato ou ferimento)`, `${o.label} · can't go on a weapon (contact or injury only)`)
+    if (o.blocked === 'spent') return tr(`${o.label} · sem doses`, `${o.label} · no doses left`)
     return `${o.label} · ${quantity}`
 }
 
