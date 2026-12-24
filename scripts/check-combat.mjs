@@ -977,6 +977,22 @@ console.log('Revisão por raio e tipos por parcela OK')
     assert.deepEqual([lich('Slow', slowText).save, lich('Slow', slowText).outcomes.critFail.conditions[0].value], [{ key: 'fortitude', dc: 25 }, 2])
     const gives = lich('Haste', { name: 'Haste', traits: [], defense: '', description: 'It gains the quickened condition.', heightenedEntries: [] })
     assert.deepEqual([gives.sure, gives.save, gives.outcomes.success.conditions[0].id, gives.maxTargets], [true, undefined, 'quickened', 1])
+    // Ficha da AON: a vírgula de dentro dos parênteses não separa magia, e a contagem segue sendo contagem.
+    const { parseCreatureStatblock } = await import('../api/_lib/creature-parse.js')
+    const { parseSpellEntry, spellCopies } = await import('../src/modules/monster-scaler/spellcasting.ts')
+    const hag = parseCreatureStatblock('<title level="2" right="Creature 9">x</title>\n**Perception** +18\n\n---\n\n**AC** 28\n**HP** 170\n\n---\n\n**Speed** 25 feet\n\n**Occult Innate Spells** DC 28\n- **5th**\n[Nightmare](/Spells.aspx?ID=208), [Shadow Blast](/Spells.aspx?ID=273) (x2, from heartstone), [Weird](/x) () (4 slots), [_fear_](/x)<sup>E</sup>').spellcasting[0].groups[0].spells.map(parseSpellEntry)
+    assert.deepEqual(hag.map(s => [s.name, s.note, spellCopies(s)]), [['Nightmare', null, 1], ['Shadow Blast', 'x2; from heartstone', 2], ['Weird', '4 slots', 1], ['fear', 'E', 1]])
+    // Shadow Blast (Player Core pg. 356): tipo à escolha e, por alvo, a melhor entre Reflexos e Vontade, com um dano só.
+    const { monsterSpellCast, castProposal, splitByChoice } = await import('../src/modules/initiative-tracker/monsterCast.ts')
+    const { buildScaling: scalingOf } = await import('../api/_lib/spell-scaling.js')
+    const shadowText = { name: 'Shadow Blast', level: 5, traits: ['Shadow'], actions: 'Two Actions', defense: "basic Reflex or Will (target's choice)", description: 'The blast deals 6d8 damage of the type you chose to each creature in the area.', heightenedEntries: [] }
+    shadowText.scaling = scalingOf(shadowText.description, [])
+    const shadow = monsterSpellCast({ name: 'Shadow Blast', rank: 5, dc: 28, attack: null }, shadowText, null, new Set([0]), 1, 'cold')
+    assert.deepEqual([shadow.type, shadow.formulas, shadow.save, shadow.maxTargets], ['cold', ['6d8'], { key: 'reflex', dc: 28, or: 'will' }, null])
+    const blast = castProposal('c', 'Night Hag', shadow, ['a', 'b', 'c'])
+    const halves = splitByChoice(blast, shadow.save.or, (id, key) => ({ a: { reflex: 20, will: 12 }, b: { reflex: 9, will: 15 }, c: { reflex: 10, will: 10 } })[id][key])
+    assert.deepEqual(halves.map(p => [p.targeting.save, p.targeting.ids, p.damage.total === blast.damage.total]), [['reflex', ['a', 'c'], true], ['will', ['b'], true]])
+    assert.notEqual(halves[0].id, halves[1].id)
     // A condição que o servidor pôs entra sem desfazer o que o mestre editava.
     const edited = { ...table, combatants: table.combatants.map(c => c.id === 'ghoul' ? { ...c, name: 'Selma', conditions: { prone: 1 } } : c) }
     const cloudy = { ...table, combatants: table.combatants.map(c => c.id === 'ghoul' ? { ...c, conditions: { slowed: 1 }, timers: onGhoul.after.timers } : c) }

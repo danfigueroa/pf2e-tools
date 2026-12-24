@@ -56,5 +56,7 @@ export const pickedSave = (name: string) => PICKED_SAVES[key(name)]
 const ENERGY: Record<string, { part: number; types: string[] }> = {
     // Player Core pg. 330: "each star deals 14d6 damage of a type you choose".
     'falling stars': { part: 1, types: ['cold', 'electricity', 'fire', 'sonic'] },
+    // Player Core pg. 356: "Choose acid, bludgeoning, … or spirit damage".
+    'shadow blast': { part: 0, types: ['acid', 'bludgeoning', 'cold', 'electricity', 'fire', 'force', 'piercing', 'slashing', 'sonic', 'spirit'] },
 }
 export const energyChoice = (name: string) => ENERGY[key(name)]

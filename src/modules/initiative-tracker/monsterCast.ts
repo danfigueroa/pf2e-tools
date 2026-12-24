@@ -1,7 +1,7 @@
 // Magias e habilidades de monstro como rolagem de dano. A Iniciativa publica (`monsterFeedRoll`) e aplica. O que não dá para ler com segurança
 // (dano por grau, tipo sem nome canônico, salvaguarda não básica) fica fora da lista e segue pelo dano manual.
 import type { SpellDescription } from '../../pathbuilder/types'
-import { anySave, basicDefense, type Targeting } from '../../dice/targeting'
+import { anySave, basicDefense, targetChoiceSaves, type Targeting } from '../../dice/targeting'
 import { energyChoice } from '../../dice/perTargetSpells'
 import { spellTargetRule } from '../../dice/spellRules'
 import { tr } from '../../i18n'
@@ -39,7 +39,8 @@ export interface MonsterCast {
     offGuard?: boolean
     /** Magia (e não habilidade): a CD é a de conjuração. */
     spell?: true
-    save?: { key: Save; dc: number }
+    /** `or`: a outra salvaguarda, quando o alvo escolhe (Shadow Blast). */
+    save?: { key: Save; dc: number; or?: Save }
     chain?: true
     /** null = sem limite de alvos. */
     maxTargets: number | null
@@ -291,12 +292,13 @@ export function monsterSpellCast(spell: MonsterSpell, text: SpellDescription, ac
     const attacks = rule.textTest === 'attack' || (text.traits ?? []).some(t => t.toLowerCase() === 'attack')
     if (attacks) return spell.attack === null ? null : { ...cast, attack: spell.attack }
     if (skipsSave(spell.name, actions)) return { ...cast, maxTargets: null }
-    const save = rule.textTest && rule.textTest !== 'attack' ? rule.textTest
+    const choice = targetChoiceSaves(text.defense)
+    const save = choice ? choice[0] : rule.textTest && rule.textTest !== 'attack' ? rule.textTest
         : isHarm(spell.name) ? 'fortitude' : basicDefense(text.defense)
     if (!save || spell.dc === null) return null
     if (isHarm(spell.name)) cast.notes.push(tr('só criaturas vivas; morto-vivo é curado', 'living creatures only; undead are healed'))
     return {
-        ...cast, save: { key: save, dc: spell.dc },
+        ...cast, save: { key: save, dc: spell.dc, ...(choice ? { or: choice[1] } : {}) },
         maxTargets: isHarm(spell.name) ? (actions === 3 ? null : 1) : rule.family === 'area' || rule.family === 'chain' || rule.family === 'overlap' ? null : rule.max,
         ...(rule.family === 'overlap' ? { review: true as const } : {}),
         ...(rule.family === 'chain' ? { chain: true as const } : {}),
@@ -448,4 +450,19 @@ export function castProposal(combatId: string, by: string, cast: MonsterCast, id
                 : [{ label: cast.formulas.join(' + ') + ' · ' + rollMemorial({ total, rolls: dice.map(d => d.value), flat }), total, flat, dice }],
         },
     }
+}
+
+/**
+ * O alvo escolhe a salvaguarda: cada um usa a de maior bônus. O dano é um só, então quem usa a outra recebe a MESMA rolagem,
+ * num cartão à parte (um cartão diz uma salvaguarda só).
+ */
+export function splitByChoice(proposal: DamageProposal, or: Save | undefined, bonus: (id: string, key: Save) => number | null): DamageProposal[] {
+    const t = proposal.targeting
+    if (!or || !t?.save) return [proposal]
+    const other = t.ids.filter(id => (bonus(id, or) ?? -Infinity) > (bonus(id, t.save!) ?? -Infinity))
+    const first = t.ids.filter(id => !other.includes(id))
+    return [
+        ...(first.length ? [{ ...proposal, targeting: { ...t, ids: first } }] : []),
+        ...(other.length ? [{ ...proposal, ...(first.length ? { id: crypto.randomUUID() } : {}), targeting: { ...t, ids: other, save: or } }] : []),
+    ]
 }

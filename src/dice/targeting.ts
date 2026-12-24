@@ -41,6 +41,12 @@ export function anySave(text: string | undefined): Targeting['save'] {
     if (/^(basic )?will$|^vontade( básic[oa])?$/.test(value)) return 'will'
 }
 
+/** "basic Reflex or Will (target's choice)" (Shadow Blast): o alvo escolhe. Sem o parêntese, quem decide é a magia (Dragon Breath). */
+export function targetChoiceSaves(text: string | undefined): [NonNullable<Targeting['save']>, NonNullable<Targeting['save']>] | undefined {
+    const hit = /^basic (reflex|fortitude|will) or (reflex|fortitude|will) \(target['’]s choice\)$/i.exec(text?.trim() ?? '')
+    return hit ? [hit[1].toLowerCase(), hit[2].toLowerCase()] as ReturnType<typeof targetChoiceSaves> : undefined
+}
+
 /** Raios opcionais em alvos distintos. Com um só destino a magia usa check + damage, sem shots. */
 export function rayTargets(combatId: string, ids: string[], max: number, covers: Targeting['covers'], offGuard?: boolean[]): Targeting | undefined {
     if (!ids.length || ids.length > max || new Set(ids).size !== ids.length) return undefined

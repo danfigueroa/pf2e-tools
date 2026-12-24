@@ -1229,9 +1229,11 @@ const GmInitiative = () => {
                                 },
                                 cast: (ids, cast, mode) => {
                                     // Só ao clicar: o leitor de magias mora no chunk do painel.
-                                    void import('./monsterCast').then(({ castProposal, withCastModifiers }) => {
+                                    void import('./monsterCast').then(async ({ castProposal, splitByChoice, withCastModifiers }) => {
                                         const next = castProposal(state.combatId!, view.combatant.name, withCastModifiers(cast, view.mods), ids)
-                                        if (next) void rollMonster({ ...next, ...(next.check && guide && mode ? guideCheck(next.check, guide, mode) : {}), source: view.combatant.id })
+                                        if (!next) return
+                                        const bonusOf = (id: string, key: 'fortitude' | 'reflex' | 'will') => { const at = viewsById.get(id); return at ? npcSaveBonus(at, key) : null }
+                                        for (const p of splitByChoice(next, cast.save?.or, bonusOf)) await rollMonster({ ...p, ...(p.check && guide && mode ? guideCheck(p.check, guide, mode) : {}), source: view.combatant.id })
                                     })
                                 },
                                 effect: (ids, effect, mode) => {

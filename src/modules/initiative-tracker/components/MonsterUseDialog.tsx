@@ -53,7 +53,7 @@ export default function MonsterUseDialog({ use, monster, mods, actions, last, on
             if (cancelled) return
             setEnglish(original ?? undefined)
             // Os números saem do inglês, que o servidor relê a cada pedido; o texto da tela é o traduzido.
-            setText(found && original ? { ...found, level: original.level, scaling: original.scaling } : found)
+            setText(found && original ? { ...found, level: original.level, scaling: original.scaling, defense: original.defense } : found)
         })
         return () => { cancelled = true }
     }, [listed])
@@ -172,7 +172,7 @@ export default function MonsterUseDialog({ use, monster, mods, actions, last, on
         ? `${comboStrike ? comboStrike.name + ' ' : ''}${signed(strike.bonus + mapPenalty(strike, map) + strikeModifiers(strike, mods).attack)} · ${[strike.damageFormula, ...strikeRiders(strike.damage?.riders).parts.map(p => p.formula), ...(comboStrike ? combo!.parts.map(p => p.formula) : [])].join(' + ')}`
         : cast ? [
             cast.types ? cast.formulas.map((f, i) => `${f} ${damageTypeLabel(cast.types![i]).toLowerCase()}`).join(' + ') : `${cast.formulas.join(' + ')} ${damageTypeLabel(cast.type).toLowerCase()}`,
-            cast.save && `${tr('CD', 'DC')} ${cast.save.dc} ${SAVES.find(([k]) => k === cast.save!.key)![1]}`,
+            cast.save && `${tr('CD', 'DC')} ${cast.save.dc} ${[cast.save.key, cast.save.or].flatMap(s => SAVES.find(([k]) => k === s)?.[1] ?? []).join(tr(' ou ', ' or '))}${cast.save.or ? tr(' (a melhor de cada alvo)', ' (each target\'s best)') : ''}`,
             cast.attack !== undefined && `${tr('ataque', 'attack')} ${signed(cast.attack)}`, ...cast.notes,
         ].filter(Boolean).join(' · ') : [check && tr(`${check.stat} ${signed(check.mod)} contra a CD de ${defenseName(check.defense)}`, `${check.stat} ${signed(check.mod)} against ${defenseName(check.defense)} DC`), effect?.attack !== undefined && `${tr('ataque', 'attack')} ${signed(effect.attack)}`, ...(suggested?.notes ?? [])].filter(Boolean).join(' · ')
     const effects = [

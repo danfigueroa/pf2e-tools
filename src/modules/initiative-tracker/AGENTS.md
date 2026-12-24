@@ -168,6 +168,7 @@ Criaturas da AON que entram com o personagem — **não** são os `pets`/`famili
 - Magia de jogador que põe condição se aplica no SERVIDOR (`applyVersus` → `conditionPlan.ts`), sem o mestre: a de salvaguarda leva as condições de cada grau em `versus.effects` (`playerCast.ts` lê o texto em inglês) e a sem teste (Haste, Blur, Invisibility, Heroism) vai como `against: 'grant'`, que o servidor recalcula por `spellEffectOf`. Só entra condição de `isImposed`: o que vem da ficha não é confiável.
 - Condição de personagem mora na ficha e o prazo dela (`timers`), no encontro: por isso a mudança `kind: 'npc'` aceita o `id` de um personagem quando só leva prazo.
 - Condição de magia com dano (salvaguarda básica) ou de ataque lançada por jogador segue com o mestre.
+- Salvaguarda à escolha do alvo (Shadow Blast, `save.or`): cada alvo usa a de maior bônus, e `splitByChoice` leva o MESMO dano aos dois grupos.
 - Magia elevada: o dano vem do `scaling` do servidor (`spell-scaling.js`) e as condições, de `raiseOutcomes`. O aviso "confira" só aparece quando sobra no texto algo que mexe no efeito. Use os números da magia em inglês, porque a traduzida pode ter `scaling` antigo no cache.
 - Sopro com modos ("in one of two ways", ou tabela de cor e tipo) passa por `abilityModes`: cada modo é uma habilidade inteira e o resto do código não sabe que há modos.
 - Os dois Golpes do Flurry no mesmo alvo somam antes da resistência e da fraqueza (`flurryMerges`, `prior`).
