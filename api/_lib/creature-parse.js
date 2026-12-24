@@ -173,6 +173,15 @@ function parseStrikes(offense) {
 
 /** Cabeçalho de bloco de conjuração: "Arcane Innate Spells", "Divine Prepared Spells"… */
 const CASTING_LABEL = /^((?:[A-Z][A-Za-z]*\s+)*(?:Innate|Prepared|Spontaneous|Focus)\s+Spells|Rituals?)$/
+/**
+ * Os outros nomes que a AON dá ("Bard Composition Spells", "Witch Hexes 3 Focus Points,", "Divine Spells Prepared"): só valem quando
+ * a linha seguinte começa a lista (`- **1st**`), porque habilidade também tem "Spell" no nome.
+ */
+const OTHER_CASTING = /\b(?:Spells?|Spels|Hex(?:es)?|Rituals?)\b/i
+const castingLabel = (raw, next) => {
+  const label = raw.replace(/[\s,(]*\d+\s+focus points?\)?/i, '').replace(/[\s,]+$/, '').replace(/\s+/g, ' ').trim()
+  return CASTING_LABEL.test(label) || (OTHER_CASTING.test(label) && /^\s*-\s*\*\*/.test(next ?? '')) ? label : null
+}
 
 /**
  * Blocos de conjuração. Só a DC e o ataque são estruturados — a LISTA DE
@@ -188,11 +197,12 @@ function parseSpellcasting(offense) {
 
   for (let i = 0; i < lines.length; i += 1) {
     const head = /^\s*\*\*([^*]+?)\s*\*\*\s*(.*)$/.exec(lines[i])
-    if (!head || !CASTING_LABEL.test(head[1].trim())) continue
+    const label = head && castingLabel(head[1], lines.slice(i + 1).find((l) => l.trim()))
+    if (!label) continue
 
     const meta = stripMarkup(head[2])
     const dc = /DC\s*(\d+)/i.exec(meta)
-    const attack = /attack\s*([+-]\d+)/i.exec(meta)
+    const attack = /(?:attack|DC\s*\d+,)\s*([+-]\d+)/i.exec(meta)
     const groups = []
 
     for (i += 1; i < lines.length; i += 1) {
@@ -207,12 +217,15 @@ function parseSpellcasting(offense) {
     }
 
     blocks.push({
-      label: head[1].trim(),
+      label,
       dc: dc ? parseInt(dc[1], 10) : null,
       attack: attack ? parseInt(attack[1], 10) : null,
       groups,
     })
   }
+  // Magia de foco sem CD própria na ficha usa a da tradição da classe.
+  const own = blocks.find((b) => b.dc !== null && /Prepared|Spontaneous/i.test(b.label))
+  for (const b of blocks) if (own && b.dc === null && !/Ritual|Innate/i.test(b.label)) Object.assign(b, { dc: own.dc, attack: b.attack ?? own.attack })
   return blocks
 }
 
@@ -227,6 +240,8 @@ function splitSpells(raw) {
     else if (ch === ')') depth = Math.max(0, depth - 1)
     out[out.length - 1] += ch
   }
+  // A AON às vezes esquece de fechar (Shae).
+  if (depth) out[out.length - 1] += ')'
   // Parêntese vazio ou duplo da AON: "Weird () (4 slots)", "Visions of Danger (biting ants only) (2 slots)".
   return out.map((s) => s.replace(/\(\s*\)/g, '').replace(/\)\s*\(/g, '; ').replace(/\s+/g, ' ').trim()).filter(Boolean)
 }
@@ -264,7 +279,7 @@ function parseAbilities(text) {
   for (const match of text.matchAll(re)) {
     // O nome costuma vir linkado (`**[Ferocity](/MonsterAbilities.aspx?ID=63)**`).
     const name = stripMarkup(match[1])
-    if (!name || isKnownLabel(name) || CASTING_LABEL.test(name)) continue
+    if (!name || isKnownLabel(name) || castingLabel(name, match[2].split('\n').find((l, i) => l.trim() && (i > 0 || /^\s*-\s*\*\*/.test(l))))) continue
 
     const rest = delink(match[2])
     const actions = readActions(rest)

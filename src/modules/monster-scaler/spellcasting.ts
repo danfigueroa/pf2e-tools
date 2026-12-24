@@ -76,10 +76,11 @@ export function traditionOf(label: string): string | null {
 export function blockKindOf(label: string): SpellBlockKind {
     const lower = label.toLowerCase()
     if (lower.includes('ritual')) return 'ritual'
-    if (lower.includes('focus')) return 'focus'
+    // "Bard Composition Spells", "Cleric Domain Spells", "Witch Hexes": todas gastam Pontos de Foco.
+    if (/focus|composition|domain|bloodline|devotion|order|school|hex|\bki\b|conflux|revelation|conduit|warden|primordial flame/.test(lower)) return 'focus'
     if (lower.includes('innate')) return 'innate'
     if (lower.includes('prepared')) return 'prepared'
-    if (lower.includes('spontaneous')) return 'spontaneous'
+    if (/spontaneous|spells known/.test(lower)) return 'spontaneous'
     return 'other'
 }
 
