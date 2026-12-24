@@ -2,11 +2,11 @@
 // Só conta; quem rola e publica é a Iniciativa.
 import type { Defense } from '../../dice/verdict'
 import { tr } from '../../i18n'
-import type { ScaledMonster } from '../monster-scaler/types'
+import type { ScaledAbility, ScaledMonster } from '../monster-scaler/types'
 import { SKILLS } from '../character-viewer/checks'
 import { SKILL_TARGET, type ModTarget } from '../character-viewer/conditions'
 import { SKILL_DEFENSE, skillActionsFor } from '../character-viewer/skillActions'
-import { strikeRiders, type MonsterCheck } from './monsterAttack'
+import { strikeRiders, type Feed, type MonsterCheck } from './monsterAttack'
 import type { Lasts, Outcome, Outcomes } from './monsterOutcomes'
 import type { Degree } from './resolution'
 
@@ -94,6 +94,30 @@ export function maneuverOf(note: string): Maneuver | null {
 
 /** O teste que uma habilidade da ficha pede no lugar da salvaguarda. */
 export const abilityCheckAction = (name: string): string | null => isSwallow(name) ? 'swallow' : maneuverOf(name)?.action ?? null
+
+const VICTIM = String.raw`(?:(?:the|a|an|that|each|its)\s+(?:[\w-]+\s+(?:or\s+[\w-]+\s+)?)?(?:creature|target|victim|foe|enemy|opponent)\s?['’]s?|the)`
+const OWN_CHECK = new RegExp(String.raw`\b([A-Z]\w+)(?: skill)? check against ${VICTIM} (Fortitude|Reflex|Will|Perception) DC\b`)
+const isDrink = (name: string) => /^drink blood\b/i.test(name.trim())
+
+/**
+ * "attempts an Athletics check against the target's Fortitude DC": é o monstro que rola, e o alvo não faz salvaguarda. Teste contra a
+ * CD do próprio monstro ("the kappa's Fortitude DC") é de quem tenta escapar; o de Medicina, de quem trata a ferida.
+ */
+export function abilityCheck(ability: Pick<ScaledAbility, 'name' | 'text'>, monster: Parameters<typeof checkStats>[0]): { stat: CheckStat; defense: Defense } | null {
+    const hit = OWN_CHECK.exec(ability.text)
+    // "As vampire, but…": a ficha não repete o teste.
+    const [skill, defense] = hit ? [hit[1].toLowerCase(), hit[2].toLowerCase()] : isDrink(ability.name) ? ['athletics', 'fortitude'] : []
+    const stat = skill && skill !== 'medicine' ? checkStats(monster).find((s) => s.id === skill && !s.save) : undefined
+    return stat ? { stat, defense: defense as Defense } : null
+}
+
+/** Drink Blood: "The victim is drained 1 and the vampire regains 13 HP". `null` = a ficha não diz os números. */
+export function drinkBlood(ability: Pick<ScaledAbility, 'name' | 'text'>): Feed | null {
+    if (!isDrink(ability.name)) return null
+    const drained = /\b(?:is|becomes) drained (\d+)/i.exec(ability.text)
+    const heal = /\bregains (\d+) (?:HP|Hit Points)/i.exec(ability.text)
+    return drained && heal ? { drained: Number(drained[1]), heal: Number(heal[1]) } : null
+}
 
 const NEXT_END: Lasts = { turns: 1, of: 'source', at: 'end' }
 const NEXT_START: Lasts = { turns: 1, of: 'source', at: 'start' }

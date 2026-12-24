@@ -114,6 +114,16 @@ export interface ResolvedEffect {
     check?: TableRoll['check']
 }
 
+/** Drink Blood neste alvo: já Drenado, sobe 1 e não cura quem bebeu. Os PV do monstro nunca vão no texto, que é público. */
+export function feedOn(effect: MonsterEffect, view: CombatantView | undefined): MonsterEffect {
+    if (!effect.feed || !view) return effect
+    const had = view.conditions.drained ?? 0
+    const outcome: Outcome = { conditions: [{ id: 'drained', value: had ? had + 1 : effect.feed.drained }] }
+    const text = [effect.sure ? `${conditionLabel(outcome.conditions[0])}.` : '',
+        had ? tr('A vítima já estava Drenada: quem bebeu não recupera PV.', 'The victim was already drained: the drinker regains no HP.') : tr('Quem bebeu recupera PV.', 'The drinker regains HP.')].filter(Boolean).join(' ')
+    return { ...effect, outcomes: { critSuccess: outcome, success: outcome }, texts: { critSuccess: text, success: text }, feed: { ...effect.feed, heal: had ? 0 : effect.feed.heal } }
+}
+
 /** Rola a salvaguarda de cada alvo e o dano que os graus pedem. `die` é injetado (testes). */
 export function resolveEffect(effect: MonsterEffect, views: readonly CombatantView[], die: () => number): ResolvedEffect {
     const { save, check: skill } = effect
@@ -129,7 +139,7 @@ export function resolveEffect(effect: MonsterEffect, views: readonly CombatantVi
         if (effect.attack !== undefined) check ??= { d20, mod: effect.attack, total: d20 + effect.attack, parts: [], mythic: false }
         else if (skill) check ??= { d20, mod: skill.mod, total: d20 + skill.mod, parts: skill.parts, mythic: false }
         const foe = skill ? defenseBonus(view, skill.defense) : null
-        const degree = skill ? foe === null ? undefined : degreeOfSuccess(check!.d20, check!.total, 10 + foe) ?? undefined
+        const degree = effect.sure ? 'success' : skill ? foe === null ? undefined : degreeOfSuccess(check!.d20, check!.total, 10 + foe) ?? undefined
             : check ? attackDegree({ check }, view) : save ? saveDegree(view, save.key, save.dc, d20, effect.incap) ?? undefined : undefined
         const bonus = save && !check ? npcSaveBonus(view, save.key) : null
         const outcome = degree && effect.outcomes?.[degree]

@@ -17,6 +17,8 @@ export interface Outcome {
     /** `times`: metade, cheio ou dobro destas parcelas. Dois graus com as mesmas parcelas dividem a mesma rolagem. */
     damage?: { parts: DamagePiece[]; times: 0.5 | 1 | 2 }
     persistent?: CritPersistent[]
+    /** PV que recupera; o que passa do máximo vira PV temporários (Drink Blood). */
+    heal?: number
     conditions: OutcomeCondition[]
 }
 export type Outcomes = Partial<Record<Degree, Outcome>> & {

@@ -37,6 +37,10 @@ export interface MonsterEffect {
     attack?: number
     /** Teste de perícia contra a CD do alvo (Grapple, Demoralize), no lugar da salvaguarda. */
     check?: MonsterCheck & { defense: Defense; /** O que o grau faz em quem rolou. */ self?: Partial<Record<Degree, Outcome>> }
+    /** Sem rolagem: já é sucesso (Drink Blood em vítima indefesa ou voluntária). */
+    sure?: true
+    /** Drink Blood: o Drenado que a vítima ganha e os PV de quem bebeu. Depende do alvo (`feedOn`). */
+    feed?: Feed
     /** O texto público de cada grau de uma MAGIA ou ação de perícia, para quem foi pego saber o que acontece. */
     texts?: Partial<Record<Degree, string>>
     /** O que a elevação muda, para ler junto de `texts`. */
@@ -44,6 +48,7 @@ export interface MonsterEffect {
     /** O texto tem dano que o app não leu: o mestre aplica à mão. */
     manual?: true
 }
+export interface Feed { drained: number; heal: number }
 /** Um d20 da ficha com a conta aberta. `sub`: "2º ataque". */
 export interface MonsterCheck { stat: string; mod: number; parts: { label: string; value: number }[]; sub?: string; /** Só o mestre vê. */ secret?: true }
 /** Teste sem alvo: iniciativa, Recall Knowledge, salvaguarda pedida pela mesa. `dc`: só o mestre vê; a mesa lê o grau. */
@@ -56,7 +61,8 @@ export interface StrikeFollow { targets: string[]; effect: MonsterEffect; onHit:
 
 export interface MonsterActions {
     /** `foe`: do lado oposto ao deste monstro. */
-    targets: { id: string; name: string; token?: string; fit?: import('../battle-map/tokenFit').TokenFit; foe: boolean }[]
+    targets: { id: string; name: string; token?: string; fit?: import('../battle-map/tokenFit').TokenFit; foe: boolean;
+        /** Contido, paralisado ou inconsciente: Drink Blood nem rola. */ helpless?: boolean }[]
     attack: (target: string, strike: ScaledStrike, map: number, cover: Cover, extra?: StrikeExtra, follow?: StrikeFollow[], guide?: GuideMode) => void
     cast: (targets: string[], cast: MonsterCast, guide?: GuideMode) => void
     /** Sem alvos (ou sem salvaguarda), a mesa só lê que o monstro usou. */

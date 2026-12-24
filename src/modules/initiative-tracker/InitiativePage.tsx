@@ -1,7 +1,7 @@
 import { damageUndo } from './damageUndo'
 import { attackDegree, autoResolve, autoResolveSave, basicSave, npcSaveBonus, saveDegree, type AutoResult, type SaveAnswer } from './autoApply'
 import type { Degree } from './resolution'
-import { effectLabels, loosePersistent, outcomeOf, planConditions, resolveEffect, settleAfter, settleOutcomes } from './monsterEffects'
+import { effectLabels, feedOn, loosePersistent, outcomeOf, planConditions, resolveEffect, settleAfter, settleOutcomes } from './monsterEffects'
 import type { Outcome } from './monsterOutcomes'
 import { critPersistentFor, mergePersistent } from './persistentDamage'
 import { tickTimers } from './timers'
@@ -623,7 +623,7 @@ const GmInitiative = () => {
     })
     /** Condições (e o persistente que vem sem dano) nos alvos, com a volta guardada no mesmo botão do dano. */
     const applyExtras = async (source: string | undefined, targets: Array<{ id: string; outcome?: Outcome }>, damaged: boolean): Promise<number> => {
-        if (!targets.some(t => t.outcome?.conditions.length || t.outcome?.persistent)) return 0
+        if (!targets.some(t => t.outcome?.conditions.length || t.outcome?.heal || t.outcome?.persistent)) return 0
         // Um respiro para as views refletirem o dano que acabou de cair.
         await new Promise((r) => setTimeout(r, 0))
         const { viewsById: byId, state: current } = autoCtx.current
@@ -644,6 +644,14 @@ const GmInitiative = () => {
                         else view.setTimer(plan.id, plan.before.timer)
                     },
                 })
+            }
+            if (outcome.heal) {
+                const { current: hp, temp } = view
+                const next = Math.max(hp, Math.min(view.maxHp, hp + outcome.heal))
+                // PV temporários não somam: fica o maior (Player Core pg. 411).
+                const spare = Math.max(temp, outcome.heal - (next - hp))
+                view.setVitals(next, spare)
+                extras.push({ id, matches: (now) => now?.current === next && now.temp === spare, restore: () => view.setVitals(hp, temp) })
             }
             const before = view.persistent
             const after = mergePersistent(before, loosePersistent(view, outcome))
@@ -738,8 +746,8 @@ const GmInitiative = () => {
      * e o app aplica dano e condições. Com o "Resolver sozinho" desligado, o mestre aplica pelo aviso.
      */
     const rollEffect = async (by: string, source: string, ids: string[], used: MonsterEffect, guide?: MonsterActions['guide'], mode?: GuideMode) => {
-        const effect = used.outcomes ? { ...used, outcomes: settleOutcomes(used.outcomes) } : used
         const { viewsById: byId, autoOn: on } = autoCtx.current
+        const effect = used.feed ? feedOn(used, byId.get(ids[0])) : used.outcomes ? { ...used, outcomes: settleOutcomes(used.outcomes) } : used
         const views = ids.flatMap(id => byId.get(id) ?? [])
         // O d20 do ataque sai antes, para o Guide the Timeline trocá-lo; `resolveEffect` usa o mesmo para o único alvo.
         const guided = guide && mode && (effect.check || effect.attack !== undefined) ? guideCheck({ d20: d20(), mod: effect.check?.mod ?? effect.attack!, total: 0, parts: [], mythic: false }, guide, mode) : null
@@ -752,6 +760,8 @@ const GmInitiative = () => {
         // Falha crítica em Trip ou Shove: quem tentou cai.
         const own = effect.check?.self?.[lines[0]?.degree ?? 'fail']
         if (own) outcomes.push({ id: source, degree: lines[0].degree, outcome: own })
+        const fed = effect.feed?.heal && (lines[0]?.degree === 'success' || lines[0]?.degree === 'critSuccess') ? effect.feed.heal : 0
+        if (fed) outcomes.push({ id: source, outcome: { heal: fed, conditions: [] } })
         const apply = async (again = true) => {
             const outcome = entries.length ? await applyTransactional(entries.map(e => ({ ...e, view: autoCtx.current.viewsById.get(e.view.combatant.id) ?? e.view })), posts[0].id) : 'empty'
             if (outcome === 'conflict') {
@@ -763,9 +773,10 @@ const GmInitiative = () => {
             if (outcome !== 'duplicate') await applyExtras(source, outcomes, entries.length > 0 && outcome !== 'empty')
         }
         applyEffectRef.current = apply
-        const text = [`${by} · ${effect.name}`, lines.map(l => !effect.save && !check ? l.name : [
+        const text = [`${by} · ${effect.name}`, lines.map(l => !effect.save && !check ? [l.name, ...(l.effects ?? [])].join(' ') : [
             `${l.name}: ${l.degree ? (check && !effect.check ? ATTACK_DEGREE[l.degree] : OUTCOME_LABELS[l.degree].toLowerCase()) : effect.check ? tr('confira a CD', 'check the DC') : check ? tr('confira a CA', 'check the AC') : tr('role a salvaguarda à mão', 'roll the save by hand')}`,
             l.damage ? `−${l.damage}` : '', ...(l.effects ?? [])].filter(Boolean).join(' ')).join(', ')].filter(Boolean).join(' → ')
+            + (fed ? tr(` · recupera ${fed} PV`, ` · regains ${fed} HP`) : '')
             + (effect.manual ? tr(' · aplique o resto do dano à mão', ' · apply the remaining damage by hand') : '')
         const pending = entries.length > 0 || outcomes.some(o => o.outcome?.conditions.length || o.outcome?.persistent)
         setToast({ text, ...(pending && !on ? { label: tr('Aplicar', 'Apply'), action: () => void apply() } : {}) })
@@ -1129,10 +1140,11 @@ const GmInitiative = () => {
                                 started: !!state.combatId && !!state.activeId,
                                 check: (check, mode) => rollCheck(view, check, guide, mode),
                                 targets: views.filter(v => v.combatant.id !== view.combatant.id && !v.combatant.defeated && (v.current > 0 || v.combatant.kind === 'pc'))
-                                    .map(({ combatant: c }) => {
+                                    .map(({ combatant: c, conditions }) => {
                                         const fit = sanitizeFit(tokenFits?.[c.id] ?? (c.kind === 'npc' ? c.tokenFit : null))
                                         return {
                                             id: c.id, name: c.name, fit, foe: onPartySide(c) !== onPartySide(view.combatant),
+                                            helpless: ['restrained', 'paralyzed', 'unconscious'].some(id => (conditions[id] ?? 0) > 0),
                                             token: c.kind === 'pc' ? party.snapshot[c.slug]?.token : fit.url ?? c.tokenImage,
                                         }
                                     }),

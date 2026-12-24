@@ -1095,6 +1095,24 @@ console.log('Revisão por raio e tipos por parcela OK')
     assert.ok(sanitizeRoll(toppled))
     assert.deepEqual((await import('../api/_lib/roll-store.js')).sanitizeVerdict(toppled.verdict), toppled.verdict)
     assert.deepEqual(C.actionResult('swallow', giant).outcomes.success.damage.parts, [{ formula: '1d8+1', type: 'bludgeoning' }, { formula: '1d6', type: 'acid' }])
+    // Drink Blood (Vampire Guardian): o vampiro rola contra a Fortitude da vítima, que não faz salvaguarda.
+    const drink = { name: 'Drink Blood', text: "This requires an Athletics check against the victim's Fortitude DC if the victim is grabbed and is automatic for any of the other conditions. The victim is drained 1 and the vampire guardian regains 13 HP, gaining any excess HP as temporary Hit Points." }
+    const bite2 = C.abilityCheck(drink, giant)
+    assert.deepEqual([bite2.stat.id, bite2.defense, C.drinkBlood(drink)], ['athletics', 'fortitude', { drained: 1, heal: 13 }])
+    assert.deepEqual([C.abilityCheck({ name: 'Drink Blood', text: 'As vampire, but regains 11 HP.' }, giant)?.defense, C.drinkBlood({ name: 'Drink Blood', text: 'As vampire, but regains 11 HP.' })], ['fortitude', null])
+    const reads = (text) => C.abilityCheck({ name: 'x', text }, giant)?.defense ?? null
+    assert.deepEqual([reads("an Athletics check against the grabbed creature's Reflex DC"), reads('an Athletics check against the Fortitude DC of each creature'), reads("an Athletics check against the kappa's Fortitude DC"), reads("a Medicine check against the target's Fortitude DC")], ['reflex', 'fortitude', null, null])
+    const victim = { ...fighter, conditions: {}, combatant: { ...fighter.combatant, saves: { fortitude: 15 } } }
+    const sip = (view, extra) => { const effect = E.feedOn({ name: 'Drink Blood', notes: [], feed: C.drinkBlood(drink), ...extra }, view); return { effect, got: E.resolveEffect(effect, [view], () => 10) } }
+    const rolled = { check: { stat: 'Atletismo', ...C.buildCheck(stats.athletics, null, 0), defense: 'fortitude' } }
+    const fresh = sip(victim, rolled)
+    assert.deepEqual([fresh.got.outcomes[0].degree, fresh.got.outcomes[0].outcome.conditions, fresh.effect.feed.heal], ['critSuccess', [{ id: 'drained', value: 1 }], 13])
+    const again = sip({ ...victim, conditions: { drained: 2 } }, rolled)
+    assert.deepEqual([again.got.outcomes[0].outcome.conditions, again.effect.feed.heal], [[{ id: 'drained', value: 3 }], 0], 'já Drenada: sobe 1 e não cura')
+    const sure = sip(victim, { sure: true })
+    assert.deepEqual([sure.got.outcomes[0].degree, sure.got.check], ['success', undefined])
+    const sipped = A.monsterEffectRoll('Vampire Guardian', fresh.effect, fresh.got.cards[0].lines, undefined, fresh.got.check)
+    assert.ok(sanitizeRoll(sipped) && !/13/.test(JSON.stringify({ use: sipped.use, verdict: sipped.verdict })), 'os PV do monstro não vão à mesa')
     // Percepção desconhecida: sem grau, o mestre confere.
     const unseen = { ...fighter, combatant: { ...fighter.combatant, perception: undefined } }
     assert.equal(E.resolveEffect({ name: 'Feint', notes: [], check: { stat: 'x', mod: 5, parts: [], defense: 'perception' } }, [unseen], () => 10).outcomes[0].degree, undefined)
