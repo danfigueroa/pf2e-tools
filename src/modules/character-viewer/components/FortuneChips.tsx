@@ -1,4 +1,5 @@
-import { Alert, Box, Chip, Typography } from '@mui/material'
+import { StrikeEffect } from './StrikeEffect'
+import { Alert, Box, Typography } from '@mui/material'
 import type { FortuneApi } from './useFortune'
 import { tr } from '../../../i18n'
 
@@ -19,21 +20,13 @@ export function FortuneChips({ fortune, blocked }: Props) {
                     const used = s.id === 'wish-for-luck' && fortune.wishUsed
                     const on = fortune.picked === s.id && !blocked
                     const cost = s.id === 'sure-strike' && fortune.sureCast ? tr('já conjurada', 'already cast') : used ? tr('usado hoje ↺', 'used today ↺') : s.cost
-                    return (
-                        <Chip
-                            key={s.id}
-                            size="small"
-                            label={`${s.label} · ${cost}`}
-                            color={on ? 'primary' : 'default'}
-                            variant={on ? 'filled' : 'outlined'}
-                            disabled={!!blocked}
-                            aria-pressed={on}
-                            // Usado: o toque devolve o uso do dia (como o "Usada hoje ↺" das atividades); o próximo o escolhe.
-                            onClick={() => (used ? fortune.restoreWish() : fortune.setPicked(on ? null : s.id))}
-                            title={used ? tr('Devolver o uso de hoje (marcado por engano, ou já é outro dia)', 'Give today\'s use back (marked by mistake, or it\'s already another day)') : undefined}
-                            sx={{ minHeight: 28, ...(used ? { opacity: 0.7 } : {}) }}
-                        />
-                    )
+                    const title = `${s.label} · ${cost}`
+                    // Devolver o uso é uma ação imediata. Só o próximo toque liga a fortuna.
+                    if (used) return <StrikeEffect key={s.id} kind="discard" title={title} disabled={!!blocked}
+                        onAction={() => fortune.restoreWish()}
+                        tooltip={tr('Devolver o uso de hoje (marcado por engano, ou já é outro dia)', 'Give today\'s use back (marked by mistake, or it\'s already another day)')} />
+                    return <StrikeEffect key={s.id} kind="fortune" title={title} disabled={!!blocked}
+                        active={on} onToggle={() => fortune.setPicked(on ? null : s.id)} />
                 })}
             </Box>
             {blocked ? (
