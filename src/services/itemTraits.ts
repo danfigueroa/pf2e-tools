@@ -38,15 +38,19 @@ export interface ItemTraits {
     traits: string[]
     subcategory: string | null
     consumable: boolean
-    /** Fórmula de cura ("3d6+6") dos itens com o traço Healing, lida do AON. */
+    /** Fórmula de cura ("3d6+6", "75") dos itens com o traço Healing, lida do AON; 'max' = PV cheio. */
     healing: string | null
+    /** Quem tem o talento cura por esta fórmula (Lover's Knot). */
+    healingFeat?: { feat: string; formula: string }
+    /** PV temporários que o item dá (Bonebloom Rose). */
+    tempHp?: number
     /** Custo de usar o item, do AON ("Single Action", "Two Actions"); `null` = não diz. */
     actions: string | null
     /** Ausente em resposta antiga do servidor. */
     casts?: ItemCast[]
 }
 
-const CACHE_VERSION = 'v3'
+const CACHE_VERSION = 'v4'
 const storageKey = (name: string) => `pf2e:item:${CACHE_VERSION}:${name.toLowerCase()}`
 
 const memory = new Map<string, ItemTraits | null>()

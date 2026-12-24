@@ -31,6 +31,7 @@ import { purseTotal } from '../money'
 import { useSheetReadOnly } from '../sheetAccess'
 import { ActivityBody } from '../components/ActivityButton'
 import { HealActivityButton } from '../components/HealActivityButton'
+import { hasFeat } from '../fighter'
 import { itemHeal } from '../healActivities'
 import { itemActivityOf } from '../itemActivities'
 import type { ItemSpell } from '../itemSpells'
@@ -180,21 +181,30 @@ const InventorySectionView = ({ query, onQuery, build, onSelect, mods, mythicPoi
         if (effect?.kind === 'temp' && effect.amount > hp.temp) hp.setTemp(effect.amount)
         const undoEffect = effect?.kind === 'heroism' ? () => uses.add(HEROISM_KEY, -effect.bonus)
             : effect?.kind === 'condition' ? () => setCondition(effect.id, 0) : undefined
-        const formula = info?.healing
-        const roll = formula ? rollFormulaDetailed(formula) : null
+        const maxHp = characterMaxHp(build, mods.hpMaxDelta)
+        const full = info?.healing === 'max'
+        const formula = info?.healingFeat && hasFeat(build, info.healingFeat.feat) ? info.healingFeat.formula : info?.healing
+        const missing = Math.max(0, maxHp - hp.current)
+        const roll = full ? { total: missing, rolls: [], flat: missing } : formula ? rollFormulaDetailed(formula) : null
+        // PV temporários não somam: fica o maior (Player Core pg. 410).
+        const temp = info?.tempHp && info.tempHp > hp.temp ? info.tempHp : 0
+        const tempBefore = hp.temp
+        if (temp) hp.setTemp(temp)
         if (!formula || !roll) {
-            const gives = [effect?.summary, costNote].filter(Boolean).map((t) => ` · ${t}`).join('')
-            setNotice({ text: tr(`${row.name} usado${gives}.`, `${row.name} used${gives}.`), name: row.name, qty: row.sheetQty, healed: 0, actionsSpent, undoEffect })
+            const gives = [effect?.summary, temp ? tr(`${temp} PV temporários`, `${temp} temporary HP`) : null, costNote].filter(Boolean).map((t) => ` · ${t}`).join('')
+            setNotice({ text: tr(`${row.name} usado${gives}.`, `${row.name} used${gives}.`), name: row.name, qty: row.sheetQty, healed: 0, actionsSpent, undoEffect: temp ? () => hp.setTemp(tempBefore) : undoEffect })
             return
         }
         const before = hp.current
         const healed = hp.applyHealing(roll.total)
         const capped = healed < roll.total ? tr(' (PV cheio)', ' (HP full)') : ''
+        // Cura fixa não tem dado a mostrar.
+        const memorial = roll.rolls.length ? `${formula} → ${rollMemorial(roll)} · ` : ''
         setNotice(null)
         setDrink({
-            event: { name: row.name, formula, roll, before, after: before + healed, max: characterMaxHp(build, mods.hpMaxDelta) },
+            event: { name: row.name, formula: full ? tr('todos os PV', 'to full HP') : formula, roll, before, after: before + healed, max: maxHp },
             notice: {
-                text: tr(`${row.name}: ${formula} → ${rollMemorial(roll)} · +${healed} PV${capped}${costNote ? ` · ${costNote}` : ''}`, `${row.name}: ${formula} → ${rollMemorial(roll)} · +${healed} HP${capped}${costNote ? ` · ${costNote}` : ''}`),
+                text: tr(`${row.name}: ${memorial}+${healed} PV${capped}${costNote ? ` · ${costNote}` : ''}`, `${row.name}: ${memorial}+${healed} HP${capped}${costNote ? ` · ${costNote}` : ''}`),
                 name: row.name,
                 qty: row.sheetQty,
                 healed,
@@ -248,7 +258,7 @@ const InventorySectionView = ({ query, onQuery, build, onSelect, mods, mythicPoi
                                 const consumable = row.equipment && isConsumable(row.name, info)
                                 const remaining = consumable ? consumables.remaining(row.name, row.sheetQty, row.qty - row.sheetQty) : row.qty
                                 const spent = consumable && remaining === 0
-                                const healing = consumable && !!info?.healing
+                                const healing = consumable && !!(info?.healing || info?.tempHp)
                                 // O Pathbuilder exporta poção e veneno como "Invested",
                                 // igual a um anel. Num consumível confirmado pelo AON, o
                                 // chip só confundiria.

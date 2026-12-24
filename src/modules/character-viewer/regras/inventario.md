@@ -15,11 +15,13 @@ paths:
   fallback por nome (pergaminhos). Campo `consumed` guarda quantos por nome com `of` = quantidade **da ficha**: export com
   outra quantidade zera o contador. ＋ devolve 1 (teto: a quantidade da ficha), sem mexer no PV. Cura rolada e aplicada com
   memorial e Desfazer (tira só o que a cura somou). Sem os dados do item, busque antes de consumir: senão a poção some sem curar.
+  A cura é lida do texto (`healingOf`): fórmula, valor fixo, PV cheio (`max`), PV temporários e a fórmula de quem tem um talento. Só
+  "restores" ou "you regain/recover": cura aos poucos (Healing Vapor) não é aplicada. O resto do texto fica com o jogador.
   Poção com efeito de magia (Invisibility Potion) aplica o efeito em quem bebe. Teto por `characterMaxHp`.
 - **Magia de item** (`api/_lib/item-casts.js` → `itemSpells.ts`, `ItemCastButton`): vale para qualquer item da AON, sem catálogo por nome.
   O servidor lê a ativação (magia, rank do degrau, ações, frequência, CD); o botão abre a rolagem comum da magia com `CastResource`
   `item`, que gasta as ações e o uso do ITEM (campo `uses`, `cast:<item>:<ativação>`), nunca slot. Sem CD no texto, vale a do melhor
-  conjurador da ficha. Mudou a leitura? Suba a versão de `items:v2` e a `CACHE_VERSION` de `itemTraits.ts`.
+  conjurador da ficha. Mudou a leitura? Suba a versão de `items:v3` e a `CACHE_VERSION` de `itemTraits.ts`.
 - **Passar item** (`gifts.ts`, `useGifts.ts`, `GiveItemDialog.tsx`, campo `gave`): só consumível; direto, sem aceite.
   **Cada jogador escreve só na própria fatia**: `gave` guarda no remetente `{ destinatário: { item: n cumulativo } }`, quem
   recebe soma (`?incoming=` + `onStateChange`). Quantidade **derivada** (ficha + recebido − passado − usado). O passado entra

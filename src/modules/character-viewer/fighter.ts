@@ -25,7 +25,7 @@ import { abilityMod } from './helpers'
 import type { ConditionModifiers } from './conditions'
 
 const norm = (s: string) => s.trim().toLowerCase()
-const hasFeat = (b: BuildInfo, name: string) => (b.feats ?? []).some((f) => norm(parseFeatEntry(f).name) === norm(name))
+export const hasFeat = (b: BuildInfo, name: string) => (b.feats ?? []).some((f) => norm(parseFeatEntry(f).name) === norm(name))
 
 export const hasFearsomeBrute = (b: BuildInfo) => hasFeat(b, 'Fearsome Brute')
 export const hasExactingStrike = (b: BuildInfo) => hasFeat(b, 'Exacting Strike')

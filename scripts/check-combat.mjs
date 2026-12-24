@@ -912,6 +912,18 @@ console.log('Revisão por raio e tipos por parcela OK')
     assert.deepEqual(castsOf('**Activate** <actions string="Reaction" />; **Effect** You counteract a [_fear_](/Spells.aspx?ID=110) spell as if you had cast it.', 'X'), [])
     assert.deepEqual(castsOf('Upon drinking it, you gain the effects of a 2nd-rank [_invisibility_](/Spells.aspx?ID=164) spell.', 'Invisibility Potion', { trait: ['Consumable'] }), [['invisibility', 2, null, null, null, true, null]])
 
+    // O que cada consumível de cura devolve, com as frases da AON.
+    const { healingOf } = await import('../api/_lib/item-traits-core.js')
+    const heals = (summary, traits = ['Healing']) => healingOf({ summary }, traits)
+    assert.deepEqual([
+        'The potion restores 2d8+5 Hit Points.', 'you immediately regain 8d8+30 Hit Points.', 'When you drink wine of the blood, you recover 2d10 Hit Points.',
+        'you regain 75 Hit Points and attempt a flat check', 'It immediately restores 10 Hit Points. You regain an additional 10 Hit Points from resting.', 'you’re restored to your maximum Hit Points, and all afflictions',
+        'Each creature regains 2 Hit Points every minute', 'you regain the listed number of Hit Points', 'you regain 5 Hit Points every minute',
+    ].map(t => heals(t).healing), ['2d8+5', '8d8+30', '2d10', '75', '10', 'max', null, null, null])
+    assert.deepEqual(heals("you regain 2d6 Hit Points. If you have the [Battle Medicine](/Feats.aspx?ID=760) feat, you instead regain 2d6+7 Hit Points."), { healing: '2d6', healingFeat: { feat: 'Battle Medicine', formula: '2d6+7' } })
+    assert.deepEqual(heals('and you gain 40 temporary Hit Points for 1 hour'), { healing: null, tempHp: 40 })
+    assert.deepEqual(heals('restores 2d8 Hit Points', ['Magical']), { healing: null })
+
     // Espelhos cliente × servidor.
     const dice = { kind: 'save', against: 'will', lines: [{ name: 'Ana', degree: 'fail', save: { d20: 7, mod: 12 }, effects: ['Surdo (1 minuto)', 3, ''] }] }
     assert.deepEqual(sanitizeVerdict(dice).lines[0], { name: 'Ana', degree: 'fail', save: { d20: 7, mod: 12 }, effects: ['Surdo (1 minuto)'] })
