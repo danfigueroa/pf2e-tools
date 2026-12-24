@@ -6,7 +6,7 @@
 // GitHub aplica `supabase/migrations/` sozinha no push da `main`: este é o
 // último ponto em que um SQL quebrado ainda não chegou em produção.
 //
-//   node --env-file=.env scripts/check-migrations.mjs
+//   node --env-file=.env scripts/check-migrations.mjs [--saas] [--combat] [--fichas]   (casos de cada .sql, na mesma transação)
 //
 // Precisa do `psql` (>= 17) e de SUPABASE_DB_URL no .env. Quase todo DDL do
 // Postgres é transacional; o que não é (CREATE INDEX CONCURRENTLY, VACUUM) não
@@ -61,7 +61,8 @@ const pending = readdirSync(DIR)
 
 const checkCombat = process.argv.includes('--combat')
 const checkSaas = process.argv.includes('--saas')
-if (pending.length === 0 && !checkSaas && !checkCombat) {
+const checkSheets = process.argv.includes('--fichas')
+if (pending.length === 0 && !checkSaas && !checkCombat && !checkSheets) {
     console.log('Nenhuma migration pendente.')
     process.exit(0)
 }
@@ -72,6 +73,7 @@ const script = [
     ...pending.map((f) => `\\echo '→ ${f}'\n${readFileSync(join(DIR, f), 'utf8')}`),
     ...(checkSaas ? [readFileSync('scripts/check-saas.sql', 'utf8')] : []),
     ...(checkCombat ? [readFileSync('scripts/check-combat.sql', 'utf8')] : []),
+    ...(checkSheets ? [readFileSync('scripts/check-sheets.sql', 'utf8')] : []),
     'rollback;',
 ].join('\n')
 
