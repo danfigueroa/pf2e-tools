@@ -6,6 +6,7 @@ import { useMemo, useRef } from 'react'
 import {
     applySave,
     advanceStage,
+    inOnset,
     mergeAfflictionConditions,
     stageDamage,
     type AfflictionState,
@@ -270,7 +271,7 @@ export function buildView(
      * lista de dano persistente, montada por `syncFromAffliction`.
      */
     const enterStage = (before: AfflictionState, after: AfflictionState | null) => {
-        if (!after || after.stage === before.stage) return
+        if (!after || inOnset(after) || (after.stage === before.stage && !inOnset(before))) return
         const entries = stageDamage(after).filter((e) => !e.persistent)
         if (entries.length === 0) return
 

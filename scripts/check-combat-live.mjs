@@ -353,6 +353,14 @@ try {
         expect('veneno: dano e aflição no monstro', [sick.hp, sick.stages], [300 - 5 - hurt.after.damage, [['Toxic Effluence', hurt.after.stage, 6]]])
         expect('mestre desfaz o Golpe e o veneno', [(await post('gm', { action: 'combat-undo', key: dose.id })).body.result?.status, await giantRow()], ['applied', { hp: 300, stages: [] }])
 
+        // Tempo de início (Fearweed, 1 minuto): a aflição fica gravada esperando, sem dano nem condição.
+        const drowsy = venom(['gigante'])
+        drowsy.targeting.poison = { name: 'Fearweed' }
+        const [seeded] = (await verdictOf(drowsy)).lines
+        const waits = (await row()).state.combatants.find((x) => x.id === 'gigante')
+        expect('veneno com início fica à espera no monstro', [seeded.after?.state, waits.current, waits.afflictions?.map((x) => [x.def.name, x.onsetLeft])], ['onset', 295, [['Fearweed', 10]]])
+        expect('mestre desfaz o veneno à espera', [(await post('gm', { action: 'combat-undo', key: drowsy.id })).body.result?.status, await giantRow()], ['applied', { hp: 300, stages: [] }])
+
         // Veneno de monstro na ficha: PV e aflição numa mudança só, pelo mestre, com desfazer.
         const bitten = `teste-live-${stamp}-veneno`
         keys.push(bitten)

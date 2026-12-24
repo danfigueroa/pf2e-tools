@@ -12,7 +12,7 @@ import { Box, Button, Chip, IconButton, Tooltip, Typography } from '@mui/materia
 import { Close as CloseIcon, ArrowForward as NextIcon } from '@mui/icons-material'
 import { CONDITIONS_BY_ID } from '../../character-viewer/conditions'
 import { gold, ink, parchment, rule, status } from '../../../theme'
-import { SAVE_DEGREES, stageDamage, stageOf, type AfflictionState } from '../afflictions'
+import { inOnset, onsetLabel, SAVE_DEGREES, stageDamage, stageOf, type AfflictionState } from '../afflictions'
 import { damageTypeLabel } from '../defenses'
 import { tr } from '../../../i18n'
 
@@ -39,8 +39,9 @@ export function CombatantAfflictions({ afflictions, onSave, onAdvance, onRemove 
                 const total = a.def.stages.length
                 // `roundsLeft === 0` é a salvaguarda vencida; `null` é aflição
                 // cujo estágio não se conta em rodadas (minutos, dias…).
-                const due = a.roundsLeft === 0
-                const untracked = a.roundsLeft === null
+                const waiting = inOnset(a)
+                const due = !waiting && a.roundsLeft === 0
+                const untracked = !waiting && a.roundsLeft === null
                 // O dano do estágio já caiu quando a aflição entrou nele; o
                 // chip está aqui para o GM conferir o que o app aplicou.
                 const damage = stageDamage(a).filter((d) => !d.persistent)
@@ -63,7 +64,7 @@ export function CombatantAfflictions({ afflictions, onSave, onAdvance, onRemove 
                             </Typography>
                             <Chip
                                 size="small"
-                                label={tr(`Estágio ${a.stage}/${total}`, `Stage ${a.stage}/${total}`)}
+                                label={waiting ? onsetLabel(a) : tr(`Estágio ${a.stage}/${total}`, `Stage ${a.stage}/${total}`)}
                                 sx={{ backgroundColor: gold.main + '33', fontWeight: 700 }}
                             />
                             {a.def.virulent && (
@@ -84,11 +85,11 @@ export function CombatantAfflictions({ afflictions, onSave, onAdvance, onRemove 
                         {/* Prosa do estágio: fica em inglês, como vem da AON. */}
                         {stage && (
                             <Typography variant="caption" sx={{ display: 'block', color: ink.secondary }}>
-                                {stage.text}
+                                {waiting && tr(`Entra no estágio ${a.stage}: `, `Enters stage ${a.stage}: `)}{stage.text}
                             </Typography>
                         )}
 
-                        {(stage?.conditions.length || damage.length) ? (
+                        {!waiting && (stage?.conditions.length || damage.length) ? (
                             <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', mt: 0.5 }}>
                                 {damage.map((d, i) => (
                                     <Chip
@@ -116,7 +117,7 @@ export function CombatantAfflictions({ afflictions, onSave, onAdvance, onRemove 
                                     ? tr(`CD ${a.def.dc} ${a.def.save === 'fortitude' ? 'Fort' : a.def.save === 'reflex' ? 'Ref' : 'Von'}`, `DC ${a.def.dc} ${a.def.save === 'fortitude' ? 'Fort' : a.def.save === 'reflex' ? 'Ref' : 'Will'}`)
                                     : (a.def.raw ?? tr('salvaguarda não lida', 'save not read'))}
                                 {untracked && stage?.durationRaw ? ` · ${stage.durationRaw}` : ''}
-                                {!untracked && !due && a.roundsLeft !== null
+                                {!waiting && !untracked && !due && a.roundsLeft !== null
                                     ? tr(` · salva em ${a.roundsLeft} rodada${a.roundsLeft > 1 ? 's' : ''}`, ` · save in ${a.roundsLeft} round${a.roundsLeft > 1 ? 's' : ''}`)
                                     : ''}
                                 {a.maxRoundsLeft !== null
@@ -145,6 +146,10 @@ export function CombatantAfflictions({ afflictions, onSave, onAdvance, onRemove 
                                 </Box>
                             </Box>
                         )}
+
+                        {waiting && <Button size="small" startIcon={<NextIcon />} onClick={() => onAdvance(a.id, 0)} sx={{ mt: 0.25 }}>
+                            {tr('Começar agora', 'Start now')}
+                        </Button>}
 
                         {/* Fora do combate (minutos, horas, dias): o GM avança. */}
                         {untracked && (

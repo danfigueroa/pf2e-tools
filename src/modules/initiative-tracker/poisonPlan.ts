@@ -7,7 +7,7 @@ import type { CombatChange } from '../../services/combatApply'
 import type { Targeting } from '../../dice/targeting'
 import type { FollowUp } from '../../dice/verdict'
 import { tr } from '../../i18n'
-import { advanceStage, initialStage, newAffliction, stageConditions, stageDamage, type AfflictionDef, type AfflictionState } from './afflictions'
+import { advanceStage, inOnset, initialStage, newAffliction, stageConditions, stageDamage, type AfflictionDef, type AfflictionState } from './afflictions'
 import { npcSaveBonus, saveDegree } from './autoApply'
 import { computeDamage } from './damage'
 import { damageTypeLabel, isImmune } from './defenses'
@@ -54,9 +54,9 @@ export function expose(link: PoisonLink, def: PoisonDef | null, view: CombatantV
     if (entered === null) return { line, damage: 0 }
 
     const current = view.afflictions.find((a) => a.def.name.toLowerCase() === def.name.toLowerCase())
-    // O combate não conta o início: o mestre aplica a aflição quando o tempo passar.
-    if (def.onsetRaw && !current) return { line: { ...line, state: 'onset', onset: def.onsetRaw }, damage: 0 }
-    const affliction = current ? advanceStage(current, entered)! : newAffliction(def, Math.min(entered, def.stages.length))
+    const affliction = current ? advanceStage(current, entered)! : newAffliction(def, Math.min(entered, def.stages.length), true)
+    // No tempo de início a aflição fica no alvo sem efeito; o dano e as condições entram quando ele passar.
+    if (inOnset(affliction)) return { line: { ...line, state: 'onset', onset: def.onsetRaw! }, damage: 0, affliction }
     line.stage = affliction.stage
     const labels = link.stages?.[affliction.stage - 1]
     if (labels?.length) line.effects = labels
@@ -85,7 +85,6 @@ export function resolveAffliction(effect: MonsterEffect, views: readonly Combata
     const lines: MonsterLine[] = []
     const entries: ResolvedEffect['entries'] = []
     const outcomes: ResolvedEffect['outcomes'] = []
-    const later: NonNullable<ResolvedEffect['later']> = []
     for (const view of views) {
         const { id, name } = view.combatant
         const hit = expose({ name: def.name, stages: def.stages.map((s) => s.conditions.map((c) => conditionLabel({ id: c.id, value: c.value ?? 1 }))) },
@@ -100,9 +99,8 @@ export function resolveAffliction(effect: MonsterEffect, views: readonly Combata
         lines.push({ name, ...(degree ? { degree } : {}), ...(save ? { save } : {}), ...(hit.line.damage ? { damage: hit.line.damage } : {}), ...(effects.length ? { effects } : {}) })
         outcomes.push({ id, ...(degree ? { degree } : {}) })
         if (hit.affliction) entries.push({ view, amount: hit.damage, affliction: hit.affliction })
-        if (state === 'onset' && degree) later.push({ id, affliction: newAffliction(def, Math.min(initialStage(DEGREE[degree])!, def.stages.length)) })
     }
-    return { cards: [{ lines }], entries, outcomes, ...(later.length ? { later } : {}) }
+    return { cards: [{ lines }], entries, outcomes }
 }
 
 /** Junta a aflição às mudanças do Golpe. O "antes" sai do que está gravado (cru): o banco compara byte a byte. */

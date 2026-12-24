@@ -6,7 +6,7 @@ import { Box, Chip, IconButton, Tooltip, Typography } from '@mui/material'
 import { Close as CloseIcon } from '@mui/icons-material'
 import { CONDITIONS_BY_ID } from '../conditions'
 import { gold, ink, parchment, rule, status } from '../../../theme'
-import { stageOf, type AfflictionState } from '../../initiative-tracker/afflictions'
+import { inOnset, onsetLabel, stageOf, type AfflictionState } from '../../initiative-tracker/afflictions'
 import { tr } from '../../../i18n'
 
 interface Props {
@@ -27,7 +27,8 @@ export const AfflictionsBar = ({ afflictions, onRemove }: Props) => {
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75, mt: 1 }}>
             {afflictions.map((a) => {
                 const stage = stageOf(a)
-                const due = a.roundsLeft === 0
+                const waiting = inOnset(a)
+                const due = !waiting && a.roundsLeft === 0
                 return (
                     <Box
                         key={a.id}
@@ -46,7 +47,7 @@ export const AfflictionsBar = ({ afflictions, onRemove }: Props) => {
                             </Typography>
                             <Chip
                                 size="small"
-                                label={tr(`Estágio ${a.stage}/${a.def.stages.length}`, `Stage ${a.stage}/${a.def.stages.length}`)}
+                                label={waiting ? onsetLabel(a) : tr(`Estágio ${a.stage}/${a.def.stages.length}`, `Stage ${a.stage}/${a.def.stages.length}`)}
                                 sx={{ backgroundColor: gold.main + '33', fontWeight: 700 }}
                             />
                             {a.def.virulent && (
@@ -65,11 +66,11 @@ export const AfflictionsBar = ({ afflictions, onRemove }: Props) => {
                         {/* Prosa do estágio: em inglês, como vem da AON. */}
                         {stage && (
                             <Typography variant="caption" sx={{ display: 'block', color: ink.secondary }}>
-                                {stage.text}
+                                {waiting && tr(`Entra no estágio ${a.stage}: `, `Enters stage ${a.stage}: `)}{stage.text}
                             </Typography>
                         )}
 
-                        {stage && stage.conditions.length > 0 && (
+                        {!waiting && stage && stage.conditions.length > 0 && (
                             <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', mt: 0.5 }}>
                                 {stage.conditions.map((c) => (
                                     <Chip
@@ -87,7 +88,7 @@ export const AfflictionsBar = ({ afflictions, onRemove }: Props) => {
                             {a.def.dc !== null && a.def.save
                                 ? tr(`CD ${a.def.dc} ${a.def.save === 'fortitude' ? 'Fortitude' : a.def.save === 'reflex' ? tr('Reflexos', 'Reflex') : tr('Vontade', 'Will')}`, `DC ${a.def.dc} ${a.def.save === 'fortitude' ? 'Fortitude' : a.def.save === 'reflex' ? tr('Reflexos', 'Reflex') : tr('Vontade', 'Will')}`)
                                 : (a.def.raw ?? tr('salvaguarda não lida', 'save not read'))}
-                            {due
+                            {waiting ? '' : due
                                 ? tr(' · salvaguarda pendente', ' · save pending')
                                 : a.roundsLeft !== null
                                     ? tr(` · salva em ${a.roundsLeft} rodada${a.roundsLeft > 1 ? 's' : ''}`, ` · save in ${a.roundsLeft} round${a.roundsLeft > 1 ? 's' : ''}`)

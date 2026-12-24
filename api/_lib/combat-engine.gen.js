@@ -1082,6 +1082,7 @@ var SAVE_DEGREES = [
   { id: "failure", label: tr("Falha", "Failure"), short: "\u2717" },
   { id: "critFailure", label: tr("Falha cr\xEDtica", "Critical failure"), short: "C\u2717" }
 ];
+var inOnset = (state) => state.onsetLeft !== void 0;
 var lastStage = (def) => def.stages.length;
 function initialStage(degree) {
   if (degree === "critSuccess" || degree === "success") return null;
@@ -1111,14 +1112,17 @@ function advanceStage(state, by = 1) {
   const stage = state.stage + by;
   if (stage < 1) return null;
   const capped = Math.min(stage, lastStage(state.def));
-  return { ...state, stage: capped, successStreak: 0, roundsLeft: roundsFor(state.def, capped) };
+  const next = { ...state, stage: capped, successStreak: 0, roundsLeft: roundsFor(state.def, capped) };
+  if (by === 0) delete next.onsetLeft;
+  return next;
 }
 function stageDamage(state) {
-  return parseDamageEntries(stageOf(state)?.text ?? "");
+  return inOnset(state) ? [] : parseDamageEntries(stageOf(state)?.text ?? "");
 }
 var MAX_UNIT_ROUNDS = { round: 1, minute: 10 };
-function maxDurationRounds(def) {
-  const m = /^(\d+)\s*(round|minute)s?\b/i.exec((def.maxDurationRaw ?? "").trim());
+var maxDurationRounds = (def) => combatRounds(def.maxDurationRaw);
+function combatRounds(raw) {
+  const m = /^(\d+)\s*(round|minute)s?\b/i.exec((raw ?? "").trim());
   return m ? parseInt(m[1], 10) * MAX_UNIT_ROUNDS[m[2].toLowerCase()] : null;
 }
 function roundsFor(def, stage) {
@@ -1129,20 +1133,22 @@ function stageOf(state) {
 }
 function stageConditions(state) {
   const out = {};
+  if (inOnset(state)) return out;
   for (const c of stageOf(state)?.conditions ?? []) {
     if (!CONDITIONS_BY_ID[c.id]) continue;
     out[c.id] = Math.max(1, c.value ?? 1);
   }
   return out;
 }
-function newAffliction(def, stage) {
+function newAffliction(def, stage, exposed = false) {
   return {
     id: crypto.randomUUID(),
     def,
     stage,
     roundsLeft: roundsFor(def, stage),
     maxRoundsLeft: maxDurationRounds(def),
-    successStreak: 0
+    successStreak: 0,
+    ...exposed && def.onsetRaw ? { onsetLeft: combatRounds(def.onsetRaw) } : {}
   };
 }
 function mergeAfflictionConditions(base, afflictions) {
@@ -1183,7 +1189,8 @@ function sanitizeAfflictions(raw) {
       // Aflição gravada antes desta versão não tem o campo: cai no que a
       // definição diz, em vez de virar "sem prazo" para sempre.
       maxRoundsLeft: Number.isFinite(a.maxRoundsLeft) ? a.maxRoundsLeft : maxDurationRounds(def),
-      successStreak: Math.max(0, Math.floor(Number(a.successStreak) || 0))
+      successStreak: Math.max(0, Math.floor(Number(a.successStreak) || 0)),
+      ...a.onsetLeft === null || Number.isFinite(a.onsetLeft) ? { onsetLeft: a.onsetLeft } : {}
     });
   }
   return out;
@@ -2434,8 +2441,8 @@ function expose(link, def, view, hit, die) {
   const entered = initialStage(DEGREE[degree]);
   if (entered === null) return { line, damage: 0 };
   const current = view.afflictions.find((a) => a.def.name.toLowerCase() === def.name.toLowerCase());
-  if (def.onsetRaw && !current) return { line: { ...line, state: "onset", onset: def.onsetRaw }, damage: 0 };
-  const affliction = current ? advanceStage(current, entered) : newAffliction(def, Math.min(entered, def.stages.length));
+  const affliction = current ? advanceStage(current, entered) : newAffliction(def, Math.min(entered, def.stages.length), true);
+  if (inOnset(affliction)) return { line: { ...line, state: "onset", onset: def.onsetRaw }, damage: 0, affliction };
   line.stage = affliction.stage;
   const labels = link.stages?.[affliction.stage - 1];
   if (labels?.length) line.effects = labels;
@@ -3579,7 +3586,7 @@ function buildView(combatant, state, party, dispatch, onDowned, onAutoDamage, sh
     return breakdown;
   };
   const enterStage = (before, after) => {
-    if (!after || after.stage === before.stage) return;
+    if (!after || inOnset(after) || after.stage === before.stage && !inOnset(before)) return;
     const entries = stageDamage(after).filter((e) => !e.persistent);
     if (entries.length === 0) return;
     const { rolls, total } = rollDamage(entries, defense);

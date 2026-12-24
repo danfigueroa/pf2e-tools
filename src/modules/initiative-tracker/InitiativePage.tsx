@@ -435,6 +435,9 @@ const GmInitiative = () => {
         }
         expireConditions(upcoming, drop)
         tickPartyAfflictions(upcoming)
+        // O tempo de início acabou neste tique: a aflição passa a valer, com o dano do estágio.
+        const entering = upcoming && viewsById.get(upcoming.id)
+        for (const a of entering?.afflictions ?? []) if (a.onsetLeft != null && a.onsetLeft <= 1) entering!.advanceAffliction(a.id, 0)
         if (upcoming?.kind === 'pc') party.startTurn(upcoming.slug)
         // Raise a Shield vale até o INÍCIO do próximo turno de quem ergueu.
         if (upcoming) viewsById.get(upcoming.id)?.setShieldRaised(false)
@@ -796,7 +799,7 @@ const GmInitiative = () => {
         const views = ids.flatMap(id => byId.get(id) ?? [])
         // O d20 do ataque sai antes, para o Guide the Timeline trocá-lo; `resolveEffect` usa o mesmo para o único alvo.
         const guided = guide && mode && (effect.check || effect.attack !== undefined) ? guideCheck({ d20: d20(), mod: effect.check?.mod ?? effect.attack!, total: 0, parts: [], mythic: false }, guide, mode) : null
-        const { cards, entries, outcomes, check: rolled, later } = effect.affliction ? resolveAffliction(effect, views, faces => 1 + Math.floor(Math.random() * faces))
+        const { cards, entries, outcomes, check: rolled } = effect.affliction ? resolveAffliction(effect, views, faces => 1 + Math.floor(Math.random() * faces))
             : resolveEffect(effect, views, guided ? () => guided.check!.d20 : d20)
         const check = rolled && guided?.check?.discarded ? { ...rolled, discarded: guided.check.discarded } : rolled
         const posts = cards.map(c => ({ ...monsterEffectRoll(by, effect, c.lines, c.damage, check), ...(check && guided ? { note: [guided.note, effect.offGuard && !effect.check && OFF_GUARD_NOTE].filter(Boolean).join(' · ') || undefined, twiceFrom: guided.twiceFrom } : {}) }))
@@ -829,8 +832,7 @@ const GmInitiative = () => {
             + (fed ? tr(` · recupera ${fed} PV`, ` · regains ${fed} HP`) : '')
             + (effect.manual ? tr(' · aplique o resto do dano à mão', ' · apply the remaining damage by hand') : '')
         const pending = entries.length > 0 || outcomes.some(o => o.outcome?.conditions.length || o.outcome?.persistent)
-        setToast({ text, ...(pending && !on ? { label: tr('Aplicar', 'Apply'), action: () => void apply() }
-            : later && !pending ? { label: tr('Aplicar já', 'Apply now'), action: () => { for (const l of later) autoCtx.current.viewsById.get(l.id)?.addAffliction(l.affliction) } } : {}) })
+        setToast({ text, ...(pending && !on ? { label: tr('Aplicar', 'Apply'), action: () => void apply() } : {}) })
         if (pending && on) await apply()
     }
     /** Teste sem alvo: a mesa vê o d20 (ou só o mestre, se for secreto) e a iniciativa já entra na ordem. */
@@ -986,7 +988,7 @@ const GmInitiative = () => {
         void reread().then(() => setTimeout(() => {
             for (const [id, hp] of before) if (hp > 0 && autoCtx.current.viewsById.get(id)?.current === 0) collectDowned(id)
         }, 0))
-        const hurt = lines.some(l => l.damage || l.healed || l.after?.stage || l.effects?.length)
+        const hurt = lines.some(l => l.damage || l.healed || l.after?.stage || l.after?.state === 'onset' || l.effects?.length)
         setToast({
             text: `${roll.by} · ${roll.title}: ${lines.map(l => `${l.name}${l.degree ? ` (${(kind === 'attack' ? ATTACK_DEGREE : OUTCOME_LABELS)[l.degree].toLowerCase()})` : ''}${l.damage ? ` −${l.damage}` : l.healed ? ` +${l.healed}` : ''}${l.after ? ` · ${followUpText(l.name, l.after)}${l.after.damage ? ` −${l.after.damage}` : ''}` : ''}${roll.versus && l.effects ? ` · ${l.effects.join(', ')}` : ''}`).join(', ')}.`,
             ...(hurt ? { label: tr('Desfazer', 'Undo'), action: () => void (async () => {

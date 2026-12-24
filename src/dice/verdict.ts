@@ -228,7 +228,7 @@ export function followUpText(who: string, f: FollowUp): string {
     if (f.state === 'immune') return tr(`${who} é imune a ${f.name}`, `${who} is immune to ${f.name}`)
     if (!f.degree) return tr(`${f.name} em ${who}: o mestre confere a salvaguarda`, `${f.name} on ${who}: the GM checks the save`)
     const save = tr(`${who} ${SAVED[f.degree]} no teste de ${defenseName(f.against)} contra ${f.name}`, `${who} ${SAVED[f.degree]} on the ${defenseName(f.against)} save against ${f.name}`)
-    return save + (f.state === 'onset' ? tr(`: o efeito começa em ${f.onset}, e o mestre aplica a aflição depois`, `: the effect starts after ${f.onset}, and the GM applies the affliction then`)
+    return save + (f.state === 'onset' ? tr(`: o efeito começa em ${f.onset}`, `: the effect starts after ${f.onset}`)
         : f.stage ? tr(` · estágio ${f.stage}`, ` · stage ${f.stage}`) : '')
 }
 

@@ -61,7 +61,19 @@ export interface AfflictionState {
     maxRoundsLeft: number | null
     /** Virulento exige DOIS sucessos seguidos para melhorar um estágio. */
     successStreak: number
+    /**
+     * Ainda no tempo de início (Player Core pg. 430): `stage` é onde a aflição COMEÇA, sem efeito nenhum até lá. Rodadas que
+     * faltam, ou `null` quando o início é em horas ou dias (o mestre começa à mão). Ausente: já está valendo.
+     */
+    onsetLeft?: number | null
 }
+
+/** Exposta, falhou, mas o início ainda não passou. */
+export const inOnset = (state: AfflictionState) => state.onsetLeft !== undefined
+
+/** "Começa em 10 rodadas", ou o texto da AON quando o combate não conta. */
+export const onsetLabel = ({ onsetLeft, def }: AfflictionState) => onsetLeft == null ? tr(`Começa em ${def.onsetRaw}`, `Starts after ${def.onsetRaw}`)
+    : tr(`Começa em ${onsetLeft} rodada${onsetLeft === 1 ? '' : 's'}`, `Starts in ${onsetLeft} round${onsetLeft === 1 ? '' : 's'}`)
 
 const lastStage = (def: AfflictionDef) => def.stages.length
 
@@ -118,12 +130,17 @@ export function applySave(state: AfflictionState, degree: SaveDegree): Afflictio
     return { ...state, stage: capped, successStreak: streak, roundsLeft: roundsFor(state.def, capped) }
 }
 
-/** Avança um estágio à mão — para as durações que não são em rodadas. */
+/**
+ * Avança um estágio à mão — para as durações que não são em rodadas.
+ * No tempo de início, nova exposição sobe o estágio sem mudar o prazo; `by` 0 encerra o início e a aflição passa a valer.
+ */
 export function advanceStage(state: AfflictionState, by = 1): AfflictionState | null {
     const stage = state.stage + by
     if (stage < 1) return null
     const capped = Math.min(stage, lastStage(state.def))
-    return { ...state, stage: capped, successStreak: 0, roundsLeft: roundsFor(state.def, capped) }
+    const next = { ...state, stage: capped, successStreak: 0, roundsLeft: roundsFor(state.def, capped) }
+    if (by === 0) delete next.onsetLeft
+    return next
 }
 
 /**
@@ -135,7 +152,7 @@ export function advanceStage(state: AfflictionState, by = 1): AfflictionState | 
  * troca de estágio; aqui só se lê o que está escrito.
  */
 export function stageDamage(state: AfflictionState): DamageEntry[] {
-    return parseDamageEntries(stageOf(state)?.text ?? '')
+    return inOnset(state) ? [] : parseDamageEntries(stageOf(state)?.text ?? '')
 }
 
 /**
@@ -152,8 +169,10 @@ export function stageDamage(state: AfflictionState): DamageEntry[] {
  */
 const MAX_UNIT_ROUNDS: Record<string, number> = { round: 1, minute: 10 }
 
-export function maxDurationRounds(def: AfflictionDef): number | null {
-    const m = /^(\d+)\s*(round|minute)s?\b/i.exec((def.maxDurationRaw ?? '').trim())
+export const maxDurationRounds = (def: AfflictionDef) => combatRounds(def.maxDurationRaw)
+
+function combatRounds(raw: string | null): number | null {
+    const m = /^(\d+)\s*(round|minute)s?\b/i.exec((raw ?? '').trim())
     return m ? parseInt(m[1], 10) * MAX_UNIT_ROUNDS[m[2].toLowerCase()] : null
 }
 
@@ -172,6 +191,7 @@ export function stageOf(state: AfflictionState): AfflictionStage | null {
  */
 export function stageConditions(state: AfflictionState): Record<string, number> {
     const out: Record<string, number> = {}
+    if (inOnset(state)) return out
     for (const c of stageOf(state)?.conditions ?? []) {
         if (!CONDITIONS_BY_ID[c.id]) continue
         out[c.id] = Math.max(1, c.value ?? 1)
@@ -195,6 +215,11 @@ export function tickAfflictions(
     const next: AfflictionState[] = []
 
     for (const a of afflictions) {
+        // Só o início corre: estágio e duração máxima contam de quando a aflição passa a valer. Em 0, a tela a faz entrar.
+        if (inOnset(a)) {
+            next.push(a.onsetLeft == null ? a : { ...a, onsetLeft: Math.max(0, a.onsetLeft - 1) })
+            continue
+        }
         const maxLeft = a.maxRoundsLeft === null ? null : a.maxRoundsLeft - 1
         if (maxLeft !== null && maxLeft <= 0) {
             expired.push(a)
@@ -214,7 +239,8 @@ export function tickAfflictions(
     return { next, due, expired }
 }
 
-export function newAffliction(def: AfflictionDef, stage: number): AfflictionState {
+/** `exposed`: acabou de falhar na salvaguarda, então o tempo de início ainda vai correr. */
+export function newAffliction(def: AfflictionDef, stage: number, exposed = false): AfflictionState {
     return {
         id: crypto.randomUUID(),
         def,
@@ -222,6 +248,7 @@ export function newAffliction(def: AfflictionDef, stage: number): AfflictionStat
         roundsLeft: roundsFor(def, stage),
         maxRoundsLeft: maxDurationRounds(def),
         successStreak: 0,
+        ...(exposed && def.onsetRaw ? { onsetLeft: combatRounds(def.onsetRaw) } : {}),
     }
 }
 
@@ -292,6 +319,7 @@ export function sanitizeAfflictions(raw: unknown): AfflictionState[] {
                 ? (a.maxRoundsLeft as number)
                 : maxDurationRounds(def),
             successStreak: Math.max(0, Math.floor(Number(a.successStreak) || 0)),
+            ...(a.onsetLeft === null || Number.isFinite(a.onsetLeft) ? { onsetLeft: a.onsetLeft as number | null } : {}),
         })
     }
     return out

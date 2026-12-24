@@ -1013,9 +1013,23 @@ console.log('Revisão por raio e tipos por parcela OK')
     assert.deepEqual([again.before.afflictions, again.after.afflictions.map(a => [a.id === sick[0].id, a.stage, a.maxRoundsLeft])], [sick, [[true, 2, 4]]])
     const worst = envenom(5, { target: { afflictions: sick.map(a => ({ ...a, stage: 3 })) } }).verdict.lines[0].after
     assert.deepEqual([worst.stage, worst.damage], [3, undefined], 'já no último estágio: o dano não se repete')
-    // Início, veneno não achado e bônus desconhecido: nada inventado.
-    assert.deepEqual([envenom(5, { def: { ...effluence, onsetRaw: '1 minute' } }), envenom(5, { def: null })].map(r => [r.verdict.auto, r.verdict.lines[0].after.state, r.impacts[0].changes[0].after]),
-        [[true, 'onset', { current: 190, temp: 0 }], [true, 'check', { current: 190, temp: 0 }]])
+    // Veneno não achado: nada inventado.
+    assert.deepEqual([envenom(5, { def: null })].map(r => [r.verdict.auto, r.verdict.lines[0].after.state, r.impacts[0].changes[0].after]), [[true, 'check', { current: 190, temp: 0 }]])
+    // Tempo de início (Player Core pg. 430, Fearweed): a aflição fica no alvo sem efeito, só o início corre, e nova dose sobe o estágio sem mudar o prazo.
+    const L = await import('../src/modules/initiative-tracker/afflictions.ts')
+    const fearweed = { ...effluence, name: 'Fearweed', onsetRaw: '1 minute', maxDurationRaw: '6 minutes' }
+    const waiting = envenom(5, { def: fearweed })
+    assert.deepEqual([waiting.verdict.auto, waiting.verdict.lines[0].after.state, waiting.verdict.lines[0].after.damage, waiting.impacts[0].changes[0].after.current], [true, 'onset', undefined, 190])
+    const asleep = waiting.impacts[0].changes[0].after.afflictions
+    assert.deepEqual([asleep[0].stage, asleep[0].onsetLeft, L.stageDamage(asleep[0]), L.stageConditions(asleep[0])], [1, 10, [], {}])
+    assert.equal(envenom(1, { def: fearweed }).impacts[0].changes[0].after.afflictions[0].stage, 2)
+    const ticked = L.tickAfflictions(L.sanitizeAfflictions(JSON.parse(JSON.stringify(asleep)))).next
+    assert.deepEqual([ticked[0].onsetLeft, ticked[0].roundsLeft, ticked[0].maxRoundsLeft], [9, 1, 60])
+    const redosed = envenom(5, { def: fearweed, target: { afflictions: ticked } })
+    assert.deepEqual([redosed.verdict.lines[0].after.state, redosed.impacts[0].changes[0].after.afflictions.map(a => [a.stage, a.onsetLeft])], ['onset', [[2, 9]]])
+    const awake = L.advanceStage(asleep[0], 0)
+    assert.deepEqual([awake.stage, L.inOnset(awake), L.stageDamage(awake).length, L.stageConditions(awake), awake.maxRoundsLeft], [1, false, 2, { clumsy: 1, enfeebled: 1 }, 60])
+    assert.deepEqual([L.newAffliction({ ...fearweed, onsetRaw: '1 day' }, 1, true).onsetLeft, 'onsetLeft' in L.newAffliction(fearweed, 1), 'onsetLeft' in L.newAffliction(effluence, 1, true)], [null, false, false])
     // Injeção pede dano perfurante ou cortante; o persistente do estágio entra na lista.
     const mist2 = toxin({ name: 'Scarlet Mist', trait: ['Injury', 'Poison'] }, '3d6 poison damage, 1d4 persistent bleed damage (1 round)')
     assert.equal(envenom(5, { def: mist2, target: { resistances: { piercing: 50 } } }).verdict.lines[0].after, undefined)
@@ -1277,14 +1291,14 @@ console.log('Revisão por raio e tipos por parcela OK')
     assert.deepEqual(bitten.entries.map(e => [e.view.combatant.id, e.amount, e.affliction.stage, e.affliction.maxRoundsLeft]), [['bia', 15, 1, 6], ['golem', 18, 2, 6]])
     const onBia = withAffliction(planned(bitten.entries[0], { hp: null }).changes, poisonable[1], { afflictions: null, persistent: null }, bitten.entries[0].affliction)
     assert.deepEqual(onBia.map(c => [c.field, c.before, c.after.current ?? c.after.length]), [['hp', null, 85], ['afflictions', null, 1]])
-    // Já com o mesmo veneno, sobe o estágio; imune por traço (doença não é veneno); início fica para o mestre.
+    // Já com o mesmo veneno, sobe o estágio; imune por traço (doença não é veneno); o início fica gravado.
     const again = sting([8], [{ ...poisonable[1], afflictions: [bitten.entries[0].affliction] }])
     assert.deepEqual([again.entries[0].affliction.stage, again.entries[0].affliction.id], [2, bitten.entries[0].affliction.id])
     const hardy = [{ ...poisonable[0], defense: { ...fighter.defense, immunities: ['poison'] } }]
     assert.deepEqual([sting([1], hardy).cards[0].lines, sting([1], hardy).entries], [[{ name: 'Ana', effects: ['Imune'] }], []])
     assert.equal(sting([8], hardy, { ...wyvern, affliction: { ...wyvern.affliction, traits: ['Disease'] } }).entries.length, 1)
     const slowly = sting([8], [poisonable[0]], { ...wyvern, affliction: { ...wyvern.affliction, onsetRaw: '1 day' } })
-    assert.deepEqual([slowly.entries.length, slowly.later.map(l => [l.id, l.affliction.stage]), slowly.cards[0].lines[0].effects], [0, [['ana', 1]], ['começa em 1 day']])
+    assert.deepEqual([slowly.entries.map(e => [e.view.combatant.id, e.amount, e.affliction.stage, e.affliction.onsetLeft]), slowly.cards[0].lines[0].effects], [[['ana', 0, 1, null]], ['começa em 1 day']])
     // A CD que o mestre trocou no diálogo vale; o cartão passa pelo servidor inteiro.
     assert.equal(sting([8], [poisonable[0]], { ...wyvern, save: { key: 'fortitude', dc: 20 } }).cards[0].lines[0].degree, 'success')
     assert.deepEqual(sanitizeVerdict(A.monsterEffectRoll('Wyvern', wyvern, bitten.cards[0].lines).verdict).lines, bitten.cards[0].lines)

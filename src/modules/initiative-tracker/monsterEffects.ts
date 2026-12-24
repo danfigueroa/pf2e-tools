@@ -8,7 +8,6 @@ import { damageTypeLabel, isImmune, type DamagePart } from './defenses'
 import { parseFormula, rollFormulaDetailed } from './dice'
 import type { MonsterAfter, MonsterEffect, MonsterLine } from './monsterAttack'
 import { conditionLabel, type DamagePiece, type Outcome, type Outcomes } from './monsterOutcomes'
-import type { AfflictionState } from './afflictions'
 import { critPersistentFor } from './persistentDamage'
 import { degreeOfSuccess, type Degree } from './resolution'
 import { timerFor, type ConditionTimer } from './timers'
@@ -113,8 +112,6 @@ export interface ResolvedEffect {
     entries: DamageEntry[]
     outcomes: Array<{ id: string; degree?: Degree; outcome?: Outcome }>
     check?: TableRoll['check']
-    /** Aflição ainda no tempo de início: o mestre põe quando ele passar. */
-    later?: Array<{ id: string; affliction: AfflictionState }>
 }
 
 /** PV atuais que o Drenado novo leva: nível (mínimo 1) × o que subiu. */
