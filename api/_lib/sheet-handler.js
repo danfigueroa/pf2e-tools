@@ -14,6 +14,7 @@
 //                                           (scripts e cliente antigo; o app usa o rascunho)
 //   POST { action: 'guide', char, baseGuide? } → gera o guia da versão atual
 //   POST { action: 'restore', char, version? } → volta a uma versão do histórico (a anterior sem `version`)
+//   POST { action: 'sheet-withdraw', char } → tira a ficha da mesa; o personagem volta a rascunho no Criador
 //   GET  ?sheetVersions=<slug>            → o histórico da ficha (sem o JSON de cada versão)
 //   GET  ?sheetDescriptions=<slug>[&lang=en] → magias, talentos, habilidades e itens já traduzidos
 //                                         (ou, em inglês, como a AON escreve)
@@ -46,7 +47,9 @@ import {
   editGuide,
   sheetInfo,
   slugFromName,
+  withdrawSheet,
 } from './sheet-store.js'
+import { unlinkLocalBuild } from './build-store.js'
 import { generateGuide } from './guide-core.js'
 import {
   buildSheetDescriptions,
@@ -172,7 +175,7 @@ export async function handleSheetRequest(mesa, method, query, body, ctx = {}) {
 
   // Gerar o guia e restaurar alteram a ficha: dono ou GM. As descrições (abaixo) não —
   // abrir a ficha de outra pessoa completa o pacote dela, e isso é de todos.
-  if ((action === 'guide' || action === 'guide-edit' || action === 'restore') && !(await canEditSheet(ctx.access, mesa, slug))) {
+  if ((action === 'guide' || action === 'guide-edit' || action === 'restore' || action === 'sheet-withdraw') && !(await canEditSheet(ctx.access, mesa, slug))) {
     return forbidden('Esta ficha é de outra pessoa — só o dono ou o GM faz isso')
   }
 
@@ -221,6 +224,15 @@ export async function handleSheetRequest(mesa, method, query, body, ctx = {}) {
     // Só de ficha publicada: os presets que ninguém publicou têm o pacote estático.
     if (!(await readSheet(mesa, slug))) return fail(404, 'Ficha não publicada')
     return ok(await buildSheetDescriptions(mesa, slug, names, body.version, lang))
+  }
+
+  if (action === 'sheet-withdraw') {
+    const out = await withdrawSheet(mesa, slug)
+    if (out === 'missing') return fail(404, 'Ficha não publicada')
+    if (out === 'no-build') return fail(409, 'Esta ficha foi importada e não tem rascunho no Criador para onde voltar')
+    unlinkLocalBuild(mesa, slug)
+    forgetOwner(mesa, slug)
+    return ok({ withdrawn: true })
   }
 
   if (action === 'restore') {

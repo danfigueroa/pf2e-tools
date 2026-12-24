@@ -122,6 +122,7 @@ const EXACT = new Map(Object.entries({
   'Este personagem é de outra pessoa': 'This character belongs to someone else',
   'Ficha grande demais': 'Sheet too large',
   'Ficha não publicada': 'Sheet not published',
+  'Esta ficha foi importada e não tem rascunho no Criador para onde voltar': 'This sheet was imported and has no Builder draft to go back to',
   'Imagem inválida': 'Invalid image',
   'Informe um nome ou uma faixa de nível': 'Provide a name or a level range',
   'Item não encontrado': 'Item not found',

@@ -309,6 +309,12 @@ export async function linkPublishedBuild(mesa, slug, buildId, by) {
     check(await db.from('sheets').update({ build_id: buildId }).eq('mesa', mesa).eq('slug', slug))
 }
 
+/** A ficha saiu da mesa: o build volta a rascunho. No banco quem faz é `withdraw_sheet`, na mesma transação. */
+export function unlinkLocalBuild(mesa, slug) {
+    if (supabase()) return
+    for (const m of mem(mesa).builds.values()) if (m.slug === slug) m.publishedRev = null
+}
+
 /** Versões publicadas de um build (mais nova primeiro), sem o `state`. */
 export async function listBuildVersions(mesa, buildId) {
     const db = supabase()

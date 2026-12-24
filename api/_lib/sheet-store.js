@@ -104,6 +104,7 @@ const dbStore = (db) => {
     restore: async (mesa, slug, version, by) => fromRow(check(await db.rpc('restore_sheet', {
       p_mesa: mesa, p_slug: slug, p_version: version, p_by: by,
     }))),
+    withdraw: async (mesa, slug) => check(await db.rpc('withdraw_sheet', { p_mesa: mesa, p_slug: slug })),
   }
 }
 
@@ -149,6 +150,14 @@ const memoryStore = (() => {
       const rec = { json: target.json, name: target.name, className: target.className, level: target.level, publishedAt: Date.now(), guide: target.guide }
       sheets.set(key(mesa, slug), rec)
       return rec
+    },
+    withdraw: async (mesa, slug) => {
+      const cur = sheets.get(key(mesa, slug))
+      if (!cur) return 'missing'
+      if (!cur.json?.build?.covil?.buildId) return 'no-build'
+      archive(mesa, slug)
+      sheets.delete(key(mesa, slug))
+      return 'ok'
     },
   }
 })()
@@ -247,6 +256,12 @@ export async function restorePrevious(mesa, slug, version = null, by = null) {
   const db = store()
   return publicView(db, mesa, slug, await db.restore(mesa, slug, version, by))
 }
+
+/**
+ * Tira a ficha da mesa; o personagem volta a ser só o rascunho do Criador (`withdraw_sheet`). A versão retirada fica no
+ * histórico. Devolve 'ok', 'missing' ou 'no-build' (ficha importada: não há rascunho para onde voltar).
+ */
+export const withdrawSheet = (mesa, slug) => store().withdraw(mesa, slug)
 
 /** Só para a geração do guia: o JSON atual e o guia da versão anterior. */
 export async function readForGuide(mesa, slug) {

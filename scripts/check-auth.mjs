@@ -497,6 +497,24 @@ try {
         expect('versões do build: dono lê → 200', (await call({ token: users.b.token, query: { buildVersions: build.id } })).status, 200)
         expect('versões do build: colega não lê → 403', (await call({ token: users.a.token, query: { buildVersions: build.id } })).status, 403)
 
+        // Retirar da mesa: a ficha entra direto no banco (o preparo gastaria IA).
+        const linked = { ...sheet, build: { ...sheet.build, covil: { buildId: build.id } } }
+        await db.from('sheets').insert({ mesa: MESA, slug: build.slug, json: linked, name: sheet.build.name, class_name: 'Fighter', level: 2, published_at: Date.now(), build_id: build.id, owner_id: users.b.id })
+        await db.from('character_builds').update({ published_rev: 4 }).eq('id', build.id)
+        forgetOwner(MESA, build.slug)
+        const withdraw = (who, slug) => post(who, { action: 'sheet-withdraw', char: slug })
+        expect('colega não retira a ficha → 403', (await withdraw('a', build.slug)).status, 403)
+        expect('dono retira a ficha → 200', (await withdraw('b', build.slug)).status, 200)
+        expect('a ficha sai da lista da mesa', (await call({ token: users.a.token, query: { sheets: '1' } })).body.sheets?.some((s) => s.slug === build.slug), false)
+        const back = (await call({ token: users.b.token, query: { build: build.id } })).body
+        expect('o personagem volta a rascunho, com o mesmo dono', `${back.build?.publishedRev} ${back.canEdit}`, 'null true')
+        const kept = await db.from('sheet_versions').select('id', { count: 'exact', head: true }).eq('mesa', MESA).eq('slug', build.slug)
+        expect('a versão retirada fica no histórico', kept.count, 1)
+        const notices = await db.from('mesa_events').select('id', { count: 'exact', head: true }).eq('mesa', MESA).eq('data->>slug', build.slug)
+        expect('as notificações da ficha saem', notices.count, 0)
+        expect('retirar de novo → 404', (await withdraw('gm', build.slug)).status, 404)
+        expect('ficha importada não tem rascunho → 409', (await withdraw('gm', slugs[0])).status, 409)
+
         // Conteúdo da mesa (9.1): jogador não escreve; GM cria e apaga; membro lê.
         expect('jogador não cria conteúdo da mesa → 403', (await post('a', { action: 'homebrew-save', kind: 'feat', entry: { name: 'Teste Homebrew' } })).status, 403)
         const hb = await post('gm', { action: 'homebrew-save', kind: 'feat', entry: { name: `Teste Homebrew ${stamp}`, traits: ['General'] } })
