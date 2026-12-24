@@ -194,6 +194,24 @@ console.log('Golpe da criatura OK')
     assert.deepEqual([barrage.formulas, barrage.save, barrage.attack], [['1d4+1', '1d4+1', '1d4+1', '1d4+1'], undefined, undefined])
     assert.deepEqual([1, 3].map(n => { const c = cast('Harm', text([], range), n); return [c.type, c.save.key, c.maxTargets] }), [['void', 'fortitude', 1], ['void', 'fortitude', null]])
 
+    // Heal de monstro: cura vivos e fere morto-vivo; 1 ação toca um, 3 ações pegam todos. Soothe só cura.
+    const cureText = { name: 'Heal', level: 1, defense: '', traits: [], actions: 'Single Action to Three Actions', description: '', heightenedEntries: [{ level: '+1', text: '' }],
+        scaling: { components: [{ id: 0, formula: '1d8', kind: 'healing', types: [], persistent: false, count: 1, faces: 8, flat: 0, nth: 0, occurrences: 1 }],
+            rules: [{ level: '+1', adds: [{ id: 0, mode: 'add', count: 1, faces: 8, flat: 0 }], safe: true, resolved: true }] } }
+    const useOf = (name, rank, t, n) => { const sp = { name, rank, dc: 25, attack: 17 }; return M.monsterSpellCast(sp, t, n, M.spellParts(sp, t, n).on) }
+    const cure2 = useOf('Heal', 3, cureText, 2)
+    assert.deepEqual([cure2.type, cure2.heal, cure2.maxTargets, cure2.save], ['vitality', { rank: 3, actions: 2 }, 1, { key: 'fortitude', dc: 25 }])
+    const cureRoll = M.castProposal(first.combatId, 'Teste', cure2, ['a'])
+    assert.deepEqual([cureRoll.damage.basic, cureRoll.targeting.heal.heal, cureRoll.targeting.heal.heal - cureRoll.targeting.heal.damage], [undefined, cureRoll.damage.total, 24])
+    assert.equal(useOf('Heal', 3, cureText, 3).maxTargets, null)
+    // Spiritual Weapon: ataque com o tipo à escolha.
+    const ghostly = useOf('Spiritual Weapon', 4, text([part(['force'], 2, 8)]), null)
+    assert.deepEqual([ghostly.attack, ghostly.type, ghostly.save], [17, 'force', undefined])
+    // O que o app não resolve sozinho rola pela fórmula que o mestre confirma.
+    const byHand = M.handCast({ name: 'Wall of Fire', rank: 4, dc: 25, attack: null }, '4d6', 'fire')
+    assert.ok(M.castProposal(first.combatId, 'Teste', byHand, ['a', 'b']).damage.total >= 4)
+    assert.deepEqual([M.handCast({ name: 'x', rank: 1, dc: 1, attack: null }, 'abc', 'fire'), M.handCast({ name: 'x', rank: 1, dc: 1, attack: null }, '0', 'fire')], [null, null])
+
     // Prévia privada: alvo a mais não rola; no feed, sem vínculo de alvos, com a CD para a mesa conferir.
     assert.equal(M.castProposal(first.combatId, 'Teste', cast('Harm', text([], range), 1), ['a', 'b']), null)
     const p = M.castProposal(first.combatId, 'Teste', bolt, ['b', 'a'])
@@ -982,6 +1000,10 @@ console.log('Revisão por raio e tipos por parcela OK')
     const { parseSpellEntry, spellCopies } = await import('../src/modules/monster-scaler/spellcasting.ts')
     const hag = parseCreatureStatblock('<title level="2" right="Creature 9">x</title>\n**Perception** +18\n\n---\n\n**AC** 28\n**HP** 170\n\n---\n\n**Speed** 25 feet\n\n**Occult Innate Spells** DC 28\n- **5th**\n[Nightmare](/Spells.aspx?ID=208), [Shadow Blast](/Spells.aspx?ID=273) (x2, from heartstone), [Weird](/x) () (4 slots), [_fear_](/x)<sup>E</sup>').spellcasting[0].groups[0].spells.map(parseSpellEntry)
     assert.deepEqual(hag.map(s => [s.name, s.note, spellCopies(s)]), [['Nightmare', null, 1], ['Shadow Blast', 'x2; from heartstone', 2], ['Weird', '4 slots', 1], ['fear', 'E', 1]])
+    // Blocos com outro nome: magias de foco da classe, com a CD da tradição quando a ficha não repete.
+    const bard = parseCreatureStatblock('<title level="2" right="Creature 9">x</title>\n**Perception** +18\n\n---\n\n**AC** 28\n**HP** 170\n\n---\n\n**Speed** 25 feet\n\n**Occult Spontaneous Spells** DC 28, attack +20\n- **1st**\n[Heal](/Spells.aspx?ID=1)\n\n**Bard Composition Spells 1 Focus Point,**\n- **Cantrips (5th)**\n[Courageous Anthem](/Spells.aspx?ID=2)\n\n**Spell Shield** It has a shield.')
+    assert.deepEqual([bard.spellcasting.map(b => [b.label, b.dc, b.attack, b.groups[0].spells[0]]), bard.abilities.map(b => b.name)],
+        [[['Occult Spontaneous Spells', 28, 20, 'Heal'], ['Bard Composition Spells', 28, 20, 'Courageous Anthem']], ['Spell Shield']])
     // Shadow Blast (Player Core pg. 356): tipo à escolha e, por alvo, a melhor entre Reflexos e Vontade, com um dano só.
     const { monsterSpellCast, castProposal, splitByChoice } = await import('../src/modules/initiative-tracker/monsterCast.ts')
     const { buildScaling: scalingOf } = await import('../api/_lib/spell-scaling.js')
@@ -1146,6 +1168,61 @@ console.log('Revisão por raio e tipos por parcela OK')
     const mark = (id, type) => ({ id, formula: '1d6', type, dc: 15, checkDue: false })
     const joined = mergeCloudDamage(at(fight, 520, { persistent: [mark('a', 'acid')] }), at(fight, 520, { name: 'Selma', persistent: [mark('b', 'bleed')] }), at(fight, 500, { persistent: [mark('a', 'acid'), mark('f', 'fire')] })).combatants[0]
     assert.deepEqual([joined.name, joined.current, joined.persistent.map(p => p.id)], ['Selma', 500, ['b', 'f']])
+
+    {
+        // Runas e especialização no crítico (GM Core pg. 236-239): salvaguarda, condição, persistente, dano extra e dano em outra criatura.
+        const near = { ...giant, id: 'near', name: 'Orc', traits: ['Orc'], ac: 20, maxHp: 50, current: 50 }
+        const rune = (crits, { save = 3, d20 = 20, target = {}, damage, slices = {}, others = {} } = {}) => S.resolveRoll({
+            roll: sanitizeRoll({ ...stab(d20), damage: damage ?? stab(20).damage, targeting: { combatId: first.combatId, ids: ['giant'], ...(damage ? { types: ['slashing', 'electricity'] } : { damageType: 'piercing' }), crits } }), slices, poison: null,
+            encounter: { ...table, activeId: 'ana', combatants: [{ ...ana, ac: 20, saves: { fortitude: 5, reflex: 5, will: 5 } }, { ...giant, ...target }, { ...near, ...others }] }, die: (key, faces = 20) => faces === 20 ? save : 4 })
+        const crit = (r) => r.verdict.lines[0].crits
+        const eldarionHit = rune([{ id: 'frost' }, { id: 'impactful' }, { id: 'spec sword', dc: 30 }])
+        assert.deepEqual(crit(eldarionHit).map(c => [c.name, c.state, c.against, c.dc, c.degree, c.save, c.effects?.length]), [
+            ['Frost', undefined, 'fortitude', 24, 'fail', { d20: 3, mod: 19 }, 1], ['Impactful', undefined, 'fortitude', 27, 'fail', { d20: 3, mod: 19 }, 1], [crit(eldarionHit)[2].name, 'applied', undefined, undefined, undefined, undefined, 1]])
+        // Uma gravação só por criatura: PV, condições e prazos juntos. "Until the end of your next turn" pula o fim do turno que corre.
+        assert.equal(eldarionHit.impacts.length, 1)
+        assert.deepEqual(eldarionHit.impacts[0].changes.map(c => [c.id, c.after.current, c.after.conditions, c.after.timers]), [['giant', 160, { slowed: 1, 'off-guard': 1 },
+            { slowed: { by: 'ana', at: 'end', left: 2 }, 'off-guard': { by: 'ana', at: 'start', left: 1 } }]])
+        // Passou, acerto comum ou monstro derrubado: nada a pôr.
+        assert.deepEqual([crit(rune([{ id: 'frost' }], { save: 8 }))[0].degree, rune([{ id: 'frost' }], { save: 8 }).impacts[0].changes[0].after], ['success', { current: 160, temp: 0 }])
+        assert.deepEqual([crit(rune([{ id: 'frost' }], { d20: 10 })), crit(rune([{ id: 'frost' }], { target: { current: 40 } }))], [undefined, undefined])
+        // Surdo por 1 minuto na falha, sem prazo de combate na falha crítica (1 hora) e na Greater (permanente).
+        const deaf = (id, save) => rune([{ id }], { save }).impacts[0].changes[0].after
+        assert.deepEqual([deaf('thundering', 3).timers.deafened.left, deaf('thundering', 1).timers, deaf('greater thundering', 10).timers], [10, undefined, undefined])
+        // Sem salvaguarda, imunidade e condição que só vale em certo alvo.
+        assert.deepEqual(rune([{ id: 'greater fearsome' }]).impacts[0].changes[0].after.conditions, { frightened: 2 })
+        assert.equal(crit(rune([{ id: 'fearsome' }], { target: { immunities: ['mental'] } }))[0].state, 'immune')
+        assert.deepEqual([crit(rune([{ id: 'vitalizing' }])), rune([{ id: 'vitalizing' }], { target: { traits: ['Undead'] } }).impacts[0].changes[0].after.conditions], [undefined, { enfeebled: 1 }])
+        assert.deepEqual([crit(rune([{ id: 'bloodthirsty' }])), rune([{ id: 'bloodthirsty' }], { target: { level: 11, persistent: [{ id: 'p', formula: '1d6', type: 'bleed', dc: 15, checkDue: false }] } }).impacts[0].changes[0].after.current], [undefined, 149])
+        // Dano a mais (não dobra) e persistente, na mesma aplicação.
+        assert.deepEqual([crit(rune([{ id: 'deathdrinking' }]))[0].damage, rune([{ id: 'deathdrinking' }]).impacts[0].changes[0].after.current, rune([{ id: 'deathdrinking' }]).impacts[0].targets[0].damage], [4, 156, 64])
+        assert.deepEqual(rune([{ id: 'demolishing' }], { target: { traits: ['Construct'] } }).impacts[0].changes[0].after.persistent.map(p => [p.formula, p.type]), [['1d12', 'force']])
+        assert.deepEqual([crit(rune([{ id: 'greater giant-killing' }], { save: 1 }))[0].damage, rune([{ id: 'greater giant-killing' }], { save: 1 }).impacts[0].changes[0].after.conditions], [16, { enfeebled: 4 }])
+        // Shock: a eletricidade já dobrada salta; a resistência é a de cada um, e a Greater a ignora. Não entra em `targets` (o banco só conhece os alvos da rolagem).
+        const bolt = { parts: [{ label: 'x', dice: [{ faces: 12, value: 8 }, { faces: 12, value: 7 }], flat: 5, total: 20 }, { label: 'y', dice: [{ faces: 6, value: 5 }], flat: 0, total: 5 }], total: 25, crit: { total: 50, note: '' } }
+        const arc = rune([{ id: 'shock', ids: ['near', 'ana'] }], { damage: bolt, others: { resistances: { electricity: 4 } } })
+        assert.deepEqual(arc.impacts[0].changes.map(c => [c.id ?? c.slug, c.after.current]), [['giant', 170], ['near', 44], ['teste-ana', 40]])
+        assert.deepEqual([arc.impacts[0].targets.length, crit(arc)[0].effects.length], [1, 2])
+        assert.equal(rune([{ id: 'greater shock', ids: ['near'] }], { damage: bolt, others: { resistances: { electricity: 4 } } }).impacts[0].changes[1].after.current, 40)
+        assert.equal(rune([{ id: 'greater shock' }], { damage: bolt, target: { resistances: { electricity: 6 } } }).impacts[0].changes[0].after.current, 170)
+        // Grupo Axe: só os dados da arma, sem dobrar, e só contra CA menor que o ataque.
+        const cleave = (ac) => rune([{ id: 'spec axe', dc: 30, dice: 2, ids: ['near'] }], { damage: bolt, others: { ac } }).impacts[0].changes.map(c => c.after.current)
+        assert.deepEqual([cleave(20), cleave(50)], [[170, 35], [170]])
+        // Runa e veneno no mesmo crítico: tudo numa gravação por criatura.
+        const all = S.resolveRoll({ roll: stab(20, { crits: [{ id: 'frost' }] }), slices: {}, poison: effluence, encounter: { ...table, activeId: 'ana', combatants: [ana, giant] }, die: (key, faces = 20) => faces === 20 ? 3 : 3 })
+        assert.deepEqual([all.impacts[0].changes.length, Object.keys(all.impacts[0].changes[0].after).sort()], [1, ['afflictions', 'conditions', 'current', 'temp', 'timers']])
+        // Personagem com condição já gravada: o "antes" é o que está na mesa.
+        const onPc = S.resolveRoll({ roll: sanitizeRoll({ ...stab(20), targeting: { combatId: first.combatId, ids: ['ana'], damageType: 'piercing', crits: [{ id: 'crushing' }] } }), poison: null, slices: { 'teste-ana': { conditions: { frightened: 1 } } },
+            encounter: { ...table, activeId: 'giant', combatants: [{ ...ana, ac: 20 }, giant] }, die: () => 3 })
+        assert.deepEqual(onPc.impacts[0]?.changes.filter(c => c.field === 'conditions').map(c => [c.before, c.after]), [[{ frightened: 1 }, { frightened: 1, clumsy: 1, enfeebled: 1 }]])
+        // Os dois lados validam igual, e o que não se lê sai sem derrubar a rolagem.
+        for (const v of [eldarionHit.verdict, arc.verdict]) assert.deepEqual(serverVerdict(v), V.sanitizeVerdict(v))
+        const messy = { ...stab(20), targeting: { ...stab(20).targeting, crits: [{ id: 'Frost!' }, { id: 'shock', ids: ['a', 'a', 'b c', 3], dc: -1, dice: 99 }, null] } }
+        assert.deepEqual([sanitizeRoll(messy).targeting.crits, sanitizeTableRoll(messy).targeting.crits], [[{ id: 'shock', ids: ['a'] }], [{ id: 'shock', ids: ['a'] }]])
+        const { runeCritEffects, specCritEffect } = await import('../src/modules/character-viewer/critEffects.ts')
+        assert.deepEqual(runeCritEffects(['Greater Frost', 'Impactful', 'Holy', 'Thundering']).map(c => c.rider), ['greater frost', 'impactful', 'thundering'])
+        assert.deepEqual([specCritEffect('Sword', 2).rider, specCritEffect('Bow', 2).rider, specCritEffect('Pick', 0, true).damage.perDie], ['spec sword', undefined, 4])
+    }
     console.log('Rolagem resolvida no servidor OK')
 }
 {
