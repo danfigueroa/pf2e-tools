@@ -1,17 +1,16 @@
 import { useState } from 'react'
 import {
+    Box,
     Button,
-    Card,
-    CardContent,
     DialogActions,
     DialogContent,
     DialogContentText,
     DialogTitle,
-    Stack,
-    Typography,
 } from '@mui/material'
-import { AutoAwesome as MythicIcon, Restore as RestoreIcon } from '@mui/icons-material'
+import { Restore as RestoreIcon } from '@mui/icons-material'
+import { EMBLEM_ENAMEL, ink } from '../../../theme'
 import { MYTHIC_COLOR } from '../helpers'
+import { ResourceCard } from './ResourceCard'
 import { SlotPips, SlotCount } from './SlotPips'
 import type { MythicPointsApi } from './useMythicPoints'
 import { EmbedDialog } from './EmbedDialog'
@@ -40,59 +39,50 @@ export const MythicPointsBar = ({ points, onNewDay, dailyUsed = false }: Props) 
 
     return (
         <>
-            <Card sx={{ mb: 3, background: `linear-gradient(108deg, ${MYTHIC_COLOR}12, transparent 70%)`, borderColor: points.used > 0 ? MYTHIC_COLOR + '80' : undefined }}>
-                <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
-                    <Stack direction="row" alignItems="center" useFlexGap sx={{ flexWrap: 'wrap', gap: 1 }}>
-                        <MythicIcon sx={{ color: MYTHIC_COLOR, fontSize: 32, p: .5, borderRadius: 2, bgcolor: MYTHIC_COLOR + '1c' }} />
-                        <Typography variant="h6" sx={{ fontWeight: 700, fontSize: '1rem' }}>
-                            {tr('Pontos Míticos', 'Mythic Points')}</Typography>
-
-                        <Typography variant="caption" color="text.secondary">
-                            <SlotCount total={points.max} used={points.used} /> {tr('disponíveis', 'available')}</Typography>
-
-                        <SlotPips
-                            total={points.max}
-                            used={points.used}
-                            color={MYTHIC_COLOR}
-                            onChange={points.setUsed}
-                            label={tr("Ponto mítico", 'Mythic point')}
-                            size={18}
-                        />
-
-                        <Stack direction="row" spacing={1} sx={{ ml: 'auto', flexWrap: 'wrap', gap: 1 }}>
-                            <Button
-                                size="small"
-                                variant="outlined"
-                                disabled={points.available === 0}
-                                onClick={points.spend}
-                                sx={{ color: MYTHIC_COLOR, borderColor: MYTHIC_COLOR + '80' }}
-                            >
-                                {tr('Gastar 1', 'Spend 1')}</Button>
-                            <Button
-                                size="small"
-                                variant="outlined"
-                                startIcon={<RestoreIcon />}
-                                disabled={points.used === 0}
-                                onClick={() => setConfirmReset('session')}
-                            >
-                                {tr('Nova sessão', 'New session')}</Button>
-                            {onNewDay && (
-                                <Button
-                                    size="small"
-                                    variant="outlined"
-                                    startIcon={<RestoreIcon />}
-                                    disabled={!dailyUsed}
-                                    onClick={() => setConfirmReset('day')}
-                                >
-                                    {tr('Novo dia', 'New day')}</Button>
-                            )}
-                        </Stack>
-                    </Stack>
-
-                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
-                        {tr('Gaste um ponto para usar a proficiência mítica (✦) numa salvaguarda, perícia ou ataque. Toque num ponto gasto para devolvê-lo.', 'Spend a point to use mythic proficiency (✦) on a saving throw, skill or attack. Tap a spent point to give it back.')}</Typography>
-                </CardContent>
-            </Card>
+            <ResourceCard mark="mythic" enamel={EMBLEM_ENAMEL.mythic} title={tr('Pontos Míticos', 'Mythic Points')}
+                note={<><SlotCount total={points.max} used={points.used} /> {tr('disponíveis', 'available')}</>}
+                accent={points.used > 0 ? MYTHIC_COLOR + '80' : undefined}
+                status={<SlotPips
+                    total={points.max}
+                    used={points.used}
+                    color={MYTHIC_COLOR}
+                    onChange={points.setUsed}
+                    label={tr("Ponto mítico", 'Mythic point')}
+                    size={20}
+                    gem
+                />}
+                aside={<>
+                    <Button
+                        size="small"
+                        variant="outlined"
+                        disabled={points.available === 0}
+                        onClick={points.spend}
+                        sx={{ color: MYTHIC_COLOR, borderColor: MYTHIC_COLOR + '80' }}
+                    >
+                        {tr('Gastar 1', 'Spend 1')}</Button>
+                    <Button
+                        size="small"
+                        variant="outlined"
+                        startIcon={<RestoreIcon />}
+                        disabled={points.used === 0}
+                        onClick={() => setConfirmReset('session')}
+                    >
+                        {tr('Nova sessão', 'New session')}</Button>
+                    {onNewDay && (
+                        <Button
+                            size="small"
+                            variant="outlined"
+                            startIcon={<RestoreIcon />}
+                            disabled={!dailyUsed}
+                            onClick={() => setConfirmReset('day')}
+                        >
+                            {tr('Novo dia', 'New day')}</Button>
+                    )}
+                </>}
+            >
+                <Box sx={{ fontSize: '.8125rem', color: ink.secondary, lineHeight: 1.4 }}>
+                    {tr('Gaste um ponto para usar a proficiência mítica (✦) numa salvaguarda, perícia ou ataque. Toque num ponto gasto para devolvê-lo.', 'Spend a point to use mythic proficiency (✦) on a saving throw, skill or attack. Tap a spent point to give it back.')}</Box>
+            </ResourceCard>
 
             <EmbedDialog open={confirmReset !== null} onClose={() => setConfirmReset(null)}>
                 <DialogTitle>{confirmReset === 'day' ? tr('Começar um novo dia?', 'Start a new day?') : tr('Começar uma nova sessão?', 'Start a new session?')}</DialogTitle>

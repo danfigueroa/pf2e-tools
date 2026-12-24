@@ -2,8 +2,6 @@ import { useState } from 'react'
 import {
     Box,
     Button,
-    Card,
-    CardContent,
     Chip,
     Collapse,
     Divider,
@@ -13,14 +11,14 @@ import {
     Typography,
 } from '@mui/material'
 import {
-    Bolt as ConditionIcon,
     Add as AddIcon,
     Remove as RemoveIcon,
     Close as CloseIcon,
     ExpandMore as ExpandIcon,
     LayersClear as ClearIcon,
 } from '@mui/icons-material'
-import { CONDITION_COLOR } from '../../../theme'
+import { CONDITION_COLOR, EMBLEM_ENAMEL } from '../../../theme'
+import { ResourceCard } from './ResourceCard'
 import { signed } from '../helpers'
 import { CONDITIONS_BY_ID, TARGET_LABELS, affectedTargets } from '../conditions'
 import { ConditionsDialog } from './ConditionsDialog'
@@ -59,32 +57,23 @@ export const ConditionsBar = ({ conditions }: Props) => {
 
     return (
         <>
-            <Card sx={{ mb: 3, background: `linear-gradient(108deg, ${CONDITION_COLOR}12, transparent 70%)`, borderColor: mods.active.length > 0 ? CONDITION_COLOR + '80' : undefined }}>
-                <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
-                    <Stack direction="row" alignItems="center" useFlexGap sx={{ flexWrap: 'wrap', gap: 1 }}>
-                        <ConditionIcon sx={{ color: CONDITION_COLOR }} />
-                        <Typography variant="h6" sx={{ fontWeight: 700, fontSize: '1rem' }}>
-                            {tr('Condições', 'Conditions')}</Typography>
-
-                        {mods.active.length === 0 && (
-                            <Typography variant="body2" color="text.secondary" sx={{ fontStyle: 'italic' }}>
-                                {tr('Nenhuma ativa.', 'None active.')}</Typography>
-                        )}
-
-                        <Box sx={{ flex: 1 }} />
-
-                        <Button size="small" variant="outlined" startIcon={<AddIcon />} onClick={() => setDialogOpen(true)}>
-                            {tr('Adicionar', 'Add')}</Button>
-                        {mods.count > 0 && (
-                            <Tooltip title={tr("Remover todas as condições", 'Remove all conditions')}>
-                                <Button size="small" color="inherit" startIcon={<ClearIcon />} onClick={clear}>
-                                    {tr('Limpar', 'Clear')}</Button>
-                            </Tooltip>
-                        )}
-                    </Stack>
-
+            <ResourceCard mark="condition" enamel={EMBLEM_ENAMEL.condition} title={tr('Condições', 'Conditions')}
+                note={mods.active.length === 0 ? tr('Nenhuma ativa.', 'None active.') : undefined}
+                accent={mods.active.length > 0 ? CONDITION_COLOR + '80' : undefined}
+                aside={<>
+                    <Button size="small" variant="outlined" startIcon={<AddIcon />} onClick={() => setDialogOpen(true)}>
+                        {tr('Adicionar', 'Add')}</Button>
+                    {mods.count > 0 && (
+                        <Tooltip title={tr("Remover todas as condições", 'Remove all conditions')}>
+                            <Button size="small" color="inherit" startIcon={<ClearIcon />} onClick={clear}>
+                                {tr('Limpar', 'Clear')}</Button>
+                        </Tooltip>
+                    )}
+                </>}
+            >
+                {(mods.active.length > 0 || hasDetails) && <>
                     {mods.active.length > 0 && (
-                        <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 0.75, mt: 1.5 }}>
+                        <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 0.75 }}>
                             {mods.active.map((entry) => {
                                 const def = CONDITIONS_BY_ID[entry.id]
                                 // Condição vinda do estágio de uma aflição é
@@ -171,7 +160,7 @@ export const ConditionsBar = ({ conditions }: Props) => {
 
                     {hasDetails && (
                         <>
-                            <Stack direction="row" alignItems="center" spacing={1} sx={{ mt: 1.5, flexWrap: 'wrap', gap: 0.75 }}>
+                            <Stack direction="row" alignItems="center" sx={{ mt: 1.5, flexWrap: 'wrap', gap: 0.75 }}>
                                 {targets.slice(0, showDetails ? targets.length : 6).map((t) => (
                                     <Chip
                                         key={t}
@@ -238,8 +227,8 @@ export const ConditionsBar = ({ conditions }: Props) => {
                             </Collapse>
                         </>
                     )}
-                </CardContent>
-            </Card>
+                </>}
+            </ResourceCard>
 
             <ConditionsDialog
                 open={dialogOpen}

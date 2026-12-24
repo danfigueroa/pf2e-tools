@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Box, ButtonBase, Stack, Tooltip } from '@mui/material'
 import { RECOVER, RIPPLE, SPEND, useArmed, useReducedMotion } from '../../../motion/motion'
+import { gold } from '../../../theme'
 import { useSheetReadOnly } from '../sheetAccess'
 import { tr } from '../../../i18n'
 
@@ -16,13 +17,15 @@ interface Props {
     /** Prefixo do aria-label, ex.: "slot de nível 3". */
     label: string
     size?: number
+    /** Pedra lapidada com aro de ouro (Pontos Míticos), em vez do disco. */
+    gem?: boolean
 }
 
 /**
  * Fileira de slots clicáveis. Clicar num disponível gasta até ele; clicar num
  * gasto recupera a partir dele — é assim que se devolve um slot específico.
  */
-export const SlotPips = ({ total, used, color, onChange, label, size = 14 }: Props) => {
+export const SlotPips = ({ total, used, color, onChange, label, size = 14, gem }: Props) => {
     // Os pips que acabaram de mudar: gastos encolhem soltando um anel na cor da
     // tradição, recuperados estouram de volta. Vale também para mudança vinda
     // da mesa (outro jogador, "Novo dia") — é justamente a que ninguém viu.
@@ -42,7 +45,7 @@ export const SlotPips = ({ total, used, color, onChange, label, size = 14 }: Pro
     if (total <= 0) return null
 
     return (
-        <Stack direction="row" sx={{ flexWrap: 'wrap', gap: { xs: 0.75, sm: 0.5 } }}>
+        <Stack direction="row" sx={{ flexWrap: 'wrap', gap: gem ? 1.75 : { xs: 0.75, sm: 0.5 }, ...(gem && { px: .5, py: .5 }) }}>
             {Array.from({ length: total }, (_, i) => {
                 const spent = i < used
                 const moved = change && i >= Math.min(change.from, change.to) && i < Math.max(change.from, change.to)
@@ -63,7 +66,9 @@ export const SlotPips = ({ total, used, color, onChange, label, size = 14 }: Pro
                                 width: { xs: size + 6, sm: size },
                                 height: { xs: size + 6, sm: size },
                                 flexShrink: 0,
-                                borderRadius: '50%',
+                                borderRadius: gem ? '4px' : '50%',
+                                // `rotate` à parte: o hover e a animação usam `transform`.
+                                ...(gem && { rotate: '45deg', boxShadow: `0 0 0 1.5px ${gold.main}` }),
                                 border: '1px solid',
                                 borderColor: spent ? 'divider' : color,
                                 backgroundColor: spent ? 'action.hover' : color,
@@ -75,7 +80,7 @@ export const SlotPips = ({ total, used, color, onChange, label, size = 14 }: Pro
                                     content: '""',
                                     position: 'absolute',
                                     inset: 0,
-                                    borderRadius: '50%',
+                                    borderRadius: 'inherit',
                                     border: '2px solid',
                                     borderColor: color,
                                     opacity: 0,
