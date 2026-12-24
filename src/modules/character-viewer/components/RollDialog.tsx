@@ -1526,8 +1526,9 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
     const effect = spell ? spellEffectOf(request.name, castRank) : null
     const item = request.cast?.kind === 'item' ? request.cast : null
     // "Você ganha…" no item: só quem o usa recebe, e PV temporários (False Vitality) nunca vão a outro.
-    const grant = effect && effect.kind !== 'temp' && !item?.self ? effect : null
-    const targets = useCombatTargets(who.slug, healing ? 'area' : heals ? 'mention' : missiles || bolt ? shotMode : hasAttack ? (maxRays === 1 ? 'strike' : 'rays') : basic ? 'area' : spell ? 'mention' : null,
+    const selfOnly = !!effect && !!item?.self
+    const grant = effect && effect.kind !== 'temp' && !selfOnly ? effect : null
+    const targets = useCombatTargets(who.slug, selfOnly ? null : healing ? 'area' : heals ? 'mention' : missiles || bolt ? shotMode : hasAttack ? (maxRays === 1 ? 'strike' : 'rays') : basic ? 'area' : spell ? 'mention' : null,
         hasAttack && maxRays > 1 ? maxRays : healOne ? healTargets(request.name, nActions) : pureHeal ? request.name.toLowerCase() === 'rebuke death' ? nActions : null
             : grant ? grant.max : targetRule?.family === 'list' || targetRule?.family === 'perTarget' ? targetRule.max : targetRule?.family === 'nonBasic' ? targetRule.max : null, targetRule?.family === 'chain',
         !healing && !heals && (hasAttack || basic || !!missiles || bolt || !!saveKey), grant ? 'grant' : saveKey && request.dc ? 'save' : null)
@@ -1558,7 +1559,7 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
     const spellCast = useSpellCast(build, mods, mythicPoints, slots)
     const uses = useUses(usesKeyFor(build))
     const [selfOn, setOnSelf] = useState(!!item)
-    const onSelf = grant && targets.link ? picksSelf : selfOn
+    const onSelf = selfOnly || (grant && targets.link ? picksSelf : selfOn)
     // Magia estudiosa: a Arcane Cascade pode vir logo depois, como ação livre (em vez da ação de sempre).
     const magus = useMagus(magusKeyFor(build), build)
     const studious = !!spell && magus.canCascade && !magus.stored.cascade && isStudiousSpell(build, request.name)
@@ -1820,7 +1821,10 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
                         {tr('Magia de item mágico: ', 'Magic item spell: ')}<strong>{item.item}</strong>
                         {!request.dc && defenseText ? tr('. O item não diz a CD e o personagem não conjura: combine a CD com o mestre.', '. The item gives no DC and the character doesn’t cast spells: agree on the DC with the GM.') : ''}
                     </Typography>}
-                    {effect && !(grant && targets.link) && <FormControlLabel
+                    {selfOnly && <Typography variant="body2">
+                        {tr('O efeito cai só em quem usa o item: ', 'The effect applies only to whoever uses the item: ')}<strong>{effect!.summary}</strong>
+                    </Typography>}
+                    {effect && !selfOnly && !(grant && targets.link) && <FormControlLabel
                         control={<Switch checked={onSelf} onChange={(e) => setOnSelf(e.target.checked)} />}
                         label={<>{tr('Aplicar em mim', 'Apply to me')}<Typography component="span" variant="body2" color="text.secondary" sx={{ display: 'block' }}>{effect.summary}</Typography></>} />}
                     {spell && resourceLacking && (
