@@ -24,6 +24,8 @@ import {
 } from '../../../services/translationFixes'
 import { status as statusColor } from '../../../theme/palette'
 import { VIEW_OK } from '../sheetAccess'
+import { useRole } from '../../../services/auth'
+import { currentMesa, isUserMesa } from '../../../services/mesa'
 import { tr } from '../../../i18n'
 
 const FIELD_LABEL: Record<string, string> = {
@@ -61,6 +63,10 @@ export const TranslationFix = ({ kind, name, payload }: Props) => {
     const [open, setOpen] = useState(false)
     const [busy, setBusy] = useState(false)
     const [failed, setFailed] = useState(false)
+
+    // A correção vale para todas as mesas: numa criada por usuário, o servidor só a aceita da administração.
+    const { isPlatformAdmin } = useRole()
+    if (isUserMesa(currentMesa.id) && !isPlatformAdmin) return null
 
     const run = async (fields: FixFields) => {
         setBusy(true)

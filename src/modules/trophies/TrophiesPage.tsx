@@ -5,6 +5,7 @@ import { Link, useParams } from 'react-router-dom';
 import { chrome, displayFont, gold, green, ink, parchment, rule, TROPHY_TIERS } from '../../theme';
 import { useRole } from '../../services/auth';
 import { MESAS } from '../../services/mesa';
+import { getAuthState, mesaName as nameOfMesa } from '../../services/auth';
 import { onTableEvent } from '../../services/notifications';
 import {
   fetchTrophyProfile, fetchTrophyRanking, levelOf, TIER_POINTS,
@@ -51,7 +52,7 @@ const CATEGORY_BLURBS: Record<string, string> = {
   platina: tr('Conquistar todos os outros troféus do papel.', 'Earning every other trophy of the role.'),
 };
 const TIER_ORDER: TrophyTier[] = ['platina', 'ouro', 'prata', 'bronze'];
-const mesaName = (id: string | null) => MESAS.find((m) => m.id === id)?.nome ?? null;
+const mesaName = (id: string | null) => (id ? nameOfMesa(getAuthState(), id, MESAS.find((m) => m.id === id)?.nome ?? '') || null : null);
 const date = (at: number) => new Date(at).toLocaleDateString(locale, { day: '2-digit', month: 'short', year: 'numeric' });
 const card = { borderRadius: 3, bgcolor: parchment.paper, border: `1px solid ${rule}` };
 
