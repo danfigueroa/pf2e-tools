@@ -1,5 +1,18 @@
 # Histórico
 
+## Combate · Runas no crítico e todas as magias de monstro
+
+- `3cc9475c`: o efeito da runa no crítico só saía como texto. Agora o servidor rola a salvaguarda e aplica condição com prazo, dano extra, persistente e
+  dano em outra criatura, na mesma transação do Golpe e com um desfazer só. Vale para Frost, Impactful, Thundering, Shock, Fearsome, Crushing,
+  Rooting, Brilliant e outras (lista em `critRiders.ts`), e para a especialização crítica que a ficha permite.
+- Seguem em texto, por dependerem de escolha, posição ou reação: Astral, Merciful, Conducting, Energy Vulnerability, Hopeful, Keen, Vorpal, Corrosive
+  na armadura, arco e besta, e os empurrões.
+- `3723f28e`: a ficha só lia blocos "Innate/Prepared/Spontaneous/Focus Spells". Hexes, magias de domínio, composição, linhagem e ordem sumiam:
+  a varredura achou 151 perdas.
+- `6dce7616`: Heal e Soothe de monstro curam sozinhas, Harm cura morto-vivo, Spiritual Weapon e Armament atacam. Dano que o app não liga a um grau
+  vira campo que o mestre confirma ou digita.
+- `424563d3`, `1969f23d`: testes, varredura de todas as magias de todos os monstros da AON e a skill `conferir-magias-de-monstro`.
+
 ## Iniciativa · Magias de monstro sem ficha
 
 - `0c84ad4c`: a lista de magias era cortada em toda vírgula, até dentro dos parênteses. "Shadow Blast (x2, from heartstone)" virava dois botões
