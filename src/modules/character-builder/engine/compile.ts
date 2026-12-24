@@ -42,7 +42,7 @@ import {
 import { ALCHEMIST, ALCHEMIST_DEDICATION, alchemySummary, bombRange, bombSplash, CHIRURGEON, formulaBase, formulaMessage, TOXICOLOGIST, type AlchemyContext } from './alchemist'
 import { ANIMAL_KEY, animalAttacks, INSTINCT_DETAIL, INSTINCT_KEY, rageSummary } from './barbarian'
 import { armorClass, BULK_LIMIT_BONUS, compileEquipment, GROUP_FEATURES } from './equipment'
-import { relinkCustomFeats, withCustom } from './custom'
+import { relinkCustomFeats, relinkCustomItems, withCustom } from './custom'
 import { allowsBook } from '../mesaRules'
 import { abpAt, abpSkillBonus } from './abp'
 import { featSlots, flexibilitySlots, variantFlags } from './slots'
@@ -280,7 +280,7 @@ function coveredByCustomUpgrade(note: string, upgrades: Record<string, number>):
 const LANGUAGE_GRANTS: Record<string, string> = { 'druid dedication': 'Wildsong' }
 
 export function compileBuild(input: BuildState, baseCtx: CompileContext): Compiled {
-    const state = relinkCustomFeats(input, baseCtx.rules)
+    const state = relinkCustomItems(relinkCustomFeats(input, baseCtx.rules), baseCtx.rules)
     const compiled = compileSnapshot(state, baseCtx)
     const featEligibility = featHistory(compiled.taken, compiled.featChildren, state, compiled.warnings,
         (at) => compileSnapshot({ ...at, inventory: [], formulas: [], companions: at.companions.filter((pet) => pet.kind === 'eidolon') }, baseCtx), archetypeFamily(baseCtx.rules))

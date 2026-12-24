@@ -58,6 +58,22 @@ export function relinkCustomFeats(state: BuildState, rules: RulesIndex): BuildSt
     return choices ? { ...state, choices } : state
 }
 
+/**
+ * Item gravado só pelo nome (`custom:`, da importação ou digitado) que o catálogo tem: na compilação vira o oficial, com nível,
+ * preço, Volume e traços. Só nome idêntico e único; item com números próprios ou relíquia é da mesa e fica como está.
+ */
+export function relinkCustomItems(state: BuildState, rules: RulesIndex): BuildState {
+    let changed = false
+    const inventory = state.inventory.map((inv) => {
+        if (!inv.item.startsWith('custom:') || !inv.customName || inv.custom || inv.relic) return inv
+        const hits = new Set(rules.named(inv.customName.trim()).filter((e) => e.item && !e.superseded).map((e) => e.id))
+        if (hits.size !== 1) return inv
+        changed = true
+        return { ...inv, item: [...hits][0], customName: undefined }
+    })
+    return changed ? { ...state, inventory } : state
+}
+
 /** As entradas sintéticas do build (vazia sem conteúdo caseiro). */
 export function customEntries(state: BuildState, rules: RulesIndex): RuleEntry[] {
     const out: RuleEntry[] = []

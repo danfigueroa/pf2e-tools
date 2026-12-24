@@ -7165,6 +7165,17 @@ function relinkCustomFeats(state, rules) {
   }
   return choices ? { ...state, choices } : state;
 }
+function relinkCustomItems(state, rules) {
+  let changed = false;
+  const inventory = state.inventory.map((inv) => {
+    if (!inv.item.startsWith("custom:") || !inv.customName || inv.custom || inv.relic) return inv;
+    const hits = new Set(rules.named(inv.customName.trim()).filter((e) => e.item && !e.superseded).map((e) => e.id));
+    if (hits.size !== 1) return inv;
+    changed = true;
+    return { ...inv, item: [...hits][0], customName: void 0 };
+  });
+  return changed ? { ...state, inventory } : state;
+}
 function customEntries(state, rules) {
   const out = [];
   const o = state.origin;
@@ -11863,7 +11874,7 @@ function coveredByCustomUpgrade(note, upgrades) {
 }
 var LANGUAGE_GRANTS = { "druid dedication": "Wildsong" };
 function compileBuild(input, baseCtx) {
-  const state = relinkCustomFeats(input, baseCtx.rules);
+  const state = relinkCustomItems(relinkCustomFeats(input, baseCtx.rules), baseCtx.rules);
   const compiled = compileSnapshot(state, baseCtx);
   const featEligibility = featHistory(
     compiled.taken,
