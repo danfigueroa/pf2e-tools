@@ -1,23 +1,22 @@
 import { useState } from 'react'
-import { CONDITION_COLOR, HP_COLOR } from '../../../theme/palette'
+import { chrome, displayFont, EMBLEM_ENAMEL, gold, green } from '../../../theme'
 import {
     Box,
     Button,
     Card,
-    CardContent,
     Chip,
     LinearProgress,
     TextField,
-    Typography,
-    useTheme,
 } from '@mui/material'
 import {
-    Favorite as HpIcon,
     HealthAndSafety as TempIcon,
     Restore as RestoreIcon,
 } from '@mui/icons-material'
 import type { BuildInfo } from '../../../pathbuilder/types'
-import { hpBarColor, useHpTracker } from './useHpTracker'
+import { ResourceTitle } from './ResourceCard'
+import { SheetEmblem } from './SheetEmblem'
+import { emblemMotion } from './sheetStyles'
+import { useHpTracker } from './useHpTracker'
 import { hpKeyFor, legacyCharKey } from '../charId'
 import { useHpFeedback } from '../../../motion/useHpFeedback'
 import { FloatingDeltas } from '../../../motion/FloatingDeltas'
@@ -32,7 +31,6 @@ interface Props {
 }
 
 export const HpTracker = ({ build, maxHp, maxHpDelta = 0 }: Props) => {
-    const theme = useTheme()
     const { current, temp, applyDamage, applyHealing, setTemp, resetFull } = useHpTracker(hpKeyFor(build), maxHp, legacyCharKey(build))
 
     const [amountInput, setAmountInput] = useState('')
@@ -46,7 +44,8 @@ export const HpTracker = ({ build, maxHp, maxHpDelta = 0 }: Props) => {
     const feedback = useHpFeedback(current, temp)
 
     const ratio = maxHp > 0 ? current / maxHp : 0
-    const barColor = hpBarColor(current, maxHp, theme.palette)
+    // Os degraus do `hpBarColor`, com as tintas que leem sobre a faixa verde nos dois temas.
+    const barColor = ratio > 0.5 ? chrome.online : ratio > 0.25 ? gold.bright : chrome.linkMissing
 
     const handleDamage = () => {
         if (!hasAmount) return
@@ -65,77 +64,52 @@ export const HpTracker = ({ build, maxHp, maxHpDelta = 0 }: Props) => {
     }
 
     return (
-        <Card sx={{ containerType: 'inline-size', alignSelf: 'stretch', background: `linear-gradient(135deg, ${barColor}11, transparent 75%)`,
+        <Card sx={{ containerType: 'inline-size', alignSelf: 'stretch', display: 'flex', flexDirection: 'column', borderRadius: 3,
             '& input::-webkit-inner-spin-button, & input::-webkit-outer-spin-button': { WebkitAppearance: 'none' },
-            '& .MuiButton-root, & .MuiOutlinedInput-root': { borderRadius: 2 },
-            borderColor: HP_COLOR + '60', animation: feedback.animation }}>
-            <CardContent sx={{ '&:last-child': { pb: 2 }, height: '100%', display: 'flex', flexDirection: 'column',
-                justifyContent: 'space-evenly', '& > *': { flexShrink: 0 },
-                '@container (max-width: 345px)': { '& .MuiTextField-root': { width: 82 }, '& .MuiButton-root': { px: .5 },
-                    '& .MuiButton-startIcon': { display: 'none' } } }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5, flexWrap: 'wrap' }}>
-                    <HpIcon sx={{ color: HP_COLOR, fontSize: 30, borderRadius: '50%', p: .5, bgcolor: HP_COLOR + '18' }} />
-                    <Typography variant="h6" sx={{ fontWeight: 700 }}>
-                        {tr('Pontos de Vida', 'Hit Points')}</Typography>
-                    {current === 0 && (
-                        <Chip
-                            label={tr("Inconsciente / Morrendo", 'Unconscious / Dying')}
-                            size="small"
-                            color="error"
-                            sx={{ ml: 'auto', fontWeight: 700 }}
-                        />
-                    )}
-                </Box>
-
-                {/* Números grandes */}
-                <Box sx={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: 1, mb: 1 }}>
-                    <Typography variant="h3" sx={{ fontWeight: 800, color: barColor, lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>
-                        {feedback.shown}
-                    </Typography>
-                    <Typography variant="h5" color="text.secondary" sx={{ fontWeight: 600 }}>
-                        / {maxHp}
-                    </Typography>
-                    {/* Âncora de largura zero: o delta nasce à direita do máximo. */}
-                    <Box sx={{ position: 'relative', alignSelf: 'flex-start' }}>
-                        <FloatingDeltas deltas={feedback.deltas} />
+            '& .MuiButton-root, & .MuiOutlinedInput-root': { borderRadius: 2 }, animation: feedback.animation }}>
+            {/* A faixa verde da CA: emblema, título e o número em ouro. */}
+            <Box sx={{ ...emblemMotion, color: chrome.text, px: { xs: 1.5, sm: 2 }, py: 1.75, flex: 1,
+                display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 1.25,
+                background: `radial-gradient(ellipse at 50% 0, ${green.mid}, ${green.deepest} 85%)` }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.75 }}>
+                    <SheetEmblem mark="heart" color={EMBLEM_ENAMEL.hp} size={76} />
+                    <Box sx={{ flex: 1, minWidth: 0 }}>
+                        <ResourceTitle sx={{ color: chrome.text }}>{tr('Pontos de Vida', 'Hit Points')}</ResourceTitle>
+                        <Box sx={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: .75, fontFamily: displayFont, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
+                            <Box component="span" sx={{ fontSize: '2.5rem', lineHeight: 1.15, color: gold.bright }}>{feedback.shown}</Box>
+                            <Box component="span" sx={{ fontSize: '1.35rem', color: chrome.textSoft }}>/ {maxHp}</Box>
+                            {/* Âncora de largura zero: o delta nasce à direita do máximo. */}
+                            <Box sx={{ position: 'relative', alignSelf: 'flex-start' }}>
+                                <FloatingDeltas deltas={feedback.deltas} onFrame />
+                            </Box>
+                        </Box>
                     </Box>
-                    {maxHpDelta !== 0 && (
-                        <Chip
-                            label={tr(`${maxHpDelta} máx · condição`, `${maxHpDelta} max · condition`)}
-                            size="small"
-                            variant="outlined"
-                            sx={{ ml: 1, fontWeight: 700, color: CONDITION_COLOR, borderColor: CONDITION_COLOR }}
-                        />
-                    )}
-                    {temp > 0 && (
-                        <Chip
-                            icon={<TempIcon sx={{ fontSize: '1rem' }} />}
-                            label={`+${temp} temp`}
-                            size="small"
-                            sx={{
-                                ml: 1,
-                                fontWeight: 700,
-                                color: theme.palette.info.main,
-                                borderColor: theme.palette.info.main,
-                            }}
-                            variant="outlined"
-                        />
-                    )}
                 </Box>
 
-                {/* Barra */}
                 <LinearProgress
                     variant="determinate"
                     value={Math.min(100, ratio * 100)}
                     sx={{
                         height: 12,
                         borderRadius: 5,
-                        mb: 2,
-                        backgroundColor: theme.palette.action.hover,
+                        border: `1px solid ${gold.main}`,
+                        backgroundColor: green.deepest,
                         '& .MuiLinearProgress-bar': { backgroundColor: barColor, borderRadius: 5, transition: 'none', '@media (prefers-reduced-motion: no-preference)': { transition: 'transform 0.6s cubic-bezier(.2,.8,.2,1), background-color 0.6s' } },
                     }}
                 />
 
+                {(current === 0 || maxHpDelta !== 0 || temp > 0) && (
+                    <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: .75, '& .MuiChip-outlined': { fontWeight: 700, color: chrome.text, borderColor: gold.main } }}>
+                        {current === 0 && <Chip label={tr("Inconsciente / Morrendo", 'Unconscious / Dying')} size="small" color="error" sx={{ fontWeight: 700 }} />}
+                        {maxHpDelta !== 0 && <Chip label={tr(`${maxHpDelta} máx · condição`, `${maxHpDelta} max · condition`)} size="small" variant="outlined" />}
+                        {temp > 0 && <Chip icon={<TempIcon sx={{ fontSize: '1rem', '&&': { color: gold.bright } }} />} label={`+${temp} temp`} size="small" variant="outlined" />}
+                    </Box>
+                )}
+            </Box>
+
+            <Box sx={{ p: { xs: 1.5, sm: 2 },
+                '@container (max-width: 345px)': { '& .MuiTextField-root': { width: 82 }, '& .MuiButton-root': { px: .5 },
+                    '& .MuiButton-startIcon': { display: 'none' } } }}>
                 {/* Dano / Cura — empilhar em coluna no celular gastava cinco
                     linhas cheias de rolagem; campo e botões dividem a linha. */}
                 <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mb: 1.5 }}>
@@ -196,7 +170,7 @@ export const HpTracker = ({ build, maxHp, maxHpDelta = 0 }: Props) => {
                     >
                         {tr('Restaurar', 'Restore')}</Button>
                 </Box>
-            </CardContent>
+            </Box>
         </Card>
     )
 }

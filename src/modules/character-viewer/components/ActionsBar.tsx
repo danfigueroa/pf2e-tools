@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { Alert, Button, ButtonBase, Card, CardContent, Chip, Snackbar, Stack, Tooltip, Typography } from '@mui/material'
-import { gold, MAGUS_COLOR, SHIELD_COLOR, greenInk, onSolid } from '../../../theme'
+import { Alert, Box, Button, ButtonBase, Snackbar, Stack, Tooltip, Typography } from '@mui/material'
+import { gold, ink, MAGUS_COLOR, SHIELD_COLOR, greenInk, onSolid, status } from '../../../theme'
+import { ResourceCard } from './ResourceCard'
 import type { ActionsApi } from './useActions'
 import { useSheetReadOnly } from '../sheetAccess'
 import { tr } from '../../../i18n'
@@ -11,15 +12,17 @@ interface Props {
     shieldReaction?: boolean
 }
 
-const PIP = 30
+const PIP = 34
 
 /** Um pip: cheio = ação disponível, vazio = gasta, tracejado = perdida (Lento/Atordoado). */
-const Pip = ({ state, label, color, onClick, glyph }: {
+const Pip = ({ state, label, color, onClick, glyph, gem }: {
     state: 'free' | 'spent' | 'lost'
     label: string
     color: string
     onClick?: () => void
     glyph?: string
+    /** Losango: as ações do turno. A reação e as extras são redondas. */
+    gem?: boolean
 }) => {
     // Ficha de outra pessoa: os pips mostram as ações do turno, sem gastar nenhuma.
     const readOnly = useSheetReadOnly()
@@ -34,18 +37,31 @@ const Pip = ({ state, label, color, onClick, glyph }: {
                 sx={{
                     width: PIP,
                     height: PIP,
-                    borderRadius: '50%',
-                    border: `2px ${state === 'lost' ? 'dashed' : 'solid'} ${state === 'lost' ? 'rgba(120,120,120,0.7)' : color}`,
-                    bgcolor: state === 'free' ? color : 'transparent',
-                    color: state === 'free' ? onSolid : color,
-                    fontSize: '0.8rem',
-                    fontWeight: 700,
-                    opacity: state === 'lost' ? 0.55 : 1,
-                    transition: 'background-color 120ms',
-                    '@media (pointer: coarse)': { width: 36, height: 36 },
+                    borderRadius: 1,
+                    '@media (pointer: coarse)': { width: 40, height: 40 },
+                    '& .pip': {
+                        width: gem ? 21 : 27,
+                        height: gem ? 21 : 27,
+                        display: 'grid',
+                        placeItems: 'center',
+                        borderRadius: gem ? '4px' : '50%',
+                        rotate: gem ? '45deg' : undefined,
+                        border: `2px ${state === 'lost' ? 'dashed' : 'solid'} ${state === 'lost' ? ink.secondary : color}`,
+                        background: state === 'free' ? `linear-gradient(135deg, ${color}CC, ${color} 55%)` : 'transparent',
+                        // Aro de ouro só na que ainda vale: a gasta fica vazada.
+                        boxShadow: state === 'free' ? `0 0 0 1.5px ${gold.main}` : 'none',
+                        color: state === 'free' ? onSolid : color,
+                        fontSize: '0.8rem',
+                        fontWeight: 700,
+                        opacity: state === 'lost' ? 0.55 : 1,
+                    },
+                    '@media (prefers-reduced-motion: no-preference)': {
+                        '& .pip': { transition: 'background-color 120ms, transform 180ms ease-out' },
+                        '&:hover .pip, &:focus-visible .pip': { transform: 'scale(1.12)' },
+                    },
                 }}
             >
-                {glyph}
+                <span className="pip">{glyph}</span>
             </ButtonBase>
         </span>
     </Tooltip>
@@ -81,13 +97,12 @@ export const ActionsBar = ({ actions, shieldReaction }: Props) => {
         : null
 
     return (
-        <Card sx={{ mb: 3, borderColor: out ? 'error.main' : undefined, borderWidth: out ? 2 : undefined }}>
-            <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
-                <Stack spacing={1}>
-                    <Stack direction="row" alignItems="center" sx={{ flexWrap: 'wrap', gap: 1.25 }}>
-                        <Typography variant="h6" sx={{ fontWeight: 700, fontSize: '1rem', mr: 0.5 }}>{tr('Ações', 'Actions')}</Typography>
-
-                        <Stack direction="row" spacing={0.75} alignItems="center">
+        <>
+            <ResourceCard mark="turn" title={tr('Ações', 'Actions')}
+                accent={out ? status.error : undefined}
+                note={out ? <Box component="span" sx={{ color: status.error, fontWeight: 700 }}>{tr("Sem ações neste turno", 'No actions this turn')}</Box> : undefined}
+                status={<Stack direction="row" alignItems="center" sx={{ flexWrap: 'wrap', gap: 1 }}>
+                        <Stack direction="row" spacing={0.25} alignItems="center">
                             {Array.from({ length: budget.base }, (_, i) => (
                                 <Pip
                                     key={i}
@@ -96,11 +111,11 @@ export const ActionsBar = ({ actions, shieldReaction }: Props) => {
                                     label={i < spentBase ? tr('Ação gasta — toque para devolver', 'Action spent — tap to give it back') : tr('Ação disponível — toque para gastar', 'Action available — tap to spend')}
                                     // Tocar num pip gasto devolve até ele; num livre, gasta até ele.
                                     onClick={() => actions.setUsed(i < spentBase ? i : i + 1)}
-                                    glyph="◆"
+                                    gem
                                 />
                             ))}
                             {Array.from({ length: budget.lost }, (_, i) => (
-                                <Pip key={`lost-${i}`} state="lost" color="#777777" label={tr(`Ação perdida (${lostLabel})`, `Action lost (${lostLabel})`)} />
+                                <Pip key={`lost-${i}`} state="lost" gem color={ink.secondary} label={tr(`Ação perdida (${lostLabel})`, `Action lost (${lostLabel})`)} />
                             ))}
                             {budget.quick && (
                                 <Pip
@@ -131,10 +146,9 @@ export const ActionsBar = ({ actions, shieldReaction }: Props) => {
                                 glyph="🛡"
                             />
                         )}
-
-                        {out && <Chip label={tr("Sem ações neste turno", 'No actions this turn')} color="error" size="small" sx={{ fontWeight: 700 }} />}
-                    </Stack>
-
+                </Stack>}
+            >
+                <Stack spacing={1}>
                     <Stack direction="row" sx={{ flexWrap: 'wrap', gap: .75,
                         '& .MuiButton-root': { flexGrow: 1, minHeight: 34, borderRadius: 1.5 },
                         '@container (max-width: 440px)': {
@@ -163,7 +177,7 @@ export const ActionsBar = ({ actions, shieldReaction }: Props) => {
                             {tr('Acelerado: +1 ação, só para Golpe ou Andar.', 'Quickened: +1 action, only for Strike or Stride.')}</Typography>
                     )}
                 </Stack>
-            </CardContent>
+            </ResourceCard>
 
             <Snackbar
                 open={notice}
@@ -174,6 +188,6 @@ export const ActionsBar = ({ actions, shieldReaction }: Props) => {
                 <Alert severity="warning" variant="filled" onClose={() => setNotice(false)}>
                     {tr('Sem ações neste turno.', 'No actions this turn.')}</Alert>
             </Snackbar>
-        </Card>
+        </>
     )
 }
