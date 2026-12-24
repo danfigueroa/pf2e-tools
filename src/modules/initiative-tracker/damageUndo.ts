@@ -13,7 +13,8 @@ export function damageUndo(view: CombatantView, amount: number, block?: BlockRes
         lost: current - hpAfter,
         absorbed: temp - tempAfter,
         matches(next: CombatantView | undefined) {
-            if (!next || next.maxHp !== maxHp || next.current !== hpAfter || next.temp !== tempAfter) return false
+            // O máximo sem as condições: o Drenado que veio junto o baixa, e isso não é outra pessoa mexendo.
+            if (!next || next.maxHp - (next.maxHpDelta || 0) !== maxHp - (view.maxHpDelta || 0) || next.current !== hpAfter || next.temp !== tempAfter) return false
             if (combatant.kind !== next.combatant.kind || next.combatant.id !== combatant.id) return false
             if (combatant.kind === 'pc' && next.combatant.kind === 'pc' && combatant.slug !== next.combatant.slug) return false
             if (persistent && next.persistent.map(p => p.id).join() !== persistent.after.map(p => p.id).join()) return false
