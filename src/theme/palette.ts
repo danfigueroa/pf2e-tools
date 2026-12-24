@@ -263,6 +263,22 @@ export const DRAW_COLORS = [
     { id: 'vital', label: 'Vital', hex: '#FFFFFF' },
 ] as const
 
+/**
+ * Esmalte dos emblemas da ficha (`SheetEmblem`): fica sempre dentro do anel verde-escuro, sob traço creme, então é o
+ * mesmo nos dois temas. Os acentos com `pick` não servem ali: no escuro clareiam e o traço some.
+ */
+export const EMBLEM_ENAMEL = {
+    hp: '#A33A24',
+    condition: '#5E4B8B',
+    mythic: '#A02E4E',
+    rage: '#A02A18',
+    psyche: '#5B3A8C',
+    ranger: '#3A6B35',
+    monk: '#8A5A1E',
+    investigator: '#1F6A73',
+    magus: '#2F4F8F',
+} as const
+
 /** Condições ativas (ConditionsBar) — roxo de esmalte, distinto do PV e do mítico. */
 export const CONDITION_COLOR = pick('#5E4B8B', '#B4A2E3')
 

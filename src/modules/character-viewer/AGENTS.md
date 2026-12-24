@@ -50,6 +50,9 @@ ou editando por script, abra à mão. Regra nova vai no arquivo do assunto, e ar
   `energy`, `investigator`. Todos no `FIELD_RE`.
 - Faixas fora das abas (afetam a ficha toda): ações do turno, condições, pontos míticos, e as de classe (Fúria, Magus,
   Patrulheiro, Investigador, Monge, Psique, Energia). Cada uma só aparece para quem tem a característica.
+- Faixa nova usa `ResourceCard` (emblema, título em Cinzel, botões à direita) e `FeatureRow` dentro de `FeatureGrid` por habilidade,
+  com a entrada em `marks`. Recurso ligado = `accent`, que desenha a borda por dentro: `borderWidth` mudaria a altura do cartão.
+- Esmalte de emblema sai de `EMBLEM_ENAMEL`, nunca de `MAGUS_COLOR` e afins: no tema escuro eles clareiam e o traço creme some.
 
 ## Ficha de outra pessoa = somente leitura (decisão do usuário: ver tudo, não rolar nem gastar)
 

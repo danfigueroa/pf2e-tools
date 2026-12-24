@@ -29,12 +29,67 @@ const marks = {
         <path d="M32 53Q15 39 32 9Q49 39 32 53ZM32 53Q11 51 8 21Q20 25 23 32M32 53Q53 51 56 21Q44 25 41 32M32 53V32M24 56H40" />
         <circle cx="32" cy="5" r="1" fill="currentColor" />
     </>,
+    heart: <>
+        <path d="M32 55Q8 38 8 22Q8 10 19 10Q28 10 32 19Q36 10 45 10Q56 10 56 22Q56 38 32 55Z" fill="currentColor" fillOpacity=".18" />
+        <path d="M14 31H24L28 23L34 40L38 31H50" />
+    </>,
+    turn: <>
+        <path d="M22 12L38 32L22 52L6 32Z" fill="currentColor" fillOpacity=".25" />
+        <path d="M34 14L48 32L34 50M46 18L58 32L46 46" />
+    </>,
+    condition: <>
+        <path d="M32 33Q35 28 38 33Q39 41 30 41Q20 39 22 28Q26 17 38 20Q50 25 47 39Q42 52 28 51Q11 47 11 31Q13 13 31 10" />
+        <path d="M42 8L45 13M54 20L49 22M56 44L51 42" />
+    </>,
+    mythic: <>
+        <path d="M32 5L38 24L57 18L43 32L57 46L38 40L32 59L26 40L7 46L21 32L7 18L26 24Z" fill="currentColor" fillOpacity=".2" />
+        <path d="M32 24L35 29L40 32L35 35L32 40L29 35L24 32L29 29Z" fill="currentColor" />
+    </>,
+    flame: <>
+        <path d="M33 6Q37 18 46 25Q55 34 50 46Q44 57 32 57Q19 57 14 45Q11 34 21 25Q22 33 27 34Q25 18 33 6Z" fill="currentColor" fillOpacity=".18" />
+        <path d="M33 34Q42 42 38 50Q32 55 26 49Q23 42 33 34Z" fill="currentColor" />
+    </>,
+    cascade: <>
+        <path d="M8 22Q20 8 32 22T56 22M8 34Q20 20 32 34T56 34M8 46Q20 32 32 46T56 46" />
+        <path d="M32 3L34 9L40 11L34 13L32 19L30 13L24 11L30 9Z" fill="currentColor" />
+    </>,
+    spellstrike: <>
+        <path d="M53 7L50 20L26 44L20 38L44 14Z" fill="currentColor" fillOpacity=".25" />
+        <path d="M14 34L30 50M21 43L9 55M18 8L20 15L27 17L20 19L18 26L16 19L9 17L16 15ZM48 40V52M42 46H54" />
+    </>,
+    destiny: <>
+        <path d="M16 8H48M16 56H48M20 8Q20 24 32 32Q44 24 44 8M20 56Q20 40 32 32Q44 40 44 56" />
+        <path d="M25 18H39Q36 25 32 28Q28 25 25 18ZM24 52Q26 44 32 42Q38 44 40 52Z" fill="currentColor" />
+    </>,
+    mark: <>
+        <circle cx="32" cy="32" r="20" /><circle cx="32" cy="32" r="10" />
+        <path d="M32 5V18M32 46V59M5 32H18M46 32H59" />
+        <circle cx="32" cy="32" r="3" fill="currentColor" />
+    </>,
+    lens: <>
+        <circle cx="27" cy="26" r="17" fill="currentColor" fillOpacity=".15" />
+        <path d="M39 39L56 56M17 26Q18 17 27 16" />
+    </>,
+    mind: <>
+        <path d="M32 7V57M32 14Q24 5 18 14Q9 15 12 25Q5 32 12 39Q11 50 21 50Q26 58 32 50M32 14Q40 5 46 14Q55 15 52 25Q59 32 52 39Q53 50 43 50Q38 58 32 50" />
+        <path d="M21 25Q26 26 25 32M43 25Q38 26 39 32M20 40Q25 41 27 37M44 40Q39 41 37 37" />
+    </>,
+    energy: <>
+        <path d="M20 54V12M9 23L20 10L31 23M44 10V52M33 41L44 54L55 41" />
+    </>,
 }
 
-export function SheetEmblem({ mark, color = green.main }: { mark: keyof typeof marks; color?: string }) {
+export type EmblemMark = keyof typeof marks
+
+export function SheetEmblem({ mark, color = green.main, size }: {
+    mark: EmblemMark
+    color?: string
+    /** Largura fixa em px; sem ela, o emblema segue a coluna. */
+    size?: number
+}) {
     return (
         <Box className="seal" component="svg" aria-hidden viewBox="0 0 100 100" sx={{
-            width: '72%', maxWidth: 84, display: 'block', mx: 'auto', color: chrome.text, overflow: 'visible',
+            ...(size ? { width: size, flex: 'none' } : { width: '72%', maxWidth: 84, mx: 'auto' }), display: 'block', color: chrome.text, overflow: 'visible',
             filter: `drop-shadow(0 3px 4px ${green.deepest}38)`,
         }}>
             <circle cx="50" cy="50" r="43" fill={green.deepest} stroke={gold.bright} strokeWidth="1.5" />

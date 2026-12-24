@@ -1,5 +1,5 @@
 import { Box } from '@mui/material'
-import { SHIELD_COLOR, status, textHalo } from '../theme/palette'
+import { chrome, gold, SHIELD_COLOR, status, textHalo } from '../theme/palette'
 import { DURATION, floatUp, type PulseKind } from './motion'
 import type { Delta } from './useValueDeltas'
 
@@ -13,12 +13,15 @@ const COLOR: Record<PulseKind, string> = {
     repair: status.success,
 }
 
+/** Os mesmos tons sobre a moldura verde: os do tema claro são escuros demais para ela. */
+const ON_FRAME: Partial<Record<PulseKind, string>> = { heal: chrome.online, hurt: chrome.linkMissing, temp: gold.bright }
+
 /**
  * Os "+12"/"−8" que sobem e somem. Posicionado em absoluto: o pai precisa de
  * `position: relative`. `aria-hidden` porque o número real já está na tela —
  * o leitor de tela leria cada delta como texto solto.
  */
-export const FloatingDeltas = ({ deltas, placement = 'right' }: { deltas: Delta[]; placement?: 'right' | 'above' }) => {
+export const FloatingDeltas = ({ deltas, placement = 'right', onFrame }: { deltas: Delta[]; placement?: 'right' | 'above'; onFrame?: boolean }) => {
     if (deltas.length === 0) return null
     return (
         <Box
@@ -47,8 +50,8 @@ export const FloatingDeltas = ({ deltas, placement = 'right' }: { deltas: Delta[
                         fontWeight: 800,
                         fontSize: '1.05em',
                         fontVariantNumeric: 'tabular-nums',
-                        color: COLOR[d.kind],
-                        textShadow: `0 1px 0 ${textHalo}`,
+                        color: (onFrame && ON_FRAME[d.kind]) || COLOR[d.kind],
+                        textShadow: onFrame ? 'none' : `0 1px 0 ${textHalo}`,
                         animation: `${floatUp} ${DURATION.float}ms ease-out forwards`,
                         '@media (prefers-reduced-motion: reduce)': { animation: 'none', opacity: 1 },
                     }}
