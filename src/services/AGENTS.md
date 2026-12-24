@@ -24,8 +24,14 @@ Lado servidor de cada um: `api/AGENTS.md`. Banco e canais: `supabase/AGENTS.md`.
   pode já ter e-mail real.
 - `signOut` sai só deste aparelho (`scope: 'local'`); o padrão do SDK derruba todos.
 - O cliente usa PKCE. Link de e-mail vai por `token_hash` + `verifyOtp`, que não depende do navegador do cadastro.
-- `VITE_SAAS_ENABLED=1` (`publicAccounts` em `mesa.ts`): cadastro por e-mail e senha (`PublicLogin`), mesas vêm de `auth.mesas` (id `m-…` aceito pelo `byId`) e `/conta` abre a
+- `VITE_SAAS_ENABLED=1` (`publicAccounts` em `mesa.ts`): cadastro por e-mail e senha (`PublicLogin`), e `/conta` abre a
   página da conta (`JoinPage`). 402 do servidor = acesso vencido, tratado como 401. Desligado, nada muda.
+- As mesas da pessoa vêm de `auth.mesas`; id `m-…` (`isUserMesa`) é aceito sempre e o nome dele só existe no servidor. Quem não
+  está na mesa guardada no aparelho vai para uma das suas no boot, salvo se a mesa veio do link (`mesaFromLink`).
+- Falar com uma mesa que não é a aberta (a recém-criada, a que vai deixar): passe o id ao serviço (`stateApi(query, mesa)`),
+  sem trocar `currentMesa`.
+- Imagem de mesa `m-…` vai para o bucket privado, na pasta dela: o público só aceita membro das originais. A foto da conta de
+  quem só está em mesas `m-…` aparece na mesa em que foi enviada; nas outras ficam as iniciais.
 - O `load()` adota o idioma da conta e recarrega uma vez (trava em `sessionStorage`).
 
 ## Foto da conta (`avatars.ts`, `components/UserAvatar.tsx`)

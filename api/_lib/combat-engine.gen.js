@@ -2409,7 +2409,8 @@ var MESAS = [
 var LEGACY = MESAS.find((m) => m.legacy);
 var STORAGE_KEY = "pf2e:mesa";
 var publicAccounts = (define_import_meta_env_default ?? {}).VITE_SAAS_ENABLED === "1";
-var byId = (id) => MESAS.find((m) => m.id === id) ?? (publicAccounts && id && /^m-[0-9a-f]{32}$/.test(id) ? { id, nome: id } : null);
+var isUserMesa = (id) => /^m-[0-9a-f]{32}$/.test(id);
+var byId = (id) => MESAS.find((m) => m.id === id) ?? (id && isUserMesa(id) ? { id, nome: tr("Mesa", "Table") } : null);
 function readStored3() {
   try {
     return localStorage.getItem(STORAGE_KEY);
@@ -2420,9 +2421,12 @@ function readStored3() {
 function store(id) {
   try {
     localStorage.setItem(STORAGE_KEY, id);
+    return localStorage.getItem(STORAGE_KEY) === id;
   } catch {
+    return false;
   }
 }
+var asked = false;
 function resolve() {
   if (typeof window === "undefined") return LEGACY;
   const url = new URL(window.location.href);
@@ -2433,15 +2437,16 @@ function resolve() {
     const mesa = byId(fromLink);
     if (mesa) {
       store(mesa.id);
+      asked = true;
       return mesa;
     }
   }
   return byId(readStored3()) ?? LEGACY;
 }
 var currentMesa = resolve();
-function stateApi(query = "") {
-  if (currentMesa.legacy) return `/api/state${query}`;
-  return `/api/state${query ? `${query}&` : "?"}mesa=${encodeURIComponent(currentMesa.id)}`;
+function stateApi(query = "", mesa = currentMesa.id) {
+  if (mesa === LEGACY.id) return `/api/state${query}`;
+  return `/api/state${query ? `${query}&` : "?"}mesa=${encodeURIComponent(mesa)}`;
 }
 function mesaKey(key) {
   if (currentMesa.legacy) return key;

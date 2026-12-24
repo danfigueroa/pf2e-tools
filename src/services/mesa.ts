@@ -9,6 +9,10 @@
 // A separação é um namespace de chave, a mesma regra de `api/_lib/mesas.js`: a
 // mesa legada (a que existia antes das mesas) fica sem prefixo, e as outras
 // ganham `pf2e:m:<mesa>:`. A lista existe duas vezes — mudou aqui, muda lá.
+//
+// `MESAS` são as ORIGINAIS. A mesa criada por um usuário tem id `m-<32 hex>` e só existe no banco: o nome dela vem do `?me`.
+
+import { tr } from '../i18n'
 
 export interface Mesa {
     id: string
@@ -27,14 +31,24 @@ const STORAGE_KEY = 'pf2e:mesa'
 
 export const publicAccounts = (import.meta.env ?? {}).VITE_SAAS_ENABLED === '1'
 
-const byId = (id: string | null | undefined) => MESAS.find((m) => m.id === id) ?? (publicAccounts && id && /^m-[0-9a-f]{32}$/.test(id) ? { id, nome: id } as Mesa : null)
+/** Mesa criada por um usuário (par de `isUserMesa` em `api/_lib/mesas.js`). */
+export const isUserMesa = (id: string) => /^m-[0-9a-f]{32}$/.test(id)
+
+const byId = (id: string | null | undefined): Mesa | null => MESAS.find((m) => m.id === id)
+    ?? (id && isUserMesa(id) ? { id, nome: tr('Mesa', 'Table') } : null)
 
 function readStored(): string | null {
     try { return localStorage.getItem(STORAGE_KEY) } catch { return null }
 }
 
-function store(id: string) {
-    try { localStorage.setItem(STORAGE_KEY, id) } catch { /* sem storage: vale só nesta carga */ }
+/** `false` = o navegador não guardou: a escolha vale só nesta carga. */
+function store(id: string): boolean {
+    try {
+        localStorage.setItem(STORAGE_KEY, id)
+        return localStorage.getItem(STORAGE_KEY) === id
+    } catch {
+        return false
+    }
 }
 
 /**
@@ -42,6 +56,10 @@ function store(id: string) {
  * compartilhado no grupo não fica grudado em cada página que a pessoa abrir.
  * Id desconhecido é ignorado (cai na escolha guardada, senão na legada).
  */
+let asked = false
+/** A mesa desta carga veio do link: a pessoa quer ESTA, mesmo que ainda não faça parte dela. */
+export const mesaFromLink = () => asked
+
 function resolve(): Mesa {
     if (typeof window === 'undefined') return LEGACY
     const url = new URL(window.location.href)
@@ -52,6 +70,7 @@ function resolve(): Mesa {
         const mesa = byId(fromLink)
         if (mesa) {
             store(mesa.id)
+            asked = true
             return mesa
         }
     }
@@ -62,10 +81,15 @@ export const currentMesa: Mesa = resolve()
 
 /** Troca a mesa deste aparelho e recarrega a página inteira nela (em `path`, se vier: um caminho do próprio site). */
 export function switchMesa(id: string, path?: string) {
-    if (!byId(id) || id === currentMesa.id) return
-    store(id)
+    if (!byId(id) || id === currentMesa.id) return false
+    // Sem guardar a escolha, recarregar cairia na mesma mesa: leva o id no link.
+    if (!store(id)) {
+        window.location.assign(`${path?.startsWith('/') && !path.startsWith('//') ? path : '/'}${path?.includes('?') ? '&' : '?'}mesa=${encodeURIComponent(id)}`)
+        return true
+    }
     if (path?.startsWith('/') && !path.startsWith('//')) window.location.assign(path)
     else window.location.reload()
+    return true
 }
 
 /** O link que entra direto na mesa, para mandar no grupo. */
@@ -74,11 +98,12 @@ export const mesaLink = (mesa: Mesa = currentMesa) =>
 
 /**
  * A URL de `/api/state` com a mesa. `query` vem com o `?` (ou vazia). Na mesa
- * legada não acrescenta nada: o pedido fica idêntico ao de antes das mesas.
+ * legada não acrescenta nada: o pedido fica idêntico ao de antes das mesas. `mesa` fala com outra que não a aberta (a que
+ * a pessoa acabou de criar, a que vai deixar).
  */
-export function stateApi(query = ''): string {
-    if (currentMesa.legacy) return `/api/state${query}`
-    return `/api/state${query ? `${query}&` : '?'}mesa=${encodeURIComponent(currentMesa.id)}`
+export function stateApi(query = '', mesa: string = currentMesa.id): string {
+    if (mesa === LEGACY.id) return `/api/state${query}`
+    return `/api/state${query ? `${query}&` : '?'}mesa=${encodeURIComponent(mesa)}`
 }
 
 /** A chave de `localStorage` na mesa: a mesma na legada, `pf2e:m:<mesa>:…` nas outras. */

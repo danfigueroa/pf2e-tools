@@ -3,7 +3,7 @@
 // Quem manda é o servidor: aqui só um cache em memória com releitura por assinatura.
 
 import { useEffect, useSyncExternalStore } from 'react'
-import { stateApi } from './mesa'
+import { isUserMesa, publicAccounts, stateApi } from './mesa'
 import { TOKEN_MAX_SIDE, deleteImage, shrinkImage, uploadImage } from './images'
 import { getAuthState } from './auth'
 
@@ -56,7 +56,11 @@ async function post(body: Record<string, unknown>): Promise<void> {
 /** Reduz, sobe e grava a imagem da própria conta. Se o servidor recusar, apaga a que subiu. */
 export async function uploadMyAvatar(file: File): Promise<void> {
     const { blob } = await shrinkImage(file, TOKEN_MAX_SIDE, true)
-    const url = await uploadImage(blob, 'tokens', 'avatar')
+    // A foto é da CONTA. Quem está numa mesa original a guarda no bucket público, e ela aparece em todas as mesas; quem só
+    // está em mesas criadas por usuários a guarda na pasta da mesa aberta, e nas outras ficam as iniciais.
+    const auth = getAuthState()
+    const everywhere = !publicAccounts && auth.status === 'in' && auth.mesas.some((m) => !isUserMesa(m.id))
+    const url = await uploadImage(blob, 'tokens', 'avatar', !everywhere)
     try {
         await post({ action: 'member-set-avatar', url })
     } catch (e) {

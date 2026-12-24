@@ -9,9 +9,9 @@ import type { RuleEntry } from '../modules/character-builder/rules/types'
 
 export type ApiResult<T> = { ok: true; value: T } | { ok: false; status: number; error: string; code?: string; body?: unknown }
 
-async function call<T>(init: { query?: string; body?: unknown }, pick: (body: Record<string, unknown>) => T | undefined): Promise<ApiResult<T>> {
+async function call<T>(init: { query?: string; body?: unknown; mesa?: string }, pick: (body: Record<string, unknown>) => T | undefined): Promise<ApiResult<T>> {
     try {
-        const r = await fetch(stateApi(init.query ?? ''), init.body === undefined ? undefined : {
+        const r = await fetch(stateApi(init.query ?? '', init.mesa), init.body === undefined ? undefined : {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', ...authHeaderNow() },
             body: JSON.stringify(init.body),
@@ -51,8 +51,9 @@ export const trashBuild = (id: string, deleted: boolean) =>
 export const fetchMesaRules = () =>
     call({ query: '?mesaRules=1' }, (b) => (b.rules && typeof b.rules === 'object' ? b.rules as MesaRules : undefined))
 
-export const saveMesaRules = (rules: MesaRules) =>
-    call({ body: { action: 'mesa-rules-save', rules } }, (b) => (b.rules && typeof b.rules === 'object' ? b.rules as MesaRules : undefined))
+/** `mesa`: outra que não a aberta (a recém-criada). */
+export const saveMesaRules = (rules: MesaRules, mesa?: string) =>
+    call({ body: { action: 'mesa-rules-save', rules }, mesa }, (b) => (b.rules && typeof b.rules === 'object' ? b.rules as MesaRules : undefined))
 
 /**
  * "Aplicar na mesa": o retrato do Criador vira um rascunho de publicação com o slug do build (o preparo de sempre:

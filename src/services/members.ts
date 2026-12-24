@@ -41,9 +41,9 @@ export interface MembersData {
 
 type Result<T> = { ok: true; data: T } | { ok: false; error: string }
 
-async function call<T>(init: RequestInit, query = ''): Promise<Result<T>> {
+async function call<T>(init: RequestInit, query = '', mesa?: string): Promise<Result<T>> {
     try {
-        const res = await fetch(stateApi(query), init)
+        const res = await fetch(stateApi(query, mesa), init)
         const data = await res.json().catch(() => ({}))
         if (!res.ok) return { ok: false, error: typeof data.error === 'string' ? data.error : tr('Não deu certo', 'That didn\'t work') }
         return { ok: true, data: data as T }
@@ -52,13 +52,14 @@ async function call<T>(init: RequestInit, query = ''): Promise<Result<T>> {
     }
 }
 
-const post = <T = Record<string, never>>(body: Record<string, unknown>) =>
-    call<T>({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+const post = <T = Record<string, never>>(body: Record<string, unknown>, mesa?: string) =>
+    call<T>({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, '', mesa)
 
 export const fetchMembers = () => call<MembersData>({}, '?members=1')
 
-export const createInvite = (role: Role, maxUses: number, days: number) =>
-    post<{ invite: InviteRow }>({ action: 'invite-create', role, maxUses, days })
+/** `mesa`: outra que não a aberta (a recém-criada). */
+export const createInvite = (role: Role, maxUses: number, days: number, mesa?: string) =>
+    post<{ invite: InviteRow }>({ action: 'invite-create', role, maxUses, days }, mesa)
 
 export const revokeInvite = (code: string) => post({ action: 'invite-revoke', code })
 export const setMemberRole = (user: string, role: Role) => post({ action: 'member-set-role', user, role })

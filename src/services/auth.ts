@@ -10,7 +10,7 @@
 // da mesa, presença) abrem no boot com a sessão que existir, como o `switchMesa` já faz.
 
 import { useSyncExternalStore } from 'react'
-import { currentMesa, publicAccounts, stateApi, switchMesa } from './mesa'
+import { currentMesa, mesaFromLink, publicAccounts, stateApi, switchMesa } from './mesa'
 import { authHeaders, getAuthClient, isSupabaseConfigured, SESSION_KEY } from './supabase'
 import { sessionSaved } from './deviceStorage'
 import { captchaToken } from './captcha'
@@ -23,6 +23,8 @@ export interface Membership {
     id: string
     name: string
     role: Role
+    /** A pessoa criou esta mesa (e só ela pode excluí-la). As mesas originais nunca são excluídas. */
+    deletable?: boolean
     displayName: string | null
     /** ISO; nulo = sem sessão em andamento (o GM inicia e encerra em /mesa). */
     sessionStartedAt: string | null
@@ -146,11 +148,11 @@ const emailOf = (username: string) => cleanUsername(username).includes('@') ? cl
 
 // --- Chamadas ao servidor --------------------------------------------------------
 
-async function post(body: Record<string, unknown>): Promise<{ ok: boolean; data: Record<string, unknown> }> {
+async function post(body: Record<string, unknown>, mesa?: string): Promise<{ ok: boolean; data: Record<string, unknown> }> {
     try {
         const accountAction = ['invite-accept', 'mesa-create', 'subscription-checkout', 'subscription-portal'].includes(String(body.action))
             || String(body.action).startsWith('account-')
-        const res = await fetch(accountAction ? '/api/state' : stateApi(), {
+        const res = await fetch(accountAction ? '/api/state' : stateApi('', mesa), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(body),
@@ -175,6 +177,17 @@ export async function createTable(name: string, requestId: string) {
     const { ok, data } = await post({ action: 'mesa-create', name, requestId })
     if (ok && typeof data.mesa === 'string') return { mesa: data.mesa }
     return { error: errorOf(data, tr('Não foi possível criar a mesa', 'Could not create the table')) }
+}
+
+/** Sai da mesa (aberta ou não). Devolve o erro, ou `null`. */
+export const leaveTable = (mesa: string) => tablePost(mesa, { action: 'member-leave' })
+
+/** Exclui a mesa que a pessoa criou, com tudo dentro. `name` é a confirmação digitada. */
+export const deleteTable = (mesa: string, name: string) => tablePost(mesa, { action: 'mesa-delete', name })
+
+async function tablePost(mesa: string, body: Record<string, unknown>): Promise<string | null> {
+    const { ok, data } = await post(body, mesa)
+    return ok ? null : errorOf(data, tr('Não deu certo. Tente de novo.', 'That did not work. Try again.'))
 }
 
 export async function openSubscription(plan?: string) {
@@ -268,6 +281,9 @@ async function load(): Promise<void> {
             return
         }
     }
+    // Aparelho novo, ou a mesa de sempre foi excluída: em vez de "você não está nesta mesa", abre uma da pessoa.
+    if (!notice && !mesaFromLink() && me.mesas.length > 0 && !me.mesas.some((m) => m.id === currentMesa.id)
+        && switchMesa(me.mesas[0].id)) return
     setState({ status: 'in', user: me.user, mesas: me.mesas, notice })
 }
 

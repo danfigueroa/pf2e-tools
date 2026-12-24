@@ -16,7 +16,7 @@
 // (`useImageUrl` → `displayUrl`), sem tabela de tradução.
 
 import { useEffect, useState } from 'react'
-import { currentMesa, publicAccounts } from './mesa'
+import { currentMesa, isUserMesa, publicAccounts } from './mesa'
 import { deleteStoredImage } from './maps'
 import { getSupabase, isSupabaseConfigured } from './supabase'
 import { tr } from '../i18n'
@@ -143,22 +143,23 @@ const randomSuffix = () => crypto.randomUUID().replace(/-/g, '').slice(0, 12)
 /**
  * Sobe a imagem já reduzida e devolve a URL pública (ou `idb:` sem Supabase).
  * O bucket só aceita as pastas acima, de quem está registrado numa mesa (`journal/`, só do GM).
+ * A mesa criada por usuário guarda no bucket privado, na pasta dela (`scoped`); o público é só das originais.
  */
-export async function uploadImage(blob: Blob, folder: ImageFolder, name: string): Promise<string> {
+export async function uploadImage(blob: Blob, folder: ImageFolder, name: string, scoped = publicAccounts || isUserMesa(currentMesa.id)): Promise<string> {
     if (!isSupabaseConfigured) return saveLocal(blob)
     const client = await getSupabase()
     if (!client) throw new ImageError(tr('Sem conexão com o armazenamento de imagens. Tente de novo em instantes.', 'No connection to image storage. Try again in a moment.'))
     const file = `${slugify(name)}-${randomSuffix()}.${extOf(blob.type)}`
-    const path = publicAccounts ? `${folder}/${currentMesa.id}/${file}` : `${folder}/${file}`
-    const bucket = publicAccounts ? PRIVATE_BUCKET : BUCKET
+    const path = scoped ? `${folder}/${currentMesa.id}/${file}` : `${folder}/${file}`
+    const bucket = scoped ? PRIVATE_BUCKET : BUCKET
     const { error } = await client.storage.from(bucket).upload(path, blob, {
         contentType: blob.type,
-        cacheControl: publicAccounts ? '0' : '31536000',
+        cacheControl: scoped ? '0' : '31536000',
         upsert: false,
     })
     // A mensagem crua vai junto: é ela que diz se foi a rede, o tamanho ou o tipo do arquivo.
     if (error) throw new ImageError(tr(`O envio falhou: ${error.message}`, `Upload failed: ${error.message}`))
-    if (publicAccounts) return PRIVATE_PREFIX + path
+    if (scoped) return PRIVATE_PREFIX + path
     return client.storage.from(BUCKET).getPublicUrl(path).data.publicUrl
 }
 
