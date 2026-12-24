@@ -28,7 +28,6 @@ import type { EncounterAction } from './encounterReducer'
 import type { EncounterState } from './types'
 import { loadEncounterSync, sanitizeEncounter, saveEncounter, saveEncounterSync } from './encounterStorage'
 import { fetchCloudEncounter, listenEncounters, pushCloudEncounter } from '../../services/encounters'
-import { currentUserId } from '../../services/supabase'
 
 /** `local`: sem nuvem (sem banco, ou ainda não deu para saber). */
 export type CloudStatus = 'local' | 'saving' | 'saved' | 'offline'
@@ -262,7 +261,7 @@ export function useEncounterCloud(
     useEffect(() => listenEncounters((notice) => {
         const s = sync.current
         if (notice.map !== s.mapId) return
-        if (notice.by && notice.by === currentUserId()) return
+        // Sem olhar o autor: a mesma conta pode estar em outra aba. O eco daqui já tem o `cloudAt` da subida.
         if (notice.updatedAt <= loadEncounterSync(s.mapId).cloudAt) return
         if (s.inFlight) { s.noticeAt = Math.max(s.noticeAt, notice.updatedAt); return }
         void reconcile(s.mapId)

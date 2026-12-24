@@ -3,9 +3,13 @@
 import { register } from 'node:module'
 import assert from 'node:assert/strict'
 register('./ts-loader.mjs', import.meta.url)
+// O canal da mesa simulado, com a MESMA conta logada aqui e em quem transmite.
+register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s, c, n) {
+  return s === './supabase' && c.parentURL?.endsWith('/tableState.ts') ? { url: 'data:text/javascript,' + encodeURIComponent(
+    "export const authHeaderNow = () => ({}); export const currentUserId = () => 'eu'; export const listenMesaChannel = async (_n, h, live) => { globalThis.canal = h.state; live(true); return () => {} }"), shortCircuit: true, format: 'module' } : n(s, c) }`))
 const store = new Map()
 globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) }
-globalThis.window = globalThis; globalThis.location = new URL('http://localhost/?mesa=arton-1515'); globalThis.history = { replaceState() {} }; globalThis.document = { visibilityState: 'visible', addEventListener() {} }
+globalThis.window = globalThis; globalThis.location = new URL('http://localhost/?mesa=arton-1515'); globalThis.history = { replaceState() {} }; globalThis.document = { visibilityState: 'visible', documentElement: {}, addEventListener() {} }
 const posts = []
 let server = { hp: { data: { current: 30 }, updatedAt: 100 } }
 globalThis.fetch = async (url, init) => {
@@ -39,5 +43,16 @@ assert.equal(ts.readLocal('teste', 'hp').current, 50)
 // Fatia sem versão segue a última vence.
 ts.saveField('teste', 'slots', { a: 1 }); await ts.flushPending()
 assert.equal(posts.at(-1).base, undefined)
+// A ficha noutra aba da MESMA conta cura o personagem: esta aba recebe na hora.
+const chegou = []; ts.subscribeSnapshot('teste', s => chegou.push(s))
+const curou = { slug: 'teste', field: 'hp', data: { current: 60 }, updatedAt: server.hp.updatedAt + 5, by: 'eu' }
+canal(curou)
+assert.deepEqual(chegou, [{ hp: { current: 60 } }], 'a cura feita noutra aba da mesma conta chega')
+// O eco da própria escrita não volta a tela para trás: nem o atrasado, nem o que chega com edição na fila.
+server.hp = { data: curou.data, updatedAt: curou.updatedAt }
+ts.saveField('teste', 'hp', { current: 55 }); canal({ ...curou, data: { current: 1 }, updatedAt: Date.now() + 1e6 }); await ts.flushPending()
+canal({ ...curou, data: { current: 2 }, updatedAt: server.hp.updatedAt })
+assert.equal(ts.storedField('teste', 'hp').current, 55)
+assert.equal(chegou.length, 1)
 console.log('Versão das fatias no cliente OK')
 process.exit(0)

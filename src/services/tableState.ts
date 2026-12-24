@@ -15,7 +15,7 @@
 // o botão "Atualizar".
 
 import { mesaKey, stateApi } from './mesa'
-import { authHeaderNow, currentUserId, listenMesaChannel } from './supabase'
+import { authHeaderNow, listenMesaChannel } from './supabase'
 
 const CACHE_PREFIX = mesaKey('pf2e:table:v1:')
 
@@ -339,8 +339,8 @@ function adoptConflict(slug: string, field: string, data: unknown, updatedAt: nu
 }
 
 /**
- * Uma fatia que o SERVIDOR gravou por este aparelho (a aplicação transacional do combate): o eco do Realtime é
- * ignorado por ser do mesmo usuário, então a tela e a versão vista são atualizadas aqui. Edição local na fila vence.
+ * Uma fatia que o SERVIDOR gravou por este aparelho (a aplicação transacional do combate): a tela e a
+ * versão vista mudam já, sem esperar o Realtime. Edição local na fila vence.
  */
 export function adoptField(slug: string, field: string, data: unknown, updatedAt: number | undefined) {
     const id = `${slug}/${field}`
@@ -373,19 +373,18 @@ function noteSeen(id: string, updatedAt: number | undefined) {
 /** O canal está aberto — quem faz poll (as ações do turno) pode parar. */
 export const isLive = (): boolean => status.live
 
-interface StateMessage { slug?: unknown; field?: unknown; data?: unknown; updatedAt?: unknown; by?: unknown }
+interface StateMessage { slug?: unknown; field?: unknown; data?: unknown; updatedAt?: unknown }
 
 /**
  * Uma escrita de outro aparelho, como o banco a transmitiu. Mesmas regras do
  * `pullField`: nunca atropela uma escrita local na fila, e nada mais velho que o
- * que já se tem entra.
+ * que já se tem entra. As duas já barram o eco da própria escrita; o autor não serve
+ * para isso, porque a mesma conta pode ter a ficha e a Iniciativa em abas diferentes.
  */
 function applyRemote(msg: StateMessage) {
-    const { slug, field, data, updatedAt, by } = msg
+    const { slug, field, data, updatedAt } = msg
     if (typeof slug !== 'string' || typeof field !== 'string' || typeof updatedAt !== 'number') return
     if (data === undefined || data === null) return
-    // O eco da própria escrita: a tela já mostra isso (e talvez algo mais novo).
-    if (typeof by === 'string' && by === currentUserId()) return
     const id = `${slug}/${field}`
     if (pending.has(id)) return
     if (updatedAt <= (lastSeen.get(id) ?? 0)) return

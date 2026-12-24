@@ -53,8 +53,9 @@ PV, slots, foco, pontos míticos, condições… são **da mesa, não do navegad
   sem nível (level-up não pode orfanar o estado). `noCharKey` (slug vazio) não vai à rede.
 - Os hooks de cima (`useHpTracker`, `useSpellSlots`, `useConditions`…) não sabem da rede: a UI só vê a API deles.
 - Escrita com debounce de 600 ms e dedupe de in-flight; o `localStorage` é cache (primeira pintura e offline).
-- **Tempo real** (`startRealtime`/`applyRemote`), aplicado como snapshot parcial, com três travas obrigatórias: nunca
-  atropela escrita local na fila (`pending`), ignora o eco (`by` = esta sessão), descarta o mais velho que `lastSeen`. Releia
+- **Tempo real** (`startRealtime`/`applyRemote`), aplicado como snapshot parcial, com três regras obrigatórias: nunca
+  atropela escrita local na fila (`pending`), descarta o que não é mais novo que `lastSeen` e não compara o autor (`by`): a mesma conta
+  tem a ficha e a Iniciativa em abas diferentes, e o eco da própria escrita já cai nas outras duas. Releia
   os personagens abertos a cada SUBSCRIBED e ao voltar de mais de 10 s com a aba oculta; a releitura sobrepõe o que está na fila.
 - Sem canal: sob demanda (abrir e "Atualizar").
 - `subscribeField`: duas instâncias da mesma fatia neste aparelho se enxergam (a poção no Inventário aparece no `HpTracker`).
