@@ -1066,12 +1066,13 @@ function formatSigned(n) {
   return n >= 0 ? `+${n}` : `\u2212${Math.abs(n)}`;
 }
 function effectiveParts(mods, target) {
-  const worst = /* @__PURE__ */ new Map();
+  const kept = /* @__PURE__ */ new Map();
   for (const part of mods.parts[target]) {
-    const current = worst.get(part.type);
-    if (!current || part.value < current.value) worst.set(part.type, part);
+    const key = `${part.type}${part.value > 0 ? "+" : "-"}`;
+    const current = kept.get(key);
+    if (!current || Math.abs(part.value) > Math.abs(current.value)) kept.set(key, part);
   }
-  return Array.from(worst.values());
+  return Array.from(kept.values());
 }
 
 // src/modules/initiative-tracker/afflictions.ts
@@ -2986,6 +2987,40 @@ function sanitizeEncounter(raw) {
 // src/modules/initiative-tracker/partySlice.ts
 init_define_import_meta_env();
 
+// src/modules/character-viewer/spellEffects.ts
+init_define_import_meta_env();
+var HEROISM_KEY = "on:heroism";
+var heroismOf = (uses) => {
+  const n = Math.floor(Number(uses?.[HEROISM_KEY]) || 0);
+  return n >= 1 && n <= 3 ? n : 0;
+};
+var HEROISM_TARGETS = [
+  "attackStr",
+  "attackDex",
+  "attackSpell",
+  "perception",
+  "fortitude",
+  "reflex",
+  "will",
+  "skillStr",
+  "skillDex",
+  "skillCon",
+  "skillInt",
+  "skillWis",
+  "skillCha"
+];
+function withHeroism(mods, bonus) {
+  if (!bonus) return mods;
+  const total = { ...mods.total };
+  const parts = { ...mods.parts };
+  const mine = { from: "Heroism", type: "status", value: bonus };
+  for (const t of HEROISM_TARGETS) {
+    total[t] += bonus;
+    parts[t] = [...parts[t], mine];
+  }
+  return { ...mods, total, parts };
+}
+
 // src/modules/character-viewer/components/useHpTracker.ts
 init_define_import_meta_env();
 function sanitizeHp(raw) {
@@ -3076,7 +3111,8 @@ var sliceFrom = (read) => ({
   actions: sanitizeActions(read("actions")),
   shield: sanitizeShield(read("shield")),
   size: sanitizeSizeEffect(read("size")),
-  rage: sanitizeRage(read("rage"))
+  rage: sanitizeRage(read("rage")),
+  heroism: heroismOf(read("uses"))
 });
 
 // src/modules/initiative-tracker/useCombatantViews.ts
@@ -3132,7 +3168,7 @@ function buildView(combatant, state, party, dispatch, onDowned, onAutoDamage, sh
       conditions[id] = Math.max(conditions[id] ?? 0, value);
     }
   }
-  const mods = computeConditionModifiers(conditions, combatant.level);
+  const mods = withHeroism(computeConditionModifiers(conditions, combatant.level), slice?.heroism ?? 0);
   const baseMax = combatant.kind === "pc" ? combatant.baseMaxHp : combatant.maxHp;
   const maxHp = Math.max(1, baseMax + mods.hpMaxDelta);
   const vitals = combatant.kind === "pc" ? party.vitals(combatant.slug, maxHp) : { current: Math.min(maxHp, combatant.current), temp: combatant.temp };
@@ -3560,7 +3596,7 @@ var pcFill = (sheet, have) => {
 };
 
 // src/modules/initiative-tracker/serverCombat.ts
-var PC_FIELDS = ["hp", "conditions", "afflictions", "persistent", "actions", "shield", "size", "rage"];
+var PC_FIELDS = ["hp", "conditions", "afflictions", "persistent", "actions", "shield", "size", "rage", "uses"];
 function viewsOf(state, slices) {
   const cache = /* @__PURE__ */ new Map();
   const get = (slug) => {

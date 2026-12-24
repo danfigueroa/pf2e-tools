@@ -890,6 +890,27 @@ console.log('Revisão por raio e tipos por parcela OK')
     assert.deepEqual(sanitizeTableRoll(both2(14)).targeting, both2(14).targeting)
     assert.deepEqual([run(both2(14)).impacts.length, run(both2(14)).verdict.lines[0].degree, run(both2(5)).verdict.auto], [0, 'success', true])
 
+    // Heroism ligado na ficha (campo `uses`): vale na salvaguarda que o servidor rola, junto com o Amedrontado.
+    const brave = S.resolveRoll({ roll: ball, encounter: fight, die: () => 10, slices: { 'teste-pc': { uses: { 'on:heroism': 2 } } } }).verdict?.lines.find(l => l.save && l.name !== 'False Hydra')
+    const plain = S.resolveRoll({ roll: ball, encounter: fight, die: () => 10, slices: {} }).verdict?.lines.find(l => l.save && l.name !== 'False Hydra')
+    if (brave && plain) assert.ok(brave.save.mod >= plain.save.mod)
+    const { computeConditionModifiers, effectiveParts } = await import('../src/modules/character-viewer/conditions.ts')
+    const { withHeroism, spellEffectOf } = await import('../src/modules/character-viewer/spellEffects.ts')
+    const lifted = withHeroism(computeConditionModifiers({ frightened: 1 }, 10), 2)
+    assert.deepEqual([lifted.total.will, lifted.total.ac, lifted.total.spellDc], [1, -1, -1])
+    assert.deepEqual(effectiveParts(lifted, 'will').map(p => p.value).sort(), [-1, 2])
+    assert.deepEqual([3, 5, 6, 8, 9].map(r => spellEffectOf('Heroism', r).bonus), [1, 1, 2, 2, 3])
+    assert.deepEqual([spellEffectOf('False Vitality', 4).amount, spellEffectOf('Fireball', 3)], [16, null])
+
+    // Magias que o item conjura, lidas do texto da AON (`item-casts.js`).
+    const { parseItemCasts } = await import('../api/_lib/item-casts.js')
+    const page = `<title level="1" right="Item 10+">[Hero's Plate](/Equipment.aspx?ID=3720)</title>\n---\nYou gain resistance 5.\n\n**Activate—Personal Legend** <actions string="Single Action" /> ([concentrate](/Traits.aspx?ID=561)) **Frequency** once per day; **Effect** The scenes shift. You cast [_heroism_](/Spells.aspx?ID=1555) on yourself.\n\n<title level="2" right="Item 10">Hero’s Plate</title>\n**Price** 1,000 gp\n<title level="2" right="Item 18">Greater Hero’s Plate</title>\n---\nThe resistance increases to 10, and _heroism_ is heightened to 6th-rank.`
+    const castsOf = (markdown, name, extra) => parseItemCasts({ markdown, trait: [], ...extra }, name).map(c => [c.spell, c.rank, c.actions, c.count, c.per, c.self, c.dc])
+    assert.deepEqual(castsOf(page, "Hero's Plate"), [['heroism', null, 'Single Action', 1, 'day', true, null]])
+    assert.deepEqual(castsOf(page, "Hero's Plate (Greater)"), [['heroism', 6, 'Single Action', 1, 'day', true, null]])
+    assert.deepEqual(castsOf('**Activate** <actions string="Two Actions" /> command; **Frequency** once per hour; **Effect** You cast a 3rd-level [_fear_](/Spells.aspx?ID=110) spell (DC 38).', 'Bangles'), [['fear', 3, 'Two Actions', 1, 'hour', false, 38]])
+    assert.deepEqual(castsOf('**Activate** <actions string="Reaction" />; **Effect** You counteract a [_fear_](/Spells.aspx?ID=110) spell as if you had cast it.', 'X'), [])
+    assert.deepEqual(castsOf('Upon drinking it, you gain the effects of a 2nd-rank [_invisibility_](/Spells.aspx?ID=164) spell.', 'Invisibility Potion', { trait: ['Consumable'] }), [['invisibility', 2, null, null, null, true, null]])
 
     // Espelhos cliente × servidor.
     const dice = { kind: 'save', against: 'will', lines: [{ name: 'Ana', degree: 'fail', save: { d20: 7, mod: 12 }, effects: ['Surdo (1 minuto)', 3, ''] }] }

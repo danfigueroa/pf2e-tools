@@ -26,7 +26,7 @@ export interface Impact { key: string; changes: CombatChange[]; targets: Array<{
 export interface Resolution { verdict: Verdict | null; impacts: Impact[] }
 
 /** Campos do personagem que a conta lê, na mesa. */
-export const PC_FIELDS = ['hp', 'conditions', 'afflictions', 'persistent', 'actions', 'shield', 'size', 'rage']
+export const PC_FIELDS = ['hp', 'conditions', 'afflictions', 'persistent', 'actions', 'shield', 'size', 'rage', 'uses']
 
 function viewsOf(state: EncounterState, slices: Slices): Map<string, CombatantView> {
     const cache = new Map<string, PartySlice>()

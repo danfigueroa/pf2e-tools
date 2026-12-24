@@ -1,5 +1,6 @@
 import { Typography } from '@mui/material'
-import { CONDITION_COLOR } from '../../../theme'
+import { CONDITION_COLOR, greenInk } from '../../../theme'
+import { tr } from '../../../i18n'
 import { signed } from '../helpers'
 
 interface Props {
@@ -24,12 +25,12 @@ export const ConditionDelta = ({ delta, base, align = 'center' }: Props) => {
                 fontSize: '0.68rem',
                 fontWeight: 700,
                 lineHeight: 1.2,
-                color: CONDITION_COLOR,
+                color: delta > 0 ? greenInk.main : CONDITION_COLOR,
                 textAlign: align,
                 whiteSpace: 'nowrap',
             }}
         >
-            {signed(delta)} cond.{base != null ? ` · base ${signed(base)}` : ''}
+            {signed(delta)} {delta > 0 ? tr('efeito', 'effect') : 'cond.'}{base != null ? ` · base ${signed(base)}` : ''}
         </Typography>
     )
 }

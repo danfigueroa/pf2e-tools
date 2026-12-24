@@ -1,5 +1,7 @@
 import { useFavorites } from '../components/favoriteContext'
 import { SpellPortrait } from '../components/SpellPortrait'
+import { ItemSpellsCard } from '../components/ItemSpellsCard'
+import type { ItemSpell } from '../itemSpells'
 import { Pin } from '../components/SheetFavorites'
 import { collectionGrid, collectionTile } from '../components/sheetStyles'
 import { CollectionTitle } from '../components/SheetCollection'
@@ -47,9 +49,11 @@ interface Props {
     onRoll: (req: RollRequest) => void
     mods: ConditionModifiers
     mythicPoints: MythicPointsApi
+    /** Magias que os itens conjuram (`itemSpells.ts`). */
+    itemSpells: ItemSpell[]
 }
 
-const SpellsSectionView = ({ query, onQuery, build, onSelect, onRoll, mods, mythicPoints }: Props) => {
+const SpellsSectionView = ({ query, onQuery, build, onSelect, onRoll, mods, mythicPoints, itemSpells }: Props) => {
     const pins = useFavorites()
     const full = pins.mode === 'all'
     const needle = full ? query.trim().toLowerCase() : ''
@@ -94,7 +98,8 @@ const SpellsSectionView = ({ query, onQuery, build, onSelect, onRoll, mods, myth
         setProgress(null)
     }
 
-    if (!hasCasters && focusSpells.length === 0 && !rituals.length) {
+    const shownItemSpells = itemSpells.filter(s => pins.show('spells', s.spell) && [s.spell, s.item].some(t => t.toLowerCase().includes(needle)))
+    if (!hasCasters && focusSpells.length === 0 && !rituals.length && !itemSpells.length) {
         return (
             <Card>
                 <CardContent>
@@ -115,7 +120,7 @@ const SpellsSectionView = ({ query, onQuery, build, onSelect, onRoll, mods, myth
         <Stack spacing={2}>
             {full && <TextField fullWidth size="small" type="search" label={tr('Buscar magia pelo nome', 'Find a spell by name')}
                 value={query} onChange={event => onQuery(event.target.value)} />}
-            {needle && !shownRituals.length && !allNames.some(matches) && <Typography role="status">{tr('Nenhuma magia encontrada.', 'No spells found.')}</Typography>}
+            {needle && !shownRituals.length && !shownItemSpells.length && !allNames.some(matches) && <Typography role="status">{tr('Nenhuma magia encontrada.', 'No spells found.')}</Typography>}
             <EmbedDialog open={confirmNewDay} onClose={() => setConfirmNewDay(false)}>
                 <DialogTitle>{tr('Começar um novo dia?', 'Start a new day?')}</DialogTitle>
                 <DialogContent>
@@ -245,6 +250,7 @@ const SpellsSectionView = ({ query, onQuery, build, onSelect, onRoll, mods, myth
                     </CardContent>
                 </Card>
             )}
+            <ItemSpellsCard build={build} mods={mods} spells={shownItemSpells} onSelect={onSelect} onRoll={onRoll} />
             {shownRituals.length > 0 && (
                 <Card>
                     <CollectionTitle mark="journal">{tr('Rituais', 'Rituals')}</CollectionTitle>

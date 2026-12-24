@@ -166,6 +166,7 @@ Criaturas da AON que entram com o personagem — **não** são os `pets`/`famili
 - Magia elevada: o dano vem do `scaling` do servidor (`spell-scaling.js`) e as condições, de `raiseOutcomes`. O aviso "confira" só aparece quando sobra no texto algo que mexe no efeito. Use os números da magia em inglês, porque a traduzida pode ter `scaling` antigo no cache.
 - Sopro com modos ("in one of two ways", ou tabela de cor e tipo) passa por `abilityModes`: cada modo é uma habilidade inteira e o resto do código não sabe que há modos.
 - Os dois Golpes do Flurry no mesmo alvo somam antes da resistência e da fraqueza (`flurryMerges`, `prior`).
+- `PartySlice.heroism` vem do campo `uses` (`on:heroism`) e entra nas salvaguardas do personagem; a Iniciativa só lê.
 - O desfazer devolve PV e condições de uma rolagem por vez; Golpe com salvaguarda são dois passos.
 - Uso pela ficha: `MonsterStatBlock` recebe `use` e o clique abre `MonsterUseDialog`. Toda magia (menos constante e ritual) e toda habilidade com ação ou salvaguarda é clicável; sem dano legível, cai no efeito, com salvaguarda e CD editáveis.
 - Dano que o servidor aplicou enquanto o mestre editava entra por `mergeCloudDamage`: só PV de monstro mudou, então a edição local fica e recebe a diferença.

@@ -17,7 +17,7 @@ import {
     ExpandMore as ExpandIcon,
     LayersClear as ClearIcon,
 } from '@mui/icons-material'
-import { CONDITION_COLOR, EMBLEM_ENAMEL } from '../../../theme'
+import { CONDITION_COLOR, EMBLEM_ENAMEL, gold } from '../../../theme'
 import { ResourceCard } from './ResourceCard'
 import { signed } from '../helpers'
 import { CONDITIONS_BY_ID, TARGET_LABELS, affectedTargets } from '../conditions'
@@ -28,6 +28,8 @@ import { tr } from '../../../i18n'
 
 interface Props {
     conditions: ConditionsApi
+    /** Efeitos benéficos ligados (Heroism): só a pílula com o que dão e o × que encerra. */
+    effects?: Array<{ label: string; summary: string; onEnd: () => void }>
 }
 
 /**
@@ -43,7 +45,7 @@ const TAP_ICON = { xs: '1.15rem', sm: '0.9rem' }
  * continuar visível enquanto se navega pela ficha — as condições afetam todas
  * as abas ao mesmo tempo.
  */
-export const ConditionsBar = ({ conditions }: Props) => {
+export const ConditionsBar = ({ conditions, effects = [] }: Props) => {
     // Condição nova entra com um estouro; a que sai some na hora, para a lista
     // não esperar animação. Ao abrir a ficha, nada estoura.
     const armed = useArmed()
@@ -58,7 +60,7 @@ export const ConditionsBar = ({ conditions }: Props) => {
     return (
         <>
             <ResourceCard mark="condition" enamel={EMBLEM_ENAMEL.condition} title={tr('Condições', 'Conditions')}
-                note={mods.active.length === 0 ? tr('Nenhuma ativa.', 'None active.') : undefined}
+                note={mods.active.length === 0 && !effects.length ? tr('Nenhuma ativa.', 'None active.') : undefined}
                 accent={mods.active.length > 0 ? CONDITION_COLOR + '80' : undefined}
                 aside={<>
                     <Button size="small" variant="outlined" startIcon={<AddIcon />} onClick={() => setDialogOpen(true)}>
@@ -71,6 +73,15 @@ export const ConditionsBar = ({ conditions }: Props) => {
                     )}
                 </>}
             >
+                {effects.length > 0 && (
+                    <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 0.75, mb: mods.active.length ? 0.75 : 0 }}>
+                        {effects.map((e) => (
+                            <Chip key={e.label} label={e.label} title={e.summary} onDelete={e.onEnd}
+                                deleteIcon={<CloseIcon aria-label={tr(`Encerrar ${e.label}`, `End ${e.label}`)} />}
+                                sx={{ height: 'auto', minHeight: 32, fontWeight: 700, color: gold.deep, border: `1px solid ${gold.main}`, backgroundColor: gold.main + '1A' }} />
+                        ))}
+                    </Stack>
+                )}
                 {(mods.active.length > 0 || hasDetails) && <>
                     {mods.active.length > 0 && (
                         <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 0.75 }}>

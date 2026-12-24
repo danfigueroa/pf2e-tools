@@ -7,6 +7,31 @@
 // entre sessões — inclusive o "não achei" (`null`), senão todo inventário com
 // um item caseiro repetiria a busca.
 
+/** Uma magia que o item conjura, lida do texto da AON (`api/_lib/item-casts.js`). */
+export interface ItemCast {
+    spell: string
+    /** `null` = truque: o rank é o automático de quem usa. */
+    rank: number | null
+    cantrip: boolean
+    /** Custo da ativação ("Single Action"); `null` = as ações da própria magia. */
+    actions: string | null
+    /** Usos por `per` ("day", "hour", "10 minutes"); `null` = à vontade. */
+    count: number | null
+    per: string | null
+    /** Ativações que dividem o mesmo uso têm o mesmo `use`. */
+    use: string
+    /** Cargas do bastão; `null` = não é bastão. */
+    charges: number | null
+    dc: number | null
+    attack: number | null
+    /** O texto diz que a magia cai em quem usa o item. */
+    self: boolean
+    /** "Personal Legend". */
+    label: string | null
+    /** Ativação "Cast a Spell": exige saber conjurar (GM Core pg. 220). */
+    castASpell: boolean
+}
+
 export interface ItemTraits {
     name: string
     level: number | null
@@ -17,9 +42,11 @@ export interface ItemTraits {
     healing: string | null
     /** Custo de usar o item, do AON ("Single Action", "Two Actions"); `null` = não diz. */
     actions: string | null
+    /** Ausente em resposta antiga do servidor. */
+    casts?: ItemCast[]
 }
 
-const CACHE_VERSION = 'v2'
+const CACHE_VERSION = 'v3'
 const storageKey = (name: string) => `pf2e:item:${CACHE_VERSION}:${name.toLowerCase()}`
 
 const memory = new Map<string, ItemTraits | null>()

@@ -19,7 +19,7 @@ import type { DescriptionRequest } from '../components/DescriptionDrawer'
 import type { ConditionModifiers } from '../conditions'
 import { characterMaxHp } from '../helpers'
 import type { ItemRow } from '../inventory'
-import { consumedKeyFor, hpKeyFor, legacyCharKey, moneyKeyFor } from '../charId'
+import { conditionsKeyFor, consumedKeyFor, hpKeyFor, legacyCharKey, moneyKeyFor, usesKeyFor } from '../charId'
 import { ItemArtContext } from '../components/itemArtContext'
 import { ItemArt } from '../components/ItemArt'
 import { useConsumables } from '../components/useConsumables'
@@ -33,6 +33,12 @@ import { ActivityBody } from '../components/ActivityButton'
 import { HealActivityButton } from '../components/HealActivityButton'
 import { itemHeal } from '../healActivities'
 import { itemActivityOf } from '../itemActivities'
+import type { ItemSpell } from '../itemSpells'
+import { ItemCastButton } from '../components/ItemCastButton'
+import type { RollRequest } from '../components/RollDialog'
+import { HEROISM_KEY, spellEffectOf } from '../spellEffects'
+import { useConditions } from '../components/useConditions'
+import { useUses } from '../components/useUses'
 import { relicsOf } from '../relics'
 import type { MythicPointsApi } from '../components/useMythicPoints'
 import { GiveItemDialog } from '../components/GiveItemDialog'
@@ -57,6 +63,9 @@ interface Props {
     onSelect: (req: DescriptionRequest) => void
     mods: ConditionModifiers
     mythicPoints: MythicPointsApi
+    onRoll: (req: RollRequest) => void
+    /** Magias que os itens conjuram (`itemSpells.ts`). */
+    itemSpells: ItemSpell[]
 }
 
 /** O aviso do último uso, com o que é preciso para desfazê-lo. */
@@ -69,6 +78,8 @@ interface UseNotice {
     healed: number
     /** Ações gerais que o uso gastou — o Desfazer devolve. */
     actionsSpent: number
+    /** Tira o efeito que o uso ligou (Invisível). */
+    undoEffect?: () => void
 }
 
 /** O aviso da última passagem, com o que é preciso para desfazê-la. */
@@ -79,7 +90,7 @@ interface GiveNotice {
     n: number
 }
 
-const InventorySectionView = ({ query, onQuery, build, onSelect, mods, mythicPoints }: Props) => {
+const InventorySectionView = ({ query, onQuery, build, onSelect, mods, mythicPoints, onRoll, itemSpells }: Props) => {
     // As linhas já levam o que foi passado entre os personagens (`gifts.ts`).
     const gifts = useGifts(build)
     const rows = gifts.rows
@@ -131,9 +142,27 @@ const InventorySectionView = ({ query, onQuery, build, onSelect, mods, mythicPoi
         return () => { cancelled = true }
     }, [equipmentNames])
 
-    const use = (row: ItemRow) => {
+    const [openCasts, setOpenCasts] = useState<string | null>(null)
+    const uses = useUses(usesKeyFor(build))
+    const { setCondition } = useConditions(conditionsKeyFor(build), build.level ?? 1, legacyCharKey(build))
+
+    // Sem os dados do item, a poção seria gasta sem curar: busca antes de consumir.
+    const [loading, setLoading] = useState<string | null>(null)
+    const use = async (row: ItemRow) => {
+        let info = traits[row.name]
+        if (info === undefined) {
+            setLoading(row.name)
+            const found = await fetchItemTraits([row.name])
+            setLoading(null)
+            info = found[row.name]
+            if (info === undefined) {
+                setNotice({ text: tr(`Não deu para ler ${row.name} agora. Nada foi gasto; tente de novo.`, `Couldn't read ${row.name} right now. Nothing was spent; try again.`), name: '', qty: 0, healed: 0, actionsSpent: 0 })
+                return
+            }
+            setTraits((t) => ({ ...t, ...found }))
+        }
         consumables.consume(row.name, row.sheetQty, row.qty - row.sheetQty)
-        const time = castTimeOf(traits[row.name]?.actions)
+        const time = castTimeOf(info?.actions)
         const spentText: string[] = []
         const warnings: string[] = []
         payTime(actions, time, undefined, spentText, warnings)
@@ -143,10 +172,19 @@ const InventorySectionView = ({ query, onQuery, build, onSelect, mods, mythicPoi
             warnings.length ? tr(`atenção: ${warnings.join('; ')}`, `warning: ${warnings.join('; ')}`) : null,
         ].filter(Boolean).join(' · ')
         const actionsSpent = time.kind === 'actions' ? time.n : 0
-        const formula = traits[row.name]?.healing
+        // Poção com o efeito de uma magia (Invisibility Potion): o efeito cai em quem bebe.
+        const cast = info?.casts?.find((c) => c.self)
+        const effect = cast ? spellEffectOf(cast.spell, cast.rank) : null
+        if (effect?.kind === 'heroism') uses.add(HEROISM_KEY, 0, { [HEROISM_KEY]: effect.bonus })
+        if (effect?.kind === 'condition') setCondition(effect.id, 1)
+        if (effect?.kind === 'temp' && effect.amount > hp.temp) hp.setTemp(effect.amount)
+        const undoEffect = effect?.kind === 'heroism' ? () => uses.add(HEROISM_KEY, -effect.bonus)
+            : effect?.kind === 'condition' ? () => setCondition(effect.id, 0) : undefined
+        const formula = info?.healing
         const roll = formula ? rollFormulaDetailed(formula) : null
         if (!formula || !roll) {
-            setNotice({ text: tr(`${row.name} usado${costNote ? ` · ${costNote}` : ''}.`, `${row.name} used${costNote ? ` · ${costNote}` : ''}.`), name: row.name, qty: row.sheetQty, healed: 0, actionsSpent })
+            const gives = [effect?.summary, costNote].filter(Boolean).map((t) => ` · ${t}`).join('')
+            setNotice({ text: tr(`${row.name} usado${gives}.`, `${row.name} used${gives}.`), name: row.name, qty: row.sheetQty, healed: 0, actionsSpent, undoEffect })
             return
         }
         const before = hp.current
@@ -170,6 +208,7 @@ const InventorySectionView = ({ query, onQuery, build, onSelect, mods, mythicPoi
     const undo = (n: UseNotice) => {
         consumables.restore(n.name, n.qty)
         if (n.actionsSpent > 0) actions.setUsed(Math.max(0, actions.stored.used - n.actionsSpent))
+        n.undoEffect?.()
         if (n.healed > 0) hp.restoreHp({ current: Math.max(0, hp.current - n.healed), temp: hp.temp })
     }
 
@@ -218,6 +257,7 @@ const InventorySectionView = ({ query, onQuery, build, onSelect, mods, mythicPoi
                                 // Ativações do item: cura com dado (Healer's Touch) ou só a ação e o uso do dia (Arachnid Harness).
                                 const heal = row.equipment ? itemHeal(row.name) : null
                                 const activation = !heal && !consumable ? itemActivityOf(row.name) : null
+                                const casts = itemSpells.filter((s) => s.itemName === row.name)
 
                                 return (
                                     // O botão de usar fica FORA da área clicável: dentro de um
@@ -288,6 +328,19 @@ const InventorySectionView = ({ query, onQuery, build, onSelect, mods, mythicPoi
                                                 <ChevronIcon fontSize="small" sx={{ color: 'text.secondary' }} />
                                             </Stack>
                                         </Box>
+                                        {casts.length > 0 && (
+                                            <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 0.75, ml: 'auto', mr: 1, maxWidth: '100%', justifyContent: 'flex-end' }}>
+                                                {(casts.length <= 3 || openCasts === row.name) && casts.map((s) => (
+                                                    <ItemCastButton key={s.id} build={build} mods={mods} spell={s} onRoll={onRoll} named />
+                                                ))}
+                                                {casts.length > 3 && (
+                                                    <Button size="small" variant="outlined" aria-expanded={openCasts === row.name}
+                                                        onClick={() => setOpenCasts((o) => (o === row.name ? null : row.name))}>
+                                                        {openCasts === row.name ? tr('Fechar magias', 'Close spells') : tr(`Conjurar (${casts.length} magias)`, `Cast (${casts.length} spells)`)}
+                                                    </Button>
+                                                )}
+                                            </Stack>
+                                        )}
                                         {(heal || activation) && (
                                             <Stack direction="row" alignItems="center" spacing={0.75} sx={{ flexWrap: 'wrap', ml: 'auto', mr: 1, maxWidth: '100%' }}>
                                                 {heal && <HealActivityButton build={build} mods={mods} activity={heal} />}
@@ -340,7 +393,8 @@ const InventorySectionView = ({ query, onQuery, build, onSelect, mods, mythicPoi
                                                         variant="contained"
                                                         startIcon={healing ? <DrinkIcon /> : <UseIcon />}
                                                         aria-label={`${healing ? tr('Beber', 'Drink') : tr('Usar', 'Use')} ${row.name}`}
-                                                        onClick={() => use(row)}
+                                                        disabled={loading === row.name}
+                                                        onClick={() => { void use(row) }}
                                                         sx={healing ? {
                                                             fontWeight: 700,
                                                             backgroundColor: HP_COLOR,
@@ -398,7 +452,7 @@ const InventorySectionView = ({ query, onQuery, build, onSelect, mods, mythicPoi
                 onClose={(_, reason) => { if (reason !== 'clickaway') setNotice(null) }}
                 message={notice?.text}
                 anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-                action={notice ? (
+                action={notice?.name ? (
                     <Button
                         size="small"
                         sx={{ color: gold.bright }}

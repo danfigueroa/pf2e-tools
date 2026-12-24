@@ -16,8 +16,10 @@ import {
     InputAdornment,
     DialogActions,
     DialogContent,
+    FormControlLabel,
     MenuItem,
     Stack,
+    Switch,
     TextField,
     Typography,
 } from '@mui/material'
@@ -87,6 +89,7 @@ import { callingOptionFor, mythicOptionFor, type MythicContext, type MythicOptio
 import { emotionSurgeFor } from '../relics'
 import { SKILL_DEFENSE, skillActionsFor } from '../skillActions'
 import { payTime } from './useSpellCast'
+import { spellEffectOf } from '../spellEffects'
 import { castTimeOf, hasPrepaidStrike, NO_RESOURCE, pairCast, takePrepaidStrike, type CastResource } from '../spellCast'
 import { useSpellCast } from './useSpellCast'
 import { useHpTracker } from './useHpTracker'
@@ -1524,26 +1527,33 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
         : hasAttack ? { ...targets.link, against: 'ac' }
             : saveKey && request.dc ? { ...targets.link, against: 'save', defense: saveKey, dc: request.dc,
                 ...(traits.includes('incapacitation') && castRank != null ? { incap: 2 * castRank } : {}) } : undefined
-    const spellActions = range ? (nActions ?? range.min) : spell ? (actionCost(spell.actions) ?? 0) : 0
+    const itemActions = request.cast?.kind === 'item' ? request.cast.actions : null
+    const spellActions = itemActions ? (actionCost(itemActions) ?? 0) : range ? (nActions ?? range.min) : spell ? (actionCost(spell.actions) ?? 0) : 0
     const lackingSpell = actions.missing(spellActions)
     // Rolar também CONJURA: paga as ações e o recurso (slot, foco, Ponto Mítico). Marcar o slot
     // à mão depois da rolagem não paga de novo — `pairCast` casa as duas (ver `spellCast.ts`).
     const spellCast = useSpellCast(build, mods, mythicPoints, slots)
+    const uses = useUses(usesKeyFor(build))
+    const effect = spell ? spellEffectOf(request.name, castRank) : null
+    const item = request.cast?.kind === 'item' ? request.cast : null
+    const [onSelf, setOnSelf] = useState(!!item)
     // Magia estudiosa: a Arcane Cascade pode vir logo depois, como ação livre (em vez da ação de sempre).
     const magus = useMagus(magusKeyFor(build), build)
     const studious = !!spell && magus.canCascade && !magus.stored.cascade && isStudiousSpell(build, request.name)
     const [studiousCascade, setStudiousCascade] = useState(true)
     const resource: CastResource = spell ? (request.cast ?? NO_RESOURCE) : NO_RESOURCE
-    const castTime = spell ? castTimeOf(spell.actions) : null
+    const castTime = spell ? castTimeOf(itemActions ?? spell.actions) : null
     const resourceLacking =
         resource.kind === 'slot' || resource.kind === 'spontaneous' ? slots.usedOf(resource.key) >= resource.total
             : resource.kind === 'focus' ? slots.focusUsed >= slots.focusMax
                 : resource.kind === 'mythic' ? mythicPoints.available <= 0
+                    : resource.kind === 'item' ? resource.total != null && uses.usedOf(resource.key) + resource.cost > resource.total
                     : false
     const resourceText =
         resource.kind === 'slot' || resource.kind === 'spontaneous' ? tr(`1 slot de rank ${castRank ?? '?'}`, `1 rank ${castRank ?? '?'} slot`)
             : resource.kind === 'focus' ? tr('1 ponto de foco', '1 focus point')
                 : resource.kind === 'mythic' ? tr('1 Ponto Mítico (Mythic Magic)', '1 Mythic Point (Mythic Magic)')
+                    : resource.kind === 'item' && resource.total != null ? tr(`${resource.cost} uso de ${resource.item}`, `${resource.cost} use of ${resource.item}`)
                     : null
     const costText = [
         castTime?.kind === 'reaction' ? tr('a reação', 'the reaction') : spellActions > 0 ? `${spellActions} ${spellActions === 1 ? tr('ação', 'action') : tr('ações', 'actions')}` : null,
@@ -1621,6 +1631,8 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
 
     const sub = [
         castRank != null ? `rank ${castRank}` : null,
+        item ? tr(`de ${item.item}`, `from ${item.item}`).slice(0, 60) : null,
+        effect && onSelf ? tr(`em si: ${effect.summary}`, `on self: ${effect.summary}`) : null,
         attackParts && map ? mapLabel(map) : null,
         basic && defenseText ? tr(`salvaguarda: ${defenseText}`, `save: ${defenseText}`) : null,
         ampOn && ampDef ? tr('amplificada', 'amped') : null,
@@ -1775,16 +1787,23 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
                             {tr('Psique liberada: +', 'Psyche unleashed: +')}{psycheBonus}{tr(' de dano (status, o dobro do rank ', ' damage (status, twice the rank ')}{castRank}{tr(') na primeira parcela de dano.', ') on the first damage part.')}</Typography>
                     )}
 
-                    {spell && castRank != null && !scaled && (
+                    {spell?.damage && castRank != null && !scaled && (
                         <Alert severity="info" sx={{ py: 0 }}>
                             {tr('O dano desta magia ainda não está no formato que dá para rolar. Feche e abra a magia de novo.', 'This spell\'s damage isn\'t in a rollable format yet. Close the spell and open it again.')}</Alert>
                     )}
-                    {spell && components.length === 0 && scaled && !attackParts && (
+                    {spell && components.length === 0 && (scaled || !spell.damage) && !attackParts && !(effect && onSelf) && (
                         <Alert severity="info" sx={{ py: 0 }}>{tr('Esta magia não tem ataque nem dano para rolar: "Conjurar" só registra o gasto.', 'This spell has no attack or damage to roll: "Cast" only records the spending.')}</Alert>
                     )}
+                    {item && <Typography variant="body2" color="text.secondary">
+                        {tr('Magia de item mágico: ', 'Magic item spell: ')}<strong>{item.item}</strong>
+                        {!request.dc && defenseText ? tr('. O item não diz a CD e o personagem não conjura: combine a CD com o mestre.', '. The item gives no DC and the character doesn’t cast spells: agree on the DC with the GM.') : ''}
+                    </Typography>}
+                    {effect && <FormControlLabel
+                        control={<Switch checked={onSelf} onChange={(e) => setOnSelf(e.target.checked)} />}
+                        label={<>{tr('Aplicar em mim', 'Apply to me')}<Typography component="span" variant="body2" color="text.secondary" sx={{ display: 'block' }}>{effect.summary}</Typography></>} />}
                     {spell && resourceLacking && (
                         <Alert severity="warning" sx={{ py: 0 }}>
-                            {resource.kind === 'mythic' ? tr('Você não tem Pontos Míticos.', 'You have no Mythic Points.') : resource.kind === 'focus' ? tr('Você não tem pontos de foco.', 'You have no focus points.') : tr('Não há slot disponível deste rank.', 'There\'s no slot available at this rank.')} {tr(' Dá para conjurar mesmo assim, mas nada é descontado.', ' You can cast anyway, but nothing is deducted.')}</Alert>
+                            {resource.kind === 'mythic' ? tr('Você não tem Pontos Míticos.', 'You have no Mythic Points.') : resource.kind === 'item' ? tr('O item não tem mais usos.', 'The item has no uses left.') : resource.kind === 'focus' ? tr('Você não tem pontos de foco.', 'You have no focus points.') : tr('Não há slot disponível deste rank.', 'There\'s no slot available at this rank.')} {tr(' Dá para conjurar mesmo assim, mas nada é descontado.', ' You can cast anyway, but nothing is deducted.')}</Alert>
                     )}
 
                     {lackingSpell > 0 && (
@@ -1826,7 +1845,7 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
                     : undefined}
                 onRoll={(mythic) => {
                     if (spell) {
-                        spellCast.cast({ name: request.name, actionsText: spell.actions, resource, via: 'roll', chosenActions: range ? nActions : undefined, traits: spell.traits })
+                        spellCast.cast({ name: request.name, actionsText: spell.actions, resource, via: 'roll', chosenActions: range ? nActions : undefined, traits: spell.traits, effect: onSelf ? effect : null })
                     } else {
                         actions.spend(spellActions)
                     }

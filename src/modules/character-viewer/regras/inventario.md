@@ -1,6 +1,6 @@
 ---
 paths:
-  - "src/modules/character-viewer/{inventory,gifts,itemArt,itemActivities,money,relics,shield,customRunes,homebrewGear,magicWeapons,unarmed,weaponTraits,attackNames}.ts"
+  - "src/modules/character-viewer/{itemSpells,spellEffects,inventory,gifts,itemArt,itemActivities,money,relics,shield,customRunes,homebrewGear,magicWeapons,unarmed,weaponTraits,attackNames}.ts"
   - "src/modules/character-viewer/components/{GiveItemDialog,GiftArrivalNotice,ItemArt,MoneyCard,PotionOverlay,RelicsCard,ShieldCard,TraitChips,AttackNameDialog}.tsx"
   - "src/modules/character-viewer/components/{useConsumables,useGifts,useItemArt,useMoney,useShield,useTraitLabels,useAttackNames}.ts"
   - "src/modules/character-viewer/sections/InventorySection.tsx"
@@ -14,7 +14,12 @@ paths:
 - **Consumíveis** (`useConsumables.ts`): consumível = traço `Consumable` da AON (o Pathbuilder marca poção como "Invested");
   fallback por nome (pergaminhos). Campo `consumed` guarda quantos por nome com `of` = quantidade **da ficha**: export com
   outra quantidade zera o contador. ＋ devolve 1 (teto: a quantidade da ficha), sem mexer no PV. Cura rolada e aplicada com
-  memorial e Desfazer (tira só o que a cura somou). Teto por `characterMaxHp`.
+  memorial e Desfazer (tira só o que a cura somou). Sem os dados do item, busque antes de consumir: senão a poção some sem curar.
+  Poção com efeito de magia (Invisibility Potion) aplica o efeito em quem bebe. Teto por `characterMaxHp`.
+- **Magia de item** (`api/_lib/item-casts.js` → `itemSpells.ts`, `ItemCastButton`): vale para qualquer item da AON, sem catálogo por nome.
+  O servidor lê a ativação (magia, rank do degrau, ações, frequência, CD); o botão abre a rolagem comum da magia com `CastResource`
+  `item`, que gasta as ações e o uso do ITEM (campo `uses`, `cast:<item>:<ativação>`), nunca slot. Sem CD no texto, vale a do melhor
+  conjurador da ficha. Mudou a leitura? Suba a versão de `items:v2` e a `CACHE_VERSION` de `itemTraits.ts`.
 - **Passar item** (`gifts.ts`, `useGifts.ts`, `GiveItemDialog.tsx`, campo `gave`): só consumível; direto, sem aceite.
   **Cada jogador escreve só na própria fatia**: `gave` guarda no remetente `{ destinatário: { item: n cumulativo } }`, quem
   recebe soma (`?incoming=` + `onStateChange`). Quantidade **derivada** (ficha + recebido − passado − usado). O passado entra

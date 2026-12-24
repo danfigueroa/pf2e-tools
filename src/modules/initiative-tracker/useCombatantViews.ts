@@ -1,3 +1,4 @@
+import { withHeroism } from '../character-viewer/spellEffects'
 import type { ConditionTimer } from './timers'
 import { lifeImmunities } from './defenses'
 import { actionBudget, applySpend, blockReactionSource, spendBlockReaction, type BlockReaction } from '../character-viewer/actions'
@@ -139,7 +140,7 @@ export function buildView(
         }
     }
 
-    const mods = computeConditionModifiers(conditions, combatant.level)
+    const mods = withHeroism(computeConditionModifiers(conditions, combatant.level), slice?.heroism ?? 0)
 
     // Drenado corta PV máximo. O máximo NUNCA é persistido: é derivado da ficha
     // e das condições a cada render, e o atual só é reclampado na exibição.

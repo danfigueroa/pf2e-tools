@@ -16,6 +16,7 @@ import {
     type AfflictionState,
     type SaveDegree,
 } from './afflictions'
+import { heroismOf } from '../character-viewer/spellEffects'
 import { EMPTY_SLICE, portrait, sliceFrom, type PartySlice } from './partySlice'
 import { syncFromAffliction, sanitizePersistent, type PersistentDamage } from './persistentDamage'
 import { sanitizeShield, type ShieldStored } from '../character-viewer/shield'
@@ -95,6 +96,7 @@ export function useEncounterParty(slugs: string[]) {
                     rage: snapshot.rage === undefined
                         ? (prev[slug]?.rage ?? NO_RAGE)
                         : sanitizeRage(snapshot.rage),
+                    heroism: snapshot.uses === undefined ? (prev[slug]?.heroism ?? 0) : heroismOf(snapshot.uses),
                 },
             }))
         }

@@ -638,14 +638,15 @@ function formatSigned(n: number): string {
     return n >= 0 ? `+${n}` : `−${Math.abs(n)}`
 }
 
-/** Só os pedaços que de fato entraram na conta do alvo (o pior de cada tipo). */
+/** Só os pedaços que de fato entraram na conta do alvo: de cada tipo, a pior penalidade e o melhor bônus (Player Core pg. 399). */
 export function effectiveParts(mods: ConditionModifiers, target: ModTarget): AppliedMod[] {
-    const worst = new Map<ModType, AppliedMod>()
+    const kept = new Map<string, AppliedMod>()
     for (const part of mods.parts[target]) {
-        const current = worst.get(part.type)
-        if (!current || part.value < current.value) worst.set(part.type, part)
+        const key = `${part.type}${part.value > 0 ? '+' : '-'}`
+        const current = kept.get(key)
+        if (!current || Math.abs(part.value) > Math.abs(current.value)) kept.set(key, part)
     }
-    return Array.from(worst.values())
+    return Array.from(kept.values())
 }
 
 /** Os mesmos modificadores sem as penalidades de um tipo nestes alvos. Sem nada a tirar, devolve o mesmo objeto. */

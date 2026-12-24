@@ -1,5 +1,6 @@
 // As fatias de um personagem que o combate usa, sem hook nem rede: a Iniciativa lê do aparelho e o servidor, do banco.
 
+import { heroismOf } from '../character-viewer/spellEffects'
 import { sanitizeHp, type HpStored } from '../character-viewer/components/useHpTracker'
 import { sanitizeConditions, type ConditionState } from '../character-viewer/components/useConditions'
 import { sanitizeAfflictions, type AfflictionState } from './afflictions'
@@ -30,9 +31,11 @@ export interface PartySlice {
     size: SizeEffectStored
     /** Fúria ligada pela Ficha Virtual — só leitura aqui. */
     rage: RageStored
+    /** Bônus do Heroism ligado pela Ficha Virtual (0 = nenhum) — só leitura aqui. */
+    heroism: number
 }
 
-export const EMPTY_SLICE: PartySlice = { actions: NO_ACTIONS, hp: null, conditions: {}, afflictions: [], persistent: [], shield: null, size: NO_SIZE_EFFECT, rage: NO_RAGE }
+export const EMPTY_SLICE: PartySlice = { actions: NO_ACTIONS, hp: null, conditions: {}, afflictions: [], persistent: [], shield: null, size: NO_SIZE_EFFECT, rage: NO_RAGE, heroism: 0 }
 
 /** Cada fatia crua (`read(campo)`) no formato que a conta espera. */
 export const sliceFrom = (read: (field: string) => unknown): PartySlice => ({
@@ -45,4 +48,5 @@ export const sliceFrom = (read: (field: string) => unknown): PartySlice => ({
         shield: sanitizeShield(read('shield')),
         size: sanitizeSizeEffect(read('size')),
         rage: sanitizeRage(read('rage')),
+        heroism: heroismOf(read('uses')),
     })

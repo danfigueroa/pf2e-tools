@@ -12,6 +12,7 @@
 import { searchAonRaw } from './aon.js'
 import { cachedLookup } from './lookup-cache.js'
 import { isLegacy, toArray } from './creature-core.js'
+import { nameCasts, parseItemCasts } from './item-casts.js'
 
 /** Teto por requisição: um inventário de verdade não chega perto disso. */
 export const MAX_ITEM_NAMES = 60
@@ -20,6 +21,10 @@ export const MAX_ITEM_NAMES = 60
 // Só dado com modificador opcional — cura fixa ("restores 5 Hit Points") fica
 // de fora, e aí o item é consumido sem cura automática.
 const HEALING_RE = /restores?\s+(\d+\s*d\s*\d+(?:\s*[+-]\s*\d+)?)\s+Hit Points/i
+
+const TIER = '(?:Lesser|Moderate|Greater|Major|True|Supreme)'
+/** "Hero's Plate (Greater)" e "Greater Hero's Plate" → "Hero's Plate". */
+const familyName = (name) => name.replace(new RegExp(`\\s*\\(${TIER}\\)$|^${TIER}\\s+`, 'i'), '')
 
 const norm = (name) => String(name || '').trim().toLowerCase()
 
@@ -46,11 +51,13 @@ async function resolveItemTraitsUncached(names) {
     .slice(0, MAX_ITEM_NAMES)
   if (wanted.length === 0) return {}
 
+  // Degrau sem entrada própria ("Hero's Plate (Greater)") cai na da família.
+  const lookups = [...new Set(wanted.flatMap((n) => [n, familyName(n)]))]
   const { hits } = await searchAonRaw({
     category: 'equipment',
     // Legacy e reimpressões repetem o nome: folga para todas caberem.
-    limit: wanted.length * 4,
-    filters: [{ terms: { 'name.keyword': wanted } }],
+    limit: lookups.length * 4,
+    filters: [{ terms: { 'name.keyword': lookups } }],
   })
 
   const byName = new Map()
@@ -64,7 +71,7 @@ async function resolveItemTraitsUncached(names) {
 
   const out = {}
   for (const name of wanted) {
-    const s = byName.get(norm(name))
+    const s = byName.get(norm(name)) ?? byName.get(norm(familyName(name)))
     if (!s) continue
     const traits = toArray(s.trait).map(String)
     out[name] = {
@@ -76,10 +83,19 @@ async function resolveItemTraitsUncached(names) {
       healing: healingFormula(s, traits),
       // Custo de ativar/usar ("Single Action", "Two Actions"): é o que o Inventário cobra do turno.
       actions: typeof s.actions === 'string' && s.actions ? s.actions : null,
+      // Magias que o item conjura (`item-casts.js`), para o Inventário e a aba Magias.
+      casts: parseItemCasts(s, name),
     }
   }
+  await nameCasts(Object.values(out), spellsById)
   return out
 }
 
+/** Documentos de magia por número da AON. */
+async function spellsById(ids) {
+  const { hits } = await searchAonRaw({ category: 'spell', limit: ids.length, filters: [{ ids: { values: ids.map((id) => `spell-${id}`) } }] })
+  return new Map(hits.map((h) => [Number(String(h._id).replace(/\D/g, '')), h._source]))
+}
+
 /** Cada nome vai à AON uma vez só: o resto sai do banco (`lookup-cache.js`). Subiu o formato? Suba a versão. */
-export const resolveItemTraits = (names) => cachedLookup('items:v1', names, resolveItemTraitsUncached)
+export const resolveItemTraits = (names) => cachedLookup('items:v2', names, resolveItemTraitsUncached)

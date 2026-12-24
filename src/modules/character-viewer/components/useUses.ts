@@ -34,12 +34,18 @@ export function useUses(syncKey: string) {
         else next[name] = s[name] - 1
         return next
     }), [setState])
+    /** Soma (ou devolve) e, na MESMA escrita, liga um efeito: duas escritas seguidas perderiam a primeira. */
+    const add = useCallback((name: string, delta: number, set?: UsesState) => setState((s) => {
+        const next = { ...s, ...set, [name]: Math.max(0, (s[name] ?? 0) + delta) }
+        for (const k of Object.keys(next)) if (!next[k]) delete next[k]
+        return next
+    }), [setState])
     /** Novo dia: devolve tudo. */
     const resetAll = useCallback(() => setState(() => ({})), [setState])
 
     /** Quantos usos diários estão marcados: o "Novo dia" tem o que devolver mesmo sem slot nem Ponto Mítico gasto. */
     const count = Object.keys(state).length
-    return useMemo(() => ({ usedOf, mark, unmark, resetAll, count }), [usedOf, mark, unmark, resetAll, count])
+    return useMemo(() => ({ usedOf, mark, unmark, add, resetAll, count }), [usedOf, mark, unmark, add, resetAll, count])
 }
 
 export type UsesApi = ReturnType<typeof useUses>

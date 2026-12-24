@@ -22,6 +22,8 @@ export type CastResource =
     | { kind: 'focus' }
     /** Mythic Magic: cada conjuração gasta 1 Ponto Mítico. */
     | { kind: 'mythic' }
+    /** Magia de item mágico: gasta o uso do ITEM (campo `uses`), nunca slot. `total` nulo = à vontade. */
+    | { kind: 'item'; item: string; key: string; total: number | null; cost: number; per: string; actions: string | null; self: boolean }
 
 export const NO_RESOURCE: CastResource = { kind: 'none' }
 

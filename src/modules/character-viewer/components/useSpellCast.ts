@@ -1,11 +1,16 @@
 import { useCallback, useMemo } from 'react'
 import type { BuildInfo } from '../../../pathbuilder/types'
 import type { ConditionModifiers } from '../conditions'
-import { actionsKeyFor, charSlug, magusKeyFor } from '../charId'
+import { actionsKeyFor, charSlug, conditionsKeyFor, hpKeyFor, legacyCharKey, magusKeyFor, usesKeyFor } from '../charId'
+import { characterMaxHp } from '../helpers'
+import { HEROISM_KEY, type SpellEffect } from '../spellEffects'
 import { castTimeOf, isConfluxSpell, pairCast, prepayStrike, spellIncludesStrike, type CastResource, type CastTime } from '../spellCast'
 import { isSureStrike, noteSureStrikeCast, sureStrikeWarnings } from '../fortune'
 import { hasSpellstrike } from '../magus'
 import { useActions, type ActionsApi } from './useActions'
+import { useConditions } from './useConditions'
+import { useHpTracker } from './useHpTracker'
+import { useUses } from './useUses'
 import { useMagus } from './useMagus'
 import type { MythicPointsApi } from './useMythicPoints'
 import type { SpellSlotsApi } from './useSpellSlots'
@@ -22,6 +27,8 @@ export interface CastInput {
     chosenActions?: number | null
     /** Os traços da AON (em inglês): a magia de confluência (Focus + Magus) recarrega o Spellstrike. */
     traits?: readonly string[]
+    /** O que a magia faz em quem a conjura em si mesmo (`spellEffects.ts`). */
+    effect?: SpellEffect | null
 }
 
 export interface CastReport {
@@ -76,6 +83,9 @@ export function payTime(
 export function useSpellCast(build: BuildInfo, mods: ConditionModifiers, mythicPoints: MythicPointsApi, slots: SpellSlotsApi) {
     const actions = useActions(actionsKeyFor(build), mods)
     const magus = useMagus(magusKeyFor(build), build)
+    const uses = useUses(usesKeyFor(build))
+    const { setCondition } = useConditions(conditionsKeyFor(build), build.level ?? 1, legacyCharKey(build))
+    const hp = useHpTracker(hpKeyFor(build), characterMaxHp(build, mods.hpMaxDelta), legacyCharKey(build))
 
     const cast = useCallback((input: CastInput): CastReport => {
         if (pairCast(input.name, input.via)) return { paired: true, spent: [], warnings: [] }
@@ -86,7 +96,17 @@ export function useSpellCast(build: BuildInfo, mods: ConditionModifiers, mythicP
         const warnings: string[] = isSureStrike(input.name) ? sureStrikeWarnings(slug, mods) : []
         noteSureStrikeCast(slug, actions.stored.turn, input.name)
 
-        const { resource } = input
+        const { resource, effect } = input
+        const heroism = effect?.kind === 'heroism' ? { [HEROISM_KEY]: effect.bonus } : undefined
+        if (resource.kind === 'item') {
+            const spend = resource.total == null ? 0 : resource.cost
+            if (resource.total != null && uses.usedOf(resource.key) + spend > resource.total) warnings.push(tr(`${resource.item} já não tinha usos`, `${resource.item} had no uses left`))
+            if (spend || heroism) uses.add(resource.key, spend, heroism)
+            if (spend) spent.push(tr(`o uso de ${resource.item}`, `${resource.item}'s use`))
+        } else if (heroism) uses.add(HEROISM_KEY, 0, heroism)
+        if (effect?.kind === 'condition') setCondition(effect.id, 1)
+        // PV temporários não somam: fica o maior (Player Core pg. 410).
+        if (effect?.kind === 'temp' && effect.amount > hp.temp) hp.setTemp(effect.amount)
         if (resource.kind === 'slot' || resource.kind === 'spontaneous') {
             if (slots.usedOf(resource.key) >= resource.total) warnings.push(tr('sem slot disponível deste rank', 'no slot available at this rank'))
             else { slots.spendOne(resource.key, resource.total); spent.push('1 slot') }
@@ -98,7 +118,7 @@ export function useSpellCast(build: BuildInfo, mods: ConditionModifiers, mythicP
             else { mythicPoints.spend(); spent.push(tr('1 Ponto Mítico', '1 Mythic Point')) }
         }
 
-        const time = castTimeOf(input.actionsText)
+        const time = castTimeOf(resource.kind === 'item' && resource.actions ? resource.actions : input.actionsText)
         payTime(actions, time, input.chosenActions, spent, warnings)
         if (isConfluxSpell(input.traits) && (time.kind === 'actions' || time.kind === 'variable') && hasSpellstrike(build) && magus.stored.spent) {
             magus.rechargeSpellstrike()
@@ -109,7 +129,7 @@ export function useSpellCast(build: BuildInfo, mods: ConditionModifiers, mythicP
             spent.push(tr('o Golpe da magia (role-o na aba de Combate, sem gastar ação)', 'the spell\'s Strike (roll it in the Combat tab, without spending an action)'))
         }
         return { paired: false, spent, warnings }
-    }, [actions, slots, mythicPoints, magus, build, mods])
+    }, [actions, slots, mythicPoints, magus, build, mods, uses, setCondition, hp])
 
     return useMemo(() => ({ cast }), [cast])
 }

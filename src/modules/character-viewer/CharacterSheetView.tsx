@@ -65,6 +65,9 @@ import { useAfflictions } from './components/useAfflictions'
 import { usePersistentDamage } from './components/usePersistentDamage'
 import { useMythicPoints, type MythicPointsApi } from './components/useMythicPoints'
 import { useSizeEffect, type SizeEffectApi } from './components/useSizeEffect'
+import { HEROISM_KEY, heroismOf, spellEffectOf, withHeroism } from './spellEffects'
+import { useItemSpells } from './components/useItemSpells'
+import type { ItemSpell } from './itemSpells'
 import { sizeEffectConditions, withSizeEffect } from './sizeEffects'
 import { useRage } from './components/useRage'
 import { usePsyche } from './components/usePsyche'
@@ -124,6 +127,8 @@ export interface SectionContext {
     attackNames: AttackNamesApi
     /** Celular ou painel estreito (acordeão). */
     compact: boolean
+    /** Magias que os itens conjuram. */
+    itemSpells: ItemSpell[]
 }
 
 interface SectionDef {
@@ -131,7 +136,7 @@ interface SectionDef {
     label: string
     icon: React.ReactElement
     render: (ctx: SectionContext) => React.ReactNode
-    visible?: (build: BuildInfo) => boolean
+    visible?: (build: BuildInfo, itemSpells: ItemSpell[]) => boolean
 }
 
 const SECTIONS: SectionDef[] = [
@@ -172,13 +177,13 @@ const SECTIONS: SectionDef[] = [
         id: 'spells',
         label: tr('Magias', 'Spells'),
         icon: <SpellsIcon />,
-        render: ({ build, onSelect, onRoll, mods, mythicPoints, spellQuery, setSpellQuery }) => (
-            <SpellsSection query={spellQuery} onQuery={setSpellQuery} build={build} onSelect={onSelect} onRoll={onRoll} mods={mods} mythicPoints={mythicPoints} />
+        render: ({ build, onSelect, onRoll, mods, mythicPoints, spellQuery, setSpellQuery, itemSpells }) => (
+            <SpellsSection itemSpells={itemSpells} query={spellQuery} onQuery={setSpellQuery} build={build} onSelect={onSelect} onRoll={onRoll} mods={mods} mythicPoints={mythicPoints} />
         ),
-        visible: (b) => {
+        visible: (b, itemSpells) => {
             const hasCasters = b.spellCasters?.some(c => c.spells.some(l => l.list.length > 0))
             const hasFocus = !!b.focus && Object.keys(b.focus).length > 0
-            return !!(hasCasters || hasFocus || b.rituals?.length)
+            return !!(hasCasters || hasFocus || b.rituals?.length || itemSpells.length)
         },
     },
     {
@@ -193,7 +198,7 @@ const SECTIONS: SectionDef[] = [
         id: 'inventory',
         label: tr('Inventário', 'Inventory'),
         icon: <InventoryIcon />,
-        render: ({ build, onSelect, mods, mythicPoints, itemQuery, setItemQuery }) => <InventorySection query={itemQuery} onQuery={setItemQuery} build={build} onSelect={onSelect} mods={mods} mythicPoints={mythicPoints} />,
+        render: ({ build, onSelect, onRoll, mods, mythicPoints, itemQuery, setItemQuery, itemSpells }) => <InventorySection itemSpells={itemSpells} onRoll={onRoll} query={itemQuery} onQuery={setItemQuery} build={build} onSelect={onSelect} mods={mods} mythicPoints={mythicPoints} />,
     },
     {
         // Sempre visível (sem `visible`): é do jogador, não do `build`, e escondida vazia não haveria como escrever a primeira nota.
@@ -343,15 +348,18 @@ const SheetBody = ({ build: source, publication, onReset, onRestore, mapPanel, o
         derived,
         derivedSources,
     )
+    const uses = useUses(usesKeyFor(build))
+    const heroism = heroismOf({ [HEROISM_KEY]: uses.usedOf(HEROISM_KEY) })
     // O +4 de estado no corpo a corpo do Enlarge e a Fúria viajam junto dos modificadores.
     const mods = useMemo(
-        () => withGodspeed(withReflexShield(withRanger(withCascade(withPsyche(withRage(withSizeEffect(conditions.mods, sizeEffect.effect), rage.effect), psyche.effect), magus.effect), ranger.effect), reflexShield), magus.stored.godspeed),
-        [conditions.mods, sizeEffect.effect, rage.effect, psyche.effect, magus.effect, ranger.effect, reflexShield, magus.stored.godspeed],
+        () => withGodspeed(withReflexShield(withRanger(withCascade(withPsyche(withRage(withSizeEffect(withHeroism(conditions.mods, heroism), sizeEffect.effect), rage.effect), psyche.effect), magus.effect), ranger.effect), reflexShield), magus.stored.godspeed),
+        [conditions.mods, heroism, sizeEffect.effect, rage.effect, psyche.effect, magus.effect, ranger.effect, reflexShield, magus.stored.godspeed],
     )
 
     // Ações do turno: a faixa liga o poll leve (a Iniciativa zera do aparelho do mestre).
     const actions = useActions(actionsKeyFor(build), mods, true)
-    const uses = useUses(usesKeyFor(build))
+    const itemSpells = useItemSpells(build)
+    const buffs = heroism ? [{ label: `Heroism +${heroism}`, summary: spellEffectOf('heroism', heroism * 3)!.summary, onEnd: () => uses.add(HEROISM_KEY, -heroism) }] : []
 
     // Pontos Míticos: gastos de qualquer aba, então o hook mora aqui.
     const mythicPoints = useMythicPoints(mythicKeyFor(build), MYTHIC_POINTS_MAX)
@@ -450,8 +458,8 @@ const SheetBody = ({ build: source, publication, onReset, onRestore, mapPanel, o
     // Ficha alheia: nenhum caminho abre o diálogo de rolagem (número, drawer da magia, "Atq").
     const openRoll = useMemo(() => (readOnly ? () => {} : setRollReq), [readOnly])
 
-    const visibleSections = SECTIONS.filter(s => !s.visible || s.visible(build))
-    const ctx: SectionContext = { itemQuery, setItemQuery, spellQuery, setSpellQuery, build, onSelect: setDrawerReq, onRoll: openRoll, mods, mythicPoints, guide, sizeEffect, attackNames, compact: isPhone }
+    const visibleSections = SECTIONS.filter(s => !s.visible || s.visible(build, itemSpells))
+    const ctx: SectionContext = { itemQuery, setItemQuery, spellQuery, setSpellQuery, build, onSelect: setDrawerReq, onRoll: openRoll, mods, mythicPoints, guide, sizeEffect, attackNames, compact: isPhone, itemSpells }
 
     const maxHp = characterMaxHp(build, mods.hpMaxDelta)
     const [diceOpen, setDiceOpen] = useState(false)
@@ -465,7 +473,7 @@ const SheetBody = ({ build: source, publication, onReset, onRestore, mapPanel, o
                 <HpTracker build={build} maxHp={maxHp} maxHpDelta={mods.hpMaxDelta} />
                 <Box sx={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 1.5, '& > .MuiCard-root': { mb: 0 } }}>
                     <ActionsBar actions={actions} shieldReaction={hasQuickShieldBlock(build)} />
-                    <ConditionsBar conditions={conditions} />
+                    <ConditionsBar conditions={conditions} effects={buffs} />
                     {!readOnly && <DiceBar identity={roller} open={diceOpen} onToggle={() => setDiceOpen(o => !o)} />}
                 </Box>
             </Box>
