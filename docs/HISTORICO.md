@@ -1,5 +1,12 @@
 # Histórico
 
+## Iniciativa · Magias de monstro sem ficha
+
+- `0c84ad4c`: a lista de magias era cortada em toda vírgula, até dentro dos parênteses. "Shadow Blast (x2, from heartstone)" virava dois botões
+  sem regra, que só anunciavam. Sobram sem magia só os textos livres da AON ("one spell based on…").
+- `3150c5bc`: Shadow Blast não rolava porque o alvo escolhe entre Reflexos e Vontade e o tipo de dano vem em outra frase. O mestre escolhe o tipo,
+  e cada alvo usa a melhor salvaguarda dele, com o mesmo dano.
+
 ## Criador e Ficha · Venenos, filtros de itens e busca
 
 - `0af365ad`: item gravado só pelo nome na importação (Fearweed, Toxic Effluence) aparecia como caseiro, sem nível, preço nem contador. Com nome
