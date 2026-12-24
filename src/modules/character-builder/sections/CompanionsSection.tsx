@@ -5,7 +5,7 @@ import { Pets, AutoAwesome, Add as AddIcon, Close as CloseIcon, DeleteOutline as
 import { chrome, gold, green, greenInk, ink } from '../../../theme';
 import type { CompanionRequirement } from '../engine/companions';
 import type { Stage } from '../engine/companionSources';
-import { BandHead, Folio, Pill, SectionHead } from '../components/ui';
+import { FolioSelect, BandHead, Folio, Pill, SectionHead } from '../components/ui';
 import { ChapterIcon } from '../components/Chapter';
 import { cardSx, pressSx, tint } from '../components/uiTokens';
 import { tr } from '../../../i18n';
@@ -152,12 +152,12 @@ export function CompanionsSection({ state, update, canEdit, mesaRules, entries, 
               <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 1, alignItems: 'center' }}>
                 <TextField size="small" label={tr('Nome', 'Name')} defaultValue={c.name} disabled={!canEdit}
                   onBlur={(e) => e.target.value.trim() && patch(c.key, { name: e.target.value.trim().slice(0, 80) })} />
-                <TextField size="small" select label={tr('Tipo', 'Kind')} value={c.kind} disabled={!canEdit || bound || special}
+                <FolioSelect icon={<Pets />} compact label={tr('Tipo', 'Kind')} value={c.kind} disabled={!canEdit || bound || special}
                   onChange={(e) => patch(c.key, { kind: e.target.value as CompanionChoice['kind'], type: undefined, choices: {} })}>
                   <MenuItem value="animal">{tr('Companheiro animal', 'Animal companion')}</MenuItem>
                   <MenuItem value="familiar">{tr('Familiar', 'Familiar')}</MenuItem>
                   {special && <MenuItem value={c.kind}>{companionLabels[c.kind]}</MenuItem>}
-                </TextField>
+                </FolioSelect>
               </Box>
               {bound && !requirement && <Typography variant="body2" color="text.secondary">
                 {tr('Origem removida. As escolhas ficam guardadas até recuperar a origem.', 'Source removed. Your choices are saved until the source returns.')}
@@ -174,8 +174,8 @@ export function CompanionsSection({ state, update, canEdit, mesaRules, entries, 
               {active && requirement?.activeKey === c.key && requirement.special?.options.map((option) => {
                 const values = companionValues(option, c.choices[option.key]);
                 const limit = option.count ?? 1;
-                return <TextField key={option.key} data-builder-slot={`${requirement.key}/${option.key}`} select size="small" label={option.label} disabled={!canEdit}
-                  value={option.multi ? values : values[0] ?? ''} slotProps={{ select: { multiple: !!option.multi } }}
+                return <FolioSelect icon={<Pets />} compact key={option.key} data-builder-slot={`${requirement.key}/${option.key}`} label={option.label} disabled={!canEdit}
+                  value={option.multi ? values : values[0] ?? ''} multiple={!!option.multi}
                   onChange={(e) => {
                     const raw = e.target.value;
                     const selected = Array.isArray(raw) ? raw as string[] : raw ? [raw] : [];
@@ -189,10 +189,10 @@ export function CompanionsSection({ state, update, canEdit, mesaRules, entries, 
                   {!option.multi && <MenuItem value="">{tr('A escolher', 'Choose an option')}</MenuItem>}
                   {option.values.map((v) => <MenuItem key={v.value} value={v.value}
                     disabled={!!option.multi && values.length >= limit && !values.includes(v.value)}>{v.label}</MenuItem>)}
-                </TextField>;
+                </FolioSelect>;
               })}
               {active && requirement?.activeKey === c.key && requirement.special?.block && <SpecialCompanionBlock block={requirement.special.block} />}
-              {!special && <Folio label={c.kind === 'animal' ? tr('Animal', 'Animal') : tr('Familiar específico · opcional', 'Specific familiar · optional')}
+              {!special && <Folio icon={<Pets />} label={c.kind === 'animal' ? tr('Animal', 'Animal') : tr('Familiar específico · opcional', 'Specific familiar · optional')}
                 name={c.type ? name(c.type) : c.kind === 'animal' ? tr('Escolher animal', 'Choose animal') : tr('Nenhum', 'None')}
                 todo={!c.type && c.kind === 'animal'} disabled={!canEdit} onClick={() => setPicking({ key: c.key, field: 'type' })} />}
               <Stack direction="row" sx={{ gap: 0.5, flexWrap: 'wrap', mt: 1, alignItems: 'center' }}>

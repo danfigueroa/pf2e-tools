@@ -4,7 +4,7 @@ import { AutoAwesome } from '@mui/icons-material';
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { TermStrip } from '../components/TermStrip';
 import { GLOSSARY } from '../components/ruleTerms';
-import { Box, ButtonBase, MenuItem, Stack, TextField, Typography } from '@mui/material';
+import { Box, ButtonBase, MenuItem, Stack, Typography } from '@mui/material';
 import { Close as CloseIcon, ContentCopy as CopyIcon, MenuBookOutlined as BookIcon, SwapHoriz as SwapIcon } from '@mui/icons-material';
 import { displayFont, gold, ink, parchment, rule, status, TRADITION_COLORS } from '../../../theme';
 import { tr } from '../../../i18n';
@@ -19,7 +19,7 @@ import { customLabel } from '../engine/custom';
 import { bookCounts, clearSpellField, copySpellAt, explainCaster, heightenGain, offTradition, removeSpellSource, spellBalance, swapSpellAt, trimSpells, type Caster, type InnateCaster, type InnateChoice } from '../engine/spells';
 import type { RuleEntry } from '../rules/types';
 import type { CasterChoices } from '../types';
-import { ActionGlyph, BandHead, Label, PendCount, Pill, SectionHead, SlotCard } from '../components/ui';
+import { FolioSelect, ActionGlyph, BandHead, Label, PendCount, Pill, SectionHead, SlotCard } from '../components/ui';
 import { cardSx, signed, tint } from '../components/uiTokens';
 import { Breakdown } from '../components/Breakdown';
 import { setChoice, type SectionProps } from './types';
@@ -443,15 +443,15 @@ export function SpellsSection({ state, update, compiled, canEdit, core, index, m
       return wrap(<>
         {head(known?.name ?? tr('Repertório', 'Repertoire'))}
         {apparition && primary && <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-          <TextField select size="small" label={tr('Aparição primária', 'Primary apparition')} value={primary.id} disabled={!canEdit}
+          <FolioSelect icon={<AutoAwesome />} label={tr('Aparição primária', 'Primary apparition')} value={primary.id} disabled={!canEdit}
             onChange={(e) => setChoice(update, PRIMARY_APPARITION, { id: e.target.value })}>
             {attuned.map((entry) => <MenuItem key={entry.id} value={entry.id}>{entry.name}</MenuItem>)}
-          </TextField>
-          {dual && <TextField select size="small" label={tr('Segunda aparição primária', 'Second primary apparition')} value={secondary?.id ?? ''} disabled={!canEdit}
+          </FolioSelect>
+          {dual && <FolioSelect icon={<AutoAwesome />} label={tr('Segunda aparição primária', 'Second primary apparition')} value={secondary?.id ?? ''} disabled={!canEdit}
             onChange={(e) => setChoice(update, SECOND_PRIMARY_APPARITION, e.target.value ? { id: e.target.value } : null)}>
             <MenuItem value="">{tr('Nenhuma', 'None')}</MenuItem>
             {attuned.filter((entry) => entry.id !== primary.id).map((entry) => <MenuItem key={entry.id} value={entry.id}>{entry.name}</MenuItem>)}
-          </TextField>}
+          </FolioSelect>}
         </Box>}
         {apparition ? <Box sx={{ fontSize: 14 }}>{tr('Escolha as aparições sintonizadas na aba Classe. A primária concede sua magia de receptáculo. Se mudar a primária ao Recuperar Foco, atualize a escolha aqui.', 'Choose your attuned apparitions on the Class tab. The primary apparition grants its vessel spell. If you change your primary when you Refocus, update the choice here.')}</Box>
           : <Box sx={{ fontSize: 14 }}>{tr('Escolha as magias que você conhece em cada rank. Para trocar uma, use ↔ (a posição fica) ou × para liberar a vaga.',
@@ -629,32 +629,32 @@ export function SpellsSection({ state, update, compiled, canEdit, core, index, m
         </Box>
         <Box sx={{ p: 1.5, display: 'flex', flexDirection: 'column', gap: 1.75 }}>
           {needsTradition && (
-            <TextField select size="small" data-builder-slot={traditionKey} label={isArchetype ? tr('Tradição do arquétipo', 'Archetype tradition') : tr('Tradição (pela subclasse)', 'Tradition (from the subclass)')} sx={{ minWidth: 220, alignSelf: 'flex-start' }}
+            <FolioSelect icon={<BookIcon />} data-builder-slot={traditionKey} label={isArchetype ? tr('Tradição do arquétipo', 'Archetype tradition') : tr('Tradição (pela subclasse)', 'Tradition (from the subclass)')}
               value={caster.tradition ?? ''} disabled={!canEdit}
               onChange={(e) => setChoice(update, traditionKey, e.target.value ? { value: e.target.value } : null)}>
               <MenuItem value="">{tr('Escolher…', 'Choose…')}</MenuItem>
               {(traditions.length ? traditions : Object.keys(TRADITION_LABEL)).map((t) => <MenuItem key={t} value={t}>{TRADITION_LABEL[t] ?? t}</MenuItem>)}
-            </TextField>
+            </FolioSelect>
           )}
           {caster.attributeChoice && (
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, alignSelf: 'flex-start', maxWidth: 1 }}>
-              <TextField select size="small" data-builder-slot={caster.attributeChoice.key} label={tr('Atributo de conjuração', 'Spellcasting attribute')}
-                value={caster.attribute} disabled={!canEdit} sx={{ minWidth: 180, maxWidth: 1 }}
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, minWidth: 0 }}>
+              <FolioSelect icon={<AutoAwesome />} data-builder-slot={caster.attributeChoice.key} label={tr('Atributo de conjuração', 'Spellcasting attribute')}
+                value={caster.attribute} disabled={!canEdit}
                 onChange={(e) => setChoice(update, caster.attributeChoice!.key, { value: e.target.value })}>
                 {caster.attributeChoice.options.map((a) => <MenuItem key={a} value={a}>{attributeLabel(a)}</MenuItem>)}
-              </TextField>
+              </FolioSelect>
               <Box sx={{ fontSize: 12, color: ink.secondary }}>{tr('É o atributo que você usou para cumprir o pré-requisito da dedicação.', 'It is the attribute you used to meet the dedication prerequisite.')}</Box>
             </Box>
           )}
           {caster.fontChoice && caster.fontChoice.options.length > 1 && (
-            <TextField select size="small" data-builder-slot={caster.fontChoice.key} label={tr('Fonte Divina', 'Divine Font')}
-              value={caster.fontChoice.chosen ?? ''} disabled={!canEdit} sx={{ alignSelf: 'flex-start', minWidth: 180 }}
+            <FolioSelect icon={<AutoAwesome />} data-builder-slot={caster.fontChoice.key} label={tr('Fonte Divina', 'Divine Font')}
+              value={caster.fontChoice.chosen ?? ''} disabled={!canEdit}
               onChange={(e) => setChoice(update, caster.fontChoice!.key, e.target.value ? { value: e.target.value } : null)}>
               <MenuItem value="">{tr('Escolher…', 'Choose…')}</MenuItem>
               {caster.fontChoice.options.map((option) => (
                 <MenuItem key={option} value={option}>{option === 'heal' ? tr('Curar', 'Heal') : tr('Ferir', 'Harm')}</MenuItem>
               ))}
-            </TextField>
+            </FolioSelect>
           )}
           {caster.source && <Box sx={{ fontSize: 12, color: ink.secondary }}>{tr(`Tabela: ${caster.source} · ${rankName(caster.rank)}`, `Table: ${caster.source} · ${rankName(caster.rank)}`)}</Box>}
           {!(caster.type === 'prepared' && fromBook(caster)) && <BalanceTable rows={spellBalance(caster, state, entryOf)} />}
@@ -689,12 +689,12 @@ export function SpellsSection({ state, update, compiled, canEdit, core, index, m
         </Box>
         <Box sx={{ p: 1.5, display: 'flex', flexDirection: 'column', gap: 1.25 }}>
           {traditionChoice && (
-            <TextField select size="small" data-builder-slot={traditionChoice.key} label={tr('Tradição', 'Tradition')} sx={{ minWidth: 200, alignSelf: 'flex-start' }}
+            <FolioSelect icon={<BookIcon />} data-builder-slot={traditionChoice.key} label={tr('Tradição', 'Tradition')}
               value={traditionChoice.chosen ?? ''} disabled={!canEdit}
               onChange={(e) => setChoice(update, traditionChoice.key, e.target.value ? { value: e.target.value } : null)}>
               <MenuItem value="">{tr('Escolher…', 'Choose…')}</MenuItem>
               {traditionChoice.options.map((t) => <MenuItem key={t} value={t}>{TRADITION_LABEL[t] ?? t}</MenuItem>)}
-            </TextField>
+            </FolioSelect>
           )}
           {c.spells.length > 0 && (
             <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
