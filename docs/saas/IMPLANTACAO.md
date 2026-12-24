@@ -56,7 +56,7 @@ Cada bloco libera um recurso e pode ser feito sozinho. Nenhum muda as contas exi
    2. Confira que o login atual funciona no site publicado.
    3. No Supabase, Attack Protection → ligue o CAPTCHA com a *secret key*.
    4. Entre de novo. Se falhar, desligue a opção no Supabase: volta na hora.
-   Com ele ligado, os roteiros `check-*` que fazem login direto no Auth passam a ser recusados: rode-os em um projeto de ensaio.
+   Com ele ligado, os roteiros `check-*` entram por `scripts/test-login.mjs` (chave secreta, só no processo do teste).
 7. **`VITE_SUPPORT_EMAIL`**: o contato mostrado nos termos e na privacidade.
 
 ## 1. Escolher o ambiente e preservar as contas

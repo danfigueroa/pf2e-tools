@@ -10,6 +10,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createClient } from '@supabase/supabase-js'
+import { passwordFields } from './test-login.mjs'
 
 const args = process.argv.slice(2)
 const shots = args.includes('--shots') ? args[args.indexOf('--shots') + 1] : join(tmpdir(), `account-ui-${Date.now()}`)
@@ -37,7 +38,7 @@ async function up(url) {
     }
     throw new Error(`Não subiu: ${url}`)
 }
-const api = (saas) => start('node', ['server/index.mjs'], {
+const api = (saas) => start('node', ['--import', './scripts/test-login.mjs', 'server/index.mjs'], {
     PORT: '3001', SAAS_ENABLED: saas, AUTH_REQUIRED: '1', RESEND_API_KEY: 'teste', MAIL_FROM: 'teste@example.test', APP_ORIGIN: 'http://localhost:5196',
 })
 const vite = (port, saas) => start('node_modules/.bin/vite', ['--port', String(port), '--strictPort'], {
@@ -53,6 +54,18 @@ const send = (method, params = {}) => new Promise((resolve, reject) => {
     waiting.set(id, { resolve, reject })
     ws.send(JSON.stringify({ id, method, params }))
 })
+const CORS = [['Content-Type', 'application/json'], ['Access-Control-Allow-Origin', '*'], ['Access-Control-Allow-Headers', '*']].map(([name, value]) => ({ name, value }))
+/** O login sai daqui, e não da página: o CAPTCHA de produção recusa a chave de teste, e a secreta não entra no navegador. */
+async function passLogin(requestId, request) {
+    let status = 200
+    let body = '{}'
+    if (request.method === 'POST') {
+        const res = await fetch(request.url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: request.postData })
+        status = res.status
+        body = await res.text()
+    }
+    await send('Fetch.fulfillRequest', { requestId, responseCode: status, body: Buffer.from(body).toString('base64'), responseHeaders: CORS })
+}
 const evaluate = async (expression) => {
     const out = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })
     if (out.exceptionDetails) throw new Error(out.exceptionDetails.exception?.description ?? out.exceptionDetails.text)
@@ -109,7 +122,7 @@ const link = async (params) => {
     return `/confirmar?type=${params.type}&token_hash=${data.properties.hashed_token}`
 }
 const create = async (email, password, meta = {}) => {
-    const user = must(await db.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { language: 'pt', ...meta } })).user
+    const user = must(await db.auth.admin.createUser({ email, ...passwordFields(password), email_confirm: true, user_metadata: { language: 'pt', ...meta } })).user
     ids.add(user.id)
     return user.id
 }
@@ -137,17 +150,18 @@ try {
         if (m.method === 'Fetch.requestPaused') {
             // Tudo que faria o Supabase mandar e-mail morre aqui, com a resposta que ele daria.
             const { requestId, request } = m.params
+            if (request.url.includes('/auth/v1/token')) return void passLogin(requestId, request)
             if (request.method === 'POST') captcha.push(JSON.parse(request.postData ?? '{}').gotrue_meta_security?.captcha_token ?? null)
             if (request.method === 'POST') mailed.push(new URL(request.url).pathname.split('/').at(-1))
             const user = JSON.stringify({ id: crypto.randomUUID(), email: 'x@example.test', identities: [], app_metadata: {}, user_metadata: {}, aud: 'authenticated', created_at: new Date().toISOString() })
             void send('Fetch.fulfillRequest', {
                 requestId, responseCode: 200, body: Buffer.from(user).toString('base64'),
-                responseHeaders: [['Content-Type', 'application/json'], ['Access-Control-Allow-Origin', '*'], ['Access-Control-Allow-Headers', '*']].map(([name, value]) => ({ name, value })),
+                responseHeaders: CORS,
             })
         }
     }
     await send('Page.enable')
-    await send('Fetch.enable', { patterns: ['signup', 'recover', 'resend', 'otp'].map((p) => ({ urlPattern: `*/auth/v1/${p}*` })) })
+    await send('Fetch.enable', { patterns: ['signup', 'recover', 'resend', 'otp', 'token?grant_type=password'].map((p) => ({ urlPattern: `*/auth/v1/${p}*` })) })
     await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 720, deviceScaleFactor: 2, mobile: true })
     await send('Page.addScriptToEvaluateOnNewDocument', { source: "if (!localStorage.getItem('pf2e:language')) localStorage.setItem('pf2e:language', 'pt')" })
     const site = `http://localhost:${PORT.saas}`

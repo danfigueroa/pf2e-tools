@@ -15,6 +15,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { register } from 'node:module'
 import { createClient } from '@supabase/supabase-js'
+import './test-login.mjs'
 
 register('./ts-loader.mjs', import.meta.url)
 

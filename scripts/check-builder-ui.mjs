@@ -15,6 +15,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { register } from 'node:module'
 import { createClient } from '@supabase/supabase-js'
+import './test-login.mjs'
 
 register('./ts-loader.mjs', import.meta.url)
 

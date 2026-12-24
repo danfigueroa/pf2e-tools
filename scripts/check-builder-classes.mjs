@@ -13,6 +13,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { register } from 'node:module'
 import { createClient } from '@supabase/supabase-js'
+import './test-login.mjs'
 
 register('./ts-loader.mjs', import.meta.url)
 

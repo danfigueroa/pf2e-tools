@@ -7,6 +7,7 @@
 
 import { existsSync, rmSync, writeFileSync } from 'node:fs'
 import { createClient } from '@supabase/supabase-js'
+import './test-login.mjs'
 
 const { supabase, isSupabaseConfigured } = await import('../api/_lib/supabase.js')
 const { routeState } = await import('../api/_lib/state-router.js')

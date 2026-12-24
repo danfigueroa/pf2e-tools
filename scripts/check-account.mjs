@@ -10,6 +10,7 @@
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { createClient } from '@supabase/supabase-js'
+import { passwordFields } from './test-login.mjs'
 
 process.env.SAAS_ENABLED = '1' // só neste processo
 process.env.RESEND_API_KEY = 'teste'
@@ -59,7 +60,7 @@ const link = async (params) => {
     return data
 }
 async function account(email, password) {
-    const user = must(await db.auth.admin.createUser({ email, password, email_confirm: true })).user
+    const user = must(await db.auth.admin.createUser({ email, ...passwordFields(password), email_confirm: true })).user
     ids.add(user.id)
     return { id: user.id, token: password ? (await enter(email, password)).access_token : null }
 }
