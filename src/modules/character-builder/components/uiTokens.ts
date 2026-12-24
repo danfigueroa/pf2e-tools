@@ -48,7 +48,7 @@ export type ContentBadgeKind = 'mesa' | 'legacy' | 'out' | 'uncommon' | 'rare' |
 export const ABOVE_DIALOG = { zIndex: (t: Theme) => t.zIndex.modal + 1 };
 
 export const pressSx = {
-  '&:is(button,a,[role="button"]):not(:disabled)': {
+  '&:is(button,a,[role="button"],.folio-trigger):not(:disabled,.Mui-disabled)': {
     '&:hover, &:focus-visible': { boxShadow: 'inset 0 0 0 1px ' + gold.main + ', ' + warmShadow },
     '@media (prefers-reduced-motion: no-preference)': {
       transition: 'transform 180ms ease-out, box-shadow 180ms, background-color 180ms',

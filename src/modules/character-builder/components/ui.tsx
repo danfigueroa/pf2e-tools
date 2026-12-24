@@ -1,5 +1,7 @@
-import type { ReactNode } from 'react';
-import { Box, ButtonBase, type SxProps, type Theme } from '@mui/material';
+import { Children, isValidElement, type ReactNode } from 'react';
+import { ChevronRight } from '@mui/icons-material';
+import { visuallyHidden } from '@mui/utils';
+import { Box, ButtonBase, TextField, type TextFieldProps, type SxProps, type Theme } from '@mui/material';
 import {
   chrome, displayFont, gold, green, greenInk, ink, parchment, RARITY_COLORS, RANK_COLORS, rule, status,
 } from '../../../theme';
@@ -220,6 +222,7 @@ export function SlotCard({ emblem, kicker, name, look = 'filled', why, trailing,
   );
   const base: SxProps<Theme> = {
     display: 'flex', alignItems: 'center', gap: 1.25, py: 1.125, pl: 1.5, pr: 0.75, borderRadius: '13px', bgcolor: bg, border, ...pressSx,
+    ...(look === 'filled' && onClick && { backgroundImage: `linear-gradient(105deg, ${tint.green}, transparent 75%)`, boxShadow: warmShadow }),
     minHeight: 52, textAlign: 'left', width: 1, justifyContent: 'flex-start', font: 'inherit', color: 'inherit',
   };
   if (!onClick) return <Box data-builder-slot={slotKey} sx={[base, ...(Array.isArray(sx) ? sx : [sx])]}>{body}</Box>;
@@ -230,37 +233,116 @@ export function SlotCard({ emblem, kicker, name, look = 'filled', why, trailing,
  * Fólio de escolha: o rótulo, o nome em Cinzel e o que a escolha muda. Sem escolha, tracejado ouro com o convite
  * ("Escolher background") e o que ela vai dar.
  */
-export function Folio({ label, name, meta, icon, todo, onClick, disabled, trailing, slotKey }: {
-  slotKey?: string;
+type FolioInfo = {
   label?: ReactNode;
   name: ReactNode;
   meta?: ReactNode;
   icon?: ReactNode;
   todo?: boolean;
+  compact?: boolean;
+};
+
+function folioSurface(todo?: boolean, compact?: boolean) {
+  return {
+    borderRadius: '13px', bgcolor: parchment.paper,
+    backgroundImage: `linear-gradient(105deg, ${todo ? tint.gold : tint.green}, transparent 75%)`,
+    border: todo ? `1.5px dashed ${gold.main}` : `1px solid ${rule}`,
+    boxShadow: todo ? 'none' : warmShadow, color: 'inherit',
+    '@media (prefers-reduced-motion: no-preference)': {
+      '& [data-seal] svg': { transition: 'transform 240ms ease-out' },
+      '&:is(:hover,:focus-visible,.Mui-focused):not(.Mui-disabled) [data-seal] svg': { transform: 'scale(1.15) rotate(-8deg)' },
+    },
+    display: 'flex', alignItems: 'center', gap: compact ? 1.25 : 1.5, minHeight: compact ? 56 : 64,
+  };
+}
+
+function FolioContent({ icon, label, name, meta, todo, compact }: FolioInfo) {
+  return (
+    <>
+      {icon && (
+        <Box component="span" aria-hidden data-seal="" sx={{
+          width: compact ? 32 : 40, height: compact ? 32 : 40, borderRadius: '50%', background: `radial-gradient(circle at top, ${green.mid}, ${green.deepest})`, color: gold.bright, outline: `1px solid ${gold.main}`, outlineOffset: 2,
+          display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none', '& svg': { fontSize: 20 },
+        }}>{icon}</Box>
+      )}
+      <Box component="span" sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '1px', overflowWrap: 'anywhere' }}>
+        {label && <Label>{label}</Label>}
+        <Box component="span" sx={{ fontFamily: displayFont, fontWeight: 600, fontSize: compact ? 16 : 18, lineHeight: 1.2, color: todo ? gold.deep : ink.primary, overflowWrap: 'anywhere' }}>{name}</Box>
+        {meta && <Box component="span" sx={{ fontSize: 13, color: ink.secondary }}>{meta}</Box>}
+      </Box>
+    </>
+  );
+}
+
+export function Folio({ onClick, disabled, trailing, slotKey, expanded, ...info }: FolioInfo & {
+  slotKey?: string;
+  expanded?: boolean;
   onClick?: () => void;
   disabled?: boolean;
   trailing?: ReactNode;
 }) {
   return (
-    <ButtonBase onClick={onClick} disabled={disabled || !onClick} data-builder-slot={slotKey} data-view="" sx={{
-      display: 'flex', alignItems: 'center', gap: 1.5, py: 1.5, pl: 1.75, pr: 1, width: 1, minHeight: 64, textAlign: 'left',
-      justifyContent: 'flex-start', borderRadius: '13px', bgcolor: parchment.paper, ...pressSx, backgroundImage: `linear-gradient(105deg, ${todo ? tint.gold : tint.green}, transparent 75%)`,
-      border: todo ? `1.5px dashed ${gold.main}` : `1px solid ${rule}`, boxShadow: todo ? 'none' : warmShadow, color: 'inherit',
-      '&.Mui-disabled': { opacity: 1 },
+    <ButtonBase onClick={onClick} aria-expanded={expanded} disabled={disabled || !onClick} data-builder-slot={slotKey} data-view="" sx={{
+      ...folioSurface(info.todo, info.compact), ...pressSx, py: info.compact ? 1 : 1.5, pl: info.compact ? 1.25 : 1.75, pr: 1, width: 1, textAlign: 'left',
+      justifyContent: 'flex-start', '&.Mui-disabled': { opacity: 1 },
     }}>
-      {icon && (
-        <Box component="span" aria-hidden sx={{
-          width: 40, height: 40, borderRadius: '50%', background: `radial-gradient(circle at top, ${green.mid}, ${green.deepest})`, color: gold.bright, outline: `1px solid ${gold.main}`, outlineOffset: 2,
-          display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none', '& svg': { fontSize: 20 },
-        }}>{icon}</Box>
-      )}
-      <Box component="span" sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '1px' }}>
-        {label && <Label>{label}</Label>}
-        <Box component="span" sx={{ fontFamily: displayFont, fontWeight: 600, fontSize: 18, lineHeight: 1.2, color: todo ? gold.deep : ink.primary, overflowWrap: 'anywhere' }}>{name}</Box>
-        {meta && <Box component="span" sx={{ fontSize: 13, color: ink.secondary }}>{meta}</Box>}
-      </Box>
+      <FolioContent {...info} />
       {trailing}
     </ButtonBase>
+  );
+}
+
+/** Mantém a navegação por teclado, o rótulo e a seleção múltipla do Select. */
+export function FolioSelect({ icon, meta, compact, multiple, selectedName, children, label, value, error, ...field }: {
+  icon: ReactNode;
+  meta?: ReactNode;
+  compact?: boolean;
+  multiple?: boolean;
+  selectedName?: ReactNode;
+  label: string;
+  value: string | string[];
+  children: ReactNode;
+  disabled?: boolean;
+  error?: boolean;
+  helperText?: ReactNode;
+  onChange: NonNullable<TextFieldProps['onChange']>;
+}) {
+  const values = Array.isArray(value) ? value : [value];
+  const names: ReactNode[] = [];
+  Children.forEach(children, child => {
+    if (isValidElement<{ value: string; children: ReactNode }>(child) && values.includes(child.props.value)) {
+      names.push(child.props.children);
+    }
+  });
+  const name = selectedName ?? (multiple ? names.join(', ') : names[0]);
+  return (
+    <TextField {...field} select fullWidth label={label} value={value} error={error}
+      slotProps={{
+        input: { className: 'folio-trigger' },
+        inputLabel: { shrink: true, sx: visuallyHidden },
+        select: {
+          multiple, displayEmpty: true, IconComponent: ChevronRight,
+          renderValue: () => <FolioContent icon={icon} label={<span aria-hidden>{label}</span>} compact={compact}
+            name={name || tr('Escolher…', 'Choose…')} meta={meta} todo={error} />,
+        },
+      }}
+      sx={{
+        minWidth: 0,
+        '& .MuiOutlinedInput-root': {
+          ...folioSurface(error, compact), ...pressSx,
+          '&.Mui-focused': { outline: `2px solid ${gold.main}`, outlineOffset: 1 },
+          '& fieldset': { display: 'none' },
+          '& .MuiSelect-select': {
+            display: 'flex', alignItems: 'center', lineHeight: 1.25, gap: 'inherit', whiteSpace: 'normal', width: 1, minWidth: 0,
+            py: compact ? 1 : 1.5, pl: compact ? 1.25 : 1.75, pr: 4.5, WebkitTextFillColor: 'currentColor',
+          },
+          '& .MuiSelect-icon': { color: ink.secondary },
+          '& .MuiSelect-iconOpen': { transform: 'rotate(90deg)' },
+          '&.Mui-disabled .MuiSelect-icon': { display: 'none' },
+        },
+      }}>
+      {children}
+    </TextField>
   );
 }
 

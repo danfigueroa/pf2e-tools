@@ -148,9 +148,22 @@ export function BuilderSkin({ children }: { children: ReactNode }) {
       },
     } },
     MuiOutlinedInput: { ...components?.MuiOutlinedInput, styleOverrides: { ...components?.MuiOutlinedInput?.styleOverrides,
-      root: { borderRadius: 11, backgroundColor: parchment.paper, color: ink.primary } } },
+      root: {
+        borderRadius: 11, backgroundColor: parchment.paper, color: ink.primary,
+        '&:not(.folio-trigger)': {
+          '&:not(.Mui-error,.Mui-disabled) fieldset': { borderColor: rule },
+          '&:is(:hover,.Mui-focused):not(.Mui-error,.Mui-disabled) fieldset': { borderColor: gold.main },
+          '&:has(.MuiSelect-select)': { backgroundImage: `linear-gradient(105deg, ${greenInk.main}0D, transparent)`, fontWeight: 600 },
+          '& .MuiSelect-icon': { color: greenInk.main },
+          '@media (prefers-reduced-motion: no-preference)': {
+            '& fieldset': { transition: 'border-color 180ms' },
+            '& .MuiSelect-icon': { transition: 'transform 180ms' },
+          },
+        },
+      } } },
     MuiMenuItem: { ...components?.MuiMenuItem, styleOverrides: { ...components?.MuiMenuItem?.styleOverrides, root: {
-      borderRadius: 8, marginInline: 5, '&.Mui-selected': { color: greenInk.main, fontWeight: 700 },
+      borderRadius: 8, marginInline: 5, whiteSpace: 'normal', overflowWrap: 'anywhere',
+      '&.Mui-selected': { color: greenInk.main, fontWeight: 700, boxShadow: `inset 3px 0 ${gold.main}` },
     } } },
   } }}>{children}</ThemeProvider>
 }
