@@ -1,5 +1,15 @@
 # Histórico
 
+## Ficha Virtual · Recursos no visual das Salvaguardas
+
+- `c1a24ef1`: `ResourceCard` e `FeatureGrid`, com emblemas novos no `SheetEmblem` e o esmalte deles em `EMBLEM_ENAMEL`.
+- `2ec008d2`: PV na faixa verde da CA, com o número em ouro; ações em losango, a gasta fica vazada.
+- `12dfb990`: Condições e Pontos Míticos com emblema; os pontos viram pedras.
+- `ec122d8d`: Magus, Fúria, Patrulheiro, Monge, Investigador, Psique, Energia e Poder mítico com um emblema por habilidade. O tipo de
+  dano da Arcane Cascade é um fólio.
+- Seguem no visual antigo: Escudo, aflições e dano persistente. A faixa de Energia, o painel do mapa e a ficha só de leitura não
+  foram vistos na tela.
+
 ## Contas · Proteção contra robôs no login
 
 - Sem mudança de código: o Turnstile está ligado em produção (Site Key na Vercel, proteção no Supabase). Entrar, criar conta por convite
