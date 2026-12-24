@@ -14,7 +14,8 @@
 
 - `a2ada833`: a cópia passa de semanal a diária, guardada por 30 dias, e inclui as imagens enviadas pelas mesas.
 - `cd962472`: `scripts/check-backup.mjs` baixa a cópia mais recente, abre com a senha e confere contas, mesas, fichas, diário, wiki e mapas.
-- Limites: a volta para um banco vazio ainda não foi ensaiada; o bucket privado `table-images` e as imagens da base de regras ficam de fora.
+- `093ef2f9`: a cópia inclui as imagens privadas das mesas (`table-images`), com o segredo `SUPABASE_SECRET_KEY` no GitHub.
+- Limites: a volta para um banco vazio ainda não foi ensaiada; as imagens da base de regras ficam de fora, porque a importação as refaz.
 
 ## Contas · E-mails com a marca, pelo Resend
 
