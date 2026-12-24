@@ -1,5 +1,20 @@
 # Histórico
 
+## Mesas · Qualquer conta cria a sua
+
+- `8c0dd64c`, `ec8733ad`, `17f75593`, `89fee5dd`: quem joga numa mesa pode criar outra, ser o GM dela e convidar qualquer pessoa, inclusive o GM da
+  primeira. Em "Minhas mesas" dá para abrir, sair, excluir a que criou e entrar com código. A criação pede o nome e as regras
+  que mais mudam a campanha, e termina com o convite pronto.
+- Limites: o GM dessas mesas não troca senha nem vê e-mail, e não corrige tradução, que vale para todas. Quem só está em mesas
+  assim e esqueceu a senha depende da administração. A foto da conta dessa pessoa aparece só na mesa em que foi enviada.
+
+## Fichas · Retirar da mesa
+
+- `83e6a3d3`, `d2b57b96`, `d558ea6c`: a ficha publicada por engano sai da lista da mesa e o personagem volta a rascunho no Criador. Pode retirar
+  o dono ou o GM. A versão retirada fica no histórico, e PV e recursos voltam se a ficha for publicada de novo.
+- Precisa da migration `20261224021800` no banco antes do deploy.
+- Limite: ficha sem personagem no Criador não pode ser retirada, porque não haveria rascunho para onde voltar.
+
 ## Mesa · CD da salvaguarda pedida pelo monstro
 
 - `88174dcf`: o cartão, o histórico e o pedido na ficha mostram a CD, para a mesa conferir o grau (decisão do usuário). Quando
