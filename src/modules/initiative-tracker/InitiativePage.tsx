@@ -1,7 +1,7 @@
 import { damageUndo } from './damageUndo'
 import { attackDegree, autoResolve, autoResolveSave, basicSave, npcSaveBonus, saveDegree, type AutoResult, type SaveAnswer } from './autoApply'
 import type { Degree } from './resolution'
-import { effectLabels, feedOn, loosePersistent, outcomeOf, planConditions, resolveEffect, settleAfter, settleOutcomes } from './monsterEffects'
+import { drainedLoss, effectLabels, feedOn, loosePersistent, outcomeOf, planConditions, resolveEffect, settleAfter, settleOutcomes } from './monsterEffects'
 import type { Outcome } from './monsterOutcomes'
 import { critPersistentFor, mergePersistent } from './persistentDamage'
 import { tickTimers } from './timers'
@@ -644,6 +644,13 @@ const GmInitiative = () => {
                         else view.setTimer(plan.id, plan.before.timer)
                     },
                 })
+            }
+            // Drenado também tira nível × valor dos PV atuais, e não conta como dano (Player Core pg. 443).
+            const lost = drainedLoss(view, outcome)
+            if (lost) {
+                const { current: hp, temp } = view
+                view.setVitals(hp - lost, temp)
+                extras.push({ id, matches: (now) => now?.current === hp - lost && now.temp === temp, restore: () => view.setVitals(hp, temp) })
             }
             if (outcome.heal) {
                 const { current: hp, temp } = view

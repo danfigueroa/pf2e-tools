@@ -114,6 +114,13 @@ export interface ResolvedEffect {
     check?: TableRoll['check']
 }
 
+/** PV atuais que o Drenado novo leva: nível (mínimo 1) × o que subiu. */
+export function drainedLoss(view: CombatantView, outcome: Outcome): number {
+    const next = outcome.conditions.find((c) => c.id === 'drained')?.value ?? 0
+    if (!next || resists(view, 'drained')) return 0
+    return Math.min(view.current, Math.max(1, view.combatant.level) * Math.max(0, next - (view.conditions.drained ?? 0)))
+}
+
 /** Drink Blood neste alvo: já Drenado, sobe 1 e não cura quem bebeu. Os PV do monstro nunca vão no texto, que é público. */
 export function feedOn(effect: MonsterEffect, view: CombatantView | undefined): MonsterEffect {
     if (!effect.feed || !view) return effect
