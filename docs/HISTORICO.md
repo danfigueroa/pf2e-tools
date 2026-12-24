@@ -1,5 +1,16 @@
 # Histórico
 
+## Mesa · CD da salvaguarda pedida pelo monstro
+
+- `88174dcf`: o cartão, o histórico e o pedido na ficha mostram a CD, para a mesa conferir o grau (decisão do usuário). Quando
+  uma regra muda o grau (incapacitação, Evasion), o cartão avisa. A migration `20261224015553` devolve a CD ao dono da ficha.
+- Limite: a CA e as CDs de defesa do monstro seguem escondidas.
+
+## Ficha Virtual · Condições no Golpe com INT
+
+- `334a621a`: Caído tira 2 também do Golpe com INT do Devise a Stratagem (Player Core pg. 445). Arma de arremesso à distância só
+  soma INT se for ágil ou de acuidade (Player Core 2 pg. 103).
+
 ## Iniciativa · Dominate, Drink Blood e testes do monstro contra a CD do alvo
 
 - `ce730130`: a habilidade em que o monstro testa contra a CD do alvo (Drink Blood, Disfigure, Riptide) só era anunciada. Agora o
