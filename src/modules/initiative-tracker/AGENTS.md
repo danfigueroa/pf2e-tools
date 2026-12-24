@@ -163,13 +163,16 @@ Criaturas da AON que entram com o personagem — **não** são os `pets`/`famili
 - Antes de iniciar o combate a ficha só libera testes (`actions.started`), para rolar a iniciativa. "Rolar iniciativa dos monstros" pega só quem está em 0, senão apagaria o que o mestre digitou.
 - Prazo de condição aplicada por monstro é `timers` (turno de quem, no começo ou no fim), não `durations`: esta desconta no começo do turno do alvo, e "1 rodada" acabaria antes de ele agir. `passTurn` vence os prazos.
 - O cartão mostra o d20 e o bônus da salvaguarda de todo alvo, **inclusive monstro** (decisão do usuário), em `verdict.lines[].save`, também na rolagem que o servidor resolve. A CA e a CD de defesa do alvo seguem fora. `effects` leva as condições já escritas. Os dois passam por `sanitizeVerdict`, nos dois lados.
+- Magia de jogador que põe condição se aplica no SERVIDOR (`applyVersus` → `conditionPlan.ts`), sem o mestre: a de salvaguarda leva as condições de cada grau em `versus.effects` (`playerCast.ts` lê o texto em inglês) e a sem teste (Haste, Blur, Invisibility, Heroism) vai como `against: 'grant'`, que o servidor recalcula por `spellEffectOf`. Só entra condição de `isImposed`: o que vem da ficha não é confiável.
+- Condição de personagem mora na ficha e o prazo dela (`timers`), no encontro: por isso a mudança `kind: 'npc'` aceita o `id` de um personagem quando só leva prazo.
+- Condição de magia com dano (salvaguarda básica) ou de ataque lançada por jogador segue com o mestre.
 - Magia elevada: o dano vem do `scaling` do servidor (`spell-scaling.js`) e as condições, de `raiseOutcomes`. O aviso "confira" só aparece quando sobra no texto algo que mexe no efeito. Use os números da magia em inglês, porque a traduzida pode ter `scaling` antigo no cache.
 - Sopro com modos ("in one of two ways", ou tabela de cor e tipo) passa por `abilityModes`: cada modo é uma habilidade inteira e o resto do código não sabe que há modos.
 - Os dois Golpes do Flurry no mesmo alvo somam antes da resistência e da fraqueza (`flurryMerges`, `prior`).
 - `PartySlice.heroism` vem do campo `uses` (`on:heroism`) e entra nas salvaguardas do personagem; a Iniciativa só lê.
 - O desfazer devolve PV e condições de uma rolagem por vez; Golpe com salvaguarda são dois passos.
 - Uso pela ficha: `MonsterStatBlock` recebe `use` e o clique abre `MonsterUseDialog`. Toda magia (menos constante e ritual) e toda habilidade com ação ou salvaguarda é clicável; sem dano legível, cai no efeito, com salvaguarda e CD editáveis.
-- Dano que o servidor aplicou enquanto o mestre editava entra por `mergeCloudDamage`: só PV de monstro mudou, então a edição local fica e recebe a diferença.
+- Dano que o servidor aplicou enquanto o mestre editava entra por `mergeCloudDamage`: só PV, condições e prazos mudaram, então a edição local fica e recebe a diferença.
 - Parcela publicada tem de fechar a conta (dados + fixo = total) e usar dado comum (`feedPart`): o servidor recusa a rolagem inteira, sem aviso.
 - O "antes" da aplicação transacional vem de `storedField`, nunca de `readLocal`: o cache do aparelho pode estar vazio e todo dano viraria conflito.
 - Jogador vê `PlayerInitiative` (só leitura, por `combatStatus`): o encontro dele vem sem números e não pode passar por `localStorage` nem por `useEncounterCloud`.

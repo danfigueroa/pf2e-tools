@@ -45,7 +45,9 @@ export interface ShotMode { shots: number; repeat: boolean; missiles?: boolean; 
  * Seleção transitória desta abertura. A indisponibilidade do encontro não impede a rolagem livre. */
 export function useCombatTargets(slug: string, mode: 'strike' | 'rays' | 'area' | 'mention' | ShotMode | null, maxTargets: number | null = null, chain = false,
     /** Ataque, dano ou teste contra a defesa de alguém: já vem com o último alvo, ou com o único inimigo de pé. */
-    hostile = false) {
+    hostile = false,
+    /** O que o app aplica sozinho sem dano: `grant` = o efeito de Haste; `save` = as condições de cada grau (Slow). */
+    applies: 'grant' | 'save' | null = null) {
     const [combats, setCombats] = useState<Combat[]>([])
     const [chosen, setChosen] = useState('')
     const [loaded, setLoaded] = useState(false)
@@ -140,7 +142,9 @@ export function useCombatTargets(slug: string, mode: 'strike' | 'rays' | 'area' 
                 : distinct ? tr('Marque um alvo por raio. Sem alvos, a rolagem é livre.', 'Pick one target per ray. With no targets, roll freely.')
                 : chain ? tr('Escolha na ordem dos saltos, cada um a até 9 m do anterior. A cadeia acaba no primeiro sucesso crítico.',
                     'Choose in jump order, each within 30 feet of the last. The chain ends at the first critical success.')
-                : mention ? (hostile ? tr('Opcional. O app diz na hora quem resistiu; o mestre aplica o efeito.', 'Optional. The app says right away who resisted; the GM applies the effect.')
+                : mention ? (applies === 'save' ? tr('Opcional. O app rola a salvaguarda e já aplica as condições do resultado.', 'Optional. The app rolls the save and applies the resulting conditions.')
+                    : hostile ? tr('Opcional. O app diz na hora quem resistiu; o mestre aplica o efeito.', 'Optional. The app says right away who resisted; the GM applies the effect.')
+                    : applies === 'grant' ? tr('Marque quem recebe a magia: o app aplica o efeito na hora.', 'Pick who receives the spell: the app applies the effect right away.')
                     : tr('Opcional. A mesa vê o alvo; o mestre decide o efeito.', 'Optional. The table sees the target; the GM decides the effect.'))
                 : tr('Opcional. O app diz na hora se acertou e já aplica o dano.', 'Optional. The app says right away whether it hit and applies the damage.')}
             </Typography>
@@ -151,8 +155,10 @@ export function useCombatTargets(slug: string, mode: 'strike' | 'rays' | 'area' 
     </Stack>
     /** O vínculo sem dano a aplicar: quem usa junta a defesa testada (`versus`). */
     const link = current && selected.length && !excess ? { combatId: chosen, ids: selected } : undefined
+    /** O próprio personagem no encontro. */
+    const ownId = current?.targets.find(t => t.slug === slug)?.id
     const limitRays = (limit: number) => {
         if (distinct && selected.length > limit) setSelection({ combatId: chosen, ids: selected.slice(0, limit) })
     }
-    return { picker, targeting, names, link, limitRays }
+    return { picker, targeting, names, link, ownId, limitRays }
 }

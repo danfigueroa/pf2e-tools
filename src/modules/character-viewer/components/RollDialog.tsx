@@ -348,6 +348,13 @@ const RollActions = ({ mythicOption, total, mythicDelta, mythicPoints, alreadyMy
     )
 }
 
+/** As condições por grau chegam da rede: quem conjura mais rápido que ela espera um pouco, e sem elas vai só o grau. */
+const withEffects = async (roll: TableRoll, effects?: Promise<Versus['effects']> | null): Promise<TableRoll> => {
+    if (!effects || roll.versus?.against !== 'save') return roll
+    const read = await Promise.race([effects, new Promise<undefined>((done) => setTimeout(done, 4_000))])
+    return read ? { ...roll, versus: { ...roll.versus, effects: read } } : roll
+}
+
 /** Manda para a mesa e gasta o ponto no mesmo gesto. */
 function useSend(mythicPoints: MythicPointsApi, onClose: () => void, targeting?: TableRoll['targeting'],
     /** Cura por alvo: os dois ramos saem do total rolado. */
@@ -355,8 +362,8 @@ function useSend(mythicPoints: MythicPointsApi, onClose: () => void, targeting?:
     /** Alvos escolhidos: se a rolagem sair sem vínculo, a mesa ainda lê contra quem foi. */
     names: readonly string[] = [],
     /** Contra qual defesa, quando não há dano a aplicar: o servidor diz o grau. */
-    versus?: Versus) {
-    const free = (roll: TableRoll): TableRoll => versus && !roll.rays && !roll.initiative && !!roll.check === (versus.against !== 'save') ? { ...roll, versus } : names.length
+    versus?: Versus, effects?: Promise<Versus['effects']> | null) {
+    const free = (roll: TableRoll): TableRoll => versus && !roll.rays && !roll.initiative && !!roll.check === (versus.against === 'ac' || versus.against === 'dc') ? { ...roll, versus } : names.length
         ? { ...roll, note: [roll.note, `${names.length > 1 ? tr('Alvos', 'Targets') : tr('Alvo', 'Target')}: ${names.join(', ')}`].filter(Boolean).join(' · ') } : roll
     /** `types`: o tipo de cada parcela, quando só se sabe ao rolar (veneno, Spellstrike). */
     return (roll: TableRoll, mythic: boolean, types?: string[]) => {
@@ -371,7 +378,7 @@ function useSend(mythicPoints: MythicPointsApi, onClose: () => void, targeting?:
         const targeted = targeting && (roll.rays ? targeting.shots?.length === roll.rays.length
             : targeting.shots ? roll.damage && !roll.check && !roll.damage.basic && roll.damage.parts.length === targeting.shots.length
                 : roll.damage && (roll.check || roll.damage.basic))
-        void postRoll(targeted ? { ...roll, targeting: { ...targeting, ...(types ? { types } : {}) } } : free(roll))
+        void (async () => postRoll(targeted ? { ...roll, targeting: { ...targeting, ...(types ? { types } : {}) } } : await withEffects(free(roll), effects)))()
         onClose()
     }
 }
@@ -1516,14 +1523,30 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
     const heals = baseComponents.some((c) => c.kind !== 'damage')
     // Salvaguarda não básica (Fear): sem dano a repartir, mas o app rola por quem se defende.
     const saveKey = anySave(spell?.defense ?? undefined)
+    const effect = spell ? spellEffectOf(request.name, castRank) : null
+    const item = request.cast?.kind === 'item' ? request.cast : null
+    // "Você ganha…" no item: só quem o usa recebe, e PV temporários (False Vitality) nunca vão a outro.
+    const grant = effect && effect.kind !== 'temp' && !item?.self ? effect : null
     const targets = useCombatTargets(who.slug, healing ? 'area' : heals ? 'mention' : missiles || bolt ? shotMode : hasAttack ? (maxRays === 1 ? 'strike' : 'rays') : basic ? 'area' : spell ? 'mention' : null,
         hasAttack && maxRays > 1 ? maxRays : healOne ? healTargets(request.name, nActions) : pureHeal ? request.name.toLowerCase() === 'rebuke death' ? nActions : null
-            : targetRule?.family === 'list' || targetRule?.family === 'perTarget' ? targetRule.max : targetRule?.family === 'nonBasic' ? targetRule.max : null, targetRule?.family === 'chain',
-        !healing && !heals && (hasAttack || basic || !!missiles || bolt || !!saveKey))
+            : grant ? grant.max : targetRule?.family === 'list' || targetRule?.family === 'perTarget' ? targetRule.max : targetRule?.family === 'nonBasic' ? targetRule.max : null, targetRule?.family === 'chain',
+        !healing && !heals && (hasAttack || basic || !!missiles || bolt || !!saveKey), grant ? 'grant' : saveKey && request.dc ? 'save' : null)
     // Com um alvo, a mesma rolagem de ataque de magia simples (sem shots).
     // Escolher menos alvos não muda a potência nem o custo da versão conjurada.
     const rayCount = maxRays > 1 && targets.targeting ? targets.targeting.ids.length : Math.min(rayChoice ?? maxRays, maxRays)
-    const versus: Versus | undefined = !targets.link || healing || heals || basic ? undefined
+    // As condições de cada grau (Slow, Fear) saem do texto em inglês; o servidor rola a salvaguarda e as aplica.
+    const readsEffects = !!spell && !!saveKey && !!request.dc && !basic && !healing && !heals && !hasAttack
+    const saveEffects = useMemo(() => readsEffects ? Promise.all([import('../../../services/descriptions'), import('../../initiative-tracker/playerCast')])
+        .then(async ([{ fetchSpellEnglish }, { playerSpellEffects }]) => {
+            const english = await fetchSpellEnglish(request.name)
+            return english ? playerSpellEffects(request.name, castRank ?? english.level ?? 1, english, nActions) : undefined
+        }).catch(() => undefined) : null, [readsEffects, request.name, castRank, nActions])
+    // Quem conjura em si aplica na própria ficha; os outros alvos, o servidor.
+    const picksSelf = !!grant && !!targets.link && !!targets.ownId && targets.link.ids.includes(targets.ownId)
+    const others = grant && targets.link ? targets.link.ids.filter((id) => id !== targets.ownId) : []
+    const versus: Versus | undefined = grant ? targets.link && others.length ? { ...targets.link, ids: others, against: 'grant',
+        grant: { spell: request.name, rank: castRank ?? spell?.level ?? 1, label: grant.summary } } : undefined
+        : !targets.link || healing || heals || basic ? undefined
         : hasAttack ? { ...targets.link, against: 'ac' }
             : saveKey && request.dc ? { ...targets.link, against: 'save', defense: saveKey, dc: request.dc,
                 ...(traits.includes('incapacitation') && castRank != null ? { incap: 2 * castRank } : {}) } : undefined
@@ -1534,9 +1557,8 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
     // à mão depois da rolagem não paga de novo — `pairCast` casa as duas (ver `spellCast.ts`).
     const spellCast = useSpellCast(build, mods, mythicPoints, slots)
     const uses = useUses(usesKeyFor(build))
-    const effect = spell ? spellEffectOf(request.name, castRank) : null
-    const item = request.cast?.kind === 'item' ? request.cast : null
-    const [onSelf, setOnSelf] = useState(!!item)
+    const [selfOn, setOnSelf] = useState(!!item)
+    const onSelf = grant && targets.link ? picksSelf : selfOn
     // Magia estudiosa: a Arcane Cascade pode vir logo depois, como ação livre (em vez da ação de sempre).
     const magus = useMagus(magusKeyFor(build), build)
     const studious = !!spell && magus.canCascade && !magus.stored.cascade && isStudiousSpell(build, request.name)
@@ -1625,7 +1647,7 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
         dc: basic ? request.dc : undefined,
         damageType: extraTarget?.kind === 'damage' && extraTarget.types.length === 1 ? extraTarget.types[0] : undefined,
         types: partTypes(rollComponents, extraTarget?.types.length === 1 ? extraTarget.types[0] : undefined),
-    }, undefined, targets.names, versus)
+    }, undefined, targets.names, versus, saveEffects)
 
     const send = healing ? sendHeal : sendDamage
 
@@ -1791,14 +1813,14 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
                         <Alert severity="info" sx={{ py: 0 }}>
                             {tr('O dano desta magia ainda não está no formato que dá para rolar. Feche e abra a magia de novo.', 'This spell\'s damage isn\'t in a rollable format yet. Close the spell and open it again.')}</Alert>
                     )}
-                    {spell && components.length === 0 && (scaled || !spell.damage) && !attackParts && !(effect && onSelf) && (
+                    {spell && components.length === 0 && (scaled || !spell.damage) && !attackParts && !(effect && onSelf) && !versus && (
                         <Alert severity="info" sx={{ py: 0 }}>{tr('Esta magia não tem ataque nem dano para rolar: "Conjurar" só registra o gasto.', 'This spell has no attack or damage to roll: "Cast" only records the spending.')}</Alert>
                     )}
                     {item && <Typography variant="body2" color="text.secondary">
                         {tr('Magia de item mágico: ', 'Magic item spell: ')}<strong>{item.item}</strong>
                         {!request.dc && defenseText ? tr('. O item não diz a CD e o personagem não conjura: combine a CD com o mestre.', '. The item gives no DC and the character doesn’t cast spells: agree on the DC with the GM.') : ''}
                     </Typography>}
-                    {effect && <FormControlLabel
+                    {effect && !(grant && targets.link) && <FormControlLabel
                         control={<Switch checked={onSelf} onChange={(e) => setOnSelf(e.target.checked)} />}
                         label={<>{tr('Aplicar em mim', 'Apply to me')}<Typography component="span" variant="body2" color="text.secondary" sx={{ display: 'block' }}>{effect.summary}</Typography></>} />}
                     {spell && resourceLacking && (
@@ -1859,9 +1881,9 @@ const SpellBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<Ex
                     }
                     if (castOnly) {
                         // Sem dado a rolar, a mesa ainda vê a conjuração: contra quem, qual defesa e a CD.
-                        void postRoll({ ...powerUseRoll(who, request.name,
+                        void withEffects({ ...powerUseRoll(who, request.name,
                             targets.names.length ? `→ ${targets.names.join(', ')}`.slice(0, 120) : tr('conjurou', 'cast'),
-                            [sub, defenseText && !basic ? `${defenseText}${request.dc ? tr(` · CD ${request.dc}`, ` · DC ${request.dc}`) : ''}` : null].filter(Boolean).join(' · ') || undefined), ...(versus?.against === 'save' ? { versus } : {}) })
+                            [sub, defenseText && !basic ? `${defenseText}${request.dc ? tr(` · CD ${request.dc}`, ` · DC ${request.dc}`) : ''}` : null].filter(Boolean).join(' · ') || undefined), ...(versus?.against === 'save' || versus?.against === 'grant' ? { versus } : {}) }, saveEffects).then(postRoll)
                         onClose()
                         return
                     }

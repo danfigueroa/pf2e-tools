@@ -902,6 +902,57 @@ console.log('Revisão por raio e tipos por parcela OK')
     assert.deepEqual([3, 5, 6, 8, 9].map(r => spellEffectOf('Heroism', r).bonus), [1, 1, 2, 2, 3])
     assert.deepEqual([spellEffectOf('False Vitality', 4).amount, spellEffectOf('Fireball', 3)], [16, null])
 
+    // Slow e Haste de jogador (AON): a condição do grau vai para o alvo, com prazo no turno de quem conjurou.
+    const { playerSpellEffects } = await import('../src/modules/initiative-tracker/playerCast.ts')
+    const { monsterSpellEffect } = await import('../src/modules/initiative-tracker/monsterCast.ts')
+    const { mergeCloudDamage: mergeSpell } = await import('../src/modules/initiative-tracker/useEncounterCloud.ts')
+    const slowText = { name: 'Slow', level: 3, traits: ['Concentrate', 'Manipulate'], defense: 'Fortitude', duration: 'varies',
+        description: 'You dilate the flow of time around the target, slowing its actions. Critical Success The target is unaffected. Success The target is slowed 1 for 1 round. Failure The target is slowed 1 for 1 minute. Critical Failure The target is slowed 2 for 1 minute.',
+        damage: '', damageType: '', heightened: {}, heightenedEntries: [{ level: '6th', text: 'You can target up to 10 creatures.' }] }
+    const slows = playerSpellEffects('Slow', 3, slowText, 2)
+    assert.deepEqual(['critSuccess', 'success', 'fail', 'critFail'].map(d => slows[d]?.map(e => [e.id, e.value, e.lasts?.turns, e.lasts?.of])),
+        [undefined, [['slowed', 1, 1, 'source']], [['slowed', 1, 10, 'source']], [['slowed', 2, 10, 'source']]])
+    const eldarion = { ...ana, id: 'eld', slug: 'teste-eldarion', name: 'Eldarion' }
+    const table = { ...fight, activeId: 'eld', combatants: [eldarion, { ...ana, saves: { fortitude: 5, reflex: 5, will: 5 } }, ghoul] }
+    const slow = (extra) => ({ ...base, id: 'r7', title: 'Slow', use: { text: 'x' }, versus: { combatId: first.combatId, ids: ['ghoul', 'ana'], against: 'save', defense: 'fortitude', dc: 25, effects: slows, ...extra } })
+    const castAt = (roll, state = table, slices = {}, d = 10) => S.resolveRoll({ roll: sanitizeRoll(roll), encounter: state, slices, die: () => d })
+    const slowed = castAt(slow({ ids: ['ghoul'] }))
+    assert.deepEqual([slowed.verdict.auto, slowed.verdict.lines[0].degree, slowed.verdict.lines[0].effects.length, slowed.impacts.length], [true, 'fail', 1, 1])
+    const [onGhoul] = slowed.impacts[0].changes
+    assert.deepEqual([onGhoul.kind, onGhoul.id, onGhoul.after.conditions, onGhoul.after.timers.slowed.by, onGhoul.after.timers.slowed.left], ['npc', 'ghoul', { slowed: 1 }, 'eld', 10])
+    assert.deepEqual(castAt(slow({ ids: ['ghoul'] }), table, {}, 1).impacts[0].changes[0].after.conditions, { slowed: 2 })
+    assert.deepEqual(castAt(slow({ ids: ['ghoul'], dc: 20 })).impacts[0].changes[0].after.timers.slowed.left, 1)
+    assert.deepEqual(castAt(slow({ ids: ['ghoul'], dc: 10 })).impacts[0].changes, [], 'sucesso crítico: nada')
+    // Em personagem a condição vai para a ficha e o prazo, para o encontro; o que ele já tinha fica.
+    const pcSlow = castAt(slow({ ids: ['ana'], dc: 60 }), table, { 'teste-ana': { conditions: { frightened: 1 } } }, 10).impacts[0].changes
+    assert.deepEqual(pcSlow.map(c => [c.kind, c.slug ?? c.id, c.field ?? Object.keys(c.after)]), [['npc', 'ana', ['timers']], ['pc', 'teste-ana', 'conditions']])
+    assert.deepEqual([pcSlow[1].before, pcSlow[1].after], [{ frightened: 1 }, { frightened: 1, slowed: 2 }])
+    const never = castAt(slow({ ids: ['ana'], dc: 60 })).impacts[0].changes.find(c => c.kind === 'pc')
+    assert.deepEqual([never.before, never.restore], [null, {}])
+    assert.deepEqual(castAt(slow(), { ...table, manual: true }).impacts, [], 'desligado: só o grau')
+    assert.deepEqual(castAt(slow({ ids: ['ghoul'], effects: { fail: [{ id: 'dead', value: 1, label: 'x' }] } })).impacts[0].changes, [], 'condição desconhecida não entra')
+    const haste = (spell, rank, ids) => ({ ...base, id: 'r8', title: spell, use: { text: 'x' }, versus: { combatId: first.combatId, ids, against: 'grant', grant: { spell, rank, label: 'Acelerado' } } })
+    const hasted = castAt(haste('Haste', 3, ['ana']))
+    assert.deepEqual([hasted.verdict.kind, hasted.verdict.auto, hasted.impacts[0].changes.find(c => c.kind === 'pc').after, hasted.impacts[0].changes[0].after.timers.quickened.left], ['effect', true, { quickened: 1 }, 10])
+    assert.equal(V.verdictText(hasted.verdict, hasted.verdict.lines[0], haste('Haste', 3, ['ana'])), 'Haste de Eldarion em Ana')
+    assert.equal(castAt(haste('Haste', 3, ['ana', 'ghoul'])).impacts.length, 0, '3º rank: um alvo')
+    assert.equal(castAt(haste('Haste', 7, ['ana', 'ghoul'])).impacts.length, 1)
+    assert.equal(castAt(haste('Fireball', 3, ['ana'])).impacts.length, 0)
+    assert.deepEqual(castAt(haste('Heroism', 6, ['ana']), table, { 'teste-ana': { uses: { x: 1 } } }).impacts[0].changes[0].after, { x: 1, 'on:heroism': 2 })
+    for (const raw of [slow(), slow({ effects: { fail: [{ id: 'SLOW', value: 1, label: 'x' }, { id: 'slowed', value: 99, label: 'x' }, { id: 'slowed', value: 1, label: 'x', lasts: { turns: 1.5, of: 'source', at: 'start' } }] } }),
+        slow({ effects: 'x' }), haste('Haste', 3, ['ana']), haste('', 3, ['ana']), haste('Haste', 11, ['ana']), haste('Haste', '3', ['ana'])]) assert.deepEqual(sanitizeRoll(raw)?.versus, sanitizeTableRoll(raw)?.versus)
+    assert.deepEqual(sanitizeRoll(slow()).versus.effects, slows)
+    // Monstro: Slow em jogador sai do mesmo texto; Haste num aliado não rola nada.
+    const lich = (name, english) => monsterSpellEffect({ name, rank: 3, dc: 25, attack: null }, english, english.description, 2, english.heightenedEntries)
+    assert.deepEqual([lich('Slow', slowText).save, lich('Slow', slowText).outcomes.critFail.conditions[0].value], [{ key: 'fortitude', dc: 25 }, 2])
+    const gives = lich('Haste', { name: 'Haste', traits: [], defense: '', description: 'It gains the quickened condition.', heightenedEntries: [] })
+    assert.deepEqual([gives.sure, gives.save, gives.outcomes.success.conditions[0].id, gives.maxTargets], [true, undefined, 'quickened', 1])
+    // A condição que o servidor pôs entra sem desfazer o que o mestre editava.
+    const edited = { ...table, combatants: table.combatants.map(c => c.id === 'ghoul' ? { ...c, name: 'Selma', conditions: { prone: 1 } } : c) }
+    const cloudy = { ...table, combatants: table.combatants.map(c => c.id === 'ghoul' ? { ...c, conditions: { slowed: 1 }, timers: onGhoul.after.timers } : c) }
+    const both3 = mergeSpell(table, edited, cloudy)?.combatants.find(c => c.id === 'ghoul')
+    assert.deepEqual([both3?.name, both3?.conditions, both3?.timers?.slowed.left], ['Selma', { prone: 1, slowed: 1 }, 10])
+
     // Magias que o item conjura, lidas do texto da AON (`item-casts.js`).
     const { parseItemCasts } = await import('../api/_lib/item-casts.js')
     const page = `<title level="1" right="Item 10+">[Hero's Plate](/Equipment.aspx?ID=3720)</title>\n---\nYou gain resistance 5.\n\n**Activate—Personal Legend** <actions string="Single Action" /> ([concentrate](/Traits.aspx?ID=561)) **Frequency** once per day; **Effect** The scenes shift. You cast [_heroism_](/Spells.aspx?ID=1555) on yourself.\n\n<title level="2" right="Item 10">Hero’s Plate</title>\n**Price** 1,000 gp\n<title level="2" right="Item 18">Greater Hero’s Plate</title>\n---\nThe resistance increases to 10, and _heroism_ is heightened to 6th-rank.`

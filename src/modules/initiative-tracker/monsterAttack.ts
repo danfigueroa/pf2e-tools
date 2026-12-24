@@ -40,6 +40,8 @@ export interface MonsterEffect {
     check?: MonsterCheck & { defense: Defense; /** O que o grau faz em quem rolou. */ self?: Partial<Record<Degree, Outcome>> }
     /** Sem rolagem: já é sucesso (Drink Blood em vítima indefesa ou voluntária). */
     sure?: true
+    /** Magia benéfica (Haste): quantos alvos ela alcança. */
+    maxTargets?: number
     /** Drink Blood: o Drenado que a vítima ganha e os PV de quem bebeu. Depende do alvo (`feedOn`). */
     feed?: Feed
     /** O texto público de cada grau de uma MAGIA ou ação de perícia, para quem foi pego saber o que acontece. */
@@ -62,7 +64,7 @@ export interface StrikeFollow { targets: string[]; effect: MonsterEffect; onHit:
 
 export interface MonsterActions {
     /** `foe`: do lado oposto ao deste monstro. */
-    targets: { id: string; name: string; token?: string; fit?: import('../battle-map/tokenFit').TokenFit; foe: boolean;
+    targets: { id: string; name: string; token?: string; fit?: import('../battle-map/tokenFit').TokenFit; foe: boolean; /** O próprio monstro: só para magia benéfica. */ self?: true;
         /** Contido, paralisado ou inconsciente: Drink Blood nem rola. */ helpless?: boolean }[]
     attack: (target: string, strike: ScaledStrike, map: number, cover: Cover, extra?: StrikeExtra, follow?: StrikeFollow[], guide?: GuideMode) => void
     cast: (targets: string[], cast: MonsterCast, guide?: GuideMode) => void
@@ -272,6 +274,7 @@ export function monsterEffectRoll(by: string, effect: MonsterEffect, lines: read
         ...(skill ? { sub: [skill.stat, defenseName(skill.defense), skill.sub].filter(Boolean).join(' · ').slice(0, 120) } : {}),
         ...(check ? { check, verdict: skill ? verdictOf('check', lines, skill.defense) : verdictOf('attack', lines) } : {}),
         ...(save && lines.length ? { verdict: verdictOf('save', lines, save.key, save.dc) } : {}),
+        ...(effect.sure && !effect.feed && lines.length ? { verdict: verdictOf('effect', lines.map(({ name, effects }) => ({ name, effects }))) } : {}),
         ...(damage ? { damage: { total: damage.total, parts: damage.parts.map(feedPart) } } : {}),
     }
 }

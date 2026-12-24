@@ -64,23 +64,36 @@ function mergeById(base: PersistentDamage[] = [], local: PersistentDamage[] = []
     })
 }
 
+/** Só as chaves que a nuvem mudou desde a base entram; o resto é daqui. */
+function mergeKeys<T>(base: Record<string, T> | undefined, mine: Record<string, T> | undefined, cloud: Record<string, T> | undefined): Record<string, T> | undefined {
+    const changed = [...new Set([...Object.keys(base ?? {}), ...Object.keys(cloud ?? {})])].filter(k => canonical(base?.[k] ?? null) !== canonical(cloud?.[k] ?? null))
+    if (!changed.length) return mine
+    const out = { ...mine }
+    for (const k of changed) if (cloud?.[k] === undefined) delete out[k]; else out[k] = cloud[k]
+    return Object.keys(out).length ? out : undefined
+}
+
 /**
  * O dano que o servidor aplicou sozinho enquanto este aparelho tinha uma edição por subir. Se a nuvem só mudou os PV de
- * monstros (e o persistente do crítico) desde a base, junta: a edição daqui fica e cada monstro recebe a diferença. `null` = mudou outra coisa.
+ * monstros (e o persistente, as condições e os prazos) desde a base, junta: a edição daqui fica e cada monstro recebe a diferença. `null` = mudou outra coisa.
  */
 export function mergeCloudDamage(base: EncounterState, local: EncounterState, cloud: EncounterState): EncounterState | null {
-    const bare = (s: EncounterState) => canonical({ ...s, combatants: s.combatants.map(c => c.kind === 'npc' ? { ...c, current: 0, temp: 0, persistent: [] } : c) })
+    const bare = (s: EncounterState) => canonical({ ...s, combatants: s.combatants.map(c => c.kind === 'npc' ? { ...c, current: 0, temp: 0, persistent: [], conditions: {}, durations: {}, timers: undefined } : { ...c, durations: {}, timers: undefined }) })
     if (bare(base) !== bare(cloud)) return null
     const old = new Map(base.combatants.map(c => [c.id, c]))
     const now = new Map(cloud.combatants.map(c => [c.id, c]))
     return { ...local, combatants: local.combatants.map(c => {
         const from = old.get(c.id)
         const to = now.get(c.id)
-        if (c.kind !== 'npc' || from?.kind !== 'npc' || to?.kind !== 'npc') return c
+        if (!from || !to) return c
+        const times = { durations: mergeKeys(from.durations, c.durations, to.durations) ?? {}, timers: mergeKeys(from.timers, c.timers, to.timers) }
+        if (c.kind !== 'npc' || from.kind !== 'npc' || to.kind !== 'npc') return times.durations === c.durations && times.timers === c.timers ? c : { ...c, ...times }
+        const conditions = mergeKeys(from.conditions, c.conditions, to.conditions) ?? {}
         const current = Math.max(0, Math.min(c.maxHp, c.current + to.current - from.current))
         const temp = Math.max(0, c.temp + to.temp - from.temp)
         const persistent = canonical(from.persistent ?? []) === canonical(to.persistent ?? []) ? c.persistent : mergeById(from.persistent, c.persistent, to.persistent)
-        return current === c.current && temp === c.temp && persistent === c.persistent ? c : { ...c, current, temp, persistent }
+        return current === c.current && temp === c.temp && persistent === c.persistent && conditions === c.conditions && times.durations === c.durations && times.timers === c.timers
+            ? c : { ...c, current, temp, persistent, conditions, ...times }
     }) }
 }
 

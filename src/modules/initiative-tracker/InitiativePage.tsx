@@ -918,7 +918,7 @@ const GmInitiative = () => {
     useEffect(() => onRollArrival((roll) => {
         // O servidor já resolveu e aplicou: aqui só se avisa, com o desfazer.
         if (roll.verdict?.auto) {
-            if (autoCtx.current.isGm && roll.targeting && roll.targeting.combatId === autoCtx.current.state.combatId) resolvedRef.current(roll)
+            if (autoCtx.current.isGm && (roll.targeting ?? roll.versus)?.combatId === autoCtx.current.state.combatId) resolvedRef.current(roll)
             return
         }
         const save = basicSave(roll)
@@ -963,20 +963,21 @@ const GmInitiative = () => {
     /** A rolagem que o servidor aplicou: relê o que mudou e oferece voltar atrás, do último impacto ao primeiro. */
     const onServerResolved = (roll: TableRoll) => {
         const { lines, kind } = roll.verdict!
-        const slugsHit = state.combatants.flatMap(c => c.kind === 'pc' && roll.targeting!.ids.includes(c.id) ? [c.slug] : [])
+        const { ids } = (roll.targeting ?? roll.versus)!
+        const slugsHit = state.combatants.flatMap(c => c.kind === 'pc' && ids.includes(c.id) ? [c.slug] : [])
         const reread = async () => {
             await cloud.reload()
             await Promise.all(slugsHit.map(slug => refreshCharacter(slug)))
         }
-        const before = new Map(roll.targeting!.ids.map(id => [id, viewsById.get(id)?.current ?? 0]))
+        const before = new Map(ids.map(id => [id, viewsById.get(id)?.current ?? 0]))
         void reread().then(() => setTimeout(() => {
             for (const [id, hp] of before) if (hp > 0 && autoCtx.current.viewsById.get(id)?.current === 0) collectDowned(id)
         }, 0))
-        const hurt = lines.some(l => l.damage || l.healed)
+        const hurt = lines.some(l => l.damage || l.healed || l.effects?.length)
         setToast({
-            text: `${roll.by} · ${roll.title}: ${lines.map(l => `${l.name}${l.degree ? ` (${(kind === 'attack' ? ATTACK_DEGREE : OUTCOME_LABELS)[l.degree].toLowerCase()})` : ''}${l.damage ? ` −${l.damage}` : l.healed ? ` +${l.healed}` : ''}`).join(', ')}.`,
+            text: `${roll.by} · ${roll.title}: ${lines.map(l => `${l.name}${l.degree ? ` (${(kind === 'attack' ? ATTACK_DEGREE : OUTCOME_LABELS)[l.degree].toLowerCase()})` : ''}${l.damage ? ` −${l.damage}` : l.healed ? ` +${l.healed}` : ''}${roll.versus && l.effects ? ` · ${l.effects.join(', ')}` : ''}`).join(', ')}.`,
             ...(hurt ? { label: tr('Desfazer', 'Undo'), action: () => void (async () => {
-                for (const key of expandRays(roll).map(r => r.id).reverse()) {
+                for (const key of roll.targeting ? expandRays(roll).map(r => r.id).reverse() : [roll.id]) {
                     const result = await undoCombatChanges(key)
                     if (!result || result.status === 'conflict') {
                         setToast({ text: tr('Os alvos mudaram depois do dano: confira os PV à mão.', 'The targets changed after the damage: check HP by hand.') })
@@ -1180,11 +1181,11 @@ const GmInitiative = () => {
                             monsterActions={isGm && view.combatant.kind === 'npc' ? {
                                 started: !!state.combatId && !!state.activeId,
                                 check: (check, mode) => rollCheck(view, check, guide, mode),
-                                targets: views.filter(v => v.combatant.id !== view.combatant.id && !v.combatant.defeated && (v.current > 0 || v.combatant.kind === 'pc'))
+                                targets: views.filter(v => !v.combatant.defeated && (v.current > 0 || v.combatant.kind === 'pc'))
                                     .map((target) => {
                                         const { combatant: c, conditions } = target
                                         return {
-                                            id: c.id, name: c.name, foe: onPartySide(c) !== onPartySide(view.combatant), ...portraitOf(target),
+                                            id: c.id, name: c.name, foe: onPartySide(c) !== onPartySide(view.combatant), ...(c.id === view.combatant.id ? { self: true as const } : {}), ...portraitOf(target),
                                             helpless: ['restrained', 'paralyzed', 'unconscious'].some(id => (conditions[id] ?? 0) > 0),
                                         }
                                     }),

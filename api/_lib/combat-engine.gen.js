@@ -1762,55 +1762,8 @@ function autoResolveHeal(roll, views, combatId, answers) {
   return { ok: true, entries, lines };
 }
 
-// src/modules/initiative-tracker/damagePlan.ts
+// src/modules/initiative-tracker/conditionPlan.ts
 init_define_import_meta_env();
-
-// src/modules/character-viewer/actions.ts
-init_define_import_meta_env();
-var BASE_ACTIONS = 3;
-var NO_ACTIONS = { used: 0, quickUsed: false, reacted: false, shieldReacted: false, turn: 0 };
-var finite = (n) => typeof n === "number" && Number.isFinite(n);
-function sanitizeActions(raw) {
-  if (!raw || typeof raw !== "object") return NO_ACTIONS;
-  const r = raw;
-  return {
-    used: finite(r.used) ? Math.min(9, Math.max(0, Math.floor(r.used))) : 0,
-    quickUsed: !!r.quickUsed,
-    reacted: !!r.reacted,
-    shieldReacted: !!r.shieldReacted,
-    turn: finite(r.turn) && r.turn > 0 ? r.turn : 0
-  };
-}
-function actionBudget(mods) {
-  const value = (id) => mods.active.find((c) => c.id === id)?.value ?? 0;
-  const slowed = value("slowed");
-  const stunned = value("stunned");
-  const lost = Math.max(slowed, stunned);
-  return {
-    base: Math.max(0, BASE_ACTIONS - lost),
-    lost,
-    slowed,
-    stunned,
-    quick: mods.active.some((c) => c.id === "quickened")
-  };
-}
-var usesQuick = (stored, budget, cost, kind) => kind === "move-attack" && cost === 1 && budget.quick && !stored.quickUsed;
-function applySpend(stored, budget, cost, kind) {
-  if (cost <= 0) return stored;
-  if (usesQuick(stored, budget, cost, kind)) return { ...stored, quickUsed: true };
-  return { ...stored, used: Math.min(9, stored.used + cost) };
-}
-function blockReactionSource(stored, hasQuickShieldBlock2) {
-  if (hasQuickShieldBlock2 && !stored.shieldReacted) return "shield";
-  if (!stored.reacted) return "normal";
-  return "none";
-}
-function spendBlockReaction(stored, hasQuickShieldBlock2) {
-  const source = blockReactionSource(stored, hasQuickShieldBlock2);
-  if (source === "shield") return { stored: { ...stored, shieldReacted: true }, source };
-  if (source === "normal") return { stored: { ...stored, reacted: true }, source };
-  return { stored, source };
-}
 
 // src/modules/character-viewer/components/useConditions.ts
 init_define_import_meta_env();
@@ -1940,7 +1893,6 @@ var authClientPromise = null;
 var readyPromise = null;
 var userId = null;
 var accessToken = null;
-var currentUserId = () => userId;
 function getAuthClient() {
   if (!isSupabaseConfigured) return Promise.resolve(null);
   if (!authClientPromise) {
@@ -2090,10 +2042,9 @@ function noteSeen(id, updatedAt) {
   if (typeof updatedAt === "number" && updatedAt > (lastSeen.get(id) ?? 0)) lastSeen.set(id, updatedAt);
 }
 function applyRemote(msg) {
-  const { slug, field, data, updatedAt, by } = msg;
+  const { slug, field, data, updatedAt } = msg;
   if (typeof slug !== "string" || typeof field !== "string" || typeof updatedAt !== "number") return;
   if (data === void 0 || data === null) return;
-  if (typeof by === "string" && by === currentUserId()) return;
   const id = `${slug}/${field}`;
   if (pending.has(id)) return;
   if (updatedAt <= (lastSeen.get(id) ?? 0)) return;
@@ -2164,8 +2115,248 @@ function sanitizeConditions(raw) {
   return state;
 }
 
-// src/modules/initiative-tracker/damagePlan.ts
+// src/modules/character-viewer/spellEffects.ts
+init_define_import_meta_env();
+var HEROISM_KEY = "on:heroism";
+function spellEffectOf(name, rank) {
+  const at = (base) => Math.max(base, rank ?? base);
+  switch (name.trim().toLowerCase()) {
+    case "heroism": {
+      const bonus = at(3) >= 9 ? 3 : at(3) >= 6 ? 2 : 1;
+      return { kind: "heroism", bonus, max: 1, summary: tr(`+${bonus} em ataques, Percep\xE7\xE3o, salvaguardas e per\xEDcias por 10 minutos`, `+${bonus} to attacks, Perception, saves and skills for 10 minutes`) };
+    }
+    case "invisibility":
+      return { kind: "condition", id: "invisible", max: 1, ...at(2) >= 4 ? { turns: 10 } : {}, summary: at(2) >= 4 ? tr("Invis\xEDvel por 1 minuto, mesmo depois de agir", "Invisible for 1 minute, even after hostile actions") : tr("Invis\xEDvel por 10 minutos ou at\xE9 uma a\xE7\xE3o hostil", "Invisible for 10 minutes or until a hostile action") };
+    case "blur":
+      return { kind: "condition", id: "concealed", max: 1, turns: 10, summary: tr("Ocultado por 1 minuto", "Concealed for 1 minute") };
+    case "haste":
+      return { kind: "condition", id: "quickened", max: at(3) >= 7 ? 6 : 1, turns: 10, summary: tr("Acelerado por 1 minuto (Golpe ou Andar)", "Quickened for 1 minute (Strike or Stride)") };
+    case "false vitality":
+    case "false life": {
+      const amount = 10 + 3 * (at(2) - 2);
+      return { kind: "temp", amount, summary: tr(`${amount} PV tempor\xE1rios por 8 horas`, `${amount} temporary HP for 8 hours`) };
+    }
+    default:
+      return null;
+  }
+}
+var heroismOf = (uses) => {
+  const n = Math.floor(Number(uses?.[HEROISM_KEY]) || 0);
+  return n >= 1 && n <= 3 ? n : 0;
+};
+var HEROISM_TARGETS = [
+  "attackStr",
+  "attackDex",
+  "attackSpell",
+  "perception",
+  "fortitude",
+  "reflex",
+  "will",
+  "skillStr",
+  "skillDex",
+  "skillCon",
+  "skillInt",
+  "skillWis",
+  "skillCha"
+];
+function withHeroism(mods, bonus) {
+  if (!bonus) return mods;
+  const total = { ...mods.total };
+  const parts = { ...mods.parts };
+  const mine = { from: "Heroism", type: "status", value: bonus };
+  for (const t of HEROISM_TARGETS) {
+    total[t] += bonus;
+    parts[t] = [...parts[t], mine];
+  }
+  return { ...mods, total, parts };
+}
+
+// src/modules/initiative-tracker/monsterEffects.ts
+init_define_import_meta_env();
+
+// src/modules/initiative-tracker/monsterOutcomes.ts
+init_define_import_meta_env();
+var TYPES = [...DAMAGE_TYPES.filter((t) => t !== "untyped" && t !== "precision"), "positive", "negative", "good", "evil", "lawful", "chaotic"].join("|");
+var AMOUNT2 = String.raw`\d+\s*d\s*\d+(?:\s*[+-]\s*\d+)?|\d+`;
+var PERSISTENT = new RegExp(String.raw`(?<![+\d-])(${AMOUNT2})\s+persistent\s+(${TYPES})(?:\s+damage)?`, "gi");
+var PIECE = new RegExp(String.raw`(?<![+\d-])(${AMOUNT2})\s+(${TYPES})\b(?!\s+(?:or|resistance|weakness))(?:\s+damage)?`, "gi");
+var ANY_DAMAGE = new RegExp(String.raw`(?<![+\d-])(?:${AMOUNT2})\s+(?:(?:extra|additional|${TYPES})\s+)*(?:(?:${TYPES})\b|damage\b)`, "gi");
+var IMPOSED = {
+  blinded: "blinded",
+  clumsy: "clumsy",
+  confused: "confused",
+  controlled: "controlled",
+  dazzled: "dazzled",
+  deafened: "deafened",
+  doomed: "doomed",
+  drained: "drained",
+  enfeebled: "enfeebled",
+  fascinated: "fascinated",
+  fatigued: "fatigued",
+  fleeing: "fleeing",
+  "flat-footed": "off-guard",
+  frightened: "frightened",
+  grabbed: "grabbed",
+  immobilized: "immobilized",
+  "off-guard": "off-guard",
+  paralyzed: "paralyzed",
+  petrified: "petrified",
+  prone: "prone",
+  restrained: "restrained",
+  sickened: "sickened",
+  slowed: "slowed",
+  stunned: "stunned",
+  stupefied: "stupefied",
+  unconscious: "unconscious"
+};
+var isImposed = (id) => Object.values(IMPOSED).includes(id);
+var MENTION = new RegExp(String.raw`\b(${Object.keys(IMPOSED).join("|")})\b(?:\s+(\d+)\b(?!\s*(?:feet|rounds?|minutes?)))?`, "gi");
+var WORDS = ["one", "two", "three", "four", "five", "six"];
+var SPAN = String.raw`(\d+d\d+|\d+|${WORDS.join("|")})\s+(round|minute|hour|day|week|month|year)s?`;
+var LASTS = new RegExp(String.raw`\b(?:for|lasts?|(?:is|to))\s+(?:up to\s+)?${SPAN}|\buntil\s+the\s+(end|start|beginning)\s+of\s+(its|their|his|her|your|that creature(?:'|’)s|[^.,;]{1,60}?(?:'|’)s?)\s+next\s+turn|\buntil\s+(its|their|his|her|your)\s+next\s+turn\s+begins`, "i");
+var LEAD = new RegExp([
+  String.raw`\bon a (critical failure|failure|failed save|success(?:ful save)?|critical success)\b(?! or)`,
+  String.raw`\b(?:if|when) (?:it|they|he|she|(?:the|a|that) (?:creature|target|victim|save)) (critically fails?|fails?|succeeds?)\b(?! (?:the |this |that )?second\b)(?: (?:at )?(?:its|the|this|their|his|her) (?:save|saving throw))?`,
+  String.raw`\b(?:a|an|any|each|the)? ?(?:creatures?|targets?|enem(?:y|ies))(?: in the area)? (?:that|who) (critically fails?|fails?|succeeds?)\b(?: (?:at )?(?:its|the|this|their) (?:save|saving throw))?`,
+  String.raw`(?:succeeds?|attempts?|makes?) (?:at |on )?(?:an? )?(?:DC \d+ )?(?:basic )?(?:Reflex|Fortitude|Will)(?: save| saving throw)?(?: \([^)]*\))?,? or (?=(?:be|become|fall|take|suffer)\b)`
+].join("|"), "gi");
+var TOUCHES = new RegExp(String.raw`\b(?:damage|effects? lasts?|${Object.keys(IMPOSED).join("|")})\b`, "i");
+var MENTION_ANY = new RegExp(MENTION.source, "i");
+
+// src/modules/initiative-tracker/timers.ts
+init_define_import_meta_env();
+function timerFor(lasts, source, target, activeId) {
+  const by = lasts.of === "source" ? source : target;
+  return { by, at: lasts.at, left: Number(lasts.turns) + (lasts.at === "end" && by === activeId ? 1 : 0) };
+}
+function sanitizeTimers(raw) {
+  if (!raw || typeof raw !== "object") return void 0;
+  const entries = Object.entries(raw).filter(([, t]) => t && typeof t.by === "string" && (t.at === "start" || t.at === "end") && Number.isInteger(t.left) && t.left > 0).map(([id, t]) => [id, { by: t.by, at: t.at, left: t.left }]);
+  return entries.length ? Object.fromEntries(entries) : void 0;
+}
+
+// src/modules/initiative-tracker/monsterEffects.ts
+var ALSO = { "off-guard": ["flat-footed"], frightened: ["fear", "fear effects"], unconscious: ["sleep"] };
+var resists = (view, id) => {
+  const immune = [...view.combatant.immunities, ...view.defense.immunities].map((i) => i.trim().toLowerCase());
+  return [id, ...ALSO[id] ?? []].some((name) => immune.includes(name));
+};
+function planConditions(view, stored, outcome, source, activeId) {
+  const { combatant } = view;
+  if (!outcome || combatant.kind === "npc" && view.current <= 0) return [];
+  return outcome.conditions.flatMap((c) => {
+    const now = stored[c.id] ?? 0;
+    if (resists(view, c.id) || (view.conditions[c.id] ?? 0) > c.value) return [];
+    const timer = c.lasts ? timerFor(c.lasts, source, combatant.id, activeId) : null;
+    const before = { value: now, rounds: combatant.durations[c.id] ?? null, timer: combatant.timers?.[c.id] ?? null };
+    if (now === c.value) {
+      const left = before.timer?.left ?? before.rounds;
+      if (left === null || timer && timer.left <= left) return [];
+    }
+    return [{ id: c.id, value: c.value, timer, before }];
+  });
+}
+function drainedLoss(view, outcome) {
+  const next = outcome.conditions.find((c) => c.id === "drained")?.value ?? 0;
+  if (!next || resists(view, "drained")) return 0;
+  return Math.min(view.current, Math.max(1, view.combatant.level) * Math.max(0, next - (view.conditions.drained ?? 0)));
+}
+
+// src/modules/initiative-tracker/conditionPlan.ts
 var nullable = (v) => v === void 0 ? null : v;
+var without = (raw, ids) => Object.fromEntries(Object.entries(raw ?? {}).filter(([id]) => !ids.includes(id)));
+function conditionChanges(view, raw, slice, outcome, source, activeId) {
+  const { combatant } = view;
+  const stored = sanitizeConditions(slice ? slice.conditions : raw.conditions);
+  const plans = planConditions(view, stored, outcome, source, activeId);
+  if (!plans.length) return [];
+  const ids = plans.map((p) => p.id);
+  const conditions = { ...stored, ...Object.fromEntries(plans.map((p) => [p.id, p.value])) };
+  const before = {};
+  const after = {};
+  const timed = Object.fromEntries(plans.flatMap((p) => p.timer && p.timer.left > 0 ? [[p.id, p.timer]] : []));
+  if (Object.keys(timed).length || ids.some((id) => raw.timers?.[id])) {
+    before.timers = nullable(raw.timers);
+    after.timers = { ...without(raw.timers, ids), ...timed };
+  }
+  if (ids.some((id) => raw.durations?.[id] !== void 0)) {
+    before.durations = nullable(raw.durations);
+    after.durations = without(raw.durations, ids);
+  }
+  const lost = drainedLoss(view, { conditions: plans });
+  if (!slice) {
+    Object.assign(before, { conditions: nullable(raw.conditions) }, lost ? { current: raw.current } : {});
+    Object.assign(after, { conditions }, lost ? { current: view.current - lost } : {});
+    return [{ kind: "npc", id: combatant.id, before, after }];
+  }
+  const { slug } = combatant;
+  return [
+    ...Object.keys(after).length ? [{ kind: "npc", id: combatant.id, before, after }] : [],
+    pcChange(slug, "conditions", slice.conditions, conditions, {}),
+    ...lost ? [pcChange(slug, "hp", slice.hp, { current: view.current - lost, temp: view.temp }, { current: view.current, temp: view.temp })] : []
+  ];
+}
+var pcChange = (slug, field, before, after, empty) => ({ kind: "pc", slug, field, before: nullable(before), after, ...before == null ? { restore: empty } : {} });
+function grantChanges(view, raw, slice, effect, source, activeId) {
+  if (effect.kind === "condition") {
+    return conditionChanges(view, raw, slice, { conditions: [{ id: effect.id, value: 1, ...effect.turns ? { lasts: { turns: effect.turns, of: "source", at: "start" } } : {} }] }, source, activeId);
+  }
+  if (effect.kind !== "heroism" || !slice || view.combatant.kind !== "pc") return null;
+  return heroismOf(slice.uses) >= effect.bonus ? [] : [pcChange(view.combatant.slug, "uses", slice.uses, { ...slice.uses, [HEROISM_KEY]: effect.bonus }, {})];
+}
+
+// src/modules/initiative-tracker/damagePlan.ts
+init_define_import_meta_env();
+
+// src/modules/character-viewer/actions.ts
+init_define_import_meta_env();
+var BASE_ACTIONS = 3;
+var NO_ACTIONS = { used: 0, quickUsed: false, reacted: false, shieldReacted: false, turn: 0 };
+var finite = (n) => typeof n === "number" && Number.isFinite(n);
+function sanitizeActions(raw) {
+  if (!raw || typeof raw !== "object") return NO_ACTIONS;
+  const r = raw;
+  return {
+    used: finite(r.used) ? Math.min(9, Math.max(0, Math.floor(r.used))) : 0,
+    quickUsed: !!r.quickUsed,
+    reacted: !!r.reacted,
+    shieldReacted: !!r.shieldReacted,
+    turn: finite(r.turn) && r.turn > 0 ? r.turn : 0
+  };
+}
+function actionBudget(mods) {
+  const value = (id) => mods.active.find((c) => c.id === id)?.value ?? 0;
+  const slowed = value("slowed");
+  const stunned = value("stunned");
+  const lost = Math.max(slowed, stunned);
+  return {
+    base: Math.max(0, BASE_ACTIONS - lost),
+    lost,
+    slowed,
+    stunned,
+    quick: mods.active.some((c) => c.id === "quickened")
+  };
+}
+var usesQuick = (stored, budget, cost, kind) => kind === "move-attack" && cost === 1 && budget.quick && !stored.quickUsed;
+function applySpend(stored, budget, cost, kind) {
+  if (cost <= 0) return stored;
+  if (usesQuick(stored, budget, cost, kind)) return { ...stored, quickUsed: true };
+  return { ...stored, used: Math.min(9, stored.used + cost) };
+}
+function blockReactionSource(stored, hasQuickShieldBlock2) {
+  if (hasQuickShieldBlock2 && !stored.shieldReacted) return "shield";
+  if (!stored.reacted) return "normal";
+  return "none";
+}
+function spendBlockReaction(stored, hasQuickShieldBlock2) {
+  const source = blockReactionSource(stored, hasQuickShieldBlock2);
+  if (source === "shield") return { stored: { ...stored, shieldReacted: true }, source };
+  if (source === "normal") return { stored: { ...stored, reacted: true }, source };
+  return { stored, source };
+}
+
+// src/modules/initiative-tracker/damagePlan.ts
+var nullable2 = (v) => v === void 0 ? null : v;
 function planDamage(entry, pc) {
   const { view, blockFrom, destructive } = entry;
   const { combatant, shield } = view;
@@ -2193,7 +2384,7 @@ function planDamage(entry, pc) {
       Object.assign(after, { current, temp });
     }
     if (block && combatant.shield) {
-      Object.assign(before, { shieldHp: combatant.shield.hp, shieldRaised: combatant.shield.raised, blockSpent: nullable(combatant.blockSpent) });
+      Object.assign(before, { shieldHp: combatant.shield.hp, shieldRaised: combatant.shield.raised, blockSpent: nullable2(combatant.blockSpent) });
       Object.assign(after, { shieldHp: block.hpAfter, shieldRaised: !isBroken(block.hpAfter, shield.stats), blockSpent: true });
     }
     if (persistent) {
@@ -2208,7 +2399,7 @@ function planDamage(entry, pc) {
         kind: "pc",
         slug,
         field: "hp",
-        before: nullable(pc.hp),
+        before: nullable2(pc.hp),
         after: { current, temp },
         ...pc.hp == null ? { restore: { current: view.current, temp: view.temp } } : {}
       });
@@ -2218,7 +2409,7 @@ function planDamage(entry, pc) {
         kind: "pc",
         slug,
         field: "persistent",
-        before: nullable(pc.persistent),
+        before: nullable2(pc.persistent),
         after: persistent.after,
         ...pc.persistent == null ? { restore: [] } : {}
       });
@@ -2238,7 +2429,7 @@ function planDamage(entry, pc) {
         kind: "pc",
         slug,
         field: "shield",
-        before: nullable(pc.shield),
+        before: nullable2(pc.shield),
         after: { hp: block.hpAfter, raised: !isBroken(block.hpAfter, shield.stats) },
         ...pc.shield == null ? { restore: { hp: shield.hp, raised: shield.raised } } : {}
       });
@@ -2247,7 +2438,7 @@ function planDamage(entry, pc) {
         kind: "pc",
         slug,
         field: "actions",
-        before: nullable(pc.actions),
+        before: nullable2(pc.actions),
         after: spent.stored,
         ...pc.actions == null ? { restore: sanitizeActions(pc.actions) } : {}
       });
@@ -2804,16 +2995,6 @@ var RESIST_LABEL = {
 
 // src/modules/initiative-tracker/encounterReducer.ts
 init_define_import_meta_env();
-
-// src/modules/initiative-tracker/timers.ts
-init_define_import_meta_env();
-function sanitizeTimers(raw) {
-  if (!raw || typeof raw !== "object") return void 0;
-  const entries = Object.entries(raw).filter(([, t]) => t && typeof t.by === "string" && (t.at === "start" || t.at === "end") && Number.isInteger(t.left) && t.left > 0).map(([id, t]) => [id, { by: t.by, at: t.at, left: t.left }]);
-  return entries.length ? Object.fromEntries(entries) : void 0;
-}
-
-// src/modules/initiative-tracker/encounterReducer.ts
 var emptyEncounter = () => ({
   version: 1,
   round: 0,
@@ -2986,40 +3167,6 @@ function sanitizeEncounter(raw) {
 
 // src/modules/initiative-tracker/partySlice.ts
 init_define_import_meta_env();
-
-// src/modules/character-viewer/spellEffects.ts
-init_define_import_meta_env();
-var HEROISM_KEY = "on:heroism";
-var heroismOf = (uses) => {
-  const n = Math.floor(Number(uses?.[HEROISM_KEY]) || 0);
-  return n >= 1 && n <= 3 ? n : 0;
-};
-var HEROISM_TARGETS = [
-  "attackStr",
-  "attackDex",
-  "attackSpell",
-  "perception",
-  "fortitude",
-  "reflex",
-  "will",
-  "skillStr",
-  "skillDex",
-  "skillCon",
-  "skillInt",
-  "skillWis",
-  "skillCha"
-];
-function withHeroism(mods, bonus) {
-  if (!bonus) return mods;
-  const total = { ...mods.total };
-  const parts = { ...mods.parts };
-  const mine = { from: "Heroism", type: "status", value: bonus };
-  for (const t of HEROISM_TARGETS) {
-    total[t] += bonus;
-    parts[t] = [...parts[t], mine];
-  }
-  return { ...mods, total, parts };
-}
 
 // src/modules/character-viewer/components/useHpTracker.ts
 init_define_import_meta_env();
@@ -3637,6 +3784,10 @@ function resolveRoll({ roll, encounter, slices: raw, fills = {}, die }) {
   let views = viewsOf(state, slices);
   if (link.ids.some((id) => !views.has(id))) return none;
   const nameOf = (id) => views.get(id).combatant.name;
+  if (roll.versus) {
+    const applied = state.manual ? null : applyVersus(roll, encounter, state, slices, views, die);
+    if (applied) return applied;
+  }
   if (roll.versus) return { verdict: versusVerdict(roll, views, die, hasRaisedShield(roll, views, slices)), impacts: [] };
   const t = roll.targeting;
   if (t.review && !roll.check) return none;
@@ -3708,12 +3859,47 @@ var lineOf = (l) => ({
   ...l.flat ? { flat: l.flat } : {},
   ...l.note ? { effects: [l.note] } : {}
 });
+function applyVersus(roll, encounter, state, slices, views, die) {
+  const v = roll.versus;
+  const source = state.combatants.find((c) => c.kind === "pc" && c.slug === roll.slug)?.id;
+  const effect = v.against === "grant" ? spellEffectOf(v.grant.spell, v.grant.rank) : null;
+  if (!source || (effect ? v.ids.length > ("max" in effect ? effect.max : 0) : !v.effects)) return null;
+  const known = effect ? null : versusVerdict(roll, views, die, false);
+  if (known?.lines.some((l) => !l.degree)) return null;
+  const stored = encounter.combatants;
+  const changes = [];
+  const lines = [];
+  for (const [i, id] of v.ids.entries()) {
+    const view = views.get(id);
+    const c = view.combatant;
+    const raw = stored.find((x) => x?.id === id);
+    const slice = c.kind === "pc" ? slices[c.slug] ?? {} : null;
+    if (effect) {
+      const made = grantChanges(view, raw, slice, effect, source, state.activeId);
+      if (!made) return null;
+      changes.push(...made);
+      lines.push({ name: c.name, effects: [v.grant.label] });
+      continue;
+    }
+    const { degree } = known.lines[i];
+    const conditions = (v.effects[degree] ?? []).filter((e) => isImposed(e.id) && !resists(view, e.id));
+    changes.push(...conditionChanges(view, raw, slice, { conditions }, source, state.activeId));
+    lines.push({ ...known.lines[i], ...conditions.length ? { effects: conditions.map((e) => e.label) } : {} });
+  }
+  if (changes.length > 80) return null;
+  return {
+    verdict: { kind: effect ? "effect" : "save", lines, ...v.defense ? { against: v.defense } : {}, auto: true },
+    impacts: [{ key: roll.id, changes, targets: v.ids.map((id, i) => ({ id, ...lines[i].degree ? { degree: lines[i].degree } : {}, damage: 0 })) }]
+  };
+}
 var hasRaisedShield = (roll, views, slices) => !!roll.check && (roll.targeting ?? roll.versus).ids.some((id) => {
   const c = views.get(id).combatant;
   return c.kind === "pc" && !!c.shieldItem && sliceFrom((field) => slices[c.slug]?.[field] ?? null).shield?.raised === true;
 });
 function versusVerdict(roll, views, die, shielded) {
   const v = roll.versus;
+  if (v.against === "grant") return null;
+  const { against } = v;
   const lines = v.ids.map((id) => {
     const view = views.get(id);
     const { name } = view.combatant;
@@ -3732,7 +3918,7 @@ function versusVerdict(roll, views, die, shielded) {
     const degree = saveDegree(view, v.defense, v.dc, die(id), v.incap);
     return { name, ...degree ? { degree, ...rolled({ die: die(id), bonus }, v.ids.length) } : {} };
   });
-  return { kind: v.against === "ac" ? "attack" : v.against === "dc" ? "check" : "save", lines, ...v.defense ? { against: v.defense } : {} };
+  return { kind: against === "ac" ? "attack" : against === "dc" ? "check" : "save", lines, ...v.defense ? { against: v.defense } : {} };
 }
 export {
   PC_FIELDS,

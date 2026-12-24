@@ -35,5 +35,5 @@ paths:
   neutro por botão.
 - Acrescente novos painéis em `spellPanels.ts` sem reordenar os anteriores e use `ritual:` para rituais, porque o índice define a URL e há nomes compartilhados com magias.
 - Leia rituais de `build.rituals` com a etiqueta `[ritual]` na descrição e o prefixo `ritual:` nos favoritos, porque há magia e ritual com o mesmo nome e o ritual não consome slots.
-- **Efeito em si mesmo** (`spellEffects.ts`): Heroism, Invisibility, Blur, Haste e False Vitality se aplicam pelo "Aplicar em mim" do diálogo. O Heroism é `on:heroism` em `uses` (o Novo dia zera) e entra por `withHeroism`; bônus e penalidade do mesmo tipo valem juntos (`effectiveParts`). Efeito novo = um caso ali, conferido na AON.
+- **Efeito em si mesmo** (`spellEffects.ts`): Heroism, Invisibility, Blur, Haste e False Vitality se aplicam pelo "Aplicar em mim" do diálogo ou, com alvo marcado no combate, em quem foi marcado (o servidor grava na ficha dele; o próprio personagem marcado aplica aqui). False Vitality é só em si. `max` e `turns` são os alvos e as rodadas do texto. O Heroism é `on:heroism` em `uses` (o Novo dia zera) e entra por `withHeroism`; bônus e penalidade do mesmo tipo valem juntos (`effectiveParts`). Efeito novo = um caso ali, conferido na AON.
 - A aba Magias aparece também para quem só conjura por item, e o cartão sempre diz de qual item vem.

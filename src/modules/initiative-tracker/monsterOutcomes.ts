@@ -60,6 +60,8 @@ const IMPOSED: Record<string, string> = {
     frightened: 'frightened', grabbed: 'grabbed', immobilized: 'immobilized', 'off-guard': 'off-guard', paralyzed: 'paralyzed', petrified: 'petrified',
     prone: 'prone', restrained: 'restrained', sickened: 'sickened', slowed: 'slowed', stunned: 'stunned', stupefied: 'stupefied', unconscious: 'unconscious',
 }
+/** As condições que uma magia pode impor: o servidor recusa qualquer outra vinda da ficha. */
+export const isImposed = (id: string) => Object.values(IMPOSED).includes(id)
 const MENTION = new RegExp(String.raw`\b(${Object.keys(IMPOSED).join('|')})\b(?:\s+(\d+)\b(?!\s*(?:feet|rounds?|minutes?)))?`, 'gi')
 /** O que vem logo antes de uma condição afirmada: "is", "becomes", "knocked", "and", ou o começo do trecho. */
 const AFFIRMED = /(?:^|\b(?:is|are|be|become|becomes|becoming|falls?|falling|lands?|knocked|knocks (?:it|them|the (?:target|creature))|rendered|left|remains?|but|except|and|plus|also|instead|temporarily|permanently|automatically|then|both|now)|(?:it|they|he|she|creature|target)(?:'|’)(?:s|re)|,)\s*$/i

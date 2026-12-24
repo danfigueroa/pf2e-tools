@@ -15,6 +15,7 @@ import { canonicalDamageType, DAMAGE_TYPES, damageTypeLabel, type DamageType } f
 import type { Degree } from './resolution'
 import { parseFormula, rollFormulaDetailed, rollMemorial } from './dice'
 import { rollableStrike, type DamageProposal, type MonsterEffect } from './monsterAttack'
+import { spellEffectOf } from '../character-viewer/spellEffects'
 import { abilityOutcomes, abilityStrike, degreeTexts, raiseOutcomes, spellOutcomes, touchesEffect, withoutDamage, type AbilityStrike, type DamagePiece, type HeightenText, type Outcome, type Outcomes } from './monsterOutcomes'
 
 type Save = NonNullable<Targeting['save']>
@@ -76,6 +77,12 @@ export function monsterSpellEffect(spell: MonsterSpell, text: SpellDescription |
     const texts = text ? degreeTexts(text.description) : {}
     const attacks = !!text && !key && spell.attack !== null && (text.traits ?? []).some(t => t.toLowerCase() === 'attack')
     const raised = text ? raisedText(spell, text, raises) : ''
+    // Haste, Blur e Invisibility: sem teste, o alvo recebe a condição.
+    const given = key || attacks ? null : spellEffectOf(spell.name, spell.rank)
+    if (given?.kind === 'condition') {
+        const outcome: Outcome = { conditions: [{ id: given.id, value: 1, ...(given.turns ? { lasts: { turns: given.turns, of: 'source', at: 'start' } } : {}) }] }
+        return { name: spell.name, spell: true, notes: spell.rank > 0 ? [`rank ${spell.rank}`] : [], sure: true, outcomes: { success: outcome }, maxTargets: given.max }
+    }
     return {
         name: spell.name, spell: true, notes: [...(spell.rank > 0 ? [`rank ${spell.rank}`] : []),
             ...(left ? [CHECK_RAISED] : [])],

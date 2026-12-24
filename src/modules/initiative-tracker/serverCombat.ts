@@ -9,10 +9,14 @@ import type { TableRoll } from '../../dice/tableRoll'
 import type { Verdict, VerdictLine } from '../../dice/verdict'
 import type { CombatChange } from '../../services/combatApply'
 import { attackDegree, autoResolve, autoResolveHeal, autoResolveSave, basicSave, defenseBonus, flatDc, npcSaveBonus, saveDegree, type AutoLine, type AutoResult, type SaveAnswer } from './autoApply'
+import { conditionChanges, grantChanges } from './conditionPlan'
 import { planDamage, type DamageEntry } from './damagePlan'
 import type { DamagePart } from './defenses'
 import { sanitizeEncounter } from './encounterStorage'
 import type { PersistentDamage } from './persistentDamage'
+import { spellEffectOf } from '../character-viewer/spellEffects'
+import { resists } from './monsterEffects'
+import { isImposed } from './monsterOutcomes'
 import { sliceFrom, type PartySlice } from './partySlice'
 import { degreeOfSuccess, expandRays, flurryMerges } from './resolution'
 import type { Combatant, CombatantView, EncounterState } from './types'
@@ -80,6 +84,10 @@ export function resolveRoll({ roll, encounter, slices: raw, fills = {}, die }: {
     if (link.ids.some((id) => !views.has(id))) return none
     const nameOf = (id: string) => views.get(id)!.combatant.name
 
+    if (roll.versus) {
+        const applied = state.manual ? null : applyVersus(roll, encounter, state, slices, views, die)
+        if (applied) return applied
+    }
     if (roll.versus) return { verdict: versusVerdict(roll, views, die, hasRaisedShield(roll, views, slices)), impacts: [] }
     const t = roll.targeting!
     // Dano por alvo que só o mestre sabe repartir (Falling Stars). O ataque com `review` ainda mostra o grau.
@@ -156,6 +164,42 @@ const lineOf = (l: AutoLine): VerdictLine => ({ name: l.name, ...(l.degree ? { d
     ...(l.healed !== undefined ? { healed: l.healed } : l.degree || l.parts ? { damage: l.final } : {}),
     ...(l.flat ? { flat: l.flat } : {}), ...(l.note ? { effects: [l.note] } : {}) })
 
+/** Magia de efeito: as condições do grau de cada alvo, ou o que ela dá a quem a recebe. `null` = só o grau, e o mestre aplica. */
+function applyVersus(roll: TableRoll, encounter: unknown, state: EncounterState, slices: Slices, views: ReadonlyMap<string, CombatantView>, die: (key: string) => number): Resolution | null {
+    const v = roll.versus!
+    const source = state.combatants.find((c) => c.kind === 'pc' && c.slug === roll.slug)?.id
+    const effect = v.against === 'grant' ? spellEffectOf(v.grant!.spell, v.grant!.rank) : null
+    if (!source || (effect ? v.ids.length > ('max' in effect ? effect.max : 0) : !v.effects)) return null
+    const known = effect ? null : versusVerdict(roll, views, die, false)
+    if (known?.lines.some((l) => !l.degree)) return null
+    const stored = (encounter as { combatants: Array<Record<string, unknown>> }).combatants
+    const changes: CombatChange[] = []
+    const lines: VerdictLine[] = []
+    for (const [i, id] of v.ids.entries()) {
+        const view = views.get(id)!
+        const c = view.combatant
+        const raw = stored.find((x) => x?.id === id)!
+        const slice = c.kind === 'pc' ? slices[c.slug] ?? {} : null
+        if (effect) {
+            const made = grantChanges(view, raw, slice, effect, source, state.activeId)
+            if (!made) return null
+            changes.push(...made)
+            lines.push({ name: c.name, effects: [v.grant!.label] })
+            continue
+        }
+        const { degree } = known!.lines[i]
+        const conditions = (v.effects![degree!] ?? []).filter((e) => isImposed(e.id) && !resists(view, e.id))
+        changes.push(...conditionChanges(view, raw, slice, { conditions }, source, state.activeId))
+        lines.push({ ...known!.lines[i], ...(conditions.length ? { effects: conditions.map((e) => e.label) } : {}) })
+    }
+    // Mais mudanças do que o banco aceita de uma vez: fica com o mestre.
+    if (changes.length > 80) return null
+    return {
+        verdict: { kind: effect ? 'effect' : 'save', lines, ...(v.defense ? { against: v.defense } : {}), auto: true },
+        impacts: [{ key: roll.id, changes, targets: v.ids.map((id, i) => ({ id, ...(lines[i].degree ? { degree: lines[i].degree } : {}), damage: 0 })) }],
+    }
+}
+
 /** Escudo erguido de personagem: o bônus vem do catálogo de itens, que o servidor não carrega aqui. */
 const hasRaisedShield = (roll: TableRoll, views: ReadonlyMap<string, CombatantView>, slices: Slices) => !!roll.check && (roll.targeting ?? roll.versus)!.ids.some((id) => {
     const c = views.get(id)!.combatant
@@ -164,6 +208,8 @@ const hasRaisedShield = (roll: TableRoll, views: ReadonlyMap<string, CombatantVi
 
 function versusVerdict(roll: TableRoll, views: ReadonlyMap<string, CombatantView>, die: (id: string) => number, shielded: boolean): Verdict | null {
     const v = roll.versus!
+    if (v.against === 'grant') return null
+    const { against } = v
     const lines = v.ids.map((id): VerdictLine => {
         const view = views.get(id)!
         const { name } = view.combatant
@@ -182,5 +228,5 @@ function versusVerdict(roll: TableRoll, views: ReadonlyMap<string, CombatantView
         const degree = saveDegree(view, v.defense!, v.dc!, die(id), v.incap)
         return { name, ...(degree ? { degree, ...rolled({ die: die(id), bonus }, v.ids.length) } : {}) }
     })
-    return { kind: v.against === 'ac' ? 'attack' : v.against === 'dc' ? 'check' : 'save', lines, ...(v.defense ? { against: v.defense } : {}) }
+    return { kind: against === 'ac' ? 'attack' : against === 'dc' ? 'check' : 'save', lines, ...(v.defense ? { against: v.defense } : {}) }
 }

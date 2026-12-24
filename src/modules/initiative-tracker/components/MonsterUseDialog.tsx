@@ -71,7 +71,7 @@ export default function MonsterUseDialog({ use, monster, mods, actions, last, on
     const [dcText, setDcText] = useState<string | null>(null)
     const [guideMode, setGuideMode] = useState<GuideMode>(() => guideDefault(actions.guide))
     const [others, setOthers] = useState(false)
-    const [picked, setPicked] = useState(() => last.filter(id => actions.targets.some(t => t.id === id && t.foe)))
+    const [marked, setPicked] = useState(() => last.filter(id => actions.targets.some(t => t.id === id && t.foe)))
 
     const range = text ? actionRange(text.actions) : null
     const used = range ? nActions ?? range.min : null
@@ -134,10 +134,14 @@ export default function MonsterUseDialog({ use, monster, mods, actions, last, on
     const effect: MonsterEffect | null = suggested && { ...suggested, ...(use.kind === 'ability' ? { name: chosen?.name ?? use.ability.name } : {}), save: key && dc > 0 ? { key, dc } : undefined, ...(key ? { attack: undefined } : {}),
         ...(check ? { check, ...(feed ? { feed } : {}) } : {}) }
 
+    // Magia benéfica (Haste): os aliados vêm primeiro, e o último inimigo atacado não fica marcado.
+    const helps = !!effect?.sure
+    const picked = helps ? marked.filter(id => actions.targets.some(t => t.id === id && !t.foe)) : marked
+
     // Golpe com salvaguarda em área: o primeiro alvo leva o Golpe e todos se salvam.
     const rolls = !!effect && (!!effect.save || effect.attack !== undefined || !!check)
     const area = !!comboStrike && !!combo?.area && !!effect?.save
-    const max = use.kind === 'strike' || comboStrike && !area || effect?.attack !== undefined || check && feed ? 1 : cast ? cast.maxTargets : spell ? spellTargetRule(spell.name, spell.rank)?.max ?? null : null
+    const max = use.kind === 'strike' || comboStrike && !area || effect?.attack !== undefined || check && feed ? 1 : cast ? cast.maxTargets : effect?.maxTargets ? effect.maxTargets : spell ? spellTargetRule(spell.name, spell.rank)?.max ?? null : null
     const single = max === 1
     const ready = use.kind === 'strike' || !!cast || !!effect
     const run = (ids: string[]) => {
@@ -160,7 +164,7 @@ export default function MonsterUseDialog({ use, monster, mods, actions, last, on
     const excess = max !== null && picked.length > max
     // Guide the Timeline: só o que tem d20 de ataque o gasta.
     const guide = strike || cast?.attack !== undefined || effect?.attack !== undefined || check && own?.stat.id !== 'perception' ? actions.guide : undefined
-    const targets = actions.targets.filter(t => t.foe || others || picked.includes(t.id))
+    const targets = actions.targets.filter(t => helps ? !t.foe : !t.self && (t.foe || others || picked.includes(t.id)))
 
     const title = use.kind === 'strike' ? use.strike.name : use.kind === 'spell' ? use.name : use.ability.name
     const summary = strike
@@ -172,7 +176,7 @@ export default function MonsterUseDialog({ use, monster, mods, actions, last, on
         ].filter(Boolean).join(' · ') : [check && tr(`${check.stat} ${signed(check.mod)} contra a CD de ${defenseName(check.defense)}`, `${check.stat} ${signed(check.mod)} against ${defenseName(check.defense)} DC`), effect?.attack !== undefined && `${tr('ataque', 'attack')} ${signed(effect.attack)}`, ...(suggested?.notes ?? [])].filter(Boolean).join(' · ')
     const effects = [
         ...(comboStrike && combo ? effectSummary({ success: combo.hit, critSuccess: combo.crit }, true) : []),
-        ...effectSummary((use.kind === 'strike' ? withRider && rider?.outcomes : cast ? cast.outcomes : key || effect?.attack !== undefined ? effect?.outcomes : null) || null, (cast ?? effect)?.attack !== undefined),
+        ...effectSummary((use.kind === 'strike' ? withRider && rider?.outcomes : cast ? cast.outcomes : key || helps || effect?.attack !== undefined ? effect?.outcomes : null) || null, (cast ?? effect)?.attack !== undefined),
     ]
     const pickMode = (n: number) => { setMode(n); setVariant(0); setType(undefined); setSaveKey(null); setDcText(null) }
     const isPick = <T,>(list: T[]) => list.length > 1
@@ -198,7 +202,7 @@ export default function MonsterUseDialog({ use, monster, mods, actions, last, on
                         options={modes.map((m, i): [number, string] => [i, m.label])} />}
 
                     {effects.length > 0 && <Stack spacing={0.25}>
-                        {effects.map(([label, value], i) => <Typography key={i} variant="body2" sx={{ overflowWrap: 'anywhere' }}><b>{label}:</b> {value}</Typography>)}
+                        {effects.map(([label, value], i) => <Typography key={i} variant="body2" sx={{ overflowWrap: 'anywhere' }}><b>{helps ? tr('Efeito', 'Effect') : label}:</b> {value}</Typography>)}
                     </Stack>}
 
                     {combo && <Choice label={tr('Golpe', 'Strike')} value={strikeAt} onChange={setStrikeAt}
@@ -257,12 +261,12 @@ export default function MonsterUseDialog({ use, monster, mods, actions, last, on
 
                     <Stack spacing={0.75}>
                         <TargetGrid targets={targets} selected={single ? [] : picked} instant={single} chain={cast?.chain || area}
-                            label={single ? (effect && !rolls && !comboStrike ? tr('Toque para anunciar', 'Tap to announce') : tr('Toque para rolar', 'Tap to roll'))
+                            label={single ? (helps ? tr('Toque para conjurar em', 'Tap to cast on') : effect && !rolls && !comboStrike ? tr('Toque para anunciar', 'Tap to announce') : tr('Toque para rolar', 'Tap to roll'))
                                 : area ? tr('Alvos: o primeiro leva o Golpe, todos fazem a salvaguarda', 'Targets: the first takes the Strike, all of them save')
                                     : cast?.chain ? tr('Alvos, na ordem dos saltos', 'Targets, in jump order') : tr('Alvos', 'Targets')}
                             disabled={!ready || (!!effect && !!key && !dc)}
                             onPick={id => single ? run([id]) : setPicked(prev => prev.includes(id) ? prev.filter(v => v !== id) : [...prev, id])} />
-                        {!others && actions.targets.some(t => !t.foe) && <Button size="small" onClick={() => setOthers(true)}>
+                        {!helps && !others && actions.targets.some(t => !t.foe && !t.self) && <Button size="small" onClick={() => setOthers(true)}>
                             {tr('Mostrar os outros combatentes', 'Show the other combatants')}
                         </Button>}
                         {excess && <Typography variant="caption" color="error">{tr(`Até ${max} alvo(s) por rolagem.`, `Up to ${max} target(s) per roll.`)}</Typography>}
@@ -273,7 +277,7 @@ export default function MonsterUseDialog({ use, monster, mods, actions, last, on
                 <Button color="inherit" onClick={onClose}>{tr('Cancelar', 'Cancel')}</Button>
                 {effect && <Button onClick={() => run([])}>{tr('Só anunciar', 'Just announce')}</Button>}
                 {!single && <Button variant="contained" disabled={!ready || !picked.length || excess || (!!effect && !!key && !dc)} onClick={() => run(picked)}>
-                    {effect && !rolls && !comboStrike ? tr('Anunciar', 'Announce') : tr('Rolar', 'Roll')} · {picked.length}
+                    {helps ? tr('Conjurar', 'Cast') : effect && !rolls && !comboStrike ? tr('Anunciar', 'Announce') : tr('Rolar', 'Roll')} · {picked.length}
                 </Button>}
             </DialogActions>
         </Dialog>

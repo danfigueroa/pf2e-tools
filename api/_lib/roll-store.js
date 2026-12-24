@@ -137,7 +137,7 @@ const effectList = (raw) => (Array.isArray(raw) ? raw.filter((e) => typeof e ===
 
 /** ESPELHO de `src/dice/verdict.ts`. Só o servidor e o GM escrevem um veredito (`roll-handler.js`). */
 export function sanitizeVerdict(v) {
-  if (!v || typeof v !== 'object' || !['attack', 'save', 'check', 'heal'].includes(v.kind)
+  if (!v || typeof v !== 'object' || !['attack', 'save', 'check', 'heal', 'effect'].includes(v.kind)
     || !Array.isArray(v.lines) || !v.lines.length || v.lines.length > 80) return null
   const lines = []
   for (const l of v.lines) {
@@ -157,6 +157,25 @@ export function sanitizeVerdict(v) {
     ...(v.kind === 'save' && Number.isInteger(v.dc) && v.dc > 0 && v.dc <= 999 ? { dc: v.dc } : {}), ...(v.auto === true ? { auto: true } : {}) }
 }
 
+/** ESPELHO de `src/dice/verdict.ts`: as condições de cada grau. O motor só aplica as que uma magia impõe. */
+function sanitizeEffects(raw) {
+  const out = {}
+  for (const degree of DEGREES) {
+    const list = raw?.[degree]
+    if (!Array.isArray(list)) continue
+    const kept = list.slice(0, 8).flatMap((e) => {
+      if (!e || typeof e.id !== 'string' || !/^[a-z-]{2,24}$/.test(e.id) || !Number.isInteger(e.value) || e.value < 1 || e.value > 10
+        || typeof e.label !== 'string' || !e.label) return []
+      const l = e.lasts
+      const lasts = l && Number.isInteger(l.turns) && l.turns >= 1 && l.turns <= 100
+        && (l.of === 'source' || l.of === 'target') && (l.at === 'start' || l.at === 'end') ? { turns: l.turns, of: l.of, at: l.at } : null
+      return [{ id: e.id, value: e.value, label: e.label.slice(0, 80), ...(lasts ? { lasts } : {}) }]
+    })
+    if (kept.length) out[degree] = kept
+  }
+  return Object.keys(out).length ? out : undefined
+}
+
 /** ESPELHO de `src/dice/verdict.ts`. */
 function sanitizeVersus(v, hasCheck) {
   const ids = Array.isArray(v?.ids) ? v.ids : []
@@ -165,11 +184,17 @@ function sanitizeVersus(v, hasCheck) {
     || ids.some(id => typeof id !== 'string' || !/^[a-z0-9-]{1,64}$/i.test(id))) return null
   const base = { combatId: v.combatId, ids: [...ids] }
   if (v.against === 'ac') return hasCheck ? { ...base, against: 'ac' } : null
+  if (v.against === 'grant') {
+    const g = v.grant
+    return !hasCheck && g && typeof g.spell === 'string' && g.spell && typeof g.label === 'string' && Number.isInteger(g.rank) && g.rank >= 0 && g.rank <= 10
+      ? { ...base, against: 'grant', grant: { spell: g.spell.slice(0, 60), rank: g.rank, label: g.label.slice(0, 80) } } : null
+  }
   if (!DEFENSES.includes(v.defense)) return null
   if (v.against === 'dc') return hasCheck ? { ...base, against: 'dc', defense: v.defense } : null
   if (v.against !== 'save' || hasCheck || v.defense === 'perception') return null
+  const effects = sanitizeEffects(v.effects)
   return Number.isInteger(v.dc) && v.dc > 0 && v.dc <= 999 ? { ...base, against: 'save', defense: v.defense, dc: v.dc,
-      ...(Number.isInteger(v.incap) && v.incap >= 0 && v.incap <= 60 ? { incap: v.incap } : {}) } : null
+      ...(Number.isInteger(v.incap) && v.incap >= 0 && v.incap <= 60 ? { incap: v.incap } : {}), ...(effects ? { effects } : {}) } : null
 }
 
 /** A rolagem limpa, ou `null` se algo não confere. `at` é sempre o do servidor. */

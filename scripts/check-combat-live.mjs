@@ -312,9 +312,34 @@ try {
             [['Teste Zumbi', 'success', 15], ['Teste Ogro', 'fail', 0]])
         expect('só os dois acertos descontam PV', [(await row()).state.combatants.find(c => c.id === 'zumbi').current, await ogreHp()], [20, 9])
         const { targeting: _t, ...bare } = roll({ use: { text: 'conjurou' } }, { ids: ['ogro'] })
+        // CD impossível: falha crítica, e o 20 natural sobe um grau.
+        const byDie = (l) => l.save?.d20 === 20 ? 'fail' : 'critFail'
         const fear = await verdictOf({ ...bare, versus: { combatId, ids: ['ogro', 'zumbi'], against: 'save', defense: 'will', dc: 200 } })
-        expect('efeito: quem falhou na salvaguarda', [fear.kind, fear.against, fear.lines.map((l) => l.degree)], ['save', 'will', ['critFail', 'critFail']])
+        expect('efeito: quem falhou na salvaguarda', [fear.kind, fear.against, fear.lines.map((l) => l.degree)], ['save', 'will', fear.lines.map(byDie)])
         expect('jogador não recebe CA nem bônus', /"(ac|saves|bonus|dc)"/.test(JSON.stringify(fear)), false)
+        // Slow no monstro e na outra personagem; Haste só nela. O prazo mora no encontro e o desfazer tira tudo.
+        const lasts = { turns: 10, of: 'source', at: 'start' }
+        const slow2 = [{ id: 'slowed', value: 2, label: 'Lento 2', lasts }]
+        const slowed = { fail: slow2, critFail: slow2 }
+        const spell = (title, versus) => { const { targeting: _x, ...r } = roll({ title, use: { text: 'conjurou' } }, { ids: ['ogro'] }); return { ...r, versus: { combatId, ...versus } } }
+        const ogreRow = async () => { const c = (await row()).state.combatants.find((x) => x.id === 'ogro'); return [c.conditions ?? {}, c.timers?.slowed?.left ?? null] }
+        const biaLeft = async (id) => (await row()).state.combatants.find((x) => x.id === 'pb').timers?.[id]?.left ?? null
+        const conditionsBefore = await slice('conditions')
+        const slow = spell('Slow', { ids: ['ogro', 'pb'], against: 'save', defense: 'fortitude', dc: 200, effects: slowed })
+        const slowVerdict = await verdictOf(slow)
+        expect('Slow se aplica sozinho', [slowVerdict?.auto, slowVerdict?.lines.map((l) => l.effects)], [true, [['Lento 2'], ['Lento 2']]])
+        expect('Lento no monstro e na ficha, com prazo', [await ogreRow(), (await slice('conditions')).slowed, await biaLeft('slowed')], [[{ slowed: 2 }, 10], 2, 10])
+        expect('mestre desfaz o Slow', (await post('gm', { action: 'combat-undo', key: slow.id })).body.result?.status, 'applied')
+        expect('o Lento sai dos dois', [await ogreRow(), await slice('conditions'), await biaLeft('slowed')], [[{}, null], conditionsBefore, null])
+        const haste = spell('Haste', { ids: ['pb'], against: 'grant', grant: { spell: 'Haste', rank: 3, label: 'Acelerado' } })
+        expect('Haste num aliado', (await verdictOf(haste))?.kind, 'effect')
+        expect('Acelerado na ficha dela', [(await slice('conditions')).quickened, await biaLeft('quickened')], [1, 10])
+        expect('mestre desfaz o Haste', (await post('gm', { action: 'combat-undo', key: haste.id })).body.result?.status, 'applied')
+        expect('o Acelerado sai', await slice('conditions'), conditionsBefore)
+        const hero = spell('Heroism', { ids: ['pb'], against: 'grant', grant: { spell: 'Heroism', rank: 3, label: '+1' } })
+        await verdictOf(hero)
+        expect('Heroism ligado na ficha dela', (await slice('uses'))?.['on:heroism'], 1)
+
         const monster = { id: `teste-live-${stamp}-v`, color: '#993333', by: 'Teste Ogro', title: 'Sopro', use: { text: 'x' }, verdict: { kind: 'save', against: 'will', lines: [{ name: 'Teste Ana', degree: 'fail' }] } }
         keys.push(monster.id, `${monster.id}2`)
         expect('veredito de monstro: só do mestre', [(await post('gm', { action: 'roll-add', roll: monster })).body.roll.verdict?.lines[0].degree, (await post('a', { action: 'roll-add', roll: { ...monster, id: `${monster.id}2` } })).body.roll.verdict], ['fail', undefined])

@@ -23,8 +23,9 @@ export interface VerdictLine {
 }
 export type Defense = 'fortitude' | 'reflex' | 'will' | 'perception'
 export interface Verdict {
-    /** `attack`: d20 contra a CA. `save`: o alvo rolou. `check`: d20 contra uma CD do alvo. `heal`: curou, feriu (Fortitude) ou nada. */
-    kind: 'attack' | 'save' | 'check' | 'heal'
+    /** `attack`: d20 contra a CA. `save`: o alvo rolou. `check`: d20 contra uma CD do alvo. `heal`: curou, feriu (Fortitude) ou nada.
+     *  `effect`: magia sem teste (Haste). */
+    kind: 'attack' | 'save' | 'check' | 'heal' | 'effect'
     /** Um por alvo; em vários raios ou Golpes, um por disparo, na ordem. */
     lines: VerdictLine[]
     against?: Defense
@@ -38,13 +39,19 @@ export interface Verdict {
 export interface Versus {
     combatId: string
     ids: string[]
-    against: 'ac' | 'dc' | 'save'
+    against: 'ac' | 'dc' | 'save' | 'grant'
     defense?: Defense
     /** CD de quem conjura, quando `against` é 'save'. */
     dc?: number
     /** Traço incapacitation: quem está ACIMA deste nível fica um grau melhor. */
     incap?: number
+    /** `save`: as condições de cada grau, lidas do texto da magia. O servidor aplica. */
+    effects?: Partial<Record<VerdictDegree, VersusEffect[]>>
+    /** `grant`: magia sem teste que dá um efeito conhecido ao alvo (`spellEffects.ts`). */
+    grant?: { spell: string; rank: number; label: string }
 }
+/** `label`: o texto na língua de quem conjurou. `lasts`: o prazo no turno de quem conjurou (`source`) ou de quem sofreu. */
+export interface VersusEffect { id: string; value: number; label: string; lasts?: { turns: number; of: 'source' | 'target'; at: 'start' | 'end' } }
 
 const DEGREES: readonly string[] = ['critFail', 'fail', 'success', 'critSuccess']
 const DEFENSES: readonly string[] = ['fortitude', 'reflex', 'will', 'perception']
@@ -65,7 +72,7 @@ const effectList = (raw: unknown): string[] =>
 /** ESPELHO em `roll-store.js`. */
 export function sanitizeVerdict(raw: unknown): Verdict | null {
     const v = raw as Record<string, unknown> | null
-    if (!v || typeof v !== 'object' || !['attack', 'save', 'check', 'heal'].includes(v.kind as string)
+    if (!v || typeof v !== 'object' || !['attack', 'save', 'check', 'heal', 'effect'].includes(v.kind as string)
         || !Array.isArray(v.lines) || !v.lines.length || v.lines.length > 80) return null
     const lines: VerdictLine[] = []
     for (const l of v.lines as Array<Record<string, unknown> | null>) {
@@ -86,6 +93,25 @@ export function sanitizeVerdict(raw: unknown): Verdict | null {
         ...(v.auto === true ? { auto: true as const } : {}) }
 }
 
+function sanitizeEffects(raw: unknown): Versus['effects'] {
+    const out: NonNullable<Versus['effects']> = {}
+    for (const degree of DEGREES) {
+        const list = (raw as Record<string, unknown> | null | undefined)?.[degree]
+        if (!Array.isArray(list)) continue
+        const kept = (list as Array<Record<string, unknown> | null>).slice(0, 8).flatMap((e): VersusEffect[] => {
+            if (!e || typeof e.id !== 'string' || !/^[a-z-]{2,24}$/.test(e.id) || !Number.isInteger(e.value) || (e.value as number) < 1 || (e.value as number) > 10
+                || typeof e.label !== 'string' || !e.label) return []
+            const l = e.lasts as Record<string, unknown> | null | undefined
+            const lasts = l && Number.isInteger(l.turns) && (l.turns as number) >= 1 && (l.turns as number) <= 100
+                && (l.of === 'source' || l.of === 'target') && (l.at === 'start' || l.at === 'end')
+                ? { turns: l.turns as number, of: l.of as 'source' | 'target', at: l.at as 'start' | 'end' } : null
+            return [{ id: e.id, value: e.value as number, label: e.label.slice(0, 80), ...(lasts ? { lasts } : {}) }]
+        })
+        if (kept.length) out[degree as VerdictDegree] = kept
+    }
+    return Object.keys(out).length ? out : undefined
+}
+
 /** ESPELHO em `roll-store.js`. `null` = recusada. */
 export function sanitizeVersus(raw: unknown, hasCheck: boolean): Versus | null {
     const v = raw as Record<string, unknown> | null
@@ -95,12 +121,18 @@ export function sanitizeVersus(raw: unknown, hasCheck: boolean): Versus | null {
         || ids.some(id => typeof id !== 'string' || !/^[a-z0-9-]{1,64}$/i.test(id))) return null
     const base = { combatId: v.combatId, ids: [...ids] as string[] }
     if (v.against === 'ac') return hasCheck ? { ...base, against: 'ac' } : null
+    if (v.against === 'grant') {
+        const g = v.grant as Record<string, unknown> | null | undefined
+        return !hasCheck && g && typeof g.spell === 'string' && !!g.spell && typeof g.label === 'string' && Number.isInteger(g.rank) && (g.rank as number) >= 0 && (g.rank as number) <= 10
+            ? { ...base, against: 'grant', grant: { spell: g.spell.slice(0, 60), rank: g.rank as number, label: g.label.slice(0, 80) } } : null
+    }
     if (!DEFENSES.includes(v.defense as string)) return null
     const defense = v.defense as Defense
     if (v.against === 'dc') return hasCheck ? { ...base, against: 'dc', defense } : null
     if (v.against !== 'save' || hasCheck || defense === 'perception') return null
-    return Number.isInteger(v.dc) && (v.dc as number) > 0 && (v.dc as number) <= 999 
-        ? { ...base, against: 'save', defense, dc: v.dc as number, ...(Number.isInteger(v.incap) && (v.incap as number) >= 0 && (v.incap as number) <= 60 ? { incap: v.incap as number } : {}) } : null
+    const effects = sanitizeEffects(v.effects)
+    return Number.isInteger(v.dc) && (v.dc as number) > 0 && (v.dc as number) <= 999
+        ? { ...base, against: 'save', defense, dc: v.dc as number, ...(Number.isInteger(v.incap) && (v.incap as number) >= 0 && (v.incap as number) <= 60 ? { incap: v.incap as number } : {}), ...(effects ? { effects } : {}) } : null
 }
 
 export const isMiss = (degree?: VerdictDegree) => degree === 'fail' || degree === 'critFail'
@@ -136,6 +168,7 @@ export function verdictText(verdict: Verdict, line: VerdictLine, roll: Source): 
     const effect = roll.by ? tr(`${roll.title} de ${roll.by}`, `${roll.by}'s ${roll.title}`) : roll.title
     if (verdict.kind === 'heal' && !degree) return line.healed ? tr(`${effect} curou ${line.healed} PV de ${name}`, `${effect} healed ${name} for ${line.healed} HP`)
         : line.healed === 0 ? tr(`${name} já estava com os PV cheios`, `${name} was already at full HP`) : tr(`${effect} não afeta ${name}`, `${effect} doesn't affect ${name}`)
+    if (verdict.kind === 'effect') return tr(`${effect} em ${name}`, `${effect} on ${name}`)
     if (verdict.kind === 'check') {
         if (!degree) return tr(`${n} contra ${defense} de ${name}: o mestre confere`, `${n} against ${name}'s ${defense}: the GM checks`)
         const who = roll.by || tr('O teste', 'The check')
@@ -162,5 +195,5 @@ export const verdictDamage = (line: VerdictLine): string | null =>
 
 /** Bom para quem rolou? Acerto e falha do alvo, sim. `null` = ainda não se sabe. */
 export const favors = (verdict: Verdict, line: VerdictLine): boolean | null =>
-    line.healed ? true : !line.degree ? (verdict.kind === 'attack' && line.damage !== undefined ? true : null)
+    line.healed || verdict.kind === 'effect' ? true : !line.degree ? (verdict.kind === 'attack' && line.damage !== undefined ? true : null)
         : verdict.kind === 'save' || verdict.kind === 'heal' ? isMiss(line.degree) : !isMiss(line.degree)

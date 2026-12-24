@@ -45,7 +45,7 @@ export const settleAfter = (after: MonsterAfter): MonsterAfter => ({
 
 /** Outros nomes da mesma imunidade nas fichas. */
 const ALSO: Record<string, string[]> = { 'off-guard': ['flat-footed'], frightened: ['fear', 'fear effects'], unconscious: ['sleep'] }
-const resists = (view: CombatantView, id: string) => {
+export const resists = (view: CombatantView, id: string) => {
     const immune = [...view.combatant.immunities, ...view.defense.immunities].map(i => i.trim().toLowerCase())
     return [id, ...(ALSO[id] ?? [])].some(name => immune.includes(name))
 }
