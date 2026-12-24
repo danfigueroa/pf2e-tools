@@ -9,7 +9,7 @@ import { isOwnRoll, useIsPending, useTableRolls } from '../services/rolls'
 import { isSupabaseConfigured } from '../services/supabase'
 import { resultsFor, useCombatResults, type ResultDegree } from '../services/combatResults'
 import { basicSaveLine, critNoteParts, partFormula, rayCritTotal, rayTotal, rollSummaryText, type RolledPart, type RollRay, type TableRoll } from '../dice/tableRoll'
-import { defenseName, favors, isMiss, verdictDamage, verdictText, type Verdict, type VerdictDegree } from '../dice/verdict'
+import { adjustedSave, defenseName, favors, isMiss, verdictDamage, verdictText, type Verdict, type VerdictDegree } from '../dice/verdict'
 import { locale, tr } from '../i18n'
 
 // Rolagens da mesa (as últimas, na sidebar), para todo mundo, em qualquer página — montado UMA vez no
@@ -89,6 +89,7 @@ const VerdictLines = ({ roll, verdict, only, check = roll.check }: { roll: Table
                         <Typography variant="body2" sx={{ fontWeight: 600 }}>
                             {verdictText(verdict, line, { ...roll, check })}
                         </Typography>
+                        {adjustedSave(verdict, line) && <Typography variant="caption" sx={{ display: 'block' }}>{ADJUSTED}</Typography>}
                         {!!line.effects?.length && <Typography variant="body2" sx={{ color: gold.bright, fontWeight: 700 }}>
                             {line.effects.join(' · ')}
                         </Typography>}
@@ -107,7 +108,9 @@ const VerdictLines = ({ roll, verdict, only, check = roll.check }: { roll: Table
     </Box>
 )
 
-/** O d20 da salvaguarda de cada personagem. O do monstro não vem: mostraria o bônus dele. */
+const ADJUSTED = tr('Grau ajustado por traço ou característica (incapacitação, Evasion…)', 'Degree adjusted by a trait or feature (incapacitation, Evasion…)')
+
+/** O d20 da salvaguarda de cada alvo. */
 const SaveDice = ({ verdict, color, onDone }: { verdict: Verdict; color: string; onDone: () => void }) => {
     const saves = verdict.lines.filter((l) => l.save)
     return (
@@ -265,6 +268,9 @@ export const RollCard = ({ roll, linked, onClose }: { roll: TableRoll; /** Saiu 
                 </Box>
             )}
 
+            {!!verdict?.dc && <Typography sx={{ textAlign: 'center', color: gold.bright, fontWeight: 800, lineHeight: 1.3, mt: 0.5 }}>
+                {defenseName(verdict.against)} · {tr('CD', 'DC')} {verdict.dc}
+            </Typography>}
             {saves && <SaveDice verdict={verdict!} color={roll.color} onDone={onSettled} />}
 
             {checking && targeted && !roll.rays && <Caption color={gold.bright}>{CHECKING}</Caption>}
@@ -406,7 +412,8 @@ const HistoryVerdict = ({ roll, verdict, index }: { roll: TableRoll; verdict: Ve
     return (
         <Typography variant="body2" sx={{ mt: 0.25, fontWeight: 700, overflowWrap: 'anywhere', color: favors(verdict, line) === false ? 'error.main' : undefined }}>
             {verdictText(verdict, line, roll)}{hurt ? ` · ${hurt}` : ''}
-            {line.save && <Typography component="span" variant="body2" color="text.secondary"> · {line.save.d20 + line.save.mod} (d20 {line.save.d20} {signed(line.save.mod)})</Typography>}
+            {line.save && <Typography component="span" variant="body2" color="text.secondary"> · {line.save.d20 + line.save.mod} (d20 {line.save.d20} {signed(line.save.mod)}){verdict.dc ? tr(` contra CD ${verdict.dc}`, ` vs DC ${verdict.dc}`) : ''}{adjustedSave(verdict, line) ? ` · ${ADJUSTED}` : ''}</Typography>}
+            {!line.save && !!verdict.dc && <Typography component="span" variant="body2" color="text.secondary"> · {tr('CD', 'DC')} {verdict.dc}</Typography>}
             {line.effects?.length ? ` · ${line.effects.join(' · ')}` : ''}
         </Typography>
     )

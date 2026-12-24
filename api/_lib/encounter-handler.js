@@ -153,7 +153,7 @@ export async function handleEncounterRequest(mesa, method, query, body, ctx = {}
             const roll = query.rollId || null
             if (slug ? !isValidSlug(slug) || roll : !isValidSlug(roll)) return fail(400, 'Pedido inválido')
             if (roll && role !== 'gm') return forbidden()
-            // As da rolagem do feed e as pedidas contra monstro (estas sem CD para o jogador).
+            // As da rolagem do feed e as pedidas contra monstro (com a CD, para o jogador conferir).
             const [rolls, monsters] = await Promise.all([
                 db.rpc('combat_saves', { ...args, p_slug: slug, p_roll: roll }),
                 db.rpc('monster_saves', { ...args, p_slug: slug, p_key: roll }),

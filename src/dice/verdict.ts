@@ -2,8 +2,8 @@ import { tr } from '../i18n'
 import type { TableRoll } from './tableRoll'
 
 // O que o SERVIDOR concluiu de uma rolagem com alvo (`api/_lib/combat-auto.js`): acertou, foi crítico, passou na
-// salvaguarda, quanto dano levou. Nunca traz CA, CD nem bônus do
-// monstro: só o grau, o dano, as condições e o d20 da salvaguarda do personagem.
+// salvaguarda, quanto dano levou. Nunca traz a CA nem a CD de defesa do
+// monstro; a CD da salvaguarda que ELE pede vai em `dc`, para a mesa conferir o grau.
 
 export type VerdictDegree = 'critFail' | 'fail' | 'success' | 'critSuccess'
 export interface VerdictLine {
@@ -24,6 +24,8 @@ export interface Verdict {
     /** Um por alvo; em vários raios ou Golpes, um por disparo, na ordem. */
     lines: VerdictLine[]
     against?: Defense
+    /** CD da salvaguarda pedida por um monstro (só em `save`). */
+    dc?: number
     /** O servidor aplicou tudo sozinho: o mestre não tem o que conferir. */
     auto?: true
 }
@@ -69,6 +71,7 @@ export function sanitizeVerdict(raw: unknown): Verdict | null {
         })
     }
     return { kind: v.kind as Verdict['kind'], lines, ...(DEFENSES.includes(v.against as string) ? { against: v.against as Defense } : {}),
+        ...(v.kind === 'save' && Number.isInteger(v.dc) && (v.dc as number) > 0 && (v.dc as number) <= 999 ? { dc: v.dc as number } : {}),
         ...(v.auto === true ? { auto: true as const } : {}) }
 }
 
@@ -126,6 +129,14 @@ export function verdictText(verdict: Verdict, line: VerdictLine, roll: Source): 
     return degree
         ? tr(`${name} ${SAVED[degree]} no teste de ${defense} contra ${effect}`, `${name} ${SAVED[degree]} on the ${defense} save against ${effect}`)
         : tr(`${name}: falta o teste de ${defense} contra ${effect}`, `${name}: ${defense} save against ${effect} pending`)
+}
+
+/** O grau não é o que d20, total e CD dão sozinhos: a mesa precisa saber que algo o mudou (incapacitação, Evasion). */
+export function adjustedSave({ dc }: Verdict, { degree, save }: VerdictLine): boolean {
+    if (!dc || !degree || !save) return false
+    const over = save.d20 + save.mod - dc
+    const base = (over >= 10 ? 3 : over >= 0 ? 2 : over > -10 ? 1 : 0) + (save.d20 === 20 ? 1 : save.d20 === 1 ? -1 : 0)
+    return DEGREES[Math.max(0, Math.min(3, base))] !== degree
 }
 
 /** "False Hydra recebeu 27 de dano", ou null se ainda não caiu nada. */

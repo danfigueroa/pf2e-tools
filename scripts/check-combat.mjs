@@ -194,15 +194,14 @@ console.log('Golpe da criatura OK')
     assert.deepEqual([barrage.formulas, barrage.save, barrage.attack], [['1d4+1', '1d4+1', '1d4+1', '1d4+1'], undefined, undefined])
     assert.deepEqual([1, 3].map(n => { const c = cast('Harm', text([], range), n); return [c.type, c.save.key, c.maxTargets] }), [['void', 'fortitude', 1], ['void', 'fortitude', null]])
 
-    // Prévia privada: alvo a mais não rola; no feed, sem vínculo de alvos nem CD.
+    // Prévia privada: alvo a mais não rola; no feed, sem vínculo de alvos, com a CD para a mesa conferir.
     assert.equal(M.castProposal(first.combatId, 'Teste', cast('Harm', text([], range), 1), ['a', 'b']), null)
     const p = M.castProposal(first.combatId, 'Teste', bolt, ['b', 'a'])
     assert.deepEqual([p.targeting.ids, p.targeting.chain, p.damage.basic, p.check], [['b', 'a'], true, true, undefined])
     assert.ok(p.damage.total >= 8 && p.damage.total <= 96)
     const feed = monsterFeedRoll(p, [{ name: 'Ana', degree: 'critSuccess', damage: 0 }])
     assert.deepEqual([feed.targeting, feed.slug, feed.sub], [undefined, undefined, 'salvaguarda básica: Reflexos'])
-    assert.ok(!/\b(CD|DC)\b/.test(JSON.stringify(feed)), 'a CD do monstro não vai à mesa')
-    assert.deepEqual(feed.verdict, { kind: 'save', lines: [{ name: 'Ana', degree: 'critSuccess', damage: 0 }], against: 'reflex' })
+    assert.deepEqual(feed.verdict, { kind: 'save', lines: [{ name: 'Ana', degree: 'critSuccess', damage: 0 }], against: 'reflex', dc: p.targeting.dc })
     // Pedido de salvaguarda: sem banco, a rota não pede nada e o mestre rola.
     const { isEncounterRequest, handleEncounterRequest } = await import('../api/_lib/encounter-handler.js')
     const ask = { action: 'combat-save-request', key: p.id, title: 'x', save: 'reflex', dc: 30, targets: [{ id: 'a', slug: 'teste-a' }] }
@@ -834,7 +833,7 @@ console.log('Revisão por raio e tipos por parcela OK')
     // Espelhos cliente × servidor.
     const dice = { kind: 'save', against: 'will', lines: [{ name: 'Ana', degree: 'fail', save: { d20: 7, mod: 12 }, effects: ['Surdo (1 minuto)', 3, ''] }] }
     assert.deepEqual(sanitizeVerdict(dice).lines[0], { name: 'Ana', degree: 'fail', save: { d20: 7, mod: 12 }, effects: ['Surdo (1 minuto)'] })
-    for (const v of [saved, dice, { ...dice, kind: 'attack' }, { ...dice, lines: [{ name: 'a', save: { d20: 21, mod: 1 }, effects: Array(12).fill('x'.repeat(200)) }] }, { kind: 'save', lines: [] }, { kind: 'x', lines: [{ name: 'a' }] }, { kind: 'attack', lines: [{ name: 'a', degree: 'zzz', damage: -1 }], against: 'ac', auto: 1 }, null])
+    for (const v of [saved, dice, { ...dice, kind: 'attack', dc: 20 }, { ...dice, dc: 36 }, { ...dice, dc: 0 }, { ...dice, dc: '36' }, { ...dice, lines: [{ name: 'a', save: { d20: 21, mod: 1 }, effects: Array(12).fill('x'.repeat(200)) }] }, { kind: 'save', lines: [] }, { kind: 'x', lines: [{ name: 'a' }] }, { kind: 'attack', lines: [{ name: 'a', degree: 'zzz', damage: -1 }], against: 'ac', auto: 1 }, null])
         assert.deepEqual(sanitizeVerdict(v), V.sanitizeVerdict(v))
     for (const versus of [fear().versus, fear({ dc: 0 }).versus, fear({ incap: 14 }).versus, fear({ ids: ['a', 'a'] }).versus, fear({ defense: 'perception' }).versus, fear({ against: 'ac' }).versus]) {
         const raw = { ...fear(), versus }
@@ -843,10 +842,12 @@ console.log('Revisão por raio e tipos por parcela OK')
     }
     assert.equal(sanitizeRoll({ ...strike(14, 20), verdict: { kind: 'attack', lines: [{ name: 'x', degree: 'critSuccess' }] } })?.verdict, undefined)
 
-    // Efeito do monstro: quem passou e quem falhou, sem CD nem o texto da habilidade.
+    // Efeito do monstro: quem passou, quem falhou e a CD, sem o texto da habilidade.
     const { monsterEffectRoll } = await import('../src/modules/initiative-tracker/monsterAttack.ts')
     const song = monsterEffectRoll('False Hydra', { name: 'Inaudible Song', notes: [], save: { key: 'will', dc: 32 } }, [{ name: 'Ana', degree: 'fail' }])
-    assert.ok(sanitizeRoll(song) && sanitizeTableRoll(song) && !JSON.stringify({ ...song, id: '', at: 0 }).includes('32'))
+    assert.ok(sanitizeRoll(song) && sanitizeTableRoll(song) && sanitizeVerdict(song.verdict).dc === 32)
+    const graded = (degree, d20, mod) => V.adjustedSave({ ...song.verdict, dc: 36 }, { name: 'Ana', degree, save: { d20, mod } })
+    assert.deepEqual([graded('critFail', 9, 16), graded('fail', 9, 16), graded('fail', 9, 18), graded('critSuccess', 20, 16), graded('critFail', 1, 27)], [false, true, false, false, false])
     assert.equal(V.verdictText(song.verdict, song.verdict.lines[0], song), 'Ana falhou no teste de Vontade contra Inaudible Song de False Hydra')
     assert.ok(sanitizeRoll(monsterEffectRoll('False Hydra', { name: 'Figment', notes: [] }, [])))
 
@@ -1032,7 +1033,7 @@ console.log('Revisão por raio e tipos por parcela OK')
     for (const posted of [sanitizeRoll(card), sanitizeTableRoll(card)]) assert.equal(posted.damage.parts[0].dice.length, 4)
     assert.equal(sanitizeVerdict(card.verdict).lines[0].save.d20, 5)
     assert.equal(sanitizeTableRoll(card).verdict.lines[0].save.d20, 5)
-    assert.ok(!/30/.test(JSON.stringify(card.verdict).replace(/"damage":\d+/g, '')))
+    assert.equal(sanitizeVerdict(card.verdict).dc, effect.save.dc, 'a CD da salvaguarda vai à mesa')
 
     // Condições: não troca pior nem mais longa; prazo do turno certo.
     const fail = O.abilityOutcomes(wind, 'Cloud Giant').fail

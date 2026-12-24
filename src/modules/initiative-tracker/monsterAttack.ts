@@ -217,11 +217,11 @@ const resultText = (attack: boolean, lines: readonly MonsterLine[]) => lines.map
 const isMiss = (degree?: Degree) => degree === 'fail' || degree === 'critFail'
 
 const SAVE_NAME: Record<Defense3, string> = { fortitude: 'Fortitude', reflex: tr('Reflexos', 'Reflex'), will: tr('Vontade', 'Will') }
-const verdictOf = (kind: Verdict['kind'], lines: readonly MonsterLine[], against?: Defense): Verdict => ({
+const verdictOf = (kind: Verdict['kind'], lines: readonly MonsterLine[], against?: Defense, dc?: number): Verdict => ({
     kind, lines: lines.map(l => ({ name: l.name.slice(0, 120), ...(l.degree ? { degree: l.degree } : {}), ...(l.damage === undefined ? {} : { damage: l.damage }),
         // Área com gente demais: o cartão tem teto de tamanho, e sem o grau ele não serve.
         ...(lines.length > 20 ? {} : { ...(l.save ? { save: l.save } : {}), ...(l.effects?.length ? { effects: l.effects } : {}) }) })),
-    ...(against ? { against } : {}),
+    ...(against ? { against } : {}), ...(dc ? { dc } : {}),
 })
 
 /** O servidor só aceita dados comuns e parcela que fecha a conta: o dano mínimo de 1 e o d3 viram ajuste fixo, sem sumir da mesa. */
@@ -232,7 +232,7 @@ const feedPart = (p: RolledPart): RolledPart => {
 
 /**
  * A rolagem do monstro como a mesa a vê, no instante em que o mestre rola: d20, bônus (decisão da mesa: pode aparecer),
- * o veredito de cada alvo ("Ataque 31 acertou Ana", "Ana falhou no teste de Vontade") e, só no acerto, o dano. A CD da salvaguarda nunca aparece. Sem `targeting` nem `slug`: não vira ação de
+ * o veredito de cada alvo ("Ataque 31 acertou Ana", "Ana falhou no teste de Vontade") e, só no acerto, o dano. A CD da salvaguarda vai junto. Sem `targeting` nem `slug`: não vira ação de
  * combate nem conta para personagem.
  */
 export function monsterFeedRoll(proposal: DamageProposal, lines: readonly MonsterLine[]): TableRoll {
@@ -247,7 +247,7 @@ export function monsterFeedRoll(proposal: DamageProposal, lines: readonly Monste
         id: proposal.id, at: Date.now(), by: proposal.by.slice(0, 40), color: HP_COLOR, title: proposal.title.slice(0, 60),
         ...(save ? { sub: tr('salvaguarda básica: ', 'basic save: ') + SAVE_NAME[save] } : {}),
         ...(proposal.note ? { note: proposal.note } : {}), ...(proposal.twiceFrom ? { twiceFrom: proposal.twiceFrom } : {}),
-        verdict: verdictOf(save ? 'save' : 'attack', lines, save),
+        verdict: verdictOf(save ? 'save' : 'attack', lines, save, save && proposal.targeting?.dc),
         ...(proposal.check ? { check: proposal.check } : {}),
         // No feed, o rótulo é a fórmula e o tipo: os dados já aparecem como dados (o memorial é da prévia do mestre).
         ...(damage ? { damage: { ...damage, parts: damage.parts.map((p, i) => ({
@@ -270,7 +270,7 @@ export function monsterEffectRoll(by: string, effect: MonsterEffect, lines: read
             : lines.length ? `→ ${lines.map(l => l.name).join(', ')}`.slice(0, 120) : tr('usou', 'used'), ...(desc ? { desc } : {}) },
         ...(skill ? { sub: [skill.stat, defenseName(skill.defense), skill.sub].filter(Boolean).join(' · ').slice(0, 120) } : {}),
         ...(check ? { check, verdict: skill ? verdictOf('check', lines, skill.defense) : verdictOf('attack', lines) } : {}),
-        ...(save && lines.length ? { verdict: verdictOf('save', lines, save.key) } : {}),
+        ...(save && lines.length ? { verdict: verdictOf('save', lines, save.key, save.dc) } : {}),
         ...(damage ? { damage: { total: damage.total, parts: damage.parts.map(feedPart) } } : {}),
     }
 }
@@ -291,9 +291,11 @@ export function monsterCheckRoll(by: string, { title, stat, sub, dc, save }: Pla
 export function monsterResultRoll(proposal: DamageProposal, lines: readonly MonsterLine[]): TableRoll {
     const text = resultText(!!proposal.check, lines)
     const total = lines.reduce((n, l) => n + (l.damage ?? 0), 0)
+    const { save, dc } = proposal.targeting ?? {}
     return {
         id: crypto.randomUUID(), at: Date.now(), by: proposal.by.slice(0, 40), color: HP_COLOR,
         title: tr(`${proposal.title.slice(0, 45)} · resultado`, `${proposal.title.slice(0, 45)} · result`),
+        ...(save && dc ? { sub: `${SAVE_NAME[save]} · ${tr('CD', 'DC')} ${dc}` } : {}),
         use: text.length <= 120 ? { text } : { text: tr(`${lines.length} alvos · −${total} PV`, `${lines.length} targets · −${total} HP`), desc: text.slice(0, 700) },
     }
 }

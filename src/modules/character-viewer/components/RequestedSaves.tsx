@@ -51,7 +51,7 @@ export function RequestedSaves({ build, mods, mythicPoints }: { build: BuildInfo
                         <Button size="small" variant="outlined" disabled={busy} onClick={() => void send(r, answer.bonus, true)}>
                             {tr('Rerrolar (Ponto Heroico ou fortuna)', 'Reroll (Hero Point or fortune)')}
                         </Button>
-                        {/* Só depois de falhar; sem a CD à vista, quem sabe é o jogador. O +1 é de circunstância: não soma com a cobertura nem com o escudo. */}
+                        {/* Só depois de falhar; sem a CD (magia de outro jogador), quem sabe é o jogador. O +1 é de circunstância: não soma com a cobertura nem com o escudo. */}
                         {canTurnBack && (r.dc === null || answer.die === 1 || answer.die + answer.bonus < r.dc) && <Button size="small" variant="outlined" disabled={busy}
                             onClick={() => void send(r, answer.bonus + turnBonus, true).then(ok => { if (ok) { uses.mark(TURN_BACK); actions.spendReaction() } })}>
                             {TURN_BACK} {signed(answer.bonus + turnBonus)} · {tr('reação, 1×/dia', 'reaction, 1/day')}

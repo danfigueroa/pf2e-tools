@@ -149,7 +149,8 @@ export function sanitizeVerdict(v) {
       ...(save ? { save } : {}), ...(effects.length ? { effects } : {}),
     })
   }
-  return { kind: v.kind, lines, ...(DEFENSES.includes(v.against) ? { against: v.against } : {}), ...(v.auto === true ? { auto: true } : {}) }
+  return { kind: v.kind, lines, ...(DEFENSES.includes(v.against) ? { against: v.against } : {}),
+    ...(v.kind === 'save' && Number.isInteger(v.dc) && v.dc > 0 && v.dc <= 999 ? { dc: v.dc } : {}), ...(v.auto === true ? { auto: true } : {}) }
 }
 
 /** ESPELHO de `src/dice/verdict.ts`. */

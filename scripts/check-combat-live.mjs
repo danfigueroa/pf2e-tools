@@ -232,7 +232,7 @@ try {
         expect('jogador não pede', (await post('a', ask)).status, 403)
         expect('mestre pede aos dois', (await post('gm', ask)).body.requested, 2)
         const mine = (await saves('a', { combatSaves: slugs.a })).find((s) => s.roll_id === key)
-        expect('a CD do monstro não sai para o jogador', [mine?.dc, JSON.stringify(mine).includes('27')], [null, false])
+        expect('a CD da salvaguarda pedida chega ao jogador', mine?.dc, 27)
         expect('jogador responde', (await post('a', { action: 'combat-save-answer', rollId: key, targetId: 'pa', bonus: 5 })).status, 200)
         expect('e pode rerrolar', !!(await post('a', { action: 'combat-save-answer', rollId: key, targetId: 'pa', bonus: 5, reroll: true })).body.response?.was, true)
         expect('mestre recebe com a CD', (await saves('gm', { rollId: key })).map((s) => [s.target_id, s.dc, !!s.response]), [['pa', 27, true], ['pb', 27, false]])
