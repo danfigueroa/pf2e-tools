@@ -219,3 +219,13 @@ Conferido no Brave com Cloud Giant, Jah-Tohl, Bone Prophet, Arbiter, Goblin Pyro
 Commits: `98f6cdef` (dano elevado), `6ad57570` (Volcanic Eruption e Crisis of Faith), `e19bf50e` (renovação das magias guardadas), `6309fee0` (d20 e condições no cartão), `1ad07bcf` (Iniciativa).
 
 Pendente: a Force Rain de 3 ações continua com a elevação só em texto, e o Shield (Archetype) em português diverge do inglês e não foi renovado.
+
+## Personagem a 0 PV e diálogos no visual novo
+
+- `577340ca`: magia ou golpe de monstro em personagem a 0 PV rola a salvaguarda, compara e mostra o resultado, em vez de abrir a conferência. O valor de Morrendo (1, ou 2 no crítico, mais Ferido para quem cai; +1 ou +2 para quem já está Morrendo) vem num botão no aviso do resultado. Antes, o aviso de quem caía era trocado pelo do dano e se perdia.
+- `e2b123ca`: diálogo de dano com faixa gravada, fólios, retratos e botões de escolha. Com rolagem, dano e resolução ficam em "Ajustar". A rolagem de monstro que o app não resolve diz o motivo.
+- `7791890f`: "Curar ou ferir" no mesmo visual.
+
+Conferido no Brave com o Lich usando Frostbite no Loki a 0 PV, sem gravar na mesa; `check-combat`, `check-combat-live` e `check-rolls` passaram.
+
+Pendente: contra CA e Reflexos, personagem a 0 PV sem Morrendo nem Inconsciente marcado segue para a conferência (faltaria o −4). A fraqueza a contusão da falha crítica do Frostbite é aplicada à mão.
