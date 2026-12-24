@@ -1,5 +1,11 @@
 # Histórico
 
+## Banco · Cópia de segurança diária
+
+- `a2ada833`: a cópia passa de semanal a diária, guardada por 30 dias, e inclui as imagens enviadas pelas mesas.
+- `cd962472`: `scripts/check-backup.mjs` baixa a cópia mais recente, abre com a senha e confere contas, mesas, fichas, diário, wiki e mapas.
+- Limites: a volta para um banco vazio ainda não foi ensaiada; o bucket privado `table-images` e as imagens da base de regras ficam de fora.
+
 ## Contas · E-mails com a marca, pelo Resend
 
 - `9d324b3f`: confirmação, recuperação e troca de e-mail saem com a marca do Dice Lair, nos dois idiomas. Os modelos do Supabase
