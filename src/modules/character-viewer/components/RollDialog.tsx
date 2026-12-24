@@ -774,51 +774,40 @@ const poisonLabel = (o: PoisonOption) => {
 }
 
 /**
- * O d20 do Devise a Stratagem, rolado antes do Golpe. Sem ele, o botão para rolar; com ele, o resultado e a
- * escolha: "Usar no Golpe" é o botão de rolar de baixo (que usa este d20), "Não usar" o descarta — e um d20
- * descartado não vai à mesa nem às estatísticas.
+ * O d20 do estratagema já rolado, colado no rodapé: fica à vista ao lado do botão que golpeia com ele, sem depender
+ * da rolagem da lista. Outra criatura não gasta este d20 (a regra só o prende à escolhida); abrir mão dele, sim.
  */
-const StratagemD20Box = ({ d20, attack, plainAttack, strategicDice, cost, lacking, onRoll, onDiscard }: {
-    d20: number | null
+const StratagemResult = ({ d20, attack, strategicDice, plainAttack, onOther, onDiscard }: {
+    d20: number
     attack: number
-    plainAttack: number | null
     strategicDice: number | null
-    cost: number
-    lacking: number
-    onRoll: () => void
+    plainAttack: number
+    onOther: () => void
     onDiscard: () => void
-}) => {
-    if (d20 == null) {
-        return (
-            <Box sx={{ mt: 1 }}>
-                <StrikeEffect kind="dice" onAction={onRoll}
-                    title={tr(`Rolar o d20 do estratagema · ${cost ? '1 ação' : 'ação livre'}`, `Roll the stratagem d20 · ${cost ? '1 action' : 'free action'}`)} />
-                {lacking > 0 && (
-                    <Typography variant="caption" color="warning.main" sx={{ display: 'block', mt: 0.5 }}>
-                        {tr('Sem ações neste turno para o estratagema. Dá para rolar mesmo assim.', 'No actions left this turn for the stratagem. You can roll anyway.')}</Typography>
-                )}
+}) => (
+    <Box role="status" sx={{ px: 2, pt: 1.25, pb: 1, borderTop: `1px solid ${gold.main}` }}>
+        <Stack direction="row" alignItems="center" spacing={1.25}>
+            <Box sx={{ flexShrink: 0, minWidth: 48, height: 48, px: 1, borderRadius: 2, display: 'grid', placeItems: 'center', bgcolor: green.deepest,
+                color: chrome.text, border: `2px solid ${gold.main}`, fontFamily: displayFont, fontWeight: 700, fontSize: '1.5rem' }}>{d20}</Box>
+            <Box sx={{ minWidth: 0 }}>
+                <Typography sx={{ fontWeight: 700, lineHeight: 1.25 }}>
+                    {tr(`Estratagema: ${d20} ${signed(attack)} = ${d20 + attack}`, `Stratagem: ${d20} ${signed(attack)} = ${d20 + attack}`)}
+                    {d20 === 20 ? tr(' · 20 natural!', ' · natural 20!') : d20 === 1 ? tr(' · 1 natural', ' · natural 1') : ''}
+                </Typography>
+                <Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.3 }}>
+                    {strategicDice ? tr(`Com INT e +${strategicDice}d6 de precisão. Vale para a criatura escolhida.`, `With INT and +${strategicDice}d6 precision. Applies to the chosen creature.`)
+                        : tr('Vale para a criatura escolhida, com o ataque normal da arma.', 'Applies to the chosen creature, with the weapon\'s normal attack.')}
+                </Typography>
             </Box>
-        )
-    }
-    return (
-        <Box sx={{ mt: 1, p: 1.25, borderRadius: 1, border: '1px solid', borderColor: 'primary.main', backgroundColor: 'action.hover' }}>
-            <Typography sx={{ fontWeight: 700 }}>
-                {tr('d20 do estratagema: ', 'Stratagem d20: ')}<Box component="span" sx={{ fontSize: '1.2rem' }}>{d20}</Box>
-                {' → '}{tr('no Golpe: ', 'on the Strike: ')}{d20 + attack} ({signed(attack)})
-            </Typography>
-            <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
-                {strategicDice ? tr(`Soma INT e leva o Strategic Strike (${strategicDice}d6 de precisão).`, `Adds INT and gets Strategic Strike (${strategicDice}d6 precision).`) : tr('Esta arma não soma INT: só o d20 vale.', 'This weapon doesn\'t add INT: only the d20 applies.')}
-                {plainAttack != null && plainAttack !== attack ? tr(` Sem o estratagema o ataque seria ${signed(plainAttack)}, com um d20 novo.`, ` Without the stratagem the attack would be ${signed(plainAttack)}, with a new d20.`) : ''}
-            </Typography>
-            <Stack direction="row" spacing={1} sx={{ mt: 1, flexWrap: 'wrap', gap: 1 }}>
-                <StrikeEffect kind="discard" onAction={onDiscard}
-                    title={tr('Não usar (estratagema de perícia)', 'Don\'t use it (skill stratagem)')} />
-            </Stack>
-            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
-                {tr('Para usar, role o Golpe abaixo: ele sai com este d20. Sem usar, o d20 não vai à mesa nem às estatísticas; o +1 do estratagema de perícia fica no diálogo do teste.', 'To use it, roll the Strike below: it goes out with this d20. If unused, the d20 doesn\'t go to the table or the stats; the skill stratagem +1 is in the check dialog.')}</Typography>
-        </Box>
-    )
-}
+        </Stack>
+        <Stack direction="row" sx={{ flexWrap: 'wrap', columnGap: 1, mt: 0.5 }}>
+            <Button size="small" onClick={onOther}>{tr(`Atacar outra criatura · d20 novo ${signed(plainAttack)}`, `Attack another creature · new d20 ${signed(plainAttack)}`)}</Button>
+            <Button size="small" color="inherit" onClick={onDiscard}
+                title={tr('Você não ataca a criatura escolhida até o próximo turno; o +1 fica no diálogo da perícia', 'You don\'t attack the chosen creature until your next turn; the +1 is in the skill dialog')}>
+                {tr('Trocar por +1 em perícia', 'Take +1 to a skill instead')}</Button>
+        </Stack>
+    </Box>
+)
 
 // O estratagema do Investigador e o que vem com ele são da rodada, não da arma: nada disso fica lembrado.
 // Cada um destes é a própria ação do Golpe: ligar um desliga os outros.
@@ -939,9 +928,10 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
     const finishing = finishDice > 0 && opts.extrasOn[FINISHER_KEY] === true
     const impression = impressionOn(build, strike, opts.extrasOn)
     const deviseCost = devising ? stratagemCost(opts.extrasOn) : 0
-    // O d20 do estratagema é rolado ANTES (e pago ali): o Golpe só o usa. Sem ele, o botão de rolar fica travado.
+    // O d20 do estratagema é rolado ANTES (e pago ali): o Golpe só o usa. Sem ele, o botão principal rola o estratagema.
     const pendingStrat = useStratagemPending(who.slug, actions.stored.turn)
     const stratD20 = devising ? pendingStrat?.d20 ?? null : null
+    const needsStratagem = devising && stratD20 == null
     // Para comparar: o ataque sem o estratagema (FOR/DES, sem Strategic Strike) — que rolaria um d20 novo.
     const plainAttack = devising
         ? planStrike(build, strike, strikeMods, { ...opts, extrasOn: { ...opts.extrasOn, [STRATAGEM_KEY]: false } }).attackTotal
@@ -1069,6 +1059,59 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
 
                     {canSpellstrike && ss.options.length > 0 && <SpellstrikePanel ss={ss} magus={magus} />}
 
+                    {hasDeviseAStratagem(build) && (
+                        <Box>
+                            <StrikeEffect kind="stratagem"
+                                title={pendingStrat
+                                    ? tr(`Devise a Stratagem · d20 ${pendingStrat.d20}`, `Devise a Stratagem · d20 ${pendingStrat.d20}`)
+                                    : tr(`Devise a Stratagem · ${devising && !deviseCost ? 'ação livre' : '+1 ação'} · 1× por rodada`, `Devise a Stratagem · ${devising && !deviseCost ? 'free action' : '+1 action'} · 1× per round`)}
+                                onToggle={() => toggleExtra(STRATAGEM_KEY, !devising)}
+                                active={devising}
+                            />
+                            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
+                                {!devising && pendingStrat
+                                    ? tr(`O d20 ${pendingStrat.d20} segue guardado para a criatura escolhida. Este Golpe é contra outra, com um d20 novo.`, `The d20 ${pendingStrat.d20} stays saved for the chosen creature. This Strike is against another one, with a new d20.`)
+                                    : stratD20 != null ? tr('d20 rolado: golpeie com ele no botão de baixo.', 'd20 rolled: Strike with it using the button below.')
+                                    : tr('O botão de baixo rola o d20 do estratagema e, em seguida, golpeia com ele. INT e Strategic Strike entram sozinhos se a arma permite.', 'The button below rolls the stratagem d20, then Strikes with it. INT and Strategic Strike are added automatically if the weapon allows it.')}</Typography>
+                            {devising && stratD20 == null && deviseCost > 0 && actions.missing(deviseCost, 'any') > 0 && (
+                                <Typography variant="caption" color="warning.main" sx={{ display: 'block', mt: 0.5 }}>
+                                    {tr('Sem ações neste turno para o estratagema. Dá para rolar mesmo assim.', 'No actions left this turn for the stratagem. You can roll anyway.')}</Typography>
+                            )}
+                            {devising && (
+                                <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 0.75, mt: 0.75 }}>
+                                    {stratD20 == null && <StrikeEffect kind="investigation"
+                                        title={tr("Investigação ativa sobre o alvo · ação livre", 'Active investigation on the target · free action')}
+                                        onToggle={() => toggleExtra(LEAD_KEY, opts.extrasOn[LEAD_KEY] !== true)}
+                                        active={opts.extrasOn[LEAD_KEY] === true}
+                                    />}
+                                    {hasKnownWeaknesses(build) && (
+                                        <StrikeEffect kind="knowledge"
+                                            title={tr("Known Weaknesses · Recall Knowledge antes", 'Known Weaknesses · Recall Knowledge first')}
+                                            onToggle={() => {
+                                                const on = opts.extrasOn[KNOWN_WEAKNESSES_KEY] !== true
+                                                setOpts({ ...opts, extrasOn: { ...opts.extrasOn, [KNOWN_WEAKNESSES_KEY]: on, ...(on ? {} : { [KNOWN_WEAKNESSES_CRIT_KEY]: false }) } })
+                                            }}
+                                            active={opts.extrasOn[KNOWN_WEAKNESSES_KEY] === true}
+                                        />
+                                    )}
+                                    {hasKnownWeaknesses(build) && opts.extrasOn[KNOWN_WEAKNESSES_KEY] === true && (
+                                        <StrikeEffect kind="precision"
+                                            title={tr('Recall Knowledge crítico · +1 no ataque', 'Critical Recall Knowledge · +1 to the attack')}
+                                            onToggle={() => toggleExtra(KNOWN_WEAKNESSES_CRIT_KEY, opts.extrasOn[KNOWN_WEAKNESSES_CRIT_KEY] !== true)}
+                                            active={opts.extrasOn[KNOWN_WEAKNESSES_CRIT_KEY] === true}
+                                        />
+                                    )}
+                                    {hasSharedStratagem(build) && (
+                                        <StrikeEffect kind="shared"
+                                            title={tr("Shared Stratagem · aliado aproveita", 'Shared Stratagem · an ally benefits')}
+                                            onToggle={() => toggleExtra(SHARED_STRATAGEM_KEY, opts.extrasOn[SHARED_STRATAGEM_KEY] !== true)}
+                                            active={opts.extrasOn[SHARED_STRATAGEM_KEY] === true}
+                                        />
+                                    )}
+                                </Stack>
+                            )}
+                        </Box>
+                    )}
                     <Memorial title={tr("Ataque", 'Attack')} parts={plan.attackParts} total={plan.attackTotal} />
 
                     <Box sx={{ p: 1.75, borderRadius: 2.5, color: chrome.text, background: `linear-gradient(115deg, ${green.mid}, ${green.deepest})` }}>
@@ -1138,65 +1181,6 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
                             />
                             <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
                                 {tr('Só com a outra mão completamente vazia (nada de arma de mão livre ou item nela) e contra alvo desprevenido — Finta, flanco, invisibilidade.', 'Only with your other hand completely empty (no free-hand weapon or item in it) and against an off-guard target — Feint, flanking, invisibility.')}</Typography>
-                        </Box>
-                    )}
-                    {hasDeviseAStratagem(build) && (
-                        <Box>
-                            <StrikeEffect kind="stratagem"
-                                title={tr(`Devise a Stratagem · ${stratagemCost(opts.extrasOn) === 0 && devising ? 'ação livre' : '+1 ação'} · 1× por rodada`, `Devise a Stratagem · ${stratagemCost(opts.extrasOn) === 0 && devising ? 'free action' : '+1 action'} · 1× per round`)}
-                                onToggle={() => toggleExtra(STRATAGEM_KEY, !devising)}
-                                active={devising}
-                            />
-                            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
-                                {tr('Primeiro o d20, depois a escolha: usar no Golpe (fortune; com arma ágil, de acuidade ou à distância soma INT e leva o Strategic Strike — só o primeiro Golpe na criatura, até o seu próximo turno) ou não usar e ficar com o estratagema de perícia.', 'First the d20, then the choice: use it on the Strike (fortune; with an agile, finesse or ranged weapon it adds INT and gets Strategic Strike — only the first Strike against the creature, until your next turn) or don\'t use it and keep the skill stratagem.')}</Typography>
-                            {devising && (
-                                <StratagemD20Box
-                                    d20={stratD20}
-                                    attack={plan.attackTotal}
-                                    plainAttack={plainAttack}
-                                    strategicDice={plan.stratagem?.dice ?? null}
-                                    cost={deviseCost}
-                                    lacking={deviseCost ? actions.missing(deviseCost, 'any') : 0}
-                                    onRoll={() => {
-                                        if (deviseCost) actions.spend(deviseCost, 'any')
-                                        rollStratagem(who.slug, actions.stored.turn)
-                                    }}
-                                    onDiscard={() => { clearStratagem(who.slug); toggleExtra(STRATAGEM_KEY, false) }}
-                                />
-                            )}
-                            {devising && (
-                                <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 0.75, mt: 0.75 }}>
-                                    <StrikeEffect kind="investigation"
-                                        title={tr("Investigação ativa sobre o alvo · ação livre", 'Active investigation on the target · free action')}
-                                        onToggle={() => toggleExtra(LEAD_KEY, opts.extrasOn[LEAD_KEY] !== true)}
-                                        active={opts.extrasOn[LEAD_KEY] === true}
-                                    />
-                                    {hasKnownWeaknesses(build) && (
-                                        <StrikeEffect kind="knowledge"
-                                            title={tr("Known Weaknesses · Recall Knowledge antes", 'Known Weaknesses · Recall Knowledge first')}
-                                            onToggle={() => {
-                                                const on = opts.extrasOn[KNOWN_WEAKNESSES_KEY] !== true
-                                                setOpts({ ...opts, extrasOn: { ...opts.extrasOn, [KNOWN_WEAKNESSES_KEY]: on, ...(on ? {} : { [KNOWN_WEAKNESSES_CRIT_KEY]: false }) } })
-                                            }}
-                                            active={opts.extrasOn[KNOWN_WEAKNESSES_KEY] === true}
-                                        />
-                                    )}
-                                    {hasKnownWeaknesses(build) && opts.extrasOn[KNOWN_WEAKNESSES_KEY] === true && (
-                                        <StrikeEffect kind="precision"
-                                            title={tr('Recall Knowledge crítico · +1 no ataque', 'Critical Recall Knowledge · +1 to the attack')}
-                                            onToggle={() => toggleExtra(KNOWN_WEAKNESSES_CRIT_KEY, opts.extrasOn[KNOWN_WEAKNESSES_CRIT_KEY] !== true)}
-                                            active={opts.extrasOn[KNOWN_WEAKNESSES_CRIT_KEY] === true}
-                                        />
-                                    )}
-                                    {hasSharedStratagem(build) && (
-                                        <StrikeEffect kind="shared"
-                                            title={tr("Shared Stratagem · aliado aproveita", 'Shared Stratagem · an ally benefits')}
-                                            onToggle={() => toggleExtra(SHARED_STRATAGEM_KEY, opts.extrasOn[SHARED_STRATAGEM_KEY] !== true)}
-                                            active={opts.extrasOn[SHARED_STRATAGEM_KEY] === true}
-                                        />
-                                    )}
-                                </Stack>
-                            )}
                         </Box>
                     )}
                     {dragonStrikeApplies(build, strike, opts) && (
@@ -1376,17 +1360,31 @@ const StrikeBody = ({ request, build, mods, mythicPoints, onClose }: BodyProps<E
                         onDice={(expr, valid) => { setOpts(o => ({ ...o, extraDice: expr })); setDiceValid(valid) }} />
                 </Stack>
             </DialogContent>
+            {stratD20 != null && plainAttack != null && (
+                <StratagemResult d20={stratD20} attack={plan.attackTotal} strategicDice={plan.stratagem?.dice ?? null} plainAttack={plainAttack}
+                    onOther={() => toggleExtra(STRATAGEM_KEY, false)}
+                    onDiscard={() => { clearStratagem(who.slug); toggleExtra(STRATAGEM_KEY, false) }} />
+            )}
             <RollActions
-                mythicOption={request.preset?.mythicPaid ? null : mythicOptionFor(build, 'strike')}
-                label={request.preset?.mythicPaid ? tr(`Rolar ✦ ${signed(plan.attackTotal + (plan.mythicDelta ?? 0))}`, `Roll ✦ ${signed(plan.attackTotal + (plan.mythicDelta ?? 0))}`) : undefined}
+                mythicOption={request.preset?.mythicPaid || needsStratagem ? null : mythicOptionFor(build, 'strike')}
+                label={needsStratagem ? tr(`Rolar estratagema · ${deviseCost ? '1 ação' : 'ação livre'}`, `Roll stratagem · ${deviseCost ? '1 action' : 'free action'}`)
+                    : stratD20 != null && !request.preset?.mythicPaid ? tr(`Golpear com ${stratD20} · total ${stratD20 + plan.attackTotal}`, `Strike with ${stratD20} · total ${stratD20 + plan.attackTotal}`)
+                    : request.preset?.mythicPaid ? tr(`Rolar ✦ ${signed(plan.attackTotal + (plan.mythicDelta ?? 0))}`, `Roll ✦ ${signed(plan.attackTotal + (plan.mythicDelta ?? 0))}`) : undefined}
                 total={plan.attackTotal}
                 mythicDelta={plan.mythicDelta}
                 mythicPoints={mythicPoints}
                 onClose={onClose}
                 // Magia escolhida e ainda não pronta (buscando, sem slot, regra): o jogador
                 // precisa trocar por "Só o Golpe" — rolar sem ela em silêncio enganaria.
-                disabled={loading || !diceValid || (devising && stratD20 == null) || (canSpellstrike && !!ss.option && !ss.ready)}
+                disabled={loading || !diceValid || (canSpellstrike && !!ss.option && !ss.ready)}
                 onRoll={(mythic) => {
+                    if (needsStratagem) {
+                        if (deviseCost) actions.spend(deviseCost, 'any')
+                        rollStratagem(who.slug, actions.stored.turn)
+                        return
+                    }
+                    // Toque duplo: o segundo cairia no Golpe antes de o jogador ver o d20.
+                    if (stratD20 != null && pendingStrat && Date.now() - pendingStrat.at < 500) return
                     if (prepay) actions.spend(prepay)
                     if (applying) po.applyChosen()
                     const paid = !!request.preset?.mythicPaid
