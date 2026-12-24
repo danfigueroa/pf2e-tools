@@ -53,8 +53,10 @@ O Redis e o Vercel Blob saíram; os stores do servidor mantiveram as mesmas fun�
 - **Pausa por inatividade** (7 dias, plano gratuito): o cron do `vercel.json` chama `/api/health` diariamente.
 - **`pg_cron`** limpa: anônimos inativos há 180 dias, travas vencidas, misses velhos, `shares` de mais de um dia, estado de
   personagem parado há 180 dias, `mesa_events` de mais de 30 dias, rascunhos de publicação parados há 14 dias.
-- **Backup**: `.github/workflows/backup-supabase.yml`, semanal, **criptografado** (repositório público: artefato é
-  baixável). Sem `BACKUP_PASSPHRASE` o workflow falha em vez de publicar aberto.
+- **Backup**: `.github/workflows/backup-supabase.yml`, diário, com as imagens do bucket `images`, **criptografado** (repositório público: artefato é
+  baixável). Sem `BACKUP_PASSPHRASE` o workflow falha em vez de publicar aberto. Mexeu nele ou no Storage?
+  Rode-o à mão e depois `node --env-file=.env scripts/check-backup.mjs`. O `table-images` ainda fica de fora (só um aviso no
+  run): inclua-o antes de abrir ao público.
 - **Conexão direta**: `db.<ref>.supabase.co` é só IPv6; fora daqui use o pooler em modo sessão,
   `aws-1-sa-east-1.pooler.supabase.com:5432` (o `aws-0` recusa). A CLI mascara a chave secreta sem `--reveal`.
 - O `.env` local tem as chaves de **produção**: teste na mesa `arton-1515` com slugs `teste-*` e apague.
